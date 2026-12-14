@@ -11,6 +11,8 @@ import {
   Pencil,
   Pin,
   PinOff,
+  Star,
+  StarOff,
   Trash2,
   Triangle,
   Upload,
@@ -30,10 +32,12 @@ import {
   selectDownloadUrl,
   selectForcedDownloadUrl,
   useDocumentDownloadUrl,
+  useDocumentStars,
   useMinutesMeetings,
   useReplaceDocumentFile,
   useRequestDocumentVersionUploadUrl,
   useSetDocumentPin,
+  useSetDocumentStar,
   type ResourceDocumentRow,
   type ResourceMenuAction,
   type ResourceMenuRow,
@@ -48,6 +52,7 @@ import {
 import {
   libraryHasMinutes,
   resourceMenuEntries,
+  starredOf,
   useResourceMenuState,
 } from "@repo/hooks/use-resource-menu";
 import { acceptAttribute, documentWebHref } from "@repo/validation";
@@ -80,7 +85,10 @@ const ICONS: Record<ResourceMenuAction, ReactNode> = {
   "new-folder": <FolderPlus />,
   "upload-here": <Upload />,
   rename: <Pencil />,
+  "rename-in-drive": <Pencil />,
   move: <FolderInput />,
+  star: <Star />,
+  unstar: <StarOff />,
   pin: <Pin />,
   unpin: <PinOff />,
   access: <Users />,
@@ -97,7 +105,9 @@ export function menuEntries(
     icon: ICONS[row.action],
     onSelect,
     trailing:
-      row.action === "open-in-drive" ? <ArrowUpRight aria-hidden /> : undefined,
+      row.action === "open-in-drive" || row.action === "rename-in-drive" ? (
+        <ArrowUpRight aria-hidden />
+      ) : undefined,
     danger: row.destructive,
   }));
 }
@@ -145,10 +155,14 @@ export function useResourceMenu(
   const menu = useResourceMenuState({
     minutes: minutesMeetings,
     setPin: useSetDocumentPin(),
+    setStar: useSetDocumentStar(),
     openPage: openTab,
     copyLink,
     toasts: RESOURCE_TOASTS,
   });
+  // The member's own stars, for each menu's Star or Unstar: read only where
+  // the library is (the stars route is behind the documents module).
+  const stars = useDocumentStars({ enabled: !!data.index }).data;
   // Upload a new version: the file input, and the file it replaces.
   const versionInput = useRef<HTMLInputElement>(null);
   const versionOf = useRef<ResourceDocumentRow | null>(null);
@@ -239,6 +253,7 @@ export function useResourceMenu(
       folder: menuFolderOf(index, doc),
       folders: data.folderRows,
       viewer: data.viewer,
+      starred: starredOf(stars, { kind: "document", id: doc.id }),
     }).filter((row) => !(options?.opened && row.action === "open"));
     return menuEntries(rows, (action) =>
       menu.fileAction(doc, action, {
@@ -254,13 +269,20 @@ export function useResourceMenu(
   };
 
   const folderEntries = (place: ResourcesPlace): MenuEntry[] =>
-    menuEntries(folderMenu(place.folder), (action) =>
+    menuEntries(
+      folderMenu(place.folder, {
+        starred: starredOf(
+          stars,
+          place.folder ? { kind: "folder", id: place.folder.id } : null,
+        ),
+      }),
+      (action) =>
       menu.folderAction(place, action, {
         open: (at) => router.push(folderPath(at.folder?.name ?? at.key)),
         uploadHere: (folder) => router.push(uploadPath(folder.name)),
         access: (folder) => router.push(accessPath(folder.id, folder.name)),
       }),
-    );
+  );
 
   const dialogs = (
     <>

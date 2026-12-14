@@ -16,9 +16,14 @@ import {
   type MinutesListFilter,
 } from "@repo/hooks";
 import {
+  RESOURCES_HEADER_LABELS,
   mayUploadDocuments,
   minutesFilterRows,
+  resourcesHeaderActions,
+  resourcesHeaderEntries,
+  resourcesHeaderShape,
   resourcesViewOptions,
+  type ResourcesHeaderAction,
   type ResourcesView,
 } from "@repo/hooks/resources-page-model";
 import { SHELL_PLACE_NAMES } from "@repo/validation";
@@ -27,9 +32,10 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { resourceUploadPath } from "../shell/places";
 import { useShellAccess } from "../shell/use-shell-access";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
-import { Button } from "../ui/button";
+import { Button, IconButton } from "../ui/button";
 import { FilterButton } from "../ui/filter-button";
 import type { MenuEntry } from "../ui/menu";
+import type { SymbolName } from "../ui/symbol";
 import { BackworkView } from "./backwork-view";
 import { DriveStatusButton } from "./drive-status";
 import { size, space } from "../theme";
@@ -45,6 +51,13 @@ import { ResourcesMinutes } from "./resources-minutes";
 import { ResourcesPlaceHead, ResourcesPlaceList } from "./resources-place";
 import { ResourcesSearch, ResourcesSearchField } from "./resources-search";
 import { ResourcesTopView } from "./resources-top";
+
+/** Each header action's symbol: web's `resources-page.tsx`. */
+const HEADER_SYMBOLS: Record<ResourcesHeaderAction, SymbolName> = {
+  "new-folder": "newFolder",
+  "new-minutes": "minutes",
+  "clean-up": "tool",
+};
 
 /**
  * Resources on the phone (3C3, #7295; boards R4Phones, R4Phones2,
@@ -64,6 +77,7 @@ import { ResourcesTopView } from "./resources-top";
  * `minutes` route; 3C13, #7305) stands in the Minutes folder
  * (`placeFromAddress`), every series in its one list.
  */
+
 export function ResourcesScreen({
   folder,
   type = null,
@@ -196,8 +210,25 @@ export function ResourcesScreen({
   }
 
   const title = place ? place.label : SHELL_PLACE_NAMES.resources;
+  // Beside Upload, as web's (#7900): New folder at the top for whoever
+  // manages documents, as its own symbol button; never a menu of one. The
+  // phone has no form to start minutes yet (New's minutes tile is a
+  // placeholder) and no Backwork clean-up, so neither is offered here.
+  const headerActions = resourcesHeaderActions({
+    view,
+    manages: data.viewer.manages,
+    atTop: !place,
+    inMinutes: !!place && isMinutesPlace(place),
+    mayStartMinutes: false,
+    backworkAdmin: false,
+  });
+  const headerShape = resourcesHeaderShape(headerActions);
+  const runHeader = (action: ResourcesHeaderAction) => {
+    if (action === "new-folder") menu.newFolder(null);
+  };
+  const only = headerShape === "button" ? headerActions[0] : undefined;
   // The place's own menu, and Select where more than one file can move; at
-  // the top, New folder for whoever may make one there.
+  // the top, the header's actions when there are two.
   let more: MenuEntry[] | undefined;
   if (place) {
     more = [...menu.folderEntries(place)];
@@ -208,14 +239,12 @@ export function ResourcesScreen({
         onSelect: () => setSelecting(true),
       });
     }
-  } else if (data.viewer.manages && view === "documents") {
-    more = [
-      {
-        label: RESOURCES_WORDS.newFolder,
-        icon: "newFolder",
-        onSelect: () => menu.newFolder(null),
-      },
-    ];
+  } else if (headerShape === "menu") {
+    more = resourcesHeaderEntries(headerActions, (action, label) => ({
+      label,
+      icon: HEADER_SYMBOLS[action],
+      onSelect: () => runHeader(action),
+    }));
   }
   return (
     <Screen
@@ -233,7 +262,17 @@ export function ResourcesScreen({
           }
           status={
             view === "documents" ? (
-              <DriveStatusButton enabled={data.viewer.manages} />
+              <>
+                {only ? (
+                  <IconButton
+                    surface="glass"
+                    symbol={HEADER_SYMBOLS[only]}
+                    label={RESOURCES_HEADER_LABELS[only]}
+                    onPress={() => runHeader(only)}
+                  />
+                ) : null}
+                <DriveStatusButton enabled={data.viewer.manages} />
+              </>
             ) : undefined
           }
           action={

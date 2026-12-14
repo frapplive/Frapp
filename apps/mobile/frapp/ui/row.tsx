@@ -15,9 +15,11 @@ import {
   View,
 } from "react-native";
 import { settingTestId } from "@repo/hooks/settings-search";
+import { moreLabel } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import { color, radius, size, space, text } from "../theme";
+import { IconButton } from "./button";
 import { emojiText } from "./emoji";
 import { LitWords } from "./lit";
 import { type MenuEntry, useThingMenu } from "./menu";
@@ -127,6 +129,13 @@ type RowProps = {
    * finger.
    */
   menuAs?: "menu" | "sheet";
+  /**
+   * Draws the menu's "..." at the row's trailing edge, the visible way in
+   * to what a long press opens, as web's rows have (#7900, Paul's
+   * 2026-12-14 brief: rows with a menu show it). Nothing is drawn while the
+   * menu is empty.
+   */
+  more?: boolean;
   /** What a screen reader hears, when the title and the meta line aren't it. */
   label?: string;
   /**
@@ -184,6 +193,7 @@ function RowView({
   current = false,
   menu,
   menuAs = "menu",
+  more = false,
   label,
   spokenActions,
   danger = false,
@@ -232,6 +242,23 @@ function RowView({
       menuAs === "sheet" ? <View style={styles.head}>{words}</View> : undefined,
   });
   const pressable = Boolean(onOpen) || thing.has;
+  const moreButton =
+    more && thing.has ? (
+      <IconButton
+        symbol="more"
+        label={moreLabel(title)}
+        size="base"
+        held={thing.isOpen}
+        onPress={thing.open}
+      />
+    ) : null;
+  const end =
+    trailing || moreButton ? (
+      <>
+        {trailing}
+        {moreButton}
+      </>
+    ) : null;
   // Inside a screen-wide swipe (the Chat list's), the release of a slide
   // that started on the row is the swipe's, never a tap (`lib/swipe-claim.ts`).
   const open = useGuardedBySwipe(onOpen) ?? undefined;
@@ -288,16 +315,16 @@ function RowView({
           {words}
         </View>
       )}
-      {trailing ? (
+      {end ? (
         pressable ? (
           // The row's press reaches to its edge; a control inside takes its
           // own. Not one accessible element, so that control stays reachable.
           <Pressable accessible={false} style={styles.trailing} {...press}>
-            <View style={styles.trailingLine}>{trailing}</View>
+            <View style={styles.trailingLine}>{end}</View>
           </Pressable>
         ) : (
           <View style={styles.trailing}>
-            <View style={styles.trailingLine}>{trailing}</View>
+            <View style={styles.trailingLine}>{end}</View>
           </View>
         )
       ) : null}

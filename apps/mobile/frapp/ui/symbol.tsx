@@ -80,6 +80,12 @@ const GLYPH = {
    * award, and web's row draws Lucide's star).
    */
   gavePoints: "star",
+  /** Star a file or a folder for yourself; `starred` once it is. */
+  star: "star",
+  /** A clean-up of a list's names (web's Lucide `wrench`). */
+  tool: "tool",
+  /** Disconnect a linked service (web's Lucide `unplug`; Feather has none). */
+  disconnect: "power",
   activity: "activity",
   reports: "bar-chart-2",
 

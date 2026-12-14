@@ -52,6 +52,7 @@ describe("fileMenu, as R4Menus draws each one", () => {
       "Download",
       "Copy link",
       "Details",
+      "Rename in Google Drive",
       "Pin for the chapter",
       "Who can see",
     ]);
@@ -97,6 +98,7 @@ describe("fileMenu, as R4Menus draws each one", () => {
       "Download",
       "Copy link",
       "Details",
+      "Rename in Google Drive",
     ]);
     const upload = documentRow("Flyer", { folder: "Rush" });
     const rush = folderRow("Rush");
@@ -228,6 +230,7 @@ describe("fileMenu, by level (R4Levels)", () => {
       "Download",
       "Copy link",
       "Details",
+      "Rename in Google Drive",
       "Move",
       "Pin for the chapter",
       "Who can see",
@@ -331,5 +334,80 @@ describe("folderMenu, as R4Menus draws each one", () => {
     });
     expect(labels(folderMenu(pinned))).toContain("Unpin for the chapter");
     expect(labels(folderMenu(null))).toEqual(["Open"]);
+  });
+});
+
+describe("Star and Rename in Google Drive (#7900, as today's Documents has them)", () => {
+  const folder = folderRow("Rush", { my_level: "view" });
+  const doc = documentRow("Flyer", { folder: "Rush" });
+
+  it("offers Star to anyone who sees a file or a folder, Unstar once starred, in the marks' group", () => {
+    for (const viewer of [MEMBER, UPLOADER, OFFICER]) {
+      const rows = fileMenu(doc, {
+        folder,
+        folders: [folder],
+        viewer,
+        starred: false,
+      });
+      expect(labels(rows)).toContain("Star");
+      expect(rows.find((row) => row.action === "star")).toEqual({
+        action: "star",
+        label: "Star",
+      });
+    }
+    expect(
+      labels(fileMenu(doc, { folder, folders: [folder], viewer: MEMBER, starred: true })),
+    ).toEqual(["Open", "Download", "Copy link", "Details", "Unstar"]);
+    expect(labels(folderMenu(folder, { starred: false }))).toEqual([
+      "Open",
+      "Copy link",
+      "Star",
+    ]);
+    const managed = folderRow("Rush", { my_level: "manage", my_can_add: true });
+    const rows = labels(folderMenu(managed, { starred: true }));
+    // Before the pin, after Rename; Delete stays last.
+    expect(rows.slice(rows.indexOf("Rename"))).toEqual([
+      "Rename",
+      "Unstar",
+      "Pin for the chapter",
+      "Who can see and edit",
+      "Delete",
+    ]);
+  });
+
+  it("leaves Star off while the member's stars load, and off the … row", () => {
+    expect(
+      labels(fileMenu(doc, { folder, folders: [folder], viewer: MEMBER })),
+    ).not.toContain("Star");
+    expect(labels(folderMenu(folder))).not.toContain("Star");
+    expect(labels(folderMenu(null, { starred: false }))).toEqual(["Open"]);
+  });
+
+  it("stars minutes too, which are no file", () => {
+    const minutes = documentRow("Chapter", {
+      folder: "Rush",
+      storage_path: null,
+      meeting_id: "meeting-1",
+    });
+    expect(
+      labels(
+        fileMenu(minutes, { folder, folders: [folder], viewer: MEMBER, starred: false }),
+      ),
+    ).toEqual(["Open", "Copy link", "Star"]);
+  });
+
+  it("offers Rename in Google Drive in Rename's place, at every level, on a file from Drive", () => {
+    const driveFolderRow = driveFolder("Drive / Rush");
+    const drive = driveCopy("Bylaws", driveFolderRow.name, "2026-08-01T00:00:00Z");
+    for (const level of ["view", "edit", "manage"] as const) {
+      const at = { ...driveFolderRow, my_level: level };
+      const rows = labels(fileMenu(drive, { folder: at, folders: [at], viewer: MEMBER }));
+      expect(rows).toContain("Rename in Google Drive");
+      expect(rows).not.toContain("Rename");
+    }
+    // A file uploaded to Frapp, with no Drive link, never offers it.
+    expect(
+      labels(fileMenu(doc, { folder, folders: [folder], viewer: OFFICER })),
+    ).not.toContain("Rename in Google Drive");
   });
 });

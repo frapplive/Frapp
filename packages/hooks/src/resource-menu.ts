@@ -1,4 +1,5 @@
 import {
+  RENAME_IN_DRIVE_LABEL,
   canSetDocumentAccess,
   driveLink,
   isDriveFolderCopy,
@@ -11,9 +12,10 @@ import {
 /**
  * The one menu on a file or a folder in Resources (cutover 3C, #6453; board
  * R4Menus, with R4Levels for who may do what): web's right click and More
- * button open it, and so does a long press on the phone, whose rows carry
- * no More button (Paul's picks, 2026-11-28). "Only what they may do is
- * listed. Nothing is greyed out."
+ * button open it, and so does a long press on the phone (Paul's picks,
+ * 2026-11-28). "Only what they may do is listed. Nothing is greyed out."
+ * Since #7900 (Paul, 2026-12-14) the phone's rows show their More button
+ * too (`Row`'s `more`), reversing the 11-28 pick of a long press alone.
  *
  * One rule decides the rows, in the board's order, from three things: what
  * the item is, where it came from (Google Drive owns the name and place of
@@ -36,7 +38,10 @@ export type ResourceMenuAction =
   | "new-folder"
   | "upload-here"
   | "rename"
+  | "rename-in-drive"
   | "move"
+  | "star"
+  | "unstar"
   | "pin"
   | "unpin"
   | "access"
@@ -96,7 +101,10 @@ export const RESOURCE_MENU_LABELS: Record<ResourceMenuAction, string> = {
   "new-folder": "New folder",
   "upload-here": "Upload here",
   rename: "Rename",
+  "rename-in-drive": RENAME_IN_DRIVE_LABEL,
   move: "Move",
+  star: "Star",
+  unstar: "Unstar",
   pin: "Pin for the chapter",
   unpin: "Unpin for the chapter",
   // On a file. A folder's says "Who can see and edit" (below).
@@ -126,7 +134,10 @@ export const RESOURCE_MENU_GROUP: Record<ResourceMenuAction, number> = {
   "new-folder": 1,
   "upload-here": 1,
   rename: 1,
+  "rename-in-drive": 1,
   move: 1,
+  star: 2,
+  unstar: 2,
   pin: 2,
   unpin: 2,
   access: 2,
@@ -173,6 +184,15 @@ export function fileLevel(
  *
  * `platform: "phone"` is R4Phones2's sheet: no Open, since a tap opens the
  * file, and Download is "Save or share". Every other row is the same.
+ *
+ * `starred` is whether the member starred it for themselves (their own
+ * mark, `GET /v1/documents/stars`): Star or Unstar, for anyone who sees it,
+ * as today's Documents has it (#7900). Left out while the stars load, the
+ * row is left off rather than guessed.
+ *
+ * A file from Google Drive takes its name from Drive, so where its menu
+ * would offer Rename it offers Rename in Google Drive instead, which opens
+ * it there, to anyone who sees it, as today's Documents does (#5563).
  */
 export function fileMenu(
   doc: ResourceMenuDocument,
@@ -181,11 +201,13 @@ export function fileMenu(
     folders,
     viewer,
     platform = "web",
+    starred,
   }: {
     folder: ResourceMenuFolder | null;
     folders: readonly { name: string; my_can_add?: boolean }[] | null;
     viewer: ResourceViewer;
     platform?: "web" | "phone";
+    starred?: boolean;
   },
 ): ResourceMenuRow[] {
   const level = fileLevel(folder, viewer);
@@ -213,6 +235,8 @@ export function fileMenu(
   }
   if (mayRenameDocument(doc, viewer.userId, { manages: edits })) {
     rows.push(row("rename"));
+  } else if (!minutes && driveLink(doc)) {
+    rows.push(row("rename-in-drive"));
   }
   // Someone moving a file only by their level in its folder also needs to
   // be able to add a file where it lands (`checkedMove` in the API): the
@@ -232,6 +256,7 @@ export function fileMenu(
   ) {
     rows.push(row("move"));
   }
+  if (starred !== undefined) rows.push(row(starred ? "unstar" : "star"));
   if (level === "manage") rows.push(row(doc.pinned_at ? "unpin" : "pin"));
   if (
     canSetDocumentAccess(doc, viewer.userId, {
@@ -255,9 +280,13 @@ export function fileMenu(
  * A folder from Google Drive keeps Drive's name and place and takes no
  * folder made inside it (the API answers 409 to each), so it offers no
  * Rename, Delete or New folder at any level.
+ *
+ * `starred` is as on a file's menu: Star or Unstar for anyone who sees the
+ * folder, left off while the stars load.
  */
 export function folderMenu(
   folder: ResourceMenuFolder | null,
+  { starred }: { starred?: boolean } = {},
 ): ResourceMenuRow[] {
   const rows: ResourceMenuRow[] = [row("open")];
   if (folder === null) return rows;
@@ -269,6 +298,7 @@ export function folderMenu(
   if (folder.my_can_add && !drive) rows.push(row("new-folder"));
   if (folder.my_can_add) rows.push(row("upload-here"));
   if (manages && !drive) rows.push(row("rename"));
+  if (starred !== undefined) rows.push(row(starred ? "unstar" : "star"));
   if (manages) {
     rows.push(row(folder.pinned_at ? "unpin" : "pin"));
     rows.push(row("access", FOLDER_ACCESS_LABEL));

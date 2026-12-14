@@ -195,18 +195,29 @@ export async function flattenWithinCap<Doc>(
  * waits and asks again (`RATE_LIMIT_WAITS_MS`). Shared by the bulk finish and
  * a draft's page check, which uploads the file flattened again (#5252).
  */
-export async function storePdf(
+export function storePdf(
   body: Uint8Array,
   filename: string,
   deps: StoreDeps,
   signal?: AbortSignal,
 ): Promise<string> {
+  return storeFile(body, filename, "application/pdf", deps, signal);
+}
+
+/**
+ * `storePdf` for any file Backwork takes: a file that isn't a PDF goes up as
+ * it is (#7835), with the same rate-limit waits and chapter checks.
+ */
+export async function storeFile(
+  body: Uint8Array | Blob,
+  filename: string,
+  contentType: string,
+  deps: StoreDeps,
+  signal?: AbortSignal,
+): Promise<string> {
   const sleep = deps.sleep ?? realSleep;
-  const request = {
-    filename,
-    content_type: "application/pdf",
-    size_bytes: body.byteLength,
-  };
+  const size = body instanceof Blob ? body.size : body.byteLength;
+  const request = { filename, content_type: contentType, size_bytes: size };
   let signed: unknown;
   for (let attempt = 0; ; attempt += 1) {
     await deps.assertChapter?.();
@@ -232,12 +243,15 @@ export async function storePdf(
     await within(
       deps.put({
         signedUrl,
-        body: new Blob([body as BlobPart], { type: "application/pdf" }),
+        body:
+          body instanceof Blob
+            ? body
+            : new Blob([body as BlobPart], { type: contentType }),
         signal: controller.signal,
       }),
       // The shared bound every signed PUT gets, applied around the injected
       // `put` too, so the queue's per-item allowance can count on it.
-      signedUploadTimeoutMs(body.byteLength),
+      signedUploadTimeoutMs(size),
     );
   } finally {
     signal?.removeEventListener("abort", stop);

@@ -1,8 +1,12 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
+  DOCUMENT_TYPES_WORDS,
+  NO_DOCUMENT_TYPE,
   RESOURCES_WORDS,
   TOP_FOLDER_VALUE,
+  documentTypeChoices,
+  documentTypeRows,
   UPLOAD_ROW_STATUS,
   UPLOAD_WORDS,
   folderChoice,
@@ -10,6 +14,7 @@ import {
   uploadFolderChoices,
   useAddGoogleDriveLink,
   useConfirmDocumentUpload,
+  useDocumentTypes,
   useGoogleDriveLinkInfo,
   useRequestDocumentUploadUrl,
   useResourceUploadQueue,
@@ -40,7 +45,8 @@ import { FileLead } from "./resource-rows";
 /**
  * Upload on the phone (3C6, #7298): web's `resources/resource-upload.tsx`
  * as a pushed screen, a row per file saying how far it got, the folder
- * preset to where the member stood, and a Google Drive file by its link.
+ * preset to where the member stood, the type every file is filed under
+ * (#7900), and a Google Drive file by its link.
  * Files come from Files (iCloud, Drive and the rest the system lists) and
  * from Photos, one at a time as the system picker gives them, each through
  * the same gate and the same three calls as today's upload sheet
@@ -101,13 +107,17 @@ function UploadForm({
       ? preset
       : (choices[0]?.name ?? null),
   );
+  // The chapter's type, picked for every file this run sends (#7900 row 5),
+  // as web's.
+  const types = documentTypeRows(useDocumentTypes().data);
+  const [documentType, setDocumentType] = useState<string | null>(null);
   const requestUploadUrl = useRequestDocumentUploadUrl();
   const confirmUpload = useConfirmDocumentUpload();
   const queue = useResourceUploadQueue<QueuedPhoto>(async (queued, into) => {
     if (!queued) return UPLOAD_WORDS.states.refused;
     const result = await uploadDocumentPhoto(
       queued.image,
-      { title: titleFromFilename(queued.image.filename), folder: into },
+      { title: titleFromFilename(queued.image.filename), folder: into, documentType },
       {
         requestUploadUrl: (body) => requestUploadUrl.mutateAsync(body),
         confirm: (body) => confirmUpload.mutateAsync(body),
@@ -184,6 +194,22 @@ function UploadForm({
               />
             }
           />
+          {types.length > 0 ? (
+            <Row
+              title={DOCUMENT_TYPES_WORDS.type}
+              trailing={
+                <Picker
+                  label={DOCUMENT_TYPES_WORDS.type}
+                  value={documentType ?? NO_DOCUMENT_TYPE}
+                  disabled={queue.sending}
+                  options={documentTypeChoices(types)}
+                  onChange={(value) =>
+                    setDocumentType(value === NO_DOCUMENT_TYPE ? null : value)
+                  }
+                />
+              }
+            />
+          ) : null}
         </Group>
         <Group>
           {queue.rows.map((row) => (

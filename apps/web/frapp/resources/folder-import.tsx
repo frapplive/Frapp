@@ -1,0 +1,737 @@
+"use client";
+
+import { FolderUp, RotateCcw } from "lucide-react";
+import {
+  memo,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+  type DragEvent,
+} from "react";
+import {
+  DOCUMENT_TYPES_WORDS,
+  NO_DOCUMENT_TYPE,
+  RESOURCES_WORDS,
+  UPLOAD_WORDS,
+  documentTypeRows,
+  putSignedUpload,
+  useConfirmDocumentUploads,
+  useDocumentTypes,
+  useInvalidateDocuments,
+  useRequestDocumentUploadUrls,
+  type ResourcesData,
+} from "@repo/hooks";
+import { MAX_UPLOAD_LABEL, acceptAttribute } from "@repo/validation";
+import { liveAccountGuard } from "@/lib/auth/live-account";
+import { useAuthUserId } from "@/lib/auth/use-auth-user-id";
+import {
+  collectFromDrop,
+  collectFromList,
+  type CollectedFiles,
+} from "@/lib/bulk-upload/collect-files";
+import { LEFT_OUT_LABEL } from "@/lib/documents/folder-import";
+import { documentTypeOptions } from "@/lib/documents/upload-defaults";
+import {
+  FolderImport,
+  duplicateReasons,
+  folderImportFor,
+  isIncluded,
+  setFolderImport,
+  subscribeFolderImport,
+  type ImportContext,
+  type ImportRow,
+  type ImportView,
+} from "@/lib/documents/folder-import-session";
+import { reportRateLimitGaveUp } from "@/lib/sentry/query-errors";
+import { useChapterStore } from "@/lib/stores/chapter-store";
+
+import { usePaidWriteHold } from "../chat/chapter-modules";
+import { Button } from "../ui/button";
+import { Checkbox } from "../ui/checkbox";
+import { TextField } from "../ui/field";
+import { IconButton } from "../ui/icon-button";
+import { Pane, PaneBody } from "../ui/pane";
+import { PaneHeader } from "../ui/pane-header";
+import { Picker } from "../ui/picker";
+import { Group, Row } from "../ui/row";
+import { LinkButton, SectionHeader } from "../ui/section-header";
+import { StatusSymbol } from "../ui/status-symbol";
+
+/** Import a folder's words, web only: the phone has no folder picker. */
+export const FOLDER_IMPORT_WORDS = {
+  title: UPLOAD_WORDS.importFolder,
+  dropHere: "Drop a folder here",
+  dropLine: `Nothing uploads until you've checked each file's folder, type and title. PDFs, Office files, text, CSV or images, up to ${MAX_UPLOAD_LABEL} each.`,
+  chooseFolder: "Choose a folder",
+  chooseFiles: "Choose files",
+  addMore: "Add more",
+  checking: (done: number, total: number) =>
+    `Checking ${done.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} files`,
+  toImport: (count: number) =>
+    count === 1
+      ? "1 file to import"
+      : `${count.toLocaleString("en-US")} files to import`,
+  copiesCount: (count: number) =>
+    count === 1
+      ? "1 possible copy"
+      : `${count.toLocaleString("en-US")} possible copies`,
+  leftOutCount: (count: number) => `${count.toLocaleString("en-US")} left out`,
+  unreadableCount: (count: number) =>
+    `${count.toLocaleString("en-US")} couldn't be read`,
+  import: (count: number) =>
+    count === 1
+      ? "Import 1 file"
+      : `Import ${count.toLocaleString("en-US")} files`,
+  nothingToImport: "Tick the files to import",
+  stillChecking: "Still checking the files",
+  leftOut: "Left out",
+  copies: "Possible copies",
+  copiesLine: "Left out unless you tick them.",
+  sameInImport: "The same file is already in this import",
+  looksLike: (title: string) => `Looks like “${title}” in Documents`,
+  noTypeSuggested: "No type suggested",
+  newFolder: "New folder",
+  moveTo: (folder: string) => `Move ${folder} to`,
+  unfiled: "the files with no folder",
+  importFile: (path: string) => `Import ${path}`,
+  titleFor: (path: string) => `Title for ${path}`,
+  typeFor: (path: string) => `Type for ${path}`,
+  importing: (done: number, total: number) =>
+    `Importing ${done.toLocaleString("en-US")} of ${total.toLocaleString("en-US")}`,
+  imported: (done: number, total: number) =>
+    `Imported ${done.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} ${total === 1 ? "file" : "files"}`,
+  progress: "Import progress",
+  keepOpen:
+    "Keep this tab open until it finishes. You can go back to Documents meanwhile.",
+  didntImport: "Didn't import",
+  tryAgain: "Try again",
+  tryAllAgain: "Try all again",
+  done: "Done",
+  discard: "Start over",
+  switched: "You switched chapters or accounts, so this one wasn't imported.",
+  didntUpload: "The file didn't upload.",
+} as const;
+
+const W = FOLDER_IMPORT_WORDS;
+
+/** A cleared folder pick: no folder is named it. */
+const NO_FOLDER = "\u0000none";
+
+/** Takes everything; the check after it says what Documents can't take. */
+const keepAll = () => true;
+
+/**
+ * Import a folder in the new look (#7900 row 6; `chapter-docs.md` § Folder
+ * import): today's `components/documents/folder-import-panel.tsx` as a pane
+ * over Resources at `?panel=import`, the address today's panel opens at. A
+ * dropped or picked folder is checked on this device and shown before
+ * anything uploads: what's left out and why, the likely copies (unticked),
+ * and the rest grouped by the folder each will land in, each file with its
+ * title and type to change. Import then uploads and files them, with Try
+ * again for any that fail.
+ *
+ * The behaviour is today's, shared through `lib/documents/folder-import*`:
+ * the import outlives the pane (`setFolderImport`), so leaving Resources
+ * mid-import keeps its uploads and its review. Web only: the phone has no
+ * folder picker. Comparable apps: Google Drive's and Dropbox's folder
+ * upload, and Box's and M-Files' review of suggested metadata in sets.
+ */
+export function FolderImportPane({
+  data,
+  onBack,
+}: {
+  data: ResourcesData;
+  onBack: () => void;
+}) {
+  const { hold } = usePaidWriteHold();
+  const requestUrls = useRequestDocumentUploadUrls();
+  const confirmUploads = useConfirmDocumentUploads();
+  const invalidate = useInvalidateDocuments();
+  const chapterId = useChapterStore((s) => s.activeChapterId);
+  const userId = useAuthUserId();
+  const typesQuery = useDocumentTypes();
+
+  // The latest mutations, read when a batch goes out rather than when the
+  // import was made.
+  const live = useRef({ requestUrls, confirmUploads, chapterId });
+  useLayoutEffect(() => {
+    live.current = { requestUrls, confirmUploads, chapterId };
+  });
+
+  const context = useMemo<ImportContext>(
+    () => ({
+      // The chapter's list once it reads; until then, or if it can't be
+      // read, the starting types plus the ones the library uses, as today's
+      // Documents does (chapter-docs.md § Document types).
+      typeOptions: typesQuery.isSuccess
+        ? documentTypeRows(typesQuery.data).map((type) => type.name)
+        : documentTypeOptions(
+            (data.index?.documents ?? []).map((doc) => doc.document_type),
+          ),
+      folders: (data.folderRows ?? []).map((row) => row.name),
+      documents: (data.index?.documents ?? []).flatMap((doc) =>
+        typeof doc.storage_path === "string"
+          ? [
+              {
+                title: doc.title,
+                storage_path: doc.storage_path,
+                byte_size: doc.byte_size ?? null,
+                document_type: doc.document_type ?? null,
+                folder: doc.folder ?? null,
+              },
+            ]
+          : [],
+      ),
+    }),
+    [typesQuery.isSuccess, typesQuery.data, data.folderRows, data.index],
+  );
+
+  const run = useSyncExternalStore(
+    subscribeFolderImport,
+    () => folderImportFor(chapterId),
+    () => null,
+  );
+  const view = useSyncExternalStore(
+    run?.subscribe ?? noSubscribe,
+    run?.getSnapshot ?? emptyView,
+    run?.getSnapshot ?? emptyView,
+  );
+
+  function start(collected: CollectedFiles) {
+    if (hold) return;
+    const startedIn = live.current.chapterId;
+    const startedBy = userId;
+    // Read now, not from this render: two drops in quick succession join
+    // one import rather than the second replacing the first.
+    const next =
+      folderImportFor(startedIn) ??
+      new FolderImport({
+        mint: async (files) =>
+          (await live.current.requestUrls.mutateAsync({ files })).tickets,
+        put: ({ url, file, contentType, signal, timeoutMs }) =>
+          putSignedUpload({
+            signedUrl: url,
+            body: file,
+            contentType,
+            signal,
+            timeoutMs,
+            upsert: true,
+            describeRejection: () => W.didntUpload,
+          }),
+        confirm: async (documents) =>
+          (await live.current.confirmUploads.mutateAsync({ documents }))
+            .results,
+        // Nothing files once the chapter or the signed-in account has
+        // changed since the import began.
+        assertChapter: liveAccountGuard({
+          userId: startedBy,
+          chapterId: startedIn,
+          message: W.switched,
+        }),
+        onRateLimitGaveUp: () => reportRateLimitGaveUp("documents"),
+        onSettled: invalidate,
+      });
+    next.add(collected.files, context, collected.unreadable ?? 0);
+    setFolderImport(startedIn, next);
+  }
+
+  const pending = view.queue.items.filter(
+    (it) => it.status === "waiting" || it.status === "finishing",
+  ).length;
+  const empty = view.rows.length === 0 && view.leftOut.length === 0;
+
+  /** Done, or Back from a finished import: it goes; one uploading stays. */
+  const leave = () => {
+    if (run && view.applied && pending === 0) setFolderImport(chapterId, null);
+    onBack();
+  };
+  const startOver = () => {
+    if (run && pending === 0) setFolderImport(chapterId, null);
+  };
+
+  const pickFolder = useRef<HTMLInputElement>(null);
+  const pickFiles = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    // `webkitdirectory` isn't in React's attribute types.
+    pickFolder.current?.setAttribute("webkitdirectory", "");
+  }, []);
+  const onDrop = (event: DragEvent) => {
+    event.preventDefault();
+    if (hold || view.applied) return;
+    // `collectFromDrop` takes the entries before its first await, while the
+    // browser still holds them.
+    void collectFromDrop(event.dataTransfer.items, keepAll).then(start, () =>
+      start({ files: [], skipped: 0, unreadable: 1 }),
+    );
+  };
+  const picked = (list: FileList | null) => {
+    if (list) start(collectFromList(Array.from(list), keepAll));
+  };
+
+  const review = useReview(view);
+  let action = null;
+  if (view.applied) {
+    action = (
+      <Button variant="main" size="small" onClick={leave}>
+        {W.done}
+      </Button>
+    );
+  } else if (!empty && run) {
+    action = (
+      <Button
+        variant="main"
+        size="small"
+        unmet={
+          hold ??
+          (review.checking > 0
+            ? W.stillChecking
+            : review.toImport === 0
+              ? W.nothingToImport
+              : null)
+        }
+        onClick={() => run.apply()}
+      >
+        {W.import(review.toImport)}
+      </Button>
+    );
+  }
+
+  return (
+    <Pane
+      aria-label={W.title}
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={onDrop}
+    >
+      <PaneHeader
+        title={W.title}
+        back={{ to: RESOURCES_WORDS.documents, onBack: leave }}
+        compact
+        action={action}
+      />
+      <PaneBody className="fr:gap-4">
+        {empty ? (
+          <div className="fr:flex fr:flex-col fr:items-center fr:gap-3 fr:pt-16 fr:text-center">
+            <h2 className="fr:m-0 fr:text-display">{W.dropHere}</h2>
+            <p className="fr:m-0 fr:text-label fr:text-text-muted">
+              {W.dropLine}
+            </p>
+            <div className="fr:flex fr:gap-2">
+              <Button
+                variant="main"
+                unmet={hold}
+                onClick={() => pickFolder.current?.click()}
+              >
+                <FolderUp aria-hidden="true" />
+                {W.chooseFolder}
+              </Button>
+              <Button unmet={hold} onClick={() => pickFiles.current?.click()}>
+                {W.chooseFiles}
+              </Button>
+            </div>
+          </div>
+        ) : view.applied && run ? (
+          <ImportProgress view={view} run={run} />
+        ) : run ? (
+          <ImportReview
+            view={view}
+            run={run}
+            review={review}
+            folders={context.folders}
+            typeNames={context.typeOptions}
+            onAddMore={() => pickFiles.current?.click()}
+            onStartOver={startOver}
+            hold={hold}
+          />
+        ) : null}
+        <input
+          ref={pickFolder}
+          type="file"
+          multiple
+          hidden
+          data-testid="folder-import-folder"
+          onChange={(event) => {
+            picked(event.target.files);
+            event.target.value = "";
+          }}
+        />
+        <input
+          ref={pickFiles}
+          type="file"
+          multiple
+          hidden
+          accept={acceptAttribute("document")}
+          data-testid="folder-import-files"
+          onChange={(event) => {
+            picked(event.target.files);
+            event.target.value = "";
+          }}
+        />
+      </PaneBody>
+    </Pane>
+  );
+}
+
+const noSubscribe = () => () => undefined;
+const EMPTY_VIEW: ImportView = {
+  rows: [],
+  leftOut: [],
+  unreadable: 0,
+  queue: { items: [], currentId: null },
+  applied: false,
+};
+const emptyView = () => EMPTY_VIEW;
+
+/** The review's counts and groups, worked out once per view. */
+function useReview(view: ImportView) {
+  return useMemo(() => {
+    const duplicates = duplicateReasons(view.rows, view.queue);
+    const status = new Map(view.queue.items.map((it) => [it.id, it]));
+    const checking = view.rows.filter((row) => {
+      const s = status.get(row.id)?.status;
+      return s === "queued" || s === "preparing";
+    }).length;
+    const unreadable =
+      view.unreadable +
+      view.rows.filter((row) => status.get(row.id)?.status === "failed").length;
+    const copies = view.rows.filter((row) => duplicates.has(row.id));
+    const rest = view.rows.filter((row) => !duplicates.has(row.id));
+    const toImport = view.rows.filter(
+      (row) =>
+        status.get(row.id)?.status === "ready" &&
+        isIncluded(row, duplicates.get(row.id)),
+    ).length;
+    const byFolder = new Map<string, ImportRow[]>();
+    for (const row of rest) {
+      const list = byFolder.get(row.folder) ?? [];
+      list.push(row);
+      byFolder.set(row.folder, list);
+    }
+    // Named folders A to Z, then the files with none.
+    const groups = [...byFolder.entries()].sort(([a], [b]) =>
+      a === "" ? 1 : b === "" ? -1 : a.localeCompare(b),
+    );
+    return {
+      duplicates,
+      status,
+      checking,
+      unreadable,
+      copies,
+      groups,
+      toImport,
+    };
+  }, [view]);
+}
+
+type Review = ReturnType<typeof useReview>;
+
+function ImportReview({
+  view,
+  run,
+  review,
+  folders,
+  typeNames,
+  onAddMore,
+  onStartOver,
+  hold,
+}: {
+  view: ImportView;
+  run: FolderImport;
+  review: Review;
+  folders: readonly string[];
+  typeNames: readonly string[];
+  onAddMore: () => void;
+  onStartOver: () => void;
+  hold: string | null;
+}) {
+  const allFolders = useMemo(() => {
+    const names = new Set(folders);
+    for (const row of view.rows) if (row.folder) names.add(row.folder);
+    return [...names].sort((a, b) => a.localeCompare(b));
+  }, [folders, view.rows]);
+  const parts = [
+    review.checking > 0
+      ? W.checking(view.rows.length - review.checking, view.rows.length)
+      : W.toImport(review.toImport),
+    review.copies.length > 0 ? W.copiesCount(review.copies.length) : null,
+    view.leftOut.length > 0 ? W.leftOutCount(view.leftOut.length) : null,
+    review.unreadable > 0 ? W.unreadableCount(review.unreadable) : null,
+  ].filter(Boolean);
+  const row = (importRow: ImportRow, note?: string) => (
+    <ImportFileRow
+      key={importRow.id}
+      row={importRow}
+      included={isIncluded(importRow, review.duplicates.get(importRow.id))}
+      note={note}
+      run={run}
+      typeNames={typeNames}
+      ready={review.status.get(importRow.id)?.status === "ready"}
+    />
+  );
+
+  return (
+    <>
+      <div className="fr:flex fr:flex-wrap fr:items-center fr:justify-between fr:gap-3">
+        <p
+          className="fr:m-0 fr:text-label fr:text-text-muted"
+          aria-live="polite"
+        >
+          {parts.join(", ")}
+        </p>
+        <div className="fr:flex fr:gap-4">
+          <LinkButton disabled={Boolean(hold)} onClick={onAddMore}>
+            {W.addMore}
+          </LinkButton>
+          <LinkButton onClick={onStartOver}>{W.discard}</LinkButton>
+        </div>
+      </div>
+
+      {view.leftOut.length > 0 ? (
+        <section
+          className="fr:flex fr:flex-col fr:gap-1"
+          aria-label={W.leftOut}
+        >
+          <SectionHeader title={W.leftOut} count={view.leftOut.length} />
+          <Group>
+            {view.leftOut.map((item) => (
+              <Row
+                key={item.path}
+                title={item.path}
+                meta={LEFT_OUT_LABEL[item.reason]}
+                trailing={
+                  <StatusSymbol
+                    status="absent"
+                    word={LEFT_OUT_LABEL[item.reason]}
+                  />
+                }
+              />
+            ))}
+          </Group>
+        </section>
+      ) : null}
+
+      {review.copies.length > 0 ? (
+        <section className="fr:flex fr:flex-col fr:gap-1" aria-label={W.copies}>
+          <SectionHeader title={W.copies} count={W.copiesLine} />
+          <Group>
+            {review.copies.map((copy) =>
+              row(
+                copy,
+                review.duplicates.get(copy.id) === "in-import"
+                  ? W.sameInImport
+                  : W.looksLike(copy.inLibrary ?? ""),
+              ),
+            )}
+          </Group>
+        </section>
+      ) : null}
+
+      {review.groups.map(([folder, rows]) => {
+        const name = folder || RESOURCES_WORDS.top;
+        return (
+          <section
+            key={folder || NO_FOLDER}
+            className="fr:flex fr:flex-col fr:gap-1"
+            aria-label={name}
+          >
+            <SectionHeader
+              title={name}
+              count={
+                folder && !folders.includes(folder)
+                  ? `${rows.length} · ${W.newFolder}`
+                  : rows.length
+              }
+              action={
+                <Picker
+                  label={W.moveTo(folder || W.unfiled)}
+                  value={folder || NO_FOLDER}
+                  align="end"
+                  options={[
+                    { value: NO_FOLDER, label: RESOURCES_WORDS.top },
+                    ...allFolders.map((option) => ({
+                      value: option,
+                      label: option,
+                    })),
+                  ]}
+                  onChange={(value) =>
+                    run.moveGroup(folder, value === NO_FOLDER ? "" : value)
+                  }
+                />
+              }
+            />
+            <Group>
+              {rows.map((importRow) =>
+                row(
+                  importRow,
+                  importRow.suggestion.typeUnknown &&
+                    importRow.documentType === ""
+                    ? W.noTypeSuggested
+                    : undefined,
+                ),
+              )}
+            </Group>
+          </section>
+        );
+      })}
+    </>
+  );
+}
+
+/*
+  Memoised: an edit replaces only its own row object, and a queue update
+  changes only the rows whose status moved, so a folder of hundreds of files
+  re-renders a row, not the list, per keystroke.
+*/
+const ImportFileRow = memo(function ImportFileRow({
+  row,
+  included,
+  note,
+  run,
+  typeNames,
+  ready,
+}: {
+  row: ImportRow;
+  included: boolean;
+  note?: string;
+  run: FolderImport;
+  typeNames: readonly string[];
+  ready: boolean;
+}) {
+  // A type the path suggested that the chapter doesn't have yet stays
+  // offered: filing it adds it to the list, as today's import does.
+  const names =
+    row.documentType && !typeNames.includes(row.documentType)
+      ? [...typeNames, row.documentType]
+      : typeNames;
+  return (
+    <div className="fr:flex fr:items-start fr:gap-3 fr:border-t fr:border-line fr:px-control-inset fr:py-2 fr:first:border-t-0">
+      <div className="fr:pt-2">
+        <Checkbox
+          checked={included}
+          disabled={!ready}
+          onCheckedChange={(checked) =>
+            run.update(row.id, { include: Boolean(checked) })
+          }
+        >
+          <span className="fr:sr-only">{W.importFile(row.path)}</span>
+        </Checkbox>
+      </div>
+      <div
+        className={
+          included
+            ? "fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:gap-1"
+            : "fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:gap-1 fr:opacity-disabled"
+        }
+      >
+        <div className="fr:flex fr:min-w-0 fr:gap-2">
+          <div className="fr:min-w-0 fr:flex-1">
+            <TextField
+              size="base"
+              aria-label={W.titleFor(row.path)}
+              value={row.title}
+              maxLength={255}
+              onChange={(event) =>
+                run.update(row.id, { title: event.target.value })
+              }
+            />
+          </div>
+          <Picker
+            label={W.typeFor(row.path)}
+            value={row.documentType || NO_DOCUMENT_TYPE}
+            align="end"
+            options={[
+              { value: NO_DOCUMENT_TYPE, label: DOCUMENT_TYPES_WORDS.noType },
+              ...names.map((name) => ({ value: name, label: name })),
+            ]}
+            onChange={(value) =>
+              run.update(row.id, {
+                documentType: value === NO_DOCUMENT_TYPE ? "" : value,
+              })
+            }
+          />
+        </div>
+        <p className="fr:m-0 fr:truncate fr:text-meta fr:text-text-muted">
+          {note ? `${row.path} · ${note}` : row.path}
+        </p>
+      </div>
+    </div>
+  );
+});
+
+function ImportProgress({
+  view,
+  run,
+}: {
+  view: ImportView;
+  run: FolderImport;
+}) {
+  const items = view.queue.items;
+  const done = items.filter((it) => it.status === "done").length;
+  const failed = items.filter((it) => it.status === "failed");
+  const total = items.length;
+  const finished = done + failed.length === total;
+  const pathOf = new Map(view.rows.map((row) => [row.id, row.path]));
+  const percent = total ? Math.round((done / total) * 100) : 0;
+  return (
+    <>
+      <div className="fr:flex fr:flex-col fr:gap-2">
+        <p className="fr:m-0 fr:text-label fr:font-semibold" aria-live="polite">
+          {finished ? W.imported(done, total) : W.importing(done, total)}
+        </p>
+        <div
+          role="progressbar"
+          aria-label={W.progress}
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-valuenow={done}
+          className="fr:h-1 fr:overflow-hidden fr:rounded-full fr:bg-fill-active"
+        >
+          <div
+            className="fr:h-full fr:bg-text-muted fr:transition-all"
+            style={{ width: `${percent}%` }}
+          />
+        </div>
+        {!finished ? (
+          <p className="fr:m-0 fr:text-meta fr:text-text-muted">{W.keepOpen}</p>
+        ) : null}
+      </div>
+      {failed.length > 0 ? (
+        <section
+          className="fr:flex fr:flex-col fr:gap-1"
+          aria-label={W.didntImport}
+        >
+          <SectionHeader
+            title={W.didntImport}
+            count={failed.length}
+            action={
+              failed.length > 1 ? (
+                <LinkButton onClick={() => run.retryFailed()}>
+                  {W.tryAllAgain}
+                </LinkButton>
+              ) : undefined
+            }
+          />
+          <Group>
+            {failed.map((item) => (
+              <Row
+                key={item.id}
+                title={pathOf.get(item.id) ?? item.file.name}
+                meta={item.error ?? undefined}
+                trailing={
+                  <IconButton
+                    size="small"
+                    label={`${W.tryAgain}: ${pathOf.get(item.id) ?? item.file.name}`}
+                    onClick={() => run.retry(item.id)}
+                  >
+                    <RotateCcw aria-hidden="true" />
+                  </IconButton>
+                }
+              />
+            ))}
+          </Group>
+        </section>
+      ) : null}
+    </>
+  );
+}
