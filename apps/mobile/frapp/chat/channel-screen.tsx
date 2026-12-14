@@ -797,6 +797,9 @@ function Conversation({
     loadNewer,
     consumeNamed,
   });
+  // The line floats where a jump's line does, so it waits under one; the
+  // timeline's own "N hidden" count says it meanwhile.
+  const blockLineShown = blockNotice !== null && jumping.notice === null;
   useJumpRequests(channel.id, jumping.jumpTo, focused);
 
   // Today's "1 important message" (#4186), over the top of the messages
@@ -946,7 +949,7 @@ function Conversation({
               channelId={channel.id}
               name={title}
               rows={rows}
-              heldCount={blockNotice ? 0 : thread.heldCount}
+              heldCount={blockLineShown ? 0 : thread.heldCount}
               kit={kit}
               mark={mark}
               onMarkRead={markRead}

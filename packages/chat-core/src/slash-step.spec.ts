@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SLASH_WORDS } from "@repo/validation";
 import { matchMember } from "./match-member";
 import {
+  slashBareStep,
   slashElsewhereLine,
   slashListQuery,
   slashListRows,
@@ -164,6 +165,16 @@ describe("a typed command", () => {
     expect(step("/title Rush week")).toEqual({ kind: "words" });
     expect(step("/dues remind overdue")).toEqual({ kind: "words" });
     expect(step("lunch at noon")).toEqual({ kind: "words" });
+  });
+
+  it("drops a lone slash and holds a title with nothing to title", () => {
+    expect(slashBareStep("/")).toEqual({ kind: "drop" });
+    expect(slashBareStep("/title")).toEqual({
+      kind: "held",
+      line: SLASH_WORDS.writeAs("title", "<text>"),
+    });
+    expect(slashBareStep("/title Agenda")).toBeNull();
+    expect(slashBareStep("/poll")).toBeNull();
   });
 
   it("is held where none runs, with why", () => {

@@ -17,6 +17,7 @@ import {
   type SlashCommand,
 } from "@repo/chat-core/integrations";
 import {
+  slashBareStep,
   slashCommandOf,
   slashElsewhereLine,
   slashListQuery,
@@ -666,9 +667,17 @@ export function Composer({
       return;
     }
     const shown = text.trim();
+    // A lone `/` is no message, and a bare `/title` has nothing to title.
+    const bare = carrying || answer ? null : slashBareStep(shown);
+    if (bare?.kind === "held") {
+      setHeld(bare.line);
+      return;
+    }
+    if (bare?.kind === "drop" && staged.files.length === 0) return;
     // `/title Rush week` is the message `# Rush week` (#6415): words, which
     // go as any message does, with their reply, files and mentions.
-    const words = titleCommandText(shown) ?? shown;
+    const words =
+      bare?.kind === "drop" ? "" : (titleCommandText(shown) ?? shown);
     // Each task picked from the `+` list goes out as its token.
     const sent = mention.bodyFor(words);
     if (answer) {

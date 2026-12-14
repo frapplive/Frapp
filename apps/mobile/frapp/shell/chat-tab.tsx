@@ -137,8 +137,14 @@ export function ChatTab() {
         />
       }
     >
-      <AwayCard onOpen={(channelId) => open(channelPath(channelId))} />
-      <UpNext onOpenPath={open} />
+      {/* Not while the launch may still open the last channel over the
+          list: the list holds back for it, so the cards do too. */}
+      {holding ? null : (
+        <>
+          <AwayCard onOpen={(channelId) => open(channelPath(channelId))} />
+          <UpNext onOpenPath={open} />
+        </>
+      )}
       <ChannelList
         holding={holding}
         onOpen={(channelId) => open(channelPath(channelId))}

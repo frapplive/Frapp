@@ -916,6 +916,22 @@ describe("slash commands in a channel's own box (#7873)", () => {
     );
   });
 
+  it("never posts a lone slash or a bare /title", async () => {
+    const user = userEvent.setup();
+    const onSend = vi.fn();
+    render(<SlashHarness run={vi.fn(async () => null)} onSend={onSend} />);
+    const box = screen.getByRole("textbox");
+    await user.type(box, "/title{Enter}");
+    expect(onSend).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      SLASH_WORDS.writeAs("title", "<text>"),
+    );
+    await user.clear(box);
+    await user.type(box, "/");
+    await user.keyboard("{Escape}{Enter}");
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
   it("sends /title as a titled message", async () => {
     const user = userEvent.setup();
     const onSend = vi.fn();

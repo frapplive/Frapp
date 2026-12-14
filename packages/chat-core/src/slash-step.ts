@@ -24,9 +24,11 @@ import { taskFormDraftFrom, type TaskFormDraft } from "./task-form";
  * same refusals in the same order; this module is the new composer's copy of
  * those rules, kept apart from the shell so it can be read and tested alone.
  *
- * Left out on purpose: `/dues` (dues are tabled, Paul 2026-12-14) and the
- * recruitment command (recruitment waits until after the flip, 12-09). A
- * typed one is held with why, never posted as words.
+ * Left out on purpose: `/dues` (dues are tabled, Paul 2026-12-14), which
+ * no chat runs, so a typed one is words as it is today, and the recruitment
+ * command (recruitment waits until after the flip, 12-09), which today's
+ * chat runs, so a typed `/rush` (or one of its fixed aliases) is held with
+ * why rather than posted as words.
  */
 
 /** The commands the new chat runs. Titles are words, not a dispatch. */
@@ -45,8 +47,13 @@ const LISTED: ReadonlySet<string> = new Set([...RUNS, "title"]);
 /**
  * Commands that post through `sendMessage`, and so queue in the outbox like
  * a message offline. Every other one POSTs straight to its controller.
+ * Today's web composer reads the same set.
  */
-const QUEUED: ReadonlySet<string> = new Set(["poll", "announce"]);
+export const SLASH_QUEUED_COMMANDS: ReadonlySet<string> = new Set([
+  "poll",
+  "announce",
+]);
+const QUEUED = SLASH_QUEUED_COMMANDS;
 
 /** A plus form a command can open: the plus's Poll, Event and Task. */
 export type SlashForm = "poll" | "event" | "task";
@@ -100,6 +107,31 @@ export function slashListRows(
     canAnnounce: gate.canAnnounce,
     permissions: gate.permissions,
   }).filter((command) => LISTED.has(command.name));
+}
+
+/**
+ * A send that is only a slash, or a title command with nothing to title:
+ * neither is a message. A lone `/` is dropped, as today's composer drops it
+ * (files staged with it still go), and a bare `/title` says how to write it.
+ */
+export function slashBareStep(
+  text: string,
+): { kind: "drop" } | { kind: "held"; line: string } | null {
+  const trimmed = text.trim();
+  if (trimmed === "/") return { kind: "drop" };
+  const parsed = parseSlashInput(trimmed);
+  if (
+    parsed.isSlash &&
+    parsed.command &&
+    titleCommandLevel(parsed.command) !== null &&
+    !parsed.args
+  ) {
+    return {
+      kind: "held",
+      line: SLASH_WORDS.writeAs(parsed.command, "<text>"),
+    };
+  }
+  return null;
 }
 
 /** Whether `text` is a command the new chat would hold or run (not words). */

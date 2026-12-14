@@ -39,6 +39,7 @@ vi.mock("react-native", async () => {
   return reactNativeStub;
 });
 vi.mock("expo-router", () => ({ useIsFocused: () => true }));
+vi.mock("@/lib/tenant-kind", () => ({ useServesChapterFeatures: () => true }));
 vi.mock("@/lib/chat/use-chat-away", () => ({
   useChatAway: () => ({
     stretch: data.stretch,

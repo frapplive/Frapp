@@ -194,6 +194,9 @@ export function Timeline({
     layout: dayLayout,
     resetKey: channelId,
   });
+  // The day floats at the top; a New pill pointing up stacks under it
+  // (components.md § Floating day).
+  const dayShown = Boolean(floatingDay.label) && !dayHidden;
   // Drawn, never stored: no message row is written for a move-in. Placed by
   // the oldest-first index, as web's timeline places them.
   const tiles = useMemo(
@@ -542,14 +545,15 @@ export function Timeline({
           scrollIndicatorInsets={{ top: chrome.bottom, bottom: chrome.top }}
         />
       </AskPlacement>
-      {floatingDay.label && !dayHidden && unread.direction !== "up" ? (
-        <FloatingDay label={floatingDay.label} top={chrome.top + space[2]} />
+      {dayShown ? (
+        <FloatingDay label={floatingDay.label!} top={chrome.top + space[2]} />
       ) : null}
       {unread.direction ? (
         <NewPill
           chrome={chrome}
           count={unread.count}
           direction={unread.direction}
+          underDay={dayShown}
           onJump={unread.jump}
           onMarkRead={unread.markRead}
         />
@@ -601,6 +605,9 @@ export function JumpLine({
  * float, centred at the top of the messages. A label, not a control: a
  * press passes through it, and a screen reader reads the day line instead.
  */
+/** The floating day's height: one small line and its padding. */
+const FLOATING_DAY_HEIGHT = (text("small").lineHeight ?? 0) + space[1] * 2;
+
 function FloatingDay({ label, top }: { label: string; top: number }) {
   return (
     <View
@@ -651,6 +658,7 @@ function NewPill({
   chrome,
   count,
   direction,
+  underDay,
   onJump,
   onMarkRead,
 }: {
@@ -658,6 +666,8 @@ function NewPill({
   chrome: { top: number; bottom: number };
   count: number;
   direction: "up" | "down";
+  /** The floating day is showing, so a pill pointing up sits under it. */
+  underDay: boolean;
   onJump: () => void;
   onMarkRead: () => void;
 }) {
@@ -666,7 +676,12 @@ function NewPill({
       style={[
         styles.pill,
         direction === "up"
-          ? { top: chrome.top + space[2] }
+          ? {
+              top:
+                chrome.top +
+                space[2] +
+                (underDay ? FLOATING_DAY_HEIGHT + space[2] : 0),
+            }
           : { bottom: chrome.bottom + space[2] },
       ]}
     >

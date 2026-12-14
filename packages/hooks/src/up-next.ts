@@ -41,7 +41,7 @@ export interface UpNextTask {
 
 /**
  * A non-empty string, or `null`. Length-checked, not trimmed like
- * `lib/more/narrow.ts`'s `str()`: a whitespace-only event name or task title
+ * `./narrow`'s `str()`: a whitespace-only event name or task title
  * the API accepted still shows here rather than the strip skipping to the
  * next one (#2100 kept that rather than change what the strip shows).
  */
@@ -104,7 +104,7 @@ export function selectNextEvent(
  * one glanceable "what's next". Unfiltered, a `tasks:manage` officer saw
  * whichever member's task fell due soonest, in destructive red, occupying the
  * single slot their own task should hold; tapping it landed on a board that is
- * assignee-filtered, so the task was not there. `lib/tasks/board.ts` already
+ * assignee-filtered, so the task was not there. the phone's `lib/tasks/board.ts` already
  * applies this rule (`assignee_id !== viewerUserId` → skip) and `useTasks`'s own
  * docblock states it: "A surface drawn as a personal board therefore has to
  * filter by assignee itself." A `null` id yields no task rather than an
@@ -168,7 +168,7 @@ export function formatEventTime(startTime: string, now: Date): string {
  * **midnight** — the previous local day for everyone west of Greenwich. Fed to
  * the local-calendar `dayDelta`, that made every due date land one day
  * early: a task due Saturday painted `destructive` on Thursday for every US
- * user. Local noon is the fix `lib/more/service-hours.ts` already documents.
+ * user. Local noon is the fix the phone's `lib/more/service-hours.ts` already documents.
  *
  * A full timestamp is passed through untouched, because the chat `kind:"task"`
  * card can carry one and forcing `T12:00:00` onto it would produce `NaN`.

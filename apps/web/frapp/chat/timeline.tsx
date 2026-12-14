@@ -150,6 +150,9 @@ export function Timeline({
   // The day of the messages at the top, floating over them once that day's
   // own line has scrolled away (#6325, #7870), as today's chat does.
   const floatingDay = useFloatingDay(rows);
+  // The day floats at the top; a New pill pointing up stacks under it
+  // (components.md § Floating day).
+  const dayShown = Boolean(floatingDay.label) && !dayHidden;
   const { scrollerRef: dayScrollerRef, measure: measureDay } = floatingDay;
   const scrollerRef = useCallback(
     (node: HTMLDivElement | null) => {
@@ -188,11 +191,20 @@ export function Timeline({
       rows[index - 1]?.row.message.created_at,
       rows[index]?.row.message.created_at,
     );
+    const rowCreated = rows[index]?.row.message.created_at;
+    const rowDay = rowCreated ? dayDividerLabel(rowCreated) : null;
     return {
       rowDayDrawn,
       tiles: drawn.map(({ arrival, dayLine }) => (
         <Fragment key={`moved-in:${arrival.id}`}>
-          {dayLine ? <DayLine label={dayLine} index={index} /> : null}
+          {dayLine ? (
+            <DayLine
+              label={dayLine}
+              // Only the row's own day is the row's day line: a tile's
+              // earlier day isn't the one the float stands in for.
+              index={dayLine === rowDay ? index : undefined}
+            />
+          ) : null}
           <MovedInTile arrival={arrival} />
         </Fragment>
       )),
@@ -510,13 +522,12 @@ export function Timeline({
           {footer}
         </div>
       </div>
-      {floatingDay.label && !dayHidden && unread.direction !== "up" ? (
-        <FloatingDay label={floatingDay.label} />
-      ) : null}
+      {dayShown ? <FloatingDay label={floatingDay.label!} /> : null}
       {unread.direction ? (
         <NewPill
           count={unread.count}
           direction={unread.direction}
+          underDay={dayShown}
           onJump={unread.jump}
           onMarkRead={unread.markRead}
         />
@@ -556,7 +567,7 @@ function FloatingDay({ label }: { label: string }) {
   );
 }
 
-function DayLine({ label, index }: { label: string; index: number }) {
+function DayLine({ label, index }: { label: string; index?: number }) {
   if (!label) return null;
   return (
     <div
@@ -594,11 +605,14 @@ const PILL_PART_CLASS = cn(
 function NewPill({
   count,
   direction,
+  underDay,
   onJump,
   onMarkRead,
 }: {
   count: number;
   direction: "up" | "down";
+  /** The floating day is showing, so a pill pointing up sits under it. */
+  underDay: boolean;
   onJump: () => void;
   onMarkRead: () => void;
 }) {
@@ -607,7 +621,11 @@ function NewPill({
     <div
       className={cn(
         "fr:absolute fr:left-1/2 fr:z-sticky fr:flex fr:-translate-x-1/2 fr:items-center fr:overflow-hidden fr:rounded-button fr:border fr:border-line fr:bg-float fr:shadow-bar",
-        direction === "up" ? "fr:top-2" : "fr:bottom-2",
+        direction === "down"
+          ? "fr:bottom-2"
+          : underDay
+            ? "fr:top-10"
+            : "fr:top-2",
       )}
     >
       <button

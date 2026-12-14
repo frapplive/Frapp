@@ -312,7 +312,6 @@ export function showAllLabel(count: number): string {
   return `Show all ${count}`;
 }
 
-/** The composer (R6Composer, R15Messages). */
 /**
  * The new chat's slash commands (#7873): the `/` list over the box, and the
  * lines over it when a typed command can't run, each naming the command.
@@ -350,6 +349,7 @@ export const SLASH_WORDS = {
     `Couldn't confirm /${token} ran. Check before you send it again.`,
 } as const;
 
+/** The composer (R6Composer, R15Messages). */
 export const COMPOSER_WORDS = {
   /** The phone's camera beside the mic while nothing is written (#6503). */
   takePhoto: "Take a photo",

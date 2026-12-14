@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useIsFocused } from "expo-router";
 import { channelPreviewLine } from "@repo/chat-core/channel-preview";
@@ -34,6 +34,7 @@ import {
   type AwayRow,
 } from "@/lib/chat/away-updates";
 import { useChatAway } from "@/lib/chat/use-chat-away";
+import { useServesChapterFeatures } from "@/lib/tenant-kind";
 import { color, radius, size, space, text } from "../theme";
 import { IconButton } from "../ui/button";
 import { Group, Row } from "../ui/row";
@@ -122,14 +123,12 @@ export function AwayCard({ onOpen }: { onOpen: (channelId: string) => void }) {
   ]);
   // The first rows fix what the card is about; none left ends the stretch.
   const { freeze, end } = away;
-  const frozen = useRef(false);
+  // `freeze` ignores a stretch already fixed, so each new stretch (back
+  // after hours away, another chapter) is fixed by its own first rows.
   useEffect(() => {
     if (!stretch || rows === null) return;
     if (rows.length === 0) end();
-    else if (stretch.ids === null && !frozen.current) {
-      frozen.current = true;
-      freeze(rows.map((row) => row.channelId));
-    }
+    else if (stretch.ids === null) freeze(rows.map((row) => row.channelId));
   }, [stretch, rows, freeze, end]);
   if (!stretch || !rows || rows.length === 0) return null;
   return (
@@ -187,8 +186,10 @@ export function AwayCard({ onOpen }: { onOpen: (channelId: string) => void }) {
 export function UpNext({ onOpenPath }: { onOpenPath: (path: string) => void }) {
   const viewerId = useViewerUserId();
   const now = useNowDate();
-  const events = useEvents().data;
-  const tasks = useTasks().data;
+  // A council has no events or tasks, and their routes refuse it (#5933).
+  const chapterFeatures = useServesChapterFeatures();
+  const events = useEvents({ enabled: chapterFeatures }).data;
+  const tasks = useTasks({ enabled: chapterFeatures }).data;
   const event = useMemo(() => selectNextEvent(events, now), [events, now]);
   const task = useMemo(
     () => selectNextTask(tasks, viewerId),

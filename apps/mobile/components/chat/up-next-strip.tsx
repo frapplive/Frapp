@@ -12,14 +12,6 @@ import {
   selectNextTask,
 } from "@repo/hooks/up-next";
 
-export {
-  formatDayWord,
-  formatDueDate,
-  formatEventTime,
-  isDueUrgent,
-  selectNextEvent,
-  selectNextTask,
-};
 import { NAV_GLYPHS } from "@repo/theme/nav-glyphs";
 import { SignetTokens } from "@repo/theme/signet";
 import { typeRole, useFrappTheme } from "@/lib/theme";
