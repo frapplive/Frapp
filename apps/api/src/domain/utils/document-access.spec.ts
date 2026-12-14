@@ -1,4 +1,8 @@
 import {
+  addedReadersAdmit,
+  defaultFolderList,
+  documentListsAdmit,
+  minutesListsAdmit,
   NO_READABLE_MINUTES,
   canSeeDocument,
   canSeeFolder,
@@ -65,6 +69,7 @@ describe('document-access (#3642 piece 1)', () => {
     ) => ({
       folder,
       who_can_see,
+      also_seen_by: null,
       uploaded_by,
       drive_file_id,
       drive_link_status,
@@ -158,9 +163,11 @@ describe('document-access (#3642 piece 1)', () => {
       const minutes = (
         folder: string | null,
         who_can_see: string[] | null = null,
+        also_seen_by: string[] | null = null,
       ) => ({
         folder,
         who_can_see,
+        also_seen_by,
         uploaded_by: null,
         drive_file_id: null,
         drive_link_status: null,
@@ -216,6 +223,24 @@ describe('document-access (#3642 piece 1)', () => {
         ).toBe(true);
         expect(
           canSeeDocument(minutes(null, ['role:x']), lists, viewer([]), invited),
+        ).toBe(false);
+      });
+
+      it('opens to the readers it adds, but only within the invite (#7889)', () => {
+        const widened = minutes('Exec', null, ['role:new']);
+        expect(
+          canSeeDocument(widened, lists, viewer(['role:new']), invited),
+        ).toBe(true);
+        expect(
+          canSeeDocument(
+            widened,
+            lists,
+            viewer(['role:new']),
+            NO_READABLE_MINUTES,
+          ),
+        ).toBe(false);
+        expect(
+          canSeeDocument(widened, lists, viewer(['role:alumni']), invited),
         ).toBe(false);
       });
 
@@ -532,6 +557,116 @@ describe('folder levels (#6449)', () => {
       expect(
         loweredOutranking(folder(null), folder(['tier:chairs']), above),
       ).toEqual([]);
+    });
+  });
+
+  describe('added readers (#7890)', () => {
+    it('add nobody when null or empty, unlike a null who-can-see', () => {
+      expect(addedReadersAdmit(null, holder(['role:new']))).toBe(false);
+      expect(addedReadersAdmit([], holder(['role:new']))).toBe(false);
+      expect(addedReadersAdmit(['role:new'], holder(['role:new']))).toBe(true);
+      expect(addedReadersAdmit(['role:new'], holder([], true))).toBe(true);
+    });
+
+    it('pass a file past its folder and its own list', () => {
+      const file = { who_can_see: ['tier:exec'], also_seen_by: ['role:new'] };
+      expect(
+        documentListsAdmit(file, ['role:actives'], holder(['role:new'])),
+      ).toBe(true);
+      expect(
+        documentListsAdmit(file, ['role:actives'], holder(['role:actives'])),
+      ).toBe(false);
+      expect(
+        documentListsAdmit(
+          file,
+          ['role:actives'],
+          holder(['role:actives', 'tier:exec']),
+        ),
+      ).toBe(true);
+    });
+  });
+
+  describe('minutesListsAdmit (#7889)', () => {
+    const lists = folderListsByName([
+      { name: 'Minutes', who_can_see: ['role:actives', 'tier:exec'] },
+      { name: 'Minutes / Exec', who_can_see: ['tier:exec'] },
+      { name: 'Open', who_can_see: null },
+    ]);
+    const row = (folder: string | null, also: string[] | null = null) => ({
+      meeting_id: 'mtg-1',
+      folder,
+      who_can_see: null,
+      also_seen_by: also,
+    });
+
+    it('reads the folder the minutes are filed in', () => {
+      expect(
+        minutesListsAdmit(
+          row('Minutes'),
+          lists,
+          'Minutes',
+          holder(['role:actives']),
+        ),
+      ).toBe(true);
+      expect(
+        minutesListsAdmit(
+          row('Minutes'),
+          lists,
+          'Minutes',
+          holder(['role:new']),
+        ),
+      ).toBe(false);
+      expect(
+        minutesListsAdmit(row('Open'), lists, 'Minutes', holder(['role:new'])),
+      ).toBe(true);
+    });
+
+    it('lets the set add a group the folder leaves out', () => {
+      expect(
+        minutesListsAdmit(
+          row('Minutes', ['role:new']),
+          lists,
+          'Minutes',
+          holder(['role:new']),
+        ),
+      ).toBe(true);
+    });
+
+    it('judges minutes not filed yet by the Minutes folder, and closes them with none', () => {
+      expect(
+        minutesListsAdmit(null, lists, 'Minutes', holder(['role:actives'])),
+      ).toBe(true);
+      expect(
+        minutesListsAdmit(null, lists, 'Minutes', holder(['role:new'])),
+      ).toBe(false);
+      expect(
+        minutesListsAdmit(null, lists, null, holder(['role:actives'])),
+      ).toBe(false);
+    });
+  });
+
+  describe('defaultFolderList (#7889)', () => {
+    const tiers = [
+      { id: 'EXEC', position: 1 },
+      { id: 'chairs', position: 2 },
+    ];
+
+    it('is Actives plus the tiers the maker keeps', () => {
+      expect(
+        defaultFolderList('ACTIVES', { rank: 2, wildcard: false }, tiers),
+      ).toEqual(['role:actives', 'tier:chairs', 'tier:exec']);
+    });
+
+    it('keeps the top tier for the President, who keeps none by rank', () => {
+      expect(
+        defaultFolderList('actives', { rank: 0, wildcard: true }, tiers),
+      ).toEqual(['role:actives', 'tier:exec']);
+    });
+
+    it('is null only for a chapter with neither', () => {
+      expect(defaultFolderList(null, { rank: 0, wildcard: true }, [])).toBe(
+        null,
+      );
     });
   });
 });

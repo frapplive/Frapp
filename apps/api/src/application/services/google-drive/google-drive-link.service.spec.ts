@@ -73,6 +73,7 @@ const doc = (over: Partial<ChapterDocument> = {}): ChapterDocument => ({
   drive_held_folder_id: null,
   drive_link_status: 'active',
   drive_synced_at: NOW.toISOString(),
+  also_seen_by: null,
   who_can_see: null,
   meeting_id: null,
   ...over,
@@ -288,7 +289,11 @@ describe('GoogleDriveLinkService', () => {
         expect.any(Uint8Array),
         'application/pdf',
       );
-      expect(documents.ensureFolder).toHaveBeenCalledWith('Governance', 'ch-1');
+      expect(documents.ensureFolder).toHaveBeenCalledWith(
+        'Governance',
+        'ch-1',
+        'user-1',
+      );
       expect(documentRepo.create).toHaveBeenCalledWith(
         expect.objectContaining({
           title: 'Bylaws',

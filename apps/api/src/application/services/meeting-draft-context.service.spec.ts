@@ -69,6 +69,7 @@ const minutes = (
   posted_at: null,
   created_at: '2026-11-01T00:00:00.000Z',
   updated_at: '2026-11-01T00:00:00.000Z',
+  readers_added: null,
   transcript: null,
   ...overrides,
 });

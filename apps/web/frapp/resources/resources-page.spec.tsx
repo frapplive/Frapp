@@ -959,7 +959,7 @@ describe("Google Drive (3C11)", () => {
     );
     await userEvent.click(within(dialog).getByRole("button", { name: "Connect" }));
     expect(state.connect).toHaveBeenCalledWith(
-      { folderLink: "https://drive.google.com/drive/folders/abc", whoCanSee: null },
+      { folderLink: "https://drive.google.com/drive/folders/abc" },
       expect.anything(),
     );
     view.unmount();

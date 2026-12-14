@@ -82,7 +82,9 @@ export function WhoCanSee(description: string): PropertyDecorator {
 export const FILE_WHO_CAN_SEE =
   "Who can see the file (#3642): null or left out for the same as its folder, or the tiers, roles and groups named, which narrow the folder's (a member passes both). Not empty. The caller's own tier and every tier above it are always kept.";
 const FOLDER_WHO_CAN_SEE =
-  "Who can see the folder and the files that follow it (#3642): null for everyone who can open Documents, or the tiers, roles and groups named. Not empty. The caller's own tier and every tier above it are always kept.";
+  "Who can see the folder and the files that follow it (#3642): null for everyone who can open Documents, or the tiers, roles and groups named. Not empty. The caller's own tier and every tier above it are always kept. Left out on a new top-level folder, it starts with the chapter's Actives and the caller's tier and above (#7889); send null to open it to everyone deliberately.";
+export const FILE_ALSO_SEEN_BY =
+  "Readers the file adds past its folder's list and its own (#7890): the tiers and roles named see it, and its folder shows to them to find it. Null or empty for none. On a meeting's minutes, the meeting's invite still applies.";
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class RequestDocumentUploadUrlDto {
@@ -269,6 +271,9 @@ export class UpdateDocumentDto {
   @IsString()
   @MaxLength(DOCUMENT_FOLDER_NAME_MAX)
   folder?: string | null;
+
+  @WhoCanSee(FILE_ALSO_SEEN_BY)
+  also_seen_by?: string[] | null;
 }
 
 /** Files one move takes (`POST /v1/documents/move`): a screen of selected rows. */
@@ -650,10 +655,17 @@ export class ChapterDocumentDto {
   })
   who_can_see: string[] | null;
   @ApiProperty({
+    type: [String],
+    nullable: true,
+    description:
+      "Readers it adds past its folder's list and its own (#7890); null for none. On a meeting's minutes, the meeting's invite still applies.",
+  })
+  also_seen_by: string[] | null;
+  @ApiProperty({
     type: String,
     nullable: true,
     description:
-      "Set on the row that files a meeting's posted minutes (#5949): the minutes' id, which the row opens instead of a file. Seen only by members who may read those minutes.",
+      "Set on the row that files a meeting's posted minutes (#5949): the minutes' id, which the row opens instead of a file. Seen only by members the meeting invites who also pass the row's lists (#7889).",
   })
   meeting_id: string | null;
   @ApiPropertyOptional({

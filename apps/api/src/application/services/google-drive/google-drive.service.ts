@@ -125,13 +125,15 @@ export class GoogleDriveService {
    * Connects the folder a link (or id) names. Checked with Google first, so
    * a folder not shared with Frapp is refused here with the address to share
    * it with, not discovered later by the worker. `whoCanSee` is the list the
-   * folder's copies start behind (#5220), checked as any folder's is.
+   * folder's copies start behind (#5220), checked as any folder's is; left
+   * out, they start closed to Actives and the caller's tier and above
+   * (#7889), and `null` opens them to everyone on purpose.
    */
   async connect(
     chapterId: string,
     userId: string,
     folderLink: string,
-    whoCanSee: string[] | null = null,
+    whoCanSee?: string[] | null,
   ): Promise<GoogleDriveStatus> {
     const email = this.requireAvailable();
     const folderId = parseDriveFolderId(folderLink);
@@ -141,8 +143,7 @@ export class GoogleDriveService {
       );
     }
     await this.refuseIfConnected(chapterId);
-    const list =
-      (await this.documents.checkedList(chapterId, userId, whoCanSee)) ?? null;
+    const list = await this.startingList(chapterId, userId, whoCanSee);
     const folder = await this.fromDrive(() => this.drive.getItem(folderId), {
       unseen: `Frapp can’t see that folder yet. In Google Drive, share it with ${email} as a Viewer, then connect again.`,
     });
@@ -178,7 +179,7 @@ export class GoogleDriveService {
     userId: string,
     folderId: string,
     accessToken: string,
-    whoCanSee: string[] | null = null,
+    whoCanSee?: string[] | null,
   ): Promise<GoogleDriveStatus> {
     const email = this.requireAvailable();
     const picker = this.picker();
@@ -194,8 +195,7 @@ export class GoogleDriveService {
     if (!reshare) refuseIfConnected(existing);
     const list = reshare
       ? null
-      : ((await this.documents.checkedList(chapterId, userId, whoCanSee)) ??
-        null);
+      : await this.startingList(chapterId, userId, whoCanSee);
     const folder = await this.fromDrive(
       () => this.drive.getItemAs(accessToken, folderId),
       { unseen: RESHARE_MESSAGE, asMember: true },
@@ -380,6 +380,23 @@ export class GoogleDriveService {
         drive_location: where,
       },
     }));
+  }
+
+  /**
+   * The list a new connection's copies start behind: the one sent, checked
+   * as any folder's is, or the closed default when none was (#7889).
+   */
+  private async startingList(
+    chapterId: string,
+    userId: string,
+    whoCanSee: string[] | null | undefined,
+  ): Promise<string[] | null> {
+    if (whoCanSee === undefined) {
+      return this.documents.defaultListFor(chapterId, userId);
+    }
+    return (
+      (await this.documents.checkedList(chapterId, userId, whoCanSee)) ?? null
+    );
   }
 
   /** Records the connection; a race to the same folder answers 409. */

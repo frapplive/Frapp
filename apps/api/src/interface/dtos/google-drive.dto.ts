@@ -127,7 +127,7 @@ export class ConnectGoogleDriveDto {
   folder_link: string;
 
   @WhoCanSee(
-    "Who sees what the folder brings in (#5220): null or left out for everyone who can open Documents, or the tiers, roles and groups named. Its top folder in Documents starts with this list and each new subfolder with its parent's. Not empty. The caller's own tier and every tier above it are always kept.",
+    "Who sees what the folder brings in (#5220): left out for the chapter's Actives and the caller's tier and above (#7889), null for everyone who can open Documents, or the tiers, roles and groups named. Its top folder in Documents starts with this list and each new subfolder with its parent's. Not empty. The caller's own tier and every tier above it are always kept.",
   )
   who_can_see?: string[] | null;
 }

@@ -101,6 +101,8 @@ describe('GoogleDriveService', () => {
     };
     documents = {
       checkedList: jest.fn(async (_c: string, _u: string, list) => list),
+      // Left out, a connection starts closed (#7889); these tests send none.
+      defaultListFor: jest.fn().mockResolvedValue(null),
     } as unknown as jest.Mocked<ChapterDocumentService>;
     service = new GoogleDriveService(drive, repo, documents);
   });
@@ -148,6 +150,25 @@ describe('GoogleDriveService', () => {
       connected_by: 'user-1',
       who_can_see: null,
     });
+  });
+
+  // #7889: left out, the connection starts closed to Actives and the
+  // caller's tier and above; null sent on purpose opens it to everyone.
+  it('starts a connection closed when no list is sent, and open only when null is', async () => {
+    documents.defaultListFor.mockResolvedValue(['role:actives', 'tier:exec']);
+    await service.connect('ch-1', 'user-1', FOLDER_ID);
+    expect(documents.defaultListFor).toHaveBeenCalledWith('ch-1', 'user-1');
+    expect(repo.create).toHaveBeenLastCalledWith(
+      expect.objectContaining({ who_can_see: ['role:actives', 'tier:exec'] }),
+    );
+
+    repo.create.mockClear();
+    documents.defaultListFor.mockClear();
+    await service.connect('ch-1', 'user-1', FOLDER_ID, null);
+    expect(documents.defaultListFor).not.toHaveBeenCalled();
+    expect(repo.create).toHaveBeenLastCalledWith(
+      expect.objectContaining({ who_can_see: null }),
+    );
   });
 
   // #5220: what the folder brings in starts behind the list the officer

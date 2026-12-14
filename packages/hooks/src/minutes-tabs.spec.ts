@@ -30,6 +30,7 @@ const meeting: MeetingMinutes = {
   created_at: "2026-11-29T23:50:00.000Z",
   updated_at: "2026-11-30T03:05:00.000Z",
   updated_by: ME,
+  readers_added: null,
   sections: ["tldr", "summary", "dates", "decisions", "action_items", "tabled"],
   content: {
     tldr: "- Housing forms are due Thursday",
