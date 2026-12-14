@@ -157,7 +157,7 @@ export function Header({
         lead={lead}
         leadLabel={leadLabel}
         onBack={onBack}
-        title={name ?? ""}
+        title={title ?? ""}
         titleIcon={titleIcon}
         titleLabel={titleLabel}
         titleCue={titleCue}

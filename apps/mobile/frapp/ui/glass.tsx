@@ -374,7 +374,9 @@ const styles = StyleSheet.create({
     backgroundColor: glass.fill,
   },
   tinted: { backgroundColor: glass.fillSolid },
-  edge: { position: "absolute", top: 0, left: 0, right: 0 },
+  // Over what it blurs, as the chrome it sits under is (`zIndex` 1 among
+  // the screen's own layers).
+  edge: { position: "absolute", top: 0, left: 0, right: 0, zIndex: 1 },
   edgeStrip: { position: "absolute", left: 0, right: 0 },
   edgeHead: { top: 0 },
   solid: { backgroundColor: color.float, borderColor: color.lineStrong },

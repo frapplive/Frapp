@@ -152,8 +152,12 @@ export function useConversationRoom(): ConversationRoom {
 /** Between the safe area and the header, and the header and the messages. */
 const HEADER_ABOVE = space[1.5];
 const HEADER_BELOW = space[2];
-/** How far under the header the edge's blur fades out (`EdgeBlur`). */
-const EDGE_FADE = space[6];
+/**
+ * How far under the header the edge's blur fades out (`EdgeBlur`): across
+ * the gap under it and a little into the messages' room, where it is
+ * faint, so the first message at rest reads clear.
+ */
+const EDGE_FADE = space[4];
 
 /**
  * A conversation's screen: the ground and the wash, the conversation filling
@@ -186,9 +190,7 @@ export function ConversationFrame({
         {/* The blur under the clock and the header: over the conversation,
             under the header, and outside the blur's target on Android. A
             screen reader skips it. */}
-        <View pointerEvents="none" style={styles.edge}>
-          <EdgeBlur height={top} fade={EDGE_FADE} />
-        </View>
+        <EdgeBlur height={top - HEADER_BELOW} fade={EDGE_FADE} />
         {/* First for a screen reader, so it starts on the way back and the
             title; drawn over the conversation and the blur by its order. */}
         <View
@@ -325,7 +327,6 @@ export function Waiting({ density }: { density?: ChatDensity } = {}) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.ground },
   fill: { flex: 1 },
-  edge: { position: "absolute", top: 0, left: 0, right: 0, zIndex: 1 },
   head: { position: "absolute", top: 0, left: 0, right: 0, zIndex: 1 },
   foot: { position: "absolute", left: 0, right: 0, bottom: 0 },
   inset: { paddingHorizontal: size.screenInset },
