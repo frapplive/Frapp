@@ -966,6 +966,11 @@ function Conversation({
               resume={resume}
               movedIn={movedIn}
               onVisibleMessages={important.reportVisible}
+              dayHidden={
+                jumping.notice !== null ||
+                blockNotice !== null ||
+                (important.total > 0 && important.next !== null)
+              }
             />
           </PickReactionContext.Provider>
         </SeeReactionsContext.Provider>

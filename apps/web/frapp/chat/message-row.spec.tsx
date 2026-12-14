@@ -46,7 +46,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     data: "https://cdn.test/preview.png",
     isPending: false,
   }),
-  // The hint's own actions are covered in `chat-hint-line.spec.tsx`.
+}));
+// The hint's own actions are covered in `chat-hint-line.spec.tsx`.
+vi.mock("@repo/hooks/chat-hints", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/chat-hints")>()),
   useDismissChatHint: () => () => undefined,
   useOpenChatHint: () => () => undefined,
 }));

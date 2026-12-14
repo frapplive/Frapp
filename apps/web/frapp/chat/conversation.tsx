@@ -1658,6 +1658,10 @@ export function Conversation({
                   movedIn={movedIn}
                   askPost={channelAsk ? askPostStage : null}
                   onVisibleMessages={important.reportVisible}
+                  dayHidden={
+                    jumping.notice !== null ||
+                    (important.total > 0 && important.next !== null)
+                  }
                   footer={
                     <p
                       aria-live="polite"

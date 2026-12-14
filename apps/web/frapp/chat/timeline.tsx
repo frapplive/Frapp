@@ -39,6 +39,7 @@ import { S } from "../ui/symbol";
 import type { JumpLanding } from "./message-jump";
 import { scrollWithin } from "../ui/scroll-within";
 import type { AlbumOfferKit } from "./album-offer";
+import { useFloatingDay } from "./floating-day";
 import { MessageRow, type RowKit } from "./message-row";
 import { MovedInTile } from "./moved-in-tile";
 import { ChannelAskTurn, useChannelAskTurns } from "../ask/ask-in-channel";
@@ -81,6 +82,7 @@ export function Timeline({
   movedIn,
   askPost = null,
   onVisibleMessages,
+  dayHidden = false,
 }: {
   channelId: string;
   /** The conversation's name, for a screen reader: "Brothers". */
@@ -138,8 +140,24 @@ export function Timeline({
    * `useImportantMessages().reportVisible`).
    */
   onVisibleMessages?: (ids: string[]) => void;
+  /**
+   * Another line holds the top of the messages (a jump's, the Important
+   * line): the floating day gives way to it.
+   */
+  dayHidden?: boolean;
 }) {
   const scroller = useRef<HTMLDivElement | null>(null);
+  // The day of the messages at the top, floating over them once that day's
+  // own line has scrolled away (#6325, #7870), as today's chat does.
+  const floatingDay = useFloatingDay(rows);
+  const { scrollerRef: dayScrollerRef, measure: measureDay } = floatingDay;
+  const scrollerRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      scroller.current = node;
+      dayScrollerRef(node);
+    },
+    [dayScrollerRef],
+  );
   const atBottom = useRef(true);
   // Read by `report`, which keeps one identity across renders.
   const rowsRef = useRef(rows);
@@ -174,7 +192,7 @@ export function Timeline({
       rowDayDrawn,
       tiles: drawn.map(({ arrival, dayLine }) => (
         <Fragment key={`moved-in:${arrival.id}`}>
-          {dayLine ? <DayLine label={dayLine} /> : null}
+          {dayLine ? <DayLine label={dayLine} index={index} /> : null}
           <MovedInTile arrival={arrival} />
         </Fragment>
       )),
@@ -313,6 +331,7 @@ export function Timeline({
       loadOlder();
     }
     report();
+    measureDay();
   };
 
   // Keeps the reader's place as older messages land above, and the newest
@@ -412,7 +431,7 @@ export function Timeline({
   return (
     <div className="fr:relative fr:flex fr:min-h-0 fr:flex-1 fr:flex-col">
       <div
-        ref={scroller}
+        ref={scrollerRef}
         onScroll={onScroll}
         onWheel={userScrolled}
         onTouchMove={userScrolled}
@@ -463,7 +482,10 @@ export function Timeline({
               <Fragment key={key}>
                 {arrivals.tiles}
                 {decorated.startsDay && !arrivals.rowDayDrawn ? (
-                  <DayLine label={dayDividerLabel(row.message.created_at)} />
+                  <DayLine
+                    label={dayDividerLabel(row.message.created_at)}
+                    index={index}
+                  />
                 ) : null}
                 {unread.dividerKey === key ? <NewLine /> : null}
                 <div data-row-index={index}>
@@ -488,6 +510,9 @@ export function Timeline({
           {footer}
         </div>
       </div>
+      {floatingDay.label && !dayHidden && unread.direction !== "up" ? (
+        <FloatingDay label={floatingDay.label} />
+      ) : null}
       {unread.direction ? (
         <NewPill
           count={unread.count}
@@ -514,10 +539,30 @@ export function Timeline({
 
 const RULE_CLASS = "fr:h-px fr:flex-1";
 
-function DayLine({ label }: { label: string }) {
+/**
+ * The floating day (#6325, #7870): the day line's own words in a small
+ * float, centred at the top of the messages. A label, not a control: the
+ * pointer passes through it, and a screen reader reads the day line.
+ */
+function FloatingDay({ label }: { label: string }) {
+  return (
+    <div
+      aria-hidden="true"
+      data-slot="floating-day"
+      className="fr:pointer-events-none fr:absolute fr:top-2 fr:left-1/2 fr:z-sticky fr:-translate-x-1/2 fr:rounded-group fr:border fr:border-line fr:bg-float fr:px-3 fr:py-1 fr:text-small fr:font-semibold fr:whitespace-nowrap fr:text-text-muted fr:shadow-bar"
+    >
+      {label}
+    </div>
+  );
+}
+
+function DayLine({ label, index }: { label: string; index: number }) {
   if (!label) return null;
   return (
-    <div className="fr:mt-2.5 fr:mb-1.5 fr:flex fr:items-center fr:gap-3.5 fr:text-small fr:font-semibold fr:text-text-faint">
+    <div
+      data-day-line={index}
+      className="fr:mt-2.5 fr:mb-1.5 fr:flex fr:items-center fr:gap-3.5 fr:text-small fr:font-semibold fr:text-text-faint"
+    >
       <span className={cn(RULE_CLASS, "fr:bg-line")} />
       {label}
       <span className={cn(RULE_CLASS, "fr:bg-line")} />

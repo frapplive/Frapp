@@ -6,11 +6,11 @@ import {
   isTaskHint,
   useChatHint,
   useDismissChatHint,
-  useNowDate,
   useOpenChatHint,
-  type AskCardEnd,
   type ChatHintState,
-} from "@repo/hooks";
+} from "@repo/hooks/chat-hints";
+import type { AskCardEnd } from "@repo/hooks/use-ask";
+import { useNowDate } from "@repo/hooks/use-now";
 import { CHAT_HINT_COPY } from "@repo/validation";
 import { AskAnswerCards } from "../ask/ask-card";
 import { eventPath } from "../shell/places";

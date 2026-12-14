@@ -3153,6 +3153,68 @@ describe("a channel on the phone", () => {
     expect(pairs()).toBe(first);
   });
 
+  describe("the floating day (#7870)", () => {
+    type DayPair = {
+      onViewableItemsChanged: (info: {
+        viewableItems: { index: number; key: string; item: unknown }[];
+      }) => void;
+    };
+    const shown = (messages: ChatMessage[]) =>
+      messages.map((entry, index) => ({
+        index,
+        key: entry.client_message_id,
+        item: { row: { message: entry, visibility: "visible" } },
+      }));
+    const report = (top: ChatMessage[], whole: ChatMessage[]) => {
+      const pairs = tree!.root.find(
+        (node) =>
+          node.props.inverted === true &&
+          Array.isArray(node.props.viewabilityConfigCallbackPairs),
+      ).props.viewabilityConfigCallbackPairs as DayPair[];
+      act(() => {
+        pairs[1]!.onViewableItemsChanged({ viewableItems: shown(top) });
+        pairs[2]!.onViewableItemsChanged({ viewableItems: shown(whole) });
+      });
+    };
+    const floating = () =>
+      tree!.root.findAll((node) => node.props.testID === "floating-day");
+    const DAY = dayDividerLabel("2026-12-04T18:00:00Z");
+    afterEach(() => {
+      state.important.total = 0;
+    });
+
+    it("floats the top row's day once its own day line has scrolled away", async () => {
+      await draw();
+      const [first] = state.chat.messages as ChatMessage[];
+      report([first!], []);
+      expect(floating()).toHaveLength(1);
+      expect(screenText({ root: floating()[0]! } as never)).toBe(DAY);
+    });
+
+    it("floats nothing while the day's own line is on screen", async () => {
+      await draw();
+      const [first] = state.chat.messages as ChatMessage[];
+      report([first!], [first!]);
+      expect(floating()).toHaveLength(0);
+    });
+
+    it("gives way to the Important line", async () => {
+      state.important.total = 1;
+      state.important.next = {
+        id: "m1",
+        created_at: "2026-12-04T18:00:00Z",
+        flagged_at: "2026-12-04T18:05:00Z",
+        sender_id: "u2",
+        author_name: null,
+        excerpt: "Dues are due Friday",
+      };
+      await draw();
+      const [first] = state.chat.messages as ChatMessage[];
+      report([first!], []);
+      expect(floating()).toHaveLength(0);
+    });
+  });
+
   /**
    * The swipe left on the Chat list brings a conversation back where the
    * member left it (#7155), as today's thread does (`useThreadPlace`).
