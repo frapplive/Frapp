@@ -54,6 +54,7 @@ import {
   SkeletonRow,
 } from "../ui/states";
 import { EventAgenda } from "./event-agenda";
+import { EventAttachments } from "./event-attachments";
 import { AskExcuseSheet, EventExcuses, MyExcuse } from "./event-excuses";
 import { EventMinutes } from "./event-minutes";
 import { EventPeople } from "./event-people";
@@ -407,6 +408,7 @@ function EventScreenBody({
                 : null
             }
           />
+          <EventAttachments links={page.attachments} />
           {page.live ? <LiveCard live={page.live} /> : null}
           <EventMinutes
             minutes={minutes}

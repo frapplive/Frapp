@@ -528,6 +528,8 @@ export interface FrappLinkResolved {
 /** The words both apps show on a link row. */
 export const FRAPP_LINK_COPY = {
   field: "Attached",
+  /** An event page's section of them (#7924). */
+  attachments: "Attachments",
   attach: "Attach",
   removed: "Removed",
   hidden: "You don't have access",
@@ -548,7 +550,18 @@ export const FRAPP_LINK_COPY = {
     event: "Event",
     message: "Message",
   } satisfies Record<FrappRecordLinkKind, string>,
+  /** The lock's hover on a record the reader can't open: "Private document". */
+  locked: (kind: FrappRecordLinkKind) =>
+    `Private ${FRAPP_LINK_COPY_KIND_WORDS[kind]}`,
 } as const;
+
+/** The kinds in a sentence's case, for the lock's hover. */
+const FRAPP_LINK_COPY_KIND_WORDS: Record<FrappRecordLinkKind, string> = {
+  document: "document",
+  minutes: "minutes",
+  event: "event",
+  message: "message",
+};
 
 /** "November 16" (or "November 16, 2025" in another year) for a row, in the reader's zone. */
 function rowDate(iso: string, now: Date): string {
