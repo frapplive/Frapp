@@ -5,7 +5,6 @@ import { WEB_ADDRESSES, webAddressRow } from "@repo/validation";
 import { dashboardRoutes } from "@/components/layout/dashboard-routes";
 import {
   LEGACY_ADDRESS_PARAMS,
-  LEGACY_ADDRESS_VALUES,
   MEETING_ADDRESSES,
   NEW_ADDRESS_ROUTES,
   OPEN_ROUTES,
@@ -100,36 +99,17 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
     "in it. A new conversation (`new`) and the chapter wizard's return " +
     "(`setup`) stay on today's chat until a later step of #6450 learns the " +
     "first; the second is onboarding's (Stage 4).",
-  // The shell's placeholders (Stage 1.4, #6447). Each is the bare page of
-  // its address and opens none of the row's parameters, so a link or a
-  // notification that names a thing still opens today's page. The stage
-  // that builds the page makes it open them, empties its
-  // LEGACY_ADDRESS_PARAMS entry and removes its line.
-  "/x/events":
-    "Calendar, served at /events, opens an event and its Ask to be excused " +
-    "since 3A6 (#7005), lands on a day (`day`) since 3A3 (#7002), and opens " +
-    "a task and the Tasks view since 3A5 and 3A8 (#7004, #7007), and New " +
-    "event, New task and Edit since 3A9 (#7008). " +
-    "Logging hours (`hours`) has no page in the new tree, and Google " +
-    "Calendar's return (`gcal…`) is today's page's to spend " +
-    "(RETURN_ADDRESS_PARAMS), so both stay on today's page (3A10, #7009).",
-  "/x/documents":
-    "Resources, served at /documents, opens a folder (`folder`) since 3C2 " +
-    "(#7294), a file in its viewer (`document`) since 3C7 (#7299), Upload " +
-    "(`panel`) and Who can see (`access`) since 3C6 and 3C9 (#7298, #7301), " +
-    "its Backwork view (`view`) since 3C12 (#7304), and today's Minutes " +
-    "view (`type=minutes`) and New's Upload (`new=1`) since 3C13 (#7305). " +
-    "New minutes (`new=minutes`) stays on today's page until the new look " +
-    "has a New minutes form.",
-  "/x/rush":
-    "Recruitment, served at /rush: it opens a prospect (3G3, #7474). Today's " +
-    "All / Follow up view and a new prospect stay on today's page.",
+  // Calendar, Resources and Recruitment (the shell's placeholders, Stage
+  // 1.4, #6447) open every parameter of their rows since #7713, which gave
+  // the last ones a home (or sent them to the page that does their job,
+  // MOVED_ADDRESS_PARAMS), so they have no line.
   "/x/settings":
     "Settings' window at User, served at /settings since 3F1 (#6456). " +
     "Since 3F10 (#7452) an old link (`?tab=`, `?page=`, a role) opens its " +
-    "page in the window; one naming a channel, a Discord import, a study " +
-    "zone or a member (`?channel=`, `?tool=`, `?zone=`, `?member=`) stays " +
-    "on today's page until the window's page reads it.",
+    "page in the window, Discord import (`?tool=`) since #7697, and a " +
+    "study zone's editor (`?zone=`) since #7713, which also sends the " +
+    "ledger on one member (`?member=`) to the Directory. One naming a " +
+    "channel (`?channel=`) stays on today's page until #6450 reads it.",
 };
 
 /**
@@ -253,9 +233,6 @@ const NEW_TREE_PAGES = NEW_TREE_ROUTES.filter(
     !(route in NEW_TREE_SYSTEM),
 );
 const kept: Readonly<Record<string, readonly string[]>> = LEGACY_ADDRESS_PARAMS;
-const keptValues: Readonly<
-  Record<string, Readonly<Record<string, readonly string[]>>>
-> = LEGACY_ADDRESS_VALUES;
 
 describe("every new-tree page has an address", () => {
   it("finds the new tree's pages", () => {
@@ -274,9 +251,7 @@ describe("every new-tree page has an address", () => {
     "%s opens its address's parameters, or is named with what its stage owes",
     (route) => {
       const address = realPathFor(route);
-      const stillOnTodaysPage =
-        (kept[address] ?? []).length > 0 ||
-        Object.keys(keptValues[address] ?? {}).length > 0;
+      const stillOnTodaysPage = (kept[address] ?? []).length > 0;
       expect(route in NEW_TREE_OWES).toBe(stillOnTodaysPage);
     },
   );

@@ -9,6 +9,21 @@ export const CALENDAR_TASKS_VIEW = "tasks";
 /** `/events?view=tasks`: Calendar's Tasks view (3A5, #7004). */
 export const CALENDAR_TASKS_PATH = `${PLACE_PATHS.calendar}?${P.view}=${CALENDAR_TASKS_VIEW}`;
 
+/**
+ * The posting Calendar's Tasks view highlights in Up for grabs
+ * (`?posting=<id>`, #7713): today's `/activity?posting=` in the new look.
+ */
+export const CALENDAR_POSTING_PARAM = "posting";
+
+/**
+ * `/events?view=tasks&whose=chapter&posting=<id>`: Calendar's Tasks view on
+ * Whole chapter, where every posting up for grabs is listed, with that one
+ * scrolled to and held (#7713).
+ */
+export function calendarPostingPath(postingId: string): string {
+  return `${CALENDAR_TASKS_PATH}&${P.whose}=chapter&${CALENDAR_POSTING_PARAM}=${encodeURIComponent(postingId)}`;
+}
+
 /** `/events?task=<id>`: a task's page in Calendar (3A8, #7007). */
 export function taskPagePath(taskId: string): string {
   return `${PLACE_PATHS.calendar}?${P.task}=${encodeURIComponent(taskId)}`;

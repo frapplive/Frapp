@@ -77,7 +77,11 @@ import { useDropKeptSheetDraft } from "@/lib/kept-sheet-draft";
 import { openItemMenu, pressAt } from "@/components/item-actions-menu";
 import { goBackTo } from "@/lib/href";
 import { leaveScreen } from "@/lib/back-target";
-import { arrivedByLink, taskHandoff } from "@/lib/links/link-arrival";
+import {
+  arrivedByLink,
+  postingHandoff,
+  taskHandoff,
+} from "@/lib/links/link-arrival";
 import { useTaskLinkHandoff } from "@/lib/links/link-handoff";
 import {
   rowIsSentBack,
@@ -221,9 +225,10 @@ export default function TaskDetailsRoute() {
   // A task push or link from outside the app (`lib/links/link-handoff.ts`)
   // opens the new Frapp's task screen for an account whose preview switch
   // answers on (3A10, #7461). Today's own pushes (Activity, the Calendar, a
-  // chat card) never carry the mark. A posting is nothing Calendar opens.
+  // chat card) never carry the mark. A posting opens Calendar's Tasks on
+  // Whole chapter with it held in Up for grabs (#7713).
   const held = useTaskLinkHandoff(
-    postingId ? null : taskHandoff(id),
+    postingId ? postingHandoff(postingId) : taskHandoff(id),
     arrivedByLink(from),
   );
   if (held) return null;

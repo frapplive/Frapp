@@ -18,6 +18,8 @@ import {
   type MemberLookup,
   type MessageActions,
 } from "@repo/chat-core/message-actions";
+import type { ClosableCardKind } from "@repo/chat-core/chat-client";
+import { closableCardKind } from "@repo/chat-core/message-menu";
 import { visibleReactions, visibleTypingUsers } from "@repo/chat-core/blocks";
 import { decorateThread } from "@repo/chat-core/grouping";
 import { typingLabel } from "@repo/chat-core/typing-label";
@@ -45,7 +47,12 @@ import { toast } from "../ui/toast";
 import { threadTitle } from "@repo/hooks/chat-row-facts";
 import { Composer, ComposerClosed } from "./composer";
 import { useChapterModules } from "./chapter-modules";
-import { ClosePollDialog, closablePoll } from "./close-poll-dialog";
+import {
+  CloseCardDialog,
+  ClosePollDialog,
+  closablePoll,
+  type ClosingCard,
+} from "./close-poll-dialog";
 import { DeleteMessageDialog } from "./delete-dialog";
 import type { ComposerMentions } from "./mention-list";
 import type { MessageExtras } from "./message-extras";
@@ -114,6 +121,15 @@ export type ThreadTools = {
    * message, the thread for a reply. Toasts and rejects on failure.
    */
   closePoll: (id: string, root: string | null) => Promise<void>;
+  /**
+   * Closes a sign-up, form or Find a time early (`useChatChannel().closeCard`,
+   * #7590), as `closePoll` does. Toasts and rejects on failure.
+   */
+  closeCard: (
+    id: string,
+    root: string | null,
+    kind: ClosableCardKind,
+  ) => Promise<void>;
   /** Asks where to forward a message (#6524): the conversation's own picker. */
   forward: (message: ChatMessage) => void;
   /** Who `@` offers in a reply: the conversation's own (#6450 step 3d). */
@@ -125,6 +141,16 @@ export type ThreadTools = {
    */
   extrasFor?: (message: ChatMessage, actions: MessageActions) => MessageExtras;
   flagOf?: RowKit["flagOf"];
+  /**
+   * A Find a time's Schedule (#7590): the conversation's New event, which
+   * takes the pane from the thread, as a profile does.
+   */
+  scheduleFindTime?: RowKit["scheduleFindTime"];
+  /**
+   * A form card's Fill or Responses (#7590): the form takes the pane from
+   * the thread, as a profile does.
+   */
+  openForm?: RowKit["openForm"];
 };
 
 /**
@@ -266,12 +292,14 @@ export function ThreadPane({
     act,
     memberCount,
     closePoll,
+    closeCard,
     forward,
     mentions,
     extrasFor,
   } = tools;
   const { pollsGate } = useChapterModules();
   const [closingPoll, setClosingPoll] = useState<ChatMessage | null>(null);
+  const [closingCard, setClosingCard] = useState<ClosingCard | null>(null);
 
   const menuOf = useCallback(
     (message: ChatMessage, photos?: readonly ViewerImage[]): MenuEntry[] => {
@@ -287,6 +315,11 @@ export function ThreadPane({
       if (!actions.canOpen) return [];
       const copyText = copyableText(message);
       const more = extrasFor?.(message, actions);
+      // As Close poll: nothing where the conversation takes no answers.
+      const closable =
+        act !== null
+          ? closableCardKind(message, viewerId, Date.now(), canManage)
+          : null;
       return messageMenu({
         ...more,
         canMention: false,
@@ -311,6 +344,7 @@ export function ThreadPane({
             pollsGate,
             canManageChannels: canManage,
           }),
+        closeCard: closable,
         canForward: actions.canForward,
         on: {
           ...more?.on,
@@ -336,6 +370,9 @@ export function ThreadPane({
           report: () => report(message.id),
           delete: () => setDeleting(message),
           closePoll: () => setClosingPoll(message),
+          closeCard: closable
+            ? () => setClosingCard({ message, kind: closable })
+            : undefined,
           forward: () => forward(message),
         },
       });
@@ -406,6 +443,8 @@ export function ThreadPane({
             )
         : null,
       memberCount,
+      scheduleFindTime: tools.scheduleFindTime,
+      openForm: tools.openForm,
     }),
     [
       viewerId,
@@ -427,6 +466,8 @@ export function ThreadPane({
       act,
       memberCount,
       tools.flagOf,
+      tools.scheduleFindTime,
+      tools.openForm,
     ],
   );
 
@@ -641,6 +682,16 @@ export function ThreadPane({
         onClose={() => setClosingPoll(null)}
         onConfirm={(message) =>
           void settle(message.id, closePoll(message.id, rootOf(message.id)))
+        }
+      />
+      <CloseCardDialog
+        closing={closingCard}
+        onClose={() => setClosingCard(null)}
+        onConfirm={({ message, kind }) =>
+          void settle(
+            message.id,
+            closeCard(message.id, rootOf(message.id), kind),
+          )
         }
       />
     </Pane>

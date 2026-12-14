@@ -56475,7 +56475,7 @@
               "web",
               "mobile"
             ],
-            "description": "Where the sign-in finishes: the web Events page, or the phone app at `return_url`."
+            "description": "Where the sign-in finishes: the web app (the screen `web_return` names), or the phone app at `return_url`."
           },
           "return_url": {
             "type": "string",
@@ -56489,7 +56489,7 @@
               "linked_apps",
               "calendar"
             ],
-            "description": "For `web`: the screen the sign-in started on and comes back to. Events (the default), or Settings → Linked apps. `calendar` is the retired Settings → Calendar address, which now opens Linked apps."
+            "description": "For `web`: the screen the sign-in started on and comes back to. Settings → Linked apps (the default), or Events. `calendar` is the retired Settings → Calendar address, which now opens Linked apps."
           }
         },
         "required": [

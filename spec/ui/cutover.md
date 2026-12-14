@@ -513,8 +513,10 @@ with `&view=reports` for the report queue and, since 3H step 5 (#7697), `&view=d
 chapter Frapp Intelligence, Plan and billing, Logs, and Reports and data built 2026-12-10, #7450 to #7452,
 a tool or list each opens landing with `?view=`, a report with `?item=`; and since 3F10 an old settings
 link, `/settings?tab=&page=` and `/preferences?section=`, opens its page here (a Discord import's,
-`tool=discord-import`, opens Chat's Discord import view, carrying its page and Discord's return), while
-one naming a channel, a study zone or a member keeps today's page) and What's new (`/whats-new`,
+`tool=discord-import`, opens Chat's Discord import view, carrying its page and Discord's return; a
+study zone's, `zone=`, opens its map editor on Study zones since #7713, and a Stripe return's
+`checkout` Plan and billing's activation wait), while one naming a channel keeps today's page, and
+one naming the ledger's member goes to that member in the Directory) and What's new (`/whats-new`,
 built 2026-12-11, 3H #7693: every change under its day, with a search) is a placeholder that
 says "Not built yet." until its stage builds it. An address under one the new tree serves with no
 page of its own draws the new not-found page inside the shell (`x/[...missing]` and
@@ -636,11 +638,12 @@ thread summary opens the thread, the channel's title opens its details, with its
 them, #7038), a search inside the
 conversation (`/x/channel-search`) from the header's search and its pinned messages
 (`/x/channel-pinned`) from its More (#6993), the composer plus's forms (`/x/channel-create`,
-#7037 and #7090: Poll, Event and Task) over the conversation, New message (`/x/new-message`, #6989) from the pencil
+#7037 and #7090: Poll, Event and Task) over the conversation, a form a card opens
+(`/x/form?channel=&message=`, its poster's Responses at `&view=responses`, #7590), New message (`/x/new-message`, #6989) from the pencil
 in Messages' header and the plus's Message tile, #6720 added Appearance
 (`/x/appearance`, since 3F10 a page of Settings at `/x/settings-page?page=appearance`, and the route
 gone), Calendar's 3A6 an event's page (`/x/event`, #7005), 3A7 its Take / Edit
-attendance (`/x/attendance`, #7006), 3A8 a task's page (`/x/task`, #7007) and 3A9 New event, New task and their Edit (`/x/event-new`, `/x/event-edit`, `/x/task-new`, `/x/task-edit`, #7008, which the plus's New event and New task tiles open too), 3B4 a part of a meeting's posted minutes pushed from its Notes row (`/x/minutes-part?id=&part=`, #7287), 3B6 the one-page minutes editor (`/x/minutes?id=`, #7288), 3C3 Resources
+attendance (`/x/attendance`, #7006), 3A8 a task's page (`/x/task`, #7007) and 3A9 New event, New task and their Edit (`/x/event-new`, `/x/event-edit`, `/x/task-new`, `/x/task-edit`, #7008, which the plus's New event and New task tiles open too, and a Find a time's Schedule as `/x/event-new?schedule=<key>`, #7590), 3B4 a part of a meeting's posted minutes pushed from its Notes row (`/x/minutes-part?id=&part=`, #7287), 3B6 the one-page minutes editor (`/x/minutes?id=`, #7288), 3C3 Resources
 (`/x/resources`, #7295, a folder pushed as `/x/resources?folder=<key>`), 3D5 and 3D6 (#7437, #7438) the
 Profile tab's Edit profile (`/x/edit-profile`) and one of your service entries
 (`/x/service-entry?entry=<id>`), and 3F1 (#6456) your
@@ -738,26 +741,37 @@ Known limits until Stage 1:
   #7287: a posted meeting's tab and a part of its minutes), `minutes` on `/events` since 3B6
   (#7288: the one-page minutes editor), `attend` on `/events` since 3A7 (#7006: Take / Edit
   attendance over the event's page), `task` since 3A8 (#7007: a task's page), and `view` and
-  `whose` since 3A5 (#7004: the Tasks view, and whose tasks it shows); the hours, an edit and a new
-  event stay on today's page. Today's Activity, whose tasks Calendar now holds, is redirected rather
-  than served: with the switch on, `/activity?task=` (and `?review=`, `?extension=`) goes to
-  `/events?task=`, Everyone's and a group's (`?view=`, `?group=`) to
-  `/events?view=tasks&whose=chapter`, and bare `/activity` to `/events?view=tasks`, while a posting,
-  a feed item and New task (`?posting=`, `?item=`, `?new=1`) stay on Activity; without it, or marked
-  for today's app, `/events?task=` and `/events?view=tasks` go back to Activity
-  (`movedActivityRedirects`).
+  `whose` since 3A5 (#7004: the Tasks view, and whose tasks it shows), and `posting` since #7713 (an
+  open task up for grabs, its row picked out on Whole chapter). Since #7713 a parameter whose job
+  another page does is sent there with the switch on (`MOVED_ADDRESS_PARAMS`): today's hour grid
+  (`/events?hours=<day>`) opens that day (`day`), Google Calendar's sign-in return (`gcal`,
+  `gcal_code`, `gcal_state`) goes to Linked apps, which spends the code, and the points ledger on one
+  member (`/settings?member=`) opens that member in the Directory. Today's Activity, whose tasks
+  Calendar now holds, is redirected rather than served: with the switch on, `/activity?posting=`
+  goes to `/events?view=tasks&whose=chapter&posting=` (#7713), `/activity?task=` (and `?review=`,
+  `?extension=`) to `/events?task=`, Everyone's and a group's (`?view=`, `?group=`) to
+  `/events?view=tasks&whose=chapter`, New task (`?new=1`) to `/events?new=task`, and bare
+  `/activity`, a feed item (`?item=`) among it, to `/events?view=tasks`; without it, or marked for
+  today's app, `/events?task=` and `/events?view=tasks` go back to Activity
+  (`movedActivityRedirects`). On the phone an arrival at today's `activity` route hands off the same
+  way (`activityHandoff` in `apps/mobile/lib/links/link-arrival.ts`): a posting to Calendar's Tasks
+  with its row picked out, a feed item to Tasks, and New task to New task.
   `folder` on `/documents` since 2026-12-08 (#7294: Resources stands in that folder), and
   `document` since 3C7 (#7299: the file opens in the new viewer), and `panel` and `access` since
   3C6 and 3C9 (#7298, #7301: Upload over a place, and a folder's or a file's Who can see, open in the
   new page; today's `panel=import` opens plain Resources there), and `type` and `new` since 3C13
   (#7305: today's Minutes view, `type=minutes`, stands in the Minutes folder's one dated list, and
-  New's Upload, `new=1`, is replaced by Upload over the place); New minutes (`new=minutes`) stays on
-  today's page, which has the only New minutes form (`LEGACY_ADDRESS_VALUES`). On the phone an
+  New's Upload, `new=1`, is replaced by Upload over the place), and New minutes (`new=minutes`, which
+  `/meetings?new=1` also reaches) opens Resources' New minutes pane since #7713. Today's
+  `/backwork?panel=` goes to the panel's new home with the switch on since #7713 (`BACKWORK_PANELS`):
+  the clean-up list to the Backwork view's own (`/documents?view=backwork&panel=cleanup`), and the
+  single-file Upload to `/backwork/upload`, which takes PDFs only until #7835. On the phone an
   arrival from outside at today's `documents` (with `type=minutes` or none) or `minutes` route hands
   off to the new Resources the way Calendar's routes do (`documentsHandoff` in
   `apps/mobile/lib/links/link-arrival.ts`).
   `prospect` on `/rush` since 3G3 (#7474: Recruitment opens that prospect beside its board or
-  list); today's All / Follow up (`view`) and a new prospect (`new`) stay on today's page.
+  list), and `view` since #7713 (today's Follow up, `view=follow-up`, turns on Recruitment's Follow-up
+  filter; New's mark, `new`, which nothing read or minted, lands on Recruitment).
   `tab`, `member` and `sort` on `/members` since 3D2 to 3D4 (#7434 to #7436: the Directory's
   Actives, Alumni or Invited list, a member open beside it, and its sort), and New's mark (`new`)
   since 3D7 (#7439), which opens nothing on either Directory and nothing mints there.
@@ -852,7 +866,8 @@ On Paul's go. Everything that decides which app a member gets changes here, and 
    `app/(dashboard)` and `/check-in`, the phone's `app/(app)` outside `(frapp)`) is in the flip maps,
    `apps/web/frapp/flip-map.ts` and `apps/mobile/frapp/flip-map.ts` (#7698), which this PR reads;
    their specs walk every route there, and the PR can't land while either map's `STILL_BUILDING`
-   lists a route or its `STILL_OWED` an address today's page still answers. The web map's `by` rules
+   lists a route or its `STILL_OWED` an address today's page still answers, or a job its new page
+   lacks (`lacks`, such as a non-PDF backwork upload, #7835). The web map's `by` rules
    are the finer redirects `preview.js` holds behind the switch today, which step 3 deletes. The
    maps don't cover the auth, onboarding and public routes (web `(auth)` other than `/check-in`,
    `(public)` and `/dashboard`, the phone's `(auth)`), which Stage 4 (#6459) and `PUBLIC_ROUTES` own.

@@ -1,6 +1,6 @@
 "use client";
 
-import { FolderPlus, Wrench } from "lucide-react";
+import { FolderPlus, NotebookText, Wrench } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useDeferredValue, useEffect, useState } from "react";
 import {
@@ -24,9 +24,10 @@ import {
   type ResourcesView,
 } from "@repo/hooks/resources-page-model";
 import {
-  MINUTES_TYPE_PARAM_VALUE,
+  NEW_ACTION_LABELS,
   ONE_SHOT_ADDRESS_PARAMS,
   WEB_ADDRESS_PARAMS,
+  availableNewActions,
 } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
@@ -38,20 +39,29 @@ import { Pane, PaneBody } from "../ui/pane";
 import { ViewSwitch } from "../ui/segments";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { BackworkCleanupPane } from "./backwork/backwork-cleanup";
 import { BackworkView } from "./backwork/backwork-view";
 import {
+  BACKWORK_CLEANUP_PANEL,
+  BACKWORK_CLEANUP_PATH,
   BACKWORK_UPLOAD_PATH,
   BACKWORK_VIEW,
   BACKWORK_VIEW_PATH,
-  BACKWORK_CLEANUP_PATH,
 } from "./backwork/backwork-paths";
 import { FolderAccessPane, FileAccessPane } from "./resource-access";
 import { useResourceMenu } from "./resource-menu";
 import { ResourceFile } from "./resource-file";
-import { folderPath, todaysPage, uploadPath } from "./resource-paths";
+import {
+  MINUTES_PATH,
+  NEW_MINUTES_INTENT,
+  NEW_MINUTES_PATH,
+  folderPath,
+  uploadPath,
+} from "./resource-paths";
 import { ResourceUploadPane } from "./resource-upload";
 import { DrivePane } from "./drive-settings";
 import { DriveStatusButton } from "./drive-status";
+import { NewMinutesPane } from "./new-minutes";
 import { ResourcesEmpty } from "./resources-empty";
 import { ResourcesMinutes } from "./resources-minutes";
 import { ResourcesPlaceHead, ResourcesPlaceList } from "./resources-place";
@@ -64,7 +74,8 @@ import { ResourcesTopView } from "./resources-top";
  * Documents and Backwork in the header, each only for whoever has it
  * (`resourcesViews`), and Upload for whoever may add a file. Backwork is
  * at `?view=backwork` (3C12, #7304; `backwork/backwork-view.tsx`), so Back
- * and a link land on it; its Upload is bulk upload.
+ * and a link land on it; its Upload is bulk upload, and an admin's "..."
+ * opens the clean-up list over it (`?view=backwork&panel=cleanup`, #7713).
  *
  * The body is the top of Documents (Pinned, Changed lately, the first
  * level's folders), or a place you stepped into, with the path across the
@@ -91,14 +102,22 @@ import { ResourcesTopView } from "./resources-top";
  * Today's last two addresses land here too (3C13, #7305): its Minutes view,
  * `?type=minutes`, stands in the Minutes folder (`placeFromAddress`), and
  * New's Upload, `?new=1`, is replaced by Upload over the place, the
- * one-shot mark taken off as today's page takes it. `new=minutes` (New
- * minutes) is today's form still: `preview.js` keeps that address there.
+ * one-shot mark taken off as today's page takes it. New minutes,
+ * `?type=minutes&new=minutes`, turns the pane into New minutes over the
+ * Minutes folder (#7713, `new-minutes.tsx`) for whoever may start them,
+ * the rule New's own row reads (`availableNewActions`); the Minutes
+ * folder's "..." opens it too.
  */
 export function ResourcesPage() {
   const router = useRouter();
   const params = useSearchParams();
   const page = shellPage(PLACE_PATHS.resources);
   const { access } = useShellAccess();
+  const mayStartMinutes = availableNewActions({
+    permissions: access.permissions,
+    enabledModules: access.enabledModules,
+    council: access.kind === "council",
+  }).includes("newMinutes");
   const views = resourcesViews(access);
   const view: ResourcesView =
     params.get(WEB_ADDRESS_PARAMS.documents.view) === BACKWORK_VIEW &&
@@ -152,8 +171,7 @@ export function ResourcesPage() {
   // New's Upload (`?new=1`): once the library has read, so the place it
   // stands in is the one Upload opens over.
   const newIntent = params.get(ONE_SHOT_ADDRESS_PARAMS.new);
-  const opensUpload =
-    newIntent !== null && newIntent !== MINUTES_TYPE_PARAM_VALUE;
+  const opensUpload = newIntent !== null && newIntent !== NEW_MINUTES_INTENT;
   const uploadOver = place?.folder?.name ?? folderParam;
   const settled = !!data.index || data.failed;
   useEffect(() => {
@@ -169,6 +187,30 @@ export function ResourcesPage() {
 
   if (fileParam && view === "documents") {
     return <ResourceFile id={fileParam} data={data} menu={menu} />;
+  }
+
+  // Backwork's clean-up list (#7713), for a backwork admin: over the view,
+  // and back to it.
+  if (
+    view === "backwork" &&
+    panelParam === BACKWORK_CLEANUP_PANEL &&
+    backwork.admin
+  ) {
+    return (
+      <BackworkCleanupPane
+        hold={hold}
+        onBack={() => router.push(BACKWORK_VIEW_PATH)}
+      />
+    );
+  }
+  // New minutes (#7713): `new` is a one-shot mark, so leaving replaces the
+  // address, and Back never opens the form again.
+  if (
+    view === "documents" &&
+    newIntent === NEW_MINUTES_INTENT &&
+    mayStartMinutes
+  ) {
+    return <NewMinutesPane onBack={() => router.replace(MINUTES_PATH)} />;
   }
 
   // Back from Upload or Who can see: the place it was opened over.
@@ -343,11 +385,10 @@ export function ResourcesPage() {
             ? backwork.admin
               ? [
                   {
-                    // The clean-up list with Delete for an unused entry is
-                    // today's page's still (`backwork-taxonomy-drawer.tsx`).
+                    // The clean-up list over the view (#7713).
                     label: BACKWORK_WORDS.cleanUp,
                     icon: <Wrench />,
-                    onSelect: () => router.push(todaysPage(BACKWORK_CLEANUP_PATH)),
+                    onSelect: () => router.push(BACKWORK_CLEANUP_PATH),
                     disabled: Boolean(hold),
                     detail: hold ?? undefined,
                   },
@@ -361,7 +402,16 @@ export function ResourcesPage() {
                     onSelect: () => menu.newFolder(null),
                   },
                 ]
-              : undefined
+              : mayStartMinutes && place && isMinutesPlace(place)
+                ? [
+                    {
+                      // The Minutes folder's add: New minutes (#7713).
+                      label: NEW_ACTION_LABELS.newMinutes,
+                      icon: <NotebookText />,
+                      onSelect: () => router.push(NEW_MINUTES_PATH),
+                    },
+                  ]
+                : undefined
         }
         action={
           view === "backwork" ? (

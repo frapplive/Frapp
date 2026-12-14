@@ -2,6 +2,11 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { BILLING_SETTINGS_PATH } from "@repo/hooks/billing-paths";
+import { studyZoneOutlineAddress } from "@repo/hooks/points-tools";
+import {
+  oldSettingsWebLink,
+  oldSettingsWebPath,
+} from "@repo/hooks/settings-old-links";
 import {
   BUILT_SETTINGS_PAGES,
   settingsPageById,
@@ -23,13 +28,13 @@ import {
   WEB_FLIP_MAP,
   type FlipEntry,
 } from "./flip-map";
+import { GOOGLE_CALENDAR_RETURN_PARAMS } from "@repo/hooks";
 import {
-  ACTIVITY_KEPT_PARAMS,
-  BACKWORK_KEPT_PARAMS,
+  BACKWORK_PANELS,
   LEARNED_ADDRESS_PARAMS,
   LEGACY_ADDRESS_PARAMS,
-  LEGACY_ADDRESS_VALUES,
   MEETING_ADDRESSES,
+  MOVED_ADDRESS_PARAMS,
   NEW_ADDRESS_ROUTES,
   NEW_FRAPP_ROUTES,
   fitsAddress,
@@ -67,7 +72,9 @@ const WINDOW_PATHS = [
 /**
  * What a page of the window reads from its address (`oldSettingsWebPath`):
  * its tab, view and item, and what Discord import's view reads itself (its
- * page, and Discord's return; `settings-old-links.ts`, #7697).
+ * page, and Discord's return; `settings-old-links.ts`, #7697), Plan and
+ * billing (a Stripe return's `checkout`) and Linked apps (Google
+ * Calendar's return) (#7713).
  */
 const WINDOW_PARAMS = [
   "tab",
@@ -77,6 +84,8 @@ const WINDOW_PARAMS = [
   "discord",
   "handshake",
   "wizard",
+  "checkout",
+  ...GOOGLE_CALENDAR_RETURN_PARAMS,
 ];
 
 /** Whether the new tree serves `route` at its own address. */
@@ -99,12 +108,7 @@ function isWindowAddress(route: string): boolean {
 function keptOnToday(route: string): string[] {
   const keys: readonly string[] =
     (LEGACY_ADDRESS_PARAMS as Record<string, readonly string[]>)[route] ?? [];
-  const values = Object.entries(
-    (
-      LEGACY_ADDRESS_VALUES as Record<string, Record<string, readonly string[]>>
-    )[route] ?? {},
-  ).flatMap(([key, kept]) => kept.map((value) => `${key}=${value}`));
-  return [...keys, ...values].sort();
+  return [...keys].sort();
 }
 
 /** Fails unless `to` is a page the new tree serves that opens its query. */
@@ -168,6 +172,16 @@ describe("every legacy web route has a home or a flip redirect", () => {
     (route, entry) => {
       expect(servedByNewTree(route)).toBe(true);
       expect(Object.keys(entry.owes ?? {}).sort()).toEqual(keptOnToday(route));
+      // What it sends elsewhere first is what `preview.js` moves (#7713).
+      const moved: readonly string[] =
+        (MOVED_ADDRESS_PARAMS as Record<string, readonly string[]>)[route] ??
+        [];
+      for (const [match, to] of Object.entries(entry.by ?? {})) {
+        expect(moved, `${route}?${match} isn't moved`).toContain(
+          match.split("=")[0],
+        );
+        expectLands(`${route}?${match}`, to);
+      }
     },
   );
 
@@ -181,17 +195,39 @@ describe("every legacy web route has a home or a flip redirect", () => {
     },
   );
 
-  it("owes what today's Activity and Backwork keep, which the switch leaves there", () => {
-    const owed = (route: string) => {
+  // #7713: what today's Activity and Backwork kept now has a home, as the
+  // switch sends it.
+  it("sends a posting and Backwork's panels where the switch sends them", () => {
+    const by = (route: string) => {
       const entry = WEB_FLIP_MAP[route];
-      return entry?.kind === "redirect" ? Object.keys(entry.owes ?? {}) : [];
+      return entry?.kind === "redirect" ? (entry.by ?? {}) : {};
     };
-    expect(owed("/activity")).toEqual(
-      expect.arrayContaining([...ACTIVITY_KEPT_PARAMS]),
+    for (const route of ["/activity", "/tasks"]) {
+      const posting = new URL(by(route).posting!, BASE);
+      expect(posting.pathname).toBe("/events");
+      expect(posting.searchParams.get("whose")).toBe("chapter");
+      expect(posting.searchParams.get("posting")).toBe(":posting");
+    }
+    for (const [panel, to] of Object.entries(BACKWORK_PANELS)) {
+      expect(by("/backwork")[`panel=${panel}`]).toBe(to);
+    }
+    expect(by("/billing").checkout).toMatch(/[?&]checkout=:checkout$/);
+    expect(by("/geofences").zone).toMatch(/[?&]item=:zone$/);
+    // As the window opens today's link to a zone's editor.
+    const link = oldSettingsWebLink({
+      tab: "geofences",
+      page: "study-zones",
+      zone: "z1",
+    });
+    expect(link && link.to !== "today" ? oldSettingsWebPath(link) : null).toBe(
+      studyZoneOutlineAddress("z1"),
     );
-    expect(owed("/backwork")).toEqual(
-      expect.arrayContaining([...BACKWORK_KEPT_PARAMS]),
-    );
+  });
+
+  it("owes nothing to #7713 any more", () => {
+    for (const issue of Object.values(STILL_OWED)) {
+      expect(issue).not.toBe(7713);
+    }
   });
 
   // Discord's default return (#7697): the one-time token rides to the

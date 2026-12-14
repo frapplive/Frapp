@@ -14,9 +14,12 @@ export const BACKWORK_VIEW_PATH = `${PLACE_PATHS.resources}?${WEB_ADDRESS_PARAMS
 export const BACKWORK_UPLOAD_PATH = "/backwork/upload";
 
 /**
- * Today's clean-up list (`?panel=cleanup`), where an admin deletes a
- * professor or department no file uses. The new look renames and merges
- * from a row's menu; the list with Delete stays on today's page until the
- * sweep, and the Backwork view's "..." hands off to it.
+ * An admin's clean-up list over the Backwork view (#7713): every department
+ * and professor, with rename, merge and Delete for one no file uses
+ * (`backwork-cleanup.tsx`). `panel` is Resources' own key; with
+ * `view=backwork` it is never Upload's (`panel=upload`), which opens over
+ * Documents only.
  */
-export const BACKWORK_CLEANUP_PATH = `/backwork?${WEB_ADDRESS_PARAMS.backwork.panel}=cleanup`;
+export const BACKWORK_CLEANUP_PANEL = "cleanup";
+
+export const BACKWORK_CLEANUP_PATH = `${BACKWORK_VIEW_PATH}&${WEB_ADDRESS_PARAMS.documents.panel}=${BACKWORK_CLEANUP_PANEL}`;

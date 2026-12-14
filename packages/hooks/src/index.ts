@@ -63,6 +63,7 @@ export * from "./event-who-choices";
 export * from "./everyones-tasks";
 export * from "./field-reveal";
 export * from "./find-results";
+export * from "./form-page";
 export * from "./fraternal-order";
 export * from "./gone-record";
 export * from "./google-drive-line";
@@ -89,6 +90,7 @@ export * from "./name-conversation";
 // The new Frapp preview switch (cutover Stage 0, #6443).
 export * from "./new-frapp-preview";
 export * from "./new-messages";
+export * from "./new-minutes";
 export * from "./open-chat-transport";
 // Your own custom-field values (#581).
 export * from "./own-custom-fields";

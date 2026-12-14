@@ -12,6 +12,7 @@ import {
   googleCalendarKeys,
   useConfirmGoogleCalendarConnect,
   useDisconnectGoogleCalendar,
+  useStartGoogleCalendarConnect,
   type GoogleCalendarStatus,
 } from "./use-google-calendar";
 import { createHookWrapper } from "./test-utils";
@@ -49,6 +50,32 @@ describe("Google Calendar mutations (#3322)", () => {
       queryClient,
       chapterId: CHAPTER,
     });
+  });
+
+  test("names the screen a web sign-in comes back to, Events too (#7713)", async () => {
+    post.mockResolvedValue({
+      data: { authorize_url: "https://accounts.google.com/x" },
+      error: undefined,
+      response: { ok: true, status: 200 },
+    });
+    const { result } = renderHook(() => useStartGoogleCalendarConnect(), {
+      wrapper,
+    });
+
+    await act(async () => {
+      await result.current.mutateAsync({ client: "web", webReturn: "events" });
+      await result.current.mutateAsync({
+        client: "web",
+        webReturn: "linked_apps",
+      });
+      await result.current.mutateAsync({ client: "web" });
+    });
+
+    expect(post.mock.calls.map((call) => call[1])).toEqual([
+      { body: { client: "web", web_return: "events" } },
+      { body: { client: "web", web_return: "linked_apps" } },
+      { body: { client: "web" } },
+    ]);
   });
 
   test("a confirmed sign-in becomes the chapter's status at once", async () => {

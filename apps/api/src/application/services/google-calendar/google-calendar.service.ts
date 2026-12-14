@@ -36,11 +36,16 @@ import { GoogleCalendarSyncService } from './google-calendar-sync.service';
 const GOOGLE_CALENDAR_CALLBACK_PATH = '/v1/google-calendar/callback';
 /**
  * Where the web app finishes a sign-in: the screen it started on, so the
- * member lands on the row that now shows Connected (#5407). Events holds the
- * Subscribe menu; Settings holds Linked apps. `calendar` was Settings →
- * Calendar, folded into Linked apps in #6032; the web app opens Linked apps
- * for it, so a sign-in started before then still lands. A fixed list, never
- * a path from the request.
+ * member lands on the row that now shows Connected (#5407). Events holds
+ * today's Subscribe menu; Settings holds Linked apps. `calendar` was
+ * Settings → Calendar, folded into Linked apps in #6032; the web app opens
+ * Linked apps for it, so a sign-in started before then still lands. A fixed
+ * list, never a path from the request.
+ *
+ * Linked apps is the default and where an expired sign-in lands (#7713):
+ * the new Calendar has no Subscribe menu, so Google Calendar is connected
+ * only from Linked apps. `events` stays accepted, so a sign-in today's
+ * Events menu starts (it names `events`) still comes back to it.
  */
 export const GOOGLE_CALENDAR_WEB_RETURNS = {
   events: '/events',
@@ -52,7 +57,8 @@ export type GoogleCalendarWebReturn = keyof typeof GOOGLE_CALENDAR_WEB_RETURNS;
 export const GOOGLE_CALENDAR_WEB_RETURN_KEYS = Object.keys(
   GOOGLE_CALENDAR_WEB_RETURNS,
 ) as GoogleCalendarWebReturn[];
-const WEB_RETURN_PATH = GOOGLE_CALENDAR_WEB_RETURNS.events;
+const DEFAULT_WEB_RETURN: GoogleCalendarWebReturn = 'linked_apps';
+const WEB_RETURN_PATH = GOOGLE_CALENDAR_WEB_RETURNS[DEFAULT_WEB_RETURN];
 /** How long a started sign-in stays good. */
 const STATE_TTL_MS = 10 * 60 * 1000;
 
@@ -156,7 +162,7 @@ export class GoogleCalendarService {
     userId: string,
     client: GoogleCalendarClient,
     returnUrl: string | null,
-    webReturn: GoogleCalendarWebReturn = 'events',
+    webReturn: GoogleCalendarWebReturn = DEFAULT_WEB_RETURN,
   ): Promise<{ authorize_url: string }> {
     this.requireAvailable();
     const returnTo =

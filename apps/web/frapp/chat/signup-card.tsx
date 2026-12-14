@@ -3,8 +3,10 @@
 import { useId, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { isCardClosed } from "@repo/chat-core/card-closing";
+import { cardExportFilenamePrefix } from "@repo/chat-core/form-responses";
 import type { PendingPollPicks } from "@repo/chat-core/polls";
 import {
+  canExportSignup,
   castSignupClaim,
   headcountAnswerPayload,
   headcountNotePayload,
@@ -13,6 +15,7 @@ import {
   signupCardEyebrow,
   signupCardFooter,
   signupDeadlineLine,
+  signupExportRows,
   signupHoldersLine,
   signupSlotAction,
   signupSlotPercent,
@@ -23,9 +26,10 @@ import {
   type SignupPayload,
 } from "@repo/chat-core/signups";
 import type { ChatMessage } from "@repo/chat-core/types";
-import { useNow } from "@repo/hooks";
+import { useMyPermissions, useNow } from "@repo/hooks";
 import { cardFacts } from "@repo/chat-core/card-lines";
 import {
+  can,
   SIGNUP_ANSWER_NOTE_MAX_LENGTH,
   MORE_CARD_WORDS,
 } from "@repo/validation";
@@ -34,8 +38,10 @@ import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
 import { TextField } from "../ui/field";
 import { FOCUS_CLASS } from "../ui/focus";
+import { Menu } from "../ui/menu";
 import { LinkButton } from "../ui/section-header";
 import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
+import { exportEntries } from "./export-entries";
 import type { RowKit } from "./row-kit";
 
 /** A slot row, drawn as the poll card draws an option (`poll-card.tsx`). */
@@ -58,7 +64,13 @@ const SLOT_SHUT_CLASS = "fr:cursor-default";
  * Reading, counting and the words are `@repo/chat-core/signups`, shared
  * with today's cards and the phone. Nothing is taken on a closed card, a
  * message still sending, or where nothing may be answered (the audit log).
- * Closing it early and Export are not in the new look yet (#7590).
+ *
+ * Export (#3926 step 4, #7590) is its creator's or a `channels:manage`
+ * holder's once anyone has signed up (`canExportSignup`), as on the phone:
+ * today's file types, as Stripe's and Notion's exports offer them, each
+ * built from the rows today's card exports (`signupExportRows`) through
+ * Reports' own writer (`exportReportRows`). Closing it early is its
+ * message menu's Close sign-ups (`closableCardKind`).
  */
 export function SignupCard({
   message,
@@ -71,6 +83,10 @@ export function SignupCard({
 }) {
   const now = useNow();
   const viewerId = kit.viewerId;
+  const canManage = can(
+    "channels:manage",
+    useMyPermissions().data?.permissions,
+  );
   const tally = tallySignups(message, payload, viewerId);
   // Two quick presses, before the first is answered (`castSignupClaim`).
   const pending = useRef<PendingPollPicks | null>(null);
@@ -85,6 +101,8 @@ export function SignupCard({
   const canClaim =
     act !== null && message._status === "confirmed" && !!viewerId && !closed;
   const myNote = viewerId ? (tally.notes[viewerId] ?? "") : "";
+  const showExport =
+    tally.people > 0 && canExportSignup(message, viewerId, canManage);
 
   const claim = (slotId: string) => {
     if (!canClaim || !viewerId) return;
@@ -233,12 +251,33 @@ export function SignupCard({
           </form>
         )
       ) : null}
-      <CardLine>
-        {cardFacts(
-          signupCardFooter(payload, tally),
-          signupDeadlineLine(payload, now),
-        )}
-      </CardLine>
+      <div className="fr:flex fr:items-center fr:gap-3">
+        <CardLine className="fr:min-w-0 fr:flex-1">
+          {cardFacts(
+            signupCardFooter(payload, tally),
+            signupDeadlineLine(payload, now),
+          )}
+        </CardLine>
+        {showExport ? (
+          <Menu
+            label={MORE_CARD_WORDS.exportTitle}
+            entries={exportEntries(
+              cardExportFilenamePrefix("signup", payload.title),
+              () =>
+                signupExportRows(
+                  message,
+                  payload,
+                  (userId) => kit.nameOf(userId) || MORE_CARD_WORDS.aMember,
+                ),
+            )}
+            trigger={
+              <LinkButton className="fr:shrink-0">
+                {MORE_CARD_WORDS.exportList}
+              </LinkButton>
+            }
+          />
+        ) : null}
+      </div>
     </CardShell>
   );
 }

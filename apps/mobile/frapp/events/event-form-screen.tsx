@@ -13,7 +13,6 @@ import {
   eventFormCardFor,
   eventFormDraftFrom,
   eventFormDraftOf,
-  eventFormNoCardLine,
   eventFormUnmet,
   calendarFormKey,
   eventFormSave,
@@ -33,6 +32,7 @@ import {
   type EventFormDraft,
   type EventFormField,
   type EventFormSave,
+  type EventFormTemplateOpening,
 } from "@repo/chat-core/event-form";
 import {
   useCreateEvent,
@@ -41,7 +41,6 @@ import {
   useNow,
   useUpdateEvent,
   useViewerUserId,
-  EVENT_CREATE_UNCONFIRMED,
   useActiveChapterId,
 } from "@repo/hooks";
 import { useCreateDraft } from "@repo/hooks/create-drafts";
@@ -51,6 +50,7 @@ import {
 } from "@repo/hooks/event-edit-target";
 import { useWhoChoices, type WhoChoice } from "@repo/hooks/event-who-choices";
 import { errorCopy } from "@repo/hooks/error-copy";
+import { createEventFromForm } from "@repo/hooks/event-form-create";
 import {
   ACT_COPY,
   can,
@@ -125,20 +125,29 @@ export type EventFormPrefill = Parameters<typeof eventFormDraftFrom>[0];
  *
  * Opened from Calendar's New (`/x/event-new`), a posted meeting's Add to
  * Calendar (`?day=`), or chat's plus (`chat`), where a card is posted when
- * the event can carry one (`eventFormCardFor`), as web decides.
+ * the event can carry one (`eventFormCardFor`), as web decides. A Find a
+ * time's Schedule opens it filled in (`template`, `?schedule=`), under that
+ * card's own key, posting the event's card to that conversation; its
+ * `onCreated` then links the event to the card, as web's does.
  */
 export function NewEventScreen({
   chat,
   prefill,
+  template,
   onClose,
   onCreated,
   seed,
 }: {
   chat?: EventFormChat;
   prefill?: EventFormPrefill;
+  /** Opened filled in by a Find a time's Schedule (#7590). */
+  template?: EventFormTemplateOpening;
   onClose: () => void;
-  /** After a create lands, in place of `onClose`, with the new event's id. */
-  onCreated?: (eventId: string | null) => void;
+  /**
+   * After a create lands, in place of `onClose`, with the new event's id
+   * and its name.
+   */
+  onCreated?: (eventId: string | null, name: string) => void;
   /**
    * Opened from an Ask card's Edit (#7367), as web's `NewEventPane`: the
    * card's event as the draft, kept under the card's own key, and Cancel
@@ -151,17 +160,22 @@ export function NewEventScreen({
   const chapterId = useActiveChapterId();
   const create = useCreateEvent();
   const createdId = useRef<string | null>(null);
+  const createdName = useRef("");
   const kept = useCreateDraft<EventFormDraft>(
     {
       viewerId,
       channelId:
         seed?.key ??
+        template?.key ??
         chat?.channelId ??
         calendarFormKey(chapterId, prefill?.name ? prefill.date : null),
-      onDone: () => (onCreated ? onCreated(createdId.current) : onClose()),
+      onDone: () =>
+        onCreated
+          ? onCreated(createdId.current, createdName.current)
+          : onClose(),
     },
     "event",
-    () => seed?.draft ?? eventFormDraftFrom(prefill),
+    () => seed?.draft ?? template?.draft ?? eventFormDraftFrom(prefill),
   );
   const grants = useEventFormGrants(chat?.hold);
   const [problem, setProblem] = useState<Problem>(null);
@@ -177,7 +191,10 @@ export function NewEventScreen({
     }
     setProblem(null);
     const body = checked.value;
-    const card = chat ? eventFormCardFor(body) : null;
+    // Where its card goes: the plus's conversation, or the one a Find a
+    // time's Schedule came from.
+    const cardIn = chat?.channelId ?? template?.channelId ?? null;
+    const card = cardIn ? eventFormCardFor(body) : null;
     if (chat && card === "card" && body.start_time && body.end_time) {
       const input: EventInput = {
         ...body,
@@ -200,29 +217,19 @@ export function NewEventScreen({
       return;
     }
     void kept.send(async () => {
-      try {
-        const created = (await create.mutateAsync(body)) as
-          { id?: unknown } | undefined;
-        toast({
-          line:
-            chat && card && card !== "card"
-              ? eventFormNoCardLine(body.name, card)
-              : EVENT_FORM_LABELS.created(body.name),
-        });
-        createdId.current = typeof created?.id === "string" ? created.id : null;
-        return null;
-      } catch (error) {
-        // The answer was lost: it may exist, so the form closes and says to
-        // check, rather than inviting a second (#1717), as web's does.
-        if (
-          error instanceof Error &&
-          error.message === EVENT_CREATE_UNCONFIRMED
-        ) {
-          toast({ line: EVENT_CREATE_UNCONFIRMED, lasting: true });
-          return null;
-        }
-        return errorCopy(error, CREATE_CARD_WORDS.postFailed);
+      // A Schedule's event posts its card with the create and answers with
+      // its id for the link (#7590): `createEventFromForm` says how.
+      const outcome = await createEventFromForm(body, {
+        cardIn,
+        template,
+        create: (sent) => create.mutateAsync(sent),
+        toast,
+      });
+      if (outcome.problem === null) {
+        createdId.current = outcome.eventId;
+        createdName.current = body.name;
       }
+      return outcome.problem;
     });
   };
 

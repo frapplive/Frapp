@@ -12,6 +12,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { SupabaseModule } from './modules/supabase/supabase.module';
 import { HealthModule } from './modules/health/health.module';
+import { RouteSpeedModule } from './modules/route-speed/route-speed.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { UserModule } from './modules/user/user.module';
 import { BootstrapModule } from './modules/bootstrap/bootstrap.module';
@@ -114,6 +115,7 @@ import { validateEnv } from './config/env.validation';
     ScheduleModule.forRoot(),
     SupabaseModule,
     HealthModule,
+    RouteSpeedModule,
     AuthModule,
     UserModule,
     ChapterModule,

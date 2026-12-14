@@ -4,11 +4,13 @@ import {
   fetchFormResponses,
   formAnswerText,
   formChoicePercent,
+  formQuestionHeading,
+  type FormResponseEntry,
   formResponsesExportRows,
   formResponsesKey,
+  formResponsesLine,
   isFormCreator,
   summarizeFormResponses,
-  type FormResponseEntry,
 } from "./form-responses";
 import type { FormPayload } from "./forms";
 import type { FrappApiClient } from "./chat-client";
@@ -170,5 +172,15 @@ describe("form responses (#3926 step 4)", () => {
       "Only the member who posted this form can see its responses",
     );
     expect(formResponsesKey("m1")).toEqual(["chat", "form-responses", "m1"]);
+  });
+});
+
+describe("the Responses header's words (#7590)", () => {
+  it("numbers a question and counts the responses beside the deadline", () => {
+    expect(formQuestionHeading({ title: "Notes" }, 1)).toBe("2. Notes");
+    expect(formResponsesLine(1, "Closed")).toBe("1 response · Closed");
+    expect(formResponsesLine(3, null)).toBe("3 responses");
+    expect(formResponsesLine(null, "Closes Friday")).toBe("Closes Friday");
+    expect(formResponsesLine(null, null)).toBeNull();
   });
 });

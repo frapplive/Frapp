@@ -196,14 +196,14 @@ export function fitsAddress(pattern, address) {
 /**
  * Addresses something outside the page sends a member back to, which only
  * today's page acts on (#6447 review): `/join`'s Start a chapter opens
- * today's chapter wizard at `/chat?setup=chapter` (`CREATE_CHAPTER_PATH`),
- * and Google Calendar's sign-in returns to today's Events with a one-time
- * code only its page spends (`GOOGLE_CALENDAR_RETURN_PARAMS`). Held to both
- * by `preview.spec.ts`.
+ * today's chapter wizard at `/chat?setup=chapter` (`CREATE_CHAPTER_PATH`).
+ * Held to it by `preview.spec.ts`. Google Calendar's sign-in return to
+ * Events (`GOOGLE_CALENDAR_RETURN_PARAMS`) was one until #7713: with the
+ * switch on it now goes to Linked apps, which spends the code
+ * (`MOVED_ADDRESS_PARAMS`).
  */
 export const RETURN_ADDRESS_PARAMS = Object.freeze({
   "/chat": Object.freeze(["setup"]),
-  "/events": Object.freeze(["gcal", "gcal_code", "gcal_state"]),
 });
 
 /**
@@ -276,6 +276,10 @@ export const LEARNED_ADDRESS_PARAMS = Object.freeze({
     "whose",
     "new",
     "edit",
+    // An open task up for grabs (#7713): `posting` highlights its row in
+    // the Tasks view on Whole chapter, where today's Activity opened the
+    // manager's panel for it.
+    "posting",
   ]),
   // Resources stands in a folder (3C2, #7294): `folder` names it by its
   // place's key, or, on a link from before, by its full name; and opens a
@@ -285,8 +289,9 @@ export const LEARNED_ADDRESS_PARAMS = Object.freeze({
   // view (`view=backwork`, 3C12, #7304). Today's last two (3C13, #7305):
   // its Minutes view (`type=minutes`, where `/meetings` and a meeting's way
   // back land) stands in the Minutes folder, and New's Upload (`new=1`)
-  // opens Upload over the place; New minutes (`new=minutes`) stays on
-  // today's page (`LEGACY_ADDRESS_VALUES`).
+  // opens Upload over the place, and New minutes (`new=minutes`, #7713)
+  // its New minutes pane. `panel=cleanup` with `view=backwork` is the
+  // Backwork view's clean-up list (#7713).
   "/documents": Object.freeze([
     "folder",
     "document",
@@ -296,9 +301,11 @@ export const LEARNED_ADDRESS_PARAMS = Object.freeze({
     "type",
     "new",
   ]),
-  // Recruitment opens a prospect beside its board or list (3G3, #7474).
-  // Today's `view` (All / Follow up) and `new` stay on today's page.
-  "/rush": Object.freeze(["prospect"]),
+  // Recruitment opens a prospect beside its board or list (3G3, #7474), and
+  // `view=follow-up` (today's Follow up) turns its Follow-up filter on
+  // (#7713). Today's New mark (`new`) opens nothing on today's Rush either,
+  // and nothing mints it, so it no longer keeps the address there.
+  "/rush": Object.freeze(["prospect", "view", "new"]),
   // The Directory (3D2 to 3D4, #7434 to #7436): Actives, Alumni or Invited
   // (`tab`), the sort that also groups (`sort`, today's values where one
   // exists), and a member open beside the list (`member`). New's mark
@@ -336,6 +343,11 @@ export const LEARNED_ADDRESS_PARAMS = Object.freeze({
     // `page=issues` and Discord's return (`discord`, `handshake`), opens
     // Chat's Discord import view.
     "tool",
+    // A study zone's map editor (#7713), `zone=<id>` or `zone=new`, opens
+    // on Study zones in the window. Today's `new` opens nothing on today's
+    // Chapter settings and nothing mints it, so it lands on Settings.
+    "zone",
+    "new",
   ]),
 });
 
@@ -347,13 +359,18 @@ export const LEARNED_ADDRESS_PARAMS = Object.freeze({
  * (`?group=`) open Calendar's Tasks view on Whole chapter, and Activity
  * itself the Tasks view on Mine, and New task (`?new=1`) Calendar's New
  * task (`?new=task`, 3A9 #7008). `/tasks` already sends everything on to
- * `/activity`. A posting (`?posting=`) and a feed item (`?item=`) are
- * nothing Calendar does yet, so they stay on today's Activity.
+ * `/activity`. A posting (`?posting=`, #7713) opens the Tasks view on
+ * Whole chapter with its Up for grabs row picked out (`POSTING_ADDRESS`),
+ * and a feed item (`?item=`), an in-page bookmark nothing outside mints,
+ * lands on the Tasks view like Activity itself.
  * Plain keys, as `WEB_ADDRESS_PARAMS.activity` names them; `preview.spec.ts`
  * keeps them equal.
  */
 export const MOVED_TASK_PARAMS = Object.freeze(["task", "review", "extension"]);
-export const ACTIVITY_KEPT_PARAMS = Object.freeze(["posting", "item"]);
+/** Activity's open task up for grabs (`?posting=`, #7713). */
+export const POSTING_PARAM = "posting";
+/** Where a posting opens: its row on the chapter's Tasks view. */
+export const POSTING_ADDRESS = `/events?view=tasks&whose=chapter&${POSTING_PARAM}=:${POSTING_PARAM}`;
 /** New task on today's Activity (`?new=1`), and Calendar's (`?new=task`, 3A9). */
 export const NEW_TASK_INTENT = "task";
 /** Activity's parameters that name the chapter's tasks, not the viewer's. */
@@ -361,11 +378,18 @@ export const CHAPTER_TASK_PARAMS = Object.freeze(["view", "group"]);
 
 /** With the switch on, `/activity` addresses Calendar can open go there. */
 function movedActivityRedirects() {
-  const kept = [CURRENT_APP_PARAM, ...ACTIVITY_KEPT_PARAMS].map((key) => ({
-    type: "query",
-    key,
-  }));
+  const kept = [{ type: "query", key: CURRENT_APP_PARAM }];
   return [
+    {
+      source: "/activity",
+      has: [
+        ...ON,
+        { type: "query", key: POSTING_PARAM, value: `(?<${POSTING_PARAM}>[^&]+)` },
+      ],
+      missing: kept,
+      destination: POSTING_ADDRESS,
+      permanent: false,
+    },
     {
       source: "/activity",
       has: [...ON, { type: "query", key: "new" }],
@@ -437,31 +461,37 @@ function movedActivityRedirects() {
 
 /**
  * Backwork (3C12 and 3C13, #7304 and #7305): with the switch on, today's
- * `/backwork` opens Resources' Backwork view, `/documents?view=backwork`,
- * unless it names a panel only today's page has (`BACKWORK_KEPT_PARAMS`).
- * And back: the view's address where today's app answers (another
+ * `/backwork` opens Resources' Backwork view, `/documents?view=backwork`.
+ * Its panels (`?panel=`, #7713) go to theirs: the clean-up list to the
+ * view's own (`BACKWORK_PANELS.cleanup`), and today's single-file Upload to
+ * the new look's upload, `/backwork/upload` (which takes PDFs only until
+ * #7835). And back: the view's address where today's app answers (another
  * browser, after leaving the preview, or marked for today's app) opens
- * today's `/backwork`, since today's Documents has no Backwork view.
- * `/backwork/upload` keeps its address in both apps.
+ * today's `/backwork`, its panel riding along, since today's Documents has
+ * no Backwork view. `/backwork/upload` keeps its address in both apps.
  */
 export const BACKWORK_VIEW_ADDRESS = "/documents?view=backwork";
 
-/**
- * Today's single-file Upload sheet and its clean-up list (`?panel=`, as
- * `WEB_ADDRESS_PARAMS.backwork` names it) stay on today's Backwork: the new
- * look's upload is bulk upload, and its clean-up list is today's still.
- */
-export const BACKWORK_KEPT_PARAMS = Object.freeze(["panel"]);
+/** Today's Backwork panels (`?panel=`), each with where it opens now. */
+export const BACKWORK_PANELS = Object.freeze({
+  upload: "/backwork/upload",
+  cleanup: `${BACKWORK_VIEW_ADDRESS}&panel=cleanup`,
+});
 
 function backworkRedirects() {
+  const notToday = [{ type: "query", key: CURRENT_APP_PARAM }];
   return [
+    ...Object.entries(BACKWORK_PANELS).map(([panel, destination]) => ({
+      source: "/backwork",
+      has: [...ON, { type: "query", key: "panel", value: panel }],
+      missing: notToday,
+      destination,
+      permanent: false,
+    })),
     {
       source: "/backwork",
       has: ON,
-      missing: [CURRENT_APP_PARAM, ...BACKWORK_KEPT_PARAMS].map((key) => ({
-        type: "query",
-        key,
-      })),
+      missing: notToday,
       destination: BACKWORK_VIEW_ADDRESS,
       permanent: false,
     },
@@ -495,27 +525,58 @@ function backworkRedirects() {
 export const LEGACY_ADDRESS_PARAMS = Object.freeze({
   "/messages": Object.freeze([]),
   "/chat": Object.freeze(["new", ...RETURN_ADDRESS_PARAMS["/chat"]]),
-  "/events": Object.freeze(["hours", ...RETURN_ADDRESS_PARAMS["/events"]]),
+  "/events": Object.freeze([]),
   "/documents": Object.freeze([]),
   "/members": Object.freeze([]),
-  "/rush": Object.freeze(["view", "new"]),
+  "/rush": Object.freeze([]),
   "/profile": Object.freeze([]),
-  // One channel's settings, a study zone's editor, the ledger on one
-  // member and New stay on today's Chapter settings.
-  "/settings": Object.freeze(["channel", "zone", "member", "new"]),
+  // One channel's settings stays on today's Chapter settings (#6450).
+  "/settings": Object.freeze(["channel"]),
 });
 
 /**
- * A learned parameter at a value only today's page opens, by route: the
- * address stays there at that value and no other. Resources opens Upload at
- * `new=1`, but has no New minutes form, so today's Documents keeps
- * `new=minutes` (New's New minutes, and `/meetings?new=1`, both at
- * `/documents?type=minutes&new=minutes`) until the new look builds one.
- * Each value is matched whole (Next anchors a `missing` value).
+ * Parameters whose job another page of the new tree does (#7713), by route:
+ * with the switch on, the address goes there (`movedAddressRedirects`), so
+ * they keep it on today's page no longer. Today's hour grid
+ * (`/events?hours=<day>`) opens that day in Schedule (`day`); Google
+ * Calendar's sign-in return (`GOOGLE_CALENDAR_RETURN_PARAMS`) goes to
+ * Linked apps, which spends the one-time code, its query riding along; and
+ * the points ledger on one member (`/settings?member=`) opens that member
+ * in the Directory, whose pane shows their points and Adjust.
  */
-export const LEGACY_ADDRESS_VALUES = Object.freeze({
-  "/documents": Object.freeze({ new: Object.freeze(["minutes"]) }),
+export const MOVED_ADDRESS_PARAMS = Object.freeze({
+  "/events": Object.freeze(["hours", "gcal", "gcal_code", "gcal_state"]),
+  "/settings": Object.freeze(["member"]),
 });
+
+function movedAddressRedirects() {
+  const notToday = { type: "query", key: CURRENT_APP_PARAM };
+  return [
+    {
+      // `day` missing too: the query rides along, so the redirect's own
+      // address still has `hours`, and must not be taken again.
+      source: "/events",
+      has: [...ON, { type: "query", key: "hours", value: "(?<hours>[^&]+)" }],
+      missing: [notToday, { type: "query", key: "day" }],
+      destination: "/events?day=:hours",
+      permanent: false,
+    },
+    {
+      source: "/events",
+      has: [...ON, { type: "query", key: "gcal" }],
+      missing: [notToday],
+      destination: PREFERENCES_RETURNS.apps,
+      permanent: false,
+    },
+    {
+      source: "/settings",
+      has: [...ON, { type: "query", key: "member", value: "(?<member>[^&]+)" }],
+      missing: [notToday],
+      destination: "/members?member=:member",
+      permanent: false,
+    },
+  ];
+}
 
 /**
  * Your own settings in today's app, `/preferences?section=`: with the switch
@@ -590,17 +651,11 @@ export function newFrappRewrites() {
 
 /**
  * A rewrite applies only when none of these is in the query: the mark for
- * today's app, and for the route itself the keys only today's page can open,
- * and the values of a learned key it still can't (`LEGACY_ADDRESS_VALUES`).
+ * today's app, and for the route itself the keys only today's page can open.
  */
 function missingParams(route) {
   const keys = [CURRENT_APP_PARAM, ...(LEGACY_ADDRESS_PARAMS[route] ?? [])];
-  const values = Object.entries(LEGACY_ADDRESS_VALUES[route] ?? {}).flatMap(
-    ([key, kept]) => kept.map((value) => ({ type: "query", key, value })),
-  );
-  return {
-    missing: [...keys.map((key) => ({ type: "query", key })), ...values],
-  };
+  return { missing: keys.map((key) => ({ type: "query", key })) };
 }
 
 /**
@@ -611,6 +666,7 @@ export function newFrappRedirects() {
   return [
     ...movedActivityRedirects(),
     ...backworkRedirects(),
+    ...movedAddressRedirects(),
     {
       source: PREFERENCES_REDIRECT.from,
       has: ON,

@@ -32,7 +32,11 @@ import {
   useCalendarTaskView,
   type TaskViewScope,
 } from "@repo/hooks/calendar-task-view";
-import { CALENDAR_TASKS_VIEW, NEW_TASK_INTENT } from "../tasks/task-paths";
+import {
+  CALENDAR_POSTING_PARAM,
+  CALENDAR_TASKS_VIEW,
+  NEW_TASK_INTENT,
+} from "../tasks/task-paths";
 import { CalendarFilters } from "./calendar-filters";
 import { MonthView } from "./month-view";
 import { ScheduleView } from "./schedule-view";
@@ -73,7 +77,8 @@ function dayParam(value: string | null): string | undefined {
  * event its form (`?new=1`, 3A9 #7008), drawn only for who may make one
  * (`EVENT_CREATE_PERMISSIONS`) and greyed while the chapter's plan holds
  * writes; on Tasks it is New task (`?new=task`, `TASK_CREATE_PERMISSIONS`). Tasks (3A5, #7004) is its own view and its own reads
- * (`TasksView`); `?view=tasks` opens on it.
+ * (`TasksView`); `?view=tasks` opens on it, and `?posting=<id>` opens it on
+ * Whole chapter with that posting held in Up for grabs (#7713).
  */
 export function CalendarPage() {
   const router = useRouter();
@@ -81,8 +86,15 @@ export function CalendarPage() {
   const page = shellPage(PLACE_PATHS.calendar);
   const now = new Date(useNow());
   const day = dayParam(params.get(WEB_ADDRESS_PARAMS.events.day));
+  // `?posting=<id>` (a task up for grabs, today's `/activity?posting=`,
+  // #7713) opens Tasks on Whole chapter, where Up for grabs lists every
+  // posting, with that one held. Read once, as the view and scope are.
+  const [posting] = useState(
+    () => params.get(CALENDAR_POSTING_PARAM)?.trim() || undefined,
+  );
   // `?view=tasks` (an old Activity or Tasks link, #7004) opens on Tasks.
   const tasksAsked =
+    posting !== undefined ||
     params.get(WEB_ADDRESS_PARAMS.events.view) === CALENDAR_TASKS_VIEW;
   const [view, setView] = useState<CalendarViewKey>(
     tasksAsked ? "tasks" : "schedule",
@@ -90,7 +102,9 @@ export function CalendarPage() {
   // `?whose=chapter` (Everyone's tasks or a group's, from an old link)
   // opens Tasks on Whole chapter.
   const [taskScope, setTaskScope] = useState<TaskViewScope>(() =>
-    taskViewScopeOf(params.get(WEB_ADDRESS_PARAMS.events.whose)),
+    posting
+      ? "chapter"
+      : taskViewScopeOf(params.get(WEB_ADDRESS_PARAMS.events.whose)),
   );
   const taskView = useCalendarTaskView(taskScope, {
     enabled: view === "tasks",
@@ -119,7 +133,12 @@ export function CalendarPage() {
   let body;
   if (view === "tasks") {
     body = (
-      <TasksView view={taskView} scope={taskScope} onScope={setTaskScope} />
+      <TasksView
+        view={taskView}
+        scope={taskScope}
+        onScope={setTaskScope}
+        posting={posting}
+      />
     );
   } else if (data.failed) {
     body = (

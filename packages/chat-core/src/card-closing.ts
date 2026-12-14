@@ -3,6 +3,17 @@ import { canActOnMessage, isOwnMessage } from "./message-actions";
 import type { ChatMessage } from "./types";
 
 /**
+ * What a refused Close sign-ups, Close form or Find a time's Close says
+ * above its reason: chat-core's own failure (`closeCard`), today's phone
+ * alert and the new look's toast on both apps (#7590).
+ */
+export const CLOSE_CARD_FAILED_TITLE = {
+  signup: "Couldn't close sign-ups",
+  form: "Couldn't close the form",
+  find_time: "Couldn't close Find a time",
+} as const;
+
+/**
  * The end time and early close every chat card with one shares: a poll, a
  * sign-up card and a form card. The client mirror of the API's
  * `apps/api/src/domain/utils/card-closing.ts` (`isCardClosed`) and of its

@@ -8,9 +8,8 @@ import {
   POINTS_LEDGER_WORDS,
   SERVICE_HISTORY_WORDS,
   SERVICE_OUTCOME_OPTIONS,
+  NEW_STUDY_ZONE,
   STUDY_ZONES_WORDS,
-  STUDY_ZONE_RULES,
-  ZONE_NAME_MAX,
   canManageStudyZones,
   canViewServiceHistory,
   ledgerAccess,
@@ -18,27 +17,29 @@ import {
   reviewedEntryMeta,
   studyZoneLine,
   studyZoneOutlineAddress,
-  studyZoneUnit,
   studyZones,
+  studyZonesAddress,
   useAdjustPointsForm,
   usePointsLedger,
   useServiceHistory,
-  useStudyZoneForm,
   useStudyZones,
   type AdjustCategory,
   type LedgerShow,
   type ReviewedOutcome,
-  type StudyZoneModel,
 } from "@repo/hooks/points-tools";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { serviceSymbol } from "@repo/hooks/profile-records";
-import { useGeofences, usePermissionList } from "@repo/hooks";
-import { CONTROL_WORDS, type PointCategory } from "@repo/validation";
+import {
+  useCurrentChapter,
+  useGeofences,
+  usePermissionList,
+} from "@repo/hooks";
+import type { PointCategory } from "@repo/validation";
+import { goWithinPage } from "@/lib/address/address";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextArea, TextField } from "../ui/field";
-import { NumberField } from "../ui/number-field";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { Choice } from "../ui/segments";
@@ -47,6 +48,7 @@ import { StatusSymbol } from "../ui/status-symbol";
 import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
 import { RowValue } from "./notifications-page";
+import { StudyZoneEditor } from "./zone-editor";
 
 /**
  * The three tools of Settings › Chapter › Points and hours (3F9, #7451):
@@ -56,8 +58,9 @@ import { RowValue } from "./notifications-page";
  * `?view=study-zones`).
  *
  * Rebuilt from today's `points-ledger.tsx`, `service-history.tsx` and
- * `study-zones-manager.tsx`. A zone's outline is drawn on today's map
- * editor, which New zone and Edit outline open: the new tree has no map.
+ * `study-zones-manager.tsx`. A zone opens its map editor in place
+ * (`zone-editor.tsx`, #7713); the phone, with no map, edits a zone's name
+ * and Earns only.
  *
  * The phone's screens are `apps/mobile/frapp/settings/points-tools.tsx`;
  * the model, words and checks are `@repo/hooks/points-tools`.
@@ -457,12 +460,30 @@ export function StudyZonesRow({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-export function StudyZonesView() {
+/**
+ * The zones, each with its switch, and New zone. A zone, or New zone, opens
+ * its map editor in place (#7713); `item` (`?item=<id|new>`, as
+ * `studyZoneOutlineAddress` writes it) opens straight to one. The address
+ * follows the editor, so a reload or a shared link opens the same place.
+ */
+export function StudyZonesView({ item }: { item?: string }) {
   const zones = useStudyZones({ tell });
   const { hold } = usePaidWriteHold();
-  const [editing, setEditing] = useState<StudyZoneModel | null>(null);
+  const [drawing, setDrawing] = useState<string | null>(item ?? null);
+  const campus =
+    (useCurrentChapter().data as { university?: string | null } | undefined)
+      ?.university ?? null;
   const { query, words } = zones;
-  const newAddress = studyZoneOutlineAddress(null);
+
+  const open = (next: string | null) => {
+    setDrawing(next);
+    goWithinPage(
+      next === null
+        ? studyZonesAddress()
+        : studyZoneOutlineAddress(next === NEW_STUDY_ZONE ? null : next),
+      "replace",
+    );
+  };
 
   if (!zones.canManage) return <Line>{STUDY_ZONES_WORDS.cantChange}</Line>;
   if (query.isPending) return <Loading />;
@@ -477,26 +498,45 @@ export function StudyZonesView() {
     );
   }
 
+  if (drawing !== null) {
+    const zone =
+      drawing === NEW_STUDY_ZONE
+        ? null
+        : (zones.zones.find((each) => each.id === drawing) ?? undefined);
+    if (zone === undefined) {
+      return (
+        <EmptyLine
+          action={
+            <Button size="small" onClick={() => open(null)}>
+              {STUDY_ZONES_WORDS.title}
+            </Button>
+          }
+        >
+          {STUDY_ZONES_WORDS.gone}
+        </EmptyLine>
+      );
+    }
+    return (
+      <StudyZoneEditor
+        key={drawing}
+        zone={zone}
+        zones={zones.zones}
+        campus={campus}
+        onClose={() => open(null)}
+        onDelete={zones.remove}
+        deleting={zones.deleting}
+      />
+    );
+  }
+
   return (
     <div className="fr:flex fr:flex-col fr:gap-3">
-      <Line>{STUDY_ZONES_WORDS.outlineLine}</Line>
-      {newAddress ? (
-        <div>
-          {hold ? (
-            <Button unmet={hold}>
-              <Plus aria-hidden="true" className="fr:size-icon-small" />
-              {STUDY_ZONES_WORDS.newZone}
-            </Button>
-          ) : (
-            <Button asChild>
-              <a href={newAddress}>
-                <Plus aria-hidden="true" className="fr:size-icon-small" />
-                {STUDY_ZONES_WORDS.newZone}
-              </a>
-            </Button>
-          )}
-        </div>
-      ) : null}
+      <div>
+        <Button unmet={hold ?? null} onClick={() => open(NEW_STUDY_ZONE)}>
+          <Plus aria-hidden="true" className="fr:size-icon-small" />
+          {STUDY_ZONES_WORDS.newZone}
+        </Button>
+      </div>
       {zones.zones.length === 0 ? (
         <EmptyLine>{STUDY_ZONES_WORDS.none}</EmptyLine>
       ) : (
@@ -506,7 +546,7 @@ export function StudyZonesView() {
               key={zone.id}
               title={zone.name}
               meta={studyZoneLine(zone, words)}
-              onOpen={() => setEditing(zone)}
+              onOpen={() => open(zone.id)}
               trailing={
                 <Switch
                   label={`${zone.name}: ${STUDY_ZONES_WORDS.on}`}
@@ -520,140 +560,6 @@ export function StudyZonesView() {
           ))}
         </Group>
       )}
-      <Dialog
-        open={editing !== null}
-        onOpenChange={(open) => (open ? undefined : setEditing(null))}
-        title={STUDY_ZONES_WORDS.edit}
-      >
-        {editing ? (
-          <ZoneForm
-            key={editing.id}
-            zone={editing}
-            onClose={() => setEditing(null)}
-            onDelete={zones.remove}
-            deleting={zones.deleting}
-          />
-        ) : null}
-      </Dialog>
     </div>
-  );
-}
-
-function ZoneForm({
-  zone,
-  onClose,
-  onDelete,
-  deleting,
-}: {
-  zone: StudyZoneModel;
-  onClose: () => void;
-  onDelete: (zone: StudyZoneModel) => Promise<boolean>;
-  deleting: boolean;
-}) {
-  const form = useStudyZoneForm({ zone, tell });
-  const { hold } = usePaidWriteHold();
-  const [confirming, setConfirming] = useState(false);
-  const unmet = hold ?? form.unmet;
-  const outline = studyZoneOutlineAddress(zone.id);
-
-  if (confirming) {
-    return (
-      <div className="fr:flex fr:flex-col fr:gap-4">
-        <p className="fr:m-0 fr:text-body fr:text-text">
-          {STUDY_ZONES_WORDS.deleteTitle(zone.name)}
-        </p>
-        <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-          {STUDY_ZONES_WORDS.deleteLine}
-        </p>
-        <div className="fr:flex fr:items-center fr:justify-end fr:gap-2">
-          <Button variant="quiet" onClick={() => setConfirming(false)}>
-            {CONTROL_WORDS.cancel}
-          </Button>
-          <Button
-            variant="danger"
-            pending={deleting}
-            unmet={hold ?? null}
-            onClick={() =>
-              void onDelete(zone).then((done) => {
-                if (done) onClose();
-              })
-            }
-          >
-            {STUDY_ZONES_WORDS.deleteConfirm}
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <form
-      className="fr:flex fr:flex-col fr:gap-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (unmet || form.saving) return;
-        void form.save().then((done) => {
-          if (done) onClose();
-        });
-      }}
-    >
-      <Field label={STUDY_ZONES_WORDS.name}>
-        <TextField
-          size="base"
-          value={form.draft.name}
-          maxLength={ZONE_NAME_MAX}
-          autoFocus
-          onChange={(event) => form.setName(event.target.value)}
-        />
-      </Field>
-      <div className="fr:flex fr:flex-col fr:gap-1.5">
-        <span className="fr:text-label fr:text-text-muted">
-          {STUDY_ZONES_WORDS.earns}
-        </span>
-        <Group>
-          {STUDY_ZONE_RULES.map((rule) => (
-            <Row
-              key={rule.key}
-              title={rule.label}
-              trailing={
-                <NumberField
-                  label={rule.label}
-                  value={form.draft.rules[rule.key]}
-                  onChange={(next) => form.setRule(rule.key, next)}
-                  unit={studyZoneUnit(
-                    rule.unit,
-                    form.draft.rules[rule.key],
-                    form.words,
-                  )}
-                />
-              }
-            />
-          ))}
-        </Group>
-        <Line>{STUDY_ZONES_WORDS.earnsLine}</Line>
-      </div>
-      <div className="fr:flex fr:items-center fr:gap-2">
-        <Button variant="quiet" onClick={() => setConfirming(true)}>
-          {STUDY_ZONES_WORDS.delete}
-        </Button>
-        {outline ? (
-          <Button variant="quiet" asChild>
-            <a href={outline}>{STUDY_ZONES_WORDS.editOutline}</a>
-          </Button>
-        ) : null}
-        <span className="fr:flex-1" />
-        <Button variant="quiet" onClick={onClose}>
-          {CONTROL_WORDS.cancel}
-        </Button>
-        <Button
-          type="submit"
-          variant="main"
-          unmet={unmet ?? null}
-          pending={form.saving}
-        >
-          {STUDY_ZONES_WORDS.save}
-        </Button>
-      </div>
-    </form>
   );
 }
