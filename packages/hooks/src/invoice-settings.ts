@@ -90,6 +90,9 @@ export const MY_INVOICES_WORDS = {
   none: "Nothing billed to you yet.",
   loading: "Loading your invoices",
   loadFailed: "Couldn't load your invoices",
+  /** The phone's way to pay until it pays itself (#7916). */
+  payOnWeb: "Pay on the web",
+  browserFailed: "Couldn't open the web dashboard",
 } as const;
 
 /** An officer's moves on one invoice, in the menu's order (today's buttons). */

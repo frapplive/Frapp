@@ -20,7 +20,13 @@ const state = vi.hoisted(() => ({
   },
 }));
 
+const browser = vi.hoisted(() => ({ open: vi.fn(() => Promise.resolve()) }));
+
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+vi.mock("expo-web-browser", () => ({ openBrowserAsync: browser.open }));
+vi.mock("@/lib/settings/settings-search", () => ({
+  settingWebUrl: () => "https://app.example.test/preferences?section=invoices",
+}));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -37,7 +43,7 @@ import { MyInvoicesScreen } from "@/frapp/settings/my-invoices-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
-/** Settings › Account › My invoices on the phone (#7900): to read, no Pay. */
+/** Settings › Account › My invoices on the phone (#7900): to read; Pay is the web's (#7916). */
 describe("the phone's My invoices", () => {
   let tree: ReactTestRenderer | undefined;
   beforeEach(() => {
@@ -59,7 +65,7 @@ describe("the phone's My invoices", () => {
     });
   };
 
-  it("lists your invoices with what you owe, and offers no Pay", async () => {
+  it("lists your invoices with what you owe, and pays on the web, not here", async () => {
     state.mine.invoices = [
       {
         id: "i1",
@@ -79,7 +85,34 @@ describe("the phone's My invoices", () => {
     const controls = tree!.root
       .findAll((node) => (node.type as unknown) === "Pressable")
       .map((node) => String(node.props.accessibilityLabel ?? ""));
-    expect(controls.some((name) => /pay/i.test(name))).toBe(false);
+    // No Pay of the phone's own yet (#7916): one row opens the web's.
+    expect(controls.filter((name) => /pay/i.test(name))).toEqual([
+      "Pay on the web",
+    ]);
+    const row = tree!.root.findAll(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        node.props.accessibilityLabel === "Pay on the web",
+    )[0]!;
+    await act(async () => row.props.onPress());
+    expect(browser.open).toHaveBeenCalledWith(
+      "https://app.example.test/preferences?section=invoices",
+    );
+  });
+
+  it("offers no Pay on the web with nothing owed", async () => {
+    state.mine.invoices = [
+      {
+        id: "i2",
+        user_id: "me",
+        title: "Spring dues",
+        amount: 15000,
+        status: "PAID",
+        due_date: "2026-04-01",
+      },
+    ];
+    await draw();
+    expect(screenText(tree!)).not.toContain("Pay on the web");
   });
 
   it("says when there is nothing, and when the read failed", async () => {

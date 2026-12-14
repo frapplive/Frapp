@@ -16,8 +16,7 @@ import { useSemesterPledgeTerm } from "./semester-draft";
  * and the phone (`apps/mobile/frapp/settings/billing-dues.tsx`). The same
  * fields and words: amounts typed in dollars and stored in cents, grace days
  * and the installment count whole numbers. Unlike today's tab, each box
- * refuses what the API would (an amount past its column's ceiling), and the
- * counts are held to a year of grace and 24 installments. Each saves on its own,
+ * refuses what the API would (an amount past its column's ceiling). Each saves on its own,
  * as every new Settings control does, sending the whole dues object the
  * config PATCH takes.
  *
@@ -90,20 +89,23 @@ export const DUES_DEFAULTS: ChapterDuesConfig = {
 /** The API's ceiling on an amount (`INVOICE_AMOUNT_MAX_CENTS`). */
 export const DUES_AMOUNT_MAX_CENTS = 99_999_999;
 
-/** The scholarship pool's ceiling: the API caps it at `INT4_MAX`, not the invoice ceiling. */
-const SCHOLARSHIP_POOL_MAX_CENTS = 2_147_483_647;
+/**
+ * The API's `INT4_MAX`: the ceiling on the scholarship pool (not the invoice
+ * ceiling) and on both counts.
+ */
+const INT4_MAX = 2_147_483_647;
 
 /** The ceiling the config DTO puts on each amount. */
 export function duesAmountMaxCents(key: DuesAmountKey): number {
   return key === "scholarship_pool_cents"
-    ? SCHOLARSHIP_POOL_MAX_CENTS
+    ? INT4_MAX
     : DUES_AMOUNT_MAX_CENTS;
 }
 
-/** Bounds of the two counts, as the boxes take them. */
+/** Bounds of the two counts: the config DTO's (`@Min`, `@Max(INT4_MAX)`). */
 export const DUES_COUNT_BOUNDS = {
-  grace_days: { min: 0, max: 365 },
-  installment_count: { min: 1, max: 24 },
+  grace_days: { min: 0, max: INT4_MAX },
+  installment_count: { min: 1, max: INT4_MAX },
 } as const;
 
 /** What an amount's box takes while typing: dollars, up to two decimals. */

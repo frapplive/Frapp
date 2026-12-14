@@ -39,8 +39,7 @@ type Outcome = (AwaitInvoicePaidResult & { since: number }) | null;
  * PaymentIntent, a confirmed payment waits for the server to say PAID, and
  * a processing one keeps being asked about while the dialog shows it.
  * Draws nothing when Stripe isn't set up here, so it can't be opened by any
- * route. The phone has no Pay (the owner's call: paying outside the App
- * Store).
+ * route. The new phone has no Pay yet (#7916).
  */
 export function PayInvoiceDialog({
   invoice,

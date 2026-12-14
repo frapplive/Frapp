@@ -21,7 +21,8 @@ import {
   usePlanBillingAccess,
   type BillingInvoice,
 } from "@repo/hooks/plan-billing-settings";
-import type { SettingsPageView } from "@repo/hooks";
+import { useMyPermissions, type SettingsPageView } from "@repo/hooks";
+import { duesAccess } from "@repo/hooks/dues-settings";
 import { STATUS_LABELS, moreLabel } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { usePaidWriteHold } from "../chat/chapter-modules";
@@ -46,7 +47,8 @@ import { SETTINGS_LIST_TITLES } from "./settings-list";
  * plan, its status and the member invoices, with a line saying the plan is
  * managed on the web. There is no checkout, payment, upgrade or Stripe
  * portal control of any kind here (paying outside the App Store is the
- * owner's call), so the invoices have no Pay and no New invoice; an
+ * owner's call). The invoices have no New invoice and no Pay yet (#7916;
+ * today's phone pays a member's own through Stripe's sheet); an
  * officer's Send, Mark paid and Void are each row's ⋯ and long press, as
  * web's row menu (#7900). The words and rules are web's
  * page's (`apps/web/frapp/settings/billing-page.tsx`), shared through
@@ -86,7 +88,11 @@ function OpenBillingScreen({
   );
 }
 
-/** Before the permission read answers, or for a viewer it refuses. */
+/**
+ * Before the permission read answers, or for a viewer without
+ * `billing:view`. One who reads the chapter's config still gets Dues, as on
+ * web, where the page draws it for them (#7900).
+ */
 function ClosedScreen({
   pending,
   straight,
@@ -111,9 +117,18 @@ function ClosedScreen({
           </Group>
         </Skeleton>
       ) : (
-        <EmptyLine line={WORDS.cantOpen} />
+        <ClosedBody />
       )}
     </Screen>
+  );
+}
+
+function ClosedBody() {
+  const permissions = useMyPermissions().data?.permissions;
+  return duesAccess(Array.isArray(permissions) ? permissions : []).reads ? (
+    <BillingDues />
+  ) : (
+    <EmptyLine line={WORDS.cantOpen} />
   );
 }
 
