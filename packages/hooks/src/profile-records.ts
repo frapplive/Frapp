@@ -20,6 +20,7 @@ import {
   pointRowText,
   pointWord,
   POINTS_PERIOD_LABELS,
+  pointsTitle,
   signedPoints,
   type PointWords,
   type StatusSymbolName,
@@ -41,6 +42,9 @@ export const PROFILE_RECORDS_WORDS = {
   theirPointsFailed: (words: PointWords) => `Their ${words.points} didn't load`,
   // Hours (R9bHours, R15Profile).
   serviceHours: "service hours",
+  serviceHour: "service hour",
+  /** The number's label under your name (Paul, 2026-12-14). */
+  serviceHoursTitle: "Service hours",
   studyHours: "study hours this week",
   hoursViews: "Service or study",
   service: "Service",
@@ -98,6 +102,60 @@ export const PROFILE_RECORDS_WORDS = {
 } as const;
 
 const WORDS = PROFILE_RECORDS_WORDS;
+
+// ── The two numbers under your name (Paul, 2026-12-14) ─────────────────
+
+/** One of the numbers under your name: what it says, and what it opens. */
+export interface ProfileFigure {
+  /** "120", "6.5". */
+  figure: string;
+  /** "Points" in the chapter's word, or "Service hours". */
+  label: string;
+  /** "120 points", "6.5 service hours", for a screen reader. */
+  spoken: string;
+}
+
+/**
+ * The two numbers under your name on your Profile, phone and web (Paul,
+ * 2026-12-14, "Two numbers that open pages", replacing the About / Points /
+ * Hours switch): your points this semester, the number the Points page
+ * leads with (`pointsRecord`), and your approved service hours this
+ * semester, the number Hours leads with (`hoursHeadlines`). Each is `null`
+ * where its module is off or its read hasn't answered, so the page leaves it
+ * out rather than drawing a zero it doesn't know.
+ */
+export function profileFigures(input: {
+  points: { on: boolean; data: unknown };
+  hours: { on: boolean; standing: ActivityStanding | undefined };
+  words?: PointWords;
+}): { points: ProfileFigure | null; hours: ProfileFigure | null } {
+  const words = input.words ?? DEFAULT_POINT_WORDS;
+  // The balance alone: `pointsRecord` would also word and sort every line.
+  const balance =
+    input.points.on && isRecord(input.points.data)
+      ? num(input.points.data, "balance")
+      : null;
+  const service = input.hours.on
+    ? hoursHeadlines(input.hours.standing).service
+    : null;
+  return {
+    points:
+      balance === null
+        ? null
+        : {
+            figure: balance.toLocaleString("en-US"),
+            label: pointsTitle(words),
+            spoken: `${balance.toLocaleString("en-US")} ${WORDS.pointsUnit(balance, words)}`,
+          },
+    hours: service
+      ? {
+          figure: service.figure,
+          label: WORDS.serviceHoursTitle,
+          spoken: `${service.figure} ${service.figure === "1" ? WORDS.serviceHour : WORDS.serviceHours}`,
+        }
+      : null,
+  };
+}
 
 // ── Which tabs ──────────────────────────────────────────────────────────
 

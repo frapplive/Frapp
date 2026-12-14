@@ -95,30 +95,31 @@ export function usePhotoChange() {
   return {
     busy,
     pick,
-    /** "..." holds Change photo, a short list of upload and, with a photo, remove. */
-    entry: (hasPhoto: boolean): MenuEntry =>
-      hasPhoto
-        ? {
-            label: WORDS.changePhoto,
-            icon: <S.camera />,
-            disabled: busy,
-            onSelect: () => undefined,
-            submenu: [
-              { label: WORDS.uploadPhoto, icon: <S.camera />, onSelect: pick },
-              {
-                label: WORDS.removePhoto,
-                icon: <S.delete />,
-                danger: true,
-                onSelect: drop,
-              },
-            ],
-          }
-        : {
-            label: WORDS.changePhoto,
-            icon: <S.camera />,
-            disabled: busy,
-            onSelect: pick,
-          },
+    /**
+     * Change photo's rows, opened by a press on your photo (Paul,
+     * 2026-12-14: the photo's own menu, not a row in the gear): upload, and
+     * with a photo, remove, last and red.
+     */
+    entries: (hasPhoto: boolean): MenuEntry[] => [
+      {
+        label: WORDS.uploadPhoto,
+        icon: <S.camera />,
+        disabled: busy,
+        onSelect: pick,
+      },
+      ...(hasPhoto
+        ? [
+            "separator" as const,
+            {
+              label: WORDS.removePhoto,
+              icon: <S.delete />,
+              danger: true,
+              disabled: busy,
+              onSelect: drop,
+            },
+          ]
+        : []),
+    ],
     input: (
       <input
         ref={inputRef}

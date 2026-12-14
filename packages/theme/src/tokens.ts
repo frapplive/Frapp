@@ -533,6 +533,11 @@ export const size = {
   face: 28,
   faceMedium: 36,
   faceLarge: 40,
+  /**
+   * Your photo atop your own Profile when it can't fill the top as a poster
+   * (no photo): big enough to be the page's subject (Paul, 2026-12-14).
+   */
+  facePortrait: 128,
   /** The chapter's mark in the sidebar. */
   mark: 30,
 

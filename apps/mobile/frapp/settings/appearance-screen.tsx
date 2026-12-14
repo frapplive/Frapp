@@ -48,7 +48,7 @@ function ShapePreview({ set }: { set: ShapeSetName }) {
  * Appearance on the phone: the member's own density (#7947; corners and
  * spacing until then, #6720),
  * the same group, drawings, names and check as web's page. A page of your
- * Settings under User since 3F10 (#7452); Profile's "..." still opens it.
+ * Settings under User since 3F10 (#7452); Profile's gear still opens it.
  *
  * The pick is the member's own, saved on their account. The phone builds
  * its styles when it starts, so a pick here saves and then starts the app

@@ -11,8 +11,7 @@ import { touchReach } from "./touch";
  * the chapter's colour: a view is not a selection of a thing (Paul,
  * 2026-12-01, #6445).
  *
- * - `ViewSwitch`: a page's views (Schedule, Month, Tasks; About, Points,
- *   Hours). It lives in the page's `Header` and nowhere else: a switcher
+ * - `ViewSwitch`: a page's views (Schedule, Month, Tasks). It lives in the page's `Header` and nowhere else: a switcher
  *   sitting over a list stays banned (rulebook § 2).
  * - `Tabs`: sections inside one page, across the body.
  * - `Choice`: two to four short answers that stay visible in a form or on a
