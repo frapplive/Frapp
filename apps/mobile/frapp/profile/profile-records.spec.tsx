@@ -2,9 +2,9 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Your Profile's Points and Hours tabs on the phone (#6454 step 3D6, #7438;
- * R9bPhones, R15Profile), web's `profile-records.spec.tsx`: a tab only
- * where its module is on, every line behind the points, service entries as
+ * Your Profile's Points and Hours on the phone (#6454 step 3D6, #7438;
+ * R15Profile; two numbers that open pages, Paul 2026-12-14), web's
+ * `profile-records.spec.tsx`: a number only where its module is on, every line behind the points, service entries as
  * symbols, Study as the study panel, a not-approved entry opened to who
  * said no and their words, Withdraw asked first, and Log hours greyed until
  * proof when the chapter asks.
@@ -153,14 +153,16 @@ const press = async (label: string | RegExp) => {
     node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
   );
 };
-const tabLabels = () =>
-  tree!.root
-    .findAll(
-      (node) =>
-        node.props.accessibilityRole === "tab" &&
-        (node.type as unknown) === "Pressable",
-    )
-    .map((node) => node.props.accessibilityLabel as string);
+/** The two numbers under your name, by what each says aloud. */
+const FIGURE = /^[\d,]+( [a-z]+| service hours)$/;
+const figureLabels = () =>
+  labelled()
+    .map((node) => node.props.accessibilityLabel as string)
+    .filter((label) => FIGURE.test(label));
+const POINTS = /^[\d,]+ (points|merits)$/;
+const HOURS = /^[\d,]+ service hours$/;
+/** The back arrow at the top of a Points or Hours page. */
+const back = () => press("Back to Profile");
 const menuLabels = () =>
   tree!.root
     .findAll((node) => node.props.accessibilityRole === "menuitem")
@@ -223,25 +225,31 @@ afterEach(() => {
   tree = undefined;
 });
 
-describe("tabs", () => {
-  it("sit under your status, with a tab only where its module is on", async () => {
+describe("the two numbers", () => {
+  it("sit under your name, one only where its module is on, with no tabs", async () => {
     await draw(<ProfileScreen />);
-    expect(tabLabels()).toEqual(["About", "Points", "Hours"]);
+    expect(figureLabels()).toHaveLength(2);
+    expect(figureLabels()[0]).toMatch(POINTS);
+    expect(figureLabels()[1]).toMatch(HOURS);
+    expect(
+      tree!.root.findAll((node) => node.props.accessibilityRole === "tab"),
+    ).toHaveLength(0);
     act(() => tree!.unmount());
     state.modules = new Set(["hours"]);
     await draw(<ProfileScreen />);
-    expect(tabLabels()).toEqual(["About", "Hours"]);
+    expect(figureLabels()).toHaveLength(1);
+    expect(figureLabels()[0]).toMatch(HOURS);
     act(() => tree!.unmount());
     state.modules = new Set();
     await draw(<ProfileScreen />);
-    expect(tabLabels()).toEqual([]);
+    expect(figureLabels()).toEqual([]);
   });
 });
 
 describe("Points", () => {
   it("draws the total this semester, the place, and every line behind it", async () => {
     await draw(<ProfileScreen />);
-    await press("Points");
+    await press(POINTS);
     const shown = text();
     expect(shown).toContain("164");
     expect(shown).toContain("This semester");
@@ -254,11 +262,12 @@ describe("Points", () => {
 });
 
 describe("the chapter's word for points (#7551)", () => {
-  it("names the tab and the total's unit in it", async () => {
+  it("names the number, the page and the total's unit in it", async () => {
     pointWords.current = { point: "merit", points: "merits" };
     await draw(<ProfileScreen />);
-    expect(tabLabels()).toEqual(["About", "Merits", "Hours"]);
-    await press("Merits");
+    expect(figureLabels()[0]).toBe("164 merits");
+    await press(POINTS);
+    expect(text()).toContain("Merits");
     const shown = text();
     expect(shown).toContain("164");
     expect(shown).toContain(" merits");
@@ -269,7 +278,7 @@ describe("the chapter's word for points (#7551)", () => {
 describe("Hours", () => {
   it("draws the two numbers and each entry's state as a symbol with its word", async () => {
     await draw(<ProfileScreen />);
-    await press("Hours");
+    await press(HOURS);
     expect(
       tree!.root.findAll(
         (node) => node.props.accessibilityLabel === "3 of 5 service hours",
@@ -287,39 +296,32 @@ describe("Hours", () => {
 
   it("Study shows the study panel", async () => {
     await draw(<ProfileScreen />);
-    await press("Hours");
+    await press(HOURS);
     await press("Study, 0");
     expect(text()).toContain("The study panel");
     expect(text()).not.toContain("Log hours");
   });
 });
 
-describe("a tab from the route (3D7, #7439)", () => {
-  const held = (label: string) =>
-    tree!.root
-      .findAll(
-        (node) =>
-          node.props.accessibilityRole === "tab" &&
-          node.props.accessibilityLabel === label &&
-          (node.type as unknown) === "Pressable",
-      )
-      .at(0)?.props.accessibilityState?.selected;
+describe("a page from the route (3D7, #7439)", () => {
+  const onPoints = () => text().includes("This semester");
 
-  it("opens the tab `open` names, Hours on its view", async () => {
+  it("opens the page `open` names, Hours on its view", async () => {
     await draw(<ProfileScreen opening={profileOpening("points")} />);
-    expect(held("Points")).toBe(true);
+    expect(onPoints()).toBe(true);
     act(() => tree!.unmount());
     await draw(<ProfileScreen opening={profileOpening("study")} />);
     expect(text()).toContain("The study panel");
   });
 
-  it("falls back to About when the chapter turned the tab off", async () => {
+  it("falls back to your page when the chapter turned that module off", async () => {
     state.modules = new Set(["hours"]);
     await draw(<ProfileScreen opening={profileOpening("points")} />);
-    expect(held("About")).toBe(true);
+    expect(onPoints()).toBe(false);
+    expect(figureLabels()).toHaveLength(1);
   });
 
-  it("moves to the tab a new route names, and says a picked tab back", async () => {
+  it("moves to the page a new route names, and says a picked page back", async () => {
     const onDoor = vi.fn();
     await draw(
       <ProfileScreen opening={profileOpening(null)} onDoor={onDoor} />,
@@ -331,11 +333,12 @@ describe("a tab from the route (3D7, #7439)", () => {
         </FrappUi>,
       ),
     );
-    expect(held("Points")).toBe(true);
-    await press("Hours");
-    expect(onDoor).toHaveBeenLastCalledWith("service");
-    await press("About");
+    expect(onPoints()).toBe(true);
+    await back();
     expect(onDoor).toHaveBeenLastCalledWith(null);
+    expect(onPoints()).toBe(false);
+    await press(HOURS);
+    expect(onDoor).toHaveBeenLastCalledWith("service");
   });
 
   it("opens Log hours once for New's mark, and drops the mark", async () => {
@@ -421,7 +424,7 @@ describe("who may log and withdraw", () => {
   it("a member without service:log sees no Log hours, no Log it again, and no Withdraw", async () => {
     state.permissions = [];
     await draw(<ProfileScreen />);
-    await press("Hours");
+    await press(HOURS);
     expect(text()).not.toContain("Log hours");
     act(() => tree!.unmount());
     await draw(<ServiceEntryScreen entryId="no" />);
@@ -445,7 +448,7 @@ describe("Log hours", () => {
     state.permissions = ["service:log", "chapter-config:view"];
     state.workflows = [{ key: "wf_hours_receipt", enabled: true }];
     await draw(<ProfileScreen />);
-    await press("Hours");
+    await press(HOURS);
     await press("Log hours");
     expect(find("Send for approval").props.accessibilityState.disabled).toBe(
       true,

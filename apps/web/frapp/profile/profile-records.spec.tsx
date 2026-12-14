@@ -118,73 +118,73 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("tabs", () => {
-  it("shows About, Points and Hours where the chapter uses both", () => {
+/** The two numbers under your name, by what each says aloud. */
+const POINTS = /^[\d,]+ (points|merits)$/;
+const HOURS = /^[\d,]+ service hours$/;
+const figures = () =>
+  screen
+    .queryAllByRole("button")
+    .map((button) => button.getAttribute("aria-label") ?? "")
+    .filter((label) => POINTS.test(label) || HOURS.test(label));
+const onPage = (name: string) =>
+  screen.queryByRole("heading", { level: 1, name }) !== null;
+
+describe("the two numbers (Paul, 2026-12-14)", () => {
+  it("show points and service hours where the chapter uses both, and no tabs", () => {
     open();
-    const tabs = screen.getAllByRole("tab").map((tab) => tab.textContent);
-    expect(tabs).toEqual(["About", "Points", "Hours"]);
+    expect(figures()).toHaveLength(2);
+    expect(figures()[0]).toMatch(POINTS);
+    expect(figures()[1]).toMatch(HOURS);
+    expect(screen.queryByRole("tab", { name: "About" })).toBeNull();
   });
 
-  it("leaves out a tab whose module is off, and draws no tabs for About alone", () => {
+  it("leave out a number whose module is off, and draw none with both off", () => {
     state.modules = new Set(["points"]);
     const { unmount } = open();
-    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
-      "About",
-      "Points",
-    ]);
+    expect(figures()).toHaveLength(1);
+    expect(figures()[0]).toMatch(POINTS);
     unmount();
     state.modules = new Set();
     open();
-    expect(screen.queryAllByRole("tab")).toHaveLength(0);
+    expect(figures()).toEqual([]);
   });
 });
 
-describe("a tab from the address (3D7, #7439)", () => {
-  const tabNamed = (name: string) =>
-    screen.getByRole("tab", { name }).getAttribute("aria-selected");
+describe("a page from the address (3D7, #7439)", () => {
   const pane = (
     opening: ReturnType<typeof profileOpening>,
     more: Partial<Parameters<typeof ProfilePane>[0]> = {},
   ) => <ProfilePane dir={dir()} onClose={vi.fn()} opening={opening} {...more} />;
 
-  it("opens the tab `?open=` names, Hours on the view it names", () => {
-    const { unmount } = render(
-      pane(profileOpening("points")),
-    );
-    expect(tabNamed("Points")).toBe("true");
+  it("opens the page `?open=` names, Hours on the view it names", () => {
+    const { unmount } = render(pane(profileOpening("points")));
+    expect(onPage("Points")).toBe(true);
     unmount();
-    render(
-      pane(profileOpening("study")),
-    );
-    expect(tabNamed("Hours")).toBe("true");
+    render(pane(profileOpening("study")));
+    expect(onPage("Hours")).toBe(true);
     expect(
       screen.getByRole("tab", { name: /^Study/ }).getAttribute("aria-selected"),
     ).toBe("true");
   });
 
-  it("falls back to About when the chapter turned the tab off", () => {
+  it("falls back to your Profile when the chapter turned the module off", () => {
     state.modules = new Set(["hours"]);
-    render(
-      pane(profileOpening("points")),
-    );
-    expect(tabNamed("About")).toBe("true");
+    render(pane(profileOpening("points")));
+    expect(onPage("Profile")).toBe(true);
   });
 
-  it("moves to the tab a new address names while open, and says a picked tab back", async () => {
+  it("moves to the page a new address names while open, and says a picked page back", async () => {
     const user = userEvent.setup();
     const onDoor = vi.fn();
-    const { rerender } = render(
-      pane(profileOpening(null), { onDoor: onDoor }),
-    );
-    expect(tabNamed("About")).toBe("true");
-    rerender(
-      pane(profileOpening("points"), { onDoor: onDoor }),
-    );
-    expect(tabNamed("Points")).toBe("true");
-    await user.click(screen.getByRole("tab", { name: "Hours" }));
-    expect(onDoor).toHaveBeenLastCalledWith("service");
-    await user.click(screen.getByRole("tab", { name: "About" }));
+    const { rerender } = render(pane(profileOpening(null), { onDoor: onDoor }));
+    expect(onPage("Profile")).toBe(true);
+    rerender(pane(profileOpening("points"), { onDoor: onDoor }));
+    expect(onPage("Points")).toBe(true);
+    await user.click(screen.getByRole("button", { name: /Profile/ }));
     expect(onDoor).toHaveBeenLastCalledWith(null);
+    await user.click(screen.getByRole("button", { name: HOURS }));
+    expect(onDoor).toHaveBeenLastCalledWith("service");
+    expect(onPage("Hours")).toBe(true);
   });
 
   it("opens Log hours once for New's mark, and drops the mark", () => {
@@ -213,7 +213,7 @@ describe("Points", () => {
   it("draws the total this semester, the place, and every line behind it", async () => {
     const user = userEvent.setup();
     open();
-    await user.click(screen.getByRole("tab", { name: "Points" }));
+    await user.click(screen.getByRole("button", { name: POINTS }));
     expect(screen.getByText("164")).toBeTruthy();
     expect(screen.getByText(/This semester/)).toBeTruthy();
     expect(screen.getByText("· #3 of 23")).toBeTruthy();
@@ -230,7 +230,7 @@ describe("Points", () => {
 });
 
 describe("the chapter's word for points (#7551)", () => {
-  it("names the tab, the total and a study row's no-credit in it", async () => {
+  it("names the number, the page, the total and a study row's no-credit in it", async () => {
     pointWords.current = { point: "merit", points: "merits" };
     state.sessions = [
       {
@@ -247,16 +247,14 @@ describe("the chapter's word for points (#7551)", () => {
     ];
     const user = userEvent.setup();
     open();
-    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
-      "About",
-      "Merits",
-      "Hours",
-    ]);
-    await user.click(screen.getByRole("tab", { name: "Merits" }));
+    expect(figures()[0]).toMatch(/ merits$/);
+    await user.click(screen.getByRole("button", { name: POINTS }));
+    expect(onPage("Merits")).toBe(true);
     expect(screen.getByText("164")).toBeTruthy();
     expect(screen.getByText("merits")).toBeTruthy();
     expect(screen.queryByText("points")).toBeNull();
-    await user.click(screen.getByRole("tab", { name: "Hours" }));
+    await user.click(screen.getByRole("button", { name: /Profile/ }));
+    await user.click(screen.getByRole("button", { name: HOURS }));
     await user.click(screen.getByRole("tab", { name: /^Study/ }));
     const list = screen.getByRole("list", { name: "Study" });
     expect(
@@ -273,7 +271,7 @@ describe("Hours", () => {
   it("draws the two numbers and each entry's state as a symbol with its word", async () => {
     const user = userEvent.setup();
     open();
-    await user.click(screen.getByRole("tab", { name: "Hours" }));
+    await user.click(screen.getByRole("button", { name: HOURS }));
     expect(
       screen.getByRole("group", { name: "3 of 5 service hours" }),
     ).toBeTruthy();
@@ -301,7 +299,7 @@ describe("Hours", () => {
   it("a not-approved entry opens to who said no and their words, with View and Log it again", async () => {
     const user = userEvent.setup();
     open();
-    await user.click(screen.getByRole("tab", { name: "Hours" }));
+    await user.click(screen.getByRole("button", { name: HOURS }));
     await user.click(
       screen.getByRole("button", { name: "Tabling for the toy drive" }),
     );
@@ -326,7 +324,7 @@ describe("Hours", () => {
   it("Withdraw on a waiting entry is last, red, and asked first", async () => {
     const user = userEvent.setup();
     open();
-    await user.click(screen.getByRole("tab", { name: "Hours" }));
+    await user.click(screen.getByRole("button", { name: HOURS }));
     await user.click(screen.getByRole("button", { name: "Campus cleanup" }));
     await user.click(screen.getByRole("button", { name: /More/ }));
     const items = within(screen.getByRole("menu")).getAllByRole("menuitem");
@@ -370,7 +368,7 @@ describe("Study rows", () => {
       session({ id: "early", status: "EXPIRED", total_foreground_minutes: 40 }),
     ];
     open();
-    await user.click(screen.getByRole("tab", { name: "Hours" }));
+    await user.click(screen.getByRole("button", { name: HOURS }));
     await user.click(screen.getByRole("tab", { name: /^Study/ }));
     const list = screen.getByRole("list", { name: "Study" });
     expect(within(list).getByText("1h 30m")).toBeTruthy();
@@ -390,7 +388,7 @@ describe("who may log and withdraw", () => {
     const user = userEvent.setup();
     state.permissions = [];
     open();
-    await user.click(screen.getByRole("tab", { name: "Hours" }));
+    await user.click(screen.getByRole("button", { name: HOURS }));
     expect(screen.queryByRole("button", { name: "Log hours" })).toBeNull();
     await user.click(
       screen.getByRole("button", { name: "Tabling for the toy drive" }),
@@ -407,7 +405,7 @@ describe("who may log and withdraw", () => {
     const user = userEvent.setup();
     state.permissions = ["service:approve"];
     open();
-    await user.click(screen.getByRole("tab", { name: "Hours" }));
+    await user.click(screen.getByRole("button", { name: HOURS }));
     expect(screen.queryByRole("button", { name: "Log hours" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Campus cleanup" }));
     await user.click(screen.getByRole("button", { name: /More/ }));
@@ -425,7 +423,7 @@ describe("Log hours", () => {
     state.permissions = ["service:log", "chapter-config:view"];
     state.workflows = [{ key: "wf_hours_receipt", enabled: true }];
     open();
-    await user.click(screen.getByRole("tab", { name: "Hours" }));
+    await user.click(screen.getByRole("button", { name: HOURS }));
     await user.click(screen.getByRole("button", { name: "Log hours" }));
     const dialog = screen.getByRole("dialog", { name: "Log service hours" });
     const send = within(dialog).getByRole("button", {
@@ -467,7 +465,7 @@ describe("Log hours", () => {
       code: "service_entry.receipt_required",
     });
     open();
-    await user.click(screen.getByRole("tab", { name: "Hours" }));
+    await user.click(screen.getByRole("button", { name: HOURS }));
     await user.click(screen.getByRole("button", { name: "Log hours" }));
     const dialog = screen.getByRole("dialog", { name: "Log service hours" });
     await user.type(within(dialog).getByLabelText("What you did"), "Food bank");
@@ -488,7 +486,7 @@ describe("Log hours", () => {
       code: "service_entry.proof_path_invalid",
     });
     open();
-    await user.click(screen.getByRole("tab", { name: "Hours" }));
+    await user.click(screen.getByRole("button", { name: HOURS }));
     await user.click(screen.getByRole("button", { name: "Log hours" }));
     const dialog = screen.getByRole("dialog", { name: "Log service hours" });
     await user.type(within(dialog).getByLabelText("What you did"), "Food bank");

@@ -87,6 +87,11 @@ type HeaderProps = {
   /** The page's menu: the same entries a long press on the thing opens. */
   more?: readonly MenuEntry[];
   /**
+   * The menu is the page's settings: its button is the gear, named
+   * `moreLabel` (your Profile's, Paul 2026-12-14), not "...".
+   */
+  moreIsSettings?: { label: string };
+  /**
    * One glass capsule holding the whole header, floating over a
    * conversation that scrolls under it (R6Phones' `.vtop`, #7834): the way
    * back, the title centred, the actions, each button inside the glass
@@ -125,6 +130,7 @@ export function Header({
   status,
   action,
   more,
+  moreIsSettings,
   capsule = false,
 }: HeaderProps) {
   const router = useRouter();
@@ -252,7 +258,11 @@ export function Header({
             <MoreMenu
               surface={buttonSurface}
               size={buttonSize}
-              label={name ? moreLabel(name) : CONTROL_WORDS.more}
+              label={
+                moreIsSettings?.label ??
+                (name ? moreLabel(name) : CONTROL_WORDS.more)
+              }
+              symbol={moreIsSettings ? "settings" : "more"}
               entries={more}
             />
           ) : null}

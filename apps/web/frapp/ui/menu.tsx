@@ -2,7 +2,7 @@
 
 import * as RadixContext from "@radix-ui/react-context-menu";
 import * as RadixDropdown from "@radix-ui/react-dropdown-menu";
-import { Check, ChevronRight, Ellipsis } from "lucide-react";
+import { Check, ChevronRight, Ellipsis, Settings } from "lucide-react";
 import type { ReactNode } from "react";
 import { float } from "@repo/theme/tokens";
 import { CONTROL_WORDS, menuOrder } from "@repo/validation";
@@ -325,11 +325,17 @@ export function MoreMenu({
   label,
   entries,
   size = "base",
+  symbol = "more",
   onOpenChange,
 }: {
   /** Named for its thing: `moreLabel("Calendar")` is "More for Calendar". */
   label: string;
   entries: MenuEntries;
+  /**
+   * "..." by default; a gear where the menu is your own settings, as your
+   * Profile's is (Paul, 2026-12-14: "That should be a settings icon").
+   */
+  symbol?: "more" | "settings";
   /** As tall as an icon button: `base` (36), or `small` (32). */
   size?: Extract<ControlSize, "base" | "small">;
   /** Told as it opens and closes: a row keeps itself lit while it's open. */
@@ -343,7 +349,11 @@ export function MoreMenu({
       onOpenChange={onOpenChange}
       trigger={
         <IconButton label={label} size={size}>
-          <Ellipsis aria-hidden="true" />
+          {symbol === "settings" ? (
+            <Settings aria-hidden="true" />
+          ) : (
+            <Ellipsis aria-hidden="true" />
+          )}
         </IconButton>
       }
     />

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactElement, type ReactNode, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { formatCustomFieldValue } from "@repo/formatting";
 import { usePermissionList } from "@repo/hooks";
@@ -26,29 +26,37 @@ import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 import { PickerList } from "../ui/picker";
-import { Group } from "../ui/row";
 import { Sheet } from "../ui/sheet";
 import { Switch } from "../ui/switch";
 import { toast, toastLine } from "../ui/toast";
 import { OwnFactRow } from "./fact-row";
 
 /**
- * Your More details on About (#7898 row 3): the chapter's own fields
- * (T-shirt size, allergies, an emergency contact) as facts, each a row
- * that opens its editor, as your other facts do, and one with nothing set
- * reading Add. A pick opens its choices and saves on the pick; yes or no is
- * a switch in its row, saved on the flip; anything typed opens a short
- * dialog with its keyboard, checked on Save. Saved through
- * `PATCH /v1/members/me/custom-fields`. Nothing draws for a chapter with no
- * fields, or for a viewer the read refuses (`members:view`).
+ * Your chapter's own fields (#7898 row 3: T-shirt size, allergies, an
+ * emergency contact) as rows of your Profile's one card, after your other
+ * facts (Paul, 2026-12-14: one card, not a second "More details" one). Each
+ * opens its editor on a press, and one with nothing set reads Add, because
+ * this card is the only place they're filled in. A pick opens its choices
+ * and saves on the pick; yes or no is a switch in its row, saved on the
+ * flip; anything typed opens a short dialog with its keyboard, checked on
+ * Save. Saved through `PATCH /v1/members/me/custom-fields`. No rows for a
+ * chapter with no fields, or for a viewer the read refuses (`members:view`).
+ *
+ * `rows` go inside the card; `editors` (the pick sheet and the typing
+ * dialog) render anywhere on the screen.
  */
-export function OwnDetails() {
+export function useOwnDetailRows(): {
+  rows: ReactElement[];
+  editors: ReactNode;
+} {
   const canView = can("members:view", usePermissionList());
   const read = useOwnCustomFields({ enabled: canView });
   const update = useUpdateOwnCustomFields();
   const [editing, setEditing] = useState<OwnCustomField | null>(null);
   const fields = read.data;
-  if (!canView || !fields || fields.length === 0) return null;
+  if (!canView || !fields || fields.length === 0) {
+    return { rows: [], editors: null };
+  }
 
   const save = (fieldId: string, value: string | null) =>
     update.mutate([{ field_id: fieldId, value }], {
@@ -59,13 +67,8 @@ export function OwnDetails() {
         }),
     });
 
-  return (
-    <View style={styles.section}>
-      <Text style={styles.title} accessibilityRole="header">
-        {WORDS.moreDetails}
-      </Text>
-      <Group>
-        {fields.map((field) =>
+  return {
+    rows: fields.map((field) =>
           field.type === "boolean" ? (
             <View key={field.field_id} style={styles.switchRow}>
               <Text style={styles.label} numberOfLines={2}>
@@ -98,8 +101,9 @@ export function OwnDetails() {
               onEdit={() => setEditing(field)}
             />
           ),
-        )}
-      </Group>
+    ),
+    editors: (
+      <>
       <PickSheet
         field={editing?.type === "select" ? editing : null}
         onClose={() => setEditing(null)}
@@ -119,8 +123,9 @@ export function OwnDetails() {
         }
         onClose={() => setEditing(null)}
       />
-    </View>
-  );
+      </>
+    ),
+  };
 }
 
 /** A select field's choices, "Not set" first where it may go back to empty. */
@@ -260,12 +265,6 @@ function TypeDialog({
 }
 
 const styles = StyleSheet.create({
-  section: { gap: space[2] },
-  title: {
-    ...text("label"),
-    color: color.textMuted,
-    paddingHorizontal: size.screenInset,
-  },
   switchRow: {
     flexDirection: "row",
     alignItems: "center",

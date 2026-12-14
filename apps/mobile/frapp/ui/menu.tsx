@@ -324,6 +324,12 @@ type MoreMenuProps = {
    */
   surface?: "glass" | "plain" | "inGlass";
   size?: Extract<ControlSize, "base" | "large">;
+  /**
+   * The button's symbol: "..." unless the menu is a page's settings, whose
+   * button is the gear (your Profile, Paul 2026-12-14: "That should be a
+   * settings icon instead of a ... icon").
+   */
+  symbol?: Extract<SymbolName, "more" | "settings">;
 };
 
 /**
@@ -336,13 +342,14 @@ export function MoreMenu({
   entries,
   surface = "plain",
   size: step = "large",
+  symbol = "more",
 }: MoreMenuProps) {
   const menu = useMenu();
   if (entries.length === 0) return null;
   return (
     <>
       <IconButton
-        symbol="more"
+        symbol={symbol}
         label={label}
         surface={surface}
         size={step}

@@ -213,6 +213,22 @@ export function lineProblem(value: string, max: number): string | null {
 export const CUSTOM_STATUS_MAX = 80;
 
 /** What each picked status is called, on both clients. */
+/**
+ * The tone of the small dot before a status where it is a mark, not a word
+ * (your Profile's status line, Paul 2026-11-30: status as a symbol): online
+ * is the good colour, idle the waiting one, Do Not Disturb the problem one,
+ * invisible faint. Each app maps the tone onto its own colour token.
+ */
+export const MEMBER_STATUS_TONE: Record<
+  MemberStatus,
+  "ok" | "warn" | "bad" | "faint"
+> = {
+  online: "ok",
+  idle: "warn",
+  dnd: "bad",
+  invisible: "faint",
+};
+
 export const MEMBER_STATUS_LABEL: Record<MemberStatus, string> = {
   online: "Online",
   idle: "Idle",

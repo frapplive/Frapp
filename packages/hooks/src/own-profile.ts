@@ -30,6 +30,8 @@ export const OWN_PROFILE_WORDS = {
   choosePhoto: "Choose from your photos",
   removePhoto: "Remove photo",
   settings: "Settings",
+  /** The web Profile's gear, whose rows are you; Settings is the account menu's. */
+  profileSettings: "Profile settings",
   tabs: "Profile sections",
   about: "About",
   points: "Points",
@@ -43,6 +45,8 @@ export const OWN_PROFILE_WORDS = {
   roles: "Roles",
   addRole: "Add role",
   moreRoles: (count: number) => `${count} more`,
+  /** After the three roles your Profile's card names (Paul, 2026-12-14). */
+  andMoreRoles: (count: number) => `and ${count} more`,
   fewerRoles: "Fewer",
   noBio: "Add a line about yourself",
   loading: "Loading your profile",
@@ -224,10 +228,11 @@ export type OwnFact = {
 };
 
 /**
- * Your facts on About (R9bBeside, R9bPhones). Unlike another member's page,
- * where a fact they haven't given is left out, yours keeps its place and
- * reads Add, because most profiles are mostly empty and this is where you
- * fill them in (MANIFEST, Round 9 second pass). Nothing reads as zero.
+ * Your facts on your Profile's card (R9bBeside). One you haven't given
+ * comes back with a null value, and both apps leave it out, as another
+ * member's page does: Paul, 2026-12-14, changing the Round 9 "Add" rows (an
+ * empty profile read as a wall of Adds); Edit profile reaches every field.
+ * Nothing reads as zero.
  *
  * Your class is the chapter's to set, so it shows only when you have one;
  * so does your email, which you don't edit here. From your graduation year

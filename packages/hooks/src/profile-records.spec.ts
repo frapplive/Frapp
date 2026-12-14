@@ -8,6 +8,7 @@ import {
   logHoursBody,
   logHoursUnmet,
   pointsRecord,
+  profileFigures,
   profileDoorFor,
   profileDoorOf,
   profileOpening,
@@ -340,5 +341,49 @@ describe("profileOpening (3D7, #7439)", () => {
         door,
       );
     }
+  });
+});
+
+describe("the two numbers under your name (Paul, 2026-12-14)", () => {
+  const hours = {
+    required_events: null,
+    service: { approved_minutes: 1_860, pending_minutes: 0, goal_minutes: 300 },
+    study: null,
+    unavailable: [],
+  } as unknown as ActivityStanding;
+
+  it("reads your points this semester and your approved service hours", () => {
+    const shown = profileFigures({
+      points: { on: true, data: { balance: 1_240, transactions: [] } },
+      hours: { on: true, standing: hours },
+    });
+    expect(shown.points).toEqual({
+      figure: "1,240",
+      label: "Points",
+      spoken: "1,240 points",
+    });
+    expect(shown.hours).toEqual({
+      figure: "31",
+      label: "Service hours",
+      spoken: "31 service hours",
+    });
+  });
+
+  it("says points in the chapter's word", () => {
+    const shown = profileFigures({
+      points: { on: true, data: { balance: 1, transactions: [] } },
+      hours: { on: false, standing: hours },
+      words: { point: "merit", points: "merits" },
+    });
+    expect(shown.points).toMatchObject({ label: "Merits", spoken: "1 merit" });
+  });
+
+  it("leaves a number out where its module is off or unread, never a zero", () => {
+    expect(
+      profileFigures({
+        points: { on: false, data: { balance: 9, transactions: [] } },
+        hours: { on: true, standing: undefined },
+      }),
+    ).toEqual({ points: null, hours: null });
   });
 });

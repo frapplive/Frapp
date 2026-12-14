@@ -1,16 +1,16 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronDown, Pencil, Smile, Tags } from "lucide-react";
+import { useState, type ReactElement } from "react";
+import { ChevronRight, Pencil, Smile, Tags } from "lucide-react";
 import {
+  useActivityStanding,
   useCurrentUser,
   useMemberByUserId,
-  useMemberDisplayNames,
+  useMyPoints,
   usePickableRoles,
   DIRECTORY_WORDS,
   type Directory,
 } from "@repo/hooks";
-import { cutChips } from "@repo/hooks/member-assignments";
 import {
   ADD_FOCUS,
   OWN_PROFILE_WORDS as WORDS,
@@ -19,6 +19,7 @@ import {
   type OwnFact,
 } from "@repo/hooks/own-profile";
 import {
+  profileFigures,
   profileTabs,
   type ProfileDoor,
   type ProfileOpening,
@@ -28,55 +29,48 @@ import { useProfileOpening } from "@repo/hooks/use-profile-opening";
 import { formatPhone } from "@repo/formatting";
 import { useChapterModules } from "../chat/chapter-modules";
 import { MemberRolesDialog } from "../directory/member-roles";
-import { ownStatusEntries, useOwnStatus } from "../shell/own-status";
-import { Chip } from "../ui/chip";
-import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { AboutMark } from "../ui/about-mark";
-import { Menu, type MenuEntry } from "../ui/menu";
+import { type MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group } from "../ui/row";
-import { LinkButton } from "../ui/section-header";
-import { Tabs } from "../ui/segments";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
 import { cn } from "../ui/cn";
 import { EditProfile, useHasOwnProfileDraft } from "./edit-profile";
 import { HoursTab, ServiceEntryPane } from "./hours-tab";
-import { EditableFact, OwnDetails } from "./own-details";
+import { EditableFact, useOwnDetailRows } from "./own-details";
 import { usePhotoChange } from "./photo-change";
 import { PickRolesDialog } from "./pick-roles";
 import { PointsTab } from "./points-tab";
+import { ProfileTop } from "./profile-top";
+import { RolesDialog } from "./roles-dialog";
 import { StatusDialog } from "./status-dialog";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { pointsTitle } from "@repo/validation";
 
 /**
- * Your own Profile (#6454 step 3D5, #7437; R9bBeside, R9bStatus, R9bEdit,
- * R15Profile's photo menu): your member page, opened beside the Directory
- * at `/profile`, where anyone else's opens at `/members?member=<id>`.
+ * Your own Profile (#6454 step 3D5, #7437; redrawn on Paul's picks,
+ * 2026-12-14), your member page, opened beside the Directory at `/profile`,
+ * where anyone else's opens at `/members?member=<id>`.
  *
- * Your face, your name, and your status under your name, which opens Set
- * status (Online, Idle, Do Not Disturb, Invisible, and your own line with
- * when it clears). No Edit button sits on the page: Edit profile, Set a
- * status, Pick your roles (while your chapter offers any) and Change photo
- * are behind "..." (Paul, 2026-11-30, 10:48 AM; #7898 row 9). About holds
- * your bio, your roles (three, then "N more", and Add role, the Roles list
- * on yourself, for an officer who may give roles), your facts and your More
- * details. Each fact you can change is a row that opens its editor, one you
- * haven't given reading Add inside it (R9bPhones' new member); your class,
- * the chapter's to set, is plain with a lock, and your email plain.
+ * The top is `profile-top.tsx`: your photo as a poster (a large circle when
+ * you have none), which opens Change photo; your name; your status as one
+ * quiet line, which opens Set status; and your points and service hours as
+ * two numbers, each opening its page here with a back arrow (3D6, #7438),
+ * each only where the chapter uses its module. Under it one card: Bio,
+ * Roles (three, then "and N more", opening the whole list and, for an
+ * officer who may give roles, Add role), the facts you have, and your
+ * chapter's own fields. Each fact you can change opens Edit profile on it.
+ * Edit profile, Set a status and Pick your roles (while your chapter offers
+ * any) sit behind the gear (Paul, 2026-12-14: a settings symbol, not "...").
  *
- * Points and Hours are tabs beside About (3D6, #7438; R9bRecord, R9bHours,
- * R15Profile), each only where the chapter uses its module, read from the
- * flag the Directory's standings read: `points-tab.tsx` and `hours-tab.tsx`.
- * A service entry opens in this same pane, back to Hours.
- *
- * An address opens a tab (3D7, #7439): `opening` is what `?open=` (and
+ * An address opens a page (3D7, #7439): `opening` is what `?open=` (and
  * New's `&new=1`) names, read by the page, `profileOpening`. Today's
  * `/points`, `/service` and `/study` send there, and so do the bell's Points
- * and Service hours notices. A tab the chapter turned off shows About. The
- * pane says the tab back through `onDoor` so a reload or Back lands on it.
+ * and Service hours notices. A page the chapter turned off shows your
+ * Profile. The pane says the page back through `onDoor` so a reload or Back
+ * lands on it. A service entry opens in this same pane, back to Hours.
  *
  * Edit profile opens in this same pane (R9bEdit): `edit-profile.tsx`.
  */
@@ -91,9 +85,9 @@ export function ProfilePane({
   dir: Directory;
   onClose: () => void;
   back?: { to: string; onBack: () => void };
-  /** The tab the address names, when the page reads one. */
+  /** The page the address names, when the route reads one. */
   opening?: ProfileOpening;
-  /** The tab picked, as the address names it (`null` for About). */
+  /** The page shown, as the address names it (`null` for your Profile). */
   onDoor?: (door: ProfileDoor | null) => void;
   /** New's Log hours is open: drop its mark from the address. */
   onLogOpened?: () => void;
@@ -107,9 +101,9 @@ export function ProfilePane({
   const [editing, setEditing] = useState<{ focus: string | null } | null>(() =>
     draftWaiting ? { focus: null } : null,
   );
-  const [asking, setAsking] = useState<"status" | "role" | "pick" | null>(
-    null,
-  );
+  const [asking, setAsking] = useState<
+    "status" | "role" | "roles" | "pick" | null
+  >(null);
   const pickable = usePickableRoles();
   const { tab, hoursView, pickTab, pickHoursView } = useProfileOpening(
     opening,
@@ -117,13 +111,17 @@ export function ProfilePane({
   );
   const [entry, setEntry] = useState<ServiceEntryModel | null>(null);
   const photo = usePhotoChange();
+  const details = useOwnDetailRows();
   const modules = useChapterModules();
   const ready = modules.status === "ready";
-  const tabs = profileTabs({
-    points: ready && modules.isEnabled("points"),
-    hours: ready && modules.isEnabled("hours"),
-  });
+  const pointsOn = ready && modules.isEnabled("points");
+  const hoursOn = ready && modules.isEnabled("hours");
+  const tabs = profileTabs({ points: pointsOn, hours: hoursOn });
   const shownTab = tabs.includes(tab) ? tab : "about";
+  // The two numbers are the reads their pages lead with, so a number and
+  // the page it opens never disagree.
+  const pointsRead = useMyPoints("semester", undefined, { enabled: pointsOn });
+  const standing = useActivityStanding({ enabled: hoursOn });
 
   if (!profile) {
     return (
@@ -149,6 +147,7 @@ export function ProfilePane({
   }
 
   const name = profile.displayName ?? "";
+  const width = back ? "fill" : "side";
   const roleIds = member?.role_ids ?? [];
   // The roles you may give yourself, by the rank rules too (#7534), as
   // the Directory's member pane works them out for anyone else.
@@ -170,7 +169,7 @@ export function ProfilePane({
           photo={photo}
           onAddRole={addRole}
           onClose={() => setEditing(null)}
-          width={back ? "fill" : "side"}
+          width={width}
         />
         {member ? (
           <MemberRolesDialog
@@ -197,7 +196,39 @@ export function ProfilePane({
     );
   }
 
-  const more: MenuEntry[] = [
+  // Points and Hours are pages of their own, opened from the two numbers,
+  // with a back arrow to your Profile (Paul, 2026-12-14), not tabs.
+  if (shownTab !== "about") {
+    return (
+      <Pane width={width}>
+        <PaneHeader
+          title={
+            shownTab === "points"
+              ? pointsTitle(words)
+              : WORDS.hours
+          }
+          compact
+          back={{ to: WORDS.title, onBack: () => pickTab("about") }}
+        />
+        <PaneBody>
+          {shownTab === "points" ? (
+            <PointsTab />
+          ) : (
+            <HoursTab
+              zonesOn={ready && modules.isEnabled("geofences")}
+              onOpenEntry={setEntry}
+              view={hoursView}
+              onView={pickHoursView}
+              logRequested={opening?.logHours ?? false}
+              onLogOpened={onLogOpened}
+            />
+          )}
+        </PaneBody>
+      </Pane>
+    );
+  }
+
+  const settings: MenuEntry[] = [
     {
       label: WORDS.editProfile,
       icon: <Pencil />,
@@ -217,77 +248,74 @@ export function ProfilePane({
           },
         ]
       : []),
-    photo.entry(Boolean(profile.photoUrl)),
   ];
 
-  const about = (
-    <About
-      bio={profile.bio}
-      facts={ownFacts({
-        profile,
-        phoneShown: formatPhone(profile.phone),
-        className: dir.classNameOf(member?.pledge_class_id ?? null),
-        classWord: dir.classWord,
-        graduatingWord: DIRECTORY_WORDS.graduating,
-      })}
-      roles={dir.heldRolesOf(roleIds)}
-      onAdd={(focus) => setEditing({ focus })}
-      onAddRole={addRole}
-    />
-  );
+  const figures = profileFigures({
+    points: { on: pointsOn, data: pointsRead.data },
+    hours: { on: hoursOn, standing: standing.data },
+    words,
+  });
+  const facts = ownFacts({
+    profile,
+    phoneShown: formatPhone(profile.phone),
+    className: dir.classNameOf(member?.pledge_class_id ?? null),
+    classWord: dir.classWord,
+    graduatingWord: DIRECTORY_WORDS.graduating,
+  }).filter((fact) => fact.value !== null);
+  const roles = dir.heldRolesOf(roleIds);
 
   return (
-    <Pane width={back ? "fill" : "side"}>
+    <Pane width={width}>
       <PaneHeader
         title={WORDS.title}
         compact
         back={back}
-        more={more}
+        more={settings}
+        moreIsSettings={{ label: WORDS.profileSettings }}
         onClose={back ? undefined : onClose}
       />
       <PaneBody>
-        <div className="fr:flex fr:flex-col fr:gap-5">
-          <Header
-            name={name}
-            userId={profile.id}
-            photoUrl={profile.photoUrl}
-            onCustom={() => setAsking("status")}
-          />
-          {tabs.length > 1 ? (
-            <Tabs
-              label={WORDS.tabs}
-              value={shownTab}
-              onChange={pickTab}
-              tabs={tabs.map((key) => ({
-                value: key,
-                // The Points tab in the chapter's own word (#7551).
-                label: key === "points" ? pointsTitle(words) : WORDS[key],
-                content:
-                  key === "points" ? (
-                    <PointsTab />
-                  ) : key === "hours" ? (
-                    <HoursTab
-                      zonesOn={ready && modules.isEnabled("geofences")}
-                      onOpenEntry={setEntry}
-                      view={hoursView}
-                      onView={pickHoursView}
-                      logRequested={opening?.logHours ?? false}
-                      onLogOpened={onLogOpened}
-                    />
-                  ) : (
-                    about
-                  ),
-              }))}
-            />
-          ) : (
-            about
-          )}
-        </div>
+        <ProfileTop
+          name={name}
+          userId={profile.id}
+          photoUrl={profile.photoUrl}
+          photoEntries={photo.entries(Boolean(profile.photoUrl))}
+          onCustomStatus={() => setAsking("status")}
+          figures={[
+            ...(figures.points
+              ? [{ figure: figures.points, onOpen: () => pickTab("points") }]
+              : []),
+            ...(figures.hours
+              ? [{ figure: figures.hours, onOpen: () => pickTab("hours") }]
+              : []),
+          ]}
+        />
+        <Card
+          bio={profile.bio}
+          roles={roles}
+          onRoles={() => setAsking("roles")}
+          facts={facts}
+          onEdit={(focus) => setEditing({ focus })}
+          details={details.rows}
+        />
       </PaneBody>
       {photo.input}
+      {details.editors}
       <StatusDialog
         open={asking === "status"}
         onOpenChange={(open) => setAsking(open ? "status" : null)}
+      />
+      <RolesDialog
+        open={asking === "roles"}
+        onOpenChange={(open) => setAsking(open ? "roles" : null)}
+        roles={roles}
+        onAddRole={
+          addRole
+            ? () => {
+                setAsking("role");
+              }
+            : undefined
+        }
       />
       {member ? (
         <MemberRolesDialog
@@ -309,160 +337,94 @@ export function ProfilePane({
 }
 
 /**
- * Your face and name, and your status under your name (R9bStatus). Your
- * class is About's fact, said once (#7898 row 10).
+ * Everything about you on one card (Paul, 2026-12-14: "12 different
+ * surfaces on the same page"): Bio, labelled; Roles as plain words, three
+ * then "and N more", opening the whole list; then only the facts you have,
+ * and your chapter's own fields. Each fact you can change opens Edit
+ * profile on it, with no pencil; your email is plain, as it isn't edited
+ * here. What you haven't given is left out, and Edit profile reaches it.
  */
-function Header({
-  name,
-  userId,
-  photoUrl,
-  onCustom,
-}: {
-  name: string;
-  userId: string;
-  photoUrl: string | null;
-  onCustom: () => void;
-}) {
-  const faces = useMemberDisplayNames();
-  const own = useOwnStatus();
-  const entries: MenuEntry[] = [
-    ...ownStatusEntries(own.status, own.setStatus),
-    "separator",
-    {
-      label: WORDS.customStatus,
-      icon: <Pencil aria-hidden="true" />,
-      onSelect: onCustom,
-    },
-  ];
-  return (
-    <div className="fr:flex fr:flex-col fr:gap-3">
-      <Face
-        size="large"
-        name={name}
-        src={photoUrl ?? faces.avatarFor(userId)}
-        tint={faces.avatarTintFor(userId)}
-        away={own.away}
-      />
-      <div className="fr:min-w-0">
-        <h2 className="fr:m-0 fr:truncate fr:text-display">{name}</h2>
-      </div>
-      {own.status ? (
-        <div>
-          <Menu
-            label={WORDS.status}
-            align="start"
-            entries={entries}
-            trigger={
-              <button
-                type="button"
-                aria-label={`${WORDS.status}: ${own.line}${own.until ? `, ${own.until}` : ""}`}
-                className={cn(
-                  "fr:inline-flex fr:h-control-small fr:max-w-full fr:cursor-pointer fr:items-center fr:gap-1.5 fr:rounded-full fr:border fr:border-line fr:bg-transparent fr:px-3 fr:text-meta fr:text-text fr:hover:bg-fill-hover",
-                  FOCUS_CLASS,
-                )}
-              >
-                <span className="fr:truncate">{own.line}</span>
-                {own.until ? (
-                  <span className="fr:shrink-0 fr:text-text-muted">
-                    · {own.until}
-                  </span>
-                ) : null}
-                <ChevronDown
-                  aria-hidden="true"
-                  className="fr:size-icon-small fr:shrink-0"
-                />
-              </button>
-            }
-          />
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-/** Bio, roles, then your facts, a missing one reading Add, then More details. */
-function About({
+function Card({
   bio,
-  facts,
   roles,
-  onAdd,
-  onAddRole,
+  onRoles,
+  facts,
+  onEdit,
+  details,
 }: {
   bio: string | null;
-  facts: readonly OwnFact[];
   roles: readonly { id: string; name: string }[];
-  onAdd: (focus: string | null) => void;
-  onAddRole?: () => void;
+  onRoles: () => void;
+  facts: readonly OwnFact[];
+  onEdit: (focus: string | null) => void;
+  details: readonly ReactElement[];
 }) {
-  const [rolesOpen, setRolesOpen] = useState(false);
-  const cut = cutChips(roles, rolesOpen);
+  const shownRoles = roles.slice(0, 3).map((role) => role.name).join(", ");
+  const hidden = roles.length - 3;
   return (
-    <div className="fr:flex fr:flex-col fr:gap-4">
+    <Group aria-label={WORDS.about} className="fr:grid fr:grid-cols-2">
       {bio?.trim() ? (
-        <p className="fr:m-0 fr:whitespace-pre-line fr:text-body fr:text-text">
-          {bio.trim()}
-        </p>
-      ) : (
-        <LinkButton
-          size="meta"
-          className="fr:self-start"
-          onClick={() => onAdd("bio")}
+        <div
+          role="listitem"
+          className="fr:col-span-2 fr:flex fr:flex-col fr:px-control-inset fr:py-2"
         >
-          {WORDS.noBio}
-        </LinkButton>
-      )}
-
-      {roles.length > 0 || onAddRole ? (
-        <section
-          className="fr:flex fr:flex-col fr:gap-2"
-          aria-label={WORDS.roles}
-        >
-          <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-1.5">
-            {cut.shown.map((role) => (
-              <Chip key={role.id}>{role.name}</Chip>
-            ))}
-            {cut.toggle ? (
-              <LinkButton
-                size="meta"
-                aria-expanded={!cut.toggle.expands}
-                onClick={() => setRolesOpen(cut.toggle!.expands)}
-              >
-                {cut.toggle.expands
-                  ? WORDS.moreRoles(cut.hidden)
-                  : WORDS.fewerRoles}
-              </LinkButton>
-            ) : null}
-            {onAddRole ? (
-              <Chip tone="on" onPress={onAddRole}>
-                {WORDS.addRole}
-              </Chip>
-            ) : null}
-          </div>
-        </section>
+          <span className="fr:text-meta fr:text-text-muted">{WORDS.bio}</span>
+          <span className="fr:whitespace-pre-line fr:text-body fr:text-text">
+            {bio.trim()}
+          </span>
+        </div>
       ) : null}
-
-      <Group aria-label={WORDS.about} className="fr:grid fr:grid-cols-2">
-        {facts.map((fact) => (
-          <FactLine key={fact.key} fact={fact} onAdd={onAdd} />
-        ))}
-      </Group>
-      <OwnDetails />
-    </div>
+      {roles.length > 0 ? (
+        <div role="listitem" className="fr:col-span-2 fr:flex">
+          <button
+            type="button"
+            onClick={onRoles}
+            aria-label={`${WORDS.roles}: ${roles.map((role) => role.name).join(", ")}`}
+            className={cn(
+              "fr:flex fr:min-w-0 fr:flex-1 fr:cursor-pointer fr:items-center fr:gap-2 fr:rounded-tile fr:border-0 fr:bg-transparent fr:px-control-inset fr:py-2 fr:text-left fr:font-sans fr:hover:bg-fill-hover",
+              FOCUS_CLASS,
+            )}
+          >
+            <span className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col">
+              <span className="fr:text-meta fr:text-text-muted">
+                {WORDS.roles}
+              </span>
+              <span className="fr:text-body fr:text-text">
+                {shownRoles}
+                {hidden > 0 ? (
+                  <span className="fr:text-text-muted">
+                    {" "}
+                    {WORDS.andMoreRoles(hidden)}
+                  </span>
+                ) : null}
+              </span>
+            </span>
+            <ChevronRight
+              aria-hidden="true"
+              className="fr:size-icon-small fr:shrink-0 fr:text-text-faint"
+            />
+          </button>
+        </div>
+      ) : null}
+      {facts.map((fact) => (
+        <FactLine key={fact.key} fact={fact} onEdit={onEdit} />
+      ))}
+      {details}
+    </Group>
   );
 }
 
 /**
  * One fact. One you change is a row that opens Edit profile on its field
- * (`ADD_FOCUS`). Your class is the chapter's to set: plain, with a lock
- * whose word says so. Your email is plain: it isn't edited here. A birthday
- * nobody else sees carries a struck-through eye whose word is "Only you".
+ * (`ADD_FOCUS`); your class and your email are plain. A birthday nobody
+ * else sees carries a struck-through eye whose word is "Only you".
  */
 function FactLine({
   fact,
-  onAdd,
+  onEdit,
 }: {
   fact: OwnFact;
-  onAdd: (focus: string | null) => void;
+  onEdit: (focus: string | null) => void;
 }) {
   const focus = ADD_FOCUS[fact.key];
   if (focus !== null) {
@@ -471,7 +433,7 @@ function FactLine({
         label={fact.label}
         value={fact.value}
         note={fact.note}
-        onEdit={() => onAdd(focus)}
+        onEdit={() => onEdit(focus)}
       />
     );
   }
@@ -489,7 +451,7 @@ function FactLine({
           {fact.value}
         </span>
       </div>
-      {fact.key === "class" ? <AboutMark mark="lock" word={WORDS.nameLocked} /> : null}
+      {fact.note ? <AboutMark mark="hidden" word={fact.note} /> : null}
     </div>
   );
 }
