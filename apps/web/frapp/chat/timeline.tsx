@@ -39,6 +39,7 @@ import { S } from "../ui/symbol";
 import type { JumpLanding } from "./message-jump";
 import { scrollWithin } from "../ui/scroll-within";
 import type { AlbumOfferKit } from "./album-offer";
+import { useFloatingDay } from "./floating-day";
 import { MessageRow, type RowKit } from "./message-row";
 import { MovedInTile } from "./moved-in-tile";
 import { ChannelAskTurn, useChannelAskTurns } from "../ask/ask-in-channel";
@@ -80,6 +81,8 @@ export function Timeline({
   footer,
   movedIn,
   askPost = null,
+  onVisibleMessages,
+  dayHidden = false,
 }: {
   channelId: string;
   /** The conversation's name, for a screen reader: "Brothers". */
@@ -131,9 +134,41 @@ export function Timeline({
   movedIn?: readonly MovedIn[];
   /** "Post for everyone here" under what this member asked Frapp here (#7370). */
   askPost?: AskPostStage | null;
+  /**
+   * The messages at least half on screen now, each time that changes: the
+   * Important strip marks the flagged ones seen as they scroll by (#7871,
+   * `useImportantMessages().reportVisible`).
+   */
+  onVisibleMessages?: (ids: string[]) => void;
+  /**
+   * Another line holds the top of the messages (a jump's, the Important
+   * line): the floating day gives way to it.
+   */
+  dayHidden?: boolean;
 }) {
   const scroller = useRef<HTMLDivElement | null>(null);
+  // The day of the messages at the top, floating over them once that day's
+  // own line has scrolled away (#6325, #7870), as today's chat does.
+  const floatingDay = useFloatingDay(rows);
+  // The day floats at the top; a New pill pointing up stacks under it
+  // (components.md § Floating day).
+  const dayShown = Boolean(floatingDay.label) && !dayHidden;
+  const { scrollerRef: dayScrollerRef, measure: measureDay } = floatingDay;
+  const scrollerRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      scroller.current = node;
+      dayScrollerRef(node);
+    },
+    [dayScrollerRef],
+  );
   const atBottom = useRef(true);
+  // Read by `report`, which keeps one identity across renders.
+  const rowsRef = useRef(rows);
+  const visibleRef = useRef(onVisibleMessages);
+  useLayoutEffect(() => {
+    rowsRef.current = rows;
+    visibleRef.current = onVisibleMessages;
+  }, [rows, onVisibleMessages]);
   // Drawn, never stored: no message row is written for a move-in.
   const tiles = useMemo(
     () =>
@@ -156,11 +191,20 @@ export function Timeline({
       rows[index - 1]?.row.message.created_at,
       rows[index]?.row.message.created_at,
     );
+    const rowCreated = rows[index]?.row.message.created_at;
+    const rowDay = rowCreated ? dayDividerLabel(rowCreated) : null;
     return {
       rowDayDrawn,
       tiles: drawn.map(({ arrival, dayLine }) => (
         <Fragment key={`moved-in:${arrival.id}`}>
-          {dayLine ? <DayLine label={dayLine} /> : null}
+          {dayLine ? (
+            <DayLine
+              label={dayLine}
+              // Only the row's own day is the row's day line: a tile's
+              // earlier day isn't the one the float stands in for.
+              index={dayLine === rowDay ? index : undefined}
+            />
+          ) : null}
           <MovedInTile arrival={arrival} />
         </Fragment>
       )),
@@ -262,6 +306,7 @@ export function Timeline({
     const box = node.getBoundingClientRect();
     let first = -1;
     let last = -1;
+    const seen: string[] = [];
     for (const item of node.querySelectorAll<HTMLElement>("[data-row-index]")) {
       const rect = item.getBoundingClientRect();
       const shown =
@@ -270,9 +315,14 @@ export function Timeline({
         const index = Number(item.dataset.rowIndex);
         if (first < 0) first = index;
         last = index;
+        const entry = rowsRef.current[index];
+        if (entry && entry.row.visibility !== "tombstone") {
+          seen.push(entry.row.message.id);
+        }
       }
     }
     if (first >= 0) reportRange(first, last);
+    visibleRef.current?.(seen);
   }, [reportRange]);
 
   const onScroll = () => {
@@ -293,6 +343,7 @@ export function Timeline({
       loadOlder();
     }
     report();
+    measureDay();
   };
 
   // Keeps the reader's place as older messages land above, and the newest
@@ -392,7 +443,7 @@ export function Timeline({
   return (
     <div className="fr:relative fr:flex fr:min-h-0 fr:flex-1 fr:flex-col">
       <div
-        ref={scroller}
+        ref={scrollerRef}
         onScroll={onScroll}
         onWheel={userScrolled}
         onTouchMove={userScrolled}
@@ -443,7 +494,10 @@ export function Timeline({
               <Fragment key={key}>
                 {arrivals.tiles}
                 {decorated.startsDay && !arrivals.rowDayDrawn ? (
-                  <DayLine label={dayDividerLabel(row.message.created_at)} />
+                  <DayLine
+                    label={dayDividerLabel(row.message.created_at)}
+                    index={index}
+                  />
                 ) : null}
                 {unread.dividerKey === key ? <NewLine /> : null}
                 <div data-row-index={index}>
@@ -456,6 +510,7 @@ export function Timeline({
                     receipt={rowReceipt}
                     albumOffer={rowAlbumOffer}
                     agendaPending={addingAgendaId === row.message.id}
+                    hints
                     kit={kit}
                   />
                 </div>
@@ -467,10 +522,12 @@ export function Timeline({
           {footer}
         </div>
       </div>
+      {dayShown ? <FloatingDay label={floatingDay.label!} /> : null}
       {unread.direction ? (
         <NewPill
           count={unread.count}
           direction={unread.direction}
+          underDay={dayShown}
           onJump={unread.jump}
           onMarkRead={unread.markRead}
         />
@@ -493,10 +550,30 @@ export function Timeline({
 
 const RULE_CLASS = "fr:h-px fr:flex-1";
 
-function DayLine({ label }: { label: string }) {
+/**
+ * The floating day (#6325, #7870): the day line's own words in a small
+ * float, centred at the top of the messages. A label, not a control: the
+ * pointer passes through it, and a screen reader reads the day line.
+ */
+function FloatingDay({ label }: { label: string }) {
+  return (
+    <div
+      aria-hidden="true"
+      data-slot="floating-day"
+      className="fr:pointer-events-none fr:absolute fr:top-2 fr:left-1/2 fr:z-sticky fr:-translate-x-1/2 fr:rounded-group fr:border fr:border-line fr:bg-float fr:px-3 fr:py-1 fr:text-small fr:font-semibold fr:whitespace-nowrap fr:text-text-muted fr:shadow-bar"
+    >
+      {label}
+    </div>
+  );
+}
+
+function DayLine({ label, index }: { label: string; index?: number }) {
   if (!label) return null;
   return (
-    <div className="fr:mt-2.5 fr:mb-1.5 fr:flex fr:items-center fr:gap-3.5 fr:text-small fr:font-semibold fr:text-text-faint">
+    <div
+      data-day-line={index}
+      className="fr:mt-2.5 fr:mb-1.5 fr:flex fr:items-center fr:gap-3.5 fr:text-small fr:font-semibold fr:text-text-faint"
+    >
       <span className={cn(RULE_CLASS, "fr:bg-line")} />
       {label}
       <span className={cn(RULE_CLASS, "fr:bg-line")} />
@@ -528,11 +605,14 @@ const PILL_PART_CLASS = cn(
 function NewPill({
   count,
   direction,
+  underDay,
   onJump,
   onMarkRead,
 }: {
   count: number;
   direction: "up" | "down";
+  /** The floating day is showing, so a pill pointing up sits under it. */
+  underDay: boolean;
   onJump: () => void;
   onMarkRead: () => void;
 }) {
@@ -541,7 +621,11 @@ function NewPill({
     <div
       className={cn(
         "fr:absolute fr:left-1/2 fr:z-sticky fr:flex fr:-translate-x-1/2 fr:items-center fr:overflow-hidden fr:rounded-button fr:border fr:border-line fr:bg-float fr:shadow-bar",
-        direction === "up" ? "fr:top-2" : "fr:bottom-2",
+        direction === "down"
+          ? "fr:bottom-2"
+          : underDay
+            ? "fr:top-10"
+            : "fr:top-2",
       )}
     >
       <button

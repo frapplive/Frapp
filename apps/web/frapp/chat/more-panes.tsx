@@ -1,15 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, type ReactNode } from "react";
-import type { components } from "@repo/api-sdk";
-import { TOMBSTONE_TEXT } from "@repo/chat-core/block-copy";
-import { forwardedFromOf } from "@repo/chat-core/types";
-import { replyPreviewText } from "@repo/chat-core/reply-preview";
-import { formatDay } from "@repo/formatting";
 import {
-  conversationTitle,
-  resolveAuthorLabel,
-  useBookmarks,
   useChannelLinks,
   useChannels,
   useClearActivityLinkState,
@@ -17,10 +9,15 @@ import {
   useMemberThreads,
   useSetActivityLinkState,
   useUnbookmarkMessage,
-  type ChannelLink,
-  type MemberThread,
+  useBookmarks,
 } from "@repo/hooks";
-import { isDirectChannel, MORE_PANE_WORDS } from "@repo/validation";
+import {
+  linkListRows,
+  savedListRows,
+  threadListRows,
+  threadPlaceOf,
+} from "@repo/hooks/chat-lists";
+import { MORE_PANE_WORDS } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { chatDeepLink } from "@/lib/chat/chat-links";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
@@ -97,22 +94,21 @@ function ListPane({
   );
 }
 
-/** A saved message, as `GET /v1/bookmarks` lists it. */
-type SavedEntry = components["schemas"]["BookmarkDto"];
-
 /**
  * Saved (#462): every message the member saved in this chapter, newest
  * first, private to them. A row opens its message in its channel, a reply
  * in its thread; one in a channel they can no longer read opens nothing and
- * says so, and its X still takes it off, the only way left to. A message
- * from someone they blocked reads as the timeline's tombstone and still
- * opens, landing on that tombstone, as the phone's list does.
+ * says so, and its X still takes it off, the only way left to. What a row
+ * says is `savedListRows`, the phone's too.
  */
 export function SavedPane(frame: PaneFrame) {
   const saved = useBookmarks();
   const unsave = useUnbookmarkMessage();
   const { nameFor } = useMemberDisplayNames();
-  const rows: SavedEntry[] = Array.isArray(saved.data) ? saved.data : [];
+  const rows = savedListRows(
+    Array.isArray(saved.data) ? saved.data : [],
+    nameFor,
+  );
   return (
     <ListPane
       {...frame}
@@ -125,59 +121,24 @@ export function SavedPane(frame: PaneFrame) {
       empty={MORE_PANE_WORDS.noSaved}
       isEmpty={rows.length === 0}
     >
-      {rows.map((entry) => {
-        // `!== false`: an older cached answer has no such field.
-        const available = entry.message_available !== false;
-        // A blocked member's message comes back masked, with a sentinel for
-        // its content: it reads as the thread's tombstone, as a pin does.
-        const blocked = entry.message.sender_blocked === true;
-        const preview = blocked
-          ? TOMBSTONE_TEXT
-          : replyPreviewText({
-              ...entry.message,
-              forwarded_from: forwardedFromOf(entry.message.forwarded_from),
-            });
-        return (
-          <Row
-            key={entry.id}
-            // Greyed where the phone greys it: a tombstone, a deleted
-            // message, or one there is no way back to.
-            emphasis={
-              blocked || entry.message.is_deleted || !available
-                ? "read"
-                : "normal"
-            }
-            title={
-              available
-                ? resolveAuthorLabel(entry.message, nameFor, null)
-                : MORE_PANE_WORDS.unavailable
-            }
-            meta={
-              available
-                ? `${formatDay(entry.message.created_at)} · ${preview}`
-                : undefined
-            }
-            href={
-              available
-                ? chatDeepLink({
-                    channelId: entry.message.channel_id,
-                    threadRootId: entry.message.thread_root_id ?? undefined,
-                    messageId: entry.message_id,
-                  })
-                : undefined
-            }
-            trailing={
-              <IconButton
-                label={MORE_PANE_WORDS.removeSaved}
-                size="small"
-                onClick={() => unsave.mutate(entry.message_id)}
-              >
-                <S.close aria-hidden="true" />
-              </IconButton>
-            }
-          />
-        );
-      })}
+      {rows.map((row) => (
+        <Row
+          key={row.key}
+          emphasis={row.emphasis}
+          title={row.title}
+          meta={row.meta}
+          href={row.target ? chatDeepLink(row.target) : undefined}
+          trailing={
+            <IconButton
+              label={MORE_PANE_WORDS.removeSaved}
+              size="small"
+              onClick={() => unsave.mutate(row.messageId)}
+            >
+              <S.close aria-hidden="true" />
+            </IconButton>
+          }
+        />
+      ))}
     </ListPane>
   );
 }
@@ -185,11 +146,8 @@ export function SavedPane(frame: PaneFrame) {
 /**
  * Threads (#4960): every thread the member started, replied in or was
  * mentioned in, across the channels they read, newest activity first, as
- * Slack's Threads view lists them. A row names the conversation as its own
- * header does (a channel with its "#", a group by its name or its people)
- * and the parent's words, then its replies; one with replies new to them is bold, its count
- * in its meta. It opens the thread beside its channel. Read again each time
- * it opens.
+ * Slack's Threads view lists them (`threadListRows`, the phone's too). It
+ * opens the thread beside its channel. Read again each time it opens.
  */
 export function ThreadsPane(frame: PaneFrame) {
   const threads = useMemberThreads();
@@ -200,22 +158,16 @@ export function ThreadsPane(frame: PaneFrame) {
   useEffect(() => {
     void refetch();
   }, [refetch]);
-  const placeOf = useMemo(() => {
-    const byChannel = new Map<string, ChatChannel>();
-    for (const channel of (Array.isArray(channels.data)
-      ? channels.data
-      : []) as ChatChannel[]) {
-      byChannel.set(channel.id, channel);
-    }
-    return (id: string): string | null => {
-      const channel = byChannel.get(id);
-      if (!channel) return null;
-      return isDirectChannel(channel)
-        ? conversationTitle(channel, viewerId, byId)
-        : `# ${channel.name}`;
-    };
-  }, [channels.data, viewerId, byId]);
-  const rows: MemberThread[] = threads.data ?? [];
+  const placeOf = useMemo(
+    () =>
+      threadPlaceOf(
+        (Array.isArray(channels.data) ? channels.data : []) as ChatChannel[],
+        viewerId,
+        byId,
+      ),
+    [channels.data, viewerId, byId],
+  );
+  const rows = threadListRows(threads.data ?? [], placeOf);
   return (
     <ListPane
       {...frame}
@@ -230,40 +182,24 @@ export function ThreadsPane(frame: PaneFrame) {
       empty={MORE_PANE_WORDS.noThreads}
       isEmpty={rows.length === 0}
     >
-      {rows.map((thread) => {
-        const place = placeOf(thread.channel_id);
-        const words = replyPreviewText({
-          ...thread.root,
-          forwarded_from: forwardedFromOf(thread.root.forwarded_from),
-        });
-        const facts = [
-          MORE_PANE_WORDS.replies(thread.reply_count),
-          thread.unread_count > 0
-            ? MORE_PANE_WORDS.newReplies(thread.unread_count)
-            : null,
-        ].filter(Boolean);
-        return (
-          <Row
-            key={thread.thread_root_id}
-            emphasis={thread.unread_count > 0 ? "unread" : "read"}
-            title={place ? `${place} · ${words}` : words}
-            meta={facts.join(" · ")}
-            href={chatDeepLink({
-              channelId: thread.channel_id,
-              threadRootId: thread.thread_root_id,
-            })}
-          />
-        );
-      })}
+      {rows.map((row) => (
+        <Row
+          key={row.key}
+          emphasis={row.emphasis}
+          title={row.title}
+          meta={row.meta}
+          href={row.target ? chatDeepLink(row.target) : undefined}
+        />
+      ))}
     </ListPane>
   );
 }
 
 /**
  * A channel's Links (#5779, #5809): the sign-up links posted in it, newest
- * first, where Discord keeps a channel's links. A row opens the form in a
- * new tab, and its check marks it done for the member, or takes the mark
- * back; one they hid reads as done. Marks are the member's own.
+ * first, where Discord keeps a channel's links (`linkListRows`). A row
+ * opens the form in a new tab, and its check marks it done for the member,
+ * or takes the mark back; one they hid reads as done.
  */
 export function LinksPane({
   channelId,
@@ -272,7 +208,7 @@ export function LinksPane({
   const links = useChannelLinks(channelId);
   const markDone = useSetActivityLinkState("done");
   const clear = useClearActivityLinkState();
-  const rows: ChannelLink[] = links.data ?? [];
+  const rows = linkListRows(links.data ?? []);
   return (
     <ListPane
       {...frame}
@@ -285,37 +221,28 @@ export function LinksPane({
       empty={MORE_PANE_WORDS.noLinks}
       isEmpty={rows.length === 0}
     >
-      {rows.map((link) => {
-        const done = link.state !== null;
-        return (
-          <Row
-            key={link.id}
-            lead={<S.opens aria-hidden="true" className="fr:size-icon-small" />}
-            emphasis={done ? "read" : "normal"}
-            title={link.title ?? link.host}
-            meta={[
-              link.posted_by_name,
-              formatDay(link.posted_at),
-              done ? MORE_PANE_WORDS.done : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-            onOpen={() => window.open(link.url, "_blank", "noopener")}
-            trailing={
-              <IconButton
-                label={MORE_PANE_WORDS.markDone}
-                size="small"
-                aria-pressed={done}
-                onClick={() =>
-                  done ? clear.mutate(link.id) : markDone.mutate(link.id)
-                }
-              >
-                <S.check aria-hidden="true" />
-              </IconButton>
-            }
-          />
-        );
-      })}
+      {rows.map((row) => (
+        <Row
+          key={row.key}
+          lead={<S.opens aria-hidden="true" className="fr:size-icon-small" />}
+          emphasis={row.done ? "read" : "normal"}
+          title={row.title}
+          meta={row.meta}
+          onOpen={() => window.open(row.url, "_blank", "noopener")}
+          trailing={
+            <IconButton
+              label={MORE_PANE_WORDS.markDone}
+              size="small"
+              aria-pressed={row.done}
+              onClick={() =>
+                row.done ? clear.mutate(row.id) : markDone.mutate(row.id)
+              }
+            >
+              <S.check aria-hidden="true" />
+            </IconButton>
+          }
+        />
+      ))}
     </ListPane>
   );
 }

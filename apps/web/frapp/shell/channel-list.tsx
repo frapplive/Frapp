@@ -47,7 +47,7 @@ import {
   can,
   canCreateChannel,
   isDirectChannel,
-  moreUnreadLabel,
+  UNREAD_JUMP_WORDS,
   showAllLabel,
 } from "@repo/validation";
 import { cn } from "../ui/cn";
@@ -458,9 +458,11 @@ export function ChannelList({
 }
 
 /**
- * The list's scrolling body, with the pill that says what is unread below
- * the fold (R6Side: "1 more unread") and scrolls to it. A right click
- * anywhere on the list opens its filters, a shortcut to the filter symbol.
+ * The list's scrolling body, with a pill at the edge an unread channel is
+ * scrolled past (R6Side; #6045, #7872): "Unread above" over the top, "Unread
+ * below" at the foot, each scrolling to the nearest one, as the phone's chat
+ * home does. A right click anywhere on the list opens its filters, a
+ * shortcut to the filter symbol.
  */
 function ChannelScroller({
   menu,
@@ -472,20 +474,30 @@ function ChannelScroller({
   children: ReactNode;
 }) {
   const scroller = useRef<HTMLDivElement | null>(null);
-  const [below, setBelow] = useState<HTMLElement[]>([]);
+  const [out, setOut] = useState<{
+    above: HTMLElement[];
+    below: HTMLElement[];
+  }>({ above: [], below: [] });
 
   const measure = useCallback(() => {
     const node = scroller.current;
     if (!node) return;
-    const floor = node.getBoundingClientRect().bottom;
-    const hidden = [
-      ...node.querySelectorAll<HTMLElement>('[data-unread="true"]'),
-    ].filter((row) => row.getBoundingClientRect().top >= floor);
-    setBelow((previous) =>
-      previous.length === hidden.length &&
-      previous.every((row, index) => row === hidden[index])
+    const view = node.getBoundingClientRect();
+    const above: HTMLElement[] = [];
+    const below: HTMLElement[] = [];
+    for (const row of node.querySelectorAll<HTMLElement>(
+      '[data-unread="true"]',
+    )) {
+      const rect = row.getBoundingClientRect();
+      if (rect.top >= view.bottom) below.push(row);
+      else if (rect.bottom <= view.top) above.push(row);
+    }
+    const same = (a: HTMLElement[], b: HTMLElement[]) =>
+      a.length === b.length && a.every((row, index) => row === b[index]);
+    setOut((previous) =>
+      same(previous.above, above) && same(previous.below, below)
         ? previous
-        : hidden,
+        : { above, below },
     );
   }, []);
 
@@ -499,6 +511,16 @@ function ChannelScroller({
     return () => observer.disconnect();
   }, [measure]);
 
+  // The nearest of each side: the last above, the first below.
+  const goTo = (row: HTMLElement | undefined) => {
+    if (row) {
+      scrollWithin(row, {
+        block: "center",
+        behavior: "smooth",
+        container: scroller.current,
+      });
+    }
+  };
   return (
     <div className="fr:relative fr:flex fr:min-h-0 fr:flex-1 fr:flex-col">
       <ContextMenu entries={menu}>
@@ -512,26 +534,37 @@ function ChannelScroller({
           {children}
         </div>
       </ContextMenu>
-      {below.length > 0 ? (
-        <button
-          type="button"
-          onClick={() =>
-            scrollWithin(below[0], {
-              block: "center",
-              behavior: "smooth",
-              container: scroller.current,
-            })
-          }
-          className={cn(
-            "fr:absolute fr:bottom-2 fr:left-1/2 fr:z-sticky fr:flex fr:h-control-small fr:-translate-x-1/2 fr:cursor-pointer fr:items-center fr:gap-1.5 fr:rounded-button fr:border-0 fr:bg-main-button fr:px-3 fr:text-small fr:font-bold fr:whitespace-nowrap fr:text-on-main-button fr:shadow-bar fr:hover:bg-main-button-hover",
-            FOCUS_CLASS,
-          )}
-        >
-          {moreUnreadLabel(below.length)}
-          <S.arrowDown aria-hidden="true" className="fr:size-icon-small" />
-        </button>
+      {out.above.length > 0 ? (
+        <UnreadPill side="above" onPress={() => goTo(out.above.at(-1))} />
+      ) : null}
+      {out.below.length > 0 ? (
+        <UnreadPill side="below" onPress={() => goTo(out.below[0])} />
       ) : null}
     </div>
+  );
+}
+
+function UnreadPill({
+  side,
+  onPress,
+}: {
+  side: "above" | "below";
+  onPress: () => void;
+}) {
+  const Arrow = side === "above" ? S.arrowUp : S.arrowDown;
+  return (
+    <button
+      type="button"
+      onClick={onPress}
+      className={cn(
+        "fr:absolute fr:left-1/2 fr:z-sticky fr:flex fr:h-control-small fr:-translate-x-1/2 fr:cursor-pointer fr:items-center fr:gap-1.5 fr:rounded-button fr:border-0 fr:bg-main-button fr:px-3 fr:text-small fr:font-bold fr:whitespace-nowrap fr:text-on-main-button fr:shadow-bar fr:hover:bg-main-button-hover",
+        side === "above" ? "fr:top-2" : "fr:bottom-2",
+        FOCUS_CLASS,
+      )}
+    >
+      <Arrow aria-hidden="true" className="fr:size-icon-small" />
+      {UNREAD_JUMP_WORDS[side]}
+    </button>
   );
 }
 

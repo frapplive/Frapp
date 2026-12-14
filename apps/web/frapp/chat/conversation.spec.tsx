@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHANNEL_MEETING_WORDS } from "@repo/hooks/channel-meeting";
+import { BLOCK_LIST_WAITING_FOR_NETWORK } from "@repo/chat-core/block-copy";
 import {
   CLOSE_POLL_CONFIRM_LABEL,
   CLOSE_POLL_CONFIRM_TITLE,
@@ -60,6 +61,7 @@ import {
   COMPOSER_WORDS,
   CONVERSATION_MENU_WORDS,
   CREATE_CARD_WORDS,
+  SLASH_WORDS,
   MESSAGE_MENU_WORDS,
   MINUTES_CARD_WORDS,
   MORE_PANE_WORDS,
@@ -76,7 +78,10 @@ import {
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { CHAT_MESSAGE_PARAM, CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
 import type { MenuEntry } from "../ui/menu";
-import type { ComposerCreate } from "./composer";
+import type { ComposerCreate, ComposerSlash } from "./composer";
+import type { DispatchResult } from "@repo/chat-core/dispatch";
+import { getSlashCommand } from "@repo/chat-core/integrations";
+import { emptyPollDraft } from "@repo/chat-core/poll-draft";
 import { Conversation } from "./conversation";
 import { OpenChannelProvider, useOpenChannel } from "../shell/open-channel";
 import { stageFirstMessage } from "@repo/chat-core/first-message";
@@ -136,6 +141,14 @@ const page = vi.hoisted(() => ({
   drawn: true,
   /** Who the viewer's block list hides. */
   blockedIds: [] as string[],
+  /** New messages the block list holds back, and the list's own read. */
+  held: 0,
+  blockList: {
+    status: "ready" as "ready" | "loading" | "unavailable",
+    retry: vi.fn(),
+    isRetrying: false,
+    isPaused: false,
+  },
   /** `useImportantMessages`' answer for the open channel. */
   important: {
     total: 0,
@@ -198,7 +211,10 @@ const page = vi.hoisted(() => ({
   toggleGif: vi.fn(),
   modules: {} as Record<string, boolean>,
   sendPoll: vi.fn(async () => ({ ok: true as const })),
+  dispatchSlash: vi.fn(async (): Promise<DispatchResult> => ({ ok: true })),
+  channels: [] as unknown[],
   timeline: null as null | {
+    heldCount?: number;
     landing: unknown;
     jumping: boolean;
     hasOlder?: boolean;
@@ -359,7 +375,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     page.houseAsked.push(options?.enabled !== false);
     return { data: options?.enabled === false ? undefined : page.house };
   },
-  useChannels: () => ({ data: [] }),
+  useChannels: () => ({ data: page.channels }),
   useCategories: () => ({ data: [] }),
   useChannelUnreadCounts: () => ({ data: page.unread, isError: false }),
   useChapterRoster: () => ({ data: page.roster }),
@@ -486,6 +502,7 @@ vi.mock("@/lib/chat/use-chat-channel", () => ({
     flag: page.flag,
     removePreview: page.removePreview,
     sendPoll: page.sendPoll,
+    dispatchSlash: page.dispatchSlash,
     postEvent: vi.fn(async () => ({ ok: true })),
     postTask: vi.fn(async () => ({ ok: true })),
   }),
@@ -502,8 +519,9 @@ vi.mock("@/lib/chat/use-thread-block-list", () => ({
       rows: page.drawn
         ? messages.map((message) => ({ message, visibility: "visible" }))
         : [],
-      heldCount: 0,
+      heldCount: page.held,
     },
+    blockList: page.blockList,
     blockState: {
       status: "ready",
       ids: new Set(page.blockedIds),
@@ -565,6 +583,7 @@ vi.mock("./timeline", () => ({
     } | null;
     footer?: ReactNode;
     movedIn?: unknown;
+    heldCount?: number;
   }) => {
     page.kit = props.kit;
     page.movedIn = props.movedIn;
@@ -575,6 +594,7 @@ vi.mock("./timeline", () => ({
       jumping: props.jumping,
       hasOlder: props.hasOlder,
       albumOffer: props.albumOffer,
+      heldCount: props.heldCount,
     };
     return <div data-testid="timeline">{props.footer}</div>;
   },
@@ -734,6 +754,13 @@ const openChannelDetails = async (heading = "# general") => {
 beforeEach(() => {
   page.detailsLook = null;
   page.blockedIds = [];
+  page.held = 0;
+  page.blockList = {
+    status: "ready",
+    retry: vi.fn(),
+    isRetrying: false,
+    isPaused: false,
+  };
   page.background = undefined;
   page.important = {
     total: 0,
@@ -789,6 +816,10 @@ beforeEach(() => {
   page.act = vi.fn(async () => undefined);
   page.timeline = null;
   page.composer = null;
+  page.dispatchSlash = vi.fn(async (): Promise<DispatchResult> => ({
+    ok: true,
+  }));
+  page.channels = [];
   page.forward = vi.fn(async () => ({}));
   page.sendMinutes = vi.fn(async () => ({}));
   page.offline = false;
@@ -801,6 +832,44 @@ beforeEach(() => {
   presence.status = "online";
 });
 afterEach(cleanup);
+
+describe("the block list line (#7870)", () => {
+  it("says why new messages are held while the list can't load, and retries", async () => {
+    page.held = 2;
+    page.blockList = { ...page.blockList, status: "unavailable" };
+    render(<Conversation channel={CHANNEL} />);
+    const line = screen.getByText(/Couldn't load your block list/);
+    expect(line.closest("[data-slot=block-list-line]")).toHaveTextContent(
+      "2 new messages are held until it loads",
+    );
+    // The line says the count, so the timeline doesn't say it again.
+    expect(page.timeline?.heldCount).toBe(0);
+    await userEvent.click(
+      screen.getByRole("button", { name: CONTROL_WORDS.retry }),
+    );
+    expect(page.blockList.retry).toHaveBeenCalled();
+  });
+
+  it("waits for the network instead of offering Retry while offline", () => {
+    page.blockList = {
+      ...page.blockList,
+      status: "unavailable",
+      isPaused: true,
+    };
+    render(<Conversation channel={CHANNEL} />);
+    expect(screen.getByText(BLOCK_LIST_WAITING_FOR_NETWORK)).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: CONTROL_WORDS.retry }),
+    ).toBeNull();
+  });
+
+  it("says nothing once the list is read, and the timeline keeps its count", () => {
+    page.held = 1;
+    render(<Conversation channel={CHANNEL} />);
+    expect(document.querySelector("[data-slot=block-list-line]")).toBeNull();
+    expect(page.timeline?.heldCount).toBe(1);
+  });
+});
 
 describe("the conversation's header (R6Chat, R6DMs)", () => {
   it("draws a channel's symbols in the board's order: Search, Pinned, Members, the three dots", () => {
@@ -2071,6 +2140,75 @@ describe("the plus's forms and Close poll (#6450 step 3c, #6804)", () => {
         screen.queryByRole("region", { name: CREATE_CARD_WORDS.pollTitle }),
       ).toBeNull(),
     );
+  });
+});
+
+describe("slash commands (#7873)", () => {
+  it("run through today's dispatch, /announce into the announcements channel, and say what was lost", async () => {
+    page.channels = [
+      {
+        id: "ann",
+        name: "announcements",
+        type: "PUBLIC",
+        is_read_only: true,
+        can_post: true,
+      },
+    ];
+    render(<Conversation channel={CHANNEL} />);
+    const slash = page.composer!.slash as ComposerSlash;
+    const announce = getSlashCommand("announce")!;
+    await act(async () => {
+      expect(await slash.run(announce, "Dues are due")).toBeNull();
+    });
+    expect(page.dispatchSlash).toHaveBeenCalledWith(
+      announce,
+      "Dues are due",
+      "ann",
+      expect.any(Function),
+    );
+    // A refusal goes back to the box; a lost answer stays as a toast.
+    page.dispatchSlash.mockResolvedValueOnce({ ok: false, error: "Nope" });
+    await act(async () => {
+      expect(await slash.run(announce, "x")).toBe("Nope");
+    });
+    page.dispatchSlash.mockResolvedValueOnce({ ok: true, unconfirmed: true });
+    await act(async () => {
+      expect(await slash.run(announce, "x")).toBeNull();
+    });
+    expect(page.toast).toHaveBeenLastCalledWith({
+      line: SLASH_WORDS.unconfirmed("announce"),
+      lasting: true,
+    });
+  });
+
+  it("gates /announce on the announcements channel's own word", () => {
+    page.channels = [
+      {
+        id: "ann",
+        name: "announcements",
+        type: "PUBLIC",
+        is_read_only: true,
+        can_post: false,
+      },
+    ];
+    render(<Conversation channel={CHANNEL} />);
+    expect((page.composer!.slash as ComposerSlash).gate.canAnnounce).toBe(
+      false,
+    );
+  });
+
+  it("opens the form filled with what a typed command carried", async () => {
+    render(<Conversation channel={CHANNEL} />);
+    const create = page.composer!.create as ComposerCreate;
+    act(() =>
+      create.onOpen("poll", { ...emptyPollDraft(), question: "Lunch?" }),
+    );
+    const form = await screen.findByRole("region", {
+      name: CREATE_CARD_WORDS.pollTitle,
+    });
+    expect(
+      within(form).getByRole("textbox", { name: CREATE_CARD_WORDS.question }),
+    ).toHaveValue("Lunch?");
   });
 });
 

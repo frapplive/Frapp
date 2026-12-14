@@ -1,10 +1,22 @@
-import { useCallback } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import type { ScrollView } from "react-native";
+import type { UnreadJumpTarget } from "@repo/hooks/unread-jump";
+import { useUnreadJump } from "@/lib/chat/use-unread-jump";
 import { useListChapters, usePermissionList } from "@repo/hooks";
-import { SHELL_WORDS, can, chapterPageLabel } from "@repo/validation";
+import {
+  MORE_PANE_WORDS,
+  SHELL_WORDS,
+  can,
+  chapterPageLabel,
+} from "@repo/validation";
 import { ChannelList } from "../chat/channel-list";
+import { AwayCard, UpNext } from "../chat/home-cards";
 import { useNewFrappLaunchChannel } from "../chat/launch-channel";
 import { useSwipeToLast } from "../chat/swipe-to-last";
+import { UnreadPill } from "../chat/unread-pill";
+import { space } from "../theme";
 import { IconButton } from "../ui/button";
+import { useFloatingBarRoom } from "../ui/glass-tab-bar";
 import { Header } from "../ui/header";
 import { useUi } from "../ui/provider";
 import { Screen } from "../ui/screen";
@@ -17,7 +29,9 @@ import { useShellNav } from "./use-shell-nav";
 /**
  * Chat, the tab the new Frapp opens on (R10Phones, "What opens first"): the
  * chapter's name as its title, then Search and the bell as round glass
- * buttons.
+ * buttons, and the member's own lists, Threads and Saved, behind the round
+ * ⋯ beside them (#7871; Paul's pick 12-14, option B, as web's chat rail
+ * opens with them).
  *
  * The name opens the chapter's page, where today it opens a menu of two
  * (Paul, 2026-11-30, 11:50 AM). It is a door only while that page has
@@ -54,6 +68,32 @@ export function ChatTab() {
       [open, reduceMotion],
     ),
   );
+  // "Unread above" and "Unread below" (#7872): the list names its unread
+  // rows, the screen reports its scroll, and the pill goes to the nearest.
+  // The tab bar floats over the list's foot, so a row under it is out of view.
+  const scrollRef = useRef<ScrollView | null>(null);
+  const [targets, setTargets] = useState<UnreadJumpTarget[]>([]);
+  const room = useFloatingBarRoom();
+  const insets = useMemo(() => ({ top: 0, bottom: room }), [room]);
+  const unread = useUnreadJump({ targets, scrollRef, insets });
+  const pills = (
+    <>
+      {unread.state.above ? (
+        <UnreadPill
+          side="above"
+          offset={space[2]}
+          onPress={() => unread.jump("above")}
+        />
+      ) : null}
+      {unread.state.below ? (
+        <UnreadPill
+          side="below"
+          offset={room + space[2]}
+          onPress={() => unread.jump("below")}
+        />
+      ) : null}
+    </>
+  );
   const arranges = can("channels:manage", usePermissionList());
   const chapterSettings = useHasChapterSettings();
   const door = chapterPageHasRows(
@@ -63,6 +103,9 @@ export function ChatTab() {
   );
   return swipe.area(
     <Screen
+      scrollRef={scrollRef}
+      onScroll={unread.onScroll}
+      overlay={pills}
       header={
         <Header
           title={name}
@@ -79,9 +122,29 @@ export function ChatTab() {
           action={
             <BellButton onPress={() => open(SHELL_PATHS.notifications)} />
           }
+          more={[
+            {
+              label: MORE_PANE_WORDS.threads,
+              icon: "conversations",
+              onSelect: () => open(SHELL_PATHS.threads),
+            },
+            {
+              label: MORE_PANE_WORDS.saved,
+              icon: "save",
+              onSelect: () => open(SHELL_PATHS.saved),
+            },
+          ]}
         />
       }
     >
+      {/* Not while the launch may still open the last channel over the
+          list: the list holds back for it, so the cards do too. */}
+      {holding ? null : (
+        <>
+          <AwayCard onOpen={(channelId) => open(channelPath(channelId))} />
+          <UpNext onOpenPath={open} />
+        </>
+      )}
       <ChannelList
         holding={holding}
         onOpen={(channelId) => open(channelPath(channelId))}
@@ -89,6 +152,11 @@ export function ChatTab() {
           arranges ? () => open(SHELL_PATHS.arrangeChannels) : undefined
         }
         returnTo={swipe.returnTo}
+        unreadJump={{
+          onTargets: setTargets,
+          refFor: unread.refFor,
+          litKey: unread.litKey,
+        }}
       />
     </Screen>,
   );

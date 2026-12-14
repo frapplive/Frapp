@@ -53,6 +53,7 @@ import { Symbol } from "../ui/symbol";
 import { useAccent } from "../ui/provider";
 import { touchReach } from "../ui/touch";
 import { readBidAcceptedPayload } from "@repo/chat-core/bid-accepted";
+import { ChatHintLine } from "./chat-hint-line";
 import { BidAcceptedCard } from "./bid-accepted-card";
 import { FaceHat, NameFlair } from "./flair";
 import { ForwardedCard, type ForwardedFacts } from "./forwarded-card";
@@ -182,6 +183,11 @@ type MessageRowProps = {
   kit: RowKit;
   /** A jump just landed here (#6993): lit for a moment, so the eye finds it. */
   lit?: boolean;
+  /**
+   * Draws the hint Frapp found in the viewer's own message (#6299, #7870):
+   * the channel's timeline does, a thread's replies don't, as today.
+   */
+  hints?: boolean;
 };
 
 /**
@@ -274,6 +280,7 @@ const SentRow = memo(function SentRow({
   tombstone,
   kit,
   lit = false,
+  hints = false,
 }: MessageRowProps) {
   const accent = useAccent();
   const failed = message._status === "failed";
@@ -540,6 +547,14 @@ const SentRow = memo(function SentRow({
       </Pressable>
     </View>
   ) : null;
+  const hintLine =
+    hints && !tombstone && isOwnMessage(message, kit.viewerId) ? (
+      <ChatHintLine
+        messageId={message.id}
+        stale={message.is_deleted || !!message.edited_at}
+        end={own}
+      />
+    ) : null;
   const reactionRow =
     reactions.length > 0 ? (
       <ReactionChips
@@ -773,6 +788,7 @@ const SentRow = memo(function SentRow({
           {reactionRow}
           {summary}
           {failedLine}
+          {hintLine}
         </View>
       </>
     );
@@ -798,6 +814,7 @@ const SentRow = memo(function SentRow({
           {reactionRow}
           {summary}
           {failedLine}
+          {hintLine}
         </View>
       </>
     );
