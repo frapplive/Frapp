@@ -20,6 +20,7 @@ import { Group, Row } from "../ui/row";
 import { Choice } from "../ui/segments";
 import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
+import { ReadOnlyLine } from "./chapter-profile-field";
 import { RowValue } from "./notifications-page";
 
 /**
@@ -102,7 +103,10 @@ export function EventTypesView() {
             {WORDS.newType}
           </Button>
         </div>
-      ) : null}
+      ) : (
+        // A role that can't change them reads them as facts.
+        <ReadOnlyLine why={WORDS.cantChange} />
+      )}
       {types.length === 0 ? (
         <EmptyLine>{WORDS.none}</EmptyLine>
       ) : (
@@ -129,11 +133,6 @@ export function EventTypesView() {
           })}
         </Group>
       )}
-      {!canManage ? (
-        <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
-          {WORDS.cantChange}
-        </p>
-      ) : null}
       <Dialog
         open={editing !== null}
         onOpenChange={(open) => (open ? undefined : setEditing(null))}

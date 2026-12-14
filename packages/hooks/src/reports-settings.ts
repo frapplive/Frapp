@@ -515,7 +515,8 @@ export function useChapterAnalyticsSetting({
     error: config.error,
     retrying: config.isFetching,
     retry: () => void config.refetch(),
-    footnote: privacySettingsFootnote(manages),
+    // Who can change it is the switch's lock, not a sentence (2026-12-14).
+    footnote: privacySettingsFootnote(true),
     set: async (on: boolean): Promise<boolean> => {
       if (!manages) return false;
       try {

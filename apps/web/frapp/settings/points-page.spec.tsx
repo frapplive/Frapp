@@ -213,15 +213,24 @@ describe("Settings › Chapter › Points and hours", () => {
     expect(screen.queryByRole("heading", { name: "Rules" })).toBeNull();
   });
 
-  it("locks the rules for a role that can't change them", () => {
+  it("shows each rule as a fact with a lock for a role that can't change them", () => {
     state.permissions = ["chapter-config:view"];
     render(<PointsPage />);
+    // Its number and a lock whose word is why, never a greyed field.
     expect(
-      screen.getByLabelText("Adjustments per officer each hour"),
-    ).toBeDisabled();
+      screen.queryByLabelText("Adjustments per officer each hour"),
+    ).toBeNull();
     expect(
-      screen.getByText(/Your role can't change these\./),
+      screen.getByText("Adjustments per officer each hour"),
     ).toBeInTheDocument();
+    const locks = screen.getAllByRole("button", {
+      name: "Your role can't change this",
+    });
+    expect(locks).toHaveLength(2);
+    for (const lock of locks) {
+      expect(lock.parentElement).toHaveTextContent(/^\d+/);
+    }
+    expect(screen.queryByText(/Your role can't/)).toBeNull();
   });
 
   it("locks the rules while offline", () => {
@@ -283,13 +292,18 @@ describe("Settings › Chapter › Points and hours", () => {
       expect(screen.getByText("Couldn't load the goals.")).toBeInTheDocument();
     });
 
-    it("holds the goal for a role that can't change it", () => {
+    it("shows the goal as a fact with a lock for a role that can't change it", () => {
       state.permissions = ["chapter-config:view", "members:view"];
       render(<PointsPage view="goal-points" />);
-      expect(screen.getByLabelText("Everyone (points)")).toBeDisabled();
+      expect(screen.queryByLabelText("Everyone (points)")).toBeNull();
+      const [everyone] = screen.getAllByRole("button", {
+        name: "Your role can't change this",
+      });
+      expect(everyone!.parentElement).toHaveTextContent(/^120 points$/);
       expect(
         screen.queryByRole("button", { name: /Different goal for a role/ }),
       ).toBeNull();
+      expect(screen.queryByText(/Your role can't/)).toBeNull();
     });
   });
 });

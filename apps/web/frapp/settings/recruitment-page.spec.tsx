@@ -235,13 +235,19 @@ describe("Settings › Chapter › Recruitment", () => {
     expect(screen.queryByText("Tags")).toBeNull();
   });
 
-  it("reads the days to a role that can't change them", () => {
+  it("shows the days as facts with a lock to a role that can't change them", () => {
     state.permissions = ["members:view", "rush:view"];
     render(<RecruitmentPage />);
-    expect(
-      screen.getByText("Needs follow-up after 7 days without a logged contact"),
-    ).toBeInTheDocument();
     expect(screen.queryByLabelText("Needs follow-up after (days)")).toBeNull();
+    expect(screen.getByText("Needs follow-up after")).toBeInTheDocument();
+    // Its number and unit, and a lock whose word is why: no sentence.
+    const locks = screen.getAllByRole("button", {
+      name: "Your role can't change this.",
+    });
+    expect(locks.map((lock) => lock.parentElement?.textContent)).toContain(
+      "7 days",
+    );
+    expect(screen.queryByText(/Your role can't/)).toBeNull();
   });
 
   it("saves the days on leaving, and says a number out of range", async () => {
@@ -375,13 +381,16 @@ describe("Settings › Chapter › Recruitment", () => {
     });
   });
 
-  it("reads the tags to a role that can't change them", () => {
+  it("reads the tags under View only to a role that can't change them", () => {
     state.permissions = ["members:view", "rush:view"];
     render(<RecruitmentPage view="tags" />);
     expect(screen.queryByLabelText("Add a tag")).toBeNull();
     expect(
-      screen.getByText("Your role can't change this."),
-    ).toBeInTheDocument();
+      screen.getByRole("button", {
+        name: "View only. Your role can't change this.",
+      }),
+    ).toHaveAttribute("data-view-only");
+    expect(screen.queryByText("Your role can't change this.")).toBeNull();
   });
 
   // Cutover 4.3 (#6561): the class a yes moves into, and bid night's switch.
@@ -408,12 +417,29 @@ describe("Settings › Chapter › Recruitment", () => {
     });
   });
 
-  it("holds the bid rules for a role that can't change them", () => {
+  it("shows the bid rules as facts with a lock for a role that can't change them", () => {
     state.permissions = ["members:view", "rush:view"];
     state.bidNight = false;
+    state.bidClass = "k26";
     render(<RecruitmentPage />);
+    // No switch and no picker: the value in words, and a lock.
     expect(
-      screen.getByRole("switch", { name: "Bid night screen" }),
-    ).toBeDisabled();
+      screen.queryByRole("switch", { name: "Bid night screen" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /New member class/ }),
+    ).toBeNull();
+    const values = screen
+      .getAllByRole("button", { name: "Your role can't change this." })
+      .map((lock) => lock.parentElement?.textContent);
+    expect(values).toEqual([
+      "7 days",
+      "3 days",
+      "New member (default)",
+      "No role",
+      "No card",
+      "Fall 2026",
+      "Off",
+    ]);
   });
 });

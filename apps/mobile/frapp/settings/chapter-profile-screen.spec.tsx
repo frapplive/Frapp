@@ -181,10 +181,27 @@ describe("the phone's Chapter profile", () => {
     state.offline = false;
     state.settings = settings({ canManage: false, canEditProfile: false });
     await draw(<ChapterProfilePageScreen />);
-    expect(input("Name").props.editable).toBe(false);
-    expect(screenText(tree!)).toContain(
+    // A role that can only read sees facts, not greyed fields: the value in
+    // words with a lock, and "View only" over the page, whose word is why.
+    const typed = tree!.root.findAll(
+      (node) =>
+        typeof node.props.onChangeText === "function" &&
+        node.props.accessibilityLabel === "Name",
+    );
+    expect(typed).toHaveLength(0);
+    expect(screenText(tree!)).toContain("Northfield");
+    expect(screenText(tree!)).toContain("View only");
+    expect(screenText(tree!)).not.toContain(
       "Your role can't change chapter settings.",
     );
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          (node.type as unknown) === "Pressable" &&
+          node.props.accessibilityLabel ===
+            "View only. Your role can't change chapter settings.",
+      ),
+    ).toHaveLength(1);
   });
 
   it.each([

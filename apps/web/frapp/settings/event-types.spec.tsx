@@ -217,13 +217,23 @@ describe("Settings › Chapter › Calendar › Event types", () => {
     expect(state.remove).toHaveBeenCalledWith("t1");
   });
 
-  it("reads the list, unpressable, for a role that can't change it", () => {
+  it("reads the list, unpressable, under View only, for a role that can't change it", async () => {
     state.permissions = ["members:view"];
     render(<EventTypesView />);
     expect(screen.queryByRole("button", { name: /New type/ })).toBeNull();
+    // Each type is a fact, not a row that opens.
+    expect(screen.getByText(social.name)).toBeInTheDocument();
+    await userEvent.click(screen.getByText(social.name));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // "View only" with a lock whose word is why, never a sentence under it.
     expect(
-      screen.getByText("Your role can't change event types."),
-    ).toBeInTheDocument();
+      screen.getByRole("button", {
+        name: "View only. Your role can't change event types.",
+      }),
+    ).toHaveAttribute("data-view-only");
+    expect(
+      screen.queryByText("Your role can't change event types."),
+    ).toBeNull();
   });
 
   it("says an empty list", () => {

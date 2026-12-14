@@ -1,8 +1,4 @@
-import {
-  MODULE_ALWAYS_ON,
-  ROLE_CANT_SWITCH_MODULES,
-  isBetaOffModule,
-} from "@repo/validation";
+import { MODULE_ALWAYS_ON, isBetaOffModule } from "@repo/validation";
 import { moduleSettingsFor, type ModuleSettings } from "./module-settings";
 import {
   MODULE_HOMES,
@@ -55,8 +51,8 @@ export const FEATURE_PAGE_WORDS = {
   on: "On",
   off: "Off",
   alwaysOn: MODULE_ALWAYS_ON,
-  /** Under the switch for a viewer who can't turn it. */
-  cantSwitch: ROLE_CANT_SWITCH_MODULES,
+  /** The lock's word on the switch, for a viewer who can't turn it. */
+  cantSwitch: "Your role can't switch modules on or off",
   /** Under a switch that is off: what turning it on brings back. */
   offLine: (offNote: string) =>
     `${offNote} Turning it on brings everything back; nothing was deleted.`,
@@ -104,20 +100,17 @@ export function featurePage(id: SettingsPageId): SettingsPage {
 }
 
 /**
- * What the switch row says under its label: nothing while it's on and the
- * viewer can turn it, the off line while it's off, and that the viewer's
- * role can't turn it when it can't.
+ * What the switch row says under its label: nothing while it's on, the off
+ * line while it's off. A viewer whose role can't turn it sees the switch as
+ * a fact with a lock whose word is `cantSwitch` (Paul, 2026-12-14), not a
+ * sentence here.
  */
 export function featureSwitchLine(
   module: Pick<ModuleSettings, "alwaysOn" | "offNote">,
   on: boolean,
-  canManage: boolean,
 ): string | undefined {
-  if (module.alwaysOn) return undefined;
-  const parts: string[] = [];
-  if (!on) parts.push(FEATURE_PAGE_WORDS.offLine(module.offNote));
-  if (!canManage) parts.push(FEATURE_PAGE_WORDS.cantSwitch);
-  return parts.length > 0 ? parts.join(" ") : undefined;
+  if (module.alwaysOn || on) return undefined;
+  return FEATURE_PAGE_WORDS.offLine(module.offNote);
 }
 
 /**

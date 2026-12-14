@@ -99,9 +99,8 @@ export function MeetingSectionsScreen() {
                   <Switch
                     label={row.label}
                     checked={row.on}
-                    disabled={
-                      !sections.access.manages || sections.pending || isOffline
-                    }
+                    disabled={sections.pending || isOffline}
+                    locked={!sections.access.manages}
                     onCheckedChange={(next) =>
                       void sections.flip(row.key, next)
                     }
@@ -111,11 +110,7 @@ export function MeetingSectionsScreen() {
             />
           ))}
         </Group>
-        <Footnote>
-          {sections.access.manages
-            ? WORDS.footnote
-            : `${WORDS.footnote} ${WORDS.cantChange}`}
-        </Footnote>
+        <Footnote>{WORDS.footnote}</Footnote>
       </View>
     );
   }

@@ -118,8 +118,22 @@ describe("the phone's Chapter › Meetings", () => {
   it("holds the switches for a role that can't change them", async () => {
     state.permissions = ["members:view", "chapter-config:view"];
     await draw(<MeetingSectionsScreen />);
-    expect(switchNamed("Decisions").props.disabled).toBe(true);
-    expect(screenText(tree!)).toContain("Your role can't change these.");
+    // Facts with a lock, never greyed switches or a sentence under them.
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityLabel === "Decisions" &&
+          typeof node.props.onValueChange === "function",
+      ),
+    ).toHaveLength(0);
+    expect(screenText(tree!)).not.toContain("Your role can't change these.");
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          (node.type as unknown) === "Pressable" &&
+          node.props.accessibilityLabel === "Your role can't change this",
+      ).length,
+    ).toBeGreaterThan(0);
   });
 
   it("says a failed read", async () => {

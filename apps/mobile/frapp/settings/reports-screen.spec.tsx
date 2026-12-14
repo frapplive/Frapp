@@ -179,7 +179,15 @@ describe("the phone's Chapter › Reports and data", () => {
     act(() => tree?.unmount());
     state.permissions = ["chapter-config:view"];
     await draw();
-    expect(analyticsSwitch().props.disabled).toBe(true);
+    // A reader sees it as a fact: On, with a lock, never a greyed switch.
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityLabel === "Chapter analytics" &&
+          typeof node.props.onValueChange === "function",
+      ),
+    ).toHaveLength(0);
+    expect(screenText(tree!)).toContain("On");
     expect(screenText(tree!)).not.toContain("Member roster");
     act(() => tree?.unmount());
     state.permissions = ["chapter-config:view", "chapter-config:manage"];

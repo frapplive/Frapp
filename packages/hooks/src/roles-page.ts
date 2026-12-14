@@ -60,7 +60,6 @@ export const ROLES_PAGE_WORDS = {
   off: "Off",
   /** Under a permission a role holds apart from its tier: the cue beside the colour. */
   setForRole: "Set for this role",
-  locked: "Locked",
   lockedOwn: "Your own role does not have this",
   wildcardLocked:
     "This role can do everything. That only moves through Transfer presidency.",

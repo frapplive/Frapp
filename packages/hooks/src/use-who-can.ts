@@ -104,8 +104,8 @@ export const WHO_CAN_WORDS = {
   addRole: "Add a role",
   findRole: "Find a role",
   takeAway: (name: string) => `Take it away from ${name}`,
-  aboveYou: "At or above your rank, so your role can't change it.",
-  cantChange: "Your role can't change these.",
+  aboveYou: "At or above your rank",
+  cantChange: "Your role can't change who can",
 } as const;
 
 /** One Who can row on a feature page: a permission and who holds it. */

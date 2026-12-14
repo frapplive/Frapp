@@ -201,6 +201,7 @@ function RuleRow({
   min,
   max,
   disabled,
+  locked,
   onSave,
 }: {
   label: string;
@@ -209,6 +210,8 @@ function RuleRow({
   min: number;
   max: number;
   disabled: boolean;
+  /** The viewer's role can't change it: a fact with a lock. */
+  locked: string | false;
   onSave: (value: number) => Promise<true | string>;
 }) {
   return (
@@ -220,6 +223,7 @@ function RuleRow({
       max={max}
       required
       disabled={disabled}
+      locked={locked}
       check={(next) => ruleProblem(next, min, max)}
       onSave={(next) => onSave(Number(next))}
     />
@@ -232,7 +236,7 @@ function PointsRulesGroup() {
   const rules = usePointsHoursRules();
   if (!rules.access.reads) return null;
   if (!rules.query.data) return <RulesState rules={rules} rows={2} />;
-  const locked = !rules.access.manages || isOffline;
+  const locked = rules.access.manages ? false : WORDS.cantChange;
   return (
     <div className="fr:flex fr:flex-col fr:gap-2">
       <Group>
@@ -241,7 +245,8 @@ function PointsRulesGroup() {
           line={WORDS.adjustmentsHint}
           value={rules.rules.adjustments}
           {...RULE_BOUNDS.adjustments}
-          disabled={locked}
+          disabled={isOffline}
+          locked={locked}
           onSave={(value) => rules.saveLimit("adjustments", value)}
         />
         <RuleRow
@@ -249,13 +254,12 @@ function PointsRulesGroup() {
           line={WORDS.flagHint}
           value={rules.rules.flag}
           {...RULE_BOUNDS.flag}
-          disabled={locked}
+          disabled={isOffline}
+          locked={locked}
           onSave={(value) => rules.saveLimit("flag", value)}
         />
       </Group>
-      <Line>
-        {rulesFootnote(rules.access.manages, WORDS.pointsLead(rules.term))}
-      </Line>
+      <Line>{rulesFootnote(WORDS.pointsLead(rules.term))}</Line>
     </div>
   );
 }
@@ -266,7 +270,7 @@ function ServiceRulesGroup() {
   const rules = usePointsHoursRules();
   if (!rules.access.reads) return null;
   if (!rules.query.data) return <RulesState rules={rules} rows={2} />;
-  const locked = !rules.access.manages || isOffline;
+  const locked = rules.access.manages ? false : WORDS.cantChange;
   const proof = rules.rules.proof;
   return (
     <div className="fr:flex fr:flex-col fr:gap-2">
@@ -275,7 +279,8 @@ function ServiceRulesGroup() {
           label={WORDS.rateLabel(rules.term)}
           value={rules.rules.rate}
           {...RULE_BOUNDS.rate}
-          disabled={locked}
+          disabled={isOffline}
+          locked={locked}
           onSave={(value) => rules.saveRate(value)}
         />
         {proof === null ? null : (
@@ -286,7 +291,8 @@ function ServiceRulesGroup() {
               <Switch
                 label={WORDS.proofLabel}
                 checked={proof}
-                disabled={locked || rules.pending}
+                disabled={isOffline || rules.pending}
+                locked={locked}
                 onCheckedChange={(next) =>
                   // The switch is the confirmation; only a failure is said.
                   void rules.saveProof(next).then((landed) => {
@@ -301,7 +307,7 @@ function ServiceRulesGroup() {
       {/* The rate's worked example is two sentences: under the group, not
           cut short in a row's one line. */}
       <Line>{WORDS.rateLine(rules.rules.rate, rules.term)}</Line>
-      <Line>{rulesFootnote(rules.access.manages)}</Line>
+      <Line>{rulesFootnote()}</Line>
     </div>
   );
 }

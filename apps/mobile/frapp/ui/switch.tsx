@@ -1,6 +1,8 @@
 import { Switch as NativeSwitch } from "react-native";
+import { LOCKED_WORDS } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
 import { color } from "../theme";
+import { LockedValue } from "./locked";
 import { useAccent } from "./provider";
 
 /**
@@ -14,20 +16,35 @@ import { useAccent } from "./provider";
  * a switch that is on is a thing that is on (principle 25); off is a quiet
  * track. It has no words of its own: the row it sits in names it, and
  * `label` says the same to a screen reader.
+ *
+ * A viewer who can't change it sees a fact, not a greyed switch (Paul,
+ * 2026-12-14), as on web: pass `locked` (the reason, or `true` for the
+ * plain one) and it draws "On" or "Off" with a lock whose word says why.
+ * `disabled` stays for a moment it can't be pressed (a save out, offline).
  */
 export function Switch({
   checked,
   onCheckedChange,
   label,
   disabled = false,
+  locked,
 }: {
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
   /** What it turns on, for a screen reader: the words of its row. */
   label: string;
   disabled?: boolean;
+  /** The viewer can't change it: why, or `true` for the plain reason. */
+  locked?: string | boolean | null;
 }) {
   const accent = useAccent();
+  if (locked) {
+    return (
+      <LockedValue why={typeof locked === "string" ? locked : null}>
+        {checked ? LOCKED_WORDS.on : LOCKED_WORDS.off}
+      </LockedValue>
+    );
+  }
   return (
     <NativeSwitch
       accessibilityRole="switch"

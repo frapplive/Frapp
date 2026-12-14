@@ -123,6 +123,18 @@ export function releaseNoteLineCount(note: ReleaseNote): number {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
   {
+    date: "2026-12-14",
+    title: "New in this update",
+    changes: [
+      "A channel's ⋯ now holds its details, notifications, pinned messages and more, the same everywhere.",
+      "Every event now has a menu to duplicate it, copy its link or delete it, from its page or Calendar.",
+      "Minutes reach only the members their folder lets in, and new folders start open to Actives only.",
+    ],
+    web: [
+      "Drag a channel in Chat's list to arrange it, if you manage channels.",
+    ],
+  },
+  {
     date: "2026-12-13",
     title: "New in this update",
     changes: [

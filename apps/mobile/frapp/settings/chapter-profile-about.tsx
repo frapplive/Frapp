@@ -53,7 +53,8 @@ export function IdentityScreen({
 }) {
   const save = useConfigSave();
   const { isOffline } = useConnection();
-  const disabled = !settings.canManage || isOffline;
+  const disabled = isOffline;
+  const locked = !settings.canManage;
   const stored = chapterIdentityDraftOf(settings.branding);
   const field = chapterIdentityFieldSave(settings, save);
   return (
@@ -67,6 +68,7 @@ export function IdentityScreen({
             maxLength={8}
             placeholder={WORDS.greekLettersPlaceholder}
             disabled={disabled}
+            locked={locked}
             onSave={field("greekLetters")}
           />
         )}
@@ -75,6 +77,7 @@ export function IdentityScreen({
           value={stored.designation}
           placeholder={WORDS.designationPlaceholder}
           disabled={disabled}
+          locked={locked}
           onSave={field("designation")}
         />
         <SavedField
@@ -82,6 +85,7 @@ export function IdentityScreen({
           value={stored.schoolShort}
           placeholder={WORDS.schoolShortPlaceholder}
           disabled={disabled}
+          locked={locked}
           onSave={field("schoolShort")}
         />
         <SavedField
@@ -91,6 +95,7 @@ export function IdentityScreen({
           maxLength={4}
           placeholder={WORDS.foundedYearPlaceholder}
           disabled={disabled}
+          locked={locked}
           check={(next) =>
             foundedYearProblem(next, settings.branding.founded_at)
           }
@@ -155,7 +160,8 @@ export function VocabularyScreen({
 }) {
   const save = useConfigSave();
   const { isOffline } = useConnection();
-  const disabled = !settings.canManage || isOffline;
+  const disabled = isOffline;
+  const locked = !settings.canManage;
   const saveWord = chapterVocabularyFieldSave(save);
   return (
     <ConfigGate settings={settings} rows={6}>
@@ -169,6 +175,7 @@ export function VocabularyScreen({
               value={field.value}
               placeholder={field.placeholder}
               disabled={disabled}
+              locked={locked}
               onSave={saveWord(field.key)}
             />
           ));

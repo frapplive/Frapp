@@ -191,11 +191,17 @@ describe("Chapter › Chat", () => {
     });
   });
 
-  it("holds the switch, and says why, for a role that can't turn it", () => {
+  it("shows the switch as a fact with a lock, its word why, for a role that can't turn it", () => {
     state.tab = "polls";
     state.permissions = ["channels:manage", "members:view"];
     render(<ChapterChatPage />);
-    expect(screen.getByRole("switch", { name: "Polls" })).toBeDisabled();
+    // A fact, never a greyed switch or a sentence under it.
+    expect(screen.queryByRole("switch", { name: "Polls" })).toBeNull();
+    const lock = screen.getByRole("button", {
+      name: "Your role can't switch modules on or off",
+    });
+    expect(lock.parentElement).toHaveTextContent(/^On$/);
+    expect(screen.queryByText(/Your role can't/)).toBeNull();
   });
 
   it("opens a Who can row's tiers as switches inside the window", async () => {

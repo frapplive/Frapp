@@ -89,7 +89,9 @@ export function MarkView({ settings }: { settings: ChapterProfileSettings }) {
             label={WORDS.shortName}
             value={settings.branding.short_name ?? ""}
             maxLength={CHAPTER_SHORT_NAME_MAX_LENGTH}
+            // Offline holds it; only the role makes it a fact.
             disabled={!mark.canManage}
+            locked={!settings.canManage}
             onSave={mark.saveShortName}
           />
           {settings.lettersHidden ? null : (
@@ -101,6 +103,7 @@ export function MarkView({ settings }: { settings: ChapterProfileSettings }) {
                     label={WORDS.showLetters}
                     checked={mark.showLetters}
                     disabled={mark.lettersDisabled}
+                    locked={!settings.canManage}
                     onCheckedChange={mark.setLetters}
                   />
                 }
@@ -258,12 +261,15 @@ export function AccentView({ settings }: { settings: ChapterProfileSettings }) {
   return (
     <>
       {settings.canEditProfile ? null : <ReadOnlyLine />}
-      {accent.groups.map((entry) => group(entry.title, entry.swatches))}
+      {settings.canEditProfile
+        ? accent.groups.map((entry) => group(entry.title, entry.swatches))
+        : null}
       <SavedField
-        label={WORDS.customColor}
-        value={accent.shown}
+        label={settings.canEditProfile ? WORDS.customColor : WORDS.accentColor}
+        value={settings.canEditProfile ? accent.shown : accent.shownName}
         maxLength={7}
         disabled={!accent.editable}
+        locked={!settings.canEditProfile}
         check={accent.checkCustom}
         onSave={accent.saveCustom}
       />
@@ -395,6 +401,7 @@ export function BackgroundView({
               label={season.label}
               checked={season.checked}
               disabled={season.disabled}
+              locked={!editable}
               onCheckedChange={season.onChange}
             />
           }

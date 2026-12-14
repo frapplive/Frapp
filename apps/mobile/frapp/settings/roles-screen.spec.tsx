@@ -299,16 +299,25 @@ describe("the phone's Roles and permissions", () => {
       expect(switchOf("Manage roles for Chairs").props.value).toBe(false);
     });
 
-    it("greys a switch the viewer's role doesn't have, and says why", async () => {
+    it("draws a switch the viewer's role doesn't have as a fact with a lock", async () => {
       state.permissions = ["members:view", "roles:manage", "events:create"];
       state.viewer = "u-jordan";
       await draw(<RolesPageScreen view="tier" item="t-chairs" />);
-      expect(switchOf("See chapter settings for Chairs").props.disabled).toBe(
-        true,
+      // No greyed switch and no "Locked ·" line: its value, and a lock
+      // whose word says why.
+      expect(
+        tree!.root.findAll(
+          (each) =>
+            each.props.accessibilityLabel ===
+              "See chapter settings for Chairs" &&
+            typeof each.props.onValueChange === "function",
+        ),
+      ).toHaveLength(0);
+      expect(screenText(tree!)).not.toContain("Locked ·");
+      expect(named("Your own role does not have this").length).toBeGreaterThan(
+        0,
       );
-      expect(screenText(tree!)).toContain(
-        "Locked · Your own role does not have this",
-      );
+      expect(switchOf("Create events for Chairs").props.disabled).toBe(false);
     });
 
     it("holds every switch offline", async () => {
@@ -379,14 +388,19 @@ describe("the phone's Roles and permissions", () => {
 
     it("locks the President's role, which only moves by transfer", async () => {
       await draw(<RolesPageScreen view="role" item="r-pres" />);
-      expect(screenText(tree!)).toMatch(
-        /only moves through Transfer presidency/,
+      // View only over the role, and each permission a fact with a lock
+      // whose word is the reason: no greyed switch.
+      expect(screenText(tree!)).toContain("View only");
+      const locks = tree!.root.findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          typeof node.props.accessibilityLabel === "string" &&
+          /only moves through Transfer presidency/.test(
+            node.props.accessibilityLabel,
+          ),
       );
-      const control = named("Create events for President")[0];
-      expect(control).toBeDefined();
-      expect(
-        control!.props.disabled ?? control!.props.accessibilityState?.disabled,
-      ).toBe(true);
+      expect(locks.length).toBeGreaterThan(1);
+      expect(named("Create events for President")).toHaveLength(0);
     });
 
     it("renames once on Done, not again on leaving, with a quiet check", async () => {
@@ -459,12 +473,22 @@ describe("the phone's Roles and permissions", () => {
 
     it("moves up and down with arrows, not the pin glyphs", () => {
       const entries = menuEntries([
-        { kind: "moveUp", label: "Move up", onSelect: () => {}, disabled: false },
-        { kind: "moveDown", label: "Move down", onSelect: () => {}, disabled: false },
+        {
+          kind: "moveUp",
+          label: "Move up",
+          onSelect: () => {},
+          disabled: false,
+        },
+        {
+          kind: "moveDown",
+          label: "Move down",
+          onSelect: () => {},
+          disabled: false,
+        },
       ]);
-      expect(entries.map((entry) => entry !== "separator" && entry.icon)).toEqual(
-        ["arrowUp", "arrowDown"],
-      );
+      expect(
+        entries.map((entry) => entry !== "separator" && entry.icon),
+      ).toEqual(["arrowUp", "arrowDown"]);
     });
 
     const hexField = () =>
@@ -507,7 +531,9 @@ describe("the phone's Roles and permissions", () => {
       await press("Custom color");
       await act(async () => hexField().props.onChangeText("#FF0000"));
       await act(async () => hexField().props.onSubmitEditing());
-      expect(screenText(tree!)).toMatch(/This is the nearest color you can use\./);
+      expect(screenText(tree!)).toMatch(
+        /This is the nearest color you can use\./,
+      );
       await act(async () => hexField().props.onChangeText("teal"));
       await act(async () => hexField().props.onSubmitEditing());
       expect(screenText(tree!)).toContain("Enter a hex color, like #4A90E2.");

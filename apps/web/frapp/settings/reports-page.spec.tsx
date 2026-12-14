@@ -154,17 +154,22 @@ describe("Chapter › Reports and data", () => {
     });
   });
 
-  it("locks analytics for a role that can only read it, and offline", () => {
+  it("shows analytics as a fact with a lock for a role that can only read it, and holds the switch offline", () => {
     state.permissions = ["chapter-config:view"];
     const { unmount } = draw();
+    // A fact, never a greyed switch or a sentence under it.
     expect(
-      screen.getByRole("switch", { name: "Chapter analytics" }),
-    ).toBeDisabled();
-    expect(
-      screen.getByText(/Your role can't change this\./),
-    ).toBeInTheDocument();
+      screen.queryByRole("switch", { name: "Chapter analytics" }),
+    ).toBeNull();
+    const lock = screen.getByRole("button", {
+      name: "Your role can't change this",
+    });
+    expect(lock).toHaveAttribute("data-locked");
+    expect(lock.parentElement).toHaveTextContent(/^(On|Off)$/);
+    expect(screen.queryByText(/Your role can't/)).toBeNull();
     expect(screen.queryByRole("button", { name: /^Attendance/ })).toBeNull();
     unmount();
+    // Offline is a moment, not a role: still the switch, held.
     state.permissions = ["chapter-config:manage", "chapter-config:view"];
     state.offline = true;
     draw();

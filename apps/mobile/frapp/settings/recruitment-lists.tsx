@@ -38,6 +38,7 @@ import { AddLine, Sortable } from "../ui/sortable";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
+import { ReadOnlyLine } from "./chapter-profile-field";
 import { Footnote } from "./feature-page-screen";
 
 /**
@@ -118,6 +119,7 @@ export function StagesScreen() {
   } else if (!stages.pipeline.isPending) {
     body = (
       <View style={styles.stack}>
+        {stages.access.manage ? null : <ReadOnlyLine why={WORDS.cantChange} />}
         <Footnote>
           {stages.access.manage ? WORDS.stages.editHint : WORDS.stages.hint}
         </Footnote>
@@ -127,7 +129,6 @@ export function StagesScreen() {
             {stages.problem}
           </Text>
         ) : null}
-        {stages.access.manage ? null : <Footnote>{WORDS.cantChange}</Footnote>}
       </View>
     );
   }
@@ -166,6 +167,7 @@ export function TagsScreen() {
   } else if (!tags.pipeline.isPending) {
     body = (
       <View style={styles.stack}>
+        {manage ? null : <ReadOnlyLine why={WORDS.cantChange} />}
         <Footnote>{WORDS.tags.hint}</Footnote>
         {tags.tags.length === 0 && !manage ? (
           <EmptyLine line={WORDS.tags.none} />
@@ -204,7 +206,6 @@ export function TagsScreen() {
           </Group>
         )}
         {manage && tags.full ? <Footnote>{WORDS.tagsFull}</Footnote> : null}
-        {manage ? null : <Footnote>{WORDS.cantChange}</Footnote>}
       </View>
     );
   }

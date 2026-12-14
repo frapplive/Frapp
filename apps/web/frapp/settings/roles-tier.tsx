@@ -14,13 +14,13 @@ import { RowValue } from "./notifications-page";
 import {
   ColorDot,
   ConfirmDelete,
-  LockedLine,
   PermissionSwitches,
   ViewFallback,
   ViewHead,
   failed,
   menuEntries,
 } from "./roles-parts";
+import { ReadOnlyLine } from "./chapter-profile-field";
 import { SavedField, savedOrSaid } from "./saved-field";
 
 /**
@@ -108,13 +108,14 @@ function TierBody({
   return (
     <div className="fr:flex fr:flex-col fr:gap-5">
       {head(tier.name, menuEntries(view.menu))}
-      {view.lockedReason ? <LockedLine>{view.lockedReason}</LockedLine> : null}
+      {view.lockedReason ? <ReadOnlyLine why={view.lockedReason} /> : null}
       <SavedField
         label={ROLES_PAGE_WORDS.name}
         value={tier.name}
         maxLength={ROLE_TIER_NAME_MAX_LENGTH}
         required
-        disabled={!view.editable || isOffline}
+        disabled={isOffline}
+        locked={view.lockedReason}
         onSave={(name) =>
           savedOrSaid(
             () => view.rename(name),
@@ -131,6 +132,7 @@ function TierBody({
               label={ROLES_PAGE_WORDS.mention}
               checked={tier.mentionable}
               disabled={view.mentionDisabled}
+              locked={view.lockedReason}
               onCheckedChange={view.setMentionable}
             />
           }

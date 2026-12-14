@@ -39,17 +39,14 @@ describe("a feature page", () => {
     expect(featureTabFrom(page, null).id).toBe("chat");
   });
 
-  it("says what an off switch brings back, and why a role can't turn it", () => {
+  it("says what an off switch brings back, and nothing about the role", () => {
     const polls = featureTabFrom(featurePage("chapter-chat"), "polls").module!;
-    expect(featureSwitchLine(polls, true, true)).toBeUndefined();
-    expect(featureSwitchLine(polls, false, true)).toBe(
+    expect(featureSwitchLine(polls, true)).toBeUndefined();
+    expect(featureSwitchLine(polls, false)).toBe(
       FEATURE_PAGE_WORDS.offLine(polls.offNote),
     );
-    expect(featureSwitchLine(polls, true, false)).toBe(
-      FEATURE_PAGE_WORDS.cantSwitch,
-    );
     const chat = featureTabFrom(featurePage("chapter-chat"), "chat").module!;
-    expect(featureSwitchLine(chat, false, false)).toBeUndefined();
+    expect(featureSwitchLine(chat, false)).toBeUndefined();
   });
 
   it("draws past the switch only while the module is on", () => {

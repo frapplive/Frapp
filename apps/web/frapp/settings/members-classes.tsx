@@ -179,7 +179,8 @@ function ClassSwitches({
                 <Switch
                   label={CLASS_MENTION_COPY.switchLabel(entry.name)}
                   checked={mention.mentionable}
-                  disabled={!mayMention || rows.mentionPending || isOffline}
+                  disabled={rows.mentionPending || isOffline}
+                  locked={!mayMention}
                   onCheckedChange={(on) => rows.setMention(mention.id, on)}
                 />
               ) : undefined

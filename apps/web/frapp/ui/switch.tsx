@@ -1,8 +1,10 @@
 "use client";
 
 import type { ComponentPropsWithRef } from "react";
+import { LOCKED_WORDS } from "@repo/validation";
 import { cn } from "./cn";
 import { FOCUS_CLASS } from "./focus";
+import { LockedValue } from "./locked";
 
 /**
  * A switch: one setting that is on or off, and takes effect the moment it
@@ -15,6 +17,11 @@ import { FOCUS_CLASS } from "./focus";
  * `role="switch"`, so Space and Enter flip it and a screen reader says which
  * way it is. It has no words of its own: the row it sits in names it, and
  * `label` says the same to a screen reader.
+ *
+ * A viewer who can't change it sees a fact, not a greyed switch (Paul,
+ * 2026-12-14): pass `locked` (the reason, or `true` for the plain one) and
+ * it draws "On" or "Off" with a lock whose word says why. `disabled` stays
+ * for a moment it can't be pressed (a save out, offline).
  *
  * `cn` doesn't merge, so the two states are whole lists.
  */
@@ -38,6 +45,7 @@ export function Switch({
   checked,
   onCheckedChange,
   label,
+  locked,
   className,
   ...props
 }: Omit<ComponentPropsWithRef<"button">, "onChange" | "children"> & {
@@ -45,7 +53,19 @@ export function Switch({
   onCheckedChange: (checked: boolean) => void;
   /** What it turns on, for a screen reader: the words of its row. */
   label: string;
+  /** The viewer can't change it: why, or `true` for the plain reason. */
+  locked?: string | boolean | null;
 }) {
+  if (locked) {
+    return (
+      <LockedValue
+        why={typeof locked === "string" ? locked : null}
+        className={className}
+      >
+        {checked ? LOCKED_WORDS.on : LOCKED_WORDS.off}
+      </LockedValue>
+    );
+  }
   const state = checked ? "on" : "off";
   return (
     <button

@@ -6,6 +6,7 @@ import {
   CHAPTER_PROFILE_WORDS as WORDS,
   type ChapterProfileSettings,
 } from "@repo/hooks";
+import { ViewOnly } from "../ui/locked";
 import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 
@@ -53,12 +54,16 @@ export function ConfigGate({
   );
 }
 
-/** Under a page the viewer's role can only read: says what, never which key. */
-export function ReadOnlyLine() {
+/**
+ * Over a page the viewer's role can only read: "View only" with a lock,
+ * whose word says what, never which key. Its fields are facts, not greyed
+ * controls (`SavedField`'s `locked`).
+ */
+export function ReadOnlyLine({ why = WORDS.readOnly }: { why?: string }) {
   return (
-    <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
-      {WORDS.readOnly}
-    </p>
+    <div className="fr:flex fr:justify-end fr:px-1">
+      <ViewOnly why={why} />
+    </div>
   );
 }
 
