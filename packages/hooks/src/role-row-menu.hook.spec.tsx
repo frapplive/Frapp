@@ -147,6 +147,31 @@ describe("useRoleRowMenus", () => {
     ]);
   });
 
+  it("steps a role the way its item says", async () => {
+    const { hook } = menus();
+    const pick = (id: string, kind: "moveUp" | "moveDown") =>
+      hook.result.current
+        .menuFor(find(id))
+        .find(
+          (item): item is Exclude<RolesMenuItem, "separator"> =>
+            item !== "separator" && item.kind === kind,
+        )!;
+    const order = (call: number) =>
+      (writes.reorder.mock.calls[call]![0] as { roleIds: string[] }).roleIds;
+
+    // Second in Chairs: Move up puts it above the first.
+    await act(async () => {
+      (pick("soc", "moveUp") as { onSelect: () => void }).onSelect();
+    });
+    expect(order(0).indexOf("soc")).toBeLessThan(order(0).indexOf("rec"));
+
+    // First in Chairs: Move down puts it below the second.
+    await act(async () => {
+      (pick("rec", "moveDown") as { onSelect: () => void }).onSelect();
+    });
+    expect(order(1).indexOf("rec")).toBeGreaterThan(order(1).indexOf("soc"));
+  });
+
   it("lists every other place, its own left out", () => {
     const { hook } = menus();
     const item = moveTo(hook.result.current.menuFor(find("rec")))!;

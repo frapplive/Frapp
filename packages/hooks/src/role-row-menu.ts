@@ -4,12 +4,9 @@ import {
   isActiveRole,
   isEveryoneRole,
 } from "@repo/validation";
-import { isWildcardRole, reachesRole, type TieredRole } from "./role-tiers";
-import {
-  ROLES_PAGE_WORDS,
-  useStepRole,
-  type RolesPageData,
-} from "./roles-page";
+import { useRoleMenuSteps } from "./role-menu-steps";
+import { reachesRole, type TieredRole } from "./role-tiers";
+import { ROLES_PAGE_WORDS, type RolesPageData } from "./roles-page";
 import {
   rolesMenu,
   type RolesFailed,
@@ -26,7 +23,8 @@ import { useDeleteRole, useUpdateRole } from "./use-roles";
  * a right click; the phone (`apps/mobile/frapp/settings/roles-screen.tsx`)
  * from the row's ⋯ and a long press.
  *
- * The rules are the role page's (`useRoleView`): only a role the caller
+ * The rules are the role page's (`useRoleView`), and its Move up, Move
+ * down and Delete come from the same builder (`useRoleMenuSteps`): only a role the caller
  * reaches has a menu, Everyone has none, a system role can't be deleted,
  * and a step is offered only where it can be made. Move to lists only the
  * places the caller reaches (`roleTierChoices`), never greyed; Actives
@@ -45,41 +43,19 @@ export function useRoleRowMenus(
   data: RolesPageData,
   { isOffline, failed }: RoleRowMenuEnv,
 ) {
-  const { roles, tiers, reach, canManage } = data;
+  const { tiers, reach, canManage } = data;
   const updateRole = useUpdateRole();
   const deleteRole = useDeleteRole();
   const [deleting, setDeleting] = useState<TieredRole | null>(null);
-  const stepper = useStepRole(
-    roles,
-    tiers,
-    (target) =>
-      canManage &&
-      (isWildcardRole(target)
-        ? reach.wildcard
-        : reachesRole(reach, target, tiers)),
-  );
+  const { stepsFor, deleteFor } = useRoleMenuSteps(data, {
+    isOffline,
+    failed,
+  });
 
   function menuFor(role: TieredRole): RolesMenuItem[] {
     if (!canManage || isEveryoneRole(role)) return [];
     if (!reachesRole(reach, role, tiers)) return [];
-    const steps: RolesMenuItem[] = [];
-    for (const [kind, by, label] of [
-      ["moveUp", -1, ROLES_PAGE_WORDS.moveUp],
-      ["moveDown", 1, ROLES_PAGE_WORDS.moveDown],
-    ] as const) {
-      if (!stepper.canStep(role, by)) continue;
-      steps.push({
-        kind,
-        label,
-        disabled: isOffline,
-        onSelect: () =>
-          void stepper
-            .step(role, by)
-            .catch((error: unknown) =>
-              failed(ROLES_PAGE_WORDS.moveFailed(role.name), error),
-            ),
-      });
-    }
+    const steps = stepsFor(role);
     if (!role.self_assignable && !isActiveRole(role)) {
       const where = roleTierChoices(data, role);
       const choices = where.options
@@ -106,17 +82,10 @@ export function useRoleRowMenus(
         });
       }
     }
-    const removal: RolesMenuItem[] = role.is_system
-      ? []
-      : [
-          {
-            kind: "delete",
-            label: ROLES_PAGE_WORDS.deleteRole,
-            danger: true,
-            disabled: isOffline || deleteRole.isPending,
-            onSelect: () => setDeleting(role),
-          },
-        ];
+    const removal = deleteFor(role, {
+      pending: deleteRole.isPending,
+      ask: () => setDeleting(role),
+    });
     return rolesMenu(steps, removal);
   }
 
