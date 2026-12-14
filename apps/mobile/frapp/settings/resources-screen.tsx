@@ -3,8 +3,10 @@ import { StyleSheet, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { featurePage } from "@repo/hooks/settings-feature-page";
 import {
+  DOCUMENT_TYPES_WORDS,
   DRIVE_SETTINGS_WORDS as WORDS,
   RESOURCES_WORDS,
+  useDocumentTypesSettings,
   useDriveSettings,
   type FeatureTab,
 } from "@repo/hooks";
@@ -22,6 +24,7 @@ import { Screen } from "../ui/screen";
 import { ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
+import { DocumentTypesScreen } from "./document-types";
 import {
   FeaturePageScreen,
   Footnote,
@@ -32,7 +35,8 @@ import {
  * Settings › Chapter › Resources on the phone (3F8, #7450; R12Phones): the
  * same tabs, sections, words and order as web's
  * `apps/web/frapp/settings/resources-page.tsx`. Documents' Tools hold the
- * chapter's Google Drive folder, its own screen (`&view=drive`), whose Who
+ * chapter's document types (`&view=document-types`, #7900) and its Google
+ * Drive folder, its own screen (`&view=drive`), whose Who
  * sees its files opens the connected folder's Who can see and edit (3C9's
  * `/x/resource-access`; 3C13, #7505). The phone connects by link: Google's
  * picker is a web page's (`apps/web/lib/google-drive-picker.ts`).
@@ -65,29 +69,68 @@ function tell(line: string) {
 
 function resourcesParts(tab: FeatureTab): FeatureTabParts {
   if (tab.id !== "documents") return {};
-  return { tools: <DriveRow /> };
+  return { tools: <DocumentsTools /> };
 }
 
-function DriveRow() {
-  const open = useShellNav();
+/** Document types for everyone the page shows to; Drive for who manages it. */
+function DocumentsTools() {
   const drive = useDriveSettings({ tell });
-  if (!drive.manages) return null;
   return (
     <Group>
-      <Row
-        size="base"
-        title={WORDS.title}
-        meta={drive.value ?? undefined}
-        trailing={<Symbol name="open" size="small" tint={color.textFaint} />}
-        onOpen={() =>
-          open(settingsPageRoute({ id: "resources" }, { view: "drive" }))
-        }
-      />
+      <DocumentTypesRow />
+      {drive.manages ? <DriveRow value={drive.value} /> : null}
     </Group>
   );
 }
 
-/** The folder, its state, and Connect or Disconnect. */
+function DocumentTypesRow() {
+  const open = useShellNav();
+  const { query, types } = useDocumentTypesSettings();
+  return (
+    <Row
+      size="base"
+      setting="document-types"
+      title={DOCUMENT_TYPES_WORDS.title}
+      meta={
+        query.data !== undefined
+          ? DOCUMENT_TYPES_WORDS.count(types.length)
+          : undefined
+      }
+      trailing={<Symbol name="open" size="small" tint={color.textFaint} />}
+      onOpen={() =>
+        open(settingsPageRoute({ id: "resources" }, { view: "document-types" }))
+      }
+    />
+  );
+}
+
+/** The chapter's document types, as their own screen (`&view=document-types`). */
+export function ResourcesDocumentTypesScreen() {
+  return <DocumentTypesScreen backTo={RESOURCES_TITLE} />;
+}
+
+function DriveRow({ value }: { value: string | null | undefined }) {
+  const open = useShellNav();
+  return (
+    <Row
+      size="base"
+      setting="drive-folder"
+      title={WORDS.title}
+      meta={value ?? undefined}
+      trailing={<Symbol name="open" size="small" tint={color.textFaint} />}
+      onOpen={() =>
+        open(settingsPageRoute({ id: "resources" }, { view: "drive" }))
+      }
+    />
+  );
+}
+
+/**
+ * The folder, its state, and Connect or Disconnect: web's
+ * `resources/drive-settings.tsx` `DriveSettingsView`. The folder's "..."
+ * (and a long press on it) holds Open in Google Drive and, last and rare,
+ * Disconnect, which asks first (#7900).
+ */
 export function DriveScreen() {
   const open = useShellNav();
   const { isOffline } = useConnection();
@@ -110,7 +153,6 @@ export function DriveScreen() {
   } else if (drive.status.data && !connection) {
     body = (
       <View style={styles.stack}>
-        <Footnote>{WORDS.line}</Footnote>
         <Button
           variant="main"
           label={WORDS.connect}
@@ -121,14 +163,35 @@ export function DriveScreen() {
     );
   } else if (connection) {
     const root = drive.rootFolder;
+    const openFolder = () =>
+      void WebBrowser.openBrowserAsync(connection.folder_url).catch(() =>
+        toast({ line: RESOURCES_WORDS.cantOpen }),
+      );
     body = (
       <View style={styles.stack}>
-        <Footnote>{WORDS.line}</Footnote>
         <Group>
           <Row
             size="base"
             title={connection.folder_name}
             meta={drive.stateLine ?? undefined}
+            menu={[
+              {
+                label: WORDS.openFolder,
+                icon: "drive",
+                opens: true,
+                onSelect: openFolder,
+              },
+              "separator",
+              {
+                label: WORDS.disconnect,
+                icon: "disconnect",
+                danger: true,
+                disabled: isOffline,
+                detail: isOffline ? WORDS.offline : undefined,
+                onSelect: () => setConfirming(true),
+              },
+            ]}
+            more
           />
           {/* Until the first pass has made the folder, there is nothing to set. */}
           {root ? (
@@ -147,17 +210,7 @@ export function DriveScreen() {
           size="base"
           symbol="opens"
           label={WORDS.openFolder}
-          onPress={() =>
-            void WebBrowser.openBrowserAsync(connection.folder_url).catch(() =>
-              toast({ line: RESOURCES_WORDS.cantOpen }),
-            )
-          }
-        />
-        <Button
-          variant="quietDanger"
-          label={WORDS.disconnect}
-          unmet={isOffline ? WORDS.offline : null}
-          onPress={() => setConfirming(true)}
+          onPress={openFolder}
         />
       </View>
     );

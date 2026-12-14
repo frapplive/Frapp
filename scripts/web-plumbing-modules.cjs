@@ -31,6 +31,9 @@ const WEB_PLUMBING_MODULES = [
   "supabase/auth-fetch",
   "auth/session",
   "auth/request-token",
+  // The live account and chapter check a long upload runs before each
+  // step (backwork's and the folder import, both trees; #7900).
+  "auth/live-account",
   "auth/use-auth-user-id",
   "auth/rejected-session",
   "auth/base64url",
@@ -195,6 +198,16 @@ const WEB_PLUMBING_MODULES = [
   "backwork-bulk/use-check-pages",
   "backwork-bulk/use-bulk-workspace",
   "backwork-bulk/use-drafts-review",
+  // Documents' folder import (#7900 row 6): the import, which outlives the
+  // page and belongs to one chapter, checked on this device and filed in
+  // the 25-file batches (`batcher`), each file's title and type suggested
+  // from its name (`upload-defaults`). Today's panel and the new pane both
+  // draw it, so one import per tab whichever app is showing. They import
+  // only `@repo/*` and the bulk-upload modules above.
+  "bulk-upload/batcher",
+  "documents/folder-import",
+  "documents/folder-import-session",
+  "documents/upload-defaults",
   // Settings' Account and Linked apps (3F3, #7445): linking Google or Apple
   // to the account through the same `/auth/callback` exchange a sign-in
   // uses, the return address and error mark that exchange writes, and the
@@ -236,6 +249,11 @@ const WEB_PLUMBING_MODULES = [
   // Which desktop shell the API client names in `X-Client-Version` (#6611):
   // `frapp-client-provider` sets it on the one client both trees share.
   "desktop/client-version",
+  // Stripe.js for a member's Pay (#7900): loaded once per browser and only
+  // where the publishable key is set, whichever tree opens the pay sheet,
+  // so a browser holds one Stripe script. It imports only
+  // `@stripe/stripe-js`.
+  "stripe",
 ];
 
 module.exports = { WEB_PLUMBING_MODULES };

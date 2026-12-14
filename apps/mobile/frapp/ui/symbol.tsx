@@ -80,6 +80,12 @@ const GLYPH = {
    * award, and web's row draws Lucide's star).
    */
   gavePoints: "star",
+  /** Star a file or a folder for yourself; `starred` once it is. */
+  star: "star",
+  /** A clean-up of a list's names (web's Lucide `wrench`). */
+  tool: "tool",
+  /** Disconnect a linked service (web's Lucide `unplug`; Feather has none). */
+  disconnect: "power",
   activity: "activity",
   reports: "bar-chart-2",
 
@@ -122,6 +128,8 @@ const GLYPH = {
   /** One place up or down a list: a role's or tier's Move up and Move down (web's Lucide arrows). */
   arrowUp: "arrow-up",
   arrowDown: "arrow-down",
+  /** A role's Move to and each tier it can go to (web's Lucide Layers). */
+  tier: "layers",
   /** View as a role (web's Lucide `eye`). */
   viewAs: "eye",
   /** A role's Custom color (web's Lucide `droplet`). */

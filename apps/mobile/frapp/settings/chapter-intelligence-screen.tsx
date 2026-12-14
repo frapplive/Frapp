@@ -66,7 +66,7 @@ export function ChapterIntelligenceScreen({
   } else {
     body = (
       <View>
-        <Group>
+        <Group setting="chapter-ai">
           {ai.rows.map((row) => {
             const drawn = (
               <Row

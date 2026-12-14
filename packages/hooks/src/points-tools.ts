@@ -50,6 +50,7 @@ import { ORG_POINTS_DEFAULTS, useOrgConfig } from "./use-org-config";
 import { useAdjustPoints, usePointsTransactions } from "./use-points";
 import {
   useGetServiceProofUrl,
+  useReviewServiceEntry,
   useServiceEntries,
 } from "./use-service-entries";
 import {
@@ -85,6 +86,10 @@ const OFFLINE = CHAPTER_CHANNELS_WORDS.offline;
 
 export const POINTS_LEDGER_WORDS = {
   title: "Points ledger",
+  /** The rows on screen as a spreadsheet (#7897 row 13; today's Export). */
+  exportCsv: "Export CSV",
+  nothingToExport: "No rows on screen to export.",
+  exportFile: "points-ledger",
   /** The row's value: the chapter's total transactions isn't known, so it says what it opens. */
   rowMeta: (words: PointWords) => `Every ${words.point} given or taken`,
   failed: "Couldn't load the ledger.",
@@ -202,6 +207,32 @@ export function ledgerLines(
     });
   }
   return lines;
+}
+
+/**
+ * The ledger's rows on screen as CSV rows, today's columns
+ * (`components/points/points-ledger.tsx`): Member, Amount, Category,
+ * Reason, Flagged, and Time as ISO, which a spreadsheet sorts and parses.
+ */
+export function ledgerExportRows(
+  data: unknown,
+  nameFor: (userId: string) => string | null | undefined,
+): Record<string, string>[] {
+  return records(data).map((row) => {
+    const userId = str(row, "user_id");
+    return {
+      Member: userId
+        ? (nameFor(userId) ?? userId)
+        : POINTS_LEDGER_WORDS.unknownMember,
+      Amount: String(num(row, "amount") ?? 0),
+      Category:
+        pointCategoryLabel(str(row, "category")) ?? str(row, "category") ?? "",
+      Reason: str(row, "description") ?? "",
+      Flagged:
+        isRecord(row.metadata) && row.metadata.flagged === true ? "Yes" : "",
+      Time: str(row, "created_at") ?? "",
+    };
+  });
 }
 
 export type LedgerShow = "ALL" | "FLAGGED";
@@ -329,6 +360,8 @@ export function usePointsLedger(options?: { member?: string | null }) {
     ...access,
     query,
     lines,
+    /** The rows on screen, for Export CSV. */
+    exportRows: () => ledgerExportRows(rows, nameFor),
     filters,
     set,
     clear: () => set(ANY_FILTERS),
@@ -534,8 +567,8 @@ export const SERVICE_HISTORY_WORDS = {
   title: "Service history",
   count: (count: number) =>
     count === 1 ? "1 entry" : `${count.toLocaleString("en-US")} entries`,
-  /** Over the list: pending entries are reviewed where they were always. */
-  line: "Every member's approved and not approved hours. Hours waiting for approval are reviewed in Activity.",
+  /** Over the list: pending entries are reviewed under Waiting for review. */
+  line: "Every member's approved and not approved hours. Hours waiting for approval are under Waiting for review.",
   failed: "Couldn't load the chapter's service hours.",
   loading: "Loading the service history",
   member: "Member",
@@ -649,6 +682,30 @@ export function proofUrlOf(data: unknown): string | null {
 }
 
 /**
+ * View proof: a link signed at that moment, opened by the app's own opener
+ * (a new tab on web, the system browser on the phone), or said that it
+ * didn't open. The service history and Waiting for review share it.
+ */
+function useProofOpener(
+  openUrl: (url: string) => void | Promise<unknown>,
+  tell: (line: string) => void,
+) {
+  const proof = useGetServiceProofUrl();
+  return {
+    opening: proof.isPending,
+    viewProof: async (entryId: string) => {
+      try {
+        const url = proofUrlOf(await proof.mutateAsync(entryId));
+        if (!url) throw new Error("No proof link");
+        await openUrl(url);
+      } catch {
+        tell(SERVICE_HISTORY_WORDS.proofFailed);
+      }
+    },
+  };
+}
+
+/**
  * The chapter's reviewed entries with their filters, and View proof. Proof
  * opens through a link signed at that moment, by each app's own opener (a
  * new tab on web, the system browser on the phone), as today's does; never
@@ -666,7 +723,7 @@ export function useServiceHistory({
   // Unscoped on purpose: a `service:approve` holder's read is the chapter's.
   const query = useServiceEntries(undefined, undefined, { enabled: canView });
   const { nameFor } = useMemberDisplayNames();
-  const proof = useGetServiceProofUrl();
+  const proof = useProofOpener(openUrl, tell);
   const [member, setMember] = useState("ALL");
   const [outcome, setOutcome] = useState<ReviewedOutcome>("ALL");
   const reviewed = useMemo(() => reviewedEntries(query.data), [query.data]);
@@ -691,16 +748,171 @@ export function useServiceHistory({
     },
     memberOptions: serviceMemberOptions(reviewed, nameFor),
     nameOf: (userId: string) => nameFor(userId) ?? memberFallbackLabel(userId),
-    opening: proof.isPending,
-    viewProof: async (entryId: string) => {
+    ...proof,
+  };
+}
+
+// ── Waiting for review ──────────────────────────────────────────────────
+
+/**
+ * Pending service hours for an approver to approve or reject (#7897 row 12,
+ * folds #7730), as today's review flow
+ * (`apps/web/components/service/use-service-review.tsx`) words it.
+ */
+export const SERVICE_REVIEW_WORDS = {
+  title: "Waiting for review",
+  count: (count: number) =>
+    count === 1 ? "1 entry" : `${count.toLocaleString("en-US")} entries`,
+  line: "Hours members logged that wait for an approver. Approving awards the chapter's rate for them.",
+  failed: "Couldn't load the hours waiting for review.",
+  none: "Nothing is waiting for review.",
+  approve: "Approve",
+  reject: "Reject",
+  /** A pending entry's card in a conversation, for an approver. */
+  review: "Review",
+  more: (name: string) => `More for ${name}'s hours`,
+  approved: "Entry approved. Points are awarded at the chapter's rate.",
+  approveFailed:
+    "Couldn't approve the entry. Only a pending entry someone else logged can be approved.",
+  rejectTitle: (description: string) =>
+    `Reject "${description || "this entry"}"?`,
+  rejectLine:
+    "The member is notified, and the hours are not credited. They can submit the entry again.",
+  commentLabel: "Comment for the member",
+  commentPlaceholder: "Optional. Why was this rejected?",
+  rejectCommit: "Reject entry",
+  rejected: "Entry rejected. The member was told, with your comment.",
+  rejectFailed: "Couldn't reject the entry.",
+  /** The longest comment the API stores (`ReviewServiceEntryDto`). */
+  commentMax: 1000,
+} as const;
+
+export type PendingEntry = ServiceEntryModel & { userId: string };
+
+/**
+ * Whether an hours card in a conversation offers Review: the entry still
+ * waits, someone else logged it, and the viewer approves (`service:approve`).
+ */
+export function cardOffersReview(
+  status: ServiceStatus | null | undefined,
+  loggedBy: string,
+  viewerId: string | null | undefined,
+  permissions: readonly string[] | null | undefined,
+): boolean {
+  return (
+    status === "PENDING" &&
+    !!viewerId &&
+    loggedBy !== viewerId &&
+    canViewServiceHistory(permissions)
+  );
+}
+
+/**
+ * The chapter's pending entries an approver may act on, oldest service day
+ * first (the longest waiting leads). Never the viewer's own, as today's
+ * review: the API refuses to approve one's own entry.
+ */
+export function pendingEntries(
+  data: unknown,
+  viewerId: string | null | undefined,
+): PendingEntry[] {
+  const entries: PendingEntry[] = [];
+  for (const row of records(data)) {
+    const entry = readServiceEntry(row);
+    const userId = str(row, "user_id");
+    if (!entry || !userId || entry.status !== "PENDING") continue;
+    if (viewerId && userId === viewerId) continue;
+    entries.push({ ...entry, userId });
+  }
+  return entries.sort((a, b) =>
+    a.date !== b.date
+      ? a.date < b.date
+        ? -1
+        : 1
+      : (a.createdAt ?? "").localeCompare(b.createdAt ?? ""),
+  );
+}
+
+/** "Sunday, November 22 · 1 hour": the day and how long. */
+export function pendingEntryMeta(
+  entry: PendingEntry,
+  now: Date = new Date(),
+): string {
+  return [
+    entry.description || null,
+    formatWeekdayDay(entry.date, now),
+    formatMinutesRounded(entry.minutes),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/**
+ * The approver's queue (`service:approve`, the API's gate on
+ * `PATCH /v1/service-entries/:id/review`): pending entries, Approve, and
+ * Reject with an optional comment. Unscoped on purpose (a `service:approve`
+ * holder's read is the chapter's) and filtered to PENDING by the API; a
+ * review invalidates every `service-entries` read, so the history picks the
+ * entry up.
+ */
+export function useServiceReviewQueue({
+  openUrl,
+  tell,
+}: {
+  openUrl: (url: string) => void | Promise<unknown>;
+  tell: (line: string) => void;
+}) {
+  const canReview = canViewServiceHistory(useMyPermissions().data?.permissions);
+  const viewerId = useViewerUserId();
+  // Only the waiting ones, filtered by the API: the chapter's whole history
+  // isn't read to count a few.
+  const query = useServiceEntries(
+    undefined,
+    { status: "PENDING" },
+    { enabled: canReview },
+  );
+  const { nameFor } = useMemberDisplayNames();
+  const review = useReviewServiceEntry();
+  const proof = useProofOpener(openUrl, tell);
+  // Until the viewer is known their own entry can't be told apart, so
+  // nothing is listed yet.
+  const pending = useMemo(
+    () => (viewerId ? pendingEntries(query.data, viewerId) : []),
+    [query.data, viewerId],
+  );
+  return {
+    canReview,
+    query,
+    /** The read and the viewer are both in: the list can be drawn. */
+    ready: query.data !== undefined && !!viewerId,
+    pending,
+    nameOf: (userId: string) => nameFor(userId) ?? memberFallbackLabel(userId),
+    busy: review.isPending,
+    approve: async (entry: PendingEntry): Promise<boolean> => {
       try {
-        const url = proofUrlOf(await proof.mutateAsync(entryId));
-        if (!url) throw new Error("No proof link");
-        await openUrl(url);
-      } catch {
-        tell(SERVICE_HISTORY_WORDS.proofFailed);
+        await review.mutateAsync({
+          id: entry.id,
+          body: { status: "APPROVED" },
+        });
+        tell(SERVICE_REVIEW_WORDS.approved);
+        return true;
+      } catch (error) {
+        tell(`${SERVICE_REVIEW_WORDS.approveFailed} ${errorCopy(error)}`);
+        return false;
       }
     },
+    /** Throws on a refusal, for the asking dialog to say so in place. */
+    reject: async (entry: PendingEntry, comment: string): Promise<void> => {
+      await review.mutateAsync({
+        id: entry.id,
+        body: {
+          status: "REJECTED",
+          review_comment: comment.trim() || undefined,
+        },
+      });
+      tell(SERVICE_REVIEW_WORDS.rejected);
+    },
+    ...proof,
   };
 }
 

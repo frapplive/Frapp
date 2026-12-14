@@ -33,6 +33,7 @@ vi.mock("../resources/drive-connect", () => ({
 vi.mock("@repo/hooks/use-documents", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useDocumentFolders: () => ({ data: state.folders }),
+  useDocumentTypes: () => ({ data: [] }),
 }));
 vi.mock("@repo/hooks", async () => {
   const actual =
@@ -120,7 +121,16 @@ describe("Settings › Chapter › Resources", () => {
     expect(
       screen.getByRole("link", { name: /Open in Google Drive/ }),
     ).toHaveAttribute("target", "_blank");
-    await userEvent.click(screen.getByRole("button", { name: "Disconnect" }));
+    // Disconnect is rare, so it sits last in the folder's "...", under a
+    // line, never as a loud button on the page (#7900).
+    expect(screen.queryByRole("button", { name: "Disconnect" })).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Chapter files" }),
+    );
+    expect(
+      screen.getAllByRole("menuitem").map((item) => item.textContent),
+    ).toEqual(["Open in Google Drive", "Disconnect"]);
+    await userEvent.click(screen.getByRole("menuitem", { name: "Disconnect" }));
     expect(state.disconnect).not.toHaveBeenCalled();
     const dialog = screen.getByRole("dialog");
     await userEvent.click(

@@ -77,6 +77,15 @@ export interface MinutesEditor {
   revert: () => void;
   /** Read the stored version again and show it, dropping the typing. */
   loadTheirs: () => Promise<boolean>;
+  /**
+   * Store a new kind of meeting at once (Edit details, #7897), on the
+   * version this page holds, keeping the words typed meanwhile. True once
+   * it landed; a refusal as stale sets `stale`.
+   */
+  saveType: (next: {
+    meeting_type: MinutesEditDraft["meeting_type"];
+    other_label: string;
+  }) => Promise<boolean>;
   clearFailure: () => void;
 }
 
@@ -317,7 +326,9 @@ export function useMinutesEditorOver(
         const content = current.content;
         const row =
           list === "decisions"
-            ? { decisions: [...content.decisions, BLANK_MINUTES_ROW.decision()] }
+            ? {
+                decisions: [...content.decisions, BLANK_MINUTES_ROW.decision()],
+              }
             : list === "action_items"
               ? {
                   action_items: [
@@ -375,6 +386,55 @@ export function useMinutesEditorOver(
       }
     },
     clearFailure: () => setFailure(null),
+    saveType: async (next) => {
+      // Held as a save is, so an autosave that starts meanwhile waits for it
+      // and goes out on the version it lands on (today's `saveType`).
+      while (inFlight.current) await inFlight.current;
+      const current = meetingRef.current;
+      const expected = loadedAtRef.current;
+      if (!current || !expected) return false;
+      const otherLabel = next.other_label.trim();
+      const typeOnly = {
+        meeting_type: next.meeting_type,
+        other_label: next.meeting_type === "other" ? next.other_label : "",
+      };
+      const run = (async (): Promise<MeetingMinutes | null> => {
+        try {
+          const saved = await update.mutateAsync({
+            id: current.id,
+            body: {
+              expected_updated_at: expected,
+              meeting_type: next.meeting_type,
+              other_label:
+                next.meeting_type === "other" && otherLabel ? otherLabel : null,
+            },
+          });
+          loadedAtRef.current = saved.updated_at;
+          // Both refs at once: a save waiting on this one resumes before
+          // React renders, and must read the new kind on both sides.
+          if (baseRef.current) {
+            baseRef.current = { ...baseRef.current, ...typeOnly };
+          }
+          if (draftRef.current) {
+            draftRef.current = { ...draftRef.current, ...typeOnly };
+          }
+          setLoadedAt(saved.updated_at);
+          setBase((stored) => (stored ? { ...stored, ...typeOnly } : stored));
+          setDraft((typed) => (typed ? { ...typed, ...typeOnly } : typed));
+          return saved;
+        } catch (error) {
+          if (codeOf(error) === "meeting.stale") setStale(true);
+          else setFailure({ kind: "save", error });
+          return null;
+        }
+      })();
+      inFlight.current = run;
+      try {
+        return (await run) !== null;
+      } finally {
+        if (inFlight.current === run) inFlight.current = null;
+      }
+    },
   };
 
   function dirtyNow(): boolean {

@@ -313,6 +313,18 @@ describe("the chair's board", () => {
     );
   });
 
+  it("opens a prospect's moves from the row's visible \"...\" too (#7900)", async () => {
+    state.entry = entry(CHAIR);
+    await draw();
+    await press(RUSH_BOARD_WORDS.board);
+    await press("More for Isaac Byrne");
+    await press(`${RUSH_MOVE_WORDS.moveTo} Met`);
+    expect(state.move).toHaveBeenCalledWith(
+      { candidateId: "p3", stage: "met", closedReason: undefined },
+      expect.anything(),
+    );
+  });
+
   it("offers no Move to while the chapter's plan holds writes", async () => {
     state.entry = entry(CHAIR);
     state.hold = "Your chapter's plan has ended.";

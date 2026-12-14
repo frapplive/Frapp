@@ -23,6 +23,8 @@ vi.mock("./points-tools", () => ({
   PointsLedgerView: () => <p>ledger view</p>,
   ServiceHistoryRow: () => <p>service history row</p>,
   ServiceHistoryView: () => <p>service history view</p>,
+  ServiceReviewRow: () => <p>service review row</p>,
+  ServiceReviewView: () => <p>service review view</p>,
   StudyZonesRow: () => <p>study zones row</p>,
   StudyZonesView: () => <p>study zones view</p>,
 }));

@@ -1,16 +1,17 @@
 "use client";
 
-import { ArrowUpRight, ChevronRight } from "lucide-react";
+import { ArrowUpRight, ChevronRight, Triangle, Unplug } from "lucide-react";
 import { useState } from "react";
 import {
   DRIVE_SETTINGS_WORDS as WORDS,
   RESOURCES_WORDS,
   useDriveSettings,
 } from "@repo/hooks";
-import { CONTROL_WORDS } from "@repo/validation";
+import { CONTROL_WORDS, moreLabel } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
+import { MoreMenu } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
@@ -26,7 +27,9 @@ function tell(line: string) {
 /**
  * The chapter's Google Drive folder (3F8, #7450; 3C13, #7505): its state,
  * Connect while none is (Google's picker first, `drive-connect.tsx`), who
- * sees its files, Open in Google Drive and Disconnect, which asks first.
+ * sees its files, Open in Google Drive, and the folder's "..." holding Open
+ * in Google Drive and, last and rare, Disconnect, which asks first (#7900:
+ * a rare action is never a loud button on the page).
  *
  * Drawn in Settings › Chapter › Resources (`settings/resources-page.tsx`,
  * `?view=drive`) and over Resources (`?panel=drive`, `DrivePane`) for a
@@ -67,7 +70,6 @@ export function DriveSettingsView() {
   if (!connection) {
     return (
       <div className="fr:flex fr:flex-col fr:gap-3">
-        {line(WORDS.line)}
         <div>
           <Button
             variant="main"
@@ -88,9 +90,38 @@ export function DriveSettingsView() {
   const root = drive.rootFolder;
   return (
     <div className="fr:flex fr:flex-col fr:gap-3">
-      {line(WORDS.line)}
       <Group>
-        <Row title={connection.folder_name} meta={drive.stateLine} />
+        <Row
+          title={connection.folder_name}
+          meta={drive.stateLine}
+          trailing={
+            <MoreMenu
+              label={moreLabel(connection.folder_name)}
+              entries={[
+                {
+                  label: WORDS.openFolder,
+                  icon: <Triangle />,
+                  trailing: <ArrowUpRight aria-hidden />,
+                  onSelect: () =>
+                    window.open(
+                      connection.folder_url,
+                      "_blank",
+                      "noopener,noreferrer",
+                    ),
+                },
+                "separator",
+                {
+                  label: WORDS.disconnect,
+                  icon: <Unplug />,
+                  danger: true,
+                  disabled: isOffline,
+                  detail: isOffline ? WORDS.offline : undefined,
+                  onSelect: () => setConfirming(true),
+                },
+              ]}
+            />
+          }
+        />
         {/* Until the first pass has made the folder, there is nothing to set. */}
         {root ? (
           <Row
@@ -116,13 +147,6 @@ export function DriveSettingsView() {
             {WORDS.openFolder}
             <ArrowUpRight aria-hidden="true" />
           </a>
-        </Button>
-        <Button
-          variant="danger"
-          onClick={() => setConfirming(true)}
-          unmet={isOffline ? WORDS.offline : undefined}
-        >
-          {WORDS.disconnect}
         </Button>
       </div>
       <Dialog

@@ -9,6 +9,7 @@ import {
   type SettingsPagesContext,
   type SettingsPageView,
 } from "@repo/hooks";
+import { settingMark } from "@repo/hooks/settings-search";
 import {
   ROLES_PAGE_WORDS,
   groupsCount,
@@ -17,7 +18,7 @@ import {
 } from "@repo/hooks/roles-page";
 import { usePresidencyClaim } from "@repo/hooks/presidency-claim";
 import { type TieredRole } from "@repo/hooks/role-tiers";
-import { roleRowValue } from "@repo/hooks/roles-view-model";
+import { useRoleRowMenus } from "@repo/hooks/role-row-menu";
 import {
   useGroupMentions,
   usePresidencyTransfer,
@@ -39,6 +40,7 @@ import {
   transferPresidencyConfirm,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
+import { AboutMark } from "../ui/about-mark";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Picker } from "../ui/picker";
@@ -49,11 +51,13 @@ import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
 import { RowValue } from "./notifications-page";
 import {
-  ColorDot,
+  ConfirmDelete,
   NameDialog,
+  RoleRow,
   RolesLoadFailed,
   ViewHead,
   failed,
+  menuEntries,
 } from "./roles-parts";
 import { RoleView } from "./roles-role";
 import { TierView } from "./roles-tier";
@@ -185,6 +189,7 @@ function Overview({
     failed,
     onCreated: (id) => open({ view: "role", item: id }),
   });
+  const rowMenus = useRoleRowMenus(data, { isOffline, failed });
 
   if (
     (rolesQuery.isPending || tiersQuery.isPending) &&
@@ -197,7 +202,11 @@ function Overview({
   }
 
   const addRoleLink = (place: RolesAdding) => (
-    <LinkButton disabled={isOffline} onClick={() => list.setAdding(place)}>
+    <LinkButton
+      {...settingMark("new-role")}
+      disabled={isOffline}
+      onClick={() => list.setAdding(place)}
+    >
       {ROLES_PAGE_WORDS.addRole}
     </LinkButton>
   );
@@ -206,12 +215,13 @@ function Overview({
       key={role.id}
       data={data}
       role={role}
+      menu={menuEntries(rowMenus.menuFor(role))}
       onOpen={() => open({ view: "role", item: role.id })}
     />
   );
 
   return (
-    <div className="fr:flex fr:flex-col fr:gap-5">
+    <div {...settingMark("roles")} className="fr:flex fr:flex-col fr:gap-5">
       <PresidencyStatus />
       {list.tiers.map(({ tier, fold, fewer, adds, permissionsValue }) => (
         <section key={tier.id} className="fr:flex fr:flex-col fr:gap-1">
@@ -291,9 +301,12 @@ function Overview({
           <SectionHeader
             title={ROLES_PAGE_WORDS.nonChapterBusiness}
             action={
-              list.addsOutside
-                ? addRoleLink({ tierId: null, pickable: true })
-                : undefined
+              <>
+                <AboutMark word={SELF_ASSIGNABLE_SECTION_CAPTION} />
+                {list.addsOutside
+                  ? addRoleLink({ tierId: null, pickable: true })
+                  : null}
+              </>
             }
           />
           <Group>
@@ -303,7 +316,6 @@ function Overview({
               <EmptyLine>{ROLES_PAGE_WORDS.noneYet}</EmptyLine>
             )}
           </Group>
-          <Footnote>{SELF_ASSIGNABLE_SECTION_CAPTION}</Footnote>
         </section>
       ) : null}
 
@@ -324,6 +336,7 @@ function Overview({
         {reach.wildcard ? (
           <Row
             size="compact"
+            setting="transfer-presidency"
             title={ROLES_PAGE_WORDS.transferPresidency}
             onOpen={() => open({ view: "transfer" })}
             trailing={opens}
@@ -348,6 +361,14 @@ function Overview({
         placeholder={ROLES_PAGE_WORDS.newTierPlaceholder}
         maxLength={ROLE_TIER_NAME_MAX_LENGTH}
         onAdd={list.addTier}
+      />
+      <ConfirmDelete
+        open={rowMenus.deleting !== null}
+        onOpenChange={(next) => {
+          if (!next) rowMenus.cancelDelete();
+        }}
+        words={rowMenus.confirmWords}
+        onConfirm={rowMenus.remove}
       />
     </div>
   );
@@ -378,33 +399,6 @@ function PresidencyStatus() {
 function Footnote({ children }: { children: ReactNode }) {
   return (
     <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">{children}</p>
-  );
-}
-
-/** A role's row: its colour, its name, who holds it. */
-function RoleRow({
-  data,
-  role,
-  onOpen,
-}: {
-  data: RolesPageData;
-  role: TieredRole;
-  onOpen: () => void;
-}) {
-  const value = roleRowValue(data, role.id);
-  return (
-    <Row
-      size="compact"
-      lead={<ColorDot hex={data.hues.get(role.id)} />}
-      title={role.name}
-      onOpen={onOpen}
-      trailing={
-        <>
-          {value ? <RowValue>{value}</RowValue> : null}
-          {opens}
-        </>
-      }
-    />
   );
 }
 

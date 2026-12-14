@@ -411,10 +411,35 @@ describe("Send to a channel on posted minutes (#7285)", () => {
   };
   const posted = (canEdit: boolean) => ({
     status: "posted",
-    meeting: MEETING,
+    meeting: { ...MEETING, can_edit: canEdit },
     tabs: [],
     postedLine: "Minutes posted by Elias Brandt at 10:05 PM",
     canEdit,
+  });
+
+  it("folds the minutes' own rows in, Delete minutes last (#7897)", async () => {
+    state.page = ready({ phase: "past" });
+    state.minutes = {
+      ...posted(true),
+      meeting: {
+        ...MEETING,
+        can_edit: true,
+        can_delete: true,
+        transcript: "Speaker 1: hello",
+      },
+    };
+    render(<EventPage eventId="e1" />);
+    await userEvent.click(screen.getByRole("button", { name: /^More/ }));
+    const rows = screen
+      .getAllByRole("menuitem")
+      .map((row) => row.textContent?.trim());
+    expect(rows).toContain("Edit details");
+    expect(rows).toContain("Copy minutes link");
+    expect(rows).toContain("Transcript");
+    expect(rows.at(-1)).toBe("Delete minutes");
+    expect(rows.indexOf("Edit minutes")).toBeGreaterThan(
+      rows.indexOf("Send to a channel"),
+    );
   });
 
   it("is offered to a reader who can't edit them, and asks where before anything is sent", async () => {

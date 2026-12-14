@@ -31,7 +31,7 @@ import { toast } from "../ui/toast";
  * commit is greyed until there is a reason, and a refusal stays in the
  * dialog with what was typed.
  */
-function ReasonDialog({
+export function ReasonDialog({
   formId,
   open,
   onOpenChange,
@@ -44,6 +44,7 @@ function ReasonDialog({
   maxLength,
   pending,
   onSend,
+  failed = TASK_PAGE_WORDS.failed,
 }: {
   formId: string;
   open: boolean;
@@ -52,25 +53,28 @@ function ReasonDialog({
   line?: string;
   label: string;
   placeholder: string;
-  unmet: string;
+  /** Why Send waits for a reason; left out, the reason is optional. */
+  unmet?: string;
   commit: string;
   maxLength: number;
   pending: boolean;
   onSend: (reason: string) => Promise<void>;
+  /** What a refused send says, before the error's own words. */
+  failed?: string;
 }) {
   const [reason, setReason] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const trimmed = reason.trim();
 
   async function submit() {
-    if (!trimmed || pending) return;
+    if ((!trimmed && unmet) || pending) return;
     setProblem(null);
     try {
       await onSend(trimmed);
       setReason("");
       onOpenChange(false);
     } catch (error) {
-      setProblem(`${TASK_PAGE_WORDS.failed} ${errorCopy(error)}`);
+      setProblem(`${failed} ${errorCopy(error)}`);
     }
   }
 
@@ -98,7 +102,7 @@ function ReasonDialog({
             form={formId}
             variant="main"
             pending={pending}
-            unmet={trimmed ? null : unmet}
+            unmet={trimmed || !unmet ? null : unmet}
           >
             {commit}
           </Button>

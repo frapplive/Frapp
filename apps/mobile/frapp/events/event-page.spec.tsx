@@ -12,6 +12,7 @@ import type { SuggestedTaskCard } from "@repo/hooks/suggested-task-card";
  * draws from it and the writes its buttons make, in web's words.
  */
 const state = vi.hoisted(() => ({
+  removeMinutes: vi.fn(),
   permissions: [] as string[],
   minutesBar: null as unknown,
   toast: vi.fn(),
@@ -139,6 +140,10 @@ vi.mock("@repo/hooks/use-chat", () => ({
 vi.mock("@repo/hooks/use-members", () => ({
   useMemberDisplayNames: () => ({ byId: {} }),
 }));
+// The task form's From reads the who directory (#7897).
+vi.mock("@repo/hooks/use-who-directory", () => ({
+  useWhoDirectory: () => ({ followers: [] }),
+}));
 vi.mock("@repo/hooks", async () => {
   const names = await vi.importActual<
     typeof import("@repo/hooks/display-names")
@@ -173,6 +178,7 @@ vi.mock("@repo/hooks", async () => {
     useWithdrawEventExcuse: () => write(state.withdraw),
     useDecideEventExcuse: () => write(state.decide),
     useDeleteEvent: () => write(vi.fn()),
+    useDeleteMeeting: () => write(state.removeMinutes),
   };
 });
 
@@ -232,6 +238,15 @@ type Posted = Extract<EventMinutes, { status: "posted" }>;
 
 /** Posted minutes as `useEventMinutes` answers them. Made-up words only. */
 function posted(overrides: Partial<Posted>): Posted {
+  const answer = postedAnswer(overrides);
+  // The minutes' ⋯ reads the meeting's own `can_edit`, as the API sends it.
+  return {
+    ...answer,
+    meeting: { ...answer.meeting, can_edit: answer.canEdit },
+  };
+}
+
+function postedAnswer(overrides: Partial<Posted>): Posted {
   return {
     status: "posted",
     meeting: { id: "m1", event_name: "Chapter" } as Posted["meeting"],
@@ -333,6 +348,7 @@ function draftMinutes(editor: Partial<MinutesEditor> = {}): Draft {
       id: "m1",
       event_name: "Chapter",
       status: "draft",
+      can_edit: true,
     } as Draft["meeting"],
     tabs: ["summary", "notes", "tasks", "people"],
     savedLine: "Saved at 9:41 PM",
@@ -383,6 +399,7 @@ function draftMinutes(editor: Partial<MinutesEditor> = {}): Draft {
       revert: vi.fn(),
       loadTheirs: vi.fn(async () => true),
       clearFailure: vi.fn(),
+      saveType: vi.fn(async () => true),
       ...editor,
     },
   };
@@ -764,6 +781,33 @@ describe("an event's screen on the phone", () => {
       more[0]!.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
     );
   };
+
+  it("folds the minutes' rows in, as web's, and asks before Delete minutes (#7897)", async () => {
+    state.permissions = ["*"];
+    state.page = ready({ phase: "past" });
+    const answer = posted({ canEdit: true });
+    state.minutes = {
+      ...answer,
+      meeting: {
+        ...answer.meeting,
+        event_id: "e1",
+        can_delete: true,
+        transcript: "Speaker 1: hello",
+      },
+    };
+    await draw();
+    await openMore();
+    expect(labelled("Edit details").length).toBeGreaterThan(0);
+    expect(labelled("Copy minutes link").length).toBeGreaterThan(0);
+    await press("Transcript");
+    expect(state.push).toHaveBeenCalledWith(
+      "/x/minutes-part?id=e1&part=transcript",
+    );
+    await openMore();
+    await press("Delete minutes");
+    expect(screenText(tree!)).toContain("Delete these minutes?");
+    expect(state.removeMinutes).not.toHaveBeenCalled();
+  });
 
   it("gives a member Copy link as its own button, and an exec Duplicate and Delete after a line (#7897)", async () => {
     state.permissions = ["members:view"];

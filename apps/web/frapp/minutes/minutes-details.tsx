@@ -1,0 +1,139 @@
+"use client";
+
+import type { MeetingMinutes } from "@repo/hooks";
+import { useMinutesDetailsForm } from "@repo/hooks/minutes-details";
+import {
+  MEETING_TYPE_OPTIONS,
+  type MinutesTypeValue,
+} from "@repo/hooks/minutes-menu";
+import {
+  MEETING_OTHER_LABEL_MAX_LENGTH,
+  MINUTES_PAGE_EDITOR_COPY,
+  MINUTES_READ_COPY,
+  STANDARDS_MEETING_NOTE,
+} from "@repo/validation";
+import { Button } from "../ui/button";
+import { DateField } from "../ui/date-field";
+import { Dialog } from "../ui/dialog";
+import { Field, TextField } from "../ui/field";
+import { Choice } from "../ui/segments";
+import { TimeField } from "../ui/time-field";
+import { toast } from "../ui/toast";
+
+const WORDS = MINUTES_READ_COPY.details;
+const CANCEL = MINUTES_PAGE_EDITOR_COPY.cancel;
+
+/**
+ * Edit details from the minutes' ⋯ (#7897 row 11): the meeting's name and
+ * time, which belong to its event, and its kind, in one form, as today's
+ * `components/meetings/minutes-details-dialog.tsx` has them. What it may
+ * change and what Save sends is `useMinutesDetails`
+ * (`@repo/hooks/minutes-details`). Who reads the minutes stays with the
+ * event (#7891). The phone's `frapp/minutes/minutes-details.tsx` is this
+ * form as a sheet.
+ */
+export function MinutesDetailsDialog({
+  meeting,
+  saveType,
+  onClose,
+}: {
+  meeting: MeetingMinutes;
+  saveType?: (next: MinutesTypeValue) => Promise<boolean>;
+  onClose: () => void;
+}) {
+  const details = useMinutesDetailsForm(meeting, {
+    saveType,
+    tell: (line) => toast({ line }),
+    onSaved: onClose,
+  });
+  const { draft, problem } = details;
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(next) => {
+        if (!next && !details.saving) onClose();
+      }}
+      title={WORDS.title}
+      line={details.canEditEvent ? WORDS.eventNote : WORDS.eventOnly}
+      size="wide"
+      actions={
+        <>
+          <Button size="small" onClick={onClose} disabled={details.saving}>
+            {CANCEL}
+          </Button>
+          <Button
+            size="small"
+            variant="main"
+            pending={details.saving}
+            onClick={() => void details.submit()}
+          >
+            {WORDS.save}
+          </Button>
+        </>
+      }
+    >
+      <div className="fr:flex fr:flex-col fr:gap-4">
+        {details.canEditEvent ? (
+          <Field label={WORDS.name}>
+            <TextField
+              size="base"
+              value={draft.name}
+              onChange={(event) => details.setName(event.target.value)}
+            />
+          </Field>
+        ) : null}
+        {details.timesShown ? (
+          <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
+            <DateField
+              label={WORDS.when}
+              value={draft.day}
+              onChange={details.setDay}
+            />
+            <TimeField
+              label={WORDS.starts}
+              value={draft.start}
+              onChange={details.setStart}
+            />
+            <span className="fr:text-meta fr:text-text-muted">–</span>
+            <TimeField
+              label={WORDS.ends}
+              value={draft.end || null}
+              anchor={draft.start}
+              onChange={details.setEnd}
+            />
+          </div>
+        ) : null}
+        <div className="fr:flex fr:flex-col fr:gap-2">
+          <span className="fr:text-meta fr:text-text-muted">{WORDS.type}</span>
+          <Choice
+            label={WORDS.type}
+            value={draft.type.meeting_type}
+            onChange={(meeting_type) => details.setType({ meeting_type })}
+            options={MEETING_TYPE_OPTIONS}
+          />
+          {draft.type.meeting_type === "other" ? (
+            <Field label={WORDS.otherLabel}>
+              <TextField
+                size="base"
+                value={draft.type.other_label}
+                maxLength={MEETING_OTHER_LABEL_MAX_LENGTH}
+                onChange={(event) =>
+                  details.setType({ other_label: event.target.value })
+                }
+              />
+            </Field>
+          ) : null}
+          <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+            {STANDARDS_MEETING_NOTE}
+          </p>
+        </div>
+        <div aria-live="polite">
+          {problem ? (
+            <p className="fr:m-0 fr:text-meta fr:text-bad">{problem}</p>
+          ) : null}
+        </div>
+      </div>
+    </Dialog>
+  );
+}

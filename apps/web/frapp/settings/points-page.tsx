@@ -6,6 +6,7 @@ import {
   type FeatureTab,
   type SettingsPageView,
 } from "@repo/hooks";
+import { settingMark } from "@repo/hooks/settings-search";
 import {
   POINTS_HOURS_WORDS as WORDS,
   RULE_BOUNDS,
@@ -19,6 +20,7 @@ import {
 } from "@repo/hooks/points-hours-settings";
 import {
   SERVICE_HISTORY_WORDS,
+  SERVICE_REVIEW_WORDS,
   STUDY_ZONES_WORDS,
   ledgerTitle,
   usePointsToolShown,
@@ -44,6 +46,8 @@ import {
   PointsLedgerView,
   ServiceHistoryRow,
   ServiceHistoryView,
+  ServiceReviewRow,
+  ServiceReviewView,
   StudyZonesRow,
   StudyZonesView,
 } from "./points-tools";
@@ -122,6 +126,13 @@ function pointsTool(
       body: <ServiceHistoryView />,
     };
   }
+  if (view === "service-review") {
+    return {
+      key: view,
+      title: SERVICE_REVIEW_WORDS.title,
+      body: <ServiceReviewView />,
+    };
+  }
   if (view === "study-zones") {
     return {
       key: view,
@@ -154,13 +165,19 @@ function ToolsSection({
     <section className="fr:flex fr:flex-col fr:gap-1">
       <SectionHeader title={FEATURE_PAGE_WORDS.sections.tools} />
       <Group>
-        {view === "ledger" ? (
-          <PointsLedgerRow onOpen={onOpen} />
-        ) : view === "service-history" ? (
+        {view === "ledger" ? <PointsLedgerRow onOpen={onOpen} /> : null}
+        {view === "service-history" ? (
+          <ServiceReviewRow
+            onOpen={() => {
+              const tool = pointsTool("service-review", words);
+              if (tool) open(tool);
+            }}
+          />
+        ) : null}
+        {view === "service-history" ? (
           <ServiceHistoryRow onOpen={onOpen} />
-        ) : (
-          <StudyZonesRow onOpen={onOpen} />
-        )}
+        ) : null}
+        {view === "study-zones" ? <StudyZonesRow onOpen={onOpen} /> : null}
       </Group>
     </section>
   );
@@ -238,7 +255,10 @@ function PointsRulesGroup() {
   if (!rules.query.data) return <RulesState rules={rules} rows={2} />;
   const locked = rules.access.manages ? false : WORDS.cantChange;
   return (
-    <div className="fr:flex fr:flex-col fr:gap-2">
+    <div
+      {...settingMark("points-rules")}
+      className="fr:flex fr:flex-col fr:gap-2"
+    >
       <Group>
         <RuleRow
           label={WORDS.adjustmentsLabel}
@@ -273,7 +293,10 @@ function ServiceRulesGroup() {
   const locked = rules.access.manages ? false : WORDS.cantChange;
   const proof = rules.rules.proof;
   return (
-    <div className="fr:flex fr:flex-col fr:gap-2">
+    <div
+      {...settingMark("service-rules")}
+      className="fr:flex fr:flex-col fr:gap-2"
+    >
       <Group>
         <RuleRow
           label={WORDS.rateLabel(rules.term)}
@@ -312,6 +335,13 @@ function ServiceRulesGroup() {
   );
 }
 
+/** Each goal's Settings entry (`settingMark`). */
+const GOAL_MARK: Readonly<Record<GoalMetric, { "data-setting": string }>> = {
+  points: settingMark("points-goal"),
+  service: settingMark("service-goals"),
+  study: settingMark("study-goals"),
+};
+
 /** A tab's Goal: one row with everyone's goal, opening the goal's view. */
 function GoalRow({
   metric,
@@ -323,7 +353,7 @@ function GoalRow({
   const goal = useGoalRow(metric);
   if (!goal.access.reads) return null;
   return (
-    <Group>
+    <Group {...GOAL_MARK[metric]}>
       <Row
         title={goal.label}
         onOpen={() =>

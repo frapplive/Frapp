@@ -73,6 +73,7 @@ import {
   oldSettingsWebPath,
 } from "@repo/hooks/settings-old-links";
 import { usePointWords } from "@repo/hooks/use-point-words";
+import { serviceReviewWebPath } from "@repo/hooks/settings-pages";
 
 /** A notification, as far as the panel reads it. */
 type NotificationRow = {
@@ -154,6 +155,7 @@ export function targetAddress(
     return memberAddress(target.memberUserId);
   }
   if (target.profileDoor) return profilePath(target.profileDoor);
+  if (target.reviewQueue) return serviceReviewWebPath();
   return PLACE_PAGE[target.place];
 }
 
@@ -268,8 +270,12 @@ const NOTIFICATION_CONTROL_CLASS = "fr:cursor-pointer fr:hover:bg-fill-hover";
  * panel stays open. Once read it is a plain row, not drawn as a door, as on
  * the phone (#6672).
  *
+ * An approver's "<Name> logged 2 service hours" opens Waiting for review
+ * in Settings › Points and hours (#7897), where it is approved.
+ *
  * Not built, and named in the PR: a row that carries its own action
- * (R10Bell's Approve and Decline), which needs the backend brief (B0).
+ * (R10Bell's Approve and Decline, in place in the panel), which needs the
+ * backend brief (B0).
  */
 export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
   const words = usePointWords();

@@ -215,6 +215,68 @@ describe("the phone's Roles and permissions", () => {
     expect(screenText(tree!)).toContain("Social Chair");
   });
 
+  describe("a role's row ⋯ (#7900), as web's", () => {
+    /** A More button opens its menu at the press. */
+    const openMore = async (label: string) => {
+      const node = named(label).find(
+        (each) => typeof each.props.onPress === "function",
+      );
+      if (!node) throw new Error(`No ⋯ named "${label}"`);
+      await act(async () =>
+        node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
+      );
+    };
+    it("moves a role to another tier through Move to's sheet", async () => {
+      await draw(<RolesPageScreen />);
+      await openMore("More for Recruitment Chair");
+      expect(named("Move up")).toHaveLength(0);
+      await press("Move to");
+      await press("Exec board");
+      expect(state.updateRole).toHaveBeenCalledWith({
+        id: "r-rec",
+        body: { tier_id: "t-exec" },
+      });
+    });
+
+    it("deletes a role only after asking", async () => {
+      await draw(<RolesPageScreen />);
+      await openMore("More for Recruitment Chair");
+      await press("Delete role");
+      expect(state.deleteRole).not.toHaveBeenCalled();
+      await press("Delete role");
+      expect(state.deleteRole).toHaveBeenCalledWith("r-rec");
+    });
+
+    it("opens the same rows on a long press", async () => {
+      await draw(<RolesPageScreen />);
+      const row = named("Recruitment Chair").find(
+        (node) => typeof node.props.onLongPress === "function",
+      );
+      if (!row) throw new Error("no long press on the row");
+      await act(async () =>
+        row.props.onLongPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
+      );
+      expect(named("Move to").length).toBeGreaterThan(0);
+    });
+
+    it("draws no ⋯ for a member, or on the President's role", async () => {
+      await draw(<RolesPageScreen />);
+      expect(named("More for President")).toHaveLength(0);
+      act(() => tree!.unmount());
+      state.permissions = ["members:view"];
+      state.viewer = "u-casey";
+      await draw(<RolesPageScreen />);
+      expect(
+        tree!.root.findAll(
+          (node) =>
+            typeof node.type === "string" &&
+            typeof node.props.accessibilityLabel === "string" &&
+            node.props.accessibilityLabel.startsWith("More for "),
+        ),
+      ).toHaveLength(0);
+    });
+  });
+
   it("opens a tier and a role as screens of their own", async () => {
     await draw(<RolesPageScreen />);
     await press("Recruitment Chair");

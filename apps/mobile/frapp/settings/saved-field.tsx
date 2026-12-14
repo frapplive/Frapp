@@ -239,6 +239,7 @@ export function SavedNumberRow({
   onSave,
   trailing,
   size: step = "base",
+  setting,
 }: Partial<Pick<SavedTextOptions, "check" | "required">> & {
   title: string;
   meta?: string;
@@ -255,6 +256,8 @@ export function SavedNumberRow({
   trailing?: ReactNode;
   /** `compact` in a group of compact rows, with the dense row's box. */
   size?: Extract<RowSize, "base" | "compact">;
+  /** The Settings entry the row draws (`Row`'s `setting`, #7900). */
+  setting?: string;
 }) {
   const saving = useSavedText({ value, onSave, check, required });
   const announced = useRef<string | null>(null);
@@ -278,6 +281,7 @@ export function SavedNumberRow({
       : (placeholder ?? LOCKED_WORDS.notSet);
     return (
       <Row
+        setting={setting}
         size={step}
         wrap
         title={title}
@@ -292,6 +296,7 @@ export function SavedNumberRow({
   }
   return (
     <Row
+      setting={setting}
       size={step}
       wrap
       title={title}

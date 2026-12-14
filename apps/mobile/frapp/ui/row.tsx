@@ -14,9 +14,12 @@ import {
   Text,
   View,
 } from "react-native";
+import { settingTestId } from "@repo/hooks/settings-search";
+import { moreLabel } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import { color, radius, size, space, text } from "../theme";
+import { IconButton } from "./button";
 import { emojiText } from "./emoji";
 import { LitWords } from "./lit";
 import { type MenuEntry, useThingMenu } from "./menu";
@@ -40,15 +43,19 @@ const GroupLook = createContext<"pane" | "bare">("pane");
 export function Group({
   children,
   look = "pane",
+  setting,
 }: {
   children: ReactNode;
   look?: "pane" | "bare";
+  /** The Settings entry the group draws (`settingTestId`, #7900). */
+  setting?: string;
 }) {
   const rows = Children.toArray(children);
   const bare = look === "bare";
   return (
     <GroupLook.Provider value={look}>
       <View
+        testID={setting ? settingTestId(setting) : undefined}
         style={bare ? styles.groupBare : styles.group}
         accessibilityRole="list"
       >
@@ -122,6 +129,13 @@ type RowProps = {
    * finger.
    */
   menuAs?: "menu" | "sheet";
+  /**
+   * Draws the menu's "..." at the row's trailing edge, the visible way in
+   * to what a long press opens, as web's rows have (#7900, Paul's
+   * 2026-12-14 brief: rows with a menu show it). Nothing is drawn while the
+   * menu is empty.
+   */
+  more?: boolean;
   /** What a screen reader hears, when the title and the meta line aren't it. */
   label?: string;
   /**
@@ -136,6 +150,12 @@ type RowProps = {
    * the last conversation (#7155).
    */
   spokenActions?: readonly SpokenAction[];
+  /**
+   * The Settings entry this row draws, as its `testID` (`settingTestId` in
+   * `@repo/hooks`, #7900): Settings' `settings-drawn.spec.ts` holds every
+   * entry to one on its screen.
+   */
+  setting?: string;
 };
 
 /** A screen-reader action on a row (`spokenActions`). */
@@ -173,10 +193,12 @@ function RowView({
   current = false,
   menu,
   menuAs = "menu",
+  more = false,
   label,
   spokenActions,
   danger = false,
   radio = false,
+  setting,
 }: RowProps & { radio?: boolean }) {
   const [pressed, setPressed] = useState(false);
   const bare = useContext(GroupLook) === "bare";
@@ -220,6 +242,23 @@ function RowView({
       menuAs === "sheet" ? <View style={styles.head}>{words}</View> : undefined,
   });
   const pressable = Boolean(onOpen) || thing.has;
+  const moreButton =
+    more && thing.has ? (
+      <IconButton
+        symbol="more"
+        label={moreLabel(title)}
+        size="base"
+        held={thing.isOpen}
+        onPress={thing.open}
+      />
+    ) : null;
+  const end =
+    trailing || moreButton ? (
+      <>
+        {trailing}
+        {moreButton}
+      </>
+    ) : null;
   // Inside a screen-wide swipe (the Chat list's), the release of a slide
   // that started on the row is the swipe's, never a tap (`lib/swipe-claim.ts`).
   const open = useGuardedBySwipe(onOpen) ?? undefined;
@@ -234,6 +273,7 @@ function RowView({
   };
   return (
     <View
+      testID={setting ? settingTestId(setting) : undefined}
       style={[
         styles.row,
         bare && styles.rowBare,
@@ -275,16 +315,16 @@ function RowView({
           {words}
         </View>
       )}
-      {trailing ? (
+      {end ? (
         pressable ? (
           // The row's press reaches to its edge; a control inside takes its
           // own. Not one accessible element, so that control stays reachable.
           <Pressable accessible={false} style={styles.trailing} {...press}>
-            <View style={styles.trailingLine}>{trailing}</View>
+            <View style={styles.trailingLine}>{end}</View>
           </Pressable>
         ) : (
           <View style={styles.trailing}>
-            <View style={styles.trailingLine}>{trailing}</View>
+            <View style={styles.trailingLine}>{end}</View>
           </View>
         )
       ) : null}
@@ -317,6 +357,7 @@ export function RadioGroup<T extends string>({
   onChange,
   disabled = false,
   children,
+  setting,
 }: {
   /** What is being picked, for a screen reader: "Corners and spacing". */
   label: string;
@@ -330,6 +371,8 @@ export function RadioGroup<T extends string>({
   onChange: (value: T) => void;
   /** `RadioRow`s. */
   children: ReactNode;
+  /** The Settings entry the group draws (`Group`'s `setting`, #7900). */
+  setting?: string;
 }) {
   return (
     <RadioGroupContext
@@ -340,7 +383,7 @@ export function RadioGroup<T extends string>({
       }}
     >
       <View accessibilityRole="radiogroup" accessibilityLabel={label}>
-        <Group>{children}</Group>
+        <Group setting={setting}>{children}</Group>
       </View>
     </RadioGroupContext>
   );

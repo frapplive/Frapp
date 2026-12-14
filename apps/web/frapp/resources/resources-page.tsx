@@ -2,7 +2,12 @@
 
 import { FolderPlus, NotebookText, Wrench } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useDeferredValue, useEffect, useState } from "react";
+import {
+  useDeferredValue,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   BACKWORK_WORDS,
   RESOURCES_WORDS,
@@ -18,13 +23,17 @@ import {
   type MinutesListFilter,
 } from "@repo/hooks";
 import {
+  RESOURCES_HEADER_LABELS,
   mayUploadDocuments,
   minutesFilterRows,
+  resourcesHeaderActions,
+  resourcesHeaderEntries,
+  resourcesHeaderShape,
   resourcesViewOptions,
+  type ResourcesHeaderAction,
   type ResourcesView,
 } from "@repo/hooks/resources-page-model";
 import {
-  NEW_ACTION_LABELS,
   ONE_SHOT_ADDRESS_PARAMS,
   WEB_ADDRESS_PARAMS,
   availableNewActions,
@@ -33,6 +42,8 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { useShellAccess } from "../shell/use-shell-access";
 import { Button } from "../ui/button";
+import { IconButton } from "../ui/icon-button";
+import type { MenuEntry } from "../ui/menu";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { FilterButton, PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
@@ -56,10 +67,12 @@ import {
   NEW_MINUTES_INTENT,
   NEW_MINUTES_PATH,
   folderPath,
+  importPath,
   uploadPath,
 } from "./resource-paths";
 import { ResourceUploadPane } from "./resource-upload";
 import { DrivePane } from "./drive-settings";
+import { FolderImportPane } from "./folder-import";
 import { DriveStatusButton } from "./drive-status";
 import { NewMinutesPane } from "./new-minutes";
 import { ResourcesEmpty } from "./resources-empty";
@@ -68,14 +81,25 @@ import { ResourcesPlaceHead, ResourcesPlaceList } from "./resources-place";
 import { ResourcesSearch, ResourcesSearchField } from "./resources-search";
 import { ResourcesTopView } from "./resources-top";
 
+/** Each header action's symbol, as the phone's (`resources-screen.tsx`). */
+const HEADER_ICONS: Record<ResourcesHeaderAction, ReactNode> = {
+  "new-folder": <FolderPlus />,
+  "new-minutes": <NotebookText />,
+  "clean-up": <Wrench />,
+};
+
 /**
  * Resources in the new look (3C2 to 3C5, #7294 to #7297; boards R4Docs,
  * R4Folder, R4Inside, R4Search, R4Menus, R4Empty), at `/documents`.
  * Documents and Backwork in the header, each only for whoever has it
  * (`resourcesViews`), and Upload for whoever may add a file. Backwork is
  * at `?view=backwork` (3C12, #7304; `backwork/backwork-view.tsx`), so Back
- * and a link land on it; its Upload is bulk upload, and an admin's "..."
- * opens the clean-up list over it (`?view=backwork&panel=cleanup`, #7713).
+ * and a link land on it; its Upload is bulk upload, and an admin's
+ * clean-up symbol opens the clean-up list over it
+ * (`?view=backwork&panel=cleanup`, #7713). Beside Upload, the header's
+ * actions (New folder, New minutes, the clean-up) draw as one symbol button
+ * when there is one and the "..." when there are more, so no one meets a
+ * menu of one (`resourcesHeaderActions`, #7900).
  *
  * The body is the top of Documents (Pinned, Changed lately, the first
  * level's folders), or a place you stepped into, with the path across the
@@ -94,7 +118,8 @@ import { ResourcesTopView } from "./resources-top";
  * `?document=<id>` opens that file in the pane instead (3C7, #7299;
  * `resource-file.tsx`), the address a file's Copy link and a Frapp link to
  * it already name. `?panel=upload` turns the pane into Upload over the
- * place (3C6, #7298), and `?access=<id>` into a folder's Who can see and
+ * place (3C6, #7298), `?panel=import` into Import a folder (#7900,
+ * `folder-import.tsx`), and `?access=<id>` into a folder's Who can see and
  * edit or a file's Who can see (3C9, #7301): the addresses today's page
  * opens the same jobs at. The Drive symbol beside the title is 3C11's
  * (#7303); `?panel=drive` is Drive's settings (3C13, #7505).
@@ -105,9 +130,10 @@ import { ResourcesTopView } from "./resources-top";
  * one-shot mark taken off as today's page takes it. New minutes,
  * `?type=minutes&new=minutes`, turns the pane into New minutes over the
  * Minutes folder (#7713, `new-minutes.tsx`) for whoever may start them,
- * the rule New's own row reads (`availableNewActions`); the Minutes
- * folder's "..." opens it too.
+ * the rule New's own row reads (`availableNewActions`); the header's New
+ * minutes opens it too, at the top and in the Minutes folder.
  */
+
 export function ResourcesPage() {
   const router = useRouter();
   const params = useSearchParams();
@@ -231,8 +257,18 @@ export function ResourcesPage() {
         data={data}
         folder={place?.folder?.name ?? null}
         onBack={backToPlace}
+        onImportFolder={
+          mayUpload
+            ? () => router.push(importPath(place?.folder?.name ?? folderParam))
+            : undefined
+        }
       />
     );
+  }
+  // Import a folder (#7900 row 6), for whoever may upload documents: from
+  // Upload's Import a folder, or today's `?panel=import`.
+  if (view === "documents" && panelParam === "import" && mayUpload && data.index) {
+    return <FolderImportPane data={data} onBack={backToPlace} />;
   }
   // Drive's settings, for whoever manages the documents (3C13, #7505): the
   // Drive symbol's Drive settings for one without Settings' Resources page.
@@ -354,6 +390,44 @@ export function ResourcesPage() {
     );
   }
 
+  // Beside Upload: New folder, New minutes and Backwork's clean-up, for
+  // whoever may (#7900). One is its own symbol button, more the "..." with
+  // the clean-up last; never a menu of one.
+  const headerActions = resourcesHeaderActions({
+    view,
+    manages: data.viewer.manages,
+    atTop: !place,
+    inMinutes: !!place && isMinutesPlace(place),
+    mayStartMinutes,
+    backworkAdmin: backwork.admin,
+  });
+  const headerShape = resourcesHeaderShape(headerActions);
+  const runHeader = (action: ResourcesHeaderAction) => {
+    if (action === "new-folder") menu.newFolder(null);
+    else if (action === "new-minutes") router.push(NEW_MINUTES_PATH);
+    else router.push(BACKWORK_CLEANUP_PATH);
+  };
+  // Opening the clean-up list is a read: its own writes wait out a
+  // paid-write hold, each saying why (`backwork-cleanup.tsx`).
+  const headerMenu: MenuEntry[] = resourcesHeaderEntries(
+    headerActions,
+    (action, label) => ({
+      label,
+      icon: HEADER_ICONS[action],
+      onSelect: () => runHeader(action),
+    }),
+  );
+  const only = headerActions[0];
+  const headerButton =
+    only !== undefined ? (
+      <IconButton
+        label={RESOURCES_HEADER_LABELS[only]}
+        onClick={() => runHeader(only)}
+      >
+        {HEADER_ICONS[only]}
+      </IconButton>
+    ) : null;
+
   return (
     <Pane>
       <PaneHeader
@@ -376,43 +450,16 @@ export function ResourcesPage() {
           ) : undefined
         }
         panes={
-          view === "documents" ? (
-            <DriveStatusButton enabled={data.viewer.manages} />
+          view === "documents" || headerShape === "button" ? (
+            <>
+              {headerShape === "button" ? headerButton : null}
+              {view === "documents" ? (
+                <DriveStatusButton enabled={data.viewer.manages} />
+              ) : null}
+            </>
           ) : undefined
         }
-        more={
-          view === "backwork"
-            ? backwork.admin
-              ? [
-                  {
-                    // The clean-up list over the view (#7713).
-                    label: BACKWORK_WORDS.cleanUp,
-                    icon: <Wrench />,
-                    onSelect: () => router.push(BACKWORK_CLEANUP_PATH),
-                    disabled: Boolean(hold),
-                    detail: hold ?? undefined,
-                  },
-                ]
-              : undefined
-            : data.viewer.manages && !place
-              ? [
-                  {
-                    label: RESOURCES_WORDS.newFolder,
-                    icon: <FolderPlus />,
-                    onSelect: () => menu.newFolder(null),
-                  },
-                ]
-              : mayStartMinutes && place && isMinutesPlace(place)
-                ? [
-                    {
-                      // The Minutes folder's add: New minutes (#7713).
-                      label: NEW_ACTION_LABELS.newMinutes,
-                      icon: <NotebookText />,
-                      onSelect: () => router.push(NEW_MINUTES_PATH),
-                    },
-                  ]
-                : undefined
-        }
+        more={headerShape === "menu" ? headerMenu : undefined}
         action={
           view === "backwork" ? (
             backwork.uploads ? (

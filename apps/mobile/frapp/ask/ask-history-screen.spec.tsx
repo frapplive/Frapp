@@ -350,6 +350,19 @@ describe("Ask's History on the phone (#7369)", () => {
     ).toBeGreaterThanOrEqual(2);
   });
 
+  it("opens the same sheet from the row's visible \"...\" (#7900)", async () => {
+    await draw();
+    await press("More for make a cabinet meeting sunday at 8");
+    const items = tree!.root
+      .findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.accessibilityRole === "menuitem",
+      )
+      .map((node) => node.props.accessibilityLabel);
+    expect(items).toEqual([ASK_HISTORY_COPY.rename, ASK_HISTORY_COPY.delete]);
+  });
+
   it("renames a chat, and says when it couldn't", async () => {
     state.rename.mockImplementation((_input, handlers) => handlers.onError());
     await draw();

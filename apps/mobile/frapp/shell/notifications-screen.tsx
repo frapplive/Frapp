@@ -107,8 +107,12 @@ function kindBadge(kind: NotificationKind) {
  * person is behind is a round, neutral tile with its kind's symbol (#6672;
  * the boards draw no tile hue, so `NOTIFICATION_TILE_HUE` is not drawn).
  *
+ * An approver's "<Name> logged 2 service hours" opens Waiting for review
+ * in Settings › Points and hours (#7897), as web's bell does.
+ *
  * Not built, and named in the PR: a row that carries its own action
- * (the board's Approve and Decline), which needs the backend brief (B0);
+ * (the board's Approve and Decline, in place in the list), which needs the
+ * backend brief (B0);
  * and the bold name inside a title, which web draws and the phone's `Row`
  * has no slot for.
  */
@@ -163,7 +167,9 @@ export function NotificationsScreen() {
               look.kind === "reports"
                 ? REPORT_QUEUE_PATH
                 : notificationTargetPath(
-                    notificationTarget(row, (id) => Object.hasOwn(names.byId, id)),
+                    notificationTarget(row, (id) =>
+                      Object.hasOwn(names.byId, id),
+                    ),
                     places,
                   );
             const kind = notificationKindLabel(look.kind, words);

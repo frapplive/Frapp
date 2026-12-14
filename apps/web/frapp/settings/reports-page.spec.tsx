@@ -20,8 +20,21 @@ const state = vi.hoisted(() => ({
   download: vi.fn(),
 }));
 const toast = vi.hoisted(() => vi.fn());
+const reportsModule = vi.hoisted(() => ({
+  on: true,
+  set: vi.fn(() => Promise.resolve(true)),
+}));
 
 vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("@repo/hooks/use-feature-module", () => ({
+  useFeatureModule: () => ({
+    ready: true,
+    on: reportsModule.on,
+    canManage: state.permissions.includes("chapter-config:manage"),
+    pending: false,
+    set: reportsModule.set,
+  }),
+}));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),
 }));
@@ -188,6 +201,21 @@ describe("Chapter › Reports and data", () => {
       />,
     );
     expect(screen.queryByRole("button", { name: /^Attendance/ })).toBeNull();
+  });
+
+  it("draws Reports' own switch, which turns it back on while off (#7900)", async () => {
+    reportsModule.on = false;
+    render(
+      <ReportsPage
+        context={{
+          permissions: state.permissions,
+          isModuleEnabled: () => false,
+        }}
+      />,
+    );
+    await userEvent.click(screen.getByRole("switch", { name: "Reports" }));
+    expect(reportsModule.set).toHaveBeenCalledWith(true);
+    reportsModule.on = true;
   });
 
   it("offers a retry when analytics won't load", () => {

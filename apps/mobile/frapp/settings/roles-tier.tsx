@@ -6,7 +6,8 @@ import {
   type RolesPageData,
 } from "@repo/hooks/roles-page";
 import { type TierRow } from "@repo/hooks/role-tiers";
-import { roleRowValue, rolesViewState } from "@repo/hooks/roles-view-model";
+import { useRoleRowMenus } from "@repo/hooks/role-row-menu";
+import { rolesViewState } from "@repo/hooks/roles-view-model";
 import { useTierView } from "@repo/hooks/use-tier-view";
 import { ROLE_TIER_NAME_MAX_LENGTH } from "@repo/validation";
 import { settingsPageRoute } from "../shell/places";
@@ -19,10 +20,9 @@ import { Screen } from "../ui/screen";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
 import {
-  ColorDot,
   ConfirmDelete,
   PermissionSwitches,
-  RoleValueTrailing,
+  RoleRow,
   RowValue,
   ScreenFallback,
   failed,
@@ -75,7 +75,7 @@ function TierBody({
   tier: TierRow;
   header: (title?: string, more?: readonly MenuEntry[]) => React.ReactNode;
 }) {
-  const { words, hues } = data;
+  const { words } = data;
   const isOffline = useOffline();
   const router = useRouter();
   const open = useShellNav();
@@ -84,6 +84,7 @@ function TierBody({
     failed,
     onDeleted: () => router.back(),
   });
+  const rowMenus = useRoleRowMenus(data, { isOffline, failed });
   const { tierRoles, rolesOpen } = view;
 
   return (
@@ -141,11 +142,11 @@ function TierBody({
           />
           {rolesOpen
             ? tierRoles.map((role) => (
-                <Row
+                <RoleRow
                   key={role.id}
-                  size="compact"
-                  lead={<ColorDot hex={hues.get(role.id)} />}
-                  title={role.name}
+                  data={data}
+                  role={role}
+                  items={rowMenus.menuFor(role)}
                   onOpen={() =>
                     open(
                       settingsPageRoute(
@@ -153,9 +154,6 @@ function TierBody({
                         { view: "role", item: role.id },
                       ),
                     )
-                  }
-                  trailing={
-                    <RoleValueTrailing value={roleRowValue(data, role.id)} />
                   }
                 />
               ))
@@ -168,6 +166,12 @@ function TierBody({
         onClose={() => view.setConfirming(false)}
         words={view.confirmWords}
         onConfirm={view.remove}
+      />
+      <ConfirmDelete
+        open={rowMenus.deleting !== null}
+        onClose={rowMenus.cancelDelete}
+        words={rowMenus.confirmWords}
+        onConfirm={rowMenus.remove}
       />
     </Screen>
   );

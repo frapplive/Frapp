@@ -98,6 +98,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   },
   useDocumentDownloadUrl: () => mutation(),
   useSetDocumentPin: () => mutation(),
+  useSetDocumentStar: () => mutation(),
+  useDocumentStars: () => ({ data: undefined }),
   useUpdateDocument: () => mutation(),
   useUpdateDocumentFolder: () => mutation(),
   useRequestDocumentVersionUploadUrl: () => mutation(),

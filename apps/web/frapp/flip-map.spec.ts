@@ -246,6 +246,14 @@ describe("every legacy web route has a home or a flip redirect", () => {
     expect(entry.by!["page=issues"]).toBe(`${view}&page=issues`);
   });
 
+  // School and council (#7712) is Chapter profile's page of that name.
+  it("sends School and council to Chapter profile's page of that name", () => {
+    expect(WEB_FLIP_MAP["/affiliations"]).toEqual({
+      kind: "redirect",
+      to: "/settings/chapter/profile?view=type",
+    });
+  });
+
   it.each(Object.entries(SETTINGS_REDIRECTS))(
     "%s goes where today's page sends it (%s)",
     (route, address) => {

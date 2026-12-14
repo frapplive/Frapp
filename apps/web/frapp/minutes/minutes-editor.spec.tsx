@@ -1,4 +1,10 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -25,6 +31,7 @@ const state = vi.hoisted(() => ({
   refetch: vi.fn(),
   update: vi.fn(),
   post: vi.fn(),
+  remove: vi.fn(),
   closeTo: vi.fn(),
   routerPush: vi.fn(),
   toast: vi.fn(),
@@ -56,6 +63,7 @@ vi.mock("@repo/hooks/use-meetings", () => ({
   }),
   useUpdateMeeting: () => ({ mutateAsync: state.update }),
   usePostMeeting: () => ({ mutateAsync: state.post }),
+  useDeleteMeeting: () => ({ mutate: state.remove, isPending: false }),
 }));
 const TESS = "11111111-1111-4111-8111-111111111111";
 const SAM = "22222222-2222-4222-8222-222222222222";
@@ -82,8 +90,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useMemberDisplayNames: () => ({
     byId: { u1: "Elias Brandt", u2: "Devin Okafor" },
     nameFor: (id: string) =>
-      ({ u2: "Devin Okafor", [TESS]: "Tess Vaughn", [SAM]: "Sam Whitlock" })[id] ??
-      "Elias Brandt",
+      ({ u2: "Devin Okafor", [TESS]: "Tess Vaughn", [SAM]: "Sam Whitlock" })[
+        id
+      ] ?? "Elias Brandt",
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
@@ -130,6 +139,9 @@ beforeEach(() => {
     minutes({ status: "posted", updated_at: "2026-11-29T22:06:00.000Z" }),
   );
   state.closeTo.mockReset();
+  state.remove = vi.fn((_id: string, handlers: { onSuccess: () => void }) =>
+    handlers.onSuccess(),
+  );
   state.routerPush.mockReset();
   state.toast.mockReset();
 });
@@ -139,6 +151,37 @@ const decisionField = () =>
   screen.getByRole("textbox", { name: MINUTES_EDITOR_COPY.decision.label(1) });
 
 describe("writing minutes by hand", () => {
+  it("keeps the minutes' ⋯ in the header: details, the link, the event, then Delete minutes asked first (#7897)", async () => {
+    state.meeting = minutes({ can_delete: true });
+    const user = userEvent.setup();
+    render(<EventsPlace />);
+    await user.click(screen.getByRole("button", { name: /^More for/ }));
+    const rows = screen
+      .getAllByRole("menuitem")
+      .map((row) => row.textContent?.trim());
+    expect(rows).toEqual([
+      "Edit details",
+      "Copy link",
+      "Open event",
+      "Delete minutes",
+    ]);
+    await user.click(screen.getByRole("menuitem", { name: /Delete minutes/ }));
+    expect(state.remove).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Delete minutes" }));
+    expect(state.remove).toHaveBeenCalledWith("m1", expect.anything());
+    expect(state.closeTo).toHaveBeenCalledWith("/events?event=e1");
+  });
+
+  it("offers no Delete minutes to a writer the API wouldn't let delete them", async () => {
+    const user = userEvent.setup();
+    render(<EventsPlace />);
+    await user.click(screen.getByRole("button", { name: /^More for/ }));
+    expect(
+      screen.queryByRole("menuitem", { name: /Delete minutes/ }),
+    ).toBeNull();
+    expect(screen.getByRole("menuitem", { name: /Edit details/ })).toBeTruthy();
+  });
+
   it("draws the draft top to bottom in the order members read it", () => {
     render(<EventsPlace />);
     expect(screen.getByText("Chapter meeting")).toBeTruthy();
@@ -146,8 +189,11 @@ describe("writing minutes by hand", () => {
     expect(screen.getByText("Written by you")).toBeTruthy();
     expect(screen.getByRole("list", { name: "In short" })).toBeTruthy();
     expect(
-      (screen.getAllByRole("textbox", { name: "In short" })[0] as HTMLTextAreaElement)
-        .value,
+      (
+        screen.getAllByRole("textbox", {
+          name: "In short",
+        })[0] as HTMLTextAreaElement
+      ).value,
     ).toBe("Formal moves to Saturday, February 20.");
     expect((decisionField() as HTMLInputElement).value).toBe(
       "Three people on each kitchen crew",
@@ -155,8 +201,12 @@ describe("writing minutes by hand", () => {
     expect(screen.getByText("Passed 31 to 5")).toBeTruthy();
     // Empty sections are a row with Add until they are wanted.
     expect(screen.getByRole("button", { name: "Add to Tabled" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Add to Announcements" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Add to Discussion" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Add to Announcements" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Add to Discussion" }),
+    ).toBeTruthy();
   });
 
   it("saves itself once typing rests, and says when", async () => {
@@ -183,16 +233,24 @@ describe("writing minutes by hand", () => {
     expect(document.activeElement).toBe(task);
     await userEvent.type(task, "Order chairs");
     await userEvent.click(screen.getByRole("button", { name: "Who, Nobody" }));
-    await userEvent.click(screen.getByRole("checkbox", { name: "Devin Okafor" }));
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Devin Okafor" }),
+    );
     await userEvent.click(screen.getByRole("button", { name: "Done" }));
-    expect(screen.getByRole("button", { name: "Who, Devin Okafor" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Who, Devin Okafor" }),
+    ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Due, No date" })).toBeTruthy();
 
     await userEvent.click(
-      screen.getByRole("button", { name: MINUTES_PAGE_EDITOR_COPY.removeDecision(1) }),
+      screen.getByRole("button", {
+        name: MINUTES_PAGE_EDITOR_COPY.removeDecision(1),
+      }),
     );
     expect(
-      screen.queryByRole("textbox", { name: MINUTES_EDITOR_COPY.decision.label(1) }),
+      screen.queryByRole("textbox", {
+        name: MINUTES_EDITOR_COPY.decision.label(1),
+      }),
     ).toBeNull();
   });
 
@@ -201,8 +259,18 @@ describe("writing minutes by hand", () => {
       content: {
         ...EMPTY_MEETING_CONTENT,
         action_items: [
-          { text: "Bring tables", owner_user_id: null, due_date: null, assignee_ids: [TESS, SAM] },
-          { text: "Submit your form", owner_user_id: null, due_date: null, audience: "invited" },
+          {
+            text: "Bring tables",
+            owner_user_id: null,
+            due_date: null,
+            assignee_ids: [TESS, SAM],
+          },
+          {
+            text: "Submit your form",
+            owner_user_id: null,
+            due_date: null,
+            audience: "invited",
+          },
         ],
       },
     });
@@ -211,15 +279,23 @@ describe("writing minutes by hand", () => {
     expect(
       screen.getByRole("button", { name: "Who, Tess Vaughn and Sam Whitlock" }),
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Who, Everyone invited" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Who, Everyone invited" }),
+    ).toBeTruthy();
     // Adding one more keeps the two already there.
     await userEvent.click(
       screen.getByRole("button", { name: "Who, Tess Vaughn and Sam Whitlock" }),
     );
     expect(
-      (screen.getByRole("checkbox", { name: "Tess Vaughn" }) as HTMLInputElement).checked,
+      (
+        screen.getByRole("checkbox", {
+          name: "Tess Vaughn",
+        }) as HTMLInputElement
+      ).checked,
     ).toBe(true);
-    await userEvent.click(screen.getByRole("checkbox", { name: "Devin Okafor" }));
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Devin Okafor" }),
+    );
     await userEvent.click(screen.getByRole("button", { name: "Done" }));
     expect(
       screen.getByRole("button", {
@@ -251,8 +327,12 @@ describe("writing minutes by hand", () => {
     expect(post.getAttribute("aria-disabled")).toBe("true");
     await userEvent.click(post);
     expect(state.post).not.toHaveBeenCalled();
-    expect(screen.getAllByText(MINUTES_PAGE_EDITOR_COPY.linkFirst).length).toBeGreaterThan(0);
-    await userEvent.click(screen.getByRole("button", { name: /^Back to Calendar/ }));
+    expect(
+      screen.getAllByText(MINUTES_PAGE_EDITOR_COPY.linkFirst).length,
+    ).toBeGreaterThan(0);
+    await userEvent.click(
+      screen.getByRole("button", { name: /^Back to Calendar/ }),
+    );
     expect(state.closeTo).toHaveBeenCalledWith("/events");
   });
 
@@ -279,19 +359,22 @@ describe("writing minutes by hand", () => {
     expect(screen.getByText("Not saved")).toBeTruthy();
     // A draft refused as stale is the one draft whose words a leave would
     // lose: Back asks first.
-    await userEvent.click(screen.getByRole("button", { name: /^Back to Chapter/ }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /^Back to Chapter/ }),
+    );
     expect(state.closeTo).not.toHaveBeenCalled();
     await userEvent.click(
-      within(screen.getByRole("dialog", { name: "Discard your changes?" })).getByRole(
-        "button",
-        { name: "Keep editing" },
-      ),
+      within(
+        screen.getByRole("dialog", { name: "Discard your changes?" }),
+      ).getByRole("button", { name: "Keep editing" }),
     );
     await userEvent.click(
       within(banner).getByRole("button", { name: MEETING_COPY.loadTheirs }),
     );
     await waitFor(() =>
-      expect((decisionField() as HTMLInputElement).value).toBe("Their decision"),
+      expect((decisionField() as HTMLInputElement).value).toBe(
+        "Their decision",
+      ),
     );
     expect(screen.queryByText(MEETING_COPY.stale)).toBeNull();
   });
@@ -344,16 +427,19 @@ describe("editing a posted set", () => {
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(state.closeTo).not.toHaveBeenCalled();
     const ask = screen.getByRole("dialog", { name: "Discard your changes?" });
-    await userEvent.click(within(ask).getByRole("button", { name: "Keep editing" }));
+    await userEvent.click(
+      within(ask).getByRole("button", { name: "Keep editing" }),
+    );
     expect((decisionField() as HTMLInputElement).value).toBe(
       "Three people on each kitchen crew!",
     );
-    await userEvent.click(screen.getByRole("button", { name: /^Back to Chapter/ }));
     await userEvent.click(
-      within(screen.getByRole("dialog", { name: "Discard your changes?" })).getByRole(
-        "button",
-        { name: "Discard" },
-      ),
+      screen.getByRole("button", { name: /^Back to Chapter/ }),
+    );
+    await userEvent.click(
+      within(
+        screen.getByRole("dialog", { name: "Discard your changes?" }),
+      ).getByRole("button", { name: "Discard" }),
     );
     expect(state.closeTo).toHaveBeenCalledWith("/events?event=e1");
   });

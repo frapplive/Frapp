@@ -369,6 +369,10 @@ export function useThingMenu(
   /** Whether there is anything to open. */
   has: boolean;
   onLongPress: ((event: GestureResponderEvent) => void) | undefined;
+  /** Opens the menu where a visible More button was pressed (a row's `more`). */
+  open: (event: GestureResponderEvent) => void;
+  /** The menu is open. */
+  isOpen: boolean;
   /** Spread on the thing's pressable. */
   actions: {
     accessibilityActions: { name: string; label: string }[];
@@ -400,6 +404,8 @@ export function useThingMenu(
           openAt(event);
         }
       : undefined,
+    open: openAt,
+    isOpen: at !== null,
     actions: {
       // Named by place, not by words: two rows may read the same.
       accessibilityActions: usable.map((entry, index) => ({

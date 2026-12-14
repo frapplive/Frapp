@@ -23,7 +23,11 @@ import {
   type ResourcesData,
   type ResourcesPlace,
 } from "./resources-view";
-import type { useSetDocumentPin } from "./use-documents";
+import type {
+  DocumentStarIds,
+  useSetDocumentPin,
+  useSetDocumentStar,
+} from "./use-documents";
 import type {
   NewFolderTarget,
   ResourceTarget,
@@ -90,9 +94,25 @@ export type FolderMenuJobs = {
   access: (folder: ResourceFolderRow) => void;
 };
 
+/**
+ * Whether the member starred a file or a folder, for its menu's Star row:
+ * `undefined` while their stars haven't loaded, so the row stays off
+ * rather than guessing.
+ */
+export function starredOf(
+  stars: DocumentStarIds | undefined,
+  target: { kind: "folder" | "document"; id: string } | null,
+): boolean | undefined {
+  if (!stars || !target) return undefined;
+  return (target.kind === "folder" ? stars.folder_ids : stars.document_ids).includes(
+    target.id,
+  );
+}
+
 export function useResourceMenuState({
   minutes,
   setPin,
+  setStar,
   openPage,
   copyLink,
   toasts,
@@ -101,6 +121,8 @@ export function useResourceMenuState({
   minutes: ReturnType<typeof useMinutesMeetings>;
   /** `useSetDocumentPin()`. */
   setPin: ReturnType<typeof useSetDocumentPin>;
+  /** `useSetDocumentStar()`: the member's own mark, moved on the tap. */
+  setStar: ReturnType<typeof useSetDocumentStar>;
   /** Opens a page outside Frapp (a Drive file or folder). */
   openPage: (url: string) => void;
   /** Copies an address in Frapp, whole, and says so. */
@@ -124,6 +146,20 @@ export function useResourceMenuState({
           toasts.say(pinned ? RESOURCES_WORDS.pinnedDone : RESOURCES_WORDS.unpinned),
         onError: (error) =>
           toasts.sayFailed(RESOURCES_WORDS.cantPin, errorCopy(error)),
+      },
+    );
+
+  // A star is the member's own and moves on the tap (`useSetDocumentStar`),
+  // so only a failure is said.
+  const star = (
+    target: { kind: "folder" | "document"; id: string },
+    starred: boolean,
+  ) =>
+    setStar.mutate(
+      { target, starred },
+      {
+        onError: (error) =>
+          toasts.sayFailed(RESOURCES_WORDS.cantStar, errorCopy(error)),
       },
     );
 
@@ -155,6 +191,13 @@ export function useResourceMenuState({
       case "pin":
       case "unpin":
         pin({ kind: "document", id: doc.id }, action === "pin");
+        return;
+      case "star":
+      case "unstar":
+        star({ kind: "document", id: doc.id }, action === "star");
+        return;
+      case "rename-in-drive":
+        if (doc.drive_url) openPage(doc.drive_url);
         return;
       case "rename":
       case "delete":
@@ -197,6 +240,10 @@ export function useResourceMenuState({
       case "pin":
       case "unpin":
         if (folder) pin({ kind: "folder", id: folder.id }, action === "pin");
+        return;
+      case "star":
+      case "unstar":
+        if (folder) star({ kind: "folder", id: folder.id }, action === "star");
         return;
       case "rename":
       case "delete":

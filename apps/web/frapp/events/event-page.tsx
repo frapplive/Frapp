@@ -6,7 +6,6 @@ import {
   Award,
   CalendarDays,
   CircleHelp,
-  Pencil,
   Repeat,
   Send,
   UserCheck,
@@ -26,7 +25,6 @@ import {
 import {
   MINUTES_CARD_WORDS,
   MINUTES_DRAFT_COPY,
-  MINUTES_PAGE_COPY,
   WEB_ADDRESS_PARAMS,
   minutesTabAddressValue,
 } from "@repo/validation";
@@ -60,6 +58,7 @@ import {
 import { toast } from "../ui/toast";
 import { EventMinutes } from "./event-minutes";
 import { openMinutesEditor } from "./minutes-not-yet";
+import { useMinutesMenu } from "../minutes/minutes-menu";
 import { SendMinutesPicker } from "./send-minutes-picker";
 import { EventPeople } from "./event-people";
 import { eventEditorPath, loneEntry, useEventMenu } from "./event-menu";
@@ -122,6 +121,11 @@ export function EventPage({ eventId }: { eventId: string }) {
   const [changing, setChanging] = useState<SuggestionFormSeed | null>(null);
   const [sending, setSending] = useState(false);
   const draft = minutes.status === "draft" ? minutes : null;
+  const minutesMenu = useMinutesMenu({
+    view: "event",
+    saveType: draft?.editor.saveType,
+    beforeDelete: draft?.editor.revert,
+  });
   useMinutesFailureToast(draft?.editor.failure ?? null);
   // A draft saves itself as typing rests; leaving the tab within that pause
   // asks first, as the editor does.
@@ -159,34 +163,43 @@ export function EventPage({ eventId }: { eventId: string }) {
     page.status === "ready" && page.canEdit
       ? () => router.push(eventEditorPath(eventId))
       : null;
-  // The minutes' rows fold into the event's ⋯ before its line (#7897):
-  // Send to a channel on posted minutes, for anyone who reads them; Edit
-  // minutes for whoever may edit them.
-  const minutesRows: MenuEntry[] =
-    minutes.status === "posted"
+  // The minutes' rows fold into the event's ⋯ (#7897): Send to a channel
+  // on posted minutes, for anyone who reads them, then the minutes' own
+  // (`minutesMenuKeys`: Edit details, Edit minutes, Copy minutes link,
+  // Transcript), and Delete minutes last, after the event's Delete. A
+  // draft's Edit is the header's button.
+  const minutesMeeting =
+    minutes.status === "posted" || minutes.status === "draft"
+      ? minutes.meeting
+      : null;
+  const minutesParts = minutesMeeting
+    ? minutesMenu.entriesFor(minutesMeeting, {
+        posting: draft?.editor.posting,
+        without: draft ? ["edit"] : [],
+      })
+    : { rows: [], last: [] };
+  const minutesRows: MenuEntry[] = [
+    ...(minutes.status === "posted"
       ? [
           {
             label: MINUTES_CARD_WORDS.sendToChannel,
             icon: <Send />,
             onSelect: () => setSending(true),
           },
-          ...(minutes.canEdit
-            ? [
-                {
-                  label: MINUTES_PAGE_COPY.editMinutes,
-                  icon: <Pencil />,
-                  onSelect: () => openMinutesEditor(minutes.meeting.id),
-                },
-              ]
-            : []),
         ]
-      : [];
+      : []),
+    ...minutesParts.rows,
+  ];
   // The event's Edit is the header's button, except while the reader's
   // draft holds the header: then it is the ⋯'s first row, as on the phone
   // (#5564).
   const more =
     page.status === "ready"
-      ? menu.entriesFor(page.event, { withEdit: !!draft, extra: minutesRows })
+      ? menu.entriesFor(page.event, {
+          withEdit: !!draft,
+          extra: minutesRows,
+          last: minutesParts.last,
+        })
       : undefined;
   // A ⋯ of one row is that row's own icon button (#7897).
   const lone = loneEntry(more);
@@ -271,6 +284,7 @@ export function EventPage({ eventId }: { eventId: string }) {
         />
       ) : null}
       {menu.dialogs}
+      {minutesMenu.dialogs}
       {page.status === "ready" ? (
         <AskExcuseDialog
           eventId={eventId}

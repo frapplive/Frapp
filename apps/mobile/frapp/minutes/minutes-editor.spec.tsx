@@ -50,6 +50,7 @@ vi.mock("@repo/hooks", () => ({
   useChapterAccent: () => null,
   useCurrentChapter: () => ({ data: undefined }),
   useViewerUserId: () => "me",
+  useMyPermissions: () => ({ data: { permissions: [] } }),
   useMemberDisplayNames: () => ({
     nameFor: (id: string) =>
       id === "u2" ? "Tess Vaughn" : id === "u3" ? "Sam Whitlock" : null,
@@ -154,6 +155,7 @@ function ready(
     revert: vi.fn(),
     loadTheirs: vi.fn(async () => true),
     clearFailure: vi.fn(),
+    saveType: vi.fn(async () => true),
     ...overrides,
   };
 }
@@ -387,7 +389,12 @@ describe("the minutes editor on the phone", () => {
         content: {
           ...CONTENT,
           action_items: [
-            { text: "Order twelve chairs", owner_user_id: null, due_date: null, assignee_ids: ["u2"] },
+            {
+              text: "Order twelve chairs",
+              owner_user_id: null,
+              due_date: null,
+              assignee_ids: ["u2"],
+            },
           ],
         },
       },

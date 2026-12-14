@@ -1,0 +1,88 @@
+import { describe, expect, it } from "vitest";
+import type { ChapterCouncilRow } from "./use-council-chapters";
+import {
+  affiliationAskingWords,
+  councilRowMeta,
+  councilRowStep,
+  schoolAndCouncilLists,
+} from "./school-and-council";
+
+const council = (
+  name: string,
+  link: Record<string, unknown> | null,
+  offered = false,
+) =>
+  ({
+    council: { id: name, name, council_type: "ifc", verified: true },
+    offered,
+    link,
+  }) as unknown as ChapterCouncilRow;
+
+describe("School and council (#7712)", () => {
+  it("offers the step a council's link calls for", () => {
+    expect(councilRowStep(council("A", null))).toBe("ask");
+    expect(
+      councilRowStep(
+        council("A", { status: "ended", proposed_by_side: "chapter" }),
+      ),
+    ).toBe("ask");
+    expect(
+      councilRowStep(
+        council("A", { status: "proposed", proposed_by_side: "chapter" }),
+      ),
+    ).toBe("cancel");
+    expect(
+      councilRowStep(
+        council("A", { status: "proposed", proposed_by_side: "council" }),
+      ),
+    ).toBe("answer");
+    expect(
+      councilRowStep(
+        council("A", { status: "suspended", proposed_by_side: "council" }),
+      ),
+    ).toBe("leave");
+  });
+
+  it("keeps standing school links and lists suggested councils first", () => {
+    const lists = schoolAndCouncilLists({
+      schools: [
+        { link_id: "1", status: "declined", school: {} },
+        { link_id: "2", status: "proposed", school: {} },
+      ],
+      councils: [
+        council("Zeta", null),
+        council("Beta", null),
+        council("Alpha", null, true),
+      ],
+    } as never);
+    expect(lists.schools.map((link) => link.link_id)).toEqual(["2"]);
+    expect(lists.activeSchool).toBe(false);
+    expect(lists.councils.map((row) => row.council.name)).toEqual([
+      "Alpha",
+      "Beta",
+      "Zeta",
+    ]);
+  });
+
+  it("says a council's type and where its link stands, not an ended one", () => {
+    expect(
+      councilRowMeta(
+        council("A", { status: "accepted", proposed_by_side: "council" }),
+      ),
+    ).toMatch(/· Member$/);
+    expect(
+      councilRowMeta(
+        council("A", { status: "ended", proposed_by_side: "council" }),
+      ),
+    ).not.toMatch(/Left/);
+  });
+
+  it("asks in today's words", () => {
+    expect(
+      affiliationAskingWords({ kind: "unlink", linkId: "l", name: "NU" }),
+    ).toMatchObject({ title: "Unlink NU?", confirm: "Unlink school" });
+    expect(
+      affiliationAskingWords({ kind: "leave", linkId: "l", name: "IFC" }),
+    ).toMatchObject({ title: "Leave IFC?", confirm: "Leave council" });
+  });
+});
