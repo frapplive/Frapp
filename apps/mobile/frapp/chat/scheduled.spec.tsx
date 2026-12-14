@@ -1,0 +1,287 @@
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ScheduledMessage } from "@repo/hooks";
+
+/**
+ * The scheduled line over the phone's box and its list (R15Messages,
+ * #4956), web's `scheduled.spec.tsx` case for case in sheets: how many
+ * wait and when the next goes, each row's time and words or why it didn't
+ * send, and Edit, Send now and Delete from a press on it.
+ */
+vi.mock("react-native", async () => {
+  const { reactNativeStub } = await import("@/test/react-native-stub");
+  return reactNativeStub;
+});
+vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+
+const hooks = vi.hoisted(() => ({
+  rows: [] as ScheduledMessage[],
+  sendNow: vi.fn(),
+  remove: vi.fn(),
+  update: vi.fn(),
+  threadRootId: undefined as string | null | undefined,
+}));
+
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useChapterAccent: () => null,
+  useScheduledMessages: (_channel: string, threadRootId?: string | null) => {
+    hooks.threadRootId = threadRootId;
+    return { data: hooks.rows };
+  },
+  useSendScheduledMessageNow: () => ({
+    mutate: hooks.sendNow,
+    isPending: false,
+  }),
+  useDeleteScheduledMessage: () => ({ mutate: hooks.remove, isPending: false }),
+  useUpdateScheduledMessage: () => ({ mutate: hooks.update, isPending: false }),
+  useScheduleMessage: () => ({ mutateAsync: vi.fn() }),
+  useNowDate: () => new Date(),
+  useRecordMentionsOn: () => ({
+    tasks: false,
+    events: false,
+    documents: false,
+    any: false,
+  }),
+  useRecordMentionOptions: () => ({ options: [], isLoading: false }),
+  useRecordMentionLabelFor: () => () => "+Task",
+}));
+
+const ROLE_ID = "6f1c2a40-1d2b-4c3d-8e4f-5a6b7c8d9e0f";
+
+vi.mock("@/frapp/chat/composer-mentions", () => ({
+  useComposerMentions: () => ({
+    members: [{ user_id: "u3", display_name: "Maya Kim", avatar_url: null }],
+    roles: [
+      {
+        role_id: ROLE_ID,
+        name: "Cabinet",
+        kind: "role",
+        mentionable: true,
+        member_count: 6,
+      },
+    ],
+    spacedNames: ["Maya Kim"],
+    titleOf: () => null,
+    avatarFor: () => null,
+    avatarTintFor: () => ({ fill: "#333", text: "#eee" }),
+  }),
+}));
+
+const toast = vi.hoisted(() => vi.fn());
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/frapp/ui/toast")>()),
+  toast,
+}));
+
+import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
+import { ScheduledLine } from "@/frapp/chat/scheduled";
+import { DateField, TimeField } from "@/frapp/ui/date-field";
+import { FrappUi } from "@/frapp/ui/provider";
+import { Row } from "@/frapp/ui/row";
+import { screenText } from "@/test/screen-text";
+
+function row(over: Partial<ScheduledMessage>): ScheduledMessage {
+  return {
+    id: "s1",
+    channel_id: "c1",
+    content: "dues close friday",
+    mention_picks: null,
+    attachments: [],
+    reply_to_id: null,
+    thread_root_id: null,
+    send_at: new Date(Date.now() + 2 * 60 * 60_000).toISOString(),
+    status: "pending",
+    failure_reason: null,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    ...over,
+  };
+}
+
+let tree: ReactTestRenderer | undefined;
+const draw = async (threadRootId: string | null = null) => {
+  await act(async () => {
+    tree = create(
+      <FrappUi>
+        <ScheduledLine channelId="c1" threadRootId={threadRootId} />
+      </FrappUi>,
+    );
+  });
+};
+const pressables = (label: string) =>
+  tree!.root.findAll(
+    (node) =>
+      (node.type as unknown) === "Pressable" &&
+      node.props.accessibilityLabel === label,
+  );
+const press = async (label: string) => {
+  const found = pressables(label);
+  expect(found.length).toBeGreaterThan(0);
+  await act(async () => found[found.length - 1]!.props.onPress());
+};
+const line = () =>
+  tree!.root.findAll((node) => node.props.testID === "scheduled-line")[0];
+const rows = () => tree!.root.findAllByType(Row);
+const openRow = async (index: number) => {
+  await act(async () => line()!.props.onPress());
+  await act(async () => rows()[index]!.props.onOpen());
+};
+const menuRows = () =>
+  tree!.root
+    .findAll(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        node.props.accessibilityRole === "menuitem",
+    )
+    .map((node) => node.props.accessibilityLabel as string);
+
+beforeEach(() => {
+  hooks.rows = [];
+  hooks.sendNow.mockReset();
+  hooks.remove.mockReset();
+  hooks.update.mockReset();
+  toast.mockReset();
+});
+afterEach(() => {
+  act(() => tree?.unmount());
+  tree = undefined;
+});
+
+describe("the scheduled line and its list on the phone", () => {
+  it("draws nothing while nothing is scheduled", async () => {
+    await draw();
+    expect(line()).toBeUndefined();
+  });
+
+  it("counts what waits and how many didn't send, and lists them soonest first", async () => {
+    hooks.rows = [
+      row({
+        id: "late",
+        content: "composites in one hour",
+        send_at: new Date(Date.now() + 48 * 60 * 60_000).toISOString(),
+      }),
+      row({
+        id: "failed",
+        content: "house meeting moved to 8",
+        status: "failed",
+        failure_reason: "send_failed",
+        send_at: new Date(Date.now() - 60 * 60_000).toISOString(),
+      }),
+    ];
+    await draw();
+    expect(line()!.props.accessibilityLabel).toMatch(
+      /^2 scheduled messages · next .*, 1 not sent$/,
+    );
+    await act(async () => line()!.props.onPress());
+    const text = screenText(tree!);
+    expect(text).toContain(SCHEDULE_COPY.list);
+    expect(text).toContain(SCHEDULE_COPY.listNote);
+    expect(rows().map((found) => found.props.metaTone)).toEqual([
+      "bad",
+      "muted",
+    ]);
+    expect(rows()[1]!.props.meta).toBe("composites in one hour");
+  });
+
+  it("reads only a thread's own, above its reply box", async () => {
+    await draw("root1");
+    expect(hooks.threadRootId).toBe("root1");
+  });
+
+  it("offers Edit, Send now and Delete on a press, and no Send now on one that didn't send", async () => {
+    hooks.rows = [
+      row({ id: "a" }),
+      row({
+        id: "b",
+        status: "failed",
+        send_at: new Date(Date.now() + 4 * 60 * 60_000).toISOString(),
+      }),
+    ];
+    await draw();
+    await openRow(0);
+    expect(menuRows()).toEqual([
+      SCHEDULE_COPY.edit,
+      SCHEDULE_COPY.sendNow,
+      SCHEDULE_COPY.delete,
+    ]);
+    await openRow(1);
+    expect(menuRows()).toEqual([SCHEDULE_COPY.edit, SCHEDULE_COPY.delete]);
+  });
+
+  it("sends now, says so, and says in the list why one didn't", async () => {
+    hooks.rows = [row({ id: "a" })];
+    hooks.sendNow.mockImplementationOnce(
+      (_id: string, options: { onSuccess: () => void }) => options.onSuccess(),
+    );
+    await draw();
+    await openRow(0);
+    await press(SCHEDULE_COPY.sendNow);
+    expect(hooks.sendNow).toHaveBeenCalledWith("a", expect.anything());
+    expect(toast).toHaveBeenCalledWith({ line: SCHEDULE_COPY.sent });
+
+    hooks.sendNow.mockImplementationOnce(
+      (_id: string, options: { onError: (error: Error) => void }) =>
+        options.onError(new Error("refused")),
+    );
+    await act(async () => rows()[0]!.props.onOpen());
+    await press(SCHEDULE_COPY.sendNow);
+    expect(screenText(tree!)).toContain(`${SCHEDULE_COPY.couldntSend}. `);
+  });
+
+  it("asks before it deletes, then deletes", async () => {
+    hooks.rows = [row({ id: "a" })];
+    await draw();
+    await openRow(0);
+    await press(SCHEDULE_COPY.delete);
+    expect(screenText(tree!)).toContain(SCHEDULE_COPY.deleteTitle);
+    expect(hooks.remove).not.toHaveBeenCalled();
+    await press(SCHEDULE_COPY.delete);
+    expect(hooks.remove).toHaveBeenCalledWith("a", expect.anything());
+  });
+
+  it("edits the words with a role picked by its id, keeping the time it had", async () => {
+    hooks.rows = [row({ id: "a", content: "dues close friday" })];
+    await draw();
+    await openRow(0);
+    await press(SCHEDULE_COPY.edit);
+    expect(screenText(tree!)).toContain(SCHEDULE_COPY.editTitle);
+    const field = () =>
+      tree!.root.find(
+        (node) =>
+          (node.type as unknown) === "TextInput" &&
+          node.props.accessibilityLabel === SCHEDULE_COPY.message,
+      );
+    await act(async () => field().props.onFocus?.({}));
+    await act(async () => field().props.onChangeText("dues close friday @cab"));
+    const role = tree!.root.find(
+      (node) =>
+        node.props.testID === `mention-row-role-${ROLE_ID}` &&
+        (node.type as unknown) === "Pressable",
+    );
+    await act(async () => role.props.onPress());
+    expect(field().props.value).toBe("dues close friday @Cabinet ");
+    await press(SCHEDULE_COPY.save);
+    expect(hooks.update).toHaveBeenCalledWith(
+      {
+        id: "a",
+        content: "dues close friday @Cabinet ",
+        mentionPicks: [],
+        rolePicks: [{ kind: "role", id: ROLE_ID, label: "Cabinet" }],
+      },
+      expect.anything(),
+    );
+  });
+
+  it("opens one that didn't send with its time empty, which sends it as it is saved", async () => {
+    hooks.rows = [row({ id: "a", status: "failed" })];
+    await draw();
+    await openRow(0);
+    await press(SCHEDULE_COPY.edit);
+    expect(tree!.root.findByType(DateField).props.value).toBeNull();
+    expect(tree!.root.findByType(TimeField).props.value).toBeNull();
+    expect(screenText(tree!)).toContain(SCHEDULE_COPY.sendAtOnce);
+    await press(SCHEDULE_COPY.save);
+    expect(hooks.update).toHaveBeenCalledWith({ id: "a" }, expect.anything());
+  });
+});

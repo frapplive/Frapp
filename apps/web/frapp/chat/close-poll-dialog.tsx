@@ -8,6 +8,8 @@ import {
   readPollPayload,
   type PollsGate,
 } from "@repo/chat-core/polls";
+import type { ClosableCardKind } from "@repo/chat-core/chat-client";
+import { CLOSE_CARD_QUESTION } from "@repo/chat-core/message-menu";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { CONTROL_WORDS } from "@repo/validation";
 import { Button } from "../ui/button";
@@ -30,11 +32,67 @@ export function ClosePollDialog({
   onConfirm: (message: ChatMessage) => void;
 }) {
   return (
+    <CloseDialog
+      message={message}
+      question={{
+        title: CLOSE_POLL_CONFIRM_TITLE,
+        body: CLOSE_POLL_CONFIRM_BODY,
+        confirm: CLOSE_POLL_CONFIRM_LABEL,
+      }}
+      onClose={onClose}
+      onConfirm={onConfirm}
+    />
+  );
+}
+
+/** A card Close was picked on: a sign-up, a form or a Find a time. */
+export type ClosingCard = { message: ChatMessage; kind: ClosableCardKind };
+
+/**
+ * Asks before a sign-up, a form or a Find a time is closed early (#7590),
+ * in today's words for each (`CLOSE_CARD_QUESTION`, which the phone's
+ * dialog reads too): it stops every claim or answer and can't be undone.
+ * The conversation and a thread ask the same question.
+ */
+export function CloseCardDialog({
+  closing,
+  onClose,
+  onConfirm,
+}: {
+  /** The card being asked about; `null` keeps the dialog shut. */
+  closing: ClosingCard | null;
+  onClose: () => void;
+  onConfirm: (closing: ClosingCard) => void;
+}) {
+  return (
+    <CloseDialog
+      message={closing?.message ?? null}
+      question={CLOSE_CARD_QUESTION[closing?.kind ?? "signup"]}
+      onClose={onClose}
+      onConfirm={() => {
+        if (closing) onConfirm(closing);
+      }}
+    />
+  );
+}
+
+function CloseDialog({
+  message,
+  question,
+  onClose,
+  onConfirm,
+}: {
+  message: ChatMessage | null;
+  question: { title: string; body: string; confirm: string };
+  onClose: () => void;
+  onConfirm: (message: ChatMessage) => void;
+}) {
+  return (
     <Dialog
       open={message !== null}
       onOpenChange={(open) => (open ? undefined : onClose())}
-      title={CLOSE_POLL_CONFIRM_TITLE}
-      line={CLOSE_POLL_CONFIRM_BODY}
+      title={question.title}
+      line={question.body}
       actions={
         <>
           <Button variant="quiet" onClick={onClose}>
@@ -47,7 +105,7 @@ export function ClosePollDialog({
               if (message) onConfirm(message);
             }}
           >
-            {CLOSE_POLL_CONFIRM_LABEL}
+            {question.confirm}
           </Button>
         </>
       }

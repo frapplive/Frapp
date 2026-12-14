@@ -106,6 +106,8 @@ export const SHELL_PATHS = {
   channelSearch: "/x/channel-search",
   /** A conversation's pinned messages, pushed over it (#6993). */
   channelPinned: "/x/channel-pinned",
+  /** A form a chat card opened, to answer or its Responses (#7590): `formPath`. */
+  form: "/x/form",
   /** Arrange channels, pushed over Chat or Settings (3H step 4, #7696). */
   arrangeChannels: "/x/arrange-channels",
   /** One event, pushed over Calendar or a chat card (#7005): `eventPath`. */
@@ -212,6 +214,24 @@ export const CHAT_THREAD_PARAM = "thread";
  */
 export function threadPath(channelId: string, rootId: string): string {
   return `${SHELL_PATHS.thread}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}&${CHAT_THREAD_PARAM}=${encodeURIComponent(rootId)}`;
+}
+
+/** The address's names for the form a card opened and which of its screens. */
+export const FORM_MESSAGE_PARAM = CHAT_LINK_MESSAGE_PARAM;
+export const FORM_VIEW_PARAM = "view";
+
+/**
+ * The path of a form a chat card opened (#7590),
+ * `/x/form?channel=<id>&message=<card>`, with `&view=responses` for its
+ * creator's Responses; without it, the form to answer.
+ */
+export function formPath(
+  channelId: string,
+  messageId: string,
+  view: "fill" | "responses" = "fill",
+): string {
+  const path = `${SHELL_PATHS.form}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}&${FORM_MESSAGE_PARAM}=${encodeURIComponent(messageId)}`;
+  return view === "responses" ? `${path}&${FORM_VIEW_PARAM}=responses` : path;
 }
 
 /** The path of one channel's members, `/x/members?channel=<id>` (#6979). */
@@ -447,6 +467,21 @@ export function calendarDayPath(day: string): string {
 /** Calendar's Tasks view (#7004): a task screen's way back with nothing under it. */
 export const CALENDAR_TASKS_PATH = `${TABS.calendar.path}?${CALENDAR_VIEW_PARAM}=tasks`;
 
+/**
+ * The address's name for the posting up for grabs Calendar's Tasks view
+ * holds (`posting=<id>`, #7713), as web's `?posting=`.
+ */
+export const CALENDAR_POSTING_PARAM = "posting";
+
+/**
+ * Calendar's Tasks view on Whole chapter with one posting up for grabs
+ * scrolled to and held, `/x/calendar?view=tasks&posting=<id>` (#7713):
+ * where today's Activity posting link (`/activity?posting=`) lands.
+ */
+export function calendarPostingPath(postingId: string): string {
+  return `${CALENDAR_TASKS_PATH}&${CALENDAR_POSTING_PARAM}=${encodeURIComponent(postingId)}`;
+}
+
 /** The address's name for the task a task's screen shows. */
 export const TASK_ID_PARAM = "id";
 
@@ -466,6 +501,18 @@ export function newEventPath(day?: string): string {
   return day
     ? `${SHELL_PATHS.eventNew}?${EVENT_DAY_PARAM}=${encodeURIComponent(day)}`
     : SHELL_PATHS.eventNew;
+}
+
+/** The Find a time Schedule New event opens filled in from (`?schedule=`). */
+export const EVENT_SCHEDULE_PARAM = "schedule";
+
+/**
+ * New event filled in from a Find a time's time (#7590),
+ * `/x/event-new?schedule=<key>`: the key of the Schedule the card handed
+ * (`handFindTimeSchedule`), which the screen reads back.
+ */
+export function scheduleEventPath(key: string): string {
+  return `${SHELL_PATHS.eventNew}?${EVENT_SCHEDULE_PARAM}=${encodeURIComponent(key)}`;
 }
 
 /** An event's Edit, `/x/event-edit?id=<id>` (3A9, #7008). */

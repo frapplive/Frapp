@@ -27,6 +27,7 @@ const state = vi.hoisted(() => ({
   markDone: vi.fn(() => Promise.resolve()),
   permissions: [] as string[],
   hold: null as string | null,
+  scrolledTo: [] as unknown[],
 }));
 
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
@@ -68,6 +69,11 @@ vi.mock("@repo/hooks/calendar-task-view", async (importOriginal) => {
     }),
   };
 });
+// A held posting (#7713) scrolls the screen to its row.
+vi.mock("@/frapp/ui/screen", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/frapp/ui/screen")>()),
+  useScrollToView: () => (node: unknown) => state.scrolledTo.push(node),
+}));
 // New event and New task (#7008): who may make one, and the plan's hold.
 vi.mock("@/frapp/chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
@@ -202,6 +208,7 @@ describe("the phone's Calendar", () => {
     state.permissions = [];
     state.hold = null;
     state.pushed = [];
+    state.scrolledTo = [];
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -352,6 +359,53 @@ describe("the phone's Calendar", () => {
     await press("Claim");
     expect(state.claim).toHaveBeenCalledWith("o-1", expect.anything());
     expect(state.pushed).toEqual(["/x/task?id=t-new"]);
+  });
+
+  it("holds the posting a link names, on Whole chapter, past a long section's first rows (#7713)", async () => {
+    state.tasks = [taskRead("t-mine", "Mine to do")];
+    state.open = Array.from({ length: 12 }, (_, index) => ({
+      id: `o-${index}`,
+      title: `Posting ${index}`,
+      status: "open",
+      scope: "chapter",
+      due_date: day(3),
+      viewer_can_claim: true,
+    }));
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <CalendarScreen initialPosting="o-10" />
+        </FrappUi>,
+      );
+    });
+    const text = screenText(tree!);
+    expect(text).toContain("Up for grabs");
+    expect(text).not.toContain("Mine to do");
+    // The section opens whole, so the held row is drawn.
+    expect(text).toContain("Posting 11");
+    const selected = tree!.root.findAll(
+      (node) =>
+        (node.props.accessibilityState as { selected?: boolean } | undefined)
+          ?.selected === true &&
+        typeof node.props.accessibilityLabel === "string",
+    );
+    // The Tasks view is selected too; of the rows, only the held one.
+    expect(
+      new Set(
+        selected
+          .map((node) => node.props.accessibilityLabel as string)
+          .filter((label) => label.startsWith("Posting")),
+      ),
+    ).toEqual(new Set(["Posting 10, Due Sunday"]));
+    // Scrolled to once, on its first layout.
+    const held = tree!.root.findAll(
+      (node) =>
+        node.props.collapsable === false &&
+        typeof node.props.onLayout === "function",
+    )[0]!;
+    act(() => held.props.onLayout());
+    act(() => held.props.onLayout());
+    expect(state.scrolledTo).toHaveLength(1);
   });
 
   it("puts what waits on an officer first", async () => {

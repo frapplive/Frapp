@@ -1,6 +1,9 @@
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
+import { attachmentRequestBody } from "@repo/chat-core/adapters";
+import type { ComposerSendLater } from "./composer-send-later";
+import type { MentionRolePick } from "@repo/validation";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 
@@ -72,6 +75,11 @@ export interface ScheduleMessageVariables {
   content: string;
   sendAt: Date;
   mentionPicks?: { user_id: string; label: string }[];
+  /**
+   * The roles, tiers and groups picked from the `@` list (#7614). Checked
+   * and not kept: the message saves its own when it posts.
+   */
+  rolePicks?: readonly MentionRolePick[];
   /** Files already uploaded to the channel (#4971). */
   attachments?: ScheduledAttachmentInput[];
   /** The message it quotes, root-normalized as a live reply's (#4971). */
@@ -94,6 +102,9 @@ export function useScheduleMessage() {
           ...(vars.mentionPicks?.length
             ? { mention_picks: vars.mentionPicks }
             : {}),
+          ...(vars.rolePicks?.length
+            ? { role_picks: [...vars.rolePicks] }
+            : {}),
           ...(vars.attachments?.length
             ? { attachments: vars.attachments }
             : {}),
@@ -108,11 +119,44 @@ export function useScheduleMessage() {
   });
 }
 
+/**
+ * Send later for a conversation's composer, or with `threadRootId` a
+ * thread's reply box (#5005): the message, its files, its reply and its `@`
+ * picks, scheduled for the time picked (`useScheduleMessage`).
+ */
+export function useComposerSendLater(
+  channelId: string,
+  offline: boolean,
+  threadRootId: string | null = null,
+): ComposerSendLater {
+  const { mutateAsync } = useScheduleMessage();
+  return useMemo(
+    () => ({
+      offline,
+      schedule: async (send) => {
+        await mutateAsync({
+          channelId,
+          content: send.text,
+          sendAt: send.at,
+          mentionPicks: send.mentionPicks,
+          rolePicks: send.rolePicks,
+          attachments: send.attachments.map(attachmentRequestBody),
+          replyToId: send.replyToId,
+          threadRootId,
+        });
+      },
+    }),
+    [channelId, mutateAsync, offline, threadRootId],
+  );
+}
+
 export interface UpdateScheduledMessageVariables {
   id: string;
   content?: string;
   sendAt?: Date;
   mentionPicks?: { user_id: string; label: string }[];
+  /** Read only with `content`, as `mentionPicks` is (#7614). */
+  rolePicks?: readonly MentionRolePick[];
 }
 
 export function useUpdateScheduledMessage() {
@@ -130,6 +174,9 @@ export function useUpdateScheduledMessage() {
             ...(vars.sendAt ? { send_at: vars.sendAt.toISOString() } : {}),
             ...(vars.mentionPicks?.length
               ? { mention_picks: vars.mentionPicks }
+              : {}),
+            ...(vars.rolePicks?.length
+              ? { role_picks: [...vars.rolePicks] }
               : {}),
           },
         },

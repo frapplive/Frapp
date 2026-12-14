@@ -1,6 +1,6 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Invoice = {
   id: string;
@@ -45,10 +45,27 @@ const state = vi.hoisted(() => ({
   offline: false,
   hold: null as string | null,
   betaOff: ["dues"] as string[],
+  // The address's query, as `useSearchParams` reads it.
+  search: "",
+  invalidate: vi.fn(),
+  replace: vi.fn(),
+  goWithinPage: vi.fn(() => true),
 }));
 const toast = vi.hoisted(() => vi.fn());
 
 vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(state.search),
+  usePathname: () => "/settings/chapter/billing",
+  useRouter: () => ({ replace: state.replace }),
+}));
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
+  useQueryClient: () => ({ invalidateQueries: state.invalidate }),
+}));
+vi.mock("@/lib/address/address", () => ({
+  goWithinPage: state.goWithinPage,
+}));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),
 }));
@@ -103,6 +120,10 @@ vi.mock("@repo/hooks/use-members", () => ({
   }),
 }));
 
+import {
+  ACTIVATION_POLL_ATTEMPTS,
+  ACTIVATION_POLL_INTERVAL_MS,
+} from "@repo/hooks/checkout-return";
 import { BillingPage } from "./billing-page";
 
 const FALL: Invoice = {
@@ -145,7 +166,11 @@ describe("Plan and billing", () => {
     state.offline = false;
     state.hold = null;
     state.betaOff = ["dues"];
+    state.search = "";
     for (const fn of [
+      state.invalidate,
+      state.replace,
+      state.goWithinPage,
       state.checkout,
       state.portal,
       state.transition,
@@ -210,7 +235,11 @@ describe("Plan and billing", () => {
     setStatus("canceled");
     state.checkout.mockResolvedValue({ url: "https://stripe.test/c" });
     const assign = vi.fn();
-    vi.stubGlobal("location", { ...window.location, assign, origin: "https://app.test" });
+    vi.stubGlobal("location", {
+      ...window.location,
+      assign,
+      origin: "https://app.test",
+    });
     render(<BillingPage />);
     await userEvent.click(
       screen.getByRole("button", { name: "Restart subscription" }),
@@ -240,9 +269,9 @@ describe("Plan and billing", () => {
   it("holds the Stripe action offline", () => {
     state.offline = true;
     render(<BillingPage />);
-    expect(screen.getByRole("button", { name: "Manage in Stripe" })).toHaveAttribute(
-      "aria-describedby",
-    );
+    expect(
+      screen.getByRole("button", { name: "Manage in Stripe" }),
+    ).toHaveAttribute("aria-describedby");
     expect(state.portal).not.toHaveBeenCalled();
   });
 
@@ -258,13 +287,17 @@ describe("Plan and billing", () => {
     setStatus("active");
     render(<BillingPage />);
     expect(screen.queryByText(/Ask an officer/)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Manage in Stripe" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Manage in Stripe" }),
+    ).toBeNull();
   });
 
   it("drops Manage in Stripe for a chapter Frapp turned on, and says so", () => {
     state.billing.data = { stripe_customer_id: null };
     render(<BillingPage />);
-    expect(screen.queryByRole("button", { name: "Manage in Stripe" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Manage in Stripe" }),
+    ).toBeNull();
     expect(screen.getByText(/Turned on by Frapp/)).toBeInTheDocument();
     expect(screen.getByText(/nothing to cancel in Stripe/)).toBeInTheDocument();
   });
@@ -288,10 +321,14 @@ describe("Plan and billing", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "What your plan includes" }),
     );
-    const table = screen.getByRole("region", { name: "What your plan includes" });
+    const table = screen.getByRole("region", {
+      name: "What your plan includes",
+    });
     expect(within(table).getByText("Events")).toBeInTheDocument();
     expect(within(table).queryByText("Dues")).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Plan and billing" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Plan and billing" }),
+    );
     expect(screen.getByText("Cancel or close")).toBeInTheDocument();
   });
 
@@ -321,7 +358,9 @@ describe("Plan and billing", () => {
       state.overdue = [{ id: "i1" }];
       state.transition.mockResolvedValue({});
       render(<BillingPage view="invoices" />);
-      expect(screen.getByText("1 open · 1 overdue · 0 paid")).toBeInTheDocument();
+      expect(
+        screen.getByText("1 open · 1 overdue · 0 paid"),
+      ).toBeInTheDocument();
       expect(screen.getByText(/^1 invoice past due/)).toBeInTheDocument();
       expect(screen.getAllByText(/Sam Rivera/).length).toBe(2);
       expect(screen.getAllByText("$150.00")).toHaveLength(2);
@@ -364,7 +403,102 @@ describe("Plan and billing", () => {
       state.invoices = [FALL];
       render(<BillingPage view="invoices" />);
       await userEvent.click(screen.getByRole("button", { name: "Paid" }));
-      expect(screen.getByText("No invoices match these filters.")).toBeInTheDocument();
+      expect(
+        screen.getByText("No invoices match these filters."),
+      ).toBeInTheDocument();
+    });
+  });
+
+  // Stripe's return (#860, in the new Settings by #7713): today's wait.
+  describe("Stripe's return", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("waits on the webhook after a checkout, polling until the chapter is active", () => {
+      vi.useFakeTimers();
+      setStatus("incomplete");
+      state.search = "checkout=success";
+      const { rerender } = render(<BillingPage />);
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Payment received, activating your chapter",
+      );
+      // No second checkout while Stripe confirms the first.
+      expect(
+        screen.queryByRole("button", { name: "Complete checkout" }),
+      ).toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(ACTIVATION_POLL_INTERVAL_MS);
+      });
+      expect(state.invalidate).toHaveBeenCalledWith({ queryKey: ["chapters"] });
+      expect(state.invalidate).toHaveBeenCalledWith({ queryKey: ["billing"] });
+      setStatus("active");
+      rerender(<BillingPage />);
+      expect(screen.getByText("Payment cleared")).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Manage in Stripe" }),
+      ).toBeInTheDocument();
+    });
+
+    it("says Stripe hasn't confirmed once the poll runs out, and offers no checkout", () => {
+      vi.useFakeTimers();
+      setStatus("incomplete");
+      state.search = "checkout=success";
+      render(<BillingPage />);
+      for (let i = 0; i < ACTIVATION_POLL_ATTEMPTS; i += 1) {
+        act(() => {
+          vi.advanceTimersByTime(ACTIVATION_POLL_INTERVAL_MS);
+        });
+      }
+      expect(
+        screen.getByText(/Stripe hasn't confirmed yet/),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Complete checkout" }),
+      ).toBeNull();
+      fireEvent.click(
+        screen.getByRole("button", { name: "I haven't paid yet" }),
+      );
+      expect(state.goWithinPage).toHaveBeenCalledWith(
+        "/settings/chapter/billing",
+        "replace",
+      );
+    });
+
+    it("shows no wait for a stale success while the chapter is already active", () => {
+      state.search = "checkout=success";
+      render(<BillingPage />);
+      expect(screen.queryByText(/activating your chapter/)).toBeNull();
+      expect(state.invalidate).not.toHaveBeenCalled();
+    });
+
+    it("says a Portal return cleared only after this visit showed the wait", () => {
+      state.search = "checkout=returned";
+      const { unmount } = render(<BillingPage />);
+      expect(screen.queryByText("Payment cleared")).toBeNull();
+      unmount();
+      setStatus("past_due");
+      const { rerender } = render(<BillingPage />);
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Checking Stripe for your update",
+      );
+      setStatus("active");
+      rerender(<BillingPage />);
+      expect(screen.getByText("Payment cleared")).toBeInTheDocument();
+    });
+
+    it("says a cancelled checkout charged nothing", () => {
+      setStatus("incomplete");
+      state.search = "checkout=cancelled";
+      render(<BillingPage />);
+      expect(
+        screen.getByText(
+          "Your last checkout was cancelled. No charge was made.",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Complete checkout" }),
+      ).toBeInTheDocument();
     });
   });
 });

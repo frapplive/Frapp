@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { circleToPolygon } from "@repo/validation";
-import { draftFromZone } from "./zone-shape";
+import { draftFromZone, sameZoneShape } from "./study-zone-draft";
+import { circleToPolygon } from "./study-zone-shape";
 
 const circle = { lat: 42.7298, lng: -73.6826, radius_m: 75 };
 
@@ -21,7 +21,10 @@ describe("reopening a saved zone", () => {
       { lat: 30.287, lng: -97.739 },
     ];
     const zone = { circle: null, coordinates };
-    expect(draftFromZone(zone)).toMatchObject({ mode: "outline", points: coordinates });
+    expect(draftFromZone(zone)).toMatchObject({
+      mode: "outline",
+      points: coordinates,
+    });
   });
 
   it("trusts the outline over a circle it no longer matches", () => {
@@ -34,6 +37,18 @@ describe("reopening a saved zone", () => {
       { lat: 42.73, lng: -73.682 },
     ];
     const zone = { circle, coordinates };
-    expect(draftFromZone(zone)).toMatchObject({ mode: "outline", points: coordinates });
+    expect(draftFromZone(zone)).toMatchObject({
+      mode: "outline",
+      points: coordinates,
+    });
+  });
+});
+
+describe("whether the shape moved", () => {
+  it("is the same circle until the pin or the radius moves", () => {
+    const a = draftFromZone({ circle, coordinates: circleToPolygon(circle) });
+    expect(sameZoneShape(a, { ...a })).toBe(true);
+    expect(sameZoneShape(a, { ...a, radius_m: 80 })).toBe(false);
+    expect(sameZoneShape(a, { ...a, mode: "outline" })).toBe(false);
   });
 });

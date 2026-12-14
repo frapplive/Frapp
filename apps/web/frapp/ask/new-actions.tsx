@@ -14,11 +14,10 @@ import { useMemo } from "react";
 import {
   availableNewActions,
   NEW_ACTION_LABELS,
-  MINUTES_TYPE_PARAM_VALUE,
-  WEB_ADDRESS_PARAMS,
   WEB_NEW_ACTIONS,
   type NewActionKey,
 } from "@repo/validation";
+import { NEW_MINUTES_PATH } from "../resources/resource-paths";
 import { newIntentPath, PLACE_PATHS, profilePath } from "../shell/pages";
 import { NEW_TASK_INTENT } from "../tasks/task-paths";
 import { useShellAccess } from "../shell/use-shell-access";
@@ -32,21 +31,16 @@ import { Button } from "../ui/button";
  * by today's app (`LEGACY_ADDRESS_PARAMS` in `preview.js`): New message
  * stays in the new app, and so do New event and New task (3A9, #7008) and
  * Upload, which Resources opens over its top (3C13, #7305), and Log hours,
- * which your Profile's Hours tab opens (3D7, #7439); minutes open today's
- * form (`LEGACY_ADDRESS_VALUES` keeps `new=minutes` there). The rest of the shared list belong to the phone or to another
- * row (`WEB_NEW_ACTIONS`).
+ * which your Profile's Hours tab opens (3D7, #7439), and New minutes, which
+ * Resources opens over its Minutes folder (#7713). The rest of the shared
+ * list belong to the phone or to another row (`WEB_NEW_ACTIONS`).
  */
 const ACTIONS: Partial<
   Record<NewActionKey, { href: string; icon: LucideIcon }>
 > = {
-  // Minutes are filed in Resources: its add menu holds New minutes.
-  newMinutes: {
-    href: newIntentPath(
-      `${PLACE_PATHS.resources}?${WEB_ADDRESS_PARAMS.documents.type}=${MINUTES_TYPE_PARAM_VALUE}`,
-      "minutes",
-    ),
-    icon: NotebookText,
-  },
+  // Minutes are filed in Resources: New minutes opens over its Minutes
+  // folder, whose "..." holds it too (#7713).
+  newMinutes: { href: NEW_MINUTES_PATH, icon: NotebookText },
   newEvent: { href: newIntentPath(PLACE_PATHS.calendar), icon: Calendar },
   // Calendar's New task (3A9, #7008).
   newTask: { href: newIntentPath(PLACE_PATHS.calendar, NEW_TASK_INTENT), icon: CircleCheck },

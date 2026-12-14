@@ -4,6 +4,7 @@ import { useRef } from "react";
 import { Check } from "lucide-react";
 import {
   canAnswerFindTime,
+  canScheduleFindTime,
   castAvailability,
   FIND_TIME_ACTION_TYPE,
   FIND_TIME_ANSWER_LABELS,
@@ -16,6 +17,8 @@ import {
   findTimeNamesLine,
   findTimeOptionLabel,
   findTimeZoneLine,
+  SCHEDULE_FIND_TIME_LABEL,
+  scheduleFindTimeSpoken,
   scheduledFindTimeOption,
   tallyFindTime,
   VIEW_SCHEDULED_EVENT_LABEL,
@@ -24,8 +27,14 @@ import {
   type PendingFindTimeAnswers,
 } from "@repo/chat-core/find-times";
 import type { ChatMessage } from "@repo/chat-core/types";
-import { useNow } from "@repo/hooks";
-import { eventWebHref, MORE_CARD_WORDS } from "@repo/validation";
+import { useMyPermissions, useNow } from "@repo/hooks";
+import {
+  can,
+  canAll,
+  EVENT_CREATE_PERMISSIONS,
+  eventWebHref,
+  MORE_CARD_WORDS,
+} from "@repo/validation";
 import { Button } from "../ui/button";
 import { EmojiText } from "../ui/emoji";
 import {
@@ -35,6 +44,7 @@ import {
   CardTitle,
   CardType,
 } from "../ui/message-card";
+import { LinkButton } from "../ui/section-header";
 import type { RowKit } from "./row-kit";
 
 /**
@@ -47,9 +57,14 @@ import type { RowKit } from "./row-kit";
  *
  * Reading, counting and the words are `@repo/chat-core/find-times`, shared
  * with today's cards and the phone. Nothing is answered on a closed card, a
- * message still sending, or where nothing may be answered. Schedule (which
- * opens New event filled in) and closing early aren't in the new look yet
- * (#7590).
+ * message still sending, or where nothing may be answered.
+ *
+ * Its organizer (its creator, or a `channels:manage` holder) whose role can
+ * make events finds **Schedule** on each time until one is scheduled, open
+ * or closed (`canScheduleFindTime`, today's rule): it opens New event
+ * filled in from the card and that time (`kit.scheduleFindTime`), and once
+ * the event is made the card is linked to it. Closing it early is its
+ * message menu's Close Find a time (`closableCardKind`).
  */
 export function FindTimeCard({
   message,
@@ -67,8 +82,21 @@ export function FindTimeCard({
   const pending = useRef<PendingFindTimeAnswers | null>(null);
 
   const act = kit.act;
+  const permissions = useMyPermissions().data?.permissions;
   const canAnswer =
     act !== null && !!viewerId && canAnswerFindTime(message, payload, now);
+  // Linking the event is a Close-level write, which a conversation that
+  // takes no answers refuses after the event is made (#5388).
+  const schedule = act !== null ? (kit.scheduleFindTime ?? null) : null;
+  const showSchedule =
+    !!schedule &&
+    canScheduleFindTime(
+      message,
+      payload,
+      viewerId,
+      can("channels:manage", permissions),
+      canAll(EVENT_CREATE_PERMISSIONS, permissions),
+    );
   const scheduled = scheduledFindTimeOption(payload);
   const lead = findTimeLeadLine(payload, tally);
   const answer = (optionId: string, value: FindTimeAnswer) => {
@@ -112,6 +140,15 @@ export function FindTimeCard({
                     <Check aria-hidden="true" className="fr:size-icon-small" />
                     {MORE_CARD_WORDS.scheduled}
                   </span>
+                ) : showSchedule ? (
+                  <LinkButton
+                    size="meta"
+                    className="fr:shrink-0"
+                    aria-label={scheduleFindTimeSpoken(label)}
+                    onClick={() => schedule?.(message, option.id)}
+                  >
+                    {SCHEDULE_FIND_TIME_LABEL}
+                  </LinkButton>
                 ) : null}
               </div>
               <CardLine>{findTimeCountsLine(counts)}</CardLine>

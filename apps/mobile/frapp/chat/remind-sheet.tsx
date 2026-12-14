@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { localIsoDate } from "@repo/formatting";
+import { addIsoDays, localIsoDate } from "@repo/formatting";
 import {
   customReminderProblem,
   MESSAGE_REMINDER_MAX_AHEAD_DAYS,
@@ -41,13 +41,11 @@ export function RemindTimesSheet({
   onPick: () => void;
 }) {
   const entries: MenuEntry[] = [
-    ...MESSAGE_REMINDER_PRESETS.map(
-      (preset): MenuEntry => ({
-        label: preset.label,
-        icon: "remind",
-        onSelect: () => onRemind(messageReminderPresetTime(preset.id)),
-      }),
-    ),
+    ...MESSAGE_REMINDER_PRESETS.map((preset): MenuEntry => ({
+      label: preset.label,
+      icon: "remind",
+      onSelect: () => onRemind(messageReminderPresetTime(preset.id)),
+    })),
     "separator",
     {
       label: MESSAGE_MENU_WORDS.remindPick,
@@ -63,13 +61,6 @@ export function RemindTimesSheet({
       title={REMINDER_WORDS.title}
       label={REMINDER_WORDS.title}
     />
-  );
-}
-
-/** The day `days` after `now`, as the date field reads one. */
-function dayFrom(now: Date, days: number): string {
-  return localIsoDate(
-    new Date(now.getFullYear(), now.getMonth(), now.getDate() + days),
   );
 }
 
@@ -105,7 +96,9 @@ function RemindForm({
   onPick: (at: Date) => void;
 }) {
   const [opened] = useState(() => new Date());
-  const [day, setDay] = useState<string | null>(() => dayFrom(opened, 1));
+  const [day, setDay] = useState<string | null>(() =>
+    addIsoDays(localIsoDate(opened), 1),
+  );
   const [time, setTime] = useState<string | null>("09:00");
   const [problem, setProblem] = useState<string | null>(null);
   const set = () => {
@@ -122,8 +115,11 @@ function RemindForm({
           <DateField
             label={REMINDER_WORDS.day}
             value={day}
-            min={dayFrom(opened, 0)}
-            max={dayFrom(opened, MESSAGE_REMINDER_MAX_AHEAD_DAYS)}
+            min={localIsoDate(opened)}
+            max={addIsoDays(
+              localIsoDate(opened),
+              MESSAGE_REMINDER_MAX_AHEAD_DAYS,
+            )}
             onChange={(next) => {
               setProblem(null);
               setDay(next || null);

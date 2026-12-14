@@ -204,3 +204,25 @@ describe("the phone's task picks, as links", () => {
     });
   });
 });
+
+describe("a draft's role picks (#7614)", () => {
+  const role = {
+    kind: "role" as const,
+    id: "6f1c2a40-1d2b-4c3d-8e4f-5a6b7c8d9e0f",
+    label: "Social Chairs",
+  };
+
+  it("reads them back from storage, and leaves them out where none were kept", () => {
+    expect(
+      draftPicksFrom({ people: [], links: [], roles: [role, { kind: "x" }] }),
+    ).toEqual({ people: [], links: [], roles: [role] });
+    expect(draftPicksFrom({ people: [], links: [] })).toBe(NO_DRAFT_PICKS);
+    expect(hasDraftPicks({ people: [], links: [], roles: [role] })).toBe(true);
+  });
+
+  it("keeps the ones the words still write", () => {
+    const picks = { people: [], links: [], roles: [role] };
+    expect(draftPicksIn("@Social Chairs at 7", picks)).toEqual(picks);
+    expect(draftPicksIn("at 7", picks)).toBe(NO_DRAFT_PICKS);
+  });
+});

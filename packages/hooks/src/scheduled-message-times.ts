@@ -7,7 +7,7 @@
  * own, and what the API stores is the instant.
  */
 
-import { formatWeekdayDay } from "@repo/formatting";
+import { formatWeekdayDay, localClock, localIsoDate } from "@repo/formatting";
 
 /** What the presets send at: 9 AM, Slack's default. */
 const SCHEDULE_PRESET_HOUR = 9;
@@ -112,4 +112,189 @@ export function scheduledFailureCopy(
     default:
       return "Not sent.";
   }
+}
+
+/**
+ * The words scheduling says (#4956, #5005): today's web composer's refusals
+ * and toasts, and the new look's Send later on both apps (R15Messages),
+ * which names the clock beside Send, its sheet, and its "Pick a day and
+ * time" row as the board draws them. Today's phone says its own
+ * (`apps/mobile/lib/chat/schedule-send.ts`).
+ */
+export const SCHEDULE_COPY = {
+  offline: "Reconnect to schedule a message.",
+  empty: "Type a message to schedule.",
+  askFrapp: "Questions for Frapp can't be scheduled. Send them now.",
+  command: "Commands can't be scheduled. Send them now.",
+  uploading: "Wait for your files to finish uploading.",
+  /** A staged photo whose upload failed (the phone's; web drops one). */
+  photoFailed: "A photo didn't upload. Tap it to try again, or remove it.",
+  /** A second schedule while the first is still out: refused, not dropped. */
+  busy: "Wait for the last message to finish scheduling.",
+  failed: "Couldn't schedule it",
+  notPutBack: (detail: string, where: string) =>
+    `${detail} It couldn't be put back in the ${where}.`,
+  /**
+   * A schedule that failed after its composer was left (the conversation
+   * or thread closed): why, and the words, which have nowhere to go back.
+   */
+  notScheduled: (detail: string, words: string) =>
+    [`Your message wasn't scheduled. ${detail}`, words ? `“${words}”` : ""]
+      .filter(Boolean)
+      .join(" "),
+  scheduled: (at: Date) =>
+    `Scheduled for ${formatScheduledFor(at, new Date())}`,
+  /** The clock beside Send, and the sheet it opens on the phone. */
+  sendLater: "Send later",
+  /** The custom time's title, as today's menu names it. */
+  scheduleMessage: "Schedule message",
+  inAnHour: "In an hour",
+  pickDayAndTime: "Pick a day and time",
+  /** Under the custom time's title. */
+  onYourClock: "It posts as you at this time, on your clock.",
+  date: "Date",
+  time: "Time",
+  schedule: "Schedule",
+  cancel: "Cancel",
+  /** Said when the typed date or time can't be read. */
+  unreadable: "Try a date like Friday or November 14, and a time like 7pm.",
+  list: "Scheduled messages",
+  listNote: "Only you see these. Each posts as you at its time.",
+  listEmpty: "Nothing scheduled here.",
+  listFailed: "Couldn't load scheduled messages",
+  moreFor: "More for this scheduled message",
+  edit: "Edit",
+  editTitle: "Edit scheduled message",
+  sendNow: "Send now",
+  delete: "Delete",
+  /** Delete's confirm in the new look, whose destructive rows are confirmed. */
+  deleteTitle: "Delete this scheduled message?",
+  deleteLine: "It won't be posted.",
+  /** The edit's text field. */
+  message: "Message",
+  save: "Save",
+  sent: "Message sent",
+  couldntSend: "Couldn't send it",
+  couldntDelete: "Couldn't delete it",
+  couldntSave: "Couldn't save it",
+  /** Under a failed message's empty time while it is edited. */
+  sendAtOnce: "Leave the time empty to send it as soon as you save.",
+  notSent: (count: number) => `${count} not sent`,
+} as const;
+
+/** "In an hour" counts whole minutes from now. */
+const HOUR_MS = 60 * 60_000;
+
+export interface SendLaterPreset {
+  key: "hour" | SchedulePreset["key"];
+  label: string;
+  at: Date;
+}
+
+/**
+ * Send later's ready times in the new look (R15Messages: "three ready times,
+ * then pick your own", after Slack): in an hour, then today's presets
+ * (`schedulePresets`), so the two looks agree on tomorrow and Monday.
+ */
+export function sendLaterPresets(now: Date): SendLaterPreset[] {
+  const hour = new Date(now.getTime() + HOUR_MS);
+  hour.setSeconds(0, 0);
+  return [
+    { key: "hour", label: SCHEDULE_COPY.inAnHour, at: hour },
+    ...schedulePresets(now),
+  ];
+}
+
+/**
+ * Why what the composer holds can't be scheduled, or `null` when it can
+ * (#4956): no connection (scheduling is a write with no outbox), a photo
+ * whose upload failed (said as today's phone says it), a file not yet up, a
+ * slash command, a question for Frapp (#4713:
+ * never posted, while it isn't known whether the member has Ask too), or
+ * nothing to send.
+ */
+export function sendLaterRefusal(input: {
+  text: string;
+  files: number;
+  uploading: boolean;
+  failedUpload?: boolean;
+  command: boolean;
+  asksFrapp: boolean;
+  offline: boolean;
+}): string | null {
+  if (input.offline) return SCHEDULE_COPY.offline;
+  if (input.failedUpload) return SCHEDULE_COPY.photoFailed;
+  if (input.uploading) return SCHEDULE_COPY.uploading;
+  if (input.command) return SCHEDULE_COPY.command;
+  if (input.asksFrapp) return SCHEDULE_COPY.askFrapp;
+  if (input.text.trim().length === 0 && input.files === 0) {
+    return SCHEDULE_COPY.empty;
+  }
+  return null;
+}
+
+/**
+ * What the line above the composer says while the member has scheduled
+ * messages in the conversation (or the thread): how many, and when the
+ * soonest goes, so a message just scheduled confirms itself there. `null`
+ * when there are none. The phone's today, and both apps' in the new look.
+ */
+export function scheduledLine(
+  rows: readonly { status: "pending" | "failed"; send_at: string }[],
+  now: Date,
+): { label: string; failed: number } | null {
+  if (rows.length === 0) return null;
+  const count =
+    rows.length === 1
+      ? "1 scheduled message"
+      : `${rows.length} scheduled messages`;
+  const failed = rows.filter((row) => row.status === "failed").length;
+  const soonest = rows
+    .filter((row) => row.status !== "failed")
+    .map((row) => new Date(row.send_at))
+    .sort((a, b) => a.getTime() - b.getTime())[0];
+  const label = soonest
+    ? `${count} · next ${lowerFirst(formatScheduledFor(soonest, now))}`
+    : count;
+  return { label, failed };
+}
+
+/** "Tomorrow at 9:00 AM" reads "tomorrow at 9:00 AM" mid-sentence. */
+function lowerFirst(text: string): string {
+  return /^(Today|Tomorrow) /.test(text)
+    ? text.charAt(0).toLowerCase() + text.slice(1)
+    : text;
+}
+
+/**
+ * The scheduled messages soonest first (#4956), a failed one, whose time
+ * has passed, by the time it missed.
+ */
+export function scheduledSoonestFirst<T extends { send_at: string }>(
+  rows: readonly T[],
+): T[] {
+  return [...rows].sort(
+    (a, b) => new Date(a.send_at).getTime() - new Date(b.send_at).getTime(),
+  );
+}
+
+/**
+ * `YYYY-MM-DD` and `HH:MM` for a local instant, as a date field and a time
+ * field hold them.
+ */
+export function scheduleParts(at: Date): { date: string; time: string } {
+  return { date: localIsoDate(at), time: localClock(at) };
+}
+
+/**
+ * The local instant a date field and a time field name; an invalid date
+ * when either is empty, which `scheduleTimeProblem` reads as no time.
+ */
+export function scheduleAtParts(date: string, time: string): Date {
+  if (!date || !time) return new Date(Number.NaN);
+  const [y = Number.NaN, mo = Number.NaN, d = Number.NaN] = date
+    .split("-")
+    .map(Number);
+  const [h = Number.NaN, mi = Number.NaN] = time.split(":").map(Number);
+  return new Date(y, mo - 1, d, h, mi);
 }

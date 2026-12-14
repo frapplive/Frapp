@@ -4,18 +4,19 @@ import dynamic from "next/dynamic";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Search, Undo2 } from "lucide-react";
 import {
+  clampRadius,
   feetToMeters,
   metersToFeet,
   outlineCenter,
+  type ZoneDraft,
   type ZonePoint,
 } from "@repo/validation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SegmentedChoice } from "@/components/ui/segmented";
-import { searchPlaces, type PlaceResult } from "@/lib/maps/map-provider";
+import { searchPlaces, type PlaceResult } from "@repo/hooks/map-provider";
 import { cn } from "@/lib/utils";
-import { clampRadius, type ZoneDraft } from "@/components/geofences/zone-shape";
 import type { ZoneMapFocus } from "@/components/geofences/zone-map";
 
 /*

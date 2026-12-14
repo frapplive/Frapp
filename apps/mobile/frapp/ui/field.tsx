@@ -1,6 +1,7 @@
 import {
   createContext,
   type ReactNode,
+  type Ref,
   useContext,
   useEffect,
   useId,
@@ -200,11 +201,15 @@ export function TextField({
   );
 }
 
-/** Several lines: it starts at four lines' height and grows with what is typed. */
+/**
+ * Several lines: it starts at four lines' height and grows with what is
+ * typed. `ref` reaches the field, for a list that writes into it (an `@`
+ * pick).
+ */
 export function TextArea({
   disabled = false,
   ...props
-}: Omit<TextFieldProps, "size">) {
+}: Omit<TextFieldProps, "size"> & { ref?: Ref<TextInput> }) {
   const control = useControl(props);
   return (
     <TextInput

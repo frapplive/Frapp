@@ -37,6 +37,7 @@ const CONSOLE_SPEED: SpeedData = {
   empty: null,
   emptyAction: null,
   opens: null,
+  recorded: null,
 };
 
 const API_SPEED: SpeedData = {
@@ -98,7 +99,7 @@ function opened(at: string, reads: Record<string, unknown> = {}, write?: Paramet
     {
       "/shell.json": SHELL,
       "/health/speed.json?source=console": CONSOLE_SPEED,
-      "/health/speed.json?source=api&env=production": API_SPEED,
+      "/health/speed.json?source=api&env=production&range=24h": API_SPEED,
       "/health/speed.json?source=web&env=staging": WEB_SPEED,
       "/health/errors.json": ERRORS,
       "/health/deploys.json": DEPLOYS,
@@ -135,7 +136,7 @@ describe("Health › Speed", () => {
   it("reads another source and environment from the address, and says why it has nothing", async () => {
     const asked = opened("/health/speed?source=api&env=production");
     expect(await screen.findByText("Not reading: SENTRY_API_TOKEN not stored.")).toBeTruthy();
-    expect(asked).toContain("/health/speed.json?source=api&env=production");
+    expect(asked).toContain("/health/speed.json?source=api&env=production&range=24h");
     const envs = screen.getByRole("navigation", { name: "Environment" });
     expect(within(envs).getByRole("link", { name: "Production" }).getAttribute("aria-current")).toBe("page");
     expect(within(envs).getByRole("link", { name: "Staging" }).getAttribute("href")).toBe("/health/speed?source=api");
@@ -227,7 +228,102 @@ describe("Health › Speed", () => {
     const api = await within(await screen.findByRole("navigation", { name: "Source" })).findByRole("link", { name: "API" });
     expect(api.getAttribute("href")).toBe("/health/speed?source=api");
     fireEvent.click(api);
-    await waitFor(() => expect(asked).toContain("/health/speed.json?source=api&env=staging"));
+    await waitFor(() => expect(asked).toContain("/health/speed.json?source=api&env=staging&range=24h"));
+  });
+});
+
+const RECORDED: NonNullable<SpeedData["recorded"]> = {
+  title: "Every request, counted by the API, last 24 hours",
+  note: "Counted inside the API for every request it answered, not a sample.",
+  ranges: choices("Last 24 hours", [
+    ["Last 24 hours", "/health/speed?source=api"],
+    ["Last 7 days", "/health/speed?source=api&range=7d"],
+  ]),
+  stats: [
+    { label: "Requests", value: "12,480" },
+    { label: "Failed (5xx)", value: "3 · <1%" },
+    { label: "Cold starts", value: "4" },
+    { label: "Last report", value: "3:31 PM" },
+  ],
+  empty: null,
+  split: {
+    title: "Where a request's time went, the 10 routes that took the most",
+    note: "Waiting: the API was busy.",
+    legend: ["Waiting", "Checks", "Database", "Our code"],
+    bars: [
+      { key: "GET /v1/bootstrap", label: "GET /v1/bootstrap", ms: 228, said: "228 ms · 6.2 DB", bad: false, tip: "Waiting 12 ms · Checks 40 ms · Database 130 ms · Our code 46 ms · 6.2 database calls · 6,400 calls", slowMs: null, parts: [12, 40, 130, 46] },
+      { key: "GET /v1/activity", label: "GET /v1/activity", ms: 489, said: "489 ms · 14 DB", bad: false, tip: "Waiting 0 ms · Checks 55 ms · Database 370 ms · Our code 64 ms · 14 database calls · 290 calls", slowMs: null, parts: [0, 55, 370, 64] },
+    ],
+  },
+  routes: {
+    title: "Routes by share of the API's time, last 24 hours",
+    note: "Share: of all the time the API spent answering.",
+    columns: ["Route", "Calls", "Share", "Median · Slowest 5%", "DB calls each", "Checks kept", "Hidden tabs", "Failed"],
+    rows: [
+      { key: "GET /v1/bootstrap", route: "GET /v1/bootstrap", href: "https://frapp-live.sentry.io/explore/traces/?query=x", cells: ["6,400", "40%", "210 ms · 640 ms", "6.2", "88%", "31%", "None"], hot: false },
+      { key: "GET (unmatched)", route: "GET (unmatched)", href: null, cells: ["12", "<1%", "2 ms · 4 ms", "0.0", "None", "None", "None"], hot: false },
+      { key: "GET /v1/activity", route: "GET /v1/activity", href: "https://frapp-live.sentry.io/explore/traces/?query=y", cells: ["290", "4%", "480 ms · 1.1 s", "14", "90%", "None", "2"], hot: true },
+    ],
+  },
+  callers: {
+    title: "Who is calling, last 24 hours",
+    note: "A version whose calls mostly come from hidden tabs is flagged.",
+    columns: ["App", "Version", "Calls", "Share", "Hidden tabs"],
+    rows: [
+      { key: "web\nabc1234", cells: ["Web", "abc1234", "9,000", "72%", "61%"], flag: "Polls while hidden" },
+      { key: "mobile\n0.17.0", cells: ["Phone", "0.17.0", "3,000", "24%", "None"], flag: null },
+    ],
+  },
+};
+
+describe("Health › Speed › API's own record (#7512)", () => {
+  it("draws the totals, each busy route's time split with its key, the routes table linking to Sentry, and who calls with idle tabs flagged", async () => {
+    const members = { ...(API_SPEED.members as NonNullable<SpeedData["members"]>), bars: [{ key: "members-web/pageload", label: "Web page load", ms: 900, said: "900 ms · 2 s", bad: false, tip: "40 timed in 24 hours", slowMs: 2_000 }], empty: null };
+    opened("/health/speed?source=api", { "/health/speed.json?source=api&env=staging&range=24h": { ...API_SPEED, members, empty: null, recorded: RECORDED } satisfies SpeedData });
+    const record = await screen.findByRole("region", { name: RECORDED.title });
+    expect(within(record).getByText("Requests").nextSibling?.textContent).toBe("12,480");
+    expect(within(record).getByText("Last report").nextSibling?.textContent).toBe("3:31 PM");
+    // The split: one segment a part that has time, in the key's order and colours.
+    const split = within(record).getByRole("region", { name: RECORDED.split.title });
+    expect(within(within(split).getByRole("group", { name: "Key" })).getAllByText(/Waiting|Checks|Database|Our code/)).toHaveLength(4);
+    expect(within(split).getByRole("img", { name: /^GET \/v1\/bootstrap: 228 ms · 6.2 DB, Waiting 12 ms/ })).toBeTruthy();
+    expect(split.querySelectorAll("rect.br.p0")).toHaveLength(1);
+    expect(split.querySelectorAll("rect.br.p2")).toHaveLength(2);
+    // The table: a route opens its sample requests in Sentry in a new tab; an unmatched route links nowhere.
+    const table = within(record).getByRole("region", { name: RECORDED.routes.title });
+    const link = within(table).getByRole("link", { name: "GET /v1/bootstrap" });
+    expect(link.getAttribute("href")).toBe("https://frapp-live.sentry.io/explore/traces/?query=x");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(within(table).queryByRole("link", { name: "GET (unmatched)" })).toBeNull();
+    expect(within(table).getByRole("columnheader", { name: "Checks kept" })).toBeTruthy();
+    expect(within(table).getByRole("row", { name: /GET \/v1\/activity/ }).className).toBe("hot");
+    // Who is calling: the idle-tab version is flagged in words.
+    const callers = within(record).getByRole("region", { name: RECORDED.callers.title });
+    expect(within(callers).getByRole("rowheader", { name: "Web Polls while hidden" })).toBeTruthy();
+    expect(within(callers).getByRole("rowheader", { name: "Phone" })).toBeTruthy();
+    // The record comes after what members wait for and before Sentry's routes.
+    const membersShown = screen.getByRole("region", { name: members.title });
+    expect(membersShown.compareDocumentPosition(record) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("moves to the last 7 days, the switch changing the read's address", async () => {
+    const asked = opened("/health/speed?source=api", { "/health/speed.json?source=api&env=staging&range=24h": { ...API_SPEED, recorded: RECORDED } satisfies SpeedData });
+    const span = await screen.findByRole("navigation", { name: "Span" });
+    expect(within(span).getByRole("link", { name: "Last 24 hours" }).getAttribute("aria-current")).toBe("page");
+    fireEvent.click(within(span).getByRole("link", { name: "Last 7 days" }));
+    await waitFor(() => expect(asked).toContain("/health/speed.json?source=api&env=staging&range=7d"));
+  });
+
+  it("says the API has not reported, with no charts", async () => {
+    opened("/health/speed?source=api", {
+      "/health/speed.json?source=api&env=staging&range=24h": {
+        ...API_SPEED,
+        recorded: { ...RECORDED, empty: "The API has not sent its own count yet.", split: { ...RECORDED.split, bars: [] }, routes: { ...RECORDED.routes, rows: [] }, callers: { ...RECORDED.callers, rows: [] } },
+      } satisfies SpeedData,
+    });
+    expect(await screen.findByText("The API has not sent its own count yet.")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: RECORDED.split.title })).toBeNull();
+    expect(screen.queryByRole("table")).toBeNull();
   });
 });
 
