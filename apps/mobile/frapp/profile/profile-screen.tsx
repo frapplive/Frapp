@@ -55,6 +55,7 @@ import { PickRolesSheet } from "./pick-roles-sheet";
 import { PointsTab } from "./points-tab";
 import { ProfileTop } from "./profile-top";
 import { RolesSheet } from "./roles-sheet";
+import { RecordPage } from "./record-page";
 import { StatusSheet } from "./status-sheet";
 import { useProfileStudy } from "./study-panel";
 import { usePointWords } from "@repo/hooks/use-point-words";
@@ -280,15 +281,9 @@ export function ProfileScreen({
     // A page of its own, with the way back to your profile (the route says
     // which, so a notice lands here too).
     return (
-      <Screen
-        header={
-          <Header
-            lead="back"
-            backTo={WORDS.title}
-            onLead={() => pickTab("about")}
-            title={shownTab === "points" ? pointsTitle(words) : WORDS.hours}
-          />
-        }
+      <RecordPage
+        title={shownTab === "points" ? pointsTitle(words) : WORDS.hours}
+        onBack={() => pickTab("about")}
       >
         {shownTab === "points" ? (
           <PointsTab />
@@ -302,7 +297,7 @@ export function ProfileScreen({
           />
         )}
         {sheets}
-      </Screen>
+      </RecordPage>
     );
   }
 
@@ -356,7 +351,11 @@ export function ProfileScreen({
   const card = [
     ...(bio
       ? [
-          <StackedRow key="bio" label={WORDS.bio} spoken={`${WORDS.bio}: ${bio}`}>
+          <StackedRow
+            key="bio"
+            label={WORDS.bio}
+            spoken={`${WORDS.bio}: ${bio}`}
+          >
             <Text style={styles.value}>{bio}</Text>
           </StackedRow>,
         ]

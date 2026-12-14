@@ -138,12 +138,7 @@ export function ProfileTop({
         ) : null}
       </div>
       {figures.length > 0 ? (
-        <div
-          className={cn(
-            "fr:flex fr:gap-6",
-            !shown && "fr:justify-center",
-          )}
-        >
+        <div className={cn("fr:flex fr:gap-6", !shown && "fr:justify-center")}>
           {figures.map(({ figure, onOpen }) => (
             <button
               key={figure.label}
