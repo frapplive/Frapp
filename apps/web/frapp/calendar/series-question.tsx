@@ -34,6 +34,8 @@ export function SeriesQuestion({
     upcoming: EVENT_FORM_WORDS.seriesUpcoming,
     upcomingNote: EVENT_FORM_WORDS.seriesUpcomingNote,
   },
+  commit,
+  pending = false,
 }: {
   open: boolean;
   /** "Chapter repeats every Sunday." */
@@ -42,7 +44,19 @@ export function SeriesQuestion({
   thisDay: string;
   onCancel: () => void;
   onPick: (scope: EventEditScope) => void;
-  words?: { title: string; thisOne: string; upcoming: string; upcomingNote: string };
+  words?: {
+    title: string;
+    thisOne: string;
+    upcoming: string;
+    upcomingNote: string;
+  };
+  /**
+   * The button that acts, in place of Save: an event's Delete asks the same
+   * question with a red Delete (#7897).
+   */
+  commit?: { label: string; danger?: boolean };
+  /** While the pick is being sent. */
+  pending?: boolean;
 }) {
   const [scope, setScope] = useState<EventEditScope>("instance");
   return (
@@ -56,8 +70,12 @@ export function SeriesQuestion({
       actions={
         <>
           <Button onClick={onCancel}>{SERIES_QUESTION_WORDS.cancel}</Button>
-          <Button variant="main" onClick={() => onPick(scope)}>
-            {SERIES_QUESTION_WORDS.save}
+          <Button
+            variant={commit?.danger ? "danger" : "main"}
+            pending={pending}
+            onClick={() => onPick(scope)}
+          >
+            {commit?.label ?? SERIES_QUESTION_WORDS.save}
           </Button>
         </>
       }
@@ -75,7 +93,7 @@ export function SeriesQuestion({
         <RadioRow
           value="series"
           title={words.upcoming}
-          meta={words.upcomingNote}
+          meta={words.upcomingNote || undefined}
         />
       </RadioGroup>
     </Dialog>

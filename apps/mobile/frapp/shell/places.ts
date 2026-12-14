@@ -515,6 +515,17 @@ export function scheduleEventPath(key: string): string {
   return `${SHELL_PATHS.eventNew}?${EVENT_SCHEDULE_PARAM}=${encodeURIComponent(key)}`;
 }
 
+/** The event New event is filled in from, an event's Duplicate (#7897). */
+export const EVENT_DUPLICATE_PARAM = "duplicate";
+
+/**
+ * An event's Duplicate (#7897), `/x/event-new?duplicate=<id>`: web's
+ * `/events?new=1&duplicate=<id>`.
+ */
+export function duplicateEventPath(eventId: string): string {
+  return `${SHELL_PATHS.eventNew}?${EVENT_DUPLICATE_PARAM}=${encodeURIComponent(eventId)}`;
+}
+
 /** An event's Edit, `/x/event-edit?id=<id>` (3A9, #7008). */
 export function eventEditPath(eventId: string): string {
   return `${SHELL_PATHS.eventEdit}?${EVENT_ID_PARAM}=${encodeURIComponent(eventId)}`;

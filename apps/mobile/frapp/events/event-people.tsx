@@ -1,6 +1,10 @@
 import { StyleSheet, View } from "react-native";
 import { useMemberDisplayNames } from "@repo/hooks";
-import { EVENT_PAGE_WORDS, type EventPage } from "@repo/hooks/event-page";
+import {
+  EVENT_PAGE_WORDS,
+  eventPersonStatus,
+  type EventPage,
+} from "@repo/hooks/event-page";
 import { useEventPeopleList } from "@repo/hooks/event-people-view";
 import { size, space } from "../theme";
 import { Face } from "../ui/face";
@@ -8,6 +12,7 @@ import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { StatusSymbol } from "../ui/status-symbol";
 
 type Ready = Extract<EventPage, { status: "ready" }>;
 
@@ -58,21 +63,32 @@ export function EventPeople({ page }: { page: Ready }) {
         <EmptyLine line={list.emptyLine} />
       ) : (
         <Group>
-          {list.visible.map((person) => (
-            <Row
-              key={person.userId}
-              size="compact"
-              lead={
-                <Face
-                  name={person.name}
-                  src={person.avatarUrl}
-                  tint={avatarTintFor(person.userId)}
-                  size="small"
-                />
-              }
-              title={person.name}
-            />
-          ))}
+          {list.visible.map((person) => {
+            // Each person's mark as its symbol and word (#7897), as web's.
+            const mark = page.people
+              ? eventPersonStatus(person, page.phase, page.people.kind)
+              : null;
+            return (
+              <Row
+                key={person.userId}
+                size="compact"
+                lead={
+                  <Face
+                    name={person.name}
+                    src={person.avatarUrl}
+                    tint={avatarTintFor(person.userId)}
+                    size="small"
+                  />
+                }
+                title={person.name}
+                trailing={
+                  mark ? (
+                    <StatusSymbol status={mark.status} word={mark.word} />
+                  ) : undefined
+                }
+              />
+            );
+          })}
         </Group>
       )}
       {list.moreLabel ? (

@@ -18,6 +18,7 @@ const row: EventPageExcuse = {
   status: "PENDING",
   meta: "",
   decidable: true,
+  mark: null,
 };
 
 function decisions() {

@@ -18,6 +18,7 @@ const state = vi.hoisted(() => ({
   classes: [] as unknown[],
   invitees: [] as unknown[] | null,
   permissions: [] as string[],
+  attendance: undefined as unknown,
   now: 0,
   enabled: {} as Record<string, boolean>,
 }));
@@ -73,6 +74,10 @@ vi.mock("./use-take-attendance", () => ({
 vi.mock("./use-attendance", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./use-attendance")>()),
   useMyAttendance: () => query({ attendance: null }),
+  useAttendance: (_id: string, options: { enabled?: boolean }) => {
+    state.enabled.attendance = !!options.enabled;
+    return query(options.enabled ? state.attendance : undefined);
+  },
 }));
 vi.mock("./use-event-excuses", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./use-event-excuses")>()),
@@ -116,6 +121,7 @@ const rosterRow = (id: string, status: string | null, required = true) => ({
 beforeEach(() => {
   state.event = event();
   state.eventError = null;
+  state.attendance = undefined;
   state.roster = { data: undefined, isError: false };
   state.excuses = [];
   state.members = { data: [], isError: false };
@@ -141,7 +147,11 @@ describe("useEventPage", () => {
   it("gives a member Who's coming and no roster or excuses, live or not", () => {
     state.now = DURING;
     const page = ready();
-    expect(state.enabled).toEqual({ roster: false, excuses: false });
+    expect(state.enabled).toEqual({
+      roster: false,
+      excuses: false,
+      attendance: false,
+    });
     expect(page.people).toMatchObject({ kind: "invitees", count: "2 people" });
     expect(page.excuses).toBeNull();
     expect(page.canEdit).toBe(false);
@@ -195,6 +205,69 @@ describe("useEventPage", () => {
     expect(page.cameLine).toBe("1 of 2 came");
   });
 
+  it("gives a holder of events:view_attendance who came, read only, after it (#7897)", () => {
+    state.now = END.getTime() + 60 * 60_000;
+    state.permissions = ["events:view_attendance"];
+    state.event = event({ can_take_attendance: false });
+    state.invitees = [
+      { user_id: "a", display_name: "Ann" },
+      { user_id: "b", display_name: "Ben" },
+    ];
+    state.attendance = [{ user_id: "a", status: "LATE" }];
+    const page = ready();
+    expect(state.enabled.attendance).toBe(true);
+    expect(state.enabled.roster).toBe(false);
+    expect(page.attendanceAction).toBeNull();
+    expect(page.people?.kind).toBe("roster");
+    expect(
+      page.people?.rows.map((row) => [row.userId, row.came, row.late]),
+    ).toEqual([
+      ["a", true, true],
+      ["b", false, false],
+    ]);
+    expect(page.cameLine).toBe("1 of 2 came");
+  });
+
+  it("lists no one as missing on a calendar-only event, whatever the viewer holds", () => {
+    state.now = END.getTime() + 60 * 60_000;
+    state.permissions = ["*"];
+    state.event = event({ can_take_attendance: false, calendar_only: true });
+    const page = ready();
+    expect(state.enabled.attendance).toBe(false);
+    expect(page.people?.kind).toBe("invitees");
+    expect(page.cameLine).toBeNull();
+  });
+
+  it("keeps a walk-in who came on the read-only roster, as the organizer's does", () => {
+    state.now = END.getTime() + 60 * 60_000;
+    state.permissions = ["events:view_attendance"];
+    state.event = event({ can_take_attendance: false });
+    state.invitees = [{ user_id: "a", display_name: "Ann" }];
+    state.members = {
+      data: [
+        { user_id: "a", display_name: "Ann" },
+        { user_id: "w", display_name: "Walt" },
+      ],
+      isError: false,
+    };
+    state.attendance = [{ user_id: "w", status: "PRESENT" }];
+    const page = ready();
+    expect(page.people?.rows.map((row) => row.userId).sort()).toEqual([
+      "a",
+      "w",
+    ]);
+    expect(page.cameLine).toBe("1 of 2 came");
+  });
+
+  it("never reads who came for a member without the permission", () => {
+    state.now = END.getTime() + 60 * 60_000;
+    state.permissions = [];
+    state.event = event({ can_take_attendance: false });
+    const page = ready();
+    expect(state.enabled.attendance).toBe(false);
+    expect(page.people?.kind).toBe("invitees");
+  });
+
   it("lists Who's coming in the chapter's fraternal order, no class last (#6529)", () => {
     state.classes = [{ id: "c1" }];
     state.invitees = [
@@ -233,7 +306,11 @@ describe("useEventPage", () => {
     };
     state.roster = {
       data: {
-        rows: [rosterRow("a", null), rosterRow("b", null), rosterRow("c", null)],
+        rows: [
+          rosterRow("a", null),
+          rosterRow("b", null),
+          rosterRow("c", null),
+        ],
       },
       isError: false,
     };

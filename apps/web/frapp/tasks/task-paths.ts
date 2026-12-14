@@ -44,3 +44,11 @@ export function taskEditPath(taskId: string): string {
 export function newEventOnPath(day: string): string {
   return `${PLACE_PATHS.calendar}?${ONE_SHOT_ADDRESS_PARAMS.new}=1&${P.day}=${day}`;
 }
+
+/**
+ * `/events?new=1&duplicate=<id>`: New event filled in from that event, an
+ * event's Duplicate (#7897).
+ */
+export function duplicateEventPath(eventId: string): string {
+  return `${PLACE_PATHS.calendar}?${ONE_SHOT_ADDRESS_PARAMS.new}=1&${P.duplicate}=${encodeURIComponent(eventId)}`;
+}

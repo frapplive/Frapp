@@ -115,8 +115,10 @@ vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => {
 });
 // A To tell row's words for a conversation read the chat (#7531).
 vi.mock("@repo/hooks/minutes-tell", () => ({
-  useMinutesTellLabel: (row: { to: { kind: string }; toLabel: string | null }) =>
-    row.to.kind === "channel" ? "#general" : row.toLabel,
+  useMinutesTellLabel: (row: {
+    to: { kind: string };
+    toLabel: string | null;
+  }) => (row.to.kind === "channel" ? "#general" : row.toLabel),
 }));
 // The slot for minutes not posted yet is `minutes-not-yet.spec.tsx`'s.
 vi.mock("@repo/hooks/minutes-not-yet", () => ({
@@ -170,6 +172,7 @@ vi.mock("@repo/hooks", async () => {
     useEditEventExcuse: () => write(state.edit),
     useWithdrawEventExcuse: () => write(state.withdraw),
     useDecideEventExcuse: () => write(state.decide),
+    useDeleteEvent: () => write(vi.fn()),
   };
 });
 
@@ -181,7 +184,6 @@ import {
   AI_REPORT_COPY,
   AI_SUGGESTION_COPY,
   EMPTY_MEETING_CONTENT,
-  EVENT_PAGE_COPY,
   MINUTES_CARD_WORDS,
   MINUTES_DRAFT_COPY,
   MINUTES_PAGE_COPY,
@@ -205,7 +207,13 @@ function ready(overrides: Partial<Ready>): Ready {
     type: { name: "Chapter meeting", color: null },
     required: true,
     when: "Sunday, December 6 · 6:48 – 7:48 PM",
-    meta: "Every Sunday · 10 points",
+    meta: "Third Floor Lounge",
+    facts: [
+      { kind: "required", word: "Required: missing it counts as absent" },
+      { kind: "repeats", word: "Repeats every Sunday" },
+      { kind: "points", word: "10 points for coming", label: "10" },
+    ],
+    description: null,
     askSubtitle: "Chapter · Sunday, December 6 · 6:48 PM",
     canEdit: false,
     canTakeAttendance: false,
@@ -487,20 +495,23 @@ describe("an event's screen on the phone", () => {
         node.props.accessibilityLabel === EVENT_PAGE_WORDS.askPlaceholder,
     );
 
-  it("draws the head in web's order: type and Required, name, when, the quiet line", async () => {
-    state.page = ready({});
+  it("draws the head in web's order: type and its facts, name, when, the quiet line", async () => {
+    state.page = ready({ description: "Bring dues." });
     await draw();
     const lines = screenText(tree!).split("\n");
     const at = (line: string) => lines.indexOf(line);
     expect(at("Chapter meeting")).toBeGreaterThanOrEqual(0);
-    expect(at("Chapter meeting")).toBeLessThan(at(EVENT_PAGE_COPY.required));
-    expect(at(EVENT_PAGE_COPY.required)).toBeLessThan(at("Chapter"));
+    // The facts are symbols with their words on a tap (#7897); the points'
+    // number is the one drawn beside its symbol.
+    expect(at("Chapter meeting")).toBeLessThan(at("10"));
+    expect(at("10")).toBeLessThan(at("Chapter"));
     expect(at("Chapter")).toBeLessThan(
       at("Sunday, December 6 · 6:48 – 7:48 PM"),
     );
     expect(at("Sunday, December 6 · 6:48 – 7:48 PM")).toBeLessThan(
-      at("Every Sunday · 10 points"),
+      at("Third Floor Lounge"),
     );
+    expect(at("Third Floor Lounge")).toBeLessThan(at("Bring dues."));
   });
 
   it("asks to be excused from a sheet: Send stays held until there is a reason", async () => {
@@ -572,6 +583,7 @@ describe("an event's screen on the phone", () => {
             status: "PENDING",
             meta: "Away for a family event · Sent Friday at 3:20 PM",
             decidable: true,
+            mark: null,
           },
         ],
         toDecide: 1,
@@ -752,6 +764,27 @@ describe("an event's screen on the phone", () => {
       more[0]!.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
     );
   };
+
+  it("gives a member Copy link as its own button, and an exec Duplicate and Delete after a line (#7897)", async () => {
+    state.permissions = ["members:view"];
+    state.page = ready({
+      event: { ...EVENT, start_time: "2030-12-06T23:48:00Z" } as Ready["event"],
+    });
+    await draw();
+    // One row is its own icon button, never a ⋯ of one (#7897).
+    expect(labelled("Copy link").length).toBeGreaterThan(0);
+    expect(labelled("Duplicate")).toHaveLength(0);
+    act(() => tree!.unmount());
+    state.permissions = ["*"];
+    await draw();
+    await openMore();
+    await press("Duplicate");
+    expect(state.push).toHaveBeenCalledWith("/x/event-new?duplicate=e1");
+    await openMore();
+    await press("Delete event");
+    expect(screenText(tree!)).toContain("Delete this event?");
+    state.permissions = [];
+  });
 
   it("offers Send to a channel on posted minutes to a member who can't edit them (#7285)", async () => {
     state.page = ready({ phase: "past" });
@@ -1042,7 +1075,10 @@ describe("an event's screen on the phone", () => {
     expect(minutes.editor.edit).toHaveBeenLastCalledWith({
       action_items: [
         DRAFT_ITEMS[0],
-        { ...told, tell: { ...told.tell, to_user_id: "u3", to_channel_id: null } },
+        {
+          ...told,
+          tell: { ...told.tell, to_user_id: "u3", to_channel_id: null },
+        },
       ],
     });
     await press(chip);
@@ -1050,7 +1086,10 @@ describe("an event's screen on the phone", () => {
     expect(minutes.editor.edit).toHaveBeenLastCalledWith({
       action_items: [
         DRAFT_ITEMS[0],
-        { ...told, tell: { ...told.tell, to_user_id: null, to_channel_id: "ch1" } },
+        {
+          ...told,
+          tell: { ...told.tell, to_user_id: null, to_channel_id: "ch1" },
+        },
       ],
     });
     const entry = (label: string) =>
@@ -1068,12 +1107,17 @@ describe("an event's screen on the phone", () => {
         (node.type as unknown) === "TextInput" &&
         node.props.accessibilityLabel === MINUTES_DRAFT_COPY.message,
     );
-    await act(async () => message.props.onChangeText("Retreat is Saturday now."));
+    await act(async () =>
+      message.props.onChangeText("Retreat is Saturday now."),
+    );
     await press(MINUTES_DRAFT_COPY.saveMessage);
     expect(minutes.editor.edit).toHaveBeenLastCalledWith({
       action_items: [
         DRAFT_ITEMS[0],
-        { ...told, tell: { ...told.tell, message: "Retreat is Saturday now." } },
+        {
+          ...told,
+          tell: { ...told.tell, message: "Retreat is Saturday now." },
+        },
       ],
     });
     await act(async () => entry(MINUTES_DRAFT_COPY.makeTask).onSelect());

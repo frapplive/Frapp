@@ -46,16 +46,11 @@ import type { EventDetail } from "./select";
  * only turns the phone's draft into that module's values.
  */
 
-/** The permissions `PATCH /v1/events/:id` needs. */
-export const EDIT_EVENT_PERMISSIONS = [
-  "events:update",
-  "members:view",
-] as const;
-/** The permissions `DELETE /v1/events/:id` needs. */
-export const DELETE_EVENT_PERMISSIONS = [
-  "events:delete",
-  "members:view",
-] as const;
+/** The permissions edit and delete need: one copy, `@repo/validation`'s. */
+export {
+  DELETE_EVENT_PERMISSIONS,
+  EDIT_EVENT_PERMISSIONS,
+} from "@repo/validation";
 
 /** The event being edited, and what the form needs to know about its series. */
 export type EventEditTarget = SharedEventEditTarget<EventDetail>;
