@@ -227,6 +227,11 @@ export function withTaskFormPerson(
   };
 }
 
+/** Everyone invited picked again in People's finder: it replaces the people. */
+export function withTaskFormAudience(draft: TaskFormDraft): TaskFormDraft {
+  return { ...draft, assigneeIds: [], audience: "invited" };
+}
+
 /** Everyone invited's chip ×: People asks for who again. */
 export function withoutTaskFormAudience(draft: TaskFormDraft): TaskFormDraft {
   return { ...draft, audience: null };
@@ -718,4 +723,61 @@ export function taskFormUnmet(draft: TaskFormDraft): string | null {
   return draft.title.trim()
     ? TASK_FORM_WORDS.needsPeople
     : TASK_FORM_WORDS.needsTitle;
+}
+
+/**
+ * Which of the task form's jobs this is. One form serves all four, on web
+ * and the phone alike (Paul, 2026-12-14: "they should all be the same
+ * component ... and just have different props passed"):
+ *
+ * - `new`: New task from Calendar's Tasks or a task's Duplicate.
+ * - `chat`: New task from a conversation's plus, which posts the task's card.
+ * - `edit`: a task's Edit, which gives it to one person.
+ * - `suggestion`: Change before creating, on a suggested task from minutes.
+ */
+export type TaskFormMode = "new" | "chat" | "edit" | "suggestion";
+
+/** The rows a task form shows beyond its name, People, Due, Proof and Details. */
+export interface TaskFormRows {
+  /** Up for grabs is on: the task goes to whoever claims it first. */
+  grabs: boolean;
+  repeat: boolean;
+  points: boolean;
+  steps: boolean;
+  from: boolean;
+  fixedDeadline: boolean;
+  upForGrabs: boolean;
+}
+
+/**
+ * Which rows the form shows, and why, in one place both apps read, so a
+ * mode never quietly loses a row on one of them:
+ *
+ * - Repeats: not on a one-off task's Edit (it starts no series there), and
+ *   not on a task up for grabs (a claim is a one-off).
+ * - Points and Up for grabs are a manager's to give (`tasks:manage`), as
+ *   the API holds. Up for grabs is New task's only, since a conversation's
+ *   task posts a card to one person.
+ * - Steps go with a new task only: an Edit changes them on the task's page.
+ * - From and Fixed deadline: a suggestion's accept carries neither field
+ *   (`TaskSuggestionEditsDto`), and a task up for grabs has no one to answer
+ *   to yet. Fixed deadline needs a due day.
+ */
+export function taskFormRows(
+  mode: TaskFormMode,
+  draft: TaskFormDraft,
+  allowed: { managesTasks: boolean; repeatEditable: boolean },
+): TaskFormRows {
+  const creating = mode === "new" || mode === "chat";
+  const grabs = mode === "new" && allowed.managesTasks && draft.upForGrabs;
+  const suggestion = mode === "suggestion";
+  return {
+    grabs,
+    repeat: allowed.repeatEditable && !grabs,
+    points: allowed.managesTasks,
+    steps: creating,
+    from: !grabs && !suggestion,
+    fixedDeadline: !!draft.due && !grabs && !suggestion,
+    upForGrabs: mode === "new" && allowed.managesTasks,
+  };
 }

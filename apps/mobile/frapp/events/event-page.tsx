@@ -27,6 +27,7 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { ForwardPicker } from "../chat/forward-picker";
 import {
   attendancePath,
+  changeSuggestionPath,
   channelPath,
   eventEditPath,
   minutesPartPath,
@@ -45,7 +46,6 @@ import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { useMinutesFailureToast } from "../minutes/minutes-editor";
 import { MinutesReadersChip } from "../minutes/minutes-readers";
-import { SuggestionTaskScreen } from "../tasks/task-form-screen";
 import {
   EmptyLine,
   ErrorCard,
@@ -61,6 +61,7 @@ import { loneEntry, useEventMenu } from "./event-menu";
 import { useMinutesMenu } from "../minutes/minutes-menu";
 import { useMinutesBarElement } from "./minutes-bar";
 import type { SuggestionChange } from "./suggested-task-card";
+import { handSuggestionChange } from "./suggestion-change";
 
 type Ready = Extract<EventPageData, { status: "ready" }>;
 
@@ -121,7 +122,6 @@ export function EventScreen({
   );
   const draft = minutes.status === "draft" ? minutes : null;
   const [tab, setTab] = useState<MinutesTab | null>(null);
-  const [changing, setChanging] = useState<SuggestionChange | null>(null);
   useMinutesFailureToast(draft?.editor ?? null);
   const [asking, setAsking] = useState(false);
   const [sendingMinutes, setSendingMinutes] = useState(false);
@@ -167,6 +167,16 @@ export function EventScreen({
         })
       : { rows: [], last: [] };
   const minutesMore: MenuEntry[] = [
+    // Edit attendance on a meeting that is over: a row, not the foot's button.
+    ...(page.status === "ready" && page.phase === "past" && page.attendanceAction
+      ? [
+          {
+            label: page.attendanceAction,
+            icon: "attendance" as const,
+            onSelect: () => router.push(attendancePath(eventId)),
+          },
+        ]
+      : []),
     ...(minutes.status === "posted"
       ? [
           {
@@ -188,6 +198,7 @@ export function EventScreen({
     page.status === "ready" && page.attendanceAction
       ? {
           label: page.attendanceAction,
+          past: page.phase === "past",
           summary: page.live
             ? { title: page.live.title, meta: page.live.detail || undefined }
             : page.cameLine
@@ -213,23 +224,15 @@ export function EventScreen({
   // A ⋯ of one row is that row's own icon button (#7897), as web's.
   const lone = loneEntry(more);
 
-  if (changing) {
-    return (
-      <SuggestionTaskScreen
-        seed={changing.seed}
-        onCreate={changing.create}
-        onClose={() => setChanging(null)}
-      />
-    );
-  }
-
   return (
     <Screen
       bar={
         // While the meeting is on, its Minutes bar (Write, Record) keeps the
         // foot even once the draft has words: Post waits for the meeting to
-        // end. After it, the draft's bar carries Edit attendance beside Post
-        // minutes, since the People tab draws no button for it.
+        // end. After it, a draft's bar is Post minutes alone. A meeting that
+        // is over has no bar at all: people open it to read its minutes, so
+        // Edit attendance, rarely needed by then, is a row in its ⋯ (Paul,
+        // 2026-12-14, #7976). Take attendance keeps the foot while it is on.
         minutesBar ??
         (draft ? (
           <ActionBar
@@ -237,14 +240,6 @@ export function EventScreen({
               title: MINUTES_DRAFT_COPY.barTitle,
               meta: MINUTES_DRAFT_COPY.barLine,
             }}
-            options={
-              attend ? (
-                <Button
-                  label={attend.label}
-                  onPress={() => router.push(attendancePath(eventId))}
-                />
-              ) : undefined
-            }
             main={{
               label: draft.editor.posting
                 ? MINUTES_DRAFT_COPY.posting
@@ -261,7 +256,7 @@ export function EventScreen({
             }}
           />
         ) : undefined) ??
-        (attend ? (
+        (attend && !attend.past ? (
           <ActionBar
             summary={attend.summary}
             main={{
@@ -313,7 +308,10 @@ export function EventScreen({
           onUnsavedNotes={setNotesUnsaved}
           tab={tab}
           onTab={setTab}
-          onChangeSuggestion={setChanging}
+          onChangeSuggestion={(change) => {
+            handSuggestionChange(change);
+            router.push(changeSuggestionPath());
+          }}
         />
       </View>
       {page.status === "ready" ? (

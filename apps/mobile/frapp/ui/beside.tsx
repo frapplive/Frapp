@@ -1,6 +1,7 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import {
   Keyboard,
+  Platform,
   type LayoutChangeEvent,
   Pressable,
   type StyleProp,
@@ -71,6 +72,26 @@ export function openBeside(node: View | null, setAt: (box: Box) => void): void {
 }
 
 /**
+ * How tall the keyboard stands, 0 while it is down, so a bubble that holds
+ * a search line ends above it rather than under it.
+ */
+function useKeyboardHeight(): number {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const show = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hide = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const subscriptions = [
+      Keyboard.addListener(show, (event) =>
+        setHeight(event?.endCoordinates?.height ?? 0),
+      ),
+      Keyboard.addListener(hide, () => setHeight(0)),
+    ];
+    return () => subscriptions.forEach((each) => each.remove());
+  }, []);
+  return height;
+}
+
+/**
  * The bubble a pill opens beside itself (Paul, 2026-12-11: picking a time
  * "should NOT be a sheet. It should show up next to the time"; and a short
  * picker's choices too, his pick the same day), as Apple Calendar opens a
@@ -85,6 +106,7 @@ export function Beside({
   onClose,
   children,
   style,
+  wide = false,
 }: {
   at: Box | null;
   label: string | undefined;
@@ -92,16 +114,22 @@ export function Beside({
   children: ReactNode;
   /** The bubble's own extra style: a list's least width. */
   style?: StyleProp<ViewStyle>;
+  /**
+   * As wide as the screen's content, under a whole row rather than a pill:
+   * a form row's picker (`./field-row.tsx`).
+   */
+  wide?: boolean;
 }) {
   const frame = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardHeight();
   const [box, setBox] = useState<{ width: number; height: number } | null>(
     null,
   );
   if (!at) return null;
   const place = besidePosition(at, box ?? { width: 0, height: 0 }, frame, {
     top: insets.top + space[2],
-    bottom: insets.bottom + space[2],
+    bottom: Math.max(insets.bottom, keyboard) + space[2],
     side: size.screenInset,
   });
   return (
@@ -120,6 +148,7 @@ export function Beside({
         style={[
           styles.bubble,
           { maxWidth: frame.width - size.screenInset - size.screenInset },
+          wide && { width: frame.width - size.screenInset - size.screenInset },
           style,
           place,
           !box && styles.measuring,

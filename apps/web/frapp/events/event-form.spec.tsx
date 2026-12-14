@@ -353,8 +353,9 @@ describe("New event", () => {
     await user.click(
       screen.getByRole("button", { name: /Repeats, Does not repeat/ }),
     );
-    await user.click(screen.getByRole("button", { name: /Repeats every/ }));
-    await user.click(screen.getByRole("option", { name: "week" }));
+    // A short menu first (#7976); Custom opens the whole panel on a weekly
+    // repeat.
+    await user.click(screen.getByRole("menuitemradio", { name: "Custom" }));
     const days = screen.getByRole("group", { name: REPEAT_PANEL_WORDS.on });
     expect(within(days).getAllByRole("button")).toHaveLength(7);
     expect(
@@ -533,9 +534,8 @@ describe("New task", () => {
     await user.click(
       screen.getByRole("button", { name: /Repeats, Does not repeat/ }),
     );
-    await user.click(screen.getByRole("button", { name: /Repeats every/ }));
-    await user.click(screen.getByRole("option", { name: "week" }));
-    await user.keyboard("{Escape}");
+    // The menu's third line is the weekly repeat ("Every Monday").
+    await user.click(screen.getAllByRole("menuitemradio")[2]!);
     await user.click(main(TASK_FORM_LABELS.give));
     expect(
       await screen.findByText(TASK_FORM_WORDS.noRepeatForMany),

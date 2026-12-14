@@ -25,6 +25,8 @@ import {
   type TaskFormField,
   type TaskFormStored,
   type TaskFormSeed,
+  type TaskFormMode,
+  taskFormRows,
 } from "@repo/chat-core/task-form";
 import {
   useActiveChapterId,
@@ -215,10 +217,9 @@ export function NewTaskPane({
       heading={TASK_FORM_LABELS.newTitle}
       actionLabel={TASK_FORM_LABELS.give}
       draft={draft}
-      creating
       // A task up for grabs posts no card, so a conversation's New task
       // gives to people only.
-      offersGrabs={!chat}
+      mode={chat ? "chat" : "new"}
       update={(next) => {
         setProblem(null);
         kept.update(next);
@@ -302,7 +303,7 @@ export function SuggestionTaskPane({
       heading={AI_SUGGESTION_COPY.change}
       actionLabel={AI_SUGGESTION_COPY.accept}
       draft={draft}
-      suggested
+      mode="suggestion"
       update={(next) => {
         setProblem(null);
         setChanged(true);
@@ -416,7 +417,7 @@ export function EditTaskPane({
         onDiscard={kept.discard}
         failure={kept.failure}
         changed={kept.changed}
-        editing
+        mode="edit"
         repeatEditable={stored.recurrence_rule !== null}
       />
       <SeriesQuestion
@@ -440,8 +441,13 @@ export function EditTaskPane({
   );
 }
 
-/** The rows of New task and Edit, in R15Calendar's order. */
+/**
+ * The one task form (#7976), for every job it does (`mode`): New task, a
+ * conversation's New task, Edit and Change before creating. Which rows show
+ * is `taskFormRows`, which the phone's form reads too.
+ */
 function TaskFormFrame({
+  mode,
   heading,
   actionLabel,
   draft,
@@ -457,13 +463,10 @@ function TaskFormFrame({
   onDiscard,
   failure,
   changed,
-  editing = false,
-  creating = false,
-  offersGrabs = false,
-  suggested = false,
   fromName = null,
   repeatEditable = true,
 }: {
+  mode: TaskFormMode;
   heading: string;
   actionLabel: string;
   draft: TaskFormDraft;
@@ -479,25 +482,18 @@ function TaskFormFrame({
   onDiscard: () => void;
   failure: string | null;
   changed: boolean;
-  /** Edit gives the task to one person: People picks one. */
-  editing?: boolean;
   /** A one-off task starts no series on an edit. */
   repeatEditable?: boolean;
-  /** New task: Steps and Up for grabs are a new task's only. */
-  creating?: boolean;
-  /** New task's Up for grabs, where nothing needs its card posted. */
-  offersGrabs?: boolean;
   /** The task's From by its read's name, when the viewer isn't in it. */
   fromName?: string | null;
-  /**
-   * A suggestion's Change before creating: its accept takes no From or
-   * fixed deadline (`TaskSuggestionEdits`), so neither row is drawn.
-   */
-  suggested?: boolean;
 }) {
   const words = usePointWords();
   const guard = useUnsavedGuard({ changed });
-  const titleRef = useFocusFirst();
+  // The cursor starts in the name only on a blank new task: a form opened
+  // on something already written is opened to change one thing in it.
+  const titleRef = useFocusFirst(
+    (mode === "new" || mode === "chat") && !draft.title.trim(),
+  );
   const permissions = useMyPermissions().data?.permissions;
   const people = useWhoChoices({ roles: false });
   const followers = useWhoDirectory().followers;
@@ -513,10 +509,11 @@ function TaskFormFrame({
           draft.repeat.timeZone,
         )
       : null) ?? new Date();
-  // Points are a manager's to give (`tasks:manage`), as the API holds;
-  // so is putting a task up for grabs (`POST /v1/open-tasks`).
-  const givesPoints = can("tasks:manage", permissions);
-  const grabs = creating && offersGrabs && draft.upForGrabs;
+  const rows = taskFormRows(mode, draft, {
+    managesTasks: can("tasks:manage", permissions),
+    repeatEditable,
+  });
+  const grabs = rows.grabs;
 
   return (
     <FormPane
@@ -608,7 +605,7 @@ function TaskFormFrame({
             if (!on) return update(withoutTaskFormPerson(draft, choice.id));
             // An edit gives the task to one person: a new pick replaces them.
             update(
-              editing
+              mode === "edit"
                 ? { ...draft, assigneeIds: [choice.id] }
                 : withTaskFormPerson(draft, choice.id),
             );
@@ -651,7 +648,7 @@ function TaskFormFrame({
           </>
         ) : null}
       </PropertyRow>
-      {repeatEditable && !grabs ? (
+      {rows.repeat ? (
         <PropertyRow
           label={TASK_FORM_LABELS.repeats}
           problem={problemOf("repeat")}
@@ -673,7 +670,7 @@ function TaskFormFrame({
           onChange={(proof) => update({ ...draft, proof })}
         />
       </PropertyRow>
-      {givesPoints ? (
+      {rows.points ? (
         <PropertyRow
           label={TASK_FORM_LABELS.points(words)}
           problem={problemOf("points")}
@@ -691,7 +688,7 @@ function TaskFormFrame({
           />
         </PropertyRow>
       ) : null}
-      {creating ? (
+      {rows.steps ? (
         <PropertyRow
           label={TASK_FORM_LABELS.steps}
           problem={problemOf("steps")}
@@ -702,7 +699,7 @@ function TaskFormFrame({
           />
         </PropertyRow>
       ) : null}
-      {grabs || suggested ? null : (
+      {!rows.from ? null : (
         <PropertyRow label={TASK_FORM_LABELS.from}>
           <Picker
             label={TASK_FORM_LABELS.from}
@@ -717,7 +714,7 @@ function TaskFormFrame({
           />
         </PropertyRow>
       )}
-      {draft.due && !grabs && !suggested ? (
+      {rows.fixedDeadline ? (
         <PropertyRow label={TASK_FORM_LABELS.fixedDeadline}>
           <Switch
             label={TASK_FORM_LABELS.fixedDeadline}
@@ -729,7 +726,7 @@ function TaskFormFrame({
           />
         </PropertyRow>
       ) : null}
-      {creating && offersGrabs && givesPoints ? (
+      {rows.upForGrabs ? (
         <PropertyRow label={TASK_FORM_LABELS.upForGrabs}>
           <Switch
             label={TASK_FORM_LABELS.upForGrabs}

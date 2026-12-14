@@ -775,11 +775,8 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
     state.people = { status: "waiting" };
     state.params = new URLSearchParams("event=e1&tab=people");
     render(<EventPage eventId="e1" />);
-    // EventPeople's skeleton, in the tab; the past card keeps Edit attendance.
+    // EventPeople's skeleton, in the tab; Edit attendance is ⋯'s (#7976).
     expect(screen.getByLabelText("Who's coming")).toBeTruthy();
-    expect(
-      screen.getAllByRole("button", { name: "Edit attendance" }),
-    ).toHaveLength(1);
   });
 
   it("has no People tab where the chapter shows readers no attendance", () => {

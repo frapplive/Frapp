@@ -134,3 +134,52 @@ export function repeatPanelCaption(
     ? taskRepeatCaption(draft, start)
     : repeatCaption(draft, start, series);
 }
+
+/** One line of the Repeats menu: a common repeat, or Custom. */
+export interface RepeatMenuChoice {
+  key: RepeatPreset | "CUSTOM";
+  /** "Does not repeat", "Every week on Sunday", "Custom". */
+  label: string;
+  /** What the form holds after this line is picked; Custom keeps the draft. */
+  draft: RepeatDraft;
+  /** The line that says what the form holds now. */
+  on: boolean;
+}
+
+/**
+ * The Repeats menu (Paul, 2026-12-14: a small menu, never a sheet holding
+ * another dropdown), as Apple Calendar and Google Calendar open Repeat: the
+ * common repeats written out against the form's own day, then Custom, which
+ * opens the whole panel in the same bubble. Each line's words are the row's
+ * own (`repeatPanelSummary`), so a line picked reads the same on the row.
+ * Custom is on when the form holds anything the common lines don't.
+ */
+export function repeatMenuChoices(
+  owner: RepeatOwner,
+  draft: RepeatDraft,
+  start: Date,
+  series?: RepeatEditSeries,
+): RepeatMenuChoice[] {
+  const now = repeatPanelSummary(owner, draft, start, series);
+  // Each common line starts from a draft that doesn't repeat, so its words
+  // are the plain repeat's, never the form's custom one.
+  const plain = pickRepeatPreset(draft, "NONE");
+  const presets: RepeatPreset[] = ["NONE", "DAILY", "WEEKLY", "MONTHLY"];
+  const common = presets.map((preset) => {
+    const next = pickRepeatPreset(plain, preset);
+    const label = repeatPanelSummary(owner, next, start, series);
+    return { key: preset, label, draft: next, on: label === now };
+  });
+  const custom = !common.some((line) => line.on);
+  return [
+    ...common.map((line) =>
+      line.key === "NONE" && draft.preset === "NONE"
+        ? { ...line, draft }
+        : line,
+    ),
+    { key: "CUSTOM", label: REPEAT_MENU_WORDS.custom, draft, on: custom },
+  ];
+}
+
+/** The Repeats menu's own word. */
+export const REPEAT_MENU_WORDS = { custom: "Custom" } as const;

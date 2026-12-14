@@ -83,7 +83,14 @@ vi.mock("@/frapp/ui/toast", async () => ({
 }));
 
 import { TASK_FORM_LABELS, TASK_FORM_WORDS } from "@repo/chat-core/task-form";
-import { REPEAT_PANEL_WORDS } from "@repo/chat-core/repeat-panel";
+import {
+  REPEAT_MENU_WORDS,
+  REPEAT_PANEL_WORDS,
+} from "@repo/chat-core/repeat-panel";
+import { CONTROL_WORDS } from "@repo/validation";
+import { WhenRow } from "@/frapp/calendar/when-row";
+import { Beside } from "@/frapp/ui/beside";
+import { Sheet } from "@/frapp/ui/sheet";
 import { forgetCreateDrafts } from "@repo/hooks/create-drafts";
 import { toTaskRow } from "@repo/hooks/task-page";
 import {
@@ -146,6 +153,91 @@ describe("New task and Edit on the phone", () => {
     await act(async () => node.props.onChangeText(words));
   };
   const give = () => named(TASK_FORM_LABELS.give)!;
+  /** A tap outside an open bubble puts it away. */
+  const closeBubble = async () => {
+    const outside = pressables().find(
+      (node) => node.props.accessibilityLabel === CONTROL_WORDS.close,
+    );
+    if (outside) await act(async () => outside.props.onPress());
+  };
+  /** Picks a line of the open Repeats menu. */
+  const pickInMenu = async (key: string) => {
+    const list = tree!.root.find(
+      (node) =>
+        typeof node.props.onPick === "function" &&
+        Array.isArray(node.props.options),
+    );
+    await act(async () => list.props.onPick(key));
+  };
+  const titleField = () =>
+    tree!.root
+      .findAll((each) => (each.type as unknown) === "TextInput")
+      .find((each) => each.props.accessibilityLabel === TASK_FORM_LABELS.name)!;
+  const sheets = () =>
+    tree!.root.findAll((node) => node.type === Sheet && node.props.open);
+
+  describe("every picker opens beside its row, never a sheet (#7976)", () => {
+    it("opens People's search right under the row", async () => {
+      await draw(<NewTaskScreen onClose={onClose} />);
+      await pressRow(TASK_FORM_LABELS.people);
+      expect(sheets()).toHaveLength(0);
+      const bubble = tree!.root.find(
+        (node) => node.type === Beside && node.props.at !== null,
+      );
+      expect(bubble.props.label).toBe(TASK_FORM_LABELS.people);
+      // Its list is drawn in the bubble's layer, over the form.
+      expect(named("Sam Ortiz")).toBeDefined();
+    });
+
+    it("opens Repeats as a short menu, with Custom for the whole panel", async () => {
+      await draw(<NewTaskScreen onClose={onClose} />);
+      await pressRow(TASK_FORM_LABELS.repeats);
+      expect(sheets()).toHaveLength(0);
+      const list = tree!.root.find(
+        (node) =>
+          typeof node.props.onPick === "function" &&
+          Array.isArray(node.props.options),
+      );
+      const labels = (list.props.options as { label: string }[]).map(
+        (option) => option.label,
+      );
+      expect(labels[0]).toBe("Does not repeat");
+      expect(labels.at(-1)).toBe(REPEAT_MENU_WORDS.custom);
+      await pickInMenu("CUSTOM");
+      // Custom grows the same bubble into the panel.
+      expect(
+        tree!.root.findAll(
+          (node) =>
+            node.props.label === REPEAT_PANEL_WORDS.unit &&
+            typeof node.props.onChange === "function",
+        ),
+      ).not.toHaveLength(0);
+      expect(sheets()).toHaveLength(0);
+    });
+
+    it("opens Due as one bubble with its day, its time and No due date", async () => {
+      await draw(<NewTaskScreen onClose={onClose} />);
+      await pressRow(TASK_FORM_LABELS.due);
+      expect(sheets()).toHaveLength(0);
+      const due = tree!.root.find(
+        (node) => node.type === WhenRow,
+      );
+      await act(async () => due.props.onDay("2026-12-18"));
+      expect(screenText(tree!)).toContain(TASK_FORM_LABELS.clearDue);
+    });
+
+    it("keeps Details' name and types it in place", async () => {
+      await draw(<NewTaskScreen onClose={onClose} />);
+      await type(TASK_FORM_LABELS.details, "Bins go out by 8");
+      expect(sheets()).toHaveLength(0);
+      expect(screenText(tree!)).toContain(TASK_FORM_LABELS.details);
+    });
+
+    it("puts the cursor in the name only on a blank New task", async () => {
+      await draw(<NewTaskScreen onClose={onClose} />);
+      expect(titleField().props.autoFocus).toBe(true);
+    });
+  });
 
   it("draws the board's rows in its order, under Cancel, the title and Give", async () => {
     // A chapter that says "merits" (#7551) reads its word on the row.
@@ -182,13 +274,14 @@ describe("New task and Edit on the phone", () => {
     await type(TASK_FORM_LABELS.name, "Take out the recycling");
     await pressRow(TASK_FORM_LABELS.people);
     await press("Sam Ortiz");
+    await closeBubble();
     const from = tree!.root.find(
       (node) =>
-        node.props.label === TASK_FORM_LABELS.from &&
+        node.props.title === TASK_FORM_LABELS.from &&
         typeof node.props.onChange === "function",
     );
     await act(async () => from.props.onChange("role:exec"));
-    await pressRow(TASK_FORM_LABELS.steps);
+    // Steps are typed in place, no sheet (#7976).
     await type(TASK_FORM_LABELS.addStep, "Rinse the bins");
     const field = tree!.root
       .findAll((each) => (each.type as unknown) === "TextInput")
@@ -260,13 +353,9 @@ describe("New task and Edit on the phone", () => {
         ),
       )?.props.accessibilityLabel,
     ).toBe(`${TASK_FORM_LABELS.people}, Sam Ortiz, Alex Rivera`);
+    await closeBubble();
     await pressRow(TASK_FORM_LABELS.repeats);
-    const unit = tree!.root.find(
-      (node) =>
-        node.props.label === REPEAT_PANEL_WORDS.unit &&
-        typeof node.props.onChange === "function",
-    );
-    await act(async () => unit.props.onChange("WEEKLY"));
+    await pickInMenu("WEEKLY");
     await press(TASK_FORM_LABELS.give);
     expect(state.createTask).not.toHaveBeenCalled();
     const text = screenText(tree!);
@@ -347,8 +436,9 @@ describe("New task and Edit on the phone", () => {
           onCreate={onCreate}
         />,
       );
-      await press(TASK_FORM_LABELS.addPeople);
+      await pressRow(TASK_FORM_LABELS.people);
       await press("Sam Ortiz");
+      await closeBubble();
       expect(screenText(tree!)).not.toContain(TASK_FORM_LABELS.everyoneInvited);
       await press(AI_SUGGESTION_COPY.accept);
       expect(onCreate).toHaveBeenCalledWith(
@@ -356,7 +446,7 @@ describe("New task and Edit on the phone", () => {
       );
     });
 
-    it("takes everyone invited off with the chip's remove, leaving People to fill", async () => {
+    it("takes everyone invited off in People's finder, leaving People to fill", async () => {
       await draw(
         <SuggestionTaskScreen
           seed={seed}
@@ -364,11 +454,22 @@ describe("New task and Edit on the phone", () => {
           onCreate={vi.fn(async () => undefined)}
         />,
       );
-      await press(
-        TASK_FORM_LABELS.removePerson(TASK_FORM_LABELS.everyoneInvited),
-      );
+      await pressRow(TASK_FORM_LABELS.people);
+      await press(TASK_FORM_LABELS.everyoneInvited);
+      await closeBubble();
       expect(screenText(tree!)).not.toContain(TASK_FORM_LABELS.everyoneInvited);
       expect(screenText(tree!)).toContain(TASK_FORM_LABELS.addPeople);
+    });
+
+    it("opens with the cursor nowhere: it was opened to change one thing (#7976)", async () => {
+      await draw(
+        <SuggestionTaskScreen
+          seed={seed}
+          onClose={onClose}
+          onCreate={vi.fn(async () => undefined)}
+        />,
+      );
+      expect(titleField().props.autoFocus).toBe(false);
     });
   });
 });

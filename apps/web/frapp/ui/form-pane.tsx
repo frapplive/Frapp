@@ -40,10 +40,15 @@ export function FormTitle({
 }
 
 /** Puts the cursor in the form's title as it opens. */
-export function useFocusFirst<T extends HTMLElement = HTMLInputElement>() {
+export function useFocusFirst<T extends HTMLElement = HTMLInputElement>(
+  /** `false` for a form opened to change something already written (#7976). */
+  focus = true,
+) {
   const ref = useRef<T | null>(null);
   useEffect(() => {
-    ref.current?.focus();
+    if (focus) ref.current?.focus();
+    // Once, as the form opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return ref;
 }

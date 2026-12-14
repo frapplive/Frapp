@@ -23,6 +23,8 @@ import {
   type MeetingContent,
   type MeetingDecision,
   type MeetingTabledItem,
+  actionItemWhoOf,
+  withActionItemWho,
 } from "@repo/validation";
 import { PLACE_PATHS, eventPath } from "../shell/places";
 import { color, size, space, text } from "../theme";
@@ -582,16 +584,17 @@ function TaskRow({
         />
         <View style={styles.pickers}>
           <ActionItemWhoChip
-            item={item}
+            who={actionItemWhoOf(item)}
             label={MINUTES_PAGE_EDITOR_COPY.who}
             placeholder={MINUTES_PAGE_EDITOR_COPY.nobody}
-            onChange={(next) =>
+            onChange={(who) => {
+              const next = withActionItemWho(item, who);
               onChange({
                 owner_user_id: next.owner_user_id,
                 assignee_ids: next.assignee_ids,
                 audience: next.audience,
-              })
-            }
+              });
+            }}
           />
           <DateField
             size="chip"

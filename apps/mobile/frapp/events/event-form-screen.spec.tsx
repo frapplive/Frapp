@@ -251,18 +251,25 @@ describe("New event and Edit on the phone", () => {
     expect(state.createEvent).not.toHaveBeenCalled();
   });
 
-  it("opens the repeats sheet, and repeats weekly on a picked day", async () => {
+  it("opens Repeats' menu, and Custom repeats weekly on a picked day (#7976)", async () => {
     await drawNew();
     expect(row(EVENT_FORM_LABELS.repeats)?.props.accessibilityLabel).toBe(
       `${EVENT_FORM_LABELS.repeats}, Does not repeat`,
     );
     await pressRow(EVENT_FORM_LABELS.repeats);
+    // A short menu under the row; Custom grows it into the whole panel.
+    const menu = tree!.root.find(
+      (node) =>
+        typeof node.props.onPick === "function" &&
+        Array.isArray(node.props.options),
+    );
+    await act(async () => menu.props.onPick("CUSTOM"));
     const unit = tree!.root.find(
       (node) =>
         node.props.label === REPEAT_PANEL_WORDS.unit &&
         typeof node.props.onChange === "function",
     );
-    await act(async () => unit.props.onChange("WEEKLY"));
+    expect(unit.props.value).toBe("WEEKLY");
     const days = Object.values(REPEAT_DAY_NAMES);
     // The start's own day is on already; another is picked beside it.
     const off = days.find(

@@ -1,3 +1,4 @@
+import { handedSuggestionChange } from "./suggestion-change";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventMinutes, MinutesPeople } from "@repo/hooks/event-minutes";
@@ -179,7 +180,8 @@ vi.mock("@repo/hooks", async () => {
     useMemberDisplayNames: () => ({
       avatarTintFor: () => null,
       avatarFor: () => null,
-      nameFor: (id: string) => id,
+      nameFor: (id: string) =>
+        ({ u2: "Tess Vaughn", u3: "Sam Whitlock" })[id] ?? id,
       byId: {},
     }),
     useViewerUserId: () => "u1",
@@ -940,7 +942,7 @@ describe("an event's screen on the phone", () => {
     expect(labelled(EVENT_PAGE_WORDS.takeAttendance)).toHaveLength(0);
   });
 
-  it("gives whoever takes attendance Edit attendance after it, beside who came", async () => {
+  it("keeps Edit attendance in ⋯ once the meeting is over, with no main button (#7976)", async () => {
     state.page = ready({
       phase: "past",
       canTakeAttendance: true,
@@ -948,9 +950,27 @@ describe("an event's screen on the phone", () => {
       cameLine: "9 of 11 came",
     });
     await draw();
-    expect(screenText(tree!)).toContain("9 of 11 came");
-    await press(EVENT_PAGE_WORDS.editAttendance);
+    // People open a meeting that is over to read it (Paul, 2026-12-14): its
+    // foot has no bar, and Edit attendance is a row in its ⋯.
+    expect(
+      tree!.root.findAll((node) => node.props.main !== undefined),
+    ).toHaveLength(0);
+    await pressInMore(EVENT_PAGE_WORDS.editAttendance);
     expect(state.push).toHaveBeenCalledWith("/x/attendance?id=e1");
+  });
+
+  it("keeps Take attendance as the main button while the meeting is on", async () => {
+    state.page = ready({
+      phase: "live",
+      canTakeAttendance: true,
+      attendanceAction: EVENT_PAGE_WORDS.takeAttendance,
+    });
+    await draw();
+    expect(
+      tree!.root.findAll(
+        (node) => node.props.main?.label === EVENT_PAGE_WORDS.takeAttendance,
+      ),
+    ).not.toHaveLength(0);
   });
 
   it("says the event isn't available on a 404", async () => {
@@ -958,6 +978,20 @@ describe("an event's screen on the phone", () => {
     await draw();
     expect(screenText(tree!)).toContain(EVENT_PAGE_WORDS.gone);
   });
+  /** Presses a row of the header's ⋯, or its own button when it is the only row. */
+  const pressInMore = async (label: string) => {
+    const more = tree!.root.findAll(
+      (node) =>
+        typeof node.props.onPress === "function" &&
+        String(node.props.accessibilityLabel ?? "").startsWith("More"),
+    );
+    if (more[0]) {
+      await act(async () =>
+        more[0]!.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
+      );
+    }
+    await press(label);
+  };
   const pickTab = async (name: string) => {
     const tab = tree!.root.find(
       (node) =>
@@ -1255,16 +1289,17 @@ describe("an event's screen on the phone", () => {
     state.minutesBar = null;
   });
 
-  it("carries Edit attendance beside Post minutes once the meeting is over (3B7)", async () => {
+  it("gives a draft's bar Post minutes alone, Edit attendance in ⋯ (#7976)", async () => {
     state.page = ready({
       phase: "past",
       attendanceAction: EVENT_PAGE_WORDS.editAttendance,
     });
     state.minutes = draftMinutes();
     await draw();
-    const text = screenText(tree!);
-    expect(text).toContain(MINUTES_DRAFT_COPY.post);
-    await press(EVENT_PAGE_WORDS.editAttendance);
+    const bar = tree!.root.find((node) => node.props.main !== undefined);
+    expect(bar.props.main.label).toBe(MINUTES_DRAFT_COPY.post);
+    expect(bar.props.options).toBeUndefined();
+    await pressInMore(EVENT_PAGE_WORDS.editAttendance);
     expect(state.push).toHaveBeenCalledWith("/x/attendance?id=e1");
   });
 
@@ -1324,6 +1359,26 @@ describe("an event's screen on the phone", () => {
     expect(text).toContain(MINUTES_DRAFT_COPY.everyoneInvited);
   });
 
+  it("edits only Who when Who is tapped on the card, right under the chip (#7976)", async () => {
+    state.page = ready({ phase: "past" });
+    state.minutes = posted({});
+    const shown = card();
+    state.card = shown;
+    await draw();
+    const chip = tree!.root.find(
+      (node) =>
+        typeof node.props.onPress === "function" &&
+        String(node.props.accessibilityLabel ?? "").startsWith(
+          `${MINUTES_DRAFT_COPY.who("Book the bus")}, `,
+        ),
+    );
+    await act(async () => chip.props.onPress());
+    // No form opened: the finder is under the chip, and a tick is the card's.
+    expect(state.push).not.toHaveBeenCalled();
+    await press("Tess Vaughn");
+    expect(shown.pickWho).toHaveBeenCalledWith(["u3"]);
+  });
+
   it("dismisses a suggestion from the card's menu", async () => {
     state.page = ready({ phase: "past" });
     state.minutes = posted({});
@@ -1342,7 +1397,7 @@ describe("an event's screen on the phone", () => {
     expect(shown.dismiss).toHaveBeenCalled();
   });
 
-  it("keeps Everyone invited when Change before creating opens the form (#7533)", async () => {
+  it("opens Change before creating as its own screen, keeping Everyone invited (#7533, #7976)", async () => {
     state.page = ready({ phase: "past" });
     state.minutes = posted({});
     state.card = card({
@@ -1359,13 +1414,10 @@ describe("an event's screen on the phone", () => {
       menu.props.entries as { label?: string; onSelect?: () => void }[]
     ).find((entry) => entry.label === AI_SUGGESTION_COPY.change);
     await act(async () => change!.onSelect!());
-    expect(
-      tree!.root.findAll(
-        (node) =>
-          node.props.accessibilityLabel === "Remove Everyone invited" &&
-          typeof node.props.onPress === "function",
-      ),
-    ).not.toHaveLength(0);
+    // The form is its own screen over the meeting (#7976), so Back comes
+    // back here, opened on the suggestion as the card stands.
+    expect(state.push).toHaveBeenCalledWith("/x/task-new?suggestion=1");
+    expect(handedSuggestionChange()?.seed.audience).toBe("invited");
   });
 
   it("sends a suggestion to the next meeting's agenda, with Undo", async () => {

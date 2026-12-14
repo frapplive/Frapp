@@ -44,6 +44,8 @@ import {
   type MinutesDraftTellRow,
   type MinutesPart,
   type MinutesTab,
+  actionItemWhoOf,
+  withActionItemWho,
 } from "@repo/validation";
 import { handEventFormPrefill } from "@repo/chat-core/event-form";
 import { asRoute } from "@/lib/href";
@@ -575,9 +577,9 @@ function DraftTaskRow({
         <Text style={styles.draftTitle}>{row.title}</Text>
         <View style={styles.draftChips}>
           <ActionItemWhoChip
-            item={item}
+            who={actionItemWhoOf(item)}
             label={MINUTES_DRAFT_COPY.who(row.title)}
-            onChange={onChange}
+            onChange={(who) => onChange(withActionItemWho(item, who))}
           />
           <DateField
             size="chip"

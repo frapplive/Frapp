@@ -5,6 +5,7 @@ import {
   REPEAT_PANEL_WORDS,
   repeatDayChips,
   repeatEndChoices,
+  repeatMenuChoices,
   repeatMonthly,
   repeatPanel,
   repeatPanelCaption,
@@ -17,18 +18,21 @@ import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
 import { TextField } from "../ui/field";
-import { Picker, PickerPill } from "../ui/picker";
+import { OPTION_ROW_CLASS, Picker, PickerPill } from "../ui/picker";
+import { S } from "../ui/symbol";
 import { Popover } from "../ui/popover";
 import { LinkButton } from "../ui/section-header";
 import { Choice } from "../ui/segments";
 
 /**
- * Repeats, as R15Calendar draws it opened: a pill that says how it repeats
- * ("Does not repeat", "Every week on Sunday") and opens a small panel in
- * place: Every N week or month, the days written out, and how it ends. The
- * same panel serves New event and New task (`owner`); the phone has its
- * twin (`apps/mobile/frapp/calendar/repeat-sheet.tsx`). What each press
- * does is `@repo/chat-core/repeat-panel`.
+ * Repeats: a pill that says how it repeats ("Does not repeat", "Every week
+ * on Sunday") and opens a small menu in place (#7976), as Apple Calendar's
+ * and Google Calendar's Repeat do: the common repeats written out, then
+ * Custom, which turns the same popover into the whole panel (Every N week
+ * or month, the days written out, and how it ends). The same menu serves
+ * New event and New task (`owner`); the phone has its twin
+ * (`apps/mobile/frapp/calendar/repeat-row.tsx`). The lines are
+ * `repeatMenuChoices` and each press is `@repo/chat-core/repeat-panel`.
  */
 export function RepeatPicker({
   owner,
@@ -50,6 +54,8 @@ export function RepeatPicker({
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [custom, setCustom] = useState(false);
+  const lines = repeatMenuChoices(owner, draft, start, series);
   const repeats = draft.preset !== "NONE";
   const caption = repeats
     ? repeatPanelCaption(owner, draft, start, series)
@@ -58,7 +64,10 @@ export function RepeatPicker({
   return (
     <Popover
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setCustom(false);
+      }}
       label={label}
       align="end"
       trigger={
@@ -70,6 +79,41 @@ export function RepeatPicker({
         />
       }
     >
+      {custom ? null : (
+        <div role="menu" aria-label={label} className="fr:flex fr:flex-col">
+          {lines.map((line) => (
+            <button
+              key={line.key}
+              type="button"
+              role="menuitemradio"
+              aria-checked={line.on}
+              className={cn(OPTION_ROW_CLASS, "fr:hover:bg-fill-hover")}
+              onClick={() => {
+                if (line.key === "CUSTOM") {
+                  // Custom opens the panel on what the form holds, or on a
+                  // weekly repeat when it doesn't repeat yet.
+                  if (!repeats) onChange(repeatPanel.unit(draft, "WEEKLY"));
+                  setCustom(true);
+                  return;
+                }
+                if (line.draft !== draft) onChange(line.draft);
+                setOpen(false);
+              }}
+            >
+              <span className="fr:min-w-0 fr:flex-1 fr:text-left">
+                {line.label}
+              </span>
+              {line.on ? (
+                <S.check
+                  aria-hidden="true"
+                  className="fr:size-icon-small fr:shrink-0"
+                />
+              ) : null}
+            </button>
+          ))}
+        </div>
+      )}
+      {custom ? (
       <div className="fr:flex fr:flex-col fr:gap-3">
         <div className="fr:flex fr:items-center fr:gap-2">
           {repeats ? (
@@ -192,6 +236,7 @@ export function RepeatPicker({
           </LinkButton>
         ) : null}
       </div>
+      ) : null}
     </Popover>
   );
 }

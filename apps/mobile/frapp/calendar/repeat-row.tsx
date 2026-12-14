@@ -4,6 +4,7 @@ import {
   REPEAT_PANEL_WORDS,
   repeatDayChips,
   repeatEndChoices,
+  repeatMenuChoices,
   repeatMonthly,
   repeatPanel,
   repeatPanelCaption,
@@ -12,31 +13,34 @@ import {
   type RepeatOwner,
 } from "@repo/chat-core/repeat-panel";
 import type { RepeatDraft, RepeatEditSeries } from "@repo/validation";
-import { color, size, space, text } from "../theme";
+import { color, space, text } from "../theme";
 import { Chip } from "../ui/chip";
 import { DateField } from "../ui/date-field";
 import { TextField } from "../ui/field";
-import { Picker } from "../ui/picker";
+import { Picker, PickerList } from "../ui/picker";
 import { LinkButton } from "../ui/section-header";
 import { Choice } from "../ui/segments";
-import { Sheet } from "../ui/sheet";
-import { ValueRow } from "./form-rows";
+import { PickRow } from "./form-rows";
 
 /**
- * Repeats on the phone (R15Calendar, "Repeats, opened"): the row says how
- * it repeats ("Does not repeat", "Every week on Sunday") and opens the
- * repeats panel as a sheet: Every N week or month, the days written out,
- * and how it ends. Web's `calendar/repeat-picker.tsx` opens the same panel
- * under its pill; what each press does is `@repo/chat-core/repeat-panel`,
- * so the two can't drift. Each change is the form's at once; Done closes.
+ * Repeats on the phone (#7976): a pick row that says how it repeats ("Does
+ * not repeat", "Every week on Sunday") and opens a small menu right under
+ * itself, as Apple Calendar's and Google Calendar's Repeat do: the common
+ * repeats written out, then Custom, which grows the same bubble into the
+ * whole panel (Every N weeks, the days, how it ends). Never a sheet holding
+ * another dropdown (Paul, 2026-12-14). Web's `calendar/repeat-picker.tsx`
+ * opens the same menu and panel under its pill; the lines are
+ * `repeatMenuChoices` and each press is `@repo/chat-core/repeat-panel`, so
+ * the two can't drift.
  */
-export function RepeatSheet({
+export function RepeatRow({
   owner,
   draft,
   start,
   series,
   onChange,
   label,
+  startOpen,
 }: {
   owner: RepeatOwner;
   draft: RepeatDraft;
@@ -46,35 +50,62 @@ export function RepeatSheet({
   series?: RepeatEditSeries;
   onChange: (draft: RepeatDraft) => void;
   label: string;
+  startOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [custom, setCustom] = useState(false);
   const repeats = draft.preset !== "NONE";
+  const lines = repeatMenuChoices(owner, draft, start, series);
   return (
-    <>
-      <ValueRow
-        title={label}
-        value={repeatPanelSummary(owner, draft, start, series)}
-        accent={repeats}
-        onOpen={() => setOpen(true)}
-      />
-      <Sheet open={open} onClose={() => setOpen(false)} title={label}>
-        <RepeatPanel
-          owner={owner}
-          draft={draft}
-          start={start}
-          series={series}
-          onChange={onChange}
-          onStop={() => {
-            onChange(repeatPanel.unit(draft, "NONE"));
-            setOpen(false);
-          }}
-        />
-      </Sheet>
-    </>
+    <PickRow
+      title={label}
+      value={repeatPanelSummary(owner, draft, start, series)}
+      accent={repeats}
+      startOpen={startOpen}
+      onClose={() => setCustom(false)}
+    >
+      {(close) =>
+        custom ? (
+          <RepeatPanel
+            owner={owner}
+            draft={draft}
+            start={start}
+            series={series}
+            onChange={onChange}
+            onStop={() => {
+              onChange(repeatPanel.unit(draft, "NONE"));
+              setCustom(false);
+              close();
+            }}
+          />
+        ) : (
+          <PickerList
+            beside
+            value={lines.find((line) => line.on)?.key ?? null}
+            options={lines.map((line) => ({
+              value: line.key,
+              label: line.label,
+            }))}
+            onPick={(key) => {
+              const line = lines.find((each) => each.key === key);
+              if (!line) return;
+              if (key === "CUSTOM") {
+                // Custom opens the panel on what the form holds, or on a
+                // weekly repeat when it doesn't repeat yet.
+                if (!repeats) onChange(repeatPanel.unit(draft, "WEEKLY"));
+                setCustom(true);
+                return;
+              }
+              if (line.draft !== draft) onChange(line.draft);
+              close();
+            }}
+          />
+        )
+      }
+    </PickRow>
   );
 }
 
-/** The panel inside the sheet, in web's order. */
+/** The whole panel, under Custom, in web's order. */
 export function RepeatPanel({
   owner,
   draft,
@@ -210,11 +241,7 @@ export function RepeatPanel({
 }
 
 const styles = StyleSheet.create({
-  panel: {
-    gap: space[3],
-    paddingHorizontal: size.screenInset,
-    paddingBottom: space[2],
-  },
+  panel: { gap: space[3], padding: space[1.5] },
   line: {
     flexDirection: "row",
     flexWrap: "wrap",

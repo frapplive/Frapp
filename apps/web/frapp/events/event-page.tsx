@@ -174,6 +174,20 @@ export function EventPage({ eventId }: { eventId: string }) {
       })
     : { rows: [], last: [] };
   const minutesRows: MenuEntry[] = [
+    // Edit attendance on a meeting that is over: a row in ⋯, not a main
+    // button, since people open it to read its minutes (Paul, 2026-12-14,
+    // #7976). The phone's ⋯ holds the same row.
+    ...(page.status === "ready" &&
+    page.phase === "past" &&
+    page.attendanceAction
+      ? [
+          {
+            label: page.attendanceAction,
+            icon: <S.attendance />,
+            onSelect: () => pushAddress({ [ATTEND_PARAM]: "1" }),
+          },
+        ]
+      : []),
     ...(minutes.status === "posted"
       ? [
           {
@@ -357,12 +371,8 @@ function EventPageBody({
               action={page.attendanceAction}
               onAttend={onAttend}
             />
-          ) : page.phase === "past" && page.attendanceAction && !editInTab ? (
-            <PastCard
-              came={page.cameLine}
-              action={page.attendanceAction}
-              onAttend={onAttend}
-            />
+          ) : page.phase === "past" && page.cameLine && !editInTab ? (
+            <PastCard came={page.cameLine} />
           ) : null}
           <EventMinutes
             minutes={minutes}
@@ -515,29 +525,16 @@ function LiveCard({
 }
 
 /**
- * After it, for whoever takes attendance: how many came, and Edit
- * attendance as the one button (R7Phones' committee chair).
+ * After it, for whoever takes attendance: how many came. Edit attendance is
+ * a row in the event's ⋯, not a button here: people open a meeting that is
+ * over to read it (Paul, 2026-12-14, #7976).
  */
-function PastCard({
-  came,
-  action,
-  onAttend,
-}: {
-  came: string | null;
-  action: string;
-  onAttend: () => void;
-}) {
+function PastCard({ came }: { came: string }) {
   return (
-    <section
-      aria-label={action}
-      className="fr:flex fr:items-center fr:gap-4 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-3"
-    >
-      <p className="fr:m-0 fr:min-w-0 fr:flex-1 fr:text-body fr:font-semibold fr:text-text">
+    <section className="fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-3">
+      <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
         {came}
       </p>
-      <Button variant="main" onClick={onAttend}>
-        {action}
-      </Button>
     </section>
   );
 }
