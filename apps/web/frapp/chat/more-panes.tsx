@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, type ReactNode } from "react";
-import { Check, ExternalLink, X } from "lucide-react";
+import { S } from "../ui/symbol";
 import type { components } from "@repo/api-sdk";
 import { TOMBSTONE_TEXT } from "@repo/chat-core/block-copy";
 import { forwardedFromOf } from "@repo/chat-core/types";
@@ -172,7 +172,7 @@ export function SavedPane(frame: PaneFrame) {
                 size="small"
                 onClick={() => unsave.mutate(entry.message_id)}
               >
-                <X aria-hidden="true" />
+                <S.close aria-hidden="true" />
               </IconButton>
             }
           />
@@ -290,9 +290,7 @@ export function LinksPane({
         return (
           <Row
             key={link.id}
-            lead={
-              <ExternalLink aria-hidden="true" className="fr:size-icon-small" />
-            }
+            lead={<S.opens aria-hidden="true" className="fr:size-icon-small" />}
             emphasis={done ? "read" : "normal"}
             title={link.title ?? link.host}
             meta={[
@@ -312,7 +310,7 @@ export function LinksPane({
                   done ? clear.mutate(link.id) : markDone.mutate(link.id)
                 }
               >
-                <Check aria-hidden="true" />
+                <S.check aria-hidden="true" />
               </IconButton>
             }
           />

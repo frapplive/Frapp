@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, Check, FileUp } from "lucide-react";
+import { S } from "../../ui/symbol";
 import type { ImportSource } from "@repo/hooks/discord-import/staged";
 import { Face } from "../../ui/face";
 import { Group, Row } from "../../ui/row";
@@ -39,7 +39,7 @@ export function SourceStep({
     title: string;
     hint: string;
     detail: string;
-    icon: typeof Bot;
+    icon: typeof S.bot;
     disabled?: boolean;
   }[] = [
     {
@@ -49,7 +49,7 @@ export function SourceStep({
       detail: botAvailable
         ? "Add the Frapp bot to your server and we read the history for you. Nothing to download, nothing to upload. You will need the Manage Server permission in Discord."
         : "Not available in this environment. Use the export upload instead, which does the same job.",
-      icon: Bot,
+      icon: S.bot,
       disabled: !botAvailable,
     },
     {
@@ -58,7 +58,7 @@ export function SourceStep({
       hint: "Always works",
       detail:
         "Run DiscordChatExporter on your own machine and upload the result. More steps, but it needs nothing installed in your Discord server.",
-      icon: FileUp,
+      icon: S.upload,
     },
   ];
 
@@ -90,7 +90,7 @@ export function SourceStep({
                 current={selected}
                 trailing={
                   selected ? (
-                    <Check aria-hidden="true" className="fr:size-icon" />
+                    <S.check aria-hidden="true" className="fr:size-icon" />
                   ) : null
                 }
                 className={option.disabled ? "fr:opacity-disabled" : undefined}

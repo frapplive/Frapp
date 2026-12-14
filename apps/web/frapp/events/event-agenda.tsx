@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  CirclePause,
-  IndentDecrease,
-  IndentIncrease,
-  Trash2,
-  X,
-} from "lucide-react";
+import { S } from "../ui/symbol";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CHANNEL_MEETING_WORDS } from "@repo/hooks/channel-meeting";
@@ -160,10 +154,10 @@ function AgendaPart({
 
 /** The symbol each of the agenda menu's entries draws on web. */
 const MENU_ICONS = {
-  indent: <IndentIncrease />,
-  outdent: <IndentDecrease />,
-  tabled: <CirclePause />,
-  remove: <Trash2 />,
+  indent: <S.indent />,
+  outdent: <S.outdent />,
+  tabled: <S.tabled />,
+  remove: <S.delete />,
 } as const;
 
 /** One item as the kit's sortable row: its lead, its words, its menu. */
@@ -290,7 +284,7 @@ function AgendaSuggestions({ agenda }: { agenda: EventAgenda }) {
                     disabled={list.busy !== null}
                     onClick={() => list.dismiss(suggestion.id)}
                   >
-                    <X aria-hidden="true" />
+                    <S.close aria-hidden="true" />
                   </IconButton>
                 </>
               ),

@@ -2,7 +2,6 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Switch as NativeSwitch, Text } from "react-native";
 
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
@@ -14,6 +13,7 @@ import { size } from "@/frapp/theme";
 import { LockedValue, LockMark, ViewOnly } from "@/frapp/ui/locked";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Switch } from "@/frapp/ui/switch";
+import { drawnSymbols } from "@/test/symbols";
 
 /**
  * A fact is not a control (Paul, 2026-12-14): what the viewer can't change
@@ -43,10 +43,7 @@ const texts = () =>
     .findAllByType(Text)
     .map((node) => [node.props.children].flat().join(""));
 const locks = () =>
-  tree!.root.findAll(
-    (node) =>
-      (node.type as unknown) === "Feather" && node.props.name === "lock",
-  );
+  drawnSymbols(tree!.root).filter((symbol) => symbol.name === "lock");
 const flat = (style: unknown): Record<string, unknown> =>
   Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
 

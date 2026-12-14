@@ -1,6 +1,6 @@
 "use client";
 
-import { GripVertical } from "lucide-react";
+import { S } from "../ui/symbol";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ARRANGE_CHANNELS_WORDS,
@@ -161,7 +161,7 @@ export function useRailDrag({
               FOCUS_CLASS,
             )}
           >
-            <GripVertical aria-hidden="true" className="fr:size-icon-small" />
+            <S.grip aria-hidden="true" className="fr:size-icon-small" />
           </button>
         ) : null}
       </div>

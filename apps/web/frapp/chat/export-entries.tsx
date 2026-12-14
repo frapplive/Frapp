@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardCopy, FileSpreadsheet, FileText } from "lucide-react";
+import { S } from "../ui/symbol";
 import { REPORTS_PAGE_WORDS } from "@repo/hooks/reports-settings";
 import {
   exportReportRows,
@@ -42,17 +42,17 @@ export function exportEntries(
   return [
     {
       label: REPORTS_PAGE_WORDS.csv,
-      icon: <FileText />,
+      icon: <S.document />,
       onSelect: () => run("csv"),
     },
     {
       label: REPORTS_PAGE_WORDS.xlsx,
-      icon: <FileSpreadsheet />,
+      icon: <S.sheet />,
       onSelect: () => run("xlsx"),
     },
     {
       label: REPORTS_PAGE_WORDS.sheets,
-      icon: <ClipboardCopy />,
+      icon: <S.copyForSheets />,
       onSelect: () => run("sheets"),
     },
   ];

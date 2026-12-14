@@ -1,6 +1,6 @@
 "use client";
 
-import { FolderUp, RotateCcw } from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   memo,
   useEffect,
@@ -323,7 +323,7 @@ export function FolderImportPane({
                 unmet={hold}
                 onClick={() => pickFolder.current?.click()}
               >
-                <FolderUp aria-hidden="true" />
+                <S.upFolder aria-hidden="true" />
                 {W.chooseFolder}
               </Button>
               <Button unmet={hold} onClick={() => pickFiles.current?.click()}>
@@ -724,7 +724,7 @@ function ImportProgress({
                     label={`${W.tryAgain}: ${pathOf.get(item.id) ?? item.file.name}`}
                     onClick={() => run.retry(item.id)}
                   >
-                    <RotateCcw aria-hidden="true" />
+                    <S.retry aria-hidden="true" />
                   </IconButton>
                 }
               />

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Hash, Pencil, Plus, Trash2 } from "lucide-react";
+import { S } from "../ui/symbol";
 import { useState } from "react";
 import {
   CATEGORY_NAME_MAX,
@@ -73,7 +73,7 @@ export function ChannelsView({
             setting="new-channel"
             title={WORDS.newChannel}
             lead={
-              <Plus
+              <S.plus
                 aria-hidden="true"
                 className="fr:size-icon-small fr:text-text-muted"
               />
@@ -105,7 +105,7 @@ export function ChannelsView({
                     key={channel.id}
                     size="compact"
                     lead={
-                      <Hash
+                      <S.channel
                         aria-hidden="true"
                         className="fr:size-icon-small fr:text-text-faint"
                       />
@@ -113,7 +113,7 @@ export function ChannelsView({
                     title={channel.name}
                     onOpen={() => onOpenChannel(channel.id)}
                     trailing={
-                      <ChevronRight
+                      <S.open
                         aria-hidden="true"
                         className="fr:size-icon-small fr:text-text-faint"
                       />
@@ -158,8 +158,8 @@ function Categories({
         rows={categoryRows(categories, {
           offline: isOffline,
           icons: {
-            rename: <Pencil aria-hidden="true" />,
-            delete: <Trash2 aria-hidden="true" />,
+            rename: <S.edit aria-hidden="true" />,
+            delete: <S.delete aria-hidden="true" />,
           },
           onRename: setRenaming,
           onDelete: setDeleting,

@@ -1,7 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
 import { JOIN_WORDS } from "@repo/validation";

@@ -1,7 +1,7 @@
 "use client";
 
 import { Command } from "cmdk";
-import { Globe, Plus } from "lucide-react";
+import { S } from "../ui/symbol";
 import { useState } from "react";
 import {
   CHANNEL_EDIT_WORDS,
@@ -163,7 +163,7 @@ function RoleAddPicker({
       className="fr:min-w-menu"
       trigger={
         <IconButton size="small" label={label} disabled={disabled}>
-          <Plus aria-hidden="true" />
+          <S.plus aria-hidden="true" />
         </IconButton>
       }
     >
@@ -184,7 +184,7 @@ function RoleAddPicker({
               onSelect={() => pick(null)}
               className={OPTION_ROW_CLASS}
             >
-              <Globe
+              <S.public
                 aria-hidden="true"
                 className="fr:size-icon-small fr:shrink-0 fr:text-text-muted"
               />

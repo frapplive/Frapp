@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Download, Paperclip, Plus, X } from "lucide-react";
+import { S } from "../ui/symbol";
 import { exportFileName, rowsToCsv } from "@repo/formatting";
 import { useState, type ReactNode } from "react";
 import {
@@ -81,7 +81,7 @@ function tell(line: string) {
 
 function Opens() {
   return (
-    <ChevronRight
+    <S.open
       aria-hidden="true"
       className="fr:size-icon-small fr:text-text-faint"
     />
@@ -172,7 +172,7 @@ export function PointsLedgerView() {
             )
           }
         >
-          <Download aria-hidden="true" className="fr:size-icon-small" />
+          <S.download aria-hidden="true" className="fr:size-icon-small" />
           {POINTS_LEDGER_WORDS.exportCsv}
         </Button>
         {ledger.canAdjust ? (
@@ -181,7 +181,7 @@ export function PointsLedgerView() {
             unmet={hold}
             onClick={() => setAdjusting(true)}
           >
-            <Plus aria-hidden="true" className="fr:size-icon-small" />
+            <S.plus aria-hidden="true" className="fr:size-icon-small" />
             {POINTS_LEDGER_WORDS.adjust(words)}
           </Button>
         ) : null}
@@ -449,7 +449,7 @@ export function ServiceHistoryView() {
                         pending={history.opening}
                         onClick={() => void history.viewProof(entry.id)}
                       >
-                        <Paperclip
+                        <S.attachment
                           aria-hidden="true"
                           className="fr:size-icon-small"
                         />
@@ -538,7 +538,7 @@ export function ServiceReviewView() {
                 ? [
                     {
                       label: SERVICE_HISTORY_WORDS.viewProof,
-                      icon: <Paperclip />,
+                      icon: <S.attachment />,
                       onSelect: () => void queue.viewProof(entry.id),
                     },
                     "separator" as const,
@@ -546,7 +546,7 @@ export function ServiceReviewView() {
                 : []),
               {
                 label: SERVICE_REVIEW_WORDS.reject,
-                icon: <X />,
+                icon: <S.close />,
                 danger: true,
                 onSelect: () => setRejecting(entry),
               },
@@ -703,7 +703,7 @@ export function StudyZonesView({ item }: { item?: string }) {
     <div className="fr:flex fr:flex-col fr:gap-3">
       <div>
         <Button unmet={hold ?? null} onClick={() => open(NEW_STUDY_ZONE)}>
-          <Plus aria-hidden="true" className="fr:size-icon-small" />
+          <S.plus aria-hidden="true" className="fr:size-icon-small" />
           {STUDY_ZONES_WORDS.newZone}
         </Button>
       </div>

@@ -1,14 +1,6 @@
 "use client";
 
-import {
-  ChevronRight,
-  FileText,
-  Folder,
-  Image,
-  Presentation,
-  Sheet,
-  Triangle,
-} from "lucide-react";
+import { S } from "../ui/symbol";
 import { useState, type ReactNode } from "react";
 import { RESOURCES_WORDS } from "@repo/hooks";
 import { fileKind, type FileKind } from "@repo/hooks/document-library";
@@ -18,13 +10,13 @@ import { ContextMenu, MoreMenu, type MenuEntry } from "../ui/menu";
 import { Row } from "../ui/row";
 
 const KIND_ICONS: Record<FileKind, ReactNode> = {
-  minutes: <FileText aria-hidden="true" />,
-  pdf: <FileText aria-hidden="true" />,
-  word: <FileText aria-hidden="true" />,
-  slides: <Presentation aria-hidden="true" />,
-  spreadsheet: <Sheet aria-hidden="true" />,
-  image: <Image aria-hidden="true" />,
-  other: <FileText aria-hidden="true" />,
+  minutes: <S.document aria-hidden="true" />,
+  pdf: <S.document aria-hidden="true" />,
+  word: <S.document aria-hidden="true" />,
+  slides: <S.slides aria-hidden="true" />,
+  spreadsheet: <S.spreadsheet aria-hidden="true" />,
+  image: <S.photo aria-hidden="true" />,
+  other: <S.document aria-hidden="true" />,
 };
 
 /** A file's lead: its kind's symbol on a tile (R4Docs). */
@@ -46,7 +38,7 @@ export function FileLead({
 export function FolderLead({ name }: { name: string }) {
   return (
     <Face name={name} shape="thing" size="medium">
-      <Folder aria-hidden="true" />
+      <S.folder aria-hidden="true" />
     </Face>
   );
 }
@@ -63,7 +55,7 @@ export function RowWhen({ children }: { children: ReactNode }) {
 /** A folder's way in: the arrow at its row's edge. */
 export function RowArrow() {
   return (
-    <ChevronRight
+    <S.open
       aria-hidden="true"
       className="fr:size-icon fr:shrink-0 fr:text-text-muted"
     />
@@ -76,7 +68,7 @@ export function RowArrow() {
  */
 export function DriveMark() {
   return (
-    <Triangle
+    <S.drive
       role="img"
       aria-label={RESOURCES_WORDS.fromDriveMark}
       className="fr:ml-1.5 fr:inline fr:size-icon-small fr:align-middle fr:text-text-faint"

@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { Check } from "lucide-react";
+import { S } from "../ui/symbol";
 import { isCardClosed } from "@repo/chat-core/card-closing";
 import { cardExportFilenamePrefix } from "@repo/chat-core/form-responses";
 import type { PendingPollPicks } from "@repo/chat-core/polls";
@@ -178,7 +178,7 @@ export function SignupCard({
                   >
                     <EmojiText text={slot.label} />
                     {action.held ? (
-                      <Check
+                      <S.check
                         aria-hidden="true"
                         className="fr:size-icon-small fr:shrink-0"
                       />

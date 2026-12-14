@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
-import { CopyPlus, Link2, Pencil, Trash2 } from "lucide-react";
+import { S } from "../ui/symbol";
 import { useDeleteEvent, useMyPermissions } from "@repo/hooks";
 import {
   EVENT_DELETE_SERIES_WORDS,
@@ -31,10 +31,10 @@ export function eventEditorPath(eventId: string): string {
 }
 
 const ICONS: Record<EventMenuKey, ReactNode> = {
-  edit: <Pencil />,
-  duplicate: <CopyPlus />,
-  copyLink: <Link2 />,
-  delete: <Trash2 />,
+  edit: <S.edit />,
+  duplicate: <S.duplicate />,
+  copyLink: <S.link />,
+  delete: <S.delete />,
 };
 
 /**

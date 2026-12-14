@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import { S } from "../ui/symbol";
 import { useState } from "react";
 import type { SettingsPagesContext, SettingsPageView } from "@repo/hooks";
 import {
@@ -82,7 +82,7 @@ export function ReportsPage({
                 meta={WORDS.holds[kind]}
                 onOpen={() => setOpen(kind)}
                 trailing={
-                  <ChevronRight
+                  <S.open
                     aria-hidden="true"
                     className="fr:size-icon-small fr:text-text-faint"
                   />

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   CALENDAR_WORDS,
   monthTitle,
@@ -105,13 +105,13 @@ export function CalendarFilters({
               label={CALENDAR_WORDS.previousMonth}
               onClick={() => month.onChange(shiftMonth(month.value, -1))}
             >
-              <ChevronLeft aria-hidden="true" />
+              <S.back aria-hidden="true" />
             </IconButton>
             <IconButton
               label={CALENDAR_WORDS.nextMonth}
               onClick={() => month.onChange(shiftMonth(month.value, 1))}
             >
-              <ChevronRight aria-hidden="true" />
+              <S.open aria-hidden="true" />
             </IconButton>
           </div>
         ) : null}

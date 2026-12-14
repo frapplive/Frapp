@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   FEATURE_PAGE_WORDS,
   type FeatureTab,
@@ -366,7 +366,7 @@ function GoalRow({
         trailing={
           <>
             {goal.value ? <RowValue>{goal.value}</RowValue> : null}
-            <ChevronRight
+            <S.open
               aria-hidden="true"
               className="fr:size-icon-small fr:text-text-faint"
             />

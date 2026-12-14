@@ -25,7 +25,6 @@ const toast = vi.hoisted(() => vi.fn());
 vi.mock("./chapter-profile-affiliations", () => ({
   SchoolAndCouncil: () => null,
 }));
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("expo-image", () => ({ Image: "Image" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,

@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  ChevronLeft,
-  ChevronRight,
-  Download,
-  Plus,
-  Trash2,
-  X,
-} from "lucide-react";
+import { S } from "../ui/symbol";
 import QRCode from "qrcode";
 import { useState } from "react";
 import {
@@ -121,13 +114,13 @@ function LinkTools({
           entries={[
             {
               label: WORDS.form.downloadQr,
-              icon: <Download />,
+              icon: <S.download />,
               onSelect: qr,
             },
             "separator",
             {
               label: WORDS.removeCode,
-              icon: <Trash2 />,
+              icon: <S.delete />,
               danger: true,
               disabled: onRemove.disabled,
               onSelect: onRemove.run,
@@ -140,7 +133,7 @@ function LinkTools({
           label={`${WORDS.form.downloadQr}: ${name}`}
           onClick={qr}
         >
-          <Download aria-hidden="true" />
+          <S.download aria-hidden="true" />
         </IconButton>
       )}
     </span>
@@ -261,7 +254,7 @@ export function InterestFormView({ item }: { item?: string }) {
                 meta={questionSummary(question)}
                 onOpen={() => setStep(question.id)}
                 trailing={
-                  <ChevronRight
+                  <S.open
                     aria-hidden="true"
                     className="fr:size-icon-small fr:text-text-faint"
                   />
@@ -277,7 +270,7 @@ export function InterestFormView({ item }: { item?: string }) {
               onClick={() => setStep(NEW_QUESTION)}
               unmet={addQuestionUnmet(editor, isOffline)}
             >
-              <Plus aria-hidden="true" className="fr:size-icon-small" />
+              <S.plus aria-hidden="true" className="fr:size-icon-small" />
               {WORDS.form.addQuestion}
             </Button>
           </div>
@@ -406,7 +399,7 @@ function QuestionStep({
   const back = (
     <div className="fr:mb-2">
       <LinkButton onClick={onBack} className="fr:inline-flex fr:items-center">
-        <ChevronLeft aria-hidden="true" className="fr:size-icon-small" />
+        <S.back aria-hidden="true" className="fr:size-icon-small" />
         {WORDS.form.title}
       </LinkButton>
     </div>
@@ -511,7 +504,7 @@ function QuestionStep({
                 disabled={locked || question.options.length <= 1}
                 onClick={() => question.removeOption(option.id)}
               >
-                <X aria-hidden="true" />
+                <S.close aria-hidden="true" />
               </IconButton>
             </div>
           ))}
@@ -522,7 +515,7 @@ function QuestionStep({
                 size="small"
                 onClick={() => question.addOption()}
               >
-                <Plus aria-hidden="true" className="fr:size-icon-small" />
+                <S.plus aria-hidden="true" className="fr:size-icon-small" />
                 {WORDS.addOption}
               </Button>
             </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Hash, Lock } from "lucide-react";
+import { S } from "../../ui/symbol";
 import { useId } from "react";
 import {
   PREVIEW_ROWS,
@@ -66,14 +66,14 @@ function PreviewGroup({ section }: { section: PreviewSection }) {
             lead={
               channel.locked ? (
                 <>
-                  <Lock
+                  <S.lock
                     aria-hidden="true"
                     className="fr:size-icon-small fr:text-text-faint"
                   />
                   <span className="fr:sr-only">{PREVIEW_WORDS.private}</span>
                 </>
               ) : (
-                <Hash
+                <S.channel
                   aria-hidden="true"
                   className="fr:size-icon-small fr:text-text-faint"
                 />

@@ -7,7 +7,7 @@ import {
   type ChangeEvent,
   type KeyboardEvent,
 } from "react";
-import { ChevronRight, Clock, Pencil, Send, Trash2 } from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   formatScheduledFor,
   SCHEDULE_COPY,
@@ -75,7 +75,7 @@ export function ScheduledLine({
   const entriesFor = (row: ScheduledMessage): MenuEntry[] => [
     {
       label: SCHEDULE_COPY.edit,
-      icon: <Pencil />,
+      icon: <S.edit />,
       onSelect: () => {
         setOpen(false);
         setEditing(row);
@@ -88,7 +88,7 @@ export function ScheduledLine({
       : [
           {
             label: SCHEDULE_COPY.sendNow,
-            icon: <Send />,
+            icon: <S.messages />,
             disabled: sendNow.isPending,
             onSelect: () => {
               setProblem(null);
@@ -105,7 +105,7 @@ export function ScheduledLine({
     "separator",
     {
       label: SCHEDULE_COPY.delete,
-      icon: <Trash2 />,
+      icon: <S.delete />,
       danger: true,
       onSelect: () => {
         setOpen(false);
@@ -135,14 +135,14 @@ export function ScheduledLine({
                 FOCUS_CLASS,
               )}
             >
-              <Clock aria-hidden="true" />
+              <S.time aria-hidden="true" />
               <span>{line.label}</span>
               {line.failed > 0 ? (
                 <span className="fr:text-bad">
                   · {SCHEDULE_COPY.notSent(line.failed)}
                 </span>
               ) : null}
-              <ChevronRight aria-hidden="true" />
+              <S.open aria-hidden="true" />
             </button>
           }
         >

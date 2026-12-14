@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, Pin, Search, Users } from "lucide-react";
+import { S } from "../ui/symbol";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { ViewerImage } from "@repo/chat-core/attachments";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
@@ -1484,7 +1484,7 @@ export function Conversation({
                     onClick={back.onBack}
                     className="fr:-ml-2.5"
                   >
-                    <ChevronLeft aria-hidden="true" />
+                    <S.back aria-hidden="true" />
                   </IconButton>
                 ) : null}
                 {other ? (
@@ -1546,7 +1546,7 @@ export function Conversation({
                 aria-pressed={side?.kind === "search"}
                 onClick={() => ask("search")}
               >
-                <Search aria-hidden="true" />
+                <S.search aria-hidden="true" />
               </IconButton>
               {direct ? null : (
                 <IconButton
@@ -1554,7 +1554,7 @@ export function Conversation({
                   aria-pressed={side?.kind === "pinned"}
                   onClick={() => ask("pinned")}
                 >
-                  <Pin aria-hidden="true" />
+                  <S.pin aria-hidden="true" />
                 </IconButton>
               )}
               {hasMembers && !direct ? (
@@ -1565,7 +1565,7 @@ export function Conversation({
                     membersOpen ? setMembers(false) : showMembers()
                   }
                 >
-                  <Users aria-hidden="true" />
+                  <S.people aria-hidden="true" />
                 </IconButton>
               ) : null}
               <MoreMenu

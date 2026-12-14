@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import { S } from "../ui/symbol";
 import { useState } from "react";
 import {
   INTELLIGENCE_PAGE_WORDS,
@@ -234,7 +234,7 @@ function ChapterSwitchesRow() {
                   AI_SWITCHES.length,
                 )}
               </RowValue>
-              <ChevronRight
+              <S.open
                 aria-hidden="true"
                 className="fr:size-icon-small fr:text-text-faint"
               />

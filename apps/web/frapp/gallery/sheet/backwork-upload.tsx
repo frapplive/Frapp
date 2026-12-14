@@ -1,6 +1,6 @@
 "use client";
 
-import { FileText, FolderPlus, Trash2 } from "lucide-react";
+import { S } from "../../ui/symbol";
 import { useState } from "react";
 import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
@@ -80,7 +80,7 @@ export function BackworkUploadSheet() {
                   key={file.name}
                   lead={
                     <Face name={file.name} shape="thing" size="medium">
-                      <FileText aria-hidden="true" className="fr:size-icon-small" />
+                      <S.document aria-hidden="true" className="fr:size-icon-small" />
                     </Face>
                   }
                   title={file.name}
@@ -99,9 +99,9 @@ export function BackworkUploadSheet() {
           compact
           title="CHEM 101 exam 3.pdf"
           more={[
-            { label: "Check pages", icon: <FolderPlus aria-hidden="true" />, onSelect: () => {} },
+            { label: "Check pages", icon: <S.newFolder aria-hidden="true" />, onSelect: () => {} },
             "separator",
-            { label: "Remove from upload", icon: <Trash2 aria-hidden="true" />, onSelect: () => {}, danger: true },
+            { label: "Remove from upload", icon: <S.delete aria-hidden="true" />, onSelect: () => {}, danger: true },
           ]}
           onClose={() => {}}
         />

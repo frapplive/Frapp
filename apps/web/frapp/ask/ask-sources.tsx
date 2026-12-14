@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Download } from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   createContext,
   useContext,
@@ -195,7 +195,7 @@ export function SourceChip({
             ) : null}
             {backwork ? (
               // Dimmed in place while its link is fetched: no spinner (P4.2).
-              <Download
+              <S.download
                 aria-hidden="true"
                 className={cn(
                   "fr:size-icon-small fr:shrink-0",

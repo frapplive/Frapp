@@ -1,23 +1,6 @@
 "use client";
 
-import {
-  ArrowUpRight,
-  Download,
-  FolderInput,
-  FolderPlus,
-  Info,
-  Link,
-  Maximize2,
-  Pencil,
-  Pin,
-  PinOff,
-  Star,
-  StarOff,
-  Trash2,
-  Triangle,
-  Upload,
-  Users,
-} from "lucide-react";
+import { S } from "../ui/symbol";
 import { useRouter } from "next/navigation";
 import { useRef, type ReactNode } from "react";
 import { errorCopy } from "@repo/hooks/error-copy";
@@ -76,23 +59,23 @@ import {
 
 /** Each row's symbol (R4Menus). */
 const ICONS: Record<ResourceMenuAction, ReactNode> = {
-  open: <Maximize2 />,
-  "open-in-drive": <Triangle />,
-  download: <Download />,
-  "copy-link": <Link />,
-  details: <Info />,
-  "new-version": <Upload />,
-  "new-folder": <FolderPlus />,
-  "upload-here": <Upload />,
-  rename: <Pencil />,
-  "rename-in-drive": <Pencil />,
-  move: <FolderInput />,
-  star: <Star />,
-  unstar: <StarOff />,
-  pin: <Pin />,
-  unpin: <PinOff />,
-  access: <Users />,
-  delete: <Trash2 />,
+  open: <S.expandPane />,
+  "open-in-drive": <S.drive />,
+  download: <S.download />,
+  "copy-link": <S.link />,
+  details: <S.details />,
+  "new-version": <S.upload />,
+  "new-folder": <S.newFolder />,
+  "upload-here": <S.upload />,
+  rename: <S.edit />,
+  "rename-in-drive": <S.edit />,
+  move: <S.moveToFolder />,
+  star: <S.star />,
+  unstar: <S.unstar />,
+  pin: <S.pin />,
+  unpin: <S.unpin />,
+  access: <S.people />,
+  delete: <S.delete />,
 };
 
 /** The shared rows as the kit's entries, a line between groups. */
@@ -106,7 +89,7 @@ export function menuEntries(
     onSelect,
     trailing:
       row.action === "open-in-drive" || row.action === "rename-in-drive" ? (
-        <ArrowUpRight aria-hidden />
+        <S.opens aria-hidden />
       ) : undefined,
     danger: row.destructive,
   }));

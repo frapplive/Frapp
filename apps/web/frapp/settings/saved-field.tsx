@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleCheck } from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   useEffect,
   useId,
@@ -137,7 +137,7 @@ function SavedMark({ className }: { className?: string }) {
       aria-label={WORDS.saved}
       className={cn("fr:flex fr:text-ok", className)}
     >
-      <CircleCheck aria-hidden="true" className="fr:size-icon" />
+      <S.done aria-hidden="true" className="fr:size-icon" />
     </span>
   );
 }

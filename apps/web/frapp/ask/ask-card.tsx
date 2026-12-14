@@ -2,25 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
-import {
-  AlignLeft,
-  Award,
-  CalendarDays,
-  Camera,
-  CircleCheck,
-  CircleX,
-  Clock,
-  Flag,
-  Link2,
-  ListChecks,
-  MapPin,
-  Repeat,
-  Star,
-  User,
-  Users,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import { S, type SymbolIcon } from "../ui/symbol";
 import { eventFormDraftOfProposal } from "@repo/chat-core/event-form";
 import { TASK_FORM_WORDS } from "@repo/chat-core/task-form";
 import {
@@ -383,11 +365,11 @@ export function AskCardFold({
     ROUTES,
   );
   const done = resolution.kind === "done";
-  const Icon: LucideIcon = done
-    ? CircleCheck
+  const Icon: SymbolIcon = done
+    ? S.done
     : resolution.kind === "gone"
-      ? Clock
-      : CircleX;
+      ? S.time
+      : S.absent;
   const name = resolution.shown ? askCardHeadline(resolution.shown) : headline;
   // A card that stopped waiting still says what it was about, quietly.
   return (
@@ -574,7 +556,7 @@ function CardFrame({
             entries={[
               {
                 label: ACT_COPY.dismiss,
-                icon: <X aria-hidden="true" />,
+                icon: <S.close aria-hidden="true" />,
                 onSelect: onDismiss,
               },
               ...(canReport
@@ -583,7 +565,7 @@ function CardFrame({
                       label: reported
                         ? AI_REPORT_COPY.reported
                         : AI_REPORT_COPY.action,
-                      icon: <Flag aria-hidden="true" />,
+                      icon: <S.report aria-hidden="true" />,
                       disabled: reported,
                       onSelect: () => setReporting(true),
                     },
@@ -636,7 +618,7 @@ function FactRow({
   label,
   children,
 }: {
-  icon: LucideIcon;
+  icon: SymbolIcon;
   label: string;
   children: ReactNode;
 }) {
@@ -659,7 +641,7 @@ function Fact({
   children,
   under,
 }: {
-  icon: LucideIcon;
+  icon: SymbolIcon;
   children: ReactNode;
   under?: string | null;
 }) {
@@ -816,7 +798,7 @@ function PointsCard({
     <CardFrame
       kind={title}
       mark={
-        <Star
+        <S.star
           aria-hidden="true"
           className="fr:size-icon-small fr:text-text-muted"
         />
@@ -871,12 +853,12 @@ function PointsCard({
       ) : null}
       <div className="fr:flex fr:flex-col">
         {editing ? null : (
-          <FactRow icon={AlignLeft} label={ACT_COPY.field_reason}>
+          <FactRow icon={S.description} label={ACT_COPY.field_reason}>
             {points.reason}
           </FactRow>
         )}
         {points.event_name ? (
-          <FactRow icon={CalendarDays} label={ACT_COPY.card_event_title}>
+          <FactRow icon={S.calendar} label={ACT_COPY.card_event_title}>
             {actAttendanceLine(points.event_name, points.event_start_time)}
           </FactRow>
         ) : null}
@@ -911,13 +893,13 @@ function PointsCard({
 
 const TASK_FACT_ICONS: Record<
   ReturnType<typeof actTaskFactLines>[number]["kind"],
-  LucideIcon
+  SymbolIcon
 > = {
-  repeat: Repeat,
-  points: Award,
-  proof: Camera,
-  steps: ListChecks,
-  from: Users,
+  repeat: S.repeat,
+  points: S.points,
+  proof: S.camera,
+  steps: S.task,
+  from: S.people,
 };
 
 function TaskCard({
@@ -1026,7 +1008,7 @@ function TaskCard({
     <CardFrame
       kind={ACT_COPY.card_task_title}
       mark={
-        <ListChecks
+        <S.task
           aria-hidden="true"
           className="fr:size-icon-small fr:text-text-muted"
         />
@@ -1076,7 +1058,7 @@ function TaskCard({
       )}
       <NotesStrip lines={notes} />
       <div className="fr:flex fr:flex-col">
-        <FactRow icon={User} label={ACT_COPY.field_for}>
+        <FactRow icon={S.profile} label={ACT_COPY.field_for}>
           <TaskWhoPill
             who={who}
             onChange={(next) => {
@@ -1089,7 +1071,7 @@ function TaskCard({
             disabled={card.busy}
           />
         </FactRow>
-        <FactRow icon={Clock} label={ACT_COPY.field_due}>
+        <FactRow icon={S.time} label={ACT_COPY.field_due}>
           <DateField
             label={ACT_COPY.field_due}
             placeholder={ACT_COPY.pick_due}
@@ -1116,7 +1098,7 @@ function TaskCard({
         {editing ? (
           <>
             <FactRow
-              icon={Award}
+              icon={S.points}
               label={actPointsCopy(words).field_task_points}
             >
               <TextField
@@ -1137,7 +1119,7 @@ function TaskCard({
                 <RowProblem>{fieldProblem.error}</RowProblem>
               ) : null}
             </FactRow>
-            <FactRow icon={Camera} label={ACT_COPY.field_task_proof}>
+            <FactRow icon={S.camera} label={ACT_COPY.field_task_proof}>
               <Choice
                 label={ACT_COPY.field_task_proof}
                 options={TASK_PROOF_KINDS.map((kind) => ({
@@ -1149,7 +1131,7 @@ function TaskCard({
               />
             </FactRow>
             {repeatLine ? (
-              <FactRow icon={Repeat} label={ACT_COPY.field_task_repeat}>
+              <FactRow icon={S.repeat} label={ACT_COPY.field_task_repeat}>
                 <Choice
                   label={ACT_COPY.field_task_repeat}
                   options={[
@@ -1162,7 +1144,7 @@ function TaskCard({
               </FactRow>
             ) : null}
             {who?.kind === "someone" || repeatsShown ? null : (
-              <FactRow icon={Users} label={TASK_FOLLOWER_COPY.field}>
+              <FactRow icon={S.people} label={TASK_FOLLOWER_COPY.field}>
                 <TaskFromPicker
                   value={from}
                   currentName={followerName(from, directory)}
@@ -1186,7 +1168,7 @@ function TaskCard({
               key={line.kind}
               icon={
                 line.kind === "proof" && task.proof_kind === "link"
-                  ? Link2
+                  ? S.link
                   : TASK_FACT_ICONS[line.kind]
               }
             >
@@ -1296,7 +1278,7 @@ function EventCard({
         colour ? (
           <EventDot type={colour} />
         ) : (
-          <CalendarDays
+          <S.calendar
             aria-hidden="true"
             className="fr:size-icon-small fr:text-text-muted"
           />
@@ -1322,14 +1304,14 @@ function EventCard({
       </div>
       <NotesStrip lines={notes} />
       <div className="fr:flex fr:flex-col">
-        <FactRow icon={MapPin} label={ACT_COPY.field_where}>
+        <FactRow icon={S.place} label={ACT_COPY.field_where}>
           {event.location ? (
             event.location
           ) : (
             <Chip onPress={() => setFormOpen(true)}>{ACT_COPY.add_place}</Chip>
           )}
         </FactRow>
-        <FactRow icon={Users} label={ACT_COPY.field_invited}>
+        <FactRow icon={S.people} label={ACT_COPY.field_invited}>
           {invitees ? (
             <>
               {invitees.roles.map((role) => (
@@ -1369,7 +1351,7 @@ function EventCard({
           ) : null}
         </FactRow>
         {repeat ? (
-          <FactRow icon={Repeat} label={ACT_COPY.field_task_repeat}>
+          <FactRow icon={S.repeat} label={ACT_COPY.field_task_repeat}>
             {repeat.line}
             {repeat.count ? (
               <span className="fr:text-meta fr:text-text-muted">
@@ -1378,7 +1360,7 @@ function EventCard({
             ) : null}
           </FactRow>
         ) : null}
-        <FactRow icon={Star} label={actPointsCopy(words).field_task_points}>
+        <FactRow icon={S.star} label={actPointsCopy(words).field_task_points}>
           {needsPoints ? (
             <>
               <TextField
@@ -1422,7 +1404,7 @@ function EventCard({
           )}
         </FactRow>
         {event.description ? (
-          <FactRow icon={AlignLeft} label={ACT_COPY.field_details}>
+          <FactRow icon={S.description} label={ACT_COPY.field_details}>
             <span className="fr:break-words fr:whitespace-pre-wrap">
               {event.description}
             </span>

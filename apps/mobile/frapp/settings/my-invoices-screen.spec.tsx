@@ -22,7 +22,6 @@ const state = vi.hoisted(() => ({
 
 const browser = vi.hoisted(() => ({ open: vi.fn(() => Promise.resolve()) }));
 
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("expo-web-browser", () => ({ openBrowserAsync: browser.open }));
 vi.mock("@/lib/settings/settings-search", () => ({
   settingWebUrl: () => "https://app.example.test/preferences?section=invoices",

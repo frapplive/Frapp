@@ -2,6 +2,7 @@ import { config as reactInternalConfig } from "@repo/eslint-config/react-interna
 import {
   mobileUiSyntaxExcept,
   NEW_TREE_FILES,
+  MOBILE_SYMBOL_HOME_FILES,
   newTreeMobileSyntax,
   newTreeMobileSyntaxExcept,
   TEST_FILES,
@@ -184,6 +185,8 @@ export default [
     { files: ["frapp/ui/toast.tsx"], except: ["numberConstant"] },
     // #6911 (after #6908): the field's target moves to a size token.
     { files: ["frapp/ui/field.tsx"], except: ["sizeStep"] },
+    // The symbol map: the one new-tree file that imports an icon set.
+    { files: MOBILE_SYMBOL_HOME_FILES, except: ["iconSet"] },
   ].map(({ files, except }) => ({
     files,
     rules: {

@@ -2,14 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import {
-  Award,
-  CalendarDays,
-  CircleHelp,
-  Repeat,
-  Send,
-  UserCheck,
-} from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   useEventMinutes,
   useMinutesPeople,
@@ -183,7 +176,7 @@ export function EventPage({ eventId }: { eventId: string }) {
       ? [
           {
             label: MINUTES_CARD_WORDS.sendToChannel,
-            icon: <Send />,
+            icon: <S.messages />,
             onSelect: () => setSending(true),
           },
         ]
@@ -458,11 +451,11 @@ function EventHead({
 
 /** Each fact's symbol (#7897); the phone draws the same kinds. */
 const FACT_ICONS: Record<EventPageFact["kind"], ReactNode> = {
-  required: <UserCheck />,
-  repeats: <Repeat />,
-  points: <Award />,
-  tentative: <CircleHelp />,
-  calendarOnly: <CalendarDays />,
+  required: <S.attendance />,
+  repeats: <S.repeat />,
+  points: <S.points />,
+  tentative: <S.help />,
+  calendarOnly: <S.calendar />,
 };
 
 /**

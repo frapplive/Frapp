@@ -1,28 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type JSX, type ReactNode } from "react";
-import {
-  ArrowRight,
-  ArrowUp,
-  AtSign,
-  Ban,
-  CalendarClock,
-  CalendarPlus,
-  Check,
-  ChevronDown,
-  CircleAlert,
-  CircleCheck,
-  CircleMinus,
-  Mail,
-  MessageSquare,
-  Pencil,
-  Phone,
-  QrCode,
-  Trash2,
-  UserPlus,
-  Users,
-  X,
-} from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   formatTimeOfDay,
   formatWeekdayDay,
@@ -87,28 +66,28 @@ import { ProspectSide } from "./prospect-side";
 const STACK_WIDTH = size.paneNarrow + size.sidePane;
 
 const KIND_ICONS: Record<RushContactKind, ReactNode> = {
-  text: <MessageSquare aria-hidden="true" />,
-  call: <Phone aria-hidden="true" />,
-  in_person: <Users aria-hidden="true" />,
-  social_dm: <AtSign aria-hidden="true" />,
-  email: <Mail aria-hidden="true" />,
-  event: <CalendarClock aria-hidden="true" />,
+  text: <S.thread aria-hidden="true" />,
+  call: <S.phone aria-hidden="true" />,
+  in_person: <S.people aria-hidden="true" />,
+  social_dm: <S.mention aria-hidden="true" />,
+  email: <S.email aria-hidden="true" />,
+  event: <S.remindAt aria-hidden="true" />,
 };
 
 const BID_ICONS: Record<RushBidEvent, ReactNode> = {
-  extended: <Mail aria-hidden="true" />,
-  recorded: <Check aria-hidden="true" />,
-  emailed: <Mail aria-hidden="true" />,
-  confirmed: <CircleCheck aria-hidden="true" />,
-  invited: <UserPlus aria-hidden="true" />,
-  declined: <X aria-hidden="true" />,
-  rescinded: <Ban aria-hidden="true" />,
-  expired: <CircleMinus aria-hidden="true" />,
+  extended: <S.email aria-hidden="true" />,
+  recorded: <S.check aria-hidden="true" />,
+  emailed: <S.email aria-hidden="true" />,
+  confirmed: <S.done aria-hidden="true" />,
+  invited: <S.invite aria-hidden="true" />,
+  declined: <S.close aria-hidden="true" />,
+  rescinded: <S.block aria-hidden="true" />,
+  expired: <S.excused aria-hidden="true" />,
 };
 
 const NOTE_ACTION_ICONS: Record<RushNoteAction["action"], ReactNode> = {
-  edit: <Pencil />,
-  delete: <Trash2 />,
+  edit: <S.edit />,
+  delete: <S.delete />,
 };
 
 /**
@@ -168,7 +147,7 @@ export function ProspectPane({
     hold: hold.hold,
     onMove,
     useBid: useProspectBid,
-    moveIcon: <ArrowRight />,
+    moveIcon: <S.goTo />,
   });
   const { name, meta, bid, next } = page;
   const more: MenuEntry[] = page.more;
@@ -187,7 +166,7 @@ export function ProspectPane({
             <Button
               variant="main"
               unmet={hold.hold}
-              glyph={<ArrowRight aria-hidden="true" />}
+              glyph={<S.goTo aria-hidden="true" />}
               onClick={() => onMove(candidate, [next])}
             >
               {WORDS.moveTo(next.label)}
@@ -269,7 +248,7 @@ function Thread({
       <ProspectStrip candidate={candidate} stages={stages} today={today} />
       {strip ? (
         <div className="fr:flex fr:items-center fr:gap-3 fr:rounded-group fr:border fr:border-warn-edge fr:bg-warn-wash fr:px-control-inset fr:py-2.5">
-          <CircleAlert
+          <S.problem
             aria-hidden="true"
             className="fr:size-icon fr:shrink-0 fr:text-warn"
           />
@@ -425,7 +404,7 @@ function ThreadLine({
   if (item.kind === "origin") {
     return (
       <EventLine
-        icon={candidate.origin === "pnm" ? <QrCode /> : <UserPlus />}
+        icon={candidate.origin === "pnm" ? <S.qrCode /> : <S.invite />}
         time={formatTimeOfDay(candidate.created_at)}
       >
         {origin}
@@ -641,7 +620,7 @@ function LogContact({
     "separator",
     {
       label: WORDS.anotherDay,
-      icon: <CalendarPlus />,
+      icon: <S.addToCalendar />,
       onSelect: () => setDialog(true),
     },
   ];
@@ -666,7 +645,7 @@ function LogContact({
         trigger={
           <Button size="small" aria-label={WORDS.moreKinds}>
             {WORDS.moreKinds}
-            <ChevronDown aria-hidden="true" className="fr:size-icon-small" />
+            <S.expand aria-hidden="true" className="fr:size-icon-small" />
           </Button>
         }
       />
@@ -807,7 +786,7 @@ function NoteComposer({
         aria-disabled={body ? undefined : true}
         className={cn(body ? null : "fr:text-text-off")}
       >
-        <ArrowUp aria-hidden="true" />
+        <S.arrowUp aria-hidden="true" />
       </IconButton>
     </form>
   );

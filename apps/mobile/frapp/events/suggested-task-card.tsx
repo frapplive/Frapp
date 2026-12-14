@@ -198,7 +198,7 @@ function CardMenu({ card, onChange }: { card: Card; onChange: () => void }) {
             ? [
                 {
                   label: AI_SUGGESTION_COPY.toAgenda,
-                  icon: "calendar" as const,
+                  icon: "addToAgenda" as const,
                   onSelect: () =>
                     void card.toAgenda().then((outcome) => {
                       if (!outcome.ok) {

@@ -1,15 +1,6 @@
 "use client";
 
-import {
-  CircleMinus,
-  Clock,
-  Copy,
-  Flag,
-  Lightbulb,
-  ThumbsDown,
-  ThumbsUp,
-  type LucideIcon,
-} from "lucide-react";
+import { S, type SymbolIcon } from "../ui/symbol";
 import {
   useCallback,
   useLayoutEffect,
@@ -109,7 +100,7 @@ function AskNotice({
   line,
   action,
 }: {
-  icon: LucideIcon;
+  icon: SymbolIcon;
   line: string;
   action?: ReactNode;
 }) {
@@ -143,7 +134,7 @@ function UnavailableNotice({
   if (answer.reason === "consent_required") {
     return (
       <AskNotice
-        icon={CircleMinus}
+        icon={S.excused}
         line={line}
         action={
           <Button
@@ -161,7 +152,7 @@ function UnavailableNotice({
   if (askUnavailableOffersRetry(answer.reason)) {
     return (
       <AskNotice
-        icon={CircleMinus}
+        icon={S.excused}
         line={line}
         action={
           <Button size="small" pending={busy} onClick={onRetry}>
@@ -172,7 +163,7 @@ function UnavailableNotice({
     );
   }
   // The two limits say when it is back; the chapter's switch says who.
-  return <AskNotice icon={Clock} line={line} />;
+  return <AskNotice icon={S.time} line={line} />;
 }
 
 /**
@@ -246,7 +237,7 @@ export function AskTurn({
         ) : null}
         {exchange.phase === "failed" && exchange.failure ? (
           <AskNotice
-            icon={CircleMinus}
+            icon={S.excused}
             line={exchange.failure.message}
             action={
               exchange.failure.retryable ? (
@@ -567,7 +558,7 @@ function ContactLine({
         label={`Copy ${label.toLowerCase()}`}
         onClick={() => copyText(value, ASK_COPY.copied_answer)}
       >
-        <Copy aria-hidden="true" />
+        <S.copy aria-hidden="true" />
       </IconButton>
     </div>
   );
@@ -610,7 +601,7 @@ function AnswerActions({
       ? [
           {
             label: ASK_EFFORT_COPY.action,
-            icon: <Lightbulb />,
+            icon: <S.thinkHarder />,
             disabled: busy,
             onSelect: onThinkHarder,
           },
@@ -618,7 +609,7 @@ function AnswerActions({
       : []),
     {
       label: reported ? AI_REPORT_COPY.reported : AI_REPORT_COPY.action,
-      icon: <Flag />,
+      icon: <S.report />,
       disabled: reported,
       onSelect: () => {
         setFromOffer(false);
@@ -637,7 +628,7 @@ function AnswerActions({
               copyText(askPlainWords(answer.text), ASK_COPY.copied_answer)
             }
           >
-            <Copy aria-hidden="true" />
+            <S.copy aria-hidden="true" />
           </IconButton>
         ) : null}
         {answer.ask_id ? (
@@ -648,7 +639,7 @@ function AnswerActions({
               aria-pressed={rating === "up"}
               onClick={() => thumbs.rate("up")}
             >
-              <ThumbsUp
+              <S.thumbsUp
                 aria-hidden="true"
                 fill={rating === "up" ? "currentColor" : "none"}
               />
@@ -662,7 +653,7 @@ function AnswerActions({
                 thumbs.rate("down");
               }}
             >
-              <ThumbsDown
+              <S.thumbsDown
                 aria-hidden="true"
                 fill={rating === "down" ? "currentColor" : "none"}
               />

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   FEATURE_PAGE_WORDS,
   MEETING_SECTIONS_WORDS as WORDS,
@@ -54,7 +54,7 @@ function SectionsRow({ open }: { open: OpenFeatureView }) {
         trailing={
           <>
             {sections.count ? <RowValue>{sections.count}</RowValue> : null}
-            <ChevronRight
+            <S.open
               aria-hidden="true"
               className="fr:size-icon-small fr:text-text-faint"
             />

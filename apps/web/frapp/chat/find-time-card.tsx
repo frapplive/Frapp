@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { Check } from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   canAnswerFindTime,
   canScheduleFindTime,
@@ -137,7 +137,10 @@ export function FindTimeCard({
                 </p>
                 {scheduled?.id === option.id ? (
                   <span className="fr:flex fr:shrink-0 fr:items-center fr:gap-1 fr:text-meta fr:font-semibold fr:text-text">
-                    <Check aria-hidden="true" className="fr:size-icon-small" />
+                    <S.check
+                      aria-hidden="true"
+                      className="fr:size-icon-small"
+                    />
                     {MORE_CARD_WORDS.scheduled}
                   </span>
                 ) : showSchedule ? (

@@ -1,7 +1,7 @@
 "use client";
 
 import { HoldContent } from "../ui/content-ready";
-import { Maximize2, Minimize2, Minus, MoveHorizontal, Plus } from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   useCallback,
   useEffect,
@@ -186,7 +186,7 @@ function FileControls({
           if (canStep(zoom, fit, -1)) onStep(-1);
         }}
       >
-        <Minus aria-hidden="true" />
+        <S.minus aria-hidden="true" />
       </IconButton>
       <button
         type="button"
@@ -211,7 +211,7 @@ function FileControls({
           if (canStep(zoom, fit, 1)) onStep(1);
         }}
       >
-        <Plus aria-hidden="true" />
+        <S.plus aria-hidden="true" />
       </IconButton>
       <ControlRule />
       <IconButton
@@ -220,7 +220,7 @@ function FileControls({
         aria-pressed={zoom === "fit"}
         onClick={() => onZoom("fit")}
       >
-        <MoveHorizontal aria-hidden="true" />
+        <S.wide aria-hidden="true" />
       </IconButton>
       <IconButton
         label={wide ? RESOURCES_WORDS.leaveFullWidth : RESOURCES_WORDS.fullWidth}
@@ -228,7 +228,7 @@ function FileControls({
         aria-pressed={wide}
         onClick={() => setWide(!wide)}
       >
-        {wide ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
+        {wide ? <S.collapsePane aria-hidden="true" /> : <S.expandPane aria-hidden="true" />}
       </IconButton>
     </div>
   );

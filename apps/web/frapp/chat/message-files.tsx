@@ -1,6 +1,6 @@
 "use client";
 
-import { Paperclip } from "lucide-react";
+import { S } from "../ui/symbol";
 import { useCallback, useState } from "react";
 import { isViewableImage } from "@repo/chat-core/attachments";
 import type { ChatMessage } from "@repo/chat-core/types";
@@ -107,7 +107,7 @@ export function MessageFiles({
             FOCUS_CLASS,
           )}
         >
-          <Paperclip
+          <S.attachment
             aria-hidden="true"
             className="fr:size-icon-small fr:shrink-0 fr:text-text-muted"
           />

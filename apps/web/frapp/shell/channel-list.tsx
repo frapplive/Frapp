@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  ArrowDown,
-  ChevronDown,
-  ChevronRight,
-  Hash,
-  ListFilter,
-  Plus,
-} from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   useCallback,
   useEffect,
@@ -88,9 +81,9 @@ const SAVE_FAILED = {
 /** Each filter entry's glyph (the entries are `channelListFilterMenu`'s). */
 const FILTER_ICON: Record<ChannelListFilterKind, ReactNode> = {
   unread_only: <UnreadDot />,
-  hide_muted: <Hash aria-hidden="true" />,
-  fold_all: <ChevronRight aria-hidden="true" />,
-  unfold_all: <ChevronDown aria-hidden="true" />,
+  hide_muted: <S.channel aria-hidden="true" />,
+  fold_all: <S.open aria-hidden="true" />,
+  unfold_all: <S.expand aria-hidden="true" />,
 };
 
 /** A channel, as far as the list reads it. */
@@ -280,7 +273,7 @@ export function ChannelList({
           label={CHAPTER_CHANNELS_WORDS.newChannel}
           onClick={menus.newChannel}
         >
-          <Plus aria-hidden="true" />
+          <S.plus aria-hidden="true" />
         </IconButton>
       ) : null}
       <Menu
@@ -292,7 +285,7 @@ export function ChannelList({
             label={filtersOn ? FILTER_CHANNELS_ON_LABEL : FILTER_CHANNELS_LABEL}
             tone={filtersOn ? "on" : "plain"}
           >
-            <ListFilter aria-hidden="true" />
+            <S.filter aria-hidden="true" />
           </IconButton>
         }
       />
@@ -345,7 +338,7 @@ export function ChannelList({
   for (const section of arranged.sections) {
     // Unread only is one flat list: its headings would be all it kept.
     if (!preferences.filters.unreadOnly) {
-      const Chevron = section.collapsed ? ChevronRight : ChevronDown;
+      const Chevron = section.collapsed ? S.open : S.expand;
       const headingMenu = menus.sectionEntriesFor(section.key);
       const heading = (
         <button
@@ -420,7 +413,7 @@ export function ChannelList({
                 FOCUS_CLASS,
               )}
             >
-              <Hash
+              <S.channel
                 aria-hidden="true"
                 className={cn(
                   "fr:size-icon-small fr:shrink-0",
@@ -535,7 +528,7 @@ function ChannelScroller({
           )}
         >
           {moreUnreadLabel(below.length)}
-          <ArrowDown aria-hidden="true" className="fr:size-icon-small" />
+          <S.arrowDown aria-hidden="true" className="fr:size-icon-small" />
         </button>
       ) : null}
     </div>

@@ -40,7 +40,7 @@ const HAND = String.fromCodePoint(0x270b);
 const SECTION_SYMBOL: Record<string, SymbolName> = {
   [FREQUENT_EMOJI_HEADING]: "frequent",
   "Smileys & emotion": "smileys",
-  "People & body": "person",
+  "People & body": "bodies",
   "Animals & nature": "nature",
   "Food & drink": "food",
   "Travel & places": "travel",

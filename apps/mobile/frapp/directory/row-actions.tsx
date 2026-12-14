@@ -93,20 +93,20 @@ export function useDirectoryRowActions(dir: Directory): {
         case "roles":
           return {
             label: WORDS.roles,
-            icon: "people",
+            icon: "roles",
             onSelect: () => setRoles(row),
           };
         case "block":
           return {
             label: blockActionLabel(row.name || null),
-            icon: "unavailable",
+            icon: "block",
             danger: true,
             onSelect: () => setBlocking(row),
           };
         case "unblock":
           return {
             label: unblockActionLabel(row.name || null),
-            icon: "unavailable",
+            icon: "block",
             onSelect: () => setUnblocking(row),
           };
       }

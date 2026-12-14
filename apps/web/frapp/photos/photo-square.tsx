@@ -1,6 +1,6 @@
 "use client";
 
-import { Image as ImageIcon, Plus } from "lucide-react";
+import { S } from "../ui/symbol";
 import type { ReactNode } from "react";
 import { blurStyle, usePhotoSource } from "@/lib/photo-image";
 import { cn } from "../ui/cn";
@@ -48,7 +48,7 @@ export function PhotoSquare({
         <SquareImage photo={photo} />
       ) : (
         <span className="fr:absolute fr:inset-0 fr:flex fr:items-center fr:justify-center fr:text-text-faint">
-          <ImageIcon aria-hidden="true" className="fr:size-icon" />
+          <S.photo aria-hidden="true" className="fr:size-icon" />
         </span>
       )}
       {children}
@@ -98,7 +98,7 @@ export function AddPhotoSquare({
         FOCUS_CLASS,
       )}
     >
-      <Plus aria-hidden="true" className="fr:size-icon" />
+      <S.plus aria-hidden="true" className="fr:size-icon" />
       {label}
     </button>
   );

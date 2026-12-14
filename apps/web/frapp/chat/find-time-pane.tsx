@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import * as Sentry from "@sentry/nextjs";
-import { X } from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   addFindTimeRow,
   checkFindTimeForm,
@@ -198,7 +198,7 @@ export function FindTimePane({
                       })
                     }
                   >
-                    <X aria-hidden="true" />
+                    <S.close aria-hidden="true" />
                   </IconButton>
                 ) : null}
               </span>

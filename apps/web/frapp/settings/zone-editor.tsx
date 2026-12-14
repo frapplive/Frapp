@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { ChevronLeft, Undo2 } from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   useEffect,
   useId,
@@ -115,7 +115,7 @@ export function StudyZoneEditor({
             onClick={onClose}
             className="fr:inline-flex fr:items-center"
           >
-            <ChevronLeft aria-hidden="true" className="fr:size-icon-small" />
+            <S.back aria-hidden="true" className="fr:size-icon-small" />
             {STUDY_ZONES_WORDS.title}
           </LinkButton>
         </div>
@@ -501,7 +501,7 @@ function ZonePlace({
                 onChange({ ...shape, points: shape.points.slice(0, -1) })
               }
             >
-              <Undo2 aria-hidden="true" className="fr:size-icon-small" />
+              <S.undo aria-hidden="true" className="fr:size-icon-small" />
               {STUDY_ZONES_WORDS.undoCorner}
             </Button>
             <Button

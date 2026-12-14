@@ -63,7 +63,6 @@ vi.mock("@repo/hooks/use-backwork", async (importOriginal) => ({
   useDeleteBackworkResource: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));

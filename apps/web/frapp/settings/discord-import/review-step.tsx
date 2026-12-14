@@ -1,6 +1,6 @@
 "use client";
 
-import { Hash, Lock } from "lucide-react";
+import { S } from "../../ui/symbol";
 import { useMemo, useState, type ReactNode } from "react";
 import { useChannels } from "@repo/hooks";
 import {
@@ -263,13 +263,13 @@ function ImportingRow({
       size="compact"
       lead={
         locked ? (
-          <Lock
+          <S.lock
             role="img"
             aria-label="Private"
             className="fr:size-icon-small fr:text-text-faint"
           />
         ) : (
-          <Hash
+          <S.channel
             aria-hidden="true"
             className="fr:size-icon-small fr:text-text-faint"
           />

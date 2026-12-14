@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Pencil } from "lucide-react";
+import { S } from "./symbol";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { Dialog } from "./dialog";
@@ -57,7 +57,7 @@ describe("a float's layer", () => {
       <Viewer open onClose={vi.fn()} label="Budget.pdf">
         <MoreMenu
           label="More for Budget.pdf"
-          entries={[{ label: "Rename", icon: <Pencil />, onSelect: vi.fn() }]}
+          entries={[{ label: "Rename", icon: <S.edit />, onSelect: vi.fn() }]}
         />
       </Viewer>,
     );
@@ -73,7 +73,7 @@ describe("a float's layer", () => {
         <ContextMenu
           label="More for Treasurer"
           entries={[
-            moreEntry([{ label: "Rename", icon: <Pencil />, onSelect: vi.fn() }]),
+            moreEntry([{ label: "Rename", icon: <S.edit />, onSelect: vi.fn() }]),
           ]}
         >
           <div>Treasurer</div>

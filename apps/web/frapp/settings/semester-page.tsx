@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { S } from "../ui/symbol";
 import { useState } from "react";
 import {
   SEMESTER_PAGE_WORDS,
@@ -181,7 +181,7 @@ function StartRow({
           ) : opensOn ? (
             <RowValue>{opensOn}</RowValue>
           ) : null}
-          <ChevronRight
+          <S.open
             aria-hidden="true"
             className="fr:size-icon-small fr:text-text-faint"
           />
@@ -218,7 +218,7 @@ function NewSemester({
     <section className="fr:flex fr:flex-col fr:gap-4">
       <div>
         <LinkButton onClick={onBack} className="fr:inline-flex fr:items-center">
-          <ChevronLeft aria-hidden="true" className="fr:size-icon-small" />
+          <S.back aria-hidden="true" className="fr:size-icon-small" />
           {COPY.title}
         </LinkButton>
       </div>

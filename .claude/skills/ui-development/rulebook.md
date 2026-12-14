@@ -418,7 +418,11 @@ These cause most of the iterations, so they come first.
 - **Icons are drawn glyphs** from the duotone set, consistent per meaning across the app ("just be
   consistent"). (11-05) *Changed (2026-12-01): consistency stands; the glyphs are the line symbols the
   boards draw, set by the new design system (Stage 1), and reactions and markers are line symbols too
-  (principle 10).*
+  (principle 10).* *(2026-12-14, Paul: "if you're gonna make the appearance icon a color palette on the
+  web, make it a color palette on the mobile device")*: one action is one icon on web and phone. Name it
+  by meaning in `packages/theme/src/symbols.ts` and draw it through `S` (web) or `Symbol` (phone); lint
+  refuses an icon-set import anywhere else in the new tree, and a new meaning never borrows an icon
+  another meaning already uses (#7952).
 - **Simplicity to a degree.** A moment that matters (joining, a bid, the first day) gets real art,
   motion and care, drawn in full detail; a bare screen with a gradient and a button is "past that
   degree". (11-30, principle 28)

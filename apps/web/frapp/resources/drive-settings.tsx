@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, ChevronRight, Triangle, Unplug } from "lucide-react";
+import { S } from "../ui/symbol";
 import { useState } from "react";
 import {
   DRIVE_SETTINGS_WORDS as WORDS,
@@ -100,8 +100,8 @@ export function DriveSettingsView() {
               entries={[
                 {
                   label: WORDS.openFolder,
-                  icon: <Triangle />,
-                  trailing: <ArrowUpRight aria-hidden />,
+                  icon: <S.drive />,
+                  trailing: <S.opens aria-hidden />,
                   onSelect: () =>
                     window.open(
                       connection.folder_url,
@@ -112,7 +112,7 @@ export function DriveSettingsView() {
                 "separator",
                 {
                   label: WORDS.disconnect,
-                  icon: <Unplug />,
+                  icon: <S.disconnect />,
                   danger: true,
                   disabled: isOffline,
                   detail: isOffline ? WORDS.offline : undefined,
@@ -129,7 +129,7 @@ export function DriveSettingsView() {
             meta={WORDS.accessLine}
             href={accessPath(root.id, root.name)}
             trailing={
-              <ChevronRight
+              <S.open
                 aria-hidden="true"
                 className="fr:size-icon-small fr:text-text-faint"
               />
@@ -145,7 +145,7 @@ export function DriveSettingsView() {
             rel="noopener noreferrer"
           >
             {WORDS.openFolder}
-            <ArrowUpRight aria-hidden="true" />
+            <S.opens aria-hidden="true" />
           </a>
         </Button>
       </div>

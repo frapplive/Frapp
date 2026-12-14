@@ -1,20 +1,6 @@
 "use client";
 
-import {
-  Activity,
-  Award,
-  Bell as BellIcon,
-  CalendarDays,
-  ChartNoAxesColumn,
-  CircleCheck,
-  Clock,
-  CreditCard,
-  Folder,
-  Megaphone,
-  MessageCircle,
-  Send,
-  type LucideIcon,
-} from "lucide-react";
+import { S, type SymbolIcon } from "../ui/symbol";
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import {
@@ -212,24 +198,24 @@ function minutesEventOf(data: unknown): string | null {
  * meanings as the phone's `NOTICE_SYMBOLS`, so a new glyph fails the type
  * check until it has a symbol.
  */
-const NOTICE_SYMBOLS: Record<NotificationNoticeGlyph, LucideIcon> = {
-  tasks: CircleCheck,
-  events: CalendarDays,
-  billing: CreditCard,
-  points: Award,
-  service: Clock,
-  reports: ChartNoAxesColumn,
-  folder: Folder,
-  activity: Activity,
-  announcement: Megaphone,
-  notifications: BellIcon,
+const NOTICE_SYMBOLS: Record<NotificationNoticeGlyph, SymbolIcon> = {
+  tasks: S.done,
+  events: S.calendar,
+  billing: S.billing,
+  points: S.points,
+  service: S.hours,
+  reports: S.poll,
+  folder: S.folder,
+  activity: S.activity,
+  announcement: S.announcement,
+  notifications: S.notifications,
 };
 
 /** Web's symbol for each badge glyph (`notificationBadgeLook`). */
-const BADGE_SYMBOLS: Record<NotificationBadgeGlyph, LucideIcon> = {
-  direct: Send,
-  chat: MessageCircle,
-  announcement: Megaphone,
+const BADGE_SYMBOLS: Record<NotificationBadgeGlyph, SymbolIcon> = {
+  direct: S.messages,
+  chat: S.chat,
+  announcement: S.announcement,
 };
 
 /** What a person's face wears on its corner for a kind, or nothing. */
@@ -452,7 +438,7 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
           aria-pressed={open}
           className="fr:relative"
         >
-          <BellIcon aria-hidden="true" />
+          <S.notifications aria-hidden="true" />
           {unreadCount > 0 ? (
             <UnreadDot className="fr:absolute fr:top-1.5 fr:right-1.5 fr:outline-2 fr:outline-float" />
           ) : null}

@@ -4,7 +4,6 @@ vi.mock("react-native", async () => {
   const { reactNativeStub } = await import("@/test/react-native-stub");
   return reactNativeStub;
 });
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 
 import { messageMenuRows } from "@repo/chat-core/message-menu";
 import { MESSAGE_MENU_WORDS } from "@repo/validation";

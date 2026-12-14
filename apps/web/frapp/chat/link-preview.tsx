@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Play } from "lucide-react";
+import { S } from "../ui/symbol";
 import { linkPreviewSiteLabel } from "@repo/chat-core/links";
 import type { LinkPreview } from "@repo/chat-core/types";
 import { useLinkPreviewImage } from "@repo/hooks";
@@ -176,7 +176,7 @@ function VideoEmbedBox({
     >
       {imageUrl ? <PreviewImage src={imageUrl} /> : null}
       <span className="fr:absolute fr:inset-0 fr:m-auto fr:flex fr:size-control-large fr:items-center fr:justify-center fr:rounded-full fr:bg-float fr:text-text fr:shadow-bar">
-        <Play aria-hidden="true" className="fr:size-icon-large" />
+        <S.play aria-hidden="true" className="fr:size-icon-large" />
       </span>
     </button>
   );

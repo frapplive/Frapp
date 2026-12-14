@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Download, X } from "lucide-react";
+import { S } from "../ui/symbol";
 import { useEffect, useRef, type KeyboardEvent } from "react";
 import { formatDayTime, formatTimestampFull } from "@repo/formatting";
 import type { MessageAttachment } from "@repo/hooks";
@@ -131,11 +131,11 @@ export function PhotoViewer({
               href={photo.download_url}
               download={photo.filename}
             >
-              <Download aria-hidden="true" />
+              <S.download aria-hidden="true" />
             </IconLink>
             <ViewerClose asChild>
               <IconButton label={CONTROL_WORDS.close}>
-                <X aria-hidden="true" />
+                <S.close aria-hidden="true" />
               </IconButton>
             </ViewerClose>
           </header>
@@ -145,7 +145,7 @@ export function PhotoViewer({
                 label={MESSAGE_WORDS.previousPhoto}
                 onClick={() => step(-1)}
               >
-                <ChevronLeft aria-hidden="true" />
+                <S.back aria-hidden="true" />
               </IconButton>
             ) : null}
             <div className="fr:flex fr:size-full fr:min-w-0 fr:items-center fr:justify-center">
@@ -162,7 +162,7 @@ export function PhotoViewer({
                 label={MESSAGE_WORDS.nextPhoto}
                 onClick={() => step(1)}
               >
-                <ChevronRight aria-hidden="true" />
+                <S.open aria-hidden="true" />
               </IconButton>
             ) : null}
           </div>

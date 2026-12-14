@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Sparkle } from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   minutesOpeningWebHref,
   useClaimOpenTask,
@@ -226,7 +226,7 @@ function SuggestedRow({
   return (
     <Row
       lead={
-        <Sparkle
+        <S.ask
           aria-hidden="true"
           className="fr:size-icon fr:shrink-0 fr:text-accent-text"
         />

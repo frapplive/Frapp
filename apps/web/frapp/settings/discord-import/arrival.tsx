@@ -16,7 +16,7 @@
  * is behind the fence.
  */
 
-import { CircleCheck } from "lucide-react";
+import { S } from "../../ui/symbol";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { curve, motion, timing } from "@repo/theme/tokens";
 import type { ImportRow } from "@repo/hooks/discord-import/import-progress";
@@ -214,7 +214,7 @@ export function ArrivalMark({ playing, holding }: Arrival) {
         holding && "fr:opacity-hidden",
       )}
     >
-      <CircleCheck className="fr:size-icon" />
+      <S.done className="fr:size-icon" />
     </span>
   );
 }

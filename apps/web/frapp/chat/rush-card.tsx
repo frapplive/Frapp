@@ -1,6 +1,6 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { S } from "../ui/symbol";
 import type { RushPayload } from "@repo/chat-core/integrations/payloads";
 import type { ChatMessage } from "@repo/chat-core/types";
 import {
@@ -111,7 +111,7 @@ export function RushCard({
           {controls.includes("voted") ? (
             // What the viewer did, not an action: there is no unvote.
             <Button size="small" variant="quietOn" disabled>
-              <Check aria-hidden="true" className="fr:size-icon-small" />
+              <S.check aria-hidden="true" className="fr:size-icon-small" />
               {MORE_CARD_WORDS.voted}
             </Button>
           ) : null}

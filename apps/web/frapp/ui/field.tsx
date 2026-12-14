@@ -1,6 +1,6 @@
 "use client";
 
-import { Search, X } from "lucide-react";
+import { S } from "./symbol";
 import {
   createContext,
   useContext,
@@ -264,7 +264,7 @@ export function SearchField({
         className,
       )}
     >
-      <Search
+      <S.search
         aria-hidden="true"
         className={cn(
           "fr:size-4.5 fr:shrink-0",
@@ -301,7 +301,7 @@ export function SearchField({
             FOCUS_CLASS,
           )}
         >
-          <X aria-hidden="true" className="fr:size-4.5" />
+          <S.close aria-hidden="true" className="fr:size-4.5" />
         </button>
       ) : null}
     </div>

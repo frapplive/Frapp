@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, ChevronRight, Folder } from "lucide-react";
+import { S } from "../ui/symbol";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   DRIVE_STATUS_WORDS as WORDS,
@@ -264,7 +264,7 @@ function PickView({
         <Group>
           <Row
             lead={
-              <Folder
+              <S.folder
                 aria-hidden="true"
                 className="fr:size-icon-small fr:text-text-muted"
               />
@@ -275,7 +275,7 @@ function PickView({
             meta={folder ? WORDS.pickAgain : undefined}
             onOpen={flow.picking || connecting ? undefined : flow.choose}
             trailing={
-              <ChevronRight
+              <S.open
                 aria-hidden="true"
                 className="fr:size-icon-small fr:text-text-faint"
               />
@@ -337,7 +337,7 @@ function ShareByHand({
             rel="noopener noreferrer"
           >
             {WORDS.openFolder}
-            <ArrowUpRight aria-hidden="true" />
+            <S.opens aria-hidden="true" />
           </a>
         </Button>
         {waiting ? (

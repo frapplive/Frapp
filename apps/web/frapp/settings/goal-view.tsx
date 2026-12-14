@@ -1,6 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   POINTS_HOURS_WORDS as WORDS,
   goalProblem,
@@ -94,7 +94,7 @@ export function GoalView({ metric }: { metric: GoalMetric }) {
                     })
                   }
                 >
-                  <X aria-hidden="true" className="fr:size-icon-small" />
+                  <S.close aria-hidden="true" className="fr:size-icon-small" />
                 </IconButton>
               ) : null
             }

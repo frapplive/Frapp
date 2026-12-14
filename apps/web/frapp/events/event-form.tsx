@@ -69,7 +69,7 @@ import {
   type EventEditTarget,
 } from "@repo/validation";
 import { RepeatPicker } from "../calendar/repeat-picker";
-import { Plus, User, Users, X } from "lucide-react";
+import { S } from "../ui/symbol";
 import type { EventTiming } from "@repo/validation";
 import { IconButton } from "../ui/icon-button";
 import { Menu } from "../ui/menu";
@@ -917,7 +917,7 @@ function RequiredControl({
           label={EVENT_FORM_LABELS.chooseRequired}
           entries={entries.map((entry) => ({
             label: nameOf(entry.kind, entry.id),
-            icon: entry.kind === "person" ? <User /> : <Users />,
+            icon: entry.kind === "person" ? <S.profile /> : <S.people />,
             checked: entry.required,
             onSelect: () =>
               update(withEventFormEntryRequired(draft, entry, !entry.required)),
@@ -1021,7 +1021,7 @@ function CheckInRows({
                 })
               }
             >
-              <X aria-hidden="true" />
+              <S.close aria-hidden="true" />
             </IconButton>
           </div>
         ))}
@@ -1031,7 +1031,7 @@ function CheckInRows({
             update({ ...draft, zone: [...draft.zone, { lat: "", lng: "" }] })
           }
         >
-          <Plus aria-hidden="true" className="fr:size-icon" />
+          <S.plus aria-hidden="true" className="fr:size-icon" />
           {EVENT_FORM_LABELS.addZonePoint}
         </LinkButton>
       </div>

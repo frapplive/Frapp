@@ -1,6 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
+import { S } from "./symbol";
 import {
   eventTypeColorKeyOrNull,
   type EventTypeColorKey,
@@ -133,7 +133,7 @@ export function Chip({
             FOCUS_CLASS,
           )}
         >
-          <X aria-hidden="true" className="fr:size-icon-small" />
+          <S.close aria-hidden="true" className="fr:size-icon-small" />
         </button>
       ) : null}
     </span>

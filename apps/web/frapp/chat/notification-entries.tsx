@@ -1,4 +1,4 @@
-import { AtSign, Bell, BellOff, Clock, SlidersHorizontal } from "lucide-react";
+import { S } from "../ui/symbol";
 import type { ReactNode } from "react";
 import type { channelNotificationState } from "@repo/hooks";
 import {
@@ -9,10 +9,10 @@ import {
 import type { MenuEntry } from "../ui/menu";
 
 const LEVEL_ICONS: Record<ChannelNotificationPick, ReactNode> = {
-  follow: <SlidersHorizontal />,
-  all: <Bell />,
-  mentions: <AtSign />,
-  off: <BellOff />,
+  follow: <S.adjust />,
+  all: <S.notifications />,
+  mentions: <S.mention />,
+  off: <S.unfollow />,
 };
 
 /**
@@ -44,17 +44,17 @@ export function notificationEntries(
     entries.push("separator", {
       label: END_MUTE_LABEL,
       detail: notify.mutedLabel ?? undefined,
-      icon: <Bell />,
+      icon: <S.notifications />,
       onSelect: writes.unmute,
     });
   } else if (notify.muteLengths.length > 0) {
     entries.push("separator", {
       label: MUTE_FOR_A_WHILE_LABEL,
-      icon: <Clock />,
+      icon: <S.time />,
       onSelect: () => undefined,
       submenu: notify.muteLengths.map((length) => ({
         label: length.label,
-        icon: <Clock />,
+        icon: <S.time />,
         onSelect: () => writes.muteFor(length.ms),
       })),
     });

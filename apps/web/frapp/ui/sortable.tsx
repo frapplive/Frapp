@@ -1,6 +1,6 @@
 "use client";
 
-import { GripVertical, Plus } from "lucide-react";
+import { S } from "./symbol";
 import {
   useCallback,
   useEffect,
@@ -186,10 +186,7 @@ export function Sortable({
                     FOCUS_CLASS,
                   )}
                 >
-                  <GripVertical
-                    aria-hidden="true"
-                    className="fr:size-icon-small"
-                  />
+                  <S.grip aria-hidden="true" className="fr:size-icon-small" />
                 </button>
               ) : gripSpace ? (
                 <span
@@ -362,7 +359,7 @@ export function AddLine({
       <label htmlFor={id} className="fr:sr-only">
         {label}
       </label>
-      <Plus
+      <S.plus
         aria-hidden="true"
         className="fr:size-icon-small fr:shrink-0 fr:text-text-muted"
       />

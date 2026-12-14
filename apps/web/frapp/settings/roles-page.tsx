@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import { S } from "../ui/symbol";
 import { useState, type ReactNode } from "react";
 import {
   useGroups,
@@ -75,7 +75,7 @@ function placeOf(view?: SettingsPageView, item?: string): Place {
 }
 
 const opens = (
-  <ChevronRight
+  <S.open
     aria-hidden="true"
     className="fr:size-icon-small fr:text-text-faint"
   />

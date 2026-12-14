@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckSquare } from "lucide-react";
+import { S } from "../ui/symbol";
 import { Fragment, useState } from "react";
 import {
   FILE_KIND_WORD,
@@ -151,7 +151,7 @@ export function ResourcesPlaceHead({
   if (onSelect && movableFiles(place, data).length > 1) {
     entries.push("separator", {
       label: RESOURCES_WORDS.select,
-      icon: <CheckSquare />,
+      icon: <S.select />,
       onSelect,
     });
   }

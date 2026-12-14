@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, CircleAlert, X } from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   IMPORTANT_STRIP_DISMISS_LABEL,
   importantStripActionLabel,
@@ -59,7 +59,7 @@ export function ImportantLine({
                 FOCUS_CLASS,
               )}
             >
-              <CircleAlert
+              <S.problem
                 aria-hidden="true"
                 className="fr:size-icon-small fr:shrink-0 fr:text-bad"
               />
@@ -71,7 +71,7 @@ export function ImportantLine({
                 {sender ? `${sender}: ` : ""}
                 {next.excerpt}
               </span>
-              <ArrowUp
+              <S.arrowUp
                 aria-hidden="true"
                 className="fr:size-icon-small fr:shrink-0 fr:text-text"
               />
@@ -81,7 +81,7 @@ export function ImportantLine({
               label={IMPORTANT_STRIP_DISMISS_LABEL}
               onClick={strip.dismiss}
             >
-              <X aria-hidden="true" />
+              <S.close aria-hidden="true" />
             </IconButton>
           </div>
         ) : null}

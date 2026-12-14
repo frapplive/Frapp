@@ -19,7 +19,7 @@ const GLYPH: Readonly<Record<"about" | "lock" | "hidden" | "web", SymbolName>> =
   lock: "lock",
   // Who else sees a value: a birthday only you see, a field only officers see (#7898).
   hidden: "hide",
-  // Feather's monitor: a screen, where the tool runs.
+  // A screen, where the tool runs.
   web: "web",
 };
 

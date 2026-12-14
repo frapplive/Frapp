@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { X } from "lucide-react";
+import { S } from "../ui/symbol";
 import { isViewableImage } from "@repo/chat-core/attachments";
 import type { PhotoBurst } from "@repo/chat-core/photo-burst";
 import {
@@ -68,7 +68,7 @@ export function AlbumOfferLine({ offer }: { offer: AlbumOfferKit }) {
         label={ALBUM_OFFER_WORDS.dismiss}
         onClick={offer.onDismiss}
       >
-        <X aria-hidden="true" />
+        <S.close aria-hidden="true" />
       </IconButton>
     </div>
   );

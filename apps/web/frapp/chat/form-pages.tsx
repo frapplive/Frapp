@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { CircleAlert, WifiOff } from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   FORM_RESPONSES_VIEWS,
   FORM_RESPONSES_VIEWS_LABEL,
@@ -228,12 +228,12 @@ function FormFillPane({
                 className="fr:m-0 fr:flex fr:items-start fr:gap-2 fr:text-meta fr:text-text"
               >
                 {fill.read === "offline" ? (
-                  <WifiOff
+                  <S.offline
                     aria-hidden="true"
                     className="fr:size-icon-small fr:shrink-0 fr:text-bad"
                   />
                 ) : (
-                  <CircleAlert
+                  <S.problem
                     aria-hidden="true"
                     className="fr:size-icon-small fr:shrink-0 fr:text-bad"
                   />

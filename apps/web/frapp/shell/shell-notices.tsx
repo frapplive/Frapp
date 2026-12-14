@@ -2,7 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
-import { Monitor, Smartphone, X } from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   useDesktopDownloads,
   useUserSettings,
@@ -134,7 +134,7 @@ function DesktopBar({ platform }: { platform: DesktopPlatform }) {
       aria-label={SHELL_NOTICE_WORDS.desktopLabel}
       className={BAR_CLASS}
     >
-      <Monitor
+      <S.web
         aria-hidden="true"
         className="fr:size-icon fr:shrink-0 fr:text-text-muted"
       />
@@ -181,7 +181,7 @@ function DesktopBar({ platform }: { platform: DesktopPlatform }) {
         label={SHELL_NOTICE_WORDS.closeDesktop}
         onClick={dismissGetTheDesktopApp}
       >
-        <X aria-hidden="true" />
+        <S.close aria-hidden="true" />
       </IconButton>
     </Glass>
   );
@@ -303,7 +303,7 @@ function GetTheAppBar() {
         <Row
           lead={
             <Face name="Frapp" shape="thing" size="medium">
-              <Smartphone aria-hidden="true" className="fr:size-icon-small" />
+              <S.phoneApp aria-hidden="true" className="fr:size-icon-small" />
             </Face>
           }
           title={SHELL_NOTICE_WORDS.appTitle}
@@ -313,7 +313,7 @@ function GetTheAppBar() {
               label={SHELL_NOTICE_WORDS.closeApp}
               onClick={dismissGetTheApp}
             >
-              <X aria-hidden="true" />
+              <S.close aria-hidden="true" />
             </IconButton>
           }
         />

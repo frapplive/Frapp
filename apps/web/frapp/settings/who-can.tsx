@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, X } from "lucide-react";
+import { S } from "../ui/symbol";
 import { useCallback } from "react";
 import {
   WHO_CAN_WORDS,
@@ -61,7 +61,7 @@ export function WhoCanGroup({
               trailing={
                 <>
                   <RowValue>{row.value}</RowValue>
-                  <ChevronRight
+                  <S.open
                     aria-hidden="true"
                     className="fr:size-icon-small fr:text-text-faint"
                   />
@@ -173,7 +173,7 @@ export function PermissionView({ row }: { row: WhoCanRow }) {
                         disabled={pending}
                         onClick={() => view.takeAway(role)}
                       >
-                        <X aria-hidden="true" />
+                        <S.close aria-hidden="true" />
                       </IconButton>
                     ) : undefined
                   }

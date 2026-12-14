@@ -2,7 +2,7 @@
 
 import { MORE_CARD_WORDS } from "@repo/validation";
 
-import { Check } from "lucide-react";
+import { S } from "../ui/symbol";
 import { isCardClosed } from "@repo/chat-core/card-closing";
 import { cardFacts } from "@repo/chat-core/card-lines";
 import { isFormCreator } from "@repo/chat-core/form-responses";
@@ -78,7 +78,7 @@ export function FormCard({
       </CardLine>
       {answered ? (
         <CardLine className="fr:mt-1.5 fr:flex fr:items-center fr:gap-1 fr:font-semibold fr:text-text">
-          <Check aria-hidden="true" className="fr:size-icon-small" />
+          <S.check aria-hidden="true" className="fr:size-icon-small" />
           {MORE_CARD_WORDS.formAnswered}
         </CardLine>
       ) : null}

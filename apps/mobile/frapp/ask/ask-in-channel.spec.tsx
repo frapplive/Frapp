@@ -10,7 +10,6 @@ const state = vi.hoisted(() => ({
   dismiss: vi.fn(),
 }));
 
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/lib/ai/availability", () => ({
   useAiSurfaces: () => ({ askAccess: state.access }),
 }));

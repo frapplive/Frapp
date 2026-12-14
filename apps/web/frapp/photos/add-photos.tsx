@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, X } from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   useEffect,
   useRef,
@@ -296,7 +296,7 @@ function UploadPicks({
                 disabled={busy}
                 onClick={() => onRemove(upload.key)}
               >
-                <X aria-hidden="true" />
+                <S.close aria-hidden="true" />
               </IconButton>
             </span>
           </PhotoSquare>
@@ -453,7 +453,7 @@ function PickMark({ picked }: { picked: boolean }) {
           : "fr:border-line-strong fr:bg-scrim",
       )}
     >
-      {picked ? <Check className="fr:size-icon-small" /> : null}
+      {picked ? <S.check className="fr:size-icon-small" /> : null}
     </span>
   );
 }

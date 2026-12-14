@@ -2,7 +2,7 @@
 
 import { useContext } from "react";
 import Link from "next/link";
-import { CircleCheck } from "lucide-react";
+import { S } from "../ui/symbol";
 import { taskMentionShown, useNowDate, useTaskMention } from "@repo/hooks";
 import { taskPagePath } from "../tasks/task-paths";
 import { OverBackgroundContext } from "./over-background";
@@ -26,7 +26,7 @@ export function TaskPill({ taskId }: { taskId: string }) {
   const overBackground = useContext(OverBackgroundContext);
   const body = (
     <>
-      <CircleCheck
+      <S.done
         aria-hidden="true"
         className="fr:mr-1 fr:inline fr:size-icon-small fr:shrink-0 fr:align-text-bottom"
       />

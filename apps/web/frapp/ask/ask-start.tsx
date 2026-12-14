@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Sparkle } from "lucide-react";
+import { S } from "../ui/symbol";
 import { useEffect, useState, type ReactNode } from "react";
 import type { AskOpeningMode } from "@repo/hooks";
 import {
@@ -114,12 +114,12 @@ export function AskStart({
                   FOCUS_CLASS,
                 )}
               >
-                <Sparkle
+                <S.ask
                   aria-hidden="true"
                   className="fr:size-icon-small fr:shrink-0"
                 />
                 <span className="fr:min-w-0 fr:flex-1">{suggestion.text}</span>
-                <ChevronRight
+                <S.open
                   aria-hidden="true"
                   className="fr:size-icon-small fr:shrink-0"
                 />

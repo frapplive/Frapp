@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  ChevronLeft,
-  ClipboardCopy,
-  FileSpreadsheet,
-  FileText,
-  FileDown,
-} from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   REPORT_PREVIEW_ROWS,
   REPORTS_PAGE_WORDS as WORDS,
@@ -63,7 +57,7 @@ export function ReportView({
     <section className="fr:flex fr:flex-col fr:gap-4">
       <div>
         <LinkButton onClick={onBack} className="fr:inline-flex fr:items-center">
-          <ChevronLeft aria-hidden="true" className="fr:size-icon-small" />
+          <S.back aria-hidden="true" className="fr:size-icon-small" />
           {WORDS.title}
         </LinkButton>
       </div>
@@ -141,19 +135,19 @@ function Preview({ report, hold }: { report: ReportRun; hold: string | null }) {
   const entries: MenuEntry[] = [
     {
       label: WORDS.csv,
-      icon: <FileText />,
+      icon: <S.document />,
       onSelect: () => exportTo("csv"),
       disabled: !hasRows,
     },
     {
       label: WORDS.xlsx,
-      icon: <FileSpreadsheet />,
+      icon: <S.sheet />,
       onSelect: () => exportTo("xlsx"),
       disabled: !hasRows,
     },
     {
       label: WORDS.sheets,
-      icon: <ClipboardCopy />,
+      icon: <S.copyForSheets />,
       onSelect: () => exportTo("sheets"),
       disabled: !hasRows,
     },
@@ -161,7 +155,7 @@ function Preview({ report, hold }: { report: ReportRun; hold: string | null }) {
     {
       // The whole report, rendered by the server: it doesn't need a preview.
       label: WORDS.pdf,
-      icon: <FileDown />,
+      icon: <S.exportPdf />,
       onSelect: pdf,
       disabled: reportPdfDisabled(report, hold),
     },

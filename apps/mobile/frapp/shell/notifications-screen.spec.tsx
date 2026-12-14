@@ -34,7 +34,6 @@ vi.mock("@repo/hooks/use-point-words", () => ({
   pointWordsOf: () => pointWords.current,
 }));
 
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -63,6 +62,7 @@ import { NotificationsScreen } from "@/frapp/shell/notifications-screen";
 import { notificationTargetPath } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
+import { drawnSymbols } from "@/test/symbols";
 
 const NOW = new Date("2026-12-03T15:00:00");
 const today = (hour: number) => new Date(2026, 11, 3, hour, 0, 0).toISOString();
@@ -329,11 +329,7 @@ describe("the phone's notifications", () => {
     );
     expect(badges).toHaveLength(1);
     expect(screenText({ root: badges[0] } as ReactTestRenderer)).toBe("@");
-    const card = tree!.root.find(
-      (node) =>
-        (node.type as unknown) === "Feather" &&
-        node.props.name === "credit-card",
-    );
+    const card = tree!.root.findAllByProps({ name: "billing" })[0]!;
     let tile = card.parent;
     while (tile && tile.props.accessibilityRole !== "image") tile = tile.parent;
     const flat = [tile!.props.style].flat(Infinity).filter(Boolean);
@@ -358,24 +354,17 @@ describe("the phone's notifications", () => {
         (node) => node.props.testID === "face-badge",
       );
       expect(found).toHaveLength(1);
-      const feather = found[0]!.findAll(
-        (node) => (node.type as unknown) === "Feather",
-      );
-      return feather[0]?.props.name ?? "drawn";
+      return drawnSymbols(found[0]!)[0]?.name;
     };
-    expect(badgeGlyph("Jordan DM")).toBe("send");
-    expect(badgeGlyph("Jordan group")).toBe("message-circle");
-    // The megaphone is drawn, not Feather's.
-    expect(badgeGlyph("Jordan news")).toBe("drawn");
+    expect(badgeGlyph("Jordan DM")).toBe("messages");
+    expect(badgeGlyph("Jordan group")).toBe("chat");
+    expect(badgeGlyph("Jordan news")).toBe("announcement");
     const tile = rowOf("System news")!;
     expect(tile.findAll((node) => node.props.testID === "face-badge")).toEqual(
       [],
     );
     expect(
-      tile.findAll(
-        (node) =>
-          (node.type as unknown) === "Feather" && node.props.name === "bell",
-      ),
+      drawnSymbols(tile).filter((symbol) => symbol.name === "notifications"),
     ).toEqual([]);
   });
 

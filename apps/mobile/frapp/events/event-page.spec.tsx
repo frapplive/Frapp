@@ -40,7 +40,6 @@ vi.mock("react-native", async () => {
   // Send to a channel's picker lists its conversations (#7285).
   return { ...reactNativeStub, FlatList: RenderingFlatList };
 });
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 // The chapter's word for points (#7551): the task form reads it.
 vi.mock("@repo/hooks/use-point-words", () => ({
   usePointWords: () => ({ point: "point", points: "points" }),

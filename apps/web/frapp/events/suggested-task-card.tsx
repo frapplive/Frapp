@@ -2,14 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import {
-  CalendarPlus,
-  ChevronLeft,
-  ChevronRight,
-  Flag,
-  Pencil,
-  X,
-} from "lucide-react";
+import { S } from "../ui/symbol";
 import { useMyPermissions } from "@repo/hooks";
 import { existingTaskLine } from "@repo/hooks/similar-tasks";
 import {
@@ -85,7 +78,7 @@ export function SuggestedTaskCard({
                 disabled={!card.previous}
                 onClick={() => card.previous?.()}
               >
-                <ChevronLeft aria-hidden="true" />
+                <S.back aria-hidden="true" />
               </IconButton>
               <IconButton
                 size="small"
@@ -93,7 +86,7 @@ export function SuggestedTaskCard({
                 disabled={!card.next}
                 onClick={() => card.next?.()}
               >
-                <ChevronRight aria-hidden="true" />
+                <S.open aria-hidden="true" />
               </IconButton>
             </span>
           ) : undefined
@@ -220,7 +213,7 @@ function CardMenu({
   const entries: MenuEntry[] = [
     {
       label: COPY.change,
-      icon: <Pencil />,
+      icon: <S.edit />,
       onSelect: () =>
         onChangeFirst({
           suggestionId: id,
@@ -237,7 +230,7 @@ function CardMenu({
       ? [
           {
             label: COPY.toAgenda,
-            icon: <CalendarPlus />,
+            icon: <S.addToAgenda />,
             onSelect: async () => {
               const outcome = await card.toAgenda();
               if (!outcome.ok) return say(outcome);
@@ -256,7 +249,7 @@ function CardMenu({
       : []),
     {
       label: COPY.dismiss,
-      icon: <X />,
+      icon: <S.close />,
       onSelect: async () => say(await card.dismiss()),
     },
     ...(can("ai:use", permissions) && !reported.has(id)
@@ -264,7 +257,7 @@ function CardMenu({
           "separator" as const,
           {
             label: AI_REPORT_COPY.action,
-            icon: <Flag />,
+            icon: <S.report />,
             onSelect: () => setReporting(true),
           } satisfies MenuEntry,
         ]
@@ -343,7 +336,7 @@ function TwinCard({ card }: { card: Card }) {
           entries={[
             {
               label: COPY.dismiss,
-              icon: <X />,
+              icon: <S.close />,
               onSelect: async () => say(await card.dismiss()),
             },
           ]}

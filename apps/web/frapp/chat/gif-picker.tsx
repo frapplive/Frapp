@@ -9,7 +9,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { Star } from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   GIF_GLYPH,
   gifColumns,
@@ -431,7 +431,7 @@ function StarButton({
         FOCUS_CLASS,
       )}
     >
-      <Star
+      <S.star
         aria-hidden="true"
         className={cn(
           "fr:size-icon-small",

@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, ChevronDown, ChevronRight, Droplet, Eye, X } from "lucide-react";
+import { S } from "../ui/symbol";
 import { useRouter } from "next/navigation";
 import {
   useId,
@@ -217,12 +217,12 @@ function RoleBody({
               <RowValue>{roleHoldersValue(view.count, names)}</RowValue>
               {names.length > 0 ? (
                 membersOpen ? (
-                  <ChevronDown
+                  <S.expand
                     aria-hidden="true"
                     className="fr:size-icon-small fr:text-text-faint"
                   />
                 ) : (
-                  <ChevronRight
+                  <S.open
                     aria-hidden="true"
                     className="fr:size-icon-small fr:text-text-faint"
                   />
@@ -367,7 +367,7 @@ function HolderRows({
             disabled={pending.has(member.id)}
             onClick={() => take(member, name)}
           >
-            <X aria-hidden="true" />
+            <S.close aria-hidden="true" />
           </IconButton>
         ) : undefined
       }
@@ -433,7 +433,7 @@ function ViewAsRow({
       <Row
         size="compact"
         lead={
-          <Eye
+          <S.viewAs
             aria-hidden="true"
             className="fr:size-icon-small fr:text-text-muted"
           />
@@ -513,7 +513,7 @@ function ColorPicker({
           <ColorTile
             pressed={shown === null}
             lead={
-              <Ban
+              <S.block
                 aria-hidden="true"
                 className="fr:size-icon-small fr:text-text-muted"
               />
@@ -529,7 +529,7 @@ function ColorPicker({
               picker.customPressed ? (
                 <ColorDot hex={shown} />
               ) : (
-                <Droplet
+                <S.customTint
                   aria-hidden="true"
                   className="fr:size-icon-small fr:text-text-muted"
                 />

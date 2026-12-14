@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Download, X } from "lucide-react";
+import { S } from "../ui/symbol";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { viewableImageExtension } from "@repo/chat-core/attachments";
 import { useTaskPhotoUrl, type LiveTaskPhoto } from "@repo/hooks";
@@ -138,11 +138,11 @@ export function TaskPhotoViewer({
               disabled={!link || saving}
               onClick={() => void download()}
             >
-              <Download aria-hidden="true" />
+              <S.download aria-hidden="true" />
             </IconButton>
             <ViewerClose asChild>
               <IconButton label={CONTROL_WORDS.close}>
-                <X aria-hidden="true" />
+                <S.close aria-hidden="true" />
               </IconButton>
             </ViewerClose>
           </header>
@@ -152,7 +152,7 @@ export function TaskPhotoViewer({
                 label={MESSAGE_WORDS.previousPhoto}
                 onClick={() => step(-1)}
               >
-                <ChevronLeft aria-hidden="true" />
+                <S.back aria-hidden="true" />
               </IconButton>
             ) : null}
             <div className="fr:flex fr:size-full fr:min-w-0 fr:items-center fr:justify-center">
@@ -172,7 +172,7 @@ export function TaskPhotoViewer({
                 label={MESSAGE_WORDS.nextPhoto}
                 onClick={() => step(1)}
               >
-                <ChevronRight aria-hidden="true" />
+                <S.open aria-hidden="true" />
               </IconButton>
             ) : null}
           </div>

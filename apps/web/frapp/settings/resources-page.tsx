@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   DRIVE_SETTINGS_WORDS as WORDS,
   useDriveSettings,
@@ -77,7 +77,7 @@ function DriveRow({ open }: { open: OpenFeatureView }) {
       trailing={
         <>
           {drive.value ? <RowValue>{drive.value}</RowValue> : null}
-          <ChevronRight
+          <S.open
             aria-hidden="true"
             className="fr:size-icon-small fr:text-text-faint"
           />

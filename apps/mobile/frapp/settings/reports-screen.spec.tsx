@@ -24,7 +24,6 @@ const reportsModule = vi.hoisted(() => ({
   set: vi.fn(() => Promise.resolve(true)),
 }));
 
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));

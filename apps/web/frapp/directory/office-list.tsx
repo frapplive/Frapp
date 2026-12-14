@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   DIRECTORY_WORDS as WORDS,
   useMemberDisplayNames,
@@ -88,7 +88,7 @@ export function OfficeList({
                       row.who
                     )}
                     {row.open ? (
-                      <ChevronRight
+                      <S.open
                         aria-hidden="true"
                         className="fr:size-icon-small"
                       />

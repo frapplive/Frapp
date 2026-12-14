@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, X } from "lucide-react";
+import { S } from "../ui/symbol";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { useNowDate } from "@repo/hooks/use-now";
 import {
@@ -43,7 +43,7 @@ function AgendaOfferLine({ offer }: { offer: AgendaOfferKit }) {
   if (offer.state === "added") {
     return (
       <div className="fr:mt-1.5 fr:flex fr:items-center fr:gap-1.5 fr:text-text-muted">
-        <Check aria-hidden="true" className="fr:size-icon-small fr:text-ok" />
+        <S.check aria-hidden="true" className="fr:size-icon-small fr:text-ok" />
         <LinkButton size="meta" onClick={offer.onOpen}>
           {offer.label}
         </LinkButton>
@@ -65,7 +65,7 @@ function AgendaOfferLine({ offer }: { offer: AgendaOfferKit }) {
         label={CHANNEL_MEETING_WORDS.offerDismiss}
         onClick={offer.onDismiss}
       >
-        <X aria-hidden="true" />
+        <S.close aria-hidden="true" />
       </IconButton>
     </div>
   );

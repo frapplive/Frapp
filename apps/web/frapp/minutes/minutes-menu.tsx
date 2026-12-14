@@ -2,15 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
-import {
-  CalendarDays,
-  FileText,
-  Link2,
-  Pencil,
-  SlidersHorizontal,
-  Trash2,
-  UserCheck,
-} from "lucide-react";
+import { S } from "../ui/symbol";
 import { useDeleteMeeting, useMyPermissions } from "@repo/hooks";
 import {
   MINUTES_MENU_WORDS,
@@ -39,13 +31,13 @@ import { toast } from "../ui/toast";
 import { MinutesDetailsDialog } from "./minutes-details";
 
 const ICONS: Record<MinutesMenuKey, ReactNode> = {
-  details: <SlidersHorizontal />,
-  edit: <Pencil />,
-  attendance: <UserCheck />,
-  copyLink: <Link2 />,
-  openEvent: <CalendarDays />,
-  transcript: <FileText />,
-  delete: <Trash2 />,
+  details: <S.adjust />,
+  edit: <S.edit />,
+  attendance: <S.attendance />,
+  copyLink: <S.link />,
+  openEvent: <S.calendar />,
+  transcript: <S.document />,
+  delete: <S.delete />,
 };
 
 const tell = (line: string) => toast({ line });

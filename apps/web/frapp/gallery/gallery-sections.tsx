@@ -1,26 +1,6 @@
 "use client";
 
-import {
-  ArrowUpRight,
-  Bell,
-  CalendarDays,
-  CreditCard,
-  Download,
-  FileText,
-  Folder,
-  Hash,
-  IndentIncrease,
-  Link2,
-  Maximize2,
-  Megaphone,
-  Pencil,
-  Pin,
-  Search,
-  Send,
-  Trash2,
-  Users,
-  X,
-} from "lucide-react";
+import { S } from "../ui/symbol";
 import { useState, type ReactNode } from "react";
 import { anyFilterRow, filtersOn } from "@repo/hooks/filter-rows";
 import { moreLabel, STATUS_SYMBOLS } from "@repo/validation";
@@ -138,28 +118,28 @@ function IconButtons() {
     <Samples>
       <Sample label="base, with its hover word">
         <IconButton label="Search">
-          <Search aria-hidden="true" />
+          <S.search aria-hidden="true" />
         </IconButton>
         <IconButton label="Notifications">
-          <Bell aria-hidden="true" />
+          <S.notifications aria-hidden="true" />
         </IconButton>
         <IconButton label="Close">
-          <X aria-hidden="true" />
+          <S.close aria-hidden="true" />
         </IconButton>
       </Sample>
       <Sample label="small">
         <IconButton size="small" label="Edit">
-          <Pencil aria-hidden="true" />
+          <S.edit aria-hidden="true" />
         </IconButton>
       </Sample>
       <Sample label="held: press to turn off">
         <IconButton label="Pinned" aria-pressed={on} onClick={() => setOn(!on)}>
-          <Pin aria-hidden="true" />
+          <S.pin aria-hidden="true" />
         </IconButton>
       </Sample>
       <Sample label="disabled">
         <IconButton label="Download" disabled>
-          <Download aria-hidden="true" />
+          <S.download aria-hidden="true" />
         </IconButton>
       </Sample>
       <Sample label="CopyButton: copies its value; a check for two seconds">
@@ -175,7 +155,7 @@ function IconButtons() {
           href="data:text/plain,Northfield"
           download="northfield.txt"
         >
-          <Download aria-hidden="true" />
+          <S.download aria-hidden="true" />
         </IconLink>
       </Sample>
     </Samples>
@@ -337,13 +317,13 @@ function Faces() {
       </Sample>
       <Sample label="a thing or a place">
         <Face name="Minutes" shape="thing" size="medium">
-          <Folder aria-hidden="true" />
+          <S.folder aria-hidden="true" />
         </Face>
         <Face name="Bylaws" shape="thing" size="medium">
-          <FileText aria-hidden="true" />
+          <S.document aria-hidden="true" />
         </Face>
         <Face name="announcements" shape="thing" size="medium">
-          <Hash aria-hidden="true" />
+          <S.channel aria-hidden="true" />
         </Face>
       </Sample>
       <Sample label="away: the fill fades, the letters stay readable, the word is read out">
@@ -366,19 +346,19 @@ function Faces() {
           name="Tess Vaughn"
           size="medium"
           tint={PEOPLE[1].tint}
-          badge={<Send size="1em" />}
+          badge={<S.messages size="1em" />}
         />
         <Face
           name="Sam Whitlock"
           size="medium"
           tint={PEOPLE[2].tint}
-          badge={<Megaphone size="1em" />}
+          badge={<S.announcement size="1em" />}
         />
         <Face name="Dues" shape="notice" size="medium">
-          <CreditCard aria-hidden="true" />
+          <S.billing aria-hidden="true" />
         </Face>
         <Face name="Chapter" shape="notice" size="medium">
-          <CalendarDays aria-hidden="true" />
+          <S.calendar aria-hidden="true" />
         </Face>
       </Sample>
     </Samples>
@@ -398,21 +378,21 @@ function useFileMenu(): {
 } {
   const [deleting, setDeleting] = useState<string | null>(null);
   const entriesFor = (name: string): MenuEntry[] => [
-    { label: "Open", icon: <Maximize2 />, onSelect: noop },
-    { label: "Download", icon: <Download />, onSelect: noop },
+    { label: "Open", icon: <S.expandPane />, onSelect: noop },
+    { label: "Download", icon: <S.download />, onSelect: noop },
     {
       label: "Copy link",
-      icon: <Link2 />,
+      icon: <S.link />,
       onSelect: () => toast({ line: "Link copied" }),
     },
     "separator",
-    { label: "Rename", icon: <Pencil />, onSelect: noop },
-    { label: "Pin for the chapter", icon: <Pin />, onSelect: noop },
-    { label: "Who can see", icon: <Users />, onSelect: noop },
+    { label: "Rename", icon: <S.edit />, onSelect: noop },
+    { label: "Pin for the chapter", icon: <S.pin />, onSelect: noop },
+    { label: "Who can see", icon: <S.people />, onSelect: noop },
     "separator",
     {
       label: "Delete",
-      icon: <Trash2 />,
+      icon: <S.delete />,
       danger: true,
       onSelect: () => setDeleting(name),
     },
@@ -507,7 +487,7 @@ function Rows() {
                   size="compact"
                   lead={
                     <Face name={name} shape="thing" size="base">
-                      <FileText aria-hidden="true" />
+                      <S.document aria-hidden="true" />
                     </Face>
                   }
                   title={name}
@@ -536,7 +516,7 @@ function Rows() {
           <Row
             size="compact"
             lead={
-              <Hash
+              <S.channel
                 aria-hidden="true"
                 className="fr:size-icon-small fr:text-text-faint"
               />
@@ -548,7 +528,7 @@ function Rows() {
           <Row
             size="compact"
             lead={
-              <Hash
+              <S.channel
                 aria-hidden="true"
                 className="fr:size-icon-small fr:text-text-faint"
               />
@@ -560,7 +540,7 @@ function Rows() {
           <Row
             size="compact"
             lead={
-              <Hash
+              <S.channel
                 aria-hidden="true"
                 className="fr:size-icon-small fr:text-text-faint"
               />
@@ -610,14 +590,14 @@ function Sortables() {
     menu: [
       {
         label: "Indent",
-        icon: <IndentIncrease />,
+        icon: <S.indent />,
         onSelect: () => setNested((keys) => [...keys, row.key]),
         disabled: index === 0 || nested.includes(row.key),
       },
       "separator",
       {
         label: "Remove",
-        icon: <Trash2 />,
+        icon: <S.delete />,
         danger: true,
         onSelect: () =>
           setRows((current) =>
@@ -877,30 +857,30 @@ function Menus() {
   const sortEntries: MenuEntry[] = [
     {
       label: "Name",
-      icon: <Users />,
+      icon: <S.people />,
       checked: sort === "name",
       onSelect: () => setSort("name"),
     },
     {
       label: "Newest first",
-      icon: <CalendarDays />,
+      icon: <S.calendar />,
       checked: sort === "new",
       onSelect: () => setSort("new"),
     },
     "separator",
     {
       label: "Open in Google Drive",
-      icon: <Folder />,
-      trailing: <ArrowUpRight />,
+      icon: <S.folder />,
+      trailing: <S.opens />,
       onSelect: noop,
     },
     {
       label: "Copy link",
-      icon: <Link2 />,
+      icon: <S.link />,
       detail: "Anyone in Northfield can open it",
       onSelect: noop,
     },
-    { label: "Move", icon: <Folder />, disabled: true, onSelect: noop },
+    { label: "Move", icon: <S.folder />, disabled: true, onSelect: noop },
   ];
   return (
     <Samples>
@@ -930,7 +910,7 @@ function Menus() {
                 size="compact"
                 lead={
                   <Face name="Spring budget" shape="thing">
-                    <FileText aria-hidden="true" />
+                    <S.document aria-hidden="true" />
                   </Face>
                 }
                 title="Spring budget"
@@ -956,7 +936,7 @@ function Viewers() {
           <div className="fr:flex fr:shrink-0 fr:justify-end fr:pt-3.5 fr:pr-3.5">
             <ViewerClose asChild>
               <IconButton label="Close">
-                <X aria-hidden="true" />
+                <S.close aria-hidden="true" />
               </IconButton>
             </ViewerClose>
           </div>
@@ -1316,10 +1296,10 @@ function Headers() {
   const more: MenuEntry[] = [
     {
       label: "Subscribe in another calendar",
-      icon: <CalendarDays />,
+      icon: <S.calendar />,
       onSelect: noop,
     },
-    { label: "Event types", icon: <Pencil />, onSelect: noop },
+    { label: "Event types", icon: <S.edit />, onSelect: noop },
   ];
   const frameClass =
     "fr:overflow-hidden fr:rounded-group fr:border fr:border-line fr:bg-pane";
@@ -1393,7 +1373,7 @@ function Surfaces() {
         label="Glass: chrome only. The sidebar beside this pane is Glass over the Wash; inside a solid pane it has nothing to show through. A menu, a popover and a dialog are solid."
       >
         <Glass className="fr:flex fr:h-nav-row fr:items-center fr:gap-3 fr:rounded-control fr:px-3 fr:text-body fr:font-semibold fr:text-text-muted">
-          <CalendarDays aria-hidden="true" className="fr:size-icon" />
+          <S.calendar aria-hidden="true" className="fr:size-icon" />
           Calendar
         </Glass>
       </Sample>

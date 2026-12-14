@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, CircleAlert, CircleCheck, Send } from "lucide-react";
+import { S } from "../ui/symbol";
 import { useState, type ReactNode } from "react";
 import {
   INVOICE_ACTION_WORDS as ACTIONS,
@@ -49,9 +49,9 @@ import { ConfirmDelete } from "./roles-parts";
 const tell = (line: string) => toast({ line });
 
 const MOVE_ICONS: Readonly<Record<InvoiceMove, ReactNode>> = {
-  send: <Send />,
-  markPaid: <CircleCheck />,
-  void: <Ban />,
+  send: <S.messages />,
+  markPaid: <S.done />,
+  void: <S.block />,
 };
 
 const MOVE_WORDS: Readonly<Record<InvoiceMove, string>> = {
@@ -283,7 +283,7 @@ export function BillingInvoices() {
       </div>
       {list.canManage && (list.overdueFailed || list.overdueTotal > 0) ? (
         <p className="fr:m-0 fr:flex fr:items-center fr:gap-2 fr:text-label fr:text-bad">
-          <CircleAlert
+          <S.problem
             aria-hidden="true"
             className="fr:size-icon-small fr:shrink-0"
           />

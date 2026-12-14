@@ -1,6 +1,6 @@
 "use client";
 
-import { FolderUp, Plus, X } from "lucide-react";
+import { S } from "../ui/symbol";
 import { useRef, useState, type FormEvent } from "react";
 import {
   DOCUMENT_TYPES_WORDS,
@@ -216,12 +216,12 @@ export function ResourceUploadPane({
           ))}
           <div className="fr:flex fr:gap-2 fr:border-t fr:border-line fr:px-2 fr:py-1.5 fr:first:border-t-0">
             <Button size="small" onClick={() => input.current?.click()}>
-              <Plus aria-hidden="true" />
+              <S.plus aria-hidden="true" />
               {UPLOAD_WORDS.addFiles}
             </Button>
             {onImportFolder ? (
               <Button size="small" onClick={onImportFolder}>
-                <FolderUp aria-hidden="true" />
+                <S.upFolder aria-hidden="true" />
                 {UPLOAD_WORDS.importFolder}
               </Button>
             ) : null}
@@ -278,7 +278,7 @@ function UploadFileRow({
                 label={UPLOAD_WORDS.remove(row.name)}
                 onClick={onRemove}
               >
-                <X aria-hidden="true" />
+                <S.close aria-hidden="true" />
               </IconButton>
             ) : null}
           </>

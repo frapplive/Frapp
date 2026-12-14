@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Plus } from "lucide-react";
+import { S } from "../ui/symbol";
 import { useState } from "react";
 import {
   EVENT_TYPES_WORDS as WORDS,
@@ -48,7 +48,7 @@ export function EventTypesRow({ onOpen }: { onOpen: () => void }) {
           {query.data !== undefined ? (
             <RowValue>{WORDS.count(types.length)}</RowValue>
           ) : null}
-          <ChevronRight
+          <S.open
             aria-hidden="true"
             className="fr:size-icon-small fr:text-text-faint"
           />
@@ -100,7 +100,7 @@ export function EventTypesView() {
             onClick={() => setEditing("new")}
             unmet={full ? WORDS.full : isOffline ? WORDS.offline : undefined}
           >
-            <Plus aria-hidden="true" className="fr:size-icon-small" />
+            <S.plus aria-hidden="true" className="fr:size-icon-small" />
             {WORDS.newType}
           </Button>
         </div>
@@ -123,7 +123,7 @@ export function EventTypesView() {
                 onOpen={canManage ? () => setEditing(type) : undefined}
                 trailing={
                   canManage ? (
-                    <ChevronRight
+                    <S.open
                       aria-hidden="true"
                       className="fr:size-icon-small fr:text-text-faint"
                     />

@@ -1,7 +1,7 @@
 "use client";
 
 import { useHoldContent } from "./content-ready";
-import { CircleAlert } from "lucide-react";
+import { S } from "./symbol";
 import type { ReactNode } from "react";
 import { canTryAgain, errorCopy } from "@repo/hooks/error-copy";
 import { ERROR_CARD_WORDS } from "@repo/validation";
@@ -81,7 +81,7 @@ export function ErrorCard({
         className,
       )}
     >
-      <CircleAlert
+      <S.problem
         aria-hidden="true"
         className="fr:size-icon fr:shrink-0 fr:text-bad"
       />

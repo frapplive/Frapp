@@ -1,7 +1,7 @@
 "use client";
 
 import { Command } from "cmdk";
-import { Hash, User } from "lucide-react";
+import { S } from "../ui/symbol";
 import { useRef, useState } from "react";
 import {
   FORWARD_SEARCH_PLACEHOLDER,
@@ -172,9 +172,9 @@ function Destinations({
           >
             {/* A channel's hash is its symbol, as in the sidebar and Search. */}
             {row.direct ? (
-              <User aria-hidden="true" className={LEAD_CLASS} />
+              <S.profile aria-hidden="true" className={LEAD_CLASS} />
             ) : (
-              <Hash aria-hidden="true" className={LEAD_CLASS} />
+              <S.channel aria-hidden="true" className={LEAD_CLASS} />
             )}
             <span className="fr:min-w-0 fr:flex-1 fr:truncate">
               <EmojiText

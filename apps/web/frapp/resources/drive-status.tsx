@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, Triangle } from "lucide-react";
+import { S } from "../ui/symbol";
 import { useState } from "react";
 import {
   DRIVE_STATUS_WORDS,
@@ -98,7 +98,7 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
           data-state={state}
           className={STATE_TONE_CLASSES[state]}
         >
-          <Triangle aria-hidden="true" />
+          <S.drive aria-hidden="true" />
         </IconButton>
       }
     >
@@ -142,7 +142,7 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
               rel="noopener noreferrer"
             >
               {DRIVE_STATUS_WORDS.openFolder}
-              <ArrowUpRight aria-hidden="true" />
+              <S.opens aria-hidden="true" />
             </a>
           </Button>
           {/* Drive's own settings: Settings › Chapter › Resources (3F8). */}

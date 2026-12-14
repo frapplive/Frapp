@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { UserPlus, Users } from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   DIRECTORY_ORDER_SORT,
   DIRECTORY_WORDS as WORDS,
@@ -156,13 +156,13 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
       case "giveRoleToSeveral":
         return {
           label: WORDS.giveRoleToSeveral,
-          icon: <Users />,
+          icon: <S.people />,
           onSelect: mode.enter,
         };
       case "invite":
         return {
           label: WORDS.invite,
-          icon: <UserPlus />,
+          icon: <S.invite />,
           onSelect: () => setInviting(true),
         };
     }
@@ -240,7 +240,7 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
                     <Button
                       variant="main"
                       size="small"
-                      glyph={<UserPlus aria-hidden="true" />}
+                      glyph={<S.invite aria-hidden="true" />}
                       onClick={() => setInviting(true)}
                     >
                       {WORDS.invite}

@@ -1,6 +1,6 @@
 "use client";
 
-import { Folder, Home } from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   RESOURCES_WORDS,
   useMoveDocuments,
@@ -118,9 +118,9 @@ function MoveList({
                   lead={
                     <Face name={choice.label} shape="thing" size="medium">
                       {choice.name === null ? (
-                        <Home aria-hidden="true" />
+                        <S.home aria-hidden="true" />
                       ) : (
-                        <Folder aria-hidden="true" />
+                        <S.folder aria-hidden="true" />
                       )}
                     </Face>
                   }

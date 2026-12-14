@@ -13,7 +13,6 @@ vi.mock("react-native", async () => {
   const { reactNativeStub } = await import("@/test/react-native-stub");
   return reactNativeStub;
 });
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("./open-link", () => ({
   openBodyLink: (href: string) => state.opened.push(href),
 }));

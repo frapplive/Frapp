@@ -1,7 +1,7 @@
 "use client";
 
 import { Command } from "cmdk";
-import { LogOut, X } from "lucide-react";
+import { S } from "../ui/symbol";
 import { useState } from "react";
 import {
   SCHOOL_SEARCH_MIN_LENGTH,
@@ -152,7 +152,7 @@ export function SchoolAndCouncil() {
                       })
                     }
                   >
-                    <X aria-hidden="true" />
+                    <S.close aria-hidden="true" />
                   </IconButton>
                 );
               }
@@ -309,7 +309,7 @@ function CouncilRow({
         disabled={busy || isOffline}
         onClick={onLeave}
       >
-        <LogOut aria-hidden="true" />
+        <S.leave aria-hidden="true" />
       </IconButton>
     );
   }

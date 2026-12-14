@@ -8,7 +8,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
-import { SquarePen } from "lucide-react";
+import { S } from "../ui/symbol";
 import { useSearchParams } from "next/navigation";
 import {
   channelPreviewLine,
@@ -377,7 +377,7 @@ export function MessagesPage() {
               aria-pressed={writing}
               onClick={writing ? stopNew : startNew}
             >
-              <SquarePen aria-hidden="true" />
+              <S.compose aria-hidden="true" />
             </IconButton>
           }
         />

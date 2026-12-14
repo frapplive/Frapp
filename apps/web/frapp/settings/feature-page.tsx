@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, Lock } from "lucide-react";
+import { S } from "../ui/symbol";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
@@ -80,7 +80,7 @@ export function FeaturePage({
             onClick={() => setView(null)}
             className="fr:inline-flex fr:items-center"
           >
-            <ChevronLeft aria-hidden="true" className="fr:size-icon-small" />
+            <S.back aria-hidden="true" className="fr:size-icon-small" />
             {tab.title}
           </LinkButton>
         </div>
@@ -214,7 +214,7 @@ function SwitchSection({
           trailing={
             settings.alwaysOn ? (
               <span className="fr:inline-flex fr:items-center fr:gap-1.5">
-                <Lock
+                <S.lock
                   aria-hidden="true"
                   className="fr:size-icon-small fr:text-text-faint"
                 />

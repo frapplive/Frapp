@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { FileText, Trash2 } from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   useActivityStanding,
   useDeleteServiceEntry,
@@ -332,7 +332,7 @@ function useEntryActions(
   if (entry.proofPath) {
     entries.push({
       label: WORDS.viewProof,
-      icon: <FileText />,
+      icon: <S.document />,
       onSelect: viewProof,
     });
   }
@@ -340,7 +340,7 @@ function useEntryActions(
     if (entries.length > 0) entries.push("separator");
     entries.push({
       label: WORDS.withdraw,
-      icon: <Trash2 />,
+      icon: <S.delete />,
       danger: true,
       onSelect: () => setAsking(true),
     });

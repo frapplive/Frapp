@@ -2,18 +2,7 @@
 
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { Command } from "cmdk";
-import {
-  CalendarDays,
-  ChevronRight,
-  FileText,
-  Hash,
-  MessageSquare,
-  Search,
-  SlidersHorizontal,
-  Sparkle,
-  User,
-  type LucideIcon,
-} from "lucide-react";
+import { S, type SymbolIcon } from "../ui/symbol";
 import { useMemo, useState } from "react";
 import { timing } from "@repo/theme/tokens";
 import {
@@ -66,18 +55,18 @@ import { useAskHost } from "../ask/ask-host";
 import { PAGE_PATHS, PLACE_PATHS, memberAddress } from "./pages";
 
 /** The kinds search finds, in the order its chips and its results show. */
-const KINDS: readonly { group: FindGroup; label: string; icon: LucideIcon }[] =
+const KINDS: readonly { group: FindGroup; label: string; icon: SymbolIcon }[] =
   [
-    { group: "Channels", label: SEARCH_WORDS.channels, icon: Hash },
+    { group: "Channels", label: SEARCH_WORDS.channels, icon: S.channel },
     {
       group: "Settings",
       label: SEARCH_WORDS.settings,
-      icon: SlidersHorizontal,
+      icon: S.settings,
     },
-    { group: "Messages", label: SEARCH_WORDS.messages, icon: MessageSquare },
-    { group: "Members", label: SEARCH_WORDS.people, icon: User },
-    { group: "Events", label: SEARCH_WORDS.events, icon: CalendarDays },
-    { group: "Documents", label: SEARCH_WORDS.documents, icon: FileText },
+    { group: "Messages", label: SEARCH_WORDS.messages, icon: S.chat },
+    { group: "Members", label: SEARCH_WORDS.people, icon: S.profile },
+    { group: "Events", label: SEARCH_WORDS.events, icon: S.calendar },
+    { group: "Documents", label: SEARCH_WORDS.documents, icon: S.document },
   ];
 
 /**
@@ -102,7 +91,7 @@ function ResultRow({
   onSelect,
 }: {
   value: string;
-  icon: LucideIcon;
+  icon: SymbolIcon;
   label: string;
   hint?: string;
   trailing?: string;
@@ -346,7 +335,7 @@ export function FindDialog({
           </RadixDialog.Title>
           <Command shouldFilter={false} loop label={SEARCH_WORDS.all}>
             <div className="fr:flex fr:h-row fr:items-center fr:gap-3 fr:border-b fr:border-line fr:px-5">
-              <Search
+              <S.search
                 aria-hidden="true"
                 className="fr:size-icon fr:shrink-0 fr:text-text-muted"
               />
@@ -399,7 +388,7 @@ export function FindDialog({
                           <ResultRow
                             key={channel.id}
                             value={`recent-${channel.id}`}
-                            icon={Hash}
+                            icon={S.channel}
                             label={channel.name ?? ""}
                             hint={jump.categoryOf(channel)}
                             onSelect={() => openChannel(channel.id)}
@@ -426,7 +415,7 @@ export function FindDialog({
                             <ResultRow
                               key={channel.id}
                               value={`unread-${channel.id}`}
-                              icon={Hash}
+                              icon={S.channel}
                               label={channel.name ?? ""}
                               trailing={
                                 count > 0 ? newCountLabel(count) : undefined
@@ -443,7 +432,7 @@ export function FindDialog({
                 <ResultRow
                   key={channel.id}
                   value={`letters-${channel.id}`}
-                  icon={Hash}
+                  icon={S.channel}
                   label={channel.name ?? ""}
                   hint={channel.category}
                   onSelect={() => openChannel(channel.id)}
@@ -536,12 +525,12 @@ export function FindDialog({
                   )}
                 >
                   <span aria-hidden="true" className={LEAD_TILE_CLASS}>
-                    <Sparkle />
+                    <S.ask />
                   </span>
                   <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:font-semibold">
                     {askAboutLabel(letters)}
                   </span>
-                  <ChevronRight
+                  <S.open
                     aria-hidden="true"
                     className="fr:size-icon-small fr:shrink-0 fr:text-text-muted"
                   />

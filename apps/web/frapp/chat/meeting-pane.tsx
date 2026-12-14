@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays } from "lucide-react";
+import { S } from "../ui/symbol";
 import { useRouter } from "next/navigation";
 import {
   CHANNEL_MEETING_WORDS,
@@ -68,7 +68,7 @@ export function MeetingPane({
             label={CHANNEL_MEETING_WORDS.openInCalendar}
             onClick={() => router.push(eventWebHref(eventId))}
           >
-            <CalendarDays aria-hidden="true" />
+            <S.calendar aria-hidden="true" />
           </IconButton>
         }
         onClose={back ? undefined : onClose}
@@ -148,7 +148,7 @@ export function MeetingHeaderCard({
         aria-pressed={pressed}
         onClick={onPress}
       >
-        <CalendarDays aria-hidden="true" />
+        <S.calendar aria-hidden="true" />
       </IconButton>
     );
   }
@@ -166,7 +166,7 @@ export function MeetingHeaderCard({
         FOCUS_CLASS,
       )}
     >
-      <CalendarDays
+      <S.calendar
         aria-hidden="true"
         className={cn(
           "fr:size-icon-small fr:shrink-0",

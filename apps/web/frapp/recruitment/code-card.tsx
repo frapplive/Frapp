@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { X } from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   RUSH_SIGNUPS_WORDS as WORDS,
   rushSignupUrl,
@@ -133,7 +133,7 @@ export function CodeCard({
           <div className="fr:absolute fr:top-4 fr:right-4">
             <ViewerClose asChild>
               <IconButton label={CONTROL_WORDS.close}>
-                <X aria-hidden="true" />
+                <S.close aria-hidden="true" />
               </IconButton>
             </ViewerClose>
           </div>

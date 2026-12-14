@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import * as Sentry from "@sentry/nextjs";
-import { Plus, X } from "lucide-react";
+import { S } from "../ui/symbol";
 import { postFromForm } from "@repo/chat-core/create-form";
 import type { DispatchResult, TaskInput } from "@repo/chat-core/dispatch";
 import {
@@ -646,7 +646,7 @@ function TaskFormFrame({
                 )
               }
             >
-              <X aria-hidden="true" />
+              <S.close aria-hidden="true" />
             </IconButton>
           </>
         ) : null}
@@ -783,7 +783,7 @@ function StepsField({
             label={TASK_FORM_LABELS.removeStep(step)}
             onClick={() => onChange(steps.filter((_, at) => at !== index))}
           >
-            <X aria-hidden="true" />
+            <S.close aria-hidden="true" />
           </IconButton>
         </div>
       ))}
@@ -817,7 +817,7 @@ function StepsField({
               label={TASK_FORM_LABELS.addStep}
               onClick={commit}
             >
-              <Plus aria-hidden="true" />
+              <S.plus aria-hidden="true" />
             </IconButton>
           ) : null}
         </div>

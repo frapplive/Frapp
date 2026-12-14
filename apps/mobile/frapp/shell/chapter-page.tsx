@@ -156,7 +156,7 @@ export function ChapterPage() {
               <Row
                 key="switch"
                 size="base"
-                lead={<Symbol name="retry" tint={color.textMuted} />}
+                lead={<Symbol name="switchChapter" tint={color.textMuted} />}
                 title={SHELL_WORDS.switchChapter}
                 trailing={
                   <Symbol name="open" size="small" tint={color.textFaint} />

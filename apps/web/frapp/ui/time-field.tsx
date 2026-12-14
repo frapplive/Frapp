@@ -1,7 +1,7 @@
 "use client";
 
 import { Command } from "cmdk";
-import { Check } from "lucide-react";
+import { S } from "./symbol";
 import { useCallback, useState } from "react";
 import {
   formatDueTimeLabel,
@@ -207,7 +207,7 @@ function TimeList({
               {formatTimeLabel(time)}
             </span>
             {time === value ? (
-              <Check
+              <S.check
                 aria-hidden="true"
                 className="fr:size-icon-small fr:shrink-0"
               />

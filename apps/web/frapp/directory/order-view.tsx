@@ -1,6 +1,6 @@
 "use client";
 
-import { GripVertical, PenLine, Trash2 } from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   useEffect,
   useMemo,
@@ -266,7 +266,7 @@ export function OrderView({
                   }
                   className={GRIP_CLASS}
                 >
-                  <GripVertical
+                  <S.grip
                     aria-hidden="true"
                     className="fr:size-icon-small"
                   />
@@ -338,7 +338,7 @@ export function OrderView({
                                 "fr:relative fr:z-sticky",
                               )}
                             >
-                              <GripVertical
+                              <S.grip
                                 aria-hidden="true"
                                 className="fr:size-icon-small"
                               />
@@ -391,13 +391,13 @@ function classMenu(
   return [
     {
       label: PLEDGE_CLASS_SETTINGS_COPY.rename,
-      icon: <PenLine aria-hidden="true" />,
+      icon: <S.edit aria-hidden="true" />,
       disabled: isOffline,
       onSelect: () => on.rename(entry),
     },
     {
       label: ORDER_VIEW_WORDS.delete(entry.name),
-      icon: <Trash2 aria-hidden="true" />,
+      icon: <S.delete aria-hidden="true" />,
       danger: true,
       disabled: isOffline,
       onSelect: () => on.remove(entry),

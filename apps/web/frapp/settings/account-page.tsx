@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Mail, Unlink } from "lucide-react";
+import { S } from "../ui/symbol";
 import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { UserIdentity } from "@supabase/supabase-js";
@@ -86,7 +86,7 @@ export function AccountPage({
             onClick={() => setOpenList(false)}
             className="fr:inline-flex fr:items-center"
           >
-            <ChevronLeft aria-hidden="true" className="fr:size-icon-small" />
+            <S.back aria-hidden="true" className="fr:size-icon-small" />
             {settingsPageById("account").title}
           </LinkButton>
         </div>
@@ -116,7 +116,7 @@ export function AccountPage({
             title={ACCOUNT_PAGE_WORDS.invoices}
             onOpen={() => setOpenList(true)}
             trailing={
-              <ChevronRight
+              <S.open
                 aria-hidden="true"
                 className="fr:size-icon-small fr:text-text-faint"
               />
@@ -130,7 +130,7 @@ export function AccountPage({
 
 const MARKS: Readonly<Record<SignInMethodKey, ReactNode>> = {
   email: (
-    <Mail
+    <S.email
       aria-hidden="true"
       className="fr:size-icon fr:shrink-0 fr:text-text"
     />
@@ -268,7 +268,7 @@ function SignInMethods() {
                     entries={[
                       {
                         label: SIGN_IN_LINK_COPY.unlink,
-                        icon: <Unlink aria-hidden="true" />,
+                        icon: <S.unlink aria-hidden="true" />,
                         danger: true,
                         disabled: busy !== null,
                         onSelect: () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Calendar, FileText } from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   recordMentionShown,
   useNowDate,
@@ -32,7 +32,7 @@ export function RecordPill({
 }) {
   const read = useRecordMention({ kind, id });
   const shown = recordMentionShown(kind, read.data, useNowDate());
-  const Symbol = kind === "event" ? Calendar : FileText;
+  const Symbol = kind === "event" ? S.calendar : S.document;
   const body = (
     <>
       <Symbol

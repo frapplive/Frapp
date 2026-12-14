@@ -1,6 +1,6 @@
 "use client";
 
-import { Hash } from "lucide-react";
+import { S } from "../../ui/symbol";
 import {
   asNewChannel,
   choiceIsReadOnly,
@@ -129,7 +129,7 @@ export function ChannelRow({
     <Row
       lead={
         <Face name={channel.channelName} shape="thing" size="medium">
-          <Hash aria-hidden="true" className="fr:size-icon-small" />
+          <S.channel aria-hidden="true" className="fr:size-icon-small" />
         </Face>
       }
       title={`#${channel.channelName}`}

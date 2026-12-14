@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Plus } from "lucide-react";
+import { S } from "../ui/symbol";
 import { useState } from "react";
 import {
   DOCUMENT_TYPES_WORDS as WORDS,
@@ -43,7 +43,7 @@ export function DocumentTypesRow({ onOpen }: { onOpen: () => void }) {
           {query.data !== undefined ? (
             <RowValue>{WORDS.count(types.length)}</RowValue>
           ) : null}
-          <ChevronRight
+          <S.open
             aria-hidden="true"
             className="fr:size-icon-small fr:text-text-faint"
           />
@@ -91,7 +91,7 @@ export function DocumentTypesView() {
             onClick={() => setEditing("new")}
             unmet={full ? WORDS.full : isOffline ? WORDS.offline : undefined}
           >
-            <Plus aria-hidden="true" className="fr:size-icon-small" />
+            <S.plus aria-hidden="true" className="fr:size-icon-small" />
             {WORDS.newType}
           </Button>
         </div>
@@ -110,7 +110,7 @@ export function DocumentTypesView() {
               onOpen={canManage ? () => setEditing(type) : undefined}
               trailing={
                 canManage ? (
-                  <ChevronRight
+                  <S.open
                     aria-hidden="true"
                     className="fr:size-icon-small fr:text-text-faint"
                   />

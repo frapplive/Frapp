@@ -1,6 +1,6 @@
 "use client";
 
-import { Sparkle } from "lucide-react";
+import { S } from "../ui/symbol";
 import { useId, type RefObject } from "react";
 import { ASK_COPY, ASK_QUESTION_MAX_LENGTH } from "@repo/validation";
 import { cn } from "../ui/cn";
@@ -53,7 +53,7 @@ export function AskField({
     />
   );
   const spark = (
-    <Sparkle
+    <S.ask
       aria-hidden="true"
       className="fr:size-icon-small fr:shrink-0 fr:text-text-muted"
     />

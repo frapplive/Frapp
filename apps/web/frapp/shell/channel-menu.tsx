@@ -1,22 +1,6 @@
 "use client";
 
-import {
-  Bell,
-  BellOff,
-  CheckCheck,
-  EyeOff,
-  Info,
-  Link2,
-  ListStart,
-  ListX,
-  LogOut,
-  PenLine,
-  Pin,
-  Plus,
-  ShieldCheck,
-  Trash2,
-  Users,
-} from "lucide-react";
+import { S } from "../ui/symbol";
 import { useState } from "react";
 import {
   HIDE_CONVERSATION_FAILED_TITLE,
@@ -54,34 +38,34 @@ import { chatAddress, useOpenChannel } from "./open-channel";
 function rowIcon(key: ChannelRowMenuKey, on: boolean | undefined) {
   switch (key) {
     case "mark-read":
-      return <CheckCheck />;
+      return <S.readAll />;
     case "notifications":
-      return on ? <BellOff /> : <Bell />;
+      return on ? <S.unfollow /> : <S.notifications />;
     case "pinned-messages":
-      return <Pin />;
+      return <S.pin />;
     case "toggle-pin":
-      return on ? <ListX /> : <ListStart />;
+      return on ? <S.unpinFromTop /> : <S.pinToTop />;
     case "details":
-      return <Info />;
+      return <S.details />;
     case "copy-link":
-      return <Link2 />;
+      return <S.link />;
     case "people":
-      return <Users />;
+      return <S.people />;
     case "edit":
     case "name":
     case "rename-category":
-      return <PenLine />;
+      return <S.edit />;
     case "new-channel":
-      return <Plus />;
+      return <S.plus />;
     case "category-access":
-      return <ShieldCheck />;
+      return <S.verified />;
     case "hide":
-      return <EyeOff />;
+      return <S.hide />;
     case "leave":
-      return <LogOut />;
+      return <S.leave />;
     case "delete":
     case "delete-category":
-      return <Trash2 />;
+      return <S.delete />;
     default:
       return null;
   }

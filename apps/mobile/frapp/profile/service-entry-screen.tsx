@@ -73,7 +73,7 @@ export function useEntryActions(
   if (entry?.proofPath) {
     entries.push({
       label: WORDS.viewProof,
-      icon: "photo",
+      icon: "attachment",
       onSelect: viewProof,
     });
   }

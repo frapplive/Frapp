@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import { S } from "../ui/symbol";
 import type { FeatureTab, SettingsPageView } from "@repo/hooks";
 import {
   RECRUITMENT_DAYS,
@@ -430,7 +430,7 @@ function ToolRow({
       trailing={
         <>
           {value ? <RowValue>{value}</RowValue> : null}
-          <ChevronRight
+          <S.open
             aria-hidden="true"
             className="fr:size-icon-small fr:text-text-faint"
           />

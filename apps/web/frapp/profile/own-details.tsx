@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil } from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   ownCustomFieldDraft,
   ownCustomFieldFormChanges,
@@ -220,7 +220,7 @@ export function EditableFact({
         )}
       </button>
       {note ? <AboutMark word={note} mark="hidden" /> : null}
-      <Pencil
+      <S.edit
         aria-hidden="true"
         className="fr:size-icon-small fr:shrink-0 fr:text-text-faint fr:opacity-hidden fr:transition-opacity fr:duration-micro fr:group-hover:opacity-shown fr:group-focus-within:opacity-shown fr:pointer-coarse:opacity-shown"
       />

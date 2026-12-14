@@ -9,19 +9,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import {
-  Clock,
-  Flag,
-  Hand,
-  Heart,
-  Lightbulb,
-  PawPrint,
-  Pizza,
-  Plane,
-  Shapes,
-  Smile,
-  Volleyball,
-} from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   GroupedVirtuoso,
   type CalculateViewLocation,
@@ -68,16 +56,16 @@ const HAND = String.fromCodePoint(0x270b);
 
 /** Each section's symbol, a line glyph, never an emoji (#6735). */
 const SECTION_GLYPHS: Record<string, ReactNode> = {
-  [FREQUENT_EMOJI_HEADING]: <Clock aria-hidden="true" />,
-  "Smileys & emotion": <Smile aria-hidden="true" />,
-  "People & body": <Hand aria-hidden="true" />,
-  "Animals & nature": <PawPrint aria-hidden="true" />,
-  "Food & drink": <Pizza aria-hidden="true" />,
-  "Travel & places": <Plane aria-hidden="true" />,
-  Activities: <Volleyball aria-hidden="true" />,
-  Objects: <Lightbulb aria-hidden="true" />,
-  Symbols: <Heart aria-hidden="true" />,
-  Flags: <Flag aria-hidden="true" />,
+  [FREQUENT_EMOJI_HEADING]: <S.frequent aria-hidden="true" />,
+  "Smileys & emotion": <S.status aria-hidden="true" />,
+  "People & body": <S.bodies aria-hidden="true" />,
+  "Animals & nature": <S.nature aria-hidden="true" />,
+  "Food & drink": <S.food aria-hidden="true" />,
+  "Travel & places": <S.travel aria-hidden="true" />,
+  Activities: <S.activities aria-hidden="true" />,
+  Objects: <S.thinkHarder aria-hidden="true" />,
+  Symbols: <S.symbols aria-hidden="true" />,
+  Flags: <S.report aria-hidden="true" />,
 };
 
 const CELL_CLASS = cn(
@@ -410,7 +398,7 @@ export function EmojiGrid({
             aria-current={!search && index === topSection ? "true" : undefined}
             onClick={() => jump(index)}
           >
-            {SECTION_GLYPHS[section.name] ?? <Shapes aria-hidden="true" />}
+            {SECTION_GLYPHS[section.name] ?? <S.otherEmoji aria-hidden="true" />}
           </IconButton>
         ))}
       </div>

@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { BellOff, BellRing } from "lucide-react";
+import { S } from "../ui/symbol";
 import type { ViewerImage } from "@repo/chat-core/attachments";
 import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import type {
@@ -594,7 +594,7 @@ export function ThreadPane({
   const more: MenuEntry[] = [
     {
       label: following ? SIDE_PANE_WORDS.unfollow : SIDE_PANE_WORDS.follow,
-      icon: following ? <BellOff /> : <BellRing />,
+      icon: following ? <S.unfollow /> : <S.follow />,
       onSelect: () =>
         void thread
           .setFollow(following ? "none" : "following")

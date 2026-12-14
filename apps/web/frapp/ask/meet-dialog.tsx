@@ -1,6 +1,6 @@
 "use client";
 
-import { Sparkle } from "lucide-react";
+import { S } from "../ui/symbol";
 import { useState, type ReactNode } from "react";
 import { errorCopy, useFrappAiChoice } from "@repo/hooks";
 import { useAiConsentPrompt } from "@repo/hooks/ai-consent-prompt";
@@ -89,7 +89,7 @@ function MeetDialog({
               key={point.key}
               className="fr:flex fr:items-start fr:gap-2.5 fr:text-label fr:text-text"
             >
-              <Sparkle
+              <S.ask
                 aria-hidden="true"
                 className="fr:mt-0.5 fr:size-icon-small fr:shrink-0 fr:text-accent-text"
               />

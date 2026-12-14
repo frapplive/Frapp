@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, Plus } from "lucide-react";
+import { S } from "../../ui/symbol";
 import { useMemo, useState, type ReactNode } from "react";
 import { useCategories, useChannels } from "@repo/hooks";
 import type { ChannelPatch } from "@repo/hooks/discord-import/bulk-visibility";
@@ -493,12 +493,12 @@ function CategorySection({
               entries={[
                 {
                   label: "All new",
-                  icon: <Plus />,
+                  icon: <S.plus />,
                   onSelect: () => onBulk(asNewChannel),
                 },
                 {
                   label: "Skip all",
-                  icon: <Ban />,
+                  icon: <S.block />,
                   onSelect: () => onBulk(asSkip),
                 },
               ]}

@@ -1,7 +1,7 @@
 "use client";
 
 import { Command } from "cmdk";
-import { Check, ChevronDown } from "lucide-react";
+import { S } from "./symbol";
 import {
   useEffect,
   useRef,
@@ -93,7 +93,7 @@ export function PickerPill({
       >
         {words}
       </span>
-      <ChevronDown
+      <S.expand
         aria-hidden="true"
         className="fr:size-icon-small fr:shrink-0 fr:text-text-muted"
       />
@@ -278,7 +278,7 @@ function PickerList<T extends string>({
               ) : null}
             </span>
             {option.value === value ? (
-              <Check
+              <S.check
                 aria-hidden="true"
                 className="fr:size-icon-small fr:shrink-0"
               />

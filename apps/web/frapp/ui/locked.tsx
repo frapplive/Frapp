@@ -1,6 +1,6 @@
 "use client";
 
-import { Lock } from "lucide-react";
+import { S } from "./symbol";
 import type { ReactNode } from "react";
 import { LOCKED_WORDS } from "@repo/validation";
 import { cn } from "./cn";
@@ -43,7 +43,7 @@ export function LockMark({
           className,
         )}
       >
-        <Lock aria-hidden="true" className="fr:size-icon-small" />
+        <S.lock aria-hidden="true" className="fr:size-icon-small" />
       </button>
     </HoverWord>
   );
@@ -74,7 +74,7 @@ export function ViewOnly({
           className,
         )}
       >
-        <Lock aria-hidden="true" className="fr:size-icon-small" />
+        <S.lock aria-hidden="true" className="fr:size-icon-small" />
         {LOCKED_WORDS.viewOnly}
       </button>
     </HoverWord>

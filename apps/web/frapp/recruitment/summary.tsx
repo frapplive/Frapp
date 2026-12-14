@@ -1,6 +1,6 @@
 "use client";
 
-import { Star } from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   RUSH_DASHBOARD_TITLES,
   rushDashboard,
@@ -126,7 +126,7 @@ export function RecruitmentSummary({
                       aria-label={`Rated ${formatRushRatingAverage(row.value)} from ${row.count}`}
                       className="fr:flex fr:items-center fr:gap-1 fr:text-meta fr:text-text-muted fr:tabular-nums"
                     >
-                      <Star
+                      <S.star
                         aria-hidden="true"
                         className="fr:size-icon-small fr:fill-current"
                       />

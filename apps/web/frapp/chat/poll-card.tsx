@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef } from "react";
-import { Check } from "lucide-react";
+import { S } from "../ui/symbol";
 import { pollCardFacts } from "@repo/chat-core/card-lines";
 import {
   castPollVote,
@@ -131,7 +131,7 @@ export function PollCard({
                 >
                   <EmojiText text={option.label} />
                   {picked ? (
-                    <Check
+                    <S.check
                       aria-hidden="true"
                       className="fr:size-icon-small fr:shrink-0"
                     />

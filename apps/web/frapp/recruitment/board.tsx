@@ -16,7 +16,7 @@ import {
   type RushStage,
 } from "@repo/hooks";
 import { formatRushRatingAverage } from "@repo/validation";
-import { ArrowRight, SquareArrowOutUpRight, Star } from "lucide-react";
+import { S } from "../ui/symbol";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
@@ -159,7 +159,7 @@ export function Board({
                     ? [
                         {
                           label: RUSH_BOARD_WORDS.open,
-                          icon: <SquareArrowOutUpRight />,
+                          icon: <S.opens />,
                           onSelect: () => onOpen(candidate),
                         },
                       ]
@@ -168,7 +168,7 @@ export function Board({
                     ? rushMoveTargets(candidate, movable).map(
                         (stage): MenuEntry => ({
                           label: `${RUSH_MOVE_WORDS.moveTo} ${stage.label}`,
-                          icon: <ArrowRight />,
+                          icon: <S.goTo />,
                           onSelect: () => onMove(candidate, [stage]),
                         }),
                       )
@@ -317,7 +317,7 @@ function Card({
             aria-label={RUSH_BOARD_WORDS.rating(rating)}
             className="fr:flex fr:shrink-0 fr:items-center fr:gap-0.5 fr:tabular-nums"
           >
-            <Star
+            <S.star
               aria-hidden="true"
               fill="currentColor"
               className="fr:size-icon-small"

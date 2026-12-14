@@ -46,7 +46,6 @@ vi.mock("react-native", async () => {
     Linking: { openURL: vi.fn(() => Promise.resolve()) },
   };
 });
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));

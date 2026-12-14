@@ -165,14 +165,14 @@ export function ProfileScreen({
     { label: WORDS.editProfile, icon: "edit", onSelect: () => edit() },
     {
       label: WORDS.setStatus,
-      icon: "react",
+      icon: "status",
       onSelect: () => setStatusOpen(true),
     },
     ...(pickable.roles.length > 0
       ? [
           {
             label: WORDS.pickRoles,
-            icon: "people" as const,
+            icon: "roles" as const,
             onSelect: () => setPicking(true),
           },
         ]
@@ -201,14 +201,14 @@ export function ProfileScreen({
     // built and hold the page (#6456).
     {
       label: SHELL_WORDS.appearance,
-      icon: "edit",
+      icon: "appearance",
       onSelect: () => open(settingsPageRoute({ id: "appearance" })),
     },
     ...testScreenEntries(tests, open),
     "separator",
     {
       label: PREVIEW_WORDS.leave,
-      icon: "back",
+      icon: "undo",
       disabled: leaving,
       onSelect: leave,
     },

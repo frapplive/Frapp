@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil, Trash2 } from "lucide-react";
+import { S } from "../ui/symbol";
 import { useState, type ReactNode } from "react";
 import {
   stageListEdits,
@@ -105,7 +105,7 @@ export function StagesView() {
                   label={renameStageLabel(draft.label)}
                   onClick={() => setRenaming(draft)}
                 >
-                  <Pencil aria-hidden="true" />
+                  <S.edit aria-hidden="true" />
                 </IconButton>
                 <Switch
                   label={WORDS.stages.show(draft.label)}
@@ -184,7 +184,7 @@ export function TagsView() {
                   label={WORDS.moreFor(tag.label)}
                   entries={tagMenuEntries(tag, {
                     offline: isOffline,
-                    icons: { rename: <Pencil />, delete: <Trash2 /> },
+                    icons: { rename: <S.edit />, delete: <S.delete /> },
                     onRename: setRenaming,
                     onDelete: setDeleting,
                   })}

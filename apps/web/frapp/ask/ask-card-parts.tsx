@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { X } from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   fromPickerOptions,
   FROM_JUST_YOU,
@@ -301,7 +301,7 @@ export function PointsMembers({
                     FOCUS_CLASS,
                   )}
                 >
-                  <X aria-hidden="true" className="fr:size-icon-small" />
+                  <S.close aria-hidden="true" className="fr:size-icon-small" />
                 </button>
               </li>
             );

@@ -67,7 +67,7 @@ export function StageBoard({
     ? (candidate: RushPipelineCandidate): MenuEntry[] =>
         rushMoveTargets(candidate, movable).map((stage) => ({
           label: `${RUSH_MOVE_WORDS.moveTo} ${stage.label}`,
-          icon: "forward",
+          icon: "goTo",
           onSelect: () => onMove(candidate, [stage]),
         }))
     : undefined;

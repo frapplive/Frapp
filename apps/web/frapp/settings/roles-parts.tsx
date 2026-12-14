@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  ArrowDown,
-  ArrowUp,
-  ChevronLeft,
-  ChevronRight,
-  Layers,
-  Trash2,
-} from "lucide-react";
+import { S } from "../ui/symbol";
 import { type ReactNode } from "react";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
@@ -50,9 +43,9 @@ export function failed(title: string, error: unknown): void {
 }
 
 const MENU_ICONS = {
-  moveUp: <ArrowUp />,
-  moveDown: <ArrowDown />,
-  delete: <Trash2 />,
+  moveUp: <S.arrowUp />,
+  moveDown: <S.arrowDown />,
+  delete: <S.delete />,
 } as const;
 
 /**
@@ -65,12 +58,12 @@ export function menuEntries(items: readonly RolesMenuItem[]): MenuEntry[] {
     if (item.kind === "moveTo") {
       return {
         label: item.label,
-        icon: <Layers />,
+        icon: <S.tier />,
         disabled: item.disabled,
         onSelect: () => undefined,
         submenu: item.choices.map((choice) => ({
           label: choice.label,
-          icon: <Layers />,
+          icon: <S.tier />,
           onSelect: choice.onSelect,
         })),
       };
@@ -112,7 +105,7 @@ export function RoleRow({
         <>
           {value ? <RowValue>{value}</RowValue> : null}
           <MoreMenu size="small" label={label} entries={menu} />
-          <ChevronRight
+          <S.open
             aria-hidden="true"
             className="fr:size-icon-small fr:text-text-faint"
           />
@@ -159,7 +152,7 @@ export function ViewHead({
     <div className="fr:flex fr:flex-col fr:gap-2">
       <div>
         <LinkButton onClick={onBack} className="fr:inline-flex fr:items-center">
-          <ChevronLeft aria-hidden="true" className="fr:size-icon-small" />
+          <S.back aria-hidden="true" className="fr:size-icon-small" />
           {backTo}
         </LinkButton>
       </div>

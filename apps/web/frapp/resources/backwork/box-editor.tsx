@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Copy, Trash2, Undo2 } from "lucide-react";
+import { S } from "../../ui/symbol";
 import { BACKWORK_UPLOAD_WORDS as W } from "@repo/hooks";
 import {
   BOX_CORNERS,
@@ -61,7 +61,7 @@ export function BoxEditor(props: BoxEditorProps) {
           disabled={page <= 1}
           onClick={() => goTo(page - 1)}
         >
-          <ChevronLeft aria-hidden="true" />
+          <S.back aria-hidden="true" />
         </IconButton>
         <span className="fr:text-center fr:text-label fr:tabular-nums">
           {W.pageOf(page, pageCount)}
@@ -72,11 +72,11 @@ export function BoxEditor(props: BoxEditorProps) {
           disabled={page >= pageCount}
           onClick={() => goTo(page + 1)}
         >
-          <ChevronRight aria-hidden="true" />
+          <S.open aria-hidden="true" />
         </IconButton>
         <div className="fr:ml-auto fr:flex fr:flex-wrap fr:items-center fr:gap-1">
           <Button size="small" variant="quiet" onClick={undo}>
-            <Undo2 aria-hidden="true" className="fr:size-icon-small" />
+            <S.undo aria-hidden="true" className="fr:size-icon-small" />
             {W.undo}
           </Button>
           <Button
@@ -85,7 +85,7 @@ export function BoxEditor(props: BoxEditorProps) {
             disabled={selected === null}
             onClick={deleteSelected}
           >
-            <Trash2 aria-hidden="true" className="fr:size-icon-small" />
+            <S.delete aria-hidden="true" className="fr:size-icon-small" />
             {W.deleteBox}
           </Button>
           {pageCount > 1 ? (
@@ -95,7 +95,7 @@ export function BoxEditor(props: BoxEditorProps) {
               disabled={pageBoxes.length === 0}
               onClick={copyToAllPages}
             >
-              <Copy aria-hidden="true" className="fr:size-icon-small" />
+              <S.copy aria-hidden="true" className="fr:size-icon-small" />
               {W.copyBoxes}
             </Button>
           ) : null}

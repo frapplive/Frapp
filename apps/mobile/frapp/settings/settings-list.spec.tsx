@@ -11,7 +11,6 @@ const state = vi.hoisted(() => ({
 
 // Recruitment's interest form draws a QR code (a JSX package vitest won't parse).
 vi.mock("react-native-qrcode-svg", () => ({ default: () => null }));
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));

@@ -2,7 +2,6 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useReducedMotion } from "react-native-reanimated";
 
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@repo/hooks", async () => ({
   ...(await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks")),
   useChapterAccent: () => null,

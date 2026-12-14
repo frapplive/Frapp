@@ -94,7 +94,6 @@ vi.mock("react-native", async () => {
     SectionList: RenderingSectionList,
   };
 });
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 const lastChannel = vi.hoisted(() => ({ keep: vi.fn() }));
 vi.mock("@/lib/chat/last-channel", () => ({
   useKeepLastChannel: lastChannel.keep,
@@ -612,6 +611,7 @@ import { timing } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
 import { PHONE_WORDS } from "@/frapp/ui/words";
 import { screenText } from "@/test/screen-text";
+import { drawnSymbols } from "@/test/symbols";
 import {
   rememberThreadPlace,
   resetThreadPlacesForTests,
@@ -3324,19 +3324,9 @@ describe("a channel on the phone", () => {
 
     it("marks the channel's title as a door with a right chevron", async () => {
       await draw();
-      const chevrons = tree!.root.findAll(
-        (node) =>
-          (node.type as unknown) === "Feather" &&
-          node.props.name === "chevron-right",
-      );
-      expect(chevrons).toHaveLength(1);
-      expect(
-        tree!.root.findAll(
-          (node) =>
-            (node.type as unknown) === "Feather" &&
-            node.props.name === "chevron-down",
-        ),
-      ).toHaveLength(0);
+      const cues = drawnSymbols(tree!.root).map((symbol) => symbol.name);
+      expect(cues.filter((name) => name === "open")).toHaveLength(1);
+      expect(cues.filter((name) => name === "expand")).toHaveLength(0);
     });
 
     it("goes to a loaded message the route names, lights it, and takes the name off", async () => {

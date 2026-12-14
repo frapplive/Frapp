@@ -1,6 +1,6 @@
 "use client";
 
-import { Link2, Mail, Trash2 } from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   DIRECTORY_WORDS as WORDS,
   invitedRowLine,
@@ -148,7 +148,7 @@ export function InvitedList({ dir }: { dir: Directory }) {
 }
 
 const ICONS = {
-  link: <Link2 />,
-  again: <Mail />,
-  revoke: <Trash2 />,
+  link: <S.link />,
+  again: <S.email />,
+  revoke: <S.delete />,
 };

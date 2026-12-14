@@ -1,6 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
+import { S } from "../ui/symbol";
 import type {
   DispatchResult,
   EventInput,
@@ -206,7 +206,7 @@ function PollForm({
                     kept.update(removePollOption(draft, option.key))
                   }
                 >
-                  <X aria-hidden="true" />
+                  <S.close aria-hidden="true" />
                 </IconButton>
               ) : null}
             </li>

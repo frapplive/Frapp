@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Circle, CircleCheck, LoaderCircle } from "lucide-react";
+import { S } from "../ui/symbol";
 import { memberLabel, useMemberDisplayNames, useViewerUserId } from "@repo/hooks";
 import {
   useMinutesNotYet,
@@ -238,7 +238,7 @@ function DraftingCard({
 /** Done is a tick in green; under way, a part-drawn ring; next, a dim ring. Nothing spins. */
 function StepMark({ state }: { state: MinutesDraftStep["state"] }) {
   const Mark =
-    state === "done" ? CircleCheck : state === "now" ? LoaderCircle : Circle;
+    state === "done" ? S.done : state === "now" ? S.thinking : S.unread;
   return (
     <Mark
       aria-hidden="true"

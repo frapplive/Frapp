@@ -3,15 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { handEventFormPrefill } from "@repo/chat-core/event-form";
-import {
-  CalendarX,
-  ChevronDown,
-  ChevronRight,
-  ChevronUp,
-  ListChecks,
-  Pencil,
-  Trash2,
-} from "lucide-react";
+import { S } from "../ui/symbol";
 import { useMemberDisplayNames } from "@repo/hooks";
 import {
   type DraftMinutes,
@@ -249,7 +241,7 @@ function ComingUpRow({
       href={row.eventId ? eventWebHref(row.eventId) : undefined}
       trailing={
         row.eventId ? (
-          <ChevronRight aria-hidden="true" className="fr:size-icon fr:text-text-faint" />
+          <S.open aria-hidden="true" className="fr:size-icon fr:text-text-faint" />
         ) : canAdd ? (
           <LinkButton
             onClick={() => {
@@ -318,7 +310,7 @@ function PartRow({ row, onOpen }: { row: MinutesPartRow; onOpen: () => void }) {
               {row.count}
             </span>
           ) : null}
-          <ChevronRight aria-hidden="true" className="fr:size-icon fr:text-text-faint" />
+          <S.open aria-hidden="true" className="fr:size-icon fr:text-text-faint" />
         </>
       }
     />
@@ -372,7 +364,7 @@ function DecisionRow({
 }) {
   // A decision with nothing more to read than its headline doesn't open.
   const opens = decision.text !== null;
-  const Chevron = open ? ChevronUp : ChevronDown;
+  const Chevron = open ? S.collapse : S.expand;
   const head = (
     <>
       <span className="fr:min-w-0 fr:flex-1">
@@ -565,14 +557,14 @@ function DraftTaskRow({
       ? [
           {
             label: MINUTES_EDITOR_COPY.actionItem.removeDue,
-            icon: <CalendarX />,
+            icon: <S.removeDate />,
             onSelect: () => onChange((item) => ({ ...item, due_date: null })),
           } satisfies MenuEntry,
         ]
       : []),
     {
       label: copy.remove,
-      icon: <Trash2 />,
+      icon: <S.delete />,
       danger: true,
       onSelect: () => onChange(() => null),
     },
@@ -663,17 +655,17 @@ function DraftTellRow({
   const entries: MenuEntry[] = [
     {
       label: copy.editMessage,
-      icon: <Pencil />,
+      icon: <S.edit />,
       onSelect: () => setEditing(row.message),
     },
     {
       label: copy.makeTask,
-      icon: <ListChecks />,
+      icon: <S.task />,
       onSelect: () => onChange(withoutTell),
     },
     {
       label: copy.remove,
-      icon: <Trash2 />,
+      icon: <S.delete />,
       danger: true,
       onSelect: () => onChange(() => null),
     },

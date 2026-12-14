@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Camera } from "lucide-react";
+import { S } from "../ui/symbol";
 import { useUpdateUser } from "@repo/hooks";
 import {
   hasKeptDraft,
@@ -238,7 +238,7 @@ export function EditProfile({
               disabled={photo.busy}
               onClick={photo.pick}
             >
-              <Camera />
+              <S.camera />
             </IconButton>
           </div>
 

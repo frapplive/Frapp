@@ -1,21 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import {
-  CalendarDays,
-  ChevronDown,
-  FileText,
-  Hash,
-  Images,
-  Landmark,
-  LayoutGrid,
-  Plus,
-  Search,
-  Send,
-  UserPlus,
-  Users,
-  type LucideIcon,
-} from "lucide-react";
+import { S, type SymbolIcon } from "../ui/symbol";
 import type { ReactNode } from "react";
 import {
   isAddressed,
@@ -52,14 +38,18 @@ import { PAGE_PATHS, PLACE_PATHS, type ShellRowId } from "./pages";
 /** A place's symbol and address. Its name is `SHELL_PLACE_NAMES`. */
 const PLACES: Record<
   Exclude<ShellPlace, "chapterSettings">,
-  { href: string; icon: LucideIcon; row: ShellRowId }
+  { href: string; icon: SymbolIcon; row: ShellRowId }
 > = {
-  messages: { href: PLACE_PATHS.messages, icon: Send, row: "messages" },
-  calendar: { href: PLACE_PATHS.calendar, icon: CalendarDays, row: "calendar" },
-  resources: { href: PLACE_PATHS.resources, icon: FileText, row: "resources" },
-  directory: { href: PLACE_PATHS.directory, icon: Users, row: "more" },
-  recruitment: { href: PLACE_PATHS.recruitment, icon: UserPlus, row: "more" },
-  photos: { href: PLACE_PATHS.photos, icon: Images, row: "more" },
+  messages: { href: PLACE_PATHS.messages, icon: S.messages, row: "messages" },
+  calendar: { href: PLACE_PATHS.calendar, icon: S.calendar, row: "calendar" },
+  resources: { href: PLACE_PATHS.resources, icon: S.folder, row: "resources" },
+  directory: { href: PLACE_PATHS.directory, icon: S.people, row: "more" },
+  recruitment: {
+    href: PLACE_PATHS.recruitment,
+    icon: S.recruitment,
+    row: "more",
+  },
+  photos: { href: PLACE_PATHS.photos, icon: S.photos, row: "more" },
 };
 
 /**
@@ -72,7 +62,7 @@ const ROW_PLACES = ["messages", "calendar", "resources"] as const;
 type NavRow = {
   key: string;
   href: string;
-  icon: LucideIcon;
+  icon: SymbolIcon;
   row: ShellRowId;
   name: string;
 };
@@ -84,7 +74,7 @@ type NavRow = {
 const CHAPTERS_ROW: NavRow = {
   key: "chapters",
   href: PAGE_PATHS.chapters,
-  icon: Landmark,
+  icon: S.council,
   row: "chapters",
   name: COUNCIL_CHAPTERS_COPY.title,
 };
@@ -216,10 +206,10 @@ export function Sidebar({
             aria-pressed={newOpen}
             onClick={() => onNavigate(PAGE_PATHS.ask)}
           >
-            <Plus aria-hidden="true" />
+            <S.plus aria-hidden="true" />
           </IconButton>
           <IconButton label={SHELL_WORDS.search} onClick={onSearch}>
-            <Search aria-hidden="true" />
+            <S.search aria-hidden="true" />
           </IconButton>
           <span
             aria-hidden="true"
@@ -243,7 +233,7 @@ export function Sidebar({
               className="fr:flex-1"
               onClick={() => onNavigate(PAGE_PATHS.ask)}
             >
-              <Plus aria-hidden="true" className="fr:size-icon-small" />
+              <S.plus aria-hidden="true" className="fr:size-icon-small" />
               {SHELL_WORDS.new}
             </Button>
             <IconButton
@@ -251,7 +241,7 @@ export function Sidebar({
               onClick={onSearch}
               edge="outlined"
             >
-              <Search aria-hidden="true" />
+              <S.search aria-hidden="true" />
             </IconButton>
           </div>
         </>
@@ -322,7 +312,7 @@ export function Sidebar({
                   FOCUS_CLASS,
                 )}
               >
-                <LayoutGrid aria-hidden="true" className="fr:size-icon" />
+                <S.grid aria-hidden="true" className="fr:size-icon" />
               </button>
             ) : (
               <button
@@ -333,14 +323,14 @@ export function Sidebar({
                   FOCUS_CLASS,
                 )}
               >
-                <LayoutGrid
+                <S.grid
                   aria-hidden="true"
                   className="fr:size-icon fr:shrink-0"
                 />
                 <span className="fr:min-w-0 fr:flex-1 fr:truncate">
                   {SHELL_WORDS.more}
                 </span>
-                <ChevronDown
+                <S.expand
                   aria-hidden="true"
                   className="fr:size-icon-small fr:shrink-0"
                 />
@@ -363,7 +353,7 @@ export function Sidebar({
             className="fr:flex fr:max-h-dvh fr:w-sidebar fr:flex-col fr:overflow-hidden"
             trigger={
               <IconButton label={CHANNEL_LIST_WORDS.list}>
-                <Hash aria-hidden="true" />
+                <S.channel aria-hidden="true" />
               </IconButton>
             }
           >

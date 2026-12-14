@@ -1,17 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import {
-  Ban,
-  CalendarPlus,
-  Check,
-  ChevronDown,
-  CircleCheck,
-  MessageSquareReply,
-  RotateCcw,
-  Send,
-  X,
-} from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   RUSH_BID_STRIP_WORDS as STRIP,
   RUSH_BID_WORDS,
@@ -41,12 +31,12 @@ const say = (line: string) => toast({ line });
 
 /** Each bid row's symbol on the web. */
 const ICONS: Record<RushBidRowKind, ReactNode> = {
-  accepted: <Check />,
-  declined: <X />,
-  rescind: <Ban />,
-  extend: <Send />,
-  close: <CircleCheck />,
-  reopen: <RotateCcw />,
+  accepted: <S.check />,
+  declined: <S.close />,
+  rescind: <S.block />,
+  extend: <S.messages />,
+  close: <S.done />,
+  reopen: <S.retry />,
 };
 
 /**
@@ -121,7 +111,7 @@ export function useProspectBid(
       <Button
         variant="main"
         unmet={hold}
-        glyph={<Check aria-hidden="true" />}
+        glyph={<S.check aria-hidden="true" />}
         pending={bid.confirm.pending}
         onClick={bid.confirm.run}
       >
@@ -136,12 +126,12 @@ export function useProspectBid(
         trigger={
           <Button
             variant="main"
-            glyph={<MessageSquareReply aria-hidden="true" />}
+            glyph={<S.threadReply aria-hidden="true" />}
             glyphWord={STRIP.recordAnswer}
             pending={bid.decline.pending}
           >
             {STRIP.recordAnswer}
-            <ChevronDown aria-hidden="true" className="fr:size-icon-small" />
+            <S.expand aria-hidden="true" className="fr:size-icon-small" />
           </Button>
         }
       />
@@ -149,7 +139,7 @@ export function useProspectBid(
       <Button
         variant="main"
         unmet={hold}
-        glyph={<MessageSquareReply aria-hidden="true" />}
+        glyph={<S.threadReply aria-hidden="true" />}
       >
         {STRIP.recordAnswer}
       </Button>
@@ -159,7 +149,7 @@ export function useProspectBid(
       <Button
         variant="main"
         unmet={hold}
-        glyph={<CalendarPlus aria-hidden="true" />}
+        glyph={<S.addToCalendar aria-hidden="true" />}
         pending={bid.extend.pending}
         onClick={bid.extend.run}
       >
@@ -170,7 +160,7 @@ export function useProspectBid(
     action = (
       <Button
         unmet={hold}
-        glyph={<RotateCcw aria-hidden="true" />}
+        glyph={<S.retry aria-hidden="true" />}
         onClick={bid.reopen}
       >
         {STRIP.reopen}

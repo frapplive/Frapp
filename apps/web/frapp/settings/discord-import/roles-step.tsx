@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil } from "lucide-react";
+import { S } from "../../ui/symbol";
 import { useMemo, useState, type ReactNode } from "react";
 import type {
   FrappRole,
@@ -397,7 +397,7 @@ function RoleRow({
                 aria-expanded={showName}
                 onClick={() => setRenaming(!renaming)}
               >
-                <Pencil aria-hidden="true" />
+                <S.edit aria-hidden="true" />
               </IconButton>
             ) : null}
             <Picker

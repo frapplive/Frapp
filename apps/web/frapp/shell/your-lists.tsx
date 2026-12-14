@@ -1,6 +1,6 @@
 "use client";
 
-import { Bookmark, MessagesSquare } from "lucide-react";
+import { S } from "../ui/symbol";
 import { MORE_PANE_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
@@ -12,10 +12,10 @@ const LIST_ROW_CLASS =
 const LISTS: readonly {
   pane: Extract<AskablePane, "saved" | "threads">;
   label: string;
-  Icon: typeof Bookmark;
+  Icon: typeof S.save;
 }[] = [
-  { pane: "saved", label: MORE_PANE_WORDS.saved, Icon: Bookmark },
-  { pane: "threads", label: MORE_PANE_WORDS.threads, Icon: MessagesSquare },
+  { pane: "saved", label: MORE_PANE_WORDS.saved, Icon: S.save },
+  { pane: "threads", label: MORE_PANE_WORDS.threads, Icon: S.conversations },
 ];
 
 /**

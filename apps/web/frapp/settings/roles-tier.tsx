@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { S } from "../ui/symbol";
 import { ROLES_PAGE_WORDS, type RolesPageData } from "@repo/hooks/roles-page";
 import { type TierRow } from "@repo/hooks/role-tiers";
 import { useRoleRowMenus } from "@repo/hooks/role-row-menu";
@@ -153,12 +153,12 @@ function TierBody({
               <RowValue>{tierRoles.length}</RowValue>
               {tierRoles.length > 0 ? (
                 rolesOpen ? (
-                  <ChevronDown
+                  <S.expand
                     aria-hidden="true"
                     className="fr:size-icon-small fr:text-text-faint"
                   />
                 ) : (
-                  <ChevronRight
+                  <S.open
                     aria-hidden="true"
                     className="fr:size-icon-small fr:text-text-faint"
                   />

@@ -8,7 +8,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { Calendar, CircleCheck, FileText, Sparkle, Users } from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   recordMentionFact,
   taskMentionFacts,
@@ -559,7 +559,7 @@ function MentionRowBody({
   if (row.kind === "event") {
     return (
       <RecordRowBody
-        symbol={<Calendar />}
+        symbol={<S.calendar />}
         name={row.event.name}
         when={row.event.start_time}
         kind="event"
@@ -569,7 +569,7 @@ function MentionRowBody({
   if (row.kind === "document") {
     return (
       <RecordRowBody
-        symbol={<FileText />}
+        symbol={<S.document />}
         name={row.document.title}
         when={null}
         kind="document"
@@ -586,7 +586,7 @@ function MentionRowBody({
           data-mention-ask
           className="fr:grid fr:size-face-small fr:shrink-0 fr:place-items-center fr:rounded-full fr:bg-house-gold-wash fr:text-house-gold fr:[&>svg]:size-icon-small"
         >
-          <Sparkle />
+          <S.ask />
         </span>
         <span className="fr:min-w-0 fr:flex-1 fr:truncate">{row.label}</span>
         <Trailing words={ASK_COPY.mention_hint} />
@@ -630,7 +630,7 @@ function MentionRowBody({
           // the chip it writes agree; the name says which role either way.
           style={paint ? { color: paint } : undefined}
         >
-          <Users />
+          <S.people />
         </span>
         <span className="fr:min-w-0 fr:flex-1 fr:truncate">{role.name}</span>
         <Trailing words={reach} />
@@ -654,7 +654,7 @@ function TaskRowBody({ task }: { task: TaskMentionOption }) {
         aria-hidden="true"
         className="fr:grid fr:size-face-small fr:shrink-0 fr:place-items-center fr:text-text-muted fr:[&>svg]:size-icon-small"
       >
-        <CircleCheck />
+        <S.done />
       </span>
       <span
         className={cn(

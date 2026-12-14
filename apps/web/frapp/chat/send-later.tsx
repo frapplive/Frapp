@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Calendar, Clock } from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   SCHEDULE_COPY,
   SCHEDULE_MAX_DAYS,
@@ -50,13 +50,13 @@ export function SendLater({
   const entries = (): MenuEntry[] => [
     ...sendLaterPresets(new Date()).map((preset): MenuEntry => ({
       label: preset.label,
-      icon: <Clock />,
+      icon: <S.time />,
       onSelect: () => void onPick(preset.at).catch(() => undefined),
     })),
     "separator",
     {
       label: SCHEDULE_COPY.pickDayAndTime,
-      icon: <Calendar />,
+      icon: <S.calendar />,
       onSelect: () => {
         opening.current = true;
       },
@@ -80,7 +80,7 @@ export function SendLater({
           }}
           trigger={
             <IconButton label={SCHEDULE_COPY.sendLater}>
-              <Clock aria-hidden="true" />
+              <S.time aria-hidden="true" />
             </IconButton>
           }
         />

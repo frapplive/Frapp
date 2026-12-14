@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, Hash } from "lucide-react";
+import { S } from "../ui/symbol";
 import { useState } from "react";
 import { Field, TextArea, TextField } from "../ui/field";
 import { IconButton } from "../ui/icon-button";
@@ -50,7 +50,7 @@ function BrowserDefaults() {
                 key={channel}
                 size="compact"
                 lead={
-                  <Hash
+                  <S.channel
                     aria-hidden="true"
                     className="fr:size-icon-small fr:text-text-faint"
                   />
@@ -90,7 +90,7 @@ function BrowserDefaults() {
       </Sample>
       <Sample label="Tab to it: the white ring, never the browser's outline. Hover: a word, never the browser's tooltip">
         <IconButton label="Notifications">
-          <Bell aria-hidden="true" />
+          <S.notifications aria-hidden="true" />
         </IconButton>
       </Sample>
     </Samples>

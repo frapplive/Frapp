@@ -2,7 +2,7 @@
 
 import * as RadixToast from "@radix-ui/react-toast";
 import { useSyncExternalStore } from "react";
-import { X } from "lucide-react";
+import { S } from "./symbol";
 import { timing } from "@repo/theme/tokens";
 import { CONTROL_WORDS } from "@repo/validation";
 import { cn } from "./cn";
@@ -98,7 +98,7 @@ export function Toaster() {
           {shown.lasting ? (
             <RadixToast.Close asChild>
               <IconButton label={CONTROL_WORDS.close} size="small">
-                <X aria-hidden="true" />
+                <S.close aria-hidden="true" />
               </IconButton>
             </RadixToast.Close>
           ) : null}

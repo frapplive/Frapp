@@ -1,4 +1,4 @@
-import { Check, CheckCheck } from "lucide-react";
+import { S } from "../ui/symbol";
 import {
   CONVERSATION_READ_STATUS_LABEL,
   type ConversationReadStatus,
@@ -16,7 +16,7 @@ const READ_CHECK_CLASSES: Record<ConversationReadStatus, string> = {
  * member's Read receipts switch (`conversationReadStatus`).
  */
 export function ReadCheck({ status }: { status: ConversationReadStatus }) {
-  const Mark = status === "read" ? CheckCheck : Check;
+  const Mark = status === "read" ? S.readAll : S.check;
   return (
     <Mark
       role="img"

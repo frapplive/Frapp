@@ -1,6 +1,6 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { S } from "./symbol";
 import Link from "next/link";
 import {
   createContext,
@@ -367,7 +367,11 @@ export function RadioRow({
       radio
       trailing={
         checked ? (
-          <Check aria-hidden="true" data-checked="" className="fr:size-icon" />
+          <S.check
+            aria-hidden="true"
+            data-checked=""
+            className="fr:size-icon"
+          />
         ) : null
       }
       target={
