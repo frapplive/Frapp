@@ -194,7 +194,9 @@ describe("moveTracesSampler (#7604)", () => {
       environment: "test",
       tracesSampleRateRaw: "0.2",
       moveSampleRateRaw: "0.5",
+      timesMoves: true,
     });
+    if (!options.tracesSampler) throw new Error("no sampler");
     expect(
       options.tracesSampler({
         attributes: { "sentry.op": "ui.move" },
@@ -207,12 +209,22 @@ describe("moveTracesSampler (#7604)", () => {
     const unset = buildAnonymousBrowserSentryOptions({
       dsn: "https://k@o0.ingest.sentry.io/1",
       environment: "test",
+      timesMoves: true,
     });
+    if (!unset.tracesSampler) throw new Error("no sampler");
     expect(
       unset.tracesSampler({
         attributes: { "sentry.op": "ui.move" },
         inheritOrSampleWith: inherit,
       }),
     ).toBe(1);
+  });
+
+  it("leaves the sampler out for an app that times no moves (landing)", () => {
+    const options = buildAnonymousBrowserSentryOptions({
+      dsn: "https://k@o0.ingest.sentry.io/1",
+      environment: "test",
+    });
+    expect("tracesSampler" in options).toBe(false);
   });
 });
