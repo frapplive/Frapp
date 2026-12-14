@@ -52,6 +52,8 @@ export function GoalScreen({ metric }: { metric: GoalMetric }) {
     );
   } else {
     const locked = !goal.access.manages || isOffline;
+    // A viewer who can't change goals reads each as a fact with a lock.
+    const role = goal.access.manages ? false : WORDS.cantChange;
     const max = goalTypedMax(metric);
     body = (
       <View style={styles.stack}>
@@ -64,6 +66,7 @@ export function GoalScreen({ metric }: { metric: GoalMetric }) {
             max={max}
             placeholder={WORDS.noGoal}
             disabled={locked}
+            locked={role}
             check={(next) => goalProblem(metric, next)}
             onSave={goal.saveEveryone}
           />
@@ -78,6 +81,7 @@ export function GoalScreen({ metric }: { metric: GoalMetric }) {
               max={max}
               placeholder={WORDS.noGoal}
               disabled={locked}
+              locked={role}
               check={(next) => goalProblem(metric, next)}
               onSave={(next) => goal.saveRole(row.roleId, next)}
               trailing={
@@ -113,9 +117,6 @@ export function GoalScreen({ metric }: { metric: GoalMetric }) {
             />
           </View>
         ) : null}
-        {/* The line over the group already says what a goal does (#7573):
-            only someone who can't change it is told so. */}
-        {goal.access.manages ? null : <Footnote>{WORDS.cantChange}</Footnote>}
       </View>
     );
   }

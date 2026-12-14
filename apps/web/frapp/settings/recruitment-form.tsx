@@ -35,6 +35,7 @@ import {
   FORM_QUESTION_TITLE_MAX_LENGTH,
   INTEREST_FORM_BLURB_MAX_LENGTH,
   INTEREST_FORM_LABEL_MAX_LENGTH,
+  LOCKED_WORDS,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
@@ -46,11 +47,13 @@ import { IconButton } from "../ui/icon-button";
 import { MoreMenu } from "../ui/menu";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
+import { LockedValue, ViewOnly } from "../ui/locked";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { AddLine } from "../ui/sortable";
 import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
+import { ReadOnlyLine } from "./chapter-profile-field";
 import { Footnote } from "./recruitment-lists";
 import { SavedField } from "./saved-field";
 
@@ -188,10 +191,16 @@ export function InterestFormView({ item }: { item?: string }) {
   }
 
   const manage = editor.access.manage;
-  const locked = !manage || isOffline;
+  const locked = isOffline;
+  // A role that can't change the form reads it as facts with locks.
+  const role = manage ? false : WORDS.form.readOnly;
   return (
     <div className="fr:flex fr:flex-col fr:gap-5">
-      <Footnote>{manage ? WORDS.form.intro : WORDS.form.readOnly}</Footnote>
+      {manage ? (
+        <Footnote>{WORDS.form.intro}</Footnote>
+      ) : (
+        <ReadOnlyLine why={WORDS.form.readOnly} />
+      )}
       <Group>
         <Row
           title={WORDS.form.open}
@@ -200,6 +209,7 @@ export function InterestFormView({ item }: { item?: string }) {
               label={WORDS.form.open}
               checked={form.is_open}
               disabled={locked || editor.pending}
+              locked={role}
               onCheckedChange={(next) => void editor.update({ is_open: next })}
             />
           }
@@ -216,6 +226,7 @@ export function InterestFormView({ item }: { item?: string }) {
               label={WORDS.form.askReferrer}
               checked={form.ask_referrer}
               disabled={locked || editor.pending}
+              locked={role}
               onCheckedChange={(next) =>
                 void editor.update({ ask_referrer: next })
               }
@@ -232,6 +243,7 @@ export function InterestFormView({ item }: { item?: string }) {
           maxLength={INTEREST_FORM_BLURB_MAX_LENGTH}
           placeholder={WORDS.form.blurbHint}
           disabled={locked}
+          locked={role}
           onSave={editor.saveBlurb}
         />
       </div>
@@ -386,6 +398,8 @@ function QuestionStep({
 }) {
   const { isOffline } = useNetwork();
   const locked = !editor.access.manage || isOffline;
+  // A role that can't change the form reads each answer as a fact.
+  const role = editor.access.manage ? false : WORDS.form.readOnly;
   const question = useInterestQuestionDraft(item, editor, locked);
   const { draft } = question;
   const [deleting, setDeleting] = useState(false);
@@ -410,32 +424,47 @@ function QuestionStep({
       {back}
       <SectionHeader
         title={question.onForm ? WORDS.question : WORDS.newQuestion}
+        action={role ? <ViewOnly why={role} /> : undefined}
       />
       <Field label={WORDS.questionTitle} error={question.problem}>
-        <TextField
-          value={draft.title}
-          maxLength={FORM_QUESTION_TITLE_MAX_LENGTH}
-          placeholder={WORDS.questionPlaceholder}
-          disabled={locked}
-          autoFocus={!question.onForm}
-          onChange={(event) => question.setTitle(event.target.value)}
-          onBlur={() => question.commit(draft)}
-        />
+        {role ? (
+          <LockedValue why={role} tone="body">
+            {draft.title.trim() || LOCKED_WORDS.notSet}
+          </LockedValue>
+        ) : (
+          <TextField
+            value={draft.title}
+            maxLength={FORM_QUESTION_TITLE_MAX_LENGTH}
+            placeholder={WORDS.questionPlaceholder}
+            disabled={locked}
+            autoFocus={!question.onForm}
+            onChange={(event) => question.setTitle(event.target.value)}
+            onBlur={() => question.commit(draft)}
+          />
+        )}
       </Field>
       <Group>
         <Row
           title={WORDS.kind}
           trailing={
-            <Picker<InterestFormQuestion["type"]>
-              label={WORDS.kind}
-              value={draft.type}
-              options={INTEREST_QUESTION_KINDS}
-              disabled={locked}
-              align="end"
-              onChange={(type) =>
-                question.commit(withQuestionType(draft, type))
-              }
-            />
+            role ? (
+              <LockedValue why={role}>
+                {INTEREST_QUESTION_KINDS.find(
+                  (kind) => kind.value === draft.type,
+                )?.label ?? LOCKED_WORDS.notSet}
+              </LockedValue>
+            ) : (
+              <Picker<InterestFormQuestion["type"]>
+                label={WORDS.kind}
+                value={draft.type}
+                options={INTEREST_QUESTION_KINDS}
+                disabled={locked}
+                align="end"
+                onChange={(type) =>
+                  question.commit(withQuestionType(draft, type))
+                }
+              />
+            )
           }
         />
         <Row
@@ -445,6 +474,7 @@ function QuestionStep({
               label={WORDS.required}
               checked={draft.required}
               disabled={locked}
+              locked={role}
               onCheckedChange={(required) =>
                 question.commit({ ...draft, required })
               }
@@ -455,7 +485,14 @@ function QuestionStep({
       {isChoiceQuestion(draft.type) ? (
         <section className="fr:flex fr:flex-col fr:gap-2">
           <SectionHeader title={WORDS.options} />
-          {question.options.map((option, at) => (
+          {role ? (
+            <Group>
+              {question.options.map((option) => (
+                <Row key={option.id} title={option.label} />
+              ))}
+            </Group>
+          ) : null}
+          {(role ? [] : question.options).map((option, at) => (
             <div key={option.id} className="fr:flex fr:items-center fr:gap-2">
               <TextField
                 aria-label={WORDS.option(at + 1)}
@@ -492,7 +529,6 @@ function QuestionStep({
           )}
         </section>
       ) : null}
-      {editor.access.manage ? null : <Footnote>{WORDS.form.readOnly}</Footnote>}
       {editor.access.manage && question.onForm ? (
         <div>
           <Button

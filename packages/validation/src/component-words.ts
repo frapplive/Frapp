@@ -38,6 +38,25 @@ export const STATUS_WORDS: Readonly<Record<StatusSymbolName, string>> = {
 };
 
 /**
+ * A value the viewer can see but not change (Paul, 2026-12-14: "there needs
+ * to be a clear difference between what is something you change and what's
+ * just a fact"). It is drawn as a fact, never a greyed control: the value in
+ * plain words, and a lock whose word on hover or tap says why. A section the
+ * viewer can only read carries "View only" with the lock, never a sentence
+ * under it.
+ */
+export const LOCKED_WORDS = {
+  viewOnly: "View only",
+  /** A setting that is on or off, as a fact. */
+  on: "On",
+  off: "Off",
+  /** A value the viewer can only read that has none. */
+  notSet: "Not set",
+  /** The lock's word when the screen gives no reason of its own. */
+  why: "Your role can't change this",
+} as const;
+
+/**
  * The unsaved-changes guard (Paul, 2026-11-30): leaving keeps the draft and
  * marks it; Cancel, the X or anything else that would throw it away asks
  * first. The line under the title is the screen's, and says what changed.

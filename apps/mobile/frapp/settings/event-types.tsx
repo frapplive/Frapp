@@ -23,6 +23,7 @@ import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
+import { ReadOnlyLine } from "./chapter-profile-field";
 import { Footnote } from "./feature-page-screen";
 
 /**
@@ -62,7 +63,10 @@ export function EventTypesScreen({ backTo }: { backTo: string }) {
             unmet={full ? WORDS.full : isOffline ? WORDS.offline : null}
             onPress={() => setEditing("new")}
           />
-        ) : null}
+        ) : (
+          // A role that can't change them reads them as facts.
+          <ReadOnlyLine why={WORDS.cantChange} />
+        )}
         {types.length === 0 ? (
           <EmptyLine line={WORDS.none} />
         ) : (
@@ -83,7 +87,6 @@ export function EventTypesScreen({ backTo }: { backTo: string }) {
             })}
           </Group>
         )}
-        {!canManage ? <Footnote>{WORDS.cantChange}</Footnote> : null}
       </View>
     );
   }

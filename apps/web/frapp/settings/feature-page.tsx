@@ -189,7 +189,7 @@ function SwitchSection({
       </Group>
     );
   }
-  const line = featureSwitchLine(settings, module.on, module.canManage);
+  const line = featureSwitchLine(settings, module.on);
   return (
     <section id={`settings-module-${settings.key}-switch`}>
       <Group>
@@ -205,6 +205,13 @@ function SwitchSection({
                 />
                 <RowValue>{FEATURE_PAGE_WORDS.alwaysOn}</RowValue>
               </span>
+            ) : !module.canManage ? (
+              <Switch
+                label={settings.label}
+                checked={module.on}
+                locked={FEATURE_PAGE_WORDS.cantSwitch}
+                onCheckedChange={() => undefined}
+              />
             ) : (
               <span className="fr:inline-flex fr:items-center fr:gap-3">
                 <RowValue>
@@ -213,7 +220,7 @@ function SwitchSection({
                 <Switch
                   label={settings.label}
                   checked={module.on}
-                  disabled={!module.canManage || module.pending || isOffline}
+                  disabled={module.pending || isOffline}
                   onCheckedChange={(next) =>
                     // The switch is the confirmation; only a failure is said.
                     void module.set(next).then((landed) => {

@@ -130,15 +130,25 @@ describe("Chapter › Frapp Intelligence", () => {
     ).toBeInTheDocument();
   });
 
-  it("locks every switch for an officer who isn't the president, and says why", () => {
+  it("shows every switch as a fact with a lock for an officer who isn't the president, its word why", () => {
     state.settings = { ...PRESIDENT, can_change: false };
     render(<ChapterIntelligencePage />);
-    for (const node of screen.getAllByRole("switch")) {
-      expect(node).toBeDisabled();
+    // Facts, never greyed switches or a sentence under them.
+    expect(
+      screen.queryByRole("switch", { name: "Minutes from notes" }),
+    ).toBeNull();
+    const locks = screen.getAllByRole("button", {
+      name: "Only the chapter president can turn these on or off.",
+    });
+    expect(locks.length).toBeGreaterThan(1);
+    for (const lock of locks) {
+      expect(lock.parentElement).toHaveTextContent(/^(On|Off)$/);
     }
     expect(
-      screen.getByText(/Only the chapter president can turn these on or off\./),
-    ).toBeInTheDocument();
+      screen.queryByText(
+        /Only the chapter president can turn these on or off\./,
+      ),
+    ).toBeNull();
   });
 
   it("locks the switches offline", () => {

@@ -37,6 +37,7 @@ import { AddLine, Sortable } from "../ui/sortable";
 import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
+import { ReadOnlyLine } from "./chapter-profile-field";
 
 /**
  * Settings › Chapter › Recruitment's Stages and Tags views on web (3F9,
@@ -132,6 +133,7 @@ export function StagesView() {
   };
   return (
     <div className="fr:flex fr:flex-col fr:gap-4">
+      {stages.access.manage ? null : <ReadOnlyLine why={WORDS.cantChange} />}
       <Footnote>
         {stages.access.manage ? WORDS.stages.editHint : WORDS.stages.hint}
       </Footnote>
@@ -141,7 +143,6 @@ export function StagesView() {
           {stages.problem}
         </p>
       ) : null}
-      {stages.access.manage ? null : <Footnote>{WORDS.cantChange}</Footnote>}
       <NameDialog {...nameEditor} />
     </div>
   );
@@ -166,6 +167,7 @@ export function TagsView() {
   const manage = tags.access.manage;
   return (
     <div className="fr:flex fr:flex-col fr:gap-2">
+      {manage ? null : <ReadOnlyLine why={WORDS.cantChange} />}
       <Footnote>{WORDS.tags.hint}</Footnote>
       <Group>
         {tags.tags.length === 0 ? (
@@ -202,7 +204,6 @@ export function TagsView() {
         ) : null}
       </Group>
       {manage && tags.full ? <Footnote>{WORDS.tagsFull}</Footnote> : null}
-      {manage ? null : <Footnote>{WORDS.cantChange}</Footnote>}
       <NameDialog {...nameEditor} />
       <Dialog
         open={deleting !== null}

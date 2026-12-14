@@ -273,6 +273,15 @@ These cause most of the iterations, so they come first.
   *Changed 11-30 by Paul: groups are removed, so the "Who" picker is people, then roles.*
 - **Never give a person a raw token, UUID or link to paste.** Offer email entry or the share sheet with a
   copy button. (11-06)
+- **A fact is not a control.** What the viewer can't change is drawn as a fact: its value in words ("On",
+  "30 days", "Purple", "Not set") with a small lock whose word, on hover, focus or a phone tap, says why.
+  Never a greyed field, switch or picker for a permission reason, and never a "Your role can't…" sentence
+  under a form or a "Locked ·" row line. A part of a page the viewer can only read says "View only" with the
+  lock once, in its section header or at the top. Use `LockMark`, `ViewOnly`, `LockedValue` (`frapp/ui/locked`
+  on both apps) and the `locked` prop on `Switch`, `SavedField` and `SavedNumberRow`; `disabled` is only for
+  the moment (offline, a save on its way). A fact that needs no reason at all (a count, a date) is plain
+  text, not a sentence rewritten each time; a status is a symbol with its word on hover. (Paul, 12-14:
+  "there needs to be a clear difference between what is something you change and what's just a fact")
 
 ## 5. States
 

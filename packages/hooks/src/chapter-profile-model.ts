@@ -285,8 +285,13 @@ export function useAccentPicker({
       swatches: more,
     },
   ];
+  const named = groups
+    .flatMap((entry) => entry.swatches)
+    .find((swatch) => swatch.hex.toUpperCase() === shown.toUpperCase());
   return {
     shown,
+    /** The color in words for a reader: its swatch's name, else its hex. */
+    shownName: named?.name ?? shown,
     editable: settings.canEditProfile && !isOffline,
     groups,
     picked: (swatch: AccentSwatch) =>

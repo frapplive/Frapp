@@ -34,6 +34,7 @@ import {
   SkeletonRow,
 } from "../ui/states";
 import { Switch } from "../ui/switch";
+import { LockedValue, ViewOnly } from "../ui/locked";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
@@ -985,7 +986,27 @@ export function Forms({ say }: { say: Say }) {
               />
             }
           />
+          <Row
+            size="base"
+            title="Your role can't change it"
+            trailing={
+              <Switch
+                label="Your role can't change it"
+                checked
+                locked="Your role can't change chapter settings"
+                onCheckedChange={() => undefined}
+              />
+            }
+          />
+          <Row
+            size="base"
+            title="A value you can't change"
+            trailing={
+              <LockedValue why="At or above your rank">Founders</LockedValue>
+            }
+          />
         </Group>
+        <ViewOnly why="Your role can't change who can" />
         <Note>Saves the moment it is pressed; on is in the chapter colour</Note>
       </Section>
 

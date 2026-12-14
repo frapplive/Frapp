@@ -40,6 +40,7 @@ import {
   ROLE_COLOR_PICKER_COPY,
   ROLE_NAME_MAX_LENGTH,
   ROLE_PREVIEW_WORDS,
+  LOCKED_WORDS,
   isActiveRole,
   roleColorLabel,
   roleColorOrNull,
@@ -49,6 +50,7 @@ import { HOME_PATH, settingsPageRoute } from "../shell/places";
 import { color, radius, scrollbar, size, space, text } from "../theme";
 import { Field, TextField } from "../ui/field";
 import { Header } from "../ui/header";
+import { LockedValue } from "../ui/locked";
 import { MenuSheet } from "../ui/menu";
 import { Picker, PickerPill } from "../ui/picker";
 import { useAccent } from "../ui/provider";
@@ -70,6 +72,7 @@ import {
   rolesStyles,
   useOffline,
 } from "./roles-parts";
+import { ReadOnlyLine } from "./chapter-profile-field";
 import { SavedField, savedOrSaid } from "./saved-field";
 
 /**
@@ -111,7 +114,7 @@ function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
     failed,
     onDeleted: () => router.back(),
   });
-  const { everyone, lockedReason, writable, names, membersOpen } = view;
+  const { everyone, lockedReason, names, membersOpen } = view;
 
   return (
     <Screen
@@ -126,13 +129,14 @@ function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
     >
       <View style={rolesStyles.groups}>
         {everyone ? <Footnote>{ROLES_PAGE_WORDS.everyoneLine}</Footnote> : null}
-        {lockedReason ? <Footnote>{lockedReason}</Footnote> : null}
+        {lockedReason ? <ReadOnlyLine why={lockedReason} /> : null}
         <SavedField
           label={ROLES_PAGE_WORDS.name}
           value={role.name}
           required
           maxLength={ROLE_NAME_MAX_LENGTH}
-          disabled={!writable || everyone}
+          disabled={isOffline || everyone}
+          locked={lockedReason}
           onSave={(name) =>
             savedOrSaid(
               () => view.rename(name),
@@ -148,7 +152,8 @@ function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
               <TierPicker
                 data={data}
                 role={role}
-                disabled={!writable || everyone || isActiveRole(role)}
+                disabled={isOffline || everyone || isActiveRole(role)}
+                locked={lockedReason}
                 onPick={(tierId) => view.saveQuietly({ tier_id: tierId })}
               />
             }
@@ -159,7 +164,8 @@ function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
             trailing={
               <ColorPicker
                 value={roleColorOrNull(role.color)}
-                disabled={!writable || view.saving}
+                disabled={isOffline || view.saving}
+                locked={lockedReason}
                 onPick={(next) => view.saveQuietly({ color: next })}
               />
             }
@@ -197,7 +203,8 @@ function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
               <Switch
                 label={view.mentionWords}
                 checked={role.mentionable}
-                disabled={!writable || view.saving}
+                disabled={isOffline || view.saving}
+                locked={lockedReason}
                 onCheckedChange={(on) => view.saveQuietly({ mentionable: on })}
               />
             }
@@ -212,6 +219,7 @@ function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
                   label={ROLES_PAGE_WORDS.nonChapterBusiness}
                   checked={role.self_assignable}
                   disabled={view.pickableDisabled}
+                  locked={lockedReason}
                   onCheckedChange={(on) =>
                     view.saveQuietly({ self_assignable: on })
                   }
@@ -256,14 +264,25 @@ function TierPicker({
   data,
   role,
   disabled,
+  locked,
   onPick,
 }: {
   data: RolesPageData;
   role: TieredRole;
   disabled: boolean;
+  /** The viewer's role can't change it: the tier as a fact, with a lock. */
+  locked: string | null;
   onPick: (tierId: string | null) => void;
 }) {
   const choices = roleTierChoices(data, role);
+  if (locked) {
+    return (
+      <LockedValue why={locked}>
+        {choices.options.find((option) => option.value === choices.value)
+          ?.label ?? LOCKED_WORDS.notSet}
+      </LockedValue>
+    );
+  }
   return (
     <Picker<string>
       size="chip"
@@ -324,14 +343,25 @@ function ViewAsRow({
 function ColorPicker({
   value,
   disabled,
+  locked,
   onPick,
 }: {
   value: string | null;
   disabled: boolean;
+  /** The viewer's role can't change it: the color as a fact, with a lock. */
+  locked: string | null;
   onPick: (next: string | null) => void;
 }) {
   const picker = useRoleColorPicker(value, onPick, useChapterRoleColors());
   const { open, setOpen, swatches, pick, same, shown, custom } = picker;
+  if (locked) {
+    return (
+      <View style={styles.lockedHue}>
+        <ColorDot hex={value} />
+        <LockedValue why={locked}>{roleColorLabel(value)}</LockedValue>
+      </View>
+    );
+  }
   return (
     <>
       <PickerPill
@@ -637,33 +667,33 @@ function OverrideList({
                   title={entry.label}
                   meta={meta.length > 0 ? meta.join(" · ") : undefined}
                   trailing={
-                    <PickerPill
-                      size="chip"
-                      label={`${entry.label} for ${role.name}`}
-                      shown={row.shown}
-                      lead={
-                        row.setApart ? (
-                          <View
-                            style={[
-                              styles.mark,
-                              { backgroundColor: accent.text },
-                            ]}
-                          />
-                        ) : undefined
-                      }
-                      held={asking?.permission === entry.permission}
-                      disabled={
-                        disabled ||
-                        Boolean(lockedReason) ||
-                        pending === entry.permission
-                      }
-                      onPress={() =>
-                        setAsking({
-                          permission: entry.permission,
-                          label: entry.label,
-                        })
-                      }
-                    />
+                    lockedReason ? (
+                      <LockedValue why={lockedReason}>{row.shown}</LockedValue>
+                    ) : (
+                      <PickerPill
+                        size="chip"
+                        label={`${entry.label} for ${role.name}`}
+                        shown={row.shown}
+                        lead={
+                          row.setApart ? (
+                            <View
+                              style={[
+                                styles.mark,
+                                { backgroundColor: accent.text },
+                              ]}
+                            />
+                          ) : undefined
+                        }
+                        held={asking?.permission === entry.permission}
+                        disabled={disabled || pending === entry.permission}
+                        onPress={() =>
+                          setAsking({
+                            permission: entry.permission,
+                            label: entry.label,
+                          })
+                        }
+                      />
+                    )
                   }
                 />
               );
@@ -720,6 +750,7 @@ function OwnSwitches({
 }
 
 const styles = StyleSheet.create({
+  lockedHue: { flexDirection: "row", alignItems: "center", gap: space[2] },
   colors: { gap: space[4], paddingHorizontal: size.screenInset },
   custom: { gap: space[3] },
   square: {

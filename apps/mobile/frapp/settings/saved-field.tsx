@@ -2,8 +2,10 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AccessibilityInfo, StyleSheet, View } from "react-native";
 import { CHAPTER_PROFILE_WORDS } from "@repo/hooks/settings-chapter-profile";
 import { errorCopy } from "@repo/hooks/error-copy";
+import { LOCKED_WORDS } from "@repo/validation";
 import { color, space } from "../theme";
 import { Field, TextField, type TextFieldProps } from "../ui/field";
+import { LockedValue } from "../ui/locked";
 import { NumberField } from "../ui/number-field";
 import { Row, type RowSize } from "../ui/row";
 import { Symbol } from "../ui/symbol";
@@ -145,6 +147,9 @@ function SavedMark() {
  * - With `required`, a blank puts the stored text back, and what is sent
  *   is trimmed.
  * - A change saved elsewhere shows while nothing is typed.
+ * - With `locked`, the viewer can't change it: it is a fact, the value in
+ *   words with a lock whose word says why, never a greyed field (Paul,
+ *   2026-12-14).
  */
 export function SavedField({
   label,
@@ -153,13 +158,20 @@ export function SavedField({
   check,
   required = false,
   disabled = false,
+  locked,
   placeholder,
   maxLength,
   keyboardType,
   accept,
 }: SavedTextOptions & {
   label: string;
+  /** A moment it can't be typed in (offline, a save out). */
   disabled?: boolean;
+  /**
+   * The viewer can't change it: the reason, or `true` for the plain one.
+   * It is then a fact, the value in words with a lock, never a greyed field.
+   */
+  locked?: string | boolean | null;
   placeholder?: string;
   maxLength?: number;
   keyboardType?: TextFieldProps["keyboardType"];
@@ -167,6 +179,18 @@ export function SavedField({
   accept?: (next: string) => boolean;
 }) {
   const saving = useSavedText({ value, onSave, check, required });
+  if (locked) {
+    return (
+      <Field label={label}>
+        <LockedValue
+          why={typeof locked === "string" ? locked : null}
+          tone="body"
+        >
+          {value.trim() || LOCKED_WORDS.notSet}
+        </LockedValue>
+      </Field>
+    );
+  }
   return (
     <Field label={label} error={saving.problem}>
       <View style={styles.line}>
@@ -198,7 +222,8 @@ export function SavedField({
  * (#7573): the row's title says what it is, its one muted line what it
  * does, and the number sits at the row's end in a `NumberField` with its
  * unit. It saves on its own as `SavedField` does, and what went wrong takes
- * the muted line's place in the destructive tone, read out once.
+ * the muted line's place in the destructive tone, read out once. With
+ * `locked` the number is a fact at the row's end, with a lock.
  */
 export function SavedNumberRow({
   title,
@@ -208,6 +233,7 @@ export function SavedNumberRow({
   max,
   placeholder,
   disabled = false,
+  locked,
   check,
   required,
   onSave,
@@ -220,7 +246,10 @@ export function SavedNumberRow({
   unit?: string;
   max?: number;
   placeholder?: string;
+  /** A moment it can't be typed in (offline, a save out). */
   disabled?: boolean;
+  /** The viewer can't change it: the reason, or `true` for the plain one. */
+  locked?: string | boolean | null;
   onSave: (next: string) => Promise<true | string>;
   /** One more control after the number (remove this role's goal). */
   trailing?: ReactNode;
@@ -240,6 +269,27 @@ export function SavedNumberRow({
     }
     announced.current = saving.problem;
   }, [saving.problem]);
+  if (locked) {
+    const shown = value.trim();
+    const words = shown
+      ? unit
+        ? `${shown} ${unit}`
+        : shown
+      : (placeholder ?? LOCKED_WORDS.notSet);
+    return (
+      <Row
+        size={step}
+        wrap
+        title={title}
+        meta={meta}
+        trailing={
+          <LockedValue why={typeof locked === "string" ? locked : null}>
+            {words}
+          </LockedValue>
+        }
+      />
+    );
+  }
   return (
     <Row
       size={step}

@@ -136,7 +136,9 @@ export function useChapterIntelligenceSettings({
     canChange: settings?.can_change === true,
     footnote: settings
       ? aiSettingsFootnote(
-          settings.can_change,
+          // Who can change them is the switches' lock, not a sentence here
+          // (a fact is not a control, Paul 2026-12-14).
+          true,
           settings.updated_at ? formatAiAnswerDate(settings.updated_at) : null,
         )
       : null,

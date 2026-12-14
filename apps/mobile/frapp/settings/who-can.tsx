@@ -11,6 +11,7 @@ import { WHO_CAN_FOOTNOTE, WHO_CAN_ROLES_FOOTNOTE } from "@repo/validation";
 import { color, space, text } from "../theme";
 import { IconButton } from "../ui/button";
 import { Header } from "../ui/header";
+import { ViewOnly } from "../ui/locked";
 import { MenuSheet } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
@@ -108,30 +109,32 @@ export function PermissionScreen({
       <View style={styles.groups}>
         <Text style={styles.line}>{entry.description}</Text>
         <View>
-          <SectionHeader title={view.tierHeading} />
+          <SectionHeader
+            title={view.tierHeading}
+            action={
+              view.canEdit ? undefined : (
+                <ViewOnly why={WHO_CAN_WORDS.cantChange} />
+              )
+            }
+          />
           <Group>
             {view.tiers.map(({ tier, held, reason, pending }) => (
               <Row
                 key={tier.id}
-                size={reason ? "large" : "base"}
                 title={tier.name}
-                meta={reason ?? undefined}
                 trailing={
                   <Switch
                     label={tier.name}
                     checked={held}
-                    disabled={!view.canEdit || reason !== null || pending}
+                    locked={view.canEdit ? reason : true}
+                    disabled={pending}
                     onCheckedChange={() => view.setTier(tier, held)}
                   />
                 }
               />
             ))}
           </Group>
-          <Text style={styles.footnote}>
-            {view.canEdit
-              ? WHO_CAN_FOOTNOTE
-              : `${WHO_CAN_FOOTNOTE} ${WHO_CAN_WORDS.cantChange}`}
-          </Text>
+          <Text style={styles.footnote}>{WHO_CAN_FOOTNOTE}</Text>
         </View>
         {view.rolesApart.length > 0 ||
         (view.canEdit && view.addable.length > 0) ? (

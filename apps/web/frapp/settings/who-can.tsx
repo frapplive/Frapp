@@ -10,6 +10,7 @@ import {
 } from "@repo/hooks";
 import { WHO_CAN_FOOTNOTE, WHO_CAN_ROLES_FOOTNOTE } from "@repo/validation";
 import { IconButton } from "../ui/icon-button";
+import { ViewOnly } from "../ui/locked";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
@@ -105,18 +106,25 @@ export function PermissionView({ row }: { row: WhoCanRow }) {
         {row.description}
       </p>
       <section className="fr:flex fr:flex-col fr:gap-1">
-        <SectionHeader title={view.tierHeading} />
+        <SectionHeader
+          title={view.tierHeading}
+          action={
+            view.canEdit ? undefined : (
+              <ViewOnly why={WHO_CAN_WORDS.cantChange} />
+            )
+          }
+        />
         <Group>
           {view.tiers.map(({ tier, held, reason, pending }) => (
             <Row
               key={tier.id}
               title={tier.name}
-              meta={reason ?? undefined}
               trailing={
                 <Switch
                   label={tier.name}
                   checked={held}
-                  disabled={!view.canEdit || reason !== null || pending}
+                  locked={view.canEdit ? reason : true}
+                  disabled={pending}
                   onCheckedChange={() => view.setTier(tier, held)}
                 />
               }
@@ -124,9 +132,7 @@ export function PermissionView({ row }: { row: WhoCanRow }) {
           ))}
         </Group>
         <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
-          {view.canEdit
-            ? WHO_CAN_FOOTNOTE
-            : `${WHO_CAN_FOOTNOTE} ${WHO_CAN_WORDS.cantChange}`}
+          {WHO_CAN_FOOTNOTE}
         </p>
       </section>
       {view.rolesApart.length > 0 ||

@@ -102,9 +102,8 @@ function SectionsView() {
                 <Switch
                   label={row.label}
                   checked={row.on}
-                  disabled={
-                    !sections.access.manages || sections.pending || isOffline
-                  }
+                  disabled={sections.pending || isOffline}
+                  locked={!sections.access.manages}
                   onCheckedChange={(next) => void sections.flip(row.key, next)}
                 />
               )
@@ -114,7 +113,6 @@ function SectionsView() {
       </Group>
       <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
         {WORDS.footnote}
-        {sections.access.manages ? null : ` ${WORDS.cantChange}`}
       </p>
     </div>
   );
