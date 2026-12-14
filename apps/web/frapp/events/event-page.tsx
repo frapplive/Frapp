@@ -52,6 +52,8 @@ import { toast } from "../ui/toast";
 import { EventMinutes } from "./event-minutes";
 import { openMinutesEditor } from "./minutes-not-yet";
 import { useMinutesMenu } from "../minutes/minutes-menu";
+import { MinutesReadersChip } from "../minutes/minutes-readers";
+import type { MeetingMinutes } from "@repo/hooks/use-meetings";
 import { SendMinutesPicker } from "./send-minutes-picker";
 import { EventPeople } from "./event-people";
 import { eventEditorPath, loneEntry, useEventMenu } from "./event-menu";
@@ -340,6 +342,11 @@ function EventPageBody({
                   : null
             }
             draft={minutes.status === "draft"}
+            readersMeeting={
+              minutes.status === "posted" || minutes.status === "draft"
+                ? minutes.meeting
+                : null
+            }
           />
           {minutes.status === "draft" ? (
             <MinutesStaleBanner editor={minutes.editor} />
@@ -396,17 +403,24 @@ function EventHead({
   page,
   posted,
   draft,
+  readersMeeting,
 }: {
   page: Ready;
   posted: string | null;
   /** The reader's own draft: its chip by the type (R7Draft). */
   draft: boolean;
+  /**
+   * Posted minutes, or the reader's own draft: the lock chip naming who
+   * can (and will) read them (#7891), so Post in the header is never a
+   * blind one.
+   */
+  readersMeeting: Pick<MeetingMinutes, "id"> | null;
 }) {
   const color = eventColorOf(page.type?.color ?? null);
   const meta = [posted, page.meta].filter(Boolean).join(" · ");
   return (
     <div className="fr:flex fr:flex-col fr:gap-1">
-      {page.type || page.facts.length > 0 || draft ? (
+      {page.type || page.facts.length > 0 || draft || readersMeeting ? (
         <div className="fr:flex fr:items-center fr:gap-2 fr:text-label fr:text-text-muted">
           {page.type ? (
             <span className="fr:flex fr:items-center fr:gap-2">
@@ -427,6 +441,9 @@ function EventHead({
             </span>
           ) : null}
           {draft ? <Chip>{MINUTES_DRAFT_COPY.badge}</Chip> : null}
+          {readersMeeting ? (
+            <MinutesReadersChip meeting={readersMeeting} />
+          ) : null}
         </div>
       ) : null}
       <p aria-hidden="true" className="fr:m-0 fr:text-display fr:text-text">

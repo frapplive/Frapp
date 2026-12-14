@@ -17,6 +17,7 @@ import {
   placeFromAddress,
   resourcesViews,
   useMinutesList,
+  useDocumentFolders,
   useNowDate,
   useResourceSearchLibrary,
   useResourcesData,
@@ -59,7 +60,11 @@ import {
   BACKWORK_VIEW,
   BACKWORK_VIEW_PATH,
 } from "./backwork/backwork-paths";
-import { FolderAccessPane, FileAccessPane } from "./resource-access";
+import {
+  AccessWaitingPane,
+  FolderAccessPane,
+  FileAccessPane,
+} from "./resource-access";
 import { useResourceMenu } from "./resource-menu";
 import { ResourceFile } from "./resource-file";
 import {
@@ -153,6 +158,9 @@ export function ResourcesPage() {
   const backwork = backworkViewer(access.permissions);
   const { hold } = usePaidWriteHold();
   const data = useResourcesData({ enabled: views.includes("documents") });
+  // The folders' own read, only to see it re-reading (it shares the cache):
+  // New folder pushes its access address before the list holds the folder.
+  const folderRead = useDocumentFolders({ enabled: false });
   const folderParam = params.get(WEB_ADDRESS_PARAMS.documents.folder);
   const typeParam = params.get(WEB_ADDRESS_PARAMS.documents.type);
   const place = data.index
@@ -285,6 +293,12 @@ export function ResourcesPage() {
     const accessDoc = data.index.documents.find((doc) => doc.id === accessParam);
     if (accessDoc) {
       return <FileAccessPane doc={accessDoc} onBack={backToPlace} />;
+    }
+    // A folder just made (New folder opens its access straight away) isn't
+    // in the list until the folders' re-read lands: wait for it, as the
+    // phone's access screen does, rather than say there is no such folder.
+    if (folderRead.isFetching) {
+      return <AccessWaitingPane onBack={backToPlace} />;
     }
   }
 

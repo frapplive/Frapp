@@ -135,6 +135,7 @@ import {
 import { ResourcesScreen } from "@/frapp/resources/resources-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
+import { drawnSymbols } from "@/test/symbols";
 
 function library() {
   const folders = [
@@ -238,7 +239,12 @@ describe("the phone's Resources", () => {
     expect(text).toContain("Changed lately");
     expect(text).toContain("Minutes · November 20");
     expect(text).toContain("Committees");
-    expect(text).toContain("Empty · Officers only");
+    expect(text).toContain("Empty · Officers");
+    // A limited folder wears the lock; one open to everyone the open mark
+    // (#7891), each beside its words.
+    const marks = drawnSymbols(tree!.root).map((symbol) => symbol.name);
+    expect(marks).toContain("lock");
+    expect(marks).toContain("everyone");
   });
 
   it("steps into a folder, pushed so Back steps out", async () => {
@@ -395,6 +401,65 @@ describe("the phone's Resources", () => {
     expect(state.move).toHaveBeenCalledWith(
       { document_ids: ["doc-6"], folder: null },
       expect.anything(),
+    );
+  });
+
+  const makeFolder = async (name: string, made: Record<string, unknown>) => {
+    state.createFolder.mockImplementation(
+      (_body: unknown, options?: { onSuccess?: (made: unknown) => void }) =>
+        options?.onSuccess?.(made),
+    );
+    // The dialog's name field, drawn after the screen's own search line.
+    const field = tree!.root
+      .findAll(
+        (node) =>
+          (node.type as unknown) === "TextInput" &&
+          typeof node.props.onChangeText === "function",
+      )
+      .at(-1)!;
+    await act(async () => field.props.onChangeText(name));
+    const buttons = pressables().filter(
+      (node) => node.props.accessibilityLabel === "New folder",
+    );
+    await act(async () => buttons.at(-1)!.props.onPress());
+  };
+
+  it("opens a new top-level folder's Who can see and edit straight away (#7891)", async () => {
+    await draw();
+    await press("New folder");
+    await makeFolder("Rush", { id: "folder-new", name: "Rush", my_level: "manage" });
+    expect(state.createFolder).toHaveBeenCalledWith(
+      { name: "Rush" },
+      expect.anything(),
+    );
+    expect(router.push).toHaveBeenCalledWith("/x/resource-access?id=folder-new");
+  });
+
+  it("opens no access editor for a top-level folder its maker doesn't manage (#7891)", async () => {
+    await draw();
+    await press("New folder");
+    await makeFolder("Rush", { id: "folder-new", name: "Rush", my_level: "edit" });
+    expect(state.createFolder).toHaveBeenCalledWith(
+      { name: "Rush" },
+      expect.anything(),
+    );
+    expect(router.push).not.toHaveBeenCalledWith(
+      "/x/resource-access?id=folder-new",
+    );
+  });
+
+  it("opens nothing after a folder made inside another, which keeps its lists (#7891)", async () => {
+    await draw("folder-3");
+    await press("More");
+    await press("New folder");
+    await makeFolder("Flyers", {
+      id: "folder-new",
+      name: "House / Flyers",
+      my_level: "manage",
+    });
+    expect(state.createFolder).toHaveBeenCalled();
+    expect(router.push).not.toHaveBeenCalledWith(
+      "/x/resource-access?id=folder-new",
     );
   });
 

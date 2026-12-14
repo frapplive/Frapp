@@ -79,6 +79,7 @@ export const SYMBOLS = {
   qrCode: "qr-code",
   verified: "shield-check",
   public: "globe",
+  everyone: "globe",
   // Messages
   compose: "square-pen",
   send: "arrow-up",
@@ -227,6 +228,7 @@ export const SYMBOL_SYNONYMS: readonly (readonly SymbolName[])[] = [
   ["unread", "presence"],
   ["star", "gavePoints", "starred"],
   ["poll", "reports"],
+  ["public", "everyone"],
   ["select", "checkIn"],
   ["email", "markUnread"],
   ["status", "smileys"],

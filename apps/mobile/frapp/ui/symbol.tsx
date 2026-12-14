@@ -246,6 +246,7 @@ const ICON: Record<IconName, LucideIcon> = {
   qrCode: QrCode,
   verified: ShieldCheck,
   public: Globe,
+  everyone: Globe,
   compose: SquarePen,
   send: ArrowUp,
   reply: Reply,

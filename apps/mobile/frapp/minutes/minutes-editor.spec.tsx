@@ -4,6 +4,10 @@ import type {
   MinutesEditor,
   MinutesEditorRead,
 } from "@repo/hooks/minutes-editor";
+import type {
+  MinutesReadersDto,
+  MinutesReadersPicker,
+} from "@repo/hooks/minutes-readers";
 
 /**
  * The one-page minutes editor on the phone (#7288), web's `MinutesEditor`
@@ -17,6 +21,16 @@ const state = vi.hoisted(() => ({
   push: vi.fn(),
   replace: vi.fn(),
   toast: vi.fn(),
+  /** What `GET /v1/meetings/:id/readers` answers, or null while loading. */
+  readers: null as MinutesReadersDto | null,
+  /** The picker's other answers, over what the readers say. */
+  picker: {} as Partial<MinutesReadersPicker>,
+  /** `saveReaders` as the editor handed it to the picker. */
+  saveReaders: undefined as
+    | ((list: string[] | null) => Promise<boolean>)
+    | undefined,
+  /** What Move was opened with. */
+  moving: [] as readonly unknown[],
 }));
 
 vi.mock("react-native", async () => {
@@ -44,6 +58,49 @@ vi.mock("@/frapp/ui/toast", async () => {
 vi.mock("@repo/hooks/minutes-editor", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/minutes-editor")>()),
   useMinutesEditor: () => state.read,
+}));
+// The Readers picker (#7891) as `useMinutesReadersPicker` answers it, over
+// the shared view; a tick goes through the `saveReaders` the editor hands
+// it, as the real one does on a draft.
+vi.mock("@repo/hooks/minutes-readers", async (importOriginal) => {
+  const real =
+    await importOriginal<typeof import("@repo/hooks/minutes-readers")>();
+  const { MINUTES_READERS_COPY: copy } = await import("@repo/validation");
+  return {
+    ...real,
+    useMinutesReadersPicker: (
+      _meeting: unknown,
+      saveReaders?: (list: string[] | null) => Promise<boolean>,
+    ): MinutesReadersPicker => {
+      state.saveReaders = saveReaders;
+      const view = state.readers ? real.minutesReadersView(state.readers) : null;
+      return {
+        status: view ? "ready" : "loading",
+        view,
+        error: null,
+        retry: vi.fn(),
+        canChange: !!saveReaders,
+        canEditFolder: false,
+        row: null,
+        resources: null,
+        canMove: false,
+        saving: false,
+        toggle: async (entry) =>
+          view &&
+          saveReaders &&
+          (await saveReaders(real.toggledReaders(view.added, entry)))
+            ? null
+            : copy.cantSave,
+        ...state.picker,
+      };
+    },
+  };
+});
+vi.mock("@/frapp/resources/resource-move", () => ({
+  MoveResourceSheet: ({ files }: { files: readonly unknown[] }) => {
+    state.moving = files;
+    return null;
+  },
 }));
 vi.mock("@repo/hooks", () => ({
   useChapterAccent: () => null,
@@ -84,12 +141,15 @@ import {
   MINUTES_EDITOR_COPY,
   MINUTES_DRAFT_COPY,
   MINUTES_PAGE_EDITOR_COPY,
+  MINUTES_READERS_COPY,
   UNSAVED_CHANGES_WORDS,
   type MeetingContent,
 } from "@repo/validation";
 import { MinutesEditorScreen } from "@/frapp/minutes/minutes-editor";
+import { resourceAccessPath } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
+import { drawnSymbols } from "@/test/symbols";
 
 type Ready = Extract<MinutesEditorRead, { status: "ready" }>;
 
@@ -155,6 +215,7 @@ function ready(
     loadTheirs: vi.fn(async () => true),
     clearFailure: vi.fn(),
     saveType: vi.fn(async () => true),
+    saveReaders: vi.fn(async () => true),
     ...overrides,
   };
 }
@@ -164,6 +225,10 @@ describe("the minutes editor on the phone", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.read = { status: "loading" };
+    state.readers = null;
+    state.picker = {};
+    state.saveReaders = undefined;
+    state.moving = [];
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -486,5 +551,187 @@ describe("the minutes editor on the phone", () => {
     };
     await draw();
     expect(screenText(tree!)).toContain(MINUTES_PAGE_EDITOR_COPY.cantLoad);
+  });
+
+  describe("who can read them, and where they're filed (#7891)", () => {
+    const C = MINUTES_READERS_COPY;
+    const readers = (over: Partial<MinutesReadersDto> = {}): MinutesReadersDto => ({
+      folder: { id: "f1", name: "Minutes / Chapter Meeting" },
+      folder_open_to_everyone: false,
+      readers_added: null,
+      groups: [
+        { entry: "role:new", label: "New members", count: 9, state: "invited_off" },
+        { entry: "tier:top", label: "President", count: 1, state: "always" },
+        { entry: "role:actives", label: "Actives", count: 37, state: "on_folder" },
+        { entry: "role:alumni", label: "Alumni", count: 0, state: "not_invited" },
+      ],
+      total: 38,
+      ...over,
+    });
+    const readersPill = () =>
+      tree!.root.findAll(
+        (node) =>
+          typeof node.props.onPress === "function" &&
+          typeof node.props.accessibilityLabel === "string" &&
+          node.props.accessibilityLabel.startsWith(`${C.readers}, `),
+      );
+    const glyphs = () =>
+      drawnSymbols(tree!.root).map((symbol) => symbol.name);
+    const openReaders = async () => {
+      const [pill] = readersPill();
+      expect(pill).toBeDefined();
+      await act(async () => pill!.props.onPress());
+    };
+    const row = (label: string) =>
+      tree!.root.find(
+        (node) =>
+          node.props.accessibilityRole === "checkbox" &&
+          typeof node.props.accessibilityLabel === "string" &&
+          node.props.accessibilityLabel.startsWith(`${label}, `),
+      );
+
+    it("puts Readers, with its lock and count, and Filed in under the head", async () => {
+      state.readers = readers();
+      state.read = ready();
+      await draw();
+      const [pill] = readersPill();
+      expect(pill!.props.accessibilityLabel).toBe(`${C.readers}, Actives · 38`);
+      expect(glyphs()).toContain("lock");
+      expect(glyphs()).not.toContain("everyone");
+      const text = screenText(tree!);
+      expect(text).toContain(C.filedIn);
+      expect(text).toContain("Minutes / Chapter Meeting");
+    });
+
+    it("hands the draft's own save to the picker, and none once posted", async () => {
+      state.readers = readers();
+      const read = ready();
+      state.read = read;
+      await draw();
+      expect(state.saveReaders).toBe(read.saveReaders);
+      act(() => tree!.unmount());
+      state.read = ready({ isDraft: false }, { status: "posted" });
+      await draw();
+      expect(state.saveReaders).toBeUndefined();
+    });
+
+    it("marks a folder open to everyone with the open mark", async () => {
+      state.readers = readers({ folder_open_to_everyone: true });
+      state.read = ready();
+      await draw();
+      expect(readersPill()[0]!.props.accessibilityLabel).toBe(
+        `${C.readers}, ${C.everyone} · 38`,
+      );
+      expect(glyphs()).toContain("everyone");
+    });
+
+    it("lists the groups beside the pill, and a tick adds one through the draft's save", async () => {
+      state.readers = readers();
+      const read = ready();
+      state.read = read;
+      await draw();
+      await openReaders();
+      const text = screenText(tree!);
+      expect(text).toContain(C.heading);
+      expect(text).toContain(C.headingLine);
+      expect(text).toContain("Minutes / Chapter Meeting: Actives, President");
+      expect(row("New members").props.accessibilityState).toEqual({
+        checked: false,
+        disabled: false,
+      });
+      await act(async () => row("New members").props.onPress());
+      expect(read.saveReaders).toHaveBeenCalledWith(["role:new"]);
+    });
+
+    it("leaves the folder's groups and the uninvited ones as they are", async () => {
+      state.readers = readers();
+      const read = ready();
+      state.read = read;
+      await draw();
+      await openReaders();
+      for (const label of ["Actives", "President", "Alumni"]) {
+        const fixed = row(label);
+        expect(fixed.props.disabled).toBe(true);
+        expect(fixed.props.accessibilityState.disabled).toBe(true);
+      }
+      expect(row("Actives").props.accessibilityState.checked).toBe(true);
+      expect(row("Alumni").props.accessibilityState.checked).toBe(false);
+      expect(screenText(tree!)).toContain(C.notInvited);
+      expect(read.saveReaders).not.toHaveBeenCalled();
+    });
+
+    it("says a tick that didn't save as a toast", async () => {
+      state.readers = readers();
+      state.read = ready({ saveReaders: vi.fn(async () => false) });
+      await draw();
+      await openReaders();
+      await act(async () => row("New members").props.onPress());
+      expect(state.toast).toHaveBeenCalledWith({ line: C.cantSave });
+    });
+
+    it("says the API's words when it refuses a tick, and nothing once it lands", async () => {
+      state.readers = readers();
+      state.read = ready();
+      state.picker = {
+        toggle: vi.fn(async () => "Only someone who manages Minutes can change this."),
+      };
+      await draw();
+      await openReaders();
+      await act(async () => row("New members").props.onPress());
+      expect(state.toast).toHaveBeenCalledWith({
+        line: "Only someone who manages Minutes can change this.",
+      });
+      act(() => tree!.unmount());
+      state.toast.mockClear();
+      state.picker = { toggle: vi.fn(async () => null) };
+      await draw();
+      await openReaders();
+      await act(async () => row("New members").props.onPress());
+      expect(state.toast).not.toHaveBeenCalled();
+    });
+
+    it("offers Edit folder only to whoever manages the folder", async () => {
+      state.readers = readers();
+      state.read = ready();
+      await draw();
+      await openReaders();
+      expect(labelled(C.editFolder)).toHaveLength(0);
+      act(() => tree!.unmount());
+      state.picker = { canEditFolder: true };
+      await draw();
+      await openReaders();
+      await press(C.editFolder);
+      expect(state.push).toHaveBeenCalledWith(resourceAccessPath("f1"));
+    });
+
+    it("keeps a draft's Filed in read only, and says where it will go", async () => {
+      state.readers = readers();
+      state.read = ready();
+      await draw();
+      expect(screenText(tree!)).toContain(C.filedInDraft);
+      expect(
+        tree!.root.findAll(
+          (node) =>
+            typeof node.props.onPress === "function" &&
+            typeof node.props.accessibilityLabel === "string" &&
+            node.props.accessibilityLabel.startsWith(C.filedIn),
+        ),
+      ).toHaveLength(0);
+    });
+
+    it("opens Move from posted minutes' Filed in, for whoever may move them", async () => {
+      state.readers = readers();
+      const doc = { id: "d1", title: "Chapter" };
+      state.picker = {
+        canMove: true,
+        row: doc as unknown as MinutesReadersPicker["row"],
+        resources: {} as MinutesReadersPicker["resources"],
+      };
+      state.read = ready({ isDraft: false }, { status: "posted" });
+      await draw();
+      expect(screenText(tree!)).not.toContain(C.filedInDraft);
+      await press(`${C.filedIn}, Minutes / Chapter Meeting`);
+      expect(state.moving).toEqual([doc]);
+    });
   });
 });

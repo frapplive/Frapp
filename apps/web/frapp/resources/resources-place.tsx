@@ -9,6 +9,7 @@ import {
   movableFiles,
   resourceFolderLine,
   placeAudience,
+  resourceAudienceOpen,
   resourcePath,
   useNowDate,
   type ResourceDocumentRow,
@@ -28,6 +29,7 @@ import { LinkButton } from "../ui/section-header";
 import { EmptyLine } from "../ui/states";
 import type { useResourceMenu } from "./resource-menu";
 import {
+  AudienceMark,
   FileLead,
   FolderLead,
   DriveMark,
@@ -37,7 +39,8 @@ import {
 /**
  * A folder's row (R4Docs, R4Folder): its name, what it holds, and when
  * something in it last changed. At the first level the line also says who
- * sees it; inside a folder the header says that once, for every row.
+ * sees it, led by the lock, or the globe on a folder open to the whole
+ * chapter (#7891); inside a folder the header says that once, for every row.
  */
 export function ResourceFolderRow({
   place,
@@ -54,15 +57,28 @@ export function ResourceFolderRow({
   onOpenPlace: (key: string) => void;
   now: Date;
 }) {
+  const line = resourceFolderLine(
+    place.facts,
+    showAudience ? placeAudience(place, audience) : null,
+  );
   return (
     <ResourceRow
       entries={menu.folderEntries(place)}
       lead={<FolderLead name={place.label} />}
       title={place.label}
-      meta={resourceFolderLine(
-        place.facts,
-        showAudience ? placeAudience(place, audience) : null,
-      )}
+      meta={
+        showAudience && place.folder ? (
+          <>
+            <AudienceMark
+              open={resourceAudienceOpen(place.folder.who_can_see)}
+              className="fr:mr-1 fr:inline fr:align-text-bottom"
+            />
+            {line}
+          </>
+        ) : (
+          line
+        )
+      }
       when={formatChangedDay(place.facts.changedAt, now)}
       arrow
       onOpen={() => onOpenPlace(place.key)}
@@ -159,7 +175,10 @@ export function ResourcesPlaceHead({
     <div className="fr:flex fr:min-h-control fr:shrink-0 fr:items-center fr:gap-3">
       <PlacePath place={place} onOpenPlace={onOpenPlace} />
       {audience ? (
-        <span className="fr:shrink-0 fr:text-meta fr:text-text-muted">
+        <span className="fr:flex fr:shrink-0 fr:items-center fr:gap-1 fr:text-meta fr:text-text-muted">
+          {place.folder ? (
+            <AudienceMark open={resourceAudienceOpen(place.folder.who_can_see)} />
+          ) : null}
           {audience}
         </span>
       ) : null}
