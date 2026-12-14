@@ -1,9 +1,12 @@
 import { useMemo } from "react";
 import {
   CONVERSATION_MENU_WORDS,
+  can,
   canCreateChannel,
   categoryIdFromSectionKey,
 } from "@repo/validation";
+import { CHAPTER_CHANNELS_WORDS } from "./chapter-channels";
+import { HIDE_CONVERSATION_LABEL } from "./hide-conversation";
 import {
   channelNotificationState,
   useChannelNotificationWrites,
@@ -14,6 +17,7 @@ import {
   COPY_CHANNEL_LINK_LABEL,
   DELETE_CHANNEL_LABEL,
   EDIT_CHANNEL_LABEL,
+  MANAGE_CHANNELS_PERMISSION,
   MARK_AS_READ_LABEL,
   channelRowActions,
   newChannelHereLabel,
@@ -39,9 +43,46 @@ export interface RowMenuChannel {
   hidden?: boolean;
 }
 
+/** A category heading's own rows (#7899), beside New channel there. */
+export type CategoryMenuKey =
+  | "rename-category"
+  | "category-access"
+  | "delete-category";
+
+/** Every row a channel's or a category's menu can hold. */
+export type ChannelRowMenuKey = ChannelRowActionKey | CategoryMenuKey;
+
+/** A category heading's rows' words (#7899), as Settings names them. */
+export const CATEGORY_MENU_WORDS = {
+  rename: CHAPTER_CHANNELS_WORDS.renameTitle,
+  access: "Who can see and post",
+  delete: CHAPTER_CHANNELS_WORDS.deleteConfirm,
+} as const;
+
+/**
+ * The order every menu built here lists its rows in (#7899; Paul, 12-14:
+ * common actions first, rare and destructive ones last behind a line).
+ * The first group is what a member reaches for; the second an officer's
+ * rarer additions; the last the way out (Hide, Leave) or Delete, red.
+ */
+const ROW_ORDER: readonly (readonly ChannelRowActionKey[])[] = [
+  [
+    "details",
+    "edit",
+    "name",
+    "notifications",
+    "pinned-messages",
+    "mark-read",
+    "toggle-pin",
+    "copy-link",
+  ],
+  ["new-channel", "arrange"],
+  ["hide", "leave", "delete"],
+];
+
 /** One row of a channel's menu, before an app gives it its symbol. */
 export interface ChannelRowMenuRow {
-  key: ChannelRowActionKey;
+  key: ChannelRowMenuKey;
   label: string;
   /** A second, quieter line: what Notifications is set to now. */
   detail?: string;
@@ -53,11 +94,18 @@ export interface ChannelRowMenuRow {
 }
 
 /**
- * A channel's own menu in the new look's channel list (#7833), the rows and
- * what each does, for web's right click and the phone's long press alike,
- * so the two can't drift: the rule is `channelRowActions`, and this wires
- * it. Each app gives every row its symbol, and opens Notifications its own
- * way (a submenu on web, a sheet on the phone) from `notificationsOf`.
+ * A channel's own menu in the new look (#7833, #7899), the rows and what
+ * each does, for web's right click and header ⋯, the phone's long press and
+ * header More, and a direct conversation's row and ⋯, so none of them can
+ * drift: the rule is `channelRowActions`, and this wires it in one order
+ * (`ROW_ORDER`). Each app gives every row its symbol, and opens
+ * Notifications its own way (a submenu on web, a sheet on the phone) from
+ * `notificationsOf`.
+ *
+ * A row whose `on` handler a surface leaves out isn't offered there: a
+ * surface without `pinnedMessages` has no Pinned messages row, one without
+ * `leave` neither hides nor leaves a direct conversation, and one without
+ * the category handlers offers only New channel on a category's heading.
  */
 export function useChannelRowMenuModel({
   categories,
@@ -77,6 +125,16 @@ export function useChannelRowMenuModel({
     newChannel: (categoryId: string | null) => void;
     delete: (channel: RowMenuChannel) => void;
     pinFailed: () => void;
+    /** Lists the conversation's pinned messages (#7899). */
+    pinnedMessages?: (channel: RowMenuChannel) => void;
+    /** Names a group conversation (#7220). */
+    name?: (channel: RowMenuChannel) => void;
+    /** Asks first, then hides a one-to-one or leaves a group. */
+    leave?: (channel: RowMenuChannel) => void;
+    /** A category heading's officer rows (#7899). */
+    renameCategory?: (categoryId: string) => void;
+    categoryAccess?: (categoryId: string) => void;
+    deleteCategory?: (categoryId: string) => void;
   };
 }) {
   const levels = useChannelNotificationPreferences();
@@ -96,8 +154,14 @@ export function useChannelRowMenuModel({
       levels.data?.find((each) => each.channel_id === channelId),
     );
 
+  /**
+   * A channel's rows, in `ROW_ORDER`, its groups split by a line. `omit`
+   * leaves out rows the surface already shows as buttons of its own (web's
+   * header has a Pinned symbol, so its ⋯ has no Pinned messages row).
+   */
   function rowsFor(
     channel: RowMenuChannel,
+    options: { omit?: readonly ChannelRowActionKey[] } = {},
   ): (ChannelRowMenuRow | "separator")[] {
     const notify = notificationsOf(channel.id);
     const pinned = pinsKnown ? pinnedIds.has(channel.id) : null;
@@ -106,7 +170,14 @@ export function useChannelRowMenuModel({
       unread: isUnread(channel.id),
       pinned,
       permissions,
-      surface: { copyLink: true, edit: true, details: true, newChannel: true },
+      surface: {
+        copyLink: true,
+        edit: true,
+        details: true,
+        newChannel: true,
+        pinnedMessages: on.pinnedMessages !== undefined,
+        group: on.leave !== undefined,
+      },
     });
     const build: Record<ChannelRowActionKey, () => ChannelRowMenuRow | null> = {
       "mark-read": () => ({
@@ -140,8 +211,41 @@ export function useChannelRowMenuModel({
         label: COPY_CHANNEL_LINK_LABEL,
         onSelect: () => on.copyLink(channel),
       }),
-      // Channels are never hidden from here: that's a direct conversation's.
-      hide: () => null,
+      // A one-to-one leaves the member's own list; it asks first.
+      hide: () =>
+        on.leave
+          ? {
+              key: "hide",
+              label: HIDE_CONVERSATION_LABEL,
+              onSelect: () => on.leave?.(channel),
+            }
+          : null,
+      "pinned-messages": () =>
+        on.pinnedMessages
+          ? {
+              key: "pinned-messages",
+              label: CONVERSATION_MENU_WORDS.pinnedMessages,
+              onSelect: () => on.pinnedMessages?.(channel),
+            }
+          : null,
+      name: () =>
+        on.name
+          ? {
+              key: "name",
+              label: CONVERSATION_MENU_WORDS.name,
+              onSelect: () => on.name?.(channel),
+            }
+          : null,
+      // Nobody can add you back to a group: red, as Delete is.
+      leave: () =>
+        on.leave
+          ? {
+              key: "leave",
+              label: CONVERSATION_MENU_WORDS.leave,
+              danger: true,
+              onSelect: () => on.leave?.(channel),
+            }
+          : null,
       edit: () => ({
         key: "edit",
         label: EDIT_CHANNEL_LABEL,
@@ -161,16 +265,18 @@ export function useChannelRowMenuModel({
         onSelect: () => on.delete(channel),
       }),
     };
-    const rows = (keys: readonly ChannelRowActionKey[]) =>
+    const offered = new Set([...member, ...officer]);
+    for (const key of options.omit ?? []) offered.delete(key);
+    const groups = ROW_ORDER.map((keys) =>
       keys.flatMap((key) => {
+        if (!offered.has(key)) return [];
         const row = build[key]();
         return row ? [row] : [];
-      });
-    const memberRows = rows(member);
-    const officerRows = rows(officer);
-    return officerRows.length > 0
-      ? [...memberRows, "separator", ...officerRows]
-      : memberRows;
+      }),
+    ).filter((group) => group.length > 0);
+    return groups.flatMap((group, index) =>
+      index === 0 ? group : ["separator" as const, ...group],
+    );
   }
 
   /**
@@ -178,18 +284,52 @@ export function useChannelRowMenuModel({
    * make one (Paul's pick, 2026-12-13: a right click on a category offers
    * it there). The plain Channels group makes one in no category; Pinned,
    * Direct and System offer nothing, since a channel can't be made in them.
+   *
+   * A real category also offers, to whoever may manage channels (the
+   * permission `PATCH` and `DELETE /v1/channels/categories/{id}` check),
+   * Rename, Who can see and post, and Delete category, last behind a line
+   * (#7899), as Settings › Chat › Channels has them.
    */
-  function sectionRowsFor(sectionKey: string): ChannelRowMenuRow[] {
-    if (!canCreateChannel(permissions)) return [];
+  function sectionRowsFor(
+    sectionKey: string,
+  ): (ChannelRowMenuRow | "separator")[] {
     const categoryId = categoryIdFromSectionKey(sectionKey);
     if (categoryId === null && sectionKey !== "channels") return [];
-    return [
-      {
+    const rows: (ChannelRowMenuRow | "separator")[] = [];
+    if (canCreateChannel(permissions)) {
+      rows.push({
         key: "new-channel",
         label: newChannelHereLabel(categoryName(categoryId) ?? null),
         onSelect: () => on.newChannel(categoryId),
-      },
-    ];
+      });
+    }
+    if (categoryId === null || !can(MANAGE_CHANNELS_PERMISSION, permissions))
+      return rows;
+    const { renameCategory, categoryAccess, deleteCategory } = on;
+    if (renameCategory) {
+      rows.push({
+        key: "rename-category",
+        label: CATEGORY_MENU_WORDS.rename,
+        onSelect: () => renameCategory(categoryId),
+      });
+    }
+    if (categoryAccess) {
+      rows.push({
+        key: "category-access",
+        label: CATEGORY_MENU_WORDS.access,
+        onSelect: () => categoryAccess(categoryId),
+      });
+    }
+    if (deleteCategory) {
+      if (rows.length > 0) rows.push("separator");
+      rows.push({
+        key: "delete-category",
+        label: CATEGORY_MENU_WORDS.delete,
+        danger: true,
+        onSelect: () => deleteCategory(categoryId),
+      });
+    }
+    return rows;
   }
 
   return { rowsFor, sectionRowsFor, notificationsOf, writes };
