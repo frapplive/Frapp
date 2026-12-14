@@ -32,7 +32,7 @@ import {
 export const chatBackgroundKeys = createChapterQueryKeys("chat-backgrounds");
 
 /** A photo picked on the device, uploaded before the setting is saved. */
-interface ChatBackgroundPhotoInput {
+export interface ChatBackgroundPhotoInput {
   body: Blob;
   filename: string;
   contentType: string;

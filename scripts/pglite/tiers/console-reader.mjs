@@ -201,6 +201,74 @@ console.log("\n=== Functional: console_reader (20261212003802) ===");
       /permission denied/.test(auth.error ?? ""),
       auth,
     );
+
+    // The query statistics (20261213234541, #7513): two functions in a schema of
+    // their own, executable by console_reader and by nobody through PUBLIC.
+    const statsFunctions = await rows(
+      `select p.oid::regprocedure::text as fn, p.prosecdef,
+              has_function_privilege('console_reader', p.oid, 'execute') as reader,
+              -- A NULL ACL is the default, EXECUTE for PUBLIC: read it as that.
+              exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where a.grantee = 0) as everyone
+         from pg_proc p
+        where p.pronamespace = 'console_reader'::regnamespace
+        order by 1`,
+    );
+    check(
+      "the query statistics are two security definer functions only console_reader may run",
+      statsFunctions.length === 2 &&
+        statsFunctions.every((f) => f.prosecdef && f.reader && !f.everyone),
+      { statsFunctions },
+    );
+    const stats = await asReader(
+      "select * from console_reader.top_queries(5)",
+    );
+    const totals = await asReader(
+      "select * from console_reader.statement_totals()",
+    );
+    // PGlite has no pg_stat_statements: both answer no rows rather than fail.
+    check(
+      "as the role: the query statistics read (no rows without pg_stat_statements)",
+      stats.error === null && totals.error === null,
+      { stats, totals },
+    );
+
+    // A stand-in for the extension's two views, inside this rolled-back transaction, so the functions' own filtering
+    // runs: a literal a statement kept is blanked, and a utility statement (a password set in it) never comes back.
+    await db.exec(`
+      create schema if not exists extensions;
+      create table extensions.pg_stat_statements (userid oid, queryid bigint, toplevel boolean, query text, calls bigint, total_exec_time float8, mean_exec_time float8);
+      create table extensions.pg_stat_statements_info (stats_reset timestamptz);
+      insert into extensions.pg_stat_statements_info values ('2026-12-01T00:00:00Z');
+      insert into extensions.pg_stat_statements values
+        ((select oid from pg_roles where rolname = current_user), 1, true, 'select * from chat_messages where content = ''a member''''s words''', 10, 900, 90),
+        ((select oid from pg_roles where rolname = current_user), 2, true, 'alter role console_reader with login password ''hunter2''', 1, 800, 800),
+        ((select oid from pg_roles where rolname = current_user), 3, true, 'select wal from realtime.list_changes($1, $2, $3, $4)', 50, 700, 14),
+        ((select oid from pg_roles where rolname = current_user), 4, false, 'select 1 from users where id = $1', 5, 600, 120);
+    `);
+    const stubbed = await asReader(
+      "select queryid, query from console_reader.top_queries(10) order by queryid",
+    );
+    const said = JSON.stringify(stubbed.rows ?? []);
+    check(
+      "as the role: a kept literal is blanked, and utility and nested statements never come back",
+      stubbed.error === null &&
+        stubbed.rows?.length === 2 &&
+        !said.includes("member") &&
+        !said.includes("hunter2") &&
+        said.includes("content = '…'"),
+      stubbed,
+    );
+    const summed = await asReader(
+      "select total_ms, calls::int as calls, realtime_ms from console_reader.statement_totals()",
+    );
+    check(
+      "as the role: the totals add every top-level statement, Realtime polling apart",
+      summed.error === null &&
+        summed.rows?.[0]?.total_ms === 2400 &&
+        summed.rows?.[0]?.calls === 61 &&
+        summed.rows?.[0]?.realtime_ms === 700,
+      summed,
+    );
   } catch (e) {
     check("the tier ran to the end", false, {
       error: String(e?.message ?? e).split("\n")[0],

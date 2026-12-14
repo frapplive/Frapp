@@ -571,6 +571,41 @@ describe("photo geometry (#3879)", () => {
     expect(toRawRow(message).metadata).not.toHaveProperty("attachment_videos");
   });
 
+  // #7614: a role pick the server saved reaches the row a screen draws, so
+  // its chip can name the role now; a bad entry is dropped, not guessed.
+  test("reads metadata.role_picks onto the row, and keeps it through toRawRow", () => {
+    const pick = {
+      kind: "role" as const,
+      id: "6f1c2a40-1d2b-4c3d-8e4f-5a6b7c8d9e0f",
+      label: "Social Chairs",
+    };
+    const message = normalizeRow(
+      row({
+        kind: "text",
+        metadata: {
+          attachment_count: 0,
+          role_picks: [pick, { kind: "planet", id: "x", label: "Mars" }],
+        },
+      }),
+    );
+
+    expect(message.role_picks).toEqual([pick]);
+    expect(normalizeRow(toRawRow(message)).role_picks).toEqual([pick]);
+    expect(
+      normalizeRow(row({ kind: "text", metadata: { attachment_count: 0 } }))
+        .role_picks,
+    ).toBeUndefined();
+    expect(
+      optimisticMessage({
+        clientMessageId: "c-1",
+        channelId: "ch-1",
+        senderId: "u-1",
+        content: "@Social Chairs",
+        rolePicks: [pick],
+      }).role_picks,
+    ).toEqual([pick]);
+  });
+
   test("is absent on a message sent before it existed, and stays absent", () => {
     const message = normalizeRow(
       row({ kind: "text", metadata: { attachment_count: 1 } }),

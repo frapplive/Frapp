@@ -1,9 +1,14 @@
 import { createContext, useContext, useMemo } from "react";
 import {
+  foldMentionName,
   mentionChipFilter,
+  roleColorOrNull,
   spacedMentionNames,
+  type MentionChipRole,
   type MentionChipTargets,
   type MentionChipTest,
+  type MentionRoleChip,
+  type MentionRolePick,
 } from "@repo/validation";
 
 /**
@@ -55,6 +60,30 @@ function withNames(
 }
 
 /**
+ * The chips a message's saved role picks draw (#7614), by each pick's label
+ * folded: the role's name now, found by the pick's id, and its colour when
+ * it paints one (`roleColorOrNull`). A role no longer in `roles` keeps the
+ * saved label and no colour, so the chip still reads as a chip.
+ */
+export function roleChipsFor(
+  picks: readonly MentionRolePick[],
+  roles: readonly MentionChipRole[],
+): Map<string, MentionRoleChip> {
+  const byId = new Map(roles.map((role) => [role.role_id, role]));
+  const chips = new Map<string, MentionRoleChip>();
+  for (const pick of picks) {
+    const key = foldMentionName(pick.label);
+    if (!key || chips.has(key)) continue;
+    const role = byId.get(pick.id);
+    chips.set(key, {
+      name: role?.name ?? pick.label,
+      color: role ? roleColorOrNull(role.color) : null,
+    });
+  }
+  return chips;
+}
+
+/**
  * Which of a message's `@`-tokens to paint as a mention chip, from the
  * message's resolved `mentions` and its kind (`mentionChipFilter`). Stable
  * while neither changes, so a memoized parse keyed on it re-runs only when it
@@ -67,15 +96,54 @@ export function useMentionChips(message: {
   mentions?: readonly string[] | null;
   kind?: string | null;
   _status?: string;
+  /**
+   * The message's saved role picks (`ChatMessage.role_picks`, which
+   * `normalizeRow` reads from `metadata.role_picks`, #7612): each chips its
+   * role whole, in its colour (#7614), where the targets carry `roles`.
+   */
+  role_picks?: readonly MentionRolePick[] | null;
 }): MentionChipTest {
   const targets = useContext(MentionChipTargetsContext);
   const key = (message.mentions ?? []).join(",");
+  // Only a provider that carries the roles by id draws picks (the new
+  // look's `mentionTargets`); any other chips by name, as before #7614.
+  const picks = targets?.roles ? (message.role_picks ?? []) : [];
+  const pickKey = picks.map((pick) => `${pick.id}:${pick.label}`).join("\n");
+  const base = useMentionChipsBy(targets, key, message.kind, message._status);
+  return useMemo(() => {
+    if (!pickKey || !targets?.roles) return base;
+    const held = pickKey.split("\n").map((entry) => {
+      const at = entry.indexOf(":");
+      return {
+        kind: "role" as const,
+        id: entry.slice(0, at),
+        label: entry.slice(at + 1),
+      };
+    });
+    const roles = roleChipsFor(held, targets.roles);
+    const labels = held.map((pick) => pick.label);
+    const names = [
+      ...(base.names ?? []),
+      ...labels.filter((label) => /\s/.test(label)),
+    ];
+    return Object.assign(
+      (token: string) => roles.has(foldMentionName(token)) || base(token),
+      { names, roles },
+    );
+  }, [base, pickKey, targets]);
+}
+
+function useMentionChipsBy(
+  targets: MentionChipTargets | null,
+  key: string,
+  kind: string | null | undefined,
+  status: string | undefined,
+): MentionChipTest {
   // An imported archive row resolves nobody by design, and the sender's own
   // row has no server answer until it is confirmed: both chip by token, as
   // every row did before 2026-11-07 (`mentionChipFilter`).
   const byToken =
-    message.kind === "imported" ||
-    (message._status !== undefined && message._status !== "confirmed");
+    kind === "imported" || (status !== undefined && status !== "confirmed");
   return useMemo(() => {
     const shared = namesFor(targets);
     if (byToken) return shared?.all ?? CHIP_ALL;

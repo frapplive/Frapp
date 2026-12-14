@@ -1,6 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ChatMessage } from "@repo/chat-core/types";
+import { normalizeRow, type ChatMessage } from "@repo/chat-core/types";
 
 const state = vi.hoisted(() => ({
   opened: [] as string[],
@@ -468,6 +468,52 @@ describe("a message on the phone, in the new look", () => {
       ),
     ).toEqual([]);
     expect(screenText(plain)).toContain("@Treasurer dues are in");
+  });
+
+  it("chips a role picked by its id in the role's colour, by its name now, and takes no press (#7614)", () => {
+    const ROLE = "6f1c2a40-1d2b-4c3d-8e4f-5a6b7c8d9e0f";
+    act(() => {
+      tree = create(
+        <MentionChipTargetsContext.Provider
+          value={{
+            members: [],
+            roleNames: ["Treasurer"],
+            roles: [{ role_id: ROLE, name: "Treasurer", color: "#8FA8FF" }],
+          }}
+        >
+          <MessageRow
+            // The server's row, through `normalizeRow` as every read path
+            // takes it, so a pick the normalized row dropped draws nothing.
+            message={normalizeRow({
+              id: "m1",
+              client_message_id: "c1",
+              channel_id: "ch1",
+              sender_id: "u1",
+              content: "@Old Board dues are in",
+              created_at: "2026-12-04T18:00:00Z",
+              mentions: [`role:${ROLE}`],
+              metadata: {
+                role_picks: [{ kind: "role", id: ROLE, label: "Old Board" }],
+              },
+            })}
+            startsRun
+            endsRun
+            tombstone={false}
+            kit={kit()}
+          />
+        </MentionChipTargetsContext.Provider>,
+      );
+    });
+    // Renamed since: the chip reads the role's name now, in its colour.
+    const chip = styleOf(tree!, "@Treasurer");
+    expect(chip.color).toBe("#8FA8FF");
+    const pressable = tree!.root.findAll(
+      (node) =>
+        (node.type as unknown) === "Text" &&
+        node.children[0] === "@Treasurer" &&
+        typeof node.props.onPress === "function",
+    );
+    expect(pressable).toEqual([]);
   });
 
   it("draws a linked task as its title and facts, and 'a task' to a reader who can't see it", () => {

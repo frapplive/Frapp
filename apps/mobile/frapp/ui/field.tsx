@@ -1,6 +1,7 @@
 import {
   createContext,
   type ReactNode,
+  type Ref,
   useContext,
   useEffect,
   useId,
@@ -200,11 +201,15 @@ export function TextField({
   );
 }
 
-/** Several lines: it starts at four lines' height and grows with what is typed. */
+/**
+ * Several lines: it starts at four lines' height and grows with what is
+ * typed. `ref` reaches the field, for a list that writes into it (an `@`
+ * pick).
+ */
 export function TextArea({
   disabled = false,
   ...props
-}: Omit<TextFieldProps, "size">) {
+}: Omit<TextFieldProps, "size"> & { ref?: Ref<TextInput> }) {
   const control = useControl(props);
   return (
     <TextInput
@@ -240,9 +245,15 @@ export function SearchField({
   autoFocus = false,
   disabled = false,
   onWash = false,
+  onFocusChange,
 }: {
   value: string;
   onChange: (value: string) => void;
+  /**
+   * Told when the field takes or loses focus: Messages pauses its swipe
+   * while the member drags inside the field (#7161).
+   */
+  onFocusChange?: (focused: boolean) => void;
   /**
    * The field sits straight on the wash (a search screen's header), so it
    * stands on a solid `pane` floor: there its placeholder and symbol
@@ -287,8 +298,14 @@ export function SearchField({
         autoCapitalize="none"
         returnKeyType="search"
         editable={!disabled}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
+        onFocus={() => {
+          setFocused(true);
+          onFocusChange?.(true);
+        }}
+        onBlur={() => {
+          setFocused(false);
+          onFocusChange?.(false);
+        }}
         style={[styles.searchInput, step === "base" && styles.searchBaseText]}
       />
       {value === "" ? null : (

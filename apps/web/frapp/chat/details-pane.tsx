@@ -4,7 +4,11 @@ import { Trash2 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import {
   CHANNEL_EDIT_WORDS,
+  CHANNEL_LOOK_WORDS,
+  CHAPTER_PROFILE_WORDS,
   DELETE_CHANNEL_LABEL,
+  channelBackgroundPicker,
+  channelDisplayPicker,
   channelAccessPills,
   channelCategoryPicker,
   channelDefaultLevelPicker,
@@ -14,22 +18,35 @@ import {
   useChannelAlbumRow,
   useChannelDetailsEdit,
   useChannelMembers,
+  useChapterChatBackground,
+  useChatBackground,
   useMemberDisplayNames,
   useNotificationLevel,
+  useSetChannelBackground,
+  useSetChannelDisplayLock,
   useSetChannelPinned,
   useSidebarPinsKnown,
   useSidebarPreferences,
 } from "@repo/hooks";
+import { setChannelLocked } from "@repo/chat-core/density";
 import {
   takesChannelAccessLists,
   type ChannelAccessQuestion,
 } from "@repo/hooks/channel-access";
 import {
   CHANNEL_SETTINGS_COPY,
+  MORE_PANE_WORDS,
   SIDE_PANE_WORDS,
   channelAlbumLine,
 } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
+import {
+  setChannelDensity,
+  useChannelDensityOverride,
+  useChannelDisplayLocked,
+  useChatDensity,
+} from "@/lib/chat/chat-density";
+import { useNetwork } from "@/lib/providers/network-provider";
 import { SavedField } from "../settings/saved-field";
 import { Button } from "../ui/button";
 import { EmojiText } from "../ui/emoji";
@@ -41,6 +58,7 @@ import { Group } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
 import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
+import { useBackgroundPick } from "./background-photo-pick";
 import { DeleteChannelDialog } from "./delete-channel-dialog";
 import { RolePills } from "./role-pills";
 
@@ -76,18 +94,27 @@ const SECTION_CLASS =
 export function DetailsPane({
   channel,
   canManage,
+  canLockDisplay = false,
+  canSetBackground = false,
   onSeeMembers,
   onSeePinned,
+  onSeeList,
   onClose,
   back,
 }: {
   channel: ChatChannel;
   /** `channels:manage`: may change the channel here. */
   canManage: boolean;
+  /** May set Always formal (`canSetChannelDisplayLock`). */
+  canLockDisplay?: boolean;
+  /** May set the channel's own background (`canSetChannelBackground`). */
+  canSetBackground?: boolean;
   /** Opens Members in this pane's place. */
   onSeeMembers: () => void;
   /** Opens the pinned messages in this pane's place. */
   onSeePinned: () => void;
+  /** Opens the member's Saved, Threads or this channel's Links in its place (#7590). */
+  onSeeList?: (list: "saved" | "threads" | "links") => void;
   onClose: () => void;
   /** In a narrow window, back to the conversation. */
   back?: { to: string; onBack: () => void };
@@ -237,7 +264,21 @@ export function DetailsPane({
                 onCheckedChange={(pinned) => setPinned({ channelId, pinned })}
               />
             </div>
+            <DisplayRows channelId={channelId} canLock={canLockDisplay} />
+            {canSetBackground ? <BackgroundRow channelId={channelId} /> : null}
           </Group>
+
+          {onSeeList ? (
+            <Group role="group" aria-label={MORE_PANE_WORDS.lists}>
+              {(["saved", "threads", "links"] as const).map((list) => (
+                <SettingRow key={list} title={MORE_PANE_WORDS[list]}>
+                  <LinkButton size="meta" onClick={() => onSeeList(list)}>
+                    {SIDE_PANE_WORDS.seeAll}
+                  </LinkButton>
+                </SettingRow>
+              ))}
+            </Group>
+          ) : null}
 
           <h2 className={SECTION_CLASS}>{SIDE_PANE_WORDS.theChannel}</h2>
           <Group role="group" aria-label={SIDE_PANE_WORDS.theChannel}>
@@ -445,6 +486,138 @@ function ChannelSettingsGroup({
           </LinkButton>
         </SettingRow>
       </Group>
+    </>
+  );
+}
+
+/**
+ * Display (#3787): this channel's density on this browser, then Always
+ * formal for whoever may set it. In an Always-formal channel the pick is
+ * shown but can't be made, and says why.
+ */
+function DisplayRows({
+  channelId,
+  canLock,
+}: {
+  channelId: string;
+  canLock: boolean;
+}) {
+  const fallback = useChatDensity();
+  const override = useChannelDensityOverride(channelId);
+  const locked = useChannelDisplayLocked(channelId);
+  const display = channelDisplayPicker({
+    fallback,
+    override,
+    locked,
+    here: "web",
+  });
+  return (
+    <>
+      <SettingRow title={CHANNEL_LOOK_WORDS.display} meta={display.meta}>
+        <Picker<string>
+          size="chip"
+          align="end"
+          label={CHANNEL_LOOK_WORDS.display}
+          disabled={display.disabled}
+          value={display.value}
+          placeholder={CHANNEL_LOOK_WORDS.alwaysFormal}
+          options={display.options}
+          onChange={(next) => setChannelDensity(channelId, display.saved(next))}
+        />
+      </SettingRow>
+      {canLock ? (
+        <AlwaysFormalRow channelId={channelId} locked={locked} />
+      ) : null}
+    </>
+  );
+}
+
+/** Always formal (#3787), for the channel's creator or an officer. */
+function AlwaysFormalRow({
+  channelId,
+  locked,
+}: {
+  channelId: string;
+  locked: boolean;
+}) {
+  const setLock = useSetChannelDisplayLock();
+  return (
+    <SettingRow
+      title={CHANNEL_LOOK_WORDS.alwaysFormal}
+      meta={CHANNEL_LOOK_WORDS.alwaysFormalLine}
+    >
+      <Switch
+        label={CHANNEL_LOOK_WORDS.alwaysFormal}
+        checked={locked}
+        disabled={setLock.isPending}
+        onCheckedChange={(next) =>
+          setLock.mutate(
+            { id: channelId, locked: next },
+            {
+              onSuccess: () => setChannelLocked(channelId, next),
+              onError: () =>
+                toast({ line: CHANNEL_LOOK_WORDS.alwaysFormalFailed }),
+            },
+          )
+        }
+      />
+    </SettingRow>
+  );
+}
+
+/**
+ * Background (#4031): the channel's own, or the chapter default, for
+ * whoever manages channels. A pick saves at once; Photo asks for one first
+ * and uploads it, and once a photo is set Replace photo asks for another,
+ * as the chapter default's page does (`useBackgroundPick`, the flow both
+ * share). A save that fails says why and the pick goes back.
+ */
+function BackgroundRow({ channelId }: { channelId: string }) {
+  const read = useChatBackground(channelId);
+  const chapterDefault = useChapterChatBackground();
+  const set = useSetChannelBackground();
+  const { isOffline } = useNetwork();
+  const picker = channelBackgroundPicker({
+    channel: read.data,
+    chapterDefault: chapterDefault.data,
+    now: new Date(),
+  });
+  const { picking, pick, replacePhoto, fileInput } = useBackgroundPick<string>(
+    (value, photo) =>
+      set.mutateAsync({ channelId, background: picker.saved(value), photo }),
+  );
+  return (
+    <>
+      <SettingRow
+        title={CHANNEL_LOOK_WORDS.background}
+        meta={CHANNEL_LOOK_WORDS.backgroundLine}
+      >
+        <Picker<string>
+          size="chip"
+          align="end"
+          label={CHANNEL_LOOK_WORDS.background}
+          disabled={isOffline || set.isPending || picker.value === null}
+          value={picking ?? picker.value}
+          placeholder={CHANNEL_LOOK_WORDS.background}
+          options={picker.options}
+          onChange={pick}
+        />
+        {fileInput}
+      </SettingRow>
+      {/* The picker only answers a change, so picking Photo again over a
+          photo does nothing: a new one comes from here. */}
+      {picker.value === "photo" ? (
+        <SettingRow title={CHAPTER_PROFILE_WORDS.photo}>
+          <Button
+            size="small"
+            pending={set.isPending}
+            disabled={isOffline}
+            onClick={replacePhoto}
+          >
+            {CHAPTER_PROFILE_WORDS.replacePhoto}
+          </Button>
+        </SettingRow>
+      ) : null}
     </>
   );
 }

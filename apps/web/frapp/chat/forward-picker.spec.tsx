@@ -23,8 +23,11 @@ const page = vi.hoisted(() => ({
   refetch: vi.fn(),
 }));
 
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
+// The list's reads, where the shared hook makes them
+// (`@repo/hooks/use-forward-destinations`, #7062): the barrel's names don't
+// reach a hook that imports its siblings by path.
+vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
   useChannels: () => ({
     data: page.failed ? undefined : page.channels,
     isPending: page.pending,
@@ -35,6 +38,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     isFetching: false,
     refetch: page.refetch,
   }),
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
   useMemberDisplayNames: () => ({
     byId: { u1: "Elias Brandt", u2: "Maya Kim" },
   }),

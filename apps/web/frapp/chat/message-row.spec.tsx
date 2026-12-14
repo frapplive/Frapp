@@ -525,6 +525,99 @@ describe("what today's chat draws on a row (#7590)", () => {
     });
   });
 
+  describe("Compact density", () => {
+    const member = () => ({
+      name: "Jordan Hale",
+      src: null,
+      tint: null,
+      roleColor: "rgb(200, 30, 30)",
+    });
+
+    it("leads with the time in its gutter and the name before the words, with no face", () => {
+      draw(message(), { density: "compact", authorOf: member });
+      const time = document.querySelector('[data-slot="compact-time"]');
+      expect(time).not.toBeNull();
+      const name = document.querySelector('[data-slot="author-line"]');
+      // The name leads the words' own block, floated so they wrap under it.
+      expect(name?.className).toContain("fr:float-left");
+      expect(name?.parentElement?.textContent).toContain("practice moved to 7");
+      expect(document.querySelector('[data-slot="author-name"]')).toHaveStyle({
+        color: "rgb(200, 30, 30)",
+      });
+      // The row leads with the time, where Cozy draws the face.
+      const row = screen.getByRole("listitem");
+      expect(row.firstElementChild?.tagName).toBe("TIME");
+    });
+
+    it("puts the name on a line of its own above a card", () => {
+      draw(
+        message({
+          kind: "announcement",
+          content: "Chapter is moved to Monday.",
+          payload: { body: "Chapter is moved to Monday." },
+        } as Partial<ChatMessage>),
+        { density: "compact", authorOf: member },
+      );
+      const name = document.querySelector('[data-slot="author-line"]');
+      expect(name).not.toBeNull();
+      expect(name?.className).not.toContain("fr:float-left");
+    });
+
+    it("draws Cozy's face and name line by default", () => {
+      draw(message(), { authorOf: member });
+      expect(document.querySelector('[data-slot="compact-time"]')).toBeNull();
+      expect(document.querySelector('[data-slot="author-line"]')).toBeNull();
+      expect(screen.getByRole("listitem").firstElementChild?.tagName).not.toBe(
+        "TIME",
+      );
+    });
+  });
+
+  describe("the Holiday season's flair (#6919)", () => {
+    const member = () => ({
+      name: "Jordan Hale",
+      src: null,
+      tint: null,
+      flair: true,
+    });
+
+    it("puts a hat on the face and holly after the name while the season is on", () => {
+      draw(message(), { authorOf: member, flair: { on: true, candles: null } });
+      expect(screen.getByTestId("flair-hat")).toBeInTheDocument();
+      expect(screen.getByTestId("flair-holly")).toBeInTheDocument();
+      // A screen reader skips it.
+      expect(screen.getByTestId("flair-holly")).toHaveAttribute(
+        "aria-hidden",
+        "true",
+      );
+    });
+
+    it("draws nothing out of season", () => {
+      draw(message(), {
+        authorOf: member,
+        flair: { on: false, candles: null },
+      });
+      expect(screen.queryByTestId("flair-hat")).toBeNull();
+      expect(screen.queryByTestId("flair-holly")).toBeNull();
+    });
+
+    it("draws that night's menorah in the holly's place during Hanukkah", () => {
+      draw(message(), { authorOf: member, flair: { on: true, candles: 3 } });
+      expect(screen.getByTestId("flair-menorah-3")).toBeInTheDocument();
+      expect(screen.queryByTestId("flair-holly")).toBeNull();
+      expect(screen.getByTestId("flair-hat")).toBeInTheDocument();
+    });
+
+    it("gives no flair to a post the system wrote", () => {
+      draw(message(), {
+        authorOf: () => ({ ...member(), name: "Frapp", flair: false }),
+        flair: { on: true, candles: null },
+      });
+      expect(screen.queryByTestId("flair-hat")).toBeNull();
+      expect(screen.queryByTestId("flair-holly")).toBeNull();
+    });
+  });
+
   it("opens the sender's profile from their name, and a chip's person", async () => {
     const openProfile = vi.fn();
     draw(message({ content: "@Sam can you drive?", mentions: ["member-3"] }), {

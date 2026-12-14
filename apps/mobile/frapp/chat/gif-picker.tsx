@@ -11,6 +11,7 @@ import {
 import { Image } from "expo-image";
 import { gifColumns, gifTileHeight } from "@repo/chat-core/gif-layout";
 import {
+  useAutoplayGifs,
   useGifFavorites,
   useGifSearch,
   useToggleGifFavorite,
@@ -279,6 +280,9 @@ function GifColumns({
   onStar: (gif: GifResult) => void;
   onPick: (gif: GifResult) => void;
 }) {
+  // Still with Play GIFs automatically off (#6817), as today's sheet: a
+  // tap sends, so a tile has no play of its own.
+  const autoplay = useAutoplayGifs();
   const columns = useMemo(
     () => gifColumns(results, tileWidth, TILE_BOUNDS),
     [results, tileWidth],
@@ -318,6 +322,7 @@ function GifColumns({
                   source={{ uri: gif.preview.url }}
                   style={styles.picture}
                   contentFit="cover"
+                  autoplay={autoplay}
                   accessible={false}
                 />
                 {starred ? (

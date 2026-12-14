@@ -1,4 +1,4 @@
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   channelPreviewLine,
@@ -37,13 +37,15 @@ import {
   MESSAGES_PAGE_WORDS,
   NEW_MESSAGE_WORDS,
 } from "@repo/validation";
+import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import { color, radius, size, space, text } from "../theme";
 import { IconButton } from "../ui/button";
 import { emojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
 import { Header } from "../ui/header";
-import { Group } from "../ui/row";
+import { useUi } from "../ui/provider";
+import { Group, type SpokenAction } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
@@ -51,6 +53,7 @@ import { toast } from "../ui/toast";
 import { channelPath, SHELL_PATHS } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { ReadCheck } from "./read-check";
+import { useSwipeToLast } from "./swipe-to-last";
 import { UnreadDot } from "./unread-marks";
 
 /** A direct conversation, as far as Messages reads it. */
@@ -73,6 +76,13 @@ export type ListedConversation = {
  * WhatsApp and Signal open theirs from a pencil atop the list. While a
  * message started earlier is still kept, the pencil wears the chapter's
  * colour and says so (`NEW_MESSAGE_WORDS.draftKept`), as web's does.
+ *
+ * A swipe left anywhere on the tab brings back the conversation the member
+ * last had open, at their place, as the Chat tab's does (#7161,
+ * `chat/swipe-to-last.tsx`): the same one, channel or direct, since it is
+ * one gesture with one memory. It pauses while the search field has focus,
+ * so a drag there moves the caret. A screen reader gets it as each row's
+ * "Return to" action.
  */
 export function MessagesTab() {
   const open = useShellNav();
@@ -84,7 +94,22 @@ export function MessagesTab() {
     () => false,
   );
   const startNew = () => open(SHELL_PATHS.newMessage);
-  return (
+  const { reduceMotion } = useUi();
+  const [searchFocused, setSearchFocused] = useState(false);
+  const swipe = useSwipeToLast(
+    useCallback(
+      (channelId: string) =>
+        open(
+          channelPath(channelId, undefined, {
+            resume: true,
+            landing: reduceMotion,
+          }),
+        ),
+      [open, reduceMotion],
+    ),
+    { paused: searchFocused },
+  );
+  return swipe.area(
     <Screen
       header={
         <Header
@@ -106,8 +131,10 @@ export function MessagesTab() {
       <MessagesList
         onOpen={(channelId) => open(channelPath(channelId))}
         onNew={startNew}
+        returnTo={swipe.returnTo}
+        onSearchFocus={setSearchFocused}
       />
-    </Screen>
+    </Screen>,
   );
 }
 
@@ -187,10 +214,16 @@ export function useListedConversations() {
 export function MessagesList({
   onOpen,
   onNew,
+  returnTo = null,
+  onSearchFocus,
 }: {
   onOpen: (channelId: string) => void;
   /** Starts a new message: the empty list's one action. */
   onNew?: () => void;
+  /** The tab's swipe, as each row's spoken action (`useSwipeToLast`). */
+  returnTo?: SpokenAction | null;
+  /** Told when the search field takes or loses focus. */
+  onSearchFocus?: (focused: boolean) => void;
 }) {
   const { query, ordered, hidden, latestById, titleOf, previewOf } =
     useListedConversations();
@@ -240,6 +273,7 @@ export function MessagesList({
             : null
         }
         onOpen={() => (kept ? reopen(channel) : onOpen(channel.id))}
+        spoken={returnTo}
       />
     );
   };
@@ -251,6 +285,7 @@ export function MessagesList({
         value={search}
         onChange={setSearch}
         placeholder={MESSAGES_PAGE_WORDS.search}
+        onFocusChange={onSearchFocus}
       />
     </View>
   );
@@ -324,6 +359,10 @@ export function MessagesList({
  * and its last line. Not `Row`, whose meta line is words only: the check
  * sits before the line, as web's row draws it. Unread is the name in bold
  * and a dot at the trailing edge, as a channel's row is.
+ *
+ * Inside the tab's swipe a slide that started on the row is the swipe's,
+ * never a tap (`lib/swipe-claim.ts`), and a screen reader is offered the
+ * swipe as the row's `spoken` action, as `Row`'s `spokenActions` do.
  */
 function ConversationRow({
   title,
@@ -332,6 +371,7 @@ function ConversationRow({
   status,
   unread,
   onOpen,
+  spoken,
 }: {
   title: string;
   face: { src: string | null; tint: { fill: string; text: string } | null };
@@ -341,7 +381,9 @@ function ConversationRow({
   /** What is new in it, in words, `null` when nothing is. */
   unread: string | null;
   onOpen: () => void;
+  spoken: SpokenAction | null;
 }) {
+  const open = useGuardedBySwipe(onOpen) ?? undefined;
   const label = [
     title,
     unread,
@@ -354,7 +396,15 @@ function ConversationRow({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      onPress={onOpen}
+      accessibilityActions={
+        spoken ? [{ name: RETURN_TO_ACTION, label: spoken.label }] : undefined
+      }
+      onAccessibilityAction={(event) => {
+        if (event.nativeEvent.actionName === RETURN_TO_ACTION) {
+          spoken?.onSelect();
+        }
+      }}
+      onPress={open}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <Face name={title} src={face.src} tint={face.tint} size="medium" />
@@ -381,6 +431,9 @@ function ConversationRow({
     </Pressable>
   );
 }
+
+/** The row's spoken action that does what the tab's swipe does. */
+const RETURN_TO_ACTION = "return-to";
 
 const styles = StyleSheet.create({
   list: { gap: space[2] },

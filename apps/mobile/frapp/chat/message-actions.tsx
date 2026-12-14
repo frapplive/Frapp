@@ -1,6 +1,6 @@
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { blockActionLabel } from "@repo/chat-core/block-copy";
-import { withForwardedMasked, type BlockState } from "@repo/chat-core/blocks";
+import type { BlockState } from "@repo/chat-core/blocks";
 import { canMuteSender, muteOfferedIn } from "@repo/chat-core/chat-mute";
 import {
   canTimeOutSender,
@@ -20,11 +20,6 @@ import {
   DELETE_MESSAGE_CONFIRM_BODY,
   DELETE_MESSAGE_CONFIRM_LABEL,
   DELETE_MESSAGE_CONFIRM_TITLE,
-  canChangeMessagePin,
-  copyableText,
-  isOwnMessage,
-  messageActionsFor,
-  opensThread,
   type MemberLookup,
 } from "@repo/chat-core/message-actions";
 import { viewerImages, type ViewerImage } from "@repo/chat-core/attachments";
@@ -32,6 +27,7 @@ import type { ClosableCardKind } from "@repo/chat-core/chat-client";
 import {
   CLOSE_CARD_QUESTION,
   closableCardKind,
+  messageMenuInputFor,
   messageMenuRows,
   savePhotosLabel,
 } from "@repo/chat-core/message-menu";
@@ -99,8 +95,12 @@ export type MessageActionsInput = {
   /** The loaded messages, which an open sheet reads its message from live. */
   messages: readonly ChatMessage[];
   blockState: BlockState;
-  /** The member can post here (an edit authorizes as a post). */
-  canPost: boolean;
+  /**
+   * The member can post here (an edit authorizes as a post). In a thread
+   * it is read per message, as web's thread pane reads it: the first
+   * message edits as a channel post, a reply as a reply (#7667).
+   */
+  canPost: boolean | ((message: ChatMessage) => boolean);
   /** `channelAllowsReplies` for the channel. */
   canReply: boolean;
   /** The member holds `channels:manage`. */
@@ -156,7 +156,10 @@ export type MessageActionsInput = {
   nameFor?: (userId: string) => string | null;
   /** A Block the API refused as "not a member": stop offering it for them. */
   onNotAMember?: (userId: string) => void;
-  /** `useChatChannel().flag`: Flag's write (#3921). */
+  /**
+   * Flag's write (#3921): `useChatChannel().flag`, or in a thread
+   * `useThreadRowWrites().flag`, which writes the row where it lives.
+   */
   flag?: (messageId: string, flag: ChatMessageFlag | null) => Promise<void>;
   /** `useChatChannel().removePreview` (#4806). */
   removePreview?: (messageId: string) => Promise<void>;
@@ -198,8 +201,8 @@ export type MessageActionsInput = {
  * Close form and Close Find a time (#7590) ask first, in today's words, then
  * close the card early through `closeCard`. Close poll waits for the poll
  * card and its plus (4f, 4g). The thread screen opens this sheet too
- * (#7590), without Reply, pins or Mark unread; its Edit, Forward and Flag
- * wait for the thread's own writes (#7667).
+ * (#7590), without Reply, pins or Mark unread, and with Edit, Forward and
+ * Flag through the thread's own writes (#7667), as web's thread pane.
  *
  * Today's other rows came over in #7590, each where its input is given:
  * Flag opens its choices in a sheet of their own, Mention puts `@Name` in
@@ -331,21 +334,25 @@ export function useMessageActions(input: MessageActionsInput): {
 
   const entries = useMemo(() => {
     if (!acting) return [];
-    const actions = messageActionsFor(acting, viewerId, {
+    // The rules web's menu reads too (#6997): what the message offers, the
+    // masked Copy text (a forward's copy is copied only where the block
+    // list clears its author, as its card draws it, #4864) and the rows'
+    // shared conditions.
+    const base = messageMenuInputFor(acting, viewerId, {
       // Only Block reads it.
       isMember: isMember ?? (() => null),
       canReply,
-      canPost,
+      canPost: typeof canPost === "function" ? canPost(acting) : canPost,
       canManageChannel: canManage,
       inAuditLog: isAuditLog,
+      blockState,
+      saved: saved.has(acting.id),
+      threads: !!openThread,
+      // The phone's place for it: after Reply in thread (R6Phones).
+      forwardIn: "main",
     });
+    const { actions, copyText } = base;
     if (!actions.canOpen) return [];
-    // A forward's copy is copied only where the block list clears its
-    // author, as its card draws it (#4864).
-    const copyText = copyableText(
-      withForwardedMasked(acting, blockState, viewerId),
-    );
-    const own = isOwnMessage(acting, viewerId);
     // The rules web's menu reads too (`@repo/chat-core/message-extras`).
     const name = nameFor ? resolveAuthorName(acting, nameFor) : null;
     const target = senderTarget(acting, name, isMember ?? (() => null));
@@ -356,26 +363,13 @@ export function useMessageActions(input: MessageActionsInput): {
       ? closableCardKind(acting, viewerId, new Date().getTime(), canManage)
       : null;
     const rows = messageMenuRows({
-      own,
-      actions,
-      canCopyText: !!copyText,
+      ...base.rows,
       // A build without the media library draws no Save (`canSavePhotos`).
       canSavePhotos:
         !acting.is_deleted && actingPhotos.length > 0 && canSavePhotos(),
-      saved: saved.has(acting.id),
-      canPin: !!setPinned && canChangeMessagePin(acting, canManage, isAuditLog),
-      pinned: !!acting.is_pinned,
-      // The unread count never counts the viewer's own, an imported row or
-      // a blocked member's, so moving the cursor there would change nothing.
-      canMarkUnread:
-        !!markUnread && actions.canReport && acting.kind !== "imported",
-      canCopyLink: !acting.thread_root_id,
-      // Web's condition (`conversation.tsx`): where threads are offered.
-      canThread: !!openThread && opensThread(acting),
-      // Web's condition (`conversation.tsx`): a message that is still there.
-      // A deleted one has no sheet today (`canOpenMessageActions`), so this
-      // only holds the two apps to one rule if that ever changes.
-      canRemind: !acting.is_deleted,
+      // Each row only where this screen gave its handler.
+      canPin: !!setPinned && base.rows.canPin,
+      canMarkUnread: !!markUnread && base.rows.canMarkUnread,
       // Web's rule (`canAddMessageToAgenda`), read as the sheet opens.
       canAddToAgenda: canAddMessageToAgenda(
         meeting,
@@ -383,11 +377,7 @@ export function useMessageActions(input: MessageActionsInput): {
         acting,
         copyText,
       ),
-      canClosePoll: false,
       closeCard: closable,
-      canForward: actions.canForward,
-      // The phone's place for it: after Reply in thread (R6Phones).
-      forwardIn: "main",
       canFlag:
         !!flag && canFlagMessage(acting, viewerId, canManage, isAuditLog),
       canMention:

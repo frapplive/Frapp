@@ -24,7 +24,12 @@ const state = vi.hoisted(() => ({
   refetch: vi.fn(),
   permissions: [] as string[],
   /** What the details were drawn with. */
-  details: [] as { channel: { id: string }; canManage: boolean }[],
+  details: [] as {
+    channel: { id: string };
+    canManage: boolean;
+    canLockDisplay?: boolean;
+    canSetBackground?: boolean;
+  }[],
 }));
 
 vi.mock("react-native", async () => {
@@ -36,7 +41,12 @@ vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock("@/frapp/chat/channel-details", () => ({
-  ChannelDetails: (props: { channel: { id: string }; canManage: boolean }) => {
+  ChannelDetails: (props: {
+    channel: { id: string };
+    canManage: boolean;
+    canLockDisplay?: boolean;
+    canSetBackground?: boolean;
+  }) => {
     state.details.push(props);
     return "channel details";
   },
@@ -51,10 +61,19 @@ vi.mock("@repo/hooks", async () => {
   const groups = await vi.importActual<
     typeof import("@repo/hooks/use-channel-member-groups")
   >("@repo/hooks/use-channel-member-groups");
+  // Who may set Always formal and a background: the real rules.
+  const chat = await vi.importActual<typeof import("@repo/hooks/use-chat")>(
+    "@repo/hooks/use-chat",
+  );
+  const backgrounds = await vi.importActual<
+    typeof import("@repo/hooks/use-chat-background")
+  >("@repo/hooks/use-chat-background");
   return {
     ...names,
     ...members,
     ...groups,
+    canSetChannelDisplayLock: chat.canSetChannelDisplayLock,
+    canSetChannelBackground: backgrounds.canSetChannelBackground,
     useChapterAccent: () => null,
     useCurrentChapter: () => ({ data: undefined }),
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),
@@ -211,6 +230,16 @@ describe("a channel's members on the phone", () => {
     state.members = [member("a", true)];
     await draw();
     expect(state.details.at(-1)?.canManage).toBe(true);
+    // And so may set the channel's Always formal and its background (#7590).
+    expect(state.details.at(-1)?.canLockDisplay).toBe(true);
+    expect(state.details.at(-1)?.canSetBackground).toBe(true);
+  });
+
+  it("offers neither Always formal nor Background to a member who doesn't manage channels", async () => {
+    state.members = [member("a", true)];
+    await draw();
+    expect(state.details.at(-1)?.canLockDisplay).toBe(false);
+    expect(state.details.at(-1)?.canSetBackground).toBe(false);
   });
 
   it("groups readers by tier with their count, and an officer's title under their name", async () => {

@@ -16,9 +16,12 @@ import {
   mentionPicksIn,
   NO_DRAFT_PICKS,
   recordPickLabel,
+  rolePickFor,
+  rolePicksIn,
   withMentionPick,
   withNewRecordPick,
   withRecordPicksApplied,
+  withRolePick,
   type DraftPicks,
   type MentionCandidate,
   type MentionPickerRow,
@@ -32,7 +35,8 @@ import {
  * on either reads the same.
  *
  * Typing `@` lists people first, then roles (`mentionPickerRows`); a person
- * picked rides beside the text as a `mention_picks` entry (#3835). Typing
+ * picked rides beside the text as a `mention_picks` entry (#3835), and a
+ * role by its saved id as a `role_picks` one (#7614). Typing
  * `+` lists the events, tasks and documents the member can see
  * (`useRecordMentionOptions`), only while no `@` list is open, so the two
  * never stand together; a pick writes `+` and the name (`draftWithTaskPick`)
@@ -59,6 +63,12 @@ export interface MentionRoleRow {
   group_kind?: string | null;
   /** How many members the mention reaches, here (#6744, #6765). */
   member_count?: number | null;
+  /**
+   * The role's stored colour (`MentionRoleDto.color`): its row's glyph
+   * wears it where it paints readably (`roleColorOrNull`), as its chip in a
+   * message does (#7614), else none.
+   */
+  color?: string | null;
 }
 
 /** A person as the list offers them: a subset of the roster's row. */
@@ -263,6 +273,16 @@ export function useMentionList({
           people: withMentionPick(was.people, person),
         }));
       }
+      // A role is held by its saved id (#7614), so the message draws it as
+      // that role's chip even after a rename. `@here` has none to hold.
+      const rolePick =
+        row.kind === "role" ? rolePickFor(row.role, row.label) : null;
+      if (rolePick) {
+        keeper.change((was) => ({
+          ...was,
+          roles: withRolePick(was.roles ?? [], rolePick),
+        }));
+      }
     }
     setCaret(next.caret);
     if (next.text === text) {
@@ -281,12 +301,22 @@ export function useMentionList({
     pick,
     /** The picks `content` still writes, for its send (`mentionPicksIn`). */
     picksFor: (content: string) => mentionPicksIn(content, keeper.picks.people),
+    /** The role picks `content` still writes, for its send (`rolePicksIn`). */
+    rolePicksFor: (content: string) =>
+      rolePicksIn(content, keeper.picks.roles ?? []),
     /**
      * The body `content` sends: each `+` label picked here, where it still
      * stands whole, as its record's token (`withRecordPicksApplied`).
      */
     bodyFor: (content: string) =>
       withRecordPicksApplied(content, keeper.picks.links),
+    /** The picks as they stand, for `restorePicks` to put back. */
+    heldPicks: (): DraftPicks => keeper.picks,
+    /**
+     * Puts picks back with the words they were in: a Send later that
+     * failed restores the box it cleared, as today's does (#6844, #7614).
+     */
+    restorePicks: (picks: DraftPicks) => keeper.change(() => picks),
     /**
      * After a send: the picks are spent. A kept draft's are spent by the
      * channel's own send, which empties the draft with its picks.
