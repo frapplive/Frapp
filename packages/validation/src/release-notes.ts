@@ -138,14 +138,20 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Hover labels in the new look are short dark tags that name the thing, and no longer look like buttons.",
       "Icons now match on the phone and the web, so every action looks the same wherever you open Frapp.",
       "Your profile is simpler: a big photo, your status in one line, and everything about you on one card.",
+      "An event's attachments now show on its page in the new look.",
+      "Buttons and fields are round everywhere, and Appearance settings now set density instead of corner shape.",
+      "A task's steps now show on its page in the new look, ready to tick off.",
     ],
     web: [
       "Drag a channel in Chat's list to arrange it, if you manage channels.",
       "In the new look, the points ledger exports to CSV.",
+      "Right-click an event in the calendar's Month view for its menu in the new look.",
     ],
     phone: [
       "A meeting recording keeps uploading with your screen locked, and picks up by itself when you open Frapp again.",
       "Chat's message box puts the plus back on the left, and dictation shows your voice as you talk.",
+      "Questions like \"Delete this?\" now open in Frapp's own dialog instead of the system alert.",
+      "The meeting recording screen shows progress as a ring with each step, and its buttons sit together at the bottom.",
     ],
   },
   {
