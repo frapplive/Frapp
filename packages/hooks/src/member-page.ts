@@ -12,11 +12,16 @@ import {
   runningTimeoutLine,
 } from "@repo/chat-core/chat-timeout";
 import { blockActionLabel, unblockActionLabel } from "@repo/chat-core/block-copy";
-import { formatWeekdayDay } from "@repo/formatting";
+import { formatCustomFieldValue, formatWeekdayDay } from "@repo/formatting";
 import {
+  can,
+  isChatTimeoutActive,
   MEMBER_CONTACT_COPY,
   needsBaseRole,
   phoneReachStateLabel,
+  TASK_EXTENSION_COPY,
+  type PhoneReachState,
+  type StatusSymbolName,
 } from "@repo/validation";
 import {
   DIRECTORY_WORDS as WORDS,
@@ -31,14 +36,17 @@ import { useChannels, useGetOrCreateDm } from "./use-chat";
 import { useBlockedUserIds } from "./use-chat-safety";
 import type { Directory } from "./use-directory";
 import { useNowDate } from "./use-now";
-import { ledgerAccess } from "./points-tools";
+import { ledgerAccess, POINTS_LEDGER_WORDS } from "./points-tools";
 import { pointsRecord } from "./profile-records";
 import { usePointWords } from "./use-point-words";
 import { useMemberPoints } from "./use-points";
+import {
+  useBlockedFromExtensions,
+  useRestoreTaskExtensions,
+} from "./use-task-extensions";
 import { useMyPermissions } from "./use-user";
 import {
   useCorrectMemberProfile,
-  useGiveRole,
   useMemberByUserId,
   useRemoveMember,
 } from "./use-members";
@@ -70,6 +78,8 @@ export type MemberPageSay = {
 export type MemberAsk =
   | "edit"
   | "role"
+  | "adjust"
+  | "restoreExtension"
   | "remove"
   | "timeOut"
   | "liftTimeout"
@@ -81,6 +91,10 @@ export type MemberAsk =
 export type MemberMenuIcon =
   | "edit"
   | "role"
+  | "adjust"
+  | "restore"
+  | "message"
+  | "copy"
   | "remove"
   | "timeOut"
   | "mute"
@@ -117,11 +131,25 @@ export type MemberModeration = {
 };
 
 /**
- * The rare actions behind "...", each only for someone who may use it, as
- * the member read says (`viewer_can_edit_profile`, `viewer_can_remove`, and
- * `roles:manage` for Give a role): Edit name and year, Give a role, then
- * the moderation (`MemberModeration`), and Remove from the chapter last and
- * red, after a separator.
+ * What a viewer with none of the officer actions still gets in "..." (#7898
+ * row 6), so the menu is never one red Block: Message, and Copy for the
+ * number or email the page shows.
+ */
+export type MemberPlainActions = {
+  message?: () => void;
+  copy?: { label: string; onSelect: () => void };
+};
+
+/**
+ * The actions behind "...", each only for someone who may use it, in one
+ * order on both apps (Paul, 2026-12-14, #7898 row 6): Roles (`roles:manage`
+ * and a role they may set), Adjust points (`points:adjust`, where the
+ * chapter keeps points), Restore extension requests (`tasks:manage`, while
+ * the member is blocked from asking), Edit name and year
+ * (`viewer_can_edit_profile`), then the moderation (`MemberModeration`),
+ * and after a separator Block or Unblock, and Remove from the chapter last
+ * and red (`viewer_can_remove`). A viewer with none of the officer actions
+ * gets Message and Copy first (`MemberPlainActions`), then Block.
  */
 export function memberMenuActions<I>({
   profile,
@@ -130,6 +158,9 @@ export function memberMenuActions<I>({
   ask,
   icons,
   moderation,
+  canAdjust = false,
+  canRestore = false,
+  plain,
 }: {
   profile:
     | Pick<
@@ -140,76 +171,94 @@ export function memberMenuActions<I>({
         | "viewer_can_mute"
       >
     | undefined;
-  dir: Pick<Directory, "can" | "chapterName">;
+  dir: Pick<Directory, "can" | "chapterName" | "pointWords">;
   givable: readonly unknown[];
   ask: (what: MemberAsk) => void;
   icons: Record<MemberMenuIcon, I>;
   moderation?: MemberModeration;
+  /** Adjust points is theirs on this member. */
+  canAdjust?: boolean;
+  /** The member is blocked from asking for more time, and the viewer may restore it. */
+  canRestore?: boolean;
+  plain?: MemberPlainActions;
 }): (MemberMenuAction<I> | "separator")[] {
   const other = moderation !== undefined && !moderation.self;
   const canTimeOut = other && profile?.viewer_can_timeout === true;
   const canMute = other && profile?.viewer_can_mute === true;
   const mutedEverywhere =
     moderation?.mutes.some((mute) => mute.channelId === null) ?? false;
-  const more: (MemberMenuAction<I> | "separator")[] = [
-    ...(profile?.viewer_can_edit_profile
+  const entry = (
+    label: string,
+    icon: I,
+    onSelect: () => void,
+  ): MemberMenuAction<I> => ({ label, icon, onSelect });
+  const officer: MemberMenuAction<I>[] = [
+    ...(dir.can.giveRole && givable.length > 0
+      ? [entry(WORDS.roles, icons.role, () => ask("role"))]
+      : []),
+    ...(canAdjust
+      ? [entry(POINTS_LEDGER_WORDS.adjust(dir.pointWords), icons.adjust, () =>
+            ask("adjust"),
+          ),]
+      : []),
+    ...(canRestore
       ? [
-          {
-            label: WORDS.editNameAndYear,
-            icon: icons.edit,
-            onSelect: () => ask("edit"),
-          },
+          entry(WORDS.restoreExtension, icons.restore, () =>
+            ask("restoreExtension"),
+          ),
         ]
       : []),
-    ...(dir.can.giveRole && givable.length > 0
-      ? [
-          {
-            label: WORDS.giveRole,
-            icon: icons.role,
-            onSelect: () => ask("role"),
-          },
-        ]
+    ...(profile?.viewer_can_edit_profile
+      ? [entry(WORDS.editNameAndYear, icons.edit, () => ask("edit"))]
       : []),
     // Moderation, before the removal it stops short of.
     ...(canTimeOut
       ? [
           moderation!.timeoutRunning
-            ? {
-                label: CHAT_TIMEOUT_COPY.lift,
-                icon: icons.timeOut,
-                onSelect: () => ask("liftTimeout"),
-              }
-            : {
-                label: CHAT_TIMEOUT_COPY.action,
-                icon: icons.timeOut,
-                onSelect: () => ask("timeOut"),
-              },
+            ? entry(CHAT_TIMEOUT_COPY.lift, icons.timeOut, () =>
+                ask("liftTimeout"),
+              )
+            : entry(CHAT_TIMEOUT_COPY.action, icons.timeOut, () =>
+                ask("timeOut"),
+              ),
         ]
       : []),
     ...(canMute && !mutedEverywhere
       ? [
-          {
-            label: CHAT_MUTE_COPY.action(null),
-            icon: icons.mute,
-            onSelect: () => ask("muteEverywhere"),
-          },
+          entry(CHAT_MUTE_COPY.action(null), icons.mute, () =>
+            ask("muteEverywhere"),
+          ),
         ]
       : []),
     ...(canMute
-      ? moderation!.mutes.map((mute) => ({
-          label: CHAT_MUTE_COPY.unmute(mute.channelName),
-          icon: icons.mute,
-          onSelect: () => moderation!.onUnmute(mute),
-        }))
+      ? moderation!.mutes.map((mute) =>
+          entry(CHAT_MUTE_COPY.unmute(mute.channelName), icons.mute, () =>
+            moderation!.onUnmute(mute),
+          ),
+        )
       : []),
+  ];
+  const remove = profile?.viewer_can_remove === true;
+  const first: MemberMenuAction<I>[] =
+    officer.length > 0 || remove
+      ? officer
+      : [
+          ...(plain?.message
+            ? [entry(WORDS.message, icons.message, plain.message)]
+            : []),
+          ...(plain?.copy
+            ? [entry(plain.copy.label, icons.copy, plain.copy.onSelect)]
+            : []),
+        ];
+  const last: MemberMenuAction<I>[] = [
     ...(other
       ? [
           moderation!.blocked
-            ? {
-                label: unblockActionLabel(moderation!.name || null),
-                icon: icons.block,
-                onSelect: () => ask("unblock"),
-              }
+            ? entry(
+                unblockActionLabel(moderation!.name || null),
+                icons.block,
+                () => ask("unblock"),
+              )
             : {
                 label: blockActionLabel(moderation!.name || null),
                 icon: icons.block,
@@ -218,9 +267,8 @@ export function memberMenuActions<I>({
               },
         ]
       : []),
-    ...(profile?.viewer_can_remove
+    ...(remove
       ? [
-          "separator" as const,
           {
             label: WORDS.removeFrom(dir.chapterName ?? WORDS.title),
             icon: icons.remove,
@@ -230,20 +278,99 @@ export function memberMenuActions<I>({
         ]
       : []),
   ];
-  // A lone separator before nothing is no menu.
-  return more.filter((entry, index) => entry !== "separator" || index > 0);
+  // The separator only between two groups that both hold something.
+  return [
+    ...first,
+    ...(first.length > 0 && last.length > 0 ? (["separator"] as const) : []),
+    ...last,
+  ];
 }
+
+/**
+ * A status beside a member's name (#7898 row 14): a symbol with its word on
+ * hover or tap, never a sentence. A running timeout (the yellow clock), each
+ * mute (the red cross), being blocked from asking for more time (the yellow
+ * clock), and for an officer who sees it, the phone app's reach.
+ */
+export type MemberMark = {
+  key: string;
+  status: StatusSymbolName;
+  word: string;
+  /** A quieter second line: the officer's reason. */
+  detail?: string;
+};
+
+/** The marks a member's page shows, in this order. Pure, so both apps' specs can pin it. */
+export function memberMarks(input: {
+  timeoutUntil: string | null | undefined;
+  timeoutReason: string | null | undefined;
+  mutes: readonly NamedChatMute[];
+  blockedFromExtensions: boolean;
+  reach: { state: PhoneReachState } | null | undefined;
+  now: Date;
+}): MemberMark[] {
+  const marks: MemberMark[] = [];
+  const until = input.timeoutUntil;
+  if (until && isChatTimeoutActive(until, input.now.getTime())) {
+    const why = input.timeoutReason?.trim();
+    marks.push({
+      key: "timeout",
+      status: "waiting",
+      word: CHAT_TIMEOUT_COPY.until(until, input.now),
+      ...(why ? { detail: why } : {}),
+    });
+  }
+  for (const mute of input.mutes) {
+    const why = mute.reason?.trim();
+    marks.push({
+      key: `mute:${mute.channelId ?? "all"}`,
+      status: "absent",
+      word: CHAT_MUTE_COPY.mutedIn(mute.channelName),
+      ...(why ? { detail: why } : {}),
+    });
+  }
+  if (input.blockedFromExtensions) {
+    marks.push({
+      key: "extensions",
+      status: "waiting",
+      word: TASK_EXTENSION_COPY.blockedBadge,
+    });
+  }
+  if (input.reach) {
+    marks.push({
+      key: "reach",
+      status: REACH_STATUS[input.reach.state],
+      word: `${WORDS.phoneApp}: ${phoneReachStateLabel(input.reach.state)}`,
+    });
+  }
+  return marks;
+}
+
+const REACH_STATUS: Readonly<Record<PhoneReachState, StatusSymbolName>> = {
+  on: "done",
+  off: "absent",
+  unknown: "excused",
+  web_only: "excused",
+};
 
 /**
  * The member a page is opened on: their list row and their own read, merged
  * (`member`, `null` until either is there), the roles the viewer may give
- * them by the rank rules too, the "..." entries, and which of its dialogs or
- * sheets is asked.
+ * them by the rank rules too, the "..." entries, which of its dialogs or
+ * sheets is asked, and the marks beside their name. Restore extension
+ * requests runs at once from "..." (it only lifts a block) and says how it
+ * went with `options.say`.
  */
 export function useMemberPage<I>(
   userId: string,
   dir: Directory,
   icons: Record<MemberMenuIcon, I>,
+  options: {
+    /** The chapter keeps tasks: Restore extension requests can apply. */
+    tasksOn?: boolean;
+    say?: MemberPageSay;
+    plain?: MemberPlainActions;
+  } = {},
 ) {
   const read = useMemberByUserId(userId);
   const row = dir.rowFor(userId);
@@ -252,6 +379,7 @@ export function useMemberPage<I>(
   const [unmuting, setUnmuting] = useState<NamedChatMute | null>(null);
   const now = useNowDate();
   const blockList = useBlockedUserIds();
+  const permissions = useMyPermissions().data?.permissions;
   // A channel's mute is named from the viewer's own channel list, read only
   // while the member has a mute (one in a channel they can't read stays
   // unlisted), as today's profile does.
@@ -263,8 +391,9 @@ export function useMemberPage<I>(
     profile?.chat_timeout_reason,
     now,
   );
+  const self = userId === dir.viewerId;
   const moderation: MemberModeration = {
-    self: userId === dir.viewerId,
+    self,
     timeoutRunning: timeoutLine !== null,
     mutes,
     blocked: blockList.ids.has(userId),
@@ -278,6 +407,39 @@ export function useMemberPage<I>(
   const givable = member
     ? dir.givableRolesFor({ userId, roleIds: member.role_ids ?? [] })
     : [];
+  const alumnus = member?.is_alumni === true;
+
+  // Restore extension requests (#6096), for whoever manages tasks, while the
+  // member is blocked from asking: the list 403s anyone else.
+  const managesTasks =
+    options.tasksOn === true && can("tasks:manage", permissions ?? []);
+  const blocked = useBlockedFromExtensions({ enabled: managesTasks });
+  const blockedFromExtensions =
+    managesTasks &&
+    (blocked.data?.some((entry) => entry.user_id === userId) ?? false);
+  const restore = useRestoreTaskExtensions();
+  const say = options.say;
+
+  // Adjust points on another active, for a `points:adjust` holder.
+  const canAdjust =
+    dir.modules.points &&
+    !alumnus &&
+    !self &&
+    ledgerAccess(permissions).canAdjust;
+
+  const ask = (what: MemberAsk) => {
+    if (what !== "restoreExtension") {
+      setAsking(what);
+      return;
+    }
+    if (restore.isPending) return;
+    restore.mutate(userId, {
+      onSuccess: () => say?.toast(TASK_EXTENSION_COPY.restored),
+      onError: (error) =>
+        say?.toast(say.failedLine(WORDS.restoreFailed, error)),
+    });
+  };
+
   return {
     read,
     profile,
@@ -290,55 +452,92 @@ export function useMemberPage<I>(
     unmuting,
     setUnmuting,
     /**
-     * The lines under their name while they're timed out or muted, as
-     * today's profile shows them: to the member and whoever can moderate,
-     * since the read carries them to no one else.
+     * The marks beside their name: a running timeout and each mute (to the
+     * member and whoever can moderate, since the read carries them to no one
+     * else), a block on asking for more time, and the phone app's reach.
      */
-    moderationLines: [
-      ...(timeoutLine ? [timeoutLine] : []),
-      ...mutes.map((mute) => CHAT_MUTE_COPY.mutedIn(mute.channelName, mute.reason)),
-    ],
+    marks: memberMarks({
+      timeoutUntil: profile?.chat_timeout_until,
+      timeoutReason: profile?.chat_timeout_reason,
+      mutes,
+      blockedFromExtensions,
+      reach: dir.reachOf(userId),
+      now,
+    }),
     entries: memberMenuActions({
       profile,
       dir,
       givable,
-      ask: setAsking,
+      ask,
       icons,
       moderation,
+      canAdjust,
+      canRestore: blockedFromExtensions && !self,
+      plain: self ? undefined : options.plain,
     }),
   };
 }
 
 /**
- * Their line: an office (R8Member, R8Phones), an alumnus's class and city,
- * or for a member who joined lately how they came in (R8Exec), from the
- * Invited list an officer reads.
+ * Their line: an office (R8Member, R8Phones), or an alumnus's class and
+ * city. How a member who joined lately came in is two short facts
+ * (`memberJoinFacts`), never a sentence (#7898 row 14).
  */
 export function memberLine(
   member: MemberPageMember,
-  dir: Pick<Directory, "invited" | "rowFor" | "titleOf">,
+  dir: Pick<Directory, "rowFor" | "titleOf">,
 ): string | null {
+  if (member.is_alumni === true) return dir.rowFor(member.user_id)?.line ?? null;
+  return dir.titleOf(member.role_ids ?? []);
+}
+
+/**
+ * For a member who joined lately or hasn't finished setting up (R8Exec):
+ * the day they joined and who invited them (or the chapter link), from the
+ * Invited list an officer reads. Nothing for anyone else.
+ */
+export function memberJoinFacts(
+  member: MemberPageMember,
+  dir: Pick<Directory, "invited">,
+): MemberFact[] {
   const userId = member.user_id;
   const joined = dir.invited.recent.find(
     (entry) => entry.status === "joined" && entry.joined_user_id === userId,
   );
-  const joinedDay = formatWeekdayDay(joined?.joined_at ?? member.created_at);
-  if (member.is_alumni === true) return dir.rowFor(userId)?.line ?? null;
-  if (member.has_completed_onboarding !== true || joined) {
+  if (member.has_completed_onboarding === true && !joined) return [];
+  const facts: MemberFact[] = [];
+  const day = formatWeekdayDay(joined?.joined_at ?? member.created_at);
+  if (day) facts.push({ key: "joined", label: WORDS.joinedLabel, value: day });
+  const by = joined
+    ? joined.reusable
+      ? WORDS.chapterLink
+      : joined.invited_by_name.trim() || null
+    : null;
+  if (by) facts.push({ key: "invitedBy", label: WORDS.invitedByLabel, value: by });
+  return facts;
+}
+
+/**
+ * One of their "More details" (the chapter's own fields, #7898 row 3): the
+ * answers the read carries, already filtered by the API to what the viewer
+ * may see, an empty one left out, each in the words today's profile shows.
+ */
+export type MemberDetail = { id: string; label: string; value: string };
+
+export function memberDetails(
+  fields: MemberPageMember["custom_fields"] | null | undefined,
+): MemberDetail[] {
+  return (fields ?? []).flatMap((field) => {
+    const value = field.value?.trim();
+    if (!value) return [];
     return [
-      joinedDay ? WORDS.joinedOn(joinedDay) : null,
-      joined
-        ? joined.reusable
-          ? WORDS.joinedWithLink
-          : joined.invited_by_name.trim()
-            ? WORDS.invitedBy(joined.invited_by_name.trim())
-            : null
-        : null,
-    ]
-      .filter(Boolean)
-      .join(" · ");
-  }
-  return dir.titleOf(member.role_ids ?? []);
+      {
+        id: field.field_id,
+        label: field.label,
+        value: formatCustomFieldValue(field.type, value) ?? value,
+      },
+    ];
+  });
 }
 
 /** A fact's Copy (an email or a number only), or `null` for none. */
@@ -359,23 +558,32 @@ export function memberFactCopy(
 }
 
 /**
- * What the page shows under the header: their line, their facts (and the
- * phone app's reach as a plain fact), the number and email Call, Text and
- * Email use, their roles, highest first with the Everyone role left out
- * (three, then "N more"), and Points with their place.
+ * What the page shows under the header: their line, pronouns and bio,
+ * their facts (with how they joined, for an officer, and when), the number
+ * and email Call, Text and Email use, their roles, highest first with the
+ * Everyone role left out (three, then "N more"), their More details, and
+ * Points with their place as its hover word.
  */
 export function useMemberBody(member: MemberPageMember, dir: Directory) {
   const userId = member.user_id;
   const alumnus = member.is_alumni === true;
   const [rolesOpen, setRolesOpen] = useState(false);
 
-  const facts = memberFacts({
-    member,
-    className: dir.classNameOf(member.pledge_class_id),
-    classWord: dir.classWord,
-    place: dir.placeOf(userId),
-  });
-  const reach = dir.reachOf(userId);
+  const joinFacts = memberJoinFacts(member, dir);
+  const facts = [
+    ...memberFacts({
+      member,
+      className: dir.classNameOf(member.pledge_class_id),
+      classWord: dir.classWord,
+      place: dir.placeOf(userId),
+      orderWord: dir.orderWord,
+    }).filter(
+      // "Joined" already says when for a member who joined lately; "Member
+      // since" would say it again from the same time.
+      (fact) => fact.key !== "since" || joinFacts.length === 0,
+    ),
+    ...joinFacts,
+  ];
   const held = dir.heldRolesOf(member.role_ids ?? []);
 
   // Points: the semester's total and place, for an active in a chapter that
@@ -392,15 +600,9 @@ export function useMemberBody(member: MemberPageMember, dir: Directory) {
   return {
     alumnus,
     line: memberLine(member, dir),
+    bio: member.bio?.trim() || null,
     facts,
-    /** The phone app's reach, as a fact with no Copy. */
-    reachFact: reach
-      ? {
-          key: "phone" as const,
-          label: WORDS.phoneApp,
-          value: phoneReachStateLabel(reach.state),
-        }
-      : null,
+    details: memberDetails(member.custom_fields),
     phone: facts.find((fact) => fact.key === "phone")?.raw ?? null,
     email: member.email?.trim() || null,
     held,
@@ -412,13 +614,17 @@ export function useMemberBody(member: MemberPageMember, dir: Directory) {
       dir.can.giveRole &&
       !alumnus &&
       needsBaseRole(dir.roles, member.role_ids ?? []),
-    /** Points and their place, once read; `null` hides the row. */
+    /**
+     * Points, once read, and their place as its hover word ("3rd of 23");
+     * `null` hides the row.
+     */
     points:
       showsPoints && !standings.isLoading && !standings.isError
-        ? WORDS.pointsLine(
-            standings.figure(standings.totalOf(userId)),
-            rank !== null ? WORDS.placeOf(rank, dir.counts.actives) : null,
-          )
+        ? {
+            total: standings.figure(standings.totalOf(userId)),
+            place:
+              rank !== null ? WORDS.placeOf(rank, dir.counts.actives) : null,
+          }
         : null,
   };
 }
@@ -485,53 +691,6 @@ export function useEditMemberName({
           },
           onError: (error) =>
             say.toast(say.failedLine(WORDS.saveFailed, error)),
-        },
-      );
-    },
-  };
-}
-
-/** Give a role to this one member: the roles the viewer may give that they don't hold. */
-export function useGiveMemberRole({
-  memberId,
-  dir,
-  givable,
-  held,
-  close,
-  say,
-}: {
-  memberId: string;
-  dir: Pick<Directory, "roles">;
-  givable: Directory["givableRoles"];
-  held: readonly string[];
-  close: () => void;
-  say: MemberPageSay;
-}) {
-  const give = useGiveRole();
-  const holds = new Set(held);
-  return {
-    options: givable
-      .filter((role) => !holds.has(role.id))
-      .map((role) => ({ value: role.id, label: role.name })),
-    pending: give.isPending,
-    give: (roleId: string) => {
-      if (give.isPending) return;
-      const role = dir.roles.find((r) => r.id === roleId)?.name ?? "";
-      give.mutate(
-        { role_id: roleId, member_ids: [memberId] },
-        {
-          onSuccess: ([answer]) => {
-            if (
-              answer?.outcome === "given" ||
-              answer?.outcome === "already_held"
-            ) {
-              say.toast(WORDS.gaveRole(role, 1));
-              close();
-            } else {
-              say.toast(answer?.message ?? WORDS.failed);
-            }
-          },
-          onError: (error) => say.toast(say.failedLine(WORDS.failed, error)),
         },
       );
     },

@@ -4,8 +4,10 @@ import {
   markDoneProblem,
   personLine,
   proofLinkShown,
+  taskPageFacts,
   taskPageMeta,
   taskPagePerson,
+  taskPersonMark,
   TASK_PAGE_WORDS,
 } from "./use-task-page";
 
@@ -77,6 +79,72 @@ describe("a person's line on a task's page (R3Task)", () => {
   });
 });
 
+describe("a person's part as a symbol (#7897)", () => {
+  it("marks a completion waiting on an officer, with when as the line", () => {
+    expect(
+      taskPersonMark(
+        row({
+          status: "COMPLETED",
+          stored_status: "COMPLETED",
+          completed_at: at(0, 0),
+        }),
+        NOW,
+      ),
+    ).toEqual({
+      mark: { status: "waiting", word: "Marked it done" },
+      line: "Today at 12:00 AM",
+    });
+  });
+
+  it("marks a confirmed part done", () => {
+    expect(
+      taskPersonMark(
+        row({
+          status: "COMPLETED",
+          stored_status: "COMPLETED",
+          completed_at: at(-1, 9),
+          confirmed_at: at(0, 9),
+          points_awarded: true,
+        }),
+        NOW,
+      ).mark?.status,
+    ).toBe("done");
+  });
+
+  it("marks an ask for more time, with until when and why", () => {
+    const { mark, line } = taskPersonMark(
+      row({
+        extension: {
+          id: "x-1",
+          status: "pending",
+          reason: "Two exams this week",
+          to_due_date: "2026-12-09",
+          created_at: at(-1, 18),
+        },
+      }),
+      NOW,
+    );
+    expect(mark).toEqual({ status: "waiting", word: "Asked for more time" });
+    expect(line).toMatch(/^Until .* · “Two exams this week”$/);
+  });
+
+  it("marks a part sent back, with why", () => {
+    const { mark, line } = taskPersonMark(
+      row({ sent_back_at: at(-2, 13), sent_back_reason: "Wrong room" }),
+      NOW,
+    );
+    expect(mark?.word).toBe("Sent back");
+    expect(line).toMatch(/“Wrong room”$/);
+  });
+
+  it("draws no symbol for a part not yet done, and says where it stands", () => {
+    expect(taskPersonMark(row(), NOW)).toEqual({
+      mark: null,
+      line: "In progress",
+    });
+  });
+});
+
 describe("a person on a task's page", () => {
   it("waits on an officer's Confirm or Send back, both", () => {
     const person = taskPagePerson(
@@ -119,20 +187,48 @@ describe("the head's quiet line", () => {
       taskPageMeta({
         meeting: "Cabinet Meeting",
         givenBy: TASK_PAGE_WORDS.givenByYou,
-        proofKind: "photo",
-        points: null,
         group: null,
       }),
-    ).toBe("From Cabinet Meeting · Given by you · A photo is needed");
+    ).toBe("From Cabinet Meeting · Given by you");
     expect(
-      taskPageMeta({
-        meeting: null,
-        givenBy: null,
-        proofKind: "none",
-        points: null,
-        group: null,
-      }),
+      taskPageMeta({ meeting: null, givenBy: null, group: null }),
     ).toBeNull();
+  });
+});
+
+describe("the head's facts, as symbols (#7897)", () => {
+  it("draws repeats, proof, points and a fixed deadline, in that order", () => {
+    expect(
+      taskPageFacts({
+        series: {
+          recurrence_rule:
+            "FREQ=WEEKLY;INTERVAL=1;BYDAY=MO;TZID=America/New_York",
+          next_due_date: "2026-12-21",
+          ended: false,
+        },
+        due: "2026-12-14",
+        proofKind: "photo",
+        points: 5,
+        fixedDeadline: true,
+      }).map((fact) => fact.kind),
+    ).toEqual(["repeats", "photo", "points", "fixedDeadline"]);
+  });
+
+  it("leaves out an ended repeat, no proof, no points and a dayless deadline", () => {
+    expect(
+      taskPageFacts({
+        series: {
+          recurrence_rule:
+            "FREQ=WEEKLY;INTERVAL=1;BYDAY=MO;TZID=America/New_York",
+          next_due_date: "2026-12-21",
+          ended: true,
+        },
+        due: null,
+        proofKind: "none",
+        points: 0,
+        fixedDeadline: true,
+      }),
+    ).toEqual([]);
   });
 });
 

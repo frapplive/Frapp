@@ -43,6 +43,7 @@ import { Chip } from "../ui/chip";
 import { Face } from "../ui/face";
 import { Field, TextArea, TextField } from "../ui/field";
 import { IconButton } from "../ui/icon-button";
+import { AboutMark } from "../ui/about-mark";
 import { Pane, PaneBody } from "../ui/pane";
 import { Picker } from "../ui/picker";
 import { Switch } from "../ui/switch";
@@ -65,7 +66,7 @@ export function useHasOwnProfileDraft(): boolean {
 /**
  * Edit profile, in the same pane as your Profile (R9bEdit): Cancel and Save
  * in the header, your photo with its camera, then the fields in the board's
- * order (name, phone, major, graduating year and birthday, Share my birthday,
+ * order (name, or while the chapter sets it a plain fact with a lock, phone, major, graduating year and birthday, Share my birthday,
  * bio), then the ones the board leaves out but today's Profile edits, so none
  * is lost (pronouns, and from your graduation year on your city and
  * company, by the shared `showsAfterGraduation`), then your roles,
@@ -242,9 +243,19 @@ export function EditProfile({
           </div>
 
           {profile.nameLocked ? (
-            <Field label={WORDS.firstName}>
-              <TextField value={name} readOnly aria-readonly="true" />
-            </Field>
+            // Set by the chapter (#5801, #7898 row 11): a plain fact with a
+            // lock whose word says why, never a greyed field.
+            <div className="fr:flex fr:min-w-0 fr:items-center fr:gap-1">
+              <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col">
+                <span className="fr:text-meta fr:text-text-muted">
+                  {WORDS.name}
+                </span>
+                <span className="fr:truncate fr:text-body fr:text-text">
+                  {name}
+                </span>
+              </div>
+              <AboutMark mark="lock" word={WORDS.nameLocked} />
+            </div>
           ) : (
             <div className="fr:grid fr:grid-cols-2 fr:gap-3">
               <Field label={WORDS.firstName} error={problemOn("firstName")}>
@@ -265,11 +276,6 @@ export function EditProfile({
               </Field>
             </div>
           )}
-          {profile.nameLocked ? (
-            <p className="fr:-mt-3 fr:mb-0 fr:text-meta fr:text-text-muted">
-              {WORDS.nameLocked}
-            </p>
-          ) : null}
 
           <Field label={WORDS.phone} error={problemOn("phone")}>
             <TextField

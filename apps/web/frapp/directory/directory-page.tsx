@@ -2,14 +2,17 @@
 
 import { useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { UserPlus } from "lucide-react";
+import { UserPlus, Users } from "lucide-react";
 import {
   DIRECTORY_ORDER_SORT,
   DIRECTORY_WORDS as WORDS,
+  directoryHeader,
   sortAddressValue,
   useDirectory,
   type Directory,
+  type DirectoryHeaderItem,
   type DirectoryList,
+  type DirectoryRow,
 } from "@repo/hooks";
 import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
 import {
@@ -35,6 +38,8 @@ import { useWindowForm } from "../shell/use-window-form";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "../ui/button";
 import { SearchField } from "../ui/field";
+import { IconButton } from "../ui/icon-button";
+import type { MenuEntry } from "../ui/menu";
 import { FilterButton, PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { Picker } from "../ui/picker";
@@ -54,6 +59,7 @@ import { MemberPane } from "./member-pane";
 import { MemberRows } from "./member-rows";
 import { OfficeList } from "./office-list";
 import { OrderView } from "./order-view";
+import { useDirectoryRowMenu } from "./row-menu";
 
 const P = WEB_ADDRESS_PARAMS.members;
 
@@ -62,8 +68,11 @@ const P = WEB_ADDRESS_PARAMS.members;
  * R8Member, R8Bulk, R8Exec, R15Directory). Under More on web.
  *
  * One list of the chapter. The header holds the lists (Actives, Alumni, and
- * Invited for someone who can invite), Invite, and the rare "Give a role to
- * several" behind "...". Under it, as the boards draw it, the always-on
+ * Invited for someone who can invite), Invite on Actives, and the rarer
+ * things (My link, Give a role to several, Invite off Actives) behind "...",
+ * or as one icon button when there is only one (`directoryHeader`, #7898
+ * row 13). A row's right-click holds Message, Roles and Block
+ * (`useDirectoryRowMenu`, row 7). Under it, as the boards draw it, the always-on
  * search, the one sort picker that also groups (name, office, pledge class,
  * most points, most service hours; class year for alumni) and the one
  * Filter button; filters that are on show as chips you can take off.
@@ -133,6 +142,32 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
 
   const views = directoryViews(dir);
   const myLink = useMyLinkItem(dir.can.invite);
+  const rowMenu = useDirectoryRowMenu(dir);
+  const head = directoryHeader({
+    list,
+    canInvite: dir.can.invite,
+    canGiveRole: dir.can.giveRole,
+    hasMyLink: myLink !== null,
+  });
+  const headItem = (item: DirectoryHeaderItem) => {
+    switch (item) {
+      case "myLink":
+        return myLink!;
+      case "giveRoleToSeveral":
+        return {
+          label: WORDS.giveRoleToSeveral,
+          icon: <Users />,
+          onSelect: mode.enter,
+        };
+      case "invite":
+        return {
+          label: WORDS.invite,
+          icon: <UserPlus />,
+          onSelect: () => setInviting(true),
+        };
+    }
+  };
+  const lone = head.lone ? headItem(head.lone) : null;
 
   const member =
     openId && dir.status === "ready" ? (
@@ -174,6 +209,7 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
       <>
         {member}
         {invite}
+        {rowMenu.dialogs}
       </>
     );
   }
@@ -198,31 +234,29 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
               ) : undefined
             }
             action={
-              dir.can.invite ? (
-                <Button
-                  variant="main"
-                  size="small"
-                  glyph={<UserPlus aria-hidden="true" />}
-                  onClick={() => setInviting(true)}
-                >
-                  {WORDS.invite}
-                </Button>
+              head.button || lone ? (
+                <>
+                  {head.button ? (
+                    <Button
+                      variant="main"
+                      size="small"
+                      glyph={<UserPlus aria-hidden="true" />}
+                      onClick={() => setInviting(true)}
+                    >
+                      {WORDS.invite}
+                    </Button>
+                  ) : null}
+                  {lone ? (
+                    <IconButton label={lone.label} onClick={lone.onSelect}>
+                      {lone.icon}
+                    </IconButton>
+                  ) : null}
+                </>
               ) : undefined
             }
             more={
-              myLink || (dir.can.giveRole && list !== "invited")
-                ? [
-                    ...(myLink ? [myLink] : []),
-                    ...(dir.can.giveRole && list !== "invited"
-                      ? [
-                          {
-                            label: WORDS.giveRoleToSeveral,
-                            icon: <UserPlus />,
-                            onSelect: mode.enter,
-                          },
-                        ]
-                      : []),
-                  ]
+              head.more.length > 0
+                ? head.more.map((item): MenuEntry => headItem(item))
                 : undefined
             }
             onClose={page.closes ? () => router.push(CHAT_PATH) : undefined}
@@ -240,12 +274,14 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
               onOpen={openMember}
               onSort={setSort}
               onInvite={dir.can.invite ? () => setInviting(true) : undefined}
+              menuOf={rowMenu.entriesOf}
             />
           )}
         </PaneBody>
       </Pane>
       {member}
       {invite}
+      {rowMenu.dialogs}
     </>
   );
 }
@@ -259,6 +295,7 @@ function ListBody({
   onOpen,
   onSort,
   onInvite,
+  menuOf,
 }: {
   dir: Directory;
   list: Exclude<DirectoryList, "invited">;
@@ -267,6 +304,7 @@ function ListBody({
   onOpen: (userId: string) => void;
   onSort: (sort: string) => void;
   onInvite?: () => void;
+  menuOf: (row: DirectoryRow) => MenuEntry[];
 }) {
   const count = list === "alumni" ? dir.counts.alumni : dir.counts.actives;
   const tools = (
@@ -338,6 +376,7 @@ function ListBody({
         openId={openId}
         onOpen={onOpen}
         onInvite={onInvite}
+        menuOf={menuOf}
       />
     );
   } else if (dir.total === 0) {
@@ -381,7 +420,12 @@ function ListBody({
     body = dir.classSections.map((section) => (
       <section key={section.key} className="fr:flex fr:flex-col fr:gap-2">
         <SectionHeader title={section.title} count={section.rows.length} />
-        <MemberRows rows={section.rows} openId={openId} onOpen={onOpen} />
+        <MemberRows
+          rows={section.rows}
+          openId={openId}
+          onOpen={onOpen}
+          menuOf={menuOf}
+        />
       </section>
     ));
   } else {
@@ -391,6 +435,7 @@ function ListBody({
         openId={openId}
         onOpen={onOpen}
         ranked={dir.standing !== null}
+        menuOf={menuOf}
       />
     );
   }
@@ -413,11 +458,13 @@ function SearchResults({
   openId,
   onOpen,
   onInvite,
+  menuOf,
 }: {
   dir: Directory;
   openId: string | null;
   onOpen: (userId: string) => void;
   onInvite?: () => void;
+  menuOf: (row: DirectoryRow) => MenuEntry[];
 }) {
   const { search } = dir;
   if (search.isError) {
@@ -457,6 +504,7 @@ function SearchResults({
             openId={openId}
             onOpen={onOpen}
             words={search.words}
+            menuOf={menuOf}
           />
         </section>
       ) : null}
@@ -468,6 +516,7 @@ function SearchResults({
             openId={openId}
             onOpen={onOpen}
             words={search.words}
+            menuOf={menuOf}
           />
         </section>
       ) : null}

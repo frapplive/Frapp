@@ -100,6 +100,7 @@ describe("your menu", () => {
     const { menu } = await openMenu();
     expect(rowWords(menu)).toEqual([
       "Online",
+      "Set a custom status",
       "Profile",
       "Settings",
       "Appearance",
@@ -107,6 +108,16 @@ describe("your menu", () => {
       "Sign out",
       "Back to the current Frapp",
     ]);
+  });
+
+  it("opens Set a custom status from the menu, as the status pill's menu does (#7898 row 8)", async () => {
+    const { user, menu } = await openMenu();
+    await user.click(
+      within(menu).getByRole("menuitem", { name: "Set a custom status" }),
+    );
+    expect(
+      await screen.findByRole("dialog", { name: "Set a custom status" }),
+    ).toBeInTheDocument();
   });
 
   it("has no way back for an account whose switch is off", async () => {

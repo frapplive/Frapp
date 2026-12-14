@@ -97,8 +97,13 @@ vi.mock("@repo/hooks/event-page", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-page")>()),
   useEventPage: () => state.page,
 }));
+// The task form's From reads the who directory (#7897).
+vi.mock("@repo/hooks/use-who-directory", () => ({
+  useWhoDirectory: () => ({ followers: [], sets: "ready" }),
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useCreateOpenTask: () => ({ mutateAsync: vi.fn() }),
   useDeleteEvent: () => ({ mutate: vi.fn(), isPending: false }),
   // `/events` reads who may open its forms (#7008); none opens here.
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),

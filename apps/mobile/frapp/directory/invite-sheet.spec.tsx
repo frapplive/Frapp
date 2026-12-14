@@ -51,6 +51,7 @@ vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
   useRevokeInvite: () => ({ mutate: state.revoke, isPending: false }),
 }));
 
+import { Share } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { DIRECTORY_WORDS as WORDS, type Directory } from "@repo/hooks";
 import { InviteSheet } from "@/frapp/directory/invite-sheet";
@@ -138,6 +139,22 @@ describe("inviting on the phone", () => {
     expect(Clipboard.setStringAsync).toHaveBeenCalledWith(
       expect.stringContaining("secret-token"),
     );
+  });
+
+  it("shares the role's link through the phone's own share sheet, beside Copy (#7898)", async () => {
+    state.links = [
+      {
+        role: "New Member",
+        status: "pending",
+        token: "secret-token",
+        expires_at: "2026-12-14T00:00:00Z",
+      },
+    ];
+    await draw(<InviteSheet open onClose={vi.fn()} chapterName="Northfield" />);
+    await press("Share");
+    expect(Share.share).toHaveBeenCalledWith({
+      message: expect.stringMatching(/\/join\?token=secret-token$/),
+    });
   });
 });
 

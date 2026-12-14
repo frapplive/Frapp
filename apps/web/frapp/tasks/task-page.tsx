@@ -1,8 +1,22 @@
 "use client";
 
-import { CirclePlay, RotateCcw, Trash2, Undo2, UserMinus } from "lucide-react";
+import {
+  Award,
+  Camera,
+  CirclePlay,
+  CopyPlus,
+  Link,
+  Link2,
+  Lock,
+  Repeat,
+  RotateCcw,
+  Trash2,
+  Undo2,
+  UserMinus,
+  X,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   taskProofRefusal,
   useApproveTaskExtension,
@@ -14,6 +28,7 @@ import {
   useRemoveFromTaskGroup,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
+import { loneMenuRow } from "@repo/hooks/event-menu";
 import { useUploadTaskPhotos } from "@repo/hooks/task-photo-upload";
 import {
   markDoneProblem,
@@ -21,14 +36,29 @@ import {
   useTaskPage,
   useTaskStatusMoves,
   type TaskPage as TaskPageData,
+  type TaskPageFact,
   type TaskPagePerson,
 } from "@repo/hooks/use-task-page";
-import { taskDeleteTarget } from "@repo/hooks/task-page";
-import { moreLabel, taskMarkDoneCheck } from "@repo/validation";
+import {
+  taskDeleteTarget,
+  taskPageMenuEntries,
+  taskPageMenuKeys,
+  taskPersonMenuKeys,
+  type TaskPageMenuKey,
+  type TaskPersonMenuKey,
+} from "@repo/hooks/task-page";
+import {
+  moreLabel,
+  taskMarkDoneCheck,
+  recordMentionAddress,
+} from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { Button } from "../ui/button";
+import { copyText } from "../ui/copy";
 import { Face } from "../ui/face";
+import { IconButton } from "../ui/icon-button";
+import { FactSymbol } from "../ui/fact-symbol";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
@@ -41,6 +71,7 @@ import {
   SkeletonLine,
   SkeletonRow,
 } from "../ui/states";
+import { StatusSymbol } from "../ui/status-symbol";
 import { toast } from "../ui/toast";
 import {
   AskMoreTimeDialog,
@@ -55,7 +86,12 @@ import {
   ProofFields,
   type ProofDraft,
 } from "./task-proof";
-import { CALENDAR_TASKS_PATH, taskEditPath, taskPagePath } from "./task-paths";
+import {
+  CALENDAR_TASKS_PATH,
+  duplicateTaskPath,
+  taskEditPath,
+  taskPagePath,
+} from "./task-paths";
 
 type Ready = Extract<TaskPageData, { status: "ready" }>;
 
@@ -95,55 +131,81 @@ export function TaskPage({ taskId }: { taskId: string }) {
   const hold = usePaidWriteHold();
 
   const ready = page.status === "ready" ? page : null;
-  const more: MenuEntry[] = [];
-  if (ready) {
-    const { controls, task } = ready;
-    if (controls.start) {
-      more.push({
-        label: TASK_PAGE_WORDS.start,
-        icon: <CirclePlay />,
-        onSelect: () =>
-          void moves
-            .start(task)
-            .catch((error: unknown) =>
-              toast({ line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}` }),
+  // The ⋯ (#7897): `taskPageMenuKeys`' rows, in its order and words, which
+  // the phone's task screen draws too.
+  const entryFor = (key: TaskPageMenuKey, task: Ready["task"]): MenuEntry => {
+    switch (key) {
+      case "start":
+        return {
+          label: TASK_PAGE_WORDS.start,
+          icon: <CirclePlay />,
+          onSelect: () =>
+            void moves.start(task).catch((error: unknown) =>
+              toast({
+                line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}`,
+              }),
             ),
-      });
+        };
+      case "release":
+        return {
+          label: TASK_PAGE_WORDS.giveBack,
+          icon: <Undo2 />,
+          onSelect: () =>
+            release.mutate(task.id, {
+              onSuccess: () => {
+                toast({ line: TASK_PAGE_WORDS.givenBack });
+                back();
+              },
+              onError: (error) =>
+                toast({
+                  line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}`,
+                }),
+            }),
+        };
+      case "duplicate":
+        return {
+          label: TASK_PAGE_WORDS.duplicate,
+          icon: <CopyPlus />,
+          disabled: hold.hold !== null,
+          onSelect: () => router.push(duplicateTaskPath(task.id)),
+        };
+      case "copyLink":
+        return {
+          label: TASK_PAGE_WORDS.copyLink,
+          icon: <Link2 />,
+          onSelect: () =>
+            copyText(
+              // The task mention's address, which chat turns into its chip and the
+              // new look sends on to the task's page.
+              recordMentionAddress("task", task.id, window.location.origin),
+              TASK_PAGE_WORDS.linkCopied,
+              TASK_PAGE_WORDS.copyFailed,
+            ),
+        };
+      case "delete":
+        return {
+          label: TASK_PAGE_WORDS.delete,
+          icon: <Trash2 />,
+          danger: true,
+          onSelect: () => setOpen({ kind: "delete", everyone: false }),
+        };
+      // Every copy of a task given to many, last (`taskDeleteTarget`).
+      case "deleteForEveryone":
+        return {
+          label: TASK_PAGE_WORDS.deleteForEveryone,
+          icon: <Trash2 />,
+          danger: true,
+          onSelect: () => setOpen({ kind: "delete", everyone: true }),
+        };
     }
-    if (controls.release) {
-      more.push({
-        label: TASK_PAGE_WORDS.giveBack,
-        icon: <Undo2 />,
-        onSelect: () =>
-          release.mutate(task.id, {
-            onSuccess: () => {
-              toast({ line: TASK_PAGE_WORDS.givenBack });
-              back();
-            },
-            onError: (error) =>
-              toast({ line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}` }),
-          }),
-      });
-    }
-    if (controls.delete) {
-      if (more.length > 0) more.push("separator");
-      more.push({
-        label: TASK_PAGE_WORDS.delete,
-        icon: <Trash2 />,
-        danger: true,
-        onSelect: () => setOpen({ kind: "delete", everyone: false }),
-      });
-    }
-    // Every copy of a task given to many, last (`taskDeleteTarget`).
-    if (controls.deleteForEveryone) {
-      more.push({
-        label: TASK_PAGE_WORDS.deleteForEveryone,
-        icon: <Trash2 />,
-        danger: true,
-        onSelect: () => setOpen({ kind: "delete", everyone: true }),
-      });
-    }
-  }
+  };
+  const more: MenuEntry[] = ready
+    ? taskPageMenuEntries(taskPageMenuKeys(ready.controls), (key) =>
+        entryFor(key, ready.task),
+      )
+    : [];
+  // A ⋯ of one row (a member's Copy link) is that row's own icon button.
+  const lone = loneMenuRow(more);
 
   return (
     <Pane>
@@ -151,16 +213,29 @@ export function TaskPage({ taskId }: { taskId: string }) {
         title={ready ? ready.task.title : calendar.title}
         back={{ to: TASK_PAGE_WORDS.back, onBack: back }}
         action={
-          ready?.controls.edit ? (
-            <Button
-              unmet={hold.hold}
-              onClick={() => router.push(taskEditPath(ready.task.id))}
-            >
-              {TASK_PAGE_WORDS.edit}
-            </Button>
+          lone || ready?.controls.edit ? (
+            <>
+              {lone ? (
+                <IconButton
+                  label={lone.label}
+                  disabled={lone.disabled}
+                  onClick={lone.onSelect}
+                >
+                  {lone.icon}
+                </IconButton>
+              ) : null}
+              {ready?.controls.edit ? (
+                <Button
+                  unmet={hold.hold}
+                  onClick={() => router.push(taskEditPath(ready.task.id))}
+                >
+                  {TASK_PAGE_WORDS.edit}
+                </Button>
+              ) : null}
+            </>
           ) : undefined
         }
-        more={more}
+        more={lone ? undefined : more}
         onClose={calendar.closes ? () => router.push(CHAT_PATH) : undefined}
       />
       <PaneBody>
@@ -370,9 +445,21 @@ function TaskPageBody({
 function TaskHead({ page }: { page: Ready }) {
   return (
     <div className="fr:flex fr:flex-col fr:gap-1">
-      <p className="fr:m-0 fr:text-label fr:text-text-muted">
+      <div className="fr:flex fr:items-center fr:gap-2 fr:text-label fr:text-text-muted">
         {TASK_PAGE_WORDS.eyebrow}
-      </p>
+        {page.facts.length > 0 ? (
+          <span className="fr:flex fr:items-center">
+            {page.facts.map((fact) => (
+              <FactSymbol
+                key={fact.kind}
+                icon={FACT_ICONS[fact.kind]}
+                word={fact.word}
+                label={fact.label}
+              />
+            ))}
+          </span>
+        ) : null}
+      </div>
       <p aria-hidden="true" className="fr:m-0 fr:text-display fr:text-text">
         {page.task.title}
       </p>
@@ -408,6 +495,15 @@ function TaskHead({ page }: { page: Ready }) {
     </div>
   );
 }
+
+/** Each fact's symbol (#7897); the phone draws the same kinds. */
+const FACT_ICONS: Record<TaskPageFact["kind"], ReactNode> = {
+  repeats: <Repeat />,
+  photo: <Camera />,
+  link: <Link />,
+  points: <Award />,
+  fixedDeadline: <Lock />,
+};
 
 /**
  * The assignee's own moves (R3Phones' member pages): the proof, then More
@@ -550,7 +646,7 @@ function People({
               />
             }
             title={person.name}
-            meta={person.line}
+            meta={person.line || undefined}
             current={person.taskId === page.task.id && people.rows.length > 1}
             onOpen={
               person.taskId === page.task.id
@@ -567,100 +663,122 @@ function People({
                     size="thumb"
                   />
                 ) : null}
-                {person.review ? (
-                  <>
-                    <Button
-                      size="small"
-                      unmet={hold.hold}
-                      disabled={acting !== null}
-                      onClick={() =>
-                        onOpen({
-                          kind: "sendBack",
-                          taskId: person.taskId,
-                          name: person.name,
-                        })
-                      }
-                    >
-                      {TASK_PAGE_WORDS.sendBack}
-                    </Button>
-                    <Button
-                      size="small"
-                      variant="main"
-                      unmet={hold.hold}
-                      pending={acting === `confirm:${person.taskId}`}
-                      disabled={acting !== null}
-                      onClick={() => {
-                        setActing(`confirm:${person.taskId}`);
-                        confirm.mutate(person.taskId, {
-                          onError: failed,
-                          onSettled: () => setActing(null),
-                        });
-                      }}
-                    >
-                      {TASK_PAGE_WORDS.confirm}
-                    </Button>
-                  </>
-                ) : null}
-                {person.extensionId ? (
-                  <>
-                    <Button
-                      size="small"
-                      disabled={acting !== null}
-                      onClick={() =>
-                        onOpen({
-                          kind: "decline",
-                          taskId: person.taskId,
-                          requestId: person.extensionId!,
-                          name: person.name,
-                        })
-                      }
-                    >
-                      {TASK_PAGE_WORDS.decline}
-                    </Button>
-                    <Button
-                      size="small"
-                      pending={acting === `approve:${person.taskId}`}
-                      disabled={acting !== null}
-                      onClick={() => {
-                        setActing(`approve:${person.taskId}`);
-                        approve.mutate(
-                          {
-                            taskId: person.taskId,
-                            requestId: person.extensionId!,
-                          },
-                          { onError: failed, onSettled: () => setActing(null) },
-                        );
-                      }}
-                    >
-                      {TASK_PAGE_WORDS.approve}
-                    </Button>
-                  </>
-                ) : null}
-                {person.removable ? (
-                  <MoreMenu
-                    size="small"
-                    label={moreLabel(person.name)}
-                    entries={[
-                      {
-                        label: TASK_PAGE_WORDS.takeOff,
-                        icon: <UserMinus />,
-                        danger: true,
-                        onSelect: () =>
-                          onOpen({
-                            kind: "takeOff",
-                            taskId: person.taskId,
-                            userId: person.userId,
-                            name: person.name,
-                          }),
-                      },
-                    ]}
+                {person.mark ? (
+                  <StatusSymbol
+                    status={person.mark.status}
+                    word={person.mark.word}
                   />
                 ) : null}
+                {person.review ? (
+                  <Button
+                    size="small"
+                    variant="main"
+                    unmet={hold.hold}
+                    pending={acting === `confirm:${person.taskId}`}
+                    disabled={acting !== null}
+                    onClick={() => {
+                      setActing(`confirm:${person.taskId}`);
+                      confirm.mutate(person.taskId, {
+                        onError: failed,
+                        onSettled: () => setActing(null),
+                      });
+                    }}
+                  >
+                    {TASK_PAGE_WORDS.confirm}
+                  </Button>
+                ) : null}
+                {person.extensionId ? (
+                  <Button
+                    size="small"
+                    pending={acting === `approve:${person.taskId}`}
+                    disabled={acting !== null}
+                    onClick={() => {
+                      setActing(`approve:${person.taskId}`);
+                      approve.mutate(
+                        {
+                          taskId: person.taskId,
+                          requestId: person.extensionId!,
+                        },
+                        { onError: failed, onSettled: () => setActing(null) },
+                      );
+                    }}
+                  >
+                    {TASK_PAGE_WORDS.approve}
+                  </Button>
+                ) : null}
+                <PersonMenu
+                  person={person}
+                  disabled={acting !== null}
+                  hold={hold.hold}
+                  onOpen={onOpen}
+                />
               </>
             }
           />
         ))}
       </Group>
     </section>
+  );
+}
+
+const PERSON_ICONS: Record<TaskPersonMenuKey, ReactNode> = {
+  sendBack: <Undo2 />,
+  decline: <X />,
+  takeOff: <UserMinus />,
+};
+
+/**
+ * A person row's ⋯ (#7897): the rare answers (`taskPersonMenuKeys`), Send
+ * back beside a Confirm, Decline beside an Approve, then after a line Take
+ * off this task, in red. The main answer is the row's own button.
+ */
+function PersonMenu({
+  person,
+  disabled,
+  hold,
+  onOpen,
+}: {
+  person: TaskPagePerson;
+  disabled: boolean;
+  hold: string | null;
+  onOpen: (open: Open) => void;
+}) {
+  const keys = taskPersonMenuKeys(person);
+  if (keys.length === 0) return null;
+  const entries: MenuEntry[] = [];
+  for (const key of keys) {
+    if (key === "takeOff" && entries.length > 0) entries.push("separator");
+    entries.push({
+      label:
+        key === "sendBack"
+          ? TASK_PAGE_WORDS.sendBack
+          : key === "decline"
+            ? TASK_PAGE_WORDS.decline
+            : TASK_PAGE_WORDS.takeOff,
+      icon: PERSON_ICONS[key],
+      danger: key === "takeOff",
+      disabled: disabled || (key === "sendBack" && hold !== null),
+      onSelect: () =>
+        onOpen(
+          key === "sendBack"
+            ? { kind: "sendBack", taskId: person.taskId, name: person.name }
+            : key === "decline"
+              ? {
+                  kind: "decline",
+                  taskId: person.taskId,
+                  requestId: person.extensionId!,
+                  name: person.name,
+                }
+              : {
+                  kind: "takeOff",
+                  taskId: person.taskId,
+                  userId: person.userId,
+                  name: person.name,
+                },
+        ),
+    });
+  }
+  return (
+    <MoreMenu size="small" label={moreLabel(person.name)} entries={entries} />
   );
 }

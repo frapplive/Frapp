@@ -21,16 +21,23 @@ import {
   type LiveTaskPhoto,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
+import { loneMenuRow } from "@repo/hooks/event-menu";
 import {
   markDoneProblem,
   TASK_PAGE_WORDS,
   useTaskPage,
   useTaskStatusMoves,
   type TaskPage as TaskPageData,
+  type TaskPageFact,
   type TaskPageHandedIn,
   type TaskPagePerson,
 } from "@repo/hooks/use-task-page";
-import { LINK_NOT_WORKING_CAPTION, taskMarkDoneCheck } from "@repo/validation";
+import {
+  LINK_NOT_WORKING_CAPTION,
+  taskMarkDoneCheck,
+  recordMentionAddress,
+} from "@repo/validation";
+import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import {
   photoRoom,
   pickTaskPhotos,
@@ -38,14 +45,28 @@ import {
   uploadTaskPhotos,
   type PendingTaskPhoto,
 } from "@/lib/tasks/task-photos";
-import { taskDeleteTarget } from "@repo/hooks/task-page";
+import {
+  taskDeleteTarget,
+  taskPageMenuEntries,
+  taskPageMenuKeys,
+  taskPersonMenuKeys,
+  type TaskPageMenuKey,
+  type TaskPersonMenuKey,
+} from "@repo/hooks/task-page";
 import { asRoute } from "@/lib/href";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { CALENDAR_TASKS_PATH, taskEditPath, taskPath } from "../shell/places";
+import {
+  CALENDAR_TASKS_PATH,
+  duplicateTaskPath,
+  taskEditPath,
+  taskPath,
+} from "../shell/places";
 import { color, radius, size, space, text } from "../theme";
 import { ActionBar } from "../ui/action-bar";
-import { Button } from "../ui/button";
+import { Button, IconButton } from "../ui/button";
+import { copyText } from "../ui/copy";
 import { Face } from "../ui/face";
+import { FactSymbol } from "../ui/fact-symbol";
 import { TextArea, TextField } from "../ui/field";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
@@ -59,6 +80,8 @@ import {
   SkeletonLine,
   SkeletonRow,
 } from "../ui/states";
+import { StatusSymbol } from "../ui/status-symbol";
+import type { SymbolName } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import {
   AskMoreTimeSheet,
@@ -122,49 +145,72 @@ export function TaskScreen({ taskId }: { taskId: string }) {
     toast({ line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}` });
 
   const ready = page.status === "ready" ? page : null;
-  const more: MenuEntry[] = [];
-  if (ready) {
-    const { controls, task } = ready;
-    if (controls.start) {
-      more.push({
-        label: TASK_PAGE_WORDS.start,
-        icon: "task",
-        onSelect: () => void moves.start(task).catch(failed),
-      });
+  // The ⋯ (#7897), web's: `taskPageMenuKeys`' rows, in its order and words.
+  const entryFor = (key: TaskPageMenuKey, task: Ready["task"]): MenuEntry => {
+    switch (key) {
+      case "start":
+        return {
+          label: TASK_PAGE_WORDS.start,
+          icon: MENU_SYMBOLS.start,
+          onSelect: () => void moves.start(task).catch(failed),
+        };
+      case "release":
+        return {
+          label: TASK_PAGE_WORDS.giveBack,
+          icon: MENU_SYMBOLS.release,
+          onSelect: () =>
+            release.mutate(task.id, {
+              onSuccess: () => {
+                toast({ line: TASK_PAGE_WORDS.givenBack });
+                leave();
+              },
+              onError: failed,
+            }),
+        };
+      case "duplicate":
+        return {
+          label: TASK_PAGE_WORDS.duplicate,
+          icon: MENU_SYMBOLS.duplicate,
+          disabled: hold.hold !== null,
+          onSelect: () => router.push(asRoute(duplicateTaskPath(task.id))),
+        };
+      case "copyLink":
+        return {
+          label: TASK_PAGE_WORDS.copyLink,
+          icon: MENU_SYMBOLS.copyLink,
+          onSelect: () =>
+            copyText(
+              // The task mention's address, which chat turns into its chip and the
+              // new look sends on to the task's page.
+              recordMentionAddress("task", task.id, webAppOrigin()),
+              TASK_PAGE_WORDS.linkCopied,
+              TASK_PAGE_WORDS.copyFailed,
+            ),
+        };
+      case "delete":
+        return {
+          label: TASK_PAGE_WORDS.delete,
+          icon: MENU_SYMBOLS.delete,
+          danger: true,
+          onSelect: () => setOpen({ kind: "delete", everyone: false }),
+        };
+      // Every copy of a task given to many, last (`taskDeleteTarget`).
+      case "deleteForEveryone":
+        return {
+          label: TASK_PAGE_WORDS.deleteForEveryone,
+          icon: MENU_SYMBOLS.deleteForEveryone,
+          danger: true,
+          onSelect: () => setOpen({ kind: "delete", everyone: true }),
+        };
     }
-    if (controls.release) {
-      more.push({
-        label: TASK_PAGE_WORDS.giveBack,
-        icon: "reply",
-        onSelect: () =>
-          release.mutate(task.id, {
-            onSuccess: () => {
-              toast({ line: TASK_PAGE_WORDS.givenBack });
-              leave();
-            },
-            onError: failed,
-          }),
-      });
-    }
-    if (controls.delete) {
-      if (more.length > 0) more.push("separator");
-      more.push({
-        label: TASK_PAGE_WORDS.delete,
-        icon: "delete",
-        danger: true,
-        onSelect: () => setOpen({ kind: "delete", everyone: false }),
-      });
-    }
-    // Every copy of a task given to many, last (`taskDeleteTarget`).
-    if (controls.deleteForEveryone) {
-      more.push({
-        label: TASK_PAGE_WORDS.deleteForEveryone,
-        icon: "delete",
-        danger: true,
-        onSelect: () => setOpen({ kind: "delete", everyone: true }),
-      });
-    }
-  }
+  };
+  const more: MenuEntry[] = ready
+    ? taskPageMenuEntries(taskPageMenuKeys(ready.controls), (key) =>
+        entryFor(key, ready.task),
+      )
+    : [];
+  // A ⋯ of one row (a member's Copy link) is that row's own icon button.
+  const lone = loneMenuRow(more);
   const everyone = open?.kind === "delete" && open.everyone;
 
   return (
@@ -175,16 +221,28 @@ export function TaskScreen({ taskId }: { taskId: string }) {
           backTo={TASK_PAGE_WORDS.back}
           thing={ready ? ready.task.title : undefined}
           action={
-            ready?.controls.edit ? (
-              <Button
-                size="base"
-                label={TASK_PAGE_WORDS.edit}
-                unmet={hold.hold}
-                onPress={() => router.push(taskEditPath(ready.task.id))}
-              />
+            lone || ready?.controls.edit ? (
+              <View style={styles.actions}>
+                {lone ? (
+                  <IconButton
+                    size="base"
+                    symbol={lone.icon}
+                    label={lone.label}
+                    onPress={lone.onSelect}
+                  />
+                ) : null}
+                {ready?.controls.edit ? (
+                  <Button
+                    size="base"
+                    label={TASK_PAGE_WORDS.edit}
+                    unmet={hold.hold}
+                    onPress={() => router.push(taskEditPath(ready.task.id))}
+                  />
+                ) : null}
+              </View>
             ) : undefined
           }
-          more={more}
+          more={lone ? undefined : more}
         />
       }
       bar={
@@ -389,11 +447,47 @@ function TaskScreenBody({
   }
 }
 
+/** Each fact's symbol (#7897), web's `FACT_ICONS` kinds. */
+const FACT_SYMBOLS: Record<TaskPageFact["kind"], SymbolName> = {
+  repeats: "restart",
+  photo: "camera",
+  link: "link",
+  points: "points",
+  fixedDeadline: "lock",
+};
+
+/** The ⋯'s symbols, web's in its order. */
+const MENU_SYMBOLS: Record<TaskPageMenuKey, SymbolName> = {
+  start: "task",
+  release: "reply",
+  duplicate: "copy",
+  copyLink: "link",
+  delete: "delete",
+  deleteForEveryone: "delete",
+};
+
+/** A person row's ⋯ symbols, web's `PERSON_ICONS`. */
+const PERSON_SYMBOLS: Record<TaskPersonMenuKey, SymbolName> = {
+  sendBack: "reply",
+  decline: "close",
+  takeOff: "leave",
+};
+
 /** "Task", the name, when it is due, and the quiet line (R3Phones). */
 function TaskHead({ page }: { page: Ready }) {
   return (
     <View style={[styles.inset, styles.head]}>
-      <Text style={styles.eyebrow}>{TASK_PAGE_WORDS.eyebrow}</Text>
+      <View style={styles.eyebrowLine}>
+        <Text style={styles.eyebrow}>{TASK_PAGE_WORDS.eyebrow}</Text>
+        {page.facts.map((fact) => (
+          <FactSymbol
+            key={fact.kind}
+            icon={FACT_SYMBOLS[fact.kind]}
+            word={fact.word}
+            label={fact.label}
+          />
+        ))}
+      </View>
       <Text accessibilityRole="header" style={styles.name}>
         {page.task.title}
       </Text>
@@ -782,6 +876,12 @@ function People({
   onPerson: (person: TaskPagePerson) => void;
 }) {
   const people = page.people!;
+  const confirm = useConfirmTask();
+  const approve = useApproveTaskExtension();
+  const hold = usePaidWriteHold();
+  const [acting, setActing] = useState<string | null>(null);
+  const failed = (error: unknown) =>
+    toast({ line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}` });
   return (
     <View>
       <SectionHeader title={TASK_PAGE_WORDS.people} count={people.count} />
@@ -792,31 +892,60 @@ function People({
             size="base"
             lead={<Face name={person.name} />}
             title={person.name}
-            meta={person.line}
+            meta={person.line || undefined}
             current={person.taskId === page.task.id && people.rows.length > 1}
             onOpen={
               person.taskId === page.task.id
                 ? undefined
                 : () => onPerson(person)
             }
-            menu={
-              person.removable
-                ? [
-                    {
-                      label: TASK_PAGE_WORDS.takeOff,
-                      icon: "leave",
-                      danger: true,
-                      onSelect: () =>
-                        onOpen({
-                          kind: "takeOff",
+            trailing={
+              <View style={styles.actions}>
+                {person.mark ? (
+                  <StatusSymbol
+                    status={person.mark.status}
+                    word={person.mark.word}
+                  />
+                ) : null}
+                {/* The main answer is the row's button, as web's (#7897). */}
+                {person.review ? (
+                  <Button
+                    size="base"
+                    variant="main"
+                    label={TASK_PAGE_WORDS.confirm}
+                    unmet={hold.hold}
+                    pending={acting === `confirm:${person.taskId}`}
+                    onPress={() => {
+                      if (acting !== null) return;
+                      setActing(`confirm:${person.taskId}`);
+                      confirm.mutate(person.taskId, {
+                        onError: failed,
+                        onSettled: () => setActing(null),
+                      });
+                    }}
+                  />
+                ) : null}
+                {person.extensionId ? (
+                  <Button
+                    size="base"
+                    label={TASK_PAGE_WORDS.approve}
+                    pending={acting === `approve:${person.taskId}`}
+                    onPress={() => {
+                      if (acting !== null) return;
+                      setActing(`approve:${person.taskId}`);
+                      approve.mutate(
+                        {
                           taskId: person.taskId,
-                          userId: person.userId,
-                          name: person.name,
-                        }),
-                    },
-                  ]
-                : undefined
+                          requestId: person.extensionId!,
+                        },
+                        { onError: failed, onSettled: () => setActing(null) },
+                      );
+                    }}
+                  />
+                ) : null}
+              </View>
             }
+            menu={personMenu(person, onOpen, hold.hold)}
           />
         ))}
       </Group>
@@ -824,11 +953,62 @@ function People({
   );
 }
 
+/**
+ * A person row's menu (#7897), web's `PersonMenu`: the rare answers
+ * (`taskPersonMenuKeys`), then after a line Take off this task, in red. The
+ * main answer is in the floating bar of their part.
+ */
+function personMenu(
+  person: TaskPagePerson,
+  onOpen: (open: Open) => void,
+  hold: string | null,
+): MenuEntry[] | undefined {
+  const keys = taskPersonMenuKeys(person);
+  if (keys.length === 0) return undefined;
+  const entries: MenuEntry[] = [];
+  for (const key of keys) {
+    if (key === "takeOff" && entries.length > 0) entries.push("separator");
+    entries.push({
+      label:
+        key === "sendBack"
+          ? TASK_PAGE_WORDS.sendBack
+          : key === "decline"
+            ? TASK_PAGE_WORDS.decline
+            : TASK_PAGE_WORDS.takeOff,
+      icon: PERSON_SYMBOLS[key],
+      danger: key === "takeOff",
+      // Send back is a paid write, held as web holds it.
+      disabled: key === "sendBack" && hold !== null,
+      onSelect: () =>
+        onOpen(
+          key === "sendBack"
+            ? { kind: "sendBack", taskId: person.taskId, name: person.name }
+            : key === "decline"
+              ? {
+                  kind: "decline",
+                  taskId: person.taskId,
+                  requestId: person.extensionId!,
+                  name: person.name,
+                }
+              : {
+                  kind: "takeOff",
+                  taskId: person.taskId,
+                  userId: person.userId,
+                  name: person.name,
+                },
+        ),
+    });
+  }
+  return entries;
+}
+
 const styles = StyleSheet.create({
   body: { gap: space[5] },
   inset: { paddingHorizontal: size.screenInset },
   head: { gap: space[1] },
   eyebrow: { ...text("label"), color: color.textMuted },
+  eyebrowLine: { flexDirection: "row", alignItems: "center", gap: space[2] },
+  actions: { flexDirection: "row", alignItems: "center", gap: space[2] },
   name: { ...text("display"), color: color.text },
   due: { ...text("body", "semibold"), color: color.text },
   urgent: { color: color.bad },

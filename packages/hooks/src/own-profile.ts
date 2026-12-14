@@ -54,7 +54,14 @@ export const OWN_PROFILE_WORDS = {
   // here are the ones it doesn't have.
   firstName: PROFILE_FIELD_COPY.firstName.label,
   lastName: PROFILE_FIELD_COPY.lastName.label,
-  nameLocked: "Your chapter set your name. Ask an officer to change it.",
+  /** The lock's hover word beside a name the chapter set (#7898 row 11). */
+  nameLocked: "Set by your chapter",
+  /** Your name as a fact on Edit profile, while it is locked. */
+  name: "Name",
+  /** The chapter's own fields on your Profile (#7898 row 3). */
+  moreDetails: "More details",
+  /** Profile's own pick of the roles a member gives themselves (#7898 row 2). */
+  pickRoles: "Pick your roles",
   phone: PROFILE_FIELD_COPY.phone.label,
   major: PROFILE_FIELD_COPY.major.label,
   /**

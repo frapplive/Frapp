@@ -22,7 +22,12 @@ import {
   taskEditable,
   taskHistory,
   taskMenuKeys,
+  taskDuplicateSeed,
+  taskPageMenuEntries,
+  taskPageMenuKeys,
+  taskPersonMenuKeys,
   taskScreenControls,
+  type TaskScreenControls,
   toTaskRow,
   type TaskRowModel,
 } from "./task-page";
@@ -1056,5 +1061,145 @@ describe("Mark done (#4635)", () => {
       );
       expect(markDoneLabel("Mark done", "link")).toBe("Mark done with a link");
     });
+  });
+});
+
+describe("a task page's ⋯ (#7897)", () => {
+  const none: TaskScreenControls = {
+    markDone: false,
+    confirm: false,
+    confirmInMenu: false,
+    sendBack: false,
+    edit: false,
+    removePeople: false,
+    reopen: false,
+    start: false,
+    release: false,
+    delete: false,
+    deleteForEveryone: false,
+    reassign: false,
+    duplicate: false,
+    askForMoreTime: false,
+  };
+
+  it("gives a member Copy link beside Start, so no menu is one row", () => {
+    expect(taskPageMenuKeys({ ...none, start: true })).toEqual([
+      "start",
+      "copyLink",
+    ]);
+    expect(taskPageMenuKeys(none)).toEqual(["copyLink"]);
+  });
+
+  it("gives an officer Duplicate and Copy link, then the deletes after a line", () => {
+    const keys = taskPageMenuKeys({
+      ...none,
+      duplicate: true,
+      delete: true,
+      deleteForEveryone: true,
+    });
+    expect(keys).toEqual([
+      "duplicate",
+      "copyLink",
+      "delete",
+      "deleteForEveryone",
+    ]);
+    expect(taskPageMenuEntries(keys, (key) => key)).toEqual([
+      "duplicate",
+      "copyLink",
+      "separator",
+      "delete",
+      "deleteForEveryone",
+    ]);
+  });
+
+  it("puts a person's rare answers in their row's menu, Take off last", () => {
+    expect(
+      taskPersonMenuKeys({ review: true, extensionId: "x", removable: true }),
+    ).toEqual(["sendBack", "decline", "takeOff"]);
+    expect(
+      taskPersonMenuKeys({
+        review: false,
+        extensionId: null,
+        removable: false,
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe("a task's Duplicate (#7897)", () => {
+  const NOW = new Date(2026, 11, 14, 12, 0);
+  function row(extra: Record<string, unknown> = {}): TaskRowModel {
+    return toTaskRow({
+      id: "t1",
+      title: "Sweep the porch",
+      description: "Front and back",
+      status: "COMPLETED",
+      stored_status: "COMPLETED",
+      due_date: "2026-12-20",
+      assignee_id: "a",
+      points_awarded: true,
+      point_reward: 4,
+      proof_kind: "photo",
+      fixed_deadline: true,
+      followed_by: "role:exec",
+      subtasks: [{ id: "s1", title: "Front", done: true }],
+      ...extra,
+    })!;
+  }
+
+  it("keeps its words, who, points, proof, steps, From and an ahead day", () => {
+    expect(taskDuplicateSeed(row(), [], NOW, () => true)).toMatchObject({
+      title: "Sweep the porch",
+      description: "Front and back",
+      assigneeIds: ["a"],
+      due: "2026-12-20",
+      pointReward: 4,
+      proofKind: "photo",
+      steps: ["Front"],
+      followedBy: "role:exec",
+      fixedDeadline: true,
+    });
+  });
+
+  it("drops a From the viewer isn't in, which the API would refuse", () => {
+    expect(
+      taskDuplicateSeed(row(), [], NOW, (entry) => entry === "role:social")
+        .followedBy,
+    ).toBeNull();
+  });
+
+  it("drops a time that has gone on a day still ahead", () => {
+    const seed = taskDuplicateSeed(
+      row({
+        due_date: "2026-12-14",
+        due_at: new Date(2026, 11, 14, 9, 0).toISOString(),
+      }),
+      [],
+      NOW,
+    );
+    expect(seed).toMatchObject({ due: "2026-12-14", dueAt: null });
+    const later = new Date(2026, 11, 14, 18, 0).toISOString();
+    expect(
+      taskDuplicateSeed(row({ due_date: "2026-12-14", due_at: later }), [], NOW)
+        .dueAt,
+    ).toBe(later);
+  });
+
+  it("drops a day that has gone, and its fixed deadline", () => {
+    expect(
+      taskDuplicateSeed(row({ due_date: "2026-12-01" }), [], NOW),
+    ).toMatchObject({ due: null, dueAt: null, fixedDeadline: false });
+  });
+
+  it("gives a group's copy to every person the group's copies went to", () => {
+    expect(
+      taskDuplicateSeed(
+        row({ group_id: "g", assignee_id: "a" }),
+        ["a", "b", "b"],
+        NOW,
+      ).assigneeIds,
+    ).toEqual(["a", "b"]);
+    // One person's task goes to them, whatever else is passed.
+    expect(taskDuplicateSeed(row(), ["x"], NOW).assigneeIds).toEqual(["a"]);
   });
 });

@@ -938,6 +938,10 @@ export interface TaskInput {
    * `null` stops the repeat, `undefined` leaves it.
    */
   recurrence_rule?: string | null;
+  /** The tier, role or group it is from (#5473): `tier:<id>` and so on. */
+  followed_by?: string;
+  /** A fixed deadline (#6096): no more time can be asked for. */
+  fixed_deadline?: boolean;
 }
 
 /**
@@ -978,6 +982,8 @@ export async function postTask(
           : undefined,
         proof_kind: input.proof_kind,
         recurrence_rule: input.recurrence_rule ?? undefined,
+        followed_by: input.followed_by,
+        fixed_deadline: input.fixed_deadline,
         channel_id: channelId,
         client_message_id: clientMessageId,
       },
