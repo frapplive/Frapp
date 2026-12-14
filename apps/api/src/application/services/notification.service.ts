@@ -670,21 +670,31 @@ export class NotificationService {
     // SILENT payloads, or for a personalized one that needs each recipient's
     // zone. `notifyUser` still reads settings for URGENT and then skips the
     // window — this path just does not pay for that lookup.
+    //
+    // Push tokens are prefetched alongside settings (or alongside `createMany`
+    // for non-personalized URGENT) to eliminate a serial round-trip, then
+    // filtered to `insertedUserIds` before calling `sendBatch`.
+    const needsSettings = priority !== 'URGENT' || Boolean(payload.personalize);
     let settingsByUser = new Map<string, UserSettings>();
-    if (priority !== 'URGENT' || payload.personalize) {
-      const {
-        rows: settingsRows,
-        failedIds,
-        failedChunks: settingsFailedChunks,
-      } = await this.loadInChunks(
-        eligible,
-        (chunk) => this.settingsRepo.findByUserIds(chunk),
-        'settings lookup',
-        chapterId,
-      );
-      failedUserIds.push(...failedIds);
-      failedChunks.push(...settingsFailedChunks);
-      const skipped = new Set(failedIds);
+    let prefetchedTokens: PushToken[] | null = null;
+    if (needsSettings) {
+      const [settingsResult, tokenResult] = await Promise.all([
+        this.loadInChunks(
+          eligible,
+          (chunk) => this.settingsRepo.findByUserIds(chunk),
+          'settings lookup',
+          chapterId,
+        ),
+        this.loadInChunks(
+          eligible,
+          (chunk) => this.pushTokenRepo.findByUserIds(chunk),
+          'token lookup',
+          chapterId,
+        ),
+      ]);
+      failedUserIds.push(...settingsResult.failedIds);
+      failedChunks.push(...settingsResult.failedChunks);
+      const skipped = new Set(settingsResult.failedIds);
       eligible = eligible.filter((id) => !skipped.has(id));
       if (eligible.length === 0) {
         return {
@@ -694,7 +704,10 @@ export class NotificationService {
           failedChunks,
         };
       }
-      settingsByUser = new Map(settingsRows.map((row) => [row.user_id, row]));
+      settingsByUser = new Map(
+        settingsResult.rows.map((row) => [row.user_id, row]),
+      );
+      prefetchedTokens = tokenResult.rows;
     }
 
     const recipients: {
@@ -730,7 +743,7 @@ export class NotificationService {
     for (let i = 0; i < recipients.length; i += ID_CHUNK_SIZE) {
       recipientChunks.push(recipients.slice(i, i + ID_CHUNK_SIZE));
     }
-    const insertResults = await Promise.allSettled(
+    const insertPromise = Promise.allSettled(
       recipientChunks.map((chunk) =>
         this.notificationRepo.createMany(
           chunk.map(({ userId, effectivePriority }) =>
@@ -744,6 +757,24 @@ export class NotificationService {
         ),
       ),
     );
+    let insertResults: PromiseSettledResult<Notification[]>[];
+    let tokens: PushToken[];
+    if (prefetchedTokens !== null) {
+      insertResults = await insertPromise;
+      tokens = prefetchedTokens;
+    } else {
+      const [settledInserts, tokenResult] = await Promise.all([
+        insertPromise,
+        this.loadInChunks(
+          eligible,
+          (chunk) => this.pushTokenRepo.findByUserIds(chunk),
+          'token lookup',
+          chapterId,
+        ),
+      ]);
+      insertResults = settledInserts;
+      tokens = tokenResult.rows;
+    }
     for (let i = 0; i < insertResults.length; i++) {
       const result = insertResults[i];
       const chunk = recipientChunks[i];
@@ -780,15 +811,10 @@ export class NotificationService {
       };
     }
 
-    const { rows: tokens } = await this.loadInChunks(
-      insertedUserIds,
-      (chunk) => this.pushTokenRepo.findByUserIds(chunk),
-      'token lookup',
-      chapterId,
-    );
-
+    const insertedUserIdSet = new Set(insertedUserIds);
     const tokensByUser = new Map<string, PushToken[]>();
     for (const token of tokens) {
+      if (!insertedUserIdSet.has(token.user_id)) continue;
       const list = tokensByUser.get(token.user_id);
       if (list) list.push(token);
       else tokensByUser.set(token.user_id, [token]);

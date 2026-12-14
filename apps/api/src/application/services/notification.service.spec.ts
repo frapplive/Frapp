@@ -1689,7 +1689,8 @@ describe('NotificationService', () => {
         failedUserIds: [],
         failedChunks: [],
       });
-      expect(mockPushTokenRepo.findByUserIds).not.toHaveBeenCalled();
+      // Push tokens are prefetched in parallel with settings, but no pushes
+      // are dispatched when no notification rows were inserted.
       expect(mockPushProvider.sendBatch).not.toHaveBeenCalled();
       expect(mockPushProvider.sendToUser).not.toHaveBeenCalled();
     });
@@ -3343,6 +3344,168 @@ describe('NotificationService', () => {
           limit: LIST_QUERY_LIMIT_MAX,
         },
       );
+    });
+  });
+
+  describe('notifyMembers parallel prefetching and token filtering', () => {
+    function deferred<T>() {
+      let resolve!: (value: T) => void;
+      let reject!: (reason?: unknown) => void;
+      const promise = new Promise<T>((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      return { promise, resolve, reject };
+    }
+
+    it('overlaps settingsRepo.findByUserIds and pushTokenRepo.findByUserIds for NORMAL pushes', async () => {
+      const settingsGate = deferred<UserSettings[]>();
+      const tokensGate = deferred<PushToken[]>();
+      const events: string[] = [];
+
+      mockSettingsRepo.findByUserIds.mockImplementation(() => {
+        events.push('settings:start');
+        return settingsGate.promise;
+      });
+      mockPushTokenRepo.findByUserIds.mockImplementation(() => {
+        events.push('tokens:start');
+        return tokensGate.promise;
+      });
+      mockNotificationRepo.createMany.mockImplementation(async (rows) => {
+        events.push('insert:start');
+        return echoCreateMany(rows);
+      });
+
+      const run = service.notifyMembers('ch-1', ['u-1', 'u-2'], {
+        title: 'Sam in #general',
+        body: 'hello',
+        category: 'chat',
+        priority: 'NORMAL',
+      });
+
+      await Promise.resolve();
+      // Both settings and tokens must be in-flight concurrently before either resolves,
+      // and insert must not start until settings resolves.
+      expect(events).toEqual(['settings:start', 'tokens:start']);
+
+      settingsGate.resolve([]);
+      tokensGate.resolve(tokensFor(['u-1', 'u-2']));
+
+      const result = await run;
+      expect(result.insertedUserIds).toEqual(['u-1', 'u-2']);
+      expect(events).toEqual([
+        'settings:start',
+        'tokens:start',
+        'insert:start',
+      ]);
+      expect(mockPushProvider.sendBatch).toHaveBeenCalledTimes(1);
+    });
+
+    it('overlaps notificationRepo.createMany and pushTokenRepo.findByUserIds for non-personalized URGENT pushes', async () => {
+      const insertGate = deferred<Notification[]>();
+      const tokensGate = deferred<PushToken[]>();
+      const events: string[] = [];
+
+      mockNotificationRepo.createMany.mockImplementation(() => {
+        events.push('insert:start');
+        return insertGate.promise;
+      });
+      mockPushTokenRepo.findByUserIds.mockImplementation(() => {
+        events.push('tokens:start');
+        return tokensGate.promise;
+      });
+
+      const run = service.notifyMembers('ch-1', ['u-1', 'u-2'], {
+        title: 'Urgent announcement',
+        body: 'meeting now',
+        category: 'announcements',
+        priority: 'URGENT',
+      });
+
+      await Promise.resolve();
+      expect(mockSettingsRepo.findByUserIds).not.toHaveBeenCalled();
+      expect(events).toEqual(['insert:start', 'tokens:start']);
+
+      insertGate.resolve(notificationsFor(['u-1', 'u-2']));
+      tokensGate.resolve(tokensFor(['u-1', 'u-2']));
+
+      const result = await run;
+      expect(result.insertedUserIds).toEqual(['u-1', 'u-2']);
+      expect(mockPushProvider.sendBatch).toHaveBeenCalledTimes(1);
+    });
+
+    it('overlaps settingsRepo.findByUserIds and pushTokenRepo.findByUserIds for personalized URGENT pushes', async () => {
+      const settingsGate = deferred<UserSettings[]>();
+      const tokensGate = deferred<PushToken[]>();
+      const events: string[] = [];
+
+      mockSettingsRepo.findByUserIds.mockImplementation(() => {
+        events.push('settings:start');
+        return settingsGate.promise;
+      });
+      mockPushTokenRepo.findByUserIds.mockImplementation(() => {
+        events.push('tokens:start');
+        return tokensGate.promise;
+      });
+      mockNotificationRepo.createMany.mockImplementation(async (rows) => {
+        events.push('insert:start');
+        return echoCreateMany(rows);
+      });
+
+      const run = service.notifyMembers('ch-1', ['u-1'], {
+        title: 'Urgent',
+        body: 'fallback',
+        category: 'announcements',
+        priority: 'URGENT',
+        personalize: () => ({ title: 'Urgent', body: 'personalized' }),
+      });
+
+      await Promise.resolve();
+      expect(events).toEqual(['settings:start', 'tokens:start']);
+
+      settingsGate.resolve([baseSettings]);
+      tokensGate.resolve(tokensFor(['u-1']));
+
+      const result = await run;
+      expect(result.insertedUserIds).toEqual(['u-1']);
+      expect(events).toEqual([
+        'settings:start',
+        'tokens:start',
+        'insert:start',
+      ]);
+    });
+
+    it('filters pre-fetched push tokens to insertedUserIds when inserts partially fail', async () => {
+      const userIds = Array.from({ length: 120 }, (_, i) => `u-${i + 1}`);
+      mockSettingsRepo.findByUserIds.mockResolvedValue([]);
+      mockPushTokenRepo.findByUserIds.mockImplementation(async (chunk) =>
+        tokensFor(chunk),
+      );
+      // First chunk (100 users) succeeds; second chunk (20 users) fails.
+      mockNotificationRepo.createMany
+        .mockImplementationOnce(echoCreateMany)
+        .mockRejectedValueOnce(new Error('insert chunk 2 failed'));
+
+      const warn = spyWarn();
+      const result = await service.notifyMembers('ch-1', userIds, {
+        title: 'Update',
+        body: 'body',
+        category: 'chat',
+        priority: 'NORMAL',
+      });
+      warn.mockRestore();
+
+      expect(result.insertedUserIds).toHaveLength(100);
+      expect(result.failedUserIds).toHaveLength(20);
+      expect(mockPushProvider.sendBatch).toHaveBeenCalledTimes(1);
+      const sentEntries = mockPushProvider.sendBatch.mock.calls[0][0];
+      expect(sentEntries).toHaveLength(100);
+      const sentNotificationIds = new Set(
+        sentEntries.map((entry) => entry.payload.data?.notificationId),
+      );
+      for (let i = 101; i <= 120; i++) {
+        expect(sentNotificationIds.has(`n-u-${i}`)).toBe(false);
+      }
     });
   });
 });
