@@ -60,7 +60,7 @@
     "@repo/observability": "*",
     "@repo/org-archetypes": "*",
     "@repo/validation": "*",
-    "@sentry/nestjs": "^11.26.0",
+    "@sentry/nestjs": "^11.27.0",
     "@supabase/supabase-js": "^2.120.0",
     "@xmldom/xmldom": "^0.9.12",
     "class-transformer": "^0.5.1",
