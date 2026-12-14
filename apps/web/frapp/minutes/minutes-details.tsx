@@ -1,20 +1,13 @@
 "use client";
 
-import { useState } from "react";
 import type { MeetingMinutes } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
-import { useMinutesDetails } from "@repo/hooks/minutes-details";
+import { useMinutesDetailsForm } from "@repo/hooks/minutes-details";
 import {
-  MINUTES_DETAILS_PROBLEM_WORDS,
-  moveMinutesStart,
-  setMinutesEnd,
-  type MinutesDetailsDraft,
+  MEETING_TYPE_OPTIONS,
   type MinutesTypeValue,
 } from "@repo/hooks/minutes-menu";
 import {
   MEETING_OTHER_LABEL_MAX_LENGTH,
-  MEETING_TYPE_LABELS,
-  MEETING_TYPES,
   MINUTES_PAGE_EDITOR_COPY,
   MINUTES_READ_COPY,
   STANDARDS_MEETING_NOTE,
@@ -48,27 +41,12 @@ export function MinutesDetailsDialog({
   saveType?: (next: MinutesTypeValue) => Promise<boolean>;
   onClose: () => void;
 }) {
-  const details = useMinutesDetails(meeting, saveType);
-  const [draft, setDraft] = useState<MinutesDetailsDraft>(details.stored);
-  const [problem, setProblem] = useState<string | null>(null);
-  const edit = (next: MinutesDetailsDraft) => {
-    setProblem(null);
-    setDraft(next);
-  };
-  const setType = (patch: Partial<MinutesTypeValue>) =>
-    edit({ ...draft, type: { ...draft.type, ...patch } });
-
-  const save = async () => {
-    const result = await details.save(draft);
-    if (result.ok) {
-      toast({ line: WORDS.saved });
-      onClose();
-    } else if ("problem" in result) {
-      setProblem(MINUTES_DETAILS_PROBLEM_WORDS[result.problem]);
-    } else {
-      setProblem(`${WORDS.saveFailed}. ${errorCopy(result.error)}`);
-    }
-  };
+  const details = useMinutesDetailsForm(meeting, {
+    saveType,
+    tell: (line) => toast({ line }),
+    onSaved: onClose,
+  });
+  const { draft, problem } = details;
 
   return (
     <Dialog
@@ -88,7 +66,7 @@ export function MinutesDetailsDialog({
             size="small"
             variant="main"
             pending={details.saving}
-            onClick={() => void save()}
+            onClick={() => void details.submit()}
           >
             {WORDS.save}
           </Button>
@@ -101,7 +79,7 @@ export function MinutesDetailsDialog({
             <TextField
               size="base"
               value={draft.name}
-              onChange={(event) => edit({ ...draft, name: event.target.value })}
+              onChange={(event) => details.setName(event.target.value)}
             />
           </Field>
         ) : null}
@@ -110,19 +88,19 @@ export function MinutesDetailsDialog({
             <DateField
               label={WORDS.when}
               value={draft.day}
-              onChange={(day) => edit(moveMinutesStart(draft, { day }))}
+              onChange={details.setDay}
             />
             <TimeField
               label={WORDS.starts}
               value={draft.start}
-              onChange={(start) => edit(moveMinutesStart(draft, { start }))}
+              onChange={details.setStart}
             />
             <span className="fr:text-meta fr:text-text-muted">–</span>
             <TimeField
               label={WORDS.ends}
               value={draft.end || null}
               anchor={draft.start}
-              onChange={(end) => edit(setMinutesEnd(draft, end))}
+              onChange={details.setEnd}
             />
           </div>
         ) : null}
@@ -131,11 +109,8 @@ export function MinutesDetailsDialog({
           <Choice
             label={WORDS.type}
             value={draft.type.meeting_type}
-            onChange={(meeting_type) => setType({ meeting_type })}
-            options={MEETING_TYPES.map((value) => ({
-              value,
-              label: MEETING_TYPE_LABELS[value],
-            }))}
+            onChange={(meeting_type) => details.setType({ meeting_type })}
+            options={MEETING_TYPE_OPTIONS}
           />
           {draft.type.meeting_type === "other" ? (
             <Field label={WORDS.otherLabel}>
@@ -144,7 +119,7 @@ export function MinutesDetailsDialog({
                 value={draft.type.other_label}
                 maxLength={MEETING_OTHER_LABEL_MAX_LENGTH}
                 onChange={(event) =>
-                  setType({ other_label: event.target.value })
+                  details.setType({ other_label: event.target.value })
                 }
               />
             </Field>

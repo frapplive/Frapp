@@ -109,13 +109,20 @@ export function useMinutesNotYet(eventId: string): MinutesNotYet {
     enabled: !!ownDraft,
   });
   const noneOfMine = list.isSuccess && !own;
-  const taking = useMeetingNoteTaking({ enabled: enabled && noneOfMine, eventId });
+  const taking = useMeetingNoteTaking({
+    enabled: enabled && noneOfMine,
+    eventId,
+  });
   const live = useLiveMeetingRecordings({ enabled: enabled && noneOfMine });
-  const request = useMinutesRequest({ enabled: enabled && noneOfMine, eventId });
+  const request = useMinutesRequest({
+    enabled: enabled && noneOfMine,
+    eventId,
+  });
   const asking = useRequestMinutes();
 
   if (!enabled) return { status: "hidden" };
-  if (list.isPending) return canRecord ? { status: "loading" } : { status: "hidden" };
+  if (list.isPending)
+    return canRecord ? { status: "loading" } : { status: "hidden" };
   // Unknown is not "nobody wrote them": offering a start on a failed read
   // would only meet a 409.
   if (list.isError) return { status: "hidden" };
@@ -158,9 +165,16 @@ export function useMinutesNotYet(eventId: string): MinutesNotYet {
     if (!ownRead.data) {
       return ownRead.isError ? { status: "hidden" } : { status: "loading" };
     }
-    const empty = isMeetingContentEmpty(readMeetingContent(ownRead.data.content));
+    const empty = isMeetingContentEmpty(
+      readMeetingContent(ownRead.data.content),
+    );
     return empty
-      ? { status: "start", meetingId: ownDraft.id, role: "author", authorName: null }
+      ? {
+          status: "start",
+          meetingId: ownDraft.id,
+          role: "author",
+          authorName: null,
+        }
       : { status: "draft", meetingId: ownDraft.id };
   }
 
@@ -192,7 +206,12 @@ export function useMinutesNotYet(eventId: string): MinutesNotYet {
     };
   }
   if (canRecord) {
-    return { status: "start", meetingId: null, role: "author", authorName: null };
+    return {
+      status: "start",
+      meetingId: null,
+      role: "author",
+      authorName: null,
+    };
   }
   return { status: "hidden" };
 }
@@ -286,9 +305,9 @@ export function useMinutesStartCard({
   const addTaker = useAddMeetingNoteTaker();
   const names = useMemberDisplayNames();
   const [problem, setProblem] = useState<string | null>(null);
-  const [startPromise, setStartPromise] = useState<Promise<string | null> | null>(
-    null,
-  );
+  const [startPromise, setStartPromise] = useState<Promise<
+    string | null
+  > | null>(null);
   // A start that failed isn't tried again on every keystroke: only a press
   // (Draft, Write them by hand, Upload, Add a note-taker) tries again.
   const [startFailed, setStartFailed] = useState(false);
@@ -298,7 +317,10 @@ export function useMinutesStartCard({
   function ensureStarted(): Promise<string | null> {
     if (meetingId) return Promise.resolve(meetingId);
     if (startPromise) return startPromise;
-    const run = start({ kind: "event", event: { id: eventId, name: eventName } })
+    const run = start({
+      kind: "event",
+      event: { id: eventId, name: eventName },
+    })
       .then(async (started) => {
         setStartedId(started.id);
         // What was typed before the minutes existed goes to them now.
@@ -308,7 +330,8 @@ export function useMinutesStartCard({
       .catch((error: unknown) => {
         setStartPromise(null);
         setStartFailed(true);
-        const already = error instanceof MinutesStartError && error.alreadyStarted;
+        const already =
+          error instanceof MinutesStartError && error.alreadyStarted;
         // Someone else started them: read the event's minutes again, as
         // `useStartMinutes` asks, so the slot moves on to whatever this
         // member may see of them.
@@ -365,7 +388,9 @@ export function useMinutesStartCard({
         return;
       }
       if (text.length > MEETING_NOTES_MAX_LENGTH) {
-        setProblem(MEETING_NOTES_COPY.tooLong(MEETING_NOTES_MAX_LENGTH, text.length));
+        setProblem(
+          MEETING_NOTES_COPY.tooLong(MEETING_NOTES_MAX_LENGTH, text.length),
+        );
         return;
       }
       const id = await ensureStarted();

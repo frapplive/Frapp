@@ -1,17 +1,16 @@
 import { useRouter } from "expo-router";
-import { useState, type ReactNode } from "react";
 import { useDeleteEvent, useMyPermissions } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import {
+  EVENT_DELETE_SERIES_WORDS,
+  useEventMenuModel,
+} from "@repo/hooks/event-menu-model";
 import {
   EVENT_MENU_WORDS,
-  eventDeleteAsksWhich,
-  eventMenuEntries,
   eventMenuGrantsOf,
-  eventMenuKeys,
   loneMenuRow,
   type EventMenuKey,
 } from "@repo/hooks/event-menu";
-import { eventWebHref, type EventEditScope } from "@repo/validation";
+import { eventWebHref } from "@repo/validation";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { asRoute } from "@/lib/href";
 import { usePaidWriteHold } from "../chat/chapter-modules";
@@ -23,14 +22,7 @@ import type { MenuEntry } from "../ui/menu";
 import type { SymbolName } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
-/** What the menu needs of an event: its screen's read or a Calendar row's. */
-export interface EventMenuEvent {
-  id: string;
-  name: string;
-  start_time: string;
-  parent_event_id?: string | null;
-  recurrence_rule?: string | null;
-}
+export type { EventMenuEvent } from "@repo/hooks/event-menu-model";
 
 const SYMBOLS: Record<EventMenuKey, SymbolName> = {
   edit: "edit",
@@ -52,134 +44,58 @@ export function useEventMenu({
 }: {
   /** After a delete lands: the event screen goes back. */
   onDeleted?: (eventId: string) => void;
-} = {}): {
-  entriesFor: (
-    event: EventMenuEvent,
-    options?: {
-      withEdit?: boolean;
-      extra?: readonly MenuEntry[];
-      last?: readonly MenuEntry[];
-    },
-  ) => MenuEntry[];
-  dialogs: ReactNode;
-} {
+} = {}) {
   const router = useRouter();
-  const grants = eventMenuGrantsOf(
-    useMyPermissions().data?.permissions as readonly string[] | undefined,
-  );
-  const hold = usePaidWriteHold();
-  const remove = useDeleteEvent();
-  const [deleting, setDeleting] = useState<{
-    event: EventMenuEvent;
-    series: boolean;
-  } | null>(null);
-
-  const runDelete = (event: EventMenuEvent, scope: EventEditScope) =>
-    remove.mutate(
-      { id: event.id, scope },
-      {
-        onSuccess: () => {
-          setDeleting(null);
-          toast({ line: EVENT_MENU_WORDS.deleted(event.name) });
-          onDeleted?.(event.id);
-        },
-        onError: (error) =>
-          toast({
-            line: `${EVENT_MENU_WORDS.deleteFailed} ${errorCopy(error)}`,
-          }),
-      },
-    );
-
-  const entryFor = (key: EventMenuKey, event: EventMenuEvent): MenuEntry => {
-    switch (key) {
-      case "edit":
-        return {
-          label: EVENT_MENU_WORDS.edit,
-          icon: SYMBOLS.edit,
-          disabled: hold.hold !== null,
-          onSelect: () => router.push(asRoute(eventEditPath(event.id))),
-        };
-      case "duplicate":
-        return {
-          label: EVENT_MENU_WORDS.duplicate,
-          icon: SYMBOLS.duplicate,
-          disabled: hold.hold !== null,
-          onSelect: () => router.push(asRoute(duplicateEventPath(event.id))),
-        };
-      case "copyLink":
-        return {
-          label: EVENT_MENU_WORDS.copyLink,
-          icon: SYMBOLS.copyLink,
-          onSelect: () =>
-            copyText(
-              `${webAppOrigin()}${eventWebHref(event.id)}`,
-              EVENT_MENU_WORDS.linkCopied,
-              EVENT_MENU_WORDS.copyFailed,
-            ),
-        };
-      case "delete":
-        return {
-          label: EVENT_MENU_WORDS.delete,
-          icon: SYMBOLS.delete,
-          danger: true,
-          onSelect: () =>
-            setDeleting({
-              event,
-              series: eventDeleteAsksWhich(event, new Date()),
-            }),
-        };
-    }
-  };
-
-  const entriesFor = (
-    event: EventMenuEvent,
-    options: {
-      withEdit?: boolean;
-      extra?: readonly MenuEntry[];
-      last?: readonly MenuEntry[];
-    } = {},
-  ): MenuEntry[] => {
-    const keys = eventMenuKeys(grants, { withEdit: options.withEdit });
-    return eventMenuEntries(
-      keys,
-      (key) => entryFor(key, event),
-      options.extra,
-      options.last,
-    );
-  };
+  const go = (path: string) => router.push(asRoute(path));
+  const menu = useEventMenuModel<MenuEntry>({
+    grants: eventMenuGrantsOf(
+      useMyPermissions().data?.permissions as readonly string[] | undefined,
+    ),
+    held: usePaidWriteHold().hold !== null,
+    remove: useDeleteEvent(),
+    tell: (line) => toast({ line }),
+    onDeleted,
+    make: (key, row) => ({ ...row, icon: SYMBOLS[key] }),
+    moves: {
+      edit: (id) => go(eventEditPath(id)),
+      duplicate: (id) => go(duplicateEventPath(id)),
+      copyLink: (id) =>
+        copyText(
+          `${webAppOrigin()}${eventWebHref(id)}`,
+          EVENT_MENU_WORDS.linkCopied,
+          EVENT_MENU_WORDS.copyFailed,
+        ),
+    },
+  });
+  const deleting = menu.deleting;
 
   const dialogs = (
     <>
       <ConfirmStep
         open={deleting !== null && !deleting.series}
-        onClose={() => setDeleting(null)}
+        onClose={menu.close}
         title={EVENT_MENU_WORDS.deleteTitle}
         line={EVENT_MENU_WORDS.deleteLine}
         commit={EVENT_MENU_WORDS.deleteCommit}
-        pending={remove.isPending}
-        onConfirm={() => deleting && runDelete(deleting.event, "instance")}
+        pending={menu.pending}
+        onConfirm={() => menu.run("instance")}
       />
       {deleting?.series ? (
         <SeriesQuestion
           open
           line={EVENT_MENU_WORDS.deleteSeriesLine}
           thisDay={deleting.event.start_time}
-          onCancel={() => setDeleting(null)}
-          onPick={(scope) => runDelete(deleting.event, scope)}
-          words={{
-            title: EVENT_MENU_WORDS.deleteSeriesTitle,
-            thisOne: EVENT_MENU_WORDS.deleteThis,
-            upcoming: EVENT_MENU_WORDS.deleteUpcoming,
-            upcomingNote: "",
-          }}
+          onCancel={menu.close}
+          onPick={menu.run}
+          words={EVENT_DELETE_SERIES_WORDS}
           commit={{ label: EVENT_MENU_WORDS.deleteCommit, danger: true }}
-          pending={remove.isPending}
+          pending={menu.pending}
         />
       ) : null}
     </>
   );
 
-  return { entriesFor, dialogs };
+  return { entriesFor: menu.entriesFor, dialogs };
 }
 
 /** A ⋯ of one row is that row's own icon button (`loneMenuRow`). */

@@ -7,13 +7,18 @@ import {
   EDIT_EVENT_PERMISSIONS,
   eventIsDated,
   eventTimingFieldsOf,
+  MINUTES_READ_COPY,
 } from "@repo/validation";
+import { errorCopy } from "./error-copy";
 import { useEvent, useUpdateEvent } from "./use-events";
 import { useUpdateMeeting, type MeetingMinutes } from "./use-meetings";
 import { usePermissionList } from "./use-user";
 import {
+  MINUTES_DETAILS_PROBLEM_WORDS,
   minutesDetailsDraftOf,
   minutesDetailsSave,
+  moveMinutesStart,
+  setMinutesEnd,
   type MinutesDetailsDraft,
   type MinutesDetailsProblem,
   type MinutesTypeValue,
@@ -110,4 +115,56 @@ export function useMinutesDetails(
   };
 
   return { stored, canEditEvent, timesShown, saving, save };
+}
+
+/**
+ * Edit details' form as both apps draw it (web's dialog, the phone's
+ * sheet): the fields, each change clearing the last problem, the start
+ * moving the end with it, and Save, which says what held it in words, or
+ * says it saved and closes.
+ */
+export function useMinutesDetailsForm(
+  meeting: MeetingMinutes,
+  {
+    saveType,
+    tell,
+    onSaved,
+  }: {
+    saveType?: (next: MinutesTypeValue) => Promise<boolean>;
+    /** Says it saved (the app's toast). */
+    tell: (line: string) => void;
+    onSaved: () => void;
+  },
+) {
+  const details = useMinutesDetails(meeting, saveType);
+  const [draft, setDraft] = useState<MinutesDetailsDraft>(details.stored);
+  const [problem, setProblem] = useState<string | null>(null);
+  const edit = (next: MinutesDetailsDraft) => {
+    setProblem(null);
+    setDraft(next);
+  };
+  return {
+    ...details,
+    draft,
+    problem,
+    setName: (name: string) => edit({ ...draft, name }),
+    setDay: (day: string) => edit(moveMinutesStart(draft, { day })),
+    setStart: (start: string) => edit(moveMinutesStart(draft, { start })),
+    setEnd: (end: string) => edit(setMinutesEnd(draft, end)),
+    setType: (patch: Partial<MinutesTypeValue>) =>
+      edit({ ...draft, type: { ...draft.type, ...patch } }),
+    submit: async (): Promise<void> => {
+      const result = await details.save(draft);
+      if (result.ok) {
+        tell(MINUTES_READ_COPY.details.saved);
+        onSaved();
+        return;
+      }
+      setProblem(
+        "problem" in result
+          ? MINUTES_DETAILS_PROBLEM_WORDS[result.problem]
+          : `${MINUTES_READ_COPY.details.saveFailed}. ${errorCopy(result.error)}`,
+      );
+    },
+  };
 }

@@ -1,19 +1,12 @@
-import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { MeetingMinutes } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
-import { useMinutesDetails } from "@repo/hooks/minutes-details";
+import { useMinutesDetailsForm } from "@repo/hooks/minutes-details";
 import {
-  MINUTES_DETAILS_PROBLEM_WORDS,
-  moveMinutesStart,
-  setMinutesEnd,
-  type MinutesDetailsDraft,
+  MEETING_TYPE_OPTIONS,
   type MinutesTypeValue,
 } from "@repo/hooks/minutes-menu";
 import {
   MEETING_OTHER_LABEL_MAX_LENGTH,
-  MEETING_TYPE_LABELS,
-  MEETING_TYPES,
   MINUTES_PAGE_EDITOR_COPY,
   MINUTES_READ_COPY,
   STANDARDS_MEETING_NOTE,
@@ -44,27 +37,12 @@ export function MinutesDetailsSheet({
   saveType?: (next: MinutesTypeValue) => Promise<boolean>;
   onClose: () => void;
 }) {
-  const details = useMinutesDetails(meeting, saveType);
-  const [draft, setDraft] = useState<MinutesDetailsDraft>(details.stored);
-  const [problem, setProblem] = useState<string | null>(null);
-  const edit = (next: MinutesDetailsDraft) => {
-    setProblem(null);
-    setDraft(next);
-  };
-  const setType = (patch: Partial<MinutesTypeValue>) =>
-    edit({ ...draft, type: { ...draft.type, ...patch } });
-
-  const save = async () => {
-    const result = await details.save(draft);
-    if (result.ok) {
-      toast({ line: WORDS.saved });
-      onClose();
-    } else if ("problem" in result) {
-      setProblem(MINUTES_DETAILS_PROBLEM_WORDS[result.problem]);
-    } else {
-      setProblem(`${WORDS.saveFailed}. ${errorCopy(result.error)}`);
-    }
-  };
+  const details = useMinutesDetailsForm(meeting, {
+    saveType,
+    tell: (line) => toast({ line }),
+    onSaved: onClose,
+  });
+  const { draft, problem } = details;
 
   return (
     <Sheet
@@ -85,7 +63,7 @@ export function MinutesDetailsSheet({
             <TextField
               value={draft.name}
               accessibilityLabel={WORDS.name}
-              onChangeText={(name) => edit({ ...draft, name })}
+              onChangeText={details.setName}
             />
           </View>
         ) : null}
@@ -94,19 +72,19 @@ export function MinutesDetailsSheet({
             <DateField
               label={WORDS.when}
               value={draft.day}
-              onChange={(day) => edit(moveMinutesStart(draft, { day }))}
+              onChange={details.setDay}
             />
             <TimeField
               label={WORDS.starts}
               value={draft.start}
-              onChange={(start) => edit(moveMinutesStart(draft, { start }))}
+              onChange={details.setStart}
             />
             <Text style={styles.label}>–</Text>
             <TimeField
               label={WORDS.ends}
               value={draft.end || null}
               anchor={draft.start}
-              onChange={(end) => edit(setMinutesEnd(draft, end))}
+              onChange={details.setEnd}
             />
           </View>
         ) : null}
@@ -115,11 +93,8 @@ export function MinutesDetailsSheet({
           <Choice
             label={WORDS.type}
             value={draft.type.meeting_type}
-            onChange={(meeting_type) => setType({ meeting_type })}
-            options={MEETING_TYPES.map((value) => ({
-              value,
-              label: MEETING_TYPE_LABELS[value],
-            }))}
+            onChange={(meeting_type) => details.setType({ meeting_type })}
+            options={MEETING_TYPE_OPTIONS}
           />
           {draft.type.meeting_type === "other" ? (
             <TextField
@@ -127,7 +102,7 @@ export function MinutesDetailsSheet({
               placeholder={WORDS.otherLabel}
               accessibilityLabel={WORDS.otherLabel}
               maxLength={MEETING_OTHER_LABEL_MAX_LENGTH}
-              onChangeText={(other_label) => setType({ other_label })}
+              onChangeText={(other_label) => details.setType({ other_label })}
             />
           ) : null}
           <Text style={styles.label}>{STANDARDS_MEETING_NOTE}</Text>
@@ -147,7 +122,7 @@ export function MinutesDetailsSheet({
             variant="main"
             label={WORDS.save}
             pending={details.saving}
-            onPress={() => void save()}
+            onPress={() => void details.submit()}
           />
         </View>
       </View>

@@ -1,8 +1,5 @@
 import { useMemo } from "react";
-import {
-  MINUTES_DRAFT_COPY,
-  type MinutesDraftTellRow,
-} from "@repo/validation";
+import { MINUTES_DRAFT_COPY, type MinutesDraftTellRow } from "@repo/validation";
 import {
   conversationName,
   type ForwardableChannel,

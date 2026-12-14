@@ -50,7 +50,8 @@ import { Symbol } from "../ui/symbol";
 import { toast, toastLine } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { loneEntry } from "../events/event-menu";
-import { minutesMenuEntries, useMinutesMenu } from "./minutes-menu";
+import { minutesMenuAlone } from "@repo/hooks/minutes-menu";
+import { useMinutesMenu } from "./minutes-menu";
 
 /**
  * The one-page minutes editor on the phone (cutover 3B6, #7288;
@@ -174,7 +175,7 @@ function Editor({ editor }: { editor: MinutesEditor }) {
     saveType: editor.saveType,
     beforeDelete: editor.revert,
   });
-  const more = minutesMenuEntries(
+  const more = minutesMenuAlone(
     minutesMenu.entriesFor(meeting, { posting: editor.posting }),
   );
   // A ⋯ of one row is that row's own icon button (#7897), as web's.

@@ -1,24 +1,20 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { CopyPlus, Link2, Pencil, Trash2 } from "lucide-react";
 import { useDeleteEvent, useMyPermissions } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import {
+  EVENT_DELETE_SERIES_WORDS,
+  useEventMenuModel,
+} from "@repo/hooks/event-menu-model";
 import {
   EVENT_MENU_WORDS,
-  eventDeleteAsksWhich,
-  eventMenuEntries,
   eventMenuGrantsOf,
-  eventMenuKeys,
   loneMenuRow,
   type EventMenuKey,
 } from "@repo/hooks/event-menu";
-import {
-  eventWebHref,
-  WEB_ADDRESS_PARAMS,
-  type EventEditScope,
-} from "@repo/validation";
+import { eventWebHref, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { SeriesQuestion } from "../calendar/series-question";
 import { ConfirmDialog } from "../tasks/task-dialogs";
@@ -27,14 +23,7 @@ import { copyText } from "../ui/copy";
 import type { MenuEntry } from "../ui/menu";
 import { toast } from "../ui/toast";
 
-/** What the menu needs of an event: its page's read or a Calendar row's. */
-export interface EventMenuEvent {
-  id: string;
-  name: string;
-  start_time: string;
-  parent_event_id?: string | null;
-  recurrence_rule?: string | null;
-}
+export type { EventMenuEvent } from "@repo/hooks/event-menu-model";
 
 /** `/events?event=<id>&edit=1`: the event's Edit (3A9, #7008). */
 export function eventEditorPath(eventId: string): string {
@@ -62,137 +51,57 @@ export function useEventMenu({
 }: {
   /** After a delete lands: the event page leaves for Calendar. */
   onDeleted?: (eventId: string) => void;
-} = {}): {
-  entriesFor: (
-    event: EventMenuEvent,
-    options?: {
-      /** Leave Edit out where the header draws it as a button. */
-      withEdit?: boolean;
-      /** The page's own rows (its minutes'), before the line. */
-      extra?: readonly MenuEntry[];
-      /** The page's own rare rows (Delete minutes), after the line. */
-      last?: readonly MenuEntry[];
-    },
-  ) => MenuEntry[];
-  dialogs: ReactNode;
-} {
+} = {}) {
   const router = useRouter();
-  const grants = eventMenuGrantsOf(
-    useMyPermissions().data?.permissions as readonly string[] | undefined,
-  );
-  const hold = usePaidWriteHold();
-  const remove = useDeleteEvent();
-  const [deleting, setDeleting] = useState<{
-    event: EventMenuEvent;
-    series: boolean;
-  } | null>(null);
-
-  const runDelete = (event: EventMenuEvent, scope: EventEditScope) =>
-    remove.mutate(
-      { id: event.id, scope },
-      {
-        onSuccess: () => {
-          setDeleting(null);
-          toast({ line: EVENT_MENU_WORDS.deleted(event.name) });
-          onDeleted?.(event.id);
-        },
-        onError: (error) =>
-          toast({
-            line: `${EVENT_MENU_WORDS.deleteFailed} ${errorCopy(error)}`,
-          }),
-      },
-    );
-
-  const entryFor = (key: EventMenuKey, event: EventMenuEvent): MenuEntry => {
-    switch (key) {
-      case "edit":
-        return {
-          label: EVENT_MENU_WORDS.edit,
-          icon: ICONS.edit,
-          disabled: hold.hold !== null,
-          onSelect: () => router.push(eventEditorPath(event.id)),
-        };
-      case "duplicate":
-        return {
-          label: EVENT_MENU_WORDS.duplicate,
-          icon: ICONS.duplicate,
-          disabled: hold.hold !== null,
-          onSelect: () => router.push(duplicateEventPath(event.id)),
-        };
-      case "copyLink":
-        return {
-          label: EVENT_MENU_WORDS.copyLink,
-          icon: ICONS.copyLink,
-          onSelect: () =>
-            copyText(
-              `${window.location.origin}${eventWebHref(event.id)}`,
-              EVENT_MENU_WORDS.linkCopied,
-              EVENT_MENU_WORDS.copyFailed,
-            ),
-        };
-      case "delete":
-        return {
-          label: EVENT_MENU_WORDS.delete,
-          icon: ICONS.delete,
-          danger: true,
-          onSelect: () =>
-            setDeleting({
-              event,
-              series: eventDeleteAsksWhich(event, new Date()),
-            }),
-        };
-    }
-  };
-
-  const entriesFor = (
-    event: EventMenuEvent,
-    options: {
-      withEdit?: boolean;
-      extra?: readonly MenuEntry[];
-      last?: readonly MenuEntry[];
-    } = {},
-  ): MenuEntry[] => {
-    const keys = eventMenuKeys(grants, { withEdit: options.withEdit });
-    return eventMenuEntries(
-      keys,
-      (key) => entryFor(key, event),
-      options.extra,
-      options.last,
-    );
-  };
+  const menu = useEventMenuModel<MenuEntry>({
+    grants: eventMenuGrantsOf(
+      useMyPermissions().data?.permissions as readonly string[] | undefined,
+    ),
+    held: usePaidWriteHold().hold !== null,
+    remove: useDeleteEvent(),
+    tell: (line) => toast({ line }),
+    onDeleted,
+    make: (key, row) => ({ ...row, icon: ICONS[key] }),
+    moves: {
+      edit: (id) => router.push(eventEditorPath(id)),
+      duplicate: (id) => router.push(duplicateEventPath(id)),
+      copyLink: (id) =>
+        copyText(
+          `${window.location.origin}${eventWebHref(id)}`,
+          EVENT_MENU_WORDS.linkCopied,
+          EVENT_MENU_WORDS.copyFailed,
+        ),
+    },
+  });
+  const deleting = menu.deleting;
 
   const dialogs = (
     <>
       <ConfirmDialog
         open={deleting !== null && !deleting.series}
-        onOpenChange={(next) => (next ? null : setDeleting(null))}
+        onOpenChange={(next) => (next ? null : menu.close())}
         title={EVENT_MENU_WORDS.deleteTitle}
         line={EVENT_MENU_WORDS.deleteLine}
         commit={EVENT_MENU_WORDS.deleteCommit}
-        pending={remove.isPending}
-        onConfirm={() => deleting && runDelete(deleting.event, "instance")}
+        pending={menu.pending}
+        onConfirm={() => menu.run("instance")}
       />
       {deleting?.series ? (
         <SeriesQuestion
           open
           line={EVENT_MENU_WORDS.deleteSeriesLine}
           thisDay={deleting.event.start_time}
-          onCancel={() => setDeleting(null)}
-          onPick={(scope) => runDelete(deleting.event, scope)}
-          words={{
-            title: EVENT_MENU_WORDS.deleteSeriesTitle,
-            thisOne: EVENT_MENU_WORDS.deleteThis,
-            upcoming: EVENT_MENU_WORDS.deleteUpcoming,
-            upcomingNote: "",
-          }}
+          onCancel={menu.close}
+          onPick={menu.run}
+          words={EVENT_DELETE_SERIES_WORDS}
           commit={{ label: EVENT_MENU_WORDS.deleteCommit, danger: true }}
-          pending={remove.isPending}
+          pending={menu.pending}
         />
       ) : null}
     </>
   );
 
-  return { entriesFor, dialogs };
+  return { entriesFor: menu.entriesFor, dialogs };
 }
 
 /** A ⋯ of one row is that row's own icon button (`loneMenuRow`). */

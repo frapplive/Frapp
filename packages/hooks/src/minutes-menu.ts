@@ -2,6 +2,7 @@ import { localClock, localIsoDate } from "@repo/formatting";
 import {
   meetingHasEnded,
   MEETING_TYPES,
+  MEETING_TYPE_LABELS,
   MINUTES_READ_COPY,
   minutesEventPatch,
   type MeetingType,
@@ -355,3 +356,19 @@ export const MINUTES_DETAILS_PROBLEM_WORDS: Record<
   nameRequired: MINUTES_READ_COPY.details.nameRequired,
   startRequired: MINUTES_READ_COPY.details.startRequired,
 };
+
+/** The minutes' rows drawn alone (the editor's ⋯): rows, a line, Delete. */
+export function minutesMenuAlone<E>(parts: {
+  rows: readonly E[];
+  last: readonly E[];
+}): (E | "separator")[] {
+  return parts.last.length > 0
+    ? [...parts.rows, "separator", ...parts.last]
+    : [...parts.rows];
+}
+
+/** Edit details' kind choices, in today's order and words. */
+export const MEETING_TYPE_OPTIONS = MEETING_TYPES.map((value) => ({
+  value,
+  label: MEETING_TYPE_LABELS[value],
+}));

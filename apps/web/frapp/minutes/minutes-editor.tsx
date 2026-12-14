@@ -60,7 +60,8 @@ import {
 } from "../ui/states";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
-import { minutesMenuEntries, useMinutesMenu } from "./minutes-menu";
+import { minutesMenuAlone } from "@repo/hooks/minutes-menu";
+import { useMinutesMenu } from "./minutes-menu";
 
 const COPY = MINUTES_PAGE_EDITOR_COPY;
 
@@ -105,7 +106,7 @@ export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
     beforeDelete: ready?.revert,
   });
   const more = ready
-    ? minutesMenuEntries(
+    ? minutesMenuAlone(
         minutesMenu.entriesFor(ready.meeting, { posting: ready.posting }),
       )
     : undefined;

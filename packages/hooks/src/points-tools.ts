@@ -682,6 +682,30 @@ export function proofUrlOf(data: unknown): string | null {
 }
 
 /**
+ * View proof: a link signed at that moment, opened by the app's own opener
+ * (a new tab on web, the system browser on the phone), or said that it
+ * didn't open. The service history and Waiting for review share it.
+ */
+function useProofOpener(
+  openUrl: (url: string) => void | Promise<unknown>,
+  tell: (line: string) => void,
+) {
+  const proof = useGetServiceProofUrl();
+  return {
+    opening: proof.isPending,
+    viewProof: async (entryId: string) => {
+      try {
+        const url = proofUrlOf(await proof.mutateAsync(entryId));
+        if (!url) throw new Error("No proof link");
+        await openUrl(url);
+      } catch {
+        tell(SERVICE_HISTORY_WORDS.proofFailed);
+      }
+    },
+  };
+}
+
+/**
  * The chapter's reviewed entries with their filters, and View proof. Proof
  * opens through a link signed at that moment, by each app's own opener (a
  * new tab on web, the system browser on the phone), as today's does; never
@@ -699,7 +723,7 @@ export function useServiceHistory({
   // Unscoped on purpose: a `service:approve` holder's read is the chapter's.
   const query = useServiceEntries(undefined, undefined, { enabled: canView });
   const { nameFor } = useMemberDisplayNames();
-  const proof = useGetServiceProofUrl();
+  const proof = useProofOpener(openUrl, tell);
   const [member, setMember] = useState("ALL");
   const [outcome, setOutcome] = useState<ReviewedOutcome>("ALL");
   const reviewed = useMemo(() => reviewedEntries(query.data), [query.data]);
@@ -724,16 +748,7 @@ export function useServiceHistory({
     },
     memberOptions: serviceMemberOptions(reviewed, nameFor),
     nameOf: (userId: string) => nameFor(userId) ?? memberFallbackLabel(userId),
-    opening: proof.isPending,
-    viewProof: async (entryId: string) => {
-      try {
-        const url = proofUrlOf(await proof.mutateAsync(entryId));
-        if (!url) throw new Error("No proof link");
-        await openUrl(url);
-      } catch {
-        tell(SERVICE_HISTORY_WORDS.proofFailed);
-      }
-    },
+    ...proof,
   };
 }
 
@@ -858,7 +873,7 @@ export function useServiceReviewQueue({
   );
   const { nameFor } = useMemberDisplayNames();
   const review = useReviewServiceEntry();
-  const proof = useGetServiceProofUrl();
+  const proof = useProofOpener(openUrl, tell);
   // Until the viewer is known their own entry can't be told apart, so
   // nothing is listed yet.
   const pending = useMemo(
@@ -897,16 +912,7 @@ export function useServiceReviewQueue({
       });
       tell(SERVICE_REVIEW_WORDS.rejected);
     },
-    opening: proof.isPending,
-    viewProof: async (entryId: string) => {
-      try {
-        const url = proofUrlOf(await proof.mutateAsync(entryId));
-        if (!url) throw new Error("No proof link");
-        await openUrl(url);
-      } catch {
-        tell(SERVICE_HISTORY_WORDS.proofFailed);
-      }
-    },
+    ...proof,
   };
 }
 

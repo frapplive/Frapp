@@ -1,21 +1,16 @@
 import { useRouter } from "expo-router";
-import { useState, type ReactNode } from "react";
-import {
-  useDeleteMeeting,
-  useMyPermissions,
-  type MeetingMinutes,
-} from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
-import { eventMenuEntries } from "@repo/hooks/event-menu";
+import { useDeleteMeeting, useMyPermissions } from "@repo/hooks";
 import {
   MINUTES_MENU_WORDS,
   minutesDeleteLine,
-  minutesMenuLabel,
-  minutesMenuEntryParts,
   type MinutesMenuKey,
   type MinutesMenuView,
   type MinutesTypeValue,
 } from "@repo/hooks/minutes-menu";
+import {
+  deleteMinutes,
+  useMinutesMenuModel,
+} from "@repo/hooks/minutes-menu-model";
 import {
   canAll,
   EDIT_EVENT_PERMISSIONS,
@@ -46,6 +41,8 @@ const SYMBOLS: Record<MinutesMenuKey, SymbolName> = {
   delete: "delete",
 };
 
+const tell = (line: string) => toast({ line });
+
 /**
  * The minutes' ⋯ on the phone (#7897 row 11), web's
  * `apps/web/frapp/minutes/minutes-menu.tsx`: the rows `minutesMenuKeys`
@@ -70,172 +67,79 @@ export function useMinutesMenu({
   onEdit?: (meetingId: string) => void;
   /** The open editor's own type save (`MinutesEditor.saveType`). */
   saveType?: (next: MinutesTypeValue) => Promise<boolean>;
-  /**
-   * Before Delete minutes sends: an open editor drops what waits to save,
-   * so nothing is saved to the minutes being deleted.
-   */
+  /** Before Delete minutes sends (an open editor drops what waits to save). */
   beforeDelete?: () => void;
-}): {
-  /** The rows before the menu's line, and Delete minutes after it. */
-  entriesFor: (
-    meeting: MeetingMinutes,
-    options?: { posting?: boolean; without?: readonly MinutesMenuKey[] },
-  ) => { rows: MenuEntry[]; last: MenuEntry[] };
-  dialogs: ReactNode;
-} {
+}) {
   const router = useRouter();
-  const permissions = useMyPermissions().data?.permissions as
-    readonly string[] | undefined;
-  const canEditEvents = canAll(EDIT_EVENT_PERMISSIONS, permissions);
-  const [details, setDetails] = useState<MeetingMinutes | null>(null);
-  const [deleting, setDeleting] = useState<MeetingMinutes | null>(null);
-
-  const entryFor = (
-    key: MinutesMenuKey,
-    meeting: MeetingMinutes,
-  ): MenuEntry => {
-    const label = minutesMenuLabel(key, view);
-    const icon = SYMBOLS[key];
-    const eventId = meeting.event_id ?? null;
-    switch (key) {
-      case "details":
-        return { label, icon, onSelect: () => setDetails(meeting) };
-      case "edit":
-        return {
-          label,
-          icon,
-          onSelect: () =>
-            onEdit
-              ? onEdit(meeting.id)
-              : router.push(asRoute(minutesPath(meeting.id))),
-        };
-      case "attendance":
-        return {
-          label,
-          icon,
-          onSelect: () =>
-            eventId && router.push(asRoute(attendancePath(eventId))),
-        };
-      case "copyLink":
-        return {
-          label,
-          icon,
-          onSelect: () =>
-            copyText(
-              `${webAppOrigin()}${minutesWebHref(meeting.id)}`,
-              MINUTES_MENU_WORDS.linkCopied,
-              MINUTES_MENU_WORDS.copyFailed,
-            ),
-        };
-      case "openEvent":
-        return {
-          label,
-          icon,
-          onSelect: () => eventId && router.push(asRoute(eventPath(eventId))),
-        };
-      case "transcript":
-        return {
-          label,
-          icon,
-          onSelect: () =>
-            eventId &&
-            router.push(asRoute(minutesPartPath(eventId, "transcript"))),
-        };
-      case "delete":
-        return {
-          label,
-          icon,
-          danger: true,
-          onSelect: () => setDeleting(meeting),
-        };
-    }
-  };
-
-  const entriesFor = (
-    meeting: MeetingMinutes,
-    options: { posting?: boolean; without?: readonly MinutesMenuKey[] } = {},
-  ) => {
-    return minutesMenuEntryParts(
-      meeting,
-      { view, canEditEvents, ...options },
-      (key) => entryFor(key, meeting),
-    );
-  };
+  const go = (path: string) => router.push(asRoute(path));
+  const menu = useMinutesMenuModel<MenuEntry>({
+    view,
+    onDeleted,
+    canEditEvents: canAll(
+      EDIT_EVENT_PERMISSIONS,
+      useMyPermissions().data?.permissions as readonly string[] | undefined,
+    ),
+    make: (key, row) => ({ ...row, icon: SYMBOLS[key] }),
+    // The phone pushes each over the screen, so nothing typed is left.
+    moves: {
+      edit: (meeting) =>
+        onEdit ? onEdit(meeting.id) : go(minutesPath(meeting.id)),
+      attendance: (meeting) =>
+        meeting.event_id && go(attendancePath(meeting.event_id)),
+      copyLink: (meeting) =>
+        copyText(
+          `${webAppOrigin()}${minutesWebHref(meeting.id)}`,
+          MINUTES_MENU_WORDS.linkCopied,
+          MINUTES_MENU_WORDS.copyFailed,
+        ),
+      openEvent: (meeting) =>
+        meeting.event_id && go(eventPath(meeting.event_id)),
+      transcript: (meeting) =>
+        meeting.event_id && go(minutesPartPath(meeting.event_id, "transcript")),
+    },
+  });
 
   const dialogs = (
     <>
-      {details ? (
+      {menu.details ? (
         <MinutesDetailsSheet
-          meeting={details}
+          meeting={menu.details}
           saveType={saveType}
-          onClose={() => setDetails(null)}
+          onClose={menu.closeDetails}
         />
       ) : null}
-      {deleting ? (
-        <DeleteMinutes
-          meeting={deleting}
-          beforeDelete={beforeDelete}
-          onClose={() => setDeleting(null)}
-          onDeleted={() => {
-            setDeleting(null);
-            onDeleted?.();
-          }}
-        />
+      {menu.deleting ? (
+        <DeleteMinutes menu={menu} beforeDelete={beforeDelete} />
       ) : null}
     </>
   );
 
-  return { entriesFor, dialogs };
-}
-
-/** The minutes' rows as one ⋯: the rows, then a line and Delete minutes. */
-export function minutesMenuEntries(parts: {
-  rows: MenuEntry[];
-  last: MenuEntry[];
-}): MenuEntry[] {
-  return eventMenuEntries<MenuEntry>(
-    [],
-    () => "separator",
-    parts.rows,
-    parts.last,
-  );
+  return { entriesFor: menu.entriesFor, dialogs };
 }
 
 /** Delete minutes' question, mounted only while it is asked. */
 function DeleteMinutes({
-  meeting,
+  menu,
   beforeDelete,
-  onClose,
-  onDeleted,
 }: {
-  meeting: MeetingMinutes;
+  menu: ReturnType<typeof useMinutesMenuModel<MenuEntry>>;
   beforeDelete?: () => void;
-  onClose: () => void;
-  onDeleted: () => void;
 }) {
+  const meeting = menu.deleting!;
+  const onDeleted = menu.deleted;
   const remove = useDeleteMeeting();
   return (
     <ConfirmStep
       open
       // Not while the delete is in flight: closing would drop its answer.
-      onClose={() => (remove.isPending ? undefined : onClose())}
+      onClose={() => (remove.isPending ? undefined : menu.closeDeleting())}
       title={MINUTES_MENU_WORDS.deleteTitle}
       line={minutesDeleteLine(meeting)}
       commit={MINUTES_MENU_WORDS.deleteCommit}
       pending={remove.isPending}
-      onConfirm={() => {
-        beforeDelete?.();
-        remove.mutate(meeting.id, {
-          onSuccess: () => {
-            toast({ line: MINUTES_MENU_WORDS.deleted });
-            onDeleted();
-          },
-          onError: (error) =>
-            toast({
-              line: `${MINUTES_MENU_WORDS.deleteFailed} ${errorCopy(error)}`,
-            }),
-        });
-      }}
+      onConfirm={() =>
+        deleteMinutes(remove, meeting, { tell, beforeDelete, onDeleted })
+      }
     />
   );
 }
