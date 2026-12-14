@@ -68,6 +68,7 @@ import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { toast } from "../ui/toast";
 import { useChannelRowMenus } from "./channel-menu";
+import { useOpenChannel } from "./open-channel";
 import { YourLists } from "./your-lists";
 import { Count, UnreadDot } from "./count";
 import {
@@ -216,10 +217,16 @@ export function ChannelList({
     const counts = unread?.get(channelId);
     return counts ? countsLookUnread(false, counts, quiets(channelId)) : false;
   };
+  const { askPane } = useOpenChannel();
   const menus = useChannelRowMenus({
     onOpen,
     categories: (categoriesQuery.data ?? []) as ChapterCategoryRow[],
     isUnread,
+    // The same rows as the header's ⋯ and the phone's press (#7899 row 1).
+    onPinnedMessages: (channel) => {
+      onOpen(channel.id);
+      askPane(channel.id, "pinned");
+    },
   });
   const permissionList = usePermissionList();
   const canCreate = canCreateChannel(permissionList);

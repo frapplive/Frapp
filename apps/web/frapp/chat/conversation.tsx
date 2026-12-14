@@ -118,6 +118,7 @@ import {
   photosFailure,
   SIDE_PANE_WORDS,
   withMentionPick,
+  moreLabel,
 } from "@repo/validation";
 import {
   PLUS_MENU_CREATE_ROWS,
@@ -1571,7 +1572,7 @@ export function Conversation({
                 label={
                   direct
                     ? CONVERSATION_MENU_WORDS.more
-                    : SIDE_PANE_WORDS.detailsOf(heading)
+                    : moreLabel(heading)
                 }
                 entries={headerEntries}
               />

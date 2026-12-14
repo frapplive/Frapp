@@ -220,10 +220,13 @@ export function useChannelRowMenus({
       .map((row) => (row === "separator" ? row : toEntry(row, channel.id)));
 
   /** A section heading's entries, or none. */
-  const sectionEntriesFor = (sectionKey: string): MenuEntry[] =>
-    model
-      .sectionRowsFor(sectionKey)
-      .map((row) => (row === "separator" ? row : toEntry(row)));
+  const sectionEntriesFor = (sectionKey: string): MenuEntry[] => {
+    const rows = model.sectionRowsFor(sectionKey);
+    // A menu of one is no menu (Paul, 12-14): the plain Channels heading's
+    // only row, New channel, is the + over the list already.
+    if (rows.length < 2) return [];
+    return rows.map((row) => (row === "separator" ? row : toEntry(row)));
+  };
 
   const leaveNow = (channel: MenuChannel) =>
     leave(channel.id, {

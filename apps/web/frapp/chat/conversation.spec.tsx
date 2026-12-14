@@ -65,6 +65,7 @@ import {
   MORE_PANE_WORDS,
   MUTE_FOR_A_WHILE_LABEL,
   SIDE_PANE_WORDS,
+  moreLabel,
 } from "@repo/validation";
 import { closeAddress, consumeAddressParam } from "@/lib/address/address";
 import { resetChatDensityForTests } from "@/lib/chat/chat-density";
@@ -696,7 +697,7 @@ function symbols(): string[] {
   return screen
     .getAllByRole("button")
     .map((button) => button.getAttribute("aria-label") ?? "")
-    .filter((name) => names.includes(name) || name.startsWith("Details of"));
+    .filter((name) => names.includes(name) || name.startsWith("More for #"));
 }
 
 const pane = () => screen.queryByTestId("pane")?.textContent ?? null;
@@ -723,7 +724,7 @@ const menuEntries = (menu: HTMLElement = screen.getByRole("menu")) =>
  * channel for whoever manages channels.
  */
 const openChannelDetails = async (heading = "# general") => {
-  await press(SIDE_PANE_WORDS.detailsOf(heading));
+  await press(moreLabel(heading));
   const row =
     screen.queryByRole("menuitem", { name: CHANNEL_DETAILS_LABEL }) ??
     screen.getByRole("menuitem", { name: EDIT_CHANNEL_LABEL });
@@ -808,7 +809,7 @@ describe("the conversation's header (R6Chat, R6DMs)", () => {
       SIDE_PANE_WORDS.search,
       SIDE_PANE_WORDS.pinned,
       SIDE_PANE_WORDS.members,
-      SIDE_PANE_WORDS.detailsOf("# general"),
+      moreLabel("# general"),
     ]);
   });
 
@@ -839,7 +840,7 @@ describe("the conversation's header (R6Chat, R6DMs)", () => {
 
 describe("a channel's three dots (#7899)", () => {
   const open = async () => {
-    await press(SIDE_PANE_WORDS.detailsOf("# general"));
+    await press(moreLabel("# general"));
     return screen.getByRole("menu");
   };
   // The header has a Pinned symbol, so its ⋯ has no Pinned messages row;

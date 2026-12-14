@@ -43,6 +43,8 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { toast } from "../ui/toast";
+import { channelPinnedPath } from "../shell/places";
+import { useShellNav } from "../shell/use-shell-nav";
 import { useChannelRowMenus } from "./channel-row-menu";
 import { UnreadCount, UnreadDot } from "./unread-marks";
 
@@ -142,9 +144,12 @@ export function ChannelList({
     () => (categoriesQuery.data ?? []) as ChapterCategoryRow[],
     [categoriesQuery.data],
   );
+  const nav = useShellNav();
   const menus = useChannelRowMenus({
     onOpen,
     onArrange,
+    // The same rows as the header's More and web's right click (#7899 row 1).
+    pinnedMessages: (channel) => nav(channelPinnedPath(channel.id)),
     categories: categoryRows,
     isUnread: (channelId) => {
       const counts = unread?.get(channelId);

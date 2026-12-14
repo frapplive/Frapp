@@ -432,6 +432,7 @@ describe("the channel list", () => {
     ).toEqual([
       CHANNEL_DETAILS_LABEL,
       CHANNEL_NOTIFICATIONS_LABEL,
+      CONVERSATION_MENU_WORDS.pinnedMessages,
       MARK_AS_READ_LABEL,
       CONVERSATION_MENU_WORDS.pinToTop,
       COPY_CHANNEL_LINK_LABEL,
