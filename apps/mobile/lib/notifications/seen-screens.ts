@@ -23,7 +23,6 @@ const SCREENS_BY_PATHNAME: Record<string, readonly string[]> = {
   // visit reads task rows too, and the weekly
   // recap push (#4985) opens here.
   "/activity": ["tasks", "activity"],
-  "/dues": ["billing"],
   "/service-hours": ["service"],
   "/directory": ["members"],
   "/suggested-tasks": ["ai_suggestions"],

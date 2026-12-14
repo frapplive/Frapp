@@ -59,6 +59,8 @@
 - Financial transactions log payments. The `type` column also permits `REFUND` and `ADJUSTMENT`, which no production path writes today — [`../behavior/billing.md`](../behavior/billing.md) owns the detail.
 - Overdue tracking with notifications.
 
+_2026-12-14, Paul: dues and member invoices removed from both front ends; API kept; rebuilt when dues is built ([#7928](https://github.com/frapplive/Frapp/issues/7928))._ Web and the phone draw no invoice, payment, dues setting or Dues row; the API's routes, tables and reminders below stay as they are.
+
 ## Communications
 
 ### Real-time Chat
@@ -245,7 +247,7 @@ Enabling paid ops modules is never a gate — it is surfaced as a dismissible in
 
 ## Setup checklist
 
-Officers get one **Set up your chapter** list instead of an officer half on every empty screen. On web it sits at the top of the chat channel rail, above the channels, where it stays out of the conversation. On mobile it sits on chat home under UP NEXT and above the channels, without the dues line: its web page is where the Frapp plan is bought, which the app does not link to, and counting it would cache the whole chapter's invoices on a treasurer's phone. Each line opens the screen where the thing gets made, and checks itself off once the real thing exists, counted from the same list that screen shows:
+Officers get one **Set up your chapter** list instead of an officer half on every empty screen. On web it sits at the top of the chat channel rail, above the channels, where it stays out of the conversation. On mobile it sits on chat home under UP NEXT and above the channels. Each line opens the screen where the thing gets made, and checks itself off once the real thing exists, counted from the same list that screen shows:
 
 | Line | Shown to holders of | Module | Done when |
 | --- | --- | --- | --- |
@@ -253,7 +255,8 @@ Officers get one **Set up your chapter** list instead of an officer half on ever
 | Schedule the first event | `events:create`, `events:update` and `members:view` (the events controller requires the first and last; every member holds `events:create` since #3709, so `events:update` keeps the line with the officers who run the calendar) | `events` | the chapter has an event |
 | Add a study zone | `geofences:manage` | `geofences` | the chapter has an active study zone |
 | Upload the bylaws | `chapter_docs:upload` | `documents` | the library has a document |
-| Send the first dues | `billing:manage` and `billing:view` (only `view` reads the whole chapter's invoices) | `dues` | the chapter has an invoice |
+
+_Changed in #7928 by `pdcarlson`, 2026-12-14 (Paul: dues and member invoices removed from both front ends; API kept): the "Send the first dues" line is gone from the table above, and the phone's omission of it with it._
 
 A line shows only to an officer who can do it, and only while the module the server gates its action on is on (switching a module on is the ops nudge's job, above). The list draws nothing until every read it needs has loaded, so it never flashes in half-checked, and a read that fails leaves it undrawn rather than guessing a line. It is worked out from live counts, so it goes away while every line it shows is done and comes back if one comes undone, say the only event is deleted or a module is switched on. An officer can hide it for good; like a nudge, the hide is stored per user per chapter, as `setup-checklist` in `members.dismissed_ops_nudges`. The rule, the copy and each line's web page are shared by both clients (`useChapterSetupChecklist` and `SETUP_CHECKLIST_WEB_PATH` in `@repo/hooks`). The phone can invite, upload a document and schedule an event, so those lines open Invite members, Documents and Events in the app (Invite members since 2026-11-06, [`navigation.md` § Inviting members](../ui/mobile/navigation.md#inviting-members)): Documents' + opens the upload sheet, and Events' empty state points at its + (New event; the Calendar's floating + since #5570, its header + from #5113; the tab bar's + offers New event too); it has no screen for study zones, so that line says "Web", done or not, and opens the same page of the web app in the in-app browser. Closing the browser re-reads the lists, since the step may just have been done there, and so does chat home's pull to refresh. The web page opens in whichever chapter the web session has active, not necessarily the phone's ([#3575](https://github.com/pdcarlson/Frapp/issues/3575)).
 
@@ -288,6 +291,7 @@ Free always-on modules (chat, members, announcements, audit-log, chapter-setting
 A module in `BETA_OFF_MODULES` (`@repo/validation`) is off for **every** chapter, whatever its `enabled_modules` holds, until the key is removed from that list. Today that is `dues` (Paul, 2026-11-06: the beta chapter doesn't collect dues in Frapp). `meetings` was held here until the AI build-out ([ADR-28](../architecture/adr/adr-28.md)) reached `main`, and left on 2026-11-12 (Paul). `isModuleEnabled` answers `false` for it, so every gate above treats it as switched off, and it answers so before any chapter has loaded. On top of the ordinary disabled behavior:
 
 - Settings → Modules leaves it out, and the plan matrix on `/billing` has no row for it, rather than offering what can't be turned on. No ops-setup nudge asks to enable it, and a slash command typed out in full says it is off for the beta rather than pointing at Settings → Modules.
+- _2026-12-14, Paul: dues and member invoices removed from both front ends; API kept; rebuilt when dues is built ([#7928](https://github.com/frapplive/Frapp/issues/7928))._ The bullet below records what the front ends did while they had dues surfaces; none of them are drawn now. The API's half (no reminders, ungated routes) still holds.
 - For dues, its own surfaces read `isBetaOffModule` directly, because a chapter's ordinary dues switch must not hide them (the paragraph above): `/billing` drops the member invoice list, Settings drops the Dues tab and the dues grace workflow, mobile More drops the Dues row (the Dues screen sends a stray deep link back to More), copy that promises dues reminders drops them, the officer setup checklist has no dues line (it follows `isModuleEnabled`), the Billing notification switch is hidden on mobile Settings and web Profile (URGENT subscription alerts bypass it, so it would govern nothing; the stored preference is kept), and the API sends no invoice due or overdue reminders. The member-invoice routes stay ungated, per the paragraph above.
 
 **Chapter billing** is the other beta-off switch, beside this list in the same file: `CHAPTER_BILLING_BETA_OFF` (Paul, 2026-11-15). While it is on, a new chapter starts `active` with no Stripe customer and the web wizard ends on chat. It hides no module; what it does and how to turn it back off are owned by [`../behavior/onboarding.md` § First-Officer Onboarding Wizard](../behavior/onboarding.md#first-officer-onboarding-wizard).

@@ -25,9 +25,6 @@ export const PERSONAL_SETTINGS_PAGES = [
   { value: "ai", label: "Frapp Intelligence", group: "account" },
   { value: "account", label: "Account", group: "account" },
   { value: "blocked", label: "Blocked members", group: "chapter" },
-  // Web only, and off while Dues is off for the beta: the phone pays dues
-  // from its Dues screen.
-  { value: "invoices", label: "My invoices", group: "chapter" },
 ] as const;
 
 export type PersonalSettingsPage =
@@ -35,13 +32,9 @@ export type PersonalSettingsPage =
 
 /**
  * The pages the phone's Settings screen pushes (`/preferences?page=…`).
- * Blocked members opens a sheet from the first page, and My invoices is web
- * only, so neither is one.
+ * Blocked members opens a sheet from the first page, so it isn't one.
  */
-export type PhoneSettingsPage = Exclude<
-  PersonalSettingsPage,
-  "blocked" | "invoices"
->;
+export type PhoneSettingsPage = Exclude<PersonalSettingsPage, "blocked">;
 
 export type PersonalSettingsGroup =
   (typeof PERSONAL_SETTINGS_PAGES)[number]["group"];

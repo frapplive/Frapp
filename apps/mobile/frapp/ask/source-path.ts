@@ -21,7 +21,7 @@ import {
  * page the new tree hasn't built yet: today's screen opens it
  * (`lib/ask/source-route.ts`). Web's `frapp/ask/source-href.ts` names the
  * same places. Points and standings are Profile's and the Directory's
- * pieces of later stages; dues is off for the beta.
+ * pieces of later stages; dues has no front end (#7928).
  */
 const PAGES: Record<AskSourcePage, string | null> = {
   members: PLACE_PATHS.directory,

@@ -239,8 +239,9 @@ describe("Notifications row target", () => {
     // Activity is a tab: the inbox goes back down to it, never stacks it.
     expect(router.dismissTo).toHaveBeenCalledWith("/activity");
 
+    // Billing has no screen since dues's front end went (#7928): You, a tab.
     act(() => row("About billing").props.onPress());
-    expect(router.push).toHaveBeenCalledWith("/dues");
+    expect(router.dismissTo).toHaveBeenCalledWith("/you");
   });
 
   it("opens a thread reply's thread over its channel (#4054)", () => {
@@ -351,7 +352,7 @@ describe("Notification row press feedback", () => {
               title: "Dues reminder",
               body,
               data: { target: { screen: "billing" } },
-              target: { pathname: "/dues" },
+              target: { pathname: "/you" },
               time: "4:00 PM",
               createdAt: CREATED_AT.toISOString(),
               isUnread,
@@ -435,7 +436,7 @@ describe("Notification row press feedback", () => {
     expect(bodyNode.props.numberOfLines).toBe(2);
     // The two-line cut is visual only: a screen reader hears all of it.
     expect(row.props.accessibilityLabel).toBe(
-      "Dues: Dues reminder. Spring dues are open for every active member.",
+      "Billing: Dues reminder. Spring dues are open for every active member.",
     );
   });
 

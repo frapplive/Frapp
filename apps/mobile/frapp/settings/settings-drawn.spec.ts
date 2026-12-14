@@ -30,8 +30,6 @@ const FRAPP = path.resolve(HERE, "..");
  * still searched on the phone and still has a page there.
  */
 const NOT_DRAWN: Readonly<Record<string, string>> = {
-  "module-dues":
-    "Dues is off for every chapter during the beta: its switch comes back with it.",
   "cancel-chapter":
     "Plan changes are the web dashboard's: Plan and billing on the phone reads the plan and says so.",
 };

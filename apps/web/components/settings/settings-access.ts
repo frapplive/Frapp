@@ -150,8 +150,8 @@ const TAB_EXTRA_PERMISSIONS: Readonly<Record<string, readonly string[]>> = {
  */
 const TAB_ONLY_PERMISSIONS: Readonly<Record<string, readonly string[]>> = {
   /*
-   * Plan and billing (#3827) reads `GET /v1/billing/status` and the invoice
-   * list, both `billing:view`, and no chapter config. It is the gate the
+   * Plan and billing (#3827) reads `GET /v1/billing/status`, which is
+   * `billing:view`, and no chapter config. It is the gate the
    * sidebar's Billing row used, so whoever reached billing before still does,
    * and the member menu's Chapter settings item admits a treasurer who holds
    * only this. Plan actions stay behind `billing:manage` inside the section.

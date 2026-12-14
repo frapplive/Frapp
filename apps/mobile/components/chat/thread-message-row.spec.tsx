@@ -1176,7 +1176,7 @@ describe("ThreadMessageRow — record cards (#3383)", () => {
    * Card kinds mobile draws as their text on purpose (`cardFor`). A form
    * (#3926 step 3) reads as its title until the phone's form card lands.
    */
-  const TEXT_ON_MOBILE = ["dues", "loading", "form"];
+  const TEXT_ON_MOBILE = ["loading", "form"];
   /**
    * A posted Ask answer (#4713) is the one card whose `content` is drawn:
    * the answer's words are the row's text, under who asked and what.

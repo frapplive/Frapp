@@ -6,23 +6,17 @@ import {
   ACCOUNT_PAGE_WORDS,
   SIGN_IN_LINK_COPY,
   isLinkableSignInMethod,
-  isSettingListed,
   linkedStatusLabel,
   loadSignInMethods,
-  settingEntryById,
   settingsPageById,
   signInMethodsQueryKey,
-  useSettingsPages,
-  type SettingsPageView,
   type SignInMethod,
 } from "@repo/hooks";
 import { NEW_FRAPP_ROW_WORDS, TERMS_PROMPT_COPY } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { useSignInMethodLinking } from "@/lib/settings/sign-in-link";
 import { getSupabaseClient } from "@/lib/supabase";
-import { settingsPageRoute } from "../shell/places";
 import { useLeavePreview } from "../shell/use-leave-preview";
-import { useShellNav } from "../shell/use-shell-nav";
 import { color, space } from "../theme";
 import { BrandMark } from "../ui/brand-marks";
 import { Button } from "../ui/button";
@@ -38,7 +32,6 @@ import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { useDeleteAccountDialog } from "./delete-account-dialog";
-import { MyInvoicesScreen } from "./my-invoices-screen";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 
 type Method = SignInMethod<UserIdentity>;
@@ -50,21 +43,10 @@ type Method = SignInMethod<UserIdentity>;
  * Link where it can be added, and a press on one that can be taken away
  * opens a sheet with Unlink, offered only while another way in is left
  * (`canUnlink`). Then the two ways out, Sign out and Delete account, which
- * asks first. Then the New Frapp switch, while the new Frapp is a preview,
- * and My invoices where dues are on, which opens Account's own list
- * (`my-invoices-screen.tsx`, as web's `AccountPage` view, #7900).
+ * asks first. Then the New Frapp switch, while the new Frapp is a preview.
+ * (My invoices was taken out with dues, Paul 2026-12-14, #7928.)
  */
-export function AccountScreen({ view }: { view?: SettingsPageView } = {}) {
-  const { context } = useSettingsPages("phone");
-  const invoices = settingEntryById("my-invoices");
-  const showInvoices = !!invoices && isSettingListed(invoices, context);
-  // A list of its own (web's `AccountPage` view): back is Account.
-  if (view === "my-invoices" && showInvoices) return <MyInvoicesScreen />;
-  return <AccountRows showInvoices={showInvoices} />;
-}
-
-function AccountRows({ showInvoices }: { showInvoices: boolean }) {
-  const open = useShellNav();
+export function AccountScreen() {
   const { signOut } = useAuthSession();
   const { leave, leaving } = useLeavePreview();
 
@@ -121,24 +103,6 @@ function AccountRows({ showInvoices }: { showInvoices: boolean }) {
               </View>
             }
           />
-          {showInvoices ? (
-            <Row
-              size="compact"
-              setting="my-invoices"
-              title={ACCOUNT_PAGE_WORDS.invoices}
-              trailing={
-                <Symbol name="open" size="small" tint={color.textFaint} />
-              }
-              onOpen={() =>
-                open(
-                  settingsPageRoute(
-                    { id: "account" },
-                    { view: "my-invoices" },
-                  ),
-                )
-              }
-            />
-          ) : null}
         </Group>
       </View>
       {deleting.dialog}

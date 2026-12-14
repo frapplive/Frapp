@@ -3,16 +3,13 @@
 import { MODULE_CATALOG } from "@repo/org-archetypes";
 import { formatDay } from "@repo/formatting";
 import {
-  STATUS_LABELS,
   can,
   isBetaOffModule,
   isSubscriptionStatus,
-  statusLabel,
   type StatusSymbolName,
   type SubscriptionStatus,
 } from "@repo/validation";
 import { billingReturnUrl } from "./billing-paths";
-import { memberFallbackLabel, memberLabel } from "./display-names";
 import { errorCopy } from "./error-copy";
 import { MODULE_HOMES } from "./settings-search";
 import {
@@ -22,13 +19,6 @@ import {
 } from "./use-billing";
 import { useCurrentChapter } from "./use-chapters";
 import {
-  useInvoices,
-  useOverdueInvoices,
-  useTransitionInvoiceStatus,
-} from "./use-invoices";
-import { useMembers } from "./use-members";
-import {
-  currentUserIdOf,
   useCurrentUser,
   useMyPermissions,
 } from "./use-user";
@@ -42,9 +32,9 @@ import {
  * The owner's decision for this page: the screens move and no billing
  * behaviour changes. Every rule here is today's page's
  * (`apps/web/components/billing/`), read off its specs, with the same calls
- * and the same words; dues stays beta-off, so the invoices row and its list
- * stay away while it is. The phone is read-only: it shows the plan, its
- * status and the chapter's invoices, and never a checkout, payment, upgrade
+ * and the same words. Dues and member invoices have no front end (Paul,
+ * 2026-12-14, #7928). The phone is read-only: it shows the plan and its
+ * status, and never a checkout, payment, upgrade
  * or Stripe portal control (paying outside the App Store is the owner's
  * call), only a row saying the plan is managed on the web.
  */
@@ -52,13 +42,9 @@ import {
 /** Where a chapter writes to change a plan Frapp set, or to close for good. */
 export const FRAPP_TEAM_EMAIL = "team@frapp.live";
 
-// Today's Plan and billing path, its invoices page and Stripe's way back
-// live in `./billing-paths`, with no reads, so today's web shares them.
-export {
-  BILLING_INVOICES_PATH,
-  BILLING_SETTINGS_PATH,
-  billingReturnUrl,
-} from "./billing-paths";
+// Today's Plan and billing path and Stripe's way back live in
+// `./billing-paths`, with no reads, so today's web shares them.
+export { BILLING_SETTINGS_PATH, billingReturnUrl } from "./billing-paths";
 
 export const PLAN_BILLING_WORDS = {
   title: "Plan and billing",
@@ -92,9 +78,6 @@ export const PLAN_BILLING_WORDS = {
     "This chapter's subscription is past due. Write actions stay blocked until payment clears.",
   planDetails: "Plan details",
   modules: (count: number) => `${count} modules`,
-  invoices: "Member invoices",
-  openInvoices: (count: number) =>
-    count === 0 ? "None open" : `${count} open`,
   cancelTitle: "Cancel or close",
   nothingToCancel: "There is no subscription to cancel.",
   cancelInStripe: (action: string) =>
@@ -114,29 +97,6 @@ export const PLAN_MATRIX_WORDS = {
   yours: "yours",
   included: (column: string) => `Included in ${column}`,
   notIncluded: (column: string) => `Not included in ${column}`,
-} as const;
-
-export const INVOICE_LIST_WORDS = {
-  loading: "Loading invoices",
-  loadFailed: "Couldn't load invoices",
-  search: "Search invoice or member",
-  searchLabel: "Search invoices or members",
-  counts: (open: number, overdue: number | null, paid: number) =>
-    `${open} open · ${overdue === null ? "overdue unknown" : `${overdue} overdue`} · ${paid} paid`,
-  overdueUnknown: "Overdue status is unavailable right now",
-  overdueFailed:
-    "Couldn't load the overdue list. Overdue badges and the Overdue filter are unavailable until it recovers.",
-  overdueCount: (count: number) =>
-    `${count} invoice${count === 1 ? "" : "s"} past due. Members receive an overdue notification automatically.`,
-  empty: "No invoices yet.",
-  emptyMember: "You have no invoices.",
-  noMatches: "No invoices match these filters.",
-  clearFilters: "Clear filters",
-  due: (day: string) => `Due ${day}`,
-  updated: "Invoice updated",
-  updatedLine: (title: string, next: string) => `${title} → ${next}.`,
-  updateFailed: "Couldn't update invoice",
-  updateFailedFallback: "The status didn't change. Try again in a moment.",
 } as const;
 
 /** The plan the chapter is on: Pro only while it holds the subscription. */
@@ -311,7 +271,8 @@ export type PlanMatrixRow = { key: string; label: string; pro: boolean };
  * has a place in the app, by its catalog name. "Has a place" is a module the
  * new Settings gives a home (`MODULE_HOMES`), which is the set today's table
  * derives from today's nav (events, tasks, points, service hours, study
- * zones, meetings, documents, backwork, reports, recruitment, dues, polls);
+ * zones, meetings, documents, backwork, reports, recruitment, polls; dues
+ * left with its front end, #7928);
  * a catalog entry with no surface (academics, risk and the rest) is sold to
  * nobody, and a beta-off module gets no row.
  */
@@ -341,104 +302,6 @@ export function planMatrixModuleCount(): number {
     1
   );
 }
-
-/** An amount in cents, as dollars: "$150.00". */
-export function formatInvoiceAmount(cents: number): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-  }).format(cents / 100);
-}
-
-export type InvoiceStatus = "DRAFT" | "OPEN" | "PAID" | "VOID";
-
-export type BillingInvoice = {
-  id: string;
-  user_id: string;
-  title: string;
-  description?: string | null;
-  amount: number;
-  status: InvoiceStatus;
-  due_date: string;
-  created_at?: string;
-};
-
-/** An invoice's status as a symbol: paid is done, open waits, draft and void are quiet. */
-export function invoiceStatusSymbol(status: InvoiceStatus): StatusSymbolName {
-  if (status === "PAID") return "done";
-  if (status === "OPEN") return "waiting";
-  return "excused";
-}
-
-export const INVOICE_FILTERS = [
-  "all",
-  "draft",
-  "open",
-  "overdue",
-  "paid",
-  "void",
-] as const;
-export type InvoiceFilter = (typeof INVOICE_FILTERS)[number];
-
-export const INVOICE_FILTER_WORDS: Readonly<Record<InvoiceFilter, string>> = {
-  all: "All",
-  draft: STATUS_LABELS.invoice.DRAFT,
-  open: STATUS_LABELS.invoice.OPEN,
-  overdue: STATUS_LABELS.invoice.OVERDUE,
-  paid: STATUS_LABELS.invoice.PAID,
-  void: STATUS_LABELS.invoice.VOID,
-};
-
-/** The list's rows for a search and a filter, newest first (today's list). */
-export function filterInvoices(
-  invoices: readonly BillingInvoice[],
-  input: {
-    search: string;
-    filter: InvoiceFilter;
-    overdueIds: ReadonlySet<string>;
-    nameOf: (userId: string) => string;
-  },
-): BillingInvoice[] {
-  const query = input.search.trim().toLowerCase();
-  return invoices
-    .filter((invoice) => {
-      const status = invoice.status.toLowerCase();
-      if (input.filter === "overdue") {
-        if (!input.overdueIds.has(invoice.id)) return false;
-      } else if (input.filter !== "all" && status !== input.filter) {
-        return false;
-      }
-      if (!query) return true;
-      return (
-        invoice.title.toLowerCase().includes(query) ||
-        status.includes(query) ||
-        input.nameOf(invoice.user_id).toLowerCase().includes(query)
-      );
-    })
-    .sort((a, b) => ((a.created_at ?? "") < (b.created_at ?? "") ? 1 : -1));
-}
-
-/** A row's meta line: the member (for an officer), the due day, the description. */
-export function invoiceMeta(
-  invoice: BillingInvoice,
-  memberName: string | null,
-): string {
-  const due = formatDay(invoice.due_date);
-  return [
-    memberName,
-    due ? INVOICE_LIST_WORDS.due(due) : null,
-    invoice.description || null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
-
-export function invoiceStatusWord(status: InvoiceStatus): string {
-  return statusLabel("invoice", status);
-}
-
-const asList = <T>(value: unknown): T[] =>
-  Array.isArray(value) ? (value as T[]) : [];
 
 type BillingStatusRead = {
   subscription_status?: string;
@@ -476,8 +339,6 @@ export function usePlanBilling(isOffline: boolean) {
   const permissions = Array.isArray(permissionsRead.data?.permissions)
     ? permissionsRead.data.permissions
     : [];
-  const duesOn = !isBetaOffModule("dues");
-  const invoicesRead = useInvoices(undefined, { enabled: duesOn });
 
   const data = chapter.data as
     | { subscription_status?: unknown; past_due_since?: string | null }
@@ -492,13 +353,6 @@ export function usePlanBilling(isOffline: boolean) {
     status === "active" && billing.isSuccess && !billingData?.stripe_customer_id;
   const billingPaused = billing.isPending && billing.fetchStatus === "paused";
   const chapterPending = chapter.isPending && chapter.fetchStatus !== "idle";
-
-  const openInvoices =
-    duesOn && invoicesRead.isSuccess
-      ? asList<{ status?: string }>(invoicesRead.data).filter(
-          (invoice) => invoice.status === "OPEN",
-        ).length
-      : null;
 
   return {
     status,
@@ -536,8 +390,6 @@ export function usePlanBilling(isOffline: boolean) {
             ? "paused"
             : "pending",
     }),
-    duesOn,
-    openInvoices,
   };
 }
 
@@ -602,87 +454,3 @@ export function useStripeHandoff() {
   };
 }
 
-/**
- * The member invoices list's reads: the chapter's invoices (`billing:view`
- * gets them all), the server's overdue list (grace-aware, so never derived
- * here), and member names for an officer (`members:view` is asked only of
- * one who holds `billing:manage`, as today).
- */
-export function useBillingInvoices() {
-  const permissionsRead = useMyPermissions();
-  const permissions = Array.isArray(permissionsRead.data?.permissions)
-    ? permissionsRead.data.permissions
-    : [];
-  const canManage = can("billing:manage", permissions);
-  const invoicesRead = useInvoices();
-  const overdueRead = useOverdueInvoices();
-  const members = useMembers({ enabled: canManage });
-  const transition = useTransitionInvoiceStatus();
-  const me = useCurrentUser();
-
-  const invoices = asList<BillingInvoice>(invoicesRead.data);
-  const overdue = asList<{ id: string }>(overdueRead.data);
-  const overdueIds = new Set(overdue.map((invoice) => invoice.id));
-  const overduePaused =
-    overdueRead.isPending && overdueRead.fetchStatus === "paused";
-  const overdueUnknown =
-    overdueRead.isError || overduePaused || overdueRead.isPending;
-  const names = new Map<string, string>();
-  for (const member of asList<{ user_id?: string; display_name?: unknown }>(
-    members.data,
-  )) {
-    if (member.user_id)
-      names.set(
-        String(member.user_id),
-        memberLabel(member.display_name, member.user_id),
-      );
-  }
-  const nameOf = (userId: string) =>
-    names.get(userId) ?? memberFallbackLabel(userId);
-
-  return {
-    canManage,
-    /** The viewer, whose own open invoices they can pay. */
-    viewerId: currentUserIdOf(me.data),
-    // Rows wait for the viewer too, so their own open invoice never draws
-    // without Pay and then gains it (today's list waited the same way). A
-    // failed read of the viewer still draws the list, without Pay.
-    status:
-      invoicesRead.isSuccess && !me.isPending
-        ? ("ready" as const)
-      : invoicesRead.isError
-        ? ("error" as const)
-        : ("loading" as const),
-    error: invoicesRead.error,
-    retry: () => void invoicesRead.refetch(),
-    retrying: invoicesRead.isFetching,
-    invoices,
-    overdueIds,
-    /** `null` while overdue isn't known, so no count asserts zero. */
-    overdueCount: overdueUnknown
-      ? null
-      : invoices.filter((invoice) => overdueIds.has(invoice.id)).length,
-    overdueFailed: overdueRead.isError || overduePaused,
-    overdueTotal: overdue.length,
-    openCount: invoices.filter((invoice) => invoice.status === "OPEN").length,
-    paidCount: invoices.filter((invoice) => invoice.status === "PAID").length,
-    nameOf,
-    transitioningId: transition.isPending
-      ? transition.variables?.id
-      : undefined,
-    /** Today's request: `POST /v1/invoices/:id/status` with the next status. */
-    async move(
-      invoice: BillingInvoice,
-      next: "OPEN" | "PAID" | "VOID",
-    ): Promise<string> {
-      try {
-        await transition.mutateAsync({ id: invoice.id, body: { status: next } });
-        return `${INVOICE_LIST_WORDS.updated}. ${INVOICE_LIST_WORDS.updatedLine(invoice.title, next)}`;
-      } catch (error) {
-        throw new Error(
-          `${INVOICE_LIST_WORDS.updateFailed}. ${errorCopy(error, INVOICE_LIST_WORDS.updateFailedFallback)}`,
-        );
-      }
-    },
-  };
-}

@@ -215,11 +215,6 @@ export const TEXT_BANS = [
     ban: /Signet System/,
     reach: ["apps/api/src/main.ts", "apps/web/app/layout.tsx", "apps/mobile/app/(auth)/sign-in.tsx", "packages/validation/src/chat-message.ts"],
   },
-  // Specs keep design-system test names ("no Signet map"), so they aren't
-  // walked for the word, only for the payment fixtures a sweep would copy
-  // back into stripe.ts or the balance card.
-  { walk: "mobileSpecs", ban: /merchantDisplayName:\s*"Signet"/, reach: ["apps/mobile/lib/payments/stripe.spec.ts"] },
-  { walk: "mobileSpecs", ban: /installed Signet build/, reach: ["apps/mobile/components/dues/balance-card.spec.tsx"] },
 ];
 
 export function textBanProblems(row, list) {
@@ -290,15 +285,8 @@ export const SITE_ROSTERS = [
     walk: "mobile",
     is: (source) =>
       permissionStrings(source).length > 0 ||
-      /export function stripeUnavailableReason/.test(source) ||
-      /export function pushUnavailableReason/.test(source) ||
-      /merchantDisplayName:\s*chapterName \?\?/.test(source),
-    sites: [
-      "apps/mobile/app.json",
-      "apps/mobile/app/(app)/dues.tsx",
-      "apps/mobile/lib/notifications/push.ts",
-      "apps/mobile/lib/payments/stripe.ts",
-    ],
+      /export function pushUnavailableReason/.test(source),
+    sites: ["apps/mobile/app.json", "apps/mobile/lib/notifications/push.ts"],
   },
 ];
 
@@ -667,30 +655,9 @@ export const PINS = [
     ],
   },
   {
-    file: "apps/mobile/lib/payments/stripe.ts",
-    why: "the Expo Go pay sentence",
-    has: ["export function stripeUnavailableReason", "installed Frapp build", "Frapp mobile app"],
-  },
-  {
     file: "apps/mobile/lib/notifications/push.ts",
     why: "the Expo Go push sentence",
     has: ["export function pushUnavailableReason", "installed Frapp build"],
-  },
-  {
-    file: "apps/mobile/app/(app)/dues.tsx",
-    why: "the PaymentSheet merchant default",
-    has: [/merchantDisplayName:\s*chapterName \?\? "Frapp"/],
-    lacks: [/merchantDisplayName:\s*chapterName \?\? "Signet"/],
-  },
-  {
-    file: "apps/mobile/lib/payments/stripe.spec.ts",
-    why: "the payment fixture",
-    has: [/merchantDisplayName:\s*"Frapp"/],
-  },
-  {
-    file: "apps/mobile/components/dues/balance-card.spec.tsx",
-    why: "the payment fixture",
-    has: ["installed Frapp build"],
   },
 
   // --- Landing and legal (ADR-25 step 5) -----------------------------------
@@ -1185,7 +1152,7 @@ test("every row reports its own planted leftover", () => {
   for (const row of COPY_WALKS) {
     assert.deepEqual(copyProblems(row, [{ rel: "x.tsx", source: signetLine }]), ["x.tsx:1"], row.surface);
   }
-  const textSamples = ["// Signet System\n", 'merchantDisplayName: "Signet"\n', "installed Signet build\n"];
+  const textSamples = ["// Signet System\n"];
   assert.equal(textSamples.length, TEXT_BANS.length);
   TEXT_BANS.forEach((row, i) => assert.equal(textBanProblems(row, [{ rel: "x", source: textSamples[i] }]).length, 1, String(row.ban)));
   const collectedSamples = {

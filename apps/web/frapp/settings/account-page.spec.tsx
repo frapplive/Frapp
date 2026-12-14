@@ -17,6 +17,12 @@ const state = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => vi.fn());
 
+// The beta list emptied, so a row hidden only while dues is beta-off would
+// show here: these pin that the dues rows are gone, not hidden (#7928).
+vi.mock("@repo/validation/beta-off-modules", () => ({
+  BETA_OFF_MODULES: [],
+  isBetaOffModule: () => false,
+}));
 vi.mock("../ui/toast", () => ({ toast }));
 vi.mock("@/lib/supabase/client", () => ({
   createSupabaseBrowserClient: () => ({
@@ -50,44 +56,25 @@ vi.mock("../shell/confirm-drop-uploads", () => ({
     dialog: null,
   }),
 }));
-const duesOn = vi.hoisted(() => ({ value: false }));
 vi.mock("@repo/hooks", async () => {
   const actual =
     await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
   return {
     ...actual,
-    // Dues are off for the beta; a spec stands in for the registry's answer.
-    isSettingListed: (
-      entry: Parameters<typeof actual.isSettingListed>[0],
-      ctx: Parameters<typeof actual.isSettingListed>[1],
-    ) =>
-      entry.id === "my-invoices"
-        ? duesOn.value
-        : actual.isSettingListed(entry, ctx),
     useDeleteAccount: () => ({ mutateAsync: state.deleteAccount }),
   };
 });
-// Its own spec proves the list (`my-invoices.spec.tsx`).
-vi.mock("./my-invoices", () => ({ MyInvoices: () => <p>Your invoices</p> }));
 
 import { AccountPage } from "./account-page";
 
-const CONTEXT = {
-  platform: "web" as const,
-  newSettings: true,
-  permissions: [],
-  aiAvailable: true,
-  isModuleEnabled: () => true,
-};
-
-function draw(view?: "my-invoices") {
+function draw() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  return render(<AccountPage context={CONTEXT} view={view} />, { wrapper });
+  return render(<AccountPage />, { wrapper });
 }
 
 function row(name: string) {
@@ -240,27 +227,8 @@ describe("Account", () => {
     window.history.replaceState(null, "", "/");
   });
 
-  it("hides My invoices while dues are off for the beta", () => {
-    duesOn.value = false;
-    draw("my-invoices");
-    expect(screen.queryByText("My invoices")).toBeNull();
-    expect(screen.queryByText("Your invoices")).toBeNull();
-  });
-
-  it("opens My invoices as its own list, here, once dues are on (#7900)", async () => {
-    duesOn.value = true;
+  it("has no My invoices row", () => {
     draw();
-    await userEvent.click(screen.getByRole("button", { name: "My invoices" }));
-    expect(screen.getByText("Your invoices")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Account" }));
-    expect(screen.queryByText("Your invoices")).toBeNull();
-    duesOn.value = false;
-  });
-
-  it("opens straight on My invoices where search sends it", () => {
-    duesOn.value = true;
-    draw("my-invoices");
-    expect(screen.getByText("Your invoices")).toBeInTheDocument();
-    duesOn.value = false;
+    expect(screen.queryByText("My invoices")).toBeNull();
   });
 });

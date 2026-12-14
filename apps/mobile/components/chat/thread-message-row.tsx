@@ -436,11 +436,11 @@ function ThreadMessageRowBody({
  * and whose `content` is the whole notice ("This poll has closed."). A poll
  * keeps its own malformed state, which names the poll.
  *
- * Not cards on mobile: `dues`, which web draws as a "coming soon" card, and
- * `loading`, the placeholder for a heavy write in flight, which the + sheet's
+ * Not cards on mobile: `loading`, the placeholder for a heavy write in flight, which the + sheet's
  * Task, Service hours and Event forms send (#3865); it reads as its text
  * ("Creating task …") until the server's card replaces it. And `form`
- * (#3926 step 3), drawn as its title until the phone's form card lands.
+ * (#3926 step 3), drawn as its title until the phone's form card lands. A
+ * `dues` message is no card kind at all since #7928: plain text everywhere.
  */
 function cardFor(
   frame: ChatCardFrameProps,

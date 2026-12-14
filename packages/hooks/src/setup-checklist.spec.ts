@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   eligibleSetupLines,
   SETUP_CHECKLIST_LINES,
@@ -7,15 +7,6 @@ import {
   type SetupChecklistInput,
 } from "./setup-checklist";
 
-// These pin the checklist's own rules, so `@repo/validation`'s beta list is
-// emptied: its `dues` line would otherwise never show while dues is beta-off.
-// What a beta-off module does is pinned in that package's
-// `beta-off-modules.spec.ts`.
-vi.mock("@repo/validation/beta-off-modules", () => ({
-  BETA_OFF_MODULES: [],
-  isBetaOffModule: () => false,
-}));
-
 const ALL_ON = {};
 const PRESIDENT = ["*"];
 const NOTHING_DONE = {
@@ -23,7 +14,6 @@ const NOTHING_DONE = {
   event: 0,
   "study-zone": 0,
   document: 0,
-  dues: 0,
 };
 
 function select(overrides: Partial<SetupChecklistInput> = {}) {
@@ -44,7 +34,6 @@ describe("selectSetupChecklist", () => {
       ["event", "Schedule the first event", false],
       ["study-zone", "Add a study zone", false],
       ["document", "Upload the bylaws", false],
-      ["dues", "Send the first dues", false],
     ]);
     expect(list?.doneCount).toBe(0);
   });
@@ -73,7 +62,7 @@ describe("selectSetupChecklist", () => {
         "events:update",
       ],
     });
-    expect(list?.lines.map((l) => l.key)).toEqual(["event", "dues"]);
+    expect(list?.lines.map((l) => l.key)).toEqual(["event"]);
   });
 
   // #3709: every member can create an event, but scheduling the chapter's
@@ -84,20 +73,8 @@ describe("selectSetupChecklist", () => {
     ).toBeNull();
   });
 
-  it("needs billing:view for dues, since only it reads the chapter's invoices", () => {
-    const list = select({
-      permissions: [
-        "billing:manage",
-        "events:create",
-        "events:update",
-        "members:view",
-      ],
-    });
-    expect(list?.lines.map((l) => l.key)).toEqual(["event"]);
-  });
-
   it("leaves out lines for modules the chapter has turned off", () => {
-    const list = select({ enabledModules: { dues: false, geofences: false } });
+    const list = select({ enabledModules: { geofences: false } });
     expect(list?.lines.map((l) => l.key)).toEqual([
       "invite",
       "event",
@@ -112,14 +89,14 @@ describe("selectSetupChecklist", () => {
   it("goes away once every line it shows is done", () => {
     expect(
       select({
-        counts: { invite: 5, event: 1, "study-zone": 1, document: 2, dues: 9 },
+        counts: { invite: 5, event: 1, "study-zone": 1, document: 2 },
       }),
     ).toBeNull();
   });
 
   it("stays hidden once the officer hides it", () => {
-    expect(select({ dismissed: ["dues", "setup-checklist"] })).toBeNull();
-    expect(select({ dismissed: ["dues"] })).not.toBeNull();
+    expect(select({ dismissed: ["events", "setup-checklist"] })).toBeNull();
+    expect(select({ dismissed: ["events"] })).not.toBeNull();
   });
 
   it("waits for every read instead of drawing half a list", () => {

@@ -184,11 +184,16 @@ describe("settings search", () => {
     expect(quiet[0]?.opensHere).toBe(true);
   });
 
-  it("leaves out a module that is off for the beta", () => {
-    // Dues is in BETA_OFF_MODULES: neither its page nor its amounts list.
-    expect(ids("dues", PRESIDENT)).not.toContain("module-dues");
-    expect(ids("dues", PRESIDENT)).not.toContain("dues-amounts");
-    expect(ids("invoices", MEMBER)).not.toContain("my-invoices");
+  it("has no dues or invoice entry: dues has no front end (#7928)", () => {
+    for (const id of [
+      "module-dues",
+      "dues-amounts",
+      "chapter-invoices",
+      "my-invoices",
+    ]) {
+      expect(settingEntryById(id)).toBeUndefined();
+    }
+    expect(ids("dues", PRESIDENT)).toEqual([]);
   });
 
   it("offers no switch for an always-on module", () => {

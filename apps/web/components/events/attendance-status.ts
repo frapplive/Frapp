@@ -28,8 +28,8 @@ export type AttendanceStatusOrUnrecorded = AttendanceStatus | "UNRECORDED";
  * painted in the count badge. Late is foundations §5's "at-risk": present, but
  * not as required.
  *
- * `EXCUSED` and `UNRECORDED` take §5's Hairline kind for the same reason
- * `invoice-status.ts` gives `DRAFT`: they are the *absence* of an attendance
+ * `EXCUSED` and `UNRECORDED` take §5's Hairline kind because they are the
+ * *absence* of an attendance
  * fact rather than one. Excused is a member who owed no attendance, and
  * unrecorded is a row the roster synthesised because no attendance exists yet —
  * neither is a success, a warning or a failure, and §5 reserves Hairline for

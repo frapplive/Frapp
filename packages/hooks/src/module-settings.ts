@@ -171,7 +171,8 @@ export function countSummary(count: number, one: string, many: string): string {
  * Each one is a row in the Modules group and opens one page: the
  * switch, the rules the chapter can really set, who can do what, and the
  * module's officer tool. The order is how often a chapter reaches for each,
- * not the catalog's order: chat and events first, recruitment and dues last.
+ * not the catalog's order: chat and events first, recruitment last. Dues has
+ * no page while it has no front end (Paul, 2026-12-14, #7928).
  *
  * Not every `MODULE_CATALOG` entry is here. Members, the audit log and
  * Chapter settings itself are the chapter, not a module you switch; Billing
@@ -276,11 +277,6 @@ const MODULE_COPY: readonly ModuleCopy[] = [
     description: "Prospects, notes, votes and bids during recruitment.",
     offNote: "Members don't see Recruitment, and no prospect can be added.",
   },
-  {
-    key: "dues",
-    description: "Dues amounts, payment plans and late fees.",
-    offNote: "Members aren't invoiced for dues.",
-  },
 ];
 
 /** Every module with a page, in rail order, catalog tier attached. */
@@ -313,8 +309,7 @@ export function isModuleSettingsTab(tab: string): boolean {
 
 /**
  * Modules with a page this release. A module that is off for every chapter in
- * the beta (`BETA_OFF_MODULES`, Dues today) has none, the way the Dues tab
- * was hidden before it.
+ * the beta (`BETA_OFF_MODULES`) has none.
  */
 export function shownModuleSettings(): readonly ModuleSettings[] {
   return MODULE_SETTINGS.filter((module) => !isBetaOffModule(module.key));

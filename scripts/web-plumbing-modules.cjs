@@ -249,11 +249,6 @@ const WEB_PLUMBING_MODULES = [
   // Which desktop shell the API client names in `X-Client-Version` (#6611):
   // `frapp-client-provider` sets it on the one client both trees share.
   "desktop/client-version",
-  // Stripe.js for a member's Pay (#7900): loaded once per browser and only
-  // where the publishable key is set, whichever tree opens the pay sheet,
-  // so a browser holds one Stripe script. It imports only
-  // `@stripe/stripe-js`.
-  "stripe",
 ];
 
 module.exports = { WEB_PLUMBING_MODULES };

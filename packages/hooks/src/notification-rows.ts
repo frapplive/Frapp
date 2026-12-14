@@ -58,7 +58,7 @@ export type NotificationKind =
  */
 export const NOTIFICATIONS_EMPTY_COPY = {
   title: "No notifications yet",
-  body: "Mentions, tasks, events, dues and points show up here.",
+  body: "Mentions, tasks, events and points show up here.",
 } as const;
 
 /** A kind drawn as a tile: no person is behind the notice. */
@@ -186,7 +186,7 @@ export const NOTIFICATION_KIND_LABEL: Record<NotificationKind, string> = {
   join: "New member",
   tasks: "Task",
   events: "Event",
-  billing: "Dues",
+  billing: "Billing",
   points: "Points",
   service: "Service hours",
   reports: "Report",

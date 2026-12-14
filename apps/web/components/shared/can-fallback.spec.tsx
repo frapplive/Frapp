@@ -499,7 +499,8 @@ describe("the branches this change did not touch", () => {
  * surface is visible to every member who can reach `/billing` (they pay their
  * own invoice there), and the gate that remains wraps the Create trigger
  * alone. So it is a control-slot gate on the default, not a surface gate, and
- * it moved to `CONSUMERS` rather than being dropped. Recorded because
+ * it moved to `CONSUMERS` rather than being dropped. `invoice-list.tsx` then
+ * left `CONSUMERS` too, deleted with dues's front end (#7928). Recorded because
  * "a row disappeared from a ledger" is exactly the change this file exists to
  * make someone justify.
  */
@@ -562,7 +563,6 @@ const SURFACE_GATES: readonly { file: string; match: string }[] = [
 const CONSUMERS: readonly string[] = [
   "components/backwork/backwork-page.tsx",
   "components/backwork/bulk/bulk-upload-page.tsx",
-  "components/billing/invoice-list.tsx",
   "components/billing/plan-panel.tsx",
   "components/chat-admin/channel-settings-page.tsx",
   "components/chat-admin/chat-admin-page.tsx",

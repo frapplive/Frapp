@@ -13,9 +13,6 @@
  */
 export const BILLING_SETTINGS_PATH = "/settings?tab=billing";
 
-/** Today's member invoices page, for what the new list doesn't do yet. */
-export const BILLING_INVOICES_PATH = `${BILLING_SETTINGS_PATH}&page=invoices`;
-
 /** Stripe's way back: Checkout's success and cancel URLs, the Portal's return. */
 export function billingReturnUrl(
   origin: string,
