@@ -6,7 +6,7 @@ import {
   useGoalSettings,
 } from "@repo/hooks/points-hours-settings";
 import { goalTypedMax } from "@repo/hooks/module-settings";
-import type { GoalMetric } from "@repo/validation";
+import { CONTROL_WORDS, type GoalMetric } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { IconButton } from "../ui/icon-button";
 import { Picker } from "../ui/picker";
@@ -87,6 +87,7 @@ export function GoalView({ metric }: { metric: GoalMetric }) {
               goal.access.manages ? (
                 <IconButton
                   label={WORDS.removeRole(row.name, goal.label)}
+                  word={CONTROL_WORDS.remove}
                   disabled={locked}
                   onClick={() =>
                     void goal.removeRole(row).then((landed) => {

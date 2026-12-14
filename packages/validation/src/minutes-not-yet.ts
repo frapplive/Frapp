@@ -24,6 +24,8 @@ export const MINUTES_NOT_YET_COPY = {
   asked: "Asked",
   /** Named for a screen reader once the member asked. */
   askedLabel: "You asked for the minutes",
+  /** Asked's hover word once the member asked. */
+  askedWord: "Already asked",
   askFailed: "Couldn't ask for the minutes",
   /** The note-taker's start card. */
   notesPlaceholder: "Paste or type your notes from the meeting",

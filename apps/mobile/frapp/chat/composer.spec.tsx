@@ -467,7 +467,7 @@ describe("the composer's plus on the phone", () => {
   });
 
   it("offers no plus while the send is held (a thread's reply offline)", async () => {
-    await draw({ attach: attachOf(), hold: "You're offline." });
+    await draw({ attach: attachOf(), hold: "Offline" });
     expect(byLabel(COMPOSER_WORDS.add)).toHaveLength(0);
   });
 

@@ -211,7 +211,12 @@ export function taskMarkDoneCheck(
   draft: TaskMarkDoneDraft,
 ):
   | { ok: true; proof: { proofLink?: string; completionNote?: string } }
-  | { ok: false; problem: string } {
+  | {
+      ok: false;
+      problem: string;
+      /** Mark done's hover word: what is missing, named, not the how. */
+      word: string;
+    } {
   const typed = draft.link.trim();
   // A link typed as a member writes it, `drive.google.com/…` (or with a
   // port, `club.org:8443/x`), takes https:// rather than a refusal (#5882).
@@ -227,22 +232,29 @@ export function taskMarkDoneCheck(
     return {
       ok: false,
       problem: TASK_PROOF_LINK_INVALID_MESSAGE,
+      word: "Link not valid",
     };
   }
   if (task.proofKind === "photo" && draft.photoCount === 0) {
     return {
       ok: false,
       problem: "Add at least one photo of the finished job.",
+      word: "Photo needed",
     };
   }
   if (task.proofKind === "link" && !link) {
-    return { ok: false, problem: "Add a link to show it's done." };
+    return {
+      ok: false,
+      problem: "Add a link to show it's done.",
+      word: "Link needed",
+    };
   }
   const note = draft.note.trim();
   if (task.sentBack && draft.photoCount === 0 && !link && !note) {
     return {
       ok: false,
       problem: "Add proof or reply to the officer before marking it done.",
+      word: "Proof or reply needed",
     };
   }
   return {

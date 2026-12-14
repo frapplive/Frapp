@@ -6,7 +6,7 @@ import {
   useDocumentTypesSettings,
   type DocumentTypeRow,
 } from "@repo/hooks";
-import { CONTROL_WORDS } from "@repo/validation";
+import { CONTROL_WORDS, OFFLINE_WORD } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { color, space } from "../theme";
 import { Button } from "../ui/button";
@@ -53,7 +53,7 @@ export function DocumentTypesScreen({ backTo }: { backTo: string }) {
             variant="quiet"
             size="base"
             label={WORDS.newType}
-            unmet={full ? WORDS.full : isOffline ? WORDS.offline : null}
+            unmet={full ? WORDS.full : isOffline ? OFFLINE_WORD : null}
             onPress={() => setEditing("new")}
           />
         ) : (
@@ -116,7 +116,7 @@ function DocumentTypeForm({
   const { isOffline } = useConnection();
   const form = useDocumentTypeForm({ type, types, tell });
   const [confirming, setConfirming] = useState(false);
-  const unmet = isOffline ? WORDS.offline : form.unmet;
+  const unmet = isOffline ? OFFLINE_WORD : form.unmet;
   const save = () => {
     if (unmet || form.saving) return;
     void form.save().then((done) => {
@@ -169,7 +169,7 @@ function DocumentTypeForm({
                 size="base"
                 label={WORDS.deleteConfirm}
                 pending={form.deleting}
-                unmet={isOffline ? WORDS.offline : null}
+                unmet={isOffline ? OFFLINE_WORD : null}
                 onPress={() =>
                   void form.remove().then((done) => {
                     setConfirming(false);

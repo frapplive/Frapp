@@ -229,15 +229,14 @@ describe("Chapter profile", () => {
     expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull();
     expect(screen.getAllByText("Northfield").length).toBeGreaterThan(0);
     const viewOnly = screen.getByRole("button", {
-      name: "View only. Your role can't change chapter settings.",
+      name: "View only. Locked for your role",
     });
     expect(viewOnly).toHaveAttribute("data-view-only");
     expect(viewOnly).toHaveTextContent("View only");
     // A blank field says so in words.
     expect(screen.getByText("Not set")).toBeInTheDocument();
     expect(
-      screen.getAllByRole("button", { name: "Your role can't change this" })
-        .length,
+      screen.getAllByRole("button", { name: "Locked for your role" }).length,
     ).toBeGreaterThanOrEqual(3);
     expect(screen.queryByText(/Your role can't/)).toBeNull();
   });
@@ -300,12 +299,11 @@ describe("Chapter profile", () => {
     expect(screen.queryAllByRole("textbox")).toHaveLength(0);
     expect(screen.getByText("Points term")).toBeInTheDocument();
     expect(
-      screen.getAllByRole("button", { name: "Your role can't change this" })
-        .length,
+      screen.getAllByRole("button", { name: "Locked for your role" }).length,
     ).toBeGreaterThan(1);
     expect(
       screen.getByRole("button", {
-        name: "View only. Your role can't change chapter settings.",
+        name: "View only. Locked for your role",
       }),
     ).toBeInTheDocument();
   });
@@ -330,12 +328,12 @@ describe("Chapter profile", () => {
     // A reader sees the color by its swatch's name, not its hex.
     expect(screen.getByText("Color")).toBeInTheDocument();
     const lock = screen.getByRole("button", {
-      name: "Your role can't change this",
+      name: "Locked for your role",
     });
     expect(lock.parentElement).toHaveTextContent(/^Purple$/);
     expect(
       screen.getByRole("button", {
-        name: "View only. Your role can't change chapter settings.",
+        name: "View only. Locked for your role",
       }),
     ).toBeInTheDocument();
   });
@@ -461,7 +459,7 @@ describe("Chapter profile", () => {
       screen.getByRole("switch", { name: "Show Greek letters" }),
     ).toBeDisabled();
     expect(
-      screen.queryByRole("button", { name: "Your role can't change this" }),
+      screen.queryByRole("button", { name: "Locked for your role" }),
     ).toBeNull();
     state.offline = false;
   });

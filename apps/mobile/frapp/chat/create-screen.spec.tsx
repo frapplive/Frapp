@@ -433,9 +433,7 @@ describe("New poll on the phone", () => {
     state.permissions = [];
     await draw();
     await fill();
-    expect(create_().props.accessibilityHint).toBe(
-      "Your role can't create polls.",
-    );
+    expect(create_().props.accessibilityHint).toBe("Locked for your role");
     await press(CREATE_CARD_WORDS.createPoll);
     expect(state.post).not.toHaveBeenCalled();
 
@@ -443,9 +441,7 @@ describe("New poll on the phone", () => {
     state.permissions = ["polls:create"];
     state.pollsOn = false;
     await draw();
-    expect(create_().props.accessibilityHint).toBe(
-      "Polls are turned off in this chapter's Settings.",
-    );
+    expect(create_().props.accessibilityHint).toBe("Off in Settings");
   });
 });
 
@@ -536,7 +532,7 @@ describe("the plus's Event on the phone", () => {
     const text = screenText(ui.box.tree!);
     expect(text).toContain(EVENT_FORM_LABELS.newTitle);
     expect(ui.button("Cancel")).toBeDefined();
-    expect(create_().props.accessibilityHint).toBe(EVENT_FORM_WORDS.needsName);
+    expect(create_().props.accessibilityHint).toBe(EVENT_FORM_WORDS.nameNeeded);
   });
 
   it("posts its card through the conversation, and goes back to it", async () => {
@@ -603,12 +599,10 @@ describe("the plus's Event on the phone", () => {
   });
 
   it("is held by the plan, the connection and the role, as the plus is", async () => {
-    state.paidHold = "Your chapter's plan has ended.";
+    state.paidHold = "Payment past due";
     await ui.draw();
     await ui.type(EVENT_FORM_LABELS.name, "Chapter dinner");
-    expect(create_().props.accessibilityHint).toBe(
-      "Your chapter's plan has ended.",
-    );
+    expect(create_().props.accessibilityHint).toBe("Payment past due");
     await ui.press(EVENT_FORM_LABELS.create);
     expect(state.postEvent).not.toHaveBeenCalled();
 
@@ -622,9 +616,7 @@ describe("the plus's Event on the phone", () => {
     state.offline = false;
     state.permissions = ["polls:create"];
     await ui.draw();
-    expect(create_().props.accessibilityHint).toBe(
-      "Your role can't create events.",
-    );
+    expect(create_().props.accessibilityHint).toBe("Locked for your role");
   });
 });
 

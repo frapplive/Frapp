@@ -10,6 +10,7 @@ import {
 } from "@repo/hooks";
 import {
   COUNCIL_CUSTOM_TITLE_KEY,
+  COUNCIL_DRAFT_WORDS,
   COUNCIL_NAME_MAX,
   COUNCIL_PROFILES,
   COUNCIL_TITLE_MAX,
@@ -221,7 +222,7 @@ export function StartCouncilPage() {
       variant="main"
       pending={busy}
       // Greyed with what it waits on; once only the Terms are left, that.
-      unmet={unopened ? null : (problem?.message ?? null)}
+      unmet={unopened || !problem ? null : COUNCIL_DRAFT_WORDS[problem.field]}
       onClick={() => void submit()}
     >
       {unopened ? COPY.open(unopened.name) : COPY.submit}

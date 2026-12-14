@@ -11,7 +11,7 @@ import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import { color, radius, size, space, text } from "../theme";
 import type { ControlSize } from "./control-size";
 import { Glass } from "./glass";
-import { useHoverWord } from "./hover-word";
+import { holdHoverWord, useHoverWord } from "./hover-word";
 import { useAccent } from "./provider";
 import { Symbol, type SymbolName } from "./symbol";
 import { touchReach } from "./touch";
@@ -98,6 +98,7 @@ export function Button({
   // it is handed to `ref`.
   const { anchor, show: say, node: reason } = useHoverWord();
   const greyed = unmet !== null;
+  holdHoverWord(unmet);
   const held = greyed || pending;
   const filled = FILLED[variant];
   const ink = held
@@ -213,8 +214,8 @@ type IconButtonProps = {
   /**
    * `glass` floats over content: a header's back, close and More, the tab
    * bar's plus. `plain` sits on a pane or inside a bar. `inGlass` sits
-   * inside a piece of glass that is already there (a conversation's capsule
-   * header, #7834): no glass of its own, so glass never sits on glass, and
+   * inside a piece of glass that is already there (a floating header's
+   * round glass, #7834): no glass of its own, so glass never sits on glass, and
    * the full text colour a glass button has.
    */
   surface?: "glass" | "plain" | "inGlass";

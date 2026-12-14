@@ -344,6 +344,8 @@ export const INTEREST_FORM_SETTINGS_COPY = {
   save: "Save",
   saved: "Saved",
   readOnly: "Only members who manage recruitment can change the form.",
+  /** The lock's hover word on the form, in the new look. */
+  readOnlyWord: "Recruitment managers only",
   nphc: "Interest forms aren't offered for NPHC chapters, whose intake works differently.",
   loadFailed: "Couldn't load the interest form.",
   saveFailed: "Couldn't save. Try again.",

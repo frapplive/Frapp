@@ -52,6 +52,8 @@ export const CHAT_MUTE_COPY = {
   unmuteConfirmBody: "They can post and react there again right away.",
   // The profile read says the viewer can't (`viewer_can_mute`).
   outOfReach: "You can only mute members ranked below you.",
+  /** The same, as the greyed button's hover word. */
+  outOfReachWord: "Your rank or higher",
   failed: "Couldn't mute them. Try again.",
   unmuteFailed: "Couldn't unmute them. Try again.",
   /** What a toast says once a mute or an unmute has gone through. */

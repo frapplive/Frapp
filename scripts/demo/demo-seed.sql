@@ -712,9 +712,9 @@ FROM (VALUES
 -- The App Review chapter differs from the marketing one in exactly the two ways
 -- `apps/mobile/store/README.md` § Seed the reviewer's chapter asks for.
 
--- 1. No invoices for the reviewer. The mobile Dues tab reads the viewer's own
---    ledger only (`useInvoices(viewerId)`), and zero rows is the one state that
---    shows no Pay control and no Stripe footer (§ Review notes owns why).
+-- 1. No invoices for the reviewer. The app has had no Dues screen since #7928,
+--    but the API still notifies a member when their invoice opens, and an
+--    invoice-free reviewer never sees one (§ Seed the reviewer's chapter).
 DELETE FROM financial_invoices
  WHERE current_setting('frapp_demo.variant', true) = 'reviewer'
    AND chapter_id = 'c0ffee00-0000-4000-8000-000000000001'

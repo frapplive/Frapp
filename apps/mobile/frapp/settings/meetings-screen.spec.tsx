@@ -130,7 +130,7 @@ describe("the phone's Chapter › Meetings", () => {
       tree!.root.findAll(
         (node) =>
           (node.type as unknown) === "Pressable" &&
-          node.props.accessibilityLabel === "Your role can't change this",
+          node.props.accessibilityLabel === "Locked for your role",
       ).length,
     ).toBeGreaterThan(0);
   });

@@ -113,7 +113,7 @@ export function CodeCard({
               {WORDS.copyLink}
             </Button>
             <Button
-              unmet={drawing.failed ? WORDS.qrFailed : null}
+              unmet={drawing.failed ? WORDS.qrFailedWord : null}
               pending={!qr && !drawing.failed}
               onClick={() => {
                 if (qr) download(qr, code.name);

@@ -502,7 +502,7 @@ describe("MemberPane", () => {
     ).toBeNull();
     expect(
       within(dialog).getByRole("button", {
-        name: "You can't change this role",
+        name: "Your rank or higher",
       }),
     ).toBeInTheDocument();
     await userEvent.click(
@@ -559,7 +559,7 @@ describe("MemberPane", () => {
     open();
     // Blocked from asking: a yellow clock beside their name.
     expect(
-      screen.getByRole("button", { name: /^Can't ask for more time/ }),
+      screen.getByRole("button", { name: /^Extensions blocked/ }),
     ).toHaveAttribute("data-status", "waiting");
     await userEvent.click(
       screen.getByRole("button", { name: "More for Cole Hartman" }),
@@ -580,7 +580,7 @@ describe("MemberPane", () => {
     expect(state.blockedRead).toHaveBeenCalled();
     expect(state.blockedRead).not.toHaveBeenCalledWith(true);
     expect(
-      screen.queryByRole("button", { name: /^Can't ask for more time/ }),
+      screen.queryByRole("button", { name: /^Extensions blocked/ }),
     ).toBeNull();
     await userEvent.click(
       screen.getByRole("button", { name: "More for Cole Hartman" }),
@@ -744,7 +744,7 @@ describe("MemberPane", () => {
       open();
       // Symbols beside the name, their word on hover (#7898 row 14).
       expect(
-        screen.getByRole("button", { name: /^Timed out until .*\. Spam$/ }),
+        screen.getByRole("button", { name: /^Timed out\. Until .* · Spam$/ }),
       ).toHaveAttribute("data-status", "waiting");
       expect(
         screen.getByRole("button", { name: "Muted in all channels" }),
@@ -752,7 +752,7 @@ describe("MemberPane", () => {
       expect(
         screen.getByRole("button", { name: "Muted in #general. Off topic" }),
       ).toBeInTheDocument();
-      expect(screen.queryByText(/^Timed out until/)).toBeNull();
+      expect(screen.queryByText(/^Until /)).toBeNull();
       // Muted everywhere already: no Mute in all channels. Blocked: Unblock.
       expect(await menu()).toEqual([
         "Lift timeout",

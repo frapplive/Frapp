@@ -828,6 +828,9 @@ export const EVENT_FORM_WORDS = {
   needsName: EVENT_QUICK_PROBLEMS.name,
   needsTime: EVENT_QUICK_PROBLEMS.time,
   endsFirst: EVENT_QUICK_PROBLEMS.endsFirst,
+  /** Create's hover words while it waits: a name each, not the step. */
+  nameNeeded: "Name needed",
+  timeNeeded: "Time needed",
   nameTooLong: tooLongRefusal("the event's name", EVENT_NAME_MAX_LENGTH),
   whereTooLong: tooLongRefusal("where it is", EVENT_LOCATION_MAX_LENGTH),
   detailsTooLong: tooLongRefusal("the details", EVENT_DESCRIPTION_MAX_LENGTH),
@@ -1365,8 +1368,8 @@ export function handedEventFormName(date: string | null): string | undefined {
 export function eventFormUnmet(draft: EventFormDraft): string | null {
   if (eventFormReady(draft)) return null;
   return draft.name.trim()
-    ? EVENT_FORM_WORDS.needsTime
-    : EVENT_FORM_WORDS.needsName;
+    ? EVENT_FORM_WORDS.timeNeeded
+    : EVENT_FORM_WORDS.nameNeeded;
 }
 
 /**

@@ -44,6 +44,7 @@ import {
   useRoleView,
 } from "@repo/hooks/use-role-view";
 import {
+  CONTROL_WORDS,
   ROLE_COLOR_HUE_STOPS,
   ROLE_COLOR_PICKER_COPY,
   ROLE_NAME_MAX_LENGTH,
@@ -364,6 +365,7 @@ function HolderRows({
           <IconButton
             size="small"
             label={ROLE_HOLDER_WORDS.remove(name, role.name)}
+            word={CONTROL_WORDS.remove}
             disabled={pending.has(member.id)}
             onClick={() => take(member, name)}
           >

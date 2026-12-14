@@ -587,7 +587,7 @@ describe("a member's page on the phone", () => {
       );
       await draw();
       // Blocked from asking is a mark beside the name.
-      expect(labels()).toContain(TASK_EXTENSION_COPY.blockedBadge);
+      expect(labels()).toContain(TASK_EXTENSION_COPY.blockedWord);
       await press(/^More for/);
       await press(WORDS.restoreExtension);
       expect(state.restore).toHaveBeenCalledWith("u1", expect.anything());
@@ -601,7 +601,7 @@ describe("a member's page on the phone", () => {
       await draw();
       expect(state.blockedRead).toHaveBeenCalled();
       expect(state.blockedRead).not.toHaveBeenCalledWith(true);
-      expect(labels()).not.toContain(TASK_EXTENSION_COPY.blockedBadge);
+      expect(labels()).not.toContain(TASK_EXTENSION_COPY.blockedWord);
       await press(/^More for/);
       expect(menuRows()).not.toContain(WORDS.restoreExtension);
     });
@@ -658,7 +658,7 @@ describe("a member's page on the phone", () => {
       await draw();
       // Marks beside the name, each a symbol with its word on a tap.
       expect(text()).not.toContain("Muted in all channels");
-      expect(labels().some((label) => /^Timed out until .*\. Spam$/.test(label))).toBe(true);
+      expect(labels().some((label) => /^Timed out\. Until .* · Spam$/.test(label))).toBe(true);
       expect(labels()).toContain("Muted in all channels");
       expect(labels()).toContain("Muted in #general. Off topic");
       await press(/^More for/);

@@ -89,6 +89,21 @@ export type SubscriptionWriteState =
     };
 
 /**
+ * The hover word on a control a subscription refusal greys out: the state's
+ * name, never the server's sentence (`reason`, which the API matches byte for
+ * byte and so stays as it is). Rule: spec/ui/design-system/frapp-ui.md
+ * § HoverWord (Paul, 2026-12-14).
+ */
+export const SUBSCRIPTION_HOLD_WORDS: Readonly<
+  Record<SubscriptionBlockCode, string>
+> = {
+  "chapter.subscription.canceled": "Plan canceled",
+  "chapter.subscription.write_locked": "Payment past due",
+  "chapter.subscription.invite_blocked": "Payment past due",
+  "chapter.subscription.required": "Plan not active",
+};
+
+/**
  * A chapter that lapses to `past_due` gets a 3-day grace window before the hard
  * read-only lock (`spec/behavior/billing.md`, `spec/product/onboarding.md`).
  * The one definition: the API re-exports it from

@@ -325,7 +325,7 @@ function SentMessageBody({
         // Compact's lead is the time: the run's first row always shows it,
         // a follow-on reveals its own with the row (opacity, so a screen
         // reader still hears when each was sent).
-        <HoverWord word={fullTime}>
+        <HoverWord word={fullTime} verbatim>
           <time
             dateTime={message.created_at}
             data-slot={startsRun ? "compact-time" : "gutter-time"}
@@ -417,7 +417,7 @@ function SentMessageBody({
               </span>
             </ProfileOpener>
             {flair ? <NameFlair candles={kit.flair?.candles ?? null} /> : null}
-            <HoverWord word={fullTime}>
+            <HoverWord word={fullTime} verbatim>
               <time
                 dateTime={message.created_at}
                 className="fr:shrink-0 fr:text-small fr:text-text-faint"
@@ -891,6 +891,7 @@ function Reactions({
             key={emoji}
             // "Reacted with 👍 by You, Alex Brandt and 3 others" (#6627).
             word={reactedByLabel(emoji, users, kit.viewerId, kit.nameOf)}
+            verbatim
           >
             <button
               type="button"

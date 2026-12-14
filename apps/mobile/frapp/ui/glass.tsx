@@ -156,18 +156,117 @@ export function Glass({ style, children, mode }: GlassProps) {
             // expo-blur's intensity is 0 to 100; twice the recipe's radius
             // is what the phone has measured against it since 2026-11-05.
             intensity={glass.blur * 2}
-            {...(Platform.OS === "android" && backdrop
-              ? {
-                  blurTarget: backdrop,
-                  blurMethod: "dimezisBlurViewSdk31Plus" as const,
-                }
-              : null)}
+            {...androidBlurProps(backdrop)}
           />
           <View pointerEvents="none" style={styles.fill} />
         </>
       ) : null}
       {drawn === "blur" || drawn === "tinted" ? <Sheen /> : null}
       {children}
+    </View>
+  );
+}
+
+/** What an Android blur needs to draw: its target, and the method that blurs it. */
+function androidBlurProps(backdrop: RefObject<View | null> | null) {
+  return Platform.OS === "android" && backdrop
+    ? {
+        blurTarget: backdrop,
+        blurMethod: "dimezisBlurViewSdk31Plus" as const,
+      }
+    : null;
+}
+
+/**
+ * The strength of the edge's blur, strip by strip: full over the header,
+ * then three strips of falling strength over its fade, so the blur thins
+ * out rather than stopping at a line.
+ */
+const EDGE_STEPS = [1, 0.6, 0.35, 0.15] as const;
+
+/**
+ * The ground's tint over the edge: how much of it shows at the top, and
+ * where the header ends, when the edge blurs, and when nothing blurs.
+ * Under a blur the tint only quiets the messages; with no blur it has to
+ * hide them, so it is near solid.
+ */
+const EDGE_TINT = {
+  blur: { atTop: 0.55, atHeader: 0.35 },
+  plain: { atTop: 0.94, atHeader: 0.88 },
+} as const;
+
+/**
+ * The soft blur under a floating header (#7834; Paul's device test,
+ * 2026-12-14): from the screen's top, under the clock and the header, to
+ * `height`, then fading out over `fade`, as iOS blurs what scrolls under
+ * its own bars. Without it the messages read sharp behind the clock and
+ * through the glass, which is mostly clear.
+ *
+ * expo-blur can't fade one blur out (that takes a mask view, a native
+ * module the installed builds lack), so the fade is strips of falling
+ * strength (`EDGE_STEPS`) under a tint of the ground that fades to nothing.
+ * Where nothing blurs (Android before 12, Reduce Transparency) the tint is
+ * near solid instead, so nothing shows sharp under the clock there either.
+ * Like glass on Android, it blurs the target it is given
+ * (`GlassBackdrop`), from outside it.
+ */
+export function EdgeBlur({ height, fade }: { height: number; fade: number }) {
+  const mode = useGlassMode();
+  const backdrop = useContext(GlassBackdrop);
+  const blurs =
+    (mode === "system" || mode === "blur") &&
+    (Platform.OS !== "android" || androidCanBlur(backdrop));
+  const total = height + fade;
+  const tint =
+    mode === "solid"
+      ? { atTop: 1, atHeader: 1 }
+      : blurs
+        ? EDGE_TINT.blur
+        : EDGE_TINT.plain;
+  const strip = fade / (EDGE_STEPS.length - 1);
+  return (
+    <View
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[styles.edge, { height: total }]}
+      testID="edge-blur"
+    >
+      {blurs
+        ? EDGE_STEPS.map((step, index) => (
+            <BlurView
+              key={step}
+              pointerEvents="none"
+              tint="dark"
+              intensity={glass.blur * 2 * step}
+              {...androidBlurProps(backdrop)}
+              style={[
+                styles.edgeStrip,
+                index === 0
+                  ? [styles.edgeHead, { height }]
+                  : { top: height + strip * index - strip, height: strip },
+              ]}
+            />
+          ))
+        : null}
+      <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+        <Defs>
+          <LinearGradient id="frapp-edge-tint" x1="0" y1="0" x2="0" y2="1">
+            <Stop
+              offset="0"
+              stopColor={color.ground}
+              stopOpacity={tint.atTop}
+            />
+            <Stop
+              offset={String(total > 0 ? height / total : 1)}
+              stopColor={color.ground}
+              stopOpacity={tint.atHeader}
+            />
+            <Stop offset="1" stopColor={color.ground} stopOpacity={0} />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#frapp-edge-tint)" />
+      </Svg>
     </View>
   );
 }
@@ -275,5 +374,10 @@ const styles = StyleSheet.create({
     backgroundColor: glass.fill,
   },
   tinted: { backgroundColor: glass.fillSolid },
+  // Over what it blurs, as the chrome it sits under is (`zIndex` 1 among
+  // the screen's own layers).
+  edge: { position: "absolute", top: 0, left: 0, right: 0, zIndex: 1 },
+  edgeStrip: { position: "absolute", left: 0, right: 0 },
+  edgeHead: { top: 0 },
   solid: { backgroundColor: color.float, borderColor: color.lineStrong },
 });

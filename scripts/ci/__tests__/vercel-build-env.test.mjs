@@ -148,6 +148,7 @@ const NOT_FROM_THE_STORE = new Map([
   ["NEXT_PUBLIC_SENTRY_RELEASE", "derived in next.config.js `env`; ENV_REFERENCE says never set it"],
   ["SUPABASE_AUTH_BYPASS", "a CI-only Playwright flag, ignored under NODE_ENV=production"],
   ["NODE_ENV", "set by Next itself"],
+  ["VITEST", "set by Vitest itself in a test run; a build never has it, so HoverWord's test-time check stays off"],
 ]);
 
 /**

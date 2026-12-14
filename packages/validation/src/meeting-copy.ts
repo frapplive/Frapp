@@ -485,6 +485,8 @@ export const MEETING_NOTES_COPY = {
   useDraft: "Use the draft",
   clear: "Clear notes",
   empty: "Paste or type your notes first.",
+  /** Draft's hover word while there are no notes: a name, not the step. */
+  emptyWord: "Notes needed",
   tooLong: (max: number, length: number) =>
     `Notes can be up to ${max.toLocaleString("en-US")} characters, and these are ${length.toLocaleString("en-US")}. Shorten them, or draft the meeting in two parts.`,
   consentCheckFailed: "Couldn't check your AI choice. Try again in a moment.",

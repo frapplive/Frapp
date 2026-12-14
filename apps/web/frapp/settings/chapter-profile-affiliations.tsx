@@ -19,9 +19,9 @@ import {
 import { timing } from "@repo/theme/tokens";
 import {
   CHAPTER_AFFILIATIONS_COPY as COPY,
-  CHAT_CARD_WORDS,
   COUNCIL_CHAPTERS_COPY,
   CONTROL_WORDS,
+  OFFLINE_WORD,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { AboutMark } from "../ui/about-mark";
@@ -123,7 +123,7 @@ export function SchoolAndCouncil() {
                       size="small"
                       variant="main"
                       pending={busy}
-                      unmet={isOffline ? CHAT_CARD_WORDS.offline : null}
+                      unmet={isOffline ? OFFLINE_WORD : null}
                       onClick={() => page.confirmSchool(link.link_id)}
                     >
                       {COPY.confirm}
@@ -131,7 +131,7 @@ export function SchoolAndCouncil() {
                     <Button
                       size="small"
                       disabled={busy}
-                      unmet={isOffline ? CHAT_CARD_WORDS.offline : null}
+                      unmet={isOffline ? OFFLINE_WORD : null}
                       onClick={() => page.notOurSchool(link.link_id)}
                     >
                       {COPY.notOurSchool}
@@ -143,6 +143,7 @@ export function SchoolAndCouncil() {
                   <IconButton
                     size="small"
                     label={`${COPY.leaveSchool}: ${link.school.name}`}
+                    word={COPY.leaveSchool}
                     disabled={busy || isOffline}
                     onClick={() =>
                       page.ask({
@@ -251,7 +252,7 @@ function CouncilRow({
 }) {
   const step = councilRowStep(row);
   const name = row.council.name;
-  const unmet = isOffline ? CHAT_CARD_WORDS.offline : null;
+  const unmet = isOffline ? OFFLINE_WORD : null;
   let trailing = null;
   if (manages && step === "ask") {
     trailing = (
@@ -306,6 +307,7 @@ function CouncilRow({
       <IconButton
         size="small"
         label={`${COPY.leave}: ${name}`}
+        word={COPY.leave}
         disabled={busy || isOffline}
         onClick={onLeave}
       >

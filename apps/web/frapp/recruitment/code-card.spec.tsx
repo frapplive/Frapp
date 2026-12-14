@@ -73,6 +73,6 @@ describe("CodeCard", () => {
     await vi.waitFor(() =>
       expect(failed).toHaveAttribute("aria-disabled", "true"),
     );
-    expect(failed).toHaveAccessibleDescription("Couldn't make the QR code");
+    expect(failed).toHaveAccessibleDescription("QR code failed");
   });
 });

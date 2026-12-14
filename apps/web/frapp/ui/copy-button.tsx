@@ -18,11 +18,14 @@ import { toast } from "./toast";
 export function CopyButton({
   value,
   label,
+  word,
   failed,
 }: {
   value: string;
   /** "Copy email". */
   label: string;
+  /** The word on hover, when `label` names its thing too (`IconButton`). */
+  word?: string;
   /** The toast's line when the clipboard refuses. */
   failed: string;
 }) {
@@ -51,6 +54,7 @@ export function CopyButton({
       <IconButton
         size="small"
         label={copied ? MEMBER_CONTACT_COPY.copied : label}
+        word={copied ? undefined : word}
         onClick={copy}
       >
         {copied ? (

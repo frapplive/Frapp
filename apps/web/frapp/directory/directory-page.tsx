@@ -156,6 +156,7 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
       case "giveRoleToSeveral":
         return {
           label: WORDS.giveRoleToSeveral,
+          word: WORDS.giveRoles,
           icon: <S.people />,
           onSelect: mode.enter,
         };
@@ -247,7 +248,11 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
                     </Button>
                   ) : null}
                   {lone ? (
-                    <IconButton label={lone.label} onClick={lone.onSelect}>
+                    <IconButton
+                      label={lone.label}
+                      word={"word" in lone ? lone.word : undefined}
+                      onClick={lone.onSelect}
+                    >
                       {lone.icon}
                     </IconButton>
                   ) : null}

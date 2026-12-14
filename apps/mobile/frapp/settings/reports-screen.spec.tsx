@@ -246,7 +246,7 @@ describe("the phone's Chapter › Reports and data", () => {
   });
 
   it("holds Generate while the subscription doesn't allow it", async () => {
-    state.hold = "Your chapter's plan has lapsed.";
+    state.hold = "Payment past due";
     await draw("roster");
     await act(async () => pressable("Generate report")!.props.onPress());
     expect(state.roster).not.toHaveBeenCalled();

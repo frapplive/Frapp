@@ -16,7 +16,7 @@ import {
   useReorderRoleTiers,
   useUpdateRoleTier,
 } from "./use-role-tiers";
-import { lockedReasonFor } from "./use-roles-data";
+import { lockedWordFor } from "./use-roles-data";
 import { useTierPermissionToggle } from "./use-who-can";
 
 /**
@@ -56,11 +56,7 @@ export function useTierView(
     .filter((role) => role.tier_id === tier.id)
     .sort(byDisplayOrder);
   const editable = canManage && reachesTier(reach, tier);
-  const lockedReason = lockedReasonFor(
-    { canManage, reach },
-    editable,
-    words.singular,
-  );
+  const lockedReason = lockedWordFor({ canManage, reach }, editable);
   const held = overlay.permissionsOf(tier);
   const index = tiers.findIndex((candidate) => candidate.id === tier.id);
   const above = tiers[index - 1];

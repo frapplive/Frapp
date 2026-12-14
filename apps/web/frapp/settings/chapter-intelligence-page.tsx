@@ -11,6 +11,7 @@ import {
   AI_SETTINGS_COPY,
   ASK_DIAGNOSTICS_COPY,
   ASK_DIAGNOSTICS_DAYS,
+  OFFLINE_WORD,
   formatAiAnswerDate,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
@@ -94,7 +95,9 @@ export function ChapterIntelligencePage() {
                 <Switch
                   label={row.label}
                   checked={row.checked}
-                  locked={ai.canChange ? false : AI_SETTINGS_COPY.presidentOnly}
+                  locked={
+                    ai.canChange ? false : AI_SETTINGS_COPY.presidentOnlyWord
+                  }
                   disabled={
                     ai.pending ||
                     isOffline ||
@@ -179,7 +182,7 @@ function Diagnostics({ offline }: { offline: boolean }) {
             diagnostics.can_change ? (
               <Button
                 size="small"
-                unmet={offline ? WORDS.offline : null}
+                unmet={offline ? OFFLINE_WORD : null}
                 pending={change.isPending}
                 onClick={() => ask(endsAt ? "stop" : "start")}
               >

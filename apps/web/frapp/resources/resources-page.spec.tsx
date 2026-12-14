@@ -468,12 +468,12 @@ describe("Documents and Backwork (3C12)", () => {
 
   it("draws the clean-up list from `view=backwork&panel=cleanup`, and Back to the view", async () => {
     state.permissions = ["backwork:admin"];
-    state.hold = "Your chapter's plan has lapsed";
+    state.hold = "Payment past due";
     state.params = new URLSearchParams("view=backwork&panel=cleanup");
     render(<ResourcesPage />);
     await userEvent.click(
       screen.getByRole("button", {
-        name: "Clean-up pane, held: Your chapter's plan has lapsed",
+        name: "Clean-up pane, held: Payment past due",
       }),
     );
     expect(state.push).toHaveBeenCalledWith("/documents?view=backwork");
@@ -1120,7 +1120,7 @@ describe("Google Drive (3C11)", () => {
     state.drive = { available: true, service_account_email: null, picker: null, connection };
     state.sync.mockImplementation((_v, { onSuccess }) => onSuccess());
     render(<ResourcesPage />);
-    await userEvent.click(screen.getByRole("button", { name: "Up to date with Google Drive" }));
+    await userEvent.click(screen.getByRole("button", { name: "Drive up to date" }));
     expect(screen.getByText(/494 files · 3 left out/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Check again now" }));
     expect(state.sync).toHaveBeenCalled();
@@ -1138,7 +1138,7 @@ describe("Google Drive (3C11)", () => {
     };
     render(<ResourcesPage />);
     await userEvent.click(
-      screen.getByRole("button", { name: "Can't reach the folder in Google Drive" }),
+      screen.getByRole("button", { name: "Drive folder unreachable" }),
     );
     expect(screen.queryByRole("button", { name: "Check again now" })).toBeNull();
   });
@@ -1147,7 +1147,7 @@ describe("Google Drive (3C11)", () => {
     state.data = resources(officerLibrary());
     state.drive = { available: true, service_account_email: null, picker: null, connection };
     render(<ResourcesPage />);
-    await userEvent.click(screen.getByRole("button", { name: "Up to date with Google Drive" }));
+    await userEvent.click(screen.getByRole("button", { name: "Drive up to date" }));
     expect(screen.getByRole("link", { name: "Drive settings" })).toHaveAttribute(
       "href",
       "/documents?panel=drive",

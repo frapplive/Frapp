@@ -34,6 +34,7 @@ import { CARD_TOOLS } from "./tools-cards.js";
 import { ERROR_TOOLS } from "./tools-errors.js";
 import { READ_TOOLS } from "./tools-reads.js";
 import { STAGING_TOOLS } from "./tools-staging.js";
+import { TEAM_TOOLS } from "./tools-team.js";
 import { waitingOnTool } from "./tools-home.js";
 import { HUB_TOOLS } from "./tools-hub.js";
 import { talkTools } from "./tools-talk.js";
@@ -598,7 +599,7 @@ const TRACKER: Tool[] = [
 ];
 
 /** Every tool the console serves, in the order a client is shown them. */
-export const TOOLS: readonly Tool[] = [...TRACKER, ...PLAYBOOK, tool(waitingOnTool(rowOf)), ...talkTools({ held: (context, number) => target(context, number, { pulls: true }) }), ...HUB_TOOLS, ...callTools(tool), ...agentTools({ target: (context, number) => target(context, number), writer }), ...CARD_TOOLS, ...ERROR_TOOLS, ...READ_TOOLS, ...STAGING_TOOLS];
+export const TOOLS: readonly Tool[] = [...TRACKER, ...PLAYBOOK, tool(waitingOnTool(rowOf)), ...talkTools({ held: (context, number) => target(context, number, { pulls: true }) }), ...HUB_TOOLS, ...callTools(tool), ...agentTools({ target: (context, number) => target(context, number), writer }), ...CARD_TOOLS, ...ERROR_TOOLS, ...READ_TOOLS, ...STAGING_TOOLS, ...TEAM_TOOLS];
 
 const BY_NAME = new Map(TOOLS.map((one) => [one.name, one]));
 export const toolNamed = (name: string) => BY_NAME.get(name) ?? null;

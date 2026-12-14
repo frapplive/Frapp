@@ -12,7 +12,7 @@ import {
   type ResourcesData,
 } from "@repo/hooks";
 import { classifyFile, driveLink, isDriveCopy } from "@repo/hooks/document-library";
-import { backLabel, closeLabel, moreLabel } from "@repo/validation";
+import { CONTROL_WORDS, backLabel, closeLabel, moreLabel } from "@repo/validation";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
@@ -144,7 +144,11 @@ export function ResourceFile({
         ) : null}
         <MoreMenu label={moreLabel(title)} entries={entries} />
         {close ? (
-          <IconButton label={closeLabel(page.title)} onClick={close}>
+          <IconButton
+            label={closeLabel(page.title)}
+            word={CONTROL_WORDS.close}
+            onClick={close}
+          >
             <S.close aria-hidden="true" />
           </IconButton>
         ) : null}

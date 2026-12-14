@@ -113,7 +113,7 @@ export function ShareSheet({
     );
   };
 
-  const unready = link.url ? null : FOUND_WORDS.noLink;
+  const unready = link.url ? null : FOUND_WORDS.noLinkWord;
   return (
     <Sheet open={open} onClose={onClose} label={FOUND_WORDS.shareTitle}>
       <View style={styles.content}>

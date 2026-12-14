@@ -5,7 +5,8 @@ import {
   DEFAULT_POINT_WORDS,
   EVENT_TYPE_NAME_MAX_LENGTH,
   EVENT_TYPES_MAX,
-  TYPE_NAME_REQUIRED,
+  LOCKED_WORDS,
+  TYPE_NAME_NEEDED,
   can,
   describeEventTypeSets,
   eventTypeDeleteConsequence,
@@ -60,13 +61,13 @@ export const EVENT_TYPES_WORDS = {
   deleteTitle: (name: string) => `Delete ${name}?`,
   deleteLine: eventTypeDeleteConsequence,
   deleteConfirm: "Delete",
-  full: `A chapter can keep up to ${EVENT_TYPES_MAX} types.`,
-  nameTaken: "A type already has that name.",
-  unchanged: "Nothing has changed.",
+  full: `Limit reached · ${EVENT_TYPES_MAX}`,
+  nameTaken: "Name already used",
+  unchanged: "No changes",
   saveFailed: "Couldn't save the type.",
   deleteFailed: "Couldn't delete the type.",
   /** Under the list for a viewer who can't change it. */
-  cantChange: "Your role can't change event types.",
+  cantChange: LOCKED_WORDS.why,
   offline: CHAPTER_CHANNELS_WORDS.offline,
   describe: describeEventTypeSets,
 } as const;
@@ -120,7 +121,7 @@ export function eventTypeDraftUnmet(
   words: PointWords = DEFAULT_POINT_WORDS,
 ): string | null {
   const name = tidyTypeName(draft.name);
-  if (!name) return TYPE_NAME_REQUIRED;
+  if (!name) return TYPE_NAME_NEEDED;
   const points = eventTypePoints(draft.points);
   if (points === undefined) return eventTypePointsInvalid(words);
   const key = name.toLocaleLowerCase();

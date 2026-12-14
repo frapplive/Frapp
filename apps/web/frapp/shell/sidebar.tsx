@@ -252,7 +252,7 @@ export function Sidebar({
         const state = current ? "current" : "rest";
         const count = key === "messages" ? messagesCount : 0;
         return rail ? (
-          <HoverWord key={key} word={name} side="right">
+          <HoverWord key={key} word={name} side="right" verbatim>
             <Link
               href={href}
               aria-label={name}

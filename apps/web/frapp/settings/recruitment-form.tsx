@@ -28,6 +28,7 @@ import {
   INTEREST_FORM_BLURB_MAX_LENGTH,
   INTEREST_FORM_LABEL_MAX_LENGTH,
   LOCKED_WORDS,
+  OFFLINE_WORD,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
@@ -105,6 +106,7 @@ function LinkTools({
       <CopyButton
         value={fullUrl(path)}
         label={`${WORDS.form.copyLink}: ${name}`}
+        word={WORDS.form.copyLink}
         failed={WORDS.copyFailed}
       />
       {onRemove ? (
@@ -131,6 +133,7 @@ function LinkTools({
         <IconButton
           size="small"
           label={`${WORDS.form.downloadQr}: ${name}`}
+          word={WORDS.form.downloadQr}
           onClick={qr}
         >
           <S.download aria-hidden="true" />
@@ -186,13 +189,13 @@ export function InterestFormView({ item }: { item?: string }) {
   const manage = editor.access.manage;
   const locked = isOffline;
   // A role that can't change the form reads it as facts with locks.
-  const role = manage ? false : WORDS.form.readOnly;
+  const role = manage ? false : WORDS.form.readOnlyWord;
   return (
     <div className="fr:flex fr:flex-col fr:gap-5">
       {manage ? (
         <Footnote>{WORDS.form.intro}</Footnote>
       ) : (
-        <ReadOnlyLine why={WORDS.form.readOnly} />
+        <ReadOnlyLine why={WORDS.form.readOnlyWord} />
       )}
       <Group>
         <Row
@@ -324,7 +327,7 @@ export function InterestFormView({ item }: { item?: string }) {
           <Button
             variant="quiet"
             onClick={() => setReplacing(true)}
-            unmet={isOffline ? WORDS.offline : null}
+            unmet={isOffline ? OFFLINE_WORD : null}
           >
             {WORDS.form.replace}
           </Button>
@@ -339,7 +342,7 @@ export function InterestFormView({ item }: { item?: string }) {
           title: removing ? WORDS.removeCodeTitle(removing.name) : "",
           action: WORDS.removeCode,
         }}
-        unmet={isOffline ? WORDS.offline : null}
+        unmet={isOffline ? OFFLINE_WORD : null}
         onConfirm={() => {
           if (!removing) return;
           setRemoving(null);
@@ -359,7 +362,7 @@ export function InterestFormView({ item }: { item?: string }) {
             <Button
               variant="danger"
               pending={editor.replacing}
-              unmet={isOffline ? WORDS.offline : null}
+              unmet={isOffline ? OFFLINE_WORD : null}
               onClick={() =>
                 void editor.replaceForm().then(() => setReplacing(false))
               }
@@ -392,7 +395,7 @@ function QuestionStep({
   const { isOffline } = useNetwork();
   const locked = !editor.access.manage || isOffline;
   // A role that can't change the form reads each answer as a fact.
-  const role = editor.access.manage ? false : WORDS.form.readOnly;
+  const role = editor.access.manage ? false : WORDS.form.readOnlyWord;
   const question = useInterestQuestionDraft(item, editor, locked);
   const { draft } = question;
   const [deleting, setDeleting] = useState(false);
@@ -527,7 +530,7 @@ function QuestionStep({
           <Button
             variant="quiet"
             onClick={() => setDeleting(true)}
-            unmet={isOffline ? WORDS.offline : null}
+            unmet={isOffline ? OFFLINE_WORD : null}
           >
             {WORDS.deleteQuestion}
           </Button>

@@ -143,7 +143,7 @@ export function CitationMarker({
   const { name } = askSourceChip(source);
   // The words found in the source, on hover, so the claim can be checked.
   return (
-    <HoverWord word={quote ? `${name}: "${quote}"` : name}>
+    <HoverWord word={quote ? `${name}: "${quote}"` : name} verbatim>
       <SourceOpener
         source={source}
         label={`Source ${number}: ${name}`}

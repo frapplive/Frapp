@@ -19,6 +19,7 @@ import {
   type RoleStepLock,
 } from "@repo/hooks/discord-import/role-piles";
 import type { StagedRole } from "@repo/hooks/discord-import/staged";
+import { CONTROL_WORDS } from "@repo/validation";
 import { Button } from "../../ui/button";
 import { Checkbox } from "../../ui/checkbox";
 import { TextField } from "../../ui/field";
@@ -394,6 +395,7 @@ function RoleRow({
               <IconButton
                 size="small"
                 label={WORDS.rename(role.roleName)}
+                word={CONTROL_WORDS.rename}
                 aria-expanded={showName}
                 onClick={() => setRenaming(!renaming)}
               >

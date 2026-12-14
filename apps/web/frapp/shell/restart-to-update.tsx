@@ -40,7 +40,11 @@ export function RestartToUpdate({ form }: { form: "full" | "rail" }) {
   if (update === null) return null;
   if (update.kind === "download") return <DownloadTheUpdate form={form} />;
   return form === "rail" ? (
-    <IconButton label={RESTART_TO_UPDATE_WORDS.railLabel(update.version)} onClick={update.restart}>
+    <IconButton
+      label={RESTART_TO_UPDATE_WORDS.railLabel(update.version)}
+      word={RESTART_TO_UPDATE_WORDS.restart}
+      onClick={update.restart}
+    >
       <S.restart aria-hidden="true" className="fr:text-accent-text" />
     </IconButton>
   ) : (

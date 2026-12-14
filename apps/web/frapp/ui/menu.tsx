@@ -342,7 +342,7 @@ export function MoreMenu({
       entries={entries}
       onOpenChange={onOpenChange}
       trigger={
-        <IconButton label={label} size={size}>
+        <IconButton label={label} word={CONTROL_WORDS.more} size={size}>
           <S.more aria-hidden="true" />
         </IconButton>
       }

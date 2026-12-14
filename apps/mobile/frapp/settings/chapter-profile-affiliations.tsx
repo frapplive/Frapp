@@ -16,9 +16,9 @@ import {
 } from "@repo/hooks/school-and-council";
 import {
   CHAPTER_AFFILIATIONS_COPY as COPY,
-  CHAT_CARD_WORDS,
   CONTROL_WORDS,
   COUNCIL_CHAPTERS_COPY,
+  OFFLINE_WORD,
 } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { space, timing } from "../theme";
@@ -69,7 +69,7 @@ export function SchoolAndCouncil() {
   }
   const { schools, activeSchool, councils } = page.lists;
   const manages = page.manages;
-  const unmet = isOffline ? CHAT_CARD_WORDS.offline : null;
+  const unmet = isOffline ? OFFLINE_WORD : null;
   const asked = page.asking ? affiliationAskingWords(page.asking) : null;
   return (
     <View style={styles.sections}>

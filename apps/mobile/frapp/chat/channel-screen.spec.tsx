@@ -775,13 +775,14 @@ describe("a channel on the phone", () => {
       )[0]!;
     const header = byTestId("conversation-header");
     const foot = byTestId("conversation-foot");
-    // The header is the capsule: its glass, holding the way back.
+    // The header is its pieces of glass: the way back, the channel's pill,
+    // and the menu, which leads with Search.
     expect(
       header.findAll(
         (node) =>
           typeof node.type === "string" && node.props.testID === "glass",
       ),
-    ).toHaveLength(1);
+    ).toHaveLength(3);
     expect(
       foot.findAll((node) => (node.type as unknown) === "TextInput"),
     ).toHaveLength(1);
@@ -799,7 +800,7 @@ describe("a channel on the phone", () => {
     ) as { paddingTop?: number; paddingBottom?: number };
     // Flipped, as the list is: its top is the foot, the composer's room.
     expect(padded.paddingTop).toBe(90);
-    // The head: the header's height and the gap under the capsule.
+    // The head: the header's height and the gap under it.
     expect(padded.paddingBottom).toBe(space[2] + 100 + space[2]);
   });
 
@@ -2789,6 +2790,7 @@ describe("a channel on the phone", () => {
       await draw();
       await openMore("Jordan Ellis");
       expect(menuRows()).toEqual([
+        SIDE_PANE_WORDS.search,
         NOTIFY_ROW,
         CONVERSATION_MENU_WORDS.pinnedMessages,
         CONVERSATION_MENU_WORDS.pinToTop,
@@ -2803,6 +2805,7 @@ describe("a channel on the phone", () => {
       await draw();
       await openMore("Jordan Ellis, Ava Stone");
       expect(menuRows()).toEqual([
+        SIDE_PANE_WORDS.search,
         CONVERSATION_MENU_WORDS.name,
         CONVERSATION_MENU_WORDS.people,
         NOTIFY_ROW,
@@ -3191,8 +3194,10 @@ describe("a channel on the phone", () => {
       );
     };
 
-    it("pushes a search inside the channel from the header's search", async () => {
+    it("pushes a search inside the channel from the first row of its More (Paul's pick, 2026-12-14)", async () => {
       await draw();
+      await openChannelMore();
+      expect(channelMenuRows()[0]).toBe(SIDE_PANE_WORDS.search);
       await press(SIDE_PANE_WORDS.search);
       expect(expoRouter.useRouter().push).toHaveBeenCalledWith(
         channelSearchPath("ch1"),
@@ -3212,6 +3217,7 @@ describe("a channel on the phone", () => {
       await draw();
       await openChannelMore();
       expect(channelMenuRows()).toEqual([
+        SIDE_PANE_WORDS.search,
         CHANNEL_DETAILS_LABEL,
         CHANNEL_NOTIFICATIONS_LABEL,
         CONVERSATION_MENU_WORDS.pinnedMessages,
@@ -3225,7 +3231,8 @@ describe("a channel on the phone", () => {
       await draw();
       await openChannelMore();
       const rows = channelMenuRows();
-      expect(rows[0]).toBe(EDIT_CHANNEL_LABEL);
+      expect(rows[0]).toBe(SIDE_PANE_WORDS.search);
+      expect(rows[1]).toBe(EDIT_CHANNEL_LABEL);
       expect(rows).not.toContain(CHANNEL_DETAILS_LABEL);
       // New channel is the list's, not a conversation's.
       expect(rows.some((label) => label.startsWith("New channel"))).toBe(false);

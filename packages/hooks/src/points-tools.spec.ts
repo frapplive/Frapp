@@ -194,7 +194,7 @@ describe("Adjust points", () => {
     ).toBeNull();
     expect(
       adjustDraftUnmet({ ...draft, amount: "100001" }, members, MERITS),
-    ).toBe("Adjust by at most 100,000 merits at a time.");
+    ).toBe("Over 100,000 merits");
     expect(
       adjustDraftUnmet({ ...draft, reason: "short" }, members, POINTS),
     ).toBe(ADJUST_WORDS.unmetReason);
@@ -348,7 +348,7 @@ describe("the study zone map editor", () => {
     const blank = newStudyZoneDraft();
     expect(studyZoneEditorChange({ ...blank, name: "Hall" }, null)).toEqual({
       ok: false,
-      unmet: "Search for the place or click the map to drop the pin.",
+      unmet: "Pin needed",
     });
     const drawn = {
       ...blank,
@@ -402,7 +402,7 @@ describe("the study zone map editor", () => {
     };
     expect(studyZoneEditorChange({ ...draft, shape: outline }, zone!)).toEqual({
       ok: false,
-      unmet: "Click at least three corners around the building.",
+      unmet: "Corners needed",
     });
     expect(zoneDraftHint(outline)).toBe(
       "2 of at least 3 corners. Keep clicking.",

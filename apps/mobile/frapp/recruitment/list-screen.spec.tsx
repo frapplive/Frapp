@@ -326,7 +326,7 @@ describe("the chair's board", () => {
 
   it("offers no Move to while the chapter's plan holds writes", async () => {
     state.entry = entry(CHAIR);
-    state.hold = "Your chapter's plan has ended.";
+    state.hold = "Payment past due";
     await draw();
     await press(RUSH_BOARD_WORDS.board);
     expect(find(/^Isaac Byrne/, "onLongPress")).toHaveLength(0);
@@ -356,7 +356,7 @@ describe("adding a prospect", () => {
   });
 
   it("is greyed while the chapter's plan holds writes", async () => {
-    state.hold = "Your chapter's plan has ended.";
+    state.hold = "Payment past due";
     await draw();
     await press(/^New prospect/);
     expect(text()).not.toContain(RUSH_ADD_PROSPECT.commit);

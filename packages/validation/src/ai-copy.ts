@@ -123,6 +123,8 @@ export const AI_SETTINGS_COPY = {
   /** That row's value: how many of the chapter's switches are on. */
   chapterRowValue: (on: number) => `${on} on`,
   presidentOnly: "Only the chapter president can turn these on or off.",
+  /** The lock's hover word on those switches. */
+  presidentOnlyWord: "President only",
   dependsOnAsk: "Turn on Questions and requests first.",
   lastChanged: (date: string) => `Last changed ${date}.`,
   turnedOn: (label: string) => `${label} turned on`,

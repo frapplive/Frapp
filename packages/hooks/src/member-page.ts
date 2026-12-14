@@ -316,8 +316,8 @@ export function memberMarks(input: {
     marks.push({
       key: "timeout",
       status: "waiting",
-      word: CHAT_TIMEOUT_COPY.until(until, input.now),
-      ...(why ? { detail: why } : {}),
+      word: CHAT_TIMEOUT_COPY.word,
+      detail: `${CHAT_TIMEOUT_COPY.ends(until, input.now)}${why ? ` · ${why}` : ""}`,
     });
   }
   for (const mute of input.mutes) {
@@ -333,14 +333,14 @@ export function memberMarks(input: {
     marks.push({
       key: "extensions",
       status: "waiting",
-      word: TASK_EXTENSION_COPY.blockedBadge,
+      word: TASK_EXTENSION_COPY.blockedWord,
     });
   }
   if (input.reach) {
     marks.push({
       key: "reach",
       status: REACH_STATUS[input.reach.state],
-      word: `${WORDS.phoneApp}: ${phoneReachStateLabel(input.reach.state)}`,
+      word: phoneReachStateLabel(input.reach.state),
     });
   }
   return marks;

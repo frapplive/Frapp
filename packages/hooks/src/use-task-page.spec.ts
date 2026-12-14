@@ -236,7 +236,7 @@ describe("Mark done greyed until its proof is there", () => {
   const draft = { link: "", note: "", photoCount: 0 };
   it("waits for a link, then a photo", () => {
     expect(markDoneProblem({ proofKind: "link", sentBack: false }, draft)).toBe(
-      "Add a link to show it's done.",
+      "Link needed",
     );
     expect(
       markDoneProblem(
@@ -246,7 +246,7 @@ describe("Mark done greyed until its proof is there", () => {
     ).toBeNull();
     expect(
       markDoneProblem({ proofKind: "photo", sentBack: false }, draft),
-    ).toBe("Add at least one photo of the finished job.");
+    ).toBe("Photo needed");
   });
 
   it("needs nothing on a task that asks for nothing", () => {

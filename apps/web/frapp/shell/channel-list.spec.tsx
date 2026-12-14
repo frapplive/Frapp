@@ -663,6 +663,80 @@ describe("the channel list", () => {
       });
     });
 
+    it("drags a channel by its row, and the click that ends the drag opens nothing (Paul, 12-14)", () => {
+      state.permissions = ["channels:manage"];
+      const onOpen = vi.fn();
+      render(<ChannelList openChannelId={null} onOpen={onOpen} />);
+      const row = screen.getByText("announcements").closest("button")!;
+      const press = {
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        pointerType: "mouse",
+      };
+      fireEvent.pointerDown(row, { ...press, clientX: 10, clientY: 10 });
+      fireEvent.pointerMove(row, { ...press, clientX: 10, clientY: 60 });
+      fireEvent.pointerUp(row, { ...press, clientX: 10, clientY: 60 });
+      fireEvent.click(row);
+      expect(state.reorder).toHaveBeenCalled();
+      expect(onOpen).not.toHaveBeenCalled();
+    });
+
+    it("keeps a press that barely moves a click that opens the channel", () => {
+      state.permissions = ["channels:manage"];
+      const onOpen = vi.fn();
+      render(<ChannelList openChannelId={null} onOpen={onOpen} />);
+      const row = screen.getByText("announcements").closest("button")!;
+      const press = {
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        pointerType: "mouse",
+      };
+      fireEvent.pointerDown(row, { ...press, clientX: 10, clientY: 10 });
+      fireEvent.pointerMove(row, { ...press, clientX: 11, clientY: 12 });
+      fireEvent.pointerUp(row, { ...press, clientX: 11, clientY: 12 });
+      fireEvent.click(row);
+      expect(state.reorder).not.toHaveBeenCalled();
+      expect(onOpen).toHaveBeenCalledWith("a");
+    });
+
+    it("lets a finger scroll past a row rather than drag it", () => {
+      state.permissions = ["channels:manage"];
+      render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+      const row = screen.getByText("announcements").closest("button")!;
+      const touch = {
+        button: 0,
+        buttons: 1,
+        pointerId: 2,
+        pointerType: "touch",
+      };
+      fireEvent.pointerDown(row, { ...touch, clientX: 10, clientY: 10 });
+      fireEvent.pointerMove(row, { ...touch, clientX: 10, clientY: 80 });
+      fireEvent.pointerUp(row, { ...touch, clientX: 10, clientY: 80 });
+      expect(state.reorder).not.toHaveBeenCalled();
+    });
+
+    it("leaves a channel's # alone on hover", () => {
+      state.permissions = ["channels:manage"];
+      render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+      const hash = screen
+        .getByText("announcements")
+        .closest("button")!
+        .querySelector("svg")!;
+      expect(hash.getAttribute("class")).not.toMatch(/hover/);
+    });
+
+    it("shows the grip only to the keyboard, never on hover", () => {
+      state.permissions = ["channels:manage"];
+      render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+      const grip = screen.getByRole("button", {
+        name: "Reorder announcements",
+      });
+      expect(grip.className).not.toMatch(/group-hover/);
+      expect(grip.className).toMatch(/focus-visible:opacity-shown/);
+    });
+
     it("draws no grips on Unread only, which has no headings", () => {
       state.permissions = ["channels:manage"];
       state.filters = { unreadOnly: true, hideMuted: false };

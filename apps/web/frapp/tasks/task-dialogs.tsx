@@ -265,7 +265,7 @@ export function AskMoreTimeDialog({
             form="task-ask-more-time"
             variant="main"
             pending={request.isPending}
-            unmet={reason.trim() ? null : TASK_PAGE_WORDS.askReasonLabel}
+            unmet={reason.trim() ? null : TASK_PAGE_WORDS.askReasonUnmet}
           >
             {TASK_PAGE_WORDS.send}
           </Button>

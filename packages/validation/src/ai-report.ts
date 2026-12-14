@@ -74,6 +74,8 @@ export const AI_REPORT_COPY = {
   /** The action, on every AI-made surface. */
   action: "Report this",
   reported: "Reported",
+  /** Send's hover word while the reason is blank. */
+  reasonNeeded: "Reason needed",
   titles: {
     ask_answer: "Report this answer",
     meeting_draft: "Report this draft",

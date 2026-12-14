@@ -4,6 +4,7 @@ import {
   INTEREST_FORM_LABELS_MAX,
   INTEREST_FORM_QUESTIONS_MAX,
   INTEREST_FORM_SETTINGS_COPY,
+  LOCKED_WORDS,
   RUSH_BID_EXPIRY_DAYS_MAX,
   RUSH_BID_EXPIRY_DAYS_MIN,
   RUSH_SETTINGS_COPY,
@@ -132,7 +133,7 @@ export const RECRUITMENT_WORDS = {
   renameFailed: (label: string) => `Couldn't rename ${label}`,
   deleteFailed: (label: string) => `Couldn't delete ${label}`,
   stagesLabel: (category: string) => `${category} stages`,
-  cantChange: RUSH_SETTINGS_COPY.roleCantChange,
+  cantChange: LOCKED_WORDS.why,
   offline: CHAPTER_CHANNELS_WORDS.offline,
 } as const;
 

@@ -179,6 +179,7 @@ function DesktopBar({ platform }: { platform: DesktopPlatform }) {
       <IconButton
         size="small"
         label={SHELL_NOTICE_WORDS.closeDesktop}
+        word={CONTROL_WORDS.dismiss}
         onClick={dismissGetTheDesktopApp}
       >
         <S.close aria-hidden="true" />
@@ -311,6 +312,7 @@ function GetTheAppBar() {
             <IconButton
               size="small"
               label={SHELL_NOTICE_WORDS.closeApp}
+              word={CONTROL_WORDS.dismiss}
               onClick={dismissGetTheApp}
             >
               <S.close aria-hidden="true" />

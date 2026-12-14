@@ -9,7 +9,12 @@ vi.mock("@/frapp/face-paint", () => ({
 }));
 
 import { color, glass } from "@/frapp/theme";
-import { Glass, GlassBackdrop, resolveGlassMode } from "@/frapp/ui/glass";
+import {
+  EdgeBlur,
+  Glass,
+  GlassBackdrop,
+  resolveGlassMode,
+} from "@/frapp/ui/glass";
 import { FrappUi } from "@/frapp/ui/provider";
 
 const flat = (style: unknown): Record<string, unknown> =>
@@ -175,5 +180,84 @@ describe("Glass", () => {
     });
     expect(blurs()).toBe(0);
     expect(frame().backgroundColor).toBe(glass.fillSolid);
+  });
+});
+
+/**
+ * The blur under a floating header (#7834, Paul's device test 2026-12-14):
+ * messages never read sharp under the clock or through the header's glass.
+ */
+describe("EdgeBlur", () => {
+  let tree: ReactTestRenderer | undefined;
+  const reduceTransparency = vi.mocked(
+    AccessibilityInfo.isReduceTransparencyEnabled,
+  );
+
+  beforeEach(() => {
+    reduceTransparency.mockResolvedValue(false);
+    vi.mocked(isLiquidGlassAvailable).mockReturnValue(true);
+  });
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+
+  const draw = async (backdrop: { current: View | null } | null = null) => {
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <GlassBackdrop value={backdrop}>
+            <EdgeBlur height={110} fade={24} />
+          </GlassBackdrop>
+        </FrappUi>,
+      );
+    });
+  };
+  const strips = () =>
+    tree!.root
+      .findAllByType("BlurView" as never)
+      .map((node) => flat(node.props.style));
+  const stops = () =>
+    tree!.root
+      .findAllByType("Stop" as never)
+      .map((node) => node.props.stopOpacity as number);
+
+  it("blurs under the clock and the header, then thins out over its fade", async () => {
+    await draw();
+    const edge = tree!.root.findByProps({ testID: "edge-blur" });
+    expect(flat(edge.props.style).height).toBe(134);
+    expect(edge.props.pointerEvents).toBe("none");
+    const drawn = strips();
+    expect(drawn[0]).toMatchObject({ top: 0, height: 110 });
+    // The strips tile the fade with no gap, each weaker than the last.
+    expect(drawn.at(-1)!.top! as number).toBe(134 - 8);
+    const strengths = tree!.root
+      .findAllByType("BlurView" as never)
+      .map((node) => node.props.intensity as number);
+    expect([...strengths].sort((a, b) => b - a)).toEqual(strengths);
+    // The tint fades to nothing at the bottom.
+    expect(stops().at(-1)).toBe(0);
+  });
+
+  it("is near solid where nothing blurs, so text never shows sharp under the clock", async () => {
+    const os = Platform.OS;
+    const version = Platform.Version;
+    Platform.OS = "android";
+    (Platform as { Version: number | string }).Version = 30;
+    try {
+      await draw({ current: null });
+      expect(strips()).toHaveLength(0);
+      expect(stops()[0]).toBeGreaterThan(0.9);
+    } finally {
+      Platform.OS = os;
+      (Platform as { Version: number | string }).Version = version;
+    }
+  });
+
+  it("is the solid ground under Reduce Transparency", async () => {
+    reduceTransparency.mockResolvedValue(true);
+    await draw();
+    expect(strips()).toHaveLength(0);
+    expect(stops().slice(0, 2)).toEqual([1, 1]);
   });
 });

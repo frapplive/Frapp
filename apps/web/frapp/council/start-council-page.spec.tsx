@@ -109,9 +109,7 @@ describe("Start a council", () => {
     await pick("Council type", "Interfraternity Council");
     await pick("Your title", "President");
     expect(startButton()).toHaveAttribute("aria-disabled", "true");
-    expect(
-      screen.getByText(/Accept the Terms of Service and Privacy Policy/),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Terms not agreed")).toBeInTheDocument();
     await userEvent.click(startButton());
     expect(state.create).not.toHaveBeenCalled();
 
@@ -151,7 +149,7 @@ describe("Start a council", () => {
     await pick("Council type", "Panhellenic");
     await userEvent.click(screen.getByRole("checkbox"));
     expect(startButton()).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getAllByText("Pick your title.").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Title needed").length).toBeGreaterThan(0);
   });
 
   it("sends a title of the founder's own words", async () => {
@@ -197,7 +195,7 @@ describe("Start a council", () => {
     ];
     render(<StartCouncilPage />);
     // Asked to pick one, never told to verify an address they have.
-    expect(screen.getByText("Pick the council's school.")).toBeInTheDocument();
+    expect(screen.getByText("School needed")).toBeInTheDocument();
     await pick("School", "SUNY Albany");
     await pick("Council type", "Interfraternity Council");
     expect(screen.getByRole("textbox", { name: "Council name" })).toHaveValue(

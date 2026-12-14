@@ -337,6 +337,8 @@ export const MEETING_RECORDER_NOTICE = {
   standards:
     "Never record a Standards hearing. Those minutes are written by hand.",
   unconfirmed: "Tell the room first. If anyone objects, don't record.",
+  /** Record's hover word until the box is ticked; the notice says why. */
+  unconfirmedWord: "Room not told yet",
   /**
    * Where the recording can't be written out (#5289): it stays on the
    * phone, so the script drops "and transcribed" and nobody is told of an

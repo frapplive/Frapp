@@ -103,16 +103,36 @@ export const STEP_LABELS: Record<WizardStep, string> = {
   review: "Review and import",
 };
 
-/** Why each step's Continue waits, in the words its button says on a press. */
+/** Why each step's Continue waits: its hover word, a name not a rule. */
 export const WIZARD_WAITS = {
-  source: "Pick how it comes over first",
-  botUnavailable: "Connecting Discord isn't available right now",
-  consent: "Say you've told your chapter first",
+  source: "Import method needed",
+  botUnavailable: "Discord connect unavailable",
+  consent: "Chapter not told yet",
   reading: "Reading your server…",
-  upload: "Upload the export first",
-  uploadFailed: "Pick the folder again to send the files that didn't upload",
-  roles: "Loading your Frapp roles…",
+  upload: "Export not uploaded",
+  uploadFailed: "Some files didn't upload",
+  roles: "Loading your roles…",
+  rolesToFix: (count: number) =>
+    count === 1 ? "1 role to fix" : `${count} roles to fix`,
+  channelsToFix: (count: number) =>
+    count === 1 ? "1 channel to fix" : `${count} channels to fix`,
+  checkingChannels: "Checking channel names",
+  channelsUnread: "Channels didn't load",
+  date: "Date needed",
 } as const;
+
+/** Continue's hover word on Map the channels: a count, never the issue's text. */
+function channelsWait(
+  issues: readonly { channelId: string | null; retry?: () => void }[],
+): string | null {
+  const own = issues.filter((issue) => issue.channelId !== null).length;
+  if (own > 0) return WIZARD_WAITS.channelsToFix(own);
+  const shared = issues[0];
+  if (!shared) return null;
+  return shared.retry
+    ? WIZARD_WAITS.channelsUnread
+    : WIZARD_WAITS.checkingChannels;
+}
 
 export function ImportWizard({
   onStarted,
@@ -650,7 +670,9 @@ export function ImportWizard({
                 label: "Continue",
                 unmet: !rolesLoaded
                   ? WIZARD_WAITS.roles
-                  : (roleProblems[0]?.message ?? null),
+                  : roleProblems.length > 0
+                    ? WIZARD_WAITS.rolesToFix(roleProblems.length)
+                    : null,
                 pending: setRoleMapping.isPending,
               }
             : step === "channels"
@@ -658,13 +680,13 @@ export function ImportWizard({
                   label: "Continue",
                   unmet: !staged
                     ? WIZARD_WAITS.upload
-                    : (channelIssues[0]?.message ?? null),
+                    : channelsWait(channelIssues),
                   pending: mappingPending,
                 }
               : step === "review"
                 ? {
                     label: "Start import",
-                    unmet: cutoff.problem,
+                    unmet: cutoff.problem ? WIZARD_WAITS.date : null,
                     pending: startImport.isPending,
                   }
                 : null;

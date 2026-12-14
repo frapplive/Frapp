@@ -43,7 +43,7 @@ import {
   type RolesFailed,
 } from "./roles-view-model";
 import { useDeleteRole, useUpdateRole } from "./use-roles";
-import { lockedReasonFor } from "./use-roles-data";
+import { lockedWordFor } from "./use-roles-data";
 import { useRolePermissionToggle } from "./use-who-can";
 
 /*
@@ -88,7 +88,7 @@ export function useRoleView(
   const editable = canManage && reachesRole(reach, role, tiers);
   const lockedReason = wildcard
     ? ROLES_PAGE_WORDS.wildcardLocked
-    : lockedReasonFor({ canManage, reach }, editable, "role");
+    : lockedWordFor({ canManage, reach }, editable);
   const writable = editable && !isOffline;
 
   /** One field saved; a failure is said, then rethrown for the caller. */

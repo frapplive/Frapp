@@ -1,4 +1,8 @@
-import { MODULE_ALWAYS_ON, isBetaOffModule } from "@repo/validation";
+import {
+  LOCKED_WORDS,
+  MODULE_ALWAYS_ON,
+  isBetaOffModule,
+} from "@repo/validation";
 import { moduleSettingsFor, type ModuleSettings } from "./module-settings";
 import {
   MODULE_HOMES,
@@ -52,7 +56,7 @@ export const FEATURE_PAGE_WORDS = {
   off: "Off",
   alwaysOn: MODULE_ALWAYS_ON,
   /** The lock's word on the switch, for a viewer who can't turn it. */
-  cantSwitch: "Your role can't switch modules on or off",
+  cantSwitch: LOCKED_WORDS.why,
   /** Under a switch that is off: what turning it on brings back. */
   offLine: (offNote: string) =>
     `${offNote} Turning it on brings everything back; nothing was deleted.`,

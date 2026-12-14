@@ -50,7 +50,7 @@ import { Dialog } from "@/frapp/ui/dialog";
 import { Face } from "@/frapp/ui/face";
 import { Field, SearchField, TextArea, TextField } from "@/frapp/ui/field";
 import { FilterButton } from "@/frapp/ui/filter-button";
-import { Header } from "@/frapp/ui/header";
+import { Header, TitleMark } from "@/frapp/ui/header";
 import { wordPosition } from "@/frapp/ui/hover-word";
 import { LongPress, MoreMenu } from "@/frapp/ui/menu";
 import { matchingOptions, Picker, PICKER_SEARCH_PAST } from "@/frapp/ui/picker";
@@ -195,7 +195,13 @@ describe("a status symbol", () => {
         frame,
         inset,
       ),
-    ).toEqual({ left: 402 - 14 - 160, top: 400 - 8 - 40 });
+    ).toEqual({
+      left: 402 - 14 - 160,
+      top: 400 - 8 - 40,
+      below: false,
+      // The control's centre, measured from the label's left edge.
+      arrow: 314 - (402 - 14 - 160),
+    });
     expect(
       wordPosition(
         { x: 20, y: 70, width: 28, height: 28 },
@@ -203,7 +209,7 @@ describe("a status symbol", () => {
         frame,
         inset,
       ),
-    ).toEqual({ left: 14, top: 70 + 28 + 8 });
+    ).toEqual({ left: 14, top: 70 + 28 + 8, below: true, arrow: 34 - 14 });
   });
 });
 
@@ -440,7 +446,7 @@ describe("a row", () => {
     expect(pressable("Copy link").props.accessibilityRole).toBe("menuitem");
   });
 
-  it("with `more`, shows its \"...\", which opens the same sheet as a long press (#7900)", async () => {
+  it('with `more`, shows its "...", which opens the same sheet as a long press (#7900)', async () => {
     const copy = vi.fn();
     await draw(
       <Row
@@ -466,7 +472,7 @@ describe("a row", () => {
     expect(copy).toHaveBeenCalledTimes(1);
   });
 
-  it("draws no \"...\" without `more`, or with nothing in its menu", async () => {
+  it('draws no "..." without `more`, or with nothing in its menu', async () => {
     await draw(
       <Group>
         <Row
@@ -1812,39 +1818,41 @@ describe("the header", () => {
     ]);
   });
 
-  it("as a capsule, is one piece of glass with its buttons inside it, in the same order (#7834)", async () => {
+  it("floating, is three pieces of glass: a round way back, the title's pill, a round More (#7834)", async () => {
+    const onTitle = vi.fn();
     await draw(
       <Header
-        capsule
+        floating
         title="general"
         lead="back"
         backTo="Chat"
         onLead={vi.fn()}
-        more={[{ label: "Pinned", icon: "pin", onSelect: vi.fn() }]}
-        search={
-          <IconButton
-            surface="inGlass"
-            size="base"
-            symbol="search"
-            label="Search"
-            onPress={vi.fn()}
-          />
-        }
+        onTitle={onTitle}
+        titleLabel="Details of # general"
+        titleCue="open"
+        titleIcon={<TitleMark symbol="channel" />}
+        more={[{ label: "Search", icon: "search", onSelect: vi.fn() }]}
+        // Not drawn: a floating header's screen puts Search in its menu.
+        search={<IconButton symbol="search" label="Find" onPress={vi.fn()} />}
       />,
     );
-    expect(
-      tree!.root.findAll(
-        (node) =>
-          typeof node.type === "string" && node.props.testID === "glass",
-      ),
-    ).toHaveLength(1);
-    expect(order()).toEqual(["Back to Chat", "Search", "More for general"]);
-    const title = tree!.root.findAll(
-      (node) =>
-        (node.type as unknown) === "Text" &&
-        node.props.accessibilityRole === "header",
-    )[0]!;
-    expect(flat(title.props.style).textAlign).toBe("center");
+    const glasses = tree!.root.findAll(
+      (node) => typeof node.type === "string" && node.props.testID === "glass",
+    );
+    expect(glasses).toHaveLength(3);
+    // The way back and More are circles, so a press lights a circle.
+    for (const button of [glasses[0]!, glasses[2]!]) {
+      const style = flat(button.props.style);
+      expect(style.borderRadius).toBe(radius.full);
+      expect(style.width).toBe(style.height);
+    }
+    expect(order()).toEqual([
+      "Back to Chat",
+      "Details of # general",
+      "More for general",
+    ]);
+    act(() => pressable("Details of # general").props.onPress());
+    expect(onTitle).toHaveBeenCalledTimes(1);
   });
 
   it("names its close and its More for the page, or for the thing when it draws no title", async () => {

@@ -138,7 +138,7 @@ describe("Chapter › Frapp Intelligence", () => {
       screen.queryByRole("switch", { name: "Minutes from notes" }),
     ).toBeNull();
     const locks = screen.getAllByRole("button", {
-      name: "Only the chapter president can turn these on or off.",
+      name: "President only",
     });
     expect(locks.length).toBeGreaterThan(1);
     for (const lock of locks) {

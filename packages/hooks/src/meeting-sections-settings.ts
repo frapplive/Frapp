@@ -2,6 +2,7 @@
 
 import {
   ALWAYS_MEETING_SECTIONS,
+  LOCKED_WORDS,
   MEETING_SECTION_HINTS,
   MEETING_SECTIONS,
   MEETING_SECTIONS_COPY,
@@ -25,7 +26,7 @@ export const MEETING_SECTIONS_WORDS = {
   ...MEETING_SECTIONS_COPY,
   shown: (count: number) => `${count} of ${MEETING_SECTIONS.length}`,
   loadFailed: "Couldn't load the minutes sections.",
-  cantChange: "Your role can't change these.",
+  cantChange: LOCKED_WORDS.why,
 } as const;
 
 /** One section's row: always shown, or a switch. */

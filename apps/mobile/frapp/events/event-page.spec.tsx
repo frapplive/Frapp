@@ -233,9 +233,9 @@ function ready(overrides: Partial<Ready>): Ready {
     when: "Sunday, December 6 · 6:48 – 7:48 PM",
     meta: "Third Floor Lounge",
     facts: [
-      { kind: "required", word: "Required: missing it counts as absent" },
+      { kind: "required", word: "Required event" },
       { kind: "repeats", word: "Repeats every Sunday" },
-      { kind: "points", word: "10 points for coming", label: "10" },
+      { kind: "points", word: "10 points", label: "10" },
     ],
     description: null,
     askSubtitle: "Chapter · Sunday, December 6 · 6:48 PM",

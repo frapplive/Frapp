@@ -100,6 +100,7 @@ import {
 } from "@repo/hooks/use-photo-burst-offer";
 import {
   ALBUM_OFFER_WORDS,
+  CONTROL_WORDS,
   albumMadeLine,
   backLabel,
   can,
@@ -1481,6 +1482,7 @@ export function Conversation({
                 {back ? (
                   <IconButton
                     label={backLabel(back.to)}
+                    word={CONTROL_WORDS.back}
                     onClick={back.onBack}
                     className="fr:-ml-2.5"
                   >

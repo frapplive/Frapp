@@ -229,7 +229,7 @@ describe("Add photos on the phone", () => {
   });
 
   it("doesn't send offline", async () => {
-    h.offline = "You're offline.";
+    h.offline = "Offline";
     await draw();
     await press(PHOTOS_COPY.upload);
     await act(async () => commit().props.onPress());

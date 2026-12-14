@@ -7,9 +7,11 @@ import {
   useState,
   type CSSProperties,
   type KeyboardEvent,
+  type MouseEvent,
   type PointerEvent,
 } from "react";
 
+import { gesture } from "@repo/theme/tokens";
 import { SORTABLE_WORDS } from "@repo/validation";
 
 /**
@@ -87,6 +89,31 @@ export function useSortableList({
       ?.focus();
   });
 
+  // A press on a row that moves no further than this is a click (#7833
+  // follow-up; Paul, 2026-12-14).
+  const pressed = useRef<{
+    index: number;
+    label: string;
+    x: number;
+    y: number;
+    pointerId: number;
+  } | null>(null);
+  // The click a drag ends with, which mustn't open the row.
+  const swallowClick = useRef(false);
+  // A press let go off the rows never reaches them: forget it there, so a
+  // later drag that sweeps into a row can't pick up the old one.
+  useEffect(() => {
+    const forget = () => {
+      pressed.current = null;
+    };
+    window.addEventListener("pointerup", forget);
+    window.addEventListener("pointercancel", forget);
+    return () => {
+      window.removeEventListener("pointerup", forget);
+      window.removeEventListener("pointercancel", forget);
+    };
+  }, []);
+
   const moveTo = (from: number, to: number, label: string) => {
     onMove(from, to);
     setAnnouncement(SORTABLE_WORDS.movedTo(label, to + 1, count));
@@ -98,10 +125,130 @@ export function useSortableList({
     session.current = null;
     target.current = null;
     setDrag(null);
+    // The click a drag ends with comes straight after its release; one
+    // that lands outside the row mustn't leave the next click swallowed.
+    if (swallowClick.current) {
+      setTimeout(() => {
+        swallowClick.current = false;
+      }, 0);
+    }
     if (commit && current && to !== null && to !== current.from) {
       moveTo(current.from, to, current.label);
     }
   };
+
+  /** Picks row `index` up; false when it isn't drawn. */
+  function begin(
+    index: number,
+    label: string,
+    startY: number,
+    pointerId: number,
+  ): boolean {
+    const rects = rows.current
+      .slice(0, count)
+      .map((row) => row?.getBoundingClientRect() ?? null);
+    const own = rects[index];
+    if (!own) return false;
+    const next = rects[index + 1] ?? null;
+    const prev = rects[index - 1] ?? null;
+    const gap = next ? next.top - own.bottom : prev ? own.top - prev.bottom : 0;
+    session.current = {
+      from: index,
+      startY,
+      mids: rects.map((rect) => (rect ? rect.top + rect.height / 2 : 0)),
+      shift: own.height + Math.max(0, gap),
+      pointerId,
+      label,
+    };
+    target.current = index;
+    setDrag({
+      from: index,
+      to: index,
+      dy: 0,
+      shift: own.height + Math.max(0, gap),
+    });
+    return true;
+  }
+
+  /** The held row follows the pointer, and the rows it passes make way. */
+  function follow(event: PointerEvent<HTMLElement>) {
+    const current = session.current;
+    if (!current || event.pointerId !== current.pointerId) return;
+    const dy = event.clientY - current.startY;
+    const centre = (current.mids[current.from] ?? 0) + dy;
+    let to = current.from;
+    current.mids.forEach((mid, i) => {
+      if (i > current.from && centre > mid) to = Math.max(to, i);
+      if (i < current.from && centre < mid) to = Math.min(to, i);
+    });
+    target.current = to;
+    setDrag({ from: current.from, to, dy, shift: current.shift });
+  }
+
+  /**
+   * Drag row `index` by the row itself, as Discord's and Slack's sidebars
+   * move a channel: a press that travels past a few pixels picks it up, and
+   * one that doesn't stays a click. For a mouse only: a finger or a pen
+   * would scroll the list from under the row, so on a touch screen the grip
+   * (`handleProps`) is what they drag by, and the keyboard's way in too.
+   */
+  function rowDragProps(index: number, label: string) {
+    return {
+      onPointerDown: (event: PointerEvent<HTMLElement>) => {
+        if (disabled || event.button !== 0 || event.pointerType !== "mouse")
+          return;
+        swallowClick.current = false;
+        pressed.current = {
+          index,
+          label,
+          x: event.clientX,
+          y: event.clientY,
+          pointerId: event.pointerId,
+        };
+      },
+      onPointerMove: (event: PointerEvent<HTMLElement>) => {
+        if (event.pointerType !== "mouse") return;
+        // With the button up, a pass over the row is only a hover: a press
+        // let go elsewhere is over, and a drag whose row went away mid-way
+        // (moved or deleted by someone else) drops where it started.
+        if ((event.buttons & 1) === 0) {
+          pressed.current = null;
+          if (session.current) end(false);
+          return;
+        }
+        const press = pressed.current;
+        if (press && event.pointerId === press.pointerId) {
+          const far =
+            Math.hypot(event.clientX - press.x, event.clientY - press.y) >
+            gesture.drag;
+          if (!far) return;
+          pressed.current = null;
+          if (!begin(press.index, press.label, press.y, press.pointerId))
+            return;
+          swallowClick.current = true;
+          event.currentTarget.setPointerCapture?.(event.pointerId);
+        }
+        follow(event);
+      },
+      onPointerUp: () => {
+        pressed.current = null;
+        if (session.current) end(true);
+      },
+      onPointerCancel: () => {
+        pressed.current = null;
+        if (session.current) end(false);
+      },
+      onLostPointerCapture: () => {
+        if (session.current) end(true);
+      },
+      onClickCapture: (event: MouseEvent<HTMLElement>) => {
+        if (!swallowClick.current) return;
+        swallowClick.current = false;
+        event.preventDefault();
+        event.stopPropagation();
+      },
+    };
+  }
 
   function handleProps(index: number, label: string) {
     return {
@@ -112,49 +259,11 @@ export function useSortableList({
       disabled,
       onPointerDown: (event: PointerEvent<HTMLElement>) => {
         if (disabled || event.button !== 0) return;
-        const rects = rows.current
-          .slice(0, count)
-          .map((row) => row?.getBoundingClientRect() ?? null);
-        const own = rects[index];
-        if (!own) return;
+        if (!begin(index, label, event.clientY, event.pointerId)) return;
         event.preventDefault();
         event.currentTarget.setPointerCapture?.(event.pointerId);
-        const next = rects[index + 1] ?? null;
-        const prev = rects[index - 1] ?? null;
-        const gap = next
-          ? next.top - own.bottom
-          : prev
-            ? own.top - prev.bottom
-            : 0;
-        session.current = {
-          from: index,
-          startY: event.clientY,
-          mids: rects.map((rect) => (rect ? rect.top + rect.height / 2 : 0)),
-          shift: own.height + Math.max(0, gap),
-          pointerId: event.pointerId,
-          label,
-        };
-        target.current = index;
-        setDrag({
-          from: index,
-          to: index,
-          dy: 0,
-          shift: own.height + Math.max(0, gap),
-        });
       },
-      onPointerMove: (event: PointerEvent<HTMLElement>) => {
-        const current = session.current;
-        if (!current || event.pointerId !== current.pointerId) return;
-        const dy = event.clientY - current.startY;
-        const centre = (current.mids[current.from] ?? 0) + dy;
-        let to = current.from;
-        current.mids.forEach((mid, i) => {
-          if (i > current.from && centre > mid) to = Math.max(to, i);
-          if (i < current.from && centre < mid) to = Math.min(to, i);
-        });
-        target.current = to;
-        setDrag({ from: current.from, to, dy, shift: current.shift });
-      },
+      onPointerMove: follow,
       onPointerUp: () => end(true),
       onPointerCancel: () => end(false),
       onLostPointerCapture: () => {
@@ -202,6 +311,7 @@ export function useSortableList({
   return {
     rowRef,
     handleProps,
+    rowDragProps,
     rowStyle,
     /** The index being dragged, or `null`. */
     dragging: drag?.from ?? null,

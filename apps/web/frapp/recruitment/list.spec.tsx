@@ -325,7 +325,7 @@ describe("Recruitment's List (R14List)", () => {
   });
 
   it("offers no Move to or Give to under the paid-write hold", async () => {
-    draw({ hold: "The chapter's plan has lapsed" });
+    draw({ hold: "Payment past due" });
     await openMenu("Ada Lin");
     await screen.findByRole("menuitem", { name: "Open" });
     expect(screen.queryByRole("menuitem", { name: /^Move to/ })).toBeNull();

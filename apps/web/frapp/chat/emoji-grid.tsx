@@ -270,6 +270,7 @@ export function EmojiGrid({
           label={CHAT_PICKER_WORDS.skinToneNamed(
             CHAT_PICKER_WORDS.skinTones[tone],
           )}
+          word={CHAT_PICKER_WORDS.skinTone}
           aria-expanded={choosingTone}
           onClick={() => setChoosingTone((open) => !open)}
         >

@@ -38,7 +38,7 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { color, size, space, text } from "../theme";
 import { Button } from "../ui/button";
-import { Header } from "../ui/header";
+import { Header, TitleMark } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
@@ -107,7 +107,14 @@ export function ThreadScreen({
   if (!channel) {
     return (
       <ConversationFrame
-        header={<Header capsule lead="back" title={SIDE_PANE_WORDS.thread} />}
+        header={
+          <Header
+            floating
+            lead="back"
+            title={SIDE_PANE_WORDS.thread}
+            titleIcon={<TitleMark symbol="thread" />}
+          />
+        }
       >
         <ChannelMissing channels={channels} />
       </ConversationFrame>
@@ -564,9 +571,10 @@ function Thread({
     <ConversationFrame
       header={
         <Header
-          capsule
+          floating
           lead="back"
           backTo={`# ${channel.name}`}
+          titleIcon={<TitleMark symbol="thread" />}
           // The first message's first line (`threadTitle`), "Thread" without.
           title={
             threadTitle(root, blockState, viewerId) ?? SIDE_PANE_WORDS.thread

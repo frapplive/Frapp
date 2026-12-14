@@ -100,7 +100,7 @@ function Buttons() {
         <Button variant="main" unmet="Add a title first">
           Create event
         </Button>
-        <Button variant="main" size="small" unmet="Add the proof link first">
+        <Button variant="main" size="small" unmet="Proof link needed">
           Mark done
         </Button>
       </Sample>
@@ -1504,15 +1504,15 @@ function OnOffSwitches() {
         <Switch
           label="Chapter analytics"
           checked
-          locked="Your role can't change chapter settings"
+          locked="Locked for your role"
           onCheckedChange={noop}
         />
       </Sample>
       <Sample label="A value the viewer can't change">
-        <LockedValue why="At or above your rank">Founders</LockedValue>
+        <LockedValue why="Your rank or higher">Founders</LockedValue>
       </Sample>
       <Sample label="View only, for a part of a page">
-        <ViewOnly why="Your role can't change who can" />
+        <ViewOnly why="Locked for your role" />
       </Sample>
     </Samples>
   );

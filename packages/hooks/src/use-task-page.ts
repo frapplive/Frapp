@@ -139,15 +139,17 @@ export const TASK_PAGE_WORDS = {
   sendBackTitle: "Send it back",
   sendBackLabel: "What needs to change?",
   sendBackPlaceholder: "The photo shows the wrong room",
-  sendBackUnmet: "Say what needs to change first",
+  sendBackUnmet: "Reason needed",
   declineTitle: TASK_EXTENSION_COPY.declineTitle,
   declineLabel: TASK_EXTENSION_COPY.declineReasonLabel,
   declinePlaceholder: TASK_EXTENSION_COPY.declineReasonPlaceholder,
-  declineUnmet: "Say why first",
+  declineUnmet: "Reason needed",
   askTitle: TASK_EXTENSION_COPY.title,
   askNewDue: TASK_EXTENSION_COPY.newDue,
   askTime: "Time",
   askReasonLabel: TASK_EXTENSION_COPY.reasonLabel,
+  /** Ask's hover word while the reason is blank. */
+  askReasonUnmet: "Reason needed",
   askReasonPlaceholder: TASK_EXTENSION_COPY.reasonPlaceholder,
   askHint: TASK_EXTENSION_COPY.hint,
   send: TASK_EXTENSION_COPY.send,
@@ -164,10 +166,10 @@ export const TASK_PAGE_WORDS = {
   facts: {
     repeats: (pattern: string) =>
       `Repeats ${pattern.charAt(0).toLowerCase()}${pattern.slice(1)}`,
-    photo: "A photo is needed to mark it done",
-    link: "A link is needed to mark it done",
-    points: (points: string) => `${points} for doing it`,
-    fixedDeadline: "Fixed deadline: more time can't be asked for",
+    photo: "Photo needed",
+    link: "Link needed",
+    points: (points: string) => points,
+    fixedDeadline: "Fixed deadline",
   },
   /** A person's state on People (#7897), as their symbol's word. */
   personStatus: {
@@ -493,7 +495,7 @@ export function markDoneProblem(
     { proofKind: task.proofKind, sentBack: task.sentBack },
     draft,
   );
-  return check.ok ? null : check.problem;
+  return check.ok ? null : check.word;
 }
 
 export function useTaskPage(taskId: string): TaskPage {

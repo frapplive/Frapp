@@ -249,7 +249,7 @@ describe("the phone's Chapter › Points and hours", () => {
     // Each rule is a fact, its number and a lock whose word says why.
     expect(typed("Adjustments per officer each hour")).toHaveLength(0);
     expect(screenText(tree!)).toContain("Adjustments per officer each hour");
-    expect(locks("Your role can't change this").length).toBe(2);
+    expect(locks("Locked for your role").length).toBe(2);
     expect(screenText(tree!)).not.toContain("Your role can't change these.");
   });
 
@@ -301,7 +301,7 @@ describe("the phone's Chapter › Points and hours", () => {
       state.permissions = ["chapter-config:view", "members:view"];
       await draw(<GoalScreen metric="points" />);
       expect(typed("Everyone (points)")).toHaveLength(0);
-      expect(locks("Your role can't change this").length).toBeGreaterThan(0);
+      expect(locks("Locked for your role").length).toBeGreaterThan(0);
       expect(screenText(tree!)).not.toContain("Your role can't change these.");
     });
   });

@@ -29,7 +29,7 @@ import {
 } from "@repo/hooks/document-file-upload";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { localIsoDate } from "@repo/formatting";
-import { acceptAttribute } from "@repo/validation";
+import { CONTROL_WORDS, acceptAttribute } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Field, TextField } from "../ui/field";
 import { IconButton } from "../ui/icon-button";
@@ -276,6 +276,7 @@ function UploadFileRow({
               <IconButton
                 size="small"
                 label={UPLOAD_WORDS.remove(row.name)}
+                word={CONTROL_WORDS.remove}
                 onClick={onRemove}
               >
                 <S.close aria-hidden="true" />

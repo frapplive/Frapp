@@ -273,8 +273,10 @@ function FiledIn({
 
 /**
  * The minutes' lock chip (#7891): who can read them in a word or two, and
- * on hover or focus how many and who ("38 can read: Actives, President,
- * + New members"). An open marker in place of the lock when the folder is
+ * on hover or focus how many ("38 can read", the hover-word rule in
+ * spec/ui/design-system/frapp-ui.md § HoverWord); its accessible
+ * name keeps the whole line ("38 can read: Actives, President, + New
+ * members"), which the readers list also shows. An open marker in place of the lock when the folder is
  * open to the whole chapter. On posted minutes, and beside the Draft chip
  * on the event page, so a secretary sees who will read a draft before
  * posting it. It changes nothing, so it reads the readers alone, never the
@@ -288,7 +290,7 @@ export function MinutesReadersChip({
   const view = useMinutesReadersView(meeting.id);
   if (!view) return null;
   return (
-    <HoverWord word={view.line}>
+    <HoverWord word={MINUTES_READERS_COPY.canRead(view.total, "")}>
       <button
         type="button"
         aria-label={`${view.name}. ${view.line}`}

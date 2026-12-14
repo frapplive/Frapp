@@ -292,11 +292,7 @@ export function ConnectStep({
         <div className="fr:flex fr:flex-wrap fr:gap-2">
           <Button
             variant="main"
-            unmet={
-              accessGiven
-                ? null
-                : "Give the Frapp bot a role that can see the channels first"
-            }
+            unmet={accessGiven ? null : "Bot can't see channels"}
             onClick={onConnected}
           >
             Continue

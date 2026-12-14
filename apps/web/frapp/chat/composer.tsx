@@ -1020,6 +1020,9 @@ export function Composer({
         blocked={model.send.state === "off"}
         reason={model.send.why}
         reasonId={reasonId}
+        reasonShown={
+          model.send.why !== null && model.status.includes(model.send.why)
+        }
         glyph={model.send.glyph}
         onClick={submit}
       />

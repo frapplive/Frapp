@@ -134,10 +134,10 @@ describe("eventPageFacts (#7897)", () => {
         tentative: true,
       }),
     ).toEqual([
-      { kind: "required", word: "Required: missing it counts as absent" },
+      { kind: "required", word: "Required event" },
       { kind: "repeats", word: "Repeats every Sunday" },
-      { kind: "points", word: "10 points for coming", label: "10" },
-      { kind: "tentative", word: "Tentative: it might not happen" },
+      { kind: "points", word: "10 points", label: "10" },
+      { kind: "tentative", word: "Tentative" },
     ]);
   });
 

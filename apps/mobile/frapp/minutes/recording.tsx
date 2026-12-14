@@ -317,7 +317,7 @@ function NoticeSheet({ notice }: { notice: RecorderNotice | null }) {
         <Button
           variant="main"
           label={MEETING_RECORDER_NOTICE.start}
-          unmet={told ? null : MEETING_RECORDER_NOTICE.unconfirmed}
+          unmet={told ? null : MEETING_RECORDER_NOTICE.unconfirmedWord}
           onPress={() => {
             setOpen(false);
             notice.start();
