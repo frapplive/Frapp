@@ -195,7 +195,7 @@ and `lib/study/study-screen.spec.tsx` show how, and the spec lives under `lib/`
 pushed over the tabs unmounts when the member goes back
 ([`navigation.md` § Going back](../../spec/ui/mobile/navigation.md#going-back)), so
 "they came back" is two tests there: a remount (`tree.unmount()`, then a new
-render, as `lib/dues/dues-screen.spec.tsx` does for a held payment) for coming
+render) for coming
 back by navigation, and `__refocus()` for coming back to a screen that stayed up
 under another one or in the background. State that must clear on a return is
 tested with `__refocus()`, inside

@@ -7,13 +7,20 @@ import { isBetaOffModule } from "./beta-off-modules";
  * into its own route, and may still have none for a page (web has no Dues
  * page); this decides what neither app opens.
  *
- * A source with no target this build knows, or a page whose module is off
- * for the beta (Dues, Paul 2026-11-06), opens nothing and is still shown, as
- * plain text: kinds and targets are open strings on the wire (`ask.ts`).
+ * A source with no target this build knows, a page whose module is off for
+ * the beta, or a page no front end has (Dues, whose front end was taken out,
+ * Paul 2026-12-14, #7928) opens nothing and is still shown, as plain text:
+ * kinds and targets are open strings on the wire (`ask.ts`).
  */
+const PAGES_WITH_NO_FRONT_END: ReadonlySet<string> = new Set(["dues"]);
+
 export function askSourceOpenTarget(source: AskSource): AskSourceTarget | null {
   const target = askSourceTarget(source);
-  if (target?.type === "page" && isBetaOffModule(target.page)) return null;
+  if (
+    target?.type === "page" &&
+    (isBetaOffModule(target.page) || PAGES_WITH_NO_FRONT_END.has(target.page))
+  )
+    return null;
   return target;
 }
 

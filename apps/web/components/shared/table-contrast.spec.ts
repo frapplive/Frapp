@@ -118,7 +118,6 @@ describe("the call sites", () => {
   const SELECTABLE = [
     "components/members/members-directory.tsx",
     "components/events/events-page.tsx",
-    "components/billing/invoice-list.tsx",
   ];
 
   it("paints TableRow's hover and selection neutral, hover winning a tie", () => {

@@ -1166,7 +1166,9 @@ Changed in #7444 by `shawnatomklein-eng`, 2026-12-09: in the new Frapp (cutover 
 "My account" follows the person into every chapter; "In _chapter name_" changes with the chapter switcher.
 The decision listed blocked members under the account; they sit in the chapter group because `GET /v1/chat/blocks` is the active chapter's list.
 Only the open section mounts, and each carries its own offline, loading and error states, so the page has no page-scale ladder.
-My invoices sits in the chapter group since billing moved into Chapter settings ([#3827](https://github.com/pdcarlson/Frapp/issues/3827)): the member's own invoices with Pay on each open one, hidden while dues is beta-off.
+_Changed in #7928 by `pdcarlson`, 2026-12-14 (plan 380, Paul: "remove everything related on the front end to dues and just leave it API stubbed"): dues and member invoices are removed from both front ends, legacy and new; the API is kept, and they are rebuilt when dues is built. The My invoices section and its pay dialog below no longer exist._
+
+My invoices sat in the chapter group since billing moved into Chapter settings ([#3827](https://github.com/pdcarlson/Frapp/issues/3827)): the member's own invoices with Pay on each open one, hidden while dues is beta-off.
 Pay opens the pay dialog. After a card or bank payment is submitted it re-reads the invoice ([`billing.md`](../../behavior/billing.md) § Member payment flow): `Payment complete. This invoice is now marked paid.` once the server says PAID; `Payment received. Your chapter's records update as soon as the confirmation lands, usually within a minute.` while it hasn't, re-reading every 10s while the dialog stays open; and `Your payment didn't go through: <Stripe's reason>. You can try again.` (or without the reason) once the server records a failure newer than that submit (#3460), with `Try again`, which starts a new attempt rather than reusing the last one.
 
 ### Billing
@@ -1178,6 +1180,7 @@ What needs stating is where the board describes a product this codebase does not
   The plan is one row in a group's frame: its name and status chip, the meta line under them, and its one action at the row's end, sized to its label.
   Under it, a group of rows: the plan table's ("What your plan includes", or "What the subscription unlocks" off a paid plan, with how many modules it lists) and, while dues is on, Member invoices with how many are open.
   Each opens a page of its own with a way back (`?tab=billing&page=plan|invoices`), so the table no longer fills the page a president opens a few times a year.
+  _Changed in #7928 by `pdcarlson`, 2026-12-14: the Member invoices row and its page are removed with dues's front end; only the plan table's row and `?page=plan` remain._
   Cancel or close stays last. The plan's, the table's and Cancel or close's words are unchanged; the table names modules as the app does (Study zones, Logs, Chapter settings, Paul's pick), the plan's meta line lost its Invoices link to the Member invoices row, and the rows' labels and counts are new.
   The phone has no billing page: subscriptions are not offered, linked or mentioned in the app ([`../../behavior/onboarding.md`](../../behavior/onboarding.md)).
 
@@ -1191,10 +1194,10 @@ What needs stating is where the board describes a product this codebase does not
   The panel's primary action is the recovery for the status the chapter is in ([#929](https://github.com/pdcarlson/Frapp/issues/929)): `past_due` opens the Customer Portal, `incomplete` and `canceled` start checkout, and `active` offers the Portal as a secondary.
 - **The plan matrix's rows are modules a member can reach**, not `tier === "paid"`.
   The catalog is the master plan's, and it lists paid modules with no route at all.
-  The filter is the `module` keys in `nav-config.ts`, plus `dues` (its surface is this page's invoice list; no row while it is [beta-off](../../product/modules.md#beta-off-modules)) and never `billing` (`BillingController` is subscription-exempt).
+  The filter is the `module` keys in `nav-config.ts`, plus `polls` and `tasks` (no nav row), and never `billing` (`BillingController` is subscription-exempt). `dues` was added by hand for this page's invoice list until #7928 removed it (2026-12-14), and has no row now.
   `plan-matrix.spec.tsx` pins it against the catalog and the nav.
   Each verdict cell names its own column in visually hidden text, and the "not included" dash is `--muted-foreground`, because it is informational content, not a disabled control.
-- **One invoice list.**
+- **One invoice list.** _Removed in #7928, 2026-12-14, with dues's front end; kept as the record to rebuild from._
   `GET /v1/invoices` returns the whole chapter to a `billing:view` holder and only the caller's own rows to everyone else, so the two lists the route once stacked were always the same data.
   The officer controls are gated on `billing:manage`, and so is the `useMembers` read that serves them (`enabled` on the same check), which would otherwise be a guaranteed 403 for every member.
 - **The PRO chip states an entitlement, so it takes the accent** ([`pro-chip.tsx`](../../../apps/web/components/billing/pro-chip.tsx), `4b`'s geometry).
@@ -1423,7 +1426,7 @@ Each row also names the new-look phone screen (`frapp`, under `/x`) its record a
   Full rules: [`spec/behavior/study-sessions.md`](../../behavior/study-sessions.md#surface-coverage).
   _(Changed in #5950 by pdcarlson, 2026-11-24: the `/study` page's timer paused through `POST /v1/study-sessions/pause` when the tab was hidden.)_
   Chapter settings' Study zones page configures each zone's shape (a circle or an outline drawn on a map), points rate, minimum session length, and pause grace.
-- **Hidden from search while Frapp is in testing (2026-11-13, #4758).** robots.txt turns crawlers away from everything but `/.well-known/` (Vercel CPU cost, app links), and every page and response also says `noindex, nofollow` (root-layout `robots` metadata and an `X-Robots-Tag` header), driven by the same switch as the landing: [landing spec § Search engines](../landing/README.md).
+- **Hidden from search while Frapp is in testing (2026-11-13, #4758).** robots.txt turns crawlers away from everything but `/.well-known/` (Vercel CPU cost, app links), and every page and response also says `noindex, nofollow` (root-layout `robots` metadata and an `X-Robots-Tag` header), driven by the `web` switch in `packages/validation/search-indexing.mjs`. The landing has its own switch: [landing spec § Search](../landing/README.md#search).
 
 ## Responsive contract
 
@@ -1569,7 +1572,7 @@ Where a fact is canonical in `spec/behavior/`, the pointer is the fact — do no
   The domain hooks in [`packages/hooks/src/`](../../../packages/hooks/src) are pessimistic — `mutationFn`, then `invalidateQueries` on success;
   the only `onMutate`/rollback paths that ship are the chat send ([`packages/chat-core/src/cache.ts`](../../../packages/chat-core/src/cache.ts)) and the chapter-config PATCH ([`packages/hooks/src/use-org-config.ts`](../../../packages/hooks/src/use-org-config.ts)), the one opted-in exception inside the package itself.
   Two writes must stay pessimistic whatever the default becomes: invoice status transitions (`useTransitionInvoiceStatus`) and service approve/reject (`useReviewServiceEntry`) are irreversible, so the UI waits for server confirmation rather than rendering a state it cannot roll back.
-- **Billing pay affordance (client gate).**
+- **Billing pay affordance (client gate).** _Removed in #7928, 2026-12-14, with dues's front end; kept as the record to rebuild from._
   The Pay action renders only when the invoice is `OPEN`, its `user_id` is the signed-in member's, and `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` is configured (absent → the affordance does not render, so local dev, CI, and the build prerender are unaffected).
   The Stripe Elements dialog confirms against the `client_secret` from `POST /v1/invoices/:id/payment-intent` with `redirect: "if_required"` (3-D Secure stays in-page), then re-reads the invoice until the server reports PAID.
   List scoping, failure-code mapping, and the webhook-is-truth-for-PAID rule: [`spec/behavior/billing.md`](../../behavior/billing.md) §Member payment flow.

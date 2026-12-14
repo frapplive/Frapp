@@ -28,7 +28,7 @@ D1 to D9 were taken on 2026-09-18 for the Signet site ([#2364](https://github.co
 | D2 | Privacy and Terms are not in the top nav | They sit in the footer's legal row |
 | D5 | Sentence case on buttons and links | Every control and link, the nav's and footer's included |
 | D7 | No "Documentation" link | The repo's contributor docs are not customer docs |
-| D8 | The brand tagline stays out of the page body until Ask ships | The `<head>` title, the Open Graph and Twitter titles and the share card say "Frapp. Ask your chapter anything." ([`../brand-identity.md`](../brand-identity.md) §1 locks it). The page body leads on the site's own headline, `TAGLINE` in [`lib/site.ts`](../../../apps/landing/lib/site.ts). The app's signed-out screens follow the same rule and cite this row |
+| D8 | The brand tagline stays out of the page body until Ask ships | The `<head>` title, the Open Graph and Twitter titles and the share card say "Frapp. Ask your chapter anything." ([`../brand-identity.md`](../brand-identity.md) §1 locks it). The page body leads on the site's own headline, `TAGLINE` in [`lib/site.ts`](../../../apps/landing/lib/site.ts). The app's signed-out screens follow the same rule and cite this row. _Changed 2026-12-14 in #7939 (Paul's decision to list the site in search): the share card and its alt keep the tagline, but the home `<head>`, Open Graph and Twitter titles now say what Frapp is for in searchable words, `HOME_TITLE` and `HOME_DESCRIPTION` in [`lib/site.ts`](../../../apps/landing/lib/site.ts)._ |
 
 ## Section inventory (as built)
 
@@ -83,11 +83,16 @@ The form posts `{ email, siteVersion }` to `POST /v1/waitlist` on `NEXT_PUBLIC_A
 - **Sign in** goes to the web app's `/sign-in`, built by [`buildAuthUrls`](../../../apps/landing/lib/auth-urls.ts) from `NEXT_PUBLIC_APP_URL`. There is no `/login` route.
 - **The analytics ids are not the labels.** Sign in reports `log-in`, as it always has, so one funnel survives every relabel. The closed lists of calls to action and surfaces are [`lib/posthog/events.ts`](../../../apps/landing/lib/posthog/events.ts).
 - **The build needs `NEXT_PUBLIC_API_URL`**, and a production build fails unless it is `https://api.frapp.live` ([`ENV_REFERENCE.md`](../../../docs/internal/environment/ENV_REFERENCE.md)).
-- **Each page exports its own metadata** through [`routeMetadata`](../../../apps/landing/lib/route-metadata.ts), with a literal title and path that `scripts/ci/__tests__/frapp-naming.test.mjs` pins.
+- **Each page exports its own metadata** through [`routeMetadata`](../../../apps/landing/lib/route-metadata.ts), with a literal title and path that `scripts/ci/__tests__/frapp-naming.test.mjs` pins. The home page is the exception: its `<head>` is the root layout's (`HOME_TITLE`), and the page exports only its canonical.
 
 ## Search
 
-The whole site is hidden from search while Frapp is in testing: the root layout's `SEARCH_ROBOTS_METADATA` and an `X-Robots-Tag: noindex, nofollow` header on every response ([`app/robots.spec.ts`](../../../apps/landing/app/robots.spec.ts)). The sitemap still lists every public page, so it is ready the day that changes; `/joined` is left out.
+The marketing site is listed in search since 2026-12-14 (Paul's decision on [#7939](https://github.com/frapplive/Frapp/issues/7939)); the web app stays hidden until public launch ([#4758](https://github.com/frapplive/Frapp/issues/4758)). Each site has its own switch in [`packages/validation/search-indexing.mjs`](../../../packages/validation/search-indexing.mjs); off, a site's pages say `noindex, nofollow` in their robots meta and an `X-Robots-Tag` header ([`app/robots.spec.ts`](../../../apps/landing/app/robots.spec.ts)).
+
+- **One host.** The site is served at `https://www.frapp.live` (the apex redirects there), `SITE_URL` in [`lib/site.ts`](../../../apps/landing/lib/site.ts). robots.txt advertises `https://www.frapp.live/sitemap.xml`, and every sitemap URL, canonical and structured-data URL uses that host.
+- **Canonicals.** Every page the sitemap lists names itself as canonical (`routeMetadata`, and the home page's own `alternates`). `/joined` is noindex, has no canonical, and is left out of the sitemap.
+- **Words people search with.** Each pitch page's title or description says it is for fraternities and sororities or their chapters; the legal and support pages and What's new keep plain titles. No Greek letters, ever.
+- **Structured data.** The home page carries one JSON-LD graph: `SoftwareApplication`, `Organization` and `WebSite`.
 
 ## OG image (gotcha)
 

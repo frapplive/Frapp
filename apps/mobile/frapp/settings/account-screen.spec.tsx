@@ -20,9 +20,14 @@ const state = vi.hoisted(() => ({
   deleteAccount: vi.fn(),
   leave: vi.fn(),
   toast: vi.fn(),
-  duesOn: false,
 }));
 
+// The beta list emptied, so a row hidden only while dues is beta-off would
+// show here: these pin that the dues rows are gone, not hidden (#7928).
+vi.mock("@repo/validation/beta-off-modules", () => ({
+  BETA_OFF_MODULES: [],
+  isBetaOffModule: () => false,
+}));
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
@@ -60,15 +65,6 @@ vi.mock("@repo/hooks", async () => {
     ...linked,
     ...pages,
     ...search,
-    // Dues are off for the beta (`isBetaOffModule`); a spec can't turn them
-    // on, so it stands in for the registry's answer.
-    isSettingListed: (
-      entry: Parameters<typeof search.isSettingListed>[0],
-      ctx: Parameters<typeof search.isSettingListed>[1],
-    ) =>
-      entry.id === "my-invoices"
-        ? state.duesOn
-        : search.isSettingListed(entry, ctx),
     useChapterAccent: () => null,
     useDeleteAccount: () => ({
       mutateAsync: state.deleteAccount,
@@ -107,7 +103,6 @@ vi.mock("@/frapp/ui/toast", async () => {
   return { ...actual, toast: state.toast };
 });
 
-import { useRouter } from "expo-router";
 import { AccountScreen } from "@/frapp/settings/account-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -147,7 +142,6 @@ describe("the phone's Account settings", () => {
     vi.clearAllMocks();
     state.methods = [EMAIL, APPLE_OFF, GOOGLE_ON];
     state.methodsFailed = false;
-    state.duesOn = false;
     state.signOut.mockResolvedValue(undefined);
   });
   afterEach(() => {
@@ -167,8 +161,6 @@ describe("the phone's Account settings", () => {
   };
   const pressables = () =>
     tree!.root.findAll((node) => (node.type as unknown) === "Pressable");
-  const names = () =>
-    pressables().map((node) => node.props.accessibilityLabel as string);
   const press = async (label: string) => {
     const node = pressables().find((each) => {
       const name = each.props.accessibilityLabel as string | undefined;
@@ -273,18 +265,8 @@ describe("the phone's Account settings", () => {
     expect(state.leave).toHaveBeenCalled();
   });
 
-  it("hides My invoices while dues are off", async () => {
+  it("has no My invoices row (#7928)", async () => {
     await draw();
     expect(screenText(tree!)).not.toContain("My invoices");
-  });
-
-  it("opens My invoices as Account's own list once dues are on (#7900)", async () => {
-    state.duesOn = true;
-    await draw();
-    expect(names()).toContain("My invoices");
-    await press("My invoices");
-    expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
-      expect.stringMatching(/page=account.*view=my-invoices/),
-    );
   });
 });

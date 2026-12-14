@@ -108,10 +108,7 @@ import { ChannelListSkeleton, ChannelRow } from "@/components/chat/channel-row";
 import { channelMarkFor } from "@repo/hooks/channel-start";
 import { gutterBleed, PressableRow } from "@/components/list-section";
 import { ErrorState, NoChapterState } from "@/components/state-block";
-import {
-  MOBILE_SETUP_CHECKLIST_OMIT,
-  SetupChecklistView,
-} from "@/components/chat/setup-checklist";
+import { SetupChecklistView } from "@/components/chat/setup-checklist";
 import { NowCard } from "@/components/now-card";
 import { UpNextStrip } from "@/components/chat/up-next-strip";
 import { AwayCard } from "@/components/chat/away-card";
@@ -413,9 +410,7 @@ export default function ChatHomeScreen() {
   const inboxQuery = useNotifications();
   // The officer setup checklist. Held here, not in its view, so the pull below
   // re-reads the lists it counts.
-  const setup = useChapterSetupChecklist({
-    omit: MOBILE_SETUP_CHECKLIST_OMIT,
-  });
+  const setup = useChapterSetupChecklist();
   // Threads under their channel (#5277, Paul 2026-11-17, after Discord's):
   // the member's active threads, indented under each channel row. They were
   // a Threads row and sheet (#4960, #5139) until then. The pull re-reads them.

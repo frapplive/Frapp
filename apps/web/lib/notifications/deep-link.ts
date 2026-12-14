@@ -44,7 +44,6 @@ export type NotificationRow = {
        * a request for more time on it, for the reader to decide (#6096).
        */
       view?: string;
-      invoiceId?: string;
       /** "Suggested tasks to review" names what they were drawn from. */
       sourceType?: string;
       sourceId?: string;

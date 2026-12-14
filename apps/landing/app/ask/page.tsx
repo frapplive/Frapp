@@ -6,8 +6,8 @@ import { routeMetadata } from "../../lib/route-metadata";
 const copy = FEATURE_PAGES.ask;
 
 export const metadata: Metadata = routeMetadata({
-  title: "Ask · Frapp",
-  description: copy.sub,
+  title: "Ask your chapter anything · Frapp",
+  description: `Ask your fraternity or sorority chapter anything. ${copy.sub}`,
   path: "/ask",
 });
 

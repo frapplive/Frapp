@@ -11,7 +11,6 @@ import { HIDE_SETUP_CHECKLIST_LABEL, type SetupChecklist } from "@repo/hooks";
 import { FrappThemeProvider } from "@/lib/theme";
 import { screenText } from "@/test/screen-text";
 import {
-  MOBILE_SETUP_CHECKLIST_OMIT,
   SETUP_CHECKLIST_OPEN_FAILED_TITLE,
   SETUP_CHECKLIST_WEB_NOTE,
   SetupChecklistView,
@@ -19,7 +18,7 @@ import {
   setupChecklistWebUrl,
 } from "./setup-checklist";
 
-// What the shared hook hands mobile: dues is omitted.
+// What the shared hook hands mobile.
 const TWO_OF_FOUR: SetupChecklist = {
   doneCount: 2,
   lines: [
@@ -145,10 +144,6 @@ describe("SetupChecklistView (mobile)", () => {
     );
     // Study zone alone. Invite, documents and events are in the app.
     expect(notes).toHaveLength(1);
-  });
-
-  it("never draws dues on the phone", () => {
-    expect(MOBILE_SETUP_CHECKLIST_OMIT).toEqual(["dues"]);
   });
 
   it("hides from an icon button with its own label", () => {

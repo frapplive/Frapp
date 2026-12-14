@@ -23,7 +23,8 @@ import type { NotificationTarget } from "@/lib/notifications/targets";
  *   jump-to-message yet, so the member lands at the newest message.
  * - Live data opens the screen it was read from: the asker's own points on
  *   Points, the chapter's standings in the Directory sorted by points
- *   (#5950). Dues is off for the beta, so it has no link while that holds.
+ *   (#5950). Dues has no screen (its front end was taken out, Paul
+ *   2026-12-14, #7928), so a dues source has no link.
  *
  * The routes are spelled `pathname: "…"` so `lib/routes.spec.ts` checks them
  * against the file tree (see `lib/notifications/targets.ts`).
@@ -33,15 +34,15 @@ export type AskSourceOpening =
   | { kind: "backwork"; backworkId: string }
   | { kind: "route"; target: NotificationTarget };
 
-// Every page Ask can cite has a screen here, so a chip `canOpenAskSource`
-// draws as tappable always opens something: a page added to
-// `ASK_SOURCE_PAGES` fails to compile until it is given one.
-const PAGES: Record<AskSourcePage, NotificationTarget> = {
+// Every page Ask can cite is named here, so a page added to
+// `ASK_SOURCE_PAGES` fails to compile until it is given a screen or `null`
+// (no screen: the chip is plain text).
+const PAGES: Record<AskSourcePage, NotificationTarget | null> = {
   members: { pathname: "/directory" },
   events: { pathname: "/events" },
   points: { pathname: "/points" },
   standings: { pathname: "/directory", params: { sort: "points" } },
-  dues: { pathname: "/dues" },
+  dues: null,
   // The Tasks screen folded into Activity (#5948).
   tasks: { pathname: "/activity" },
 };
@@ -69,7 +70,8 @@ export function askSourceOpening(source: AskSource): AskSourceOpening | null {
         },
       };
     case "page": {
-      return { kind: "route", target: PAGES[target.page] };
+      const route = PAGES[target.page];
+      return route ? { kind: "route", target: route } : null;
     }
     case "backwork":
       return { kind: "backwork", backworkId: target.backwork_id };

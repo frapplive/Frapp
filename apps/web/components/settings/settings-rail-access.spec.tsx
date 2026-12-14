@@ -176,7 +176,6 @@ const MODULE_ROWS = [
   "Backwork",
   "Reports",
   "Recruitment",
-  "Dues",
 ];
 
 describe("Settings shows each viewer what they can use", () => {
@@ -295,9 +294,8 @@ describe("Settings shows each viewer what they can use", () => {
     expect(window.location.search).toBe("?tab=reports");
   });
 
-  it("drops the Dues page while dues is beta-off", () => {
+  it("has no Dues page, beta-off or not (#7928)", () => {
     permissions.current = ["*"];
-    betaOff.keys = ["dues"];
     render(<SettingsPage />);
     expect(tabNames()).not.toContain("Dues");
     expect(tabNames()).not.toContain("DuesOff");

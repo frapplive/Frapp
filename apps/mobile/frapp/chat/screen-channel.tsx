@@ -18,7 +18,12 @@ import { syncLockedChannels, type ChatDensity } from "@repo/chat-core/density";
 import { useChannels } from "@repo/hooks";
 import { CHANNEL_LIST_WORDS, CHANNEL_VIEW_WORDS } from "@repo/validation";
 import { color, size, space } from "../theme";
-import { BlurTarget, GlassBackdrop, useBlurTarget } from "../ui/glass";
+import {
+  BlurTarget,
+  EdgeBlur,
+  GlassBackdrop,
+  useBlurTarget,
+} from "../ui/glass";
 import { Wash } from "../ui/wash";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { ConversationSkeleton } from "./conversation-skeleton";
@@ -131,7 +136,7 @@ export function ChannelMissing({
 
 /**
  * How much of a conversation its floating chrome covers (#7834): the glass
- * capsule header over its top, and the composer over its foot. The messages
+ * header over its top, and the composer over its foot. The messages
  * scroll under both, so the list pads its ends by these and anything that
  * doesn't scroll (a loading, empty or failed state) sits inside them.
  */
@@ -144,14 +149,20 @@ export function useConversationRoom(): ConversationRoom {
   return useContext(RoomContext);
 }
 
-/** Between the safe area and the capsule, and the capsule and the messages. */
-const CAPSULE_ABOVE = space[1.5];
-const CAPSULE_BELOW = space[2];
+/** Between the safe area and the header, and the header and the messages. */
+const HEADER_ABOVE = space[1.5];
+const HEADER_BELOW = space[2];
+/**
+ * How far under the header the edge's blur fades out (`EdgeBlur`): across
+ * the gap under it and a little into the messages' room, where it is
+ * faint, so the first message at rest reads clear.
+ */
+const EDGE_FADE = space[4];
 
 /**
  * A conversation's screen: the ground and the wash, the conversation filling
- * all of it, and its header floating over the top as one glass capsule
- * (R6Phones' `.vtop`, #7834), so the messages scroll under it. Not
+ * all of it, and its header floating over the top (#7834), so the messages
+ * scroll under it, blurred under the header and the clock (`EdgeBlur`). Not
  * `Screen`, whose content is one scroll view: a conversation is its own
  * inverted list with the composer at its foot (`ConversationStage`).
  *
@@ -168,19 +179,23 @@ export function ConversationFrame({
 }) {
   const insets = useSafeAreaInsets();
   const target = useBlurTarget();
-  // The header's height is measured; until it is, a one-line capsule's.
+  // The header's height is measured; until it is, a one-line header's.
   const [headerHeight, setHeaderHeight] = useState<number | null>(null);
   const top =
-    (headerHeight ?? insets.top + CAPSULE_ABOVE + size.touch) + CAPSULE_BELOW;
+    (headerHeight ?? insets.top + HEADER_ABOVE + size.touch) + HEADER_BELOW;
   const room = useMemo(() => ({ top, bottom: 0 }), [top]);
   return (
     <GlassBackdrop value={target.backdrop}>
       <View style={styles.screen}>
-        {/* First in the tree, so a screen reader starts on the way back
-            and the title; drawn over the conversation by its order. */}
+        {/* The blur under the clock and the header: over the conversation,
+            under the header, and outside the blur's target on Android. A
+            screen reader skips it. */}
+        <EdgeBlur height={top - HEADER_BELOW} fade={EDGE_FADE} />
+        {/* First for a screen reader, so it starts on the way back and the
+            title; drawn over the conversation and the blur by its order. */}
         <View
           pointerEvents="box-none"
-          style={[styles.head, { paddingTop: insets.top + CAPSULE_ABOVE }]}
+          style={[styles.head, { paddingTop: insets.top + HEADER_ABOVE }]}
           onLayout={(event: LayoutChangeEvent) =>
             setHeaderHeight(Math.ceil(event.nativeEvent.layout.height))
           }

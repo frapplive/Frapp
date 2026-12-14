@@ -1,9 +1,11 @@
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
   ACCESS_WORDS,
   RESOURCES_WORDS,
   documentAccessChoices,
+  everyoneElseLine,
+  folderAudienceCounts,
   foldersInsideCount,
   rowLevels,
   shownLevel,
@@ -26,6 +28,10 @@ import {
   folderAccessStart,
   useFileAccessForm,
 } from "@repo/hooks/resource-access-forms";
+import {
+  selectChannelAccessOptions,
+  type ChannelAccessOption,
+} from "@repo/hooks/channel-access";
 import { color, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
@@ -81,6 +87,9 @@ export function ResourceAccessScreen({
   onClose: () => void;
 }) {
   const data = useResourcesData();
+  // The same query as the library's: a folder just made (New folder opens
+  // this straight after, #7891) isn't listed until the re-read lands.
+  const folderRead = useDocumentFolders({ enabled: false });
   if (data.failed) {
     return (
       <Frame title={ACCESS_WORDS.title} onClose={onClose}>
@@ -110,6 +119,9 @@ export function ResourceAccessScreen({
   }
   const doc = data.index.documents.find((row) => row.id === id);
   if (doc) return <FileAccess doc={doc} onClose={onClose} />;
+  if (folderRead.isFetching) {
+    return <Loading title={ACCESS_WORDS.title} onClose={onClose} />;
+  }
   return (
     <Frame title={ACCESS_WORDS.title} onClose={onClose}>
       <EmptyLine line={RESOURCES_WORDS.noSuchFile} />
@@ -147,6 +159,7 @@ function FolderAccess({
       key={folder.id}
       folder={folder}
       start={folderAccessStart(folder, options.data)}
+      options={options.data.options}
       inside={inside}
       onClose={onClose}
     />
@@ -156,14 +169,21 @@ function FolderAccess({
 function FolderAccessForm({
   folder,
   start,
+  options: served,
   inside,
   onClose,
 }: {
   folder: ResourceFolderRow;
   start: AccessState;
+  /** `access-options`' list, with who holds each (`user_ids`). */
+  options: unknown;
   inside: number;
   onClose: () => void;
 }) {
+  const options: ChannelAccessOption[] = useMemo(
+    () => selectChannelAccessOptions(served),
+    [served],
+  );
   const save = useSetFolderLevels();
   const folders = useDocumentFolders({ enabled: false });
   const form = useFolderAccessForm({
@@ -178,6 +198,10 @@ function FolderAccessForm({
     },
   });
   const { state, covers, failure } = form;
+  // Who Everyone else covers, and how many can open it, as the rows stand
+  // now (#7891): both change as a row's level does.
+  const counts = folderAudienceCounts(state, options);
+  const everyoneLine = everyoneElseLine(counts);
 
   const group = (kind: AccessRow["kind"], heading: string) => {
     const rows = accessRowsOf(state, kind);
@@ -239,6 +263,8 @@ function FolderAccessForm({
       <Group>
         <Row
           title={ACCESS_WORDS.everyoneElse}
+          meta={everyoneLine}
+          wrap
           trailing={
             <Picker<EveryoneElse>
               label={ACCESS_WORDS.everyoneElse}
@@ -265,6 +291,11 @@ function FolderAccessForm({
           />
         </Group>
       ) : null}
+      <View style={styles.inset}>
+        <Text style={styles.total} accessibilityLiveRegion="polite">
+          {ACCESS_WORDS.peopleCanOpen(counts.total)}
+        </Text>
+      </View>
     </Frame>
   );
 }
@@ -391,4 +422,5 @@ const styles = StyleSheet.create({
   heading: { ...text("heading"), color: color.text },
   fixed: { ...text("label"), color: color.textMuted },
   failure: { ...text("meta"), color: color.bad },
+  total: { ...text("label", "semibold"), color: color.textMuted },
 });

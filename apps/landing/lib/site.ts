@@ -9,6 +9,21 @@ import type { NavGlyphName } from "@repo/theme/nav-glyphs";
  */
 export const SITE_VERSION = "2026-12-a";
 
+/**
+ * The host the site is served at. The apex (frapp.live) redirects here, so
+ * every absolute URL the site hands a crawler (sitemap, robots.txt,
+ * canonicals through `metadataBase`, structured data) names this one host.
+ */
+export const SITE_URL = "https://www.frapp.live";
+
+/**
+ * What the home `<head>` says Frapp is, in the words people search with
+ * (#7939). The visible headline and the share card keep the taglines.
+ */
+export const HOME_TITLE = "Frapp: the chapter app for fraternities and sororities";
+export const HOME_DESCRIPTION =
+  "Frapp is the chapter app for fraternities and sororities: channels and direct messages, and what gets said there turns into events, attendance, tasks, minutes and answers.";
+
 /** The site's headline: Home's hero and the footer under the brand. */
 export const TAGLINE = "The group chat that remembers.";
 

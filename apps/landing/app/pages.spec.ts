@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Metadata } from "next";
@@ -12,7 +14,7 @@ import { NAV_GLYPHS } from "@repo/theme/nav-glyphs";
 import { describe, expect, it } from "vitest";
 import { ReleaseNoteChangeCard } from "../components/changelog/release-note-change-card";
 import { COMPARE_PAGES } from "../components/compare/compare-page";
-import { FEATURES, ROUTES } from "../lib/site";
+import { FEATURES, HOME_DESCRIPTION, ROUTES, SITE_URL } from "../lib/site";
 import AboutPage, { metadata as aboutMetadata } from "./about/page";
 import AppsPage, { metadata as appsMetadata } from "./apps/page";
 import AskPage, { metadata as askMetadata } from "./ask/page";
@@ -27,7 +29,7 @@ import FerpaPage, { metadata as ferpaMetadata } from "./ferpa/page";
 import JoinedPage, { metadata as joinedMetadata } from "./joined/page";
 import MinutesPage, { metadata as minutesMetadata } from "./minutes/page";
 import NotFound, { metadata as notFoundMetadata } from "./not-found";
-import Home from "./page";
+import Home, { metadata as homeMetadata } from "./page";
 import PrivacyPage, { metadata as privacyMetadata } from "./privacy/page";
 import sitemap from "./sitemap";
 import SupportPage, { metadata as supportMetadata } from "./support/page";
@@ -188,7 +190,8 @@ describe("compare pages", () => {
 describe("/joined", () => {
   it("is kept out of search and out of the sitemap", () => {
     expect(joinedMetadata.robots).toMatchObject({ index: false });
-    expect(sitemap().map((e) => e.url)).not.toContain("https://frapp.live/joined");
+    expect(sitemap().map((e) => e.url)).not.toContain(`${SITE_URL}/joined`);
+    expect(joinedMetadata.alternates).toBeUndefined();
   });
 });
 
@@ -236,7 +239,52 @@ describe("the sitemap", () => {
     const urls = sitemap().map((e) => e.url);
     for (const [route] of PAGES) {
       if (route === "/joined" || route === "(not found)") continue;
-      expect(urls).toContain(route === "/" ? "https://frapp.live/" : `https://frapp.live${route}`);
+      expect(urls).toContain(route === "/" ? `${SITE_URL}/` : `${SITE_URL}${route}`);
     }
+  });
+
+  it("gives every page it lists a canonical equal to its sitemap URL", () => {
+    const canonicals = new Map(
+      PAGES.map(([route, , metadata]) => [route, (route === "/" ? homeMetadata : metadata)?.alternates?.canonical]),
+    );
+    // The root layout's `metadataBase` is `new URL(SITE_URL)` (it loads fonts,
+    // so the spec cannot import it; robots.spec.ts reads its source).
+    const base = new URL(SITE_URL);
+    for (const { url } of sitemap()) {
+      const route = new URL(url).pathname;
+      const canonical = canonicals.get(route);
+      expect(canonical, route).toBeTypeOf("string");
+      expect(new URL(canonical as string, base).href).toBe(url);
+    }
+  });
+});
+
+describe("the home page's search data (#7939)", () => {
+  it("puts the home description in the <head>, Open Graph and Twitter", () => {
+    // The layout loads fonts, so the spec reads its source.
+    const layout = readFileSync(join(__dirname, "layout.tsx"), "utf8");
+    expect(layout.match(/^\s*description: HOME_DESCRIPTION,$/gm)).toHaveLength(3);
+    expect(HOME_DESCRIPTION).toMatch(/fraternities and sororities/);
+  });
+
+  it("carries one JSON-LD graph on the served host", () => {
+    const json = /<script type="application\/ld\+json">([^<]*)<\/script>/.exec(page("/"))?.[1];
+    const graph = JSON.parse(json!)["@graph"] as Record<string, unknown>[];
+    expect(graph.map((n) => n["@type"])).toEqual(["SoftwareApplication", "Organization", "WebSite"]);
+    for (const node of graph) expect(node.url).toBe(`${SITE_URL}/`);
+    expect(graph[0]?.description).toBe(HOME_DESCRIPTION);
+  });
+});
+
+describe("search wording (#7939)", () => {
+  // Every listed page's description says who Frapp is for, in the words
+  // people search with; the legal and support pages and What's new are about
+  // the service, not the pitch.
+  const PITCH = PAGES.filter(
+    ([route]) => !["/terms", "/privacy", "/ferpa", "/support", "/changelog", "/joined", "(not found)"].includes(route),
+  );
+  it.each(PITCH)("%s names fraternities or sororities in its description", (route, _html, metadata) => {
+    const description = route === "/" ? HOME_DESCRIPTION : String(metadata?.description);
+    expect(description).toMatch(/fraternit|sororit/i);
   });
 });

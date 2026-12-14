@@ -62,6 +62,7 @@ import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { minutesMenuAlone } from "@repo/hooks/minutes-menu";
 import { useMinutesMenu } from "./minutes-menu";
+import { MinutesReadersChip, MinutesReadersRows } from "./minutes-readers";
 
 const COPY = MINUTES_PAGE_EDITOR_COPY;
 
@@ -170,7 +171,7 @@ export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
             onRetry={editor.retry}
           />
         ) : (
-          <EditorBody editor={editor} />
+          <EditorBody editor={editor} leave={(go) => guard.attempt(go)} />
         )}
       </PaneBody>
       {guard.dialog}
@@ -298,12 +299,19 @@ function HeaderActions({
   );
 }
 
-function EditorBody({ editor }: { editor: MinutesEditor }) {
+function EditorBody({
+  editor,
+  leave,
+}: {
+  editor: MinutesEditor;
+  leave: (go: () => void) => void;
+}) {
   const content = editor.draft.content;
   const edit = editor.edit;
   return (
     <>
       <EditorHead editor={editor} />
+      <MinutesReadersRows editor={editor} leave={leave} />
       <MinutesStaleBanner editor={editor} />
       <section className="fr:flex fr:flex-col fr:gap-2">
         <SectionHeader title={COPY.inShort} />
@@ -360,8 +368,9 @@ function EditorBody({ editor }: { editor: MinutesEditor }) {
 }
 
 /**
- * The type and the draft's chip, the meeting's name, when, and who wrote or
- * posted them (R15Meetings). The name is the header's `h1` too.
+ * The type and the draft's chip (posted minutes: who can read them), the
+ * meeting's name, when, and who wrote or posted them (R15Meetings). The
+ * name is the header's `h1` too. Readers and Filed in follow it (#7891).
  */
 function EditorHead({ editor }: { editor: MinutesEditor }) {
   const meeting = editor.meeting;
@@ -398,7 +407,11 @@ function EditorHead({ editor }: { editor: MinutesEditor }) {
             ? meetingTypeLabel(meeting.meeting_type, meeting.other_label)
             : COPY.typeLine(meetingTypeLabel(meeting.meeting_type))}
         </span>
-        {editor.isDraft ? <Chip>{COPY.draftBadge}</Chip> : null}
+        {editor.isDraft ? (
+          <Chip>{COPY.draftBadge}</Chip>
+        ) : (
+          <MinutesReadersChip meeting={meeting} />
+        )}
       </div>
       <p aria-hidden="true" className="fr:m-0 fr:text-display fr:text-text">
         {meeting.event_name}

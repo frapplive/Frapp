@@ -75,7 +75,6 @@ const KEY_ENTRY: Readonly<Record<string, string>> = {
   "page.ai": "frapp-ai",
   "page.account": "sign-in",
   "page.blocked": "blocked-members",
-  "page.invoices": "my-invoices",
   // NOTIFICATION_CATEGORIES: each its switch among the chapter's alerts.
   "alerts.events": "chapter-alerts",
   "alerts.points": "chapter-alerts",
@@ -86,15 +85,6 @@ const KEY_ENTRY: Readonly<Record<string, string>> = {
   "alerts.reactions": "chapter-alerts",
   "alerts.recap": "chapter-alerts",
   // ChapterDuesConfigSchema: Dues' amounts and plan (off for the beta).
-  "dues.cadence": "dues-amounts",
-  "dues.active_amount_cents": "dues-amounts",
-  "dues.new_member_amount_cents": "dues-amounts",
-  "dues.alumni_amount_cents": "dues-amounts",
-  "dues.installments_allowed": "dues-amounts",
-  "dues.installment_count": "dues-amounts",
-  "dues.late_fee_cents": "dues-amounts",
-  "dues.grace_days": "dues-amounts",
-  "dues.scholarship_pool_cents": "dues-amounts",
 };
 
 /**
@@ -130,7 +120,9 @@ function everySettingKey(): string[] {
     if (key === "enabled_modules") {
       return MODULE_SETTINGS.map((module) => `module.${module.key}`);
     }
-    if (key === "dues") return objectKeys(shape.dues, "dues");
+    // The API keeps the dues config, but dues has no front end and so no
+    // setting in the window (Paul, 2026-12-14, #7928).
+    if (key === "dues") return [];
     if (key === "points") return objectKeys(shape.points, "points");
     if (key === "service") return objectKeys(shape.service, "service");
     if (key === "branding")
@@ -226,8 +218,6 @@ describe("every setting has a home in the new Settings", () => {
       const found = searchSettingsPages(entry.label, EVERYONE).flatMap(
         (group) => group.matches,
       );
-      // Plan and billing's dues rows are off for the beta, as their module is.
-      if (entry.module === "dues" || entry.betaModule === "dues") return;
       expect(found.map((match) => match.entry.id)).toContain(entry.id);
     },
   );

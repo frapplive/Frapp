@@ -525,7 +525,7 @@ Teeth, verified on 2026-11-04 (#3365) against `apps/api/src/application/workers/
 | --- | --- |
 | Subscribe to the wrong table | 16 |
 | Subscribe to the wrong schema | 16 |
-| Skip `filterCanReadChannel` (push to every chapter member) | 5 |
+| Skip `ChannelAccessService.channelReaders` / `canReadAs` (push to every chapter member) | 5 |
 | Stop excluding `row.sender_id` from candidates | 10 |
 | `row.mentions ?? []` → `row.mentions as string[]` | 2 |
 | Fail **open** when the permission lookup throws | 1 |

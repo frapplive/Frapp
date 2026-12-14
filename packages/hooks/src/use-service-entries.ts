@@ -17,7 +17,6 @@ import { currentSemesterStart } from "@repo/validation";
  *
  * `options.enabled` exists so such a screen can hold the request until the
  * viewer id is known, rather than firing once unscoped and then again scoped.
- * Same shape as {@link useInvoices}.
  */
 export function useServiceEntries(
   userId?: string,

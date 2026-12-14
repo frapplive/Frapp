@@ -61,6 +61,9 @@ export interface OpsNudgeModule {
  * preference: reordering this array changes documented behavior.
  */
 export const OPS_NUDGE_MODULES = [
+  // Never drawn while dues is beta-off (`selectOpsNudge`), and dues has no
+  // front end (Paul, 2026-12-14, #7928). The row stays because its key is
+  // in `MEMBER_DISMISSAL_KEYS`, which the API's dismissal DTO validates.
   {
     key: "dues",
     headline: "Collect dues in Frapp",

@@ -1,8 +1,10 @@
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import { SEARCH_ROBOTS_METADATA } from "@repo/validation/search-indexing";
+import { searchRobotsMetadata } from "@repo/validation/search-indexing";
 import { PageviewTracker } from "../components/pageview-tracker";
+import { SHARE_IMAGE } from "../lib/route-metadata";
+import { HOME_DESCRIPTION, HOME_TITLE, SITE_URL } from "../lib/site";
 
 /*
  * Figtree, the same vendored variable file the app loads. The site's display
@@ -16,34 +18,33 @@ const figtree = localFont({
   display: "swap",
 });
 
-const description =
-  "Frapp is a chat app for your chapter, with channels and direct messages. What gets said there turns into events, tasks and answers.";
-
 /*
- * The home `<head>` carries the brand tagline (`spec/ui/brand-identity.md`
- * §1), written out three times so the naming check can pin each one; the
- * page's own headline is the site's (`TAGLINE` in `lib/site.ts`).
+ * The home `<head>`: a title and description that say what Frapp is for, in
+ * the words people search with (#7939, `HOME_TITLE` in `lib/site.ts`). The
+ * share card still draws the brand tagline (`spec/ui/brand-identity.md` §1),
+ * so its alt says it; the page's own headline is the site's (`TAGLINE`).
+ * Every page's canonical resolves against `metadataBase`, the served host.
  */
 export const metadata: Metadata = {
-  title: "Frapp. Ask your chapter anything.",
-  description,
-  metadataBase: new URL("https://frapp.live"),
-  // Hidden from search while Frapp is in testing (#4758): one switch,
-  // `SEARCH_INDEXING_ENABLED` in @repo/validation/search-indexing.mjs, which
-  // also sets an `X-Robots-Tag` header in next.config.js.
-  robots: SEARCH_ROBOTS_METADATA,
+  title: HOME_TITLE,
+  description: HOME_DESCRIPTION,
+  metadataBase: new URL(SITE_URL),
+  // The `landing` switch in @repo/validation/search-indexing.mjs, which also
+  // drives the `X-Robots-Tag` header in next.config.js. Off, every page says
+  // noindex.
+  robots: searchRobotsMetadata("landing"),
   openGraph: {
-    title: "Frapp. Ask your chapter anything.",
-    description,
+    title: HOME_TITLE,
+    description: HOME_DESCRIPTION,
     type: "website",
-    url: "https://frapp.live",
-    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Frapp. Ask your chapter anything." }],
+    url: "/",
+    images: [SHARE_IMAGE],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Frapp. Ask your chapter anything.",
-    description,
-    images: ["/opengraph-image"],
+    title: HOME_TITLE,
+    description: HOME_DESCRIPTION,
+    images: [SHARE_IMAGE.url],
   },
 };
 

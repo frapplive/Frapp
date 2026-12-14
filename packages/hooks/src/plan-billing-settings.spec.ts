@@ -10,10 +10,6 @@ import {
   PLAN_BILLING_WORDS as WORDS,
   billingReturnUrl,
   cancelLine,
-  filterInvoices,
-  formatInvoiceAmount,
-  invoiceMeta,
-  invoiceStatusSymbol,
   lapseBanner,
   planAction,
   planMatrixModuleCount,
@@ -23,7 +19,6 @@ import {
   planName,
   subscriptionStatusLabel,
   subscriptionStatusSymbol,
-  type BillingInvoice,
 } from "./plan-billing-settings";
 
 /** Plan and billing's shared rules (3F10, #7452), today's page's behaviour. */
@@ -137,9 +132,9 @@ describe("Plan and billing's rules", () => {
     expect(planMatrixModuleCount()).toBe(5 + paid.length);
   });
 
-  it("keeps Dues while it is on", () => {
+  it("lists no Dues even off the beta list: it has no front end (#7928)", () => {
     betaOff.keys = [];
-    expect(planMatrixRows().map((row) => row.key)).toContain("dues");
+    expect(planMatrixRows().map((row) => row.key)).not.toContain("dues");
     betaOff.keys = ["dues"];
   });
 
@@ -147,52 +142,5 @@ describe("Plan and billing's rules", () => {
     expect(billingReturnUrl("https://app.test", "success")).toBe(
       "https://app.test/settings?tab=billing&checkout=success",
     );
-  });
-});
-
-describe("the member invoices list", () => {
-  const invoice = (
-    id: string,
-    status: BillingInvoice["status"],
-    created_at: string,
-  ): BillingInvoice => ({
-    id,
-    user_id: `u-${id}`,
-    title: `Dues ${id}`,
-    amount: 15000,
-    status,
-    due_date: "2026-12-01",
-    created_at,
-  });
-  const list = [
-    invoice("a", "OPEN", "2026-10-01"),
-    invoice("b", "PAID", "2026-11-01"),
-    invoice("c", "DRAFT", "2026-09-01"),
-  ];
-  const nameOf = (userId: string) => (userId === "u-a" ? "Sam Rivera" : "");
-
-  it("sorts newest first and filters by status, overdue and search", () => {
-    const base = { search: "", overdueIds: new Set(["a"]), nameOf };
-    expect(
-      filterInvoices(list, { ...base, filter: "all" }).map((i) => i.id),
-    ).toEqual(["b", "a", "c"]);
-    expect(
-      filterInvoices(list, { ...base, filter: "overdue" }).map((i) => i.id),
-    ).toEqual(["a"]);
-    expect(
-      filterInvoices(list, { ...base, filter: "draft" }).map((i) => i.id),
-    ).toEqual(["c"]);
-    expect(
-      filterInvoices(list, { ...base, filter: "all", search: "sam" }).map(
-        (i) => i.id,
-      ),
-    ).toEqual(["a"]);
-  });
-
-  it("draws cents as dollars, and its meta line in order", () => {
-    expect(formatInvoiceAmount(15000)).toBe("$150.00");
-    expect(invoiceMeta(list[0]!, "Sam Rivera")).toMatch(/^Sam Rivera · Due /);
-    expect(invoiceStatusSymbol("PAID")).toBe("done");
-    expect(invoiceStatusSymbol("VOID")).toBe("excused");
   });
 });

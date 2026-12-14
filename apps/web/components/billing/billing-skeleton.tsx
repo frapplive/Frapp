@@ -1,9 +1,5 @@
 import { Skeleton } from "@/components/shared/async-states";
-import {
-  SectionSkeleton,
-  SkeletonRows,
-} from "@/components/shared/page-skeletons";
-import { stateMicrocopy } from "@/lib/state-microcopy";
+import { SectionSkeleton } from "@/components/shared/page-skeletons";
 
 /**
  * The plan row in its group's frame, which is what the loaded row paints:
@@ -32,26 +28,6 @@ export function PlanPanelSkeleton() {
   return (
     <SectionSkeleton label="Loading your plan" className="">
       <PlanPanelFrame />
-    </SectionSkeleton>
-  );
-}
-
-/** Invoice rows: checkbox, title and member line, amount, status, actions. */
-function InvoiceRows() {
-  return (
-    <SkeletonRows
-      rows={5}
-      lead="checkbox"
-      trailing={["w-14", "w-14", "w-20", "w-12"]}
-    />
-  );
-}
-
-/** The invoice rows, for the list's own first load under its toolbar. */
-export function InvoiceRowsSkeleton() {
-  return (
-    <SectionSkeleton label={stateMicrocopy.billing.loading}>
-      <InvoiceRows />
     </SectionSkeleton>
   );
 }

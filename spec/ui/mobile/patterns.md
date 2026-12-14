@@ -109,6 +109,8 @@ Client obligations for the geofenced study timer. The session state machine, pau
 
 ## Dues payment (s11)
 
+_Changed in #7928 by `pdcarlson`, 2026-12-14 (Paul: dues and member invoices removed from both front ends; API kept). Nothing below is built now: it is the record to rebuild the screen from._
+
 - Payment runs through **Stripe PaymentSheet** confirming the existing PaymentIntent flow (`POST /v1/invoices/:id/payment-intent` returns the client secret). No new payment backend for mobile. A PaymentIntent is per invoice, so the CTA settles **one** invoice — the earliest due, or, while a payment is confirming, that invoice — and says which when more than one is open.
 - **The webhook is the source of truth.** PaymentSheet success is provisional: the client shows the invoice as processing and flips it to Paid only when the server (webhook-driven) says so. Idempotency, reconciliation, and invoice states: [`../../behavior/billing.md`](../../behavior/billing.md).
 - **Copy says "chapter dues", never "subscription".** Member dues and the chapter's own Frapp subscription are different billing concepts; the UI must never blur them. General copy rules: [`../design-system/writing.md`](../design-system/writing.md).

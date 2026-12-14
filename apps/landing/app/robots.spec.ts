@@ -1,64 +1,83 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  SEARCH_INDEXING_ENABLED,
-  SEARCH_ROBOTS_METADATA,
+  SEARCH_INDEXING,
   searchIndexingHeaders,
+  searchRobotsMetadata,
 } from "@repo/validation/search-indexing";
 import { describe, expect, it } from "vitest";
+import { SITE_URL } from "../lib/site";
 import robots from "./robots";
+import sitemap from "./sitemap";
+
+const HIDDEN_HEADERS = [
+  {
+    source: "/:path*",
+    headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+  },
+];
+
+const nextConfig = async (app: "landing" | "web") =>
+  (await import(join(__dirname, "..", "..", app, "next.config.js"))).default;
 
 /**
- * Hidden from search while Frapp is in testing (#4758). One switch,
- * `SEARCH_INDEXING_ENABLED`, drives the landing and the web app.
+ * One switch per surface (#7939): the landing is listed in search since
+ * 2026-12-14; the web app stays hidden while Frapp is in testing (#4758).
  */
-describe("search indexing switch", () => {
-  it("is off while Frapp is in testing", () => {
-    expect(SEARCH_INDEXING_ENABLED).toBe(false);
-    expect(SEARCH_ROBOTS_METADATA).toEqual({ index: false, follow: false });
+describe("search indexing switches", () => {
+  it("lists the landing and hides the web app", () => {
+    expect(SEARCH_INDEXING).toEqual({ landing: true, web: false });
+    expect(searchRobotsMetadata("landing")).toBeUndefined();
+    expect(searchRobotsMetadata("web")).toEqual({ index: false, follow: false });
+    expect(searchIndexingHeaders("landing")).toEqual([]);
+    expect(searchIndexingHeaders("web")).toEqual(HIDDEN_HEADERS);
   });
 
-  it("lets crawlers fetch every page, so they can read its noindex", () => {
-    const { rules } = robots();
-    expect(rules).toEqual([{ userAgent: "*", allow: "/" }]);
+  it("refuses a surface it does not know", () => {
+    // @ts-expect-error: not a surface
+    expect(() => searchRobotsMetadata("console")).toThrow(/Unknown/);
   });
 
-  it("sends X-Robots-Tag on every path, files without a <head> included", () => {
-    expect(searchIndexingHeaders()).toEqual([
-      {
-        source: "/:path*",
-        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
-      },
-    ]);
+  it("the landing sends no X-Robots-Tag", async () => {
+    const headers = await (await nextConfig("landing")).headers();
+    expect(JSON.stringify(headers)).not.toContain("X-Robots-Tag");
   });
 
-  it.each([["landing"], ["web"]])(
-    "the %s next.config.js serves those headers",
-    async (app) => {
-      const path = join(__dirname, "..", "..", app, "next.config.js");
-      const config = (await import(path)).default;
-      // Among the app's headers: the web app also sends its
-      // Content-Security-Policy (apps/web/lib/content-security-policy.js).
-      expect(await config.headers()).toEqual(
-        expect.arrayContaining(searchIndexingHeaders()),
-      );
-    },
-  );
-
-  it("stops advertising the sitemap", () => {
-    expect(robots().sitemap).toBeUndefined();
+  it("the web app still sends noindex, nofollow on every path", async () => {
+    // Among the app's headers: it also sends its Content-Security-Policy
+    // (apps/web/lib/content-security-policy.js).
+    expect(await (await nextConfig("web")).headers()).toEqual(
+      expect.arrayContaining(HIDDEN_HEADERS),
+    );
   });
 
   it.each([
     ["landing", "app/layout.tsx"],
     ["web", "../web/app/layout.tsx"],
-  ])(
-    "puts the robots meta on every %s page from the root layout",
-    (_, path) => {
-      // The layouts load CSS and local fonts, so read the source rather than
-      // importing it. Next merges `robots` down to every route below the layout.
-      const source = readFileSync(join(__dirname, "..", path), "utf8");
-      expect(source).toMatch(/^\s*robots: SEARCH_ROBOTS_METADATA,$/m);
-    },
-  );
+  ])("the %s root layout reads its own switch", (surface, path) => {
+    // The layouts load CSS and local fonts, so read the source rather than
+    // importing it. Next merges `robots` down to every route below the layout.
+    const source = readFileSync(join(__dirname, "..", path), "utf8");
+    expect(source).toContain(`  robots: searchRobotsMetadata("${surface}"),\n`);
+  });
+
+  it("the landing's canonicals resolve against the served host", () => {
+    const source = readFileSync(join(__dirname, "layout.tsx"), "utf8");
+    expect(source).toContain("  metadataBase: new URL(SITE_URL),\n");
+  });
+});
+
+describe("robots.txt", () => {
+  it("lets crawlers fetch every page", () => {
+    expect(robots().rules).toEqual([{ userAgent: "*", allow: "/" }]);
+  });
+
+  it("advertises the sitemap on the served host", () => {
+    expect(SITE_URL).toBe("https://www.frapp.live");
+    expect(robots().sitemap).toBe("https://www.frapp.live/sitemap.xml");
+  });
+
+  it("lists every sitemap URL on the served host", () => {
+    for (const { url } of sitemap()) expect(url.startsWith("https://www.frapp.live/")).toBe(true);
+  });
 });

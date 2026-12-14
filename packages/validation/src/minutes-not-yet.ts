@@ -127,6 +127,45 @@ export const MINUTES_PAGE_EDITOR_COPY = {
   savedToast: "Minutes saved",
 } as const;
 
+/**
+ * Who reads a set of minutes, on its page (#7891, step B of #7889): the
+ * Readers pill and its list, Filed in, and the lock chip on posted minutes.
+ */
+export const MINUTES_READERS_COPY = {
+  readers: "Readers",
+  filedIn: "Filed in",
+  /** Filed in on a draft: the folder is picked as they post. */
+  filedInDraft: "Where they'll be filed when posted",
+  /** Before the chapter has a Minutes folder: the first post makes one. */
+  minutesFolder: "Minutes",
+  everyone: "Everyone in the chapter",
+  /** A list naming only tiers the rank rule keeps, which name nobody else. */
+  onlyOfficers: "Officers only",
+  removedGroup: "A removed role",
+  folderLine: "On the folder's list",
+  alwaysLine: "Always can read",
+  addedLine: "Added for these minutes",
+  notInvited: "Not invited",
+  editFolder: "Edit folder",
+  /** "38 can read: Actives, President, + New members". */
+  canRead: (count: number, names: string) =>
+    `${count.toLocaleString("en-US")} can read${names ? `: ${names}` : ""}`,
+  /** The list's last row: "Minutes / Chapter Meeting: Actives, President". */
+  folderList: (folder: string, names: string) => `${folder}: ${names}`,
+  /** The same before there is a Minutes folder: the first post makes one. */
+  newFolderList: (names: string) => `A new Minutes folder: ${names}`,
+  /** The list's heading under the pill. */
+  heading: "Who can read these minutes",
+  /** Under it: the meeting's invite caps every row. */
+  headingLine: "Only people the meeting invites. Tick a group to add it to these minutes alone.",
+  /** Read-only for someone who can't change the list. */
+  headingLineReadOnly: "Only people the meeting invites.",
+  loading: "Loading who can read them",
+  cantLoad: "Couldn't load who can read them",
+  cantSave: "Couldn't change who can read them",
+  retry: "Try again",
+} as const;
+
 // ── The bullet box (both kits' `ui/bullet-box.tsx`) ─────────────────────────
 
 /** A bullet's marker as people type or paste it, taken off the line. */

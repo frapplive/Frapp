@@ -16,7 +16,7 @@ const nativeModuleImport = {
   selector:
     "ImportExpression > Literal[value=/^(@stripe\\/stripe-react-native|react-native-keyboard-controller|expo-notifications|expo-apple-authentication|expo-audio|expo-speech-recognition|react-native-webview|expo-media-library|@react-native-google-signin\\/google-signin)($|\\/)/]",
   message:
-    "Dynamic import() of a non-Expo-Go native module is still an import. Go through the isolation module (@/lib/payments/stripe, @/lib/keyboard, @/lib/notifications/push, @/lib/apple-auth, @/lib/google-auth, @/lib/minutes/recorder/device, @/lib/dictation/speech, @/lib/webview, @/lib/media-library).",
+    "Dynamic import() of a non-Expo-Go native module is still an import. Go through the isolation module (@/lib/keyboard, @/lib/notifications/push, @/lib/apple-auth, @/lib/google-auth, @/lib/minutes/recorder/device, @/lib/dictation/speech, @/lib/webview, @/lib/media-library).",
 };
 
 /** @type {import("eslint").Linter.Config[]} */
@@ -111,7 +111,7 @@ export default [
                 "@stripe/stripe-react-native/*",
               ],
               message:
-                "Import via @/lib/payments/stripe — a direct import crashes Expo Go at launch.",
+                "No isolation module wraps Stripe since dues's front end went (#7928): build one like @/lib/notifications/push first. A direct import crashes Expo Go at launch.",
             },
             {
               group: ["expo-notifications", "expo-notifications/*"],

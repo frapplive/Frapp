@@ -13,20 +13,10 @@ const { reads, enabledCalls, mutate, refetched } = vi.hoisted(() => ({
     events: [] as unknown[],
     zones: [] as unknown[],
     documents: [] as unknown[],
-    invoices: [] as unknown[],
   },
   enabledCalls: {} as Record<string, boolean | undefined>,
   mutate: vi.fn(),
   refetched: [] as string[],
-}));
-
-// These pin the checklist's own rules, so `@repo/validation`'s beta list is
-// emptied: its `dues` line would otherwise never show while dues is beta-off.
-// What a beta-off module does is pinned in that package's
-// `beta-off-modules.spec.ts`.
-vi.mock("@repo/validation/beta-off-modules", () => ({
-  BETA_OFF_MODULES: [],
-  isBetaOffModule: () => false,
 }));
 
 vi.mock("./use-frapp-client", () => ({
@@ -94,16 +84,6 @@ vi.mock("./use-documents", async (importOriginal) => ({
     };
   },
 }));
-vi.mock("./use-invoices", () => ({
-  useInvoices: (userId: string | undefined, o: { enabled?: boolean }) => {
-    enabledCalls.invoices = o.enabled;
-    enabledCalls.invoicesForOneUser = userId !== undefined;
-    return {
-      data: o.enabled ? reads.invoices : undefined,
-      refetch: () => refetched.push("invoices"),
-    };
-  },
-}));
 
 const { useChapterSetupChecklist } = await import("./setup-checklist");
 
@@ -117,7 +97,6 @@ beforeEach(() => {
   reads.events = [];
   reads.zones = [];
   reads.documents = [];
-  reads.invoices = [];
   mutate.mockClear();
   refetched.length = 0;
   for (const k of Object.keys(enabledCalls)) delete enabledCalls[k];
@@ -133,7 +112,6 @@ describe("useChapterSetupChecklist", () => {
         ["event", true],
         ["study-zone", false],
         ["document", false],
-        ["dues", false],
       ],
     );
   });
@@ -153,11 +131,6 @@ describe("useChapterSetupChecklist", () => {
     });
   });
 
-  it("reads the whole chapter's invoices, not just the officer's own", () => {
-    renderHook(() => useChapterSetupChecklist());
-    expect(enabledCalls.invoicesForOneUser).toBe(false);
-  });
-
   it("reads no list for a line the viewer can't act on", () => {
     reads.permissions = ["members:view", "events:create", "events:update"];
     const { result } = renderHook(() => useChapterSetupChecklist());
@@ -166,7 +139,6 @@ describe("useChapterSetupChecklist", () => {
       events: true,
       zones: false,
       documents: false,
-      invoices: false,
     });
     expect(result.current.checklist?.lines.map((l) => l.key)).toEqual([
       "event",
@@ -182,7 +154,6 @@ describe("useChapterSetupChecklist", () => {
       events: false,
       zones: false,
       documents: false,
-      invoices: false,
     });
   });
 
@@ -203,16 +174,6 @@ describe("useChapterSetupChecklist", () => {
     reads.chapterId = "ch-2";
     rerender();
     expect(result.current.checklist).not.toBeNull();
-  });
-
-  it("leaves out a line a client omits, and reads nothing for it", () => {
-    const { result } = renderHook(() =>
-      useChapterSetupChecklist({ omit: ["dues"] }),
-    );
-    expect(enabledCalls.invoices).toBe(false);
-    expect(result.current.checklist?.lines.map((l) => l.key)).not.toContain(
-      "dues",
-    );
   });
 
   it("refetches only the lists it reads", async () => {

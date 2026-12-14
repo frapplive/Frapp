@@ -319,7 +319,7 @@ type MoreMenuProps = {
   label: string;
   entries: readonly MenuEntry[];
   /**
-   * `glass` in a header, over content; `inGlass` inside a capsule header;
+   * `glass` in a header, over content; `inGlass` inside a floating header's round glass;
    * `plain` on a row or a pane (`IconButton`'s surfaces).
    */
   surface?: "glass" | "plain" | "inGlass";

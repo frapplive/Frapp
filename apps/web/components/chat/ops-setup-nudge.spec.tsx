@@ -114,14 +114,16 @@ describe("OpsSetupNudge", () => {
   });
 
   it("links to the module's own Settings page, lighting its switch", () => {
+    // Dues has no Settings page since its front end was taken out (#7928),
+    // so the link is shown on Events.
+    setUpEligible({ enabledModules: { events: false } });
     render(<OpsSetupNudge />);
 
     // `?setting=` is what lands the officer on the switch rather than at the
     // top of the page, the way settings search opens it (#5634).
-    expect(screen.getByRole("link", { name: /enable dues/i })).toHaveAttribute(
-      "href",
-      "/settings?tab=dues&setting=module-dues",
-    );
+    expect(
+      screen.getByRole("link", { name: /enable events/i }),
+    ).toHaveAttribute("href", "/settings?tab=events&setting=module-events");
   });
 
   // AC 4, first half. Settings → Modules gates its switches on this same

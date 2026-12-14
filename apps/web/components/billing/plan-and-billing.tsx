@@ -1,9 +1,8 @@
 "use client";
 
 import { Suspense } from "react";
-import { AlertTriangle, LayoutGrid, Receipt } from "lucide-react";
-import { useBillingStatus, useCurrentUser, useInvoices } from "@repo/hooks";
-import { isBetaOffModule } from "@repo/validation";
+import { AlertTriangle, LayoutGrid } from "lucide-react";
+import { useBillingStatus, useCurrentUser } from "@repo/hooks";
 import { anyReadUncached, pausedRead } from "@/components/shared/async-states";
 import { NestedOffline } from "@/components/shared/nested-states";
 import { PlanPanel } from "@/components/billing/plan-panel";
@@ -12,8 +11,7 @@ import {
   planMatrixModuleCount,
   planMatrixTitle,
 } from "@/components/billing/plan-matrix";
-import { InvoiceList } from "@/components/billing/invoice-list";
-import { subscriptionStatusKind } from "@/components/billing/invoice-status";
+import { subscriptionStatusKind } from "@/components/billing/subscription-status";
 import { useChapterSubscription } from "@/lib/hooks/use-subscription-write-state";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { PlanPanelSkeleton } from "@/components/billing/billing-skeleton";
@@ -26,7 +24,6 @@ import {
   billingSettingsPagePath,
   isBillingSettingsPage,
 } from "@/components/billing/billing-paths";
-import { asArray } from "@/lib/utils";
 
 /** Plan and billing's own title, on its page and on the way back to it. */
 const PAGE_TITLE = "Plan and billing";
@@ -35,18 +32,17 @@ const PAGE_TITLE = "Plan and billing";
  * Plan and billing, a row of Chapter settings (#3827, decision 8 of #4068).
  *
  * It was the `/billing` route behind the sidebar's Billing row. The row is
- * gone and `/billing` redirects here for `billing:view` holders; a member's
- * own invoices are My invoices in personal Settings. The body is the one the
- * route had (#2146's `4d`), in the order a president reads it once a
- * semester: is the chapter in good standing, what does the plan include, who
- * owes dues (while dues is on), and how to cancel or close.
+ * gone and `/billing` redirects here for `billing:view` holders. The body is
+ * the one the route had (#2146's `4d`), in the order a president reads it
+ * once a semester: is the chapter in good standing, what does the plan
+ * include, and how to cancel or close. Member invoices were taken out with
+ * the rest of dues's front end (Paul, 2026-12-14, #7928); the API keeps them.
  *
  * **What was deleted, and stays deleted.** The route once rendered five
  * `<Card>`s: a checkout card, a "Subscription Status" card wrapping three
  * bordered boxes, a preview-data warning card, a "Member Invoices" card and
  * `InvoiceAdminCard` holding a second list of the same invoices. They became
- * one `PlanPanel`, the matrix and one `InvoiceList`, with none of their
- * narration paragraphs.
+ * one `PlanPanel` and the matrix, with none of their narration paragraphs.
  *
  * **Danger zone folded in.** It held a second Stripe portal button and the
  * deactivation note. The portal is the plan panel's own "Manage in Stripe";
@@ -56,25 +52,15 @@ const PAGE_TITLE = "Plan and billing";
  *
  * **The settings-row shape (#6031).** The page has its own title, as every
  * Chapter settings page does; the plan is one row with its single action;
- * the plan table and the member invoices are rows that open pages of their
- * own (`?page=plan|invoices`, `BILLING_SETTINGS_PAGES`), the way GitHub's,
- * Linear's and Slack's billing pages keep the plan comparison and invoices a
- * step away. No pricing, legal or plan wording changed: the rows' labels
- * and counts are new, the plan's meta line lost its Invoices link to the
- * Member invoices row, and the table names modules as the app does.
+ * the plan table is a row that opens a page of its own (`?page=plan`,
+ * `BILLING_SETTINGS_PAGES`), the way GitHub's, Linear's and Slack's billing
+ * pages keep the plan comparison a step away. No pricing, legal or plan
+ * wording changed, and the table names modules as the app does.
  *
  * The top bar supplies the route's `<h1>`; the page's title is an `<h2>`.
  */
 export function PlanAndBilling({ page = null }: { page?: string | null }) {
   const { isOffline } = useNetwork();
-  /*
-   * The invoice list leaves only while dues is beta-off. A chapter's own dues
-   * switch doesn't hide it: a member must still be able to pay an invoice
-   * the chapter already sent (`spec/product/modules.md` § Module disabling
-   * behavior).
-   */
-  const duesOn = !isBetaOffModule("dues");
-  const invoicesQuery = useInvoices(undefined, { enabled: duesOn });
   const currentUserQuery = useCurrentUser();
   const { status } = useChapterSubscription();
 
@@ -82,17 +68,11 @@ export function PlanAndBilling({ page = null }: { page?: string | null }) {
    * `useBillingStatus` is deliberately **not** in this gate, and neither is the
    * chapter subscription read. `BillingController` is class-level
    * `@RequirePermissions(billing:view)`, which most members do not hold, so its
-   * data is permanently `undefined` for them — conjoining it would fire the
-   * offline screen for exactly the members who came here to pay an invoice.
-   * The fields it feeds already degrade honestly by disappearing.
-   *
-   * `currentUserQuery` is in it: Pay is gated on
-   * `invoice.user_id === currentUserId`, so without it a member sees their own
-   * OPEN invoice with no way to pay it and nothing saying why.
+   * data is permanently `undefined` for them, so conjoining it would fire the
+   * offline screen for members who hold no billing read at all. The fields it
+   * feeds already degrade honestly by disappearing.
    */
-  const offlineUncached = duesOn
-    ? anyReadUncached(invoicesQuery, currentUserQuery)
-    : anyReadUncached(currentUserQuery);
+  const offlineUncached = anyReadUncached(currentUserQuery);
   if (isOffline && offlineUncached) {
     return (
       <div className="@container space-y-6">
@@ -115,13 +95,8 @@ export function PlanAndBilling({ page = null }: { page?: string | null }) {
         <NestedOffline
           sole
           title="Billing unavailable offline"
-          description={
-            duesOn
-              ? "Reconnect to sync subscription status and invoice balances."
-              : "Reconnect to sync subscription status."
-          }
+          description="Reconnect to sync subscription status."
           onRetry={() => {
-            if (duesOn) void invoicesQuery.refetch();
             void currentUserQuery.refetch();
           }}
         />
@@ -130,11 +105,7 @@ export function PlanAndBilling({ page = null }: { page?: string | null }) {
   }
 
   const onPaidPlan = status === "active" || status === "past_due";
-  const shownPage = isBillingSettingsPage(page)
-    ? page === "invoices" && !duesOn
-      ? null
-      : page
-    : null;
+  const shownPage = isBillingSettingsPage(page) ? page : null;
 
   if (shownPage === "plan") {
     return (
@@ -149,26 +120,6 @@ export function PlanAndBilling({ page = null }: { page?: string | null }) {
       </SettingsSubpage>
     );
   }
-  if (shownPage === "invoices") {
-    return (
-      <SettingsSubpage
-        backHref={BILLING_SETTINGS_PATH}
-        backLabel={PAGE_TITLE}
-        title="Member invoices"
-      >
-        {/* A container (#4033): the invoice rows count the panel's width. */}
-        <div className="@container">
-          <InvoiceList />
-        </div>
-      </SettingsSubpage>
-    );
-  }
-
-  const openInvoices = invoicesQuery.isSuccess
-    ? asArray<{ status?: string }>(invoicesQuery.data).filter(
-        (invoice) => invoice.status === "OPEN",
-      ).length
-    : null;
 
   return (
     // A container (#4033): the plan row counts the panel's own width, which
@@ -198,20 +149,6 @@ export function PlanAndBilling({ page = null }: { page?: string | null }) {
             value={`${planMatrixModuleCount()} modules`}
             href={billingSettingsPagePath("plan")}
           />
-          {duesOn ? (
-            <SettingsRow
-              icon={Receipt}
-              label="Member invoices"
-              value={
-                openInvoices === null
-                  ? undefined
-                  : openInvoices === 0
-                    ? "None open"
-                    : `${openInvoices} open`
-              }
-              href={billingSettingsPagePath("invoices")}
-            />
-          ) : null}
         </SettingsGroup>
       </div>
 

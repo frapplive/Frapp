@@ -281,7 +281,6 @@ export function Controls({
             size="medium"
             badge={<Symbol name="announcement" size="badge" />}
           />
-          <Face name="Dues" shape="notice" symbol="billing" size="medium" />
           <Face name="Chapter" shape="notice" symbol="event" size="medium" />
         </Line>
       </Section>

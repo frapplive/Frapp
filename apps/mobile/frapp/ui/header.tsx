@@ -13,7 +13,7 @@ import { Button, IconButton } from "./button";
 import { emojiText } from "./emoji";
 import { Glass } from "./glass";
 import { type MenuEntry, MoreMenu } from "./menu";
-import { Symbol } from "./symbol";
+import { Symbol, type SymbolName } from "./symbol";
 import { SMALL_SYMBOL_REACH } from "./touch";
 
 type HeaderProps = {
@@ -92,13 +92,21 @@ type HeaderProps = {
    */
   moreIsSettings?: { label: string };
   /**
-   * One glass capsule holding the whole header, floating over a
-   * conversation that scrolls under it (R6Phones' `.vtop`, #7834): the way
-   * back, the title centred, the actions, each button inside the glass
-   * rather than glass of its own. Its buttons passed in (`search`) are
-   * `surface="inGlass"` at `size="base"`.
+   * A conversation's header, floating over messages that scroll under it
+   * (#7834; redrawn 2026-12-14 after Paul's device test, Paul's pick
+   * "one round ··· on the right"): separate pieces of glass, as iOS draws
+   * its own bars. The way back is a round glass button on its own, the
+   * title is centred in a glass pill with `titleIcon` before it, and `more`
+   * is a round glass button. Its screen puts Search first in `more`, so
+   * `search`, `filter`, `status` and `action` are not drawn. The screen
+   * draws the blur under it (`EdgeBlur`), since the glass is mostly clear.
    */
-  capsule?: boolean;
+  floating?: boolean;
+  /**
+   * Before the title in a floating header: a channel's mark (`TitleMark`)
+   * or a person's face.
+   */
+  titleIcon?: ReactNode;
 };
 
 /**
@@ -131,7 +139,8 @@ export function Header({
   action,
   more,
   moreIsSettings,
-  capsule = false,
+  floating = false,
+  titleIcon,
 }: HeaderProps) {
   const router = useRouter();
   // Inside a screen-wide swipe (the Chat tab's), a slide that starts on the
@@ -147,46 +156,54 @@ export function Header({
       : backTo
         ? backLabel(backTo)
         : CONTROL_WORDS.back;
+  const onBack = onLead ?? (() => router.back());
+  if (floating) {
+    return (
+      <FloatingHeader
+        lead={lead}
+        leadLabel={leadLabel}
+        onBack={onBack}
+        title={title ?? ""}
+        titleIcon={titleIcon}
+        titleLabel={titleLabel}
+        titleCue={titleCue}
+        onTitle={titlePress}
+        titleLine={titleLine}
+        onTitleLine={titleLinePress}
+        titleLineLabel={titleLineLabel}
+        more={more}
+        moreLabel={name ? moreLabel(name) : CONTROL_WORDS.more}
+      />
+    );
+  }
   // The role the title is set in: large on a tab's own screen, a step down
   // beside a back arrow, another on a form. An emoji in it is sized by the
   // same role (a channel's name).
-  //
-  // In a capsule the title is the board's: one body line, semibold, centred
-  // between the buttons (`.vtop .nm`).
-  const titleRole = capsule
-    ? "body"
-    : lead === "back"
+  const titleRole =
+    lead === "back"
       ? "display"
       : lead === "close" || lead === "cancel"
         ? "displaySmall"
         : "displayLarge";
-  const titleStyle = capsule ? text("body", "semibold") : text(titleRole);
-  // Inside the capsule a button is the glass's, never glass on glass.
-  const buttonSurface = capsule ? "inGlass" : "glass";
-  const buttonSize = capsule ? "base" : "large";
+  const titleStyle = text(titleRole);
   const trails =
     search || filter || status || (more && more.length > 0) || action;
   const row = (
-    <View style={capsule ? styles.capsuleRow : styles.row}>
+    <View style={styles.row}>
       {lead === "none" ? null : lead === "cancel" ? (
-        <Button
-          size="base"
-          label={CONTROL_WORDS.cancel}
-          onPress={onLead ?? (() => router.back())}
-        />
+        <Button size="base" label={CONTROL_WORDS.cancel} onPress={onBack} />
       ) : (
         <IconButton
-          surface={buttonSurface}
-          size={buttonSize}
+          surface="glass"
           symbol={lead}
           label={leadLabel}
-          onPress={onLead ?? (() => router.back())}
+          onPress={onBack}
         />
       )}
       {field ? (
         <View style={styles.fill}>{field}</View>
       ) : title && onTitle ? (
-        <View style={[styles.fill, capsule && styles.centred]}>
+        <View style={styles.fill}>
           {/* The whole title is the door to a finger. To a screen reader
                 it is two things, so the screen keeps its heading: the title,
                 still a heading, then the door as a button named for where
@@ -196,8 +213,6 @@ export function Header({
             onPress={titlePress}
             style={({ pressed }) => [
               styles.door,
-              capsule && styles.doorInCapsule,
-              capsule && titleLine ? styles.doorWithLine : null,
               pressed && styles.doorPressed,
             ]}
           >
@@ -226,7 +241,6 @@ export function Header({
               hitSlop={SMALL_SYMBOL_REACH}
               style={({ pressed }) => [
                 styles.titleLine,
-                capsule && styles.titleLineInCapsule,
                 pressed && styles.doorPressed,
               ]}
             >
@@ -241,7 +255,7 @@ export function Header({
           accessibilityRole="header"
           accessibilityLabel={title}
           numberOfLines={1}
-          style={[styles.title, titleStyle, capsule && styles.titleCentred]}
+          style={[styles.title, titleStyle]}
         >
           {emojiText(title, titleRole)}
         </Text>
@@ -256,8 +270,7 @@ export function Header({
           {action}
           {more ? (
             <MoreMenu
-              surface={buttonSurface}
-              size={buttonSize}
+              surface="glass"
               label={
                 moreIsSettings?.label ??
                 (name ? moreLabel(name) : CONTROL_WORDS.more)
@@ -271,11 +284,145 @@ export function Header({
     </View>
   );
   return (
-    // Beside a capsule the header is see-through, and so is it to a touch:
-    // the messages under it take their own presses.
-    <View pointerEvents={capsule ? "box-none" : "auto"}>
-      {capsule ? <Glass style={styles.capsule}>{row}</Glass> : row}
+    <View>
+      {row}
       {views ? <View style={styles.views}>{views}</View> : null}
+    </View>
+  );
+}
+
+/**
+ * A channel's or a thread's mark before its title in a floating header's
+ * pill: its symbol in a round fill, a face's size, so a channel's pill and
+ * a person's (their face) line up.
+ */
+export function TitleMark({ symbol }: { symbol: SymbolName }) {
+  return (
+    <View style={styles.mark}>
+      <Symbol name={symbol} size="small" tint={color.textMuted} />
+    </View>
+  );
+}
+
+/**
+ * The floating header's three pieces (`floating`): the way back, the title's
+ * pill, the menu. The two sides share the width the pill leaves, so the pill
+ * stays centred on the screen whichever buttons are there. The row between
+ * the pieces is see-through, and so is it to a touch: the messages under it
+ * take their own presses.
+ */
+function FloatingHeader({
+  lead,
+  leadLabel,
+  onBack,
+  title,
+  titleIcon,
+  titleLabel,
+  titleCue,
+  onTitle,
+  titleLine,
+  onTitleLine,
+  titleLineLabel,
+  more,
+  moreLabel: menuLabel,
+}: {
+  lead: NonNullable<HeaderProps["lead"]>;
+  leadLabel: string;
+  onBack: () => void;
+  title: string;
+  titleIcon?: ReactNode;
+  titleLabel?: string;
+  titleCue: "expand" | "open";
+  onTitle?: () => void;
+  titleLine?: string;
+  onTitleLine?: () => void;
+  titleLineLabel?: string;
+  more?: readonly MenuEntry[];
+  moreLabel: string;
+}) {
+  return (
+    <View pointerEvents="box-none" style={styles.floating}>
+      <View pointerEvents="box-none" style={styles.side}>
+        {lead === "none" ? null : (
+          // The button fills its round glass, which clips its press to the
+          // circle: a press lights the whole circle, never a square in it.
+          <Glass style={styles.circle}>
+            <IconButton
+              surface="inGlass"
+              symbol={lead === "cancel" ? "close" : lead}
+              label={leadLabel}
+              onPress={onBack}
+            />
+          </Glass>
+        )}
+      </View>
+      {title ? (
+        <Glass style={styles.pill}>
+          {/* The whole pill is the door to a finger. To a screen reader it
+              is the title, still a heading, then the door as a button named
+              for where it leads, then the line under it. */}
+          <Pressable
+            accessible={false}
+            disabled={!onTitle}
+            onPress={onTitle}
+            style={({ pressed }) => [
+              styles.pillDoor,
+              titleIcon ? styles.pillDoorMarked : null,
+              pressed && styles.pillPressed,
+            ]}
+          >
+            {titleIcon ?? null}
+            <View style={styles.pillWords}>
+              <View style={styles.pillTitleRow}>
+                <Text
+                  accessibilityRole="header"
+                  accessibilityLabel={title}
+                  numberOfLines={1}
+                  style={[styles.doorTitle, text("body", "semibold")]}
+                >
+                  {emojiText(title, "body")}
+                </Text>
+                {onTitle ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={titleLabel ?? title}
+                    onPress={onTitle}
+                    hitSlop={SMALL_SYMBOL_REACH}
+                  >
+                    <Symbol
+                      name={titleCue}
+                      size="small"
+                      tint={color.textMuted}
+                    />
+                  </Pressable>
+                ) : null}
+              </View>
+              {titleLine ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={titleLineLabel ?? titleLine}
+                  onPress={onTitleLine}
+                  hitSlop={SMALL_SYMBOL_REACH}
+                  style={({ pressed }) => pressed && styles.doorPressed}
+                >
+                  <Text numberOfLines={1} style={styles.titleLineText}>
+                    {titleLine}
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
+          </Pressable>
+        </Glass>
+      ) : (
+        <View style={styles.fill} />
+      )}
+      <View pointerEvents="box-none" style={[styles.side, styles.sideEnd]}>
+        {more && more.length > 0 ? (
+          <Glass style={styles.circle}>
+            <MoreMenu surface="inGlass" label={menuLabel} entries={more} />
+          </Glass>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -290,23 +437,8 @@ const styles = StyleSheet.create({
     // edge, and the last button ends at it (#6706).
     paddingHorizontal: size.screenInset,
   },
-  // The capsule (`.vtop`): inside the screen's edge, a touch tall, its
-  // buttons a step in from its round ends.
-  capsule: {
-    marginHorizontal: size.screenInset,
-    borderRadius: radius.full,
-  },
-  capsuleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[1.5],
-    minHeight: size.touch,
-    paddingHorizontal: space[1],
-  },
   fill: { flex: 1 },
-  centred: { alignItems: "center" },
   title: { flex: 1, color: color.text },
-  titleCentred: { textAlign: "center" },
   // A title that opens something is as wide as its words, so the press
   // lands on the name and its chevron, not on the empty row beside them.
   door: {
@@ -317,15 +449,6 @@ const styles = StyleSheet.create({
     gap: space[1.5],
     minHeight: size.touch,
   },
-  // In the capsule the door spans the space between the buttons, its words
-  // centred, so a press lands anywhere there; it gives up the touch height
-  // only to a line under it, which is its own press.
-  doorInCapsule: {
-    alignSelf: "stretch",
-    justifyContent: "center",
-    gap: space[1],
-  },
-  doorWithLine: { minHeight: 0 },
   doorPressed: { opacity: opacity.pressed },
   // Tucked under the title, so the header grows by one small line only.
   titleLine: {
@@ -333,9 +456,44 @@ const styles = StyleSheet.create({
     maxWidth: "100%",
     marginTop: -space[1],
   },
-  titleLineInCapsule: { alignSelf: "center", marginTop: 0 },
   titleLineText: { ...text("meta"), color: color.textMuted },
   doorTitle: { flexShrink: 1, color: color.text },
   actions: { flexDirection: "row", alignItems: "center", gap: space[2] },
   views: { paddingHorizontal: size.screenInset, paddingTop: space[3] },
+  floating: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[2],
+    paddingHorizontal: size.screenInset,
+  },
+  // Each side takes half of what the pill leaves, at least its button.
+  side: { flex: 1, flexDirection: "row", alignItems: "center" },
+  sideEnd: { justifyContent: "flex-end" },
+  circle: {
+    width: size.touch,
+    height: size.touch,
+    borderRadius: radius.full,
+  },
+  pill: { flexShrink: 1, minHeight: size.touch, borderRadius: radius.full },
+  pillDoor: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[2],
+    minHeight: size.touch,
+    paddingLeft: space[4],
+    paddingRight: space[3.5],
+  },
+  // A face or a mark sits a step in from the pill's round end.
+  pillDoorMarked: { paddingLeft: space[1] },
+  pillPressed: { backgroundColor: color.fillActive },
+  pillWords: { flexShrink: 1, paddingVertical: space[0.5] },
+  pillTitleRow: { flexDirection: "row", alignItems: "center", gap: space[1] },
+  mark: {
+    width: size.faceMedium,
+    height: size.faceMedium,
+    borderRadius: radius.full,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: color.fillActive,
+  },
 });

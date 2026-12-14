@@ -63,7 +63,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useNotifications: () => ({ data: [] }),
   useEvents: () => ({ data: [] }),
   useStudySessions: () => ({ data: undefined }),
-  useInvoices: () => ({ data: [] }),
   useMyGoals: () => ({ data: undefined }),
   // The Edit sheet's Major suggestions (#5778) are its own spec's business.
   useChapterMajors: () => [],

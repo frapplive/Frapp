@@ -12,9 +12,9 @@
  *   fails when the two lists drift. Plain JavaScript and a copy rather than an
  *   import because `next.config.js` loads this with Node, and
  *   `@repo/validation`'s "import" condition is TypeScript source.
- * - Stripe, whose payment form (dues, `components/billing/pay-invoice-dialog`)
- *   and card checks run in Stripe's own frames: Stripe's documented
- *   `frame-src` for Stripe.js.
+ * - Stripe.js's documented `frame-src`. Its one consumer, dues's payment form,
+ *   was removed with the dues front end (#7928); dropping these hosts is
+ *   #7930, as a security change of its own.
  * - Google's Drive Picker, which draws its dialog in a `docs.google.com`
  *   frame when an officer connects a chapter's Drive folder
  *   (`lib/google-drive-picker.ts`): Google's documented `frame-src` for it.
