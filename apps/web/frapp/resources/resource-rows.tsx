@@ -4,7 +4,9 @@ import {
   ChevronRight,
   FileText,
   Folder,
+  Globe,
   Image,
+  Lock,
   Presentation,
   Sheet,
   Triangle,
@@ -13,6 +15,7 @@ import { useState, type ReactNode } from "react";
 import { RESOURCES_WORDS } from "@repo/hooks";
 import { fileKind, type FileKind } from "@repo/hooks/document-library";
 import { moreLabel } from "@repo/validation";
+import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { ContextMenu, MoreMenu, type MenuEntry } from "../ui/menu";
 import { Row } from "../ui/row";
@@ -48,6 +51,30 @@ export function FolderLead({ name }: { name: string }) {
     <Face name={name} shape="thing" size="medium">
       <Folder aria-hidden="true" />
     </Face>
+  );
+}
+
+/**
+ * Who sees a folder, as a mark before its words (#7891): the lock on a
+ * folder with a list, and the open globe on one open to the whole chapter,
+ * the deliberate choice since folders start closed (#7889). The words beside
+ * it say who, so the mark itself is silent. The minutes' Readers pill and
+ * lock chip lead with it too.
+ */
+export function AudienceMark({
+  open,
+  className,
+}: {
+  open: boolean;
+  className?: string;
+}) {
+  const Mark = open ? Globe : Lock;
+  return (
+    <Mark
+      aria-hidden="true"
+      data-audience={open ? "open" : "limited"}
+      className={cn("fr:size-icon-small fr:shrink-0 fr:text-text-muted", className)}
+    />
   );
 }
 
@@ -107,7 +134,7 @@ export function ResourceRow({
   /** After the title: the lock on a file not everyone can see. */
   titleMark?: ReactNode;
   lead: ReactNode;
-  meta?: string;
+  meta?: ReactNode;
   when?: string | null;
   /** A folder, or a burst that opens one: the arrow at the edge. */
   arrow?: boolean;

@@ -52,6 +52,7 @@ import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { loneEntry } from "../events/event-menu";
 import { minutesMenuAlone } from "@repo/hooks/minutes-menu";
 import { useMinutesMenu } from "./minutes-menu";
+import { MinutesProperties } from "./minutes-readers";
 
 /**
  * The one-page minutes editor on the phone (cutover 3B6, #7288;
@@ -322,6 +323,11 @@ function Editor({ editor }: { editor: MinutesEditor }) {
           </Text>
           {day ? <Text style={styles.when}>{day}</Text> : null}
           {writer ? <Text style={styles.meta}>{writer}</Text> : null}
+          {/* Who can read them and where they're filed (#7891). */}
+          <MinutesProperties
+            meeting={meeting}
+            saveReaders={isDraft ? editor.saveReaders : undefined}
+          />
         </View>
 
         {editor.stale ? (

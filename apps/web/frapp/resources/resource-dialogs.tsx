@@ -9,6 +9,7 @@ import {
   useUpdateDocument,
   useUpdateDocumentFolder,
   type ResourceDocumentRow,
+  type ResourceFolderRow,
   type ResourcesPlace,
 } from "@repo/hooks";
 import {
@@ -173,6 +174,11 @@ export function DeleteResourceDialog({
  * (`inside_folder_id`), where it is named under it and starts with its
  * lists. Inside a folder from Google Drive the menu never offers it; the
  * API's 409 shows here in its words if it comes.
+ *
+ * A folder starts closed (#7889), so a top-level one made by someone who
+ * manages it goes straight to its Who can see and edit (#7891), where the
+ * rows say who it lets in; an inner one starts with its parent's lists and
+ * just opens.
  */
 export function NewFolderDialog({
   target,
@@ -181,8 +187,11 @@ export function NewFolderDialog({
 }: {
   target: NewFolderTarget | null;
   onClose: () => void;
-  /** The folder's full name, to open it. */
-  onMade?: (name: string) => void;
+  /**
+   * The folder as the API made it; `openAccess` when its lists are to be
+   * set now (a top-level folder the maker manages).
+   */
+  onMade?: (folder: ResourceFolderRow, openAccess: boolean) => void;
 }) {
   return (
     <Dialog
@@ -209,13 +218,14 @@ function NewFolderForm({
 }: {
   target: NewFolderTarget;
   onClose: () => void;
-  onMade?: (name: string) => void;
+  onMade?: (folder: ResourceFolderRow, openAccess: boolean) => void;
 }) {
+  const create = useCreateDocumentFolder();
   const { name, setName, error, trimmed, pending, save } = useNewFolder({
     target,
     onClose,
-    onMade,
-    create: useCreateDocumentFolder(),
+    onMade: (_name, folder, openAccess) => onMade?.(folder, openAccess),
+    create,
     toasts: RESOURCE_TOASTS,
   });
 

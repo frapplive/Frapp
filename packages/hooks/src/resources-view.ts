@@ -301,7 +301,7 @@ export type ResourcesData = {
   /** The member's folder rows, for the menus' Move rule (`fileMenu`). */
   folderRows: readonly ResourceFolderRow[] | null;
   viewer: ResourceViewer;
-  /** Who sees a folder, in a word or two ("Officers only", "Everyone"). */
+  /** Who sees a folder, in a word or two ("Actives", "Everyone in the chapter"). */
   audience: (whoCanSee: readonly string[] | null | undefined) => string;
   loading: boolean;
   failed: boolean;

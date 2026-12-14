@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { ChannelAccessOption } from "./channel-access";
 import {
+  audiencePartsLine,
+  everyoneElseLine,
   fileAccessBody,
   folderAccessBody,
   folderAccessChanged,
   folderAccessState,
+  folderAudienceCounts,
   foldersInsideCount,
   rowLevels,
   shownLevel,
@@ -175,5 +178,59 @@ describe("fileAccessBody", () => {
       "role:treasurer",
       "tier:exec",
     ]);
+  });
+});
+
+describe("folderAudienceCounts", () => {
+  const withUsers = (
+    kind: "tier" | "role",
+    id: string,
+    name: string,
+    users: string[],
+    hidden = false,
+  ): ChannelAccessOption => ({
+    ...option(kind, id, name),
+    user_ids: users,
+    ...(hidden ? { hidden: true } : {}),
+  });
+  const people = [
+    withUsers("tier", "top", "President tier", ["p"]),
+    withUsers("role", "actives", "Actives", ["a1", "a2", "p"]),
+    withUsers("role", "new", "New members", ["n1", "n2"]),
+    withUsers("role", "alumni", "Alumni", ["al1"]),
+    withUsers("role", "everyone", "Everyone", ["p", "a1", "a2", "n1", "n2", "al1", "x"], true),
+  ];
+  const state = (everyoneElse: "view" | "none") =>
+    folderAccessState(
+      { who_can_see: everyoneElse === "view" ? null : ["tier:top", "role:actives"], can_edit: [], can_manage: [] },
+      people,
+      { keptTiers: ["tier:top"], outranking: [] },
+    );
+
+  it("counts each person once, and Everyone else by the roles left out", () => {
+    const counts = folderAudienceCounts(state("none"), people);
+    expect(counts.total).toBe(3);
+    expect(counts.everyoneElseCount).toBe(4);
+    expect(audiencePartsLine(counts.everyoneElse)).toBe(
+      "New members 2 · Alumni 1 · Others 1",
+    );
+  });
+
+  it("names someone holding two roles left out once", () => {
+    const both = people.map((one) =>
+      one.entry === "role:alumni" ? { ...one, user_ids: ["al1", "n1"] } : one,
+    );
+    const counts = folderAudienceCounts(state("none"), both);
+    expect(audiencePartsLine(counts.everyoneElse)).toBe(
+      "New members 2 · Alumni 1 · Others 1",
+    );
+    expect(everyoneElseLine(counts)).toBe("New members 2 · Alumni 1 · Others 1");
+    expect(
+      everyoneElseLine({ total: 7, everyoneElse: [], everyoneElseCount: 0 }),
+    ).toBe("Nobody else: the rows above cover the whole chapter");
+  });
+
+  it("is the whole chapter with Everyone else at Can view", () => {
+    expect(folderAudienceCounts(state("view"), people).total).toBe(7);
   });
 });

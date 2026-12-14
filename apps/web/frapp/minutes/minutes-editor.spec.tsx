@@ -7,14 +7,20 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type {
+  MinutesReadersDto,
+  MinutesReadersPicker,
+} from "@repo/hooks/minutes-readers";
 import {
   EMPTY_MEETING_CONTENT,
+  MINUTES_READERS_COPY,
   MEETING_COPY,
   MINUTES_EDITOR_COPY,
   MINUTES_PAGE_EDITOR_COPY,
   type MeetingContent,
 } from "@repo/validation";
 import { EventsPlace } from "../events/events-place";
+import { accessPath } from "../resources/resource-paths";
 
 /**
  * The one-page minutes editor (3B6, #7288) at `/events?minutes=<id>`, over
@@ -65,6 +71,78 @@ vi.mock("@repo/hooks/use-meetings", () => ({
   usePostMeeting: () => ({ mutateAsync: state.post }),
   useDeleteMeeting: () => ({ mutate: state.remove, isPending: false }),
 }));
+// Who can read them (#7891): the server's answer stood in, read through the
+// real view; a tick goes through the editor's own `saveReaders`, so a draft's
+// change is the minutes' PATCH with `readers_added`. The hook's own rules
+// are `minutes-readers.spec.ts` in `@repo/hooks`.
+const readers = vi.hoisted(() => ({
+  dto: null as unknown,
+  canEditFolder: false,
+  read: vi.fn(),
+  /** The lock chip's own read: the meeting it named. */
+  viewRead: vi.fn(),
+  /** A tick's answer in place of the editor's save, when set. */
+  toggle: null as null | ((entry: string) => Promise<string | null>),
+}));
+vi.mock("@repo/hooks/minutes-readers", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@repo/hooks/minutes-readers")>();
+  return {
+    ...actual,
+    useMinutesReadersPicker: (
+      meeting: { id: string; status: string },
+      saveReaders?: (list: string[] | null) => Promise<boolean>,
+    ): MinutesReadersPicker => {
+      readers.read(meeting.status, !!saveReaders);
+      const view = actual.minutesReadersView(readers.dto as MinutesReadersDto);
+      return {
+        status: "ready",
+        view,
+        error: null,
+        retry: () => {},
+        canChange: !!saveReaders,
+        canEditFolder: readers.canEditFolder,
+        row: null,
+        resources: null,
+        canMove: false,
+        saving: false,
+        toggle: async (entry) => {
+          if (readers.toggle) return readers.toggle(entry);
+          // A refusal the save throws reads as the hook's fallback here;
+          // the API's own words are the hook's spec's.
+          try {
+            return saveReaders &&
+              (await saveReaders(actual.toggledReaders(view.added, entry)))
+              ? null
+              : MINUTES_READERS_COPY.cantSave;
+          } catch {
+            return MINUTES_READERS_COPY.cantSave;
+          }
+        },
+      };
+    },
+    useMinutesReadersView: (meetingId: string | null | undefined) => {
+      readers.viewRead(meetingId);
+      return actual.minutesReadersView(readers.dto as MinutesReadersDto);
+    },
+  };
+});
+
+function readersDto(): MinutesReadersDto {
+  return {
+    folder: { id: "f-minutes", name: "Minutes / Chapter Meeting" },
+    folder_open_to_everyone: false,
+    readers_added: null,
+    total: 35,
+    groups: [
+      { entry: "role:actives", label: "Actives", count: 34, state: "on_folder" },
+      { entry: "tier:top", label: "President", count: 1, state: "always" },
+      { entry: "role:new", label: "New members", count: 9, state: "invited_off" },
+      { entry: "role:alumni", label: "Alumni", count: 0, state: "not_invited" },
+    ],
+  };
+}
+
 const TESS = "11111111-1111-4111-8111-111111111111";
 const SAM = "22222222-2222-4222-8222-222222222222";
 // The people finder's lines (3A9's `useWhoChoices`), as the who chip opens it.
@@ -128,6 +206,11 @@ function minutes(overrides: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
+  readers.dto = readersDto();
+  readers.canEditFolder = false;
+  readers.read.mockReset();
+  readers.viewRead.mockReset();
+  readers.toggle = null;
   state.meeting = minutes();
   state.error = null;
   state.params = new URLSearchParams("minutes=m1");
@@ -448,6 +531,146 @@ describe("editing a posted set", () => {
     render(<EventsPlace />);
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(state.closeTo).toHaveBeenCalledWith("/events?event=e1");
+  });
+});
+
+describe("who can read them (#7891)", () => {
+  const readersPill = () =>
+    screen.getByRole("button", { name: "Readers, Actives · 35" });
+  const list = () =>
+    screen.getByRole("list", { name: MINUTES_READERS_COPY.readers });
+
+  it("names the readers in the pill, and lists who the meeting invites", async () => {
+    render(<EventsPlace />);
+    expect(readers.read).toHaveBeenCalledWith("draft", true);
+    await userEvent.click(readersPill());
+    expect(screen.getByText(MINUTES_READERS_COPY.heading)).toBeTruthy();
+    expect(screen.getByText(MINUTES_READERS_COPY.headingLine)).toBeTruthy();
+    const rows = within(list()).getAllByRole("listitem");
+    expect(rows.map((row) => row.getAttribute("data-reader"))).toEqual([
+      "folder",
+      "always",
+      "invitedOff",
+      "notInvited",
+    ]);
+    expect(
+      screen.getByText("Minutes / Chapter Meeting: Actives, President"),
+    ).toBeTruthy();
+  });
+
+  it("adds a group the folder leaves out through the minutes' own save", async () => {
+    state.update = vi.fn(async () => minutes());
+    render(<EventsPlace />);
+    await userEvent.click(readersPill());
+    await userEvent.click(
+      within(list()).getByRole("checkbox", { name: /New members/ }),
+    );
+    await waitFor(() =>
+      expect(state.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: "m1",
+          body: expect.objectContaining({ readers_added: ["role:new"] }),
+        }),
+      ),
+    );
+  });
+
+  it("keeps the folder's and the rank's groups fixed, and greys the uninvited", async () => {
+    render(<EventsPlace />);
+    await userEvent.click(readersPill());
+    // Only the group that can be added is a control.
+    expect(within(list()).getAllByRole("checkbox")).toHaveLength(1);
+    await userEvent.click(within(list()).getByText("Actives"));
+    await userEvent.click(within(list()).getByText("Alumni"));
+    expect(within(list()).getByText(MINUTES_READERS_COPY.notInvited)).toBeTruthy();
+    expect(state.update).not.toHaveBeenCalled();
+  });
+
+  it("says when a group couldn't be added", async () => {
+    state.update = vi.fn(async () => {
+      throw { status: 500 };
+    });
+    render(<EventsPlace />);
+    await userEvent.click(readersPill());
+    await userEvent.click(
+      within(list()).getByRole("checkbox", { name: /New members/ }),
+    );
+    await waitFor(() =>
+      expect(state.toast).toHaveBeenCalledWith({
+        line: MINUTES_READERS_COPY.cantSave,
+      }),
+    );
+  });
+
+  it("says the API's words when it refuses a tick, and nothing once it lands", async () => {
+    readers.toggle = vi.fn(async () => "Only someone who manages Minutes can change this.");
+    render(<EventsPlace />);
+    await userEvent.click(readersPill());
+    await userEvent.click(
+      within(list()).getByRole("checkbox", { name: /New members/ }),
+    );
+    await waitFor(() =>
+      expect(state.toast).toHaveBeenCalledWith({
+        line: "Only someone who manages Minutes can change this.",
+      }),
+    );
+    cleanup();
+    state.toast.mockClear();
+    readers.toggle = vi.fn(async () => null);
+    render(<EventsPlace />);
+    await userEvent.click(readersPill());
+    await userEvent.click(
+      within(list()).getByRole("checkbox", { name: /New members/ }),
+    );
+    expect(readers.toggle).toHaveBeenCalledWith("role:new");
+    expect(state.toast).not.toHaveBeenCalled();
+  });
+
+  it("offers Edit folder only to whoever manages the folder", async () => {
+    render(<EventsPlace />);
+    await userEvent.click(readersPill());
+    expect(
+      screen.queryByRole("button", { name: MINUTES_READERS_COPY.editFolder }),
+    ).toBeNull();
+    cleanup();
+    readers.canEditFolder = true;
+    render(<EventsPlace />);
+    await userEvent.click(readersPill());
+    await userEvent.click(
+      screen.getByRole("button", { name: MINUTES_READERS_COPY.editFolder }),
+    );
+    expect(state.routerPush).toHaveBeenCalledWith(
+      accessPath("f-minutes", "Minutes / Chapter Meeting"),
+    );
+  });
+
+  it("draws Filed in on a draft as words, with where they'll go", () => {
+    render(<EventsPlace />);
+    expect(screen.queryByRole("button", { name: /^Filed in/ })).toBeNull();
+    expect(screen.getByText("Minutes / Chapter Meeting")).toBeTruthy();
+    expect(screen.getByText(MINUTES_READERS_COPY.filedInDraft)).toBeTruthy();
+  });
+
+  it("puts the lock chip on posted minutes, its line on hover", () => {
+    state.meeting = minutes({ status: "posted", posted_by: "u1" });
+    render(<EventsPlace />);
+    // The chip reads the readers alone, never the picker's library.
+    expect(readers.viewRead).toHaveBeenCalledWith(state.meeting!.id);
+    expect(
+      screen.getByRole("button", {
+        name: "Actives. 35 can read: Actives, President",
+      }),
+    ).toBeTruthy();
+    expect(screen.queryByText(MINUTES_READERS_COPY.filedInDraft)).toBeNull();
+  });
+
+  it("marks a folder open to the whole chapter with the globe, not the lock", () => {
+    readers.dto = { ...readersDto(), folder_open_to_everyone: true };
+    render(<EventsPlace />);
+    const pill = screen.getByRole("button", {
+      name: "Readers, Everyone in the chapter · 35",
+    });
+    expect(pill.querySelector("[data-audience='open']")).not.toBeNull();
   });
 });
 

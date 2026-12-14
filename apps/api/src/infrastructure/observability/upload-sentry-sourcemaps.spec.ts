@@ -26,9 +26,12 @@ import {
   resolveSentryCliModule,
   runSentrySourcemapUpload,
   SENTRY_CLI_INJECT_TIMEOUT_MS,
+  SENTRY_CLI_QUIET_ENV,
   SENTRY_CLI_UPLOAD_TIMEOUT_MS,
   SENTRY_TOKEN_SECRET_FILE,
-  sentryCliBin,
+  type SentryCliCommand,
+  sentryCliCommand,
+  sentryCliScript,
   stripSourceMapFiles,
   withMountedSentryToken,
 } from './upload-sentry-sourcemaps';
@@ -117,7 +120,7 @@ function declaredCliVersion(): string {
 }
 
 function versionOfModule(entry: string): string {
-  // js/index.js -> package root
+  // dist/index.cjs -> package root
   return (
     JSON.parse(
       readFileSync(join(dirname(dirname(entry)), 'package.json'), 'utf8'),
@@ -171,13 +174,17 @@ describe('planSentrySourcemapUpload', () => {
       'sourcemaps',
       'upload',
       distDir,
-      '--org',
-      'frapp-live',
-      '--project',
-      'frapp-api',
+      '--no-rewrite',
+      '--no-wait',
       '--release',
       'd85d933302834b3376c9733a761819020d7b0939',
     ]);
+    // v4 reads the org and project from its env; `--org`/`--project` are
+    // only a compatibility shim for v3 command lines.
+    expect(plan.cliEnv).toEqual({
+      SENTRY_ORG: 'frapp-live',
+      SENTRY_PROJECT: 'frapp-api',
+    });
   });
 
   it('uploads without --release when DEPLOYED_GIT_COMMIT is not a SHA', () => {
@@ -237,13 +244,12 @@ describe('runSentrySourcemapUpload', () => {
       args: ['sourcemaps', 'inject', distDir],
       timeoutMs: SENTRY_CLI_INJECT_TIMEOUT_MS,
     });
-    expect(calls[1]?.args.slice(0, 6)).toEqual([
+    expect(calls[1]?.args.slice(0, 5)).toEqual([
       'sourcemaps',
       'upload',
       distDir,
-      '--org',
-      'frapp-live',
-      '--project',
+      '--no-rewrite',
+      '--no-wait',
     ]);
     expect(calls[1]?.timeoutMs).toBe(SENTRY_CLI_UPLOAD_TIMEOUT_MS);
     expect(SENTRY_CLI_INJECT_TIMEOUT_MS).toBe(2 * 60 * 1000);
@@ -788,26 +794,28 @@ describe('describeCliFailure', () => {
   });
 });
 
-describe('sentryCliBin', () => {
+describe('sentryCliScript', () => {
   it('resolves the @sentry/cli version apps/api declares, not a hoisted copy', () => {
     const entry = resolveSentryCliModule();
-    expect(entry).toMatch(/[\\/]@sentry[\\/]cli[\\/]js[\\/]index\.js$/);
+    expect(entry).toMatch(/[\\/]@sentry[\\/]cli[\\/]dist[\\/]index\.cjs$/);
     expect(versionOfModule(entry)).toBe(declaredCliVersion());
   });
 
-  it('returns the native executable, not the JS wrapper that masks signals', () => {
-    const bin = sentryCliBin();
-    expect(existsSync(bin)).toBe(true);
-    expect(bin).not.toBe(
-      join(dirname(dirname(resolveSentryCliModule())), 'bin', 'sentry-cli'),
+  it("is the package's own sentry-cli script, run by this node", () => {
+    const script = sentryCliScript();
+    expect(script).toBe(
+      join(dirname(dirname(resolveSentryCliModule())), 'dist', 'bin.cjs'),
     );
-    // A script starts with `#!`; the wrapper is `#!/usr/bin/env node`.
-    expect(readFileSync(bin).subarray(0, 2).toString('latin1')).not.toBe('#!');
+    expect(existsSync(script)).toBe(true);
+    expect(sentryCliCommand()).toEqual({
+      file: process.execPath,
+      args: [script],
+    });
   });
 
   it('does not depend on process.cwd()', () => {
     const expectedEntry = resolveSentryCliModule();
-    const expectedBin = sentryCliBin();
+    const expectedScript = sentryCliScript();
     const declared = declaredCliVersion();
     const original = process.cwd();
     // No node_modules here: a cwd-relative lookup (the #2431 bug) finds nothing.
@@ -819,46 +827,43 @@ describe('sentryCliBin', () => {
       const entry = resolveSentryCliModule();
       expect(entry).toBe(expectedEntry);
       expect(versionOfModule(entry)).toBe(declared);
-      expect(sentryCliBin()).toBe(expectedBin);
+      expect(sentryCliScript()).toBe(expectedScript);
     } finally {
       process.chdir(original);
     }
   });
 
   it('finds the copy nested under apps/api when the root has none (Docker deps stage)', () => {
-    // The layout the lockfile had before #3335, and can have again: apps/api's
-    // copy nested, and no @sentry/cli in the root node_modules at all.
+    // apps/api's copy nested, and no @sentry/cli in the root node_modules at
+    // all: the layout the Docker deps stage can install.
     const root = mkdtempSync(join(tmpdir(), 'frapp-api-cli-'));
     const pkgDir = join(root, 'apps/api/node_modules/@sentry/cli');
-    mkdirSync(join(pkgDir, 'js'), { recursive: true });
+    mkdirSync(join(pkgDir, 'dist'), { recursive: true });
     writeFileSync(
       join(pkgDir, 'package.json'),
-      '{"name":"@sentry/cli","version":"0.0.0","main":"js/index.js"}\n',
+      '{"name":"@sentry/cli","version":"0.0.0","main":"./dist/index.cjs",' +
+        '"bin":{"sentry":"./dist/bin.cjs","sentry-cli":"./dist/bin.cjs"}}\n',
     );
-    const nativeBin = join(root, 'native-sentry-cli');
-    writeFileSync(
-      join(pkgDir, 'js', 'index.js'),
-      `exports.SentryCli = { getPath: () => ${JSON.stringify(nativeBin)} };\n`,
-    );
+    writeFileSync(join(pkgDir, 'dist', 'index.cjs'), 'exports.x = 1;\n');
     const scriptDir = join(root, 'apps/api/dist/infrastructure/observability');
     mkdirSync(scriptDir, { recursive: true });
     expect(resolveSentryCliModule(scriptDir)).toBe(
-      join(pkgDir, 'js', 'index.js'),
+      join(pkgDir, 'dist', 'index.cjs'),
     );
-    expect(sentryCliBin(scriptDir)).toBe(nativeBin);
+    expect(sentryCliScript(scriptDir)).toBe(join(pkgDir, 'dist', 'bin.cjs'));
   });
 
-  it('throws a named error when @sentry/cli no longer exports SentryCli.getPath', () => {
+  it('throws a named error when @sentry/cli no longer names a sentry-cli bin', () => {
     const root = mkdtempSync(join(tmpdir(), 'frapp-api-cli-api-'));
     const pkgDir = join(root, 'node_modules/@sentry/cli');
     mkdirSync(pkgDir, { recursive: true });
     writeFileSync(
       join(pkgDir, 'package.json'),
-      '{"name":"@sentry/cli","version":"99.0.0","main":"index.js"}\n',
+      '{"name":"@sentry/cli","version":"99.0.0","main":"index.js","bin":{"sentry":"bin.js"}}\n',
     );
     writeFileSync(join(pkgDir, 'index.js'), 'exports.other = 1;\n');
-    expect(() => sentryCliBin(root)).toThrow(
-      /does not export SentryCli\.getPath\(\)/,
+    expect(() => sentryCliScript(root)).toThrow(
+      /names no sentry-cli bin; the @sentry\/cli package changed/,
     );
   });
 });
@@ -866,13 +871,13 @@ describe('sentryCliBin', () => {
 describe('defaultRunSentryCli', () => {
   const posixIt = process.platform === 'win32' ? it.skip : it;
 
-  it('runs the native sentry-cli directly', () => {
+  it('runs the declared sentry-cli', () => {
     const result = defaultRunSentryCli(['--version'], { timeoutMs: 60_000 });
     expect(result.error).toBeUndefined();
     expect(result.signal).toBeNull();
     expect(result.status).toBe(0);
     expect(cliSucceeded(result)).toBe(true);
-    expect(result.stdout.trim()).toBe(`sentry-cli ${declaredCliVersion()}`);
+    expect(result.stdout.trim()).toBe(declaredCliVersion());
   });
 
   it('surfaces a spawn error instead of a bare null status', () => {
@@ -887,32 +892,27 @@ describe('defaultRunSentryCli', () => {
     );
   });
 
-  // Real spawns of a fake `sentry-cli`, pointed at through SENTRY_BINARY_PATH,
-  // which @sentry/cli's own getPath() honours (js/helper.js).
-  describe('with a fake native binary', () => {
-    const saved = process.env.SENTRY_BINARY_PATH;
-    afterEach(() => {
-      if (saved === undefined) delete process.env.SENTRY_BINARY_PATH;
-      else process.env.SENTRY_BINARY_PATH = saved;
-    });
-
-    function fakeBinary(body: string): string {
+  // Real spawns of a fake `sentry-cli`, through the same default runner.
+  describe('with a fake sentry-cli', () => {
+    function fakeCli(body: string): SentryCliCommand {
       const path = join(
         mkdtempSync(join(tmpdir(), 'frapp-fake-cli-')),
         'sentry-cli',
       );
       writeFileSync(path, `#!/bin/sh\n${body}\n`);
       chmodSync(path, 0o755);
-      return path;
+      return { file: path, args: [] };
     }
 
     posixIt('reports a self-killed binary as failed with its signal', () => {
-      process.env.SENTRY_BINARY_PATH = fakeBinary('kill -9 $$');
-      expect(sentryCliBin()).toBe(process.env.SENTRY_BINARY_PATH);
+      const command = fakeCli('kill -9 $$');
 
       // Harmless args: if a regression spawned the real CLI instead of the
       // fake, `inject .` would rewrite files in the working tree.
-      const direct = defaultRunSentryCli(['--version'], { timeoutMs: 60_000 });
+      const direct = defaultRunSentryCli(['--version'], {
+        timeoutMs: 60_000,
+        command,
+      });
       expect(direct).toMatchObject({ status: null, signal: 'SIGKILL' });
       expect(direct.error).toBeUndefined();
       expect(cliSucceeded(direct)).toBe(false);
@@ -923,6 +923,7 @@ describe('defaultRunSentryCli', () => {
         runSentrySourcemapUpload({
           env: { SENTRY_AUTH_TOKEN: 'sntrys_test' },
           distDir,
+          cliCommand: command,
           log,
         }),
       ).toBe('failed');
@@ -936,16 +937,19 @@ describe('defaultRunSentryCli', () => {
     });
 
     posixIt(
-      'hands sentry-cli the token read from the secret file, which process.env never holds',
+      'hands sentry-cli the token read from the secret file, which process.env never holds, with the org, the project and no telemetry',
       () => {
         // The image build's path: no build ARG, the token only in the mounted
-        // secret. Each run of the fake records the token its env carries.
+        // secret. Each run of the fake records what its env carries.
         const seen = join(
           mkdtempSync(join(tmpdir(), 'frapp-fake-cli-env-')),
           'tokens',
         );
-        process.env.SENTRY_BINARY_PATH = fakeBinary(
-          `printf '%s\\n' "\${SENTRY_AUTH_TOKEN:-unset}" >> '${seen}'`,
+        const command = fakeCli(
+          `printf '%s %s %s %s %s\\n' "\${SENTRY_AUTH_TOKEN:-unset}" ` +
+            `"\${SENTRY_ORG:-unset}" "\${SENTRY_PROJECT:-unset}" ` +
+            `"\${SENTRY_CLI_NO_TELEMETRY:-unset}" ` +
+            `"\${SENTRY_CLI_NO_UPDATE_CHECK:-unset}" >> '${seen}'`,
         );
         const savedToken = process.env.SENTRY_AUTH_TOKEN;
         delete process.env.SENTRY_AUTH_TOKEN;
@@ -957,6 +961,7 @@ describe('defaultRunSentryCli', () => {
           runSentrySourcemapUpload({
             env,
             distDir: fixtureDist(),
+            cliCommand: command,
             log: jest.fn(),
           });
         } finally {
@@ -964,23 +969,25 @@ describe('defaultRunSentryCli', () => {
             process.env.SENTRY_AUTH_TOKEN = savedToken;
         }
         // Inject, then upload, each with the token.
-        expect(readFileSync(seen, 'utf8')).toBe(
-          'sntrys_from_secret\nsntrys_from_secret\n',
-        );
+        const line = 'sntrys_from_secret frapp-live frapp-api 1 1\n';
+        expect(readFileSync(seen, 'utf8')).toBe(line + line);
+        expect(SENTRY_CLI_QUIET_ENV).toEqual({
+          SENTRY_CLI_NO_TELEMETRY: '1',
+          SENTRY_CLI_NO_UPDATE_CHECK: '1',
+        });
       },
     );
 
     posixIt('restores a module that a killed inject left truncated', () => {
       // $3 is the dist directory: `sourcemaps inject <distDir>`.
-      process.env.SENTRY_BINARY_PATH = fakeBinary(
-        'printf cons > "$3/main.js"\nkill -9 $$',
-      );
+      const command = fakeCli('printf cons > "$3/main.js"\nkill -9 $$');
       const distDir = fixtureDist();
       const log = jest.fn<void, [string]>();
       expect(
         runSentrySourcemapUpload({
           env: { SENTRY_AUTH_TOKEN: 'sntrys_test' },
           distDir,
+          cliCommand: command,
           log,
         }),
       ).toBe('failed');
@@ -1005,7 +1012,7 @@ describe('defaultRunSentryCli', () => {
           mkdtempSync(join(tmpdir(), 'frapp-fake-cli-ran-')),
           'truncated',
         );
-        process.env.SENTRY_BINARY_PATH = fakeBinary(
+        const command = fakeCli(
           `printf cons > "$3/main.js"\n: > '${marker}'\nexec sleep 30`,
         );
         const distDir = fixtureDist();
@@ -1016,6 +1023,7 @@ describe('defaultRunSentryCli', () => {
           runSentrySourcemapUpload({
             env: { SENTRY_AUTH_TOKEN: 'sntrys_test' },
             distDir,
+            cliCommand: command,
             timeoutsMs: { inject: 1000, upload: 1000 },
             log,
           }),
@@ -1203,7 +1211,6 @@ describe('the built entry, run by node as the Docker step runs it', () => {
     const env: NodeJS.ProcessEnv = { ...process.env };
     for (const key of [
       'SENTRY_AUTH_TOKEN',
-      'SENTRY_BINARY_PATH',
       'DEPLOYED_GIT_COMMIT',
       'RENDER_GIT_COMMIT',
       'NODE_OPTIONS',
@@ -1253,22 +1260,21 @@ describe('the built entry, run by node as the Docker step runs it', () => {
     'exits 0 with one WARNING, then the cleanup, and an untouched module when inject is killed mid-write',
     () => {
       const { root, distDir, entry } = builtTree();
-      // Found by resolution from the entry's directory, like the real one.
-      const fakeBin = join(root, 'fake-sentry-cli');
-      writeFileSync(
-        fakeBin,
-        '#!/bin/sh\nprintf cons > "$3/main.js"\nkill -9 $$\n',
-      );
-      chmodSync(fakeBin, 0o755);
+      // Found by resolution from the entry's directory, like the real one,
+      // and run by node as the real one is: argv is node, the script, then
+      // `sourcemaps inject <distDir>`.
       const pkgDir = join(root, 'node_modules/@sentry/cli');
-      mkdirSync(join(pkgDir, 'js'), { recursive: true });
+      mkdirSync(join(pkgDir, 'dist'), { recursive: true });
       writeFileSync(
         join(pkgDir, 'package.json'),
-        '{"name":"@sentry/cli","version":"0.0.0","main":"js/index.js"}\n',
+        '{"name":"@sentry/cli","version":"0.0.0","main":"./dist/index.cjs",' +
+          '"bin":{"sentry-cli":"./dist/bin.cjs"}}\n',
       );
+      writeFileSync(join(pkgDir, 'dist', 'index.cjs'), 'exports.x = 1;\n');
       writeFileSync(
-        join(pkgDir, 'js', 'index.js'),
-        `exports.SentryCli = { getPath: () => ${JSON.stringify(fakeBin)} };\n`,
+        join(pkgDir, 'dist', 'bin.cjs'),
+        "require('node:fs').writeFileSync(require('node:path').join(process.argv[4], 'main.js'), 'cons');\n" +
+          "process.kill(process.pid, 'SIGKILL');\n",
       );
 
       const run = runNode(root, [entry], { SENTRY_AUTH_TOKEN: 'sntrys_test' });
@@ -1326,8 +1332,9 @@ describe('API Docker / CI wiring', () => {
       `ARG DEPLOYED_GIT_COMMIT\n${DOCKER_UPLOAD_RUN}`,
     );
     expect(dockerfile).not.toMatch(/ENV SENTRY_AUTH_TOKEN/);
-    // The linux-x64 sentry-cli is static-pie: no glibc shim, and no network
-    // fetch in the build that an Alpine mirror outage could fail.
+    // sentry-cli 4 is a Node script, run by the image's own node: no glibc
+    // shim, and no network fetch in the build that an Alpine mirror outage
+    // could fail.
     expect(dockerfile).not.toMatch(/apk add/);
     // Best effort is decided in the script (#2431), not by swallowing the
     // step's exit code, which would also hide a failed strip or restore. The

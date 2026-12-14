@@ -131,9 +131,12 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Minutes reach only the members their folder lets in, and new folders start open to Actives only.",
       "Roles can now be given and taken from a member's profile, and your profile shows your own details.",
       "In the new look, a task's menu has Duplicate and Copy link, and New task can add steps or go up for grabs.",
+      "In the new look, service hours waiting for approval have their own list, with Approve and Reject.",
+      "In the new look, the minutes' menu has Edit details, Copy link, Transcript and Delete.",
     ],
     web: [
       "Drag a channel in Chat's list to arrange it, if you manage channels.",
+      "In the new look, the points ledger exports to CSV.",
     ],
   },
   {
