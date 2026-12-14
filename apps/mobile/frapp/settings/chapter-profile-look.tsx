@@ -26,7 +26,6 @@ import { errorCopy } from "@repo/hooks/error-copy";
 import {
   CHAPTER_SHORT_NAME_MAX_LENGTH,
   CHAT_BACKGROUND_PHOTO_NOTE,
-  CONTROL_WORDS,
   type ChatBackgroundKey,
 } from "@repo/validation";
 import { saveChatBackgroundPick } from "@/lib/chat/chat-background-photo";
@@ -35,7 +34,6 @@ import { pickAndSetChapterLogo } from "@/lib/onboarding/chapter-wizard/chapter-l
 import { ChapterMark } from "../shell/chapter-mark";
 import { color, radius, size, space } from "../theme";
 import { Button, IconButton } from "../ui/button";
-import { Dialog } from "../ui/dialog";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
@@ -48,6 +46,7 @@ import {
   Footnote,
   ReadOnlyLine,
 } from "./chapter-profile-field";
+import { ConfirmDelete } from "./roles-parts";
 import { SavedField, savedOrSaid } from "./saved-field";
 
 /**
@@ -184,26 +183,11 @@ function LogoRow({
           ) : null}
         </View>
       ) : null}
-      <Dialog
+      <ConfirmDelete
         open={removing}
-        title={WORDS.removeLogoTitle}
         onClose={() => setRemoving(false)}
-        actions={
-          <>
-            <Button
-              variant="quiet"
-              size="base"
-              label={CONTROL_WORDS.cancel}
-              onPress={() => setRemoving(false)}
-            />
-            <Button
-              variant="danger"
-              size="base"
-              label={WORDS.removeLogo}
-              onPress={drop}
-            />
-          </>
-        }
+        words={{ title: WORDS.removeLogoTitle, action: WORDS.removeLogo }}
+        onConfirm={drop}
       />
     </View>
   );

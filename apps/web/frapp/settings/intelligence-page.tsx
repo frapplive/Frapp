@@ -68,6 +68,8 @@ export function IntelligencePage({
   const changesChapter =
     !!consent &&
     !!chapterAi &&
+    // A council's routes refuse the chapter's AI switches.
+    !context.council &&
     isSettingListed(chapterAi, { ...context, platform: "web" });
 
   if (consentQuery.isPending) {

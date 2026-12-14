@@ -8,7 +8,8 @@ import {
 import { MODULE_SETTINGS } from "./module-settings";
 
 /**
- * Settings search: one list of every setting a member can change, with the
+ * Settings search: one list of every setting a member can change or, in
+ * the new Settings, read (`views`, #7900), with the
  * words people use for it, read by the search field on both settings pages
  * (today's: web's Chapter settings and Settings, the phone's Chapter settings
  * and Settings; the new tree's: web's Settings window and the phone's two
@@ -183,11 +184,13 @@ export type SettingEntry = {
   /** Every one is needed to change it; `"president"` is the wildcard holder. */
   requires?: readonly string[] | "president";
   /**
-   * Every one is enough to read it (#7900): a viewer who holds these but
-   * can't change it still has its page, where it shows as a fact with a
-   * lock (`canChangeSetting`), as today's rail showed config viewers and
-   * a treasurer with `billing:view` alone their tabs
-   * (`settings-access.ts`). The keys are the read route's.
+   * Holding all of these is enough to have its page in the new Settings
+   * (#7900), read-only: a viewer who can't change it still gets the page
+   * its read route serves them, as today's rail showed config viewers and
+   * a treasurer with `billing:view` alone their tabs (`settings-access.ts`).
+   * Only a page's own entry carries it, never an action on the page (New
+   * role), so search never offers what the reader can't do. Each page
+   * draws what the viewer can't change as a fact, by its own access.
    */
   views?: readonly string[];
   /** Listed only while this module is on (and not off for the beta). */
@@ -245,16 +248,16 @@ const CONFIG = ["chapter-config:view", "chapter-config:manage"] as const;
 const BILLING_READ = ["billing:view"] as const;
 
 /**
- * Roles and permissions for a config viewer, read-only (today's Roles tab
- * let one in): its lists read `members:view` (`roles-page.tsx`).
- */
-/**
  * Recruitment's settings change with these (`recruitmentAccess`). No read
  * key lists them: every member holds `members:view` and `rush:view`
  * (`rbac.md` member defaults), and today's rail gave members no Recruitment.
  */
 const RUSH_MANAGE = ["members:view", "rush:view", "rush:manage"] as const;
 
+/**
+ * Roles and permissions for a config viewer, read-only (today's Roles tab
+ * let one in): its lists read `members:view` (`roles-page.tsx`).
+ */
 const ROLES_READ = ["chapter-config:view", "members:view"] as const;
 
 /** The search's words, the same on web and the phone. */
@@ -818,7 +821,8 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     section: "Plan and billing",
     home: { page: "billing", view: "invoices" },
     keywords: ["receipts", "billing history", "payments", "invoice"],
-    // Viewing alone changes nothing there, and search lists what can change.
+    // A `billing:view` reader reads the list in the new Settings (#7900);
+    // its moves stay with `billing:manage`.
     requires: ["billing:view", "billing:manage"],
     views: BILLING_READ,
     // The list is drawn only while dues is on (off for the beta), on its
@@ -843,7 +847,6 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
       "downgrade",
     ],
     requires: ["billing:view", "billing:manage"],
-    views: BILLING_READ,
     web: { page: "billing", anchor: "plan-cancel-or-close" },
   },
 
@@ -882,7 +885,6 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     home: { page: "roles" },
     keywords: ["create role", "add role", "make a role", "new position"],
     requires: ["roles:manage"],
-    views: ROLES_READ,
     web: { page: "roles" },
     phone: { screen: "/chapter-roles" },
   },
@@ -1277,7 +1279,9 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     home: { page: "points-and-hours", tab: "points", view: "ledger" },
     newSettingsOnly: true,
     keywords: ["adjust", "give points", "take points", "correct", "award"],
-    requires: ["points:adjust"],
+    // Adjust points sits in the ledger, which only a `points:view_all`
+    // holder opens (`ledgerAccess`), as today's rail tool.
+    requires: ["points:view_all", "points:adjust"],
     module: "points",
     web: { page: "points" },
   },
@@ -1704,13 +1708,16 @@ export function isSettingListed(
     if (!ctx.isModuleEnabled?.(entry.module)) return false;
   }
   if (canChangeSetting(entry, ctx.permissions)) return true;
-  return !!entry.views && canAll(entry.views, ctx.permissions);
+  // A reader's page is the new Settings' (#7900); today's frozen searches
+  // keep listing only what the viewer can change.
+  return (
+    !!ctx.newSettings && !!entry.views && canAll(entry.views, ctx.permissions)
+  );
 }
 
 /**
- * Whether this viewer can change a setting, not only read it (#7900): a
- * page draws one they can't as a fact with a lock, never a disabled
- * field. Unknown permissions change nothing.
+ * Whether this viewer can change a setting by its `requires`, not only
+ * read it (#7900). Unknown permissions change nothing.
  */
 export function canChangeSetting(
   entry: SettingEntry,
@@ -1829,7 +1836,8 @@ export function settingHint(entry: SettingEntry): string {
 }
 
 /**
- * The settings that match, best first, of those this viewer can change. Ties
+ * The settings that match, best first, of those this viewer can change (or,
+ * in the new Settings, read: `views`). Ties
  * keep the index's order, which is the pages' order.
  */
 export function searchSettings(

@@ -26,7 +26,6 @@ import { errorCopy } from "@repo/hooks/error-copy";
 import {
   CHAT_BACKGROUND_PHOTO_NOTE,
   CHAPTER_SHORT_NAME_MAX_LENGTH,
-  CONTROL_WORDS,
   acceptAttribute,
   inspectUploadFile,
   type ChatBackgroundKey,
@@ -36,7 +35,6 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { useBackgroundPick } from "../chat/background-photo-pick";
 import { ChapterMark } from "../shell/chapter-mark";
 import { Button } from "../ui/button";
-import { Dialog } from "../ui/dialog";
 import { IconButton } from "../ui/icon-button";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
@@ -44,6 +42,7 @@ import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
 import { Choices, ConfigGate, ReadOnlyLine } from "./chapter-profile-field";
+import { ConfirmDelete } from "./roles-parts";
 import { SavedField, savedOrSaid } from "./saved-field";
 
 /**
@@ -132,9 +131,11 @@ export function LogoRow({
   const drop = () => {
     setRemoving(false);
     if (refuseOffline()) return;
-    remove.mutateAsync().catch((error: unknown) =>
-      toast({ line: `${WORDS.logoRemoveFailed}. ${errorCopy(error)}` }),
-    );
+    remove
+      .mutateAsync()
+      .catch((error: unknown) =>
+        toast({ line: `${WORDS.logoRemoveFailed}. ${errorCopy(error)}` }),
+      );
   };
 
   const send = async (file: File) => {
@@ -209,20 +210,11 @@ export function LogoRow({
           ) : null
         }
       />
-      <Dialog
+      <ConfirmDelete
         open={removing}
         onOpenChange={setRemoving}
-        title={WORDS.removeLogoTitle}
-        actions={
-          <>
-            <Button variant="quiet" onClick={() => setRemoving(false)}>
-              {CONTROL_WORDS.cancel}
-            </Button>
-            <Button variant="danger" onClick={drop}>
-              {WORDS.removeLogo}
-            </Button>
-          </>
-        }
+        words={{ title: WORDS.removeLogoTitle, action: WORDS.removeLogo }}
+        onConfirm={drop}
       />
     </Group>
   );

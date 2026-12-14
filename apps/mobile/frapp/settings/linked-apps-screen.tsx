@@ -73,7 +73,7 @@ function LinkedMark({ tone }: { tone: LinkedAppTone }) {
  *   press on the row opens a sheet with Open Google Calendar and Disconnect.
  * - Calendar apps: Copy link, and a "..." with the apps it adds to and
  *   Make a new link, which asks first.
- * - Discord: Connect, or once linked a press asks to Unlink (#7900).
+ * - Discord: Connect, or once linked Unlink, which asks first (#7900).
  *
  * Disconnect and Unlink ask first (`useGoogleCalendarConnection`,
  * `useDiscordLinkConnection`).
@@ -179,21 +179,20 @@ export function LinkedAppsScreen() {
               title={LINKED_APPS_WORDS.discord}
               state={discordState}
               offLine={discord.linking ? LINKED_APPS_WORDS.linking : undefined}
+              // Unlink is its one action once linked: the row's button,
+              // which asks first, not a one-item sheet (#7900), as web's.
               action={
                 discordState.tone === "connected"
-                  ? null
+                  ? {
+                      label: LINKED_APPS_WORDS.unlink,
+                      pending: discord.busy,
+                      onPress: () => void discord.confirmUnlink(),
+                    }
                   : {
                       label: LINKED_APPS_WORDS.connect,
                       pending: discord.busy,
                       onPress: () => void discord.connect(),
                     }
-              }
-              // Unlink is its one action, so a press asks it straight
-              // away, not through a one-item sheet (#7900).
-              onOpen={
-                discordState.tone === "connected"
-                  ? () => void discord.confirmUnlink()
-                  : undefined
               }
             />
           ) : null}

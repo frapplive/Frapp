@@ -40,6 +40,7 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
 import { CopyButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
+import { ConfirmDelete } from "./roles-parts";
 import { Field, TextField } from "../ui/field";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu } from "../ui/menu";
@@ -324,30 +325,21 @@ export function InterestFormView({ item }: { item?: string }) {
           </Button>
         </div>
       ) : null}
-      <Dialog
+      <ConfirmDelete
         open={removing !== null}
         onOpenChange={(open) => {
           if (!open) setRemoving(null);
         }}
-        title={removing ? WORDS.removeCodeTitle(removing.name) : ""}
-        actions={
-          <>
-            <Button variant="quiet" onClick={() => setRemoving(null)}>
-              {CONTROL_WORDS.cancel}
-            </Button>
-            <Button
-              variant="danger"
-              unmet={isOffline ? WORDS.offline : null}
-              onClick={() => {
-                if (!removing) return;
-                setRemoving(null);
-                void editor.removeCode(removing.id);
-              }}
-            >
-              {WORDS.removeCode}
-            </Button>
-          </>
-        }
+        words={{
+          title: removing ? WORDS.removeCodeTitle(removing.name) : "",
+          action: WORDS.removeCode,
+        }}
+        unmet={isOffline ? WORDS.offline : null}
+        onConfirm={() => {
+          if (!removing) return;
+          setRemoving(null);
+          void editor.removeCode(removing.id);
+        }}
       />
       <Dialog
         open={replacing}

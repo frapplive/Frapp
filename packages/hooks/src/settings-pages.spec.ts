@@ -119,7 +119,8 @@ describe("the new Settings' pages", () => {
       ...USER,
       "points-and-hours",
     ]);
-    expect(ids(fresh(["points:adjust"]))).toContain("points-and-hours");
+    // Adjust points sits in the ledger, which takes `points:view_all`.
+    expect(ids(fresh(["points:adjust"]))).toEqual(USER);
     expect(ids(fresh(["service:approve"]))).toContain("points-and-hours");
     // A config reader reads Roles and permissions and the AI switches.
     const reader = ids(fresh(["chapter-config:view", "members:view"]));

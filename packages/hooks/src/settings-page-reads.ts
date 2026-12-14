@@ -176,8 +176,10 @@ export const SETTINGS_PAGE_READS: Readonly<
   // The chapter's AI switches show here only to whoever has their page
   // (`chapter-ai`: the president, and config readers read-only, #7900), on
   // a server with AI: the page's own rule.
+  // A council's routes refuse the AI switches (`chapter-ai` has no
+  // `council`), so a council never asks.
   intelligence: (ctx) =>
-    isSettingListed(settingEntryById("chapter-ai")!, ctx)
+    !ctx.council && isSettingListed(settingEntryById("chapter-ai")!, ctx)
       ? [one(aiChapterSettingsQuery(ctx.client, ctx.chapterId))]
       : [],
   // Its sign-in methods come from the auth service, not the API: web's own.

@@ -36,6 +36,7 @@ import { color, radius, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
 import { CopyButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
+import { ConfirmDelete } from "./roles-parts";
 import { Field, TextField } from "../ui/field";
 import { Header } from "../ui/header";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
@@ -330,31 +331,19 @@ function FormScreen() {
           </View>
         ) : null}
       </Sheet>
-      <Dialog
+      <ConfirmDelete
         open={removing !== null}
-        title={removing ? WORDS.removeCodeTitle(removing.name) : ""}
         onClose={() => setRemoving(null)}
-        actions={
-          <>
-            <Button
-              variant="quiet"
-              size="base"
-              label={CONTROL_WORDS.cancel}
-              onPress={() => setRemoving(null)}
-            />
-            <Button
-              variant="danger"
-              size="base"
-              label={WORDS.removeCode}
-              unmet={isOffline ? WORDS.offline : null}
-              onPress={() => {
-                if (!removing) return;
-                setRemoving(null);
-                void editor.removeCode(removing.id);
-              }}
-            />
-          </>
-        }
+        words={{
+          title: removing ? WORDS.removeCodeTitle(removing.name) : "",
+          action: WORDS.removeCode,
+        }}
+        unmet={isOffline ? WORDS.offline : null}
+        onConfirm={() => {
+          if (!removing) return;
+          setRemoving(null);
+          void editor.removeCode(removing.id);
+        }}
       />
       <Dialog
         open={replacing}

@@ -57,14 +57,83 @@ describe("settings search", () => {
       ...MEMBER,
       permissions: ["chapter-config:view", "chapter-config:manage"],
     };
-    // An officer reads the chapter's AI switches; only the president
-    // changes them (#7900, today's AI tab).
-    expect(ids("ai", officer)).toContain("chapter-ai");
+    // In the new Settings an officer reads the chapter's AI switches; only
+    // the president changes them (#7900, today's AI tab). Today's frozen
+    // search still lists only what the viewer can change.
+    expect(ids("ai", { ...officer, newSettings: true })).toContain(
+      "chapter-ai",
+    );
+    expect(ids("ai", officer)).not.toContain("chapter-ai");
     expect(
       ids("ai", { ...MEMBER, permissions: ["members:view"] }),
     ).not.toContain("chapter-ai");
     expect(ids("ai", PRESIDENT)).toContain("chapter-ai");
     expect(ids("president", officer)).not.toContain("transfer-presidency");
+  });
+
+  it("lists a reader the page, never its actions (#7900)", () => {
+    const reader: SettingsSearchContext = {
+      ...MEMBER,
+      newSettings: true,
+      permissions: ["members:view", "chapter-config:view", "billing:view"],
+    };
+    expect(ids("roles", reader)).toContain("roles");
+    expect(ids("new role", reader)).not.toContain("new-role");
+    expect(ids("plan", reader)).toContain("plan");
+    expect(ids("cancel", reader)).not.toContain("cancel-chapter");
+  });
+
+  it("finds Points and hours' tools by their own keys (#7900)", () => {
+    const as = (permissions: string[]): SettingsSearchContext => ({
+      ...MEMBER,
+      newSettings: true,
+      permissions,
+    });
+    expect(ids("ledger", as(["points:view_all"]))).toContain("points-ledger");
+    expect(ids("service history", as(["service:approve"]))).toContain(
+      "service-history",
+    );
+    // Adjust points is in the ledger, which takes `points:view_all`.
+    expect(ids("adjust", as(["points:adjust"]))).not.toContain("adjust-points");
+    expect(ids("adjust", as(["points:view_all", "points:adjust"]))).toContain(
+      "adjust-points",
+    );
+  });
+
+  it("finds the settings each page draws, for whoever changes them (#7900)", () => {
+    const fresh = (permissions: string[]): SettingsSearchContext => ({
+      ...MEMBER,
+      newSettings: true,
+      permissions,
+    });
+    const chair = fresh(["members:view", "rush:view", "rush:manage"]);
+    for (const [query, id] of [
+      ["interest form", "interest-form"],
+      ["follow up", "follow-up-days"],
+      ["bids expire", "bid-expiry"],
+      ["new member role", "joining-role"],
+      ["recruitment contacts", "signup-contacts"],
+      ["card channel", "card-channel"],
+    ] as const) {
+      expect(ids(query, chair), query).toContain(id);
+      // Every member holds members:view and rush:view: none of them.
+      expect(
+        ids(query, fresh(["members:view", "rush:view"])),
+        query,
+      ).not.toContain(id);
+    }
+    expect(
+      ids("event types", fresh(["members:view", "events:update"])),
+    ).toContain("event-types");
+    expect(ids("event types", fresh(["members:view"]))).not.toContain(
+      "event-types",
+    );
+    expect(ids("google drive", fresh(["chapter_docs:manage"]))).toContain(
+      "drive-folder",
+    );
+    expect(ids("google drive", fresh(["members:view"]))).not.toContain(
+      "drive-folder",
+    );
   });
 
   it("lists nothing chapter-side while the grants are unknown", () => {

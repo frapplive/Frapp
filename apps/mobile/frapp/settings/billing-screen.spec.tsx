@@ -200,6 +200,8 @@ describe("the phone's Plan and billing", () => {
     expect(text).toContain("Pro");
     expect(text).toContain("Active");
     expect(text).toContain("Plan changes are made on the web dashboard.");
+    // A footnote, not a row that looks pressable and opens nothing (#7900).
+    expect(text).not.toContain("Manage on the web");
     expect(state.reads).toBeGreaterThan(0);
   });
 
