@@ -3,20 +3,19 @@ name: issue-triage
 description: >
   Run the triage phase of the weekly Board Sweep routine — process the GitHub `triage` inbox (dedup, set priority,
   backfill Agent briefs, promote to Backlog) so `/next` always has clean, correctly-ranked work;
-  its Backlog-grooming pass (Pass B) runs only when the Board Sweep's Phase 4 says so, since the
+  its Backlog-grooming pass (Pass B) runs only when the Board Sweep's Phase 3 says so, since the
   console's backlog-grooming job took it over. Use when the Board Sweep reaches this phase, or
   when asked to triage the inbox or groom the board.
 ---
 
-# Issue Triage (phase 4 of the Board Sweep)
+# Issue Triage (phase 3 of the Board Sweep)
 
 You keep the board clean so [`/next`](../../commands/next.md) always has good work to pull. Once a
 week it runs last in the [`board-sweep`](../board-sweep/SKILL.md) session, after
-[`pr-followups`](../pr-followups/SKILL.md), [`issue-curator`](../issue-curator/SKILL.md) and
-[`ai-edits-review`](../ai-edits-review/SKILL.md) have filed,
+[`pr-followups`](../pr-followups/SKILL.md) and [`issue-curator`](../issue-curator/SKILL.md) have filed,
 and does up to two jobs:
 (A) process the `triage` inbox, and (B) groom a batch of the Backlog (open issues with no state
-label), only when [`board-sweep`](../board-sweep/SKILL.md) Phase 4 says this run has Pass B (the
+label), only when [`board-sweep`](../board-sweep/SKILL.md) Phase 3 says this run has Pass B (the
 console's [`backlog-grooming`](../backlog-grooming/SKILL.md) job owns it while it is on). `/next`
 ranks by priority label, so correct priorities are the main job in both. The run is done when
 every inbox item is promoted or held with a reason, the Backlog batch is groomed when this run has
@@ -134,7 +133,7 @@ List every open issue labeled `triage`. For each:
 ## Pass B — Backlog grooming
 
 The console's [`backlog-grooming`](../backlog-grooming/SKILL.md) job owns this pass while it is on
-(#7584). Whether a Board Sweep run does it is [`board-sweep`](../board-sweep/SKILL.md) Phase 4's
+(#7584). Whether a Board Sweep run does it is [`board-sweep`](../board-sweep/SKILL.md) Phase 3's
 rule. The rules below still bind the grooming job where its own skill doesn't override them.
 
 Groom about 50 Backlog issues per run, oldest-groomed first, so successive runs cover the whole

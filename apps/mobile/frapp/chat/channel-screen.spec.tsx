@@ -1102,7 +1102,7 @@ describe("a channel on the phone", () => {
     const field = tree!.root.find(
       (node) => (node.type as unknown) === "TextInput",
     );
-    expect(field.props.placeholder).toBe(
+    expect(field.props.accessibilityLabel).toBe(
       COMPOSER_WORDS.channelPlaceholder("general"),
     );
   });
@@ -2780,7 +2780,7 @@ describe("a channel on the phone", () => {
       const field = tree!.root.find(
         (node) => (node.type as unknown) === "TextInput",
       );
-      expect(field.props.placeholder).toBe(
+      expect(field.props.accessibilityLabel).toBe(
         COMPOSER_WORDS.personPlaceholder("Jordan Ellis"),
       );
     });

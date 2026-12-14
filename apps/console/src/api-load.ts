@@ -1,4 +1,3 @@
-import { HOURS_KEPT_DAYS } from "./api-speed.js";
 import { pruneBefore, type Db } from "./db.js";
 import { firstProject, posthogRequest } from "./posthog-http.js";
 import { metadataToken } from "./secrets.js";
@@ -7,7 +6,7 @@ import type { SpeedRange } from "../web/routes.js";
 
 /**
  * Load beside speed (#7513): how busy the API was, so Speed › API can say whether its busy-hour slowness matches its
- * CPU. Three sources, each read by the console itself and stored as numbers only:
+ * CPU. Two sources, each read by the console itself and stored as numbers only:
  *
  * - **Cloud Run**, from Cloud Monitoring, every 10 minutes: the API service's CPU and memory (the slowest-5% share
  *   across instances), its instances, requests by class, Cloud Run's own slowest-5% latency, and cold starts, per
@@ -16,7 +15,9 @@ import type { SpeedRange } from "../web/routes.js";
  *   never a role on an API project (console-bootstrap.sh's check).
  * - **PostHog**, hourly: members active per hour in each environment, a count and never an id, with the key connected
  *   on Health (connections.ts).
- * - **The database** (db-load.ts), hourly: its costliest statements.
+ *
+ * It read the app databases' costliest statements too, until Paul took every console login to them back on 2026-12-14
+ * (#7943).
  *
  * A source the console may not read yet is recorded as refused, and the page says "Needs access" with the owner's step.
  * No read ever throws into the pass that runs it.
@@ -31,9 +32,8 @@ export const API_SERVICE = "frapp-api";
 /** The API's Google Cloud projects (`.github/environments.json` `cloudRun.projectId`); api-load.spec.ts holds them to it. */
 export const API_PROJECTS: Readonly<Record<Env, string>> = { staging: "cs-project-6vw9f5xp", production: "cs-project-nyit2x59" };
 export const ENVS: readonly Env[] = ["staging", "production"];
-/** The owner's steps: the metrics scope and `monitoring.viewer` (#7866), and production's database reader (#7867). */
+/** The owner's step: the metrics scope and `monitoring.viewer` (#7866). */
 export const CLOUD_RUN_SETUP_ISSUE = 7866;
-export const PRODUCTION_DB_SETUP_ISSUE = 7867;
 
 /** How often Cloud Run is read, and how far back each read goes: the last few minutes are read again once complete. */
 export const LOAD_EVERY_MS = 10 * 60_000;
@@ -41,12 +41,10 @@ export const LOAD_SPAN_MS = 15 * 60_000;
 /** Kept: minutes a day past the 7-day view, hours 90 days. */
 export const LOAD_MINUTES_KEPT_DAYS = 8;
 export const LOAD_HOURS_KEPT_DAYS = 90;
-/** The database's statements and totals: as long as the other speed windows (api-speed.ts `HOURS_KEPT_DAYS`). */
-export const DB_KEPT_DAYS = HOURS_KEPT_DAYS;
 /** A page of time series is followed at most this many times a metric, so a read is bounded in calls. */
 const MOST_PAGES = 3;
 
-export type LoadSource = "cloud-run" | "database" | "members";
+export type LoadSource = "cloud-run" | "members";
 
 /**
  * The six metrics read, each once a pass per environment (12 calls every 10 minutes, about 52,000 a month: inside
@@ -466,14 +464,12 @@ export async function membersPass(db: Db, key: { key: string; host: string } | n
   }
 }
 
-/** Deletes load minutes past 8 days, hours past 90, and the database's statements past 31; the hourly job runs it. */
+/** Deletes load minutes past 8 days and hours past 90; the hourly job runs it. */
 export async function pruneApiLoad(db: Db, now = new Date()): Promise<number> {
   const day = 86_400_000;
   const gone = await Promise.all([
     pruneBefore(db, "api_load_minutes", new Date(now.getTime() - LOAD_MINUTES_KEPT_DAYS * day)),
     pruneBefore(db, "api_load_hours", new Date(now.getTime() - LOAD_HOURS_KEPT_DAYS * day)),
-    pruneBefore(db, "db_top_queries", new Date(now.getTime() - DB_KEPT_DAYS * day)),
-    pruneBefore(db, "db_query_totals", new Date(now.getTime() - DB_KEPT_DAYS * day)),
   ]);
   return gone.reduce((sum, one) => sum + one, 0);
 }
@@ -482,8 +478,6 @@ export async function pruneApiLoad(db: Db, now = new Date()): Promise<number> {
 
 /** The 24-hour chart's step: ten minutes, so a day is 144 bars, not 1,440. */
 export const DAY_STEP_MINUTES = 10;
-/** The statements the page lists. */
-export const QUERIES_SHOWN = 15;
 
 /** One step of the chart. */
 export interface LoadStep {
@@ -506,34 +500,21 @@ export interface LoadHour {
   activeMembers: number | null;
 }
 
-export interface LoadQuery {
-  queryid: string;
-  role: string;
-  query: string;
-  calls: number;
-  ms: number;
-}
-
 export interface ApiLoad {
   steps: LoadStep[];
   hours: LoadHour[];
-  queries: LoadQuery[];
-  /** Every statement's time over the range and Realtime polling's part, or null with no two hours to tell them by. */
-  dbTotal: { ms: number; realtimeMs: number; calls: number } | null;
   reads: { source: LoadSource; at: Date; ok: boolean; refused: boolean; reason: string | null }[];
 }
 
 type RawLoad = {
   steps: { at: string; requests: number | string; failed: number | string; cpu: number | null; latency: number | null; instances: number | null; cold: number | string; members: number | null }[];
   hours: { at: string; requests: number | string; cpu: number | null; latency: number | null; members: number | null }[];
-  queries: { queryid: string | number; role: string; query: string; calls: number | string; ms: number }[];
-  total: { ms: number | null; realtime: number | null; calls: number | string | null; hours: number | string };
   reads: { source: LoadSource; at: string; ok: boolean; refused: boolean; reason: string | null }[];
 };
 
 /**
  * The load over a range in one query: the chart's steps (ten minutes over a day, hours over a week), the hours for the
- * verdict, the costliest statements by what the range's hours added, and how each source's last read went.
+ * verdict, and how each source's last read went.
  */
 export async function readApiLoad(db: Db, env: Env, range: SpeedRange, since: Date): Promise<ApiLoad> {
   const step = range === "24h" ? `${DAY_STEP_MINUTES} minutes` : "1 hour";
@@ -545,12 +526,6 @@ export async function readApiLoad(db: Db, env: Env, range: SpeedRange, since: Da
          sum(requests_2xx + requests_3xx + requests_4xx + requests_5xx) as requests, sum(requests_5xx) as failed,
          max(cpu_p95) as cpu, max(latency_p95_ms) as latency, max(instances) as instances, sum(cold_starts) as cold
        from console.api_load_minutes where env = $1 and at >= $2 and $4 group by 1, 2
-     ),
-     q as (
-       select queryid, role_name, sum(calls_delta) as calls, sum(ms_delta) as ms,
-         (array_agg(query order by at desc))[1] as query
-       from console.db_top_queries where env = $1 and at >= $2 and ms_delta is not null
-       group by queryid, role_name order by sum(ms_delta) desc limit $5
      )
      select json_build_object(
        'steps', case when $4 then
@@ -563,13 +538,10 @@ export async function readApiLoad(db: Db, env: Env, range: SpeedRange, since: Da
          end,
        'hours', (select coalesce(json_agg(json_build_object('at', h.at, 'requests', h.requests_2xx + h.requests_3xx + h.requests_4xx + h.requests_5xx,
            'cpu', h.cpu_p95_peak, 'latency', h.latency_p95_ms, 'members', h.active_members) order by h.at), '[]'::json) from h where h.minutes > 0),
-       'queries', (select coalesce(json_agg(json_build_object('queryid', q.queryid::text, 'role', q.role_name, 'query', q.query, 'calls', q.calls, 'ms', q.ms) order by q.ms desc), '[]'::json) from q),
-       'total', (select json_build_object('ms', sum(ms_delta), 'realtime', sum(realtime_delta), 'calls', sum(calls_delta), 'hours', count(ms_delta))
-           from console.db_query_totals where env = $1 and at >= $2),
        'reads', (select coalesce(json_agg(json_build_object('source', source, 'at', at, 'ok', ok, 'refused', refused, 'reason', reason) order by source), '[]'::json)
            from console.api_load_reads where env = $1)
      ) as load`,
-    [env, since, step, range === "24h", QUERIES_SHOWN],
+    [env, since, step, range === "24h"],
   );
   const raw = rows[0]?.load;
   const read: RawLoad = typeof raw === "string" ? (JSON.parse(raw) as RawLoad) : (raw as RawLoad);
@@ -587,8 +559,6 @@ export async function readApiLoad(db: Db, env: Env, range: SpeedRange, since: Da
       activeMembers: maybe(row.members),
     })),
     hours: read.hours.map((row) => ({ at: new Date(row.at), requests: n(row.requests), cpuPeak: maybe(row.cpu), latencyP95Ms: maybe(row.latency), activeMembers: maybe(row.members) })),
-    queries: read.queries.map((row) => ({ queryid: String(row.queryid), role: row.role, query: row.query, calls: n(row.calls), ms: n(row.ms) })),
-    dbTotal: n(read.total.hours) ? { ms: n(read.total.ms), realtimeMs: n(read.total.realtime), calls: n(read.total.calls) } : null,
     reads: read.reads.map((row) => ({ source: row.source, at: new Date(row.at), ok: row.ok, refused: row.refused, reason: row.reason })),
   };
 }

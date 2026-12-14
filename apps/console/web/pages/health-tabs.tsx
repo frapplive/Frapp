@@ -212,13 +212,6 @@ function Load({ view }: { view: ApiLoadView }) {
           />
         </section>
       ))}
-      <section className="st" aria-label={view.database.title}>
-        <h3 className="sec">{view.database.title}</h3>
-        <p className="note">{view.database.note}</p>
-        {view.database.realtime ? <p className="note">{view.database.realtime}</p> : null}
-        {view.database.empty ? <p className="note">{view.database.empty}</p> : null}
-        {view.database.rows.length ? <CellTable columns={view.database.columns} wrap rows={view.database.rows.map((row) => ({ key: row.key, head: row.query, cells: row.cells }))} /> : null}
-      </section>
     </section>
   );
 }

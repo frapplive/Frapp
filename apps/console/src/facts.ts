@@ -1155,6 +1155,4 @@ export const SPEED_MEANS = {
     "From Google Cloud's own figures for the API's Cloud Run service, read every 10 minutes. CPU: the slowest 5% of the API's instances, how much of their CPU was in use (100% is all of it). Slowest 5%: as Cloud Run times a request at its front door, cold starts included. Members active: people who used the app in that hour (PostHog), a count only.",
   verdict:
     "A slow hour is one whose slowest 5% is at least twice the quiet hours' (the hours with no more requests than the middle hour). CPU near 100% is 85% or more.",
-  database:
-    "Database time: how long the database spent running each statement, read hourly. Statements are as Postgres keeps them, with every value taken out. Realtime polling: the database's time spent answering Supabase Realtime's checks for new rows.",
 } as const;

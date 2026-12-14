@@ -84,14 +84,48 @@ describe("the composer's shape and its tools (#7627)", () => {
     );
   });
 
-  it("swaps the box while listening and holds Send while tidying", () => {
+  it("draws Claude's two rows while listening, Send white to stop and send (Paul, 2026-12-14)", () => {
     const listening = phone({ text: "hi", dictation: "listening" });
-    expect(listening.box).toEqual(["cancel", "heard", "done"]);
-    expect(listening.send.press).toBe("wait");
+    expect(listening.shape).toBe("stacked");
+    expect(listening.box).toEqual(["heard", "cancel", "level", "stop", "send"]);
+    expect(listening.rows).toEqual({
+      words: ["heard"],
+      tools: ["cancel", "level", "stop", "send"],
+    });
+    expect(listening.send).toMatchObject({ state: "ready", press: "send" });
     expect(listening.adds).toBe(false);
+    // Nothing typed yet: the words are still coming, so Send still waits for them.
+    expect(phone({ dictation: "listening" }).send.state).toBe("ready");
     const tidying = phone({ text: "hi", dictation: "tidying" });
-    expect(tidying.box).toEqual(["heard", "send"]);
-    expect(tidying.send.state).toBe("off");
+    expect(tidying.box).toEqual(["heard", "cancel", "send"]);
+    expect(tidying.send.state).toBe("ready");
+    // A hold or a send already out still holds it.
+    expect(
+      phone({ text: "hi", dictation: "listening", hold: "h" }).send.state,
+    ).toBe("off");
+  });
+
+  it("keeps an empty field one row whatever its placeholder wrapped to (Paul, 2026-12-14)", () => {
+    // A long channel name wraps the placeholder, and the phone measures it.
+    const empty = phone({ multiline: true });
+    expect(empty.shape).toBe("row");
+    expect(empty.box[0]).toBe("plus");
+    expect(empty.box.at(-1)).toBe("send");
+    expect(phone({ text: "a\nb", multiline: true }).shape).toBe("stacked");
+  });
+
+  it("starts the box with the plus and ends it with Send whenever it is one row", () => {
+    for (const over of [
+      {},
+      { text: "hi" },
+      { multiline: true },
+      { needs: "n", text: "hi" },
+    ]) {
+      const m = phone(over);
+      expect(m.shape).toBe("row");
+      expect(m.box[0]).toBe("plus");
+      expect(m.box.at(-1)).toBe("send");
+    }
   });
 
   it("shows a dictation notice or the Original chip over the box, not while dictating", () => {

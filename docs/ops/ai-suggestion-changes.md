@@ -85,7 +85,7 @@ Treat the output as stored text: don't paste it into an issue, a PR, Sentry, Pos
 
 ## The weekly review
 
-The Board Sweep reads this table once a week, codes only, and files an issue for each suggestion people keep correcting or dismissing, with the eval case and prompt fix it needs: [`ai-edits-review`](../../.claude/skills/ai-edits-review/SKILL.md).
+No routine reads this table. The Board Sweep read it weekly from 2026-12-01 until Paul took back every agent read of the app's databases on 2026-12-14 (#7943).
 
 ## Not covered yet
 

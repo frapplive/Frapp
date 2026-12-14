@@ -67,19 +67,17 @@ describe("the verdict", () => {
   });
 });
 
-const EMPTY: ApiLoad = { steps: [], hours: [], queries: [], dbTotal: null, reads: [] };
+const EMPTY: ApiLoad = { steps: [], hours: [], reads: [] };
 
 describe("what is not read yet", () => {
-  it("links Cloud Run's and the database's Needs access to the owner's step, staging's database to #7764 and production's to #7867", () => {
-    const reads = (["cloud-run", "database", "members"] as const).map((source) => ({ source, at: new Date(), ok: false, refused: true, reason: "Refused." }));
+  it("links Cloud Run's Needs access to the owner's step and PostHog's to its connect page", () => {
+    const reads = (["cloud-run", "members"] as const).map((source) => ({ source, at: new Date(), ok: false, refused: true, reason: "Refused." }));
     const connect = [{ label: "Connect PostHog", href: "/health/connect/posthog", outside: false }];
     const staging = loadView({ ...EMPTY, reads }, "staging", "24h", connect).needs;
     expect(staging.map((one) => [one.key, one.words, one.action?.href])).toEqual([
       ["cloud-run", "Cloud Run: Needs access. Refused.", "https://github.com/frapplive/Frapp/issues/7866"],
-      ["database", "The database: Needs access. Refused.", "https://github.com/frapplive/Frapp/issues/7764"],
       ["members", "Members active: Needs access. Refused.", "/health/connect/posthog"],
     ]);
-    expect(loadView({ ...EMPTY, reads }, "production", "24h").needs[1]?.action?.href).toBe("https://github.com/frapplive/Frapp/issues/7867");
   });
 
   it("says a source never read is not read yet, a failing one why, and nothing for one that read", () => {
@@ -88,14 +86,11 @@ describe("what is not read yet", () => {
       "staging",
       "24h",
     ).needs;
-    expect(needs).toEqual([
-      { key: "cloud-run", words: "Cloud Run: the last read failed. Cloud Monitoring answered HTTP 500 for cpu.", action: null },
-      { key: "database", words: "The database: not read yet.", action: null },
-    ]);
+    expect(needs).toEqual([{ key: "cloud-run", words: "Cloud Run: the last read failed. Cloud Monitoring answered HTTP 500 for cpu.", action: null }]);
   });
 });
 
-describe("the charts and the database", () => {
+describe("the charts", () => {
   it("draws four charts on the same steps, requests as a minute's rate, CPU in percent, with each step's requests and members in its tooltip", () => {
     const at = new Date("2026-12-13T14:00:00Z");
     const view = loadView(
@@ -128,15 +123,8 @@ describe("the charts and the database", () => {
     expect(view.empty).toBeNull();
   });
 
-  it("lists the costliest statements with their share, and Realtime polling's share of the database's time", () => {
-    const view = loadView(
-      { ...EMPTY, queries: [{ queryid: "1", role: "authenticator", query: "select * from realtime.list_changes($1, $2, $3, $4)", calls: 4_000, ms: 30_000 }], dbTotal: { ms: 40_000, realtimeMs: 30_000, calls: 9_000 } },
-      "production",
-      "24h",
-    );
-    expect(view.database.rows).toEqual([{ key: "1\nauthenticator", query: "select * from realtime.list_changes($1, $2, $3, $4)", cells: ["authenticator", "4,000", "30.0 s", "7.5 ms", "75%"] }]);
-    expect(view.database.realtime).toBe("Realtime polling: 75% of the database's time (30.0 s of 40.0 s).");
-    expect(view.empty).toBe("No Cloud Run figures for the last 24 hours yet.");
+  it("says when there are no Cloud Run figures to draw", () => {
+    expect(loadView(EMPTY, "production", "24h").empty).toBe("No Cloud Run figures for the last 24 hours yet.");
   });
 });
 
@@ -152,7 +140,7 @@ describe("Speed › API", () => {
     const api = await appSpeed(db, "api", "staging", [], now);
     expect(api.load?.charts[0]?.points.map((point) => point.value)).toEqual([2, 2]);
     expect(api.load?.stats.at(-1)).toEqual({ label: "Requests per active member", value: "20 an hour" });
-    expect(api.load?.needs.map((one) => one.key)).toEqual(["database", "members"]);
+    expect(api.load?.needs.map((one) => one.key)).toEqual(["members"]);
     expect((await appSpeed(db, "web", "staging", [], now)).load).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   type GestureResponderEvent,
   Platform,
@@ -83,7 +83,9 @@ import type { ComposerAttach } from "./composer-attach";
 import {
   DictationControl,
   DictationHeard,
+  DictationLevel,
   DictationOver,
+  DictationStop,
 } from "./composer-dictation";
 import { GifPicker } from "./gif-picker";
 import { MentionList } from "./mention-list";
@@ -448,13 +450,14 @@ export function Composer({
   // or edit changed mid-dictation drops them; one go is capped by what the
   // cleanup takes, as well as by the message.
   const cleanDictation = useCleanDictation();
+  const dictationTarget = `${dictation?.key ?? ""}|${targetKey ?? ""}`;
   const voice = useFieldDictation({
     value: text,
     setValue: write,
     max: CHAT_MESSAGE_CONTENT_MAX_LENGTH,
     cap: ASK_DICTATION_MAX_LENGTH,
     clean: dictationCleanup(dictation?.tidy ?? false, cleanDictation),
-    target: `${dictation?.key ?? ""}|${targetKey ?? ""}`,
+    target: dictationTarget,
   });
   const phase = voice.dictation.phase;
   const dictating = phase !== "idle";
@@ -550,7 +553,18 @@ export function Composer({
   // Nor does a menu whose plus went away (the send became held).
   if (model.plus !== "menu" && plusAt) setPlusAt(null);
 
+  // Send while dictation listens or tidies stops it and sends the words once
+  // they land (Claude's phone app, Paul 2026-12-14). Held for what the words
+  // were for (the channel and the reply or edit): dictation dropped by a
+  // change of either sends nothing, not even the draft that replaced them.
+  const sendWhenHeard = useRef<string | null>(null);
   const send = () => {
+    if (dictating) {
+      if (model.send.press !== "send") return;
+      sendWhenHeard.current = dictationTarget;
+      if (phase === "listening") voice.dictation.finish();
+      return;
+    }
     switch (model.send.press) {
       case "wait":
         return;
@@ -725,6 +739,21 @@ export function Composer({
     list.clearPicks();
   };
 
+  // The words have landed (or dictation ended): a Send pressed meanwhile
+  // goes now, unless the try ended short or another target took over.
+  const sendHeld = useEffectEvent(() => {
+    const held = sendWhenHeard.current;
+    sendWhenHeard.current = null;
+    if (held === null || held !== dictationTarget) return;
+    const notice = voice.dictation.notice;
+    if (notice !== null && notice !== "full") return;
+    send();
+  });
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- acts once on dictation's own edge back to idle, an external store, to send what Send held
+    if (phase === "idle") sendHeld();
+  }, [phase]);
+
   // Send later, for a new message or a reply once there is something to
   // send: never an edit, a forward, minutes or an answer to post.
   const laterShown =
@@ -895,45 +924,67 @@ export function Composer({
         </Pressable>
       </View>
     ) : null,
+    // The field and its placeholder, drawn by us on one line that fades
+    // out at its end: the system's wraps a long channel's name to two
+    // lines in a one-row box, and the phone measured it as words (Paul,
+    // 2026-12-14). The wrapper keeps its key in both shapes, so the field
+    // is never remounted and keeps its focus.
     field: (
-      <TextInput
-        key="field"
-        ref={field}
-        testID="composer-field"
-        value={text}
-        {...list.fieldProps}
-        onChangeText={(body) => {
-          list.fieldProps.onChangeText(body);
-          if (body && !editing) onTyping?.();
-        }}
-        onFocus={() => {
-          list.fieldProps.onFocus();
-          setFocused(true);
-        }}
-        onBlur={() => {
-          list.fieldProps.onBlur();
-          setFocused(false);
-        }}
-        onContentSizeChange={(event) => {
-          if (
-            wrappedAt === null &&
-            event.nativeEvent.contentSize.height > ONE_LINE_UNDER
-          ) {
-            setWrappedAt(text.length);
-          }
-        }}
-        placeholder={placeholder}
-        placeholderTextColor={color.textFaint}
-        accessibilityLabel={placeholder}
-        multiline
-        editable={!model.fieldLocked}
-        accessibilityState={{ busy: model.fieldLocked }}
-        style={[
-          styles.field,
-          model.shape === "stacked" && styles.fieldStacked,
-          busy && styles.fieldBusy,
-        ]}
-      />
+      <View key="field" style={styles.fieldWrap}>
+        {text.length === 0 && !model.fieldLocked ? (
+          <Text
+            testID="composer-placeholder"
+            numberOfLines={1}
+            ellipsizeMode="tail"
+            pointerEvents="none"
+            importantForAccessibility="no"
+            accessibilityElementsHidden
+            style={[
+              styles.placeholder,
+              model.shape === "stacked" && styles.fieldStacked,
+            ]}
+          >
+            {placeholder}
+          </Text>
+        ) : null}
+        <TextInput
+          ref={field}
+          testID="composer-field"
+          value={text}
+          {...list.fieldProps}
+          onChangeText={(body) => {
+            list.fieldProps.onChangeText(body);
+            if (body && !editing) onTyping?.();
+          }}
+          onFocus={() => {
+            list.fieldProps.onFocus();
+            setFocused(true);
+          }}
+          onBlur={() => {
+            list.fieldProps.onBlur();
+            setFocused(false);
+          }}
+          onContentSizeChange={(event) => {
+            // Only words count: an empty field is one line.
+            if (
+              wrappedAt === null &&
+              text.length > 0 &&
+              event.nativeEvent.contentSize.height > ONE_LINE_UNDER
+            ) {
+              setWrappedAt(text.length);
+            }
+          }}
+          accessibilityLabel={placeholder}
+          multiline
+          editable={!model.fieldLocked}
+          accessibilityState={{ busy: model.fieldLocked }}
+          style={[
+            styles.field,
+            model.shape === "stacked" && styles.fieldStacked,
+            busy && styles.fieldBusy,
+          ]}
+        />
+      </View>
     ),
     camera: takePhoto ? (
       <DictationControl
@@ -972,24 +1023,25 @@ export function Composer({
         testID="composer-cancel"
         label={DICTATION_COPY.cancel}
         glyph={anatomy.glyph.stop}
-        onPress={voice.dictation.cancel}
+        onPress={() => {
+          sendWhenHeard.current = null;
+          voice.dictation.cancel();
+        }}
       />
     ),
     heard: (
       <DictationHeard
         key="heard"
         live={voice.dictation.live}
+        before={text}
         tidying={phase === "cleaning"}
       />
     ),
-    done: (
-      <SendButton
-        key="done"
-        testID="composer-done"
-        label={DICTATION_COPY.done}
-        ready
-        why={null}
-        glyph="save"
+    level: <DictationLevel key="level" live={voice.dictation.live} />,
+    stop: (
+      <DictationStop
+        key="stop"
+        label={DICTATION_COPY.stop}
         onPress={voice.dictation.finish}
       />
     ),
@@ -1012,24 +1064,32 @@ export function Composer({
   // their start and the rest sit at their end; the field is never moved or
   // remounted as the shape changes, so it keeps its focus (a focused field
   // taken out of its parent loses it on iOS).
+  // The box is one row, or two real rows (Paul, 2026-12-14): the words on
+  // top and the tools under them, never one row left to wrap, which on the
+  // phone squeezed into a line and pushed Send off the edge. The field
+  // stays first in the top row in both shapes, so it is never remounted.
+  // Under the words: the plus (or dictation's cancel) at the start, the
+  // rest at the end, as Claude's app draws it.
   const drawBox = () => {
-    const at = model.box.indexOf("field");
-    if (at < 0) return model.box.map((part) => boxParts[part]);
-    const stacked = model.rows !== null;
-    const lead = stacked ? [] : model.box.slice(0, at);
-    const tools = model.rows ? model.rows.tools : model.box.slice(at + 1);
-    const plusFirst = tools[0] === "plus";
+    // Always a list, so the top row is the same element in both shapes.
+    if (model.rows === null) {
+      return [
+        <View key="top" style={styles.row} testID="composer-row">
+          {model.box.map((part) => boxParts[part])}
+        </View>,
+      ];
+    }
+    const tools = model.rows.tools;
+    const lead = tools[0] === "plus" || tools[0] === "cancel" ? 1 : 0;
+    const level = tools.includes("level");
     return [
-      ...lead.map((part) => boxParts[part]),
-      boxParts.field,
-      <View key="tools" style={[styles.tools, stacked && styles.toolsStacked]}>
-        {stacked
-          ? [
-              ...(plusFirst ? [boxParts.plus] : []),
-              <View key="spacer" style={styles.spacer} />,
-              ...tools.slice(plusFirst ? 1 : 0).map((part) => boxParts[part]),
-            ]
-          : tools.map((part) => boxParts[part])}
+      <View key="top" style={styles.row} testID="composer-row">
+        {model.rows.words.map((part) => boxParts[part])}
+      </View>,
+      <View key="tools" style={styles.row} testID="composer-tools">
+        {tools.slice(0, lead).map((part) => boxParts[part])}
+        {level ? null : <View key="spacer" style={styles.spacer} />}
+        {tools.slice(lead).map((part) => boxParts[part])}
       </View>,
     ];
   };
@@ -1180,7 +1240,6 @@ export function Composer({
             styles.bar,
             (hasPlus || model.shape === "stacked" || dictating) &&
               styles.barWithPlus,
-            model.shape === "stacked" && styles.barStacked,
           ]}
           testID="composer-bar"
         >
@@ -1286,9 +1345,7 @@ const styles = StyleSheet.create({
   // its line centred by `fieldPad`, so the words sit level with the plus and
   // Send. As it grows they stay at its foot, as web's do.
   bar: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    gap: anatomy.gap,
+    gap: anatomy.rowGap,
     minHeight: anatomy.height,
     paddingLeft: anatomy.fieldStart,
     paddingRight: anatomy.inset,
@@ -1312,10 +1369,9 @@ const styles = StyleSheet.create({
   over: { gap: anatomy.lines, paddingHorizontal: space[2.5] },
   // The plus sits at the field's start, so the bar's inset is the send's.
   barWithPlus: { paddingLeft: anatomy.inset },
-  // Two rows (#7627): the words across the top, the tools wrapping under.
-  barStacked: { flexWrap: "wrap", rowGap: anatomy.rowGap },
-  tools: { flexDirection: "row", alignItems: "flex-end", gap: anatomy.gap },
-  toolsStacked: { flexBasis: "100%" },
+  // A row of the box: the one row at rest, or the words and the tools
+  // under them while writing (#7627).
+  row: { flexDirection: "row", alignItems: "flex-end", gap: anatomy.gap },
   spacer: { flex: 1 },
   plus: {
     width: anatomy.control,
@@ -1325,9 +1381,22 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   plusHeld: { backgroundColor: color.fillActive },
-  field: {
-    flex: 1,
+  fieldWrap: { flex: 1, justifyContent: "flex-end" },
+  // The placeholder sits where the field's first line does.
+  placeholder: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
     ...text(anatomy.field),
+    color: color.textFaint,
+    paddingTop: anatomy.fieldPad,
+    paddingBottom: anatomy.fieldPad,
+  },
+  field: {
+    ...text(anatomy.field),
+    // Android's field pads its sides by default; the placeholder doesn't.
+    paddingHorizontal: 0,
     color: color.text,
     minHeight: anatomy.control,
     maxHeight: anatomy.fieldMax,
@@ -1338,10 +1407,8 @@ const styles = StyleSheet.create({
       ? { textAlignVertical: "center" as const }
       : {}),
   },
-  // The words row: the field takes the whole width, its words at the
-  // box's own start.
+  // The words row: its words at the box's own start.
   fieldStacked: {
-    flexBasis: "100%",
     paddingHorizontal: anatomy.fieldStart - anatomy.inset,
   },
   fieldBusy: { opacity: opacity.disabled },
