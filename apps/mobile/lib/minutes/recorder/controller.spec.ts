@@ -178,6 +178,12 @@ function harness(
 }
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+/** The API's answer when Storage hasn't the whole file. */
+const incomplete = () =>
+  Object.assign(new Error("Conflict"), {
+    status: 409,
+    code: "meeting.recording_incomplete",
+  });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -558,6 +564,63 @@ describe("the app closed", () => {
     expect(h.controller.getState()).toEqual({ phase: "idle", refusal: null });
   });
 
+  it("keeps the upload and sends nothing again when the server can't answer", async () => {
+    const upload = {
+      meetingId: "meeting-1",
+      size: meetingRecorderBytes(3000),
+      at: 1_000_000 - 30_000,
+      target: {
+        uploadId: "upload-0",
+        bucket: "meeting-recordings",
+        path: "chapter-1/meeting-1/upload-0.aac",
+        token: "signed-earlier",
+        contentType: "audio/aac",
+      },
+      handedOff: true,
+    };
+    const h = harness(dead({ stage: "kept", seconds: 3000, upload }), {
+      phoneUploader: true,
+    });
+    h.api.confirm.mockRejectedValueOnce(
+      Object.assign(new Error("Service Unavailable"), { status: 503 }),
+    );
+    h.files.set(URI, meetingRecorderBytes(3000));
+    await h.controller.restore();
+    expect(h.sendFile).not.toHaveBeenCalled();
+    expect(h.api.start).not.toHaveBeenCalled();
+    expect(h.controller.getState()).toMatchObject({ reason: "upload_failed" });
+    expect(h.disk.value?.upload).toMatchObject({ handedOff: true });
+  });
+
+  it("sends nothing again when the server says the upload was replaced", async () => {
+    const upload = {
+      meetingId: "meeting-1",
+      size: meetingRecorderBytes(3000),
+      at: 1_000_000 - 30_000,
+      target: {
+        uploadId: "upload-0",
+        bucket: "meeting-recordings",
+        path: "chapter-1/meeting-1/upload-0.aac",
+        token: "signed-earlier",
+        contentType: "audio/aac",
+      },
+      handedOff: true,
+    };
+    const h = harness(dead({ stage: "kept", seconds: 3000, upload }), {
+      phoneUploader: true,
+    });
+    h.api.confirm.mockRejectedValueOnce(
+      Object.assign(new Error("Conflict"), {
+        status: 409,
+        code: "meeting.recording_replaced",
+      }),
+    );
+    h.files.set(URI, meetingRecorderBytes(3000));
+    await h.controller.restore();
+    expect(h.sendFile).not.toHaveBeenCalled();
+    expect(h.controller.getState()).toMatchObject({ reason: "upload_refused" });
+  });
+
   it("starts a new upload when a lapsed one isn't all there", async () => {
     const upload = {
       meetingId: "meeting-1",
@@ -575,7 +638,7 @@ describe("the app closed", () => {
     const h = harness(dead({ stage: "kept", seconds: 3000, upload }), {
       phoneUploader: true,
     });
-    h.api.confirm.mockRejectedValueOnce(new Error("meeting.recording_incomplete"));
+    h.api.confirm.mockRejectedValueOnce(incomplete());
     h.files.set(URI, meetingRecorderBytes(3000));
     await h.controller.restore();
     expect(h.api.start).toHaveBeenCalledTimes(1);
@@ -601,7 +664,7 @@ describe("the app closed", () => {
     const h = harness(dead({ stage: "kept", seconds: 3000, upload }), {
       phoneUploader: true,
     });
-    h.api.confirm.mockRejectedValueOnce(new Error("meeting.recording_incomplete"));
+    h.api.confirm.mockRejectedValueOnce(incomplete());
     h.files.set(URI, meetingRecorderBytes(3000));
     await h.controller.restore();
     expect(h.api.start).not.toHaveBeenCalled();
@@ -849,6 +912,50 @@ describe("a bad connection", () => {
     expect(h.controller.getState()).toEqual({ phase: "idle", refusal: null });
   });
 
+  it("starts the waits over on a fresh chance after running out of them", async () => {
+    const h = await stoppedAt(3600);
+    h.send.mockRejectedValue(new ResumableUploadError("network"));
+    await h.controller.stop();
+    // Five waits pass, each try dropped: then it waits for Frapp to return.
+    for (let i = 0; i < 5; i += 1) {
+      h.time.tick?.();
+      await flush();
+      await flush();
+    }
+    expect(h.send).toHaveBeenCalledTimes(6);
+    h.time.tick?.();
+    await flush();
+    expect(h.send).toHaveBeenCalledTimes(6);
+    // Back in the foreground: one try now, and the waits are there again.
+    await h.controller.sendPending();
+    expect(h.send).toHaveBeenCalledTimes(7);
+    h.send.mockReset();
+    h.send.mockResolvedValue(undefined);
+    h.time.tick?.();
+    await flush();
+    await flush();
+    expect(h.send).toHaveBeenCalledTimes(1);
+    expect(h.controller.getState()).toEqual({ phase: "idle", refusal: null });
+  });
+
+  it("keeps a send going by itself after Frapp signs out mid-upload", async () => {
+    const h = await stoppedAt(3600);
+    h.send.mockImplementationOnce(
+      (_source, _target, options) =>
+        new Promise((_resolve, reject) => {
+          options.signal?.addEventListener("abort", () =>
+            reject(new Error("AbortError")),
+          );
+        }),
+    );
+    const stopping = h.controller.stop();
+    await flush();
+    await flush();
+    h.controller.dispose();
+    await stopping;
+    expect(h.disk.value).toMatchObject({ reason: "stopped" });
+  });
+
   it("doesn't send a cancelled upload by itself", async () => {
     const h = await stoppedAt(3600);
     h.controller.setApi(null);
@@ -964,7 +1071,7 @@ describe("the phone's own uploader (#7946)", () => {
       status: 400,
       body: '{"statusCode":"403","error":"InvalidJWT","message":"jwt expired"}',
     });
-    h.api.confirm.mockRejectedValueOnce(new Error("meeting.recording_incomplete"));
+    h.api.confirm.mockRejectedValueOnce(incomplete());
     await h.controller.upload();
     expect(h.controller.getState()).toMatchObject({ reason: "upload_refused" });
     expect(h.api.abandon).toHaveBeenCalledWith("meeting-1", "upload-1");

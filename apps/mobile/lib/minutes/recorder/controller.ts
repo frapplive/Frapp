@@ -5,6 +5,7 @@ import {
   type ResumableSource,
   type ResumableUploadTarget,
 } from "@repo/hooks/resumable-upload";
+import { codeOf, statusOf } from "@repo/api-sdk";
 import {
   MEETING_RECORDER_FILE_NAME,
   MEETING_RECORDER_FORMAT,
@@ -277,12 +278,18 @@ export class MeetingRecorderController {
    * foreground, so a send the lock screen cut off never needs Try again.
    */
   async sendPending(): Promise<void> {
+    await this.sendWaiting(true);
+  }
+
+  /** `fresh`: a new chance (foreground, relaunch), so the waits start over. */
+  private async sendWaiting(fresh: boolean): Promise<void> {
     if (this.disposed || !this.api) return;
     const state = this.state;
     if (state.phase !== "kept" || state.subject.keepOnPhone) return;
     if (!SENDS_BY_ITSELF.includes(state.reason)) return;
+    if (fresh) this.dropped = 0;
     this.cancelSendAgain();
-    await this.upload();
+    await this.sendKept();
   }
 
   private cancelSendAgain(): void {
@@ -299,7 +306,7 @@ export class MeetingRecorderController {
     const stop = this.clock.every(wait, () => {
       stop();
       if (this.sendAgain === stop) this.sendAgain = null;
-      void this.sendPending();
+      void this.sendWaiting(false);
     });
     this.sendAgain = stop;
   }
@@ -562,7 +569,7 @@ export class MeetingRecorderController {
     // Read afresh: `finish` moved the recorder on.
     const after = this.getState();
     if (after.phase === "kept" && after.reason === "stopped") {
-      await this.upload();
+      await this.sendKept();
     }
   }
 
@@ -653,6 +660,10 @@ export class MeetingRecorderController {
     reason: "upload_failed" | "upload_refused" | "upload_cancelled",
     message?: string | null,
   ): Promise<void> {
+    // Stopped because this recorder is going (signed out, another chapter):
+    // not the officer's Cancel, so the reason on the phone stays as it was
+    // and the send carries on by itself next time (#7946).
+    if (this.disposed && reason === "upload_cancelled") return;
     await this.rememberReason(reason);
     this.dispatch({
       type: "upload_ended",
@@ -662,8 +673,14 @@ export class MeetingRecorderController {
     if (reason === "upload_failed") this.scheduleSendAgain();
   }
 
-  /** Sends the kept file, carrying on an earlier try where there was one. */
+  /** Upload or Try again: sends the kept file, the waits starting over. */
   async upload(): Promise<void> {
+    this.dropped = 0;
+    await this.sendKept();
+  }
+
+  /** Sends the kept file, carrying on an earlier try where there was one. */
+  private async sendKept(): Promise<void> {
     if (this.state.phase !== "kept") return;
     this.cancelSendAgain();
     const recording = this.recording;
@@ -700,8 +717,9 @@ export class MeetingRecorderController {
           await this.done(recording.uri, size);
           return;
         } catch (error) {
-          if (abort.signal.aborted) throw error;
-          if (isNetworkFailure(error)) throw error;
+          // Only "not all there" means send again: a dropped answer or a
+          // refusal is handled below like any other.
+          if (abort.signal.aborted || apiAnswer(error) !== "missing") throw error;
           target.handedOff = false;
         }
       }
@@ -764,9 +782,10 @@ export class MeetingRecorderController {
     } catch (error) {
       if (abort.signal.aborted) {
         await this.ended("upload_cancelled");
-      } else if (isNetworkFailure(error)) {
-        // No answer from the API (starting, or confirming a file Storage
-        // already holds): what was sent stays sent.
+      } else if (apiAnswer(error) === "dropped") {
+        // No answer from the API, or a server error (starting, or confirming
+        // a file Storage already holds): what was sent stays sent, and the
+        // upload is kept to confirm or carry on next time.
         await this.ended("upload_failed");
       } else {
         // The API said no, to starting the upload or to taking it.
@@ -889,6 +908,7 @@ export class MeetingRecorderController {
       void this.api.abandon(meetingId, this.target.upload.uploadId).catch(ignore);
     }
     this.cancelSendAgain();
+    this.dropped = 0;
     this.recording = null;
     this.target = null;
     await this.store.clear(this.identity).catch(ignore);
@@ -912,6 +932,20 @@ export class MeetingRecorderController {
     else this.unwatch();
     this.listeners.clear();
   }
+}
+
+/**
+ * What an API error means for the upload: the file isn't all in Storage
+ * yet, the call never got a real answer (try again), or a refusal.
+ */
+function apiAnswer(error: unknown): "missing" | "dropped" | "refused" {
+  if (codeOf(error) === "meeting.recording_incomplete") return "missing";
+  if (isNetworkFailure(error)) return "dropped";
+  const status = statusOf(error);
+  if (status !== undefined && (status >= 500 || status === 408 || status === 429)) {
+    return "dropped";
+  }
+  return "refused";
 }
 
 /**
