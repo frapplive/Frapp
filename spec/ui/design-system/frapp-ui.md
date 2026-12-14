@@ -179,6 +179,7 @@ On web it shows under the pointer and on keyboard focus, and a control can also 
 - Unread is bold and white, read is grey.
 - The title and the meta line each stay on one line and truncate.
 - A row is never wrapped in a card (P3.6); a `Group` is the edge around a set of rows.
+- A row with a menu opens it by right click or long press. On the phone, `more` also draws its "..." at the row's end, opening the same menu, so a person can see the menu is there; Resources' files and folders, Ask's History and Recruitment's prospect rows carry it (#7900).
 - A `Group` with `look="bare"` has no edge: its rows sit on the screen's background, unruled, and a pressed or current row fills a rounded patch of its own. The phone's Chat tab channels and Messages are drawn this way, as R6Phones' `.ch` rows are (#7834).
 
 ### Sortable

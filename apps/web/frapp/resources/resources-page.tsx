@@ -2,7 +2,12 @@
 
 import { FolderPlus, NotebookText, Wrench } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useDeferredValue, useEffect, useState } from "react";
+import {
+  useDeferredValue,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   BACKWORK_WORDS,
   RESOURCES_WORDS,
@@ -18,13 +23,17 @@ import {
   type MinutesListFilter,
 } from "@repo/hooks";
 import {
+  RESOURCES_HEADER_LABELS,
   mayUploadDocuments,
   minutesFilterRows,
+  resourcesHeaderActions,
+  resourcesHeaderEntries,
+  resourcesHeaderShape,
   resourcesViewOptions,
+  type ResourcesHeaderAction,
   type ResourcesView,
 } from "@repo/hooks/resources-page-model";
 import {
-  NEW_ACTION_LABELS,
   ONE_SHOT_ADDRESS_PARAMS,
   WEB_ADDRESS_PARAMS,
   availableNewActions,
@@ -33,6 +42,8 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { useShellAccess } from "../shell/use-shell-access";
 import { Button } from "../ui/button";
+import { IconButton } from "../ui/icon-button";
+import type { MenuEntry } from "../ui/menu";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { FilterButton, PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
@@ -108,6 +119,13 @@ import { ResourcesTopView } from "./resources-top";
  * the rule New's own row reads (`availableNewActions`); the Minutes
  * folder's "..." opens it too.
  */
+/** Each header action's symbol, as the phone's (`resources-screen.tsx`). */
+const HEADER_ICONS: Record<ResourcesHeaderAction, ReactNode> = {
+  "new-folder": <FolderPlus />,
+  "new-minutes": <NotebookText />,
+  "clean-up": <Wrench />,
+};
+
 export function ResourcesPage() {
   const router = useRouter();
   const params = useSearchParams();
@@ -354,6 +372,44 @@ export function ResourcesPage() {
     );
   }
 
+  // Beside Upload: New folder, New minutes and Backwork's clean-up, for
+  // whoever may (#7900). One is its own symbol button, more the "..." with
+  // the clean-up last; never a menu of one.
+  const headerActions = resourcesHeaderActions({
+    view,
+    manages: data.viewer.manages,
+    atTop: !place,
+    inMinutes: !!place && isMinutesPlace(place),
+    mayStartMinutes,
+    backworkAdmin: backwork.admin,
+  });
+  const headerShape = resourcesHeaderShape(headerActions);
+  const runHeader = (action: ResourcesHeaderAction) => {
+    if (action === "new-folder") menu.newFolder(null);
+    else if (action === "new-minutes") router.push(NEW_MINUTES_PATH);
+    else router.push(BACKWORK_CLEANUP_PATH);
+  };
+  // Opening the clean-up list is a read: its own writes wait out a
+  // paid-write hold, each saying why (`backwork-cleanup.tsx`).
+  const headerMenu: MenuEntry[] = resourcesHeaderEntries(
+    headerActions,
+    (action, label) => ({
+      label,
+      icon: HEADER_ICONS[action],
+      onSelect: () => runHeader(action),
+    }),
+  );
+  const only = headerActions[0];
+  const headerButton =
+    only !== undefined ? (
+      <IconButton
+        label={RESOURCES_HEADER_LABELS[only]}
+        onClick={() => runHeader(only)}
+      >
+        {HEADER_ICONS[only]}
+      </IconButton>
+    ) : null;
+
   return (
     <Pane>
       <PaneHeader
@@ -376,43 +432,16 @@ export function ResourcesPage() {
           ) : undefined
         }
         panes={
-          view === "documents" ? (
-            <DriveStatusButton enabled={data.viewer.manages} />
+          view === "documents" || headerShape === "button" ? (
+            <>
+              {headerShape === "button" ? headerButton : null}
+              {view === "documents" ? (
+                <DriveStatusButton enabled={data.viewer.manages} />
+              ) : null}
+            </>
           ) : undefined
         }
-        more={
-          view === "backwork"
-            ? backwork.admin
-              ? [
-                  {
-                    // The clean-up list over the view (#7713).
-                    label: BACKWORK_WORDS.cleanUp,
-                    icon: <Wrench />,
-                    onSelect: () => router.push(BACKWORK_CLEANUP_PATH),
-                    disabled: Boolean(hold),
-                    detail: hold ?? undefined,
-                  },
-                ]
-              : undefined
-            : data.viewer.manages && !place
-              ? [
-                  {
-                    label: RESOURCES_WORDS.newFolder,
-                    icon: <FolderPlus />,
-                    onSelect: () => menu.newFolder(null),
-                  },
-                ]
-              : mayStartMinutes && place && isMinutesPlace(place)
-                ? [
-                    {
-                      // The Minutes folder's add: New minutes (#7713).
-                      label: NEW_ACTION_LABELS.newMinutes,
-                      icon: <NotebookText />,
-                      onSelect: () => router.push(NEW_MINUTES_PATH),
-                    },
-                  ]
-                : undefined
-        }
+        more={headerShape === "menu" ? headerMenu : undefined}
         action={
           view === "backwork" ? (
             backwork.uploads ? (

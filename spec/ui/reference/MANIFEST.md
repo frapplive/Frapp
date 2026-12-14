@@ -447,6 +447,8 @@ _Every board in this row is not exported; see [Not exported](#not-exported-not-p
 >
 > Do we need the More button too. On the web, yes: nothing on screen tells you right click is there, and a keyboard cannot reach it. Drive, Dropbox, Notion and Linear all carry both, with one menu behind them. On the phone the same menu opens with a long press (haptic touch), so phone rows carry no More button.
 >
+> _Changed in #7900 by pdcarlson, 2026-12-14: phone rows with a menu now show its "..." too (Resources, Ask's History, Recruitment's prospects), opening the same menu as the long press. Paul, 2026-12-14: "Menus are unclear, especially the triple dot menus… stuff should sometimes live there."_
+>
 > Opening a Drive file. It opens in Frapp, from the copy Frapp keeps, and the file takes the whole pane (second pass, after Paul said the first one wasted its space and had no zoom or scroll). One row holds the name, Open in Google Drive, Download and More. A floating control holds the page, zoom, fit to width and full width. Details sit behind More. Frapp keeps a copy because most members are not on the Drive's own sharing, so a bare link would stop them at Google's request access page. A file that cannot be previewed (a Sheet, a Word file) shows Open in Google Drive as its main button.
 >
 > Permissions. A folder gets one list of tiers, roles and groups, each at Can view, Can edit or Can manage. Everything inside follows it.

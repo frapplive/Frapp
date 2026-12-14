@@ -87,7 +87,12 @@ function DriveRow() {
   );
 }
 
-/** The folder, its state, and Connect or Disconnect. */
+/**
+ * The folder, its state, and Connect or Disconnect: web's
+ * `resources/drive-settings.tsx` `DriveSettingsView`. The folder's "..."
+ * (and a long press on it) holds Open in Google Drive and, last and rare,
+ * Disconnect, which asks first (#7900).
+ */
 export function DriveScreen() {
   const open = useShellNav();
   const { isOffline } = useConnection();
@@ -121,6 +126,10 @@ export function DriveScreen() {
     );
   } else if (connection) {
     const root = drive.rootFolder;
+    const openFolder = () =>
+      void WebBrowser.openBrowserAsync(connection.folder_url).catch(() =>
+        toast({ line: RESOURCES_WORDS.cantOpen }),
+      );
     body = (
       <View style={styles.stack}>
         <Footnote>{WORDS.line}</Footnote>
@@ -129,6 +138,24 @@ export function DriveScreen() {
             size="base"
             title={connection.folder_name}
             meta={drive.stateLine ?? undefined}
+            menu={[
+              {
+                label: WORDS.openFolder,
+                icon: "drive",
+                opens: true,
+                onSelect: openFolder,
+              },
+              "separator",
+              {
+                label: WORDS.disconnect,
+                icon: "disconnect",
+                danger: true,
+                disabled: isOffline,
+                detail: isOffline ? WORDS.offline : undefined,
+                onSelect: () => setConfirming(true),
+              },
+            ]}
+            more
           />
           {/* Until the first pass has made the folder, there is nothing to set. */}
           {root ? (
@@ -147,17 +174,7 @@ export function DriveScreen() {
           size="base"
           symbol="opens"
           label={WORDS.openFolder}
-          onPress={() =>
-            void WebBrowser.openBrowserAsync(connection.folder_url).catch(() =>
-              toast({ line: RESOURCES_WORDS.cantOpen }),
-            )
-          }
-        />
-        <Button
-          variant="quietDanger"
-          label={WORDS.disconnect}
-          unmet={isOffline ? WORDS.offline : null}
-          onPress={() => setConfirming(true)}
+          onPress={openFolder}
         />
       </View>
     );

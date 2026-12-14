@@ -90,6 +90,7 @@ export function ResourceFolderRow({
       onOpen={() => openPlace(place.key)}
       menu={entries}
       menuAs="sheet"
+      more
     />
   );
 }
@@ -123,6 +124,7 @@ export function ResourceFileRow({
       onOpen={onOpen}
       menu={entries}
       menuAs="sheet"
+      more
     />
   );
 }

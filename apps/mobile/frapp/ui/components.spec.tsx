@@ -444,6 +444,48 @@ describe("a row", () => {
     expect(pressable("Copy link").props.accessibilityRole).toBe("menuitem");
   });
 
+  it("with `more`, shows its \"...\", which opens the same sheet as a long press (#7900)", async () => {
+    const copy = vi.fn();
+    await draw(
+      <Row
+        title="How to Order Letters"
+        meta="PDF"
+        menuAs="sheet"
+        more
+        menu={[{ label: "Copy link", icon: "link", onSelect: copy }]}
+      />,
+    );
+    expect(
+      tree!.root.findAllByProps({ accessibilityRole: "menu" }),
+    ).toHaveLength(0);
+    act(() =>
+      pressable("More for How to Order Letters").props.onPress({
+        nativeEvent: { pageX: 10, pageY: 10 },
+      }),
+    );
+    expect(
+      tree!.root.findAllByProps({ accessibilityRole: "menu" }),
+    ).toHaveLength(1);
+    act(() => pressable("Copy link").props.onPress());
+    expect(copy).toHaveBeenCalledTimes(1);
+  });
+
+  it("draws no \"...\" without `more`, or with nothing in its menu", async () => {
+    await draw(
+      <Group>
+        <Row
+          title="general"
+          menu={[{ label: "Copy link", icon: "link", onSelect: vi.fn() }]}
+        />
+        <Row title="house" more menu={[]} />
+        <Row title="rush" more />
+      </Group>,
+    );
+    expect(pressables("More for general")).toHaveLength(0);
+    expect(pressables("More for house")).toHaveLength(0);
+    expect(pressables("More for rush")).toHaveLength(0);
+  });
+
   it("offers its menu to a screen reader by place, so two rows that read the same stay apart", async () => {
     const first = vi.fn();
     const second = vi.fn();

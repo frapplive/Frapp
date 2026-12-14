@@ -8,10 +8,12 @@ import {
   folderMenu,
   menuFolderOf,
   useDocumentDownloadUrl,
+  useDocumentStars,
   useMinutesMeetings,
   useReplaceDocumentFile,
   useRequestDocumentVersionUploadUrl,
   useSetDocumentPin,
+  useSetDocumentStar,
   type ResourceDocumentRow,
   type ResourceMenuAction,
   type ResourceMenuRow,
@@ -22,6 +24,7 @@ import {
 import {
   libraryHasMinutes,
   resourceMenuEntries,
+  starredOf,
   useResourceMenuState,
 } from "@repo/hooks/use-resource-menu";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
@@ -65,7 +68,10 @@ const SYMBOLS: Record<ResourceMenuAction, SymbolName> = {
   "new-folder": "newFolder",
   "upload-here": "upload",
   rename: "edit",
+  "rename-in-drive": "edit",
   move: "folder",
+  star: "star",
+  unstar: "starred",
   pin: "pin",
   unpin: "pin",
   access: "people",
@@ -81,7 +87,8 @@ export function menuEntries(
     label: row.label,
     icon: SYMBOLS[row.action],
     onSelect,
-    opens: row.action === "open-in-drive" || undefined,
+    opens:
+      row.action === "open-in-drive" || row.action === "rename-in-drive" || undefined,
     danger: row.destructive,
   }));
 }
@@ -129,11 +136,14 @@ export function useResourceMenu(
   const menu = useResourceMenuState({
     minutes: minutesMeetings,
     setPin: useSetDocumentPin(),
+    setStar: useSetDocumentStar(),
     openPage,
     copyLink,
     toasts: RESOURCE_TOASTS,
   });
   const minutesOf = menu.minutesOf;
+  // The member's own stars, for each menu's Star or Unstar.
+  const stars = useDocumentStars().data;
 
   // A new version takes the file's place (#6055): picked, gated and sent as
   // today's Documents screen sends one.
@@ -191,6 +201,7 @@ export function useResourceMenu(
         folders: data.folderRows,
         viewer: data.viewer,
         platform: "phone",
+        starred: starredOf(stars, { kind: "document", id: doc.id }),
       }),
       (action) =>
         menu.fileAction(doc, action, {
@@ -202,13 +213,20 @@ export function useResourceMenu(
     );
 
   const folderEntries = (place: ResourcesPlace): MenuEntry[] =>
-    menuEntries(folderMenu(place.folder), (action) =>
+    menuEntries(
+      folderMenu(place.folder, {
+        starred: starredOf(
+          stars,
+          place.folder ? { kind: "folder", id: place.folder.id } : null,
+        ),
+      }),
+      (action) =>
       menu.folderAction(place, action, {
         open: (at) => router.push(asRoute(resourcesPath(at.key))),
         uploadHere: (folder) => router.push(asRoute(resourceUploadPath(folder.name))),
         access: (folder) => router.push(asRoute(resourceAccessPath(folder.id))),
       }),
-    );
+  );
 
   const dialogs: ReactNode = (
     <>
