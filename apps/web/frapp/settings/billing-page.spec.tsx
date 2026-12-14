@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -57,6 +64,13 @@ const toast = vi.hoisted(() => vi.fn());
 
 // Dues draws on its own spec (`billing-dues.spec.tsx`).
 vi.mock("./billing-dues", () => ({ BillingDues: () => null }));
+// Export's menu, reduced to one entry that hands over the rows it would write.
+const exported = vi.hoisted(() => vi.fn());
+vi.mock("../chat/export-entries", () => ({
+  exportEntries: (_prefix: string, rowsOf: () => Record<string, string>[]) => [
+    { label: "CSV", onSelect: () => exported(rowsOf()) },
+  ],
+}));
 vi.mock("../ui/toast", () => ({ toast }));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(state.search),
@@ -428,6 +442,21 @@ describe("Plan and billing", () => {
       });
     });
 
+    it("exports the invoices shown, not the whole list", async () => {
+      state.invoices = [FALL, DRAFT];
+      exported.mockReset();
+      render(<BillingPage view="invoices" />);
+      await userEvent.type(
+        screen.getByLabelText("Search invoices or members"),
+        "Formal",
+      );
+      await userEvent.click(screen.getByRole("button", { name: "Export" }));
+      await userEvent.click(screen.getByRole("menuitem", { name: "CSV" }));
+      expect(exported).toHaveBeenCalledTimes(1);
+      const rows = exported.mock.calls[0]![0] as { Title: string }[];
+      expect(rows.map((row) => row.Title)).toEqual(["Formal"]);
+    });
+
     it("offers a reader no moves and no New invoice", () => {
       state.permissions = ["billing:view"];
       state.invoices = [FALL, DRAFT];
@@ -469,8 +498,29 @@ describe("Plan and billing", () => {
         within(dialog).getByLabelText("Amount (USD)"),
         "150.5",
       );
+      // Still greyed without a due day, and nothing sent.
       expect(submit).toHaveAttribute("aria-disabled", "true");
+      await userEvent.click(submit);
       expect(state.create).not.toHaveBeenCalled();
+      // Pick a day from the month the field opens on.
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: /Due date/ }),
+      );
+      await userEvent.click(screen.getAllByRole("gridcell")[17]!);
+      expect(submit).not.toHaveAttribute("aria-disabled", "true");
+      await userEvent.click(submit);
+      expect(state.create).toHaveBeenCalledTimes(1);
+      expect(state.create).toHaveBeenCalledWith({
+        user_id: "u2",
+        title: "Fall dues",
+        description: undefined,
+        amount: 15050,
+        due_date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      });
+      // Drafted: the dialog closes.
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog", { name: "New invoice" })).toBeNull(),
+      );
     });
 
     it("holds the moves while the subscription can't take a paid write", async () => {

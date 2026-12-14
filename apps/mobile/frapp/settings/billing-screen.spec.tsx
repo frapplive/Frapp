@@ -33,6 +33,7 @@ const state = vi.hoisted(() => ({
   invoices: undefined as Invoice[] | undefined,
   invoicesError: false,
   betaOff: ["dues"] as string[],
+  offline: false,
   refetch: vi.fn(),
   checkout: vi.fn(),
   portal: vi.fn(),
@@ -46,7 +47,7 @@ vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock("@/lib/connection/use-connection", () => ({
-  useConnection: () => ({ isOffline: false }),
+  useConnection: () => ({ isOffline: state.offline }),
 }));
 vi.mock("@repo/validation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/validation")>()),
@@ -77,7 +78,8 @@ vi.mock("@repo/hooks/use-billing", () => ({
   useCreateCheckout: () => ({ mutateAsync: state.checkout, isPending: false }),
   useCreatePortal: () => ({ mutateAsync: state.portal, isPending: false }),
 }));
-vi.mock("@repo/hooks/use-user", () => ({
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   useMyPermissions: () => ({
     data: { permissions: state.permissions },
     isSuccess: true,
@@ -160,6 +162,8 @@ describe("the phone's Plan and billing", () => {
     state.invoices = undefined;
     state.invoicesError = false;
     state.betaOff = ["dues"];
+    state.offline = false;
+    state.transition.mockReset();
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -346,6 +350,23 @@ describe("the phone's Plan and billing", () => {
       id: "i1",
       body: { status: "VOID" },
     });
+  });
+
+  it("holds the moves while the subscription can't take a paid write", async () => {
+    state.betaOff = [];
+    state.offline = true;
+    state.transition.mockResolvedValue({});
+    state.invoices = [
+      FALL,
+      { ...FALL, id: "i2", title: "Formal", status: "DRAFT" },
+    ];
+    await draw("invoices");
+    // The ⋯ is still there, but nothing in it can be done: a held entry
+    // isn't offered to a screen reader or a long press.
+    expect(controlNames()).toContain("More for Formal");
+    expect(actionLabels("Formal")).toEqual([]);
+    expect(actionLabels("Fall dues")).toEqual([]);
+    expect(state.transition).not.toHaveBeenCalled();
   });
 
   it("offers a billing:view reader no moves", async () => {
