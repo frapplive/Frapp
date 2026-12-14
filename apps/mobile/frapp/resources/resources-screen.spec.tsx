@@ -63,7 +63,6 @@ vi.mock("@repo/hooks/use-backwork", async (importOriginal) => ({
   useDeleteBackworkResource: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -136,6 +135,7 @@ import {
 import { ResourcesScreen } from "@/frapp/resources/resources-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
+import { drawnSymbols } from "@/test/symbols";
 
 function library() {
   const folders = [
@@ -242,11 +242,9 @@ describe("the phone's Resources", () => {
     expect(text).toContain("Empty · Officers");
     // A limited folder wears the lock; one open to everyone the open mark
     // (#7891), each beside its words.
-    const marks = tree!.root
-      .findAll((node) => (node.type as unknown) === "Feather")
-      .map((node) => node.props.name);
+    const marks = drawnSymbols(tree!.root).map((symbol) => symbol.name);
     expect(marks).toContain("lock");
-    expect(marks).toContain("globe");
+    expect(marks).toContain("everyone");
   });
 
   it("steps into a folder, pushed so Back steps out", async () => {

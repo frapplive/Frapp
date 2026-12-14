@@ -5,6 +5,7 @@ import {
   type ResumableSource,
   type ResumableUploadTarget,
 } from "@repo/hooks/resumable-upload";
+import { codeOf, statusOf } from "@repo/api-sdk";
 import {
   MEETING_RECORDER_FILE_NAME,
   MEETING_RECORDER_FORMAT,
@@ -69,6 +70,25 @@ export interface StoredRecording {
   /** `recording` on a relaunch means the app died with the microphone open. */
   stage: "recording" | "kept";
   reason: KeptReason;
+  /**
+   * The upload begun for this file, so a relaunch carries on with it rather
+   * than starting over (#7946). Signed for this one object, for two hours.
+   */
+  upload?: StoredUpload;
+}
+
+/** An upload begun for the kept file, as the phone remembers it. */
+export interface StoredUpload {
+  meetingId: string;
+  size: number;
+  /** When the server signed it, in milliseconds. */
+  at: number;
+  target: RecorderUploadTarget;
+  /**
+   * The file was handed to the phone's uploader at least once, so Storage
+   * may already hold all of it: ask the server before sending again.
+   */
+  handedOff: boolean;
 }
 
 export interface RecorderStore {
@@ -116,6 +136,23 @@ export interface RecorderDevice {
   remove: (uri: string) => void;
   /** The file as something the uploader can read a piece at a time. */
   source: (uri: string, size: number) => ResumableSource;
+  /**
+   * Sends the whole file with the phone's own uploader (#7946), which keeps
+   * going with the screen locked or Frapp in the background: an iOS
+   * background session, which goes on even while the app is suspended. Resolves with
+   * the answer, whatever its status; rejects when the connection failed or
+   * `signal` stopped it. Absent where the phone has none (tests, web), and
+   * the controller then sends the file in pieces from JavaScript.
+   */
+  sendFile?: (
+    uri: string,
+    url: string,
+    options: {
+      contentType: string;
+      onProgress: (sent: number, total: number) => void;
+      signal: AbortSignal;
+    },
+  ) => Promise<{ status: number; body: string }>;
   /** Deletes every recording file on the phone except these. */
   purge: (keepUris: readonly string[]) => void;
 }
@@ -169,8 +206,30 @@ const RETRY_RESUME_EVERY_TICKS = 5;
 /** A signed upload is good for two hours; one older than this starts over. */
 const UPLOAD_TARGET_LIFE_MS = 90 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
+/**
+ * How long to wait before each new try at a send the connection dropped,
+ * while Frapp is open (#7946). Past the last, it waits for Frapp to come
+ * back to the foreground or open again, which try at once.
+ */
+const SEND_AGAIN_AFTER_MS = [5_000, 15_000, 30_000, 60_000, 120_000];
+/** Kept for these reasons, the file goes without a tap once it can. */
+const SENDS_BY_ITSELF: readonly KeptReason[] = ["stopped", "upload_failed"];
 
 const ignore = () => undefined;
+
+/** The upload begun for the kept file, as the controller holds it. */
+interface HeldUpload {
+  meetingId: string;
+  size: number;
+  at: number;
+  upload: RecorderUploadTarget;
+  /** Storage's address for the resumable upload, to carry on from. */
+  url: string | null;
+  /** Storage has every byte; only the server's confirmation is owed. */
+  complete: boolean;
+  /** Handed to the phone's uploader before: Storage may have it all. */
+  handedOff: boolean;
+}
 
 export class MeetingRecorderController {
   private state: RecorderState = IDLE;
@@ -182,15 +241,11 @@ export class MeetingRecorderController {
   private uploadAbort: AbortController | null = null;
   private disposed = false;
   /** The upload begun for the kept file, so a retry carries on from it. */
-  private target: {
-    meetingId: string;
-    size: number;
-    at: number;
-    upload: RecorderUploadTarget;
-    url: string | null;
-    /** Storage has every byte; only the server's confirmation is owed. */
-    complete: boolean;
-  } | null = null;
+  private target: HeldUpload | null = null;
+  /** A new try at a dropped send, waiting its turn. */
+  private sendAgain: (() => void) | null = null;
+  /** Dropped sends in a row, for how long the next try waits. */
+  private dropped = 0;
 
   constructor(
     private readonly identity: RecorderIdentity,
@@ -212,6 +267,48 @@ export class MeetingRecorderController {
   /** The server calls, which come from hooks and so arrive after construction. */
   setApi(api: RecorderApi | null): void {
     this.api = api;
+    // A send that was waiting only for the server calls goes now.
+    void this.sendPending();
+  }
+
+  /**
+   * Sends a kept recording that is waiting to go by itself (stopped, or its
+   * send dropped), at once (#7946). Called when the server calls arrive,
+   * after a relaunch finds the file, and each time Frapp comes back to the
+   * foreground, so a send the lock screen cut off never needs Try again.
+   */
+  async sendPending(): Promise<void> {
+    await this.sendWaiting(true);
+  }
+
+  /** `fresh`: a new chance (foreground, relaunch), so the waits start over. */
+  private async sendWaiting(fresh: boolean): Promise<void> {
+    if (this.disposed || !this.api) return;
+    const state = this.state;
+    if (state.phase !== "kept" || state.subject.keepOnPhone) return;
+    if (!SENDS_BY_ITSELF.includes(state.reason)) return;
+    if (fresh) this.dropped = 0;
+    this.cancelSendAgain();
+    await this.sendKept();
+  }
+
+  private cancelSendAgain(): void {
+    this.sendAgain?.();
+    this.sendAgain = null;
+  }
+
+  /** After a dropped send: try again by itself, waiting longer each time. */
+  private scheduleSendAgain(): void {
+    this.cancelSendAgain();
+    const wait = SEND_AGAIN_AFTER_MS[this.dropped];
+    this.dropped += 1;
+    if (wait === undefined || this.disposed) return;
+    const stop = this.clock.every(wait, () => {
+      stop();
+      if (this.sendAgain === stop) this.sendAgain = null;
+      void this.sendWaiting(false);
+    });
+    this.sendAgain = stop;
   }
 
   private dispatch(event: RecorderEvent): void {
@@ -282,6 +379,19 @@ export class MeetingRecorderController {
     const reason: KeptReason = died ? "recovered" : stored.reason;
     this.recording = { ...stored, uri, seconds, stage: "kept", reason };
     await this.store.save(this.recording).catch(ignore);
+    // The upload begun before Frapp closed: carry on with it, asking the
+    // server first when the phone's uploader may have finished it (#7946).
+    if (stored.upload && stored.upload.size === bytes) {
+      this.target = {
+        meetingId: stored.upload.meetingId,
+        size: stored.upload.size,
+        at: stored.upload.at,
+        upload: stored.upload.target,
+        url: null,
+        complete: false,
+        handedOff: stored.upload.handedOff,
+      };
+    }
     this.dispatch({
       type: "recovered",
       subject: stored.subject,
@@ -290,6 +400,7 @@ export class MeetingRecorderController {
       reason,
     });
     this.device.purge([...keep, uri]);
+    await this.sendPending();
   }
 
   /**
@@ -458,7 +569,7 @@ export class MeetingRecorderController {
     // Read afresh: `finish` moved the recorder on.
     const after = this.getState();
     if (after.phase === "kept" && after.reason === "stopped") {
-      await this.upload();
+      await this.sendKept();
     }
   }
 
@@ -517,9 +628,61 @@ export class MeetingRecorderController {
     this.dispatch({ type: "saved", seconds, bytes, reason });
   }
 
-  /** Sends the kept file, carrying on an earlier try where there was one. */
+  /** Writes down the upload begun for the kept file, or that there is none. */
+  private async rememberTarget(): Promise<void> {
+    if (!this.recording) return;
+    const target = this.target;
+    const rest: StoredRecording = { ...this.recording };
+    delete rest.upload;
+    this.recording = target
+      ? {
+          ...rest,
+          upload: {
+            meetingId: target.meetingId,
+            size: target.size,
+            at: target.at,
+            target: target.upload,
+            handedOff: target.handedOff,
+          },
+        }
+      : rest;
+    await this.store.save(this.recording).catch(ignore);
+  }
+
+  /** Writes down why the kept file is waiting, so a relaunch knows. */
+  private async rememberReason(reason: KeptReason): Promise<void> {
+    if (!this.recording || this.recording.reason === reason) return;
+    this.recording = { ...this.recording, reason };
+    await this.store.save(this.recording).catch(ignore);
+  }
+
+  private async ended(
+    reason: "upload_failed" | "upload_refused" | "upload_cancelled",
+    message?: string | null,
+  ): Promise<void> {
+    // Stopped because this recorder is going (signed out, another chapter):
+    // not the officer's Cancel, so the reason on the phone stays as it was
+    // and the send carries on by itself next time (#7946).
+    if (this.disposed && reason === "upload_cancelled") return;
+    await this.rememberReason(reason);
+    this.dispatch({
+      type: "upload_ended",
+      reason,
+      ...(message === undefined ? {} : { message }),
+    });
+    if (reason === "upload_failed") this.scheduleSendAgain();
+  }
+
+  /** Upload or Try again: sends the kept file, the waits starting over. */
   async upload(): Promise<void> {
+    this.dropped = 0;
+    await this.sendKept();
+  }
+
+  /** Sends the kept file, carrying on an earlier try where there was one. */
+  private async sendKept(): Promise<void> {
     if (this.state.phase !== "kept") return;
+    this.cancelSendAgain();
     const recording = this.recording;
     const api = this.api;
     const { subject, seconds } = this.state;
@@ -538,6 +701,28 @@ export class MeetingRecorderController {
     this.uploadAbort = abort;
     try {
       let target = this.target;
+      if (
+        target &&
+        target.handedOff &&
+        !target.complete &&
+        target.meetingId === subject.meetingId &&
+        target.size === size
+      ) {
+        // The phone's uploader had the file before Frapp closed or the send
+        // dropped: it may have finished while nobody was watching, however
+        // long ago. The server checks Storage; when it has the file this is
+        // the end, and otherwise the send below starts again.
+        try {
+          await api.confirm(subject.meetingId, target.upload.uploadId);
+          await this.done(recording.uri, size);
+          return;
+        } catch (error) {
+          // Only "not all there" means send again: a dropped answer or a
+          // refusal is handled below like any other.
+          if (abort.signal.aborted || apiAnswer(error) !== "missing") throw error;
+          target.handedOff = false;
+        }
+      }
       if (
         !target ||
         target.meetingId !== subject.meetingId ||
@@ -563,76 +748,121 @@ export class MeetingRecorderController {
           upload,
           url: null,
           complete: false,
+          handedOff: false,
         };
         this.target = target;
+        await this.rememberTarget();
       }
       const held = target;
       if (!held.complete) {
-        try {
-          await this.send(
-            this.device.source(recording.uri, size),
-            held.upload,
-            {
-              supabaseUrl: api.supabaseUrl,
-              signal: abort.signal,
-              resumeUrl: held.url,
-              onUploadUrl: (url) => {
-                held.url = url;
-              },
-              onProgress: (sent, total) =>
-                this.dispatch({ type: "upload_progress", sent, total }),
-            },
+        const sent = await this.sendFile(recording.uri, size, held, api, abort);
+        if (sent !== "sent") {
+          if (sent === "refused") {
+            // This signature is spent, so the next try starts over.
+            this.target = null;
+            await this.rememberTarget();
+            void api
+              .abandon(subject.meetingId, held.upload.uploadId)
+              .catch(ignore);
+          }
+          await this.ended(
+            sent === "cancelled"
+              ? "upload_cancelled"
+              : sent === "refused"
+                ? "upload_refused"
+                : "upload_failed",
           );
-          held.complete = true;
-        } catch (error) {
-          if (abort.signal.aborted) {
-            this.dispatch({ type: "upload_ended", reason: "upload_cancelled" });
-            return;
-          }
-          if (
-            isNetworkFailure(error) ||
-            (error instanceof ResumableUploadError &&
-              error.failure === "network")
-          ) {
-            // What Storage holds stays; Try again carries on from it.
-            this.dispatch({ type: "upload_ended", reason: "upload_failed" });
-            return;
-          }
-          // Refused: this signature is spent, so the next try starts over.
-          this.target = null;
-          void api
-            .abandon(subject.meetingId, held.upload.uploadId)
-            .catch(ignore);
-          this.dispatch({ type: "upload_ended", reason: "upload_refused" });
           return;
         }
+        held.complete = true;
       }
       this.dispatch({ type: "upload_progress", sent: size, total: size });
       await api.confirm(subject.meetingId, held.upload.uploadId);
-      // The server has it: the phone's copy goes now.
-      this.device.remove(recording.uri);
-      this.recording = null;
-      this.target = null;
-      await this.store.clear(this.identity).catch(ignore);
-      this.dispatch({ type: "uploaded" });
+      await this.done(recording.uri, size);
     } catch (error) {
       if (abort.signal.aborted) {
-        this.dispatch({ type: "upload_ended", reason: "upload_cancelled" });
-      } else if (isNetworkFailure(error)) {
-        // No answer from the API (starting, or confirming a file Storage
-        // already holds): what was sent stays sent.
-        this.dispatch({ type: "upload_ended", reason: "upload_failed" });
+        await this.ended("upload_cancelled");
+      } else if (apiAnswer(error) === "dropped") {
+        // No answer from the API, or a server error (starting, or confirming
+        // a file Storage already holds): what was sent stays sent, and the
+        // upload is kept to confirm or carry on next time.
+        await this.ended("upload_failed");
       } else {
         // The API said no, to starting the upload or to taking it.
         this.target = null;
-        this.dispatch({
-          type: "upload_ended",
-          reason: "upload_refused",
-          message: api.describe(error),
-        });
+        await this.rememberTarget();
+        await this.ended("upload_refused", api.describe(error));
       }
     } finally {
       if (this.uploadAbort === abort) this.uploadAbort = null;
+    }
+  }
+
+  /** The server has the file: the phone's copy goes now. */
+  private async done(uri: string, size: number): Promise<void> {
+    this.dispatch({ type: "upload_progress", sent: size, total: size });
+    this.device.remove(uri);
+    this.recording = null;
+    this.target = null;
+    this.dropped = 0;
+    await this.store.clear(this.identity).catch(ignore);
+    this.dispatch({ type: "uploaded" });
+  }
+
+  /**
+   * Sends the file to Storage: with the phone's own uploader where it has
+   * one, which keeps going with the screen locked (#7946); otherwise in
+   * pieces from JavaScript, which can carry on from what Storage holds.
+   */
+  private async sendFile(
+    uri: string,
+    size: number,
+    held: HeldUpload,
+    api: RecorderApi,
+    abort: AbortController,
+  ): Promise<"sent" | "failed" | "refused" | "cancelled"> {
+    const onProgress = (sent: number, total: number) =>
+      this.dispatch({ type: "upload_progress", sent, total });
+    if (this.device.sendFile) {
+      held.handedOff = true;
+      await this.rememberTarget();
+      let answer: { status: number; body: string };
+      try {
+        answer = await this.device.sendFile(
+          uri,
+          signedUploadUrl(api.supabaseUrl, held.upload),
+          {
+            contentType: held.upload.contentType,
+            onProgress,
+            signal: abort.signal,
+          },
+        );
+      } catch {
+        return abort.signal.aborted ? "cancelled" : "failed";
+      }
+      return storageAnswer(answer);
+    }
+    try {
+      await this.send(this.device.source(uri, size), held.upload, {
+        supabaseUrl: api.supabaseUrl,
+        signal: abort.signal,
+        resumeUrl: held.url,
+        onUploadUrl: (url) => {
+          held.url = url;
+        },
+        onProgress,
+      });
+      return "sent";
+    } catch (error) {
+      if (abort.signal.aborted) return "cancelled";
+      if (
+        isNetworkFailure(error) ||
+        (error instanceof ResumableUploadError && error.failure === "network")
+      ) {
+        // What Storage holds stays; the next try carries on from it.
+        return "failed";
+      }
+      return "refused";
     }
   }
 
@@ -677,6 +907,8 @@ export class MeetingRecorderController {
     if (this.target && this.api) {
       void this.api.abandon(meetingId, this.target.upload.uploadId).catch(ignore);
     }
+    this.cancelSendAgain();
+    this.dropped = 0;
     this.recording = null;
     this.target = null;
     await this.store.clear(this.identity).catch(ignore);
@@ -694,9 +926,60 @@ export class MeetingRecorderController {
    */
   dispose(): void {
     this.disposed = true;
+    this.cancelSendAgain();
     this.uploadAbort?.abort();
     if (this.state.phase === "recording") void this.finish("outside");
     else this.unwatch();
     this.listeners.clear();
   }
+}
+
+/**
+ * What an API error means for the upload: the file isn't all in Storage
+ * yet, the call never got a real answer (try again), or a refusal.
+ */
+function apiAnswer(error: unknown): "missing" | "dropped" | "refused" {
+  if (codeOf(error) === "meeting.recording_incomplete") return "missing";
+  if (isNetworkFailure(error)) return "dropped";
+  const status = statusOf(error);
+  if (status !== undefined && (status >= 500 || status === 408 || status === 429)) {
+    return "dropped";
+  }
+  return "refused";
+}
+
+/**
+ * Storage's address for sending the whole file at once to the object the
+ * API signed (`PUT /storage/v1/object/upload/sign/...`, the address
+ * `uploadToSignedUrl` uses). The same token signs the resumable upload.
+ */
+export function signedUploadUrl(
+  supabaseUrl: string,
+  target: Pick<RecorderUploadTarget, "bucket" | "path" | "token">,
+): string {
+  const path = `${target.bucket}/${target.path}`
+    .split("/")
+    .map(encodeURIComponent)
+    .join("/");
+  return `${supabaseUrl.replace(/\/$/, "")}/storage/v1/object/upload/sign/${path}?token=${encodeURIComponent(target.token)}`;
+}
+
+/**
+ * What Storage's answer to a whole-file send means. A file already there
+ * (an earlier send that finished while nobody was watching) counts as sent:
+ * the server's confirmation then checks it. A server error is a dropped
+ * connection, tried again; any other refusal is final for this signature.
+ */
+export function storageAnswer(answer: {
+  status: number;
+  body: string;
+}): "sent" | "failed" | "refused" {
+  if (answer.status >= 200 && answer.status < 300) return "sent";
+  if (answer.status === 409 || /"(error|code)"\s*:\s*"Duplicate"/.test(answer.body)) {
+    return "sent";
+  }
+  if (answer.status >= 500 || answer.status === 408 || answer.status === 429) {
+    return "failed";
+  }
+  return "refused";
 }

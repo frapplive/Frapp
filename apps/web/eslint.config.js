@@ -3,6 +3,7 @@ import {
   GLASS_PRIMITIVE_FILES,
   MENU_HOME_FILES,
   NEW_TREE_FILES,
+  SYMBOL_HOME_FILES,
   newTreeClassSelectors,
   newTreeWebSyntax,
   newTreeWebSyntaxExcept,
@@ -105,6 +106,18 @@ export default [
         "error",
         ...webUiSyntaxExcept(["moreMenu"]),
         ...newTreeWebSyntaxExcept(["moreMenu"]),
+      ],
+    },
+  },
+  {
+    // The symbol map and the composer's glyph map are the new tree's only
+    // imports of the icon set; every other new-tree rule still holds.
+    files: SYMBOL_HOME_FILES,
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...webUiSyntaxExcept(["moreMenu"]),
+        ...newTreeWebSyntaxExcept(["iconSet"]),
       ],
     },
   },

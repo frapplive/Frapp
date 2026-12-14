@@ -698,7 +698,7 @@ function PointsCard({ suggestion, card, notes, nameOf, inChannel }: CardState) {
       ) : null}
       <View>
         {editing ? null : (
-          <FactRow symbol="document" label={ACT_COPY.field_reason}>
+          <FactRow symbol="description" label={ACT_COPY.field_reason}>
             <FactWords>{points.reason}</FactWords>
           </FactRow>
         )}
@@ -851,7 +851,7 @@ function TaskCard({ suggestion, card, notes, inChannel }: CardState) {
             {whoLabel(who, directory) ?? ACT_COPY.pick_member}
           </FactWords>
         </FactRow>
-        <FactRow symbol="calendar" label={ACT_COPY.field_due}>
+        <FactRow symbol="time" label={ACT_COPY.field_due}>
           <FactWords>
             {task.due_date ? askTaskDueLine(task) : ACT_COPY.pick_due}
           </FactWords>
@@ -980,7 +980,7 @@ function EventCard({ suggestion, card, notes, inChannel }: CardState) {
       </View>
       <NotesStrip lines={notes} />
       <View>
-        <FactRow symbol="checkIn" label={ACT_COPY.field_where}>
+        <FactRow symbol="place" label={ACT_COPY.field_where}>
           {event.location ? (
             <FactWords>{event.location}</FactWords>
           ) : (
@@ -1029,7 +1029,7 @@ function EventCard({ suggestion, card, notes, inChannel }: CardState) {
           ) : null}
         </FactRow>
         {repeat ? (
-          <FactRow symbol="restart" label={ACT_COPY.field_task_repeat}>
+          <FactRow symbol="repeat" label={ACT_COPY.field_task_repeat}>
             <FactWords>{repeat.line}</FactWords>
             {repeat.count ? (
               <Text style={styles.meta}>{repeat.count}</Text>

@@ -18,7 +18,6 @@ const state = vi.hoisted(() => ({
   stored: null as string | null,
 }));
 
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/lib/chat/last-channel", () => ({
   readLastChannel: vi.fn(async () => state.stored),
 }));

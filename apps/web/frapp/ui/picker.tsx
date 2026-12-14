@@ -1,7 +1,6 @@
 "use client";
 
 import { Command } from "cmdk";
-import { Check, ChevronDown } from "lucide-react";
 import {
   useEffect,
   useRef,
@@ -16,6 +15,7 @@ import type { ControlSize } from "./control-size";
 import { useFieldControl } from "./field";
 import { FOCUS_CLASS } from "./focus";
 import { Popover } from "./popover";
+import { S } from "./symbol";
 
 /**
  * The pill a picked value sits in (the boards' `.chip.pk`): the value in
@@ -93,7 +93,7 @@ export function PickerPill({
       >
         {words}
       </span>
-      <ChevronDown
+      <S.expand
         aria-hidden="true"
         className="fr:size-icon-small fr:shrink-0 fr:text-text-muted"
       />
@@ -278,7 +278,7 @@ function PickerList<T extends string>({
               ) : null}
             </span>
             {option.value === value ? (
-              <Check
+              <S.check
                 aria-hidden="true"
                 className="fr:size-icon-small fr:shrink-0"
               />

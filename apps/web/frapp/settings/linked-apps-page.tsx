@@ -1,12 +1,5 @@
 "use client";
 
-import {
-  CalendarDays,
-  ExternalLink,
-  Link2,
-  RotateCcw,
-  Unlink,
-} from "lucide-react";
 import { useState, type ReactNode } from "react";
 import {
   CALENDAR_LINK_COPY,
@@ -32,6 +25,7 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
+import { S } from "../ui/symbol";
 import {
   useCalendarLinkRow,
   useDiscordRow,
@@ -153,7 +147,7 @@ function FailedRow({
             size="small"
             onClick={onRetry}
           >
-            <RotateCcw aria-hidden="true" />
+            <S.retry aria-hidden="true" />
           </IconButton>
         </>
       }
@@ -167,7 +161,7 @@ function GoogleCalendarRow({
   google: ReturnType<typeof useGoogleCalendarRow>;
 }) {
   const [asking, setAsking] = useState(false);
-  const lead = <CalendarDays aria-hidden="true" className={LEAD_CLASS} />;
+  const lead = <S.calendar aria-hidden="true" className={LEAD_CLASS} />;
   const name = LINKED_APPS_WORDS.googleCalendar;
   if (google.status.isError) {
     return (
@@ -190,12 +184,12 @@ function GoogleCalendarRow({
   const entries: MenuEntry[] = [
     {
       label: LINKED_APPS_WORDS.openGoogleCalendar,
-      icon: <ExternalLink aria-hidden="true" />,
+      icon: <S.opens aria-hidden="true" />,
       onSelect: () => window.open(GOOGLE_CALENDAR_WEB, "_blank", "noopener"),
     },
     {
       label: LINKED_APPS_WORDS.disconnect,
-      icon: <Unlink aria-hidden="true" />,
+      icon: <S.disconnect aria-hidden="true" />,
       danger: true,
       disabled: google.disconnecting,
       onSelect: () => setAsking(true),
@@ -264,7 +258,7 @@ function CalendarAppsRow({
   const entries: MenuEntry[] = [
     {
       label: LINKED_APPS_WORDS.addApple,
-      icon: <CalendarDays aria-hidden="true" />,
+      icon: <S.calendar aria-hidden="true" />,
       disabled: !apps,
       // `webcal:` hands the link to the system's calendar app.
       onSelect: () => {
@@ -273,20 +267,20 @@ function CalendarAppsRow({
     },
     {
       label: LINKED_APPS_WORDS.addOutlook,
-      icon: <ExternalLink aria-hidden="true" />,
+      icon: <S.opens aria-hidden="true" />,
       disabled: !apps,
       onSelect: () => openApp(apps?.outlook),
     },
     {
       label: LINKED_APPS_WORDS.addOutlookWork,
-      icon: <ExternalLink aria-hidden="true" />,
+      icon: <S.opens aria-hidden="true" />,
       disabled: !apps,
       onSelect: () => openApp(apps?.outlookWork),
     },
     "separator",
     {
       label: LINKED_APPS_WORDS.newLink,
-      icon: <RotateCcw aria-hidden="true" />,
+      icon: <S.retry aria-hidden="true" />,
       danger: true,
       disabled: !link.data || calendar.resetting,
       onSelect: () => setAsking(true),
@@ -295,7 +289,7 @@ function CalendarAppsRow({
   return (
     <>
       <LinkedRow
-        lead={<Link2 aria-hidden="true" className={LEAD_CLASS} />}
+        lead={<S.link aria-hidden="true" className={LEAD_CLASS} />}
         name={name}
         mark={false}
         settingId="calendar"
@@ -387,7 +381,7 @@ function DiscordRow({
             disabled={discord.busy}
             onClick={() => setAsking(true)}
           >
-            <Unlink aria-hidden="true" />
+            <S.unlink aria-hidden="true" />
           </IconButton>
         ) : (
           <Button

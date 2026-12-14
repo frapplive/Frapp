@@ -1,6 +1,5 @@
 "use client";
 
-import { Hash, Lock } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { useChannels } from "@repo/hooks";
 import {
@@ -35,6 +34,7 @@ import { DateField } from "../../ui/date-field";
 import { Picker } from "../../ui/picker";
 import { Group, Row } from "../../ui/row";
 import { LinkButton, SectionHeader } from "../../ui/section-header";
+import { S } from "../../ui/symbol";
 
 export {
   discordCreatedAt,
@@ -263,13 +263,13 @@ function ImportingRow({
       size="compact"
       lead={
         locked ? (
-          <Lock
+          <S.lock
             role="img"
             aria-label="Private"
             className="fr:size-icon-small fr:text-text-faint"
           />
         ) : (
-          <Hash
+          <S.channel
             aria-hidden="true"
             className="fr:size-icon-small fr:text-text-faint"
           />

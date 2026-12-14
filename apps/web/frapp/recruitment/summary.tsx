@@ -1,6 +1,5 @@
 "use client";
 
-import { Star } from "lucide-react";
 import {
   RUSH_DASHBOARD_TITLES,
   rushDashboard,
@@ -12,6 +11,7 @@ import { formatRushRatingAverage } from "@repo/validation";
 import { Face } from "../ui/face";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
+import { S } from "../ui/symbol";
 
 /** A stage's bar, as a share of the fullest stage's, in percent. */
 function share(count: number, most: number): number {
@@ -126,7 +126,7 @@ export function RecruitmentSummary({
                       aria-label={`Rated ${formatRushRatingAverage(row.value)} from ${row.count}`}
                       className="fr:flex fr:items-center fr:gap-1 fr:text-meta fr:text-text-muted fr:tabular-nums"
                     >
-                      <Star
+                      <S.star
                         aria-hidden="true"
                         className="fr:size-icon-small fr:fill-current"
                       />

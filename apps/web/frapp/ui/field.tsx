@@ -1,6 +1,5 @@
 "use client";
 
-import { Search, X } from "lucide-react";
 import {
   createContext,
   useContext,
@@ -15,6 +14,7 @@ import { CONTROL_WORDS } from "@repo/validation";
 import { cn } from "./cn";
 import type { ControlSize } from "./control-size";
 import { FOCUS_CLASS } from "./focus";
+import { S } from "./symbol";
 
 /**
  * The field set: what a person types into. A text field, a text area and a
@@ -264,7 +264,7 @@ export function SearchField({
         className,
       )}
     >
-      <Search
+      <S.search
         aria-hidden="true"
         className={cn(
           "fr:size-4.5 fr:shrink-0",
@@ -301,7 +301,7 @@ export function SearchField({
             FOCUS_CLASS,
           )}
         >
-          <X aria-hidden="true" className="fr:size-4.5" />
+          <S.close aria-hidden="true" className="fr:size-4.5" />
         </button>
       ) : null}
     </div>

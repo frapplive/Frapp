@@ -1,6 +1,5 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
 import type { FeatureTab, SettingsPageView } from "@repo/hooks";
 import {
   RECRUITMENT_DAYS,
@@ -40,6 +39,7 @@ import { InterestFormView } from "./recruitment-form";
 import { StagesView, TagsView } from "./recruitment-lists";
 import { SavedNumberRow } from "./saved-field";
 import { settingId } from "@repo/hooks/settings-search";
+import { S } from "../ui/symbol";
 
 /**
  * Settings › Chapter › Recruitment (3F9, #7451; R12Chapter): today's
@@ -430,7 +430,7 @@ function ToolRow({
       trailing={
         <>
           {value ? <RowValue>{value}</RowValue> : null}
-          <ChevronRight
+          <S.open
             aria-hidden="true"
             className="fr:size-icon-small fr:text-text-faint"
           />

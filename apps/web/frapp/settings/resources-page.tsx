@@ -1,6 +1,5 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
 import {
   DRIVE_SETTINGS_WORDS as WORDS,
   useDriveSettings,
@@ -10,6 +9,7 @@ import {
 import { DOCUMENT_TYPES_WORDS } from "@repo/hooks/document-types-settings";
 import { DriveSettingsView } from "../resources/drive-settings";
 import { Group, Row } from "../ui/row";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import {
   FeaturePage,
@@ -77,7 +77,7 @@ function DriveRow({ open }: { open: OpenFeatureView }) {
       trailing={
         <>
           {drive.value ? <RowValue>{drive.value}</RowValue> : null}
-          <ChevronRight
+          <S.open
             aria-hidden="true"
             className="fr:size-icon-small fr:text-text-faint"
           />

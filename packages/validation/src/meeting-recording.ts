@@ -438,7 +438,7 @@ export const MEETING_RECORDER_COPY = {
   postOnPhoneConfirm: "Post",
   saving: "Saving the recording",
   uploading: (sentBytes: number, totalBytes: number) =>
-    `Uploading the recording: ${totalBytes > 0 ? Math.floor((sentBytes / totalBytes) * 100) : 0}% of ${sizeLabel(totalBytes)}. Keep Frapp open until it finishes.`,
+    `Uploading the recording: ${totalBytes > 0 ? Math.floor((sentBytes / totalBytes) * 100) : 0}% of ${sizeLabel(totalBytes)}.`,
   upload: "Upload",
   tryAgain: "Try again",
   cancel: "Cancel",
@@ -494,7 +494,7 @@ export const MEETING_RECORDER_COPY = {
   barUploading: (sentBytes: number, totalBytes: number) =>
     `Uploading ${totalBytes > 0 ? Math.floor((sentBytes / totalBytes) * 100) : 0}%`,
   barUploadingFull: (eventName: string) =>
-    `Uploading the recording of ${eventName}. Keep Frapp open until it finishes.`,
+    `Uploading the recording of ${eventName}.`,
   barKept: "Recording not uploaded",
   barKeptFull: (eventName: string) =>
     `The recording of ${eventName} is on this phone and hasn't been uploaded.`,

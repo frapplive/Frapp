@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@repo/hooks", () => ({ useNewFrappPreview: vi.fn() }));
 vi.mock("@/lib/auth-session", () => ({ useAuthSession: vi.fn() }));
 

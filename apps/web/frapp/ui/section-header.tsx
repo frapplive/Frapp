@@ -1,9 +1,9 @@
 "use client";
 
-import { ChevronDown, ChevronRight } from "lucide-react";
 import type { ComponentPropsWithRef, ReactNode } from "react";
 import { cn } from "./cn";
 import { FOCUS_CLASS } from "./focus";
+import { S } from "./symbol";
 
 /**
  * A section's title: small, muted, in sentence case, never bold capitals
@@ -29,7 +29,7 @@ export function SectionHeader({
   onFoldedChange?: (folded: boolean) => void;
   className?: string;
 }) {
-  const Chevron = folded ? ChevronRight : ChevronDown;
+  const Chevron = folded ? S.open : S.expand;
   return (
     <div
       className={cn(

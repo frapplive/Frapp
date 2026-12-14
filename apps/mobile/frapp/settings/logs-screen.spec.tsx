@@ -13,7 +13,6 @@ const state = vi.hoisted(() => ({
   filters: [] as unknown[],
 }));
 
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));

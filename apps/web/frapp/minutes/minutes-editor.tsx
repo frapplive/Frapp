@@ -8,7 +8,6 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, X } from "lucide-react";
 import { formatClockShort, formatDayTimeRange } from "@repo/formatting";
 import { useMemberDisplayNames, useViewerUserId } from "@repo/hooks";
 import {
@@ -61,6 +60,7 @@ import {
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { minutesMenuAlone } from "@repo/hooks/minutes-menu";
+import { S } from "../ui/symbol";
 import { useMinutesMenu } from "./minutes-menu";
 import { MinutesReadersChip, MinutesReadersRows } from "./minutes-readers";
 
@@ -484,7 +484,7 @@ function AddRow({ label, onAdd }: { label: string; onAdd: () => void }) {
           FOCUS_CLASS,
         )}
       >
-        <Plus aria-hidden="true" className="fr:size-icon-small" />
+        <S.plus aria-hidden="true" className="fr:size-icon-small" />
         {label}
       </button>
     </div>
@@ -544,7 +544,7 @@ function Decisions({
                 onChange(decisions.filter((_, at) => at !== index))
               }
             >
-              <X />
+              <S.close />
             </IconButton>
           </RowFrame>
         ))}
@@ -667,7 +667,7 @@ function Tasks({
               label={COPY.removeTask(index + 1)}
               onClick={() => onChange(items.filter((_, at) => at !== index))}
             >
-              <X />
+              <S.close />
             </IconButton>
           </RowFrame>
         ))}
@@ -714,7 +714,7 @@ function Tabled({
             label={COPY.removeTabled(index + 1)}
             onClick={() => onChange(items.filter((_, at) => at !== index))}
           >
-            <X />
+            <S.close />
           </IconButton>
         </RowFrame>
       ))}

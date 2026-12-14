@@ -1,7 +1,6 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { Pencil, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
   useDeletePhotoAlbum,
@@ -36,6 +35,7 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { Pane, PaneBody } from "../ui/pane";
 import { NewButton, PaneHeader } from "../ui/pane-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { AddPhotosPane } from "./add-photos";
 import {
@@ -316,13 +316,13 @@ function AlbumTile({
           ? [
               {
                 label: PHOTOS_COPY.rename,
-                icon: <Pencil aria-hidden="true" />,
+                icon: <S.edit aria-hidden="true" />,
                 onSelect: onRename,
               },
               "separator",
               {
                 label: PHOTOS_COPY.deleteAlbum,
-                icon: <Trash2 aria-hidden="true" />,
+                icon: <S.delete aria-hidden="true" />,
                 danger: true,
                 onSelect: onDelete,
               },

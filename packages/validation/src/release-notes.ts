@@ -135,6 +135,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "In the new look, the minutes' menu has Edit details, Copy link, Transcript and Delete.",
       "Chat on the phone in the new look has a round back button, the channel's name in its own glass pill, and a blur under the top.",
       "Minutes show who can read them and where they'll be filed before you post, and a new folder asks who sees it.",
+      "Hover labels in the new look are short dark tags that name the thing, and no longer look like buttons.",
     ],
     web: [
       "Drag a channel in Chat's list to arrange it, if you manage channels.",

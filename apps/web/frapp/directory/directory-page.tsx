@@ -2,7 +2,6 @@
 
 import { useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { UserPlus, Users } from "lucide-react";
 import {
   DIRECTORY_ORDER_SORT,
   DIRECTORY_WORDS as WORDS,
@@ -46,6 +45,7 @@ import { Picker } from "../ui/picker";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { S } from "../ui/symbol";
 import {
   GiveRoleBar,
   useGiveRoleMode,
@@ -157,13 +157,13 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
         return {
           label: WORDS.giveRoleToSeveral,
           word: WORDS.giveRoles,
-          icon: <Users />,
+          icon: <S.people />,
           onSelect: mode.enter,
         };
       case "invite":
         return {
           label: WORDS.invite,
-          icon: <UserPlus />,
+          icon: <S.invite />,
           onSelect: () => setInviting(true),
         };
     }
@@ -241,7 +241,7 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
                     <Button
                       variant="main"
                       size="small"
-                      glyph={<UserPlus aria-hidden="true" />}
+                      glyph={<S.invite aria-hidden="true" />}
                       onClick={() => setInviting(true)}
                     >
                       {WORDS.invite}

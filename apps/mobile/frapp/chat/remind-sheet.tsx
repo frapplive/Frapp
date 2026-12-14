@@ -49,7 +49,7 @@ export function RemindTimesSheet({
     "separator",
     {
       label: MESSAGE_MENU_WORDS.remindPick,
-      icon: "calendar",
+      icon: "remindAt",
       onSelect: onPick,
     },
   ];

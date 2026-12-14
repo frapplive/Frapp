@@ -1,6 +1,5 @@
 "use client";
 
-import { Check } from "lucide-react";
 import Link from "next/link";
 import {
   createContext,
@@ -13,6 +12,7 @@ import {
 import { cn } from "./cn";
 import { ContextMenu, type MenuEntries } from "./menu";
 import { rovingTarget } from "./roving";
+import { S } from "./symbol";
 
 /**
  * A group: rows on one raised, edged surface, ruled apart by a line. A list
@@ -367,7 +367,11 @@ export function RadioRow({
       radio
       trailing={
         checked ? (
-          <Check aria-hidden="true" data-checked="" className="fr:size-icon" />
+          <S.check
+            aria-hidden="true"
+            data-checked=""
+            className="fr:size-icon"
+          />
         ) : null
       }
       target={

@@ -1,10 +1,10 @@
 "use client";
 
-import { Sparkle } from "lucide-react";
 import { useId, type RefObject } from "react";
 import { ASK_COPY, ASK_QUESTION_MAX_LENGTH } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { SendButton } from "../ui/send-button";
+import { S } from "../ui/symbol";
 
 /**
  * Frapp Intelligence's one field (R11Start, R11Answer): a question or a
@@ -53,7 +53,7 @@ export function AskField({
     />
   );
   const spark = (
-    <Sparkle
+    <S.ask
       aria-hidden="true"
       className="fr:size-icon-small fr:shrink-0 fr:text-text-muted"
     />

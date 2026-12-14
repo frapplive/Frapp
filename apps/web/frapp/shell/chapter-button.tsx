@@ -1,6 +1,5 @@
 "use client";
 
-import { ArrowLeftRight, ChevronDown, Landmark, Settings2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 import {
@@ -20,6 +19,7 @@ import { useSelectChapter } from "@/lib/auth/select-chapter";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
 import { Menu, type MenuEntry } from "../ui/menu";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { ChapterMark } from "./chapter-mark";
 import { useConfirmDropUploads } from "./confirm-drop-uploads";
@@ -66,14 +66,14 @@ export function chapterMenuEntries({
       label: council
         ? COUNCIL_HOME_COPY.settings
         : SHELL_PLACE_NAMES.chapterSettings,
-      icon: <Settings2 aria-hidden="true" />,
+      icon: <S.settings aria-hidden="true" />,
       onSelect: onOpenSettings,
     });
   }
   if (others.length > 0) {
     entries.push({
       label: SHELL_WORDS.switchChapter,
-      icon: <ArrowLeftRight aria-hidden="true" />,
+      icon: <S.switchChapter aria-hidden="true" />,
       onSelect: () => undefined,
       submenu: others.map((chapter) => ({
         label: chapter.name,
@@ -87,7 +87,7 @@ export function chapterMenuEntries({
     if (entries.length > 0) entries.push("separator");
     entries.push({
       label: START_COUNCIL_ENTRY.action,
-      icon: <Landmark aria-hidden="true" />,
+      icon: <S.council aria-hidden="true" />,
       onSelect: onStartCouncil,
     });
   }
@@ -205,7 +205,7 @@ export function ChapterButton({
             >
               {mark}
               <span className={CHAPTER_NAME_CLASS}>{name}</span>
-              <ChevronDown
+              <S.expand
                 aria-hidden="true"
                 className="fr:size-icon-small fr:shrink-0 fr:text-text-faint"
               />

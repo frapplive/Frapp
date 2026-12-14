@@ -1,6 +1,5 @@
 "use client";
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   NOTIFICATION_PAGE_WORDS,
@@ -42,6 +41,7 @@ import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
+import { S } from "../ui/symbol";
 import { TimeField } from "../ui/time-field";
 import { toast } from "../ui/toast";
 
@@ -87,7 +87,7 @@ export function RowValue({ children }: { children: ReactNode }) {
 }
 
 const opens = (
-  <ChevronRight
+  <S.open
     aria-hidden="true"
     className="fr:size-icon-small fr:text-text-faint"
   />
@@ -419,7 +419,7 @@ function ConversationsYouChanged({ onBack }: { onBack: () => void }) {
     <section className="fr:flex fr:flex-col fr:gap-1">
       <div className="fr:mb-2">
         <LinkButton onClick={onBack} className="fr:inline-flex fr:items-center">
-          <ChevronLeft aria-hidden="true" className="fr:size-icon-small" />
+          <S.back aria-hidden="true" className="fr:size-icon-small" />
           {NOTIFICATION_PAGE_WORDS.back}
         </LinkButton>
       </div>

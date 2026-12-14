@@ -2,7 +2,6 @@
 
 import * as RadixContext from "@radix-ui/react-context-menu";
 import * as RadixDropdown from "@radix-ui/react-dropdown-menu";
-import { Check, ChevronRight, Ellipsis } from "lucide-react";
 import type { ReactNode } from "react";
 import { float } from "@repo/theme/tokens";
 import { CONTROL_WORDS, menuOrder } from "@repo/validation";
@@ -11,6 +10,7 @@ import type { ControlSize } from "./control-size";
 import { IconButton } from "./icon-button";
 import { useFloatLayerClass, useLayerHost } from "./layer-host";
 import { FLOAT_ENTER_CLASS, FLOAT_SURFACE_CLASS } from "./popover";
+import { S } from "./symbol";
 
 /**
  * The one action menu (rulebook § 9): a short list on a solid floating
@@ -101,7 +101,7 @@ function EntryBody({ entry }: { entry: Exclude<MenuEntry, "separator"> }) {
         ) : null}
       </span>
       {entry.checked ? (
-        <Check aria-hidden="true" className="fr:size-icon fr:shrink-0" />
+        <S.check aria-hidden="true" className="fr:size-icon fr:shrink-0" />
       ) : null}
       {/* A row that opens a list stays a plain `menuitem` (it has a popup),
           so it can't say it is ticked the way a choice does: it says so in
@@ -178,7 +178,7 @@ function MenuRows({
           <EntryBody
             entry={{
               ...entry,
-              trailing: <ChevronRight aria-hidden="true" />,
+              trailing: <S.open aria-hidden="true" />,
             }}
           />
         </Parts.SubTrigger>
@@ -310,7 +310,7 @@ export function ContextMenu({
 export function moreEntry(entries: readonly MenuEntry[]): MenuEntry {
   return {
     label: CONTROL_WORDS.more,
-    icon: <Ellipsis />,
+    icon: <S.more />,
     onSelect: () => undefined,
     submenu: entries,
   };
@@ -343,7 +343,7 @@ export function MoreMenu({
       onOpenChange={onOpenChange}
       trigger={
         <IconButton label={label} word={CONTROL_WORDS.more} size={size}>
-          <Ellipsis aria-hidden="true" />
+          <S.more aria-hidden="true" />
         </IconButton>
       }
     />
@@ -368,7 +368,7 @@ export function MoreButton({
 }) {
   return (
     <IconButton label={label} aria-pressed={pressed} onClick={onPress}>
-      <Ellipsis aria-hidden="true" />
+      <S.more aria-hidden="true" />
     </IconButton>
   );
 }

@@ -1,6 +1,5 @@
 "use client";
 
-import { Folder, Home } from "lucide-react";
 import {
   RESOURCES_WORDS,
   useMoveDocuments,
@@ -17,6 +16,7 @@ import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
 import { Group, Row } from "../ui/row";
 import { EmptyLine } from "../ui/states";
+import { S } from "../ui/symbol";
 import { RESOURCE_TOASTS } from "./resource-dialogs";
 
 /**
@@ -118,9 +118,9 @@ function MoveList({
                   lead={
                     <Face name={choice.label} shape="thing" size="medium">
                       {choice.name === null ? (
-                        <Home aria-hidden="true" />
+                        <S.home aria-hidden="true" />
                       ) : (
-                        <Folder aria-hidden="true" />
+                        <S.folder aria-hidden="true" />
                       )}
                     </Face>
                   }

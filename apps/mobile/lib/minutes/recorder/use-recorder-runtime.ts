@@ -88,12 +88,15 @@ export function useMeetingRecorderRuntime(): void {
     );
     recorder?.setApi(api);
     // Back from the background: read the recorder at once, so a call that
-    // paused it shows as paused before the next second passes, and let a
-    // recording kept on the phone go once its days have passed (#5289).
+    // paused it shows as paused before the next second passes, let a
+    // recording kept on the phone go once its days have passed (#5289), and
+    // finish a send the lock screen cut off without a tap (#7946).
     const subscription = AppState.addEventListener("change", (next) => {
       if (next !== "active") return;
       recorder?.tick();
-      void recorder?.expire();
+      void recorder?.expire().then((gone) => {
+        if (!gone) void recorder?.sendPending();
+      });
     });
     return () => subscription.remove();
   }, [off, userId, chapterId, api]);

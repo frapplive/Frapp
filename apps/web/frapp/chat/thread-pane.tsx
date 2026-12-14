@@ -9,7 +9,6 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { BellOff, BellRing } from "lucide-react";
 import type { ViewerImage } from "@repo/chat-core/attachments";
 import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import type {
@@ -49,6 +48,7 @@ import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
 import { threadTitle } from "@repo/hooks/chat-row-facts";
 import { useComposerSendLater } from "@repo/hooks/use-scheduled-messages";
+import { S } from "../ui/symbol";
 import { Composer, ComposerClosed } from "./composer";
 import { ScheduledLine } from "./scheduled";
 import { useChapterModules } from "./chapter-modules";
@@ -594,7 +594,7 @@ export function ThreadPane({
   const more: MenuEntry[] = [
     {
       label: following ? SIDE_PANE_WORDS.unfollow : SIDE_PANE_WORDS.follow,
-      icon: following ? <BellOff /> : <BellRing />,
+      icon: following ? <S.unfollow /> : <S.follow />,
       onSelect: () =>
         void thread
           .setFollow(following ? "none" : "following")

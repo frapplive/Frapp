@@ -1,6 +1,5 @@
 "use client";
 
-import { Mail, Unlink } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { UserIdentity } from "@supabase/supabase-js";
@@ -40,6 +39,7 @@ import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Switch } from "../ui/switch";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { RowValue } from "./notifications-page";
 
@@ -79,7 +79,7 @@ export function AccountPage() {
 
 const MARKS: Readonly<Record<SignInMethodKey, ReactNode>> = {
   email: (
-    <Mail
+    <S.email
       aria-hidden="true"
       className="fr:size-icon fr:shrink-0 fr:text-text"
     />
@@ -217,7 +217,7 @@ function SignInMethods() {
                     entries={[
                       {
                         label: SIGN_IN_LINK_COPY.unlink,
-                        icon: <Unlink aria-hidden="true" />,
+                        icon: <S.unlink aria-hidden="true" />,
                         danger: true,
                         disabled: busy !== null,
                         onSelect: () => {

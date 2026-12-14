@@ -1,7 +1,6 @@
 "use client";
 
 import * as RadixDialog from "@radix-ui/react-dialog";
-import { ChevronRight, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Fragment,
@@ -51,6 +50,7 @@ import { LayerHost, useLayerHost } from "../ui/layer-host";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
+import { S } from "../ui/symbol";
 import { AccountPage } from "./account-page";
 import { AppearanceSettings } from "./appearance";
 import { ChapterProfilePage } from "./chapter-profile-page";
@@ -333,7 +333,7 @@ export function SettingsWindow(props: {
                   {title}
                 </h1>
                 <IconButton label={SETTINGS_WINDOW_WORDS.close} onClick={close}>
-                  <X aria-hidden="true" />
+                  <S.close aria-hidden="true" />
                 </IconButton>
               </div>
               <div className="fr:@container fr:mt-4 fr:max-w-settings-page">
@@ -483,7 +483,7 @@ function SettingRow({
       href={onOpen ? undefined : href}
       onOpen={onOpen && href ? () => onOpen(href) : undefined}
       trailing={
-        <ChevronRight
+        <S.open
           aria-hidden="true"
           className="fr:size-icon-small fr:text-text-faint"
         />

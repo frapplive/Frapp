@@ -1,7 +1,6 @@
 "use client";
 
 import { useId, useRef } from "react";
-import { Check } from "lucide-react";
 import { pollCardFacts } from "@repo/chat-core/card-lines";
 import {
   castPollVote,
@@ -19,6 +18,7 @@ import { EmojiText } from "../ui/emoji";
 import { FOCUS_CLASS } from "../ui/focus";
 import { LinkButton } from "../ui/section-header";
 import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
+import { S } from "../ui/symbol";
 import { useChapterModules } from "./chapter-modules";
 import type { RowKit } from "./row-kit";
 
@@ -131,7 +131,7 @@ export function PollCard({
                 >
                   <EmojiText text={option.label} />
                   {picked ? (
-                    <Check
+                    <S.check
                       aria-hidden="true"
                       className="fr:size-icon-small fr:shrink-0"
                     />

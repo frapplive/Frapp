@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, Pencil, Smile, Tags } from "lucide-react";
 import {
   useCurrentUser,
   useMemberByUserId,
@@ -50,6 +49,7 @@ import { PointsTab } from "./points-tab";
 import { StatusDialog } from "./status-dialog";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { pointsTitle } from "@repo/validation";
+import { S } from "../ui/symbol";
 
 /**
  * Your own Profile (#6454 step 3D5, #7437; R9bBeside, R9bStatus, R9bEdit,
@@ -200,19 +200,19 @@ export function ProfilePane({
   const more: MenuEntry[] = [
     {
       label: WORDS.editProfile,
-      icon: <Pencil />,
+      icon: <S.edit />,
       onSelect: () => setEditing({ focus: null }),
     },
     {
       label: WORDS.setStatus,
-      icon: <Smile />,
+      icon: <S.status />,
       onSelect: () => setAsking("status"),
     },
     ...(pickable.roles.length > 0
       ? [
           {
             label: WORDS.pickRoles,
-            icon: <Tags />,
+            icon: <S.roles />,
             onSelect: () => setAsking("pick"),
           },
         ]
@@ -330,7 +330,7 @@ function Header({
     "separator",
     {
       label: WORDS.customStatus,
-      icon: <Pencil aria-hidden="true" />,
+      icon: <S.edit aria-hidden="true" />,
       onSelect: onCustom,
     },
   ];
@@ -367,7 +367,7 @@ function Header({
                     · {own.until}
                   </span>
                 ) : null}
-                <ChevronDown
+                <S.expand
                   aria-hidden="true"
                   className="fr:size-icon-small fr:shrink-0"
                 />

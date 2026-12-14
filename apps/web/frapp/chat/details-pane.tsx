@@ -1,6 +1,5 @@
 "use client";
 
-import { ChevronRight, Flag, Link2 } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
 import {
   CHANNEL_EDIT_WORDS,
@@ -71,6 +70,7 @@ import { Group, Row } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Switch } from "../ui/switch";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { useBackgroundPick } from "./background-photo-pick";
 import { RolePills } from "./role-pills";
@@ -273,7 +273,9 @@ export function DetailsPane({
               {links ? (
                 <Row
                   size="compact"
-                  lead={<Link2 aria-hidden="true" className={NAV_ICON_CLASS} />}
+                  lead={
+                    <S.link aria-hidden="true" className={NAV_ICON_CLASS} />
+                  }
                   title={MORE_PANE_WORDS.links}
                   trailing={<Opens />}
                   onOpen={links}
@@ -282,7 +284,9 @@ export function DetailsPane({
               {reviews ? (
                 <Row
                   size="compact"
-                  lead={<Flag aria-hidden="true" className={NAV_ICON_CLASS} />}
+                  lead={
+                    <S.report aria-hidden="true" className={NAV_ICON_CLASS} />
+                  }
                   title={CHANNEL_EDIT_WORDS.reports}
                   meta={
                     reports.data !== undefined
@@ -461,7 +465,7 @@ const NAV_ICON_CLASS = "fr:size-icon-small fr:text-text-muted";
 
 function Opens() {
   return (
-    <ChevronRight
+    <S.open
       aria-hidden="true"
       className="fr:size-icon-small fr:text-text-faint"
     />
