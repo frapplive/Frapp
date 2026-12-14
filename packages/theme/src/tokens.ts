@@ -1213,10 +1213,13 @@ export type FloatToken = keyof typeof float;
 /**
  * How far a press travels before a gesture counts. `swipe`: sideways, before
  * a press on a photo viewer steps to the next photo rather than being a tap
- * (iOS Photos and Google Photos step the same way).
+ * (iOS Photos and Google Photos step the same way). `drag`: any way, before
+ * a mouse's press on a row that can be moved picks it up rather than being
+ * a click (web's channel rail, #7833 follow-up).
  */
 export const gesture = {
   swipe: 48,
+  drag: 4,
 } as const;
 
 /**
