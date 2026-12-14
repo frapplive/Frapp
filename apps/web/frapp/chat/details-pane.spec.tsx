@@ -246,14 +246,19 @@ describe("a channel's details", () => {
   });
 
   it("changes how the channel notifies you the moment a level is picked", async () => {
+    const user = userEvent.setup();
     pane();
-    await userEvent.click(
+    // One control: the sidebar row's own Notifications menu (sweep 12-14,
+    // finding 8).
+    await user.click(
       screen.getByRole("button", {
         name: `${SIDE_PANE_WORDS.notifications}, ${FOLLOW_MY_SETTING_LABEL}`,
       }),
     );
-    await userEvent.click(
-      screen.getByRole("option", { name: CHANNEL_DEFAULT_LEVEL_LABELS.off }),
+    await user.click(
+      screen.getByRole("menuitemcheckbox", {
+        name: new RegExp(`^${CHANNEL_DEFAULT_LEVEL_LABELS.off}`),
+      }),
     );
     expect(state.setLevel).toHaveBeenCalledWith(
       { channelId: "c1", level: "off" },
@@ -509,11 +514,14 @@ describe("mute for a while (#7899 row 5)", () => {
         muted_until: null,
       },
     ];
+    const user = userEvent.setup();
     pane();
-    await userEvent.click(
-      screen.getByRole("button", { name: "Mute for a while, Off" }),
+    await user.click(screen.getByRole("button", { name: /^Notifications, / }));
+    await user.click(
+      screen.getByRole("menuitem", { name: /Mute for a while/ }),
     );
-    await userEvent.click(screen.getByRole("option", { name: "For 1 hour" }));
+    screen.getByRole("menuitem", { name: /For 1 hour/ }).focus();
+    await user.keyboard("{Enter}");
     expect(state.setMute).toHaveBeenCalledWith(
       { channelId: "c1", minutes: 60 },
       expect.anything(),
@@ -529,20 +537,25 @@ describe("mute for a while (#7899 row 5)", () => {
       },
     ];
     pane();
-    await userEvent.click(
-      screen.getByRole("button", { name: /^Mute for a while, Muted until/ }),
+    await user.click(
+      screen.getByRole("button", { name: /^Notifications, Muted until/ }),
     );
-    await userEvent.click(screen.getByRole("option", { name: "Unmute now" }));
+    await user.click(screen.getByRole("menuitem", { name: /^Unmute now/ }));
     expect(state.setMute).toHaveBeenLastCalledWith(
       { channelId: "c1", minutes: null },
       expect.anything(),
     );
   });
 
-  it("isn't offered where the server reports no mutes", () => {
+  it("isn't offered where the server reports no mutes", async () => {
     pane();
+    await userEvent.click(
+      screen.getByRole("button", { name: /^Notifications, / }),
+    );
+    // The levels are there; the lengths are not.
+    expect(screen.getAllByRole("menuitemcheckbox").length).toBeGreaterThan(0);
     expect(
-      screen.queryByRole("button", { name: /^Mute for a while/ }),
+      screen.queryByRole("menuitem", { name: /^Mute for a while/ }),
     ).not.toBeInTheDocument();
   });
 });

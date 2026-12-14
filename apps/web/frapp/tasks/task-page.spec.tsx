@@ -122,7 +122,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useReleaseTask: () => ({ mutate: state.release, isPending: false }),
   useSetSubtaskDone: () => ({ mutate: state.tick, isPending: false }),
   useAddSubtask: () => ({ mutate: state.addStep, isPending: false }),
-  useDeleteSubtask: () => ({ mutate: state.removeStep, isPending: false }),
+  // The × removes at once and offers Undo (`useRemoveStepWithUndo`).
+  useRemoveStepWithUndo: () => ({ remove: state.removeStep, pending: false }),
 }));
 
 function taskRead(extra: Record<string, unknown> = {}) {
@@ -379,7 +380,8 @@ describe("a task's steps (#7914)", () => {
       within(section).getByRole("button", { name: "Remove Rinse the bins" }),
     );
     expect(state.removeStep).toHaveBeenCalledWith(
-      { taskId: "t-1", subtaskId: "s-1" },
+      "t-1",
+      expect.objectContaining({ id: "s-1", title: "Rinse the bins" }),
       expect.anything(),
     );
   });
@@ -626,11 +628,24 @@ describe("an officer's task given to many", () => {
     );
   });
 
-  it("lets an officer mark a member's open task done for them", () => {
+  it("lets an officer mark a member's open task done for them, from More", async () => {
     state.task = copies[1];
     draw();
-    expect(screen.getByRole("button", { name: "Mark done" })).toBeTruthy();
+    // Not the member's own proof form and Mark done (sweep 12-14, finding 4).
+    expect(screen.queryByRole("button", { name: "Mark done" })).toBeNull();
     expect(screen.queryByRole("button", { name: "More time" })).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "More for Submit your spring housing form",
+      }),
+    );
+    expect(screen.getAllByRole("menuitem")[0]?.textContent).toBe(
+      "Mark done for them",
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Mark done for them" }),
+    );
+    expect(state.update).toHaveBeenCalled();
   });
 
   it("keeps a history of what happened", () => {

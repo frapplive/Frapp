@@ -61,6 +61,7 @@ function MeetSheet({
 
   return (
     <Sheet
+      scrolls={false}
       open={open}
       onClose={() => {
         if (pending === null) onDismiss();

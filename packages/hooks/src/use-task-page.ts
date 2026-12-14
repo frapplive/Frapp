@@ -130,7 +130,11 @@ export const TASK_PAGE_WORDS = {
   /** The hover word on a step's ×. */
   removeStepWord: "Remove step",
   stepFailed: "Couldn't save that step.",
+  stepRemoved: "Step removed",
+  undo: "Undo",
   markDone: TASK_ACTION_LABELS.complete,
+  /** An officer's Mark done on someone else's task, in the page's ⋯. */
+  markDoneForThem: "Mark done for them",
   start: TASK_ACTION_LABELS.start,
   reopen: TASK_ACTION_LABELS.reopen,
   confirm: TASK_ACTION_LABELS.confirm,

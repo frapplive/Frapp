@@ -1,5 +1,12 @@
 import { type ReactNode, useEffect, useState } from "react";
-import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  Keyboard,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   FadeIn,
@@ -15,11 +22,12 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CONTROL_WORDS } from "@repo/validation";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
-import { color, motion, radius, size, space, text } from "../theme";
+import { color, motion, radius, scrollbar, size, space, text } from "../theme";
 import { Layer } from "./layer";
 import { useUi } from "./provider";
 import { LinkButton } from "./section-header";
 import { Symbol, type SymbolName } from "./symbol";
+import { useUnsavedGuard } from "./unsaved-guard";
 import { PHONE_WORDS } from "./words";
 
 /** How far down a drag must go, or how fast, before letting go closes the sheet. */
@@ -46,6 +54,22 @@ type SheetProps = {
    * scrolls.
    */
   height?: "fit" | "short" | "tall";
+  /**
+   * The sheet scrolls what is in it, so a long list reaches its last row
+   * whoever opens it (a chapter's 30 roles ran under the bottom edge in
+   * four sheets that forgot their own scroll view, 2026-12-14). Pass false
+   * only when what is in it scrolls by itself: a FlatList, a SectionList,
+   * or a scroll view with props of its own.
+   */
+  scrolls?: boolean;
+  /**
+   * Set on a sheet that holds a form: whether it holds work that closing
+   * would throw away. The head then has no Done (the form's own button
+   * saves), and a tap outside, a drag down or Android's back ask "Discard
+   * your changes?" before losing it (2026-12-14: Done closed four forms
+   * unsaved). Leave it out on a sheet where picking is the commit.
+   */
+  changed?: boolean;
   children: ReactNode;
 };
 
@@ -57,7 +81,9 @@ type SheetProps = {
  *
  * It closes by a tap outside, a drag down on the handle, Android's back
  * button, a screen reader's escape gesture, or Done when it has a title. It
- * carries no Cancel and no Save: picking is the commit (rulebook § 4).
+ * carries no Cancel and no Save: picking is the commit (rulebook § 4). A
+ * sheet holding a short form passes `changed`, which drops Done and asks
+ * before a close would lose what was typed.
  */
 export function Sheet({
   open,
@@ -65,9 +91,14 @@ export function Sheet({
   title,
   label,
   height = "fit",
+  scrolls = true,
+  changed,
   children,
 }: SheetProps) {
   const insets = useSafeAreaInsets();
+  const guard = useUnsavedGuard({ changed: changed === true });
+  const isForm = changed !== undefined;
+  const close = () => guard.attempt(onClose);
   const { reduceMotion } = useUi();
   // Over the keyboard the sheet's foot rests on it: the home indicator's
   // room is under the keyboard then, and counting it again leaves a dead
@@ -95,7 +126,7 @@ export function Sheet({
         event.translationY > CLOSE_DISTANCE ||
         event.velocityY > CLOSE_VELOCITY
       ) {
-        runOnJS(onClose)();
+        runOnJS(close)();
       }
       dragged.set(withTiming(0, { duration: motion.standard.duration }));
     });
@@ -104,67 +135,84 @@ export function Sheet({
   }));
   if (!open) return null;
   return (
-    <Layer onBack={onClose}>
-      <Animated.View
-        style={styles.scrim}
-        entering={FadeIn.duration(motion.standard.duration)}
-        exiting={FadeOut.duration(motion.standard.duration)}
-      >
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          accessibilityRole="button"
-          accessibilityLabel={CONTROL_WORDS.close}
-          onPress={onClose}
-        />
-      </Animated.View>
-      {/* The sheet rides above the keyboard, so a search line or a field in
-          it is never typed into blind (P7.2). */}
-      <KeyboardAvoidingArea style={styles.dock} pointerEvents="box-none">
+    <>
+      <Layer onBack={close}>
         <Animated.View
-          style={[
-            styles.sheet,
-            height !== "fit" && HEIGHT[height],
-            {
-              paddingBottom: typing
-                ? space[2]
-                : Math.max(insets.bottom, space[6]),
-            },
-            follow,
-          ]}
-          // Less motion asked for: the sheet fades in place instead of
-          // travelling. The provider's setting is live; Reanimated's own is
-          // the one the app launched with.
-          entering={(reduceMotion ? FadeIn : SlideInDown)
-            .duration(motion.context.duration)
-            .reduceMotion(ReduceMotion.Never)}
-          exiting={(reduceMotion ? FadeOut : SlideOutDown)
-            .duration(motion.standard.duration)
-            .reduceMotion(ReduceMotion.Never)}
-          accessibilityViewIsModal
-          accessibilityLabel={title ?? label}
-          onAccessibilityEscape={onClose}
+          style={styles.scrim}
+          entering={FadeIn.duration(motion.standard.duration)}
+          exiting={FadeOut.duration(motion.standard.duration)}
         >
-          <GestureDetector gesture={drag}>
-            <View style={styles.handle}>
-              <View style={styles.grab} />
-            </View>
-          </GestureDetector>
-          {title ? (
-            <View style={styles.head}>
-              <Text
-                style={styles.title}
-                accessibilityRole="header"
-                numberOfLines={1}
-              >
-                {title}
-              </Text>
-              <LinkButton label={PHONE_WORDS.done} onPress={onClose} />
-            </View>
-          ) : null}
-          {children}
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            accessibilityRole="button"
+            accessibilityLabel={CONTROL_WORDS.close}
+            onPress={close}
+          />
         </Animated.View>
-      </KeyboardAvoidingArea>
-    </Layer>
+        {/* The sheet rides above the keyboard, so a search line or a field in
+          it is never typed into blind (P7.2). */}
+        <KeyboardAvoidingArea style={styles.dock} pointerEvents="box-none">
+          <Animated.View
+            style={[
+              styles.sheet,
+              height !== "fit" && HEIGHT[height],
+              {
+                paddingBottom: typing
+                  ? space[2]
+                  : Math.max(insets.bottom, space[6]),
+              },
+              follow,
+            ]}
+            // Less motion asked for: the sheet fades in place instead of
+            // travelling. The provider's setting is live; Reanimated's own is
+            // the one the app launched with.
+            entering={(reduceMotion ? FadeIn : SlideInDown)
+              .duration(motion.context.duration)
+              .reduceMotion(ReduceMotion.Never)}
+            exiting={(reduceMotion ? FadeOut : SlideOutDown)
+              .duration(motion.standard.duration)
+              .reduceMotion(ReduceMotion.Never)}
+            accessibilityViewIsModal
+            accessibilityLabel={title ?? label}
+            onAccessibilityEscape={close}
+          >
+            <GestureDetector gesture={drag}>
+              <View style={styles.handle}>
+                <View style={styles.grab} />
+              </View>
+            </GestureDetector>
+            {title ? (
+              <View style={styles.head}>
+                <Text
+                  style={styles.title}
+                  accessibilityRole="header"
+                  numberOfLines={1}
+                >
+                  {title}
+                </Text>
+                {isForm ? null : (
+                  <LinkButton label={PHONE_WORDS.done} onPress={close} />
+                )}
+              </View>
+            ) : null}
+            {scrolls ? (
+              <ScrollView
+                testID="sheet-body"
+                style={styles.body}
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
+                indicatorStyle={scrollbar.indicatorOnPhone}
+              >
+                {children}
+              </ScrollView>
+            ) : (
+              children
+            )}
+          </Animated.View>
+        </KeyboardAvoidingArea>
+      </Layer>
+      {guard.dialog}
+    </>
   );
 }
 
@@ -247,6 +295,8 @@ const styles = StyleSheet.create({
     // A long list scrolls inside the sheet; the screen's top stays in view.
     maxHeight: "85%",
   },
+  // Sized by what is in it, shrinking to fit under the sheet's 85%.
+  body: { flexGrow: 0, flexShrink: 1 },
   head: {
     flexDirection: "row",
     alignItems: "center",

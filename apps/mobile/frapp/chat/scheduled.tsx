@@ -155,6 +155,7 @@ export function ScheduledLine({
         </View>
       ) : null}
       <Sheet
+        scrolls={false}
         open={step?.kind === "list"}
         onClose={close}
         title={SCHEDULE_COPY.list}

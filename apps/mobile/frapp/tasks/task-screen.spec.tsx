@@ -101,7 +101,11 @@ vi.mock("@repo/hooks", async () => {
     useDeleteTask: () => write(vi.fn()),
     useSetSubtaskDone: () => write(state.tick),
     useAddSubtask: () => write(state.addStep),
-    useDeleteSubtask: () => write(state.removeStep),
+    // The × removes at once and offers Undo (`useRemoveStepWithUndo`).
+    useRemoveStepWithUndo: () => ({
+      pending: false,
+      remove: state.removeStep,
+    }),
   };
 });
 
@@ -373,24 +377,37 @@ describe("a task's screen on the phone", () => {
       { viewerId: "me", canManage: true },
     );
     await draw();
-    await press(TASK_PAGE_WORDS.markDone);
-    expect(state.markDone).toHaveBeenCalled();
+    // Not the member's own proof form and Mark done: the officer's is in
+    // the ⋯, worded as what it does (sweep 12-14, finding 4).
+    expect(labelled(TASK_PAGE_WORDS.markDone)).toHaveLength(0);
     expect(labelled(TASK_PAGE_WORDS.moreTime)).toHaveLength(0);
     const header = tree!.root.find(
       (node) => Array.isArray(node.props.more) && node.props.lead === "back",
     );
-    // The ⋯ (#7897): Duplicate and Copy link, a line, then the deletes.
+    // The ⋯ (#7897): Mark done for them, Duplicate and Copy link, a line,
+    // then the deletes.
     expect(
       header.props.more.map((entry: string | { label?: string }) =>
         typeof entry === "string" ? entry : entry.label,
       ),
     ).toEqual([
+      TASK_PAGE_WORDS.markDoneForThem,
       TASK_PAGE_WORDS.duplicate,
       TASK_PAGE_WORDS.copyLink,
       "separator",
       TASK_PAGE_WORDS.delete,
       TASK_PAGE_WORDS.deleteForEveryone,
     ]);
+    await act(async () =>
+      header.props.more
+        .find(
+          (entry: string | { label?: string }) =>
+            typeof entry !== "string" &&
+            entry.label === TASK_PAGE_WORDS.markDoneForThem,
+        )
+        .onSelect(),
+    );
+    expect(state.markDone).toHaveBeenCalled();
   });
 
   it("draws a member's lone Copy link as its own button, not a ⋯ of one (#7897)", async () => {
@@ -571,7 +588,8 @@ describe("a task's screen on the phone", () => {
     );
     await press(TASK_PAGE_WORDS.removeStep("Rinse the bins"));
     expect(state.removeStep).toHaveBeenCalledWith(
-      { taskId: "t-1", subtaskId: "s-1" },
+      "t-1",
+      expect.objectContaining({ id: "s-1", title: "Rinse the bins" }),
       expect.anything(),
     );
   });

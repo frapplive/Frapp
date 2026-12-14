@@ -150,7 +150,12 @@ function PickSheet({
       ]
     : [];
   return (
-    <Sheet open={field !== null} onClose={onClose} title={field?.label}>
+    <Sheet
+      scrolls={false}
+      open={field !== null}
+      onClose={onClose}
+      title={field?.label}
+    >
       <PickerList
         value={field ? (field.value ?? "") : null}
         options={options}

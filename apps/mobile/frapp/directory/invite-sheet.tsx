@@ -148,6 +148,8 @@ export function InviteSheet({
 
   return (
     <Sheet
+      // The role list scrolls itself; the invite around it scrolls here.
+      scrolls={!pickingRole}
       open={open}
       onClose={close}
       title={

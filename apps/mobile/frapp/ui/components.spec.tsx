@@ -1752,6 +1752,43 @@ describe("a dialog's title", () => {
   });
 });
 
+describe("a tap outside a dialog", () => {
+  const close = () => pressable(CONTROL_WORDS.close);
+
+  it("answers a plain question with its safe answer", async () => {
+    const onClose = vi.fn();
+    await draw(
+      <Dialog
+        open
+        title="Discard your changes?"
+        actions={<Button label="Keep editing" onPress={vi.fn()} />}
+        onClose={onClose}
+      />,
+    );
+    act(() => close().props.onPress());
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("never throws away a field: it puts the keyboard away, then stays open", async () => {
+    const onClose = vi.fn();
+    await draw(
+      <Dialog
+        open
+        title="Edit name and year"
+        actions={<Button label="Save" onPress={vi.fn()} />}
+        onClose={onClose}
+      >
+        <Text>A field</Text>
+      </Dialog>,
+    );
+    vi.mocked(Keyboard.isVisible).mockReturnValueOnce(true);
+    act(() => close().props.onPress());
+    expect(Keyboard.dismiss).toHaveBeenCalled();
+    act(() => close().props.onPress());
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
 describe("a press that commits or answers", () => {
   it("the danger button's confirming press is a commit, and is felt", async () => {
     const onPress = vi.fn();

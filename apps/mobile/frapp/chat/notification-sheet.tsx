@@ -49,7 +49,12 @@ export function NotificationSheet({
     act();
   };
   return (
-    <Sheet open={open} onClose={onClose} title={CHANNEL_NOTIFICATIONS_LABEL}>
+    <Sheet
+      scrolls={false}
+      open={open}
+      onClose={onClose}
+      title={CHANNEL_NOTIFICATIONS_LABEL}
+    >
       {state ? (
         <>
           <PickerList<ChannelNotificationPick>

@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { CONTROL_WORDS } from "@repo/validation";
+import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { color, elevation, motion, radius, size, space, text } from "../theme";
 import { Layer } from "./layer";
 
@@ -13,7 +14,11 @@ type DialogProps = {
   line?: string;
   /** The answers: base (36) buttons, the safe one first, at the trailing edge. */
   actions: ReactNode;
-  /** What a tap outside, Android's back and a screen reader's escape do: the safe answer. */
+  /**
+   * What Android's back, a screen reader's escape and a tap outside do: the
+   * safe answer. A dialog holding a field never closes on a tap outside, so
+   * putting the keyboard away there never throws away what was typed.
+   */
   onClose: () => void;
   /** A short body under the line: one field, one choice. */
   children?: ReactNode;
@@ -33,33 +38,46 @@ export function Dialog({
   children,
 }: DialogProps) {
   if (!open) return null;
+  // A tap on the dim puts the keyboard away first. With a field in the box
+  // it does nothing more: what was typed stays until Cancel or Save
+  // (2026-12-14, a tap outside dropped an edited name).
+  const outside = () => {
+    if (Keyboard.isVisible()) Keyboard.dismiss();
+    else if (!children) onClose();
+  };
   return (
     <Layer onBack={onClose}>
-      <Animated.View
-        style={styles.scrim}
-        entering={FadeIn.duration(motion.standard.duration)}
-        exiting={FadeOut.duration(motion.standard.duration)}
+      {/* The box rides above the keyboard, so Save is never under it. */}
+      <KeyboardAvoidingArea
+        style={StyleSheet.absoluteFill}
+        pointerEvents="box-none"
       >
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          accessibilityRole="button"
-          accessibilityLabel={CONTROL_WORDS.close}
-          onPress={onClose}
-        />
-        <View
-          style={styles.dialog}
-          accessibilityRole="alert"
-          accessibilityViewIsModal
-          onAccessibilityEscape={onClose}
+        <Animated.View
+          style={styles.scrim}
+          entering={FadeIn.duration(motion.standard.duration)}
+          exiting={FadeOut.duration(motion.standard.duration)}
         >
-          <Text style={styles.title} accessibilityRole="header">
-            {title}
-          </Text>
-          {line ? <Text style={styles.line}>{line}</Text> : null}
-          {children ? <View style={styles.body}>{children}</View> : null}
-          <View style={styles.actions}>{actions}</View>
-        </View>
-      </Animated.View>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            accessibilityRole="button"
+            accessibilityLabel={CONTROL_WORDS.close}
+            onPress={outside}
+          />
+          <View
+            style={styles.dialog}
+            accessibilityRole="alert"
+            accessibilityViewIsModal
+            onAccessibilityEscape={onClose}
+          >
+            <Text style={styles.title} accessibilityRole="header">
+              {title}
+            </Text>
+            {line ? <Text style={styles.line}>{line}</Text> : null}
+            {children ? <View style={styles.body}>{children}</View> : null}
+            <View style={styles.actions}>{actions}</View>
+          </View>
+        </Animated.View>
+      </KeyboardAvoidingArea>
     </Layer>
   );
 }

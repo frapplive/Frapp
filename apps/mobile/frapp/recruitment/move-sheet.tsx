@@ -75,6 +75,7 @@ export function ClosedReasonSheet({
   const stage = asksStage ? picked : (stages[0]?.key ?? null);
   return (
     <Sheet
+      scrolls={false}
       open={asking !== null}
       onClose={onCancel}
       title={

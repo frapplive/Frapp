@@ -332,7 +332,13 @@ describe("a channel's details on the phone", () => {
       },
     ];
     await draw();
-    act(() => pressable("Mute for a while, Off").props.onPress());
+    // One control: the Notifications row opens the sheet a row's long press
+    // opens, its levels and then the mute lengths (sweep 12-14, finding 8).
+    act(() =>
+      pressable(
+        `${SIDE_PANE_WORDS.notifications}, ${FOLLOW_MY_SETTING_LABEL}`,
+      ).props.onPress(),
+    );
     act(() => pressable("For 1 hour").props.onPress());
     expect(state.setMute).toHaveBeenCalledWith(
       { channelId: "c1", minutes: 60 },
@@ -349,16 +355,23 @@ describe("a channel's details on the phone", () => {
       },
     ];
     await draw();
-    const pill = tree!.root.find(
+    const row = tree!.root.find(
       (node) =>
         (node.type as unknown) === "Pressable" &&
         typeof node.props.accessibilityLabel === "string" &&
         node.props.accessibilityLabel.startsWith(
-          "Mute for a while, Muted until",
+          `${SIDE_PANE_WORDS.notifications}, Muted until`,
         ),
     );
-    act(() => pill.props.onPress());
-    act(() => pressable("Unmute now").props.onPress());
+    act(() => row.props.onPress());
+    // The sheet's Unmute now says when the mute would have ended.
+    const unmute = tree!.root.find(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        typeof node.props.accessibilityLabel === "string" &&
+        node.props.accessibilityLabel.startsWith("Unmute now"),
+    );
+    act(() => unmute.props.onPress());
     expect(state.setMute).toHaveBeenLastCalledWith(
       { channelId: "c1", minutes: null },
       expect.anything(),
@@ -457,12 +470,18 @@ describe("a channel's details on the phone", () => {
   it("holds the level while it isn't known, so nothing is overwritten unseen", async () => {
     state.preferences = undefined;
     await draw();
-    // With no level read, the pill shows its placeholder, as web's does.
-    const pill = pressable(
-      `${SIDE_PANE_WORDS.notifications}, ${SIDE_PANE_WORDS.notifications}`,
-    );
-    expect(pill.props.disabled).toBe(true);
-    expect(pill.props.accessibilityState).toMatchObject({ disabled: true });
+    // With no level read, the row opens nothing, so nothing is picked over
+    // a level it hasn't seen.
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          (node.type as unknown) === "Pressable" &&
+          typeof node.props.accessibilityLabel === "string" &&
+          node.props.accessibilityLabel.startsWith(
+            SIDE_PANE_WORDS.notifications,
+          ),
+      ),
+    ).toHaveLength(0);
   });
 
   it("pins the channel to the top of your list with the switch, and unpins it", async () => {

@@ -255,13 +255,12 @@ export function PointsLedgerScreen() {
   return (
     <ToolScreen title={ledgerTitle(words)}>
       {body}
-      <Sheet
-        open={adjusting}
-        onClose={() => setAdjusting(false)}
-        title={POINTS_LEDGER_WORDS.adjust(words)}
-      >
-        {adjusting ? <AdjustForm onClose={() => setAdjusting(false)} /> : null}
-      </Sheet>
+      {adjusting ? (
+        <AdjustSheet
+          title={POINTS_LEDGER_WORDS.adjust(words)}
+          onClose={() => setAdjusting(false)}
+        />
+      ) : null}
     </ToolScreen>
   );
 }
@@ -272,65 +271,78 @@ const CATEGORIES = [
 ] as const;
 
 /**
- * Adjust points: the ledger's, and a member's own page's, opened on them
- * (3D7, #7439).
+ * Adjust points in its sheet: the ledger's, and a member's own page's,
+ * opened on them (3D7, #7439). Mounted only while open, so each opening
+ * starts clean. What was typed is never lost to a tap outside or a drag
+ * down: the sheet asks first.
  */
-export function AdjustForm({
+export function AdjustSheet({
+  title,
   onClose,
   member,
 }: {
+  title: string;
   onClose: () => void;
   member?: string;
 }) {
   const form = useAdjustPointsForm({ tell, member });
   const { hold } = usePaidWriteHold();
   const unmet = hold ?? form.unmet;
+  const { draft } = form;
+  // Against what it opens with: 10 points, an adjustment, no reason.
+  const changed =
+    draft.amount.trim() !== "10" ||
+    draft.category !== "MANUAL" ||
+    draft.reason.trim() !== "" ||
+    (!member && draft.member !== "");
   return (
-    <View style={styles.form}>
-      {/* From a member's page the title names them: no one to pick. */}
-      {member ? null : (
-        <Picker<string>
-          label={ADJUST_WORDS.member}
-          value={form.draft.member || null}
-          placeholder={ADJUST_WORDS.pickMember}
-          options={form.members}
-          onChange={(next) => form.set({ member: next })}
+    <Sheet open onClose={onClose} title={title} changed={changed}>
+      <View style={styles.form}>
+        {/* From a member's page the title names them: no one to pick. */}
+        {member ? null : (
+          <Picker<string>
+            label={ADJUST_WORDS.member}
+            value={form.draft.member || null}
+            placeholder={ADJUST_WORDS.pickMember}
+            options={form.members}
+            onChange={(next) => form.set({ member: next })}
+          />
+        )}
+        <Field label={ADJUST_WORDS.amount}>
+          <TextField
+            size="base"
+            keyboardType="numbers-and-punctuation"
+            value={form.draft.amount}
+            onChangeText={(amount) => form.set({ amount })}
+          />
+        </Field>
+        <Choice<AdjustCategory>
+          label={ADJUST_WORDS.category}
+          value={form.draft.category}
+          onChange={(category) => form.set({ category })}
+          options={CATEGORIES}
         />
-      )}
-      <Field label={ADJUST_WORDS.amount}>
-        <TextField
-          size="base"
-          keyboardType="numbers-and-punctuation"
-          value={form.draft.amount}
-          onChangeText={(amount) => form.set({ amount })}
+        <Field label={ADJUST_WORDS.reason}>
+          <TextArea
+            value={form.draft.reason}
+            maxLength={ADJUST_WORDS.reasonMax}
+            placeholder={ADJUST_WORDS.reasonPlaceholder}
+            onChangeText={(reason) => form.set({ reason })}
+          />
+        </Field>
+        <Button
+          variant="main"
+          label={ADJUST_WORDS.submit}
+          unmet={unmet}
+          pending={form.saving}
+          onPress={() =>
+            void form.save().then((done) => {
+              if (done) onClose();
+            })
+          }
         />
-      </Field>
-      <Choice<AdjustCategory>
-        label={ADJUST_WORDS.category}
-        value={form.draft.category}
-        onChange={(category) => form.set({ category })}
-        options={CATEGORIES}
-      />
-      <Field label={ADJUST_WORDS.reason}>
-        <TextArea
-          value={form.draft.reason}
-          maxLength={ADJUST_WORDS.reasonMax}
-          placeholder={ADJUST_WORDS.reasonPlaceholder}
-          onChangeText={(reason) => form.set({ reason })}
-        />
-      </Field>
-      <Button
-        variant="main"
-        label={ADJUST_WORDS.submit}
-        unmet={unmet}
-        pending={form.saving}
-        onPress={() =>
-          void form.save().then((done) => {
-            if (done) onClose();
-          })
-        }
-      />
-    </View>
+      </View>
+    </Sheet>
   );
 }
 

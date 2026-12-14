@@ -58,6 +58,7 @@ export function GifPicker({
 }) {
   return (
     <Sheet
+      scrolls={false}
       open={open}
       onClose={onClose}
       label={GIF_PICKER_WORDS.label}

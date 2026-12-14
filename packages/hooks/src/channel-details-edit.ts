@@ -3,7 +3,6 @@ import {
   CHANNEL_DEFAULT_LEVEL_LABELS,
   CHANNEL_SETTINGS_COPY,
   CHAT_NOTIFICATION_LEVELS,
-  END_MUTE_LABEL,
   SIDE_PANE_WORDS,
   builtInChannelDefault,
   sameChannelAccessList,
@@ -102,10 +101,6 @@ export const CHANNEL_EDIT_WORDS = {
   settings: "Settings",
   /** A running mute, beside its end: "Muted until 3:40 PM · Unmute". */
   unmute: "Unmute",
-  /** What the Notifications pill says while a mute runs. */
-  muted: "Muted for now",
-  /** Mute for a while's pill while no mute runs (#7899 row 5). */
-  notMuted: "Off",
   /** A Reports row's count, in this channel (#7899 row 14). */
   reports: CHANNEL_SETTINGS_COPY.reports,
 } as const;
@@ -271,38 +266,6 @@ export function useChannelDetailsEdit(
   }
 
   return { shown, change, matchCategory, busy: rows.busy };
-}
-
-/** Mute for a while's row for ending a running mute. */
-const END_MUTE_VALUE = "end";
-
-/**
- * Details' Mute for a while picker (#7899 row 5), on both apps: the lengths
- * a mute can run, and Unmute now while one runs, whose end the pill says
- * ("Muted until 3:40 PM"). Not drawn where the server reports no mutes.
- */
-export function channelMutePicker(state: {
-  mutedLabel: string | null;
-  muteLengths: readonly { key: string; label: string; ms: number }[];
-}) {
-  const lengths = state.muteLengths.map((length) => ({
-    value: length.key,
-    label: length.label,
-  }));
-  return {
-    shown: state.muteLengths.length > 0,
-    value: null,
-    placeholder: state.mutedLabel ?? CHANNEL_EDIT_WORDS.notMuted,
-    options: state.mutedLabel
-      ? [{ value: END_MUTE_VALUE, label: END_MUTE_LABEL }, ...lengths]
-      : lengths,
-    /** What a pick does: a length in ms, or `"end"`. */
-    picked: (value: string): number | "end" | null =>
-      value === END_MUTE_VALUE
-        ? "end"
-        : (state.muteLengths.find((length) => length.key === value)?.ms ??
-          null),
-  };
 }
 
 /** One thing a list names, as a pill: its name and its role's colour. */

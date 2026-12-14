@@ -52,7 +52,12 @@ export function ZoneSheet({
     };
   });
   return (
-    <Sheet open={open} onClose={onClose} title={STUDY_WORDS.zone}>
+    <Sheet
+      scrolls={false}
+      open={open}
+      onClose={onClose}
+      title={STUDY_WORDS.zone}
+    >
       <PickerList
         value={selectedZoneId}
         options={options}

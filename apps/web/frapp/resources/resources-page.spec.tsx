@@ -605,7 +605,10 @@ describe("the one menu (R4Menus)", () => {
   it("offers Unstar on a starred folder", () => {
     state.stars = { folder_ids: ["folder-4"], document_ids: [] };
     render(<ResourcesPage />);
-    fireEvent.contextMenu(screen.getByRole("button", { name: /^House/ }));
+    // Under Starred, and again where it lives among the folders.
+    const rows = screen.getAllByRole("button", { name: /^House/ });
+    expect(rows).toHaveLength(2);
+    fireEvent.contextMenu(rows[0]!);
     const items = screen.getAllByRole("menuitem").map((item) => item.textContent);
     expect(items).toContain("Unstar");
     expect(items).not.toContain("Star");

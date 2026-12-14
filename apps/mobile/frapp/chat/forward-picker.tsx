@@ -69,7 +69,7 @@ export function ForwardPicker({
   return (
     // The sheet draws nothing while closed, so each opening starts with an
     // empty search.
-    <Sheet open={open} onClose={onClose} title={title}>
+    <Sheet scrolls={false} open={open} onClose={onClose} title={title}>
       <Destinations
         viewerId={viewerId}
         people={people}

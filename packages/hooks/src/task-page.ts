@@ -392,8 +392,19 @@ export function rowStatus(row: TaskRowModel): {
 }
 
 export interface TaskScreenControls {
-  /** The one thing to do: the accent pill. */
+  /** Whether the viewer may mark it done: the long-press menu's first row. */
   markDone: boolean;
+  /**
+   * Mark done as the page's main action, with the proof fields above it:
+   * only on the viewer's own task. An officer opens someone else's to see
+   * how it's going, not to hand in their proof (2026-12-14).
+   */
+  markDoneHere: boolean;
+  /**
+   * An officer's Mark done on someone else's task, in the page's ⋯: only
+   * where no proof is owed, since the proof is theirs to send.
+   */
+  markDoneForThem: boolean;
   /**
    * An officer's sign-off on someone's completion (#5513): the accent pill,
    * where Mark done would be (a done task has no Mark done).
@@ -472,14 +483,17 @@ export function taskScreenControls({
   // The screen's edit in place (#5514): a confirmed task can't change, and
   // the fields need an assignee (an undated task is editable, #5761).
   const edit = taskEditable(editFactsOfRow(row), canManage);
+  // A status this build doesn't know has no sequence to send, so no Mark
+  // done that would do nothing (the board's `canToggle` guard).
+  const markDone =
+    !row.isDone &&
+    (isAssignee || canManage) &&
+    !toggleRefused &&
+    checkboxSequence(row).length > 0;
   return {
-    // A status this build doesn't know has no sequence to send, so no Mark
-    // done that would do nothing (the board's `canToggle` guard).
-    markDone:
-      !row.isDone &&
-      (isAssignee || canManage) &&
-      !toggleRefused &&
-      checkboxSequence(row).length > 0,
+    markDone,
+    markDoneHere: markDone && isAssignee,
+    markDoneForThem: markDone && !isAssignee && row.proofKind === "none",
     confirm: awaitsReview,
     confirmInMenu: awaitsReview && row.proofKind === "none",
     // Not before the viewer is known: it may be their own.
@@ -566,6 +580,7 @@ export function taskMenuKeys(
 
 /** A task page's ⋯ rows (#7897), in the order they are drawn. */
 export type TaskPageMenuKey =
+  | "markDoneForThem"
   | "start"
   | "release"
   | "duplicate"
@@ -576,8 +591,8 @@ export type TaskPageMenuKey =
 /**
  * Which rows a task page's ⋯ draws (#7897), on web
  * (`apps/web/frapp/tasks/task-page.tsx`) and the phone
- * (`apps/mobile/frapp/tasks/task-screen.tsx`): Start and Give it back for
- * the assignee, Duplicate for whoever may create, Copy link for anyone who
+ * (`apps/mobile/frapp/tasks/task-screen.tsx`): an officer's Mark done for
+ * them on someone else's task, Start and Give it back for the assignee, Duplicate for whoever may create, Copy link for anyone who
  * can see it, then after a line the deletes. Edit is the header's button,
  * Mark done, Confirm and More time the page's own. Copy link is always
  * there; where it is the only row, the page draws it as its own icon
@@ -587,6 +602,7 @@ export function taskPageMenuKeys(
   controls: TaskScreenControls,
 ): TaskPageMenuKey[] {
   const keys: TaskPageMenuKey[] = [];
+  if (controls.markDoneForThem) keys.push("markDoneForThem");
   if (controls.start) keys.push("start");
   if (controls.release) keys.push("release");
   if (controls.duplicate) keys.push("duplicate");

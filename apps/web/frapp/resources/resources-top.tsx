@@ -10,6 +10,7 @@ import {
   resourceFileMeta,
   resourcesTop,
   documentChangedAt,
+  useDocumentStars,
   useNowDate,
   type ResourcesData,
   type ResourcesIndex,
@@ -23,8 +24,8 @@ import { FileLead, ResourceRow } from "./resource-rows";
 import { ResourceFolderRow } from "./resources-place";
 
 /**
- * The top of Documents (R4Docs): Pinned, then Changed lately with Show
- * all, then the first level's folders, each saying how much it holds and
+ * The top of Documents (R4Docs): Pinned, your own Starred, then Changed
+ * lately with Show all, then the first level's folders, each saying how much it holds and
  * who sees it, and any file that sits at the top. A burst of uploads to one
  * folder is one row that opens the folder. Minutes is a folder row like the
  * others, which opens on its dated list (R7Find, `resources-minutes.tsx`).
@@ -41,7 +42,11 @@ export function ResourcesTopView({
   onOpenPlace: (key: string) => void;
 }) {
   const now = useNowDate();
-  const top = useMemo(() => resourcesTop(index, now), [index, now]);
+  const stars = useDocumentStars().data;
+  const top = useMemo(
+    () => resourcesTop(index, now, stars),
+    [index, now, stars],
+  );
   const [allChanged, setAllChanged] = useState(false);
   const changed = allChanged
     ? top.changed
@@ -49,37 +54,44 @@ export function ResourcesTopView({
 
   return (
     <>
-      {top.pinned.length > 0 ? (
-        <section className="fr:flex fr:shrink-0 fr:flex-col fr:gap-1">
-          <SectionHeader
-            title={RESOURCES_WORDS.pinned}
-            count={top.pinned.length}
-          />
-          <Group>
-            {top.pinned.map((row) =>
-              row.type === "folder" ? (
-                <ResourceFolderRow
-                  key={`folder-${row.place.key}`}
-                  place={row.place}
-                  audience={data.audience}
-                  menu={menu}
-                  onOpenPlace={onOpenPlace}
-                  now={now}
-                />
-              ) : (
-                <ResourceRow
-                  key={`file-${row.doc.id}`}
-                  entries={menu.fileEntries(index, row.doc)}
-                  lead={<FileLead doc={row.doc} />}
-                  title={row.doc.title}
-                  meta={resourceFileMeta(fileKind(row.doc), row.where)}
-                  onOpen={() => menu.openFile(row.doc)}
-                />
-              ),
-            )}
-          </Group>
-        </section>
-      ) : null}
+      {(
+        [
+          ["pinned", RESOURCES_WORDS.pinned, top.pinned],
+          ["starred", RESOURCES_WORDS.starred, top.starred],
+        ] as const
+      ).map(([key, title, rows]) =>
+        rows.length > 0 ? (
+          <section
+            key={key}
+            className="fr:flex fr:shrink-0 fr:flex-col fr:gap-1"
+          >
+            <SectionHeader title={title} count={rows.length} />
+            <Group>
+              {rows.map((row) =>
+                row.type === "folder" ? (
+                  <ResourceFolderRow
+                    key={`folder-${row.place.key}`}
+                    place={row.place}
+                    audience={data.audience}
+                    menu={menu}
+                    onOpenPlace={onOpenPlace}
+                    now={now}
+                  />
+                ) : (
+                  <ResourceRow
+                    key={`file-${row.doc.id}`}
+                    entries={menu.fileEntries(index, row.doc)}
+                    lead={<FileLead doc={row.doc} />}
+                    title={row.doc.title}
+                    meta={resourceFileMeta(fileKind(row.doc), row.where)}
+                    onOpen={() => menu.openFile(row.doc)}
+                  />
+                ),
+              )}
+            </Group>
+          </section>
+        ) : null,
+      )}
 
       {top.changed.length > 0 ? (
         <section className="fr:flex fr:shrink-0 fr:flex-col fr:gap-1">

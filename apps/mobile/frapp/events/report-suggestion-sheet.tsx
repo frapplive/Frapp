@@ -81,6 +81,7 @@ export function ReportSuggestionSheet({
   };
   return (
     <Sheet
+      scrolls={false}
       open={suggestionId !== null}
       onClose={close}
       title={AI_REPORT_COPY.titles.ai_suggestion}

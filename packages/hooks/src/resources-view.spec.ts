@@ -75,6 +75,30 @@ describe("resourcesTop (R4Docs)", () => {
     expect(bylaws?.type === "file" && bylaws.where).toBe("Chapter-Wide");
   });
 
+  it("lists your own stars under Pinned, folders first, never twice", () => {
+    const { index } = library();
+    const stewardship = [...index.byKey.values()].find(
+      (place) => place.label === "Stewardship",
+    );
+    const sheet = index.documents.find(
+      (doc) => doc.title === "F26 Stewardship Transactions",
+    );
+    const bylaws = index.documents.find(
+      (doc) => doc.title === "Chapter bylaws",
+    );
+    const top = resourcesTop(index, NOW, {
+      folder_ids: [stewardship!.folder!.id],
+      // The bylaws are pinned already, so they stay under Pinned alone.
+      document_ids: [sheet!.id, bylaws!.id],
+    });
+    expect(
+      top.starred.map((row) =>
+        row.type === "folder" ? row.place.label : row.doc.title,
+      ),
+    ).toEqual(["Stewardship", "F26 Stewardship Transactions"]);
+    expect(resourcesTop(index, NOW).starred).toEqual([]);
+  });
+
   it("opens on what changed lately, newest first", () => {
     const { index } = library();
     const top = resourcesTop(index, NOW);

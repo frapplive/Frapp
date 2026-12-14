@@ -88,7 +88,12 @@ export function ReportAnswerSheet({
   }
 
   return (
-    <Sheet open onClose={close} title={AI_REPORT_COPY.titles.ask_answer}>
+    <Sheet
+      scrolls={false}
+      open
+      onClose={close}
+      title={AI_REPORT_COPY.titles.ask_answer}
+    >
       <ScrollView
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"

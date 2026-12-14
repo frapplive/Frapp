@@ -299,6 +299,8 @@ describe("the task page", () => {
         }),
       ).toEqual({
         markDone: true,
+        markDoneHere: true,
+        markDoneForThem: false,
         confirm: false,
         confirmInMenu: false,
         sendBack: false,
@@ -314,6 +316,26 @@ describe("the task page", () => {
         duplicate: false,
         // Their own open, dated task (#6096).
         askForMoreTime: true,
+      });
+    });
+
+    it("puts Mark done on the page only for its assignee; an officer gets it in the ⋯, and only with no proof owed", () => {
+      const officer = (proofKind: string) =>
+        taskScreenControls({
+          row: row({ proof_kind: proofKind }),
+          viewerId: "officer",
+          canManage: true,
+          toggleRefused: false,
+        });
+      expect(officer("none")).toMatchObject({
+        markDone: true,
+        markDoneHere: false,
+        markDoneForThem: true,
+      });
+      expect(officer("photo")).toMatchObject({
+        markDone: true,
+        markDoneHere: false,
+        markDoneForThem: false,
       });
     });
 
@@ -1067,6 +1089,8 @@ describe("Mark done (#4635)", () => {
 describe("a task page's ⋯ (#7897)", () => {
   const none: TaskScreenControls = {
     markDone: false,
+    markDoneHere: false,
+    markDoneForThem: false,
     confirm: false,
     confirmInMenu: false,
     sendBack: false,
@@ -1081,6 +1105,13 @@ describe("a task page's ⋯ (#7897)", () => {
     duplicate: false,
     askForMoreTime: false,
   };
+
+  it("puts an officer's Mark done for them first, and never on their own task", () => {
+    expect(taskPageMenuKeys({ ...none, markDoneForThem: true })).toEqual([
+      "markDoneForThem",
+      "copyLink",
+    ]);
+  });
 
   it("gives a member Copy link beside Start, so no menu is one row", () => {
     expect(taskPageMenuKeys({ ...none, start: true })).toEqual([

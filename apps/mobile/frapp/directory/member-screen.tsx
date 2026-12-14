@@ -48,7 +48,7 @@ import {
   MuteSheet,
   TimeOutSheet,
 } from "../chat/moderation-sheets";
-import { AdjustForm } from "../settings/points-tools";
+import { AdjustSheet } from "../settings/points-tools";
 import { TABS, channelPath } from "../shell/places";
 import { color, size, space, text } from "../theme";
 import { Button } from "../ui/button";
@@ -63,7 +63,6 @@ import { type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton } from "../ui/section-header";
-import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import type { SymbolName } from "../ui/symbol";
@@ -204,15 +203,13 @@ export function MemberScreen({ userId }: { userId: string }) {
             dir={dir}
             held={member.role_ids ?? []}
           />
-          <Sheet
-            open={asking === "adjust"}
-            onClose={closeAsk}
-            title={ADJUST_WORDS.titleFor(name, words)}
-          >
-            {asking === "adjust" ? (
-              <AdjustForm member={userId} onClose={closeAsk} />
-            ) : null}
-          </Sheet>
+          {asking === "adjust" ? (
+            <AdjustSheet
+              member={userId}
+              title={ADJUST_WORDS.titleFor(name, words)}
+              onClose={closeAsk}
+            />
+          ) : null}
           <RemoveDialog
             open={asking === "remove"}
             onClose={() => setAsking(null)}

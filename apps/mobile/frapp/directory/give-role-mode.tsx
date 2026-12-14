@@ -78,6 +78,7 @@ export function GiveRoleBar({
         }}
       />
       <Sheet
+        scrolls={false}
         open={picking}
         onClose={() => setPicking(false)}
         title={WORDS.giveRole}

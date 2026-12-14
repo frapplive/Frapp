@@ -1160,6 +1160,51 @@ export function useAddSubtask() {
   });
 }
 
+/**
+ * Removes a step and hands back how to put it back, for the Undo on the
+ * toast that follows (#4003). There is no way to place a step, so Undo adds
+ * it again at the end, ticked again if it was ticked.
+ */
+export function useRemoveStepWithUndo() {
+  const add = useAddSubtask();
+  const remove = useDeleteSubtask();
+  const tick = useSetSubtaskDone();
+  return {
+    pending: remove.isPending,
+    remove(
+      taskId: string,
+      step: { id: string; title: string; done: boolean },
+      on: {
+        removed: (undo: () => void) => void;
+        failed: (error: unknown) => void;
+      },
+    ) {
+      remove.mutate(
+        { taskId, subtaskId: step.id },
+        {
+          onError: on.failed,
+          onSuccess: () =>
+            on.removed(() =>
+              add.mutate(
+                { taskId, title: step.title },
+                {
+                  onError: on.failed,
+                  onSuccess: (created) => {
+                    if (step.done && created)
+                      tick.mutate(
+                        { taskId, subtaskId: created.id, done: true },
+                        { onError: on.failed },
+                      );
+                  },
+                },
+              ),
+            ),
+        },
+      );
+    },
+  };
+}
+
 /** An officer removes a subtask (#4003), optimistically. */
 export function useDeleteSubtask() {
   const client = useFrappClient();

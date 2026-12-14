@@ -119,6 +119,7 @@ export function EmojiPicker({
 }) {
   return (
     <Sheet
+      scrolls={false}
       open={open}
       onClose={onClose}
       label={CHAT_PICKER_WORDS.emoji}

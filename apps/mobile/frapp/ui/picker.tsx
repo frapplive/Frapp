@@ -205,7 +205,12 @@ export function Picker<T extends string>({
       >
         <PickerList value={value} options={options} onPick={pick} beside />
       </Beside>
-      <Sheet open={open} onClose={() => setOpen(false)} title={label}>
+      <Sheet
+        scrolls={false}
+        open={open}
+        onClose={() => setOpen(false)}
+        title={label}
+      >
         <PickerList value={value} options={options} onPick={pick} />
       </Sheet>
     </>

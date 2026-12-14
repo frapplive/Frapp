@@ -475,7 +475,12 @@ function SortPicker({
         held={open}
         onPress={() => setOpen(true)}
       />
-      <Sheet open={open} onClose={() => setOpen(false)} title={WORDS.sortBy}>
+      <Sheet
+        scrolls={false}
+        open={open}
+        onClose={() => setOpen(false)}
+        title={WORDS.sortBy}
+      >
         <PickerList
           value={dir.sort}
           options={dir.sortOptions.map((option) => ({
@@ -527,6 +532,7 @@ function FilterSheetButton({
         onPress={() => setOpen(true)}
       />
       <Sheet
+        scrolls={false}
         open={open}
         onClose={close}
         title={

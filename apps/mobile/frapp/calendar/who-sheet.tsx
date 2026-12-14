@@ -57,7 +57,13 @@ export function WhoSheet({
     ? WHO_FINDER_WORDS.searchPeople
     : WHO_FINDER_WORDS.search;
   return (
-    <Sheet open={open} onClose={close} title={label} height="tall">
+    <Sheet
+      scrolls={false}
+      open={open}
+      onClose={close}
+      title={label}
+      height="tall"
+    >
       <View style={styles.body}>
         <SearchField
           size="base"

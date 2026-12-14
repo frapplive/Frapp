@@ -40,7 +40,7 @@ export function StatusSheet({
   onClose: () => void;
 }) {
   return (
-    <Sheet open={open} onClose={onClose} title={WORDS.status}>
+    <Sheet scrolls={false} open={open} onClose={onClose} title={WORDS.status}>
       {open ? <StatusBody onClose={onClose} /> : null}
     </Sheet>
   );
