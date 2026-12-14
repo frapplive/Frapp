@@ -73,7 +73,7 @@ function LinkedMark({ tone }: { tone: LinkedAppTone }) {
  *   press on the row opens a sheet with Open Google Calendar and Disconnect.
  * - Calendar apps: Copy link, and a "..." with the apps it adds to and
  *   Make a new link, which asks first.
- * - Discord: Connect, or once linked a press opens a sheet with Unlink.
+ * - Discord: Connect, or once linked a press asks to Unlink (#7900).
  *
  * Disconnect and Unlink ask first (`useGoogleCalendarConnection`,
  * `useDiscordLinkConnection`).
@@ -84,7 +84,7 @@ export function LinkedAppsScreen() {
     returnPath: GOOGLE_RETURN_PATH,
   });
   const discord = useDiscordLinkConnection({ returnPath: DISCORD_RETURN_PATH });
-  const [sheet, setSheet] = useState<"google" | "discord" | null>(null);
+  const [sheet, setSheet] = useState<"google" | null>(null);
 
   const googleState = googleCalendarLinkedState(google.status.data);
   const discordState: LinkedAppState | null = discord.linking
@@ -116,16 +116,7 @@ export function LinkedAppsScreen() {
             onSelect: google.confirmDisconnect,
           },
         ]
-      : sheet === "discord"
-        ? [
-            {
-              label: LINKED_APPS_WORDS.unlink,
-              icon: "close",
-              danger: true,
-              onSelect: () => void discord.confirmUnlink(),
-            },
-          ]
-        : [];
+      : [];
 
   return (
     <Screen
@@ -197,9 +188,11 @@ export function LinkedAppsScreen() {
                       onPress: () => void discord.connect(),
                     }
               }
+              // Unlink is its one action, so a press asks it straight
+              // away, not through a one-item sheet (#7900).
               onOpen={
                 discordState.tone === "connected"
-                  ? () => setSheet("discord")
+                  ? () => void discord.confirmUnlink()
                   : undefined
               }
             />
@@ -209,16 +202,8 @@ export function LinkedAppsScreen() {
       <MenuSheet
         open={sheet !== null}
         onClose={() => setSheet(null)}
-        title={
-          sheet === "discord"
-            ? LINKED_APPS_WORDS.discord
-            : LINKED_APPS_WORDS.googleCalendar
-        }
-        label={
-          sheet === "discord"
-            ? LINKED_APPS_WORDS.discord
-            : LINKED_APPS_WORDS.googleCalendar
-        }
+        title={LINKED_APPS_WORDS.googleCalendar}
+        label={LINKED_APPS_WORDS.googleCalendar}
         entries={sheetEntries}
       />
     </Screen>

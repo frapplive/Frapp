@@ -50,14 +50,19 @@ describe("settings search", () => {
     expect(ids("notifcations", MEMBER)).toContain("chapter-alerts");
   });
 
-  it("lists only what the viewer can change", () => {
+  it("lists only what the viewer can change or read", () => {
     expect(ids("roles", MEMBER)).not.toContain("roles");
     expect(ids("donation", MEMBER)).toEqual([]);
     const officer: SettingsSearchContext = {
       ...MEMBER,
       permissions: ["chapter-config:view", "chapter-config:manage"],
     };
-    expect(ids("ai", officer)).not.toContain("chapter-ai");
+    // An officer reads the chapter's AI switches; only the president
+    // changes them (#7900, today's AI tab).
+    expect(ids("ai", officer)).toContain("chapter-ai");
+    expect(
+      ids("ai", { ...MEMBER, permissions: ["members:view"] }),
+    ).not.toContain("chapter-ai");
     expect(ids("ai", PRESIDENT)).toContain("chapter-ai");
     expect(ids("president", officer)).not.toContain("transfer-presidency");
   });

@@ -87,7 +87,22 @@ async function downloadQr(path: string, name: string): Promise<void> {
   link.click();
 }
 
-function LinkTools({ path, name }: { path: string; name: string }) {
+/**
+ * A link's Copy, and its QR code: a button of its own, or, for a code its
+ * manager can remove, in the code's ⋯ with Remove last behind a separator
+ * (#7900: no one-item menu), as the phone's `LinkTools` holds them.
+ */
+function LinkTools({
+  path,
+  name,
+  onRemove,
+}: {
+  path: string;
+  name: string;
+  onRemove?: { run: () => void; disabled: boolean };
+}) {
+  const qr = () =>
+    void downloadQr(path, name).catch(() => tell(WORDS.qrFailed));
   return (
     <span className="fr:inline-flex fr:items-center fr:gap-1">
       <CopyButton
@@ -95,15 +110,35 @@ function LinkTools({ path, name }: { path: string; name: string }) {
         label={`${WORDS.form.copyLink}: ${name}`}
         failed={WORDS.copyFailed}
       />
-      <IconButton
-        size="small"
-        label={`${WORDS.form.downloadQr}: ${name}`}
-        onClick={() =>
-          void downloadQr(path, name).catch(() => tell(WORDS.qrFailed))
-        }
-      >
-        <Download aria-hidden="true" />
-      </IconButton>
+      {onRemove ? (
+        <MoreMenu
+          size="small"
+          label={WORDS.moreFor(name)}
+          entries={[
+            {
+              label: WORDS.form.downloadQr,
+              icon: <Download />,
+              onSelect: qr,
+            },
+            "separator",
+            {
+              label: WORDS.removeCode,
+              icon: <Trash2 />,
+              danger: true,
+              disabled: onRemove.disabled,
+              onSelect: onRemove.run,
+            },
+          ]}
+        />
+      ) : (
+        <IconButton
+          size="small"
+          label={`${WORDS.form.downloadQr}: ${name}`}
+          onClick={qr}
+        >
+          <Download aria-hidden="true" />
+        </IconButton>
+      )}
     </span>
   );
 }
@@ -114,6 +149,9 @@ export function InterestFormView({ item }: { item?: string }) {
   // The question open as a step of its own: its id, or `new`.
   const [step, setStep] = useState<string | null>(item ?? null);
   const [replacing, setReplacing] = useState(false);
+  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(
+    null,
+  );
 
   if (editor.query.isPending) {
     return (
@@ -244,24 +282,19 @@ export function InterestFormView({ item }: { item?: string }) {
               key={code.id}
               title={code.label}
               trailing={
-                <span className="fr:inline-flex fr:items-center fr:gap-1">
-                  <LinkTools path={code.path} name={code.label} />
-                  {manage ? (
-                    <MoreMenu
-                      size="small"
-                      label={WORDS.moreFor(code.label)}
-                      entries={[
-                        {
-                          label: WORDS.removeCode,
-                          icon: <Trash2 />,
-                          danger: true,
+                <LinkTools
+                  path={code.path}
+                  name={code.label}
+                  onRemove={
+                    manage
+                      ? {
+                          run: () =>
+                            setRemoving({ id: code.id, name: code.label }),
                           disabled: isOffline,
-                          onSelect: () => void editor.removeCode(code.id),
-                        },
-                      ]}
-                    />
-                  ) : null}
-                </span>
+                        }
+                      : undefined
+                  }
+                />
               }
             />
           ))}
@@ -291,6 +324,31 @@ export function InterestFormView({ item }: { item?: string }) {
           </Button>
         </div>
       ) : null}
+      <Dialog
+        open={removing !== null}
+        onOpenChange={(open) => {
+          if (!open) setRemoving(null);
+        }}
+        title={removing ? WORDS.removeCodeTitle(removing.name) : ""}
+        actions={
+          <>
+            <Button variant="quiet" onClick={() => setRemoving(null)}>
+              {CONTROL_WORDS.cancel}
+            </Button>
+            <Button
+              variant="danger"
+              unmet={isOffline ? WORDS.offline : null}
+              onClick={() => {
+                if (!removing) return;
+                setRemoving(null);
+                void editor.removeCode(removing.id);
+              }}
+            >
+              {WORDS.removeCode}
+            </Button>
+          </>
+        }
+      />
       <Dialog
         open={replacing}
         onOpenChange={setReplacing}

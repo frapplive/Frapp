@@ -173,8 +173,9 @@ export const SETTINGS_PAGE_READS: Readonly<
     one(googleCalendarStatusQuery(ctx.client, ctx.chapterId)),
     one(discordAuthorLinkQuery(ctx.client, ctx.chapterId)),
   ],
-  // The chapter's AI switches show here only to whoever may change them
-  // (`chapter-ai`), on a server with AI: the page's own rule.
+  // The chapter's AI switches show here only to whoever has their page
+  // (`chapter-ai`: the president, and config readers read-only, #7900), on
+  // a server with AI: the page's own rule.
   intelligence: (ctx) =>
     isSettingListed(settingEntryById("chapter-ai")!, ctx)
       ? [one(aiChapterSettingsQuery(ctx.client, ctx.chapterId))]

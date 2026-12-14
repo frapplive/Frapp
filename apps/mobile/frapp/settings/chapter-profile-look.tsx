@@ -26,6 +26,7 @@ import { errorCopy } from "@repo/hooks/error-copy";
 import {
   CHAPTER_SHORT_NAME_MAX_LENGTH,
   CHAT_BACKGROUND_PHOTO_NOTE,
+  CONTROL_WORDS,
   type ChatBackgroundKey,
 } from "@repo/validation";
 import { saveChatBackgroundPick } from "@/lib/chat/chat-background-photo";
@@ -33,7 +34,8 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { pickAndSetChapterLogo } from "@/lib/onboarding/chapter-wizard/chapter-logo";
 import { ChapterMark } from "../shell/chapter-mark";
 import { color, radius, size, space } from "../theme";
-import { Button } from "../ui/button";
+import { Button, IconButton } from "../ui/button";
+import { Dialog } from "../ui/dialog";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
@@ -136,7 +138,9 @@ function LogoRow({
     }
   };
 
+  const [removing, setRemoving] = useState(false);
   const drop = () => {
+    setRemoving(false);
     if (refuseOffline()) return;
     setBusy(true);
     remove
@@ -152,7 +156,6 @@ function LogoRow({
       <Group>
         <Row
           title={WORDS.logo}
-          meta={settings.logoUrl ? WORDS.logoAdded : WORDS.logoNone}
           lead={
             <ChapterMark
               name={settings.name}
@@ -171,17 +174,37 @@ function LogoRow({
             pending={busy}
             onPress={() => void upload()}
           />
-          {settings.logoUrl ? (
-            <Button
+          {settings.logoUrl && !busy ? (
+            <IconButton
               size="base"
-              variant="quietDanger"
+              symbol="delete"
               label={WORDS.removeLogo}
-              pending={busy}
-              onPress={drop}
+              onPress={() => setRemoving(true)}
             />
           ) : null}
         </View>
       ) : null}
+      <Dialog
+        open={removing}
+        title={WORDS.removeLogoTitle}
+        onClose={() => setRemoving(false)}
+        actions={
+          <>
+            <Button
+              variant="quiet"
+              size="base"
+              label={CONTROL_WORDS.cancel}
+              onPress={() => setRemoving(false)}
+            />
+            <Button
+              variant="danger"
+              size="base"
+              label={WORDS.removeLogo}
+              onPress={drop}
+            />
+          </>
+        }
+      />
     </View>
   );
 }

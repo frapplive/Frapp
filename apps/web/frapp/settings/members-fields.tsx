@@ -24,7 +24,6 @@ import {
   createFieldBody,
   deleteMemberFieldConfirm,
   memberFieldFacts,
-  moreLabel,
   newFieldBlocker,
   parseMaxLength,
   withChoices,
@@ -39,7 +38,7 @@ import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 import { NumberField } from "../ui/number-field";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { IconButton } from "../ui/icon-button";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
@@ -203,15 +202,17 @@ function FieldList({
         label: field.label,
         title: <OpenName name={field.label} onOpen={() => onOpen(field.id)} />,
         meta: `${memberFieldFacts(field)} · ${MEMBER_FIELD_VISIBILITY_LABEL[field.visibility]}`,
-        menu: [
-          {
-            label: MEMBER_FIELDS_COPY.deleteField,
-            icon: <Trash2 aria-hidden="true" />,
-            danger: true,
-            disabled: isOffline,
-            onSelect: () => onDelete(field),
-          },
-        ],
+        // Its one action is a button, not a one-item menu (#7900).
+        trailing: (
+          <IconButton
+            size="small"
+            label={`${MEMBER_FIELDS_COPY.deleteField}: ${field.label}`}
+            disabled={isOffline}
+            onClick={() => onDelete(field)}
+          >
+            <Trash2 aria-hidden="true" />
+          </IconButton>
+        ),
       }))}
     >
       <Row
@@ -309,24 +310,18 @@ function FieldEditor({
       ? Promise.resolve(WORDS.offline)
       : savedOrSaid(() => update.mutateAsync({ id: field.id, body }), failed);
   const changeFailed = WORDS.changeFailed(field.label);
-  const menu: MenuEntry[] = [
-    {
-      label: MEMBER_FIELDS_COPY.deleteField,
-      icon: <Trash2 aria-hidden="true" />,
-      danger: true,
-      onSelect: onDelete,
-    },
-  ];
   return (
     <div className="fr:flex fr:flex-col fr:gap-4">
       <SectionHeader
         title={field.label}
         action={
-          <MoreMenu
+          <IconButton
             size="small"
-            label={moreLabel(field.label)}
-            entries={menu}
-          />
+            label={MEMBER_FIELDS_COPY.deleteField}
+            onClick={onDelete}
+          >
+            <Trash2 aria-hidden="true" />
+          </IconButton>
         }
       />
       <SavedField
@@ -495,18 +490,20 @@ function OptionsList({
           key: choice,
           label: choice,
           title: choice,
-          menu: disabled
-            ? undefined
-            : [
-                {
-                  label: WORDS.remove(choice),
-                  icon: <X aria-hidden="true" />,
-                  danger: true,
-                  disabled: keepOne && choices.length <= 1,
-                  onSelect: () =>
-                    onChange(choices.filter((entry) => entry !== choice)),
-                },
-              ],
+          // The last choice of a field that keeps one has no Remove, as
+          // the phone's list (#7900).
+          trailing:
+            disabled || (keepOne && choices.length <= 1) ? undefined : (
+              <IconButton
+                size="small"
+                label={WORDS.remove(choice)}
+                onClick={() =>
+                  onChange(choices.filter((entry) => entry !== choice))
+                }
+              >
+                <X aria-hidden="true" />
+              </IconButton>
+            ),
         }))}
       >
         <AddLine

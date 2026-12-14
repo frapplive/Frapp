@@ -1,7 +1,7 @@
 "use client";
 
-import { Check } from "lucide-react";
-import { useRef } from "react";
+import { Check, Trash2 } from "lucide-react";
+import { useRef, useState } from "react";
 import {
   CHAPTER_PROFILE_WORDS as WORDS,
   usePatchOrgConfig,
@@ -26,6 +26,7 @@ import { errorCopy } from "@repo/hooks/error-copy";
 import {
   CHAT_BACKGROUND_PHOTO_NOTE,
   CHAPTER_SHORT_NAME_MAX_LENGTH,
+  CONTROL_WORDS,
   acceptAttribute,
   inspectUploadFile,
   type ChatBackgroundKey,
@@ -35,6 +36,8 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { useBackgroundPick } from "../chat/background-photo-pick";
 import { ChapterMark } from "../shell/chapter-mark";
 import { Button } from "../ui/button";
+import { Dialog } from "../ui/dialog";
+import { IconButton } from "../ui/icon-button";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
@@ -125,6 +128,14 @@ export function LogoRow({
   const input = useRef<HTMLInputElement | null>(null);
   const busy = upload.isPending || remove.isPending;
   const editable = settings.canEditProfile;
+  const [removing, setRemoving] = useState(false);
+  const drop = () => {
+    setRemoving(false);
+    if (refuseOffline()) return;
+    remove.mutateAsync().catch((error: unknown) =>
+      toast({ line: `${WORDS.logoRemoveFailed}. ${errorCopy(error)}` }),
+    );
+  };
 
   const send = async (file: File) => {
     const inspected = inspectUploadFile("image", file);
@@ -162,26 +173,18 @@ export function LogoRow({
             size="large"
           />
         }
-        meta={settings.logoUrl ? WORDS.logoAdded : WORDS.logoNone}
         trailing={
           editable ? (
             <div className="fr:flex fr:items-center fr:gap-2">
               {settings.logoUrl ? (
-                <Button
+                <IconButton
                   size="small"
-                  variant="quietDanger"
-                  pending={busy}
-                  onClick={() => {
-                    if (refuseOffline()) return;
-                    remove.mutateAsync().catch((error: unknown) =>
-                      toast({
-                        line: `${WORDS.logoRemoveFailed}. ${errorCopy(error)}`,
-                      }),
-                    );
-                  }}
+                  label={WORDS.removeLogo}
+                  disabled={busy}
+                  onClick={() => setRemoving(true)}
                 >
-                  {WORDS.removeLogo}
-                </Button>
+                  <Trash2 aria-hidden="true" />
+                </IconButton>
               ) : null}
               <Button
                 size="small"
@@ -204,6 +207,21 @@ export function LogoRow({
               />
             </div>
           ) : null
+        }
+      />
+      <Dialog
+        open={removing}
+        onOpenChange={setRemoving}
+        title={WORDS.removeLogoTitle}
+        actions={
+          <>
+            <Button variant="quiet" onClick={() => setRemoving(false)}>
+              {CONTROL_WORDS.cancel}
+            </Button>
+            <Button variant="danger" onClick={drop}>
+              {WORDS.removeLogo}
+            </Button>
+          </>
         }
       />
     </Group>

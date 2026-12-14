@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { featurePage } from "@repo/hooks/settings-feature-page";
 import {
   stageListEdits,
+  renameStageLabel,
   stageRow,
   tagMenuEntries,
   typedAdder,
@@ -25,7 +26,7 @@ import {
 } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { color, space, text } from "../theme";
-import { Button } from "../ui/button";
+import { Button, IconButton } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 import { Header } from "../ui/header";
@@ -71,19 +72,23 @@ export function StagesScreen() {
           movable={manage && own.length > 1}
           onMove={(from, to) => edits.move(key, from, to)}
           rows={own.map((draft) => ({
-            ...stageRow(draft, {
-              manage,
-              renameIcon: "edit" as const,
-              onRename: () => setRenaming(draft),
-            }),
+            ...stageRow(draft),
             trailing: manage ? (
-              <Switch
-                label={WORDS.stages.show(draft.label)}
-                checked={!draft.hidden}
-                onCheckedChange={(shown) =>
-                  edits.replace(draft.rowKey, { hidden: !shown })
-                }
-              />
+              <View style={styles.stageTools}>
+                <IconButton
+                  size="base"
+                  symbol="edit"
+                  label={renameStageLabel(draft.label)}
+                  onPress={() => setRenaming(draft)}
+                />
+                <Switch
+                  label={WORDS.stages.show(draft.label)}
+                  checked={!draft.hidden}
+                  onCheckedChange={(shown) =>
+                    edits.replace(draft.rowKey, { hidden: !shown })
+                  }
+                />
+              </View>
             ) : undefined,
           }))}
         >
@@ -300,6 +305,7 @@ function NameForm({
 
 const styles = StyleSheet.create({
   stack: { gap: space[4] },
+  stageTools: { flexDirection: "row", alignItems: "center", gap: space[2] },
   form: { gap: space[3] },
   problem: {
     ...text("meta"),

@@ -264,11 +264,8 @@ export const WEB_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
   "/meetings/[id]/transcript": HOME,
   "/members": HOME,
   "/messages": HOME,
-  "/photos": {
-    kind: "building",
-    issue: 7694,
-    waits: "Photos and albums under More",
-  },
+  // Photos and albums are in the new tree (3H, #7694).
+  "/photos": HOME,
   "/points": profileDoor("points"),
   // An outside sign-in's return is served by the page that finishes it
   // (3F3, #7445), not sent on with the rest.

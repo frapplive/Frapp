@@ -206,7 +206,7 @@ describe("Linked apps", () => {
     expect(calendar.reset).toHaveBeenCalled();
   });
 
-  it("offers Unlink behind Discord's ⋯ once linked, and asks first", async () => {
+  it("offers Unlink as Discord's button once linked, and asks first", async () => {
     discord.link.data = {
       linked: true,
       available: true,
@@ -215,10 +215,13 @@ describe("Linked apps", () => {
     render(<LinkedAppsPage />);
     const row_ = within(row("Discord"));
     expect(row_.getByText("maya")).toBeInTheDocument();
+    // No one-item menu (#7900).
+    expect(
+      row_.queryByRole("button", { name: "More for Discord" }),
+    ).not.toBeInTheDocument();
     await userEvent.click(
-      row_.getByRole("button", { name: "More for Discord" }),
+      row_.getByRole("button", { name: "Unlink: Discord" }),
     );
-    await userEvent.click(screen.getByRole("menuitem", { name: "Unlink" }));
     expect(discord.unlink).not.toHaveBeenCalled();
     const dialog = screen.getByRole("dialog", { name: "Unlink Discord?" });
     await userEvent.click(

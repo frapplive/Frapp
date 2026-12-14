@@ -424,19 +424,8 @@ export function ServiceHistoryScreen() {
                   trailing={
                     <StatusSymbol status={symbol.status} word={symbol.word} />
                   }
-                  menu={
-                    entry.proofPath
-                      ? [
-                          {
-                            label: SERVICE_HISTORY_WORDS.viewProof,
-                            icon: "photo",
-                            opens: true,
-                            disabled: history.opening,
-                            onSelect: () => void history.viewProof(entry.id),
-                          },
-                        ]
-                      : undefined
-                  }
+                  // A tap opens the proof; no long-press menu repeats it
+                  // (#7900: no one-item menu).
                   onOpen={
                     entry.proofPath
                       ? () => void history.viewProof(entry.id)

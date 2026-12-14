@@ -215,8 +215,8 @@ describe("the phone's Linked apps", () => {
     };
     await draw();
     expect(screenText(tree!)).toContain("maya#1");
+    // A press asks to Unlink straight away: no one-item sheet (#7900).
     await press("Discord");
-    await press("Unlink");
     expect(state.unlinkDiscord).toHaveBeenCalled();
   });
 

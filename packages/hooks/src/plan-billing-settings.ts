@@ -100,7 +100,6 @@ export const PLAN_BILLING_WORDS = {
   closeBefore: "To close the chapter for good, write to",
   closeAfter: "Its history is kept, locked for editing.",
   /** The phone's one row in place of every Stripe control. */
-  manageOnWeb: "Manage on the web",
   manageOnWebMeta: "Plan changes are made on the web dashboard.",
 } as const;
 
