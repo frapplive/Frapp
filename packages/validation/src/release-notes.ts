@@ -129,6 +129,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "A channel's ⋯ now holds its details, notifications, pinned messages and more, the same everywhere.",
       "Every event now has a menu to duplicate it, copy its link or delete it, from its page or Calendar.",
       "Minutes reach only the members their folder lets in, and new folders start open to Actives only.",
+      "Roles can now be given and taken from a member's profile, and your profile shows your own details.",
+      "In the new look, a task's menu has Duplicate and Copy link, and New task can add steps or go up for grabs.",
     ],
     web: [
       "Drag a channel in Chat's list to arrange it, if you manage channels.",
