@@ -96,8 +96,6 @@ vi.mock("@/lib/settings/sign-in-link", () => ({
     busy: null,
   }),
 }));
-vi.mock("@/lib/settings/settings-search", () => ({ openSetting: vi.fn() }));
-vi.mock("@/lib/tenant-kind", () => ({ useIsCouncil: () => false }));
 vi.mock("@/frapp/shell/use-leave-preview", () => ({
   useLeavePreview: () => ({ leave: state.leave, leaving: false }),
 }));
@@ -109,7 +107,7 @@ vi.mock("@/frapp/ui/toast", async () => {
   return { ...actual, toast: state.toast };
 });
 
-import { openSetting } from "@/lib/settings/settings-search";
+import { useRouter } from "expo-router";
 import { AccountScreen } from "@/frapp/settings/account-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -280,15 +278,13 @@ describe("the phone's Account settings", () => {
     expect(screenText(tree!)).not.toContain("My invoices");
   });
 
-  it("opens My invoices where it lives today once dues are on", async () => {
+  it("opens My invoices as Account's own list once dues are on (#7900)", async () => {
     state.duesOn = true;
     await draw();
     expect(names()).toContain("My invoices");
     await press("My invoices");
-    expect(vi.mocked(openSetting)).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ id: "my-invoices" }),
-      expect.objectContaining({ chapterFeatures: true }),
+    expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
+      expect.stringMatching(/page=account.*view=my-invoices/),
     );
   });
 });

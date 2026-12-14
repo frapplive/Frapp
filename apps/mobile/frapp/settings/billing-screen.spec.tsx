@@ -131,10 +131,12 @@ const FALL: Invoice = {
 };
 
 /** Words no control on the phone's billing screens may carry. */
-const PURCHASE =
-  /checkout|pay|upgrade|portal|stripe|subscribe|restart|mark paid|void|send/i;
+const PURCHASE = /checkout|pay|upgrade|portal|stripe|subscribe|restart/i;
 
-/** Plan and billing on the phone (3F10, #7452): read-only. */
+/**
+ * Plan and billing on the phone (3F10, #7452): no payment of any kind, and
+ * an officer's invoice moves in each row's menu (#7900).
+ */
 describe("the phone's Plan and billing", () => {
   const router = vi.mocked(useRouter)();
   let tree: ReactTestRenderer | undefined;
@@ -173,6 +175,29 @@ describe("the phone's Plan and billing", () => {
   const said = () => screenText(tree!);
   const pressables = () =>
     tree!.root.findAll((node) => (node.type as unknown) === "Pressable");
+  /** A row with a menu, by the start of what a screen reader hears. */
+  const menuRow = (title: string) =>
+    tree!.root.findAll(
+      (node) =>
+        Array.isArray(node.props.accessibilityActions) &&
+        node.props.accessibilityActions.length > 0 &&
+        String(node.props.accessibilityLabel).startsWith(title),
+    )[0];
+  const actionLabels = (title: string) =>
+    (menuRow(title)?.props.accessibilityActions ?? []).map(
+      (action: { label: string }) => action.label,
+    );
+  const runAction = async (title: string, label: string) => {
+    const row = menuRow(title)!;
+    const index = row.props.accessibilityActions.findIndex(
+      (action: { label: string }) => action.label === label,
+    );
+    await act(async () =>
+      row.props.onAccessibilityAction({
+        nativeEvent: { actionName: String(index) },
+      }),
+    );
+  };
   const controlNames = () =>
     pressables()
       .map((node) => node.props.accessibilityLabel as string | undefined)
@@ -285,6 +310,47 @@ describe("the phone's Plan and billing", () => {
     expect(text).toContain("$150.00");
     expect(text).toContain("Sam Rivera");
     expect(text).toContain("1 open · 1 overdue · 0 paid");
+  });
+
+  it("gives an officer each invoice's moves in its menu, and asks before voiding", async () => {
+    state.betaOff = [];
+    state.transition.mockResolvedValue({});
+    state.invoices = [
+      FALL,
+      { ...FALL, id: "i2", title: "Formal", status: "DRAFT" },
+      { ...FALL, id: "i3", title: "Spring dues", status: "PAID" },
+    ];
+    await draw("invoices");
+    expect(actionLabels("Fall dues")).toEqual(["Mark paid", "Void"]);
+    expect(actionLabels("Formal")).toEqual(["Send"]);
+    expect(menuRow("Spring dues")).toBeUndefined();
+    // The menu has its visible way in, not only the long press.
+    expect(controlNames()).toContain("More for Fall dues");
+    await runAction("Formal", "Send");
+    expect(state.transition).toHaveBeenCalledWith({
+      id: "i2",
+      body: { status: "OPEN" },
+    });
+    await runAction("Fall dues", "Void");
+    expect(said()).toContain("Void Fall dues?");
+    expect(state.transition).toHaveBeenCalledTimes(1);
+    const confirm = pressables().filter(
+      (node) => node.props.accessibilityLabel === "Void",
+    );
+    await act(async () => confirm[confirm.length - 1]!.props.onPress());
+    expect(state.transition).toHaveBeenLastCalledWith({
+      id: "i1",
+      body: { status: "VOID" },
+    });
+  });
+
+  it("offers a billing:view reader no moves", async () => {
+    state.betaOff = [];
+    state.permissions = ["billing:view"];
+    state.invoices = [FALL];
+    await draw("invoices");
+    expect(menuRow("Fall dues")).toBeUndefined();
+    expect(controlNames()).not.toContain("More for Fall dues");
   });
 
   it("says when the invoices failed or there are none", async () => {
