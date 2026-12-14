@@ -228,19 +228,6 @@ export class SupabaseChapterDocumentRepository implements IChapterDocumentReposi
     return data;
   }
 
-  async setMinutesAlsoSeenBy(
-    chapterId: string,
-    meetingId: string,
-    alsoSeenBy: string[] | null,
-  ): Promise<void> {
-    const { error } = await this.supabase
-      .from('chapter_documents')
-      .update({ also_seen_by: alsoSeenBy })
-      .eq('chapter_id', chapterId)
-      .eq('meeting_id', meetingId);
-    if (error) throw new SupabaseQueryError(error);
-  }
-
   async findMinutesLists(
     chapterId: string,
     meetingIds: readonly string[],

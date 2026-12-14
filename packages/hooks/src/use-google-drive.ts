@@ -88,7 +88,7 @@ function useStatusWriter() {
 
 /**
  * Connect the folder a Drive link names, with who sees what it brings in
- * (#5220; `null` is everyone who can open Documents). Refused with a reason
+ * (#5220; left out, closed to Actives and the caller's tier and above, #7889; `null` is everyone who can open Documents). Refused with a reason
  * to show.
  */
 export function useConnectGoogleDrive() {
@@ -101,12 +101,16 @@ export function useConnectGoogleDrive() {
       whoCanSee,
     }: {
       folderLink: string;
-      whoCanSee: string[] | null;
+      /**
+       * Left out: the closed default (Actives and the caller's tier and
+       * above, #7889). `null`: everyone, chosen on purpose.
+       */
+      whoCanSee?: string[] | null;
     }): Promise<GoogleDriveStatus> => {
       const result = await client.PUT("/v1/google-drive", {
         body: {
           folder_link: folderLink,
-          ...(whoCanSee !== null ? { who_can_see: whoCanSee } : {}),
+          ...(whoCanSee !== undefined ? { who_can_see: whoCanSee } : {}),
         },
       });
       throwUnlessOk(result);
@@ -134,13 +138,17 @@ export function useConnectPickedGoogleDrive() {
     }: {
       folderId: string;
       accessToken: string;
-      whoCanSee: string[] | null;
+      /**
+       * Left out: the closed default (Actives and the caller's tier and
+       * above, #7889). `null`: everyone, chosen on purpose.
+       */
+      whoCanSee?: string[] | null;
     }): Promise<GoogleDriveStatus> => {
       const result = await client.POST("/v1/google-drive/picked", {
         body: {
           folder_id: folderId,
           access_token: accessToken,
-          ...(whoCanSee !== null ? { who_can_see: whoCanSee } : {}),
+          ...(whoCanSee !== undefined ? { who_can_see: whoCanSee } : {}),
         },
       });
       throwUnlessOk(result);

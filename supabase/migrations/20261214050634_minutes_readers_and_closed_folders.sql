@@ -60,6 +60,48 @@ alter table public.meetings
 comment on column public.meetings.readers_added is
   'Readers these minutes add past their folder''s list, set on the draft (#7890) and copied to the Documents row (chapter_documents.also_seen_by) when it is filed.';
 
+-- Deleting a role, tier or pledge class takes its entry off the two new
+-- lists too, as it does off every other access list (20261202161540). A list
+-- left empty becomes null (adds nobody), which the checks above require.
+create or replace function public.document_access_strip_entry()
+returns trigger
+language plpgsql
+security invoker
+set search_path = public, pg_temp
+as $$
+declare
+  v_key text := tg_argv[0] || ':' || old.id::text;
+begin
+  update public.chapter_document_folders
+     set who_can_see = array_remove(who_can_see, v_key),
+         can_edit = array_remove(can_edit, v_key),
+         can_manage = array_remove(can_manage, v_key)
+   where chapter_id = old.chapter_id
+     and (v_key = any (who_can_see)
+          or v_key = any (can_edit)
+          or v_key = any (can_manage));
+  update public.chapter_documents
+     set who_can_see = array_remove(who_can_see, v_key)
+   where chapter_id = old.chapter_id
+     and v_key = any (who_can_see);
+  update public.chapter_documents
+     set also_seen_by = nullif(array_remove(also_seen_by, v_key), '{}'::text[])
+   where chapter_id = old.chapter_id
+     and v_key = any (also_seen_by);
+  update public.meetings
+     set readers_added = nullif(array_remove(readers_added, v_key), '{}'::text[])
+   where chapter_id = old.chapter_id
+     and v_key = any (readers_added);
+  update public.chapter_drive_connections
+     set who_can_see = array_remove(who_can_see, v_key)
+   where chapter_id = old.chapter_id
+     and v_key = any (who_can_see);
+  return old;
+end;
+$$;
+
+revoke execute on function public.document_access_strip_entry() from public;
+
 -- 3. The closed list ---------------------------------------------------------
 
 -- The chapter's Actives role (`system_key` MEMBER) and its top tier (the
@@ -267,6 +309,34 @@ end;
 $$;
 
 -- 5. Close what is open ------------------------------------------------------
+
+-- Which rows this step closed, so a rollback can reopen exactly those (an
+-- officer's later list can't be told apart from this one). Service role
+-- only; drop it once the change has settled (#7890).
+create table if not exists public.documents_closed_20261214 (
+  kind       text not null check (kind in ('folder', 'drive_connection')),
+  id         uuid not null,
+  chapter_id uuid not null,
+  closed_at  timestamptz not null default now(),
+  primary key (kind, id)
+);
+alter table public.documents_closed_20261214 enable row level security;
+revoke all on public.documents_closed_20261214 from public, anon, authenticated;
+comment on table public.documents_closed_20261214 is
+  'The folders and Drive connections 20261214050634 closed (were open to everyone), for its rollback. Drop once settled (#7890).';
+
+insert into public.documents_closed_20261214 (kind, id, chapter_id)
+select 'folder', f.id, f.chapter_id
+  from public.chapter_document_folders f
+ where f.who_can_see is null
+   and public.closed_document_list(f.chapter_id) is not null
+on conflict do nothing;
+insert into public.documents_closed_20261214 (kind, id, chapter_id)
+select 'drive_connection', c.id, c.chapter_id
+  from public.chapter_drive_connections c
+ where c.who_can_see is null
+   and public.closed_document_list(c.chapter_id) is not null
+on conflict do nothing;
 
 do $$
 declare

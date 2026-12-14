@@ -530,7 +530,7 @@ export class UpdateMeetingDto {
   content?: MeetingContentPatchDto;
 
   @WhoCanSee(
-    "Readers these minutes add past the lists of the Documents folder they are filed in (#7890): this chapter's roles and tiers (`role:<id>`, `tier:<id>`). Null or empty for none. The meeting's invite still caps who reads them. Kept on the draft and carried onto the minutes' Documents row when they are filed.",
+    "Readers these minutes add past the lists of the Documents folder they are filed in (#7890): this chapter's roles and tiers (`role:<id>`, `tier:<id>`). Null or empty for none. The meeting's invite still caps who reads them. A draft's only: once the minutes are posted, 409 `meeting.readers_on_row`, and they are changed on the minutes' Documents row (`PATCH /v1/documents/:id`).",
   )
   readers_added?: string[] | null;
 }
@@ -690,7 +690,7 @@ export class MeetingDto extends MeetingSummaryDto {
     type: [String],
     nullable: true,
     description:
-      'Readers the draft adds past its folder (#7890), carried onto its Documents row when filed; null for none.',
+      'Readers the draft adds past its folder (#7890), carried onto its Documents row (`also_seen_by`) when filed; null for none. Once posted the row holds them: read `GET /v1/meetings/:id/readers`.',
   })
   readers_added: string[] | null;
   @ApiProperty() can_edit: boolean;

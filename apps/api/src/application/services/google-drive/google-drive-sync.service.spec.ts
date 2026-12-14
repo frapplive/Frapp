@@ -169,7 +169,6 @@ describe('GoogleDriveSyncService', () => {
       setPinnedAt: jest.fn(),
       setWhoCanSee: jest.fn(),
       setAlsoSeenBy: jest.fn(),
-      setMinutesAlsoSeenBy: jest.fn(),
       findMinutesLists: jest.fn().mockResolvedValue([]),
       findWithAddedReaders: jest.fn().mockResolvedValue([]),
       updateFiling: jest.fn(),

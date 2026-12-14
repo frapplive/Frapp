@@ -183,10 +183,7 @@ describe('MeetingService', () => {
   // Members a test adds past MEMBERS (a new member, #7889).
   let extraMembers: Member[];
   let documents: jest.Mocked<
-    Pick<
-      IChapterDocumentRepository,
-      'findMinutesLists' | 'setMinutesAlsoSeenBy'
-    >
+    Pick<IChapterDocumentRepository, 'findMinutesLists'>
   >;
   // Drafts with a recording row (`meeting_recordings`) that hasn't failed.
   let recordedDrafts: Set<string>;
@@ -447,12 +444,6 @@ describe('MeetingService', () => {
             const row = minutesRows.get(id);
             return row ? [row] : [];
           }),
-      ),
-      setMinutesAlsoSeenBy: jest.fn(
-        async (_chapterId: string, id: string, list: string[] | null) => {
-          const row = minutesRows.get(id);
-          if (row) minutesRows.set(id, { ...row, also_seen_by: list });
-        },
       ),
     };
     const allMembers = () => [...MEMBERS, ...extraMembers];
@@ -1174,15 +1165,11 @@ describe('MeetingService', () => {
         );
       }
 
-      await service.update(CHAPTER, 'mtg-1', PRESIDENT, {
-        expected_updated_at: rows.get('mtg-1')!.updated_at,
-        readers_added: [`role:${NEW_ROLE.toUpperCase()}`],
+      // Posted, the row holds who it adds (set from Documents).
+      minutesRows.set('mtg-1', {
+        ...minutesRows.get('mtg-1')!,
+        also_seen_by: [`role:${NEW_ROLE}`],
       });
-      expect(documents.setMinutesAlsoSeenBy).toHaveBeenCalledWith(
-        CHAPTER,
-        'mtg-1',
-        [`role:${NEW_ROLE}`],
-      );
       const after = await service.readers(CHAPTER, 'mtg-1', PRESIDENT);
       expect(after.total).toBe(5);
       expect(after.groups).toContainEqual({
@@ -1194,7 +1181,62 @@ describe('MeetingService', () => {
       await expect(service.canRead(CHAPTER, 'mtg-1', NEW)).resolves.toBe(true);
     });
 
+    it('takes added readers on a draft only, checked and stored lower-cased', async () => {
+      await expect(
+        service.update(CHAPTER, 'mtg-1', PRESIDENT, {
+          expected_updated_at: rows.get('mtg-1')!.updated_at,
+          readers_added: [`role:${NEW_ROLE}`],
+        }),
+      ).rejects.toBeInstanceOf(ConflictException);
+      rows.set('mtg-1', meeting());
+      const view = await service.update(CHAPTER, 'mtg-1', PRESIDENT, {
+        expected_updated_at: rows.get('mtg-1')!.updated_at,
+        readers_added: [`role:${NEW_ROLE.toUpperCase()}`],
+      });
+      expect(view.meeting.readers_added).toEqual([`role:${NEW_ROLE}`]);
+    });
+
+    it('counts a meetings:edit holder the meeting doesn’t invite, who can read it', async () => {
+      const EDITOR = 'user-editor';
+      extraMembers.push(member(EDITOR, []));
+      PERMISSIONS[EDITOR] = ['members:view', 'meetings:edit'];
+      try {
+        rows.set(
+          'mtg-exec',
+          meeting({
+            id: 'mtg-exec',
+            event_id: EXEC_EVENT.id,
+            meeting_type: 'exec',
+            status: 'posted',
+            posted_at: POSTED_AT,
+          }),
+        );
+        minutesRows.set('mtg-exec', {
+          meeting_id: 'mtg-exec',
+          folder: 'Minutes',
+          who_can_see: null,
+          also_seen_by: null,
+        });
+        await expect(
+          service.canRead(CHAPTER, 'mtg-exec', EDITOR),
+        ).resolves.toBe(true);
+        // The exec board (3) and the editor; not Jake or the new member.
+        expect(
+          (await service.readers(CHAPTER, 'mtg-exec', PRESIDENT)).total,
+        ).toBe(4);
+      } finally {
+        delete PERMISSIONS[EDITOR];
+      }
+    });
+
+    it('gives "everyone" on an action item only the invitees who can read the minutes', async () => {
+      const ids = await service.invitedMemberIds(CHAPTER, rows.get('mtg-1')!);
+      expect(ids).not.toContain(NEW);
+      expect(ids).toContain(JAKE);
+    });
+
     it('refuses an added reader that is not one of the chapter’s roles or tiers', async () => {
+      rows.set('mtg-1', meeting());
       await expect(
         service.update(CHAPTER, 'mtg-1', PRESIDENT, {
           expected_updated_at: rows.get('mtg-1')!.updated_at,

@@ -154,16 +154,6 @@ export interface IChapterDocumentRepository {
     alsoSeenBy: string[] | null,
   ): Promise<ChapterDocument | null>;
   /**
-   * Sets the readers a meeting's minutes row adds (#7890), when the minutes
-   * are filed; minutes not filed yet take them from the meeting's
-   * `readers_added` when they are.
-   */
-  setMinutesAlsoSeenBy(
-    chapterId: string,
-    meetingId: string,
-    alsoSeenBy: string[] | null,
-  ): Promise<void>;
-  /**
    * The lists of the rows that file `meetingIds`' minutes (#7889), narrow
    * rows read in chunks: what `MeetingService` judges a reader by. Minutes
    * not filed yet have no row.

@@ -153,7 +153,6 @@ export function usePickedConnect(
       await connect.mutateAsync({
         folderId: picked.id,
         accessToken: picked.accessToken,
-        whoCanSee: null,
       });
       if (mine !== generation.current) return;
       toast({
@@ -260,7 +259,9 @@ function PickView({
   const { folder, error, shareStep, waiting, connecting } = flow;
   return (
     <div className="fr:flex fr:flex-col fr:gap-4.5">
-      <p className="fr:m-0 fr:text-label fr:text-text-muted">{WORDS.pickLine}</p>
+      <p className="fr:m-0 fr:text-label fr:text-text-muted">
+        {WORDS.pickLine}
+      </p>
       <div className="fr:flex fr:flex-col fr:gap-2">
         <Group>
           <Row
@@ -327,8 +328,12 @@ function ShareByHand({
 }) {
   return (
     <div className="fr:flex fr:flex-col fr:gap-3 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-4 fr:py-3">
-      <p className="fr:m-0 fr:text-label fr:font-semibold">{WORDS.shareTitle}</p>
-      <p className="fr:m-0 fr:text-meta fr:text-text-muted">{WORDS.shareLine}</p>
+      <p className="fr:m-0 fr:text-label fr:font-semibold">
+        {WORDS.shareTitle}
+      </p>
+      <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+        {WORDS.shareLine}
+      </p>
       {email ? <ShareAddress email={email} /> : null}
       <div className="fr:flex fr:flex-wrap fr:items-center fr:justify-between fr:gap-2">
         <Button size="small" asChild>
@@ -391,7 +396,7 @@ function LinkForm({
     event.preventDefault();
     if (!trimmed || connect.isPending) return;
     connect.mutate(
-      { folderLink: trimmed, whoCanSee: null },
+      { folderLink: trimmed },
       {
         onSuccess: () => {
           toast({ line: WORDS.connected });

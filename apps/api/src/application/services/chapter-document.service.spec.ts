@@ -140,7 +140,6 @@ describe('ChapterDocumentService', () => {
       setPinnedAt: jest.fn(),
       setWhoCanSee: jest.fn(),
       setAlsoSeenBy: jest.fn(),
-      setMinutesAlsoSeenBy: jest.fn(),
       findMinutesLists: jest.fn().mockResolvedValue([]),
       findWithAddedReaders: jest.fn().mockResolvedValue([]),
       updateFiling: jest.fn(),
@@ -2776,6 +2775,32 @@ describe('ChapterDocumentService', () => {
         null,
       );
       expect(mockDocumentRepo.updateFiling).not.toHaveBeenCalled();
+    });
+
+    it('gives a chapter_docs:manage holder who sees the file only through its added readers no more than Can view', async () => {
+      mockRbac.getEffectivePermissions.mockResolvedValue(MANAGES);
+      mockRbac.getChannelAccessHolder.mockResolvedValue(holder(['role:new']));
+      mockDocumentRepo.findById.mockResolvedValue(packet);
+      await expect(
+        service.updateDocument('doc-packet', 'ch-1', 'user-1', {
+          also_seen_by: ['role:actives'],
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(mockDocumentRepo.setAlsoSeenBy).not.toHaveBeenCalled();
+    });
+
+    it('writes nothing when the rest of the request is refused', async () => {
+      mockDocumentRepo.findById.mockResolvedValue({
+        ...baseDocument,
+        uploaded_by: 'user-1',
+      });
+      await expect(
+        service.updateDocument('doc-1', 'ch-1', 'user-1', {
+          also_seen_by: ['role:new'],
+          title: '   ',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(mockDocumentRepo.setAlsoSeenBy).not.toHaveBeenCalled();
     });
 
     it('is refused to a member who neither uploaded the file nor manages its folder', async () => {

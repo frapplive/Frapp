@@ -85,6 +85,7 @@ import {
   documentListsAdmit,
   folderListsByName,
   listsInPlay,
+  defaultFolderList,
   minutesListsAdmit,
   tiersAFolderKeeps,
 } from '#domain/utils/document-access';
@@ -799,8 +800,7 @@ export class MeetingService {
       )
     ).filter((row): row is Meeting => row !== null);
     const canEditAny = (viewer: EventViewer) =>
-      viewer.permissions.has('*') ||
-      viewer.permissions.has(SystemPermissions.MEETINGS_EDIT);
+      editsMeetings(viewer.permissions);
     // An editor reads every minutes whatever its event; the event only has
     // to show itself to the rest.
     const rest = viewers.filter((viewer) => !canEditAny(viewer));
@@ -1046,6 +1046,16 @@ export class MeetingService {
       write.event_start_time = event.start_time;
     }
     if (input.readers_added !== undefined) {
+      // A draft's alone (#7890): once posted, its Documents row holds who it
+      // adds, changed there under the folder's own rule (Can manage), so
+      // one list is never kept in two places.
+      if (meeting.status === 'posted') {
+        throw new ConflictException({
+          code: 'meeting.readers_on_row',
+          message:
+            'These minutes are posted. Change who reads them from Documents.',
+        });
+      }
       write.readers_added = await this.checkedReadersAdded(
         chapterId,
         userId,
@@ -1059,15 +1069,6 @@ export class MeetingService {
       write,
     );
     if (!saved) throw this.stale();
-    if (write.readers_added !== undefined) {
-      // Filed minutes take the change on their row; a draft's are copied on
-      // when it is filed (`file_minutes_document`).
-      await this.documents.setMinutesAlsoSeenBy(
-        chapterId,
-        id,
-        write.readers_added,
-      );
-    }
     if (saved.status === 'posted' && write.content) {
       await this.tellPostedListeners(saved, {
         reason: 'edited',
@@ -1218,9 +1219,14 @@ export class MeetingService {
       : minutesFolderFor(folders, event);
     // A chapter with no Minutes folder yet gets one closed to Actives and
     // the top tier when the first minutes are filed (`closed_document_list`).
-    const folderList = folder
-      ? folder.who_can_see
-      : closedList(rank.roles, rank.tiers);
+    // Filed: the row's folder, as the read rule reads it (a name no folder
+    // holds is open). Not filed yet: where `file_minutes_document` will put
+    // them; with no Minutes folder yet, the closed one it will make.
+    const folderList = row
+      ? (folder?.who_can_see ?? null)
+      : folder
+        ? folder.who_can_see
+        : closedList(rank.roles, rank.tiers);
     const added = row ? row.also_seen_by : meeting.readers_added;
     const lists = {
       who_can_see: row?.who_can_see ?? null,
@@ -1231,10 +1237,19 @@ export class MeetingService {
           isInvited(event, member.role_ids, member.user_id),
         )
       : [];
-    const readers = invited.filter(
+    // The read rule over the roster (`readable`): every `*` and
+    // `meetings:edit` holder; and whoever the event shows itself to (its
+    // invite, or `events:update`, which sees every event) who passes the
+    // lists. With the event gone, only the first.
+    const seesEvent = (member: ChapterMemberAccess) =>
+      event !== null &&
+      (member.permissions.has(SystemPermissions.EVENTS_UPDATE) ||
+        isInvited(event, member.role_ids, member.user_id));
+    const readers = members.filter(
       (member) =>
         editsMeetings(member.permissions) ||
-        documentListsAdmit(lists, folderList, member.channel_access),
+        (seesEvent(member) &&
+          documentListsAdmit(lists, folderList, member.channel_access)),
     );
     const kept = new Set(tiersAFolderKeeps(rank.reach, rank.tiers));
     const onFolder = new Set(folderList ?? []);
@@ -1907,9 +1922,9 @@ export class MeetingService {
   }
 
   /**
-   * The members these minutes' meeting invites, by the event's own rule, the
-   * poster included: what "everyone" on an action item means when the
-   * minutes post (Paul, 2026-12-02, #6449). Who of them can be given a task
+   * The members these minutes' meeting invites who can read them (#7889:
+   * the folder's lists too), the poster included: what "everyone" on an
+   * action item means when the minutes post (Paul, 2026-12-02, #6449). Who of them can be given a task
    * is the task rule's to say (`TaskService.activeAmong`). Empty for minutes
    * whose event is gone.
    */
@@ -1919,9 +1934,11 @@ export class MeetingService {
   ): Promise<string[]> {
     const event = await this.liveEvent(chapterId, meeting);
     if (!event) return [];
-    return (await this.memberRepo.findByChapter(chapterId))
-      .filter((member) => isInvited(event, member.role_ids, member.user_id))
-      .map((member) => member.user_id);
+    // Those it invites who can read the minutes (#7889): a task never points
+    // a new member at minutes their folder keeps from them.
+    return (await this.readersAmongMembers(chapterId, meeting, event)).map(
+      (member) => member.user_id,
+    );
   }
 
   /**
@@ -2321,11 +2338,39 @@ function minutesFolderFor(
   return (
     (seriesKey !== null
       ? folders.find((folder) => folder.minutes_series_key === seriesKey)
-      : undefined) ??
-    folders.find(
-      (folder) => folder.minutes_series_key === MINUTES_ROOT_FOLDER_KEY,
-    ) ??
-    null
+      : undefined) ?? minutesRootOf(folders)
+  );
+}
+
+/**
+ * The chapter's Minutes folder as `file_minutes_document` finds it: the one
+ * keyed `root`, else a "Minutes" or "Meeting Minutes" folder the chapter
+ * keeps that no series or Drive owns (taken as the root on the first
+ * filing), "Minutes" first, then by order and name.
+ */
+function minutesRootOf(
+  folders: readonly ChapterDocumentFolder[],
+): ChapterDocumentFolder | null {
+  const keyed = folders.find(
+    (folder) => folder.minutes_series_key === MINUTES_ROOT_FOLDER_KEY,
+  );
+  if (keyed) return keyed;
+  const named = (folder: ChapterDocumentFolder) =>
+    folder.name.trim().toLowerCase();
+  return (
+    folders
+      .filter(
+        (folder) =>
+          folder.minutes_series_key === null &&
+          folder.drive_folder_id === null &&
+          ['minutes', 'meeting minutes'].includes(named(folder)),
+      )
+      .sort(
+        (a, b) =>
+          Number(named(b) === 'minutes') - Number(named(a) === 'minutes') ||
+          a.sort_order - b.sort_order ||
+          a.name.localeCompare(b.name),
+      )[0] ?? null
   );
 }
 
@@ -2337,14 +2382,15 @@ function closedList(
   roles: readonly { id: string; system_key?: string | null }[],
   tiers: readonly { id: string; position: number }[],
 ): string[] | null {
-  const entries: string[] = [];
   const actives = roles.find(
     (role) => role.system_key === ACTIVE_ROLE_SYSTEM_KEY,
   );
-  if (actives) entries.push(channelAccessEntry('role', actives.id));
-  const top = [...tiers].sort((a, b) => a.position - b.position)[0];
-  if (top) entries.push(channelAccessEntry('tier', top.id));
-  return entries.length > 0 ? entries.sort() : null;
+  // The President's list: `*` keeps no tier, so the top tier stands in.
+  return defaultFolderList(
+    actives?.id ?? null,
+    { rank: 0, wildcard: true },
+    tiers,
+  );
 }
 
 /** `MinutesLists` over rows and folders already read. */
@@ -2356,10 +2402,7 @@ export function minutesListsFrom(
     rows.flatMap((row) => (row.meeting_id ? [[row.meeting_id, row]] : [])),
   );
   const lists = folderListsByName(folders);
-  const root =
-    folders.find(
-      (folder) => folder.minutes_series_key === MINUTES_ROOT_FOLDER_KEY,
-    ) ?? null;
+  const root = minutesRootOf(folders);
   const inPlay = listsInPlay([
     ...rows.flatMap((row) => [
       row.who_can_see,

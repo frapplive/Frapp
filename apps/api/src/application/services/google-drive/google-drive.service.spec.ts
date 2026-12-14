@@ -152,6 +152,25 @@ describe('GoogleDriveService', () => {
     });
   });
 
+  // #7889: left out, the connection starts closed to Actives and the
+  // caller's tier and above; null sent on purpose opens it to everyone.
+  it('starts a connection closed when no list is sent, and open only when null is', async () => {
+    documents.defaultListFor.mockResolvedValue(['role:actives', 'tier:exec']);
+    await service.connect('ch-1', 'user-1', FOLDER_ID);
+    expect(documents.defaultListFor).toHaveBeenCalledWith('ch-1', 'user-1');
+    expect(repo.create).toHaveBeenLastCalledWith(
+      expect.objectContaining({ who_can_see: ['role:actives', 'tier:exec'] }),
+    );
+
+    repo.create.mockClear();
+    documents.defaultListFor.mockClear();
+    await service.connect('ch-1', 'user-1', FOLDER_ID, null);
+    expect(documents.defaultListFor).not.toHaveBeenCalled();
+    expect(repo.create).toHaveBeenLastCalledWith(
+      expect.objectContaining({ who_can_see: null }),
+    );
+  });
+
   // #5220: what the folder brings in starts behind the list the officer
   // picked, checked (and their own tier kept) as any folder's list is.
   it('connects with a who-can-see list, checked as a folder list is', async () => {

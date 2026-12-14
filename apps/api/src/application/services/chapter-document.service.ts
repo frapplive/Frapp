@@ -22,9 +22,11 @@ import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interf
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import {
   NO_READABLE_MINUTES,
+  addedReadersAdmit,
   canSeeDocument,
   canSeeFolder,
   defaultFolderList,
+  documentListAdmits,
   entriesOutranking,
   folderListsByName,
   isDriveFolderCopy,
@@ -623,6 +625,55 @@ export class ChapterDocumentService {
     userId: string,
     held: DocumentPermissionsHeld,
   ): Promise<(document: ChapterDocument) => FolderLevel> {
+    const [byLists, addedOnly] = await Promise.all([
+      this.levelsByFolder(documents, chapterId, userId, held),
+      this.seenOnlyThroughAddedReaders(documents, chapterId, userId),
+    ]);
+    // A file the member sees only because its added readers name them
+    // (#7890) is theirs to open, not to run: Can view, whatever they hold,
+    // as its folder is when shown only to find it.
+    return (document) =>
+      addedOnly.has(document.id) ? 'view' : byLists(document);
+  }
+
+  /**
+   * The ids among `documents` the member sees only through their added
+   * readers: their folder's list and their own leave the member out. Read
+   * only when one of them adds readers.
+   */
+  private async seenOnlyThroughAddedReaders(
+    documents: readonly ChapterDocument[],
+    chapterId: string,
+    userId: string,
+  ): Promise<Set<string>> {
+    const widened = documents.filter((doc) => doc.also_seen_by !== null);
+    if (widened.length === 0) return new Set();
+    const [folders, viewer] = await Promise.all([
+      this.folderRepo.findByChapter(chapterId),
+      this.viewerFor(chapterId, userId),
+    ]);
+    const lists = folderListsByName(folders);
+    return new Set(
+      widened
+        .filter(
+          (doc) =>
+            !(
+              documentListAdmits(
+                doc.folder !== null ? (lists.get(doc.folder) ?? null) : null,
+                viewer.holder,
+              ) && documentListAdmits(doc.who_can_see, viewer.holder)
+            ),
+        )
+        .map((doc) => doc.id),
+    );
+  }
+
+  private async levelsByFolder(
+    documents: readonly ChapterDocument[],
+    chapterId: string,
+    userId: string,
+    held: DocumentPermissionsHeld,
+  ): Promise<(document: ChapterDocument) => FolderLevel> {
     if (held.manage) return () => 'manage';
     const names = new Set(
       documents.flatMap((doc) => (doc.folder !== null ? [doc.folder] : [])),
@@ -967,17 +1018,29 @@ export class ChapterDocumentService {
       throw new BadRequestException('Send a new title, folder or readers');
     }
     const document = await this.visibleDocument(id, chapterId, userId);
-    let current = document;
-    if (change.also_seen_by !== undefined) {
-      current = await this.setAddedReaders(
-        document,
+    // Every check runs before anything is written, so a refused request
+    // changes nothing: the readers are checked here and saved last.
+    const readers =
+      change.also_seen_by !== undefined
+        ? await this.checkedAddedReaders(
+            document,
+            chapterId,
+            userId,
+            change.also_seen_by,
+          )
+        : undefined;
+    const saveReaders = async (): Promise<ChapterDocument> => {
+      if (readers === undefined) return document;
+      const updated = await this.documentRepo.setAlsoSeenBy(
+        document.id,
         chapterId,
-        userId,
-        change.also_seen_by,
+        readers,
       );
-      if (change.title === undefined && change.folder === undefined) {
-        return current;
-      }
+      if (!updated) throw documentNotFound();
+      return updated;
+    };
+    if (change.title === undefined && change.folder === undefined) {
+      return saveReaders();
     }
     const mover = await this.assertMayRefile([document], chapterId, userId);
 
@@ -1011,6 +1074,7 @@ export class ChapterDocumentService {
         patch.folder = folder;
       }
     }
+    const current = await saveReaders();
     if (Object.keys(patch).length === 0) return current;
 
     const updated = await this.documentRepo.updateFiling(id, chapterId, patch);
@@ -1019,19 +1083,19 @@ export class ChapterDocumentService {
   }
 
   /**
-   * Sets the readers a file adds past its folder's list and its own
+   * Checks the readers a file adds past its folder's list and its own
    * (`also_seen_by`, #7890; Paul, 2026-12-02: a single file can carry more
    * access than its folder), for whoever may set its list (its uploader, or
    * someone who manages its folder). Each entry is checked as a list's is;
    * none (`null` or empty) adds nobody. On a meeting's minutes the invite
    * still caps who reads, so this only lets in more of those it invites.
    */
-  private async setAddedReaders(
+  private async checkedAddedReaders(
     document: ChapterDocument,
     chapterId: string,
     userId: string,
     list: string[] | null,
-  ): Promise<ChapterDocument> {
+  ): Promise<string[] | null> {
     await this.assertOwnOrLevel(
       [document],
       chapterId,
@@ -1048,13 +1112,7 @@ export class ChapterDocumentService {
       next = normalizeChannelAccessList(checked ?? []);
       if (next !== null && next.length === 0) next = null;
     }
-    const updated = await this.documentRepo.setAlsoSeenBy(
-      document.id,
-      chapterId,
-      next,
-    );
-    if (!updated) throw documentNotFound();
-    return updated;
+    return next;
   }
 
   /**
@@ -1752,18 +1810,25 @@ export class ChapterDocumentService {
    */
   private async widenedFolders(
     chapterId: string,
-    userId: string,
+    viewer: DocumentViewer,
     hidden: readonly ChapterDocumentFolder[],
   ): Promise<Set<string>> {
     if (hidden.length === 0) return new Set();
     const names = new Set(hidden.map((folder) => folder.name));
+    // Only a file whose added readers name the member opens its folder this
+    // way, as `document_folders_for` decides: an uploader's own pass doesn't.
     const inHidden = (
       await this.documentRepo.findWithAddedReaders(chapterId)
-    ).filter((doc) => doc.folder !== null && names.has(doc.folder));
+    ).filter(
+      (doc) =>
+        doc.folder !== null &&
+        names.has(doc.folder) &&
+        addedReadersAdmit(doc.also_seen_by, viewer.holder),
+    );
     if (inHidden.length === 0) return new Set();
     return new Set(
-      (await this.visibleTo(chapterId, userId, inHidden)).flatMap((doc) =>
-        doc.folder !== null ? [doc.folder] : [],
+      (await this.visibleTo(chapterId, viewer.userId, inHidden)).flatMap(
+        (doc) => (doc.folder !== null ? [doc.folder] : []),
       ),
     );
   }
@@ -1791,7 +1856,7 @@ export class ChapterDocumentService {
     if (viewer && folders.length < all.length) {
       const widened = await this.widenedFolders(
         chapterId,
-        userId,
+        viewer,
         all.filter((folder) => !canSeeFolder(folder, viewer)),
       );
       if (widened.size > 0) {
