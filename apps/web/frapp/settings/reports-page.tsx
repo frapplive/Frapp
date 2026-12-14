@@ -18,6 +18,7 @@ import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
 import { ReportView } from "./reports-report";
+import { settingMark } from "@repo/hooks/settings-search";
 
 function tell(line: string) {
   toast({ line });
@@ -57,7 +58,11 @@ export function ReportsPage({
   return (
     <div className="fr:flex fr:flex-col fr:gap-6">
       {access.exports ? (
-        <section id="settings-reports" className="fr:flex fr:flex-col fr:gap-1">
+        <section
+          id="settings-reports"
+          {...settingMark("export-reports")}
+          className="fr:flex fr:flex-col fr:gap-1"
+        >
           <SectionHeader title={WORDS.reports} />
           <Group>
             {REPORT_KINDS.map((kind) => (
@@ -87,7 +92,11 @@ function Analytics() {
   const { isOffline } = useNetwork();
   const analytics = useChapterAnalyticsSetting({ tell });
   return (
-    <section id="settings-privacy" className="fr:flex fr:flex-col fr:gap-1">
+    <section
+      id="settings-privacy"
+      {...settingMark("analytics")}
+      className="fr:flex fr:flex-col fr:gap-1"
+    >
       <SectionHeader title={WORDS.privacy} />
       {analytics.status === "error" ? (
         <ErrorCard

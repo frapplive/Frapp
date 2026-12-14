@@ -7,6 +7,7 @@ import {
   type ChapterCouncilRow,
   type SchoolSummary,
 } from "@repo/hooks";
+import { settingTestId } from "@repo/hooks/settings-search";
 import {
   affiliationAskingWords,
   councilRowMeta,
@@ -72,7 +73,7 @@ export function SchoolAndCouncil() {
   const asked = page.asking ? affiliationAskingWords(page.asking) : null;
   return (
     <View style={styles.sections}>
-      <View style={styles.section}>
+      <View testID={settingTestId("school-and-council")} style={styles.section}>
         <SectionHeader
           title={COPY.school}
           action={manages ? undefined : <ViewOnly />}

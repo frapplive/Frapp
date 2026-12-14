@@ -14,6 +14,7 @@ import {
   useUploadChapterLogo,
   type ChapterProfileSettings,
 } from "@repo/hooks";
+import { settingMark } from "@repo/hooks/settings-search";
 import type { AccentSwatch } from "@repo/hooks/chapter-identity";
 import {
   CHAPTER_BACKGROUND_OPTIONS,
@@ -85,15 +86,17 @@ export function MarkView({ settings }: { settings: ChapterProfileSettings }) {
       <LogoRow settings={settings} branding={branding} />
       <ConfigGate settings={settings} rows={2}>
         <div className="fr:flex fr:flex-col fr:gap-6">
-          <SavedField
-            label={WORDS.shortName}
-            value={settings.branding.short_name ?? ""}
-            maxLength={CHAPTER_SHORT_NAME_MAX_LENGTH}
-            // Offline holds it; only the role makes it a fact.
-            disabled={!mark.canManage}
-            locked={!settings.canManage}
-            onSave={mark.saveShortName}
-          />
+          <div {...settingMark("short-name")}>
+            <SavedField
+              label={WORDS.shortName}
+              value={settings.branding.short_name ?? ""}
+              maxLength={CHAPTER_SHORT_NAME_MAX_LENGTH}
+              // Offline holds it; only the role makes it a fact.
+              disabled={!mark.canManage}
+              locked={!settings.canManage}
+              onSave={mark.saveShortName}
+            />
+          </div>
           {settings.lettersHidden ? null : (
             <Group>
               <Row
@@ -168,6 +171,7 @@ export function LogoRow({
   return (
     <Group>
       <Row
+        setting="logo"
         title={WORDS.logo}
         lead={
           <ChapterMark
@@ -264,15 +268,19 @@ export function AccentView({ settings }: { settings: ChapterProfileSettings }) {
       {settings.canEditProfile
         ? accent.groups.map((entry) => group(entry.title, entry.swatches))
         : null}
-      <SavedField
-        label={settings.canEditProfile ? WORDS.customColor : WORDS.accentColor}
-        value={settings.canEditProfile ? accent.shown : accent.shownName}
-        maxLength={7}
-        disabled={!accent.editable}
-        locked={!settings.canEditProfile}
-        check={accent.checkCustom}
-        onSave={accent.saveCustom}
-      />
+      <div {...settingMark("accent")}>
+        <SavedField
+          label={
+            settings.canEditProfile ? WORDS.customColor : WORDS.accentColor
+          }
+          value={settings.canEditProfile ? accent.shown : accent.shownName}
+          maxLength={7}
+          disabled={!accent.editable}
+          locked={!settings.canEditProfile}
+          check={accent.checkCustom}
+          onSave={accent.saveCustom}
+        />
+      </div>
     </>
   );
 }
@@ -367,7 +375,10 @@ export function BackgroundView({
   return (
     <>
       {editable ? null : <ReadOnlyLine />}
-      <section className="fr:flex fr:flex-col fr:gap-1">
+      <section
+        {...settingMark("chat-background")}
+        className="fr:flex fr:flex-col fr:gap-1"
+      >
         <Choices
           label={WORDS.background}
           value={picking ?? stored}

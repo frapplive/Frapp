@@ -272,6 +272,7 @@ export function SavedNumberRow({
   onSave,
   trailing,
   size = "base",
+  setting,
 }: Partial<Pick<SavedTextOptions, "check" | "required">> & {
   /** What the number is: "Needs follow-up after". It names the box too. */
   title: string;
@@ -292,6 +293,8 @@ export function SavedNumberRow({
   trailing?: ReactNode;
   /** `compact` in a group of compact rows, with the dense row's box. */
   size?: RowSize;
+  /** The Settings entry the row draws (`Row`'s `setting`, #7900). */
+  setting?: string;
 }) {
   const { input, shown, problem, saved, change, commit, revert } = useSavedText(
     { value, onSave, check, required },
@@ -305,6 +308,7 @@ export function SavedNumberRow({
       : (placeholder ?? LOCKED_WORDS.notSet);
     return (
       <Row
+        setting={setting}
         title={title}
         size={size}
         wrap
@@ -319,6 +323,7 @@ export function SavedNumberRow({
   }
   return (
     <Row
+      setting={setting}
       title={title}
       size={size}
       wrap

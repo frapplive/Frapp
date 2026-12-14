@@ -89,6 +89,7 @@ function RowFrame({
   radio = false,
   wrap = false,
   menu,
+  setting,
   className,
 }: {
   lead?: ReactNode;
@@ -108,11 +109,14 @@ function RowFrame({
   wrap?: boolean;
   /** A right click on the row opens this menu (`Row`'s `menu`). */
   menu?: { entries: MenuEntries; label: string };
+  /** The Settings entry this row draws (`settingMark`, #7900). */
+  setting?: string;
   className?: string;
 }) {
   const frame = (
     <div
       role="listitem"
+      data-setting={setting}
       aria-current={current && !radio ? "true" : undefined}
       className={cn(
         "fr:relative fr:flex fr:items-center fr:gap-3.5 fr:border-t fr:border-line fr:px-control-inset fr:transition-colors fr:first:border-t-0",
@@ -172,6 +176,7 @@ export function Row({
   wrap = false,
   menu,
   menuLabel,
+  setting,
   className,
 }: {
   lead?: ReactNode;
@@ -202,6 +207,12 @@ export function Row({
   menu?: MenuEntries;
   /** What the menu is for: `moreLabel(name)`. */
   menuLabel?: string;
+  /**
+   * The Settings entry this row draws, as its `data-setting` (`settingMark`
+   * in `@repo/hooks`, #7900): the window's `settings-drawn.spec.ts` holds
+   * every entry to one on its page.
+   */
+  setting?: string;
   className?: string;
 }) {
   const targetClass = rowTargetClass(emphasis);
@@ -215,6 +226,7 @@ export function Row({
       pressable={Boolean(onOpen ?? href)}
       current={current}
       wrap={wrap}
+      setting={setting}
       className={className}
       target={
         href ? (

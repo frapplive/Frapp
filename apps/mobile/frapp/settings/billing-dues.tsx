@@ -21,6 +21,7 @@ import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
 import { SavedField, SavedNumberRow } from "./saved-field";
+import { settingTestId } from "@repo/hooks/settings-search";
 
 /**
  * Plan and billing › Dues on the phone (#7900), mirroring web's
@@ -34,7 +35,7 @@ export function BillingDues() {
   const dues = useDuesSettings();
   if (!dues.access.reads) return null;
   return (
-    <View style={styles.section}>
+    <View testID={settingTestId("dues-amounts")} style={styles.section}>
       <SectionHeader title={WORDS.title} />
       <DuesBody dues={dues} isOffline={isOffline} />
     </View>

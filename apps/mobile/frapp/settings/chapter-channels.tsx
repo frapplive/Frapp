@@ -68,6 +68,7 @@ export function ChannelsView({
           <Group>
             <Row
               size="base"
+              setting="new-channel"
               lead={<Symbol name="plus" size="small" tint={color.textMuted} />}
               title={WORDS.newChannel}
               onOpen={() => setCreating(true)}

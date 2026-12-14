@@ -35,6 +35,7 @@ import {
   usePermissionList,
   type SettingsPageView,
 } from "@repo/hooks";
+import { settingTestId } from "@repo/hooks/settings-search";
 import { CONTROL_WORDS, type PointCategory } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { settingsPageRoute } from "../shell/places";
@@ -119,6 +120,7 @@ export function PointsLedgerRow() {
   return (
     <Row
       size="base"
+      setting="points-ledger"
       title={ledgerTitle(words)}
       meta={POINTS_LEDGER_WORDS.rowMeta(words)}
       trailing={opens}
@@ -164,14 +166,16 @@ export function PointsLedgerScreen() {
           />
         </View>
         {ledger.canAdjust ? (
-          <Button
-            variant="quiet"
-            size="base"
-            symbol="plus"
-            label={POINTS_LEDGER_WORDS.adjust(words)}
-            unmet={hold}
-            onPress={() => setAdjusting(true)}
-          />
+          <View testID={settingTestId("adjust-points")}>
+            <Button
+              variant="quiet"
+              size="base"
+              symbol="plus"
+              label={POINTS_LEDGER_WORDS.adjust(words)}
+              unmet={hold}
+              onPress={() => setAdjusting(true)}
+            />
+          </View>
         ) : null}
         {query.isError ? (
           <ErrorCard
@@ -339,6 +343,7 @@ export function ServiceHistoryRow() {
   return (
     <Row
       size="base"
+      setting="service-history"
       title={SERVICE_HISTORY_WORDS.title}
       trailing={opens}
       onOpen={() => openView("service-history")}
@@ -453,6 +458,7 @@ export function StudyZonesRow() {
   return (
     <Row
       size="base"
+      setting="study-zones"
       title={STUDY_ZONES_WORDS.title}
       meta={
         query.data !== undefined

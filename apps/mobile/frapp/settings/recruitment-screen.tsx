@@ -28,6 +28,7 @@ import { FeaturePageScreen } from "./feature-page-screen";
 import { InterestFormScreen } from "./recruitment-form";
 import { StagesScreen, TagsScreen } from "./recruitment-lists";
 import { SavedNumberRow } from "./saved-field";
+import { settingId } from "@repo/hooks/settings-search";
 
 /**
  * Settings › Chapter › Recruitment on the phone (3F9, #7451; R12Phones):
@@ -72,6 +73,12 @@ function tell(line: string) {
   toast({ line });
 }
 
+/** Each days rule's Settings entry (`Row`'s `setting`). */
+const DAYS_MARK: Readonly<Record<RecruitmentDays, string>> = {
+  stale: settingId("follow-up-days"),
+  bid: settingId("bid-expiry"),
+};
+
 function Rules() {
   const { isOffline } = useConnection();
   const page = useRecruitmentSettings({ tell });
@@ -96,6 +103,7 @@ function Rules() {
     const rule = RECRUITMENT_DAYS[kind];
     return (
       <SavedNumberRow
+        setting={DAYS_MARK[kind]}
         title={rule.label}
         meta={rule.hint}
         value={String(stored)}
@@ -124,6 +132,7 @@ function Rules() {
             />
             <Group>
               <PickRow
+                settingId="joining-role"
                 title={WORDS.joining.label}
                 meta={picks.role.noRole ? WORDS.joining.noRole : undefined}
                 value={picks.role.value}
@@ -149,6 +158,7 @@ function Rules() {
             />
             <Group>
               <PickRow
+                settingId="signup-contacts"
                 title={WORDS.signUps.contacts}
                 meta={picks.contacts.skipped ?? WORDS.signUps.contactsHint}
                 value={picks.contacts.value}
@@ -162,6 +172,7 @@ function Rules() {
                 onPick={(next) => void page.pick("contacts", next)}
               />
               <PickRow
+                settingId="card-channel"
                 title={WORDS.signUps.card}
                 meta={WORDS.signUps.cardHint}
                 value={picks.card.value}
@@ -180,6 +191,7 @@ function Rules() {
 }
 
 function PickRow({
+  settingId,
   title,
   meta,
   value,
@@ -190,6 +202,8 @@ function PickRow({
   unread,
   onPick,
 }: {
+  /** The Settings entry the row draws (`settingTestId`). */
+  settingId: string;
   title: string;
   meta?: string;
   value: string | null;
@@ -207,6 +221,7 @@ function PickRow({
 }) {
   return (
     <Row
+      setting={settingId}
       size={meta ? "large" : "base"}
       title={title}
       meta={meta}
@@ -243,6 +258,7 @@ function Tools() {
     <Group>
       <Row
         size="base"
+        setting="interest-form"
         title={WORDS.form.title}
         meta={interestFormStatus(page.form.data) ?? undefined}
         trailing={opens}
@@ -250,6 +266,7 @@ function Tools() {
       />
       <Row
         size="base"
+        setting="recruitment-stages"
         title={WORDS.stages.title}
         meta={pipeline ? shownStageCount(pipeline.stages) : undefined}
         trailing={opens}
@@ -257,6 +274,7 @@ function Tools() {
       />
       <Row
         size="base"
+        setting="recruitment-tags"
         title={WORDS.tags.title}
         meta={pipeline ? WORDS.tagCount(pipeline.tags.length) : undefined}
         trailing={opens}

@@ -21,6 +21,7 @@ import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
 import { SavedField, SavedNumberRow } from "./saved-field";
+import { settingMark } from "@repo/hooks/settings-search";
 
 /**
  * Plan and billing › Dues in the new Frapp (#7900): today's Settings › Dues
@@ -36,7 +37,11 @@ export function BillingDues() {
   const dues = useDuesSettings();
   if (!dues.access.reads) return null;
   return (
-    <section id="settings-dues" className="fr:flex fr:flex-col fr:gap-2">
+    <section
+      id="settings-dues"
+      {...settingMark("dues-amounts")}
+      className="fr:flex fr:flex-col fr:gap-2"
+    >
       <SectionHeader title={WORDS.title} />
       <DuesBody dues={dues} isOffline={isOffline} />
     </section>

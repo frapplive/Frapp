@@ -76,6 +76,7 @@ function DriveRow() {
     <Group>
       <Row
         size="base"
+        setting="drive-folder"
         title={WORDS.title}
         meta={drive.value ?? undefined}
         trailing={<Symbol name="open" size="small" tint={color.textFaint} />}

@@ -33,6 +33,7 @@ import {
   usePointsToolShown,
   type PointsToolView,
 } from "@repo/hooks/points-tools";
+import { settingTestId } from "@repo/hooks/settings-search";
 
 /**
  * Settings › Chapter › Points and hours on the phone (3F9, #7451;
@@ -152,7 +153,7 @@ function PointsRulesGroup() {
   if (!rules.query.data) return <RulesState rules={rules} />;
   const locked = rules.access.manages ? false : WORDS.cantChange;
   return (
-    <View style={styles.stack}>
+    <View testID={settingTestId("points-rules")} style={styles.stack}>
       <Group>
         <RuleRow
           label={WORDS.adjustmentsLabel}
@@ -187,7 +188,7 @@ function ServiceRulesGroup() {
   const locked = rules.access.manages ? false : WORDS.cantChange;
   const proof = rules.rules.proof;
   return (
-    <View style={styles.stack}>
+    <View testID={settingTestId("service-rules")} style={styles.stack}>
       <Group>
         <RuleRow
           label={WORDS.rateLabel(rules.term)}
@@ -226,28 +227,37 @@ function ServiceRulesGroup() {
   );
 }
 
+/** Each goal's Settings entry (`settingTestId`). */
+const GOAL_MARK: Readonly<Record<GoalMetric, string>> = {
+  points: settingTestId("points-goal"),
+  service: settingTestId("service-goals"),
+  study: settingTestId("study-goals"),
+};
+
 /** A tab's Goal: one row with everyone's goal, pushing the goal's screen. */
 function GoalRow({ metric }: { metric: GoalMetric }) {
   const open = useShellNav();
   const goal = useGoalRow(metric);
   if (!goal.access.reads) return null;
   return (
-    <Group>
-      <Row
-        size="base"
-        title={goal.label}
-        meta={goal.value ?? undefined}
-        trailing={<Symbol name="open" size="small" tint={color.textFaint} />}
-        onOpen={() =>
-          open(
-            settingsPageRoute(
-              { id: "points-and-hours" },
-              { view: goalView(metric) },
-            ),
-          )
-        }
-      />
-    </Group>
+    <View testID={GOAL_MARK[metric]}>
+      <Group>
+        <Row
+          size="base"
+          title={goal.label}
+          meta={goal.value ?? undefined}
+          trailing={<Symbol name="open" size="small" tint={color.textFaint} />}
+          onOpen={() =>
+            open(
+              settingsPageRoute(
+                { id: "points-and-hours" },
+                { view: goalView(metric) },
+              ),
+            )
+          }
+        />
+      </Group>
+    </View>
   );
 }
 

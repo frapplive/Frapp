@@ -15,6 +15,7 @@ import {
   type SettingsPageId,
   type SettingsTabId,
 } from "@repo/hooks";
+import { moduleSettingId, settingMark } from "@repo/hooks/settings-search";
 import { goWithinPage } from "@/lib/address/address";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Group, Row } from "../ui/row";
@@ -191,7 +192,10 @@ function SwitchSection({
   }
   const line = featureSwitchLine(settings, module.on);
   return (
-    <section id={`settings-module-${settings.key}-switch`}>
+    <section
+      id={`settings-module-${settings.key}-switch`}
+      {...settingMark(moduleSettingId(settings.key))}
+    >
       <Group>
         <Row
           title={settings.label}

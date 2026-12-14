@@ -23,6 +23,7 @@ import {
   type SettingsPageView,
   type UserSettings,
 } from "@repo/hooks";
+import { settingMark } from "@repo/hooks/settings-search";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import {
   CHAT_CHAPTER_LEVEL_OPTIONS,
@@ -174,7 +175,11 @@ function QuietHours() {
 
   const value = quietHoursValue(start, end);
   return (
-    <section id="quiet-hours" className="fr:flex fr:flex-col fr:gap-1">
+    <section
+      id="quiet-hours"
+      {...settingMark("quiet-hours")}
+      className="fr:flex fr:flex-col fr:gap-1"
+    >
       <Group>
         <Row
           size="compact"
@@ -318,11 +323,16 @@ function ChapterGroup({
   };
 
   return (
-    <section id="chapter-alerts" className="fr:flex fr:flex-col fr:gap-1">
+    <section
+      id="chapter-alerts"
+      {...settingMark("chapter-alerts")}
+      className="fr:flex fr:flex-col fr:gap-1"
+    >
       <SectionHeader title={chapterName} />
       <Group>
         <Row
           size="compact"
+          setting="chat-notifications"
           title={NOTIFICATION_PAGE_WORDS.chatMessages}
           trailing={
             <Picker
