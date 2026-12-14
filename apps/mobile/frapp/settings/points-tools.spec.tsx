@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   zonesFailed: false,
   adjust: vi.fn(),
   proof: vi.fn(),
+  review: vi.fn(),
   update: vi.fn(),
   remove: vi.fn(),
   hold: null as string | null,
@@ -111,6 +112,10 @@ vi.mock("@repo/hooks/use-service-entries", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useServiceEntries: () => query(state.entries, state.entriesFailed),
   useGetServiceProofUrl: () => ({ mutateAsync: state.proof, isPending: false }),
+  useReviewServiceEntry: () => ({
+    mutateAsync: state.review,
+    isPending: false,
+  }),
 }));
 vi.mock("@repo/hooks/use-study", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -124,6 +129,8 @@ import {
   PointsLedgerScreen,
   ServiceHistoryRow,
   ServiceHistoryScreen,
+  ServiceReviewRow,
+  ServiceReviewScreen,
   StudyZonesRow,
   StudyZonesScreen,
 } from "@/frapp/settings/points-tools";
@@ -173,7 +180,15 @@ describe("the phone's Points and hours tools", () => {
         proof_path: "proof/e1.jpg",
         awarded_points: 2,
       },
-      { id: "e3", user_id: "u2", date: "2026-11-25", status: "PENDING" },
+      {
+        id: "e3",
+        user_id: "u2",
+        date: "2026-11-25",
+        status: "PENDING",
+        duration_minutes: 90,
+        description: "Park cleanup",
+      },
+      { id: "e4", user_id: "me", date: "2026-11-24", status: "PENDING" },
     ];
     state.entriesFailed = false;
     state.zones = [library];
@@ -182,6 +197,7 @@ describe("the phone's Points and hours tools", () => {
     state.pushed = [];
     for (const mock of [
       state.adjust,
+      state.review,
       state.proof,
       state.update,
       state.remove,
@@ -305,6 +321,48 @@ describe("the phone's Points and hours tools", () => {
       state.transactionsFailed = true;
       await draw(<PointsLedgerScreen />);
       expect(said()).toContain("Couldn't load the ledger.");
+    });
+  });
+
+  describe("Waiting for review (#7897), web's", () => {
+    it("shows its row, with how many wait, only to an approver", async () => {
+      await draw(<ServiceReviewRow />);
+      expect(said()).toContain("Waiting for review");
+      expect(said()).toContain("1 entry");
+      act(() => tree!.unmount());
+      state.permissions = ["service:log"];
+      await draw(<ServiceReviewRow />);
+      expect(said()).not.toContain("Waiting for review");
+    });
+
+    it("approves someone else's waiting hours, never lists the viewer's own, and asks before Reject", async () => {
+      state.review.mockResolvedValue({});
+      await draw(<ServiceReviewScreen />);
+      expect(said()).toContain("Park cleanup");
+      const rows = tree!.root.findAll(
+        (node) =>
+          typeof node.type !== "string" &&
+          Array.isArray(node.props.menu) &&
+          "title" in node.props,
+      );
+      // One entry (a row draws its frame with the same props inside it).
+      expect(new Set(rows.map((node) => node.props.title)).size).toBe(1);
+      expect(said()).not.toContain("Me");
+      await act(async () => {
+        await (button("Approve").props.onPress as () => Promise<void>)();
+      });
+      expect(state.review).toHaveBeenCalledWith({
+        id: "e3",
+        body: { status: "APPROVED" },
+      });
+      const menu = rows[0]!.props.menu as {
+        label: string;
+        onSelect: () => void;
+      }[];
+      const reject = menu.find((entry) => entry.label === "Reject")!;
+      await act(async () => reject.onSelect());
+      expect(said()).toContain('Reject "Park cleanup"?');
+      expect(state.review).toHaveBeenCalledTimes(1);
     });
   });
 

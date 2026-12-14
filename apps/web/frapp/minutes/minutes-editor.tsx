@@ -35,6 +35,7 @@ import {
 } from "@repo/validation";
 import { closeToAddress } from "@/lib/address/address";
 import { ActionItemWhoChip } from "../events/action-item-who";
+import { loneEntry } from "../events/event-menu";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { BulletBox } from "../ui/bullet-box";
 import { Button } from "../ui/button";
@@ -59,6 +60,7 @@ import {
 } from "../ui/states";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
+import { minutesMenuEntries, useMinutesMenu } from "./minutes-menu";
 
 const COPY = MINUTES_PAGE_EDITOR_COPY;
 
@@ -93,6 +95,21 @@ export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
 
   useMinutesFailureToast(ready?.failure ?? null);
 
+  // The minutes' ⋯ (#7897 row 11): Edit details, Mark who was there, Copy
+  // link, Open event, then Delete minutes. Edit minutes is this page.
+  const minutesMenu = useMinutesMenu({
+    view: "editor",
+    onDeleted: back,
+    saveType: ready?.saveType,
+  });
+  const more = ready
+    ? minutesMenuEntries(
+        minutesMenu.entriesFor(ready.meeting, { posting: ready.posting }),
+      )
+    : undefined;
+  // A ⋯ of one row is that row's own icon button (#7897).
+  const lone = loneEntry(more);
+
   return (
     <Pane>
       <PaneHeader
@@ -103,19 +120,27 @@ export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
         }}
         action={
           ready ? (
-            <HeaderActions
-              editor={ready}
-              onPosted={back}
-              onCancel={() =>
-                guard.attempt(() => {
-                  ready.revert();
-                  back();
-                })
-              }
-              onSaved={back}
-            />
+            <div className="fr:flex fr:items-center fr:gap-2">
+              {lone ? (
+                <IconButton label={lone.label} onClick={lone.onSelect}>
+                  {lone.icon}
+                </IconButton>
+              ) : null}
+              <HeaderActions
+                editor={ready}
+                onPosted={back}
+                onCancel={() =>
+                  guard.attempt(() => {
+                    ready.revert();
+                    back();
+                  })
+                }
+                onSaved={back}
+              />
+            </div>
           ) : undefined
         }
+        more={lone ? undefined : more}
         onClose={
           calendar.closes
             ? () => guard.attempt(() => router.push(CHAT_PATH))
@@ -146,6 +171,7 @@ export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
         )}
       </PaneBody>
       {guard.dialog}
+      {minutesMenu.dialogs}
     </Pane>
   );
 }
@@ -340,7 +366,10 @@ function EditorHead({ editor }: { editor: MinutesEditor }) {
   const { nameFor } = useMemberDisplayNames();
   const who = (userId: string | null) =>
     userId === null ? null : userId === viewerId ? COPY.you : nameFor(userId);
-  const when = formatDayTimeRange(meeting.event_start_time, meeting.event_end_time);
+  const when = formatDayTimeRange(
+    meeting.event_start_time,
+    meeting.event_end_time,
+  );
   let line: string | null;
   if (meeting.status === "posted") {
     line = MINUTES_PAGE_COPY.postedBy(
@@ -372,7 +401,9 @@ function EditorHead({ editor }: { editor: MinutesEditor }) {
         {meeting.event_name}
       </p>
       {when ? (
-        <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">{when}</p>
+        <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
+          {when}
+        </p>
       ) : null}
       {line ? (
         <p className="fr:m-0 fr:text-label fr:text-text-muted">{line}</p>
@@ -468,7 +499,10 @@ function Decisions({
   const [focusAt, setFocusAt] = useFocusAt();
   return (
     <section className="fr:flex fr:flex-col fr:gap-2">
-      <SectionHeader title={COPY.decisions} count={decisions.length || undefined} />
+      <SectionHeader
+        title={COPY.decisions}
+        count={decisions.length || undefined}
+      />
       <Rows>
         {decisions.map((decision, index) => (
           <RowFrame key={index}>
@@ -490,7 +524,9 @@ function Decisions({
             <IconButton
               size="small"
               label={COPY.removeDecision(index + 1)}
-              onClick={() => onChange(decisions.filter((_, at) => at !== index))}
+              onClick={() =>
+                onChange(decisions.filter((_, at) => at !== index))
+              }
             >
               <X />
             </IconButton>
@@ -589,7 +625,9 @@ function Tasks({
               label={MINUTES_EDITOR_COPY.actionItem.label(index + 1)}
               placeholder={COPY.taskPlaceholder}
               focus={focusAt === index}
-              onChange={(text) => onChange(replaceAt(items, index, { ...item, text }))}
+              onChange={(text) =>
+                onChange(replaceAt(items, index, { ...item, text }))
+              }
             />
             <ActionItemWhoChip
               label={COPY.who}
@@ -651,7 +689,9 @@ function Tabled({
             label={MINUTES_EDITOR_COPY.tabled.label(index + 1)}
             placeholder={COPY.tabledPlaceholder}
             focus={focusAt === index}
-            onChange={(text) => onChange(replaceAt(items, index, { ...item, text }))}
+            onChange={(text) =>
+              onChange(replaceAt(items, index, { ...item, text }))
+            }
           />
           <IconButton
             size="small"
@@ -737,4 +777,3 @@ function Foldable({
     </div>
   );
 }
-

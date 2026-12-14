@@ -229,6 +229,14 @@ function task(
 }
 
 function posted(overrides: Partial<PostedMinutes> = {}): EventMinutes {
+  const answer = postedAnswer(overrides);
+  // The minutes' ⋯ reads the meeting's own `can_edit`, as the API sends it.
+  return answer.status === "posted"
+    ? { ...answer, meeting: { ...answer.meeting, can_edit: answer.canEdit } }
+    : answer;
+}
+
+function postedAnswer(overrides: Partial<PostedMinutes> = {}): EventMinutes {
   return {
     status: "posted",
     meeting: { id: "m1", event_name: "Chapter" } as PostedMinutes["meeting"],

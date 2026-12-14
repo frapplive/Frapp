@@ -711,7 +711,7 @@ export const NOTIFICATION_PLACE: Record<
  * with your invite" and "asked for a new invite" name the person asking),
  * or the roster isn't known (`isMember` left out). A points notice opens
  * your Profile's Points tab, and your own service hours' notice its Hours
- * tab; an approver's "<Name> logged hours" opens Profile, as before.
+ * tab; an approver's "<Name> logged hours" opens Waiting for review.
  * `null` when the kind has nowhere to go (`NOTIFICATION_PLACE`).
  */
 export interface NotificationTarget {
@@ -720,6 +720,11 @@ export interface NotificationTarget {
   memberUserId: string | null;
   /** The tab of your Profile that opens. */
   profileDoor: ProfileDoor | null;
+  /**
+   * An approver's "<Name> logged 2 service hours": Settings › Points and
+   * hours › Waiting for review, where it is approved (#7897 row 12).
+   */
+  reviewQueue: boolean;
 }
 
 export function notificationTarget(
@@ -730,18 +735,16 @@ export function notificationTarget(
   const place = NOTIFICATION_PLACE[look.kind];
   if (!place) return null;
   const person = look.kind === "join" ? look.personId : null;
+  const ownHours = look.kind === "service" && targetScreen(row) === "service";
   return {
     place,
     memberUserId: person && isMember?.(person) ? person : null,
     profileDoor:
-      look.kind === "points"
-        ? "points"
-        : look.kind === "service" && targetScreen(row) === "service"
-          ? "service"
-          : // "<Name> logged 2 service hours" is an approver's notice about
-            // someone else's entry: their own Hours tab doesn't hold it, and
-            // the new look has no review queue yet, so it opens Profile.
-            null,
+      look.kind === "points" ? "points" : ownHours ? "service" : null,
+    // "<Name> logged 2 service hours" is an approver's notice about someone
+    // else's entry: their own Hours tab doesn't hold it, so it opens the
+    // review queue.
+    reviewQueue: look.kind === "service" && !ownHours,
   };
 }
 

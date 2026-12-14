@@ -70,6 +70,8 @@ export function useEventMenu({
       withEdit?: boolean;
       /** The page's own rows (its minutes'), before the line. */
       extra?: readonly MenuEntry[];
+      /** The page's own rare rows (Delete minutes), after the line. */
+      last?: readonly MenuEntry[];
     },
   ) => MenuEntry[];
   dialogs: ReactNode;
@@ -144,10 +146,19 @@ export function useEventMenu({
 
   const entriesFor = (
     event: EventMenuEvent,
-    options: { withEdit?: boolean; extra?: readonly MenuEntry[] } = {},
+    options: {
+      withEdit?: boolean;
+      extra?: readonly MenuEntry[];
+      last?: readonly MenuEntry[];
+    } = {},
   ): MenuEntry[] => {
     const keys = eventMenuKeys(grants, { withEdit: options.withEdit });
-    return eventMenuEntries(keys, (key) => entryFor(key, event), options.extra);
+    return eventMenuEntries(
+      keys,
+      (key) => entryFor(key, event),
+      options.extra,
+      options.last,
+    );
   };
 
   const dialogs = (

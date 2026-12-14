@@ -18,7 +18,6 @@ import {
 import {
   MINUTES_CARD_WORDS,
   MINUTES_DRAFT_COPY,
-  MINUTES_PAGE_COPY,
   eventTypeColorKeyOrNull,
   type MinutesPart,
   type MinutesTab,
@@ -57,6 +56,7 @@ import { AskExcuseSheet, EventExcuses, MyExcuse } from "./event-excuses";
 import { EventMinutes } from "./event-minutes";
 import { EventPeople } from "./event-people";
 import { loneEntry, useEventMenu } from "./event-menu";
+import { useMinutesMenu } from "../minutes/minutes-menu";
 import { useMinutesBarElement } from "./minutes-bar";
 import type { SuggestionChange } from "./suggested-task-card";
 
@@ -142,8 +142,27 @@ export function EventScreen({
     if (offer) setAsking(true);
   }
 
-  // The ⋯'s rows for the minutes: Send to a channel on posted minutes, for
-  // anyone who reads them; Edit minutes for whoever may edit them.
+  // The minutes' rows fold into the event's ⋯ (#7897), as web's: Send to a
+  // channel on posted minutes, for anyone who reads them, then the minutes'
+  // own (`minutesMenuKeys`: Edit details, Edit minutes, Copy minutes link,
+  // Transcript), and Delete minutes last, after the event's Delete. A
+  // draft's Edit minutes saves a change from its tabs first, so the editor
+  // opens on it rather than on a version its own next save would be
+  // refused against.
+  const minutesMenu = useMinutesMenu({
+    view: "event",
+    saveType: draft?.editor.saveType,
+    onEdit: (meetingId) =>
+      void (draft ? draft.editor.save() : Promise.resolve()).then(() =>
+        router.push(minutesPath(meetingId)),
+      ),
+  });
+  const minutesParts =
+    minutes.status === "posted" || minutes.status === "draft"
+      ? minutesMenu.entriesFor(minutes.meeting, {
+          posting: draft?.editor.posting,
+        })
+      : { rows: [], last: [] };
   const minutesMore: MenuEntry[] = [
     ...(minutes.status === "posted"
       ? [
@@ -154,22 +173,7 @@ export function EventScreen({
           },
         ]
       : []),
-    ...((minutes.status === "posted" && minutes.canEdit) ||
-    minutes.status === "draft"
-      ? [
-          {
-            label: MINUTES_PAGE_COPY.editMinutes,
-            icon: "edit" as const,
-            // A change from the draft's tabs still waiting to save goes
-            // first, so the editor opens on it rather than on a version its
-            // own next save would be refused against.
-            onSelect: () =>
-              void (draft ? draft.editor.save() : Promise.resolve()).then(() =>
-                router.push(minutesPath(minutes.meeting.id)),
-              ),
-          },
-        ]
-      : []),
+    ...minutesParts.rows,
   ];
 
   // While the meeting is on: its Minutes bar, Write and Record (3B8, #7282).
@@ -197,7 +201,11 @@ export function EventScreen({
       : null;
   const more =
     page.status === "ready"
-      ? menu.entriesFor(page.event, { withEdit: !!draft, extra: minutesMore })
+      ? menu.entriesFor(page.event, {
+          withEdit: !!draft,
+          extra: minutesMore,
+          last: minutesParts.last,
+        })
       : undefined;
   // A ⋯ of one row is that row's own icon button (#7897), as web's.
   const lone = loneEntry(more);
@@ -327,6 +335,7 @@ export function EventScreen({
         />
       ) : null}
       {menu.dialogs}
+      {minutesMenu.dialogs}
       {guard.dialog}
     </Screen>
   );

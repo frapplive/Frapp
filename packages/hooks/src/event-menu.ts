@@ -78,18 +78,24 @@ export function eventMenuKeys(
 
 /**
  * The menu as both apps draw it: the common rows, then the page's own (its
- * minutes'), then a line and Delete. `entryFor` makes one app's row.
+ * minutes'), then a line, Delete, and the page's own rare rows (Delete
+ * minutes, #7897). `entryFor` makes one app's row.
  */
 export function eventMenuEntries<E>(
   keys: readonly EventMenuKey[],
   entryFor: (key: EventMenuKey) => E,
   extra: readonly E[] = [],
+  last: readonly E[] = [],
 ): (E | "separator")[] {
   const entries: (E | "separator")[] = [
     ...keys.filter((key) => key !== "delete").map(entryFor),
     ...extra,
   ];
-  if (keys.includes("delete")) entries.push("separator", entryFor("delete"));
+  const tail = [
+    ...(keys.includes("delete") ? [entryFor("delete")] : []),
+    ...last,
+  ];
+  if (tail.length > 0) entries.push("separator", ...tail);
   return entries;
 }
 

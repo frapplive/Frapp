@@ -6,6 +6,10 @@ import {
   POINTS_LEDGER_WORDS,
   SERVICE_HISTORY_WORDS,
   SERVICE_OUTCOME_OPTIONS,
+  SERVICE_REVIEW_WORDS,
+  pendingEntryMeta,
+  useServiceReviewQueue,
+  type PendingEntry,
   STUDY_ZONES_WORDS,
   STUDY_ZONE_RULES,
   ZONE_NAME_MAX,
@@ -56,6 +60,8 @@ import { StatusSymbol } from "../ui/status-symbol";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
+import { ReasonSheet } from "../tasks/task-sheets";
+import type { MenuEntry } from "../ui/menu";
 import { Footnote } from "./feature-page-screen";
 
 /**
@@ -445,6 +451,139 @@ export function ServiceHistoryScreen() {
     );
   }
   return <ToolScreen title={SERVICE_HISTORY_WORDS.title}>{body}</ToolScreen>;
+}
+
+// ── Waiting for review ──────────────────────────────────────────────────
+
+/**
+ * Waiting for review's row under Service hours' Tools, for an approver
+ * (`service:approve`), with how many wait (#7897 row 12), web's
+ * `ServiceReviewRow`.
+ */
+export function ServiceReviewRow() {
+  const openView = useOpenView();
+  const queue = useServiceReviewQueue({ openUrl: openOutside, tell });
+  if (!queue.canReview) return null;
+  return (
+    <Row
+      size="base"
+      setting="service-review"
+      title={SERVICE_REVIEW_WORDS.title}
+      trailing={
+        <View style={styles.trailing}>
+          {queue.pending.length > 0 ? (
+            <Text style={styles.count}>
+              {SERVICE_REVIEW_WORDS.count(queue.pending.length)}
+            </Text>
+          ) : null}
+          {opens}
+        </View>
+      }
+      onOpen={() => openView("service-review")}
+    />
+  );
+}
+
+/**
+ * The approver's queue on the phone (#7897 row 12, folds #7730), web's
+ * `ServiceReviewView`: each pending entry with who logged it, what, the day
+ * and how long. Approve is the row's one button; its ⋯ (and a long press)
+ * holds View proof and, last, Reject, which asks first with an optional
+ * comment for the member.
+ */
+export function ServiceReviewScreen() {
+  const queue = useServiceReviewQueue({ openUrl: openOutside, tell });
+  const [rejecting, setRejecting] = useState<PendingEntry | null>(null);
+  const [approving, setApproving] = useState<string | null>(null);
+  const { query } = queue;
+
+  let body: ReactNode;
+  if (!queue.canReview) {
+    body = <Footnote>{SERVICE_HISTORY_WORDS.cantView}</Footnote>;
+  } else if (query.isError && query.data === undefined) {
+    body = (
+      <ErrorCard
+        title={SERVICE_REVIEW_WORDS.failed}
+        error={query.error}
+        onRetry={() => void query.refetch()}
+        retrying={query.isFetching}
+      />
+    );
+  } else if (query.isPending) {
+    body = <Loading label={SERVICE_HISTORY_WORDS.loading} />;
+  } else {
+    body = (
+      <View style={styles.stack}>
+        <Footnote>{SERVICE_REVIEW_WORDS.line}</Footnote>
+        {queue.pending.length === 0 ? (
+          <EmptyLine line={SERVICE_REVIEW_WORDS.none} />
+        ) : (
+          <Group>
+            {queue.pending.map((entry) => {
+              const symbol = serviceSymbol(entry.status);
+              const menu: MenuEntry[] = [
+                ...(entry.proofPath
+                  ? [
+                      {
+                        label: SERVICE_HISTORY_WORDS.viewProof,
+                        icon: "attachment" as const,
+                        onSelect: () => void queue.viewProof(entry.id),
+                      },
+                      "separator" as const,
+                    ]
+                  : []),
+                {
+                  label: SERVICE_REVIEW_WORDS.reject,
+                  icon: "close",
+                  danger: true,
+                  onSelect: () => setRejecting(entry),
+                },
+              ];
+              return (
+                <Row
+                  key={entry.id}
+                  title={queue.nameOf(entry.userId)}
+                  meta={pendingEntryMeta(entry)}
+                  menu={menu}
+                  more
+                  trailing={
+                    <View style={styles.trailing}>
+                      <StatusSymbol status={symbol.status} word={symbol.word} />
+                      <Button
+                        size="base"
+                        label={SERVICE_REVIEW_WORDS.approve}
+                        pending={approving === entry.id}
+                        onPress={async () => {
+                          setApproving(entry.id);
+                          await queue.approve(entry);
+                          setApproving(null);
+                        }}
+                      />
+                    </View>
+                  }
+                />
+              );
+            })}
+          </Group>
+        )}
+        {rejecting ? (
+          <ReasonSheet
+            open
+            onClose={() => setRejecting(null)}
+            title={SERVICE_REVIEW_WORDS.rejectTitle(rejecting.description)}
+            line={SERVICE_REVIEW_WORDS.rejectLine}
+            label={SERVICE_REVIEW_WORDS.commentLabel}
+            placeholder={SERVICE_REVIEW_WORDS.commentPlaceholder}
+            commit={SERVICE_REVIEW_WORDS.rejectCommit}
+            maxLength={SERVICE_REVIEW_WORDS.commentMax}
+            pending={queue.busy}
+            onSend={(comment) => queue.reject(rejecting, comment)}
+          />
+        ) : null}
+      </View>
+    );
+  }
+  return <ToolScreen title={SERVICE_REVIEW_WORDS.title}>{body}</ToolScreen>;
 }
 
 // ── Study zones ─────────────────────────────────────────────────────────

@@ -55,7 +55,11 @@ export function useEventMenu({
 } = {}): {
   entriesFor: (
     event: EventMenuEvent,
-    options?: { withEdit?: boolean; extra?: readonly MenuEntry[] },
+    options?: {
+      withEdit?: boolean;
+      extra?: readonly MenuEntry[];
+      last?: readonly MenuEntry[];
+    },
   ) => MenuEntry[];
   dialogs: ReactNode;
 } {
@@ -129,10 +133,19 @@ export function useEventMenu({
 
   const entriesFor = (
     event: EventMenuEvent,
-    options: { withEdit?: boolean; extra?: readonly MenuEntry[] } = {},
+    options: {
+      withEdit?: boolean;
+      extra?: readonly MenuEntry[];
+      last?: readonly MenuEntry[];
+    } = {},
   ): MenuEntry[] => {
     const keys = eventMenuKeys(grants, { withEdit: options.withEdit });
-    return eventMenuEntries(keys, (key) => entryFor(key, event), options.extra);
+    return eventMenuEntries(
+      keys,
+      (key) => entryFor(key, event),
+      options.extra,
+      options.last,
+    );
   };
 
   const dialogs = (

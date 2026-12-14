@@ -130,6 +130,8 @@ export const SETTINGS_PAGE_VIEWS = [
   // 3F9 (#7451): Points and hours' tools, Recruitment's lists.
   "ledger",
   "service-history",
+  // #7897 row 12: pending service hours, approved or rejected here.
+  "service-review",
   "study-zones",
   "goal-points",
   "goal-service",
@@ -1321,6 +1323,22 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     requires: ["points:view_all", "points:adjust"],
     module: "points",
     web: { page: "points" },
+  },
+  {
+    id: "service-review",
+    label: "Waiting for review",
+    area: "chapter",
+    section: "Service hours",
+    home: {
+      page: "points-and-hours",
+      tab: "service",
+      view: "service-review",
+    },
+    newSettingsOnly: true,
+    keywords: ["approve", "reject", "pending", "service", "hours", "review"],
+    requires: ["service:approve"],
+    module: "hours",
+    web: { page: "hours" },
   },
   {
     id: "service-history",

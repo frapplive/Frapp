@@ -32,7 +32,7 @@ import { toast } from "../ui/toast";
  * sends (Send back, Decline), Ask for more time, and the one destructive
  * question (Take off this task, Delete).
  */
-function ReasonSheet({
+export function ReasonSheet({
   open,
   onClose,
   title,
@@ -51,7 +51,8 @@ function ReasonSheet({
   line?: string;
   label: string;
   placeholder: string;
-  unmet: string;
+  /** Why Send waits for a reason; left out, the reason is optional. */
+  unmet?: string;
   commit: string;
   maxLength: number;
   pending: boolean;
@@ -66,7 +67,7 @@ function ReasonSheet({
     onClose();
   };
   const submit = async () => {
-    if (!trimmed || pending) return;
+    if ((!trimmed && unmet) || pending) return;
     setProblem(null);
     try {
       await onSend(trimmed);
@@ -110,7 +111,7 @@ function ReasonSheet({
           <Button
             variant="main"
             label={commit}
-            unmet={trimmed ? null : unmet}
+            unmet={trimmed || !unmet ? null : unmet}
             pending={pending}
             onPress={() => void submit()}
           />

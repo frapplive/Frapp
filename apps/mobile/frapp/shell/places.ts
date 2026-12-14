@@ -633,6 +633,13 @@ export function notificationTargetPath(
   if (!target || !page) return null;
   if (target.memberUserId) return memberPath(target.memberUserId);
   if (target.profileDoor) return profilePath(target.profileDoor);
+  // An approver's "<Name> logged hours": Waiting for review (#7897).
+  if (target.reviewQueue) {
+    return settingsPageRoute(
+      { id: "points-and-hours" },
+      { tab: "service", view: "service-review" },
+    );
+  }
   return page;
 }
 

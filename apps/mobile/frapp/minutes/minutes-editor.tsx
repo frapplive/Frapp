@@ -1,10 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
-import {
-  useMemberDisplayNames,
-  useViewerUserId,
-} from "@repo/hooks";
+import { useMemberDisplayNames, useViewerUserId } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
   minutesSaveLine,
@@ -52,6 +49,8 @@ import {
 import { Symbol } from "../ui/symbol";
 import { toast, toastLine } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
+import { loneEntry } from "../events/event-menu";
+import { minutesMenuEntries, useMinutesMenu } from "./minutes-menu";
 
 /**
  * The one-page minutes editor on the phone (cutover 3B6, #7288;
@@ -94,7 +93,9 @@ export function MinutesEditorScreen({ meetingId }: { meetingId: string }) {
         </View>
       ) : read.status === "readOnly" ? (
         <View style={styles.inset}>
-          <Text style={styles.goneTitle}>{MINUTES_PAGE_EDITOR_COPY.cantEdit}</Text>
+          <Text style={styles.goneTitle}>
+            {MINUTES_PAGE_EDITOR_COPY.cantEdit}
+          </Text>
           <EmptyLine line={MINUTES_PAGE_EDITOR_COPY.cantEditBody} />
         </View>
       ) : (
@@ -164,6 +165,19 @@ function Editor({ editor }: { editor: MinutesEditor }) {
     }
   };
   const leave = () => guard.attempt(goBack);
+
+  // The minutes' ⋯ (#7897 row 11), web's: Edit details, Mark who was there,
+  // Copy link, Open event, then Delete minutes. Edit minutes is this screen.
+  const minutesMenu = useMinutesMenu({
+    view: "editor",
+    onDeleted: goBack,
+    saveType: editor.saveType,
+  });
+  const more = minutesMenuEntries(
+    minutesMenu.entriesFor(meeting, { posting: editor.posting }),
+  );
+  // A ⋯ of one row is that row's own icon button (#7897), as web's.
+  const lone = loneEntry(more);
 
   const edit = (patch: Partial<MeetingContent>) => editor.edit(patch);
   const editAt = <K extends "decisions" | "action_items" | "tabled">(
@@ -274,6 +288,17 @@ function Editor({ editor }: { editor: MinutesEditor }) {
             meeting.event_id ? meeting.event_name : SHELL_PLACE_NAMES.calendar
           }
           onLead={leave}
+          action={
+            lone ? (
+              <IconButton
+                size="base"
+                symbol={lone.icon}
+                label={lone.label}
+                onPress={lone.onSelect}
+              />
+            ) : undefined
+          }
+          more={lone ? undefined : more}
         />
       }
       bar={bar}
@@ -436,6 +461,7 @@ function Editor({ editor }: { editor: MinutesEditor }) {
         }}
       />
       {guard.dialog}
+      {minutesMenu.dialogs}
     </Screen>
   );
 }

@@ -93,6 +93,11 @@ describe("settings search", () => {
     expect(ids("service history", as(["service:approve"]))).toContain(
       "service-history",
     );
+    // Pending hours are reviewed where the history is (#7897).
+    expect(ids("approve", as(["service:approve"]))).toContain("service-review");
+    expect(ids("approve", as(["members:view"]))).not.toContain(
+      "service-review",
+    );
     // Adjust points is in the ledger, which takes `points:view_all`.
     expect(ids("adjust", as(["points:adjust"]))).not.toContain("adjust-points");
     expect(ids("adjust", as(["points:view_all", "points:adjust"]))).toContain(

@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
   update: vi.fn(),
   create: vi.fn(),
   remove: vi.fn(),
+  review: vi.fn(),
   hold: null as string | null,
 }));
 const toast = vi.hoisted(() => vi.fn());
@@ -47,6 +48,8 @@ const { query, permissions, displayNames } = vi.hoisted(() => {
 });
 
 vi.mock("../ui/toast", () => ({ toast }));
+const downloadBlob = vi.hoisted(() => vi.fn());
+vi.mock("../download", () => ({ downloadBlob }));
 vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
 }));
@@ -104,6 +107,10 @@ vi.mock("@repo/hooks/use-service-entries", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useServiceEntries: () => query(state.entries, state.entriesFailed),
   useGetServiceProofUrl: () => ({ mutateAsync: state.proof, isPending: false }),
+  useReviewServiceEntry: () => ({
+    mutateAsync: state.review,
+    isPending: false,
+  }),
 }));
 vi.mock("@repo/hooks/use-study", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -160,6 +167,8 @@ import {
   PointsLedgerView,
   ServiceHistoryRow,
   ServiceHistoryView,
+  ServiceReviewRow,
+  ServiceReviewView,
   StudyZonesRow,
   StudyZonesView,
 } from "./points-tools";
@@ -213,7 +222,17 @@ beforeEach(() => {
       duration_minutes: 30,
       review_comment: "No proof",
     },
-    { id: "e3", user_id: "u2", date: "2026-11-25", status: "PENDING" },
+    {
+      id: "e3",
+      user_id: "u2",
+      date: "2026-11-25",
+      status: "PENDING",
+      duration_minutes: 90,
+      description: "Park cleanup",
+      proof_path: "proof/e3.jpg",
+    },
+    // The viewer's own waiting entry: never theirs to review.
+    { id: "e4", user_id: "me", date: "2026-11-24", status: "PENDING" },
   ];
   state.entriesFailed = false;
   state.zones = [library];
@@ -226,6 +245,7 @@ beforeEach(() => {
     state.create,
     state.remove,
     state.transactionsCall,
+    state.review,
     toast,
     searchPlaces,
   ]) {
@@ -235,6 +255,19 @@ beforeEach(() => {
 });
 
 describe("Points ledger", () => {
+  it("exports the rows on screen as CSV in today's columns (#7897)", async () => {
+    render(<PointsLedgerView />);
+    await userEvent.click(screen.getByRole("button", { name: /Export CSV/ }));
+    expect(downloadBlob).toHaveBeenCalledTimes(1);
+    const [blob, name] = downloadBlob.mock.calls[0]! as [Blob, string];
+    expect(name).toMatch(/^frapp-points-ledger-\d{4}-\d{2}-\d{2}\.csv$/);
+    const csv = await blob.text();
+    const lines = csv.replace(/^\uFEFF/, "").split("\r\n");
+    expect(lines[0]).toBe("Member,Amount,Category,Reason,Flagged,Time");
+    expect(lines[1]).toMatch(/^Alex Rivera,-5,Fine,Missed chapter,Yes,/);
+    expect(lines).toHaveLength(3);
+  });
+
   it("shows its row only to a role that sees the ledger", () => {
     const { rerender } = render(<PointsLedgerRow onOpen={vi.fn()} />);
     expect(screen.getByText("Points ledger")).toBeInTheDocument();
@@ -356,6 +389,68 @@ describe("Points ledger", () => {
     state.permissions = ["points:view_all"];
     render(<PointsLedgerView />);
     expect(screen.queryByRole("button", { name: /Adjust points/ })).toBeNull();
+  });
+});
+
+describe("Waiting for review (#7897)", () => {
+  it("shows its row, with how many wait, only to an approver", () => {
+    render(<ServiceReviewRow onOpen={vi.fn()} />);
+    expect(screen.getByText("Waiting for review")).toBeInTheDocument();
+    expect(screen.getByText("1 entry")).toBeInTheDocument();
+  });
+
+  it("draws nothing for a member who can't approve", () => {
+    state.permissions = ["service:log", "members:view"];
+    const { container } = render(<ServiceReviewRow onOpen={vi.fn()} />);
+    expect(container).toBeEmptyDOMElement();
+    render(<ServiceReviewView />);
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+  });
+
+  it("lists someone else's waiting hours, never the viewer's own, and approves", async () => {
+    state.review.mockResolvedValue({});
+    render(<ServiceReviewView />);
+    expect(screen.getByText("Jordan Park")).toBeInTheDocument();
+    expect(screen.getByText(/Park cleanup/)).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Approve" })).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: "Approve" }));
+    expect(state.review).toHaveBeenCalledWith({
+      id: "e3",
+      body: { status: "APPROVED" },
+    });
+    expect(toast).toHaveBeenCalledWith({
+      line: "Entry approved. Points are awarded at the chapter's rate.",
+    });
+  });
+
+  it("keeps Reject in the row's ⋯, asks first, and sends an optional comment", async () => {
+    state.review.mockResolvedValue({});
+    render(<ServiceReviewView />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Jordan Park's hours" }),
+    );
+    expect(
+      screen.getByRole("menuitem", { name: /View proof/ }),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("menuitem", { name: /Reject/ }));
+    expect(state.review).not.toHaveBeenCalled();
+    const ask = screen.getByRole("dialog", { name: 'Reject "Park cleanup"?' });
+    // The comment is optional: Reject entry sends with none.
+    await userEvent.click(
+      within(ask).getByRole("button", { name: "Reject entry" }),
+    );
+    expect(state.review).toHaveBeenCalledWith({
+      id: "e3",
+      body: { status: "REJECTED", review_comment: undefined },
+    });
+  });
+
+  it("says when nothing waits", () => {
+    state.entries = [];
+    render(<ServiceReviewView />);
+    expect(
+      screen.getByText("Nothing is waiting for review."),
+    ).toBeInTheDocument();
   });
 });
 

@@ -452,6 +452,7 @@ describe("notificationTarget (3D7, #7439)", () => {
       place: "directory",
       memberUserId: "u-1",
       profileDoor: null,
+      reviewQueue: false,
     });
     expect(notificationTarget(join("u-2"), member)?.memberUserId).toBeNull();
     expect(notificationTarget(join("u-1"))?.memberUserId).toBeNull();
@@ -463,19 +464,24 @@ describe("notificationTarget (3D7, #7439)", () => {
       place: "profile",
       memberUserId: null,
       profileDoor: "points",
+      reviewQueue: false,
     });
     expect(notificationTarget(row({ screen: "service" }))?.profileDoor).toBe(
       "service",
     );
   });
 
-  it("opens Profile, not your own Hours, for an approver's notice about someone else's entry", () => {
+  it("opens Waiting for review, not your own Hours, for an approver's notice about someone else's entry (#7897)", () => {
     const logged = row({ screen: "activity", view: "hours", entryId: "e1" });
     expect(notificationTarget(logged)).toEqual({
       place: "profile",
       memberUserId: null,
       profileDoor: null,
+      reviewQueue: true,
     });
+    expect(notificationTarget(row({ screen: "service" }))?.reviewQueue).toBe(
+      false,
+    );
   });
 
   it("names no member for anything but a join, and nothing for a kind with nowhere to go", () => {
@@ -487,7 +493,12 @@ describe("notificationTarget (3D7, #7439)", () => {
         ),
         member,
       ),
-    ).toEqual({ place: "messages", memberUserId: null, profileDoor: null });
+    ).toEqual({
+      place: "messages",
+      memberUserId: null,
+      profileDoor: null,
+      reviewQueue: false,
+    });
     expect(notificationTarget(row({ screen: "billing" }))).toBeNull();
   });
 });

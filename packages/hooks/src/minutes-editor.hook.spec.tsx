@@ -47,7 +47,8 @@ function minutes(overrides: Partial<Meeting> = {}): Meeting {
 
 function ready(result: { current: MinutesEditorRead }) {
   const current = result.current;
-  if (current.status !== "ready") throw new Error(`not ready: ${current.status}`);
+  if (current.status !== "ready")
+    throw new Error(`not ready: ${current.status}`);
   return current;
 }
 
@@ -209,6 +210,42 @@ describe("useMinutesEditor", () => {
       await vi.advanceTimersByTimeAsync(MINUTES_AUTOSAVE_MS);
     });
     expect(state.update).toHaveBeenCalledTimes(2);
+  });
+
+  it("saves a new kind at once on the version it holds, keeping the words typed (#7897)", async () => {
+    state.update = vi.fn(async ({ body }: { body: Record<string, unknown> }) =>
+      minutes({
+        updated_at: "2026-11-29T22:05:00.000Z",
+        meeting_type: body.meeting_type as string,
+        other_label: body.other_label as string | null,
+      }),
+    );
+    const { result } = renderHook(() => useMinutesEditor("m1"));
+    act(() => ready(result).edit({ tldr: "Still typing" }));
+    let landed = false;
+    await act(async () => {
+      landed = await ready(result).saveType({
+        meeting_type: "other",
+        other_label: " Retreat ",
+      });
+    });
+    expect(landed).toBe(true);
+    const sent = state.update.mock.calls[0]?.[0];
+    expect(sent.body).toEqual({
+      expected_updated_at: "2026-11-29T22:00:00.000Z",
+      meeting_type: "other",
+      other_label: "Retreat",
+    });
+    expect(ready(result).draft.meeting_type).toBe("other");
+    expect(ready(result).draft.content.tldr).toBe("Still typing");
+    // The next save names the version the kind's save made.
+    await act(async () => {
+      vi.advanceTimersByTime(MINUTES_AUTOSAVE_MS);
+    });
+    expect(state.update.mock.calls[1]?.[0].body.expected_updated_at).toBe(
+      "2026-11-29T22:05:00.000Z",
+    );
+    expect(state.update.mock.calls[1]?.[0].body.meeting_type).toBe("other");
   });
 
   it("offers no form for minutes the member may read but not change", () => {

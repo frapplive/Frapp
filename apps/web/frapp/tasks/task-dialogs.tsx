@@ -31,7 +31,7 @@ import { toast } from "../ui/toast";
  * commit is greyed until there is a reason, and a refusal stays in the
  * dialog with what was typed.
  */
-function ReasonDialog({
+export function ReasonDialog({
   formId,
   open,
   onOpenChange,
@@ -52,7 +52,8 @@ function ReasonDialog({
   line?: string;
   label: string;
   placeholder: string;
-  unmet: string;
+  /** Why Send waits for a reason; left out, the reason is optional. */
+  unmet?: string;
   commit: string;
   maxLength: number;
   pending: boolean;
@@ -63,7 +64,7 @@ function ReasonDialog({
   const trimmed = reason.trim();
 
   async function submit() {
-    if (!trimmed || pending) return;
+    if ((!trimmed && unmet) || pending) return;
     setProblem(null);
     try {
       await onSend(trimmed);
@@ -98,7 +99,7 @@ function ReasonDialog({
             form={formId}
             variant="main"
             pending={pending}
-            unmet={trimmed ? null : unmet}
+            unmet={trimmed || !unmet ? null : unmet}
           >
             {commit}
           </Button>
