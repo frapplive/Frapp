@@ -126,6 +126,7 @@ export function BillingPage({
           {plan.duesOn ? (
             <Row
               size="compact"
+              setting="chapter-invoices"
               title={WORDS.invoices}
               onOpen={() => setView("invoices")}
               trailing={

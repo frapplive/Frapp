@@ -124,6 +124,7 @@ function AccountRows({ showInvoices }: { showInvoices: boolean }) {
           {showInvoices ? (
             <Row
               size="compact"
+              setting="my-invoices"
               title={ACCOUNT_PAGE_WORDS.invoices}
               trailing={
                 <Symbol name="open" size="small" tint={color.textFaint} />

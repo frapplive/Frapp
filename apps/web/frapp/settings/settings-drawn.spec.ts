@@ -41,12 +41,7 @@ const NOT_DRAWN: Readonly<Record<string, string>> = {
  * #7900 until it is drawn or moved to NOT_DRAWN with a reason.
  */
 const KNOWN_GAPS: Readonly<Record<string, string>> = {
-  "module-reports":
-    "#7900: Reports has no switch for its module on its page (web or phone).",
 };
-
-/** Drawn by the invoices rebuild (#7900), marked once it lands. */
-const PENDING: readonly string[] = ["chapter-invoices", "my-invoices"];
 
 /** A relative import from the new tree, as a file, else null. */
 function resolve(from: string, spec: string): string | null {
@@ -136,6 +131,14 @@ function drawnByFamily(entry: SettingEntry, code: string): boolean {
   const page = entry.home.page as SettingsPageId;
   if (entry.id.startsWith("module-")) {
     const key = entry.id.slice("module-".length);
+    // A page that isn't a feature page draws its module's switch through
+    // the feature page's own section (Reports, #7900).
+    if (
+      code.includes("<ModuleSwitchSection") &&
+      code.includes(`module.key === "${key}"`)
+    ) {
+      return true;
+    }
     return (
       code.includes("<FeaturePage") &&
       FEATURE_CODE.includes("settingMark(moduleSettingId(") &&
@@ -170,7 +173,7 @@ describe("every Settings page draws its entries (web)", () => {
   it.each(ON_WEB.map((entry) => [entry.id, entry] as const))(
     "%s is drawn by its page",
     (id, entry) => {
-      if (id in NOT_DRAWN || id in KNOWN_GAPS || PENDING.includes(id)) return;
+      if (id in NOT_DRAWN || id in KNOWN_GAPS) return;
       const code = codeOf(entry.home.page);
       expect(
         marksIn(code).has(id) || drawnByFamily(entry, code),
@@ -179,12 +182,11 @@ describe("every Settings page draws its entries (web)", () => {
     },
   );
 
-  it.each([...Object.keys(NOT_DRAWN), ...Object.keys(KNOWN_GAPS), ...PENDING])(
+  it.each([...Object.keys(NOT_DRAWN), ...Object.keys(KNOWN_GAPS)])(
     "%s, set apart, is an entry and not marked",
     (id) => {
       const entry = settingEntryById(id);
       expect(entry, `${id} is no entry`).toBeDefined();
-      if (PENDING.includes(id)) return;
       expect(marksIn(codeOf(entry!.home.page)).has(id)).toBe(false);
     },
   );

@@ -180,6 +180,7 @@ function PlanScreen({ plan, straight }: { plan: Plan; straight: boolean }) {
               {plan.duesOn ? (
                 <Row
                   size="compact"
+                  setting="chapter-invoices"
                   title={WORDS.invoices}
                   trailing={opens}
                   meta={

@@ -112,6 +112,7 @@ export function AccountPage({
         <Group>
           <Row
             size="compact"
+            setting="my-invoices"
             title={ACCOUNT_PAGE_WORDS.invoices}
             onOpen={() => setOpenList(true)}
             trailing={

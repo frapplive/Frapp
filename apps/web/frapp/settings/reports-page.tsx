@@ -17,8 +17,13 @@ import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
+import { ModuleSwitchSection } from "./feature-page";
 import { ReportView } from "./reports-report";
+import { MODULE_SETTINGS } from "@repo/hooks/module-settings";
 import { settingMark } from "@repo/hooks/settings-search";
+
+/** Reports' own switch, which no feature page draws (#7900). */
+const REPORTS_MODULE = MODULE_SETTINGS.find((module) => module.key === "reports");
 
 function tell(line: string) {
   toast({ line });
@@ -57,6 +62,11 @@ export function ReportsPage({
   }
   return (
     <div className="fr:flex fr:flex-col fr:gap-6">
+      {/* The module's switch, for whoever reads the chapter's config; off,
+          the reports below go and the switch is how they come back. */}
+      {access.analytics.reads && REPORTS_MODULE ? (
+        <ModuleSwitchSection settings={REPORTS_MODULE} />
+      ) : null}
       {access.exports ? (
         <section
           id="settings-reports"
