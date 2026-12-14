@@ -12,7 +12,6 @@ import { useReduceMotion } from "@/lib/use-reduce-motion";
 import { FacePaint } from "../face-paint";
 import { accent as houseAccent } from "../theme";
 import { LayerHost } from "./layer";
-import { AskHost } from "./ask-host";
 
 /**
  * What the new Frapp's components read at runtime, beside the fixed tokens
@@ -122,10 +121,7 @@ export function FrappUi({
   return (
     <UiContext value={ui}>
       <FacePaint>
-        <LayerHost over={over}>
-          {children}
-          <AskHost />
-        </LayerHost>
+        <LayerHost over={over}>{children}</LayerHost>
       </FacePaint>
     </UiContext>
   );

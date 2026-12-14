@@ -6,8 +6,10 @@ import { Dialog } from "./dialog";
 
 /**
  * Draws Frapp's questions (`appAlert`, `ask` in `lib/ask.ts`) in the app's
- * own dialog (#7947), one at a time, in the order they were asked. Mounted
- * once, by the new tree's provider.
+ * own dialog (#7947), one at a time, in the order they were asked. Each
+ * layout that draws the new look mounts one inside its `FrappUi` (`/x`'s
+ * layout and the join layout): not the provider itself, whose hooks the
+ * dialog's own buttons read.
  *
  * The answers keep the order the call gave them, so the way out comes
  * first and the confirming answer last, at the trailing edge. A

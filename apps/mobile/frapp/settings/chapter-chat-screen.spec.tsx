@@ -104,6 +104,7 @@ import {
   GENERAL_CHANNEL as GENERAL,
   chatReportFixture as report,
 } from "@repo/hooks/chapter-chat-fixtures";
+import { AskHost } from "@/frapp/ui/ask-host";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -131,7 +132,12 @@ describe("the phone's Chapter › Chat", () => {
 
   const draw = async (screen: React.ReactNode) => {
     await act(async () => {
-      tree = create(<FrappUi>{screen}</FrappUi>);
+      tree = create(
+        <FrappUi>
+          {screen}
+          <AskHost />
+        </FrappUi>,
+      );
     });
     return tree!;
   };

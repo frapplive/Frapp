@@ -7,9 +7,9 @@ import { Alert, type AlertButton, type AlertOptions } from "react-native";
  * browser alert pushes"). Web already asks through its own dialog.
  *
  * `appAlert` takes what `Alert.alert` takes, so a call site changes its
- * name and nothing else. The new tree's provider mounts the one host that
- * draws it (`frapp/ui/ask-host.tsx`); where no host is mounted (today's
- * frozen screens, a test with no provider) it falls back to the system
+ * name and nothing else. The new look's layouts mount the host that draws
+ * it (`frapp/ui/ask-host.tsx`); where no host is mounted (today's frozen
+ * screens, a test without one) it falls back to the system
  * alert, so nothing goes unasked.
  */
 export type AskButton = AlertButton;
