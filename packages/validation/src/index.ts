@@ -90,8 +90,6 @@ export * from "./client-headers";
 export * from "./coming-up-tracking";
 // The words the new Frapp's shared components show on both apps (#6445, #6446).
 export * from "./component-words";
-// The rule for a hover word: name the thing in two to four words (Paul, 2026-12-14).
-export * from "./hover-words";
 // Connection state machine (`spec/ui/resilience/connection-state.md`). Shared so web and
 // mobile cannot disagree about ONLINE / DEGRADED / OFFLINE. Each app owns
 // the effects that feed it; this package owns the rule.
@@ -182,6 +180,8 @@ export * from "./frapp-link";
 export * from "./fraternal-order";
 // The house of rooms' words (#6559).
 export * from "./house-words";
+// The rule for a hover word: name the thing in two to four words (Paul, 2026-12-14).
+export * from "./hover-words";
 // A chapter's public interest form (#5977): limits, the approved consent
 // text, refusal codes and the page's words.
 export * from "./interest-form";
