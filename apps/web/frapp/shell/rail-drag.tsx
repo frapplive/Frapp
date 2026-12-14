@@ -57,7 +57,8 @@ export const RAIL_LEAD_UNDER_GRIP_CLASS =
  * took the #'s place on hover went). The rows it passes slide out of its
  * way (the kit's `useSortableList`, as Settings' categories drag), and a
  * channel dropped under another heading moves into that category. A grip
- * over the # shows only when the keyboard reaches it: its up and down
+ * over the # shows only when the keyboard reaches it, and on a touch
+ * screen a finger drags by it (unseen, over the #): its up and down
  * arrows move the channel a row, over a heading into the next
  * section, and where it landed is said ("general moved to 2 of 3 in
  * Committees").
@@ -167,7 +168,9 @@ export function useRailDrag({
             className={cn(
               "fr:absolute fr:inset-y-0 fr:left-1",
               GRIP_CLASS,
-              "fr:pointer-events-none fr:opacity-hidden fr:focus-visible:opacity-shown",
+              // A mouse drags the row and clicks through to it; a touch
+              // screen, with no hover to show anything, drags by this grip.
+              "fr:pointer-events-none fr:pointer-coarse:pointer-events-auto fr:opacity-hidden fr:focus-visible:opacity-shown",
               FOCUS_CLASS,
             )}
           >

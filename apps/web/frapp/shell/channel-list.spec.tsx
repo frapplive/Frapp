@@ -701,6 +701,32 @@ describe("the channel list", () => {
       expect(onOpen).toHaveBeenCalledWith("a");
     });
 
+    it("lets a finger scroll past a row rather than drag it", () => {
+      state.permissions = ["channels:manage"];
+      render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+      const row = screen.getByText("announcements").closest("button")!;
+      const touch = {
+        button: 0,
+        buttons: 1,
+        pointerId: 2,
+        pointerType: "touch",
+      };
+      fireEvent.pointerDown(row, { ...touch, clientX: 10, clientY: 10 });
+      fireEvent.pointerMove(row, { ...touch, clientX: 10, clientY: 80 });
+      fireEvent.pointerUp(row, { ...touch, clientX: 10, clientY: 80 });
+      expect(state.reorder).not.toHaveBeenCalled();
+    });
+
+    it("leaves a channel's # alone on hover", () => {
+      state.permissions = ["channels:manage"];
+      render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+      const hash = screen
+        .getByText("announcements")
+        .closest("button")!
+        .querySelector("svg")!;
+      expect(hash.getAttribute("class")).not.toMatch(/hover/);
+    });
+
     it("shows the grip only to the keyboard, never on hover", () => {
       state.permissions = ["channels:manage"];
       render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);

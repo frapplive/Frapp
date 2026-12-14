@@ -100,6 +100,19 @@ export function useSortableList({
   } | null>(null);
   // The click a drag ends with, which mustn't open the row.
   const swallowClick = useRef(false);
+  // A press let go off the rows never reaches them: forget it there, so a
+  // later drag that sweeps into a row can't pick up the old one.
+  useEffect(() => {
+    const forget = () => {
+      pressed.current = null;
+    };
+    window.addEventListener("pointerup", forget);
+    window.addEventListener("pointercancel", forget);
+    return () => {
+      window.removeEventListener("pointerup", forget);
+      window.removeEventListener("pointercancel", forget);
+    };
+  }, []);
 
   const moveTo = (from: number, to: number, label: string) => {
     onMove(from, to);
@@ -175,13 +188,14 @@ export function useSortableList({
   /**
    * Drag row `index` by the row itself, as Discord's and Slack's sidebars
    * move a channel: a press that travels past a few pixels picks it up, and
-   * one that doesn't stays a click. For a mouse or pen; a finger scrolls.
-   * The grip (`handleProps`) stays the keyboard's way in.
+   * one that doesn't stays a click. For a mouse only: a finger or a pen
+   * would scroll the list from under the row, so on a touch screen the grip
+   * (`handleProps`) is what they drag by, and the keyboard's way in too.
    */
   function rowDragProps(index: number, label: string) {
     return {
       onPointerDown: (event: PointerEvent<HTMLElement>) => {
-        if (disabled || event.button !== 0 || event.pointerType === "touch")
+        if (disabled || event.button !== 0 || event.pointerType !== "mouse")
           return;
         swallowClick.current = false;
         pressed.current = {
@@ -193,13 +207,16 @@ export function useSortableList({
         };
       },
       onPointerMove: (event: PointerEvent<HTMLElement>) => {
-        const press = pressed.current;
-        // A press let go outside the row never told it: with the button up,
-        // a later pass over the row is only a hover.
-        if (press && (event.buttons & 1) === 0) {
+        if (event.pointerType !== "mouse") return;
+        // With the button up, a pass over the row is only a hover: a press
+        // let go elsewhere is over, and a drag whose row went away mid-way
+        // (moved or deleted by someone else) drops where it started.
+        if ((event.buttons & 1) === 0) {
           pressed.current = null;
+          if (session.current) end(false);
           return;
         }
+        const press = pressed.current;
         if (press && event.pointerId === press.pointerId) {
           const far =
             Math.hypot(event.clientX - press.x, event.clientY - press.y) >
