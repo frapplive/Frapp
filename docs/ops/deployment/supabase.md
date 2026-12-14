@@ -458,28 +458,35 @@ migration merged and not yet shipped reads as unreleased
 3. **Confirm.** Dispatch Staging conformance and Production Auth conformance, then update
    the table above with the values read and the date.
 
-### Invite mail (API, Render)
+### <a id="invite-mail-api-render"></a>Invite mail (API, Cloud Run)
 
 This is **not** Auth SMTP. Auth Magic Links use GoTrue + the `supabase-smtp-key-*`
 Resend keys on the Supabase project. Invite mail is the API's `RESEND_API_KEY`
 path (`selectEmailProvider()`). Do not treat a proven Magic Link as proof that
-chapter invites send, or a Render env row as proof that Auth SMTP works.
+chapter invites send, or a Secret Manager / Cloud Run env row as proof that Auth SMTP works.
 
-Observation 2026-09-09 (owner confirmation, **names only**; values not opened).
-This session's Render MCP could not re-read env-var lists (`unauthorized`); the
-destination proof is Paul's dashboard read of the row names, not a Render API
-dump.
+**Current hosting and secret delivery:** the API runs on Google Cloud Run — Render's two API
+services were suspended and deleted once Render left the repo
+([`cloud-run.md`](cloud-run.md#cloud-run-api), [#5380](https://github.com/frapplive/Frapp/pull/5380)).
+`RESEND_API_KEY` reaches staging and production through Infisical's Google Secret Manager syncs
+([`SECRETS_MANAGEMENT.md` § Cloud Run API](../../internal/environment/SECRETS_MANAGEMENT.md#cloud-run-api-synced-to-secret-manager)).
 
-| Surface | State |
+**Historical observation (2026-09-09, pre-Cloud Run cutover; owner confirmation, names only; values not opened).**
+At that time the API ran on Render; the Render MCP could not re-read env-var lists (`unauthorized`),
+so the destination proof was the owner's dashboard read of the row names rather than a Render API
+dump. Kept here as historical context only — the Render services and Infisical → Render syncs below
+are retired:
+
+| Surface (historical, 2026-09-09) | Observed state at the time |
 | --- | --- |
-| Render `frapp-api-staging` | env-var **row named** `RESEND_API_KEY` **present** |
-| Render `frapp-api-prod` | env-var **row named** `RESEND_API_KEY` **present** |
-| Infisical → Render syncs | already green (not re-opened here) |
+| Render `frapp-api-staging` _(retired, deleted in #5380)_ | env-var **row named** `RESEND_API_KEY` was **present** |
+| Render `frapp-api-prod` _(retired, deleted in #5380)_ | env-var **row named** `RESEND_API_KEY` was **present** |
+| Infisical → Render syncs _(retired 2026-11-17, #5228)_ | were green (not re-opened then) |
 | Resend keys for this path | `invite-mail-staging`, `invite-mail-prod` (listed 2026-09-09; separate from `supabase-smtp-key-staging` / `supabase-smtp-key-prod`) |
 
-Did **not** Deploy production. A present env-var **name** is not proof the running
-process has left the no-op provider — that would take a restart/Deploy, which
-this observation did not do.
+That 2026-09-09 check did **not** Deploy production. A present env-var **name** is not proof the
+running process has left the no-op provider — that takes a restart/deploy, which that observation
+did not do.
 
 ### Auth OAuth providers (Google and Apple)
 
