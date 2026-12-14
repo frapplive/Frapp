@@ -200,3 +200,10 @@ export const loadStagingReadUrl = (where: Where): Promise<string | null> => load
  * role a login on production and stores this string by hand (#7867).
  */
 export const loadProductionReadUrl = (where: Where): Promise<string | null> => loadOne("PRODUCTION_READ_DATABASE_URL", where);
+
+/**
+ * Supabase's Management API token the console reads Postgres's error logs with for Beta Watch's `db_health` (#7943,
+ * team-reads.ts), or null while none is stored: that part of the tool then says it is not set up. The console sends
+ * it only to `api.supabase.com`'s log query for the two projects, with one fixed query.
+ */
+export const loadSupabaseLogsToken = (where: Where): Promise<string | null> => loadOne("SUPABASE_LOGS_TOKEN", where);

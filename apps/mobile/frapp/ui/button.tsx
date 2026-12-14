@@ -214,8 +214,8 @@ type IconButtonProps = {
   /**
    * `glass` floats over content: a header's back, close and More, the tab
    * bar's plus. `plain` sits on a pane or inside a bar. `inGlass` sits
-   * inside a piece of glass that is already there (a conversation's capsule
-   * header, #7834): no glass of its own, so glass never sits on glass, and
+   * inside a piece of glass that is already there (a floating header's
+   * round glass, #7834): no glass of its own, so glass never sits on glass, and
    * the full text colour a glass button has.
    */
   surface?: "glass" | "plain" | "inGlass";

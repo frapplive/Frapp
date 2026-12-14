@@ -48,7 +48,7 @@ import { channelPath } from "../shell/places";
 import { color, radius, scrollbar, size, space, text } from "../theme";
 import { Chip } from "../ui/chip";
 import { Face } from "../ui/face";
-import { Header } from "../ui/header";
+import { Header, TitleMark } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
@@ -285,7 +285,14 @@ export function NewMessageScreen() {
 
   return (
     <ConversationFrame
-      header={<Header capsule lead="back" title={NEW_MESSAGE_TITLE} />}
+      header={
+        <Header
+          floating
+          lead="back"
+          title={NEW_MESSAGE_TITLE}
+          titleIcon={<TitleMark symbol="compose" />}
+        />
+      }
     >
       <KeyboardAvoidingArea style={styles.fill} atScreenBottom>
         {/* Under the glass header (#7834): the form starts below it, and its
