@@ -70,11 +70,8 @@ describe("BID_WORDS", () => {
     );
   });
 
-  it("writes Paul's footer, promising a reply only when one reaches a brother", () => {
-    expect(bidEmailFooter("Northfield", true)).toBe(
-      "This bid comes from the brothers of Northfield. Questions? Reply to this email and a brother will get back to you.",
-    );
-    expect(bidEmailFooter("Northfield", false)).toBe(
+  it("writes Paul's footer, which asks for no reply", () => {
+    expect(bidEmailFooter("Northfield")).toBe(
       "This bid comes from the brothers of Northfield.",
     );
   });

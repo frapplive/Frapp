@@ -15,20 +15,11 @@ import { joinShortDate } from "./join-words";
 
 /**
  * The bid email's footer, in Paul's words (picked 2026-12-13, plan 365):
- * "This bid comes from the brothers of Northfield. Questions? Reply to this
- * email and a brother will get back to you." The reply sentence is there
- * only when a reply reaches someone: the email's reply address is the
- * brother who extended the bid, and without one a reply would go to the
- * sending address, which nobody reads.
+ * "This bid comes from the brothers of Northfield." Nothing asks for a
+ * reply: a prospect texts the brother who gave the bid (Paul, 2026-12-14).
  */
-export function bidEmailFooter(
-  chapter: string,
-  replyReachesABrother: boolean,
-): string {
-  const from = `This bid comes from the brothers of ${chapter}.`;
-  return replyReachesABrother
-    ? `${from} Questions? Reply to this email and a brother will get back to you.`
-    : from;
+export function bidEmailFooter(chapter: string): string {
+  return `This bid comes from the brothers of ${chapter}.`;
 }
 
 /**

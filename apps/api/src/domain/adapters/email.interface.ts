@@ -96,13 +96,6 @@ export interface SendBidEmailParams {
   expiresAt: string | null;
   /** Who extended it, by first name; null drops it. */
   extenderFirstName: string | null;
-  /**
-   * The extending brother's own address, the email's reply address, so the
-   * footer's "Reply to this email" reaches a person. Null drops the reply
-   * sentence from the footer: a reply would reach only the sending address,
-   * which nobody reads.
-   */
-  replyTo: string | null;
 }
 
 /**

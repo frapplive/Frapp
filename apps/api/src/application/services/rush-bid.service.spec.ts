@@ -645,7 +645,6 @@ describe('RushBidService (#5973)', () => {
         className: string | null;
         chapterName: string;
         expiresAt: string | null;
-        replyTo: string | null;
       };
       expect(sent).toMatchObject({
         to: 'leo@state.edu',
@@ -653,8 +652,6 @@ describe('RushBidService (#5973)', () => {
         className: 'Spring 2027',
         chapterName: 'FIJI',
         expiresAt: after.bid_expires_at,
-        // A reply reaches the brother who extended it (Paul's footer).
-        replyTo: 'chris@rpi.edu',
       });
       const url = new URL(sent.bidUrl);
       expect(url.origin + url.pathname).toBe('https://app.frapp.live/bid');

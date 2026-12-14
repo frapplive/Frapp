@@ -292,10 +292,7 @@ function bidLines(params: SendBidEmailParams): {
   footer: string;
 } {
   return {
-    footer: bidEmailFooter(
-      clipName(params.chapterName) ?? 'the chapter',
-      Boolean(params.replyTo),
-    ),
+    footer: bidEmailFooter(clipName(params.chapterName) ?? 'the chapter'),
     line: BID_WORDS.emailLine(
       clipName(params.firstName),
       clipName(params.className),
@@ -491,7 +488,6 @@ export class ResendEmailProvider implements IEmailProvider {
       subject: bidSubject(params),
       html: bidEmailHtml(params),
       text: bidEmailText(params),
-      ...(params.replyTo ? { reply_to: params.replyTo } : {}),
     }));
   }
 
@@ -519,7 +515,7 @@ export class ResendEmailProvider implements IEmailProvider {
       subject: string;
       html: string;
       text: string;
-      /** Resend's field name; the waitlist and bid mails set one. */
+      /** Resend's field name; only the waitlist mail sets one. */
       reply_to?: string;
     },
   ): Promise<boolean> {
