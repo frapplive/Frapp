@@ -11,6 +11,8 @@ export const DICTATION_COPY = {
   dictate: "Dictate",
   cancel: "Cancel dictation",
   done: "Done",
+  /** Stops listening and keeps the words in the field to fix (the new composer). */
+  stop: "Stop dictation",
   listening: "Listening",
   tidying: "Tidying your words",
   original: "Original",
@@ -27,8 +29,5 @@ export const DICTATION_COPY = {
     fullMessage: "That's all one message can hold.",
     /** Chat's `full` when one go reached what the cleanup takes. */
     fullDictation: "That's all one dictation can hold.",
-  } satisfies Record<
-    DictationNotice | "fullMessage" | "fullDictation",
-    string
-  >,
+  } satisfies Record<DictationNotice | "fullMessage" | "fullDictation", string>,
 } as const;

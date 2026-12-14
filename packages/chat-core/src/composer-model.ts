@@ -77,7 +77,11 @@ export type ComposerInput = {
   adds: { photos: boolean; gif: boolean; forms: number };
   /** The field has focus: the member is writing (#7627). */
   focused: boolean;
-  /** The field's words run past one line. */
+  /**
+   * The field's words run past one line. Only words count: an empty field
+   * is one row whatever its placeholder does (a long channel's name wrapped
+   * and held the phone's box in two rows at rest, Paul 2026-12-14).
+   */
   multiline: boolean;
   /**
    * Whether this shell draws two rows while typing (#7627, Paul's shape C,
@@ -111,12 +115,22 @@ export type ComposerPart =
 
 /**
  * The parts inside the box, start to end. Web adds its emoji button before
- * Send. While dictation listens the box is `cancel`, `heard` (the words and
- * the voice as they come) and `done`; while it is tidied, `heard` and a
- * waiting Send.
+ * Send. While dictation listens the box is two rows, as Claude's phone app
+ * draws it (Paul, 2026-12-14): `heard` (the words as they come) on top, and
+ * under them `cancel`, `level` (the voice), `stop` (keep the words to fix)
+ * and Send (stop and send them). While the words are tidied, `heard` over
+ * `cancel` and Send.
  */
 export type ComposerBoxPart =
-  "plus" | "field" | "camera" | "mic" | "send" | "cancel" | "heard" | "done";
+  | "plus"
+  | "field"
+  | "camera"
+  | "mic"
+  | "send"
+  | "cancel"
+  | "heard"
+  | "level"
+  | "stop";
 
 /**
  * The box's shape (#7627): one row (plus, field, the rest, Send), or two
@@ -160,8 +174,9 @@ export type ComposerModel = {
   parts: readonly ComposerPart[];
   shape: ComposerShape;
   /**
-   * The box's parts start to end. Stacked, the field comes first (the words
-   * row) and the rest follow as `rows.tools`.
+   * The box's parts start to end. Stacked, the field (or, dictating, the
+   * words heard) comes first as the words row and the rest follow as
+   * `rows.tools`.
    */
   box: readonly ComposerBoxPart[];
   /** Stacked: the words row and the tool row under it; a row: `null`. */
@@ -183,13 +198,18 @@ export function composerModel(input: ComposerInput): ComposerModel {
   // A forward, minutes or an answer go with or without a note.
   const empty = !carrying && input.text.trim().length === 0 && files === 0;
   const dictating = input.dictation !== "idle";
-  const stopped =
+  const blocked =
     Boolean(input.hold) ||
     input.busy ||
     input.sending !== null ||
-    !input.canSend ||
-    dictating;
-  const ready = !stopped && !input.needs && !empty && !uploading;
+    !input.canSend;
+  const stopped = blocked || dictating;
+  // While dictation listens or tidies, Send is white: it stops listening
+  // and sends the words once they land (Claude's phone app, Paul
+  // 2026-12-14). The shell holds the press until then.
+  const dictationSends = dictating && !blocked && !input.needs && !uploading;
+  const ready =
+    dictationSends || (!stopped && !input.needs && !empty && !uploading);
   const why =
     input.hold ??
     input.needs ??
@@ -262,22 +282,28 @@ export function composerModel(input: ComposerInput): ComposerModel {
     ...(mic ? (["mic"] as const) : []),
     "send",
   ];
-  // Two rows while the member writes, or once there is more than one line,
-  // a reply, edit, forward or minutes over the field, or staged photos; one
-  // row at rest. A line of status or a dictation notice doesn't stack it. Focus, not the
-  // keyboard: a hardware keyboard never raises the soft one.
+  // Two rows while the member writes or dictates, or once the words run
+  // past one line, a reply, edit, forward or minutes over the field, or
+  // staged photos; one row at rest. A line of status or a dictation notice
+  // doesn't stack it, and neither does an empty field's placeholder. Focus,
+  // not the keyboard: a hardware keyboard never raises the soft one.
+  const wrote = input.text.length > 0;
   const stacked =
     input.stacks &&
-    !dictating &&
-    (input.focused || input.multiline || input.target !== null || files > 0);
-  const box: ComposerBoxPart[] =
+    (dictating ||
+      input.focused ||
+      (input.multiline && wrote) ||
+      input.target !== null ||
+      files > 0);
+  const dictationTools: ComposerBoxPart[] =
     input.dictation === "listening"
-      ? ["cancel", "heard", "done"]
-      : input.dictation === "tidying"
-        ? ["heard", "send"]
-        : stacked
-          ? ["field", ...plusPart, ...tools]
-          : [...plusPart, "field", ...tools];
+      ? ["cancel", "level", "stop", "send"]
+      : ["cancel", "send"];
+  const box: ComposerBoxPart[] = dictating
+    ? ["heard", ...dictationTools]
+    : stacked
+      ? ["field", ...plusPart, ...tools]
+      : [...plusPart, "field", ...tools];
 
   return {
     wordsOnly,
@@ -305,7 +331,10 @@ export function composerModel(input: ComposerInput): ComposerModel {
     shape: stacked ? "stacked" : "row",
     box,
     rows: stacked
-      ? { words: ["field"], tools: box.filter((part) => part !== "field") }
+      ? {
+          words: box.slice(0, 1),
+          tools: box.slice(1),
+        }
       : null,
   };
 }

@@ -2,6 +2,7 @@ import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { formatTimer } from "@repo/formatting";
 import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
 import {
+  DICTATION_LEVEL_SAMPLES,
   useDictationLive,
   type DictationLive,
   type DictationNotice,
@@ -22,6 +23,9 @@ import { touchReach } from "../ui/touch";
 const CONTROL_REACH = touchReach(anatomy.control, { width: anatomy.control });
 /** A line of small words (Open Settings, Original) answers one too. */
 const LINE_REACH = touchReach(typeRole.small.lineHeight);
+/** A quiet bar is a dot; a voiced one grows from it to most of a control. */
+const BAR_FLOOR = space[1];
+const BAR_SPAN = anatomy.control - space[3];
 
 /**
  * Dictation in the new tree's composer on the phone (#7628): today's app's
@@ -30,9 +34,12 @@ const LINE_REACH = touchReach(typeRole.small.lineHeight);
  * `lib/dictation/dictation-words.ts`, shared with today's controls; the
  * hook behind both is `lib/dictation/use-field-dictation.ts`.
  *
- * - {@link DictationHeard}: the box's `heard` part while dictation
- *   listens (the words as the recogniser has them, newest kept in view, and
- *   the clock) or while Frapp tidies them (the words, faint).
+ * - {@link DictationHeard}: the box's words row while dictation listens
+ *   (what was written, then the words as the recogniser has them, newest
+ *   kept in view) or while Frapp tidies them (the new words, faint).
+ * - {@link DictationLevel}: the voice as a moving line, and the clock, under
+ *   the words, as Claude's phone app draws it (Paul, 2026-12-14).
+ * - {@link DictationStop}: stops listening and keeps the words to fix.
  * - {@link DictationOver}: over the box once a try is over: why it ended
  *   short, with Open Settings where the microphone is off, or the Original
  *   chip that puts back exactly what was said.
@@ -42,13 +49,17 @@ const LINE_REACH = touchReach(typeRole.small.lineHeight);
  */
 export function DictationHeard({
   live,
+  before,
   tidying,
 }: {
   live: DictationLive;
+  /** What the field held when dictation began: the words join it. */
+  before: string;
   tidying: boolean;
 }) {
-  const { words, seconds } = useDictationLive(live);
+  const { words } = useDictationLive(live);
   const heard = words.trim();
+  const written = before.trimEnd();
   return (
     <View
       testID="composer-heard"
@@ -59,17 +70,83 @@ export function DictationHeard({
       }
     >
       <Text
-        numberOfLines={1}
-        // The newest words stay in view as the line fills.
+        numberOfLines={anatomy.maxLines}
+        // The newest words stay in view as the box fills.
         ellipsizeMode="head"
-        style={[styles.words, (tidying || !heard) && styles.wordsWaiting]}
+        style={styles.words}
       >
-        {heard || `${DICTATION_COPY.listening}…`}
+        {written}
+        {written && heard ? " " : ""}
+        <Text style={tidying || !heard ? styles.wordsWaiting : undefined}>
+          {heard || (written ? "" : `${DICTATION_COPY.listening}…`)}
+        </Text>
       </Text>
-      {tidying ? null : (
-        <Text style={styles.clock}>{formatTimer(seconds)}</Text>
-      )}
     </View>
+  );
+}
+
+/**
+ * The voice as it comes, newest at the end and silence before it, and the
+ * clock: the line Claude's phone app draws between its X and its Stop.
+ * Reads the live values itself, so a level sample redraws it alone.
+ */
+export function DictationLevel({ live }: { live: DictationLive }) {
+  const { levels, seconds } = useDictationLive(live);
+  const bars = [
+    ...Array<number>(Math.max(0, DICTATION_LEVEL_SAMPLES - levels.length)).fill(
+      0,
+    ),
+    ...levels,
+  ];
+  return (
+    <View
+      testID="composer-level"
+      style={styles.level}
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+    >
+      <View style={styles.wave}>
+        {bars.map((level, index) => (
+          <View
+            // A bar is a slot in the line, not an item: its index is its identity.
+            key={index}
+            style={[
+              styles.bar,
+              level > 0
+                ? { height: BAR_FLOOR + Math.round(level * BAR_SPAN) }
+                : styles.barQuiet,
+            ]}
+          />
+        ))}
+      </View>
+      <Text style={styles.clock}>{formatTimer(seconds)}</Text>
+    </View>
+  );
+}
+
+/** Stops listening and keeps the words in the field to fix. */
+export function DictationStop({
+  label,
+  onPress,
+}: {
+  label: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      testID="composer-stop"
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={CONTROL_REACH}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.control,
+        styles.stop,
+        pressed && styles.controlHeld,
+      ]}
+    >
+      <View style={styles.stopMark} />
+    </Pressable>
   );
 }
 
@@ -168,13 +245,40 @@ export function DictationOver({
 const styles = StyleSheet.create({
   heard: {
     flex: 1,
+    justifyContent: "center",
+    minHeight: anatomy.control,
+    paddingHorizontal: anatomy.fieldStart - anatomy.inset,
+  },
+  words: { ...text(anatomy.field), color: color.text },
+  wordsWaiting: { color: color.textFaint },
+  level: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: space[2],
-    minHeight: anatomy.control,
+    height: anatomy.control,
   },
-  words: { flex: 1, ...text(anatomy.field), color: color.text },
-  wordsWaiting: { color: color.textFaint },
+  wave: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: space[0.5],
+    overflow: "hidden",
+  },
+  bar: {
+    width: space[0.5],
+    borderRadius: radius.full,
+    backgroundColor: color.text,
+  },
+  barQuiet: { height: space[0.5], backgroundColor: color.textFaint },
+  stop: { backgroundColor: color.fillActive, marginRight: anatomy.stopApart },
+  stopMark: {
+    width: anatomy.stopMark,
+    height: anatomy.stopMark,
+    borderRadius: radius.bar,
+    backgroundColor: color.text,
+  },
   clock: {
     ...text("meta"),
     color: color.textMuted,

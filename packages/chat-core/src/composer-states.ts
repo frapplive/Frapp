@@ -319,14 +319,29 @@ export const COMPOSER_STATES: readonly ComposerState[] = [
     },
   ),
   state(
+    "at rest, a long channel name",
+    { multiline: true },
+    {
+      parts: ["box"],
+      box: {
+        web: ["plus", "field", "send"],
+        phone: ["plus", "field", "camera", "mic", "send"],
+      },
+      shape: "row",
+      send: "off",
+      press: "say",
+      glyph: "send",
+    },
+  ),
+  state(
     "listening",
     { text: W.typed, focused: true, dictation: "listening" },
     {
       parts: ["box"],
-      box: { web: [], phone: ["cancel", "heard", "done"] },
-      shape: "row",
-      send: "off",
-      press: "wait",
+      box: { web: [], phone: ["heard", "cancel", "level", "stop", "send"] },
+      shape: "stacked",
+      send: "ready",
+      press: "send",
       glyph: "send",
     },
     "phone",

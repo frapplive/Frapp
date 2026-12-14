@@ -386,7 +386,7 @@ describe("a thread on the phone", () => {
     tree!.root.find(
       (node) =>
         (node.type as unknown) === "TextInput" &&
-        node.props.placeholder === SIDE_PANE_WORDS.threadPlaceholder,
+        node.props.accessibilityLabel === SIDE_PANE_WORDS.threadPlaceholder,
     );
   const type = async (words: string) =>
     act(async () => field().props.onChangeText(words));
@@ -708,7 +708,7 @@ describe("a thread on the phone", () => {
       tree!.root.findAll(
         (node) =>
           (node.type as unknown) === "TextInput" &&
-          node.props.placeholder === SIDE_PANE_WORDS.threadPlaceholder,
+          node.props.accessibilityLabel === SIDE_PANE_WORDS.threadPlaceholder,
       ),
     ).toHaveLength(0);
   });
