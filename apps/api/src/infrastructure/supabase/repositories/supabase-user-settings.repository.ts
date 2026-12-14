@@ -75,7 +75,7 @@ export class SupabaseUserSettingsRepository implements IUserSettingsRepository {
       'read_receipts',
       // Play GIFs automatically.
       'autoplay_gifs',
-      // The corners-and-spacing set (#6720).
+      // The density (#7947; corners and spacing until then, #6720).
       'shape',
       // Which desktop apps the member uses, set by the app itself.
       'desktop_app_windows',

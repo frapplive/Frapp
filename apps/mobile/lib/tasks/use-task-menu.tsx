@@ -5,7 +5,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { AccessibilityInfo, Alert } from "react-native";
+import { AccessibilityInfo } from "react-native";
 import { useRouter } from "expo-router";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import {
@@ -61,6 +61,7 @@ import {
   useTaskToggle,
   type TaskToggle,
 } from "@/lib/tasks/use-task-toggle";
+import { appAlert } from "@/lib/ask";
 
 /**
  * A task row's long-press menu (#5492; Paul, 2026-11-18): Mark done, Confirm
@@ -161,12 +162,12 @@ export function useTaskMenu({
   const reviewRefusal = review.refusal;
   const confirmRefusal = review.confirmRefusal;
   useEffect(() => {
-    if (confirmRefusal) Alert.alert(confirmRefusal.text);
+    if (confirmRefusal) appAlert(confirmRefusal.text);
   }, [confirmRefusal]);
   const { confirm: confirmTask, sendBack } = review;
   const askMore = useAskForMoreTime((line) => {
     if (onCreated) onCreated(line);
-    else Alert.alert(line);
+    else appAlert(line);
   });
   const askForMoreTime = askMore.ask;
 
@@ -424,7 +425,7 @@ export function useCalendarTaskMenu({
   const { menuForCalendarTask, menuForTask, host } = useTaskMenu({ toggles });
   const line = toggles.refusal ?? toggles.notice;
   useEffect(() => {
-    if (line) Alert.alert(line);
+    if (line) appAlert(line);
   }, [line]);
   return {
     menuForCalendarTask,

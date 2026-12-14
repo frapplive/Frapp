@@ -34,6 +34,7 @@ vi.mock("@repo/hooks", () => ({ useNewFrappPreview: () => read.value }));
 vi.mock("@/frapp/shell/frapp-shell", () => ({ FrappShell: "FrappShell" }));
 vi.mock("@/frapp/shell/status-pills", () => ({ StatusPills: "StatusPills" }));
 vi.mock("@/frapp/ui/provider", () => ({ FrappUi: "FrappUi" }));
+vi.mock("@/frapp/ui/ask-host", () => ({ AskHost: "AskHost" }));
 vi.mock("@/frapp/gate/app-gate", () => ({ AppGate: "AppGate" }));
 vi.mock("@/frapp/fonts", () => ({
   FrappFonts: ({ children }: { children?: unknown }) => children ?? null,

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, Alert } from "react-native";
+import { AccessibilityInfo } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { selectionHaptic } from "@/lib/haptics";
+import { appAlert } from "@/lib/ask";
 
 /** How long a Copy glyph reads "Copied" before it goes back: web's `COPIED_RESET_MS`. */
 export const COPIED_RESET_MS = 2000;
@@ -47,7 +48,7 @@ export function useCopyToClipboard(
         },
         () => {
           if (failureDescription && mounted.current) {
-            Alert.alert("Copy failed", failureDescription);
+            appAlert("Copy failed", failureDescription);
           }
         },
       );

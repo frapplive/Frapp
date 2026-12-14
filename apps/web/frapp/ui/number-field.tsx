@@ -119,7 +119,7 @@ export function NumberField({
           onCommit?.();
         }}
         className={cn(
-          "fr:w-number-field fr:min-w-0 fr:rounded-control fr:border fr:border-field-edge fr:bg-fill-field fr:px-2.5 fr:text-right fr:font-sans fr:text-text fr:tabular-nums fr:outline-none fr:transition-colors fr:placeholder:text-text-faint fr:hover:border-control-mark fr:focus:border-accent-text fr:focus:ring-3 fr:focus:ring-accent-subtle-bg fr:disabled:cursor-default fr:disabled:opacity-disabled fr:disabled:hover:border-field-edge fr:aria-invalid:border-bad-edge",
+          "fr:w-number-field fr:min-w-0 fr:rounded-field fr:border fr:border-field-edge fr:bg-fill-field fr:px-2.5 fr:text-right fr:font-sans fr:text-text fr:tabular-nums fr:outline-none fr:transition-colors fr:placeholder:text-text-faint fr:hover:border-control-mark fr:focus:border-accent-text fr:focus:ring-3 fr:focus:ring-accent-subtle-bg fr:disabled:cursor-default fr:disabled:opacity-disabled fr:disabled:hover:border-field-edge fr:aria-invalid:border-bad-edge",
           SIZE_CLASSES[size],
         )}
         {...props}

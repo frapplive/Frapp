@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo } from "react";
-import { Alert, AppState } from "react-native";
+import { AppState } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useOwnStatusAt,
@@ -9,6 +9,7 @@ import {
   type UpdateUserSettingsBody,
 } from "@repo/hooks";
 import type { OwnStatus } from "@repo/hooks/member-status";
+import { appAlert } from "@/lib/ask";
 
 /**
  * The member's own picked status on the phone (#3845): what the You tab's
@@ -100,7 +101,7 @@ export function useSaveOwnStatus() {
         await mutateAsync(body);
         return true;
       } catch {
-        Alert.alert(STATUS_SAVE_FAILED, "Try again.");
+        appAlert(STATUS_SAVE_FAILED, "Try again.");
         return false;
       }
     },

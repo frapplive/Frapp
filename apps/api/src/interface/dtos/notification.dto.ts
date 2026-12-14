@@ -529,7 +529,7 @@ export class UpdateUserSettingsDto {
 
   @ApiPropertyOptional({
     description:
-      "The member's corners-and-spacing set in the new look (#6720): each is a step tighter than the last, and `soft` is the look as drawn. Kept on the account, so it follows the member to every device. Null or absent leaves it as it is.",
+      "The member's density in the new look (#7947): how much room panes, rows and the screen's edge get, each a step tighter than the last (shown as Comfortable, Standard and Compact); `soft` is the look as drawn. Kept on the account, so it follows the member to every device. Null or absent leaves it as it is.",
     enum: SHAPES,
   })
   @IsOptional()
@@ -662,7 +662,7 @@ export class UserSettingsDto implements UserSettingsValues {
 
   @ApiProperty({
     description:
-      "The member's corners-and-spacing set in the new look (#6720). `soft` until the member picks another.",
+      "The member's density in the new look (#7947). `soft` (Comfortable) until the member picks another.",
     enum: SHAPES,
   })
   shape: Shape;

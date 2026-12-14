@@ -1,5 +1,5 @@
 import { errorCopy } from "@repo/hooks/error-copy";
-import { Alert } from "react-native";
+import { appAlert } from "@/lib/ask";
 
 /** The words of one destructive confirmation and of its failure alert. */
 export interface DestructiveConfirmCopy {
@@ -21,14 +21,14 @@ export function confirmDestructive(
   copy: DestructiveConfirmCopy,
   action: () => Promise<void>,
 ): void {
-  Alert.alert(copy.title, copy.body, [
+  appAlert(copy.title, copy.body, [
     { text: "Cancel", style: "cancel" },
     {
       text: copy.confirmLabel,
       style: "destructive",
       onPress: () => {
         action().catch((error: unknown) => {
-          Alert.alert(copy.failedTitle, errorCopy(error));
+          appAlert(copy.failedTitle, errorCopy(error));
         });
       },
     },

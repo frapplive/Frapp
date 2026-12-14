@@ -1,5 +1,4 @@
 import { useCallback } from "react";
-import { Alert } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   BLOCK_FAILURE_BODY,
@@ -15,6 +14,7 @@ import {
 } from "@repo/chat-core/block-copy";
 import { refreshMaskedCopies } from "@repo/chat-core/blocks";
 import { useBlockMember, useFrappClient, useUnblockMember } from "@repo/hooks";
+import { appAlert } from "@/lib/ask";
 
 /**
  * Block and unblock for every mobile surface that offers them — the message
@@ -120,7 +120,7 @@ export function confirmBlockMember({
   onNotAMember?: () => void;
 }): void {
   const label = name ?? UNNAMED_MEMBER;
-  Alert.alert(
+  appAlert(
     blockConfirmTitle(label),
     blockConfirmBody(inDirectory, "in Settings"),
     [
@@ -135,7 +135,7 @@ export function confirmBlockMember({
               onDone?.();
             } catch (error) {
               const notAMember = isMemberNotFound(error);
-              Alert.alert(
+              appAlert(
                 blockFailedTitle(label),
                 notAMember ? BLOCK_NOT_A_MEMBER_BODY : BLOCK_FAILURE_BODY,
               );
@@ -159,7 +159,7 @@ export function confirmUnblockMember({
   onDone,
 }: ConfirmBlockOptions): void {
   const label = name ?? UNNAMED_MEMBER;
-  Alert.alert(unblockConfirmTitle(label), UNBLOCK_CONFIRM_BODY, [
+  appAlert(unblockConfirmTitle(label), UNBLOCK_CONFIRM_BODY, [
     { text: "Cancel", style: "cancel" },
     {
       text: "Unblock",
@@ -169,7 +169,7 @@ export function confirmUnblockMember({
             await run();
             onDone?.();
           } catch {
-            Alert.alert(unblockFailedTitle(label), BLOCK_FAILURE_BODY);
+            appAlert(unblockFailedTitle(label), BLOCK_FAILURE_BODY);
           }
         })();
       },

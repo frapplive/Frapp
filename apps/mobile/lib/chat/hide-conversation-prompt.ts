@@ -1,4 +1,3 @@
-import { Alert } from "react-native";
 import {
   HIDE_CONVERSATION_CONFIRM_ACTION,
   HIDE_CONVERSATION_CONFIRM_BODY,
@@ -6,6 +5,7 @@ import {
   HIDE_CONVERSATION_FAILED_TITLE,
   hideConversationConfirmTitle,
 } from "@repo/hooks";
+import { appAlert } from "@/lib/ask";
 
 /**
  * The "Hide conversation" confirmation for a 1:1 DM row (#2303).
@@ -28,7 +28,7 @@ export function confirmHideConversation({
   name: string;
   run: () => Promise<unknown>;
 }): void {
-  Alert.alert(
+  appAlert(
     hideConversationConfirmTitle(name),
     HIDE_CONVERSATION_CONFIRM_BODY,
     [
@@ -40,7 +40,7 @@ export function confirmHideConversation({
             try {
               await run();
             } catch {
-              Alert.alert(
+              appAlert(
                 HIDE_CONVERSATION_FAILED_TITLE,
                 HIDE_CONVERSATION_FAILED_BODY,
               );

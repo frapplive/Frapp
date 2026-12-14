@@ -1520,25 +1520,25 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     phone: { screen: "/preferences", page: "chat", anchor: "read-receipts" },
   },
   {
-    // Your corners and spacing (#6720), Appearance's one setting since it
-    // moved into the window (3F10, #7452). Today's Settings has no such
-    // choice, so only the new one lists it; `web` names today's nearest
-    // page, Chat, where today's `?section=appearance` opens.
-    id: "corners-and-spacing",
-    label: "Corners and spacing",
+    // Your density (#7947; corners and spacing until then, #6720),
+    // Appearance's one setting since it moved into the window (3F10,
+    // #7452). Today's Settings has no such choice, so only the new one
+    // lists it; `web` names today's nearest page, Chat, where today's
+    // `?section=appearance` opens.
+    id: "density",
+    label: "Density",
     area: "personal",
     section: "Appearance",
     home: { page: "appearance" },
     newSettingsOnly: true,
     keywords: [
       "appearance",
-      "shape",
-      "corners",
-      "rounded",
-      "square",
+      "density",
       "spacing",
       "compact",
+      "comfortable",
       "roomy",
+      "dense",
       "look",
     ],
     web: { page: "chat" },

@@ -51,6 +51,10 @@ export const RECORDING_SCREEN_WORDS = {
   pause: "Pause",
   resume: "Resume",
   finish: "Finish",
+  /** After Finish: back to the meeting, while the steps carry on (#7947). */
+  done: "Done",
+  /** The round cross beside Done while the recording is sent. */
+  stopSending: "Stop sending",
   record: MEETING_RECORDER_COPY.record,
   /** The note that didn't save is said back, so nothing typed is lost. */
   noteFailed: (text: string) => `Couldn't save "${text}". Add it again.`,

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert } from "react-native";
 import { offerSettings } from "./camera-settings";
 import {
   CAMERA_ROLL_NAME,
@@ -8,6 +7,7 @@ import {
   type SavablePhoto,
   type SaveOutcome,
 } from "./save-photos";
+import { appAlert } from "@/lib/ask";
 
 /** Where a save stands, for the control that started it. */
 export interface SaveState {
@@ -42,7 +42,7 @@ export function saveMessage(
  * offer Settings (`lib/camera-settings.ts`).
  */
 export function offerPhotosSettings(
-  alert: typeof Alert.alert = Alert.alert,
+  alert: typeof appAlert = appAlert,
 ): void {
   offerSettings(
     `Frapp can't save to ${CAMERA_ROLL_NAME}`,

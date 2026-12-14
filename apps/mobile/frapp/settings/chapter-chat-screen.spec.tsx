@@ -103,6 +103,7 @@ import {
   GENERAL_CHANNEL as GENERAL,
   chatReportFixture as report,
 } from "@repo/hooks/chapter-chat-fixtures";
+import { AskHost } from "@/frapp/ui/ask-host";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -130,7 +131,12 @@ describe("the phone's Chapter › Chat", () => {
 
   const draw = async (screen: React.ReactNode) => {
     await act(async () => {
-      tree = create(<FrappUi>{screen}</FrappUi>);
+      tree = create(
+        <FrappUi>
+          {screen}
+          <AskHost />
+        </FrappUi>,
+      );
     });
     return tree!;
   };
@@ -336,15 +342,17 @@ describe("the phone's Chapter › Chat", () => {
       });
     });
 
-    it("asks with the platform alert before removing", async () => {
+    it("asks in the app's own dialog before removing (#7947)", async () => {
       const alert = vi.spyOn(Alert, "alert").mockImplementation(() => {});
       state.remove.mockResolvedValue({ message_already_deleted: true });
       await draw(<ReportQueueScreen />);
       await press("Remove message from Devin Okafor");
       expect(state.remove).not.toHaveBeenCalled();
-      const buttons = alert.mock.calls[0]![2]!;
-      const confirm = buttons.find((button) => button.style === "destructive")!;
-      await act(async () => confirm.onPress?.());
+      expect(alert).not.toHaveBeenCalled();
+      expect(screenText(tree!)).toContain(
+        "Remove the message from Devin Okafor?",
+      );
+      await press("Remove message");
       expect(state.remove).toHaveBeenCalled();
       expect(toast).toHaveBeenCalledWith({
         line: "This message was already removed. The report is marked actioned.",

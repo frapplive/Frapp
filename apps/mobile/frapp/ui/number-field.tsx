@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
     height: size.controlSmall,
     paddingHorizontal: space[2.5],
     paddingVertical: 0,
-    borderRadius: radius.control,
+    borderRadius: radius.field,
     borderWidth: 1,
     borderColor: color.fieldEdge,
     backgroundColor: color.fillField,

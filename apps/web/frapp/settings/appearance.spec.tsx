@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { shapeSets } from "@repo/theme/tokens";
+import { radius, shapeSets } from "@repo/theme/tokens";
 
 type Callbacks = { onError?: (error: unknown) => void };
 const state = vi.hoisted(() => ({
@@ -24,7 +24,7 @@ const radios = () => screen.getAllByRole("radio");
 const checked = () =>
   radios().map((radio) => radio.getAttribute("aria-checked"));
 
-/** Appearance: a member's own corners and spacing, a page of Settings (#6720, 3F10). */
+/** Appearance: a member's own density, a page of Settings (#7947; #6720, 3F10). */
 describe("Appearance", () => {
   beforeEach(() => {
     state.shape = "soft";
@@ -36,25 +36,25 @@ describe("Appearance", () => {
   it("lists the three sets as one radio group, each with its name and its line", () => {
     render(<AppearanceSettings />);
     const group = screen.getByRole("radiogroup", {
-      name: "Corners and spacing",
+      name: "Density",
     });
     expect(
       within(group)
         .getAllByRole("radio")
         .map((radio) => radio.textContent),
-    ).toEqual(["Soft", "Balanced", "Crisp"]);
+    ).toEqual(["Comfortable", "Standard", "Compact"]);
     expect(
       within(group)
         .getAllByRole("listitem")
         .map((row) => row.textContent),
     ).toEqual([
-      "SoftRound and roomy",
-      "BalancedA little tighter",
-      "CrispSquared and compact",
+      "ComfortableThe most room",
+      "StandardA little tighter",
+      "CompactThe most on screen",
     ]);
     // The section is named once, by its heading.
     expect(
-      screen.getByRole("heading", { name: "Corners and spacing" }),
+      screen.getByRole("heading", { name: "Density" }),
     ).toBeInTheDocument();
   });
 
@@ -79,7 +79,7 @@ describe("Appearance", () => {
   it("saves a pick to the account, and says so when the save fails", async () => {
     const user = userEvent.setup();
     render(<AppearanceSettings />);
-    await user.click(screen.getByRole("radio", { name: "Crisp" }));
+    await user.click(screen.getByRole("radio", { name: "Compact" }));
     expect(state.save).toHaveBeenCalledTimes(1);
     expect(state.save.mock.calls[0]![0]).toEqual({ shape: "crisp" });
 
@@ -92,7 +92,7 @@ describe("Appearance", () => {
   it("saves nothing for a press on the set already in force", async () => {
     const user = userEvent.setup();
     render(<AppearanceSettings />);
-    await user.click(screen.getByRole("radio", { name: "Soft" }));
+    await user.click(screen.getByRole("radio", { name: "Comfortable" }));
     expect(state.save).not.toHaveBeenCalled();
   });
 
@@ -100,19 +100,19 @@ describe("Appearance", () => {
     const user = userEvent.setup();
     render(<AppearanceSettings />);
     await user.tab();
-    expect(screen.getByRole("radio", { name: "Soft" })).toHaveFocus();
+    expect(screen.getByRole("radio", { name: "Comfortable" })).toHaveFocus();
 
     await user.keyboard("{ArrowDown}");
-    expect(screen.getByRole("radio", { name: "Balanced" })).toHaveFocus();
+    expect(screen.getByRole("radio", { name: "Standard" })).toHaveFocus();
     await user.keyboard("{ArrowDown}{ArrowDown}");
     // Round the end.
-    expect(screen.getByRole("radio", { name: "Soft" })).toHaveFocus();
+    expect(screen.getByRole("radio", { name: "Comfortable" })).toHaveFocus();
     await user.keyboard("{ArrowUp}");
-    expect(screen.getByRole("radio", { name: "Crisp" })).toHaveFocus();
+    expect(screen.getByRole("radio", { name: "Compact" })).toHaveFocus();
     await user.keyboard("{Home}");
-    expect(screen.getByRole("radio", { name: "Soft" })).toHaveFocus();
+    expect(screen.getByRole("radio", { name: "Comfortable" })).toHaveFocus();
     await user.keyboard("{End}");
-    expect(screen.getByRole("radio", { name: "Crisp" })).toHaveFocus();
+    expect(screen.getByRole("radio", { name: "Compact" })).toHaveFocus();
     // Stepping past a set never saved it.
     expect(state.save).not.toHaveBeenCalled();
 
@@ -129,7 +129,7 @@ describe("Appearance", () => {
     render(<AppearanceSettings />);
     await user.tab();
     await user.keyboard("{Alt>}{ArrowLeft}{/Alt}{Meta>}{ArrowDown}{/Meta}");
-    expect(screen.getByRole("radio", { name: "Soft" })).toHaveFocus();
+    expect(screen.getByRole("radio", { name: "Comfortable" })).toHaveFocus();
     expect(state.save).not.toHaveBeenCalled();
   });
 
@@ -139,20 +139,21 @@ describe("Appearance", () => {
     const checks = container.querySelectorAll("[data-checked]");
     expect(checks).toHaveLength(1);
     expect(checks[0]!.closest('[role="listitem"]')!.textContent).toContain(
-      "Balanced",
+      "Standard",
     );
   });
 
-  it("draws each set in its own corners and spacing, whatever set is in force", () => {
+  it("draws each set in its own spacing and everyone's corners, whatever set is in force", () => {
     state.shape = "crisp";
     const { container } = render(<AppearanceSettings />);
     for (const set of ["soft", "balanced", "crisp"] as const) {
       const preview = container.querySelector<HTMLElement>(
         `[data-shape-preview="${set}"]`,
       )!;
-      const { radius, size } = shapeSets[set];
+      const { size } = shapeSets[set];
       expect(preview.style.borderRadius).toBe(`${radius.pane}px`);
       expect(preview.style.padding).toBe(`${size.windowInset}px`);
+      expect(preview.style.gap).toBe(`${size.paneGap}px`);
       expect(
         preview.querySelector<HTMLElement>('[data-part="button"]')!.style
           .borderRadius,

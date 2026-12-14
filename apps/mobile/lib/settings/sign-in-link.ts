@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Alert } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import type { UserIdentity } from "@supabase/supabase-js";
 import {
@@ -15,6 +14,7 @@ import { MemberFacingError } from "@repo/hooks/error-copy";
 import { useAuthSession } from "@/lib/auth-session";
 import { confirmAlert } from "@/lib/minutes/meetings-on";
 import { getSupabaseClient } from "@/lib/supabase";
+import { appAlert } from "@/lib/ask";
 
 function describe(error: unknown, label: string): string {
   return error instanceof MemberFacingError
@@ -43,10 +43,10 @@ export function useSignInMethodLinking() {
     try {
       const outcome = await linkOAuthProvider(provider);
       if (outcome === "linked") {
-        Alert.alert(SIGN_IN_LINK_COPY.linked(label));
+        appAlert(SIGN_IN_LINK_COPY.linked(label));
       }
     } catch (error) {
-      Alert.alert(
+      appAlert(
         SIGN_IN_LINK_COPY.linkFailedTitle(label),
         describe(error, label),
       );
@@ -72,9 +72,9 @@ export function useSignInMethodLinking() {
     try {
       const { error } = await supabase.auth.unlinkIdentity(method.identity);
       if (error) throw error;
-      Alert.alert(SIGN_IN_LINK_COPY.unlinked(label));
+      appAlert(SIGN_IN_LINK_COPY.unlinked(label));
     } catch (error) {
-      Alert.alert(
+      appAlert(
         SIGN_IN_LINK_COPY.unlinkFailedTitle(label),
         describe(error, label),
       );

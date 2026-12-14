@@ -5,6 +5,7 @@ import {
   MOBILE_SYMBOL_HOME_FILES,
   newTreeMobileSyntax,
   newTreeMobileSyntaxExcept,
+  systemAlert,
   TEST_FILES,
 } from "@repo/eslint-config/ui-rules";
 import { pairedConfigs } from "@repo/eslint-config/ui-pairs";
@@ -215,6 +216,21 @@ export default [
       "no-restricted-syntax": [
         "error",
         ...mobileUiSyntaxExcept(["emoji", "systemMenu"]),
+        nativeModuleImport,
+      ],
+    },
+  },
+  {
+    // `lib/` serves both trees: it asks in Frapp's own dialog (#7947), and
+    // only `lib/ask.ts` may fall back to the system alert. Restates the
+    // native-module guard, as above.
+    files: ["lib/**/*.{ts,tsx}"],
+    ignores: ["lib/ask.ts", "lib/keyboard.tsx", ...TEST_FILES],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...mobileUiSyntaxExcept([]),
+        ...systemAlert,
         nativeModuleImport,
       ],
     },
