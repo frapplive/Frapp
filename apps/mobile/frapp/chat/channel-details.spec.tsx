@@ -524,11 +524,7 @@ describe("a channel's details on the phone", () => {
       setChannelLocked("c1", true);
       await draw();
       expect(pressable("Display, Always formal").props.disabled).toBe(true);
-      expect(
-        labelled(
-          "Always formal: everyone sees this channel in the formal display.",
-        ),
-      ).not.toHaveLength(0);
+      expect(labelled("Always formal")).not.toHaveLength(0);
     });
 
     it("offers Always formal only to whoever may set it, and saves it", async () => {

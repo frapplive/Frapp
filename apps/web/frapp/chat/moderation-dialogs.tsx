@@ -129,7 +129,7 @@ export function TimeOutDialog({
           </Button>
           <Button
             variant="main"
-            unmet={allowed ? null : CHAT_TIMEOUT_COPY.outOfReach}
+            unmet={allowed ? null : CHAT_TIMEOUT_COPY.outOfReachWord}
             pending={timeOut.isPending}
             onClick={() => {
               if (!memberId || !allowed) return;
@@ -276,7 +276,7 @@ export function MuteDialog({
           </Button>
           <Button
             variant="main"
-            unmet={allowed ? null : CHAT_MUTE_COPY.outOfReach}
+            unmet={allowed ? null : CHAT_MUTE_COPY.outOfReachWord}
             pending={mute.isPending}
             onClick={() => {
               if (!memberId || !allowed) return;

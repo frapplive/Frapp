@@ -198,7 +198,7 @@ describe("the files", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Choose files" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Publish" })).toHaveAccessibleDescription(
-      "Save a document to publish it",
+      "No saved documents",
     );
   });
 
@@ -227,7 +227,7 @@ describe("the files", () => {
     expect(rows.map((row) => row.textContent)).toEqual([
       expect.stringContaining("Needs its details"),
       expect.stringContaining("Uploading"),
-      expect.stringContaining("Couldn't upload. Try it again."),
+      expect.stringContaining("Upload failed"),
       expect.stringContaining("CHEM 101 · Exam 2 · Fall 2025"),
     ]);
     expect(rows[0]).toHaveAttribute("aria-current", "true");
@@ -245,7 +245,7 @@ describe("the files", () => {
   });
 
   it("greys every paid write on a lapsed chapter, saying why", async () => {
-    const held = "This chapter's plan has lapsed";
+    const held = "Payment past due";
     state.hold = held;
     state.items = [
       { id: "q1", file: file("A.pdf"), status: "ready", prepared: { pageCount: 1 } },
@@ -336,7 +336,7 @@ describe("a saved draft", () => {
       screen.getByText(/1 draft was saved without opening it/),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Publish" })).toHaveAccessibleDescription(
-      "Check each draft's pages and copy first",
+      "Drafts not checked",
     );
     await userEvent.click(screen.getByRole("button", { name: "Final" }));
     await userEvent.click(screen.getByRole("button", { name: "Check pages" }));
@@ -440,7 +440,7 @@ describe("a file that isn't a PDF (#7835)", () => {
       { ...draft("d2", { title: "Exam 2.docx" }), is_redacted: false },
     ];
     render(<BackworkUploadPage />);
-    expect(screen.getByText("Pick its copy before you publish it.")).toBeInTheDocument();
+    expect(screen.getByText("Copy not picked")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Publish 1 document" }));
     expect(state.publish).toHaveBeenCalledWith(["d1"]);
   });
@@ -468,7 +468,7 @@ describe("a file that isn't a PDF (#7835)", () => {
     await userEvent
       .setup({ applyAccept: false })
       .upload(input, [new File(["x"], "tool.exe", { type: "application/x-msdownload" })]);
-    expect(await screen.findByText("Not a type Backwork takes")).toBeInTheDocument();
+    expect(await screen.findByText("Unsupported file type")).toBeInTheDocument();
     expect(state.requestUpload).not.toHaveBeenCalled();
   });
 });

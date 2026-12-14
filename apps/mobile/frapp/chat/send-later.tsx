@@ -8,6 +8,7 @@ import {
   scheduleParts,
   schedulePresets,
   scheduleTimeProblem,
+  scheduleTimeWord,
   sendLaterPresets,
 } from "@repo/hooks/scheduled-message-times";
 import { color, size, space, text } from "../theme";
@@ -181,7 +182,7 @@ function PickTime({
           variant="main"
           label={SCHEDULE_COPY.schedule}
           pending={busy}
-          unmet={problem}
+          unmet={problem ? scheduleTimeWord(at, new Date()) : null}
           onPress={schedule}
         />
       </View>

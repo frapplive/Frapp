@@ -23,15 +23,15 @@ function drawn(ui: ReactNode) {
 describe("a locked value", () => {
   it("draws the value and a lock named for why, and shows why on focus", async () => {
     const user = userEvent.setup();
-    drawn(<LockedValue why="At or above your rank">30 days</LockedValue>);
-    const lock = screen.getByRole("button", { name: "At or above your rank" });
+    drawn(<LockedValue why="Your rank or higher">30 days</LockedValue>);
+    const lock = screen.getByRole("button", { name: "Your rank or higher" });
     expect(lock).toHaveAttribute("data-locked");
     expect(lock.parentElement).toHaveTextContent(/^30 days$/);
     expect(screen.queryByRole("tooltip")).toBeNull();
     await user.tab();
     expect(lock).toHaveFocus();
     expect(await screen.findByRole("tooltip")).toHaveTextContent(
-      "At or above your rank",
+      "Your rank or higher",
     );
   });
 
@@ -57,13 +57,13 @@ describe("a locked value", () => {
   });
 
   it("marks a part the viewer can only read as View only, with the lock", () => {
-    drawn(<ViewOnly why="Your role can't change who can" />);
+    drawn(<ViewOnly why="Locked for your role" />);
     const mark = screen.getByRole("button", {
-      name: `${LOCKED_WORDS.viewOnly}. Your role can't change who can`,
+      name: `${LOCKED_WORDS.viewOnly}. Locked for your role`,
     });
     expect(mark).toHaveAttribute("data-view-only");
     expect(mark).toHaveTextContent(LOCKED_WORDS.viewOnly);
-    expect(screen.queryByText("Your role can't change who can")).toBeNull();
+    expect(screen.queryByText("Locked for your role")).toBeNull();
   });
 
   it("gives View only the plain reason when the screen gives none", () => {
@@ -82,13 +82,13 @@ describe("a locked switch", () => {
       <Switch
         label="Show Greek letters"
         checked
-        locked="Your role can't change this."
+        locked="Locked for your role"
         onCheckedChange={() => undefined}
       />,
     );
     expect(screen.queryByRole("switch")).toBeNull();
     const lock = screen.getByRole("button", {
-      name: "Your role can't change this.",
+      name: "Locked for your role",
     });
     expect(lock.parentElement).toHaveTextContent(
       new RegExp(`^${LOCKED_WORDS.on}$`),
@@ -129,14 +129,14 @@ describe("a locked saved field", () => {
       <SavedField
         label="Name"
         value="Northfield"
-        locked="Your role can't change chapter settings."
+        locked="Locked for your role"
         onSave={async () => true}
       />,
     );
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.getByText("Name")).toBeInTheDocument();
     const lock = screen.getByRole("button", {
-      name: "Your role can't change chapter settings.",
+      name: "Locked for your role",
     });
     expect(lock.parentElement).toHaveTextContent(/^Northfield$/);
   });
@@ -171,13 +171,13 @@ describe("a locked saved field", () => {
         title="Bids expire after"
         value="3"
         unit="days"
-        locked="At or above your rank"
+        locked="Your rank or higher"
         onSave={vi.fn()}
       />,
     );
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.getByText("Bids expire after")).toBeInTheDocument();
-    const lock = screen.getByRole("button", { name: "At or above your rank" });
+    const lock = screen.getByRole("button", { name: "Your rank or higher" });
     expect(lock.parentElement).toHaveTextContent(/^3 days$/);
   });
 

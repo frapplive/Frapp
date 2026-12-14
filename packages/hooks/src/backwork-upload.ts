@@ -33,6 +33,8 @@ export const BACKWORK_UPLOAD_WORDS = {
   uploading: "Uploading",
   saving: "Saving",
   couldntUpload: "Couldn't upload. Try it again.",
+  /** A failed file's status mark; the reason stays on its line. */
+  uploadFailed: "Upload failed",
   /** A file that isn't a PDF failed after Upload closed, so its row is gone (#7835). */
   otherFailedOffPage: "A backwork file didn't upload. Drop it on Upload again.",
   couldntOpen: "Couldn't open it",
@@ -63,7 +65,7 @@ export const BACKWORK_UPLOAD_WORDS = {
   notPdfRefused: (reason: "type" | "size", limit: string) =>
     reason === "size"
       ? `Over ${limit}, the most Backwork takes`
-      : "Not a type Backwork takes",
+      : "Unsupported file type",
   /** What happens to the file, under the details. */
   flattens:
     "This copy is flattened on this device with the boxes burned in, and only that is uploaded, named after the title. The title starts as the file's name, so make sure it doesn't name a student.",
@@ -143,9 +145,9 @@ export const BACKWORK_UPLOAD_WORDS = {
       : `Publish ${count.toLocaleString("en-US")} ${count === 1 ? "document" : "documents"}`,
   publishSelected: (count: number) =>
     `Publish ${count.toLocaleString("en-US")} selected`,
-  nothingToPublish: "Save a document to publish it",
-  checkFirst: "Check each draft's pages and copy first",
-  pickCopyFirst: "Pick its copy before you publish it.",
+  nothingToPublish: "No saved documents",
+  checkFirst: "Drafts not checked",
+  pickCopyFirst: "Copy not picked",
   draftsOnlyYou: (count: number) =>
     `${count.toLocaleString("en-US")} ${count === 1 ? "draft" : "drafts"}. Only you can see ${count === 1 ? "it" : "them"} until you publish.`,
   aiConsent: "Turn on Frapp Intelligence to have drafts filled in from their pages.",
@@ -199,7 +201,7 @@ export function queueRowState(
       return {
         meta:
           failedStage === "finish"
-            ? BACKWORK_UPLOAD_WORDS.couldntUpload
+            ? BACKWORK_UPLOAD_WORDS.uploadFailed
             : BACKWORK_UPLOAD_WORDS.couldntOpen,
         symbol: "absent",
       };
@@ -241,25 +243,32 @@ export function draftNeedsCopy(draft: BackworkDraft): boolean {
 /**
  * A draft's state: ready to publish, waiting for its page check (#5252), or
  * held by why it can't be published (`failure` is the reason its last
- * publish was refused).
+ * publish was refused). `word` is the row's line; `mark` is its status
+ * symbol's hover word, which names the state and leaves the why to the line
+ * (spec/ui/design-system/frapp-ui.md § HoverWord).
  */
 export function draftRowState(
   draft: BackworkDraft,
   failure: string | null,
-): { symbol: "done" | "waiting" | "absent"; word: string } {
+): { symbol: "done" | "waiting" | "absent"; word: string; mark: string } {
   if (draft.draft_fields?.pages_unchecked) {
-    return { symbol: "waiting", word: "Check its pages before you publish it." };
+    return {
+      symbol: "waiting",
+      word: "Check its pages before you publish it.",
+      mark: "Pages not checked",
+    };
   }
   if (draftNeedsCopy(draft)) {
-    return { symbol: "waiting", word: BACKWORK_UPLOAD_WORDS.pickCopyFirst };
+    const word = BACKWORK_UPLOAD_WORDS.pickCopyFirst;
+    return { symbol: "waiting", word, mark: word };
   }
   const blocker =
     failure ??
     (isUnredactedStudentCopy(draft.draft_fields?.document_variant, draft.is_redacted)
       ? "Uploaded as-is, so it can't be a Student copy."
       : null);
-  if (blocker) return { symbol: "absent", word: blocker };
-  return { symbol: "done", word: "Ready to publish" };
+  if (blocker) return { symbol: "absent", word: blocker, mark: "Can't publish" };
+  return { symbol: "done", word: "Ready to publish", mark: "Ready to publish" };
 }
 
 /**

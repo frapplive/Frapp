@@ -12,7 +12,7 @@ import {
   type MinutesNotYet as MinutesNotYetState,
 } from "@repo/hooks/minutes-not-yet";
 import {
-  MEETING_DRAFT_FAILURE_COPY,
+  MEETING_DRAFT_OFF_WORD,
   MEETING_NOTES_COPY,
   MINUTES_NOT_YET_COPY,
   MINUTES_REQUEST_COPY,
@@ -173,7 +173,7 @@ function AskRow({
               size="base"
               label={MINUTES_NOT_YET_COPY.asked}
               accessibilityLabel={MINUTES_NOT_YET_COPY.askedLabel}
-              unmet={MINUTES_NOT_YET_COPY.askedLabel}
+              unmet={MINUTES_NOT_YET_COPY.askedWord}
               onPress={() => undefined}
             />
           ) : (
@@ -297,8 +297,8 @@ function StartCard({
     card.canDraft || card.drafting
       ? null
       : card.notes.trim()
-        ? MEETING_DRAFT_FAILURE_COPY.chapter_off
-        : MEETING_NOTES_COPY.empty;
+        ? MEETING_DRAFT_OFF_WORD
+        : MEETING_NOTES_COPY.emptyWord;
 
   const byHand = async () => {
     const id = await card.byHand();

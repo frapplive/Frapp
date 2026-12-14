@@ -259,10 +259,10 @@ describe("the menu", () => {
   });
 
   it("gives an admin the tidying and Delete, greyed on a lapsed chapter", async () => {
-    render(<BackworkView viewer={ADMIN} hold="This chapter's plan has lapsed" />);
+    render(<BackworkView viewer={ADMIN} hold="Payment past due" />);
     const menu = await openMenu("Midterm 2");
     const items = within(menu).getAllByRole("menuitem");
-    expect(items.map((item) => item.textContent?.split("This")[0])).toEqual([
+    expect(items.map((item) => item.textContent?.split("Payment")[0])).toEqual([
       "Download",
       "Details",
       "Rename the course",

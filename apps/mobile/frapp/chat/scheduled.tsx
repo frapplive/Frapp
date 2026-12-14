@@ -18,6 +18,7 @@ import {
   scheduledSoonestFirst,
   scheduleParts,
   scheduleTimeProblem,
+  scheduleTimeWord,
   useDeleteScheduledMessage,
   useRecordMentionLabelFor,
   useScheduledMessages,
@@ -414,7 +415,13 @@ function EditScheduled({
           variant="main"
           label={SCHEDULE_COPY.save}
           pending={update.isPending}
-          unmet={empty ? SCHEDULE_COPY.empty : problem}
+          unmet={
+            empty
+              ? SCHEDULE_COPY.emptyWord
+              : problem
+                ? scheduleTimeWord(at, new Date())
+                : null
+          }
           onPress={save}
         />
       </View>

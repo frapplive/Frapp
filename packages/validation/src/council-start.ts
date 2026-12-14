@@ -95,6 +95,21 @@ export interface CouncilDraft {
 export type CouncilDraftField =
   "school" | "type" | "name" | "title" | "customTitle" | "terms";
 
+/**
+ * Start council's hover word for the first thing missing: its name, while
+ * the field's own error keeps the sentence (spec/ui/design-system/frapp-ui.md
+ * § HoverWord).
+ */
+export const COUNCIL_DRAFT_WORDS: Readonly<Record<CouncilDraftField, string>> =
+  {
+    school: "School needed",
+    type: "Council type needed",
+    name: "Name needed",
+    title: "Title needed",
+    customTitle: "Title needed",
+    terms: "Terms not agreed",
+  };
+
 export const EMPTY_COUNCIL_DRAFT: CouncilDraft = {
   schoolId: null,
   type: null,

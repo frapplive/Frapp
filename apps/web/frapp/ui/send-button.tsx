@@ -22,6 +22,7 @@ export function SendButton({
   blocked,
   reason,
   reasonId,
+  reasonShown = false,
   glyph = "send",
   onClick,
 }: {
@@ -31,13 +32,18 @@ export function SendButton({
   reason: string | null;
   /** The id of the element that holds `reason` for a screen reader. */
   reasonId: string;
+  /**
+   * The reason already shows over the box (a hold's line): the hover
+   * doesn't say it twice, and a screen reader still hears it.
+   */
+  reasonShown?: boolean;
   /** An up arrow, or a check while it saves an edit. */
   glyph?: "send" | "save";
   onClick: () => void;
 }) {
   const Glyph = COMPOSER_GLYPH[composerAnatomy.glyph[glyph]];
   return (
-    <HoverWord word={reason} steady>
+    <HoverWord word={reasonShown ? null : reason} steady>
       <button
         type="button"
         aria-label={label}

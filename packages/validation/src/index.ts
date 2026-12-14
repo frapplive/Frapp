@@ -180,6 +180,8 @@ export * from "./frapp-link";
 export * from "./fraternal-order";
 // The house of rooms' words (#6559).
 export * from "./house-words";
+// The rule for a hover word: name the thing in two to four words (Paul, 2026-12-14).
+export * from "./hover-words";
 // A chapter's public interest form (#5977): limits, the approved consent
 // text, refusal codes and the page's words.
 export * from "./interest-form";

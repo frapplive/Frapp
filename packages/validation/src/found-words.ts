@@ -90,6 +90,8 @@ export const FOUND_WORDS = {
   moreWays: "More ways to share",
   shareFailed: "The link couldn't be shared. Copy it instead.",
   noLink: "Your link isn't ready yet.",
+  /** Share's hover word while the link is being made. */
+  noLinkWord: "Link not ready",
   linkFailed: "Your link couldn't be made.",
 
   // 5. They are moving in.
@@ -108,4 +110,6 @@ export const FOUND_WORDS = {
   // Added for the phone's by-hand form (#6562).
   /** Next pressed with a field the chapter can't be made without left empty. */
   byHandMissing: "Add the organization, the school and what kind it is.",
+  /** Next's hover word while one of those is empty. */
+  byHandMissingWord: "Details needed",
 } as const;

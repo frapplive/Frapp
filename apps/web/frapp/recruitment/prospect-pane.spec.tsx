@@ -441,14 +441,14 @@ describe("ProspectPane", () => {
   });
 
   it("takes the writes away under a paid-write hold, and says why", () => {
-    state.hold = "Your chapter's plan has ended.";
+    state.hold = "Payment past due";
     state.notes = [note("n1", daysAgo(2, 10), "me")];
     renderPane(
       ALL,
       prospect({ follow_up_on: TODAY, follow_up_note: "Invite to dinner" }),
     );
     expect(
-      screen.getByText("Your chapter's plan has ended.", { selector: "p" }),
+      screen.getByText("Payment past due", { selector: "p" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Log a contact" })).toBeNull();
     expect(
@@ -677,7 +677,7 @@ describe("ProspectPane's bid and closing (R15Recruit, 3G5)", () => {
   });
 
   it("greys the bid's main button under a paid-write hold", () => {
-    state.hold = "Your chapter's plan has ended.";
+    state.hold = "Payment past due";
     renderPane(CHAIR, prospect(OPEN_BID));
     expect(
       screen.getByRole("button", { name: "Record an answer" }),
@@ -685,7 +685,7 @@ describe("ProspectPane's bid and closing (R15Recruit, 3G5)", () => {
   });
 
   it("greys Confirm, Extend again and Reopen under a paid-write hold, and leaves Close out", async () => {
-    state.hold = "Your chapter's plan has ended.";
+    state.hold = "Payment past due";
     const user = userEvent.setup();
     renderPane(
       CHAIR,

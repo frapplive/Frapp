@@ -196,6 +196,7 @@
   --spacing-menu: 236px;
   --spacing-popover: 340px;
   --spacing-hover-word: 280px;
+  --spacing-hover-word-arrow: 8px;
   --spacing-dialog: 420px;
   --spacing-dialog-wide: 580px;
   --spacing-toast: 360px;
@@ -234,6 +235,7 @@
   --radius-chip: 8px;
   --radius-mark: 6px;
   --radius-bar: 3px;
+  --radius-hover-word: 4px;
   --radius-sheet: 30px;
   --radius-bubble: 18px;
   --radius-bubble-tucked: 6px;

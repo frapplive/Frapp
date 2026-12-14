@@ -141,7 +141,7 @@ export function ReportAnswerSheet({
             size="base"
             variant="main"
             label={AI_REPORT_COPY.send}
-            unmet={reason ? null : AI_REPORT_COPY.prompt}
+            unmet={reason ? null : AI_REPORT_COPY.reasonNeeded}
             pending={report.isPending || keepsText === null}
             onPress={() => void send()}
           />

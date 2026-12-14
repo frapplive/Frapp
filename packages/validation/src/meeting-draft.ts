@@ -229,6 +229,9 @@ export const MEETING_DRAFT_FAILURES = [
 ] as const;
 export type MeetingDraftFailure = (typeof MEETING_DRAFT_FAILURES)[number];
 
+/** Draft's hover word while the chapter has drafting off; the line says how. */
+export const MEETING_DRAFT_OFF_WORD = "Drafting turned off";
+
 /**
  * Each failure in plain words (principles P2: no codes on screen). The notes
  * are kept in every case, so each line says what to do next, not what broke.

@@ -28,6 +28,7 @@ import {
   INTEREST_FORM_BLURB_MAX_LENGTH,
   INTEREST_FORM_LABEL_MAX_LENGTH,
   LOCKED_WORDS,
+  OFFLINE_WORD,
 } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
@@ -158,7 +159,7 @@ function FormScreen() {
     const manage = editor.access.manage;
     const locked = isOffline;
     // A role that can't change the form reads it as facts with locks.
-    const role = manage ? false : WORDS.form.readOnly;
+    const role = manage ? false : WORDS.form.readOnlyWord;
     const step = (id: string) =>
       open(
         settingsPageRoute(
@@ -171,7 +172,7 @@ function FormScreen() {
         {manage ? (
           <Footnote>{WORDS.form.intro}</Footnote>
         ) : (
-          <ReadOnlyLine why={WORDS.form.readOnly} />
+          <ReadOnlyLine why={WORDS.form.readOnlyWord} />
         )}
         <Group>
           <Row
@@ -309,7 +310,7 @@ function FormScreen() {
             variant="quietDanger"
             size="base"
             label={WORDS.form.replace}
-            unmet={isOffline ? WORDS.offline : null}
+            unmet={isOffline ? OFFLINE_WORD : null}
             onPress={() => setReplacing(true)}
           />
         ) : null}
@@ -350,7 +351,7 @@ function FormScreen() {
           title: removing ? WORDS.removeCodeTitle(removing.name) : "",
           action: WORDS.removeCode,
         }}
-        unmet={isOffline ? WORDS.offline : null}
+        unmet={isOffline ? OFFLINE_WORD : null}
         onConfirm={() => {
           if (!removing) return;
           setRemoving(null);
@@ -375,7 +376,7 @@ function FormScreen() {
               size="base"
               label={WORDS.form.replace}
               pending={editor.replacing}
-              unmet={isOffline ? WORDS.offline : null}
+              unmet={isOffline ? OFFLINE_WORD : null}
               onPress={() =>
                 void editor.replaceForm().then(() => setReplacing(false))
               }
@@ -423,7 +424,7 @@ function QuestionBody({ item, editor }: { item: string; editor: Editor }) {
   const router = useRouter();
   const locked = !editor.access.manage || isOffline;
   // A role that can't change the form reads each answer as a fact.
-  const role = editor.access.manage ? false : WORDS.form.readOnly;
+  const role = editor.access.manage ? false : WORDS.form.readOnlyWord;
   const question = useInterestQuestionDraft(item, editor, locked);
   const { draft } = question;
   const [deleting, setDeleting] = useState(false);
@@ -541,7 +542,7 @@ function QuestionBody({ item, editor }: { item: string; editor: Editor }) {
           variant="quietDanger"
           size="base"
           label={WORDS.deleteQuestion}
-          unmet={isOffline ? WORDS.offline : null}
+          unmet={isOffline ? OFFLINE_WORD : null}
           onPress={() => setDeleting(true)}
         />
       ) : null}

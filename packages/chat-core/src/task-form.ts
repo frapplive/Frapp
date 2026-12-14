@@ -617,7 +617,7 @@ export const TASK_FORM_LABELS = {
   everyoneInvited: MINUTES_DRAFT_COPY.everyoneInvited,
   due: "Due",
   addDue: "Add a day",
-  clearDue: "Take off the due day",
+  clearDue: "Clear due day",
   addTime: "Add a time",
   clearTime: "Take off the time",
   repeats: "Repeats",

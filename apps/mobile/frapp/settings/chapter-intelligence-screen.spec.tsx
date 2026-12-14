@@ -138,8 +138,7 @@ describe("the phone's Chapter › Frapp Intelligence", () => {
       tree!.root.findAll(
         (node) =>
           (node.type as unknown) === "Pressable" &&
-          node.props.accessibilityLabel ===
-            "Only the chapter president can turn these on or off.",
+          node.props.accessibilityLabel === "President only",
       ).length,
     ).toBeGreaterThan(0);
     act(() => tree?.unmount());

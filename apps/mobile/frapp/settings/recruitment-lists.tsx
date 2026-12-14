@@ -18,6 +18,7 @@ import {
 } from "@repo/hooks/recruitment-settings";
 import {
   CONTROL_WORDS,
+  OFFLINE_WORD,
   RUSH_STAGE_CATEGORIES,
   RUSH_STAGE_CATEGORY_LABELS,
   RUSH_STAGE_LABEL_MAX,
@@ -239,7 +240,7 @@ export function TagsScreen() {
               size="base"
               label={WORDS.tags.deleteAction}
               pending={tags.pending}
-              unmet={isOffline ? WORDS.offline : null}
+              unmet={isOffline ? OFFLINE_WORD : null}
               onPress={confirmDelete}
             />
           </>

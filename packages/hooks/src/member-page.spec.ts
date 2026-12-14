@@ -150,11 +150,11 @@ describe("memberMarks (#7898 row 14)", () => {
       ["extensions", "waiting"],
       ["reach", "absent"],
     ]);
-    expect(marks[0]!.word).toMatch(/^Timed out until /);
-    expect(marks[0]!.detail).toBe("Spam");
+    expect(marks[0]!.word).toBe("Timed out");
+    expect(marks[0]!.detail).toMatch(/^Until .* · Spam$/);
     expect(marks[1]!.word).toBe("Muted in #general");
     expect(marks[1]!.detail).toBe("Off topic");
-    expect(marks[3]!.word).toBe("Phone app: Notifications off");
+    expect(marks[3]!.word).toBe("Notifications off");
   });
 
   it("is empty for a member with nothing running", () => {

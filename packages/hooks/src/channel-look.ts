@@ -1,7 +1,6 @@
 import {
   ALWAYS_FORMAL_DESCRIPTION,
   ALWAYS_FORMAL_LABEL,
-  CHANNEL_DISPLAY_LOCKED_NOTE,
   channelDensityChoices,
   type ChatDensity,
 } from "@repo/chat-core/density";
@@ -28,7 +27,8 @@ export const CHANNEL_LOOK_WORDS = {
     web: "Applies to this channel on this browser.",
     phone: "Applies to this channel on this phone.",
   },
-  displayLocked: CHANNEL_DISPLAY_LOCKED_NOTE,
+  /** The lock's hover word in an Always-formal channel: its name, not the rule. */
+  displayLocked: ALWAYS_FORMAL_LABEL,
   alwaysFormal: ALWAYS_FORMAL_LABEL,
   alwaysFormalLine: ALWAYS_FORMAL_DESCRIPTION,
   alwaysFormalFailed: "Couldn't change Always formal. Try again in a moment.",

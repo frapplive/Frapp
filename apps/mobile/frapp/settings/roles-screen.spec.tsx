@@ -376,9 +376,7 @@ describe("the phone's Roles and permissions", () => {
         ),
       ).toHaveLength(0);
       expect(screenText(tree!)).not.toContain("Locked ·");
-      expect(named("Your own role does not have this").length).toBeGreaterThan(
-        0,
-      );
+      expect(named("Not in your role").length).toBeGreaterThan(0);
       expect(switchOf("Create events for Chairs").props.disabled).toBe(false);
     });
 
@@ -442,7 +440,7 @@ describe("the phone's Roles and permissions", () => {
       state.permissions = ["members:view", "roles:manage", "events:create"];
       state.viewer = "u-jordan";
       await draw(<RolesPageScreen view="role" item="r-stew" />);
-      expect(screenText(tree!)).toContain("Your own role does not have this");
+      expect(screenText(tree!)).toContain("Not in your role");
       await press("See chapter settings for Stewardship Chair");
       expect(named("Off").length).toBeGreaterThan(0);
       expect(named("On")).toEqual([]);
@@ -457,7 +455,7 @@ describe("the phone's Roles and permissions", () => {
         (node) =>
           typeof node.type === "string" &&
           typeof node.props.accessibilityLabel === "string" &&
-          /only moves through Transfer presidency/.test(
+          /Changes with Transfer presidency/.test(
             node.props.accessibilityLabel,
           ),
       );

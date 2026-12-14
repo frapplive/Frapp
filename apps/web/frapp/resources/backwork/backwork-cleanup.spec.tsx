@@ -147,7 +147,7 @@ describe("BackworkCleanupPane", () => {
   });
 
   it("greys every write while the chapter's plan holds them", async () => {
-    render(<BackworkCleanupPane hold="Your chapter's plan has lapsed" onBack={vi.fn()} />);
+    render(<BackworkCleanupPane hold="Payment past due" onBack={vi.fn()} />);
     await menuOf("Dr. Nobody");
     for (const item of screen.getAllByRole("menuitem")) {
       expect(item).toHaveAttribute("aria-disabled", "true");

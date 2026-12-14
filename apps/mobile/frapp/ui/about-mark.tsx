@@ -31,7 +31,9 @@ export function AboutMark({
   mark?: keyof typeof GLYPH;
 }) {
   return (
-    <HoverWord word={word} style={styles.button}>
+    // The about mark's i opens help a person asked for, so its words may be
+    // a sentence; every other mark names its fact (frapp-ui.md § HoverWord).
+    <HoverWord word={word} verbatim={mark === "about"} style={styles.button}>
       <Symbol name={GLYPH[mark]} size="small" tint={color.textFaint} />
     </HoverWord>
   );

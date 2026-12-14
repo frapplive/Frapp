@@ -98,7 +98,7 @@ export const COMPOSER_STATE_WORDS = {
   minutesName: "Chapter meeting",
   askQuestion: "When is formal?",
   hold: "You're offline. This reply sends when you're back.",
-  needs: "Add someone to send this to.",
+  needs: "Recipient needed",
 } as const;
 
 const W = COMPOSER_STATE_WORDS;

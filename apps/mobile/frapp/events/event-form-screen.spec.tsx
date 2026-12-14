@@ -245,9 +245,9 @@ describe("New event and Edit on the phone", () => {
       endTime: "",
     });
     await drawNew();
-    expect(create_().props.accessibilityHint).toBe(EVENT_FORM_WORDS.needsName);
+    expect(create_().props.accessibilityHint).toBe(EVENT_FORM_WORDS.nameNeeded);
     await type(EVENT_FORM_LABELS.name, "Alumni dinner");
-    expect(create_().props.accessibilityHint).toBe(EVENT_FORM_WORDS.needsTime);
+    expect(create_().props.accessibilityHint).toBe(EVENT_FORM_WORDS.timeNeeded);
     await press(EVENT_FORM_LABELS.create);
     expect(state.createEvent).not.toHaveBeenCalled();
   });

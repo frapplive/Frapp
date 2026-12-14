@@ -212,7 +212,10 @@ function PinnedMessage({
         <span className="fr:min-w-0 fr:truncate fr:text-label fr:font-semibold">
           <EmojiText text={author} />
         </span>
-        <HoverWord word={formatTimestampFull(message.created_at) ?? undefined}>
+        <HoverWord
+          word={formatTimestampFull(message.created_at) ?? undefined}
+          verbatim
+        >
           <time
             dateTime={message.created_at}
             className="fr:shrink-0 fr:text-small fr:text-text-faint"
@@ -231,6 +234,7 @@ function PinnedMessage({
           <IconButton
             size="small"
             label={SIDE_PANE_WORDS.goToPinOf(author)}
+            word={SIDE_PANE_WORDS.goToPin}
             onClick={() => onGo(message.id)}
           >
             <ArrowRight aria-hidden="true" />

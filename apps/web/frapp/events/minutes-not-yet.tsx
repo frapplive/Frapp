@@ -17,6 +17,7 @@ import {
   type MinutesNotYet as MinutesNotYetState,
 } from "@repo/hooks/minutes-not-yet";
 import {
+  MEETING_DRAFT_OFF_WORD,
   MEETING_NOTES_COPY,
   MINUTES_NOT_YET_COPY,
   MINUTES_REQUEST_COPY,
@@ -339,7 +340,11 @@ function StartCard({
             size="small"
             variant="main"
             unmet={
-              card.canDraft || card.drafting ? null : MEETING_NOTES_COPY.empty
+              card.canDraft || card.drafting
+                ? null
+                : card.notes.trim()
+                  ? MEETING_DRAFT_OFF_WORD
+                  : MEETING_NOTES_COPY.emptyWord
             }
             pending={card.drafting}
             onClick={() => void card.draft()}

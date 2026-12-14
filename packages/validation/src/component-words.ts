@@ -52,8 +52,15 @@ export const LOCKED_WORDS = {
   off: "Off",
   /** A value the viewer can only read that has none. */
   notSet: "Not set",
-  /** The lock's word when the screen gives no reason of its own. */
-  why: "Your role can't change this",
+  /**
+   * The lock's word when the screen gives no reason of its own. A hover
+   * word, so it names the fact in a few words (`hover-words.ts`).
+   */
+  why: "Locked for your role",
+  /** A lock on something at or above the viewer's own rank. */
+  rank: "Your rank or higher",
+  /** While the viewer's reach is still loading. */
+  checking: "Checking your role",
 } as const;
 
 /**
@@ -74,6 +81,12 @@ export function newThingLabel(thing: string): string {
   return `New ${thing}`;
 }
 
+/**
+ * A greyed action's hover word while there is no connection (`hover-words.ts`).
+ * A toast or a line under a field still says the whole sentence.
+ */
+export const OFFLINE_WORD = "Offline";
+
 /** The names of the controls a page header and a field carry. */
 export const CONTROL_WORDS = {
   search: "Search",
@@ -84,6 +97,8 @@ export const CONTROL_WORDS = {
   cancel: "Cancel",
   back: "Back",
   dismiss: "Dismiss",
+  remove: "Remove",
+  rename: "Rename",
   previousMonth: "Previous month",
   nextMonth: "Next month",
 } as const;

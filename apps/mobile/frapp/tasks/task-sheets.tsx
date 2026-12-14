@@ -281,7 +281,7 @@ export function AskMoreTimeSheet({
           <Button
             variant="main"
             label={TASK_PAGE_WORDS.send}
-            unmet={reason.trim() ? null : TASK_PAGE_WORDS.askReasonLabel}
+            unmet={reason.trim() ? null : TASK_PAGE_WORDS.askReasonUnmet}
             pending={request.isPending}
             onPress={() => void submit()}
           />

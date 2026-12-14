@@ -561,7 +561,7 @@ describe("the phone's Resources", () => {
 
     it("greys an admin's Delete on a lapsed chapter", async () => {
       state.permissions = ["backwork:upload", "backwork:admin"];
-      state.hold = "This chapter's plan has lapsed";
+      state.hold = "Payment past due";
       await draw();
       await press("Backwork");
       await longPress("Midterm 2");

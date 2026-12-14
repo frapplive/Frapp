@@ -12,7 +12,9 @@ export const STUDY_WORDS = {
   starting: "Starting…",
   zone: "Study zone",
   pickZone: "Pick a zone",
-  pickZoneFirst: "Pick a study zone first",
+  pickZoneFirst: "Study zone needed",
+  /** Start's hover word once a refusal withdrew it; the line under it says why. */
+  startRefused: "Start unavailable",
   loading: "Loading your study sessions",
   sessionsFailed: "Your study sessions didn't load",
   zonesFailed: "The study zones didn't load",

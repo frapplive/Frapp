@@ -36,7 +36,9 @@ export function AboutMark({
 }) {
   const Glyph = MARKS[mark];
   return (
-    <HoverWord word={word}>
+    // The about mark's i opens help a person asked for, so its words may be
+    // a sentence; every other mark names its fact (frapp-ui.md § HoverWord).
+    <HoverWord word={word} verbatim={mark === "about"}>
       <button
         type="button"
         aria-label={word}

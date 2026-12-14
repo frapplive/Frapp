@@ -260,7 +260,7 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
         // Only a question still being answered holds Send. An allowance
         // used is the server's to say each time, so Send never waits on a
         // stale one after it is back (R15Ask greys it; see the PR).
-        unmet={working ? ASK_COPY.still_answering : null}
+        unmet={working ? ASK_COPY.still_answering_word : null}
         tall={starting}
       />
     </div>

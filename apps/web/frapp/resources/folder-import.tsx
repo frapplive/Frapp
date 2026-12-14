@@ -499,12 +499,7 @@ function ImportReview({
                 key={item.path}
                 title={item.path}
                 meta={LEFT_OUT_LABEL[item.reason]}
-                trailing={
-                  <StatusSymbol
-                    status="absent"
-                    word={LEFT_OUT_LABEL[item.reason]}
-                  />
-                }
+                trailing={<StatusSymbol status="absent" word={W.leftOut} />}
               />
             ))}
           </Group>
@@ -722,6 +717,7 @@ function ImportProgress({
                   <IconButton
                     size="small"
                     label={`${W.tryAgain}: ${pathOf.get(item.id) ?? item.file.name}`}
+                    word={W.tryAgain}
                     onClick={() => run.retry(item.id)}
                   >
                     <RotateCcw aria-hidden="true" />
