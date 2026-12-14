@@ -36,7 +36,8 @@ export const CARD_KINDS: ReadonlySet<string> = new Set([
   "points",
   "task",
   "event",
-  "dues",
+  // Not "dues": with dues's front end gone (#7928) no client draws it as a
+  // card, so a dues message is plain text.
   "hours",
   "rush",
   "signup",

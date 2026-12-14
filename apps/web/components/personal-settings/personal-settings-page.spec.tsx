@@ -214,7 +214,6 @@ describe("personal settings sections", () => {
       "/preferences?section=ai",
       "/preferences?section=account",
       "/preferences?section=blocked",
-      "/preferences?section=invoices",
     ]);
   });
 

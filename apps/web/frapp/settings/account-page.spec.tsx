@@ -17,6 +17,12 @@ const state = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => vi.fn());
 
+// The beta list emptied, so a row hidden only while dues is beta-off would
+// show here: these pin that the dues rows are gone, not hidden (#7928).
+vi.mock("@repo/validation/beta-off-modules", () => ({
+  BETA_OFF_MODULES: [],
+  isBetaOffModule: () => false,
+}));
 vi.mock("../ui/toast", () => ({ toast }));
 vi.mock("@/lib/supabase/client", () => ({
   createSupabaseBrowserClient: () => ({

@@ -37,9 +37,8 @@ const SHIPPED = new Set<string>([
     ...(item.views ?? []).flatMap((view) => view.anyModule),
   ]),
   ...SETTINGS_TOOLS.flatMap((tool) => (tool.module ? [tool.module] : [])),
-  "dues",
-  // Polls live in chat since #3871 retired the nav row, as dues lives on
-  // /billing: still paid, still shipped, with no row for the nav to read.
+  // Polls live in chat since #3871 retired the nav row: still paid, still
+  // shipped, with no row for the nav to read.
   "polls",
   // Tasks live in Activity since #5948 retired the Tasks row, the same way.
   "tasks",
@@ -77,7 +76,6 @@ describe("PlanMatrix", () => {
       "backwork",
       "reports",
       "geofences",
-      "dues",
     ]) {
       const entry = MODULE_CATALOG.find((m) => m.key === key);
       expect(entry, `${key} is not in the catalog`).toBeDefined();
@@ -173,16 +171,16 @@ describe("PlanMatrix", () => {
     expect(screen.queryByText(billing.label)).not.toBeInTheDocument();
   });
 
-  it("keeps Dues, whose surface is this page's own invoice list", () => {
+  it("sells no Dues row, beta-off or not: it has no front end (#7928)", () => {
     render(<PlanMatrix />);
-    expect(screen.getByText("Dues")).toBeInTheDocument();
+    expect(screen.queryByText("Dues")).not.toBeInTheDocument();
   });
 
   it("sells no row for a beta-off module", () => {
-    betaOff.keys = ["dues"];
+    betaOff.keys = ["events"];
     render(<PlanMatrix />);
-    expect(screen.queryByText("Dues")).not.toBeInTheDocument();
-    expect(screen.getByText("Events")).toBeInTheDocument();
+    expect(screen.queryByText("Events")).not.toBeInTheDocument();
+    expect(screen.getByText("Polls")).toBeInTheDocument();
   });
 
   it("invents no tier the product does not sell", () => {

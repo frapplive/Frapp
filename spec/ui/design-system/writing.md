@@ -171,7 +171,7 @@ That rule was how the web Service hours history came to print `APPROVED` while m
 The words above are still the only terms; only the casing changed.
 
 **Badge colour stays per app.**
-The mapping from state to badge kind is the design system's, so it stays in each app: on web, [`apps/web/components/billing/invoice-status.ts`](../../../apps/web/components/billing/invoice-status.ts) for billing, and one module per domain vocabulary for the rest (attendance, service review, study-session close, study-zone enablement).
+The mapping from state to badge kind is the design system's, so it stays in each app: on web, [`apps/web/components/billing/subscription-status.ts`](../../../apps/web/components/billing/subscription-status.ts) for the subscription (member invoices had a mapper there too until #7928), and one module per domain vocabulary for the rest (attendance, service review, study-session close, study-zone enablement).
 `DRAFT` is the one state that takes the Hairline kind rather than a semantic one, because it is the absence of a status rather than a status.
 
 ## 5a. Dates and times

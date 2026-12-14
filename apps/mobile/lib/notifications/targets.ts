@@ -124,9 +124,9 @@ const ROUTES: Record<
   // "Points awarded" and "deducted" open the member's own points (#5950;
   // the task board until then, when the phone had no points screen).
   points: { pathname: "/points" },
-  // A chapter's billing alert (its plan, Chapter Pro): the phone has no
-  // billing screen since dues's front end was taken out (#7928), so it
-  // opens You.
+  // A billing notice (a plan alert, or a member's invoice the API still
+  // sends): the phone has no billing or Dues screen since dues's front end
+  // was taken out (#7928), so it opens You.
   billing: { pathname: "/you" },
   service: { pathname: "/service-hours" },
   members: { pathname: "/directory" },

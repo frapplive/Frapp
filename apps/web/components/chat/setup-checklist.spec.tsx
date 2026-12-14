@@ -72,7 +72,6 @@ describe("SetupChecklistSection", () => {
       "/events",
       "/settings?tab=geofences&page=study-zones",
       "/documents",
-      "/settings?tab=billing&page=invoices",
     ]);
   });
 

@@ -25,6 +25,12 @@ const state = vi.hoisted(() => ({
   portal: vi.fn(),
 }));
 
+// The beta list emptied, so a row hidden only while dues is beta-off would
+// show here: these pin that the dues rows are gone, not hidden (#7928).
+vi.mock("@repo/validation/beta-off-modules", () => ({
+  BETA_OFF_MODULES: [],
+  isBetaOffModule: () => false,
+}));
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,

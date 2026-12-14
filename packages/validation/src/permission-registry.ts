@@ -415,13 +415,13 @@ export const PERMISSION_REGISTRY: readonly PermissionDefinition[] = [
     "billing:view",
     "billing",
     "See billing",
-    "See the chapter's plan and its billing status.",
+    "See the chapter's plan and billing status. Member invoice records stay readable through the API, though no screen shows them.",
   ),
   chapterPermission(
     "billing:manage",
     "billing",
     "Manage billing",
-    "Change the chapter's plan and its payment method.",
+    "Change the chapter's plan and payment method. Member invoices can still be made through the API, though no screen makes them.",
   ),
 
   // Council keys, `school-layer.md` § 5.1 and `council-types.md` § Default
