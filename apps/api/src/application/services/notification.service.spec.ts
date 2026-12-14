@@ -1689,8 +1689,12 @@ describe('NotificationService', () => {
         failedUserIds: [],
         failedChunks: [],
       });
-      // Push tokens are prefetched in parallel with settings, but no pushes
-      // are dispatched when no notification rows were inserted.
+      // Push tokens are prefetched in parallel with settings (intended), but no
+      // pushes are dispatched when no notification rows were inserted.
+      expect(mockPushTokenRepo.findByUserIds).toHaveBeenCalledWith([
+        'u-1',
+        'u-2',
+      ]);
       expect(mockPushProvider.sendBatch).not.toHaveBeenCalled();
       expect(mockPushProvider.sendToUser).not.toHaveBeenCalled();
     });
@@ -3475,7 +3479,9 @@ describe('NotificationService', () => {
       ]);
     });
 
-    it('filters pre-fetched push tokens to insertedUserIds when inserts partially fail', async () => {
+    it('sends pushes only for created rows when inserts partially fail despite prefetched tokens', async () => {
+      // Pins that `batchEntries` iterates `created`, so recipients whose insert
+      // chunk failed never receive a push even though their tokens were prefetched.
       const userIds = Array.from({ length: 120 }, (_, i) => `u-${i + 1}`);
       mockSettingsRepo.findByUserIds.mockResolvedValue([]);
       mockPushTokenRepo.findByUserIds.mockImplementation(async (chunk) =>

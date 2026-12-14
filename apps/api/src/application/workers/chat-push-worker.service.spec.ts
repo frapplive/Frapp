@@ -41,7 +41,12 @@ import {
   type ChatNotificationPreferenceRow,
 } from '#domain/repositories/chat-notification-preference.repository.interface';
 import { CHAT_PUSH_DISPATCH_REPOSITORY } from '#domain/repositories/chat-push-dispatch.repository.interface';
-import { CHAT_CHANNEL_REPOSITORY } from '#domain/repositories/chat.repository.interface';
+import {
+  CHAT_CHANNEL_REPOSITORY,
+  CHAT_MESSAGE_REPOSITORY,
+} from '#domain/repositories/chat.repository.interface';
+import { CHAT_MUTE_REPOSITORY } from '#domain/repositories/chat-mute.repository.interface';
+import { ChannelAccessService } from '../services/channel-access.service';
 import { RbacService } from '../services/rbac.service';
 import {
   EMPTY_ACCESS_HOLDER,
@@ -232,6 +237,9 @@ describe('ChatPushWorkerService', () => {
           provide: CHAT_CHANNEL_REPOSITORY,
           useValue: { findPushRouting },
         },
+        { provide: CHAT_MESSAGE_REPOSITORY, useValue: {} },
+        { provide: CHAT_MUTE_REPOSITORY, useValue: {} },
+        ChannelAccessService,
         { provide: CHAT_PUSH_DISPATCH_REPOSITORY, useValue: dispatches },
         {
           provide: RbacService,
@@ -273,11 +281,13 @@ describe('ChatPushWorkerService', () => {
    * wrong reason" failure this helper exists to remove, so it is worth the two
    * lines to say it here rather than rediscover it.
    *
-   * It does **not** discriminate `candidateIds` from `recipientIds`. Both tests
-   * using it run a roster where every candidate can read the channel, so the
-   * two arrays are equal and a swap is invisible — catching that needs a
-   * fixture with a member who cannot read the channel, which is
-   * `filterCanReadChannel`'s own concern rather than this helper's.
+   * It does **not** discriminate `readerIds` from `recipientIds` (`findForUsers`
+   * receives `readerIds`, before block filtering). Both tests using it run a
+   * roster where every member can read the channel and nobody blocked the
+   * sender, so the two arrays are equal and a swap is invisible — catching
+   * non-readers needs a fixture with a member who cannot read the channel,
+   * which is `ChannelAccessService.channelReaders` (`canReadAs`)'s own concern
+   * rather than this helper's.
    *
    * A user with no rows is **absent** from the map rather than present with an
    * empty array, which is what pins the call site's `?? []` instead of assuming
@@ -975,6 +985,9 @@ describe('ChatPushWorkerService', () => {
           provide: CHAT_CHANNEL_REPOSITORY,
           useValue: { findPushRouting },
         },
+        { provide: CHAT_MESSAGE_REPOSITORY, useValue: {} },
+        { provide: CHAT_MUTE_REPOSITORY, useValue: {} },
+        ChannelAccessService,
         {
           provide: CHAT_PUSH_DISPATCH_REPOSITORY,
           useValue: { claim, purgeBefore },
@@ -1391,11 +1404,13 @@ describe('ChatPushWorkerService', () => {
         mentions: ['pledge', 'officer'],
       });
 
-      // One chapter-wide access read via RbacService (which loads members and
-      // roles in parallel without a pre-fetched roster).
+      // One chapter-wide access read via ChannelAccessService.channelReaders ->
+      // RbacService.getChapterMemberAccess (loads members and roles in parallel).
       expect(getChapterMemberAccess).toHaveBeenCalledTimes(1);
       expect(getChapterMemberAccess).toHaveBeenCalledWith(
         CHANNEL.chapter_id,
+        false,
+        undefined,
         false,
       );
       expect(delivered.mock.calls.map((c) => c[0])).toEqual(
@@ -1529,6 +1544,29 @@ describe('ChatPushWorkerService', () => {
       ).toMatchObject({
         level: 'error',
         tags: { caught_at: 'chat-push-fan-out-failed' },
+      });
+    });
+
+    it('reports a failed roster/access read to Sentry at error level and pushes nothing', async () => {
+      // The members read now happens inside getChapterMemberAccess; if it
+      // fails, the claimed message drops all pushes and must still page at
+      // error level (Sentry rule 6297121).
+      const worker = await compileWorker({ claim: sharedClaimStore() });
+      worker.__setChannelForTest(ANNOUNCEMENT_CHANNEL);
+      getChapterMemberAccess.mockRejectedValueOnce(
+        new Error('members table unreadable'),
+      );
+      jest.mocked(Sentry.captureException).mockClear();
+
+      await expect(worker.handleMessage(MESSAGE)).resolves.toBeUndefined();
+
+      expect(delivered).not.toHaveBeenCalled();
+      expect(Sentry.captureException).toHaveBeenCalledTimes(1);
+      expect(
+        jest.mocked(Sentry.captureException).mock.calls[0]?.[1],
+      ).toMatchObject({
+        level: 'error',
+        tags: { caught_at: 'chat-push-permission-lookup' },
       });
     });
 
@@ -2683,7 +2721,12 @@ describe('ChatPushWorkerService', () => {
       await service.handleMessage({ ...MESSAGE, id: 'm-lookup-2' });
 
       expect(findPushRouting).toHaveBeenCalledTimes(1);
-      expect(getChapterMemberAccess).toHaveBeenCalledWith('chap-1', false);
+      expect(getChapterMemberAccess).toHaveBeenCalledWith(
+        'chap-1',
+        false,
+        undefined,
+        false,
+      );
     });
   });
 
@@ -2758,6 +2801,9 @@ describe('ChatPushWorkerService', () => {
             useValue: { findForUsers: jest.fn().mockResolvedValue(new Map()) },
           },
           { provide: CHAT_CHANNEL_REPOSITORY, useValue: { findPushRouting } },
+          { provide: CHAT_MESSAGE_REPOSITORY, useValue: {} },
+          { provide: CHAT_MUTE_REPOSITORY, useValue: {} },
+          ChannelAccessService,
           {
             provide: CHAT_PUSH_DISPATCH_REPOSITORY,
             useValue: { claim: jest.fn().mockResolvedValue('claimed') },
@@ -2883,9 +2929,12 @@ describe('ChatPushWorkerService', () => {
       await new Promise((r) => setImmediate(r));
       expect(events).toEqual(['stage1:access', 'stage1:threads']);
       expect(findDisplayIdentitiesByIds).not.toHaveBeenCalled();
-      // RbacService.getChapterMemberAccess is invoked without a pre-fetched roster.
+      // ChannelAccessService.channelReaders invokes RbacService.getChapterMemberAccess
+      // without a pre-fetched roster.
       expect(getChapterMemberAccess).toHaveBeenCalledWith(
         CHANNEL.chapter_id,
+        false,
+        undefined,
         false,
       );
 
@@ -3102,6 +3151,9 @@ describe('ChatPushWorkerService', () => {
               provide: CHAT_CHANNEL_REPOSITORY,
               useValue: { findPushRouting: jest.fn() },
             },
+            { provide: CHAT_MESSAGE_REPOSITORY, useValue: {} },
+            { provide: CHAT_MUTE_REPOSITORY, useValue: {} },
+            ChannelAccessService,
             {
               provide: CHAT_PUSH_DISPATCH_REPOSITORY,
               useValue: {
@@ -3213,6 +3265,30 @@ describe('ChatPushWorkerService', () => {
         created_at: '',
       });
       expect(normal.totalHops).toBe(7);
+
+      // Warm-cache NORMAL chat with a task mention: `chapters.findById` runs in
+      // Stage 1's wave alongside `rbac.getChapterMemberAccess` and
+      // `threads.findFollowStates`, keeping the total at 7 hops.
+      const withTaskMention = await measureHops(CHANNEL, {
+        id: 'm-hop-task-mention',
+        channel_id: CHANNEL.id,
+        sender_id: 'sender',
+        content:
+          'please check https://app.frapp.live/activity?task=0b8c7a52-1f0e-4c4a-9d55-1d2b3c4d5e6f',
+        kind: 'text',
+        mentions: ['alice'],
+        thread_root_id: 'root-hop',
+        created_at: '',
+      });
+      expect(withTaskMention.totalHops).toBe(7);
+      const chapterWave = withTaskMention.callWaves.find(
+        (c) => c.label === 'chapters.findById',
+      )?.wave;
+      const accessWave = withTaskMention.callWaves.find(
+        (c) => c.label === 'rbac.getChapterMemberAccess',
+      )?.wave;
+      expect(chapterWave).toBe(2);
+      expect(chapterWave).toBe(accessWave);
 
       // Warm-cache URGENT announcement = 6 hops (createMany + pushTokens overlap)
       const urgent = await measureHops(ANNOUNCEMENT_CHANNEL, {

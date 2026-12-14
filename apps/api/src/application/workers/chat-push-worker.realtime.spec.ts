@@ -20,7 +20,12 @@ import {
   type ChatNotificationPreferenceRow,
 } from '#domain/repositories/chat-notification-preference.repository.interface';
 import { CHAT_PUSH_DISPATCH_REPOSITORY } from '#domain/repositories/chat-push-dispatch.repository.interface';
-import { CHAT_CHANNEL_REPOSITORY } from '#domain/repositories/chat.repository.interface';
+import {
+  CHAT_CHANNEL_REPOSITORY,
+  CHAT_MESSAGE_REPOSITORY,
+} from '#domain/repositories/chat.repository.interface';
+import { CHAT_MUTE_REPOSITORY } from '#domain/repositories/chat-mute.repository.interface';
+import { ChannelAccessService } from '../services/channel-access.service';
 import { RbacService } from '../services/rbac.service';
 import {
   MEMBER_ACCESS_HOLDER,
@@ -339,6 +344,9 @@ describe('ChatPushWorkerService — recipient filter over the Realtime payload p
           provide: CHAT_CHANNEL_REPOSITORY,
           useValue: { findPushRouting: jest.fn() },
         },
+        { provide: CHAT_MESSAGE_REPOSITORY, useValue: {} },
+        { provide: CHAT_MUTE_REPOSITORY, useValue: {} },
+        ChannelAccessService,
         {
           // A single instance that wins every claim: this file is about the
           // payload path, and the claim is proven in the service spec.

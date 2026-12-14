@@ -811,10 +811,8 @@ export class NotificationService {
       };
     }
 
-    const insertedUserIdSet = new Set(insertedUserIds);
     const tokensByUser = new Map<string, PushToken[]>();
     for (const token of tokens) {
-      if (!insertedUserIdSet.has(token.user_id)) continue;
       const list = tokensByUser.get(token.user_id);
       if (list) list.push(token);
       else tokensByUser.set(token.user_id, [token]);
