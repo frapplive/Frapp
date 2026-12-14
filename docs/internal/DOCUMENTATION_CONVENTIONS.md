@@ -21,7 +21,7 @@ Two rules make the table decidable, because rows nest and a directory is not a f
 
 | Kind of change | Canonical home |
 | -------------- | -------------- |
-| Product behavior, rules, flows, invariants | `spec/behavior/<topic>.md` (or `<topic>/README.md` once it has 2+ files) |
+| Product behavior, rules, flows, invariants (what a member can do, not how a screen draws it: [`spec/behavior/README.md` § Behavior, not layout](../../spec/behavior/README.md#behavior-not-layout)) | `spec/behavior/<topic>.md` (or `<topic>/README.md` once it has 2+ files) |
 | Chat behavior (a topic with 2+ files) | `spec/behavior/chat/` |
 | Settings behavior (a topic with 2+ files) | `spec/behavior/settings/` |
 | Product features, surfaces, positioning, module catalog | `spec/product/` |
