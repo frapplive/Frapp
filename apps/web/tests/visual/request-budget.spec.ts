@@ -80,6 +80,37 @@ async function settled(page: Page, screen: RegExp): Promise<void> {
     .toMatch(screen);
 }
 
+/**
+ * How long the page must ask the API nothing before the walk times a move:
+ * past the chat inbox's join check (`CHAT_JOIN_CHECK_MS`, 1 s, plus its
+ * 250 ms coalescing in `chat-activity.ts`), which reads the unread counts
+ * again about 1.5 s after a page loads (#4961). Left to run into the walk,
+ * that read lands in whichever move is open when it fires (#7931).
+ */
+const QUIET_MS = 2_500;
+
+/**
+ * Notes when the page last asked the API for anything, for `quiet`. Set up
+ * once, before the page loads.
+ */
+function watchApi(page: Page): () => number {
+  let last = Date.now();
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname.startsWith("/v1/")) last = Date.now();
+  });
+  return () => last;
+}
+
+/** Waits until the page has asked the API nothing for `QUIET_MS`. */
+async function quiet(lastApiRequest: () => number): Promise<void> {
+  await expect
+    .poll(() => Date.now() - lastApiRequest(), {
+      timeout: 30_000,
+      intervals: [250],
+    })
+    .toBeGreaterThanOrEqual(QUIET_MS);
+}
+
 async function moveCount(page: Page): Promise<number> {
   return page.evaluate(() => window.__frappMoves?.length ?? 0);
 }
@@ -108,6 +139,7 @@ test.describe("Request budgets for the new look's moves", () => {
     context,
     baseURL,
   }) => {
+    const lastApiRequest = watchApi(page);
     await page.setViewportSize({ width: 1440, height: 960 });
     await signInAsDemoPresident(page);
     await context.addCookies([
@@ -128,6 +160,9 @@ test.describe("Request budgets for the new look's moves", () => {
     // Every walk starts from the same screen, so its moves keep their keys.
     await sidebar.getByRole("link", { name: /^Messages$/ }).click();
     await settled(page, /^messages$/);
+    // Each walk starts once the page's own loading has finished, so a read
+    // on a clock that started with the page isn't counted into a move.
+    await quiet(lastApiRequest);
 
     const measured: Measured[] = [];
     // A second visit counts as one only inside the read cache's 30 s; a
@@ -158,6 +193,7 @@ test.describe("Request budgets for the new look's moves", () => {
     const settings = page.getByRole("navigation", { name: "Settings" });
     await expect(settings).toBeVisible();
     await settled(page, /^settings\/notifications$/);
+    await quiet(lastApiRequest);
     for (const visit of ["first", "again"] as const) {
       for (const [index, name] of SETTINGS.entries()) {
         visitAt(visit, SIDEBAR.length + index);

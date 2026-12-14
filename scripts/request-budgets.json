@@ -19,7 +19,7 @@
     },
     "web documents -> messages (first)": {
       "pageRequests": 0,
-      "apiReads": 1
+      "apiReads": 0
     },
     "web events -> documents (again)": {
       "pageRequests": 0,
@@ -38,7 +38,7 @@
     },
     "web messages -> chat/channel (first)": {
       "pageRequests": 1,
-      "apiReads": 8,
+      "apiReads": 5,
       "issue": 7607
     },
     "web messages -> events (first)": {
@@ -52,7 +52,7 @@
     },
     "web settings/account -> settings/chapter/members (first)": {
       "pageRequests": 0,
-      "apiReads": 10,
+      "apiReads": 9,
       "issue": 7606
     },
     "web settings/chapter/members -> settings/chapter/roles (again)": {
@@ -61,7 +61,7 @@
     },
     "web settings/chapter/members -> settings/chapter/roles (first)": {
       "pageRequests": 0,
-      "apiReads": 4,
+      "apiReads": 3,
       "issue": 7606
     },
     "web settings/chapter/roles -> settings/chat (again)": {

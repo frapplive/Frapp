@@ -434,9 +434,34 @@ describe("the Settings window", () => {
     state.warm.mockReset();
     await userEvent.hover(list().getByRole("button", { name: "Logs" }));
     expect(state.warm).not.toHaveBeenCalled();
-    await waitFor(() => expect(state.warm).toHaveBeenLastCalledWith(["logs"]));
+    // Logs is in the other group, so its first pages start with it (#7931).
+    await waitFor(() =>
+      expect(state.warm).toHaveBeenLastCalledWith([
+        "logs",
+        "chapter-profile",
+        "semester",
+        "billing",
+      ]),
+    );
     list().getByRole("button", { name: "Account" }).focus();
     expect(state.warm).toHaveBeenLastCalledWith(["account"]);
+  });
+
+  // #7931: left to the effect after the move commits, the other group's
+  // pages started a frame late, on either side of the page's content.
+  it("starts the other group's first pages with a row of it, not after the move", () => {
+    state.permissions = ["*"];
+    window.history.replaceState(null, "", "/settings/account");
+    render(<SettingsWindow area="personal" slug="account" />);
+    state.warm.mockReset();
+    list().getByRole("button", { name: "Members and invites" }).focus();
+    expect(state.warm).toHaveBeenCalledTimes(1);
+    expect(state.warm).toHaveBeenCalledWith([
+      "members",
+      "chapter-profile",
+      "semester",
+      "billing",
+    ]);
   });
 
   it("starts nothing for a row the pointer only passes over", async () => {
