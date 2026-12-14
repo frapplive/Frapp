@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
-import { signInAsDemoPresident } from "./demo-sign-in";
+import { dismissNewAppDialogs, signInAsDemoPresident } from "./demo-sign-in";
 
 /**
  * Request budgets for the new look's moves (#7604).
@@ -113,21 +113,16 @@ test.describe("Request budgets for the new look's moves", () => {
     await context.addCookies([
       { name: "frapp_new", value: "1", url: baseURL ?? "http://localhost:3000" },
     ]);
-    // The sign-in leaves an account previewing the new look on its home,
-    // which asks a seeded login to agree to the Terms first (#2302).
+    // The new app's own dialogs (its Terms prompt, the preview notice, What's
+    // new) sit over the sidebar on a fresh seed; What's new opens once the
+    // bootstrap read is in, so the page settles first.
     await page.waitForLoadState("networkidle");
-    const terms = page.getByRole("region", { name: /Agree to the Terms/ });
-    if (await terms.isVisible().catch(() => false)) {
-      await terms.getByRole("checkbox").check();
-      await terms.getByRole("button", { name: "Agree and continue" }).click();
-      await expect(terms).toBeHidden({ timeout: 15_000 });
-    }
-    // The preview's first-visit notice.
-    const notice = page.getByRole("button", { name: "Got it" });
-    if (await notice.isVisible().catch(() => false)) await notice.click();
+    await dismissNewAppDialogs(page);
     const sidebar = page.getByRole("navigation").first();
     await expect(sidebar).toBeVisible();
     await settled(page, /./);
+    await dismissNewAppDialogs(page);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     // Every walk starts from the same screen, so its moves keep their keys.
     await sidebar.getByRole("link", { name: /^Messages$/ }).click();
     await settled(page, /^messages$/);
