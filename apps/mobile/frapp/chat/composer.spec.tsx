@@ -52,10 +52,15 @@ vi.mock("@repo/hooks/use-ask-dictation", () => ({
   useCleanDictation: () => tidy,
 }));
 vi.mock("@/lib/dictation/use-dictation", () => ({
+  DICTATION_LEVEL_SAMPLES: 28,
   useDictation: (options: NonNullable<typeof state.dictation.options>) => {
     state.dictation.options = options;
     const live = {
-      get: () => ({ words: state.dictation.words, levels: [], seconds: 3 }),
+      get: () => ({
+        words: state.dictation.words,
+        levels: [0.2, 0.9],
+        seconds: 3,
+      }),
       subscribe: () => () => undefined,
     };
     return {
@@ -203,7 +208,7 @@ import { errorCopy } from "@repo/hooks/error-copy";
 import { flatStyle } from "@/test/flat-style";
 import { Composer } from "./composer";
 import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
-import { useState } from "react";
+import { type ReactElement, useState } from "react";
 import { Symbol } from "@/frapp/ui/symbol";
 import {
   COMPOSER_SIZED_PARTS,
@@ -1550,6 +1555,8 @@ describe("a thread reply's GIF (useThreadGifAttach)", () => {
  */
 describe("the phone's composer against the shared composer states", () => {
   let tree: ReactTestRenderer | undefined;
+  /** The last state drawn, to draw again after something changed. */
+  let drawn: (() => ReactElement) | null = null;
   afterEach(() => {
     act(() => tree?.unmount());
     tree = undefined;
@@ -1582,7 +1589,7 @@ describe("the phone's composer against the shared composer states", () => {
         ? { provider: "KLIPY", send: vi.fn(), off: null }
         : null,
     });
-    const ui = (
+    const make = () => (
       <FrappUi>
         <Composer
           placeholder="Message # Brothers"
@@ -1611,6 +1618,8 @@ describe("the phone's composer against the shared composer states", () => {
         />
       </FrappUi>
     );
+    const ui = make();
+    drawn = make;
     await act(async () => {
       tree = create(ui);
     });
@@ -1678,13 +1687,39 @@ describe("the phone's composer against the shared composer states", () => {
         send: "send-button",
         cancel: "composer-cancel",
         heard: "composer-heard",
-        done: "composer-done",
+        level: "composer-level",
+        stop: "composer-stop",
       };
       expect(inOrder(Object.values(box))).toEqual(
         s.expect.box.phone.map((part) => box[part]),
       );
-      // Two rows wrap the box; one row doesn't.
-      expect(barStyle().flexWrap === "wrap").toBe(s.expect.shape === "stacked");
+      // The box's rows are real rows (Paul, 2026-12-14): one row holds every
+      // part; two hold the words on top and every other part, Send with
+      // them, in the row under it. Nothing is left to a row that wraps.
+      const within = (row: string) =>
+        tree!.root
+          .findAll(
+            (node) =>
+              typeof node.type === "string" && node.props.testID === row,
+          )
+          .flatMap((node) =>
+            node
+              .findAll(
+                (inner) =>
+                  typeof inner.type === "string" &&
+                  Object.values(box).includes(inner.props.testID as string),
+              )
+              .map((inner) => inner.props.testID as string),
+          );
+      expect(barStyle().flexWrap).toBeUndefined();
+      const phoneBox = s.expect.box.phone.map((part) => box[part]);
+      if (s.expect.shape === "stacked") {
+        expect(within("composer-row")).toEqual(phoneBox.slice(0, 1));
+        expect(within("composer-tools")).toEqual(phoneBox.slice(1));
+      } else {
+        expect(within("composer-tools")).toEqual([]);
+        expect(within("composer-row")).toEqual(phoneBox);
+      }
       // Send, the plus and the box are the anatomy's sizes (#7629): another
       // size token is legal to lint, so it is measured here.
       expect(barStyle().minHeight).toBe(
@@ -1704,11 +1739,6 @@ describe("the phone's composer against the shared composer states", () => {
           composerAnatomy[COMPOSER_SIZED_PARTS.plus],
         ]);
       }
-      if (!s.expect.box.phone.includes("send")) {
-        // Dictation's Done stands where Send was; nothing sends.
-        expect(handlers.onSend).not.toHaveBeenCalled();
-        return;
-      }
       expect(send().props.accessibilityState.disabled).toBe(
         s.expect.send === "off",
       );
@@ -1727,6 +1757,15 @@ describe("the phone's composer against the shared composer states", () => {
       );
 
       await act(async () => send().props.onPress());
+      if (s.input.dictation !== "idle") {
+        // Dictating, Send stops listening and sends once the words land.
+        expect(state.dictation.finish).toHaveBeenCalledOnce();
+        expect(handlers.onSend).not.toHaveBeenCalled();
+        state.dictation.phase = "idle";
+        await act(async () => {
+          tree!.update(drawn!());
+        });
+      }
       const said = screenText(tree!);
       const calls = {
         send: handlers.onSend,
@@ -1866,16 +1905,81 @@ describe("the phone composer's mic, camera and two rows", () => {
     expect(screenText(tree!)).toContain(DICTATION_COPY.openSettings);
   });
 
-  it("while listening: cancel, the words heard and Done, which keeps them", async () => {
+  it("while listening: the words over cancel, the voice, Stop and Send, as Claude's app draws it", async () => {
     state.dictation.phase = "listening";
     state.dictation.words = "rides at";
-    await draw({ draft: "x" });
+    await draw({ draft: "Who's driving?" });
     expect(byId("composer-field")).toHaveLength(0);
+    // What was written, then the words as they come.
+    expect(screenText(tree!)).toContain("Who's driving?");
     expect(screenText(tree!)).toContain("rides at");
-    await act(async () => byId("composer-done")[0]!.props.onPress());
+    expect(byId("composer-level")).toHaveLength(1);
+    // Stop keeps the words and sends nothing.
+    await act(async () => byId("composer-stop")[0]!.props.onPress());
     expect(state.dictation.finish).toHaveBeenCalledOnce();
     await act(async () => byId("composer-cancel")[0]!.props.onPress());
     expect(state.dictation.cancel).toHaveBeenCalledOnce();
+  });
+
+  it('stands Stop apart from Send (Paul, 2026-12-14: "they look like they touch")', async () => {
+    state.dictation.phase = "listening";
+    await draw({ draft: "x" });
+    const stop = flatStyle(
+      byId("composer-stop")[0]!.props.style({ pressed: false }),
+    );
+    expect(stop.marginRight).toBeGreaterThan(0);
+  });
+
+  it("sends from Send while listening once the words land, and not after a cancel", async () => {
+    const onSend = vi.fn();
+    state.dictation.phase = "listening";
+    await draw({ draft: "", onSend });
+    const send = () =>
+      tree!.root.find(
+        (node) =>
+          typeof node.type === "string" && node.props.testID === "send-button",
+      );
+    await act(async () => send().props.onPress());
+    expect(state.dictation.finish).toHaveBeenCalledOnce();
+    expect(onSend).not.toHaveBeenCalled();
+    // The words land as dictation ends.
+    state.dictation.phase = "idle";
+    await act(async () => {
+      tree!.update(ui({ draft: "Rides at six.", onSend }));
+    });
+    expect(onSend).toHaveBeenCalledOnce();
+    expect(onSend.mock.calls[0]![0]).toMatchObject({ body: "Rides at six." });
+    // A cancel after Send drops the send with the words.
+    state.dictation.phase = "listening";
+    await act(async () => {
+      tree!.update(ui({ draft: "", onSend }));
+    });
+    await act(async () => send().props.onPress());
+    await act(async () => byId("composer-cancel")[0]!.props.onPress());
+    state.dictation.phase = "idle";
+    await act(async () => {
+      tree!.update(ui({ draft: "", onSend }));
+    });
+    expect(onSend).toHaveBeenCalledOnce();
+    // Nor after the channel changed in place: its draft is not what Send meant.
+    state.dictation.phase = "listening";
+    await act(async () => {
+      tree!.update(
+        ui({ draft: "", onSend, dictation: { key: "c1", tidy: true } }),
+      );
+    });
+    await act(async () => send().props.onPress());
+    state.dictation.phase = "idle";
+    await act(async () => {
+      tree!.update(
+        ui({
+          draft: "Another channel's draft.",
+          onSend,
+          dictation: { key: "c2", tidy: true },
+        }),
+      );
+    });
+    expect(onSend).toHaveBeenCalledOnce();
   });
 
   it("puts the camera beside the mic only while nothing is written, and says why it is grey", async () => {
@@ -1902,15 +2006,14 @@ describe("the phone composer's mic, camera and two rows", () => {
   it("goes to two rows on focus and back on blur, without remounting the field", async () => {
     await draw({ draft: "hi" });
     const field = byId("composer-field")[0]!;
-    const bar = () =>
-      Object.assign({}, ...[byId("composer-bar")[0]!.props.style].flat(3));
-    expect(bar().flexWrap).toBeUndefined();
+    const twoRows = () => byId("composer-tools").length === 1;
+    expect(twoRows()).toBe(false);
     await act(async () => field.props.onFocus());
-    expect(bar().flexWrap).toBe("wrap");
+    expect(twoRows()).toBe(true);
     // The same field, still mounted: it keeps its focus on the phone.
     expect(byId("composer-field")[0]).toBe(field);
     await act(async () => field.props.onBlur());
-    expect(bar().flexWrap).toBeUndefined();
+    expect(twoRows()).toBe(false);
   });
 
   it("goes to two rows once the words wrap, and stays there until they get shorter", async () => {
@@ -1918,9 +2021,7 @@ describe("the phone composer's mic, camera and two rows", () => {
     const line = "Who's driving to the game on Saturday?";
     await draw({ draft: line, onDraft });
     const field = byId("composer-field")[0]!;
-    const wraps = () =>
-      Object.assign({}, ...[byId("composer-bar")[0]!.props.style].flat(3))
-        .flexWrap === "wrap";
+    const wraps = () => byId("composer-tools").length === 1;
     const measure = (height: number) =>
       act(async () =>
         byId("composer-field")[0]!.props.onContentSizeChange({
@@ -1939,6 +2040,38 @@ describe("the phone composer's mic, camera and two rows", () => {
       tree!.update(ui({ draft: "Who's driving?", onDraft }));
     });
     expect(wraps()).toBe(false);
+  });
+
+  it("stays one row at rest however long the placeholder, with the plus first and Send last (Paul, 2026-12-14)", async () => {
+    await draw({
+      placeholder: "Message # A channel whose name runs far past one line",
+      attach: attachOf({}),
+    });
+    // The phone measured the wrapped placeholder as words and held the box
+    // in two rows with nothing written.
+    await act(async () =>
+      byId("composer-field")[0]!.props.onContentSizeChange({
+        nativeEvent: { contentSize: { width: 120, height: 80 } },
+      }),
+    );
+    expect(byId("composer-tools")).toHaveLength(0);
+    const row = byId("composer-row")[0]!;
+    const ids = row
+      .findAll((node) => typeof node.type === "string" && node.props.testID)
+      .map((node) => node.props.testID as string)
+      .filter((id) =>
+        ["composer-plus", "composer-field", "send-button"].includes(id),
+      );
+    expect(ids).toEqual(["composer-plus", "composer-field", "send-button"]);
+    // Ours, on one line; the field draws none of its own.
+    const placeholder = byId("composer-placeholder")[0]!;
+    expect(placeholder.props.numberOfLines).toBe(1);
+    expect(byId("composer-field")[0]!.props.placeholder).toBeUndefined();
+    // Gone once there are words.
+    await act(async () => {
+      tree!.update(ui({ draft: "hi" }));
+    });
+    expect(byId("composer-placeholder")).toHaveLength(0);
   });
 
   it("lets go of the field before listening, so its blur reaches the shape and the @ list", async () => {

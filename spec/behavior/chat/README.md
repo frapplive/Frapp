@@ -1355,7 +1355,7 @@ On Done the words land in the box after anything already typed, to read, edit an
 In a channel they are tidied by Frapp's AI first, with an Original chip that puts back the words as spoken; in a DM or group DM they land as heard.
 When they are tidied, what the cleanup needs, its limits and its notices: [`../ai.md` § Dictation](../ai.md#dictation).
 Web has no mic in chat (Paul 2026-11-21: phone only for now), as web's Ask has none.
-The new look's composer (#7628) keeps all of it, drawn in the new look: the mic sits beside Send (with the camera before it while nothing is written, #6503), and while it listens the box is cancel, the words as heard with the elapsed time, and Done. A forward's or minutes' note takes no dictation.
+The new look's composer (#7628) keeps all of it, drawn in the new look: the mic sits beside Send (with the camera before it while nothing is written, #6503), and while it listens the box is two rows, after Claude's phone app (Paul, 2026-12-14): the words written and heard so far across the top, and under them cancel at the start, the voice's live level and the elapsed time, a Stop that keeps the words in the field to read first, and Send, which stops, waits for the tidied words to land and sends them. Stop stands a little apart from Send so the two never read as one (Paul, 2026-12-14). At rest and while writing, the plus leads the row its tools sit in and Send ends it, which both apps' state tests hold (`composer-states.ts`). A forward's or minutes' note takes no dictation.
 
 ### Link previews and embeds
 

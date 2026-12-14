@@ -383,7 +383,7 @@ describe("a new message on the phone", () => {
   describe("sending it", () => {
     it("holds Send until someone is picked, and says so on a press", async () => {
       await draw();
-      expect(box().props.placeholder).toBe(NEW_MESSAGE_WORDS.placeholder);
+      expect(box().props.accessibilityLabel).toBe(NEW_MESSAGE_WORDS.placeholder);
       await write("Rides at six?");
       expect(sendButton().props.accessibilityState.disabled).toBe(true);
       // Grey, but it still takes the press that says why.
@@ -395,7 +395,7 @@ describe("a new message on the phone", () => {
       // Met: the line goes, and the box names who it is to.
       await press("Ava Stone");
       expect(screenText(tree!)).not.toContain(NEW_MESSAGE_WORDS.needsSomeone);
-      expect(box().props.placeholder).toBe(
+      expect(box().props.accessibilityLabel).toBe(
         COMPOSER_WORDS.personPlaceholder("Ava Stone"),
       );
     });

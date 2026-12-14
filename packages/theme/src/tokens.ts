@@ -954,6 +954,12 @@ export const composerAnatomy = {
     (size.control - type.bodyLarge.lineHeight),
   /** Between the words row and the tool row under it, while the box is two rows (#7627). */
   rowGap: space[1],
+  /**
+   * The phone's, while it listens: the square on Stop, and the space that
+   * keeps Stop apart from Send (Paul, 2026-12-14: "they look like they touch").
+   */
+  stopMark: 12,
+  stopApart: space[2],
   /** Between the parts over the box: a strip, the staged photos, a line. */
   lines: space[2],
   /**
