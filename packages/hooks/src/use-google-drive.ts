@@ -88,7 +88,8 @@ function useStatusWriter() {
 
 /**
  * Connect the folder a Drive link names, with who sees what it brings in
- * (#5220; left out, closed to Actives and the caller's tier and above, #7889; `null` is everyone who can open Documents). Refused with a reason
+ * (#5220; left out, closed to Actives and the caller's tier and above,
+ * #7889; `null` is everyone who can open Documents). Refused with a reason
  * to show.
  */
 export function useConnectGoogleDrive() {

@@ -127,9 +127,7 @@ describe("ConnectDriveDialog", () => {
     state.pick.mockResolvedValue(FOLDER);
     state.connectPicked
       .mockRejectedValueOnce(shareByHand())
-      .mockRejectedValueOnce(
-        Object.assign(new Error("down"), { statusCode: 503 }),
-      );
+      .mockRejectedValueOnce(Object.assign(new Error("down"), { statusCode: 503 }));
     render(<ConnectDriveDialog open onClose={() => undefined} />);
     await userEvent.click(screen.getByText("Choose a folder in Google Drive"));
     await screen.findByText("Waiting for the share");
@@ -154,9 +152,7 @@ describe("ConnectDriveDialog", () => {
     });
     expect(state.connectPicked).toHaveBeenCalledTimes(2);
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(
-        DRIVE_SHARE_WAIT_MS + DRIVE_SHARE_CHECK_MS,
-      );
+      await vi.advanceTimersByTimeAsync(DRIVE_SHARE_WAIT_MS + DRIVE_SHARE_CHECK_MS);
     });
     expect(screen.queryByText("Waiting for the share")).toBeNull();
     const calls = state.connectPicked.mock.calls.length;
@@ -241,9 +237,7 @@ describe("ConnectDriveDialog", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Paste a folder link instead" }),
     );
-    view.rerender(
-      <ConnectDriveDialog open={false} onClose={() => undefined} />,
-    );
+    view.rerender(<ConnectDriveDialog open={false} onClose={() => undefined} />);
     view.rerender(<ConnectDriveDialog open onClose={() => undefined} />);
     expect(
       screen.getByText("Choose a folder in Google Drive"),
@@ -256,9 +250,7 @@ describe("ConnectDriveDialog", () => {
     render(<ConnectDriveDialog open onClose={() => undefined} />);
     expect(screen.getByLabelText("Folder link")).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", {
-        name: "Choose it in Google Drive instead",
-      }),
+      screen.queryByRole("button", { name: "Choose it in Google Drive instead" }),
     ).toBeNull();
     expect(state.preload).not.toHaveBeenCalled();
   });
