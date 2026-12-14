@@ -4,7 +4,6 @@ import { useRouter } from "expo-router";
 import { formatEventRelativeWhen, formatEventWhenOr } from "@repo/formatting";
 import { useNowDate } from "@repo/hooks";
 import {
-  formatDayWord,
   formatDueDate,
   formatEventTime,
   isDueUrgent,
