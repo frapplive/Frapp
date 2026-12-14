@@ -50,6 +50,24 @@ export interface NativeFile {
   size: number | null;
   delete: () => void;
   open: () => NativeFileHandle;
+  /**
+   * The phone's own uploader (expo-file-system 56+, `File.upload`): on iOS a
+   * background session that keeps sending while Frapp is suspended.
+   * Resolves with any answer, 2xx or not; rejects on a dropped connection
+   * or an abort.
+   */
+  upload?: (
+    url: string,
+    options: {
+      httpMethod: "PUT";
+      /** `UploadType.BINARY_CONTENT`: the file is the body. */
+      uploadType: 0;
+      headers: Record<string, string>;
+      sessionType: "background";
+      onProgress: (data: { bytesSent: number; totalBytes: number }) => void;
+      signal: AbortSignal;
+    },
+  ) => Promise<{ status: number; body: string }>;
 }
 
 interface NativeDirectory {
@@ -59,7 +77,10 @@ interface NativeDirectory {
 }
 
 interface NativeFiles {
-  File: new (...parts: (string | NativeDirectory)[]) => NativeFile;
+  File: {
+    new (...parts: (string | NativeDirectory)[]): NativeFile;
+    prototype: NativeFile;
+  };
   Directory: new (...parts: (string | NativeDirectory)[]) => NativeDirectory;
   Paths: { document: NativeDirectory; availableDiskSpace: number };
 }

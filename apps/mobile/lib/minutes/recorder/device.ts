@@ -257,6 +257,25 @@ export function createRecorderDevice({
       };
     },
 
+    // `File.upload` came with expo-file-system 56: a build older than that
+    // has none, and the controller sends in pieces as before.
+    ...(typeof files.File.prototype.upload === "function"
+      ? {
+          sendFile(uri, url, { contentType, onProgress, signal }) {
+            const file = new files.File(uri);
+            return file.upload!(url, {
+              httpMethod: "PUT",
+              uploadType: 0,
+              headers: { "content-type": contentType },
+              sessionType: "background",
+              onProgress: ({ bytesSent, totalBytes }) =>
+                onProgress(bytesSent, totalBytes),
+              signal,
+            });
+          },
+        }
+      : {}),
+
     purge(keepUris) {
       const keep = new Set(keepUris.map(nameOf));
       for (const folder of RECORDING_FOLDERS) {
