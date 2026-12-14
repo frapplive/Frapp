@@ -67,6 +67,8 @@ export const ROLES_PAGE_WORDS = {
     "Every member holds it, including someone who has just joined and has no base role yet.",
   moveUp: "Move up",
   moveDown: "Move down",
+  /** A role row's ⋯: the tiers it can go to, beside it (web) or in a sheet (phone). */
+  moveTo: "Move to",
   deleteRole: "Delete role",
   deleteTier: (tier: string) => `Delete ${tier}`,
   /** Why a tier with roles can't go yet, beside its Delete. */

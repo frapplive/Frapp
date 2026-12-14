@@ -94,7 +94,12 @@ export function AppearanceScreen() {
       }
     >
       <SectionHeader title={SHAPE_WORDS.title} />
-      <RadioGroup label={SHAPE_WORDS.title} value={picked} onChange={choose}>
+      <RadioGroup
+        setting="corners-and-spacing"
+        label={SHAPE_WORDS.title}
+        value={picked}
+        onChange={choose}
+      >
         {SHAPE_SET_ORDER.map((set) => (
           <RadioRow
             key={set}

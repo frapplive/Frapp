@@ -89,6 +89,7 @@ function DocumentTypesRow() {
   return (
     <Row
       size="base"
+      setting="document-types"
       title={DOCUMENT_TYPES_WORDS.title}
       meta={
         query.data !== undefined
@@ -113,6 +114,7 @@ function DriveRow({ value }: { value: string | null | undefined }) {
   return (
     <Row
       size="base"
+      setting="drive-folder"
       title={WORDS.title}
       meta={value ?? undefined}
       trailing={<Symbol name="open" size="small" tint={color.textFaint} />}
@@ -151,7 +153,6 @@ export function DriveScreen() {
   } else if (drive.status.data && !connection) {
     body = (
       <View style={styles.stack}>
-        <Footnote>{WORDS.line}</Footnote>
         <Button
           variant="main"
           label={WORDS.connect}
@@ -168,7 +169,6 @@ export function DriveScreen() {
       );
     body = (
       <View style={styles.stack}>
-        <Footnote>{WORDS.line}</Footnote>
         <Group>
           <Row
             size="base"

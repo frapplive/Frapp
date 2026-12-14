@@ -162,6 +162,7 @@ function StartRow({
   return (
     <Row
       size="compact"
+      setting="new-semester"
       title={COPY.newRow}
       meta={!started && opensOn ? opensOn : undefined}
       trailing={

@@ -21,6 +21,7 @@ import {
   useCurrentChapter,
   type LinkedAppState,
 } from "@repo/hooks";
+import { settingMark } from "@repo/hooks/settings-search";
 import { CONTROL_WORDS, ERROR_CARD_WORDS } from "@repo/validation";
 import { BrandMark } from "../ui/brand-marks";
 import { Button } from "../ui/button";
@@ -72,7 +73,7 @@ export function LinkedAppsPage() {
           </Group>
         </Skeleton>
       ) : (
-        <Group>
+        <Group {...settingMark("linked-apps")}>
           <GoogleCalendarRow google={google} />
           <CalendarAppsRow calendar={calendar} />
           <DiscordRow discord={discord} />
@@ -91,10 +92,13 @@ function LinkedRow({
   name,
   state,
   mark = true,
+  settingId,
   children,
 }: {
   lead: ReactNode;
   name: string;
+  /** The Settings entry the row draws (`settingMark`). */
+  settingId?: string;
   state: LinkedAppState;
   /** Calendar apps is a link to copy, never linked or not: no mark. */
   mark?: boolean;
@@ -103,6 +107,7 @@ function LinkedRow({
   return (
     <Row
       size="compact"
+      setting={settingId}
       lead={lead}
       title={name}
       trailing={
@@ -293,6 +298,7 @@ function CalendarAppsRow({
         lead={<Link2 aria-hidden="true" className={LEAD_CLASS} />}
         name={name}
         mark={false}
+        settingId="calendar"
         state={{
           tone: link.isError ? "expired" : "connected",
           detail: link.isError

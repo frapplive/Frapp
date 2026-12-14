@@ -38,7 +38,6 @@ export const DRIVE_SETTINGS_WORDS = {
   disconnectFailed: "Couldn't disconnect",
   unavailable: "Google Drive isn't set up on this server.",
   failed: "Couldn't load Google Drive.",
-  line: "Files in the connected folder show in Documents and stay up to date.",
   offline: CHAPTER_CHANNELS_WORDS.offline,
 } as const;
 

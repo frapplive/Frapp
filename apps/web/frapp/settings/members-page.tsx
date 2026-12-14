@@ -283,6 +283,7 @@ function DefaultRoleRow({ configuredId }: { configuredId: string | null }) {
   return (
     <Row
       size="compact"
+      setting="default-invite-role"
       title={WORDS.defaultRole}
       meta={picker.meta}
       trailing={
@@ -343,6 +344,7 @@ function FieldsRow({ onOpen }: { onOpen: () => void }) {
   return (
     <Row
       size="compact"
+      setting="member-fields"
       title={WORDS.fields}
       onOpen={onOpen}
       trailing={
@@ -362,6 +364,7 @@ function ClassRow({ onOpen }: { onOpen: () => void }) {
   return (
     <Row
       size="compact"
+      setting="pledge-class"
       title={classTerm}
       onOpen={onOpen}
       trailing={
@@ -384,6 +387,7 @@ function NamesRow({ enabled }: { enabled: boolean }) {
   return (
     <Row
       size="compact"
+      setting="member-names"
       title={WORDS.names}
       trailing={
         <Switch

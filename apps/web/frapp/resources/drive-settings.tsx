@@ -70,7 +70,6 @@ export function DriveSettingsView() {
   if (!connection) {
     return (
       <div className="fr:flex fr:flex-col fr:gap-3">
-        {line(WORDS.line)}
         <div>
           <Button
             variant="main"
@@ -91,7 +90,6 @@ export function DriveSettingsView() {
   const root = drive.rootFolder;
   return (
     <div className="fr:flex fr:flex-col fr:gap-3">
-      {line(WORDS.line)}
       <Group>
         <Row
           title={connection.folder_name}

@@ -15,6 +15,8 @@ import {
   type SettingsPageId,
   type SettingsTabId,
 } from "@repo/hooks";
+import type { ModuleSettings } from "@repo/hooks/module-settings";
+import { moduleSettingId, settingMark } from "@repo/hooks/settings-search";
 import { goWithinPage } from "@/lib/address/address";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Group, Row } from "../ui/row";
@@ -128,7 +130,9 @@ function FeatureTabBody({
   const words = FEATURE_PAGE_WORDS.sections;
   return (
     <div className="fr:flex fr:flex-col fr:gap-6">
-      {tab.module ? <SwitchSection tab={tab} module={switched} /> : null}
+      {tab.module ? (
+        <SwitchSection settings={tab.module} module={switched} />
+      ) : null}
       {shown ? (
         // Two up once the page has the room (#7573): Rules beside Goal,
         // Tools beside Who can, read left to right as R12Chapter's order.
@@ -173,15 +177,23 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
  * module (Chat, Announcements) shows a lock and "Always on" instead. Off, the
  * line under it says what turning it on brings back.
  */
+/**
+ * A module's switch on a page that isn't a feature page (Reports and data,
+ * #7900): the same section, reading the module itself.
+ */
+export function ModuleSwitchSection({ settings }: { settings: ModuleSettings }) {
+  const switched = useFeatureModule(settings);
+  return <SwitchSection settings={settings} module={switched} />;
+}
+
 function SwitchSection({
-  tab,
+  settings,
   module,
 }: {
-  tab: FeatureTab;
+  settings: ModuleSettings;
   module: ReturnType<typeof useFeatureModule>;
 }) {
   const { isOffline } = useNetwork();
-  const settings = tab.module!;
   if (!module.ready) {
     return (
       <Group>
@@ -191,7 +203,10 @@ function SwitchSection({
   }
   const line = featureSwitchLine(settings, module.on);
   return (
-    <section id={`settings-module-${settings.key}-switch`}>
+    <section
+      id={`settings-module-${settings.key}-switch`}
+      {...settingMark(moduleSettingId(settings.key))}
+    >
       <Group>
         <Row
           title={settings.label}

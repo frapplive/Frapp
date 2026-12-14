@@ -5,6 +5,7 @@ import {
   usePatchOrgConfig,
   type ChapterProfileSettings,
 } from "@repo/hooks";
+import { settingMark, vocabularySettingId } from "@repo/hooks/settings-search";
 import {
   CHAPTER_TYPE_OPTIONS,
   chapterConfigSave,
@@ -25,6 +26,7 @@ import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { SectionHeader } from "../ui/section-header";
 import { toast } from "../ui/toast";
+import { SchoolAndCouncil } from "./chapter-profile-affiliations";
 import { Choices, ConfigGate, ReadOnlyLine } from "./chapter-profile-field";
 import { SavedField, savedOrSaid } from "./saved-field";
 
@@ -63,45 +65,53 @@ export function IdentityView({
       {settings.canManage ? null : <ReadOnlyLine />}
       <div className="fr:flex fr:flex-col fr:gap-3">
         {settings.lettersHidden ? null : (
+          <div {...settingMark("greek-letters")}>
+            <SavedField
+              label={WORDS.greekLetters}
+              value={stored.greekLetters}
+              maxLength={8}
+              placeholder={WORDS.greekLettersPlaceholder}
+              disabled={disabled}
+              locked={locked}
+              onSave={field("greekLetters")}
+            />
+          </div>
+        )}
+        <div {...settingMark("designation")}>
           <SavedField
-            label={WORDS.greekLetters}
-            value={stored.greekLetters}
-            maxLength={8}
-            placeholder={WORDS.greekLettersPlaceholder}
+            label={WORDS.designation}
+            value={stored.designation}
+            placeholder={WORDS.designationPlaceholder}
             disabled={disabled}
             locked={locked}
-            onSave={field("greekLetters")}
+            onSave={field("designation")}
           />
-        )}
-        <SavedField
-          label={WORDS.designation}
-          value={stored.designation}
-          placeholder={WORDS.designationPlaceholder}
-          disabled={disabled}
-          locked={locked}
-          onSave={field("designation")}
-        />
-        <SavedField
-          label={WORDS.schoolShort}
-          value={stored.schoolShort}
-          placeholder={WORDS.schoolShortPlaceholder}
-          disabled={disabled}
-          locked={locked}
-          onSave={field("schoolShort")}
-        />
-        <SavedField
-          label={WORDS.foundedYear}
-          value={stored.foundedYear}
-          inputMode="numeric"
-          maxLength={4}
-          placeholder={WORDS.foundedYearPlaceholder}
-          disabled={disabled}
-          locked={locked}
-          check={(next) =>
-            foundedYearProblem(next, settings.branding.founded_at)
-          }
-          onSave={field("foundedYear")}
-        />
+        </div>
+        <div {...settingMark("school-short")}>
+          <SavedField
+            label={WORDS.schoolShort}
+            value={stored.schoolShort}
+            placeholder={WORDS.schoolShortPlaceholder}
+            disabled={disabled}
+            locked={locked}
+            onSave={field("schoolShort")}
+          />
+        </div>
+        <div {...settingMark("founded-year")}>
+          <SavedField
+            label={WORDS.foundedYear}
+            value={stored.foundedYear}
+            inputMode="numeric"
+            maxLength={4}
+            placeholder={WORDS.foundedYearPlaceholder}
+            disabled={disabled}
+            locked={locked}
+            check={(next) =>
+              foundedYearProblem(next, settings.branding.founded_at)
+            }
+            onSave={field("foundedYear")}
+          />
+        </div>
       </div>
     </ConfigGate>
   );
@@ -124,34 +134,40 @@ export function TypeView({ settings }: { settings: ChapterProfileSettings }) {
   });
   const { next } = typeSwitch;
   return (
-    <ConfigGate settings={settings} rows={5}>
-      {settings.canManage ? null : <ReadOnlyLine />}
-      <Choices<ArchetypeKey>
-        label={WORDS.type}
-        value={settings.archetype.key}
-        options={CHAPTER_TYPE_OPTIONS}
-        editable={settings.canManage && !isOffline && !patch.isPending}
-        onChange={typeSwitch.ask}
-      />
-      <Dialog
-        open={typeSwitch.open}
-        onOpenChange={(open) => {
-          if (!open) typeSwitch.close();
-        }}
-        title={CHAPTER_TAB_COPY.typeConfirmTitle(next)}
-        line={CHAPTER_TAB_COPY.typeConfirmBody(next)}
-        actions={
-          <>
-            <Button variant="quiet" onClick={typeSwitch.close}>
-              {CONTROL_WORDS.cancel}
-            </Button>
-            <Button variant="main" onClick={typeSwitch.confirm}>
-              {CHAPTER_TAB_COPY.typeConfirmAction}
-            </Button>
-          </>
-        }
-      />
-    </ConfigGate>
+    <>
+      <ConfigGate settings={settings} rows={5}>
+        {settings.canManage ? null : <ReadOnlyLine />}
+        <div {...settingMark("organization-type")}>
+          <Choices<ArchetypeKey>
+            label={WORDS.type}
+            value={settings.archetype.key}
+            options={CHAPTER_TYPE_OPTIONS}
+            editable={settings.canManage && !isOffline && !patch.isPending}
+            onChange={typeSwitch.ask}
+          />
+        </div>
+        <Dialog
+          open={typeSwitch.open}
+          onOpenChange={(open) => {
+            if (!open) typeSwitch.close();
+          }}
+          title={CHAPTER_TAB_COPY.typeConfirmTitle(next)}
+          line={CHAPTER_TAB_COPY.typeConfirmBody(next)}
+          actions={
+            <>
+              <Button variant="quiet" onClick={typeSwitch.close}>
+                {CONTROL_WORDS.cancel}
+              </Button>
+              <Button variant="main" onClick={typeSwitch.confirm}>
+                {CHAPTER_TAB_COPY.typeConfirmAction}
+              </Button>
+            </>
+          }
+        />
+      </ConfigGate>
+      {/* The school and its councils (#7712), under the type. */}
+      <SchoolAndCouncil />
+    </>
   );
 }
 
@@ -173,7 +189,10 @@ export function VocabularyView({
   return (
     <ConfigGate settings={settings} rows={6}>
       {settings.canManage ? null : <ReadOnlyLine />}
-      <div className="fr:flex fr:flex-col fr:gap-3">
+      <div
+        {...settingMark("vocabulary")}
+        className="fr:flex fr:flex-col fr:gap-3"
+      >
         {chapterVocabularyTerms(settings).map((term) => {
           const fields = term.fields.map((field) => (
             <SavedField
@@ -189,13 +208,16 @@ export function VocabularyView({
           return term.grouped ? (
             <section
               key={term.id}
+              {...settingMark(vocabularySettingId(term.id))}
               className="fr:mt-2 fr:flex fr:flex-col fr:gap-3"
             >
               <SectionHeader title={term.title} />
               {fields}
             </section>
           ) : (
-            fields
+            <div key={term.id} {...settingMark(vocabularySettingId(term.id))}>
+              {fields}
+            </div>
           );
         })}
       </div>

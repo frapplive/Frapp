@@ -1,4 +1,9 @@
-import { render as draw, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render as draw,
+  screen,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -210,6 +215,60 @@ describe("Roles and permissions", () => {
     expect(
       screen.queryByRole("button", { name: "Transfer presidency" }),
     ).toBeNull();
+  });
+
+  describe("A role's row ⋯ (#7900)", () => {
+    it("offers Move to and Delete role, last behind a line", async () => {
+      render(<RolesPage context={context()} />);
+      await userEvent.click(
+        screen.getByRole("button", { name: "More for Stewardship Chair" }),
+      );
+      const items = (await screen.findAllByRole("menuitem")).map(
+        (item) => item.textContent,
+      );
+      expect(items).toEqual(["Move to", "Delete role"]);
+      expect(screen.getByRole("separator")).toBeInTheDocument();
+    });
+
+    it("deletes a role only after asking", async () => {
+      render(<RolesPage context={context()} />);
+      await userEvent.click(
+        screen.getByRole("button", { name: "More for Stewardship Chair" }),
+      );
+      await userEvent.click(
+        await screen.findByRole("menuitem", { name: /Delete role/ }),
+      );
+      expect(state.deleteRole).not.toHaveBeenCalled();
+      const dialog = await screen.findByRole("dialog");
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Delete role" }),
+      );
+      expect(state.deleteRole).toHaveBeenCalledWith("r-stew");
+    });
+
+    it("opens the same menu on a right click", async () => {
+      render(<RolesPage context={context()} />);
+      fireEvent.contextMenu(
+        screen.getByRole("button", { name: "Stewardship Chair" }),
+      );
+      expect(
+        await screen.findByRole("menuitem", { name: /Delete role/ }),
+      ).toBeInTheDocument();
+    });
+
+    it("draws no ⋯ on the President's role, which moves only through Transfer presidency", () => {
+      render(<RolesPage context={context()} />);
+      expect(
+        screen.queryByRole("button", { name: "More for President" }),
+      ).toBeNull();
+    });
+
+    it("draws no ⋯ for a member", () => {
+      state.permissions = ["members:view"];
+      state.viewer = "u-casey";
+      render(<RolesPage context={context()} />);
+      expect(screen.queryByRole("button", { name: /^More for / })).toBeNull();
+    });
   });
 
   it("says so to a viewer who can't see roles", () => {

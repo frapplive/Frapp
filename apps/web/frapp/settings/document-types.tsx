@@ -35,6 +35,7 @@ export function DocumentTypesRow({ onOpen }: { onOpen: () => void }) {
   const { query, types } = useDocumentTypesSettings();
   return (
     <Row
+      setting="document-types"
       title={WORDS.title}
       onOpen={onOpen}
       trailing={

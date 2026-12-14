@@ -19,12 +19,25 @@ const state = vi.hoisted(() => ({
   shareFile: vi.fn(),
 }));
 const toast = vi.hoisted(() => vi.fn());
+const reportsModule = vi.hoisted(() => ({
+  on: true,
+  set: vi.fn(() => Promise.resolve(true)),
+}));
 
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock("@/frapp/ui/toast", () => ({ toast }));
+vi.mock("@repo/hooks/use-feature-module", () => ({
+  useFeatureModule: () => ({
+    ready: true,
+    on: reportsModule.on,
+    canManage: state.permissions.includes("chapter-config:manage"),
+    pending: false,
+    set: reportsModule.set,
+  }),
+}));
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: state.offline }),
 }));

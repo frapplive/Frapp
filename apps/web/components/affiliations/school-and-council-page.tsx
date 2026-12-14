@@ -15,6 +15,10 @@ import {
 } from "@repo/hooks";
 import { describeLoadFailure } from "@repo/hooks/error-copy";
 import {
+  councilRowStep,
+  type CouncilRowStep,
+} from "@repo/hooks/school-and-council";
+import {
   CHAPTER_AFFILIATIONS_COPY as COPY,
   COUNCIL_CHAPTERS_COPY,
   COUNCIL_PROFILES,
@@ -57,24 +61,11 @@ export function SchoolAndCouncilPage() {
   return <SchoolAndCouncil key={chapterId ?? "none"} />;
 }
 
-/**
- * The step a council row offers, from its link (null when there's none):
- * no link asks to join, the chapter's own request can be cancelled, the
- * council's invitation is answered, and a membership (or a suspension) is
- * left. Leaving is in the row's menu, not on the row (rulebook § 2).
+/*
+ * The step a council row offers is the new Settings' rule too
+ * (`@repo/hooks/school-and-council`), so the two pages can't disagree.
  */
-export type CouncilRowStep = "ask" | "cancel" | "answer" | "leave" | null;
-
-export function councilRowStep(row: ChapterCouncilRow): CouncilRowStep {
-  const link = row.link;
-  if (!link || link.status === "declined" || link.status === "ended") {
-    return "ask";
-  }
-  if (link.status === "proposed") {
-    return link.proposed_by_side === "chapter" ? "cancel" : "answer";
-  }
-  return "leave";
-}
+export { councilRowStep, type CouncilRowStep };
 
 function SchoolAndCouncil() {
   const permissions = useNavPermissions();

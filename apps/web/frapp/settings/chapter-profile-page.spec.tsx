@@ -24,6 +24,10 @@ const state = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => vi.fn());
 
+// School and council draws on its own spec.
+vi.mock("./chapter-profile-affiliations", () => ({
+  SchoolAndCouncil: () => null,
+}));
 vi.mock("../ui/toast", () => ({ toast }));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),

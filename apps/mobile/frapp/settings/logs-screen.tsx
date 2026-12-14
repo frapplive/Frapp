@@ -14,6 +14,7 @@ import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
+import { settingTestId } from "@repo/hooks/settings-search";
 
 /**
  * Settings › Chapter › Logs on the phone (3F10, #7452; R15Settings): the
@@ -100,7 +101,7 @@ export function LogsScreen({
         />
       }
     >
-      <View style={styles.stack}>
+      <View testID={settingTestId("logs")} style={styles.stack}>
         <ActiveFilterChips filters={logs.filterRows} />
         {body}
       </View>

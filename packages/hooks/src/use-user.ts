@@ -63,11 +63,11 @@ export function useViewerUserId(options?: {
   enabled?: boolean;
 }): string | null {
   const query = useCurrentUser(options);
-  return userIdOf(query.data);
+  return currentUserIdOf(query.data);
 }
 
 /** A `/v1/users/me` row's `users.id`, narrowed as {@link useViewerUserId} says. */
-function userIdOf(data: unknown): string | null {
+export function currentUserIdOf(data: unknown): string | null {
   const raw =
     data && typeof data === "object" && "id" in data
       ? ((data as { id?: unknown }).id ?? null)
@@ -119,8 +119,8 @@ export function useUpdateUser() {
       // still in flight across a sign-out or an account swap must not put the
       // previous member's row back into a cache the swap just cleared.
       queryClient.setQueryData(["user", "me"], (old: unknown) => {
-        const id = userIdOf(old);
-        return id !== null && id === userIdOf(saved) ? saved : old;
+        const id = currentUserIdOf(old);
+        return id !== null && id === currentUserIdOf(saved) ? saved : old;
       });
       // `["user", "me"]` too, though it was just written: invalidating it
       // cancels a GET that left before the PATCH landed, which would

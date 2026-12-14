@@ -53,6 +53,7 @@ function EventTypesRow() {
     <Group>
       <Row
         size="base"
+        setting="event-types"
         title={EVENT_TYPES_WORDS.title}
         meta={
           query.data !== undefined

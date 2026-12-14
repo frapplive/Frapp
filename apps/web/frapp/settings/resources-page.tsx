@@ -69,6 +69,7 @@ function DriveRow({ open }: { open: OpenFeatureView }) {
   if (!drive.manages) return null;
   return (
     <Row
+      setting="drive-folder"
       title={WORDS.title}
       onOpen={() =>
         open({ key: "drive", title: WORDS.title, body: <DriveSettingsView /> })

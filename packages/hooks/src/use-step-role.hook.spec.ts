@@ -1,19 +1,20 @@
 import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { TieredRole } from "@repo/hooks/role-tiers";
+import type { TieredRole } from "./role-tiers";
 
 /**
- * Move up and Move down on a role (#6029): a role steps only within the list
+ * Move up and Move down on a role (#6029), from a role row's ⋯ and a role
+ * page's, on web, the phone and today's web: a role steps only within the list
  * the overview draws it in, a tie on `display_order` still moves, and the
  * step is one `PUT /v1/roles/order` with the list's new order (#4596).
  */
 
 const reorderRoles = vi.fn();
-vi.mock("@repo/hooks", () => ({
+vi.mock("./use-roles", () => ({
   useReorderRoles: () => ({ mutateAsync: reorderRoles, isPending: false }),
 }));
 
-import { useStepRole } from "@/components/roles/use-step-role";
+import { useStepRole } from "./roles-page";
 
 const TIERS = [{ id: "t1" }, { id: "t2" }];
 

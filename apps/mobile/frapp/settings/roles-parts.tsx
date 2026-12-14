@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
@@ -6,11 +6,14 @@ import {
   permissionGroups,
   type RolesPageData,
 } from "@repo/hooks/roles-page";
+import { type TieredRole } from "@repo/hooks/role-tiers";
 import {
   permissionSwitchRow,
+  roleRowValue,
   useNameEntry,
   type PermissionSwitchesProps,
   type RolesMenuItem,
+  type RolesMoveToItem,
 } from "@repo/hooks/roles-view-model";
 import { useIsPermissionHidden } from "@repo/hooks";
 import { CONTROL_WORDS, roleColorOrNull } from "@repo/validation";
@@ -19,7 +22,7 @@ import { color, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
-import type { MenuEntry } from "../ui/menu";
+import { MenuSheet, MoreMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
@@ -52,13 +55,87 @@ const MENU_ICONS = {
   delete: "delete",
 } as const;
 
-/** A tier's or a role's ⋯ entries, each with its symbol. */
-export function menuEntries(items: readonly RolesMenuItem[]): MenuEntry[] {
-  return items.map((item) => {
-    if (item === "separator") return item;
+/**
+ * A tier's or a role's ⋯ entries, each with its symbol. A role row's Move
+ * to opens its places in a sheet (`onMoveTo`), where web opens a submenu.
+ */
+export function menuEntries(
+  items: readonly RolesMenuItem[],
+  onMoveTo?: (item: RolesMoveToItem) => void,
+): MenuEntry[] {
+  return items.flatMap((item): MenuEntry[] => {
+    if (item === "separator") return [item];
+    if (item.kind === "moveTo") {
+      if (!onMoveTo) return [];
+      return [
+        {
+          label: item.label,
+          icon: "tier",
+          disabled: item.disabled,
+          onSelect: () => onMoveTo(item),
+        },
+      ];
+    }
     const { kind, ...entry } = item;
-    return { ...entry, icon: MENU_ICONS[kind] };
+    return [{ ...entry, icon: MENU_ICONS[kind] }];
   });
+}
+
+/**
+ * A role's row, on the screen's tiers and a tier's Roles in this tier,
+ * mirroring web's `RoleRow` (`apps/web/frapp/settings/roles-parts.tsx`):
+ * its colour, its name, who holds it, and for a role the caller can change
+ * its ⋯ (Move up, Move down, Move to, Delete role; `useRoleRowMenus`),
+ * which a long press on the row opens too. Move to opens a sheet of the
+ * places the role can go.
+ */
+export function RoleRow({
+  data,
+  role,
+  items,
+  onOpen,
+}: {
+  data: RolesPageData;
+  role: TieredRole;
+  items: readonly RolesMenuItem[];
+  onOpen: () => void;
+}) {
+  const [moving, setMoving] = useState<RolesMoveToItem | null>(null);
+  const entries = menuEntries(items, setMoving);
+  const value = roleRowValue(data, role.id);
+  return (
+    <>
+      <Row
+        size="compact"
+        lead={<ColorDot hex={data.hues.get(role.id)} />}
+        title={role.name}
+        onOpen={onOpen}
+        menu={entries}
+        trailing={
+          <>
+            {value ? <RowValue>{value}</RowValue> : null}
+            <MoreMenu
+              size="base"
+              label={ROLES_PAGE_WORDS.moreFor(role.name)}
+              entries={entries}
+            />
+            {opens}
+          </>
+        }
+      />
+      <MenuSheet
+        open={moving !== null}
+        onClose={() => setMoving(null)}
+        title={ROLES_PAGE_WORDS.moveTo}
+        label={role.name}
+        entries={(moving?.choices ?? []).map((choice) => ({
+          label: choice.label,
+          icon: "tier",
+          onSelect: choice.onSelect,
+        }))}
+      />
+    </>
+  );
 }
 
 export const opens = <Symbol name="open" size="small" tint={color.textFaint} />;

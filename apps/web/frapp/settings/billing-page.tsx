@@ -35,9 +35,11 @@ import {
 } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { toast } from "../ui/toast";
+import { BillingDues } from "./billing-dues";
 import { BillingInvoices } from "./billing-invoices";
 import { BillingPlanTable } from "./billing-plan-table";
 import { RowValue } from "./notifications-page";
+import { settingMark } from "@repo/hooks/settings-search";
 
 /**
  * Settings › Chapter › Plan and billing in the new Frapp (3F10, #7452): the
@@ -99,7 +101,10 @@ export function BillingPage({
   }
   return (
     <div className="fr:flex fr:flex-col fr:gap-6">
-      <section className="fr:flex fr:flex-col fr:gap-2">
+      <section
+        {...settingMark("plan")}
+        className="fr:flex fr:flex-col fr:gap-2"
+      >
         <SectionHeader title={WORDS.title} />
         {plan.banner ? <LapseBanner line={plan.banner} /> : null}
         <PlanRow plan={plan} stripeReturn={stripeReturn} />
@@ -121,6 +126,7 @@ export function BillingPage({
           {plan.duesOn ? (
             <Row
               size="compact"
+              setting="chapter-invoices"
               title={WORDS.invoices}
               onOpen={() => setView("invoices")}
               trailing={
@@ -135,6 +141,7 @@ export function BillingPage({
           ) : null}
         </Group>
       </section>
+      <BillingDues />
       <CancelOrClose cancel={plan.cancel} />
     </div>
   );
@@ -355,7 +362,11 @@ function CancelOrClose({ cancel }: { cancel: Plan["cancel"] }) {
       </>
     );
   return (
-    <section id="plan-cancel-or-close" className="fr:flex fr:flex-col fr:gap-2">
+    <section
+      id="plan-cancel-or-close"
+      {...settingMark("cancel-chapter")}
+      className="fr:flex fr:flex-col fr:gap-2"
+    >
       <SectionHeader title={WORDS.cancelTitle} />
       {cancel.kind === "loading" ? (
         <SkeletonLine width="long" size="meta" />

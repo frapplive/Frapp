@@ -14,6 +14,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { settingTestId } from "@repo/hooks/settings-search";
 import { moreLabel } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
@@ -42,15 +43,19 @@ const GroupLook = createContext<"pane" | "bare">("pane");
 export function Group({
   children,
   look = "pane",
+  setting,
 }: {
   children: ReactNode;
   look?: "pane" | "bare";
+  /** The Settings entry the group draws (`settingTestId`, #7900). */
+  setting?: string;
 }) {
   const rows = Children.toArray(children);
   const bare = look === "bare";
   return (
     <GroupLook.Provider value={look}>
       <View
+        testID={setting ? settingTestId(setting) : undefined}
         style={bare ? styles.groupBare : styles.group}
         accessibilityRole="list"
       >
@@ -145,6 +150,12 @@ type RowProps = {
    * the last conversation (#7155).
    */
   spokenActions?: readonly SpokenAction[];
+  /**
+   * The Settings entry this row draws, as its `testID` (`settingTestId` in
+   * `@repo/hooks`, #7900): Settings' `settings-drawn.spec.ts` holds every
+   * entry to one on its screen.
+   */
+  setting?: string;
 };
 
 /** A screen-reader action on a row (`spokenActions`). */
@@ -187,6 +198,7 @@ function RowView({
   spokenActions,
   danger = false,
   radio = false,
+  setting,
 }: RowProps & { radio?: boolean }) {
   const [pressed, setPressed] = useState(false);
   const bare = useContext(GroupLook) === "bare";
@@ -261,6 +273,7 @@ function RowView({
   };
   return (
     <View
+      testID={setting ? settingTestId(setting) : undefined}
       style={[
         styles.row,
         bare && styles.rowBare,
@@ -344,6 +357,7 @@ export function RadioGroup<T extends string>({
   onChange,
   disabled = false,
   children,
+  setting,
 }: {
   /** What is being picked, for a screen reader: "Corners and spacing". */
   label: string;
@@ -357,6 +371,8 @@ export function RadioGroup<T extends string>({
   onChange: (value: T) => void;
   /** `RadioRow`s. */
   children: ReactNode;
+  /** The Settings entry the group draws (`Group`'s `setting`, #7900). */
+  setting?: string;
 }) {
   return (
     <RadioGroupContext
@@ -367,7 +383,7 @@ export function RadioGroup<T extends string>({
       }}
     >
       <View accessibilityRole="radiogroup" accessibilityLabel={label}>
-        <Group>{children}</Group>
+        <Group setting={setting}>{children}</Group>
       </View>
     </RadioGroupContext>
   );

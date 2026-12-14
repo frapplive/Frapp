@@ -157,13 +157,20 @@ describe("a council's Chapters", () => {
     });
   });
 
-  it("declines a request from its menu", async () => {
+  it("asks before declining a request, from a quiet button, not a one-item menu", async () => {
     const user = userEvent.setup();
     render(<ChaptersPage />);
+    expect(
+      screen.queryByRole("button", { name: "More for Sigma Tau" }),
+    ).toBeNull();
     await user.click(
-      screen.getByRole("button", { name: "More for Sigma Tau" }),
+      screen.getByRole("button", { name: "Decline: Sigma Tau" }),
     );
-    await user.click(await screen.findByRole("menuitem", { name: /Decline/ }));
+    expect(state.decide).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole("dialog", {
+      name: "Decline Sigma Tau?",
+    });
+    await user.click(within(dialog).getByRole("button", { name: "Decline" }));
     expect(state.decide).toHaveBeenCalledWith({
       linkId: "link-1",
       status: "declined",
@@ -223,26 +230,39 @@ describe("a council's Chapters", () => {
     state.decide.mockReturnValue(new Promise((resolve) => (land = resolve)));
     const user = userEvent.setup();
     render(<ChaptersPage />);
-    await user.click(screen.getByRole("button", { name: "More for Omega Pi" }));
     await user.click(
-      await screen.findByRole("menuitem", { name: /Cancel invite/ }),
+      screen.getByRole("button", { name: "More for Northfield" }),
     );
+    await user.click(await screen.findByRole("menuitem", { name: /Suspend/ }));
+    const dialog = await screen.findByRole("dialog", {
+      name: "Suspend Northfield?",
+    });
+    await user.click(within(dialog).getByRole("button", { name: "Suspend" }));
     expect(
-      screen.queryByRole("button", { name: "More for Omega Pi" }),
+      screen.queryByRole("button", { name: "More for Northfield" }),
     ).toBeNull();
     land({});
     expect(
-      await screen.findByRole("button", { name: "More for Omega Pi" }),
+      await screen.findByRole("button", { name: "More for Northfield" }),
     ).toBeInTheDocument();
     expect(state.decide).toHaveBeenCalledTimes(1);
   });
 
-  it("cancels an invite from its menu", async () => {
+  it("asks before cancelling an invite, from a quiet button", async () => {
     const user = userEvent.setup();
     render(<ChaptersPage />);
-    await user.click(screen.getByRole("button", { name: "More for Omega Pi" }));
+    expect(
+      screen.queryByRole("button", { name: "More for Omega Pi" }),
+    ).toBeNull();
     await user.click(
-      await screen.findByRole("menuitem", { name: /Cancel invite/ }),
+      screen.getByRole("button", { name: "Cancel invite: Omega Pi" }),
+    );
+    expect(state.decide).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole("dialog", {
+      name: "Cancel the invite to Omega Pi?",
+    });
+    await user.click(
+      within(dialog).getByRole("button", { name: "Cancel invite" }),
     );
     expect(state.decide).toHaveBeenCalledWith({
       linkId: "link-4",

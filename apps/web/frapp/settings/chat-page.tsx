@@ -28,6 +28,7 @@ import {
   type SettingsPageView,
   type useUserSettingSwitch,
 } from "@repo/hooks";
+import { settingMark } from "@repo/hooks/settings-search";
 import { setChatDensity, useChatDensity } from "@/lib/chat/chat-density";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { AskFirst } from "../chat/moderation-dialogs";
@@ -62,7 +63,11 @@ export function ChatPage({ view: opened }: { view?: SettingsPageView }) {
     <BlockedMembers onBack={() => setView("page")} />
   ) : (
     <div className="fr:flex fr:flex-col fr:gap-6">
-      <section id="chat-density" className="fr:flex fr:flex-col fr:gap-1">
+      <section
+        id="chat-density"
+        {...settingMark("chat-density")}
+        className="fr:flex fr:flex-col fr:gap-1"
+      >
         <Group>
           <DensityRow />
         </Group>
@@ -71,8 +76,16 @@ export function ChatPage({ view: opened }: { view?: SettingsPageView }) {
         </p>
       </section>
       <Group>
-        <SwitchRow copy={AUTOPLAY_GIFS_COPY} setting={gifs} />
-        <SwitchRow copy={READ_RECEIPTS_COPY} setting={receipts} />
+        <SwitchRow
+          settingId="autoplay-gifs"
+          copy={AUTOPLAY_GIFS_COPY}
+          setting={gifs}
+        />
+        <SwitchRow
+          settingId="read-receipts"
+          copy={READ_RECEIPTS_COPY}
+          setting={receipts}
+        />
         <BlockedRow onOpen={() => setView("blocked")} />
       </Group>
       {!settings.data && settings.isError ? (
@@ -119,9 +132,12 @@ function DensityRow() {
  * in flight or offline, and a failed save is said in a toast.
  */
 function SwitchRow({
+  settingId,
   copy,
   setting,
 }: {
+  /** The Settings entry the row draws (`settingMark`). */
+  settingId: string;
   copy: { label: string; description: string; saveFailed: string };
   setting: ReturnType<typeof useUserSettingSwitch>;
 }) {
@@ -134,6 +150,7 @@ function SwitchRow({
   if (!setting.ready) return <SkeletonRow lead="none" size="compact" />;
   return (
     <Row
+      setting={settingId}
       title={copy.label}
       meta={copy.description}
       trailing={
@@ -153,6 +170,7 @@ function BlockedRow({ onOpen }: { onOpen: () => void }) {
   return (
     <Row
       size="compact"
+      setting="blocked-members"
       title={BLOCKED_MEMBERS_TITLE}
       onOpen={onOpen}
       trailing={

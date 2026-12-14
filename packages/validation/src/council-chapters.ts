@@ -167,6 +167,10 @@ export const COUNCIL_CHAPTERS_COPY = {
     "It stays listed as suspended until you reinstate it or remove it.",
   removeTitle: (name: string) => `Remove ${name} from the council?`,
   removeBody: "It stops being a member chapter, and can ask to join again.",
+  declineTitle: (name: string) => `Decline ${name}?`,
+  declineBody: "It isn't added. It can ask to join again.",
+  cancelInviteTitle: (name: string) => `Cancel the invite to ${name}?`,
+  cancelInviteBody: "You can invite it again.",
 } as const;
 
 /** The chapter's School and council page. */
