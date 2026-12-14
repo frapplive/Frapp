@@ -935,11 +935,13 @@ describe("a link to a reply (#7194)", () => {
     const loadOlder = vi.fn(async () => ({ error: null }));
     thread.current = { ...thread.current, hasOlder: true, loadOlder };
     pane({ seek: "r0", onSought });
-    await waitFor(() =>
-      expect(jumpLine()).toHaveTextContent(UNREACHABLE_COPY.far),
-    );
+    // The line is drawn and the link let go in separate commits, so wait
+    // for both (the second came late on a loaded CI runner).
+    await waitFor(() => {
+      expect(jumpLine()).toHaveTextContent(UNREACHABLE_COPY.far);
+      expect(onSought).toHaveBeenCalledWith("r0");
+    });
     expect(loadOlder).toHaveBeenCalledTimes(JUMP_MAX_OLDER_PAGES);
-    expect(onSought).toHaveBeenCalledWith("r0");
   });
 
   it("lets the link go when the thread itself can't be read", async () => {
