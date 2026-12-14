@@ -567,7 +567,7 @@ export const SERVICE_HISTORY_WORDS = {
   title: "Service history",
   count: (count: number) =>
     count === 1 ? "1 entry" : `${count.toLocaleString("en-US")} entries`,
-  /** Over the list: pending entries are reviewed where they were always. */
+  /** Over the list: pending entries are reviewed under Waiting for review. */
   line: "Every member's approved and not approved hours. Hours waiting for approval are under Waiting for review.",
   failed: "Couldn't load the chapter's service hours.",
   loading: "Loading the service history",
@@ -794,8 +794,8 @@ export function cardOffersReview(
 
 /**
  * The chapter's pending entries an approver may act on, oldest service day
- * first (the longest waiting leads). Never the viewer's own: the API
- * refuses a review of one's own entry, as today's review did.
+ * first (the longest waiting leads). Never the viewer's own, as today's
+ * review: the API refuses to approve one's own entry.
  */
 export function pendingEntries(
   data: unknown,
@@ -835,9 +835,10 @@ export function pendingEntryMeta(
 /**
  * The approver's queue (`service:approve`, the API's gate on
  * `PATCH /v1/service-entries/:id/review`): pending entries, Approve, and
- * Reject with an optional comment. Unscoped on purpose, the same read as
- * the service history, so the two share one cache and an approval moves
- * an entry from one to the other.
+ * Reject with an optional comment. Unscoped on purpose (a `service:approve`
+ * holder's read is the chapter's) and filtered to PENDING by the API; a
+ * review invalidates every `service-entries` read, so the history picks the
+ * entry up.
  */
 export function useServiceReviewQueue({
   openUrl,
@@ -848,19 +849,27 @@ export function useServiceReviewQueue({
 }) {
   const canReview = canViewServiceHistory(useMyPermissions().data?.permissions);
   const viewerId = useViewerUserId();
-  const query = useServiceEntries(undefined, undefined, {
-    enabled: canReview,
-  });
+  // Only the waiting ones, filtered by the API: the chapter's whole history
+  // isn't read to count a few.
+  const query = useServiceEntries(
+    undefined,
+    { status: "PENDING" },
+    { enabled: canReview },
+  );
   const { nameFor } = useMemberDisplayNames();
   const review = useReviewServiceEntry();
   const proof = useGetServiceProofUrl();
+  // Until the viewer is known their own entry can't be told apart, so
+  // nothing is listed yet.
   const pending = useMemo(
-    () => pendingEntries(query.data, viewerId),
+    () => (viewerId ? pendingEntries(query.data, viewerId) : []),
     [query.data, viewerId],
   );
   return {
     canReview,
     query,
+    /** The read and the viewer are both in: the list can be drawn. */
+    ready: query.data !== undefined && !!viewerId,
     pending,
     nameOf: (userId: string) => nameFor(userId) ?? memberFallbackLabel(userId),
     busy: review.isPending,

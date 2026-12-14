@@ -509,7 +509,8 @@ export function ServiceReviewScreen() {
         retrying={query.isFetching}
       />
     );
-  } else if (query.isPending) {
+  } else if (!queue.ready) {
+    // The viewer's own entry can't be left out until they are known.
     body = <Loading label={SERVICE_HISTORY_WORDS.loading} />;
   } else {
     body = (
@@ -578,6 +579,7 @@ export function ServiceReviewScreen() {
             maxLength={SERVICE_REVIEW_WORDS.commentMax}
             pending={queue.busy}
             onSend={(comment) => queue.reject(rejecting, comment)}
+            failed={SERVICE_REVIEW_WORDS.rejectFailed}
           />
         ) : null}
       </View>

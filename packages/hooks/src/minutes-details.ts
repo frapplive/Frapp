@@ -54,8 +54,9 @@ export function useMinutesDetails(
   const [stored] = useState<MinutesDetailsDraft>(() =>
     minutesDetailsDraftOf(meeting),
   );
-  const shapeKnown =
-    !meeting.event_id || event.data !== undefined || event.isError;
+  // Times show only once the event's shape is read: a failed read keeps
+  // them hidden, so an all-day event is never sent a time.
+  const shapeKnown = !meeting.event_id || event.data !== undefined;
   const dated =
     event.data !== undefined &&
     event.data !== null &&

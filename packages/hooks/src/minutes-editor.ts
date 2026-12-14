@@ -410,8 +410,13 @@ export function useMinutesEditorOver(
             },
           });
           loadedAtRef.current = saved.updated_at;
+          // Both refs at once: a save waiting on this one resumes before
+          // React renders, and must read the new kind on both sides.
           if (baseRef.current) {
             baseRef.current = { ...baseRef.current, ...typeOnly };
+          }
+          if (draftRef.current) {
+            draftRef.current = { ...draftRef.current, ...typeOnly };
           }
           setLoadedAt(saved.updated_at);
           setBase((stored) => (stored ? { ...stored, ...typeOnly } : stored));

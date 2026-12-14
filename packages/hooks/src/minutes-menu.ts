@@ -1,3 +1,4 @@
+import { localClock, localIsoDate } from "@repo/formatting";
 import {
   meetingHasEnded,
   MEETING_TYPES,
@@ -149,6 +150,31 @@ export function minutesMenuParts(keys: readonly MinutesMenuKey[]): {
   };
 }
 
+/**
+ * The menu as both apps draw it, each row made by `entryFor`: the rows, then
+ * the line and Delete minutes (`minutesMenuParts`). Drawn alone (the minutes
+ * editor) through `eventMenuEntries([], …)`, or folded into the event's
+ * menu, rows before its line and Delete after it.
+ */
+export function minutesMenuEntryParts<E>(
+  meeting: MinutesMenuMeeting,
+  options: {
+    view: MinutesMenuView;
+    canEditEvents: boolean;
+    posting?: boolean;
+    /** Rows the page draws elsewhere (a draft's Edit as its header's button). */
+    without?: readonly MinutesMenuKey[];
+  },
+  entryFor: (key: MinutesMenuKey) => E,
+): { rows: E[]; last: E[] } {
+  const { rows, last } = minutesMenuParts(
+    minutesMenuKeys(meeting, options).filter(
+      (key) => !options.without?.includes(key),
+    ),
+  );
+  return { rows: rows.map(entryFor), last: last.map(entryFor) };
+}
+
 // ── Edit details ───────────────────────────────────────────────────────
 
 /** The meeting's kind as the details form holds it. */
@@ -185,18 +211,14 @@ export interface MinutesDetailsDraft {
   type: MinutesTypeValue;
 }
 
-const pad = (value: number) => String(value).padStart(2, "0");
-
 /** `YYYY-MM-DD` of a moment, on this device's clock. */
 export function localDayOf(iso: string): string {
-  const at = new Date(iso);
-  return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
+  return localIsoDate(new Date(iso));
 }
 
 /** `HH:MM` of a moment, on this device's clock. */
 export function localClockOf(iso: string): string {
-  const at = new Date(iso);
-  return `${pad(at.getHours())}:${pad(at.getMinutes())}`;
+  return localClock(new Date(iso));
 }
 
 /** A day and clock on this device's clock, `days` later; null if malformed. */
@@ -204,14 +226,10 @@ export function localMoment(day: string, clock: string, days = 0): Date | null {
   const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
   const t = /^(\d{1,2}):(\d{2})$/.exec(clock);
   if (!d || !t) return null;
-  const at = new Date(
-    Number(d[1]),
-    Number(d[2]) - 1,
-    Number(d[3]) + days,
-    Number(t[1]),
-    Number(t[2]),
-  );
-  at.setFullYear(Number(d[1]));
+  const at = new Date(2000, 0, 1, Number(t[1]), Number(t[2]));
+  // The year, month and day at once (and after the constructor, which reads
+  // years 0–99 as 19xx), so `days` past Dec 31 rolls into the next year.
+  at.setFullYear(Number(d[1]), Number(d[2]) - 1, Number(d[3]) + days);
   return Number.isNaN(at.getTime()) ? null : at;
 }
 

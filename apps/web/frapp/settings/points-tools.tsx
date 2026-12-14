@@ -510,7 +510,6 @@ export function ServiceReviewView() {
   const { query } = queue;
 
   if (!queue.canReview) return <Line>{SERVICE_HISTORY_WORDS.cantView}</Line>;
-  if (query.isPending) return <Loading />;
   if (query.isError && query.data === undefined) {
     return (
       <ErrorCard
@@ -521,6 +520,8 @@ export function ServiceReviewView() {
       />
     );
   }
+  // The viewer's own entry can't be left out until they are known.
+  if (!queue.ready) return <Loading />;
 
   return (
     <div className="fr:flex fr:flex-col fr:gap-3">
@@ -596,6 +597,7 @@ export function ServiceReviewView() {
           maxLength={SERVICE_REVIEW_WORDS.commentMax}
           pending={queue.busy}
           onSend={(comment) => queue.reject(rejecting, comment)}
+          failed={SERVICE_REVIEW_WORDS.rejectFailed}
         />
       ) : null}
     </div>

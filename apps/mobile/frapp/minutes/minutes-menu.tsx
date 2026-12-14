@@ -6,12 +6,12 @@ import {
   type MeetingMinutes,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
+import { eventMenuEntries } from "@repo/hooks/event-menu";
 import {
   MINUTES_MENU_WORDS,
   minutesDeleteLine,
-  minutesMenuKeys,
   minutesMenuLabel,
-  minutesMenuParts,
+  minutesMenuEntryParts,
   type MinutesMenuKey,
   type MinutesMenuView,
   type MinutesTypeValue,
@@ -61,6 +61,7 @@ export function useMinutesMenu({
   onDeleted,
   onEdit,
   saveType,
+  beforeDelete,
 }: {
   view: MinutesMenuView;
   /** After a delete lands. */
@@ -69,6 +70,11 @@ export function useMinutesMenu({
   onEdit?: (meetingId: string) => void;
   /** The open editor's own type save (`MinutesEditor.saveType`). */
   saveType?: (next: MinutesTypeValue) => Promise<boolean>;
+  /**
+   * Before Delete minutes sends: an open editor drops what waits to save,
+   * so nothing is saved to the minutes being deleted.
+   */
+  beforeDelete?: () => void;
 }): {
   /** The rows before the menu's line, and Delete minutes after it. */
   entriesFor: (
@@ -149,17 +155,11 @@ export function useMinutesMenu({
     meeting: MeetingMinutes,
     options: { posting?: boolean; without?: readonly MinutesMenuKey[] } = {},
   ) => {
-    const { rows, last } = minutesMenuParts(
-      minutesMenuKeys(meeting, {
-        view,
-        canEditEvents,
-        posting: options.posting,
-      }).filter((key) => !options.without?.includes(key)),
+    return minutesMenuEntryParts(
+      meeting,
+      { view, canEditEvents, ...options },
+      (key) => entryFor(key, meeting),
     );
-    return {
-      rows: rows.map((key) => entryFor(key, meeting)),
-      last: last.map((key) => entryFor(key, meeting)),
-    };
   };
 
   const dialogs = (
@@ -174,6 +174,7 @@ export function useMinutesMenu({
       {deleting ? (
         <DeleteMinutes
           meeting={deleting}
+          beforeDelete={beforeDelete}
           onClose={() => setDeleting(null)}
           onDeleted={() => {
             setDeleting(null);
@@ -192,18 +193,23 @@ export function minutesMenuEntries(parts: {
   rows: MenuEntry[];
   last: MenuEntry[];
 }): MenuEntry[] {
-  return parts.last.length > 0
-    ? [...parts.rows, "separator", ...parts.last]
-    : parts.rows;
+  return eventMenuEntries<MenuEntry>(
+    [],
+    () => "separator",
+    parts.rows,
+    parts.last,
+  );
 }
 
 /** Delete minutes' question, mounted only while it is asked. */
 function DeleteMinutes({
   meeting,
+  beforeDelete,
   onClose,
   onDeleted,
 }: {
   meeting: MeetingMinutes;
+  beforeDelete?: () => void;
   onClose: () => void;
   onDeleted: () => void;
 }) {
@@ -211,12 +217,14 @@ function DeleteMinutes({
   return (
     <ConfirmStep
       open
-      onClose={onClose}
+      // Not while the delete is in flight: closing would drop its answer.
+      onClose={() => (remove.isPending ? undefined : onClose())}
       title={MINUTES_MENU_WORDS.deleteTitle}
       line={minutesDeleteLine(meeting)}
       commit={MINUTES_MENU_WORDS.deleteCommit}
       pending={remove.isPending}
-      onConfirm={() =>
+      onConfirm={() => {
+        beforeDelete?.();
         remove.mutate(meeting.id, {
           onSuccess: () => {
             toast({ line: MINUTES_MENU_WORDS.deleted });
@@ -226,8 +234,8 @@ function DeleteMinutes({
             toast({
               line: `${MINUTES_MENU_WORDS.deleteFailed} ${errorCopy(error)}`,
             }),
-        })
-      }
+        });
+      }}
     />
   );
 }

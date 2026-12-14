@@ -124,6 +124,7 @@ export function EventPage({ eventId }: { eventId: string }) {
   const minutesMenu = useMinutesMenu({
     view: "event",
     saveType: draft?.editor.saveType,
+    beforeDelete: draft?.editor.revert,
   });
   useMinutesFailureToast(draft?.editor.failure ?? null);
   // A draft saves itself as typing rests; leaving the tab within that pause

@@ -445,6 +445,30 @@ describe("Waiting for review (#7897)", () => {
     });
   });
 
+  it("sends the comment typed for the member, and says when a reject is refused", async () => {
+    state.review.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    render(<ServiceReviewView />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Jordan Park's hours" }),
+    );
+    await userEvent.click(screen.getByRole("menuitem", { name: /Reject/ }));
+    const ask = screen.getByRole("dialog", { name: 'Reject "Park cleanup"?' });
+    await userEvent.type(
+      within(ask).getByRole("textbox"),
+      "  No photo of the site  ",
+    );
+    await userEvent.click(
+      within(ask).getByRole("button", { name: "Reject entry" }),
+    );
+    expect(state.review).toHaveBeenCalledWith({
+      id: "e3",
+      body: { status: "REJECTED", review_comment: "No photo of the site" },
+    });
+    expect(
+      within(ask).getByText(/^Couldn't reject the entry\./),
+    ).toBeInTheDocument();
+  });
+
   it("says when nothing waits", () => {
     state.entries = [];
     render(<ServiceReviewView />);

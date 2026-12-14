@@ -44,6 +44,7 @@ export function ReasonSheet({
   maxLength,
   pending,
   onSend,
+  failed = TASK_PAGE_WORDS.failed,
 }: {
   open: boolean;
   onClose: () => void;
@@ -57,6 +58,8 @@ export function ReasonSheet({
   maxLength: number;
   pending: boolean;
   onSend: (reason: string) => Promise<void>;
+  /** What a refused send says, before the error's own words. */
+  failed?: string;
 }) {
   const [reason, setReason] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
@@ -74,7 +77,7 @@ export function ReasonSheet({
       setReason("");
       onClose();
     } catch (error) {
-      setProblem(`${TASK_PAGE_WORDS.failed} ${errorCopy(error)}`);
+      setProblem(`${failed} ${errorCopy(error)}`);
     }
   };
   return (

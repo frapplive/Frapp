@@ -12,7 +12,7 @@ import {
   SERVICE_REVIEW_WORDS,
 } from "@repo/hooks/points-tools";
 import { asRoute } from "@/lib/href";
-import { settingsPageRoute } from "../shell/places";
+import { serviceReviewPath } from "../shell/places";
 import { LinkButton } from "../ui/section-header";
 import { useCardServiceEntry } from "@repo/hooks/card-service-entry";
 import { MORE_CARD_WORDS } from "@repo/validation";
@@ -105,16 +105,7 @@ function ReviewLink({
     <View style={styles.review}>
       <LinkButton
         label={SERVICE_REVIEW_WORDS.review}
-        onPress={() =>
-          router.push(
-            asRoute(
-              settingsPageRoute(
-                { id: "points-and-hours" },
-                { tab: "service", view: "service-review" },
-              ),
-            ),
-          )
-        }
+        onPress={() => router.push(asRoute(serviceReviewPath()))}
       />
     </View>
   );

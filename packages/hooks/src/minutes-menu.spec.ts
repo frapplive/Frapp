@@ -160,6 +160,27 @@ describe("Edit details' save rule", () => {
     ).toEqual({ name: "Chapter 12" });
   });
 
+  it("rolls an end past midnight on Dec 31 into the next year", () => {
+    expect(localMoment("2026-12-31", "01:00", 1)?.getFullYear()).toBe(2027);
+    const eve = minutesDetailsDraftOf({
+      ...meeting,
+      event_start_time: localMoment("2026-12-31", "22:00")!.toISOString(),
+      event_end_time: localMoment("2027-01-01", "01:00")!.toISOString(),
+    });
+    expect(eve.endDays).toBe(1);
+    const moved = moveMinutesStart(eve, { start: "21:00" });
+    expect(minutesDetailsSave(moved, eve, editor).eventPatch).toEqual({
+      start_time: localMoment("2026-12-31", "21:00")!.toISOString(),
+      end_time: localMoment("2027-01-01", "00:00")!.toISOString(),
+    });
+  });
+
+  it("holds Save on a cleared start", () => {
+    expect(
+      minutesDetailsSave({ ...stored, start: "" }, stored, editor).problem,
+    ).toBe("startRequired");
+  });
+
   it("holds Save on an empty name", () => {
     expect(
       minutesDetailsSave({ ...stored, name: "  " }, stored, editor).problem,

@@ -152,6 +152,7 @@ export function EventScreen({
   const minutesMenu = useMinutesMenu({
     view: "event",
     saveType: draft?.editor.saveType,
+    beforeDelete: draft?.editor.revert,
     onEdit: (meetingId) =>
       void (draft ? draft.editor.save() : Promise.resolve()).then(() =>
         router.push(minutesPath(meetingId)),

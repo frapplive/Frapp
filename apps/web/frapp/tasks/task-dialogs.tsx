@@ -44,6 +44,7 @@ export function ReasonDialog({
   maxLength,
   pending,
   onSend,
+  failed = TASK_PAGE_WORDS.failed,
 }: {
   formId: string;
   open: boolean;
@@ -58,6 +59,8 @@ export function ReasonDialog({
   maxLength: number;
   pending: boolean;
   onSend: (reason: string) => Promise<void>;
+  /** What a refused send says, before the error's own words. */
+  failed?: string;
 }) {
   const [reason, setReason] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
@@ -71,7 +74,7 @@ export function ReasonDialog({
       setReason("");
       onOpenChange(false);
     } catch (error) {
-      setProblem(`${TASK_PAGE_WORDS.failed} ${errorCopy(error)}`);
+      setProblem(`${failed} ${errorCopy(error)}`);
     }
   }
 

@@ -60,6 +60,7 @@ vi.mock("@repo/hooks", () => ({
 
 import { NOTIFICATIONS_WORDS } from "@repo/validation";
 import { NotificationsScreen } from "@/frapp/shell/notifications-screen";
+import { notificationTargetPath } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -390,5 +391,21 @@ describe("the phone's notifications", () => {
     expect(screenText(tree!)).toContain(NOTIFICATIONS_WORDS.nothingUnread);
     await press(NOTIFICATIONS_WORDS.showAll);
     expect(screenText(tree!)).toContain("Notification a");
+  });
+});
+
+describe("an approver's logged-hours notice (#7897), as web's", () => {
+  it("opens Waiting for review in Settings, not Profile", () => {
+    expect(
+      notificationTargetPath(
+        {
+          place: "profile",
+          memberUserId: null,
+          profileDoor: null,
+          reviewQueue: true,
+        },
+        [],
+      ),
+    ).toMatch(/page=points-and-hours&view=service-review&tab=service$/);
   });
 });

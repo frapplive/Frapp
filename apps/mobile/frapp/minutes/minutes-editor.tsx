@@ -172,6 +172,7 @@ function Editor({ editor }: { editor: MinutesEditor }) {
     view: "editor",
     onDeleted: goBack,
     saveType: editor.saveType,
+    beforeDelete: editor.revert,
   });
   const more = minutesMenuEntries(
     minutesMenu.entriesFor(meeting, { posting: editor.posting }),
