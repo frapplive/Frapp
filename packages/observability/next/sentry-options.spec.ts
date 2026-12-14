@@ -3,6 +3,7 @@ import { POSTHOG_EXCEPTION_AUTOCAPTURE } from "../src/policy";
 import {
   buildAnonymousBrowserSentryOptions,
   buildAnonymousServerSentryOptions,
+  moveTracesSampler,
   sentryEnvelopeScrubIntegration,
 } from "./sentry-options";
 
@@ -170,5 +171,48 @@ describe("sentryEnvelopeScrubIntegration (#2736)", () => {
 describe("exception autocapture policy is still off", () => {
   it("does not belong on Sentry options (PostHog owns the flag)", () => {
     expect(POSTHOG_EXCEPTION_AUTOCAPTURE).toBe(false);
+  });
+});
+
+describe("moveTracesSampler (#7604)", () => {
+  const inherit = (rate: number) => rate;
+
+  it("keeps a move's span at its own rate and the rest at the app's", () => {
+    const sample = moveTracesSampler(0.1, 1);
+    expect(
+      sample({ attributes: { "sentry.op": "ui.move" }, inheritOrSampleWith: inherit }),
+    ).toBe(1);
+    expect(
+      sample({ attributes: { "sentry.op": "navigation" }, inheritOrSampleWith: inherit }),
+    ).toBe(0.1);
+    expect(sample({ inheritOrSampleWith: inherit })).toBe(0.1);
+  });
+
+  it("is the browser options' sampler, with the move rate read from its env value", () => {
+    const options = buildAnonymousBrowserSentryOptions({
+      dsn: "https://k@o0.ingest.sentry.io/1",
+      environment: "test",
+      tracesSampleRateRaw: "0.2",
+      moveSampleRateRaw: "0.5",
+    });
+    expect(
+      options.tracesSampler({
+        attributes: { "sentry.op": "ui.move" },
+        inheritOrSampleWith: inherit,
+      }),
+    ).toBe(0.5);
+    expect(
+      options.tracesSampler({ attributes: {}, inheritOrSampleWith: inherit }),
+    ).toBe(0.2);
+    const unset = buildAnonymousBrowserSentryOptions({
+      dsn: "https://k@o0.ingest.sentry.io/1",
+      environment: "test",
+    });
+    expect(
+      unset.tracesSampler({
+        attributes: { "sentry.op": "ui.move" },
+        inheritOrSampleWith: inherit,
+      }),
+    ).toBe(1);
   });
 });
