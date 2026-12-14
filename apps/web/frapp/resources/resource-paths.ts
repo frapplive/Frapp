@@ -1,4 +1,5 @@
 import {
+  DOCKED_PANELS,
   MINUTES_TYPE_PARAM_VALUE,
   WEB_ADDRESS_PARAMS,
   documentsFolderWebHref,
@@ -30,6 +31,16 @@ function folderWith(
 export function uploadPath(folder: string | null): string {
   return folderWith(folder, {
     [WEB_ADDRESS_PARAMS.documents.panel]: "upload",
+  });
+}
+
+/**
+ * Import a folder (#7900 row 6) over the place it was opened from, at the
+ * address today's panel opens at (`DOCKED_PANELS.documents.import`).
+ */
+export function importPath(folder: string | null): string {
+  return folderWith(folder, {
+    [WEB_ADDRESS_PARAMS.documents.panel]: DOCKED_PANELS.documents.import,
   });
 }
 

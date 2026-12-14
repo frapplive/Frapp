@@ -55,6 +55,7 @@ vi.mock("@repo/hooks", async () => {
 vi.mock("@repo/hooks/use-documents", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useDocumentFolders: () => ({ data: state.folders }),
+  useDocumentTypes: () => ({ data: [] }),
 }));
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -147,8 +148,28 @@ describe("the phone's Chapter › Resources", () => {
     expect(screenText(tree!)).not.toContain("Google Drive");
   });
 
-  it("disconnects only after asking", async () => {
+  it("disconnects only after asking, from the folder's \"...\" (#7900)", async () => {
     await draw(<DriveScreen />);
+    // Rare, so never a button on the page: last in the folder's menu.
+    const loose = () =>
+      tree!.root.findAll(
+        (each) =>
+          (each.type as unknown) === "Pressable" &&
+          each.props.accessibilityLabel === "Disconnect",
+      );
+    expect(loose()).toHaveLength(0);
+    const more = tree!.root.findAll(
+      (each) =>
+        (each.type as unknown) === "Pressable" &&
+        each.props.accessibilityLabel === "More for Chapter files",
+    )[0];
+    await act(async () =>
+      more!.props.onPress({ nativeEvent: { pageX: 300, pageY: 200 } }),
+    );
+    const said = screenText(tree!);
+    expect(said.indexOf("Open in Google Drive")).toBeLessThan(
+      said.lastIndexOf("Disconnect"),
+    );
     await press("Disconnect");
     expect(state.disconnect).not.toHaveBeenCalled();
     expect(screenText(tree!)).toContain("Disconnect Chapter files?");

@@ -1,10 +1,14 @@
 "use client";
 
-import { Plus, X } from "lucide-react";
+import { FolderUp, Plus, X } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import {
+  DOCUMENT_TYPES_WORDS,
+  NO_DOCUMENT_TYPE,
   RESOURCES_WORDS,
   TOP_FOLDER_VALUE,
+  documentTypeChoices,
+  documentTypeRows,
   UPLOAD_ROW_STATUS,
   UPLOAD_WORDS,
   folderChoice,
@@ -12,6 +16,7 @@ import {
   uploadFolderChoices,
   useAddGoogleDriveLink,
   useConfirmDocumentUpload,
+  useDocumentTypes,
   useGoogleDriveLinkInfo,
   useRequestDocumentUploadUrl,
   useResourceUploadQueue,
@@ -40,7 +45,8 @@ import { FileLead } from "./resource-rows";
 /**
  * Upload and Upload here (3C6, #7298): the Resources pane turns into the
  * upload, a row per file saying how far it got (Delphi's and AirOps' uploads
- * on Mobbin), the folder preset to where the member stood, and a Google
+ * on Mobbin), the folder preset to where the member stood, the type every
+ * file is filed under (#7900), and a Google
  * Drive file added by its link under it. Back returns to that place; the
  * upload goes on while the rows show.
  *
@@ -53,11 +59,17 @@ export function ResourceUploadPane({
   data,
   folder: preset,
   onBack,
+  onImportFolder,
 }: {
   data: ResourcesData;
   /** The folder it opens on, by its full name; null for the top. */
   folder: string | null;
   onBack: () => void;
+  /**
+   * Opens Import a folder (#7900 row 6), for whoever may upload documents;
+   * unset for one who may only add to a folder they can edit.
+   */
+  onImportFolder?: () => void;
 }) {
   const named = data.index ? placeNamer(data.index) : undefined;
   const choices = uploadFolderChoices(
@@ -71,6 +83,10 @@ export function ResourceUploadPane({
       ? preset
       : (choices[0]?.name ?? null),
   );
+  // The chapter's type, picked for every file this run sends (#7900 row 5);
+  // the list is kept in Settings › Resources › Document types.
+  const types = documentTypeRows(useDocumentTypes().data);
+  const [documentType, setDocumentType] = useState<string | null>(null);
   const requestUrl = useRequestDocumentUploadUrl();
   const confirm = useConfirmDocumentUpload();
   const queue = useResourceUploadQueue<File>(async (file, into) => {
@@ -91,6 +107,7 @@ export function ResourceUploadPane({
         byte_size: file.size,
         effective_date: localIsoDate(new Date()),
         ...(into ? { folder: into } : {}),
+        ...(documentType ? { document_type: documentType } : {}),
       });
       return null;
     } catch (error) {
@@ -171,6 +188,23 @@ export function ResourceUploadPane({
               onChange={(value) => setFolder(value === TOP_FOLDER_VALUE ? null : value)}
             />
           </div>
+          {types.length > 0 ? (
+            <div className="fr:flex fr:min-h-row fr:items-center fr:justify-between fr:gap-3 fr:border-t fr:border-line fr:px-4 fr:py-2">
+              <span className="fr:text-label fr:text-text-muted">
+                {DOCUMENT_TYPES_WORDS.type}
+              </span>
+              <Picker
+                label={DOCUMENT_TYPES_WORDS.type}
+                value={documentType ?? NO_DOCUMENT_TYPE}
+                disabled={queue.sending}
+                align="end"
+                options={documentTypeChoices(types)}
+                onChange={(value) =>
+                  setDocumentType(value === NO_DOCUMENT_TYPE ? null : value)
+                }
+              />
+            </div>
+          ) : null}
         </Group>
         <Group>
           {queue.rows.map((row) => (
@@ -185,6 +219,12 @@ export function ResourceUploadPane({
               <Plus aria-hidden="true" />
               {UPLOAD_WORDS.addFiles}
             </Button>
+            {onImportFolder ? (
+              <Button size="small" onClick={onImportFolder}>
+                <FolderUp aria-hidden="true" />
+                {UPLOAD_WORDS.importFolder}
+              </Button>
+            ) : null}
             {queue.summary.finished && queue.summary.retryable > 0 ? (
               <Button
                 size="small"

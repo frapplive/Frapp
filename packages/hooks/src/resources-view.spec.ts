@@ -251,6 +251,7 @@ describe("fileMenu on the phone (R4Phones2)", () => {
       "Save or share",
       "Copy link",
       "Details",
+      "Rename in Google Drive",
       "Pin for the chapter",
       "Who can see",
     ]);

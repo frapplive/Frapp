@@ -766,7 +766,7 @@ Known limits until Stage 1:
   `/meetings?new=1` also reaches) opens Resources' New minutes pane since #7713. Today's
   `/backwork?panel=` goes to the panel's new home with the switch on since #7713 (`BACKWORK_PANELS`):
   the clean-up list to the Backwork view's own (`/documents?view=backwork&panel=cleanup`), and the
-  single-file Upload to `/backwork/upload`, which takes PDFs only until #7835. On the phone an
+  single-file Upload to `/backwork/upload`, which takes any file the sheet took since #7835. On the phone an
   arrival from outside at today's `documents` (with `type=minutes` or none) or `minutes` route hands
   off to the new Resources the way Calendar's routes do (`documentsHandoff` in
   `apps/mobile/lib/links/link-arrival.ts`).
@@ -868,7 +868,7 @@ On Paul's go. Everything that decides which app a member gets changes here, and 
    `apps/web/frapp/flip-map.ts` and `apps/mobile/frapp/flip-map.ts` (#7698), which this PR reads;
    their specs walk every route there, and the PR can't land while either map's `STILL_BUILDING`
    lists a route or its `STILL_OWED` an address today's page still answers, or a job its new page
-   lacks (`lacks`, such as a non-PDF backwork upload, #7835). The web map's `by` rules
+   lacks (`lacks`, such as managing a posting, #7840). The web map's `by` rules
    are the finer redirects `preview.js` holds behind the switch today, which step 3 deletes. The
    maps don't cover the auth, onboarding and public routes (web `(auth)` other than `/check-in`,
    `(public)` and `/dashboard`, the phone's `(auth)`), which Stage 4 (#6459) and `PUBLIC_ROUTES` own.

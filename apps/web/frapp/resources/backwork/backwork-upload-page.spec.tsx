@@ -2,6 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BackworkDraft } from "@repo/hooks";
+import { MemberFacingError } from "@repo/hooks/error-copy";
 import { EMPTY_FIELDS } from "@/lib/backwork-bulk/fields";
 import { BackworkUploadPage } from "./backwork-upload-page";
 
@@ -33,10 +34,20 @@ const state = vi.hoisted(() => ({
   narrow: false,
   permissionsFailed: false,
   refetchPermissions: vi.fn(),
+  addCollected: vi.fn(),
+  requestUpload: vi.fn(),
+  confirmUpload: vi.fn(),
+  put: vi.fn(),
+  guard: vi.fn(async () => undefined),
+  held: new Set<string>(),
 }));
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  // A file that isn't a PDF goes straight up as it is (#7835).
+  useRequestBackworkUploadUrl: () => ({ mutateAsync: state.requestUpload }),
+  useConfirmBackworkUpload: () => ({ mutateAsync: state.confirmUpload }),
+  putSignedUpload: state.put,
   useMyPermissions: () => ({
     isError: state.permissionsFailed,
     error: state.permissionsFailed ? new TypeError("Failed to fetch") : null,
@@ -66,6 +77,14 @@ vi.mock("../../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
 }));
 vi.mock("./box-editor", () => ({ BoxEditor: () => <div>Pages editor</div> }));
+vi.mock("@/lib/bulk-upload/hash", () => ({ sha256Hex: async () => "hash-1" }));
+vi.mock("@/lib/backwork-bulk/session", () => ({
+  batchGuard: () => state.guard,
+  holdOtherFile: (id: string) => {
+    state.held.add(id);
+    return () => state.held.delete(id);
+  },
+}));
 
 vi.mock("@/lib/backwork-bulk/use-bulk-workspace", () => ({
   useBulkWorkspace: () => {
@@ -87,7 +106,7 @@ vi.mock("@/lib/backwork-bulk/use-bulk-workspace", () => ({
       savingStopped: false,
       saveRest: vi.fn(),
       pending: false,
-      addCollected: vi.fn(),
+      addCollected: state.addCollected,
       loadPreview: vi.fn(),
       submitCurrent: state.submit,
       counts: { total: 0, done: 0, failed: 0 },
@@ -142,9 +161,17 @@ beforeEach(() => {
   state.selected = new Set();
   state.narrow = false;
   state.permissionsFailed = false;
-  for (const fn of [state.push, state.submit, state.remove, state.save, state.publish, state.toggle]) {
+  for (const fn of [state.push, state.submit, state.remove, state.save, state.publish, state.toggle, state.addCollected]) {
     fn.mockClear();
   }
+  state.requestUpload.mockReset().mockResolvedValue({
+    upload_url: "https://put/1",
+    storage_path: "chapters/c1/backwork/x/Exam.docx",
+  });
+  state.confirmUpload.mockReset().mockResolvedValue({});
+  state.put.mockReset().mockResolvedValue(undefined);
+  state.guard.mockReset().mockResolvedValue(undefined);
+  state.held.clear();
 });
 
 afterEach(cleanup);
@@ -164,12 +191,12 @@ describe("who may open it", () => {
 });
 
 describe("the files", () => {
-  it("offers to drop or choose PDFs while there are none", () => {
+  it("offers to drop or choose files while there are none", () => {
     render(<BackworkUploadPage />);
     expect(
-      screen.getByRole("heading", { name: "Drop PDFs or folders here" }),
+      screen.getByRole("heading", { name: "Drop files or folders here" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Choose PDFs" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Choose files" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Publish" })).toHaveAccessibleDescription(
       "Save a document to publish it",
     );
@@ -309,7 +336,7 @@ describe("a saved draft", () => {
       screen.getByText(/1 draft was saved without opening it/),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Publish" })).toHaveAccessibleDescription(
-      "Check each draft's pages first",
+      "Check each draft's pages and copy first",
     );
     await userEvent.click(screen.getByRole("button", { name: "Final" }));
     await userEvent.click(screen.getByRole("button", { name: "Check pages" }));
@@ -340,5 +367,108 @@ describe("Select", () => {
     await userEvent.click(within(pane).getByRole("button", { name: "Apply" }));
     expect(state.save).toHaveBeenCalledWith(["d1", "d2"], { semester: "Fall" });
     expect(screen.getByRole("button", { name: "Publish 2 selected" })).toBeInTheDocument();
+  });
+});
+
+describe("a file that isn't a PDF (#7835)", () => {
+  const word = (name: string) =>
+    new File(["doc"], name, {
+      type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    });
+  const pick = async (files: File[]) => {
+    const input = screen.getByTestId("backwork-file-input") as HTMLInputElement;
+    expect(input.accept).toContain(".docx");
+    await userEvent.upload(input, files);
+  };
+
+  it("saves it as it is, a draft with no details, and sends only the PDFs to the boxes", async () => {
+    render(<BackworkUploadPage />);
+    await pick([word("Exam 2.docx"), file("Quiz.pdf")]);
+    expect(state.addCollected).toHaveBeenCalledWith(
+      expect.objectContaining({ files: [expect.objectContaining({ name: "Quiz.pdf" })] }),
+    );
+    await vi.waitFor(() =>
+      expect(state.confirmUpload).toHaveBeenCalledWith(
+        expect.objectContaining({
+          storage_path: "chapters/c1/backwork/x/Exam.docx",
+          file_hash: "hash-1",
+          title: "Exam 2.docx",
+          is_redacted: false,
+          draft: true,
+        }),
+      ),
+    );
+    expect(state.confirmUpload.mock.calls[0]![0].document_variant).toBeUndefined();
+  });
+
+  it("sends them one at a time, holding each until it is saved", async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    const first = new Promise((resolve) => {
+      answer = resolve;
+    });
+    const signed = {
+      upload_url: "https://put/1",
+      storage_path: "chapters/c1/backwork/x/Exam.docx",
+    };
+    state.requestUpload.mockImplementationOnce(() => first);
+    render(<BackworkUploadPage />);
+    await pick([word("A.docx"), word("B.docx"), word("C.docx")]);
+    await vi.waitFor(() => expect(state.requestUpload).toHaveBeenCalledTimes(1));
+    expect(state.held.size).toBe(1);
+    answer(signed);
+    await vi.waitFor(() => expect(state.confirmUpload).toHaveBeenCalledTimes(3));
+    expect(state.requestUpload).toHaveBeenCalledTimes(3);
+    await vi.waitFor(() => expect(state.held.size).toBe(0));
+  });
+
+  it("files nothing once the chapter or account changed", async () => {
+    state.guard.mockRejectedValue(
+      new MemberFacingError("You switched chapters or accounts, so this one wasn't uploaded."),
+    );
+    render(<BackworkUploadPage />);
+    await pick([word("Exam 2.docx")]);
+    expect(
+      await screen.findByText("You switched chapters or accounts, so this one wasn't uploaded."),
+    ).toBeInTheDocument();
+    expect(state.requestUpload).not.toHaveBeenCalled();
+    expect(state.confirmUpload).not.toHaveBeenCalled();
+  });
+
+  it("leaves a draft with no copy out of Publish until one is picked", async () => {
+    state.drafts = [
+      draft("d1", { title: "Quiz", document_variant: "Blank Copy" }),
+      { ...draft("d2", { title: "Exam 2.docx" }), is_redacted: false },
+    ];
+    render(<BackworkUploadPage />);
+    expect(screen.getByText("Pick its copy before you publish it.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Publish 1 document" }));
+    expect(state.publish).toHaveBeenCalledWith(["d1"]);
+  });
+
+  it("says nothing of PDFs when only other files were picked", async () => {
+    render(<BackworkUploadPage />);
+    await pick([word("Exam 2.docx")]);
+    expect(state.addCollected).not.toHaveBeenCalled();
+  });
+
+  it("keeps a failed one with Try again and Remove", async () => {
+    state.confirmUpload.mockRejectedValueOnce(new Error("Storage is down"));
+    render(<BackworkUploadPage />);
+    await pick([word("Exam 2.docx")]);
+    await screen.findByText("Couldn't upload. Try it again.");
+    await userEvent.click(screen.getByRole("button", { name: "More for Exam 2.docx" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Try again" }));
+    await vi.waitFor(() => expect(state.confirmUpload).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(screen.queryByText("Exam 2.docx")).toBeNull());
+  });
+
+  it("turns away a type Backwork doesn't take, without sending it", async () => {
+    render(<BackworkUploadPage />);
+    const input = screen.getByTestId("backwork-file-input") as HTMLInputElement;
+    await userEvent
+      .setup({ applyAccept: false })
+      .upload(input, [new File(["x"], "tool.exe", { type: "application/x-msdownload" })]);
+    expect(await screen.findByText("Not a type Backwork takes")).toBeInTheDocument();
+    expect(state.requestUpload).not.toHaveBeenCalled();
   });
 });

@@ -47,6 +47,11 @@ const state = vi.hoisted(() => ({
   push: vi.fn(),
   replace: vi.fn(),
   pin: vi.fn(),
+  star: vi.fn(),
+  stars: { folder_ids: [], document_ids: [] } as {
+    folder_ids: string[];
+    document_ids: string[];
+  },
   deleteFile: vi.fn(),
   deleteFolder: vi.fn(),
   rename: vi.fn(),
@@ -68,6 +73,9 @@ const state = vi.hoisted(() => ({
   toWrite: [] as ActivityMinutesToWrite[],
   startMinutes: vi.fn(),
   rereadMinutes: vi.fn(),
+  /** The chapter's document types (#7900), and what Upload filed. */
+  docTypes: [] as { id: string; name: string; sort_order: number }[],
+  confirmUpload: vi.fn(),
 }));
 
 // Who has which view, and whether a paid write can be made: the shell's
@@ -91,6 +99,15 @@ vi.mock("./new-minutes", () => ({
   NewMinutesPane: ({ onBack }: { onBack: () => void }) => (
     <button type="button" onClick={onBack}>
       New minutes pane
+    </button>
+  ),
+}));
+// Import a folder has its own spec (`folder-import.spec.tsx`): here, only
+// which address opens it, for whom, and where Back goes.
+vi.mock("./folder-import", () => ({
+  FolderImportPane: ({ onBack }: { onBack: () => void }) => (
+    <button type="button" onClick={onBack}>
+      Import pane
     </button>
   ),
 }));
@@ -144,6 +161,8 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useResourcesData: () => state.data,
     useDocumentDownloadUrl: () => mutation(vi.fn()),
     useSetDocumentPin: () => mutation(state.pin),
+    useSetDocumentStar: () => mutation(state.star),
+    useDocumentStars: () => ({ data: state.stars }),
     useUpdateDocument: () => mutation(state.rename),
     useUpdateDocumentFolder: () => mutation(state.rename),
     useDeleteDocument: () => mutation(state.deleteFile),
@@ -155,7 +174,11 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     }),
     useDocumentFolders: () => ({ refetch: state.reread }),
     useRequestDocumentUploadUrl: () => mutation(vi.fn()),
-    useConfirmDocumentUpload: () => mutation(vi.fn()),
+    useConfirmDocumentUpload: () => ({
+      ...mutation(vi.fn()),
+      mutateAsync: state.confirmUpload,
+    }),
+    useDocumentTypes: () => ({ data: state.docTypes }),
     useMoveDocuments: () => mutation(state.move),
     useCreateDocumentFolder: () => mutation(state.createFolder),
     useSetFolderLevels: () => mutation(state.setLevels),
@@ -250,6 +273,8 @@ beforeEach(() => {
   state.sync.mockReset();
   state.connect.mockReset();
   state.replaceFile.mockReset();
+  state.star.mockReset();
+  state.stars = { folder_ids: [], document_ids: [] };
   state.reread.mockReset();
   state.reread.mockImplementation(async () => ({
     data: (state.data as ResourcesData | null)?.folderRows ?? undefined,
@@ -414,9 +439,10 @@ describe("Documents and Backwork (3C12)", () => {
     state.permissions = ["backwork:admin"];
     state.params = new URLSearchParams("view=backwork");
     render(<ResourcesPage />);
-    await userEvent.click(screen.getByRole("button", { name: /More/ }));
+    // Its one header action is its own button, not a menu of one (#7900).
+    expect(screen.queryByRole("button", { name: /^More/ })).toBeNull();
     await userEvent.click(
-      screen.getByRole("menuitem", { name: /Clean up professors and departments/ }),
+      screen.getByRole("button", { name: /Clean up professors and departments/ }),
     );
     expect(state.push).toHaveBeenCalledWith("/documents?view=backwork&panel=cleanup");
   });
@@ -528,7 +554,9 @@ describe("the one menu (R4Menus)", () => {
     fireEvent.contextMenu(
       screen.getByRole("button", { name: /^F26 Stewardship Transactions/ }),
     );
-    // A Drive copy at Can manage: no Rename, Move or Delete (Drive owns it).
+    // A Drive copy at Can manage: no Rename, Move or Delete (Drive owns
+    // it), so Rename in Google Drive in Rename's place, and the member's own
+    // Star beside the chapter's pin (#7900).
     expect(
       screen.getAllByRole("menuitem").map((item) => item.textContent),
     ).toEqual([
@@ -537,9 +565,31 @@ describe("the one menu (R4Menus)", () => {
       "Download",
       "Copy link",
       "Details",
+      "Rename in Google Drive",
+      "Star",
       "Pin for the chapter",
       "Who can see",
     ]);
+  });
+
+  it("stars a file for the member, and offers Unstar once starred (#7900)", async () => {
+    state.params = new URLSearchParams("folder=folder-4");
+    render(<ResourcesPage />);
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Rush budget" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Star" }));
+    expect(state.star).toHaveBeenCalledWith(
+      { target: { kind: "document", id: "doc-8" }, starred: true },
+      expect.anything(),
+    );
+  });
+
+  it("offers Unstar on a starred folder", () => {
+    state.stars = { folder_ids: ["folder-4"], document_ids: [] };
+    render(<ResourcesPage />);
+    fireEvent.contextMenu(screen.getByRole("button", { name: /^House/ }));
+    const items = screen.getAllByRole("menuitem").map((item) => item.textContent);
+    expect(items).toContain("Unstar");
+    expect(items).not.toContain("Star");
   });
 
   it("asks before deleting a file", async () => {
@@ -748,6 +798,79 @@ describe("Upload (3C6)", () => {
   });
 });
 
+describe("Upload's Type and Import a folder (#7900)", () => {
+  beforeEach(() => {
+    state.data = resources(officerLibrary());
+    state.docTypes = [
+      { id: "t1", name: "Bylaws", sort_order: 0 },
+      { id: "t2", name: "Budget", sort_order: 1 },
+    ];
+    state.confirmUpload.mockReset().mockResolvedValue({});
+  });
+
+  it("files every file under the type picked", async () => {
+    state.params = new URLSearchParams("folder=House&panel=upload");
+    render(<ResourcesPage />);
+    await userEvent.click(screen.getByRole("button", { name: /^Type/ }));
+    await userEvent.click(screen.getByRole("option", { name: "Budget" }));
+    const input = document.querySelector("input[type=file]") as HTMLInputElement;
+    await userEvent.upload(
+      input,
+      new File(["%PDF"], "Spring.pdf", { type: "application/pdf" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Upload 1 file" }));
+    expect(state.confirmUpload).toHaveBeenCalledWith(
+      expect.objectContaining({ document_type: "Budget", folder: "House" }),
+    );
+  });
+
+  it("sends no type while No type is picked", async () => {
+    state.params = new URLSearchParams("panel=upload");
+    render(<ResourcesPage />);
+    const input = document.querySelector("input[type=file]") as HTMLInputElement;
+    await userEvent.upload(
+      input,
+      new File(["%PDF"], "Spring.pdf", { type: "application/pdf" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Upload 1 file" }));
+    expect(state.confirmUpload).toHaveBeenCalledWith(
+      expect.not.objectContaining({ document_type: expect.anything() }),
+    );
+  });
+
+  it("leaves the Type row out while the chapter has no types", () => {
+    state.docTypes = [];
+    state.params = new URLSearchParams("panel=upload");
+    render(<ResourcesPage />);
+    expect(screen.queryByRole("button", { name: /^Type/ })).toBeNull();
+  });
+
+  it("opens Import a folder from Upload, over the same folder", async () => {
+    state.params = new URLSearchParams("folder=House&panel=upload");
+    render(<ResourcesPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Import a folder" }));
+    expect(state.push).toHaveBeenCalledWith("/documents?folder=House&panel=import");
+  });
+
+  it("opens the import at today's address, and Back returns to the place", async () => {
+    state.params = new URLSearchParams("folder=House&panel=import");
+    render(<ResourcesPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Import pane" }));
+    expect(state.push).toHaveBeenCalledWith("/documents?folder=House");
+  });
+
+  it("offers no import to one who may only add to a folder they edit", () => {
+    state.data = resources({ ...officerLibrary(), manages: false, uploads: false });
+    state.params = new URLSearchParams("folder=House&panel=upload");
+    render(<ResourcesPage />);
+    expect(screen.queryByRole("button", { name: "Import a folder" })).toBeNull();
+    cleanup();
+    state.params = new URLSearchParams("folder=House&panel=import");
+    render(<ResourcesPage />);
+    expect(screen.queryByRole("button", { name: "Import pane" })).toBeNull();
+  });
+});
+
 // New's Upload (`?new=1`, today's and the new New's) lands on Upload over
 // the place, the one-shot mark replaced so Back never opens it again (3C13).
 describe("New's Upload (3C13)", () => {
@@ -932,12 +1055,18 @@ describe("Google Drive (3C11)", () => {
     state.drive = { available: true, service_account_email: null, picker: null, connection };
     state.params = new URLSearchParams("panel=drive");
     const view = render(<ResourcesPage />);
-    expect(screen.getByRole("button", { name: "Disconnect" })).toBeInTheDocument();
+    // Disconnect is rare: in the folder's "...", never a loud button (#7900).
+    expect(
+      screen.getByRole("button", { name: "More for Chapter files" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Disconnect" })).toBeNull();
     expect(screen.getByText("Chapter files")).toBeInTheDocument();
     view.unmount();
     state.data = resources({ ...officerLibrary(), manages: false });
     render(<ResourcesPage />);
-    expect(screen.queryByRole("button", { name: "Disconnect" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "More for Chapter files" }),
+    ).toBeNull();
   });
 
   it("shows no symbol to a member who doesn't manage documents", () => {
@@ -1153,6 +1282,29 @@ describe("Minutes as one dated list (R7Find)", () => {
     expect(field.value).toBe("");
   });
 
+  it("puts New folder and New minutes in the header's \"...\" for an exec who may do both (#7900)", async () => {
+    state.permissions = ["meetings:record"];
+    state.params = new URLSearchParams();
+    state.data = resources(officerLibrary());
+    render(<ResourcesPage />);
+    await userEvent.click(screen.getByRole("button", { name: "More for Resources" }));
+    expect(
+      screen.getAllByRole("menuitem").map((item) => item.textContent),
+    ).toEqual(["New folder", "New minutes"]);
+    await userEvent.click(screen.getByRole("menuitem", { name: "New minutes" }));
+    expect(state.push).toHaveBeenCalledWith("/documents?type=minutes&new=minutes");
+  });
+
+  it("gives a manager who doesn't record minutes New folder as its own button", () => {
+    state.params = new URLSearchParams();
+    state.data = resources(officerLibrary());
+    render(<ResourcesPage />);
+    expect(
+      screen.queryByRole("button", { name: "More for Resources" }),
+    ).toBeNull();
+    expect(screen.getByRole("button", { name: "New folder" })).toBeInTheDocument();
+  });
+
   // New minutes (#7713): New's row, today's `/meetings?new=1` and the
   // Minutes folder's "..." all open `type=minutes&new=minutes`.
   it("opens New minutes from `new=minutes`, and Back replaces the mark", async () => {
@@ -1173,12 +1325,16 @@ describe("Minutes as one dated list (R7Find)", () => {
     expect(state.replace).not.toHaveBeenCalled();
   });
 
-  it("offers New minutes in the Minutes folder's \"...\" to whoever records them", async () => {
+  it("offers New minutes in the Minutes folder as its own button to whoever records them", async () => {
     state.permissions = ["meetings:record"];
     state.params = new URLSearchParams("type=minutes");
     render(<ResourcesPage />);
-    await userEvent.click(screen.getByRole("button", { name: "More for Resources" }));
-    await userEvent.click(screen.getByRole("menuitem", { name: /New minutes/ }));
+    // New minutes is the Minutes folder's one header action: its own
+    // button, never a menu holding one row (#7900).
+    expect(
+      screen.queryByRole("button", { name: "More for Resources" }),
+    ).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /New minutes/ }));
     expect(state.push).toHaveBeenCalledWith("/documents?type=minutes&new=minutes");
   });
 

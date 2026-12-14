@@ -143,6 +143,8 @@ export const SETTINGS_PAGE_VIEWS = [
   "my-invoices",
   // 3H step 5 (#7697): Chat's Discord import.
   "discord-import",
+  // #7900: Resources' document types.
+  "document-types",
 ] as const;
 
 export type SettingsPageView = (typeof SETTINGS_PAGE_VIEWS)[number];
@@ -1377,6 +1379,20 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     requires: ["members:view", "events:update"],
     module: "events",
     web: { page: "events" },
+  },
+  {
+    id: "document-types",
+    label: "Document types",
+    area: "chapter",
+    section: "Documents",
+    home: { page: "resources", tab: "documents", view: "document-types" },
+    newSettingsOnly: true,
+    keywords: ["document type", "kinds of documents", "bylaws", "categories"],
+    // `chapter-document.controller.ts`: reads `members:view`, writes add
+    // `chapter_docs:manage`.
+    requires: ["members:view", "chapter_docs:manage"],
+    module: "documents",
+    web: { page: "documents" },
   },
   {
     id: "drive-folder",

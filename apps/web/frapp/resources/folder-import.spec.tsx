@@ -1,0 +1,249 @@
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  folderRow,
+  resourcesDataFixture,
+} from "@repo/hooks/resources-fixtures";
+
+const { mockMint, mockConfirm, mockInvalidate, state } = vi.hoisted(() => ({
+  mockMint: vi.fn(),
+  mockConfirm: vi.fn(),
+  mockInvalidate: vi.fn(),
+  state: { hold: null as string | null, typesFailed: false },
+}));
+
+vi.mock("@repo/hooks", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@repo/hooks")>();
+  return {
+    ...actual,
+    useRequestDocumentUploadUrls: () => ({ mutateAsync: mockMint }),
+    useConfirmDocumentUploads: () => ({ mutateAsync: mockConfirm }),
+    useInvalidateDocuments: () => mockInvalidate,
+    useDocumentTypes: () =>
+      state.typesFailed
+        ? { data: undefined, isSuccess: false, isError: true }
+        : {
+            data: [
+              { id: "t1", name: "Bylaws", sort_order: 0 },
+              { id: "t2", name: "Minutes", sort_order: 1 },
+            ],
+            isSuccess: true,
+          },
+  };
+});
+vi.mock("../chat/chapter-modules", () => ({
+  usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
+}));
+vi.mock("@/lib/auth/use-auth-user-id", () => ({ useAuthUserId: () => "u-1" }));
+vi.mock("@/lib/supabase/client", () => ({
+  createSupabaseBrowserClient: () => ({
+    auth: {
+      getSession: async () => ({ data: { session: { user: { id: "u-1" } } } }),
+    },
+  }),
+}));
+vi.mock("@/lib/stores/chapter-store", () => {
+  const chapter = { activeChapterId: "chap-1" };
+  const useChapterStore = (selector: (s: typeof chapter) => unknown) =>
+    selector(chapter);
+  useChapterStore.getState = () => chapter;
+  return { useChapterStore };
+});
+
+const { FolderImportPane } = await import("./folder-import");
+const { setFolderImport } =
+  await import("@/lib/documents/folder-import-session");
+
+function picked(path: string, body = path, type = "application/pdf") {
+  const file = new File([body], path.slice(path.lastIndexOf("/") + 1), {
+    type,
+  });
+  Object.defineProperty(file, "webkitRelativePath", { value: path });
+  return file;
+}
+
+const DATA = resourcesDataFixture({
+  folders: [folderRow("Governance")],
+  documents: [],
+  viewer: { manages: true, uploads: true },
+});
+
+function draw(onBack = vi.fn()) {
+  render(<FolderImportPane data={DATA} onBack={onBack} />);
+  return onBack;
+}
+
+function pick(files: File[]) {
+  fireEvent.change(screen.getByTestId("folder-import-folder"), {
+    target: { files },
+  });
+}
+
+/** Import a folder in the new look (#7900 row 6): today's import, as a pane. */
+describe("Import a folder", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.hold = null;
+    state.typesFailed = false;
+    setFolderImport("chap-1", null);
+    mockMint.mockImplementation(
+      async ({ files }: { files: { filename: string }[] }) => ({
+        tickets: files.map((f, i) => ({
+          upload_url: `https://put/${i}`,
+          storage_path: `chapters/chap-1/documents/${i}/${f.filename}`,
+        })),
+      }),
+    );
+    mockConfirm.mockImplementation(
+      async ({ documents }: { documents: { storage_path: string }[] }) => ({
+        results: documents.map((d) => ({ storage_path: d.storage_path })),
+      }),
+    );
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true } as Response));
+    vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 200 });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("starts on the drop, with a folder or files to choose", () => {
+    draw();
+    expect(
+      screen.getByRole("heading", { name: "Drop a folder here" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Choose a folder" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Choose files" }),
+    ).toBeInTheDocument();
+  });
+
+  it("greys the choice with the plan's reason while a paid write is held", () => {
+    state.hold = "The chapter's plan has ended";
+    draw();
+    expect(
+      screen.getByRole("button", { name: "Choose a folder" }),
+    ).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("groups by folder, lists what's left out, and holds copies back", async () => {
+    draw();
+    pick([
+      picked("Drop/Governance/bylaws.pdf", "a"),
+      picked("Drop/Rush/flyer.pdf", "b"),
+      picked("Drop/Rush/flyer copy.pdf", "b"),
+      picked("Drop/Media/clip.mov", "c", "video/quicktime"),
+    ]);
+    await waitFor(() =>
+      expect(screen.getByText(/2 files to import/)).toBeInTheDocument(),
+    );
+    expect(screen.getByText(/1 possible copy/)).toBeInTheDocument();
+    expect(screen.getByText(/1 left out/)).toBeInTheDocument();
+    const governance = screen.getByRole("region", { name: "Governance" });
+    expect(
+      within(governance).getByLabelText("Title for Drop/Governance/bylaws.pdf"),
+    ).toHaveValue("Bylaws");
+    const rush = screen.getByRole("region", { name: "Rush" });
+    expect(within(rush).getByText(/New folder/)).toBeInTheDocument();
+    const copies = screen.getByRole("region", { name: "Possible copies" });
+    expect(within(copies).getByRole("checkbox")).not.toBeChecked();
+    const leftOut = screen.getByRole("region", { name: "Left out" });
+    expect(
+      within(leftOut).getByText("Drop/Media/clip.mov"),
+    ).toBeInTheDocument();
+  });
+
+  it("still suggests the starting types when the chapter's list can't be read", async () => {
+    state.typesFailed = true;
+    draw();
+    pick([picked("Drop/Governance/bylaws.pdf", "a")]);
+    const type = await screen.findByRole("button", {
+      name: /Type for Drop\/Governance\/bylaws\.pdf/,
+    });
+    expect(type).toHaveTextContent("Bylaws");
+  });
+
+  it("imports what's kept with the edits, then Done goes back", async () => {
+    const onBack = draw();
+    pick([
+      picked("Drop/Governance/bylaws.pdf", "a"),
+      picked("Drop/notes.pdf", "b"),
+    ]);
+    await waitFor(() =>
+      expect(screen.getByText(/2 files to import/)).toBeInTheDocument(),
+    );
+    fireEvent.change(screen.getByLabelText("Title for Drop/notes.pdf"), {
+      target: { value: "Spring notes" },
+    });
+    await userEvent.click(
+      screen.getByRole("button", { name: "Import 2 files" }),
+    );
+    await vi.advanceTimersByTimeAsync(7_000);
+    await waitFor(() =>
+      expect(screen.getByText("Imported 2 of 2 files")).toBeInTheDocument(),
+    );
+    const documents = mockConfirm.mock.calls[0]![0].documents;
+    expect(documents.map((d: { title: string }) => d.title)).toEqual([
+      "Bylaws",
+      "Spring notes",
+    ]);
+    expect(documents[0]).toMatchObject({
+      folder: "Governance",
+      document_type: "Bylaws",
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(onBack).toHaveBeenCalled();
+  });
+
+  it("names a file the server refused, and tries it again", async () => {
+    mockConfirm.mockImplementationOnce(
+      async ({ documents }: { documents: { storage_path: string }[] }) => ({
+        results: documents.map((d) => ({
+          storage_path: d.storage_path,
+          error: "This chapter already has 50 document types.",
+        })),
+      }),
+    );
+    draw();
+    pick([picked("Drop/bylaws.pdf")]);
+    await waitFor(() =>
+      expect(screen.getByText(/1 file to import/)).toBeInTheDocument(),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Import 1 file" }),
+    );
+    await vi.advanceTimersByTimeAsync(7_000);
+    const failed = await screen.findByRole("region", { name: "Didn't import" });
+    expect(within(failed).getByText(/50 document types/)).toBeInTheDocument();
+    await userEvent.click(
+      within(failed).getByRole("button", {
+        name: "Try again: Drop/bylaws.pdf",
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(7_000);
+    await waitFor(() =>
+      expect(screen.getByText("Imported 1 of 1 file")).toBeInTheDocument(),
+    );
+  });
+
+  it("keeps a review when Back leaves it", async () => {
+    draw();
+    pick([picked("Drop/notes.pdf", "b")]);
+    await waitFor(() =>
+      expect(screen.getByText(/1 file to import/)).toBeInTheDocument(),
+    );
+    await userEvent.click(screen.getByRole("button", { name: /Documents/ }));
+    // Drawn again, as Resources draws it when the address comes back.
+    draw();
+    expect(screen.getAllByText(/1 file to import/).length).toBeGreaterThan(0);
+  });
+});

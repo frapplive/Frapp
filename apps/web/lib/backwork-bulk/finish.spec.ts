@@ -5,6 +5,7 @@ import {
   finishUpload,
   flattenedFileName,
   type FinishDeps,
+  storeFile,
 } from "./finish";
 import { signedUploadTimeoutMs } from "@repo/hooks/put-signed-upload";
 import { UploadStalledError } from "@/lib/bulk-upload/stall";
@@ -349,5 +350,40 @@ describe("finishUpload when a step stalls", () => {
     controller.abort();
     await expect(finishUpload(await blankJob(controller.signal), deps)).rejects.toThrow();
     expect(deps.requestUpload).not.toHaveBeenCalled();
+  });
+});
+
+describe("storeFile (#7835)", () => {
+  it("sends a file that isn't a PDF as its own type, waiting out a 429 first", async () => {
+    const limited = Object.assign(new Error("Too many requests"), { statusCode: 429 });
+    const signed = {
+      upload_url: "https://storage.example/u",
+      storage_path: "chapters/c1/backwork/r/exam.docx",
+    };
+    const docx =
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    const requestUpload = vi
+      .fn()
+      .mockRejectedValueOnce(limited)
+      .mockResolvedValueOnce(signed);
+    const put = vi.fn(async () => undefined);
+    const sleep = vi.fn(async () => undefined);
+    const assertChapter = vi.fn(async () => undefined);
+    const file = new File(["doc"], "exam.docx", { type: docx });
+    const stored = await storeFile(file, "exam.docx", docx, {
+      requestUpload,
+      put,
+      sleep,
+      assertChapter,
+    });
+    expect(stored).toBe("chapters/c1/backwork/r/exam.docx");
+    expect(sleep).toHaveBeenCalledTimes(1);
+    expect(requestUpload).toHaveBeenLastCalledWith({
+      filename: "exam.docx",
+      content_type: docx,
+      size_bytes: 3,
+    });
+    expect(put).toHaveBeenCalledWith(expect.objectContaining({ body: file }));
+    expect(assertChapter).toHaveBeenCalledTimes(2);
   });
 });

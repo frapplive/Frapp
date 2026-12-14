@@ -105,6 +105,7 @@ export const RESOURCES_WORDS = {
   pinnedDone: "Pinned for the chapter",
   unpinned: "Unpinned",
   cantPin: "Couldn't change the pin",
+  cantStar: "Couldn't change the star",
   rename: "Rename",
   renameFile: "Rename file",
   renameFolder: "Rename folder",

@@ -23,7 +23,7 @@ import { toast } from "../ui/toast";
 /**
  * New minutes over Resources' Minutes folder (#7713), at
  * `/documents?type=minutes&new=minutes`: where New's New minutes, today's
- * `/meetings?new=1` and the Minutes folder's "..." open it. The pane turns
+ * `/meetings?new=1` and Resources' header New minutes open it. The pane turns
  * into one list of the calendar's recent meetings and No meeting (Link one
  * later), the likely meeting already picked (`@repo/hooks/new-minutes`),
  * as Granola and Otter attach a note to the event it was taken in. Write

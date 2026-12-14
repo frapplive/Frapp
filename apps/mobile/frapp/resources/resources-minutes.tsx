@@ -112,6 +112,7 @@ export function ResourcesMinutes({
         }
         menu={row.kind === "posted" ? menu.fileEntries(index, row.doc) : undefined}
         menuAs="sheet"
+        more
       />
     );
 
