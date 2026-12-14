@@ -23,12 +23,15 @@ import { signInAsDemoPresident } from "./demo-sign-in";
  *   PLAYWRIGHT_BASE_URL=http://localhost:3000 REQUEST_BUDGET=1 \
  *     npx playwright test request-budget
  *
- * `REQUEST_BUDGET_RECORD=1` writes the measured counts into the file instead
- * of checking them, naming the issue that owns a new move over the budget.
+ * `REQUEST_BUDGET_RECORD=1` writes the counts into the file instead of
+ * checking them, keeping the higher of the file's and the run's;
+ * `REQUEST_BUDGET_RECORD=lower` writes the run's, to bring the file down
+ * after a fix. A new move over the budget gets the issue that owns it.
  */
 
 const RUN = process.env.REQUEST_BUDGET === "1";
-const RECORD = process.env.REQUEST_BUDGET_RECORD === "1";
+/** `1` keeps the higher of the file and the run; `lower` writes the run's. */
+const RECORD = process.env.REQUEST_BUDGET_RECORD;
 const FILE = fileURLToPath(
   new URL("../../../../scripts/request-budgets.json", import.meta.url),
 );
@@ -130,8 +133,23 @@ test.describe("Request budgets for the new look's moves", () => {
     await settled(page, /^messages$/);
 
     const measured: Measured[] = [];
+    // A second visit counts as one only inside the read cache's 30 s; a
+    // runner too slow for that fails as slow, never as a regression.
+    const firstAt: number[] = [];
+    const visitAt = (visit: "first" | "again", index: number) => {
+      if (visit === "first") {
+        firstAt[index] = Date.now();
+        return;
+      }
+      const since = Date.now() - (firstAt[index] ?? 0);
+      expect(
+        since,
+        `the second visit came ${since} ms after the first, past the 30 s the read cache keeps; the runner is too slow for this walk`,
+      ).toBeLessThan(28_000);
+    };
     for (const visit of ["first", "again"] as const) {
-      for (const [role, name] of SIDEBAR) {
+      for (const [index, [role, name]] of SIDEBAR.entries()) {
+        visitAt(visit, index);
         const move = await timedMove(page, () =>
           sidebar.getByRole(role, { name }).click(),
         );
@@ -144,7 +162,8 @@ test.describe("Request budgets for the new look's moves", () => {
     await expect(settings).toBeVisible();
     await settled(page, /^settings\/notifications$/);
     for (const visit of ["first", "again"] as const) {
-      for (const name of SETTINGS) {
+      for (const [index, name] of SETTINGS.entries()) {
+        visitAt(visit, SIDEBAR.length + index);
         const move = await timedMove(page, () =>
           settings.getByRole("button", { name, exact: true }).click(),
         );
@@ -168,10 +187,8 @@ test.describe("Request budgets for the new look's moves", () => {
     );
     const file = JSON.parse(readFileSync(FILE, "utf8"));
     if (RECORD) {
-      writeFileSync(
-        FILE,
-        `${JSON.stringify(recordMoves(file, measured), null, 2)}\n`,
-      );
+      const recorded = recordMoves(file, measured, { lower: RECORD === "lower" });
+      writeFileSync(FILE, `${JSON.stringify(recorded, null, 2)}\n`);
       return;
     }
     const { problems, lower } = checkMoves(file, measured);

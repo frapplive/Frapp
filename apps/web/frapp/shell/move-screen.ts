@@ -1,4 +1,45 @@
+import { SETTINGS_PAGES } from "@repo/hooks/settings-pages";
 import { WEB_ADDRESS_PARAMS, webAddressRow } from "@repo/validation";
+
+/**
+ * The code's own words in the new tree's addresses: every route folder
+ * under `app/(frapp)` (`move-screen.spec.ts` keeps this in step with the
+ * folders) and the Settings pages' slugs. Only these may stay in a screen
+ * name; any other segment is `[id]`, so a mistyped link to a name
+ * (`/chat/some-channel`) can't carry it into a span.
+ */
+export const ROUTE_WORDS: ReadonlySet<string> = new Set([
+  "appearance",
+  "ask",
+  "backwork",
+  "chapter",
+  "chapters",
+  "chat",
+  "confirm",
+  "documents",
+  "events",
+  "f",
+  "found",
+  "gallery",
+  "join",
+  "meetings",
+  "members",
+  "messages",
+  "notes",
+  "photos",
+  "profile",
+  "recruitment",
+  "rush",
+  "settings",
+  "start-council",
+  "transcript",
+  "upload",
+  "welcome",
+  "whats-new",
+  "withdraw",
+  "x",
+  ...SETTINGS_PAGES.map((page) => page.slug),
+]);
 
 /**
  * The name a move's span carries for the page at an address (#7604): the
@@ -38,17 +79,13 @@ function segmentsOf(path: string): string[] {
 }
 
 /**
- * A path no page in the address table owns: words of letters stay, anything
- * else (an id, a code) is `[id]`. A public form's slug (`/f/<slug>`) is a
- * chapter's own word, so it never stays.
+ * A path no page in the address table owns: the code's route words stay
+ * (`ROUTE_WORDS`), anything else (an id, a code, a slug, a name) is `[id]`.
  */
 function templateOf(pathname: string): string {
-  const segments = pathname.split("/").filter(Boolean);
-  return segments
-    .map((segment, index) =>
-      /^[a-z][a-z-]*$/.test(segment) && !(index > 0 && segments[index - 1] === "f")
-        ? segment
-        : "[id]",
-    )
+  return pathname
+    .split("/")
+    .filter(Boolean)
+    .map((segment) => (ROUTE_WORDS.has(segment) ? segment : "[id]"))
     .join("/");
 }

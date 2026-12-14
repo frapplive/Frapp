@@ -28,7 +28,12 @@ const NOT_A_PAGE: Record<string, string> = {
   "ui/states.tsx": "the shared Skeleton itself",
   "ui/button.tsx": "a pressed button's pending state",
   "ask/ask-card.tsx": "an answer streaming in after the page is there",
+  "ask/ask-sources.tsx": "an answer's sources, after the page is there",
+  "chat/composer.tsx": "the composer sending or uploading",
   "chat/gif-picker.tsx": "a picker's tiles, inside an open sheet",
+  "chat/emoji-picker.tsx": "a picker's panel, inside an open sheet",
+  "chat/album-offer.tsx": "a message card's photo tiles; the channel is there without them",
+  "photos/tile-menu.tsx": "a photo's action pending",
 };
 
 describe("click to content covers the new web (#7604)", () => {
@@ -38,7 +43,7 @@ describe("click to content covers the new web (#7604)", () => {
       if (name in NOT_A_PAGE) return false;
       const source = readFileSync(path, "utf8");
       const loads =
-        /aria-busy="true"/.test(source) ||
+        /aria-busy=("true"|\{)/.test(source) ||
         /export function \w*Skeleton\b/.test(source);
       const holds = /<Skeleton\b|HoldContent|useHoldContent/.test(source);
       return loads && !holds;

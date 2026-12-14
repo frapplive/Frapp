@@ -293,6 +293,7 @@ vi.mock("expo-router", () => {
     useLocalSearchParams: vi.fn(() => ({})),
     useGlobalSearchParams: vi.fn(() => ({})),
     usePathname: vi.fn(() => "/"),
+    useSegments: vi.fn(() => []),
     Link: "Link",
     Redirect: "Redirect",
     // The navigators' theme (`lib/navigation-theme.ts`): React Navigation's

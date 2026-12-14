@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Start the disposable Supabase stack a CI job applies migrations to (#2609).
 #
-# Two jobs start one: migration-drift-gate.yml's `migration-replay` (a required
-# check on every PR that touches supabase/migrations/) and _deploy.yml's
-# production rehearsal. Both call this script, so they start the same stack.
+# Three jobs start one: migration-drift-gate.yml's `migration-replay` (a required
+# check on every PR that touches supabase/migrations/), _deploy.yml's
+# production rehearsal, and ci.yml's `web-request-budget` (#7604), which also
+# needs auth, storage (the demo seed uploads files) and realtime (the app it
+# walks subscribes). All call this script, so they start the same stack.
 # The exclusion list is part of what a rehearsal rehearses, and a second copy of
 # it would be a different rehearsal.
 #
-# Only what the migrations need a real server for. Studio, imgproxy, the edge
+# Only what those need a real server for. Studio, imgproxy, the edge
 # runtime, the log pipeline and the pooler contribute nothing to an apply and
 # cost image pulls on every run.
 #

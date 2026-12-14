@@ -1320,10 +1320,13 @@ jobs:
   # Walks the sidebar and Settings twice against the demo chapter on a local
   # stack and checks what each move asked of the network against
   # scripts/request-budgets.json (apps/web/tests/visual/request-budget.spec.ts).
-  # Not required yet: whether it should be is Paul's call (#7604).
+  # Advisory until Paul makes it required (#7604): `continue-on-error`, so a
+  # red walk shows on the PR but never fails a merge queue or a push run,
+  # which would hold back the staging deploy. Runs on web changes only; an
+  # API-only change is not walked.
   web-request-budget:
     needs: [packages-build, changes]
-    # On web changes; an API change that adds a read shows on the push to main.
+    continue-on-error: true
     if: ${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name == 'push' || needs.changes.outputs.web == 'true') }}
     permissions:
       contents: read

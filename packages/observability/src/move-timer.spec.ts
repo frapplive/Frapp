@@ -105,7 +105,7 @@ describe("createMoveTimer (#7604)", () => {
     expect(moves).toHaveLength(1);
   });
 
-  it("restarts the clock on a second press", () => {
+  it("restarts the clock on a second press only while nothing answered the first", () => {
     const { t, moves, tick } = timer();
     t.press();
     t.apiRead();
@@ -114,6 +114,19 @@ describe("createMoveTimer (#7604)", () => {
     tick(10);
     t.content("events", { seenBefore: false, address: "/events" });
     expect(moves[0]).toMatchObject({ contentMs: 10, apiReads: 0 });
+  });
+
+  it("keeps the first press's clock through a touch after the page answered", () => {
+    const { t, moves, tick } = timer();
+    t.press();
+    tick(40);
+    t.responded();
+    t.apiRead();
+    tick(1_000);
+    t.press(); // a scroll, or an impatient second tap
+    tick(960);
+    t.content("events", { seenBefore: false, address: "/events" });
+    expect(moves[0]).toMatchObject({ responseMs: 40, contentMs: 2_000, apiReads: 1 });
   });
 });
 
@@ -177,15 +190,29 @@ describe("createContentGate (#7604)", () => {
   function gate() {
     const frames: (() => void)[] = [];
     const seen: [string, boolean][] = [];
+    let answered = 0;
     const g = createContentGate(
-      { content: (screen, { seenBefore }) => seen.push([screen, seenBefore]) },
+      {
+        content: (screen, { seenBefore }) => seen.push([screen, seenBefore]),
+        responded: () => (answered += 1),
+      },
       (run) => frames.push(run),
     );
     const flush = () => {
       while (frames.length) frames.shift()!();
     };
-    return { g, seen, flush };
+    return { g, seen, flush, answered: () => answered };
   }
+
+  it("takes a skeleton or a new address as the page answering, not a marker remounting", () => {
+    const { g, answered } = gate();
+    g.arm("chat", "/chat");
+    expect(answered()).toBe(1);
+    g.arm("chat", "/chat");
+    expect(answered()).toBe(1);
+    g.hold();
+    expect(answered()).toBe(2);
+  });
 
   it("reports a screen with no skeleton at the next frame, as seen before", () => {
     const { g, seen, flush } = gate();

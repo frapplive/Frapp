@@ -1,6 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { Text, View } from "react-native";
-import { usePathname, useGlobalSearchParams } from "expo-router";
+import { usePathname, useGlobalSearchParams, useSegments } from "expo-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { forgetMovesSent, movesSent } from "../ui/content-ready";
 import { Skeleton } from "../ui/states";
@@ -47,6 +47,7 @@ async function draw(loading: boolean) {
 
 describe("click to content on the phone (#7604)", () => {
   it("times a touch to the next route's content, waiting out its skeleton", async () => {
+    vi.mocked(useSegments).mockReturnValue(["(app)", "(frapp)", "x", "(tabs)"] as never);
     vi.mocked(usePathname).mockReturnValue("/x");
     vi.mocked(useGlobalSearchParams).mockReturnValue({});
     await draw(false);
@@ -55,6 +56,7 @@ describe("click to content on the phone (#7604)", () => {
     )[0]!;
     // The touch is watched, never taken.
     expect(root.props.onStartShouldSetResponderCapture()).toBe(false);
+    vi.mocked(useSegments).mockReturnValue(["(app)", "(frapp)", "x", "channel"] as never);
     vi.mocked(usePathname).mockReturnValue("/x/channel");
     vi.mocked(useGlobalSearchParams).mockReturnValue({ channel: "5f0c" });
     await draw(true);

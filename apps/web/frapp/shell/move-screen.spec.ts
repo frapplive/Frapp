@@ -1,6 +1,18 @@
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { isMoveScreenName } from "@repo/observability";
-import { moveScreenFor } from "./move-screen";
+import { moveScreenFor, ROUTE_WORDS } from "./move-screen";
+
+/** Every static folder name under a directory, groups and params left out. */
+function routeFolders(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .flatMap((entry) => [
+      ...(/^[[(]/.test(entry.name) ? [] : [entry.name]),
+      ...routeFolders(join(dir, entry.name)),
+    ]);
+}
 
 describe("moveScreenFor (#7604)", () => {
   it.each([
@@ -25,6 +37,19 @@ describe("moveScreenFor (#7604)", () => {
     );
     expect(screen).not.toMatch(/8c1e/);
     expect(isMoveScreenName(screen)).toBe(true);
+  });
+
+  it("keeps no word that isn't the code's own", () => {
+    expect(moveScreenFor("/chat/sigma-alumni", "").screen).toBe("chat/[id]");
+    expect(moveScreenFor("/jane-doe", "").screen).toBe("[id]");
+  });
+
+  it("knows every route folder of the new tree", () => {
+    const app = join(import.meta.dirname, "../../app/(frapp)");
+    const missing = [...new Set(routeFolders(app))].filter(
+      (name) => !ROUTE_WORDS.has(name),
+    );
+    expect(missing).toEqual([]);
   });
 
   it("re-arms on another conversation in the same place", () => {

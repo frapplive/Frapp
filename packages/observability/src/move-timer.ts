@@ -63,7 +63,10 @@ export interface MoveTimerOptions {
 
 /** The timer an app drives. */
 export interface MoveTimer {
-  /** A press or a key that may move. A second press restarts the clock. */
+  /**
+   * A press or a key that may move. A second press restarts the clock only
+   * while nothing has answered the first.
+   */
   press: () => void;
   /** The first frame that answered the press (only the first counts). */
   responded: () => void;
@@ -112,6 +115,12 @@ export function createMoveTimer(options: MoveTimerOptions): MoveTimer {
 
   return {
     press() {
+      // A touch after the page has answered (a scroll, an impatient second
+      // tap) is part of the move under way, not a new one, so the clock and
+      // the counts run from the first press: a slow move is never reported
+      // fast. A press nothing answered yet (a tap that moved nothing) is
+      // replaced.
+      if (live()?.respondedAt != null) return;
       move = {
         pressedAt: options.now(),
         respondedAt: null,
@@ -188,7 +197,9 @@ export function moveSpanAttributes(
  * name can't ride along in one by mistake.
  */
 export function isMoveScreenName(name: string): boolean {
-  return /^[a-z][a-z-]*(\/([a-z][a-z-]*|\[[a-z]+\]))*$/.test(name);
+  return /^([a-z][a-z-]*|\[[a-z]+\])(\/([a-z][a-z-]*|\[[a-z]+\]))*$/.test(
+    name,
+  );
 }
 
 /**
@@ -208,7 +219,7 @@ export interface ContentGate {
 }
 
 export function createContentGate(
-  timer: Pick<MoveTimer, "content">,
+  timer: Pick<MoveTimer, "content" | "responded">,
   nextFrame: (run: () => void) => void,
 ): ContentGate {
   let holds = 0;
@@ -218,6 +229,7 @@ export function createContentGate(
     seenBefore: boolean;
   } | null = null;
   let waiting = false;
+  let armedAddress: string | null = null;
   const settle = () => {
     if (!pending || holds > 0 || waiting) return;
     waiting = true;
@@ -231,6 +243,8 @@ export function createContentGate(
   };
   return {
     hold() {
+      // A skeleton showing is the page answering a press.
+      timer.responded();
       holds += 1;
       let released = false;
       return () => {
@@ -241,6 +255,10 @@ export function createContentGate(
       };
     },
     arm(screen, address) {
+      // A new address is the page answering a press; a marker remounting on
+      // the same one isn't.
+      if (address !== armedAddress) timer.responded();
+      armedAddress = address;
       pending = { screen, address, seenBefore: holds === 0 };
       settle();
     },

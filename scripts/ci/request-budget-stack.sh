@@ -18,7 +18,8 @@ status="$(supabase status -o env \
   --override-name api.url=SUPABASE_URL \
   --override-name auth.anon_key=SUPABASE_ANON_KEY \
   --override-name auth.service_role_key=SUPABASE_SERVICE_ROLE_KEY)"
-value() { printf '%s\n' "$status" | grep "^$1=" | cut -d'"' -f2; }
+# `|| true`: a missing name is reported below, not by `set -e` with no message.
+value() { printf '%s\n' "$status" | grep "^$1=" | cut -d'"' -f2 || true; }
 url="$(value SUPABASE_URL)"
 anon="$(value SUPABASE_ANON_KEY)"
 service="$(value SUPABASE_SERVICE_ROLE_KEY)"

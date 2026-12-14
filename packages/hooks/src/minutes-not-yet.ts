@@ -152,7 +152,12 @@ export function useMinutesNotYet(eventId: string): MinutesNotYet {
         steps: minutesDraftSteps("notes"),
       };
     }
-    if (!ownRead.data) return { status: "loading" };
+    // A meeting that can't be read (gone, or no longer theirs) shows no
+    // row, rather than a loading one that never ends (#7604: it also held
+    // the event page's click-to-content timer open).
+    if (!ownRead.data) {
+      return ownRead.isError ? { status: "hidden" } : { status: "loading" };
+    }
     const empty = isMeetingContentEmpty(readMeetingContent(ownRead.data.content));
     return empty
       ? { status: "start", meetingId: ownDraft.id, role: "author", authorName: null }

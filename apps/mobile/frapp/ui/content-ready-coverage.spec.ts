@@ -25,6 +25,7 @@ function files(dir: string): string[] {
 /** Busy shapes that are not a screen loading, and why. */
 const NOT_A_SCREEN: Record<string, string> = {
   "ui/states.tsx": "the shared Skeleton itself",
+  "ui/button.tsx": "a pressed button's pending state",
   "ask/ask-card.tsx": "an answer streaming in after the screen is there",
   "ask/ask-sources.tsx": "a source's link resolving under an answer",
   "chat/composer.tsx": "the composer's own send in flight",
@@ -39,7 +40,7 @@ describe("click to content covers the new phone (#7604)", () => {
       if (name in NOT_A_SCREEN) return false;
       const source = readFileSync(path, "utf8");
       const loads =
-        /busy: true/.test(source) ||
+        /accessibilityState=\{\{[^}]*busy|aria-busy/.test(source) ||
         /export function \w*Skeleton\b/.test(source);
       const holds = /<Skeleton\b|HoldContent|useHoldContent/.test(source);
       return loads && !holds;

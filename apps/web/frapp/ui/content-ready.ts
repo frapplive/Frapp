@@ -64,17 +64,32 @@ export function isPageFetch(entry: PerformanceEntry): boolean {
 }
 
 /**
- * The page fetches a move waited on, from the browser's own record. A
- * document load needs no count: it starts the page, and this timer, over.
+ * When each recent page fetch started, kept by `MoveTimerHost`'s observer.
+ * Kept here, not read back from `performance.getEntriesByType`: the
+ * browser's buffer stops recording once full in a long session, where an
+ * observer still hears every entry. The last 50 are plenty for one move.
+ */
+const pageFetchStarts: number[] = [];
+let flushPageFetches: (() => void) | null = null;
+
+/** Called by the host's observer for each page fetch it hears of. */
+export function notePageFetch(startTime: number): void {
+  pageFetchStarts.push(startTime);
+  if (pageFetchStarts.length > 50) pageFetchStarts.shift();
+}
+
+/** The host's way to hand over entries its observer hasn't delivered yet. */
+export function setPageFetchFlush(flush: (() => void) | null): void {
+  flushPageFetches = flush;
+}
+
+/**
+ * The page fetches a move waited on. A document load needs no count: it
+ * starts the page, and this timer, over.
  */
 function pageRequestsDuring(start: number, end: number): number {
-  if (typeof performance === "undefined") return 0;
-  return performance
-    .getEntriesByType("resource")
-    .filter(
-      (entry) =>
-        entry.startTime >= start && entry.startTime < end && isPageFetch(entry),
-    ).length;
+  flushPageFetches?.();
+  return pageFetchStarts.filter((at) => at >= start && at < end).length;
 }
 
 /** The one timer the new web look runs. */
@@ -90,6 +105,7 @@ const gate = createContentGate(
       webMoveTimer.content(screen, options);
       if (typeof window !== "undefined") window.__frappScreen = screen;
     },
+    responded: () => webMoveTimer.responded(),
   },
   (run) =>
   typeof requestAnimationFrame === "undefined"
