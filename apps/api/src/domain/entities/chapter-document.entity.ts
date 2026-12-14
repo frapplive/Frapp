@@ -64,13 +64,26 @@ export interface ChapterDocument {
    */
   who_can_see: string[] | null;
   /**
+   * Readers the file adds past its folder's list and its own (#7890; Paul,
+   * 2026-12-02: a single file can carry more access than its folder): `null`
+   * adds nobody, a list admits whoever holds an entry in it. For a minutes
+   * row the meeting's invite still applies (`document-access.ts`).
+   */
+  also_seen_by: string[] | null;
+  /**
    * Set on the row that files a meeting's posted minutes (#5949;
    * `spec/behavior/chapter-docs.md` § Minutes), null on a file. Such a row
-   * has no file and no uploader, and is seen only by members the meeting's
-   * own rule lets read those minutes (`document-access.ts`).
+   * has no file and no uploader, and is seen by members the meeting invites
+   * who also pass its lists (`document-access.ts`, #7890).
    */
   meeting_id: string | null;
 }
+
+/** What the minutes read rule reads of the row that files them (#7889). */
+export type MinutesRowLists = Pick<
+  ChapterDocument,
+  'meeting_id' | 'folder' | 'who_can_see' | 'also_seen_by'
+>;
 
 /** A row with a stored file: every row but a meeting's minutes. */
 export type ChapterDocumentFile = ChapterDocument & {

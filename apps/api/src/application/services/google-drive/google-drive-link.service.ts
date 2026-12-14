@@ -193,7 +193,9 @@ export class GoogleDriveLinkService {
     );
     let document: ChapterDocument;
     try {
-      if (folder !== null) await this.documents.ensureFolder(folder, chapterId);
+      if (folder !== null) {
+        await this.documents.ensureFolder(folder, chapterId, userId);
+      }
       document = await this.documentRepo.create({
         chapter_id: chapterId,
         title: planned.title,

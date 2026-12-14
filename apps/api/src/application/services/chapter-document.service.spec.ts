@@ -96,6 +96,7 @@ describe('ChapterDocumentService', () => {
     drive_link_status: null,
     drive_synced_at: null,
     who_can_see: null,
+    also_seen_by: null,
     meeting_id: null,
   } satisfies ChapterDocument;
 
@@ -138,6 +139,10 @@ describe('ChapterDocumentService', () => {
       updateDriveCopy: jest.fn(),
       setPinnedAt: jest.fn(),
       setWhoCanSee: jest.fn(),
+      setAlsoSeenBy: jest.fn(),
+      setMinutesAlsoSeenBy: jest.fn(),
+      findMinutesLists: jest.fn().mockResolvedValue([]),
+      findWithAddedReaders: jest.fn().mockResolvedValue([]),
       updateFiling: jest.fn(),
       replaceFile: jest.fn(),
       moveMany: jest.fn(),
@@ -150,7 +155,13 @@ describe('ChapterDocumentService', () => {
 
     mockRbac = {
       getChannelAccessHolder: jest.fn().mockResolvedValue(holder()),
-      getRankContext: jest.fn(),
+      // The chapter's Actives role, for a folder's closed default (#7889).
+      getRankContext: jest.fn().mockResolvedValue({
+        reach: { rank: 1, wildcard: false },
+        roles: [{ id: 'actives', tier_id: null, system_key: 'MEMBER' }],
+        tiers: [],
+        positions: new Map(),
+      }),
       // A member who uploads and doesn't manage, unless a test says otherwise:
       // what the routes' `chapter_docs:upload` admitted before #6449.
       getEffectivePermissions: jest.fn().mockResolvedValue(UPLOADS),
@@ -752,10 +763,12 @@ describe('ChapterDocumentService', () => {
         uploaded_by: 'user-1',
       });
 
+      // Closed to Actives, as every folder nobody picked a list for (#7889).
       expect(mockFolderRepo.create).toHaveBeenCalledWith({
         chapter_id: 'ch-1',
         name: 'Governance',
         sort_order: 0,
+        who_can_see: ['role:actives'],
       });
     });
 
@@ -986,6 +999,7 @@ describe('ChapterDocumentService', () => {
       id,
       folder: null,
       who_can_see: null,
+      also_seen_by: null,
       uploaded_by: 'someone-else',
       drive_file_id: null,
       drive_link_status: null,
@@ -1338,12 +1352,42 @@ describe('ChapterDocumentService', () => {
 
       await service.createFolder('ch-1', 'Policies', undefined, 'user-1');
 
+      // Left out, the list starts closed to Actives (#7889).
       expect(mockFolderRepo.create).toHaveBeenCalledWith({
         chapter_id: 'ch-1',
         name: 'Policies',
         sort_order: 5,
-        who_can_see: null,
+        who_can_see: ['role:actives'],
       });
+    });
+
+    it('starts a folder closed to Actives and the maker’s tier and above, and opens it only when asked (#7889)', async () => {
+      mockRbac.getRankContext.mockResolvedValue({
+        reach: { rank: 2, wildcard: false },
+        roles: [{ id: 'actives', tier_id: null, system_key: 'MEMBER' }],
+        tiers: [
+          { id: 'exec', position: 1 },
+          { id: 'chairs', position: 2 },
+          { id: 'members', position: 3 },
+        ],
+        positions: new Map(),
+      });
+      await service.createFolder('ch-1', 'Rush', undefined, 'user-1');
+      expect(mockFolderRepo.create).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          who_can_see: ['role:actives', 'tier:chairs', 'tier:exec'],
+        }),
+      );
+      await service.createFolder(
+        'ch-1',
+        'Open house',
+        undefined,
+        'user-1',
+        null,
+      );
+      expect(mockFolderRepo.create).toHaveBeenLastCalledWith(
+        expect.objectContaining({ who_can_see: null }),
+      );
     });
 
     it('should honor an explicit sort order', async () => {
@@ -2659,6 +2703,95 @@ describe('ChapterDocumentService', () => {
     });
   });
 
+  describe('readers a file adds past its folder (#7890)', () => {
+    const exec = {
+      ...baseFolder,
+      id: 'folder-exec',
+      name: 'Exec',
+      who_can_see: ['tier:exec'],
+    };
+    const packet = {
+      ...baseDocument,
+      id: 'doc-packet',
+      folder: 'Exec',
+      uploaded_by: 'user-9',
+      also_seen_by: ['role:new'],
+    };
+
+    beforeEach(() => {
+      mockFolderRepo.findByChapter.mockResolvedValue([baseFolder, exec]);
+      mockDocumentRepo.findWithAddedReaders.mockResolvedValue([packet]);
+    });
+
+    it('opens the file to them, and shows its folder to find it, at Can view with nothing to add', async () => {
+      mockRbac.getChannelAccessHolder.mockResolvedValue(holder(['role:new']));
+      await expect(
+        service.visibleTo('ch-1', 'user-1', [packet]),
+      ).resolves.toHaveLength(1);
+      const folders = await service.listFolders('ch-1', 'user-1');
+      expect(folders.map((folder) => folder.name)).toEqual([
+        'Governance',
+        'Exec',
+      ]);
+      expect(folders.find((folder) => folder.name === 'Exec')).toMatchObject({
+        my_level: 'view',
+        my_can_add: false,
+      });
+    });
+
+    it('shows nothing of the folder to a member the file does not add', async () => {
+      mockRbac.getChannelAccessHolder.mockResolvedValue(
+        holder(['role:alumni']),
+      );
+      await expect(
+        service.visibleTo('ch-1', 'user-1', [packet]),
+      ).resolves.toHaveLength(0);
+      const folders = await service.listFolders('ch-1', 'user-1');
+      expect(folders.map((folder) => folder.name)).toEqual(['Governance']);
+    });
+
+    it('is set by whoever may set the file’s list, and none is stored as null', async () => {
+      mockDocumentRepo.findById.mockResolvedValue({
+        ...baseDocument,
+        uploaded_by: 'user-1',
+      });
+      mockDocumentRepo.setAlsoSeenBy.mockImplementation(
+        async (id, _chapterId, list) => ({
+          ...baseDocument,
+          id,
+          also_seen_by: list,
+        }),
+      );
+      await expect(
+        service.updateDocument('doc-1', 'ch-1', 'user-1', {
+          also_seen_by: ['ROLE:NEW', 'role:new'],
+        }),
+      ).resolves.toMatchObject({ also_seen_by: ['role:new'] });
+      await service.updateDocument('doc-1', 'ch-1', 'user-1', {
+        also_seen_by: [],
+      });
+      expect(mockDocumentRepo.setAlsoSeenBy).toHaveBeenLastCalledWith(
+        'doc-1',
+        'ch-1',
+        null,
+      );
+      expect(mockDocumentRepo.updateFiling).not.toHaveBeenCalled();
+    });
+
+    it('is refused to a member who neither uploaded the file nor manages its folder', async () => {
+      mockDocumentRepo.findById.mockResolvedValue({
+        ...baseDocument,
+        uploaded_by: 'user-9',
+      });
+      await expect(
+        service.updateDocument('doc-1', 'ch-1', 'user-1', {
+          also_seen_by: ['role:new'],
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(mockDocumentRepo.setAlsoSeenBy).not.toHaveBeenCalled();
+    });
+  });
+
   describe('renaming and moving', () => {
     const driveCopy: ChapterDocument = {
       ...baseDocument,
@@ -3947,12 +4080,13 @@ describe('ChapterDocumentService', () => {
         );
       });
 
-      it('is open, with no levels, when it is named under no folder', async () => {
+      it('is closed to Actives, with no levels, when it is named under no folder (#7889)', async () => {
         await service.confirmUpload(upload('Rush Week'));
         expect(mockFolderRepo.create).toHaveBeenCalledWith({
           chapter_id: 'ch-1',
           name: 'Rush Week',
           sort_order: 1,
+          who_can_see: ['role:actives'],
         });
       });
     });

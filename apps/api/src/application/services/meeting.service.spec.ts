@@ -27,10 +27,18 @@ import type { EventService } from './event.service';
 import type { RbacService } from './rbac.service';
 import type { NotificationService } from './notification.service';
 import { isInvited } from './event-role-targeting';
+import type { ChannelAccessHolder } from '#domain/utils/channel-access';
+import type {
+  ChapterDocumentFolder,
+  MinutesRowLists,
+} from '#domain/entities/chapter-document.entity';
+import type { IChapterDocumentRepository } from '#domain/repositories/chapter-document.repository.interface';
+import type { IChapterDocumentFolderRepository } from '#domain/repositories/chapter-document-folder.repository.interface';
 
 const CHAPTER = 'ch-1';
 const EXEC_ROLE = 'role-exec';
 const MEMBER_ROLE = 'role-member';
+const NEW_ROLE = 'role-new';
 
 // The secretary holds the exec role and writes minutes; the president holds
 // everything; Jake is an ordinary member.
@@ -121,6 +129,7 @@ const meeting = (overrides: Partial<Meeting> = {}): Meeting => ({
   posted_at: null,
   created_at: '2026-11-10T02:00:00.000Z',
   updated_at: '2026-11-10T02:00:00.000Z',
+  readers_added: null,
   transcript: null,
   ...overrides,
 });
@@ -130,6 +139,16 @@ const newestFirst = (list: Meeting[]) =>
     (a, b) => Date.parse(b.event_start_time) - Date.parse(a.event_start_time),
   );
 
+/** What a member holds for lists: `role:` per role, and `*` from PERMISSIONS. */
+const holderOf = (
+  member: Pick<Member, 'user_id' | 'role_ids'> | null | undefined,
+): ChannelAccessHolder => ({
+  entries: new Set((member?.role_ids ?? []).map((id) => `role:${id}`)),
+  wildcard: member ? (PERMISSIONS[member.user_id] ?? []).includes('*') : false,
+  alumniEntries: null,
+  holdsMembersView: true,
+});
+
 /** A member as a whole-audience check is handed them, already resolved. */
 const AUDIENCE = new Map(
   MEMBERS.map((row) => [
@@ -138,6 +157,7 @@ const AUDIENCE = new Map(
       user_id: row.user_id,
       permissions: new Set(PERMISSIONS[row.user_id] ?? []),
       role_ids: row.role_ids,
+      channel_access: holderOf(row),
     },
   ]),
 );
@@ -156,6 +176,18 @@ describe('MeetingService', () => {
   >;
   let notifyMembers: jest.Mock;
   let service: MeetingService;
+  // The Documents rows that file minutes (#7889), by meeting id, and the
+  // chapter's folders: an open Minutes folder unless a test closes it.
+  let minutesRows: Map<string, MinutesRowLists>;
+  let folders: ChapterDocumentFolder[];
+  // Members a test adds past MEMBERS (a new member, #7889).
+  let extraMembers: Member[];
+  let documents: jest.Mocked<
+    Pick<
+      IChapterDocumentRepository,
+      'findMinutesLists' | 'setMinutesAlsoSeenBy'
+    >
+  >;
   // Drafts with a recording row (`meeting_recordings`) that hasn't failed.
   let recordedDrafts: Set<string>;
   // Drafts someone has written notes on, and who is recording which now.
@@ -171,7 +203,8 @@ describe('MeetingService', () => {
     has(userId, 'events:update') ||
     isInvited(
       row,
-      MEMBERS.find((m) => m.user_id === userId)?.role_ids ?? [],
+      [...MEMBERS, ...extraMembers].find((m) => m.user_id === userId)
+        ?.role_ids ?? [],
       userId,
     );
 
@@ -390,7 +423,61 @@ describe('MeetingService', () => {
       }),
     };
     notifyMembers = jest.fn().mockResolvedValue(undefined);
+    minutesRows = new Map();
+    extraMembers = [];
+    folders = [
+      {
+        id: 'folder-minutes',
+        chapter_id: CHAPTER,
+        name: 'Minutes',
+        sort_order: 0,
+        created_at: '2026-01-01T00:00:00.000Z',
+        pinned_at: null,
+        who_can_see: null,
+        can_edit: [],
+        can_manage: [],
+        drive_folder_id: null,
+        minutes_series_key: 'root',
+      },
+    ];
+    documents = {
+      findMinutesLists: jest.fn(
+        async (_chapterId: string, ids: readonly string[]) =>
+          ids.flatMap((id) => {
+            const row = minutesRows.get(id);
+            return row ? [row] : [];
+          }),
+      ),
+      setMinutesAlsoSeenBy: jest.fn(
+        async (_chapterId: string, id: string, list: string[] | null) => {
+          const row = minutesRows.get(id);
+          if (row) minutesRows.set(id, { ...row, also_seen_by: list });
+        },
+      ),
+    };
+    const allMembers = () => [...MEMBERS, ...extraMembers];
     const rbac = {
+      getChannelAccessHolder: jest.fn(
+        async (_chapterId: string, member: Member | null) => holderOf(member),
+      ),
+      getChapterMemberAccess: jest.fn(async () =>
+        allMembers().map((row) => ({
+          user_id: row.user_id,
+          permissions: new Set(PERMISSIONS[row.user_id] ?? []),
+          role_ids: row.role_ids,
+          channel_access: holderOf(row),
+        })),
+      ),
+      getRankContext: jest.fn(async () => ({
+        reach: { rank: 0, wildcard: true },
+        roles: [
+          { id: EXEC_ROLE, name: 'Exec board', system_key: null },
+          { id: MEMBER_ROLE, name: 'Actives', system_key: 'MEMBER' },
+          { id: NEW_ROLE, name: 'New members', system_key: 'NEW_MEMBER' },
+        ],
+        tiers: [],
+        positions: new Map(),
+      })),
       getEffectivePermissions: jest.fn(
         async (_chapterId: string, userId: string) => PERMISSIONS[userId] ?? [],
       ),
@@ -403,7 +490,11 @@ describe('MeetingService', () => {
         .mockResolvedValue([{ id: EXEC_ROLE }, { id: MEMBER_ROLE }]),
     };
     const memberRepo = {
-      findByChapter: jest.fn().mockResolvedValue(MEMBERS),
+      findByChapter: jest.fn(async () => allMembers()),
+      findByUserAndChapter: jest.fn(
+        async (userId: string) =>
+          allMembers().find((row) => row.user_id === userId) ?? null,
+      ),
     };
     service = new MeetingService(
       repo,
@@ -412,6 +503,10 @@ describe('MeetingService', () => {
       eventService as unknown as EventService,
       rbac as unknown as RbacService,
       { notifyMembers } as unknown as NotificationService,
+      documents as unknown as IChapterDocumentRepository,
+      {
+        findByChapter: jest.fn(async () => folders),
+      } as unknown as IChapterDocumentFolderRepository,
     );
   });
 
@@ -922,6 +1017,202 @@ describe('MeetingService', () => {
     });
   });
 
+  describe('the folder decides within the invite (#7889)', () => {
+    const NEW = 'user-new';
+    const POSTED_AT = '2026-11-10T03:00:00.000Z';
+    const newMember = () => ({
+      user_id: NEW,
+      permissions: new Set(['members:view']),
+      role_ids: [NEW_ROLE],
+      channel_access: holderOf(member(NEW, [NEW_ROLE])),
+    });
+
+    beforeEach(() => {
+      extraMembers.push(member(NEW, [NEW_ROLE]));
+      PERMISSIONS[NEW] = ['members:view'];
+      AUDIENCE.set(NEW, newMember());
+      rows.set('mtg-1', meeting({ status: 'posted', posted_at: POSTED_AT }));
+      minutesRows.set('mtg-1', {
+        meeting_id: 'mtg-1',
+        folder: 'Minutes',
+        who_can_see: null,
+        also_seen_by: null,
+      });
+      // The Minutes folder closed to Actives and the exec board.
+      folders[0] = {
+        ...folders[0],
+        who_can_see: [`role:${MEMBER_ROLE}`, `role:${EXEC_ROLE}`],
+      };
+    });
+    afterEach(() => {
+      delete PERMISSIONS[NEW];
+      AUDIENCE.delete(NEW);
+    });
+
+    it('keeps chapter minutes from a new member the meeting invites, at every door', async () => {
+      await expect(service.canRead(CHAPTER, 'mtg-1', NEW)).resolves.toBe(false);
+      await expect(service.get(CHAPTER, 'mtg-1', NEW)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(await service.list(CHAPTER, NEW)).toEqual([]);
+      expect(await service.readableAmong(CHAPTER, NEW, ['mtg-1'])).toEqual(
+        new Set(),
+      );
+      expect(await service.readablePosted(CHAPTER, NEW, ['mtg-1'])).toEqual(
+        new Map(),
+      );
+      expect(
+        await service.listPostedSince(
+          CHAPTER,
+          NEW,
+          new Date('2026-09-01T00:00:00.000Z'),
+          5,
+        ),
+      ).toEqual([]);
+      await expect(
+        service.readableByAll(
+          CHAPTER,
+          ['mtg-1'],
+          [audience(JAKE), audience(NEW)],
+        ),
+      ).resolves.toEqual(new Set());
+      // An active, the exec board and the President still read them.
+      for (const reader of [JAKE, VP, PRESIDENT]) {
+        await expect(service.canRead(CHAPTER, 'mtg-1', reader)).resolves.toBe(
+          true,
+        );
+      }
+      await expect(
+        service.readableByAll(
+          CHAPTER,
+          ['mtg-1'],
+          [audience(JAKE), audience(VP)],
+        ),
+      ).resolves.toEqual(new Set(['mtg-1']));
+    });
+
+    it('opens one set to new members when it adds them', async () => {
+      minutesRows.set('mtg-1', {
+        ...minutesRows.get('mtg-1')!,
+        also_seen_by: [`role:${NEW_ROLE}`],
+      });
+      await expect(service.canRead(CHAPTER, 'mtg-1', NEW)).resolves.toBe(true);
+      await expect(
+        service.readableByAll(CHAPTER, ['mtg-1'], [audience(NEW)]),
+      ).resolves.toEqual(new Set(['mtg-1']));
+    });
+
+    it('never opens an exec meeting’s minutes past its invite, on an open folder or with readers added', async () => {
+      folders[0] = { ...folders[0], who_can_see: null };
+      rows.set(
+        'mtg-exec',
+        meeting({
+          id: 'mtg-exec',
+          event_id: EXEC_EVENT.id,
+          meeting_type: 'exec',
+          status: 'posted',
+          posted_at: POSTED_AT,
+        }),
+      );
+      minutesRows.set('mtg-exec', {
+        meeting_id: 'mtg-exec',
+        folder: 'Minutes',
+        who_can_see: null,
+        also_seen_by: [`role:${MEMBER_ROLE}`],
+      });
+      await expect(service.canRead(CHAPTER, 'mtg-exec', JAKE)).resolves.toBe(
+        false,
+      );
+      await expect(service.canRead(CHAPTER, 'mtg-exec', VP)).resolves.toBe(
+        true,
+      );
+    });
+
+    it('judges minutes not filed yet by the Minutes folder', async () => {
+      minutesRows.clear();
+      await expect(service.canRead(CHAPTER, 'mtg-1', NEW)).resolves.toBe(false);
+      await expect(service.canRead(CHAPTER, 'mtg-1', JAKE)).resolves.toBe(true);
+    });
+
+    it('tells only the members who can read them that minutes are up', async () => {
+      rows.set('mtg-1', meeting());
+      await service.post(CHAPTER, 'mtg-1', SECRETARY, meeting().updated_at);
+      const [, told] = notifyMembers.mock.calls[0];
+      expect([...told].sort()).toEqual([JAKE, PRESIDENT, VP].sort());
+    });
+
+    it('counts the readers the way the rule reads them, before and after a set adds a group', async () => {
+      const before = await service.readers(CHAPTER, 'mtg-1', PRESIDENT);
+      expect(before.total).toBe(4);
+      expect(before.folder).toEqual({ id: 'folder-minutes', name: 'Minutes' });
+      expect(before.groups).toEqual(
+        expect.arrayContaining([
+          {
+            entry: `role:${MEMBER_ROLE}`,
+            label: 'Actives',
+            count: 1,
+            state: 'on_folder',
+          },
+          {
+            entry: `role:${EXEC_ROLE}`,
+            label: 'Exec board',
+            count: 3,
+            state: 'on_folder',
+          },
+          {
+            entry: `role:${NEW_ROLE}`,
+            label: 'New members',
+            count: 1,
+            state: 'invited_off',
+          },
+        ]),
+      );
+      // Each count is who can actually read: the new member can't.
+      for (const reader of [SECRETARY, VP, PRESIDENT, JAKE]) {
+        await expect(service.canRead(CHAPTER, 'mtg-1', reader)).resolves.toBe(
+          true,
+        );
+      }
+
+      await service.update(CHAPTER, 'mtg-1', PRESIDENT, {
+        expected_updated_at: rows.get('mtg-1')!.updated_at,
+        readers_added: [`role:${NEW_ROLE.toUpperCase()}`],
+      });
+      expect(documents.setMinutesAlsoSeenBy).toHaveBeenCalledWith(
+        CHAPTER,
+        'mtg-1',
+        [`role:${NEW_ROLE}`],
+      );
+      const after = await service.readers(CHAPTER, 'mtg-1', PRESIDENT);
+      expect(after.total).toBe(5);
+      expect(after.groups).toContainEqual({
+        entry: `role:${NEW_ROLE}`,
+        label: 'New members',
+        count: 1,
+        state: 'added',
+      });
+      await expect(service.canRead(CHAPTER, 'mtg-1', NEW)).resolves.toBe(true);
+    });
+
+    it('refuses an added reader that is not one of the chapter’s roles or tiers', async () => {
+      await expect(
+        service.update(CHAPTER, 'mtg-1', PRESIDENT, {
+          expected_updated_at: rows.get('mtg-1')!.updated_at,
+          readers_added: ['role:not-here'],
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('counts a draft by the folder it will be filed in, with what it adds', async () => {
+      rows.set('mtg-1', meeting({ readers_added: [`role:${NEW_ROLE}`] }));
+      minutesRows.clear();
+      const draft = await service.readers(CHAPTER, 'mtg-1', SECRETARY);
+      expect(draft.folder).toEqual({ id: 'folder-minutes', name: 'Minutes' });
+      expect(draft.readers_added).toEqual([`role:${NEW_ROLE}`]);
+      expect(draft.total).toBe(5);
+    });
+  });
+
   describe('who can read minutes', () => {
     it('keeps a draft to its author and officers who can edit any minutes', async () => {
       rows.set('mtg-1', meeting());
@@ -1134,6 +1425,7 @@ describe('MeetingService', () => {
         user_id: 'user-editor',
         permissions: new Set(['members:view', 'meetings:edit']),
         role_ids: [],
+        channel_access: holderOf(null),
       };
       const ids = ['mtg-exec', 'mtg-orphan'];
       await expect(

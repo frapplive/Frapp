@@ -9,6 +9,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import {
+  ACTIVE_ROLE_SYSTEM_KEY,
   DOCUMENT_FOLDER_NAME_MAX,
   DOCUMENT_FOLDER_PATH_SEPARATOR,
   isAllowedUploadMime,
@@ -23,6 +24,7 @@ import {
   NO_READABLE_MINUTES,
   canSeeDocument,
   canSeeFolder,
+  defaultFolderList,
   entriesOutranking,
   folderListsByName,
   isDriveFolderCopy,
@@ -339,6 +341,7 @@ export class ChapterDocumentService {
         : undefined;
     const inPlay = listsInPlay([
       ...candidates.map((doc) => doc.who_can_see),
+      ...candidates.map((doc) => doc.also_seen_by),
       ...candidates.map((doc) =>
         doc.folder !== null ? lists.get(doc.folder) : null,
       ),
@@ -445,6 +448,7 @@ export class ChapterDocumentService {
       const known = lists;
       const inPlay = listsInPlay([
         ...page.map((doc) => doc.who_can_see),
+        ...page.map((doc) => doc.also_seen_by),
         ...page.map((doc) =>
           doc.folder !== null ? known.get(doc.folder) : null,
         ),
@@ -915,12 +919,13 @@ export class ChapterDocumentService {
     whoCanSee: string[] | null,
   ): Promise<ChapterDocument> {
     const document = await this.visibleDocument(id, chapterId, userId);
-    // Minutes are seen by who their meeting invites, and a list here could
-    // only read as widening that. Clearing one a deleted folder left on the
-    // row is still allowed.
+    // Minutes are read by those their meeting invites whom their folder
+    // lets in (#7889); a set reaches more of them through its added readers
+    // (`also_seen_by`), never through a list of its own. Clearing one a
+    // deleted folder left on the row is still allowed.
     if (document.meeting_id !== null && whoCanSee !== null) {
       throw new ConflictException(
-        "Minutes are seen by who their meeting invites. Change who's invited on the event.",
+        'Minutes are read by those the meeting invites whom their folder lets in. Add readers to these minutes, or change the folder.',
       );
     }
     await this.assertOwnOrLevel(
@@ -948,12 +953,32 @@ export class ChapterDocumentService {
     id: string,
     chapterId: string,
     userId: string,
-    change: { title?: string; folder?: string | null },
+    change: {
+      title?: string;
+      folder?: string | null;
+      also_seen_by?: string[] | null;
+    },
   ): Promise<ChapterDocument> {
-    if (change.title === undefined && change.folder === undefined) {
-      throw new BadRequestException('Send a new title or folder');
+    if (
+      change.title === undefined &&
+      change.folder === undefined &&
+      change.also_seen_by === undefined
+    ) {
+      throw new BadRequestException('Send a new title, folder or readers');
     }
     const document = await this.visibleDocument(id, chapterId, userId);
+    let current = document;
+    if (change.also_seen_by !== undefined) {
+      current = await this.setAddedReaders(
+        document,
+        chapterId,
+        userId,
+        change.also_seen_by,
+      );
+      if (change.title === undefined && change.folder === undefined) {
+        return current;
+      }
+    }
     const mover = await this.assertMayRefile([document], chapterId, userId);
 
     const patch: { title?: string; folder?: string | null } = {};
@@ -986,9 +1011,48 @@ export class ChapterDocumentService {
         patch.folder = folder;
       }
     }
-    if (Object.keys(patch).length === 0) return document;
+    if (Object.keys(patch).length === 0) return current;
 
     const updated = await this.documentRepo.updateFiling(id, chapterId, patch);
+    if (!updated) throw documentNotFound();
+    return updated;
+  }
+
+  /**
+   * Sets the readers a file adds past its folder's list and its own
+   * (`also_seen_by`, #7890; Paul, 2026-12-02: a single file can carry more
+   * access than its folder), for whoever may set its list (its uploader, or
+   * someone who manages its folder). Each entry is checked as a list's is;
+   * none (`null` or empty) adds nobody. On a meeting's minutes the invite
+   * still caps who reads, so this only lets in more of those it invites.
+   */
+  private async setAddedReaders(
+    document: ChapterDocument,
+    chapterId: string,
+    userId: string,
+    list: string[] | null,
+  ): Promise<ChapterDocument> {
+    await this.assertOwnOrLevel(
+      [document],
+      chapterId,
+      userId,
+      'manage',
+      'add readers to it',
+    );
+    let next: string[] | null = null;
+    if (list !== null && list.length > 0) {
+      const { who_can_see: checked } = await this.accessLists.normalize(
+        chapterId,
+        { who_can_see: list },
+      );
+      next = normalizeChannelAccessList(checked ?? []);
+      if (next !== null && next.length === 0) next = null;
+    }
+    const updated = await this.documentRepo.setAlsoSeenBy(
+      document.id,
+      chapterId,
+      next,
+    );
     if (!updated) throw documentNotFound();
     return updated;
   }
@@ -1068,7 +1132,7 @@ export class ChapterDocumentService {
         'Only someone who can upload files can make a new folder',
       );
     }
-    await this.ensureFolder(target, chapterId);
+    await this.ensureFolder(target, chapterId, userId);
   }
 
   /**
@@ -1324,7 +1388,7 @@ export class ChapterDocumentService {
     );
 
     if (folder !== null) {
-      await this.ensureFolder(folder, input.chapter_id);
+      await this.ensureFolder(folder, input.chapter_id, input.uploaded_by);
     }
 
     // Last before the row, once nothing above can refuse: a photo is filed
@@ -1653,7 +1717,7 @@ export class ChapterDocumentService {
     userId: string,
   ): Promise<LeveledFolder[]> {
     if (this.oneTrip) return this.oneTrip.listFolders(chapterId, userId);
-    const [seen, held] = await Promise.all([
+    const [{ folders: seen, findOnly }, held] = await Promise.all([
       this.foldersSeen(chapterId, userId),
       this.held(chapterId, userId),
     ]);
@@ -1668,6 +1732,11 @@ export class ChapterDocumentService {
         ? (await this.viewerFor(chapterId, userId, false)).holder
         : null;
     return seen.map((folder) => {
+      // Shown only through a file's added readers (#7890): there to find
+      // that file, so Can view and nothing added to it.
+      if (findOnly.has(folder.name)) {
+        return { ...folder, my_level: 'view', my_can_add: false };
+      }
       const level = held.manage
         ? 'manage'
         : holder
@@ -1677,22 +1746,65 @@ export class ChapterDocumentService {
     });
   }
 
+  /**
+   * The names among `hidden` (folders whose list leaves the member out) that
+   * hold a file the member opens through its added readers (#7890).
+   */
+  private async widenedFolders(
+    chapterId: string,
+    userId: string,
+    hidden: readonly ChapterDocumentFolder[],
+  ): Promise<Set<string>> {
+    if (hidden.length === 0) return new Set();
+    const names = new Set(hidden.map((folder) => folder.name));
+    const inHidden = (
+      await this.documentRepo.findWithAddedReaders(chapterId)
+    ).filter((doc) => doc.folder !== null && names.has(doc.folder));
+    if (inHidden.length === 0) return new Set();
+    return new Set(
+      (await this.visibleTo(chapterId, userId, inHidden)).flatMap((doc) =>
+        doc.folder !== null ? [doc.folder] : [],
+      ),
+    );
+  }
+
   private async foldersSeen(
     chapterId: string,
     userId: string,
-  ): Promise<ChapterDocumentFolder[]> {
+  ): Promise<{
+    folders: ChapterDocumentFolder[];
+    /** Shown only through a file's added readers (#7890), by name. */
+    findOnly: ReadonlySet<string>;
+  }> {
     const all = await this.folderRepo.findByChapter(chapterId);
     const inPlay = listsInPlay(all.map((folder) => folder.who_can_see));
     const viewer = inPlay.any
       ? await this.viewerFor(chapterId, userId, inPlay.groups)
       : null;
-    const folders = viewer
+    let folders = viewer
       ? all.filter((folder) => canSeeFolder(folder, viewer))
       : all;
+    let findOnly: ReadonlySet<string> = new Set();
+    // A folder whose list leaves the member out still shows when it holds a
+    // file they open through its added readers (#7890), so the file can be
+    // found; `listFolders` gives them Can view there and nothing to add.
+    if (viewer && folders.length < all.length) {
+      const widened = await this.widenedFolders(
+        chapterId,
+        userId,
+        all.filter((folder) => !canSeeFolder(folder, viewer)),
+      );
+      if (widened.size > 0) {
+        folders = all.filter(
+          (folder) => canSeeFolder(folder, viewer) || widened.has(folder.name),
+        );
+        findOnly = widened;
+      }
+    }
     // A repeating meeting's own folder shows only to a member who sees
     // something in it (`seesFolder`), in one read for all of them.
     const series = folders.filter(isMinutesSeriesFolder);
-    if (series.length === 0) return folders;
+    if (series.length === 0) return { folders, findOnly };
     const shown = new Set(
       (
         await this.visibleTo(
@@ -1705,9 +1817,12 @@ export class ChapterDocumentService {
         )
       ).map((doc) => doc.folder),
     );
-    return folders.filter(
-      (folder) => !isMinutesSeriesFolder(folder) || shown.has(folder.name),
-    );
+    return {
+      folders: folders.filter(
+        (folder) => !isMinutesSeriesFolder(folder) || shown.has(folder.name),
+      ),
+      findOnly,
+    };
   }
 
   /**
@@ -1791,8 +1906,12 @@ export class ChapterDocumentService {
           'Only someone who manages documents can make a folder at the top level',
         );
       }
+      // Left out, a folder starts closed (#7889): Actives and the caller's
+      // tier and above. `null` sent on purpose opens it to everyone.
       const list =
-        (await this.checkedList(chapterId, userId, whoCanSee)) ?? null;
+        whoCanSee === undefined
+          ? await this.defaultListFor(chapterId, userId)
+          : ((await this.checkedList(chapterId, userId, whoCanSee)) ?? null);
       make = async () =>
         this.folderRepo.create({
           chapter_id: chapterId,
@@ -2182,11 +2301,13 @@ export class ChapterDocumentService {
    * the rule the apps draw the tree by) starts with that folder's three
    * lists (#6449), as a folder made inside it does, so it is never wider
    * than the folder it is drawn in and follows it when its lists are next
-   * saved for the folders inside. Until then it was made open to everyone.
+   * saved for the folders inside. Any other starts closed to Actives and
+   * `actorId`'s tier and above (#7889), as a new top-level folder does.
    */
   async ensureFolder(
     name: string,
     chapterId: string,
+    actorId: string,
   ): Promise<ChapterDocumentFolder> {
     const existing = await this.folderRepo.findByName(chapterId, name);
     if (existing) return existing;
@@ -2211,7 +2332,7 @@ export class ChapterDocumentService {
               can_edit: above.can_edit,
               can_manage: above.can_manage,
             }
-          : {}),
+          : { who_can_see: await this.defaultListFor(chapterId, actorId) }),
       });
     } catch (error) {
       // Two uploads naming the same new folder at once both read "absent" and
@@ -2224,6 +2345,23 @@ export class ChapterDocumentService {
       }
       throw error;
     }
+  }
+
+  /**
+   * The list a folder `actorId` makes starts with when nobody picked one
+   * (#7889; Paul, 2026-12-14: Documents are gated to Actives by default and
+   * access is expanded from there), `defaultFolderList`'s rule. Drive
+   * connect and folder imports use it too.
+   */
+  async defaultListFor(
+    chapterId: string,
+    actorId: string,
+  ): Promise<string[] | null> {
+    const context = await this.rbac.getRankContext(chapterId, actorId);
+    const actives = context.roles.find(
+      (role) => role.system_key === ACTIVE_ROLE_SYSTEM_KEY,
+    );
+    return defaultFolderList(actives?.id ?? null, context.reach, context.tiers);
   }
 
   private async nextSortOrder(chapterId: string): Promise<number> {

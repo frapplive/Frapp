@@ -31,6 +31,10 @@ import {
   type MinutesCardPayload,
   readEventAgenda,
   withAgendaTabled,
+  ACTIVE_ROLE_SYSTEM_KEY,
+  BASE_ROLE_SYSTEM_KEYS,
+  channelAccessEntry,
+  normalizeChannelAccessList,
 } from '@repo/validation';
 import { MEETING_REPOSITORY } from '#domain/repositories/meeting.repository.interface';
 import type {
@@ -51,7 +55,7 @@ import {
 import type { Event } from '#domain/entities/event.entity';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { EventService } from './event.service';
-import { RbacService } from './rbac.service';
+import { RbacService, type ChapterMemberAccess } from './rbac.service';
 import { NotificationService } from './notification.service';
 import { isInvited, type EventViewer } from './event-role-targeting';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
@@ -64,6 +68,27 @@ import {
   normalizedActionItemWho,
 } from '#domain/utils/minutes-action-item-who';
 import type { EnabledModules } from './module-gate';
+import {
+  CHAPTER_DOCUMENT_REPOSITORY,
+  type IChapterDocumentRepository,
+} from '#domain/repositories/chapter-document.repository.interface';
+import {
+  CHAPTER_DOCUMENT_FOLDER_REPOSITORY,
+  type IChapterDocumentFolderRepository,
+} from '#domain/repositories/chapter-document-folder.repository.interface';
+import {
+  MINUTES_ROOT_FOLDER_KEY,
+  type ChapterDocumentFolder,
+  type MinutesRowLists,
+} from '#domain/entities/chapter-document.entity';
+import {
+  documentListsAdmit,
+  folderListsByName,
+  listsInPlay,
+  minutesListsAdmit,
+  tiersAFolderKeeps,
+} from '#domain/utils/document-access';
+import type { ChannelAccessHolder } from '#domain/utils/channel-access';
 
 /** A Minutes list row's facts beyond the row (`MeetingService.listFacts`). */
 export interface MeetingListFacts {
@@ -216,13 +241,42 @@ export interface StartMeetingInput {
 export interface UpdateMeetingInput {
   /** The `updated_at` the editor loaded; a save over a newer one is refused. */
   expected_updated_at: string;
+  /**
+   * Readers these minutes add past their folder's lists (#7890): `role:` and
+   * `tier:` entries of this chapter, or `null` for none. The event's invite
+   * still caps who reads.
+   */
+  readers_added?: string[] | null;
   meeting_type?: string;
   other_label?: string | null;
   content?: MeetingContentPatch;
 }
 
 /** What the read rule (`readable`) looks at on a set of minutes. */
-type MeetingReadFacts = Pick<Meeting, 'event_id' | 'status' | 'created_by'>;
+type MeetingReadFacts = Pick<
+  Meeting,
+  'id' | 'event_id' | 'status' | 'created_by'
+>;
+
+/**
+ * The lists half of the read rule (#7889) for one reader over some posted
+ * minutes, by meeting id: whether they pass the lists of the Documents row
+ * that files them (`minutesListsAdmit`).
+ */
+type ListsPass = (meetingId: string) => boolean;
+
+/** Every reader passes: a `meetings:edit` holder, or nothing posted in play. */
+const EVERY_LIST_PASSES: ListsPass = () => true;
+
+/**
+ * The lists of the rows that file some minutes, read once and asked per
+ * reader (`MeetingService.minutesLists`).
+ */
+interface MinutesLists {
+  /** Whether any list is in play, and whether one names a group. */
+  inPlay: { any: boolean; groups: boolean };
+  admits(meetingId: string, holder: ChannelAccessHolder): boolean;
+}
 
 interface ViewerAccess {
   canEditAny: boolean;
@@ -236,8 +290,12 @@ interface ViewerAccess {
  * Who reads what (§ Who can read minutes):
  * - posted minutes: the members the event invites, by the event's own read
  *   rule (`EventService.findById` with a viewer), so an Exec meeting's minutes
- *   are exec-only without a setting of their own. Minutes whose event was
- *   deleted have no audience and are read only by `meetings:edit` holders.
+ *   are exec-only without a setting of their own, AND who pass the lists of
+ *   the Documents folder they are filed in, or the readers they add (#7889;
+ *   Paul, 2026-12-14: chapter minutes don't reach new members by default).
+ *   The invite is a ceiling and the folder decides within it
+ *   (`minutesListsAdmit`). Minutes whose event was deleted have no audience
+ *   and are read only by `meetings:edit` holders.
  * - a draft: its author and `meetings:edit` holders. Another officer who
  *   tries to start minutes for the same event learns only that some exist.
  *
@@ -261,6 +319,10 @@ export class MeetingService {
     private readonly events: EventService,
     private readonly rbac: RbacService,
     private readonly notifications: NotificationService,
+    @Inject(CHAPTER_DOCUMENT_REPOSITORY)
+    private readonly documents: IChapterDocumentRepository,
+    @Inject(CHAPTER_DOCUMENT_FOLDER_REPOSITORY)
+    private readonly folders: IChapterDocumentFolderRepository,
   ) {}
 
   /**
@@ -614,14 +676,14 @@ export class MeetingService {
             ? [row.event_id]
             : [],
         );
-    const events = new Map(
-      (await this.visibleEvents(chapterId, viewerId, pointedAt)).map(
-        (event) => [event.id, event],
-      ),
-    );
+    const [visible, listsPass] = await Promise.all([
+      this.visibleEvents(chapterId, viewerId, pointedAt),
+      this.listsPassFor(chapterId, viewerId, rows, access),
+    ]);
+    const events = new Map(visible.map((event) => [event.id, event]));
     return {
       rows: rows.filter((row) =>
-        this.readable(row, viewerId, access, (id) => events.has(id)),
+        this.readable(row, viewerId, access, (id) => events.has(id), listsPass),
       ),
       events,
     };
@@ -666,15 +728,21 @@ export class MeetingService {
     const pointedAt = access.canEditAny
       ? []
       : rows.flatMap((row) => (row.event_id ? [row.event_id] : []));
-    const visibleEventIds = new Set(
-      (await this.events.findVisibleByIds(pointedAt, chapterId, userId)).map(
-        (event) => event.id,
-      ),
-    );
+    const [visible, listsPass] = await Promise.all([
+      this.events.findVisibleByIds(pointedAt, chapterId, userId),
+      this.listsPassFor(chapterId, userId, rows, access),
+    ]);
+    const visibleEventIds = new Set(visible.map((event) => event.id));
     return new Set(
       rows
         .filter((row) =>
-          this.readable(row, userId, access, (id) => visibleEventIds.has(id)),
+          this.readable(
+            row,
+            userId,
+            access,
+            (id) => visibleEventIds.has(id),
+            listsPass,
+          ),
         )
         .map((row) => row.id),
     );
@@ -719,7 +787,9 @@ export class MeetingService {
   async readableByAll(
     chapterId: string,
     meetingIds: readonly string[],
-    viewers: ReadonlyArray<EventViewer & { user_id: string }>,
+    viewers: ReadonlyArray<
+      EventViewer & { user_id: string; channel_access: ChannelAccessHolder }
+    >,
   ): Promise<Set<string>> {
     const ids = [...new Set(meetingIds)];
     if (ids.length === 0) return new Set();
@@ -734,11 +804,20 @@ export class MeetingService {
     // An editor reads every minutes whatever its event; the event only has
     // to show itself to the rest.
     const rest = viewers.filter((viewer) => !canEditAny(viewer));
-    const visibleToRest = await this.events.visibleToAll(
-      rows.flatMap((row) => (row.event_id ? [row.event_id] : [])),
-      chapterId,
-      rest,
-    );
+    const posted = rows.filter((row) => row.status === 'posted');
+    const [visibleToRest, lists] = await Promise.all([
+      this.events.visibleToAll(
+        rows.flatMap((row) => (row.event_id ? [row.event_id] : [])),
+        chapterId,
+        rest,
+      ),
+      rest.length > 0 && posted.length > 0
+        ? this.minutesLists(
+            chapterId,
+            posted.map((row) => row.id),
+          )
+        : null,
+    ]);
     return new Set(
       rows
         .filter((row) =>
@@ -748,6 +827,9 @@ export class MeetingService {
               viewer.user_id,
               { canEditAny: canEditAny(viewer), canDelete: false },
               (eventId) => visibleToRest.has(eventId),
+              lists
+                ? (id) => lists.admits(id, viewer.channel_access)
+                : EVERY_LIST_PASSES,
             ),
           ),
         )
@@ -963,6 +1045,13 @@ export class MeetingService {
       write.event_name = event.name;
       write.event_start_time = event.start_time;
     }
+    if (input.readers_added !== undefined) {
+      write.readers_added = await this.checkedReadersAdded(
+        chapterId,
+        userId,
+        input.readers_added,
+      );
+    }
     const saved = await this.meetingRepo.update(
       chapterId,
       id,
@@ -970,6 +1059,15 @@ export class MeetingService {
       write,
     );
     if (!saved) throw this.stale();
+    if (write.readers_added !== undefined) {
+      // Filed minutes take the change on their row; a draft's are copied on
+      // when it is filed (`file_minutes_document`).
+      await this.documents.setMinutesAlsoSeenBy(
+        chapterId,
+        id,
+        write.readers_added,
+      );
+    }
     if (saved.status === 'posted' && write.content) {
       await this.tellPostedListeners(saved, {
         reason: 'edited',
@@ -1085,6 +1183,134 @@ export class MeetingService {
     return normalizeMeetingSections(row.sections);
   }
 
+  /**
+   * Who can read these minutes once posted, or now (#7889): the count is the
+   * read rule itself run over the chapter's members (`readersAmongMembers`'s
+   * rule), so the number a secretary sees before posting is the number who
+   * can open them. Each group the picker shows says how it stands: on the
+   * folder's list, always kept there for the caller's rank, added for this
+   * set, invited but left out by the folder, or not invited at all. For
+   * whoever may read the minutes (a draft: its author and `meetings:edit`).
+   */
+  async readers(
+    chapterId: string,
+    id: string,
+    viewerId: string,
+  ): Promise<MinutesReaders> {
+    const meeting = await this.meetingRepo.findById(chapterId, id);
+    if (!meeting) throw new NotFoundException('Minutes not found');
+    const access = await this.access(chapterId, viewerId);
+    if (
+      (await this.readableEvent(chapterId, meeting, viewerId, access)) === false
+    ) {
+      throw new NotFoundException('Minutes not found');
+    }
+    const event = await this.liveEvent(chapterId, meeting);
+    const [members, rank, folders, rows] = await Promise.all([
+      this.rbac.getChapterMemberAccess(chapterId, true),
+      this.rbac.getRankContext(chapterId, viewerId),
+      this.folders.findByChapter(chapterId),
+      this.documents.findMinutesLists(chapterId, [meeting.id]),
+    ]);
+    const row = rows[0] ?? null;
+    const folder = row
+      ? (folders.find((f) => f.name === row.folder) ?? null)
+      : minutesFolderFor(folders, event);
+    // A chapter with no Minutes folder yet gets one closed to Actives and
+    // the top tier when the first minutes are filed (`closed_document_list`).
+    const folderList = folder
+      ? folder.who_can_see
+      : closedList(rank.roles, rank.tiers);
+    const added = row ? row.also_seen_by : meeting.readers_added;
+    const lists = {
+      who_can_see: row?.who_can_see ?? null,
+      also_seen_by: added,
+    };
+    const invited = event
+      ? members.filter((member) =>
+          isInvited(event, member.role_ids, member.user_id),
+        )
+      : [];
+    const readers = invited.filter(
+      (member) =>
+        editsMeetings(member.permissions) ||
+        documentListsAdmit(lists, folderList, member.channel_access),
+    );
+    const kept = new Set(tiersAFolderKeeps(rank.reach, rank.tiers));
+    const onFolder = new Set(folderList ?? []);
+    const addedSet = new Set(added ?? []);
+    const named = new Map<string, string>();
+    for (const tier of rank.tiers) {
+      named.set(channelAccessEntry('tier', tier.id), tier.name);
+    }
+    for (const role of rank.roles) {
+      named.set(channelAccessEntry('role', role.id), role.name);
+    }
+    const baseRoles = rank.roles
+      .filter((role) =>
+        (BASE_ROLE_SYSTEM_KEYS as readonly unknown[]).includes(role.system_key),
+      )
+      .map((role) => channelAccessEntry('role', role.id));
+    const entries = [
+      ...new Set([...(folderList ?? []), ...(added ?? []), ...baseRoles]),
+    ];
+    const holding = (entry: string, among: readonly ChapterMemberAccess[]) =>
+      among.filter((member) => member.channel_access.entries.has(entry)).length;
+    const groups: MinutesReaderGroup[] = entries.map((entry) => {
+      const invitedCount = holding(entry, invited);
+      let state: MinutesReaderGroup['state'];
+      if (onFolder.has(entry)) {
+        state = kept.has(entry) ? 'always' : 'on_folder';
+      } else if (addedSet.has(entry)) {
+        state = 'added';
+      } else {
+        state = invitedCount > 0 ? 'invited_off' : 'not_invited';
+      }
+      return {
+        entry,
+        label: named.get(entry) ?? null,
+        count: invitedCount,
+        state,
+      };
+    });
+    return {
+      folder: folder ? { id: folder.id, name: folder.name } : null,
+      folder_open_to_everyone: folder !== null && folder.who_can_see === null,
+      readers_added: added,
+      groups,
+      total: readers.length,
+    };
+  }
+
+  /**
+   * A draft's added readers as stored (#7890): this chapter's roles and
+   * tiers only (groups are being removed, Paul 2026-11-30), sorted, and
+   * `null` for none.
+   */
+  private async checkedReadersAdded(
+    chapterId: string,
+    userId: string,
+    list: readonly string[] | null,
+  ): Promise<string[] | null> {
+    if (list === null || list.length === 0) return null;
+    const normalized = normalizeChannelAccessList(
+      list.map((entry) => entry.toLowerCase()),
+    );
+    if (normalized === null || normalized.length === 0) return null;
+    const { roles, tiers } = await this.rbac.getRankContext(chapterId, userId);
+    const known = new Set([
+      ...roles.map((role) => channelAccessEntry('role', role.id)),
+      ...tiers.map((tier) => channelAccessEntry('tier', tier.id)),
+    ]);
+    const unknown = normalized.filter((entry) => !known.has(entry));
+    if (unknown.length > 0) {
+      throw new BadRequestException(
+        'Readers can be added by role or tier of this chapter only',
+      );
+    }
+    return normalized;
+  }
+
   // ── Reading rules ─────────────────────────────────────────────────────────
 
   /** The viewer's meetings permissions, from one resolve of their set. */
@@ -1107,6 +1333,7 @@ export class MeetingService {
     viewerId: string,
     access: ViewerAccess,
     eventVisible: (eventId: string) => boolean,
+    listsPass: ListsPass,
   ): boolean {
     if (access.canEditAny) return true;
     // A draft with no meeting is its author's until it is linked to one:
@@ -1119,8 +1346,55 @@ export class MeetingService {
     // alone.
     if (!eventVisible(meeting.event_id)) return false;
     // A draft is its author's until it is posted; the author still has to be
-    // someone the event shows itself to.
-    return meeting.status === 'posted' || meeting.created_by === viewerId;
+    // someone the event shows itself to. Posted minutes are read by those the
+    // event invites who also pass their folder's lists (#7889).
+    if (meeting.status === 'posted') return listsPass(meeting.id);
+    return meeting.created_by === viewerId;
+  }
+
+  /**
+   * The lists half of the rule for `viewerId` over `rows` (#7889): read only
+   * for posted minutes with an event, never for a `meetings:edit` holder, and
+   * the viewer's entries only when some list is in play.
+   */
+  private async listsPassFor(
+    chapterId: string,
+    viewerId: string,
+    rows: readonly MeetingReadFacts[],
+    access: ViewerAccess,
+  ): Promise<ListsPass> {
+    if (access.canEditAny) return EVERY_LIST_PASSES;
+    const posted = rows.flatMap((row) =>
+      row.status === 'posted' && row.event_id ? [row.id] : [],
+    );
+    if (posted.length === 0) return EVERY_LIST_PASSES;
+    const lists = await this.minutesLists(chapterId, posted);
+    const member = await this.memberRepo.findByUserAndChapter(
+      viewerId,
+      chapterId,
+    );
+    const holder = await this.rbac.getChannelAccessHolder(
+      chapterId,
+      member,
+      lists.inPlay.groups,
+    );
+    return (id) => lists.admits(id, holder);
+  }
+
+  /**
+   * The lists of the rows that file `meetingIds` (#7889), and the folders
+   * they sit in, in two reads however many ids. Minutes not filed yet are
+   * judged as filed in the chapter's Minutes folder (`minutesListsAdmit`).
+   */
+  private async minutesLists(
+    chapterId: string,
+    meetingIds: readonly string[],
+  ): Promise<MinutesLists> {
+    const [rows, folders] = await Promise.all([
+      this.documents.findMinutesLists(chapterId, meetingIds),
+      this.folders.findByChapter(chapterId),
+    ]);
+    return minutesListsFrom(rows, folders);
   }
 
   /**
@@ -1143,7 +1417,12 @@ export class MeetingService {
           })
       : null;
     const visible = event !== null;
-    if (!this.readable(meeting, viewerId, access, () => visible)) return false;
+    const listsPass = visible
+      ? await this.listsPassFor(chapterId, viewerId, [meeting], access)
+      : EVERY_LIST_PASSES;
+    if (!this.readable(meeting, viewerId, access, () => visible, listsPass)) {
+      return false;
+    }
     // A `meetings:edit` holder the event leaves out still reads the minutes,
     // but gets the event through the unscoped read for its name and time.
     if (event) return event;
@@ -1579,7 +1858,8 @@ export class MeetingService {
   }
 
   /**
-   * Tells the members the event invites that its minutes are up, leaving out
+   * Tells the members who can read the minutes that they are up (the event
+   * invites them and they pass the folder's lists, #7889), leaving out
    * whoever posted them. The text of the minutes is never in the push.
    */
   private async notifyAudience(
@@ -1588,14 +1868,9 @@ export class MeetingService {
     event: Event,
     posterId: string,
   ): Promise<void> {
-    const members = await this.memberRepo.findByChapter(chapterId);
-    const audience = members
-      .filter(
-        (member) =>
-          member.user_id !== posterId &&
-          isInvited(event, member.role_ids, member.user_id),
-      )
-      .map((member) => member.user_id);
+    const audience = (await this.readersAmongMembers(chapterId, meeting, event))
+      .filter((reader) => reader.user_id !== posterId)
+      .map((reader) => reader.user_id);
     if (audience.length === 0) return;
     await this.notifications.notifyMembers(chapterId, audience, {
       title: 'Minutes posted',
@@ -1606,6 +1881,29 @@ export class MeetingService {
         target: { screen: 'events', eventId: event.id, meetingId: meeting.id },
       },
     });
+  }
+
+  /**
+   * The chapter's members who can read these posted minutes, by the rule
+   * every door uses (`readable`): `*` and `meetings:edit` holders the event
+   * invites, and the rest of those it invites who pass the folder's lists.
+   * One chapter-wide resolve of the roster, however many members.
+   */
+  private async readersAmongMembers(
+    chapterId: string,
+    meeting: Pick<Meeting, 'id'>,
+    event: Event,
+  ): Promise<ChapterMemberAccess[]> {
+    const [members, lists] = await Promise.all([
+      this.rbac.getChapterMemberAccess(chapterId, true),
+      this.minutesLists(chapterId, [meeting.id]),
+    ]);
+    return members.filter(
+      (member) =>
+        isInvited(event, member.role_ids, member.user_id) &&
+        (editsMeetings(member.permissions) ||
+          lists.admits(meeting.id, member.channel_access)),
+    );
   }
 
   /**
@@ -1970,5 +2268,114 @@ export function postedMinutesFacts(
     action_item_count: content.action_items.length,
     recorded: row.has_transcript,
     gist: minutesGist(content.tldr),
+  };
+}
+
+/** One group the Readers picker shows (#7889), with how it stands. */
+export interface MinutesReaderGroup {
+  /** `role:<id>` or `tier:<id>`, as lists name it. */
+  entry: string;
+  /** The role's or tier's name; `null` for one this chapter no longer has. */
+  label: string | null;
+  /** How many members holding it the event invites. */
+  count: number;
+  /**
+   * `on_folder`: the folder's list names it. `always`: the list names it and
+   * the caller's rank keeps it there. `added`: these minutes add it.
+   * `invited_off`: the event invites some of them but the folder leaves them
+   * out. `not_invited`: the event invites none of them.
+   */
+  state: 'on_folder' | 'always' | 'added' | 'invited_off' | 'not_invited';
+}
+
+/** Who can read a set of minutes, as `MeetingService.readers` counts them. */
+export interface MinutesReaders {
+  /** Where they are (or will be) filed; `null` before the Minutes folder exists. */
+  folder: { id: string; name: string } | null;
+  /** The folder is open to the whole chapter (a deliberate choice). */
+  folder_open_to_everyone: boolean;
+  readers_added: string[] | null;
+  groups: MinutesReaderGroup[];
+  /** How many members can read them: the read rule over the roster. */
+  total: number;
+}
+
+/** Whether `permissions` read every minutes (`*` or `meetings:edit`). */
+function editsMeetings(permissions: ReadonlySet<string>): boolean {
+  return (
+    permissions.has(SystemPermissions.WILDCARD) ||
+    permissions.has(SystemPermissions.MEETINGS_EDIT)
+  );
+}
+
+/**
+ * The folder a draft's minutes will be filed in (`file_minutes_document`):
+ * its repeating meeting's own folder when the chapter has one, else the
+ * chapter's Minutes folder (which a new series folder copies its list from).
+ */
+function minutesFolderFor(
+  folders: readonly ChapterDocumentFolder[],
+  event: Event | null,
+): ChapterDocumentFolder | null {
+  const seriesKey = event ? eventSeriesKey(event) : null;
+  return (
+    (seriesKey !== null
+      ? folders.find((folder) => folder.minutes_series_key === seriesKey)
+      : undefined) ??
+    folders.find(
+      (folder) => folder.minutes_series_key === MINUTES_ROOT_FOLDER_KEY,
+    ) ??
+    null
+  );
+}
+
+/**
+ * `closed_document_list` in TypeScript: the chapter's Actives role and its
+ * top tier, the list the Minutes folder is made with.
+ */
+function closedList(
+  roles: readonly { id: string; system_key?: string | null }[],
+  tiers: readonly { id: string; position: number }[],
+): string[] | null {
+  const entries: string[] = [];
+  const actives = roles.find(
+    (role) => role.system_key === ACTIVE_ROLE_SYSTEM_KEY,
+  );
+  if (actives) entries.push(channelAccessEntry('role', actives.id));
+  const top = [...tiers].sort((a, b) => a.position - b.position)[0];
+  if (top) entries.push(channelAccessEntry('tier', top.id));
+  return entries.length > 0 ? entries.sort() : null;
+}
+
+/** `MinutesLists` over rows and folders already read. */
+export function minutesListsFrom(
+  rows: readonly MinutesRowLists[],
+  folders: readonly ChapterDocumentFolder[],
+): MinutesLists {
+  const byMeeting = new Map(
+    rows.flatMap((row) => (row.meeting_id ? [[row.meeting_id, row]] : [])),
+  );
+  const lists = folderListsByName(folders);
+  const root =
+    folders.find(
+      (folder) => folder.minutes_series_key === MINUTES_ROOT_FOLDER_KEY,
+    ) ?? null;
+  const inPlay = listsInPlay([
+    ...rows.flatMap((row) => [
+      row.who_can_see,
+      row.also_seen_by,
+      row.folder !== null ? lists.get(row.folder) : null,
+    ]),
+    root?.who_can_see,
+  ]);
+  return {
+    inPlay,
+    admits: (meetingId, holder) =>
+      minutesListsAdmit(
+        byMeeting.get(meetingId),
+        lists,
+        root?.name ?? null,
+        holder,
+      ),
   };
 }

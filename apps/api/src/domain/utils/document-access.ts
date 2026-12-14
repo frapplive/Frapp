@@ -15,14 +15,21 @@
  * Holding `chapter_docs:manage` passes nothing (Paul's pick 2): a chair who
  * runs the library doesn't see the exec board's files.
  *
- * A row that files a meeting's minutes (`meeting_id`, #5949) is seen by the
- * meeting's own rule and nothing else opens it: the caller hands in the
- * minutes the viewer may read (`MeetingService.readablePosted`), and a row
- * whose meeting isn't among them is hidden whatever its lists say. It has no
- * uploader, so nobody passes as one. Its folder's list and its own still
- * apply on top, so it is never open to more people than its folder. The set
- * is a required argument on purpose: a read path that forgets the meeting's
- * rule doesn't compile.
+ * A file may also add readers past both lists (`also_seen_by`, #7890; Paul,
+ * 2026-12-02: a single file can carry more access than its folder). Whoever
+ * holds an entry in it sees the file whatever its folder's list and its own
+ * say, so a file is open to its folder's readers who pass its own list, and
+ * to its added readers (`documentListsAdmit`).
+ *
+ * A row that files a meeting's minutes (`meeting_id`, #5949) is read by the
+ * members the meeting invites who also pass its lists (Paul, 2026-12-14,
+ * #7889): the invite is a ceiling and the folder decides within it
+ * (`minutesListsAdmit`, which `MeetingService` asks for every door to
+ * minutes). The caller hands in the minutes the viewer may read
+ * (`MeetingService.readablePosted`), and a row whose meeting isn't among them
+ * is hidden whatever its lists say. It has no uploader, so nobody passes as
+ * one. The set is a required argument on purpose: a read path that forgets
+ * the meeting's rule doesn't compile.
  */
 import { channelAccessEntry } from '@repo/validation';
 import { listAdmits, type ChannelAccessHolder } from './channel-access';
@@ -30,6 +37,7 @@ import type {
   ChapterDocument,
   ChapterDocumentFolder,
   ChapterDocumentFolderAccess,
+  MinutesRowLists,
 } from '../entities/chapter-document.entity';
 import { OUTSIDE_TIERS_RANK, roleRank, type ActorReach } from './role-rank';
 
@@ -64,6 +72,66 @@ export function listsInPlay(
     }
   }
   return { any, groups: false };
+}
+
+/**
+ * Whether a file's lists admit `holder`: its folder's and its own, or its
+ * added readers (#7890). `null` added readers add nobody (unlike a `null`
+ * who-can-see, which is everyone), and `*` passes as it passes any list.
+ */
+export function documentListsAdmit(
+  document: Pick<ChapterDocument, 'who_can_see' | 'also_seen_by'>,
+  folderList: readonly string[] | null | undefined,
+  holder: ChannelAccessHolder,
+): boolean {
+  if (
+    documentListAdmits(folderList, holder) &&
+    documentListAdmits(document.who_can_see, holder)
+  ) {
+    return true;
+  }
+  return addedReadersAdmit(document.also_seen_by, holder);
+}
+
+/** Whether a file's added readers (`also_seen_by`) name `holder`. */
+export function addedReadersAdmit(
+  alsoSeenBy: readonly string[] | null | undefined,
+  holder: ChannelAccessHolder,
+): boolean {
+  return (
+    alsoSeenBy != null &&
+    alsoSeenBy.length > 0 &&
+    listAdmits(alsoSeenBy, holder)
+  );
+}
+
+/**
+ * The lists half of who reads posted minutes (#7889; Paul, 2026-12-14): the
+ * reader must pass the lists of the Documents row that files them, as
+ * `documentListsAdmit` decides. The other half, the event's invite, is
+ * `MeetingService.readable`'s, and both must hold; `*` and `meetings:edit`
+ * read every minutes before either is asked.
+ *
+ * Minutes not filed yet (a filing that failed and waits for the sweep) are
+ * judged as if filed in the chapter's Minutes folder, where they will land,
+ * so a gap in filing never opens them to the whole invite; with no Minutes
+ * folder yet either, they are closed until filed.
+ */
+export function minutesListsAdmit(
+  row: MinutesRowLists | null | undefined,
+  folderLists: ReadonlyMap<string, readonly string[] | null>,
+  minutesRootName: string | null,
+  holder: ChannelAccessHolder,
+): boolean {
+  // Not filed, and no Minutes folder to land in yet: closed until filed.
+  if (!row && minutesRootName === null) return false;
+  const folder = row ? row.folder : minutesRootName;
+  const folderList = folder !== null ? (folderLists.get(folder) ?? null) : null;
+  return documentListsAdmit(
+    row ?? { who_can_see: null, also_seen_by: null },
+    folderList,
+    holder,
+  );
 }
 
 /** Each folder's list by its name, the key `ChapterDocument.folder` holds. */
@@ -119,17 +187,19 @@ export function isDriveFolderCopy(
 
 /**
  * Whether the viewer sees a file: its uploader always does (a folder copy
- * has no uploader in that sense); anyone else passes its folder's list and its
- * own. A meeting's minutes row needs the meeting among `readableMinutes`
- * first, then the same lists. A file filed under a name no folder row claims has no folder list to
- * pass; renaming and deleting a folder move its files in one transaction so
- * that never happens to a restricted one.
+ * has no uploader in that sense); anyone else passes its folder's list and
+ * its own, or its added readers (`documentListsAdmit`). A meeting's minutes
+ * row needs the meeting among `readableMinutes` first, then the same lists.
+ * A file filed under a name no folder row claims has no folder list to pass;
+ * renaming and deleting a folder move its files in one transaction so that
+ * never happens to a restricted one.
  */
 export function canSeeDocument(
   document: Pick<
     ChapterDocument,
     | 'folder'
     | 'who_can_see'
+    | 'also_seen_by'
     | 'uploaded_by'
     | 'drive_file_id'
     | 'drive_link_status'
@@ -149,10 +219,7 @@ export function canSeeDocument(
     document.folder !== null
       ? (folderLists.get(document.folder) ?? null)
       : null;
-  return (
-    documentListAdmits(folderList, viewer.holder) &&
-    documentListAdmits(document.who_can_see, viewer.holder)
-  );
+  return documentListsAdmit(document, folderList, viewer.holder);
 }
 
 /**
@@ -171,6 +238,34 @@ export function tiersAListKeeps(
   return tiers
     .filter((tier) => tier.position <= actor.rank)
     .map((tier) => channelAccessEntry('tier', tier.id));
+}
+
+/**
+ * The list a folder starts with when nobody picked one (#7889; Paul,
+ * 2026-12-14: Documents are gated to Actives by default and access is
+ * expanded from there): the chapter's Actives role (the MEMBER base role) at
+ * Can view, plus the tiers a list `actor` saves keeps (`tiersAFolderKeeps`),
+ * so the folder's maker and everyone above them still see it. `null` only
+ * when the chapter has neither an Actives role nor a tier, which no live
+ * chapter is; the database's `closed_document_list` is the same rule for the
+ * folders it makes (the Minutes folder) with the chapter's top tier.
+ */
+export function defaultFolderList(
+  activesRoleId: string | null,
+  actor: Pick<ActorReach, 'rank' | 'wildcard'>,
+  tiers: readonly { id: string; position: number }[],
+): string[] | null {
+  const entries = new Set(tiersAFolderKeeps(actor, tiers));
+  if (activesRoleId !== null) {
+    entries.add(channelAccessEntry('role', activesRoleId));
+  }
+  // `*` keeps no tier: the top tier stands in, as the migration's does, so
+  // an officer with no base role isn't locked out of what the President made.
+  if (actor.wildcard && tiers.length > 0) {
+    const top = [...tiers].sort((a, b) => a.position - b.position)[0];
+    entries.add(channelAccessEntry('tier', top.id));
+  }
+  return entries.size > 0 ? [...entries].sort() : null;
 }
 
 /**

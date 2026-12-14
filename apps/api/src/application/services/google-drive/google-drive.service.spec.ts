@@ -101,6 +101,8 @@ describe('GoogleDriveService', () => {
     };
     documents = {
       checkedList: jest.fn(async (_c: string, _u: string, list) => list),
+      // Left out, a connection starts closed (#7889); these tests send none.
+      defaultListFor: jest.fn().mockResolvedValue(null),
     } as unknown as jest.Mocked<ChapterDocumentService>;
     service = new GoogleDriveService(drive, repo, documents);
   });

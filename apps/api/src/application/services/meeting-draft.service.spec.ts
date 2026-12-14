@@ -71,6 +71,7 @@ const meeting = (overrides: Partial<Meeting> = {}): Meeting => ({
   posted_at: null,
   created_at: V1,
   updated_at: V1,
+  readers_added: null,
   transcript: null,
   ...overrides,
 });

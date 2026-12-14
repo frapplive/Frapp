@@ -52,6 +52,7 @@ import {
   type MeetingActionItemAudience,
 } from '@repo/validation';
 import { EVENT_ROLE_IDS_MAX } from '#domain/constants/field-limits';
+import { WhoCanSee } from './chapter-document.dto';
 
 /** What a request may name as a type: the four, plus Standards to refuse it. */
 const REQUESTABLE_TYPES = [...MEETING_TYPES, STANDARDS_MEETING_TYPE];
@@ -527,6 +528,11 @@ export class UpdateMeetingDto {
   @ValidateNested()
   @Type(() => MeetingContentPatchDto)
   content?: MeetingContentPatchDto;
+
+  @WhoCanSee(
+    "Readers these minutes add past the lists of the Documents folder they are filed in (#7890): this chapter's roles and tiers (`role:<id>`, `tier:<id>`). Null or empty for none. The meeting's invite still caps who reads them. Kept on the draft and carried onto the minutes' Documents row when they are filed.",
+  )
+  readers_added?: string[] | null;
 }
 
 export class PostMeetingDto {
@@ -680,8 +686,70 @@ export class MeetingDto extends MeetingSummaryDto {
       'The recording’s transcript, kept with posted minutes (#5410). Null without a recording, and on a draft, whose transcript comes with its recording.',
   })
   transcript: string | null;
+  @ApiProperty({
+    type: [String],
+    nullable: true,
+    description:
+      'Readers the draft adds past its folder (#7890), carried onto its Documents row when filed; null for none.',
+  })
+  readers_added: string[] | null;
   @ApiProperty() can_edit: boolean;
   @ApiProperty() can_delete: boolean;
+}
+
+/** One group the minutes' Readers picker shows (#7889). */
+export class MinutesReaderGroupDto {
+  @ApiProperty({ description: '`role:<id>` or `tier:<id>`, as lists name it.' })
+  entry: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The role’s or tier’s name; null for one the chapter no longer has.',
+  })
+  label: string | null;
+  @ApiProperty({
+    description: 'How many members holding it the meeting invites.',
+  })
+  count: number;
+  @ApiProperty({
+    enum: ['on_folder', 'always', 'added', 'invited_off', 'not_invited'],
+    description:
+      '`on_folder`: the folder’s list names it. `always`: named there and kept for the caller’s rank. `added`: these minutes add it. `invited_off`: the meeting invites some of them but the folder leaves them out. `not_invited`: the meeting invites none of them.',
+  })
+  state: 'on_folder' | 'always' | 'added' | 'invited_off' | 'not_invited';
+}
+
+/** The minutes' Documents folder, as the Readers summary names it. */
+export class MinutesReadersFolderDto {
+  @ApiProperty({ format: 'uuid' }) id: string;
+  @ApiProperty() name: string;
+}
+
+/**
+ * Who can read a set of minutes (`GET /v1/meetings/:id/readers`, #7889): the
+ * read rule run over the chapter's members, so `total` is the number who can
+ * open them.
+ */
+export class MinutesReadersDto {
+  @ApiProperty({
+    type: MinutesReadersFolderDto,
+    nullable: true,
+    description:
+      'The folder they are (or will be) filed in; null before the chapter has a Minutes folder, which is made closed to Actives and the top tier.',
+  })
+  folder: MinutesReadersFolderDto | null;
+  @ApiProperty({
+    description:
+      'The folder is open to the whole chapter, a deliberate choice.',
+  })
+  folder_open_to_everyone: boolean;
+  @ApiProperty({ type: [String], nullable: true })
+  readers_added: string[] | null;
+  @ApiProperty({ type: [MinutesReaderGroupDto] })
+  groups: MinutesReaderGroupDto[];
+  @ApiProperty({ description: 'How many members can read them.' })
+  total: number;
 }
 
 // ── Drafting from notes (#4312) ──────────────────────────────────────────────

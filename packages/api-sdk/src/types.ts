@@ -3125,6 +3125,23 @@ export interface paths {
         patch: operations["MeetingController_update_v1"];
         trace?: never;
     };
+    "/v1/meetings/{id}/readers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who can read these minutes (#7889): the members the meeting invites who pass the lists of the Documents folder they are filed in, or the readers they add, with each group the Readers picker shows. For whoever may read them (a draft: its author and `meetings:edit`) */
+        get: operations["MeetingController_readers_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/meetings/{id}/post": {
         parameters: {
             query?: never;
@@ -6474,7 +6491,7 @@ export interface paths {
         delete: operations["ChapterDocumentController_delete_v1"];
         options?: never;
         head?: never;
-        /** Rename a document or move it to another folder (not a copy from the Google Drive folder) */
+        /** Rename a document, move it to another folder (not a copy from the Google Drive folder), or set the readers it adds past its folder (`also_seen_by`, #7890: its uploader or whoever manages its folder) */
         patch: operations["ChapterDocumentController_update_v1"];
         trace?: never;
     };
@@ -12810,8 +12827,38 @@ export interface components {
             created_at: string;
             /** @description The recording’s transcript, kept with posted minutes (#5410). Null without a recording, and on a draft, whose transcript comes with its recording. */
             transcript: string | null;
+            /** @description Readers the draft adds past its folder (#7890), carried onto its Documents row when filed; null for none. */
+            readers_added: string[] | null;
             can_edit: boolean;
             can_delete: boolean;
+        };
+        MinutesReadersFolderDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        MinutesReaderGroupDto: {
+            /** @description `role:<id>` or `tier:<id>`, as lists name it. */
+            entry: string;
+            /** @description The role’s or tier’s name; null for one the chapter no longer has. */
+            label: string | null;
+            /** @description How many members holding it the meeting invites. */
+            count: number;
+            /**
+             * @description `on_folder`: the folder’s list names it. `always`: named there and kept for the caller’s rank. `added`: these minutes add it. `invited_off`: the meeting invites some of them but the folder leaves them out. `not_invited`: the meeting invites none of them.
+             * @enum {string}
+             */
+            state: "on_folder" | "always" | "added" | "invited_off" | "not_invited";
+        };
+        MinutesReadersDto: {
+            /** @description The folder they are (or will be) filed in; null before the chapter has a Minutes folder, which is made closed to Actives and the top tier. */
+            folder: components["schemas"]["MinutesReadersFolderDto"] | null;
+            /** @description The folder is open to the whole chapter, a deliberate choice. */
+            folder_open_to_everyone: boolean;
+            readers_added: string[] | null;
+            groups: components["schemas"]["MinutesReaderGroupDto"][];
+            /** @description How many members can read them. */
+            total: number;
         };
         NewMeetingEventDto: {
             name: string;
@@ -12861,6 +12908,8 @@ export interface components {
             meeting_type?: "chapter" | "exec" | "committee" | "other" | "standards";
             other_label?: string | null;
             content?: components["schemas"]["MeetingContentPatchDto"];
+            /** @description Readers these minutes add past the lists of the Documents folder they are filed in (#7890): this chapter's roles and tiers (`role:<id>`, `tier:<id>`). Null or empty for none. The meeting's invite still caps who reads them. Kept on the draft and carried onto the minutes' Documents row when they are filed. */
+            readers_added?: string[] | null;
         };
         PostMeetingDto: {
             /** Format: date-time */
@@ -16196,7 +16245,9 @@ export interface components {
             drive_synced_at: string | null;
             /** @description Who can see it (#3642): null for the same as its folder, else its own list, which narrows the folder's */
             who_can_see: string[] | null;
-            /** @description Set on the row that files a meeting's posted minutes (#5949): the minutes' id, which the row opens instead of a file. Seen only by members who may read those minutes. */
+            /** @description Readers it adds past its folder's list and its own (#7890); null for none. On a meeting's minutes, the meeting's invite still applies. */
+            also_seen_by: string[] | null;
+            /** @description Set on the row that files a meeting's posted minutes (#5949): the minutes' id, which the row opens instead of a file. Seen only by members the meeting invites who also pass the row's lists (#7889). */
             meeting_id: string | null;
             /** @description On the list and a single read: what a minutes row shows of its minutes. Null on a file. */
             minutes?: components["schemas"]["DocumentMinutesDto"] | null;
@@ -16287,7 +16338,7 @@ export interface components {
             name: string;
             /** @description Display position. Defaults to the end of the list. */
             sort_order?: number;
-            /** @description Who can see the folder and the files that follow it (#3642): null for everyone who can open Documents, or the tiers, roles and groups named. Not empty. The caller's own tier and every tier above it are always kept. */
+            /** @description Who can see the folder and the files that follow it (#3642): null for everyone who can open Documents, or the tiers, roles and groups named. Not empty. The caller's own tier and every tier above it are always kept. Left out on a new top-level folder, it starts with the chapter's Actives and the caller's tier and above (#7889); send null to open it to everyone deliberately. */
             who_can_see?: string[] | null;
             /**
              * Format: uuid
@@ -16300,7 +16351,7 @@ export interface components {
             name?: string;
             /** @description New display position */
             sort_order?: number;
-            /** @description Who can see the folder and the files that follow it (#3642): null for everyone who can open Documents, or the tiers, roles and groups named. Not empty. The caller's own tier and every tier above it are always kept. Left out, it stays as it is; null opens it to everyone. */
+            /** @description Who can see the folder and the files that follow it (#3642): null for everyone who can open Documents, or the tiers, roles and groups named. Not empty. The caller's own tier and every tier above it are always kept. Left out on a new top-level folder, it starts with the chapter's Actives and the caller's tier and above (#7889); send null to open it to everyone deliberately. Left out, it stays as it is; null opens it to everyone. */
             who_can_see?: string[] | null;
         };
         SetDocumentFolderAccessDto: {
@@ -16325,6 +16376,8 @@ export interface components {
             title?: string;
             /** @description Folder name to move it into; null for no folder. A name the chapter has no folder for makes one, as an upload does. */
             folder?: string | null;
+            /** @description Readers the file adds past its folder's list and its own (#7890): the tiers and roles named see it, and its folder shows to them to find it. Null or empty for none. On a meeting's minutes, the meeting's invite still applies. */
+            also_seen_by?: string[] | null;
         };
         SetDocumentAccessDto: {
             /** @description Who can see the file (#3642): null or left out for the same as its folder, or the tiers, roles and groups named, which narrow the folder's (a member passes both). Not empty. The caller's own tier and every tier above it are always kept. */
@@ -18940,7 +18993,7 @@ export interface components {
              * @example https://drive.google.com/drive/folders/1AbC...
              */
             folder_link: string;
-            /** @description Who sees what the folder brings in (#5220): null or left out for everyone who can open Documents, or the tiers, roles and groups named. Its top folder in Documents starts with this list and each new subfolder with its parent's. Not empty. The caller's own tier and every tier above it are always kept. */
+            /** @description Who sees what the folder brings in (#5220): left out for the chapter's Actives and the caller's tier and above (#7889), null for everyone who can open Documents, or the tiers, roles and groups named. Its top folder in Documents starts with this list and each new subfolder with its parent's. Not empty. The caller's own tier and every tier above it are always kept. */
             who_can_see?: string[] | null;
         };
         ConnectPickedGoogleDriveDto: {
@@ -26346,6 +26399,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeetingDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MeetingController_readers_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MinutesReadersDto"];
                 };
             };
             /** @description Error */

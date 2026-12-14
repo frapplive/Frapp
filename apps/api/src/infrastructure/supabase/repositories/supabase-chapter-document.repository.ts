@@ -10,7 +10,11 @@ import type {
   ChapterDocumentAccessFacts,
   ChapterDocumentFilter,
 } from '#domain/repositories/chapter-document.repository.interface';
-import type { ChapterDocument } from '#domain/entities/chapter-document.entity';
+import type {
+  ChapterDocument,
+  MinutesRowLists,
+} from '#domain/entities/chapter-document.entity';
+import { chunkIds } from '#domain/utils/chunk-ids';
 import { escapeLikePattern, fetchAllById } from '../supabase.utils';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
@@ -110,7 +114,7 @@ export class SupabaseChapterDocumentRepository implements IChapterDocumentReposi
     let query = this.supabase
       .from('chapter_documents')
       .select(
-        'id, folder, who_can_see, uploaded_by, drive_file_id, drive_link_status, meeting_id',
+        'id, folder, who_can_see, also_seen_by, uploaded_by, drive_file_id, drive_link_status, meeting_id',
       )
       .eq('chapter_id', chapterId)
       .is('meeting_id', null);
@@ -206,6 +210,64 @@ export class SupabaseChapterDocumentRepository implements IChapterDocumentReposi
       .maybeSingle();
     if (error) throw new SupabaseQueryError(error);
     return data;
+  }
+
+  async setAlsoSeenBy(
+    id: string,
+    chapterId: string,
+    alsoSeenBy: string[] | null,
+  ): Promise<ChapterDocument | null> {
+    const { data, error } = await this.supabase
+      .from('chapter_documents')
+      .update({ also_seen_by: alsoSeenBy })
+      .eq('id', id)
+      .eq('chapter_id', chapterId)
+      .select()
+      .maybeSingle();
+    if (error) throw new SupabaseQueryError(error);
+    return data;
+  }
+
+  async setMinutesAlsoSeenBy(
+    chapterId: string,
+    meetingId: string,
+    alsoSeenBy: string[] | null,
+  ): Promise<void> {
+    const { error } = await this.supabase
+      .from('chapter_documents')
+      .update({ also_seen_by: alsoSeenBy })
+      .eq('chapter_id', chapterId)
+      .eq('meeting_id', meetingId);
+    if (error) throw new SupabaseQueryError(error);
+  }
+
+  async findMinutesLists(
+    chapterId: string,
+    meetingIds: readonly string[],
+  ): Promise<MinutesRowLists[]> {
+    const found: MinutesRowLists[] = [];
+    for (const chunk of chunkIds([...new Set(meetingIds)])) {
+      const { data, error } = await this.supabase
+        .from('chapter_documents')
+        .select('meeting_id, folder, who_can_see, also_seen_by')
+        .eq('chapter_id', chapterId)
+        .in('meeting_id', chunk);
+      if (error) throw new SupabaseQueryError(error);
+      found.push(...((data ?? []) as MinutesRowLists[]));
+    }
+    return found;
+  }
+
+  async findWithAddedReaders(chapterId: string): Promise<ChapterDocument[]> {
+    return fetchAllById((after) => {
+      let query = this.supabase
+        .from('chapter_documents')
+        .select('*')
+        .eq('chapter_id', chapterId)
+        .not('also_seen_by', 'is', null);
+      if (after !== null) query = query.gt('id', after);
+      return query.order('id', { ascending: true }).limit(PAGE_SIZE);
+    });
   }
 
   async delete(id: string, chapterId: string): Promise<void> {

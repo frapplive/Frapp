@@ -1,4 +1,7 @@
-import type { ChapterDocument } from '../entities/chapter-document.entity';
+import type {
+  ChapterDocument,
+  MinutesRowLists,
+} from '../entities/chapter-document.entity';
 
 export const CHAPTER_DOCUMENT_REPOSITORY = 'CHAPTER_DOCUMENT_REPOSITORY';
 
@@ -23,6 +26,7 @@ export type ChapterDocumentAccessFacts = Pick<
   | 'id'
   | 'folder'
   | 'who_can_see'
+  | 'also_seen_by'
   | 'uploaded_by'
   | 'drive_file_id'
   | 'drive_link_status'
@@ -143,6 +147,33 @@ export interface IChapterDocumentRepository {
       'storage_path' | 'content_type' | 'byte_size'
     >,
   ): Promise<ChapterDocument | null>;
+  /** Sets the readers one file adds past its lists (#7890; `null`: none). */
+  setAlsoSeenBy(
+    id: string,
+    chapterId: string,
+    alsoSeenBy: string[] | null,
+  ): Promise<ChapterDocument | null>;
+  /**
+   * Sets the readers a meeting's minutes row adds (#7890), when the minutes
+   * are filed; minutes not filed yet take them from the meeting's
+   * `readers_added` when they are.
+   */
+  setMinutesAlsoSeenBy(
+    chapterId: string,
+    meetingId: string,
+    alsoSeenBy: string[] | null,
+  ): Promise<void>;
+  /**
+   * The lists of the rows that file `meetingIds`' minutes (#7889), narrow
+   * rows read in chunks: what `MeetingService` judges a reader by. Minutes
+   * not filed yet have no row.
+   */
+  findMinutesLists(
+    chapterId: string,
+    meetingIds: readonly string[],
+  ): Promise<MinutesRowLists[]>;
+  /** The chapter's rows that add readers past their lists (#7890). */
+  findWithAddedReaders(chapterId: string): Promise<ChapterDocument[]>;
   /** Sets one file's own who can see (`null`: the same as its folder). */
   setWhoCanSee(
     id: string,

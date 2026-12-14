@@ -77,6 +77,7 @@ export function documentRow(
     drive_link_status: null,
     drive_synced_at: null,
     who_can_see: null,
+    also_seen_by: null,
     meeting_id: null,
     ...over,
   };

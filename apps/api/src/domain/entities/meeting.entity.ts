@@ -33,6 +33,12 @@ export interface Meeting {
    * transcript is then on its `meeting_recordings` row).
    */
   transcript: string | null;
+  /**
+   * Readers these minutes add past the lists of the folder they are filed in
+   * (#7890), set from the draft's Readers picker and copied onto their
+   * Documents row (`also_seen_by`) when they are filed. Null adds nobody.
+   */
+  readers_added: string[] | null;
 }
 
 /**
