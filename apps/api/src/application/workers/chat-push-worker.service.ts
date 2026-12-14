@@ -712,17 +712,13 @@ export class ChatPushWorkerService
     // - `threads.findFollowStates`: thread replies push followers only (#3785);
     //   fails closed by throwing so an unreadable follow table never widens a
     //   reply to the whole channel.
-    // - `resolveSender`: best-effort display name and signed photo (#6024);
-    //   swallows errors internally so a failed lookup never drops the push.
-    const [reminded, memberAccess, followStates, pushSender] =
-      await Promise.all([
-        this.remindAbout(row, channel.chapter_id),
-        this.loadChapterMemberAccess(channel, shape),
-        threadRootId
-          ? this.threads.findFollowStates(threadRootId)
-          : Promise.resolve(null),
-        this.resolveSender(row.sender_id),
-      ]);
+    const [reminded, memberAccess, followStates] = await Promise.all([
+      this.remindAbout(row, channel.chapter_id),
+      this.loadChapterMemberAccess(channel, shape),
+      threadRootId
+        ? this.threads.findFollowStates(threadRootId)
+        : Promise.resolve(null),
+    ]);
 
     // Narrow the chapter roster to people who may actually READ this channel.
     //
@@ -828,6 +824,9 @@ export class ChatPushWorkerService
 
     if (decidedRecipientIds.length === 0) return outcome;
 
+    // Read once, and only once a recipient is actually getting a push: most
+    // messages in a `mentions` channel push nobody.
+    const pushSender = await this.resolveSender(row.sender_id);
     const payload = this.buildPayload(
       channel,
       row.sender_id,

@@ -2336,7 +2336,7 @@ describe('ChatPushWorkerService', () => {
       expect(titles()).toEqual(['New Message']);
     });
 
-    it('reads the sender name once per message across multiple recipients', async () => {
+    it('reads the sender name once per message, and not at all when nobody is pushed', async () => {
       service.__setChannelForTest({
         ...CHANNEL,
         id: 'ch-gen',
@@ -2346,7 +2346,11 @@ describe('ChatPushWorkerService', () => {
       onChannelDefaults('a', 'b', 'c');
       await send('ch-gen');
       expect(findDisplayIdentitiesByIds).toHaveBeenCalledTimes(1);
-      expect(delivered).toHaveBeenCalledTimes(3);
+
+      findDisplayIdentitiesByIds.mockClear();
+      service.__setChannelForTest(CHANNEL); // `mentions` default, no mention
+      await send(CHANNEL.id, { id: 'm2' });
+      expect(findDisplayIdentitiesByIds).not.toHaveBeenCalled();
     });
 
     describe('who the push is from, for the phone to draw (#6024)', () => {
@@ -2799,7 +2803,7 @@ describe('ChatPushWorkerService', () => {
       resolveRead(CHANNEL);
       await handlePromise;
 
-      // Without epoch fencing this would cache CHANNEL for a fresh TTL,
+      // Without epoch fencing this would cache CHANNEL for a fresh 30s,
       // silently undoing the invalidate that raced it.
       expect(channelCache.get(CHANNEL.id)).toBeNull();
     });
@@ -2845,7 +2849,7 @@ describe('ChatPushWorkerService', () => {
         return threadGate.promise;
       });
       findDisplayIdentitiesByIds.mockImplementationOnce(() => {
-        events.push('stage1:sender');
+        events.push('lazy:sender');
         return senderGate.promise;
       });
       filterOutBlockers.mockImplementation(
@@ -2875,13 +2879,10 @@ describe('ChatPushWorkerService', () => {
         created_at: '',
       });
 
-      // Flush claim microtask so Stage 1 begins.
+      // Flush claim microtask so Stage 1 begins (without reading the sender yet).
       await new Promise((r) => setImmediate(r));
-      expect(events).toEqual([
-        'stage1:access',
-        'stage1:threads',
-        'stage1:sender',
-      ]);
+      expect(events).toEqual(['stage1:access', 'stage1:threads']);
+      expect(findDisplayIdentitiesByIds).not.toHaveBeenCalled();
       // RbacService.getChapterMemberAccess is invoked without a pre-fetched roster.
       expect(getChapterMemberAccess).toHaveBeenCalledWith(
         CHANNEL.chapter_id,
@@ -2900,19 +2901,16 @@ describe('ChatPushWorkerService', () => {
           ['bob', 'following'],
         ]),
       );
-      senderGate.resolve([
-        { id: 'sender', display_name: 'Sam Rivera', avatar_url: null },
-      ]);
 
       await new Promise((r) => setImmediate(r));
       expect(events).toEqual([
         'stage1:access',
         'stage1:threads',
-        'stage1:sender',
         'stage2:sender-blocks',
         'stage2:forward-blocks',
         'stage2:prefs',
       ]);
+      expect(findDisplayIdentitiesByIds).not.toHaveBeenCalled();
       // Both block checks receive the bounded readerIds set.
       expect(filterOutBlockers).toHaveBeenCalledWith('chap-1', 'sender', [
         'alice',
@@ -2928,6 +2926,20 @@ describe('ChatPushWorkerService', () => {
       senderBlockGate.resolve(['alice', 'bob']);
       forwardBlockGate.resolve(['alice']);
       prefsGate.resolve(new Map());
+
+      await new Promise((r) => setImmediate(r));
+      expect(events).toEqual([
+        'stage1:access',
+        'stage1:threads',
+        'stage2:sender-blocks',
+        'stage2:forward-blocks',
+        'stage2:prefs',
+        'lazy:sender',
+      ]);
+
+      senderGate.resolve([
+        { id: 'sender', display_name: 'Sam Rivera', avatar_url: null },
+      ]);
 
       await run;
       expect(delivered).toHaveBeenCalledWith(
@@ -2995,7 +3007,7 @@ describe('ChatPushWorkerService', () => {
       expect(delivered).not.toHaveBeenCalled();
     });
 
-    it('completes a warm-cache fan-out in 6 sequential hops for NORMAL chat and 5 hops for URGENT announcements', async () => {
+    it('completes a warm-cache fan-out in 7 sequential hops for NORMAL chat and 6 hops for URGENT announcements', async () => {
       const measureHops = async (
         channel: CachedChannelRow,
         message: Parameters<ChatPushWorkerService['handleMessage']>[0],
@@ -3187,7 +3199,8 @@ describe('ChatPushWorkerService', () => {
         return { totalHops: wave, callWaves };
       };
 
-      // Warm-cache NORMAL chat reply with thread + forwarded message = 6 hops
+      // Warm-cache NORMAL chat reply with thread + forwarded message = 7 hops
+      // (claim -> Stage 1 -> Stage 2 -> lazy resolveSender -> settings+tokens -> createMany -> sendBatch)
       const normal = await measureHops(CHANNEL, {
         id: 'm-hop-normal',
         channel_id: CHANNEL.id,
@@ -3199,9 +3212,9 @@ describe('ChatPushWorkerService', () => {
         forwarded_from: { sender_id: 'orig-author', content: 'forwarded' },
         created_at: '',
       });
-      expect(normal.totalHops).toBe(6);
+      expect(normal.totalHops).toBe(7);
 
-      // Warm-cache URGENT announcement = 5 hops (createMany + pushTokens overlap)
+      // Warm-cache URGENT announcement = 6 hops (createMany + pushTokens overlap)
       const urgent = await measureHops(ANNOUNCEMENT_CHANNEL, {
         id: 'm-hop-urgent',
         channel_id: ANNOUNCEMENT_CHANNEL.id,
@@ -3211,7 +3224,7 @@ describe('ChatPushWorkerService', () => {
         mentions: [],
         created_at: '',
       });
-      expect(urgent.totalHops).toBe(5);
+      expect(urgent.totalHops).toBe(6);
     });
   });
 });

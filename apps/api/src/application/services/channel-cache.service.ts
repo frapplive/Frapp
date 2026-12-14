@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { ChatChannelPushRouting } from '#domain/entities/chat.entity';
 
 /** How long a cached channel row may inform an authorization decision, absent an explicit invalidation. */
-export const CHANNEL_CACHE_TTL_MS = 300_000;
+const CHANNEL_CACHE_TTL_MS = 30_000;
 
 /**
  * A cached channel: the push worker's routing columns, as

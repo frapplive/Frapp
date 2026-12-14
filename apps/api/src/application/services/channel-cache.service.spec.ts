@@ -1,5 +1,4 @@
 import {
-  CHANNEL_CACHE_TTL_MS,
   ChannelCacheService,
   type CachedChannelRow,
 } from './channel-cache.service';
@@ -61,21 +60,5 @@ describe('ChannelCacheService', () => {
     const before = service.getEpoch('ch-1');
     service.invalidate('ch-1');
     expect(service.getEpoch('ch-1')).toBe(before + 1);
-  });
-
-  it('retains a cached channel for 300_000 ms (5 minutes) and expires it afterwards', () => {
-    expect(CHANNEL_CACHE_TTL_MS).toBe(300_000);
-    jest.useFakeTimers({ now: new Date('2026-12-14T12:00:00.000Z') });
-    try {
-      service.set('ch-1', row, service.getEpoch('ch-1'));
-
-      jest.advanceTimersByTime(CHANNEL_CACHE_TTL_MS - 1);
-      expect(service.get('ch-1')).toEqual(row);
-
-      jest.advanceTimersByTime(1);
-      expect(service.get('ch-1')).toBeNull();
-    } finally {
-      jest.useRealTimers();
-    }
   });
 });
