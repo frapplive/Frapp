@@ -144,15 +144,7 @@ function CardView({ card, onChange }: { card: Card; onChange: () => void }) {
                 offerInvited={!!card.item.task.meeting_invited}
                 dashed={card.whoGuessed}
                 warn={card.flagged}
-                onChange={(next) =>
-                  card.pickWho(
-                    next.kind === "invited"
-                      ? null
-                      : next.kind === "people"
-                        ? next.userIds
-                        : [],
-                  )
-                }
+                onChange={card.pickWho}
               />
               <DateField
                 size="chip"

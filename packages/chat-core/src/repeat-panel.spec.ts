@@ -114,4 +114,26 @@ describe("the Repeats menu (#7976)", () => {
     expect(weekly?.draft.intervalInput).toBe("1");
     expect(weekly?.draft.preset).toBe("WEEKLY");
   });
+
+  it("calls a custom end Custom, and picking the line that is on changes nothing", () => {
+    const weekly = repeatPanel.unit(noRepeatDraft(), "WEEKLY");
+    const five = { ...weekly, countInput: "5" };
+    const fiveLines = repeatMenuChoices("event", five, sunday);
+    expect(fiveLines.filter((line) => line.on).map((line) => line.key)).toEqual(
+      ["CUSTOM"],
+    );
+    const on = repeatMenuChoices("event", weekly, sunday).find(
+      (line) => line.on,
+    );
+    expect(on?.draft).toBe(weekly);
+  });
+
+  it("opens Custom on a weekly repeat when the form doesn't repeat yet", () => {
+    const custom = repeatMenuChoices("event", noRepeatDraft(), sunday).at(-1);
+    expect(custom?.draft.preset).toBe("WEEKLY");
+    const weekly = repeatPanel.unit(noRepeatDraft(), "WEEKLY");
+    expect(
+      repeatMenuChoices("event", weekly, sunday).at(-1)?.draft,
+    ).toBe(weekly);
+  });
 });

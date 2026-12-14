@@ -687,7 +687,7 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
     expect(screen.getByText("Book the hall")).toBeTruthy();
   });
 
-  it("shows who came and who didn't, with Edit attendance for the taker", async () => {
+  it("shows who came and who didn't, with Edit attendance in the taker's ⋯", async () => {
     state.minutes = posted();
     state.page = {
       ...page,
@@ -717,13 +717,17 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
     expect(screen.getByText("Came")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Late" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Excused" })).toBeTruthy();
-    // The past card and the page's own People moved into the tab.
-    expect(
-      screen.getAllByRole("button", { name: "Edit attendance" }),
-    ).toHaveLength(1);
+    // The past card and the page's own People moved into the tab: who came
+    // is a plain line there, and Edit attendance is only the ⋯'s row on a
+    // meeting that is over (#7976), never a main button in the tab.
+    expect(screen.getAllByText("2 of 4 came")).toHaveLength(1);
     expect(screen.queryByText("Who's coming")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Edit attendance" }),
+    ).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /^More/ }));
     await userEvent.click(
-      screen.getByRole("button", { name: "Edit attendance" }),
+      screen.getByRole("menuitem", { name: /Edit attendance/ }),
     );
     expect(state.push).toHaveBeenCalledWith({ attend: "1" });
   });

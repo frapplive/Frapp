@@ -955,6 +955,8 @@ describe("an event's screen on the phone", () => {
     expect(
       tree!.root.findAll((node) => node.props.main !== undefined),
     ).toHaveLength(0);
+    // Who came stays on the page as a plain line.
+    expect(screenText(tree!)).toContain("9 of 11 came");
     await pressInMore(EVENT_PAGE_WORDS.editAttendance);
     expect(state.push).toHaveBeenCalledWith("/x/attendance?id=e1");
   });
@@ -971,6 +973,17 @@ describe("an event's screen on the phone", () => {
         (node) => node.props.main?.label === EVENT_PAGE_WORDS.takeAttendance,
       ),
     ).not.toHaveLength(0);
+  });
+
+  it("keeps Take attendance beside Post while a draft holds the foot and the meeting is on", async () => {
+    state.page = ready({
+      phase: "live",
+      canTakeAttendance: true,
+      attendanceAction: EVENT_PAGE_WORDS.takeAttendance,
+    });
+    state.minutes = draftMinutes();
+    await draw();
+    expect(screenText(tree!)).toContain(EVENT_PAGE_WORDS.takeAttendance);
   });
 
   it("says the event isn't available on a 404", async () => {
@@ -1376,7 +1389,10 @@ describe("an event's screen on the phone", () => {
     // No form opened: the finder is under the chip, and a tick is the card's.
     expect(state.push).not.toHaveBeenCalled();
     await press("Tess Vaughn");
-    expect(shown.pickWho).toHaveBeenCalledWith(["u3"]);
+    expect(shown.pickWho).toHaveBeenCalledWith({
+      kind: "people",
+      userIds: ["u3"],
+    });
   });
 
   it("dismisses a suggestion from the card's menu", async () => {

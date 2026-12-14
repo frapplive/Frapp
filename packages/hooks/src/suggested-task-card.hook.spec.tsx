@@ -139,7 +139,7 @@ describe("useSuggestedTaskCard", () => {
     expect(outcome).toBeNull();
     expect(state.accept).not.toHaveBeenCalled();
     expect(result.current?.flagged).toBe(true);
-    act(() => result.current!.pickWho([SAM]));
+    act(() => result.current!.pickWho({ kind: "people", userIds: [SAM] }));
     expect(result.current?.flagged).toBe(false);
     await act(async () => {
       outcome = await result.current!.create();

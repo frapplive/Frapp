@@ -75,19 +75,25 @@ export function openBeside(node: View | null, setAt: (box: Box) => void): void {
  * How tall the keyboard stands, 0 while it is down, so a bubble that holds
  * a search line ends above it rather than under it.
  */
-function useKeyboardHeight(): number {
+function useKeyboardHeight(bottomInset: number): number {
   const [height, setHeight] = useState(0);
   useEffect(() => {
     const show = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
     const hide = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
     const subscriptions = [
-      Keyboard.addListener(show, (event) =>
-        setHeight(event?.endCoordinates?.height ?? 0),
-      ),
+      // Android reports the keyboard less the navigation bar under it, as
+      // the chat's menu finds (`keyboardFromScreenBottom`, which the fence
+      // keeps out of this tree).
+      Keyboard.addListener(show, (event) => {
+        const reported = event?.endCoordinates?.height ?? 0;
+        setHeight(
+          Platform.OS === "android" ? reported + bottomInset : reported,
+        );
+      }),
       Keyboard.addListener(hide, () => setHeight(0)),
     ];
     return () => subscriptions.forEach((each) => each.remove());
-  }, []);
+  }, [bottomInset]);
   return height;
 }
 
@@ -116,13 +122,14 @@ export function Beside({
   style?: StyleProp<ViewStyle>;
   /**
    * As wide as the screen's content, under a whole row rather than a pill:
-   * a form row's picker (`./field-row.tsx`).
+   * a form row's picker (`calendar/form-rows.tsx` `PickRow`) or a
+   * suggested task's who chip (`events/action-item-who.tsx`).
    */
   wide?: boolean;
 }) {
   const frame = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const keyboard = useKeyboardHeight();
+  const keyboard = useKeyboardHeight(insets.bottom);
   const [box, setBox] = useState<{ width: number; height: number } | null>(
     null,
   );

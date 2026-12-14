@@ -66,6 +66,7 @@ export function WhenRow({
   min,
   timeAnchor = "19:00",
   clear,
+  clearTime,
   startOpen,
   now,
 }: {
@@ -84,6 +85,8 @@ export function WhenRow({
   timeAnchor?: string;
   /** The bubble's last line, which takes the value off: "No due date". */
   clear?: { label: string; onPress: () => void };
+  /** Takes the time off and keeps the day: "Take off the time". */
+  clearTime?: { label: string; onPress: () => void };
   startOpen?: boolean;
   /** Today, for a test or a gallery that must not move. */
   now?: Date;
@@ -140,7 +143,14 @@ export function WhenRow({
           {picksTime ? (
             <View style={styles.line}>
               <Text style={styles.name}>{WHEN_ROW_WORDS.time}</Text>
-              {ios ? (
+              {ios && !time ? (
+                // No time yet: iOS's picker always shows one, which would
+                // read as set, so a time is added on purpose.
+                <LinkButton
+                  label={WHEN_ROW_WORDS.addTime}
+                  onPress={() => onTime(timeAnchor)}
+                />
+              ) : ios ? (
                 <DateTimePicker
                   value={timeOnADay(time ?? null, timeAnchor)}
                   mode="time"
@@ -162,6 +172,11 @@ export function WhenRow({
                   onChange={onTime}
                 />
               )}
+            </View>
+          ) : null}
+          {clearTime && time ? (
+            <View style={styles.clear}>
+              <LinkButton label={clearTime.label} onPress={clearTime.onPress} />
             </View>
           ) : null}
           {clear ? (

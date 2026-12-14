@@ -226,6 +226,18 @@ describe("New task and Edit on the phone", () => {
       expect(screenText(tree!)).toContain(TASK_FORM_LABELS.clearDue);
     });
 
+    it("takes a due time off and keeps the day (#7976)", async () => {
+      await draw(<NewTaskScreen onClose={onClose} />);
+      await pressRow(TASK_FORM_LABELS.due);
+      const when = () => tree!.root.find((node) => node.type === WhenRow);
+      await act(async () => when().props.onDay("2026-12-18"));
+      await act(async () => when().props.onTime("18:30"));
+      expect(screenText(tree!)).toContain(TASK_FORM_LABELS.clearTime);
+      await press(TASK_FORM_LABELS.clearTime);
+      expect(when().props.day).toBe("2026-12-18");
+      expect(when().props.time).toBeNull();
+    });
+
     it("keeps Details' name and types it in place", async () => {
       await draw(<NewTaskScreen onClose={onClose} />);
       await type(TASK_FORM_LABELS.details, "Bins go out by 8");
@@ -296,6 +308,20 @@ describe("New task and Edit on the phone", () => {
       subtasks: ["Rinse the bins"],
       followed_by: "role:exec",
     });
+  });
+
+  it("keeps a step still being typed when Give is pressed (#7976)", async () => {
+    await draw(<NewTaskScreen onClose={onClose} />);
+    await type(TASK_FORM_LABELS.name, "Take out the recycling");
+    await pressRow(TASK_FORM_LABELS.people);
+    await press("Sam Ortiz");
+    await closeBubble();
+    // Typed, never Return: the header's press must not drop it.
+    await type(TASK_FORM_LABELS.addStep, "Rinse the bins");
+    await press(TASK_FORM_LABELS.give);
+    expect(state.createTask).toHaveBeenCalledWith(
+      expect.objectContaining({ subtasks: ["Rinse the bins"] }),
+    );
   });
 
   it("puts a task up for grabs only with a day, and only for a manager", async () => {

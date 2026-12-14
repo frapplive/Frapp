@@ -88,14 +88,11 @@ export function RepeatRow({
             onPick={(key) => {
               const line = lines.find((each) => each.key === key);
               if (!line) return;
+              if (line.draft !== draft) onChange(line.draft);
               if (key === "CUSTOM") {
-                // Custom opens the panel on what the form holds, or on a
-                // weekly repeat when it doesn't repeat yet.
-                if (!repeats) onChange(repeatPanel.unit(draft, "WEEKLY"));
                 setCustom(true);
                 return;
               }
-              if (line.draft !== draft) onChange(line.draft);
               close();
             }}
           />

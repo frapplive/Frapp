@@ -140,7 +140,10 @@ export interface RepeatMenuChoice {
   key: RepeatPreset | "CUSTOM";
   /** "Does not repeat", "Every week on Sunday", "Custom". */
   label: string;
-  /** What the form holds after this line is picked; Custom keeps the draft. */
+  /**
+   * What the form holds after this line is picked: the draft itself for the
+   * line that is on, and for Custom unless it doesn't repeat yet (weekly).
+   */
   draft: RepeatDraft;
   /** The line that says what the form holds now. */
   on: boolean;
@@ -168,16 +171,32 @@ export function repeatMenuChoices(
   const common = presets.map((preset) => {
     const next = pickRepeatPreset(plain, preset);
     const label = repeatPanelSummary(owner, next, start, series);
-    return { key: preset, label, draft: next, on: label === now };
+    // The row's words say only the pattern, so a line is the form's own
+    // only when its end is the plain line's too: "every Monday, 5 times"
+    // is Custom, never a tick on "Every Monday" whose pick would quietly
+    // make it 13.
+    const on =
+      label === now &&
+      (preset === "NONE" ||
+        (draft.endKind === next.endKind &&
+          draft.countInput === next.countInput &&
+          draft.until === next.until));
+    // The line that is on keeps the form as it is: picking it again
+    // changes nothing (a stored series stays untouched).
+    return { key: preset, label, draft: on ? draft : next, on };
   });
   const custom = !common.some((line) => line.on);
   return [
-    ...common.map((line) =>
-      line.key === "NONE" && draft.preset === "NONE"
-        ? { ...line, draft }
-        : line,
-    ),
-    { key: "CUSTOM", label: REPEAT_MENU_WORDS.custom, draft, on: custom },
+    ...common,
+    {
+      key: "CUSTOM",
+      label: REPEAT_MENU_WORDS.custom,
+      // Custom opens on what the form holds, or on a weekly repeat when it
+      // doesn't repeat yet, so the panel has something to change.
+      draft:
+        draft.preset === "NONE" ? pickRepeatPreset(draft, "WEEKLY") : draft,
+      on: custom,
+    },
   ];
 }
 

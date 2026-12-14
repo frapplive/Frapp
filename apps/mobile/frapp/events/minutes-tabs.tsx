@@ -85,8 +85,8 @@ export { minutesTabsShown };
  * too.
  *
  * A Notes row pushes its part on its own screen (3B4, `minutes-part.tsx`).
- * Edit attendance stays the screen's action bar, beside who came (3A7), so
- * People draws no second button for it.
+ * Edit attendance is a row in the screen's ⋯ once the meeting is over
+ * (#7976), so People draws no button for it.
  *
  * The author's own draft is reviewed under the same tabs before it posts
  * (3B7, #7289; R7Phones 8): Summary and Notes as they will read, Coming up

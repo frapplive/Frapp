@@ -36,13 +36,19 @@ export default function NewFrappTaskNew() {
   }>();
   const duplicateOf = firstParam(params[EVENT_DUPLICATE_PARAM]) ?? null;
   const suggesting = !!firstParam(params[TASK_SUGGESTION_PARAM]);
-  // Taken once as the screen opens, and let go of on the way out, so the
-  // next visit never opens on a suggestion already dealt with.
+  // Taken once as the screen opens, and let go of when it goes, however
+  // it goes (a swipe too), so no later visit opens on a suggestion already
+  // dealt with.
   const [suggestion] = useState(() =>
     suggesting ? handedSuggestionChange() : null,
   );
+  useEffect(
+    () => () => {
+      if (suggesting) handSuggestionChange(null);
+    },
+    [suggesting],
+  );
   const close = () => {
-    if (suggesting) handSuggestionChange(null);
     if (router.canGoBack()) router.back();
     else router.replace(asRoute(CALENDAR_TASKS_PATH));
   };

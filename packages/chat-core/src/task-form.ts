@@ -769,7 +769,10 @@ export function taskFormRows(
   allowed: { managesTasks: boolean; repeatEditable: boolean },
 ): TaskFormRows {
   const creating = mode === "new" || mode === "chat";
-  const grabs = mode === "new" && allowed.managesTasks && draft.upForGrabs;
+  // What the form will send, whatever the permission read says yet: the
+  // create goes to open tasks on `upForGrabs` alone (`taskFormCreate`), so
+  // the rows follow the draft, not the switch's own gate.
+  const grabs = mode === "new" && draft.upForGrabs;
   const suggestion = mode === "suggestion";
   return {
     grabs,

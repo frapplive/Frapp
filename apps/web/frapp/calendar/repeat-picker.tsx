@@ -89,14 +89,11 @@ export function RepeatPicker({
               aria-checked={line.on}
               className={cn(OPTION_ROW_CLASS, "fr:hover:bg-fill-hover")}
               onClick={() => {
+                if (line.draft !== draft) onChange(line.draft);
                 if (line.key === "CUSTOM") {
-                  // Custom opens the panel on what the form holds, or on a
-                  // weekly repeat when it doesn't repeat yet.
-                  if (!repeats) onChange(repeatPanel.unit(draft, "WEEKLY"));
                   setCustom(true);
                   return;
                 }
-                if (line.draft !== draft) onChange(line.draft);
                 setOpen(false);
               }}
             >
@@ -229,6 +226,9 @@ export function RepeatPicker({
             className="fr:self-start"
             onClick={() => {
               onChange(repeatPanel.unit(draft, "NONE"));
+              // Closed from here, Radix calls no onOpenChange: the next open
+              // starts on the menu again.
+              setCustom(false);
               setOpen(false);
             }}
           >

@@ -41,7 +41,6 @@ export function EventMinutes({
   event,
   people,
   peopleWaiting,
-  onAttend,
   onChangeSuggestion,
 }: {
   minutes: EventMinutesData;
@@ -50,7 +49,6 @@ export function EventMinutes({
   people: MinutesPeople | null;
   /** What People draws while the taker's roster is on its way, or failed. */
   peopleWaiting: ReactNode;
-  onAttend: () => void;
   /** A suggested task's Change before creating: the page opens the form. */
   onChangeSuggestion: (seed: SuggestionFormSeed) => void;
 }) {
@@ -83,7 +81,6 @@ export function EventMinutes({
         minutes={minutes}
         people={people}
         peopleWaiting={peopleWaiting}
-        onAttend={onAttend}
         tab={tab}
         onTab={(next) =>
           replaceAddress({

@@ -17,7 +17,7 @@ const LIST_HEIGHT = space[16] * 4;
  * The people and roles finder on the phone, web's `calendar/who-finder.tsx`:
  * a search over the chapter's tiers, roles and members, and one list where
  * each line is ticked or not. It opens right under the row or chip tapped,
- * in that control's bubble (`PickRow`, `WhoChip`), never as a sheet over the
+ * in that control's bubble (`PickRow`, `ActionItemWhoChip`), never as a sheet over the
  * screen (Paul, 2026-12-14: "make the search like on screen below the row,
  * similar to how the time option looks"). What it lists is `useWhoChoices`,
  * which web reads too, with the same words. Each tick changes the form at

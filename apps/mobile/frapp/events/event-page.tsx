@@ -77,9 +77,10 @@ type Ready = Extract<EventPageData, { status: "ready" }>;
  * `excuse=1`) opens Ask to be excused once, when it can be asked.
  *
  * Take attendance (3A7, #7006) is the action bar's one white button while
- * it is on, beside who is here, and Edit attendance after it, beside who
- * came (R3Phones, R7Phones), for whoever takes it; both push
- * `/x/attendance` (`attendancePath`). While the meeting is on, a note-taker
+ * it is on, beside who is here (R3Phones, R7Phones), for whoever takes it.
+ * Once it is over there is no bar: people open it to read, so Edit
+ * attendance is a row in the ⋯ and who came a plain line (#7976). Both
+ * push `/x/attendance` (`attendancePath`). While the meeting is on, a note-taker
  * gets the Minutes bar instead (`minutes-bar.tsx`, #7282; R7Phones: "Minutes
  * have one bar"). Posted minutes add their tabs under the head
  * (`event-minutes.tsx`, #7280), whose People tab then holds who came in
@@ -229,7 +230,8 @@ export function EventScreen({
       bar={
         // While the meeting is on, its Minutes bar (Write, Record) keeps the
         // foot even once the draft has words: Post waits for the meeting to
-        // end. After it, a draft's bar is Post minutes alone. A meeting that
+        // end. After it, a draft's bar is Post minutes alone (Take attendance beside
+        // it only while the meeting is still on). A meeting that
         // is over has no bar at all: people open it to read its minutes, so
         // Edit attendance, rarely needed by then, is a row in its ⋯ (Paul,
         // 2026-12-14, #7976). Take attendance keeps the foot while it is on.
@@ -240,6 +242,16 @@ export function EventScreen({
               title: MINUTES_DRAFT_COPY.barTitle,
               meta: MINUTES_DRAFT_COPY.barLine,
             }}
+            options={
+              // Still on (the Minutes bar is not this reader's): Take
+              // attendance has no other way in, so it stays beside Post.
+              attend && !attend.past ? (
+                <Button
+                  label={attend.label}
+                  onPress={() => router.push(attendancePath(eventId))}
+                />
+              ) : undefined
+            }
             main={{
               label: draft.editor.posting
                 ? MINUTES_DRAFT_COPY.posting
@@ -406,6 +418,13 @@ function EventScreenBody({
             }
           />
           {page.live ? <LiveCard live={page.live} /> : null}
+          {/* Who came, once it is over: a plain line, as web's past card,
+              now the foot has no bar for it (#7976). */}
+          {!page.live && page.phase === "past" && page.cameLine ? (
+            <View style={styles.card}>
+              <Text style={styles.when}>{page.cameLine}</Text>
+            </View>
+          ) : null}
           <EventMinutes
             minutes={minutes}
             event={{

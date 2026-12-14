@@ -76,12 +76,13 @@ type Ready = Extract<EventPageData, { status: "ready" }>;
  * its people. What it says, and for whom, is `useEventPage`
  * (`@repo/hooks/event-page`), which the phone's screen reads too.
  *
- * Take attendance (3A7, #7006) is the live card's one white button, and
- * Edit attendance the past card's, for whoever takes it; both open
- * `?attend=1` over this page (`take-attendance.tsx`). Posted minutes add
- * their tabs under the head (`event-minutes.tsx`, #7280), whose People tab
- * then holds who came and Edit attendance in place of the past card and
- * the page's own People (3B3, #7286), then the agenda
+ * Take attendance (3A7, #7006) is the live card's one white button, for
+ * whoever takes it. Once the event is over the page has no main button:
+ * people open it to read, so Edit attendance is a row in its ⋯ (#7976).
+ * Both open `?attend=1` over this page (`take-attendance.tsx`). Posted
+ * minutes add their tabs under the head (`event-minutes.tsx`, #7280), whose
+ * People tab then holds who came in place of the past card and the page's
+ * own People (3B3, #7286), then the agenda
  * (`event-agenda.tsx`, #7283), and "Edit minutes" to the ⋯ for whoever may
  * edit them (R15: the event's Edit stays the event's), which opens the
  * one-page editor (`/events?minutes=<id>`, 3B6, #7288). Edit opens the
@@ -383,7 +384,6 @@ function EventPageBody({
             }}
             people={minutesPeople}
             peopleWaiting={<EventPeople page={page} />}
-            onAttend={onAttend}
             onChangeSuggestion={onChangeSuggestion}
           />
           {/* Keyed by meeting: a half-typed item, or a change still waiting

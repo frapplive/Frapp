@@ -151,9 +151,9 @@ export function NewTaskScreen({
   const draft = withTaskFormDefaults(kept.draft);
   const [problem, setProblem] = useState<Problem>(null);
 
-  const submit = () => {
+  const submit = (sent: TaskFormDraft = draft) => {
     const checked = taskFormCreate(
-      chat ? { ...draft, upForGrabs: false } : draft,
+      chat ? { ...sent, upForGrabs: false } : sent,
       new Date(),
     );
     if (!checked.ok) {
@@ -265,8 +265,8 @@ export function SuggestionTaskScreen({
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
-  const submit = async () => {
-    const checked = checkTaskForm(draft, new Date());
+  const submit = async (sent: TaskFormDraft = draft) => {
+    const checked = checkTaskForm(sent, new Date());
     if (!checked.ok) {
       setProblem({ field: checked.field, text: checked.problem });
       return;
@@ -276,7 +276,7 @@ export function SuggestionTaskScreen({
     setPending(true);
     const body = checked.value;
     try {
-      await onCreate(suggestionEditsFromForm(body, draft));
+      await onCreate(suggestionEditsFromForm(body, sent));
       toast({ line: AI_SUGGESTION_COPY.created });
       onClose();
     } catch (error) {
@@ -299,7 +299,7 @@ export function SuggestionTaskScreen({
       problem={problem}
       hold={paid.hold}
       pending={pending || paid.loading}
-      onAction={() => void submit()}
+      onAction={(sent) => void submit(sent)}
       onClose={onClose}
       restored={false}
       onDiscard={() => setDraft(start)}
@@ -402,10 +402,10 @@ export function EditTaskScreen({
     });
   };
 
-  const submit = () => {
+  const submit = (sent: TaskFormDraft = draft) => {
     const saved = taskFormSave(
       stored,
-      draft,
+      sent,
       { status: task.displayStatus ?? "TODO", series: task.series },
       new Date(),
     );
@@ -507,7 +507,11 @@ function TaskFormFrame({
   problem: Problem;
   hold: string | null;
   pending: boolean;
-  onAction: () => void;
+  /**
+   * The header's action, given the form as sent when the press itself
+   * changed it (a step still being typed is kept, not dropped).
+   */
+  onAction: (sent?: TaskFormDraft) => void;
   onClose: () => void;
   restored: boolean;
   onDiscard: () => void;
@@ -552,6 +556,20 @@ function TaskFormFrame({
   // The cursor starts in the name only on a blank new task: a form opened
   // on something already written is opened to change one thing in it.
   const blank = (mode === "new" || mode === "chat") && !draft.title.trim();
+  // A step being typed is the form's own: pressing the header's action
+  // without Return keeps it rather than dropping it (#7976 review).
+  const [stepTyped, setStepTyped] = useState("");
+  const act = () => {
+    const step = stepTyped.trim();
+    if (!rows.steps || !step || draft.steps.length >= TASK_SUBTASKS_MAX) {
+      onAction();
+      return;
+    }
+    const sent = { ...draft, steps: [...draft.steps, step] };
+    update(sent);
+    setStepTyped("");
+    onAction(sent);
+  };
 
   return (
     <Screen
@@ -567,7 +585,7 @@ function TaskFormFrame({
               label={actionLabel}
               unmet={unmet}
               pending={pending}
-              onPress={onAction}
+              onPress={act}
             />
           }
         />
@@ -641,6 +659,10 @@ function TaskFormFrame({
             time={draft.dueTime}
             onDay={(due) => update(withTaskFormDue(draft, due))}
             onTime={(dueTime) => update({ ...draft, dueTime })}
+            clearTime={{
+              label: TASK_FORM_LABELS.clearTime,
+              onPress: () => update({ ...draft, dueTime: null }),
+            }}
             clear={
               draft.due
                 ? {
@@ -691,6 +713,8 @@ function TaskFormFrame({
             {rows.steps ? (
               <StepsRows
                 steps={draft.steps}
+                typed={stepTyped}
+                onType={setStepTyped}
                 onChange={(steps) => update({ ...draft, steps })}
               />
             ) : null}
@@ -751,7 +775,8 @@ const styles = StyleSheet.create({
     color: color.textMuted,
     paddingHorizontal: size.screenInset,
   },
-  stepName: { ...text("bodyLarge", "semibold"), color: color.text },
+  // As a type row's name (`calendar/form-rows.tsx`): it never gives way.
+  stepName: { flexShrink: 0, ...text("bodyLarge", "semibold"), color: color.text },
   step: {
     ...text("label"),
     color: color.text,
@@ -765,6 +790,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space[3],
     paddingHorizontal: size.controlInset,
+    paddingVertical: space[1.5],
   },
 });
 
@@ -775,13 +801,17 @@ const styles = StyleSheet.create({
  */
 function StepsRows({
   steps,
+  typed,
+  onType: setTyped,
   onChange,
 }: {
   steps: string[];
+  /** The step being typed, held by the form so its action keeps it. */
+  typed: string;
+  onType: (typed: string) => void;
   onChange: (next: string[]) => void;
 }) {
   const accent = useAccent();
-  const [typed, setTyped] = useState("");
   const full = steps.length >= TASK_SUBTASKS_MAX;
   const commit = () => {
     const step = typed.trim();
