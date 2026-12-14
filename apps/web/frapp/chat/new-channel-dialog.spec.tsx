@@ -1,0 +1,93 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const state = vi.hoisted(() => ({
+  create: vi.fn(),
+  permissions: [] as string[],
+}));
+
+vi.mock("../ui/toast", () => ({ toast: vi.fn() }));
+vi.mock("@/lib/providers/network-provider", () => ({
+  useNetwork: () => ({ isOffline: false }),
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  usePermissionList: () => state.permissions,
+}));
+vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
+  useCreateChannel: () => ({ mutateAsync: state.create, isPending: false }),
+  useChannelAccessOptions: (enabled: boolean) => ({
+    data: enabled
+      ? [{ entry: "tier:t1", kind: "tier", id: "t1", name: "Actives" }]
+      : undefined,
+  }),
+}));
+
+import { CHAPTER_CHANNELS_WORDS as WORDS } from "@repo/hooks";
+import { CHANNEL_SETTINGS_COPY, SIDE_PANE_WORDS } from "@repo/validation";
+import { NewChannelDialog } from "./new-channel-dialog";
+
+const CATEGORIES = [
+  {
+    id: "k1",
+    name: "Committees",
+    display_order: 0,
+    who_can_see: ["tier:t1"],
+    who_can_post: null,
+  },
+];
+
+function open() {
+  render(
+    <NewChannelDialog
+      open
+      onOpenChange={vi.fn()}
+      categories={CATEGORIES}
+      startCategoryId="k1"
+    />,
+  );
+}
+
+/** New channel (#7899 row 12): what it's for, and who can see and post. */
+describe("NewChannelDialog", () => {
+  beforeEach(() => {
+    state.create.mockReset();
+    state.create.mockResolvedValue({ id: "new" });
+    state.permissions = ["channels:create"];
+  });
+
+  it("asks for a description, with no line restating what it does", () => {
+    open();
+    expect(
+      screen.getByLabelText(CHANNEL_SETTINGS_COPY.description),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/copies its category/)).toBeNull();
+  });
+
+  it("asks who can see and post only of whoever may manage channels", () => {
+    open();
+    expect(screen.queryByText(SIDE_PANE_WORDS.whoCanSee)).toBeNull();
+  });
+
+  it("shows the category's lists to an officer, and sends them only once changed", async () => {
+    state.permissions = ["channels:create", "channels:manage"];
+    open();
+    expect(screen.getByText(SIDE_PANE_WORDS.whoCanSee)).toBeInTheDocument();
+    expect(screen.getByText("Actives")).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(WORDS.channelName), "study");
+    await user.type(
+      screen.getByLabelText(CHANNEL_SETTINGS_COPY.description),
+      "Exam prep",
+    );
+    await user.click(screen.getByRole("button", { name: WORDS.create }));
+    expect(state.create).toHaveBeenCalledWith({
+      name: "study",
+      description: "Exam prep",
+      type: "ROLE_GATED",
+      category_id: "k1",
+    });
+  });
+});
