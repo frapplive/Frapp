@@ -3,7 +3,7 @@ import { color, composerAnatomy, sendCorner } from "../theme";
 import { Symbol } from "./symbol";
 import { touchReach } from "./touch";
 
-const SIDE = composerAnatomy.height;
+const SIDE = composerAnatomy.control;
 /** Send is drawn a control across and answers a touch across 44. */
 const SEND_REACH = touchReach(SIDE, { width: SIDE });
 const FILL = composerAnatomy.send;
