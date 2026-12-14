@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHANNEL_MEETING_WORDS } from "@repo/hooks/channel-meeting";
+import { BLOCK_LIST_WAITING_FOR_NETWORK } from "@repo/chat-core/block-copy";
 import {
   CLOSE_POLL_CONFIRM_LABEL,
   CLOSE_POLL_CONFIRM_TITLE,
@@ -136,6 +137,14 @@ const page = vi.hoisted(() => ({
   drawn: true,
   /** Who the viewer's block list hides. */
   blockedIds: [] as string[],
+  /** New messages the block list holds back, and the list's own read. */
+  held: 0,
+  blockList: {
+    status: "ready" as "ready" | "loading" | "unavailable",
+    retry: vi.fn(),
+    isRetrying: false,
+    isPaused: false,
+  },
   /** `useImportantMessages`' answer for the open channel. */
   important: {
     total: 0,
@@ -199,6 +208,7 @@ const page = vi.hoisted(() => ({
   modules: {} as Record<string, boolean>,
   sendPoll: vi.fn(async () => ({ ok: true as const })),
   timeline: null as null | {
+    heldCount?: number;
     landing: unknown;
     jumping: boolean;
     hasOlder?: boolean;
@@ -502,8 +512,9 @@ vi.mock("@/lib/chat/use-thread-block-list", () => ({
       rows: page.drawn
         ? messages.map((message) => ({ message, visibility: "visible" }))
         : [],
-      heldCount: 0,
+      heldCount: page.held,
     },
+    blockList: page.blockList,
     blockState: {
       status: "ready",
       ids: new Set(page.blockedIds),
@@ -565,6 +576,7 @@ vi.mock("./timeline", () => ({
     } | null;
     footer?: ReactNode;
     movedIn?: unknown;
+    heldCount?: number;
   }) => {
     page.kit = props.kit;
     page.movedIn = props.movedIn;
@@ -575,6 +587,7 @@ vi.mock("./timeline", () => ({
       jumping: props.jumping,
       hasOlder: props.hasOlder,
       albumOffer: props.albumOffer,
+      heldCount: props.heldCount,
     };
     return <div data-testid="timeline">{props.footer}</div>;
   },
@@ -734,6 +747,13 @@ const openChannelDetails = async (heading = "# general") => {
 beforeEach(() => {
   page.detailsLook = null;
   page.blockedIds = [];
+  page.held = 0;
+  page.blockList = {
+    status: "ready",
+    retry: vi.fn(),
+    isRetrying: false,
+    isPaused: false,
+  };
   page.background = undefined;
   page.important = {
     total: 0,
@@ -801,6 +821,44 @@ beforeEach(() => {
   presence.status = "online";
 });
 afterEach(cleanup);
+
+describe("the block list line (#7870)", () => {
+  it("says why new messages are held while the list can't load, and retries", async () => {
+    page.held = 2;
+    page.blockList = { ...page.blockList, status: "unavailable" };
+    render(<Conversation channel={CHANNEL} />);
+    const line = screen.getByText(/Couldn't load your block list/);
+    expect(line.closest("[data-slot=block-list-line]")).toHaveTextContent(
+      "2 new messages are held until it loads",
+    );
+    // The line says the count, so the timeline doesn't say it again.
+    expect(page.timeline?.heldCount).toBe(0);
+    await userEvent.click(
+      screen.getByRole("button", { name: CONTROL_WORDS.retry }),
+    );
+    expect(page.blockList.retry).toHaveBeenCalled();
+  });
+
+  it("waits for the network instead of offering Retry while offline", () => {
+    page.blockList = {
+      ...page.blockList,
+      status: "unavailable",
+      isPaused: true,
+    };
+    render(<Conversation channel={CHANNEL} />);
+    expect(screen.getByText(BLOCK_LIST_WAITING_FOR_NETWORK)).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: CONTROL_WORDS.retry }),
+    ).toBeNull();
+  });
+
+  it("says nothing once the list is read, and the timeline keeps its count", () => {
+    page.held = 1;
+    render(<Conversation channel={CHANNEL} />);
+    expect(document.querySelector("[data-slot=block-list-line]")).toBeNull();
+    expect(page.timeline?.heldCount).toBe(1);
+  });
+});
 
 describe("the conversation's header (R6Chat, R6DMs)", () => {
   it("draws a channel's symbols in the board's order: Search, Pinned, Members, the three dots", () => {

@@ -36,6 +36,12 @@ const state = vi.hoisted(() => ({
   flairOn: false,
   roleColors: {} as Record<string, string>,
   toasts: [] as string[],
+  blockList: {
+    status: "ready" as "ready" | "loading" | "unavailable",
+    retry: vi.fn(),
+    isRetrying: false,
+    isPaused: false,
+  },
   blockState: {
     status: "ready" as const,
     ids: new Set<string>(),
@@ -511,9 +517,11 @@ vi.mock("@/lib/chat/use-thread-block-list", () => ({
       heldCount: state.held,
     },
     blockState: state.blockState,
+    blockList: state.blockList,
   }),
 }));
 
+import { BLOCK_LIST_WAITING_FOR_NETWORK } from "@repo/chat-core/block-copy";
 import { stageFirstMessage } from "@repo/chat-core/first-message";
 import {
   backLabel,
@@ -686,6 +694,12 @@ describe("a channel on the phone", () => {
     ];
     state.refetchChannels = vi.fn();
     state.held = 0;
+    state.blockList = {
+      status: "ready",
+      retry: vi.fn(),
+      isRetrying: false,
+      isPaused: false,
+    };
     state.hideDeleted = false;
     state.mark = null;
     state.reported = [];
@@ -2595,6 +2609,38 @@ describe("a channel on the phone", () => {
       expect(colourOf(MESSAGE_WORDS.hiddenCount(2))).toBe(color.textFaint);
       expect(colourOf(CHANNEL_VIEW_WORDS.olderFailed)).toBe(color.textFaint);
     });
+  });
+
+  it("says why new messages are held while the block list can't load, with Retry (#7870)", async () => {
+    state.held = 2;
+    state.blockList = { ...state.blockList, status: "unavailable" };
+    await draw();
+    const said = screenText(tree!);
+    expect(said).toContain("Couldn't load your block list");
+    expect(said).toContain("2 new messages are held until it loads");
+    // The count is said once, by the line, not again over the messages.
+    expect(said).not.toContain(MESSAGE_WORDS.hiddenCount(2));
+    const retry = tree!.root.find(
+      (node) =>
+        node.props.label === CONTROL_WORDS.retry &&
+        typeof node.props.onPress === "function",
+    );
+    act(() => retry.props.onPress());
+    expect(state.blockList.retry).toHaveBeenCalled();
+  });
+
+  it("waits for the network instead of offering Retry while offline (#7870)", async () => {
+    state.blockList = {
+      ...state.blockList,
+      status: "unavailable",
+      isPaused: true,
+    };
+    await draw();
+    const said = screenText(tree!);
+    expect(said).toContain(BLOCK_LIST_WAITING_FOR_NETWORK);
+    expect(
+      tree!.root.findAll((node) => node.props.label === CONTROL_WORDS.retry),
+    ).toHaveLength(0);
   });
 
   it("ends a Bubbles stack above the New line: the face beside it, its corner round", async () => {

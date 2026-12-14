@@ -77,6 +77,7 @@ import { useKeepLastChannel } from "@/lib/chat/last-channel";
 import { PickReactionContext } from "@/lib/chat/pick-reaction";
 import { SeeReactionsContext } from "@/lib/chat/see-reactions";
 import { useChatChannel } from "@/lib/chat/use-chat-channel";
+import { blockListNotice } from "@repo/chat-core/block-copy";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import {
@@ -130,6 +131,7 @@ import {
   useScreenChannel,
   Waiting,
 } from "./screen-channel";
+import { BlockListLine } from "./block-list-line";
 import { ImportantLine } from "./important-line";
 import { JumpLine, Timeline } from "./timeline";
 
@@ -418,7 +420,11 @@ function Conversation({
   );
   const mark = useConversationOpenMark(channel.id, stamped);
 
-  const { thread, blockState } = useThreadBlockList(chat.messages, viewerId);
+  const { thread, blockState, blockList } = useThreadBlockList(
+    chat.messages,
+    viewerId,
+  );
+  const blockNotice = blockListNotice(blockList.status, thread.heldCount);
   const rows = useMemo(() => decorateThread(thread.rows), [thread.rows]);
 
   // This phone's pick, the channel's own, or Cozy when it is Always formal.
@@ -940,7 +946,7 @@ function Conversation({
               channelId={channel.id}
               name={title}
               rows={rows}
-              heldCount={thread.heldCount}
+              heldCount={blockNotice ? 0 : thread.heldCount}
               kit={kit}
               mark={mark}
               onMarkRead={markRead}
@@ -1030,9 +1036,17 @@ function Conversation({
           </ChannelAskStage>
         </OverBackgroundContext.Provider>
         <JumpLine notice={jumping.notice} onDismiss={jumping.dismiss} />
+        <BlockListLine
+          status={blockList.status}
+          heldCount={thread.heldCount}
+          onRetry={blockList.retry}
+          isRetrying={blockList.isRetrying}
+          isPaused={blockList.isPaused}
+          hidden={jumping.notice !== null}
+        />
         <ImportantLine
           strip={important}
-          hidden={jumping.notice !== null}
+          hidden={jumping.notice !== null || blockNotice !== null}
           nameFor={nameFor}
           onJump={(messageId) => {
             important.markSeen([messageId]);

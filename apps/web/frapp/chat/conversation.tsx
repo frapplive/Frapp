@@ -140,6 +140,7 @@ import {
   chatDeepLink,
 } from "@/lib/chat/chat-links";
 import { useChatChannel } from "@/lib/chat/use-chat-channel";
+import { blockListNotice } from "@repo/chat-core/block-copy";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
 import {
@@ -186,6 +187,7 @@ import { DetailsPane } from "./details-pane";
 import { takeFirstMessage } from "@repo/chat-core/first-message";
 import { S } from "../ui/symbol";
 import { ForwardPicker } from "./forward-picker";
+import { BlockListLine } from "./block-list-line";
 import { ImportantLine } from "./important-line";
 import { MembersPane } from "./members-pane";
 import { LinksPane, SavedPane, ThreadsPane } from "./more-panes";
@@ -447,7 +449,10 @@ export function Conversation({
     [names.byId, names.isPending, names.isError, departed],
   );
 
-  const { thread, blockState } = useThreadBlockList(chat.messages, viewerId);
+  const { thread, blockState, blockList } = useThreadBlockList(
+    chat.messages,
+    viewerId,
+  );
   const rows = useMemo(() => decorateThread(thread.rows), [thread.rows]);
 
   // A loaded window whose every message was deleted draws no rows, so no
@@ -1572,14 +1577,19 @@ export function Conversation({
               ) : null}
               <MoreMenu
                 label={
-                  direct
-                    ? CONVERSATION_MENU_WORDS.more
-                    : moreLabel(heading)
+                  direct ? CONVERSATION_MENU_WORDS.more : moreLabel(heading)
                 }
                 entries={headerEntries}
               />
             </>
           }
+        />
+        <BlockListLine
+          status={blockList.status}
+          heldCount={thread.heldCount}
+          onRetry={blockList.retry}
+          isRetrying={blockList.isRetrying}
+          isPaused={blockList.isPaused}
         />
         <JumpLine notice={jumping.notice} onDismiss={jumping.dismiss} />
         <ImportantLine
@@ -1621,7 +1631,11 @@ export function Conversation({
                   channelId={channelId}
                   name={title}
                   rows={rows}
-                  heldCount={thread.heldCount}
+                  heldCount={
+                    blockListNotice(blockList.status, thread.heldCount)
+                      ? 0
+                      : thread.heldCount
+                  }
                   kit={kit}
                   byId={byId}
                   receipt={receipt}

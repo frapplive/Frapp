@@ -99,6 +99,7 @@ export const CONTROL_WORDS = {
   dismiss: "Dismiss",
   remove: "Remove",
   rename: "Rename",
+  retry: "Retry",
   previousMonth: "Previous month",
   nextMonth: "Next month",
 } as const;
