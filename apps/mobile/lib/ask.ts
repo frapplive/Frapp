@@ -31,6 +31,18 @@ function changed(): void {
   for (const listener of listeners) listener();
 }
 
+/** The system alert, given only what the caller gave. */
+function systemAlert(
+  title: string,
+  message?: string,
+  buttons?: readonly AskButton[],
+  options?: AlertOptions,
+): void {
+  const given = [title, message, buttons ? [...buttons] : undefined, options];
+  while (given.length > 1 && given[given.length - 1] === undefined) given.pop();
+  (Alert.alert as (...args: unknown[]) => void)(...given);
+}
+
 /** Shows `title` in the app's dialog, as `Alert.alert` would. */
 export function appAlert(
   title: string,
@@ -39,11 +51,7 @@ export function appAlert(
   options?: AlertOptions,
 ): void {
   if (hosts === 0) {
-    // Passes on only what the caller gave, as the system alert would see it.
-    const given = [title, message, buttons ? [...buttons] : undefined, options];
-    while (given.length > 1 && given[given.length - 1] === undefined)
-      given.pop();
-    (Alert.alert as (...args: unknown[]) => void)(...given);
+    systemAlert(title, message, buttons, options);
     return;
   }
   queue = [
@@ -105,15 +113,25 @@ export function settleAsk(id: number): void {
   changed();
 }
 
-/** For the host: called while it is mounted, so questions come to it. */
+/**
+ * For the host: called while it is mounted and its screen is in view, so
+ * questions come to it.
+ */
 export function hostAsks(onChange: () => void): () => void {
   hosts += 1;
   listeners.add(onChange);
   return () => {
     hosts -= 1;
     listeners.delete(onChange);
-    // With no host left, nothing can draw what is waiting: the screens
-    // that asked are gone with it, so the questions go too.
-    if (hosts === 0) queue = [];
+    // With no host left in view (signed out, the preview switched off, an
+    // older screen pushed over the new look), what is waiting goes to the
+    // system alert, so it is still seen and every answer still settles.
+    if (hosts === 0) {
+      const waiting = queue;
+      queue = [];
+      for (const asked of waiting) {
+        systemAlert(asked.title, asked.message, asked.buttons, asked.options);
+      }
+    }
   };
 }

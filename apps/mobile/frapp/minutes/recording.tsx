@@ -1,5 +1,11 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Animated, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Animated,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { useRouter } from "expo-router";
 import {
@@ -139,12 +145,26 @@ export function RecordingScreen({
   const pipeline = recordingPipeline(meetingId, state, server, { drafting });
   // Once the draft is in, the steps have nothing left to run: after a
   // Finish here they stay, all ticked, until Done.
+  // The recorder lets go once the file is sent; until the read catches up,
+  // the server is transcribing it, so the steps say so rather than falling
+  // back to Record.
+  const sentHere = finished && !ours;
+  const { refetch } = recordingRead;
+  useEffect(() => {
+    if (sentHere) void refetch();
+  }, [sentHere, refetch]);
   const steps =
     pipeline ??
-    (finished && !live && server?.status === "ready" ? ALL_DONE : null);
+    (sentHere && server?.status === "ready"
+      ? ALL_DONE
+      : sentHere && !!draft && ai.meetingNotes && server?.status !== "failed"
+        ? TRANSCRIBING
+        : null);
   const uploading = ours?.phase === "uploading" ? ours : null;
   const seconds =
-    ours && "seconds" in ours ? ours.seconds : (server?.duration_seconds ?? null);
+    ours && "seconds" in ours
+      ? ours.seconds
+      : (server?.duration_seconds ?? null);
 
   // The rare steps in quiet words (Delete, Write it out, Stop
   // transcribing); stopping an upload is the bar's round cross.
@@ -378,6 +398,14 @@ function NoticeSheet({ notice }: { notice: RecorderNotice | null }) {
   );
 }
 
+/** Sent, and the server is writing it out. */
+const TRANSCRIBING: PipelineStep[] = recordingPipeline(
+  "",
+  { phase: "idle", refusal: null },
+  { status: "transcribing" },
+  { drafting: false },
+)!;
+
 /** The four steps, all ticked: the draft is in. */
 const ALL_DONE: PipelineStep[] = recordingPipeline(
   "",
@@ -424,9 +452,15 @@ function LiveDot({ paused }: { paused: boolean }) {
     <Animated.View
       accessible
       accessibilityLabel={
-        paused ? RECORDING_SCREEN_WORDS.paused : RECORDING_SCREEN_WORDS.recording
+        paused
+          ? RECORDING_SCREEN_WORDS.paused
+          : RECORDING_SCREEN_WORDS.recording
       }
-      style={[styles.liveDot, paused && styles.liveDotPaused, { opacity: fade }]}
+      style={[
+        styles.liveDot,
+        paused && styles.liveDotPaused,
+        { opacity: fade },
+      ]}
     />
   );
 }

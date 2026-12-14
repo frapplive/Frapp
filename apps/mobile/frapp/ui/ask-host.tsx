@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from "react";
+import { useContext, useEffect, useState, useSyncExternalStore } from "react";
+import { NavigationContext } from "expo-router/react-navigation";
 import { currentAsk, hostAsks, settleAsk } from "@/lib/ask";
 import { Button } from "./button";
 import { Dialog } from "./dialog";
@@ -16,10 +17,18 @@ import { Dialog } from "./dialog";
  * question's own dismiss.
  */
 export function AskHost() {
-  // Subscribing is what makes this the host: while it is mounted, questions
-  // come here rather than to the system alert.
-  const asked = useSyncExternalStore(hostAsks, currentAsk, currentAsk);
-  if (!asked) return null;
+  // Subscribing is what makes this the host: while its screen is in view,
+  // questions come here rather than to the system alert. An older screen
+  // pushed over the new look (a chat opened from a push before the flip)
+  // covers it, so it stops hosting and that screen's questions stay where
+  // its member can see them.
+  const inView = useInView();
+  const asked = useSyncExternalStore(
+    inView ? hostAsks : notHosting,
+    currentAsk,
+    currentAsk,
+  );
+  if (!inView || !asked) return null;
   const answer = (index: number) => {
     settleAsk(asked.id);
     asked.buttons[index]?.onPress?.();
@@ -56,4 +65,32 @@ export function AskHost() {
       ))}
     />
   );
+}
+
+const notHosting = () => () => {};
+
+/**
+ * Whether the screen this host sits in is the one in view. Outside a
+ * navigator (a test, a provider drawn on its own) it always is.
+ */
+function useInView(): boolean {
+  const context = useContext(NavigationContext);
+  // A screen's stand-in that can't say (a spec's bare object) counts as
+  // in view, as no navigator does.
+  const navigation =
+    typeof context?.isFocused === "function" &&
+    typeof context.addListener === "function"
+      ? context
+      : null;
+  const [focused, setFocused] = useState(() => navigation?.isFocused() ?? true);
+  useEffect(() => {
+    if (!navigation) return;
+    const shown = navigation.addListener("focus", () => setFocused(true));
+    const covered = navigation.addListener("blur", () => setFocused(false));
+    return () => {
+      shown();
+      covered();
+    };
+  }, [navigation]);
+  return focused;
 }

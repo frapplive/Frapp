@@ -37,12 +37,25 @@ describe("appAlert", () => {
     expect(currentAsk()!.title).toBe("Second");
   });
 
-  it("drops what is waiting when the last host goes", () => {
+  it("hands what is waiting to the system alert when the last host goes", () => {
+    const alert = vi.spyOn(Alert, "alert").mockImplementation(() => {});
     release = hostAsks(() => {});
-    appAlert("Left behind");
+    const leave = vi.fn();
+    appAlert("You've been signed out");
+    appAlert("Leave?", undefined, [{ text: "Leave", onPress: leave }]);
+    expect(alert).not.toHaveBeenCalled();
     release();
     release = null;
     expect(currentAsk()).toBeNull();
+    expect(alert).toHaveBeenNthCalledWith(
+      1,
+      "You've been signed out",
+      undefined,
+      [{ text: "OK" }],
+    );
+    expect(alert.mock.calls[1]![0]).toBe("Leave?");
+    alert.mock.calls[1]![2]![0]!.onPress?.();
+    expect(leave).toHaveBeenCalled();
   });
 });
 

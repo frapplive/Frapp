@@ -12,6 +12,8 @@ import type { RecorderState } from "@/lib/minutes/recorder/machine";
  */
 const state = vi.hoisted(() => ({
   recorder: { phase: "idle", refusal: null } as RecorderState,
+  refetch: vi.fn(),
+  meetingNotes: false,
   run: vi.fn(),
   finish: vi.fn(),
   start: vi.fn(),
@@ -60,12 +62,20 @@ vi.mock("@repo/hooks", () => ({
           event_name: "Chapter",
         },
   }),
-  useMeetingRecording: () => ({ data: null, isSuccess: true }),
+  useMeetingRecording: () => ({
+    data: null,
+    isSuccess: true,
+    refetch: state.refetch,
+  }),
   useMeetingDraft: () => ({ data: null }),
   useMyPermissions: () => ({ data: { permissions: ["meetings:record"] } }),
 }));
 vi.mock("@/lib/ai/availability", () => ({
-  useAiSurfaces: () => ({ meetingNotes: false, ready: true, available: false }),
+  useAiSurfaces: () => ({
+    meetingNotes: state.meetingNotes,
+    ready: true,
+    available: state.meetingNotes,
+  }),
 }));
 vi.mock("@/lib/minutes/recorder/session", () => ({
   useMeetingRecorder: () => ({ state: state.recorder, recorder: null }),
@@ -171,7 +181,9 @@ beforeEach(() => {
   state.keptFile = null;
   state.meetingPending = false;
   state.rowArgs = null;
+  state.meetingNotes = false;
   for (const fn of [
+    state.refetch,
     state.ensureConsent,
     state.run,
     state.finish,
@@ -290,6 +302,25 @@ describe("the recording screen", () => {
     expect(state.run).toHaveBeenCalledWith("cancel_upload");
     await act(async () => pressable("Done").props.onPress());
     expect(state.back).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the steps once the file is sent, and asks the server again (#7947)", async () => {
+    state.meetingNotes = true;
+    state.recorder = RECORDING;
+    state.finish.mockResolvedValue(true);
+    await drawScreen(false, true);
+    await act(async () => pressable("Finish").props.onPress());
+    state.recorder = UPLOADING;
+    await redraw(true);
+    expect(state.refetch).not.toHaveBeenCalled();
+    // Sent: the recorder lets go before the read knows.
+    state.recorder = { phase: "idle", refusal: null };
+    await redraw(true);
+    expect(state.refetch).toHaveBeenCalled();
+    const words = screenText(tree!);
+    expect(words).toContain("Transcribing");
+    expect(labelled("Record")).toBeUndefined();
+    expect(labelled("Done")).toBeTruthy();
   });
 
   it("opened from the pill, Done lands on the meeting's own page", async () => {
