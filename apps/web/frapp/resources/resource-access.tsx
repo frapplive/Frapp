@@ -4,8 +4,8 @@ import type { ReactNode } from "react";
 import {
   ACCESS_WORDS,
   RESOURCES_WORDS,
-  audiencePartsLine,
   documentAccessChoices,
+  everyoneElseLine,
   folderAudienceCounts,
   foldersInsideCount,
   rowLevels,
@@ -65,6 +65,14 @@ function AccessFrame({
       <PaneBody className="fr:gap-4">{children}</PaneBody>
     </Pane>
   );
+}
+
+/**
+ * Who can see and edit, while what it is of is still being read: a folder
+ * New folder just made, before the folders' re-read holds it.
+ */
+export function AccessWaitingPane({ onBack }: { onBack: () => void }) {
+  return <AccessLoading title={ACCESS_WORDS.title} onBack={onBack} />;
 }
 
 function AccessLoading({ title, onBack }: { title: string; onBack: () => void }) {
@@ -214,11 +222,7 @@ function FolderAccessForm({
       <Group>
         <Row
           title={ACCESS_WORDS.everyoneElse}
-          meta={
-            counts.everyoneElse.length > 0
-              ? audiencePartsLine(counts.everyoneElse)
-              : ACCESS_WORDS.everyoneElseNobody
-          }
+          meta={everyoneElseLine(counts)}
           wrap
           trailing={
             <Picker<EveryoneElse>

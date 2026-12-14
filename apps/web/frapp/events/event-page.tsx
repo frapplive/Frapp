@@ -349,8 +349,10 @@ function EventPageBody({
                   : null
             }
             draft={minutes.status === "draft"}
-            postedMeeting={
-              minutes.status === "posted" ? minutes.meeting : null
+            readersMeeting={
+              minutes.status === "posted" || minutes.status === "draft"
+                ? minutes.meeting
+                : null
             }
           />
           {minutes.status === "draft" ? (
@@ -408,20 +410,24 @@ function EventHead({
   page,
   posted,
   draft,
-  postedMeeting,
+  readersMeeting,
 }: {
   page: Ready;
   posted: string | null;
   /** The reader's own draft: its chip by the type (R7Draft). */
   draft: boolean;
-  /** Posted minutes: the lock chip naming who can read them (#7891). */
-  postedMeeting: Pick<MeetingMinutes, "id" | "status"> | null;
+  /**
+   * Posted minutes, or the reader's own draft: the lock chip naming who
+   * can (and will) read them (#7891), so Post in the header is never a
+   * blind one.
+   */
+  readersMeeting: Pick<MeetingMinutes, "id"> | null;
 }) {
   const color = eventColorOf(page.type?.color ?? null);
   const meta = [posted, page.meta].filter(Boolean).join(" · ");
   return (
     <div className="fr:flex fr:flex-col fr:gap-1">
-      {page.type || page.facts.length > 0 || draft || postedMeeting ? (
+      {page.type || page.facts.length > 0 || draft || readersMeeting ? (
         <div className="fr:flex fr:items-center fr:gap-2 fr:text-label fr:text-text-muted">
           {page.type ? (
             <span className="fr:flex fr:items-center fr:gap-2">
@@ -442,7 +448,9 @@ function EventHead({
             </span>
           ) : null}
           {draft ? <Chip>{MINUTES_DRAFT_COPY.badge}</Chip> : null}
-          {postedMeeting ? <MinutesReadersChip meeting={postedMeeting} /> : null}
+          {readersMeeting ? (
+            <MinutesReadersChip meeting={readersMeeting} />
+          ) : null}
         </div>
       ) : null}
       <p aria-hidden="true" className="fr:m-0 fr:text-display fr:text-text">

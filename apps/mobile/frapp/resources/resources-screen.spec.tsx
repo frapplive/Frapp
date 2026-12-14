@@ -437,6 +437,19 @@ describe("the phone's Resources", () => {
     expect(router.push).toHaveBeenCalledWith("/x/resource-access?id=folder-new");
   });
 
+  it("opens no access editor for a top-level folder its maker doesn't manage (#7891)", async () => {
+    await draw();
+    await press("New folder");
+    await makeFolder("Rush", { id: "folder-new", name: "Rush", my_level: "edit" });
+    expect(state.createFolder).toHaveBeenCalledWith(
+      { name: "Rush" },
+      expect.anything(),
+    );
+    expect(router.push).not.toHaveBeenCalledWith(
+      "/x/resource-access?id=folder-new",
+    );
+  });
+
   it("opens nothing after a folder made inside another, which keeps its lists (#7891)", async () => {
     await draw("folder-3");
     await press("More");

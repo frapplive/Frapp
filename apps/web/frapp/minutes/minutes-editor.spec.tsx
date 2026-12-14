@@ -79,6 +79,10 @@ const readers = vi.hoisted(() => ({
   dto: null as unknown,
   canEditFolder: false,
   read: vi.fn(),
+  /** The lock chip's own read: the meeting it named. */
+  viewRead: vi.fn(),
+  /** A tick's answer in place of the editor's save, when set. */
+  toggle: null as null | ((entry: string) => Promise<string | null>),
 }));
 vi.mock("@repo/hooks/minutes-readers", async (importOriginal) => {
   const actual =
@@ -102,11 +106,24 @@ vi.mock("@repo/hooks/minutes-readers", async (importOriginal) => {
         resources: null,
         canMove: false,
         saving: false,
-        toggle: async (entry) =>
-          saveReaders
-            ? saveReaders(actual.toggledReaders(view.added, entry))
-            : false,
+        toggle: async (entry) => {
+          if (readers.toggle) return readers.toggle(entry);
+          // A refusal the save throws reads as the hook's fallback here;
+          // the API's own words are the hook's spec's.
+          try {
+            return saveReaders &&
+              (await saveReaders(actual.toggledReaders(view.added, entry)))
+              ? null
+              : MINUTES_READERS_COPY.cantSave;
+          } catch {
+            return MINUTES_READERS_COPY.cantSave;
+          }
+        },
       };
+    },
+    useMinutesReadersView: (meetingId: string | null | undefined) => {
+      readers.viewRead(meetingId);
+      return actual.minutesReadersView(readers.dto as MinutesReadersDto);
     },
   };
 });
@@ -192,6 +209,8 @@ beforeEach(() => {
   readers.dto = readersDto();
   readers.canEditFolder = false;
   readers.read.mockReset();
+  readers.viewRead.mockReset();
+  readers.toggle = null;
   state.meeting = minutes();
   state.error = null;
   state.params = new URLSearchParams("minutes=m1");
@@ -583,6 +602,30 @@ describe("who can read them (#7891)", () => {
     );
   });
 
+  it("says the API's words when it refuses a tick, and nothing once it lands", async () => {
+    readers.toggle = vi.fn(async () => "Only someone who manages Minutes can change this.");
+    render(<EventsPlace />);
+    await userEvent.click(readersPill());
+    await userEvent.click(
+      within(list()).getByRole("checkbox", { name: /New members/ }),
+    );
+    await waitFor(() =>
+      expect(state.toast).toHaveBeenCalledWith({
+        line: "Only someone who manages Minutes can change this.",
+      }),
+    );
+    cleanup();
+    state.toast.mockClear();
+    readers.toggle = vi.fn(async () => null);
+    render(<EventsPlace />);
+    await userEvent.click(readersPill());
+    await userEvent.click(
+      within(list()).getByRole("checkbox", { name: /New members/ }),
+    );
+    expect(readers.toggle).toHaveBeenCalledWith("role:new");
+    expect(state.toast).not.toHaveBeenCalled();
+  });
+
   it("offers Edit folder only to whoever manages the folder", async () => {
     render(<EventsPlace />);
     await userEvent.click(readersPill());
@@ -611,7 +654,8 @@ describe("who can read them (#7891)", () => {
   it("puts the lock chip on posted minutes, its line on hover", () => {
     state.meeting = minutes({ status: "posted", posted_by: "u1" });
     render(<EventsPlace />);
-    expect(readers.read).toHaveBeenCalledWith("posted", false);
+    // The chip reads the readers alone, never the picker's library.
+    expect(readers.viewRead).toHaveBeenCalledWith(state.meeting!.id);
     expect(
       screen.getByRole("button", {
         name: "Actives. 35 can read: Actives, President",

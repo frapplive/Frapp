@@ -189,10 +189,8 @@ function NewFolderForm({
     // tier and above (#7889), and this is where its maker says otherwise.
     // One made inside another starts with that one's lists, so opens
     // nothing.
-    onMade: (_name, made) => {
-      if (!target.inside && made.my_level === "manage") {
-        router.push(asRoute(resourceAccessPath(made.id)));
-      }
+    onMade: (_name, made, openAccess) => {
+      if (openAccess) router.push(asRoute(resourceAccessPath(made.id)));
     },
     create: useCreateDocumentFolder(),
     toasts: RESOURCE_TOASTS,

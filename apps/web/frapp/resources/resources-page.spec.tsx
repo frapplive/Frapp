@@ -8,6 +8,8 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  ACCESS_WORDS,
+  RESOURCES_WORDS,
   type ResourceDocumentRow,
   type ActivityMinutesToWrite,
   type MeetingSummary,
@@ -64,6 +66,8 @@ const state = vi.hoisted(() => ({
   sync: vi.fn(),
   connect: vi.fn(),
   reread: vi.fn(),
+  /** The folders' list is re-reading (a folder just made isn't in it yet). */
+  foldersFetching: false,
   replaceFile: vi.fn(),
   permissions: [] as string[],
   enabledModules: {} as Record<string, boolean>,
@@ -172,7 +176,10 @@ vi.mock("@repo/hooks", async (importOriginal) => {
       ...mutation(vi.fn()),
       mutateAsync: state.replaceFile,
     }),
-    useDocumentFolders: () => ({ refetch: state.reread }),
+    useDocumentFolders: () => ({
+      refetch: state.reread,
+      isFetching: state.foldersFetching,
+    }),
     useRequestDocumentUploadUrl: () => mutation(vi.fn()),
     useConfirmDocumentUpload: () => ({
       ...mutation(vi.fn()),
@@ -262,6 +269,7 @@ function resources({
 
 beforeEach(() => {
   resetResourceRowIds();
+  state.foldersFetching = false;
   state.params = new URLSearchParams();
   state.push.mockReset();
   state.replace.mockReset();
@@ -763,6 +771,22 @@ describe("the one menu (R4Menus)", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "New folder" }));
     expect(state.createFolder).toHaveBeenCalledWith({ name: "Rush" }, expect.anything());
     expect(state.push).toHaveBeenCalledWith("/documents?folder=Rush&access=f-rush");
+  });
+
+  it("waits for the folders' re-read before the new folder's access, never No such folder (#7891)", async () => {
+    // New folder pushes the access address at once; until the folders'
+    // re-read lands, the list doesn't hold Rush yet.
+    state.params = new URLSearchParams("folder=Rush&access=f-rush");
+    state.foldersFetching = true;
+    const { rerender } = render(<ResourcesPage />);
+    expect(
+      screen.getByRole("status", { name: ACCESS_WORDS.loading }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(RESOURCES_WORDS.noSuchFolder)).toBeNull();
+    // Once read, a folder that still isn't there says so.
+    state.foldersFetching = false;
+    rerender(<ResourcesPage />);
+    expect(screen.getByText(RESOURCES_WORDS.noSuchFolder)).toBeInTheDocument();
   });
 
   it("just opens a top-level folder its maker can't manage", async () => {

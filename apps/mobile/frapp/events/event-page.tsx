@@ -15,6 +15,7 @@ import {
   type EventPage as EventPageData,
   type EventPageFact,
 } from "@repo/hooks/event-page";
+import type { MeetingMinutes } from "@repo/hooks/use-meetings";
 import {
   MINUTES_CARD_WORDS,
   MINUTES_DRAFT_COPY,
@@ -43,6 +44,7 @@ import { Screen } from "../ui/screen";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { useMinutesFailureToast } from "../minutes/minutes-editor";
+import { MinutesReadersChip } from "../minutes/minutes-readers";
 import { SuggestionTaskScreen } from "../tasks/task-form-screen";
 import {
   EmptyLine,
@@ -399,6 +401,11 @@ function EventScreenBody({
                   : null
             }
             draft={minutes.status === "draft"}
+            readersMeeting={
+              minutes.status === "posted" || minutes.status === "draft"
+                ? minutes.meeting
+                : null
+            }
           />
           {page.live ? <LiveCard live={page.live} /> : null}
           <EventMinutes
@@ -442,22 +449,27 @@ function EventScreenBody({
  * The type and Required, the name, when, and the quiet line (R3Phones), led
  * by who posted the minutes once they are (R7Phones 2). The author's draft
  * adds Draft by the type, and leads the line with when it last saved
- * (R7Phones 8).
+ * (R7Phones 8). Posted minutes and the draft both carry the lock chip
+ * naming who can (and will) read them (#7891), as web's head does, so Post
+ * from the bar is never a blind one.
  */
 function EventHead({
   page,
   posted,
   draft = false,
+  readersMeeting,
 }: {
   page: Ready;
   posted: string | null;
   draft?: boolean;
+  /** Posted minutes, or the reader's own draft: whose readers to name. */
+  readersMeeting: Pick<MeetingMinutes, "id"> | null;
 }) {
   const dot = eventTypeColorKeyOrNull(page.type?.color ?? null);
   const meta = [posted, page.meta].filter(Boolean).join(" · ");
   return (
     <View style={[styles.inset, styles.head]}>
-      {page.type || page.facts.length > 0 || draft ? (
+      {page.type || page.facts.length > 0 || draft || readersMeeting ? (
         <View style={styles.typeLine}>
           {page.type ? (
             <View style={styles.type}>
@@ -474,6 +486,9 @@ function EventHead({
             />
           ))}
           {draft ? <Chip label={MINUTES_DRAFT_COPY.barTitle} /> : null}
+          {readersMeeting ? (
+            <MinutesReadersChip meeting={readersMeeting} />
+          ) : null}
         </View>
       ) : null}
       <Text accessibilityRole="header" style={styles.name}>
@@ -516,7 +531,12 @@ const styles = StyleSheet.create({
   actions: { flexDirection: "row", alignItems: "center", gap: space[2] },
   inset: { paddingHorizontal: size.screenInset },
   head: { gap: space[1] },
-  typeLine: { flexDirection: "row", alignItems: "center", gap: space[2] },
+  typeLine: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: space[2],
+  },
   type: { flexDirection: "row", alignItems: "center", gap: space[2] },
   typeName: { ...text("label"), color: color.textMuted },
   name: { ...text("display"), color: color.text },

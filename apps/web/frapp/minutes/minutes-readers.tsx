@@ -7,6 +7,7 @@ import type { MinutesEditor } from "@repo/hooks/minutes-editor";
 import {
   minutesFiledIn,
   useMinutesReadersPicker,
+  useMinutesReadersView,
   type MinutesReaderRow,
   type MinutesReadersPicker,
   type MinutesReadersView,
@@ -107,7 +108,8 @@ function ReadersPicker({
 }) {
   const [open, setOpen] = useState(false);
   const toggle = async (entry: string) => {
-    if (!(await picker.toggle(entry))) toast({ line: C.cantSave });
+    const failure = await picker.toggle(entry);
+    if (failure) toast({ line: failure });
   };
   return (
     <Popover
@@ -270,19 +272,20 @@ function FiledIn({
 }
 
 /**
- * Posted minutes' lock chip (#7891): who can read them in a word or two,
- * and on hover or focus how many and who ("38 can read: Actives,
- * President, + New members"). An open marker in place of the lock when the
- * folder is open to the whole chapter. For whoever reads the minutes: it
- * changes nothing, so the picker is read without a save.
+ * The minutes' lock chip (#7891): who can read them in a word or two, and
+ * on hover or focus how many and who ("38 can read: Actives, President,
+ * + New members"). An open marker in place of the lock when the folder is
+ * open to the whole chapter. On posted minutes, and beside the Draft chip
+ * on the event page, so a secretary sees who will read a draft before
+ * posting it. It changes nothing, so it reads the readers alone, never the
+ * library.
  */
 export function MinutesReadersChip({
   meeting,
 }: {
-  meeting: Pick<MeetingMinutes, "id" | "status">;
+  meeting: Pick<MeetingMinutes, "id">;
 }) {
-  const picker = useMinutesReadersPicker(meeting);
-  const view = picker.view;
+  const view = useMinutesReadersView(meeting.id);
   if (!view) return null;
   return (
     <HoverWord word={view.line}>

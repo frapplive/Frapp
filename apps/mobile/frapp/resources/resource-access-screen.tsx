@@ -3,8 +3,8 @@ import { StyleSheet, Text, View } from "react-native";
 import {
   ACCESS_WORDS,
   RESOURCES_WORDS,
-  audiencePartsLine,
   documentAccessChoices,
+  everyoneElseLine,
   folderAudienceCounts,
   foldersInsideCount,
   rowLevels,
@@ -201,10 +201,7 @@ function FolderAccessForm({
   // Who Everyone else covers, and how many can open it, as the rows stand
   // now (#7891): both change as a row's level does.
   const counts = folderAudienceCounts(state, options);
-  const everyoneElseLine =
-    counts.everyoneElse.length > 0
-      ? audiencePartsLine(counts.everyoneElse)
-      : ACCESS_WORDS.everyoneElseNobody;
+  const everyoneLine = everyoneElseLine(counts);
 
   const group = (kind: AccessRow["kind"], heading: string) => {
     const rows = accessRowsOf(state, kind);
@@ -266,7 +263,7 @@ function FolderAccessForm({
       <Group>
         <Row
           title={ACCESS_WORDS.everyoneElse}
-          meta={everyoneElseLine}
+          meta={everyoneLine}
           wrap
           trailing={
             <Picker<EveryoneElse>

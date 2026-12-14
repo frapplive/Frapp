@@ -224,8 +224,7 @@ function NewFolderForm({
   const { name, setName, error, trimmed, pending, save } = useNewFolder({
     target,
     onClose,
-    onMade: (_name, folder) =>
-      onMade?.(folder, !target.inside && folder.my_level === "manage"),
+    onMade: (_name, folder, openAccess) => onMade?.(folder, openAccess),
     create,
     toasts: RESOURCE_TOASTS,
   });

@@ -129,9 +129,16 @@ describe("a folder's Who can see and edit on the phone", () => {
 
   it("says nobody else once the rows cover the whole chapter", async () => {
     await draw();
-    await press(`${ACCESS_WORDS.everyoneElse}, ${ACCESS_WORDS.levels.none}`);
-    await press(`${ACCESS_WORDS.levels.view}. ${ACCESS_WORDS.levelLines.view}`);
+    expect(screenText(tree!)).not.toContain(ACCESS_WORDS.everyoneElseNobody);
+    // Every role off the list given a level: no one is left for Everyone
+    // else to name.
+    for (const role of ["New members", "Alumni"]) {
+      await press(`${role}, ${ACCESS_WORDS.levels.none}`);
+      await press(`${ACCESS_WORDS.levels.view}. ${ACCESS_WORDS.levelLines.view}`);
+    }
     const text = screenText(tree!);
+    expect(text).toContain(ACCESS_WORDS.everyoneElseNobody);
+    expect(text).not.toContain("Alumni 1");
     expect(text).toContain(ACCESS_WORDS.peopleCanOpen(7));
   });
 

@@ -179,7 +179,7 @@ vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
     failed: false,
   }),
 }));
-// Who can read posted minutes (#7891): the server's answer stood in, read
+// Who can read the minutes (#7891): the server's answer stood in, read
 // through the real view (`minutes-readers.spec.ts` in `@repo/hooks`).
 vi.mock("@repo/hooks/minutes-readers", async (importOriginal) => {
   const actual =
@@ -208,8 +208,9 @@ vi.mock("@repo/hooks/minutes-readers", async (importOriginal) => {
       resources: null,
       canMove: false,
       saving: false,
-      toggle: async () => false,
+      toggle: async () => null,
     }),
+    useMinutesReadersView: () => view,
   };
 });
 vi.mock("../ui/toast", () => ({ toast: state.toast, Toaster: () => null }));

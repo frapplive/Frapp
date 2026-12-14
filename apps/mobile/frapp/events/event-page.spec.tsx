@@ -30,6 +30,8 @@ const state = vi.hoisted(() => ({
   card: null as SuggestedTaskCard | null,
   /** Who can read the minutes (#7891), or null while it loads. */
   readers: null as MinutesReadersDto | null,
+  /** Which meetings the head's lock chip read the readers of. */
+  readersFor: [] as (string | null)[],
   /** Send to a channel's picker (#7285): the conversations it offers. */
   channels: [
     { id: "ch1", name: "general", type: "TEXT", can_post: true },
@@ -91,28 +93,16 @@ vi.mock("@repo/hooks/event-minutes", async (importOriginal) => ({
   useEventMinutes: () => state.minutes,
   useMinutesPeople: () => state.people,
 }));
-// Who can read posted minutes (#7891): the shared view over what the
-// server says, read without a save (a reader changes nothing here).
+// Who can read the minutes (#7891): the shared view over what the server
+// says, read alone (the head's lock chip reads no library).
 vi.mock("@repo/hooks/minutes-readers", async (importOriginal) => {
   const real =
     await importOriginal<typeof import("@repo/hooks/minutes-readers")>();
   return {
     ...real,
-    useMinutesReadersPicker: () => {
-      const view = state.readers ? real.minutesReadersView(state.readers) : null;
-      return {
-        status: view ? "ready" : "loading",
-        view,
-        error: null,
-        retry: () => undefined,
-        canChange: false,
-        canEditFolder: false,
-        row: null,
-        resources: null,
-        canMove: false,
-        saving: false,
-        toggle: async () => false,
-      };
+    useMinutesReadersView: (meetingId: string | null | undefined) => {
+      state.readersFor.push(meetingId ?? null);
+      return state.readers ? real.minutesReadersView(state.readers) : null;
     },
   };
 });
@@ -508,6 +498,7 @@ describe("an event's screen on the phone", () => {
     state.hold = null;
     state.card = null;
     state.readers = null;
+    state.readersFor = [];
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -1098,6 +1089,33 @@ describe("an event's screen on the phone", () => {
     expect(text).toContain(MINUTES_DRAFT_COPY.barLine);
     // Read only: a draft offers nothing for the calendar yet.
     expect(text).not.toContain(MINUTES_PAGE_COPY.addToCalendar);
+  });
+
+  it("names who will read the author's draft beside its Draft chip, before Post (#7891)", async () => {
+    state.page = ready({ phase: "past" });
+    state.minutes = draftMinutes();
+    state.readers = {
+      folder: { id: "f1", name: "Minutes / Chapter Meeting" },
+      folder_open_to_everyone: false,
+      readers_added: [],
+      groups: [
+        { entry: "role:actives", label: "Actives", count: 37, state: "on_folder" },
+        { entry: "role:new", label: "New members", count: 9, state: "invited_off" },
+      ],
+      total: 37,
+    };
+    await draw();
+    expect(state.readersFor).toContain("m1");
+    const lines = screenText(tree!).split("\n");
+    const draftAt = lines.indexOf(MINUTES_DRAFT_COPY.barTitle);
+    expect(draftAt).toBeGreaterThan(-1);
+    expect(lines[draftAt + 1]).toBe("Actives");
+    const glyphs = tree!.root
+      .findAll((node) => (node.type as unknown) === "Feather")
+      .map((node) => node.props.name);
+    expect(glyphs).toContain("lock");
+    await press("Actives");
+    expect(screenText(tree!)).toContain("37 can read: Actives");
   });
 
   it("sets a name and a date on a draft's action items through its editor (3B7)", async () => {

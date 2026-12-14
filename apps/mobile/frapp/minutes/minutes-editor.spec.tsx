@@ -66,6 +66,7 @@ vi.mock("@repo/hooks/minutes-editor", async (importOriginal) => ({
 vi.mock("@repo/hooks/minutes-readers", async (importOriginal) => {
   const real =
     await importOriginal<typeof import("@repo/hooks/minutes-readers")>();
+  const { MINUTES_READERS_COPY: copy } = await import("@repo/validation");
   return {
     ...real,
     useMinutesReadersPicker: (
@@ -86,9 +87,11 @@ vi.mock("@repo/hooks/minutes-readers", async (importOriginal) => {
         canMove: false,
         saving: false,
         toggle: async (entry) =>
-          !!view &&
-          !!saveReaders &&
-          saveReaders(real.toggledReaders(view.added, entry)),
+          view &&
+          saveReaders &&
+          (await saveReaders(real.toggledReaders(view.added, entry)))
+            ? null
+            : copy.cantSave,
         ...state.picker,
       };
     },
@@ -666,6 +669,27 @@ describe("the minutes editor on the phone", () => {
       await openReaders();
       await act(async () => row("New members").props.onPress());
       expect(state.toast).toHaveBeenCalledWith({ line: C.cantSave });
+    });
+
+    it("says the API's words when it refuses a tick, and nothing once it lands", async () => {
+      state.readers = readers();
+      state.read = ready();
+      state.picker = {
+        toggle: vi.fn(async () => "Only someone who manages Minutes can change this."),
+      };
+      await draw();
+      await openReaders();
+      await act(async () => row("New members").props.onPress());
+      expect(state.toast).toHaveBeenCalledWith({
+        line: "Only someone who manages Minutes can change this.",
+      });
+      act(() => tree!.unmount());
+      state.toast.mockClear();
+      state.picker = { toggle: vi.fn(async () => null) };
+      await draw();
+      await openReaders();
+      await act(async () => row("New members").props.onPress());
+      expect(state.toast).not.toHaveBeenCalled();
     });
 
     it("offers Edit folder only to whoever manages the folder", async () => {

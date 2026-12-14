@@ -13,7 +13,6 @@ import {
 } from "@repo/validation";
 import { size } from "../theme";
 import { ErrorCard } from "../ui/states";
-import { PostedReadersChip } from "../minutes/minutes-readers";
 import { MinutesNotYet } from "./minutes-not-yet";
 import { MinutesTabs, minutesTabsShown } from "./minutes-tabs";
 import {
@@ -94,12 +93,6 @@ export function EventMinutes({
   if (!tab) return null;
   return (
     <>
-      {minutes.status === "posted" ? (
-        // Who can read them, for whoever reads them (#7891).
-        <View style={styles.inset}>
-          <PostedReadersChip meeting={minutes.meeting} />
-        </View>
-      ) : null}
       {minutes.status === "posted" ? (
         <SuggestedTaskCard
           meeting={minutes.meeting}

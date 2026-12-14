@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import {
   minutesFiledIn,
   useMinutesReadersPicker,
+  useMinutesReadersView,
   type MinutesReaderRow,
   type MinutesReadersPicker,
 } from "@repo/hooks/minutes-readers";
@@ -29,7 +30,7 @@ type Meeting = Pick<MeetingMinutes, "id" | "status">;
 
 /**
  * Who can read a set of minutes, and where they are filed, under the
- * editor's date line (#7891, step B of #7889): web's `MinutesProperties`.
+ * editor's date line (#7891, step B of #7889): web's `MinutesReadersRows`.
  * Readers is a pill with the lock (the open marker when the folder is open
  * to the whole chapter) and "Actives · 38"; it opens its list beside
  * itself (Paul, 2026-12-11: a short pick opens beside, not in a sheet).
@@ -142,7 +143,8 @@ function ReadersList({
   const tick = async (row: MinutesReaderRow) => {
     if (!row.tickable || !picker.canChange || picker.saving) return;
     selectionHaptic();
-    if (!(await picker.toggle(row.entry))) toast({ line: C.cantSave });
+    const failure = await picker.toggle(row.entry);
+    if (failure) toast({ line: failure });
   };
   const folder = view.folder;
   return (
@@ -295,15 +297,21 @@ function FiledIn({
 }
 
 /**
- * Posted minutes' lock chip (#7891): who can read them, by name ("Actives
- * and Exec board"), for whoever reads them. A press says it in full
- * beside the chip: "38 can read: Actives, President, + New members".
+ * The minutes' lock chip (#7891): who can read them, by name ("Actives and
+ * Exec board"), on posted minutes and beside a draft's Draft chip, so a
+ * secretary sees who will read a draft before posting it. A press says it
+ * in full beside the chip: "38 can read: Actives, President, + New
+ * members". It changes nothing, so it reads the readers alone, never the
+ * library.
  */
-export function PostedReadersChip({ meeting }: { meeting: Meeting }) {
-  const picker = useMinutesReadersPicker(meeting);
+export function MinutesReadersChip({
+  meeting,
+}: {
+  meeting: Pick<MeetingMinutes, "id">;
+}) {
+  const view = useMinutesReadersView(meeting.id);
   const anchor = useRef<View>(null);
   const [at, setAt] = useState<Box | null>(null);
-  const view = picker.view;
   if (!view) return null;
   return (
     <>
