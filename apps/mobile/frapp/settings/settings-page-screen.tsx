@@ -22,7 +22,11 @@ import {
 } from "./chapter-chat-screen";
 import { CalendarEventTypesScreen, CalendarScreen } from "./calendar-screen";
 import { MeetingSectionsScreen, MeetingsScreen } from "./meetings-screen";
-import { DriveScreen, ResourcesScreen } from "./resources-screen";
+import {
+  DriveScreen,
+  ResourcesDocumentTypesScreen,
+  ResourcesScreen,
+} from "./resources-screen";
 import { PointsScreen } from "./points-screen";
 import { GoalScreen } from "./goal-view";
 import {
@@ -188,6 +192,8 @@ export const BUILT_PAGE_SCREENS: Partial<
   resources: ({ view, tab, can, straight }) =>
     view === "drive" ? (
       <DriveScreen />
+    ) : view === "document-types" ? (
+      <ResourcesDocumentTypesScreen />
     ) : (
       <ResourcesScreen tab={tab} can={can} straight={straight} />
     ),

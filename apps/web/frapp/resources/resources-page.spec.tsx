@@ -73,6 +73,9 @@ const state = vi.hoisted(() => ({
   toWrite: [] as ActivityMinutesToWrite[],
   startMinutes: vi.fn(),
   rereadMinutes: vi.fn(),
+  /** The chapter's document types (#7900), and what Upload filed. */
+  docTypes: [] as { id: string; name: string; sort_order: number }[],
+  confirmUpload: vi.fn(),
 }));
 
 // Who has which view, and whether a paid write can be made: the shell's
@@ -96,6 +99,15 @@ vi.mock("./new-minutes", () => ({
   NewMinutesPane: ({ onBack }: { onBack: () => void }) => (
     <button type="button" onClick={onBack}>
       New minutes pane
+    </button>
+  ),
+}));
+// Import a folder has its own spec (`folder-import.spec.tsx`): here, only
+// which address opens it, for whom, and where Back goes.
+vi.mock("./folder-import", () => ({
+  FolderImportPane: ({ onBack }: { onBack: () => void }) => (
+    <button type="button" onClick={onBack}>
+      Import pane
     </button>
   ),
 }));
@@ -162,7 +174,11 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     }),
     useDocumentFolders: () => ({ refetch: state.reread }),
     useRequestDocumentUploadUrl: () => mutation(vi.fn()),
-    useConfirmDocumentUpload: () => mutation(vi.fn()),
+    useConfirmDocumentUpload: () => ({
+      ...mutation(vi.fn()),
+      mutateAsync: state.confirmUpload,
+    }),
+    useDocumentTypes: () => ({ data: state.docTypes }),
     useMoveDocuments: () => mutation(state.move),
     useCreateDocumentFolder: () => mutation(state.createFolder),
     useSetFolderLevels: () => mutation(state.setLevels),
@@ -779,6 +795,79 @@ describe("Upload (3C6)", () => {
     // The type check refuses before anything is sent, in its own words.
     expect(screen.getByText(/That file type is not allowed/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Upload 1 file" })).toBeInTheDocument();
+  });
+});
+
+describe("Upload's Type and Import a folder (#7900)", () => {
+  beforeEach(() => {
+    state.data = resources(officerLibrary());
+    state.docTypes = [
+      { id: "t1", name: "Bylaws", sort_order: 0 },
+      { id: "t2", name: "Budget", sort_order: 1 },
+    ];
+    state.confirmUpload.mockReset().mockResolvedValue({});
+  });
+
+  it("files every file under the type picked", async () => {
+    state.params = new URLSearchParams("folder=House&panel=upload");
+    render(<ResourcesPage />);
+    await userEvent.click(screen.getByRole("button", { name: /^Type/ }));
+    await userEvent.click(screen.getByRole("option", { name: "Budget" }));
+    const input = document.querySelector("input[type=file]") as HTMLInputElement;
+    await userEvent.upload(
+      input,
+      new File(["%PDF"], "Spring.pdf", { type: "application/pdf" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Upload 1 file" }));
+    expect(state.confirmUpload).toHaveBeenCalledWith(
+      expect.objectContaining({ document_type: "Budget", folder: "House" }),
+    );
+  });
+
+  it("sends no type while No type is picked", async () => {
+    state.params = new URLSearchParams("panel=upload");
+    render(<ResourcesPage />);
+    const input = document.querySelector("input[type=file]") as HTMLInputElement;
+    await userEvent.upload(
+      input,
+      new File(["%PDF"], "Spring.pdf", { type: "application/pdf" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Upload 1 file" }));
+    expect(state.confirmUpload).toHaveBeenCalledWith(
+      expect.not.objectContaining({ document_type: expect.anything() }),
+    );
+  });
+
+  it("leaves the Type row out while the chapter has no types", () => {
+    state.docTypes = [];
+    state.params = new URLSearchParams("panel=upload");
+    render(<ResourcesPage />);
+    expect(screen.queryByRole("button", { name: /^Type/ })).toBeNull();
+  });
+
+  it("opens Import a folder from Upload, over the same folder", async () => {
+    state.params = new URLSearchParams("folder=House&panel=upload");
+    render(<ResourcesPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Import a folder" }));
+    expect(state.push).toHaveBeenCalledWith("/documents?folder=House&panel=import");
+  });
+
+  it("opens the import at today's address, and Back returns to the place", async () => {
+    state.params = new URLSearchParams("folder=House&panel=import");
+    render(<ResourcesPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Import pane" }));
+    expect(state.push).toHaveBeenCalledWith("/documents?folder=House");
+  });
+
+  it("offers no import to one who may only add to a folder they edit", () => {
+    state.data = resources({ ...officerLibrary(), manages: false, uploads: false });
+    state.params = new URLSearchParams("folder=House&panel=upload");
+    render(<ResourcesPage />);
+    expect(screen.queryByRole("button", { name: "Import a folder" })).toBeNull();
+    cleanup();
+    state.params = new URLSearchParams("folder=House&panel=import");
+    render(<ResourcesPage />);
+    expect(screen.queryByRole("button", { name: "Import pane" })).toBeNull();
   });
 });
 

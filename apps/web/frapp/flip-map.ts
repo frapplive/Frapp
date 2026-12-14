@@ -72,8 +72,6 @@ export type FlipEntry =
 /** The pages outside `app/(dashboard)` a member reaches from inside the app. */
 export const EXTRA_ROUTES = ["/check-in"] as const;
 
-/** Backwork upload of a file that isn't a PDF (#7835). */
-const NON_PDF_BACKWORK = 7835;
 /** A posting up for grabs opened to manage it (#7840). */
 const MANAGE_POSTING = 7840;
 /** Messages, chat and a channel's settings (Stage 2, #6450). */
@@ -210,8 +208,9 @@ export const WEB_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
       ]),
     ),
   }),
-  // Today's single-file Upload took any document; the new one takes PDFs.
-  "/backwork/upload": home({ lacks: { "non-PDF files": NON_PDF_BACKWORK } }),
+  // Today's single-file Upload took any document; the new one does too,
+  // saving a file that isn't a PDF as it is (#7835).
+  "/backwork/upload": HOME,
   // Today's sends a member without `billing:view` to My invoices, which has
   // no page in the new Settings; Plan and billing says what they can't see.
   // A Stripe return's `checkout` rides along to its activation wait (#7713).

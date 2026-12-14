@@ -55,6 +55,7 @@ vi.mock("@repo/hooks", async () => {
 vi.mock("@repo/hooks/use-documents", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useDocumentFolders: () => ({ data: state.folders }),
+  useDocumentTypes: () => ({ data: [] }),
 }));
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<object>()),

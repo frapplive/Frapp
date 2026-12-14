@@ -67,10 +67,12 @@ import {
   NEW_MINUTES_INTENT,
   NEW_MINUTES_PATH,
   folderPath,
+  importPath,
   uploadPath,
 } from "./resource-paths";
 import { ResourceUploadPane } from "./resource-upload";
 import { DrivePane } from "./drive-settings";
+import { FolderImportPane } from "./folder-import";
 import { DriveStatusButton } from "./drive-status";
 import { NewMinutesPane } from "./new-minutes";
 import { ResourcesEmpty } from "./resources-empty";
@@ -249,8 +251,18 @@ export function ResourcesPage() {
         data={data}
         folder={place?.folder?.name ?? null}
         onBack={backToPlace}
+        onImportFolder={
+          mayUpload
+            ? () => router.push(importPath(place?.folder?.name ?? folderParam))
+            : undefined
+        }
       />
     );
+  }
+  // Import a folder (#7900 row 6), for whoever may upload documents: from
+  // Upload's Import a folder, or today's `?panel=import`.
+  if (view === "documents" && panelParam === "import" && mayUpload && data.index) {
+    return <FolderImportPane data={data} onBack={backToPlace} />;
   }
   // Drive's settings, for whoever manages the documents (3C13, #7505): the
   // Drive symbol's Drive settings for one without Settings' Resources page.
