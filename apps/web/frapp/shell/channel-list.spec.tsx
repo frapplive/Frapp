@@ -161,7 +161,7 @@ import {
   CHANNEL_LIST_WORDS,
   CONVERSATION_MENU_WORDS,
   categorySectionKey,
-  moreUnreadLabel,
+  UNREAD_JUMP_WORDS,
 } from "@repo/validation";
 import { ChannelList } from "./channel-list";
 
@@ -286,6 +286,40 @@ describe("the channel list", () => {
     );
   });
 
+  it("says an unread channel scrolled past above, and scrolls back to it (#7872)", async () => {
+    state.channels = [channel("a", "announcements"), channel("b", "everyone")];
+    state.unread = [{ channel_id: "a", unread_count: 1, mention_count: 0 }];
+    // The list shows 100 to 300; the unread row sits above it.
+    const rect = vi
+      .spyOn(Element.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: Element) {
+        const box =
+          this.getAttribute("role") === "group"
+            ? { top: 100, bottom: 300 }
+            : { top: 0, bottom: 20 };
+        return {
+          ...box,
+          left: 0,
+          right: 0,
+          width: 0,
+          height: 0,
+          x: 0,
+          y: 0,
+        } as DOMRect;
+      });
+    const scrolled = vi.spyOn(Element.prototype, "scrollTo");
+    render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+    expect(
+      screen.queryByRole("button", { name: UNREAD_JUMP_WORDS.below }),
+    ).toBeNull();
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: UNREAD_JUMP_WORDS.above }));
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    rect.mockRestore();
+    scrolled.mockRestore();
+  });
+
   it("scrolls only the list to the next unread channel below it", async () => {
     state.channels = [channel("a", "announcements"), channel("b", "everyone")];
     state.unread = [{ channel_id: "b", unread_count: 1, mention_count: 0 }];
@@ -294,7 +328,7 @@ describe("the channel list", () => {
     // jsdom lays nothing out, so every unread row reads as below the fold.
     await userEvent
       .setup()
-      .click(screen.getByRole("button", { name: moreUnreadLabel(1) }));
+      .click(screen.getByRole("button", { name: UNREAD_JUMP_WORDS.below }));
     expect(scrolled).toHaveBeenCalledTimes(1);
     const [list] = scrolled.mock.contexts as HTMLElement[];
     expect(list?.getAttribute("role")).toBe("group");

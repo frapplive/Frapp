@@ -343,7 +343,7 @@ const RadioGroupContext = createContext<RadioGroupState | null>(null);
 
 /**
  * A set of `RadioRow`s: pick one of a few, each with its line (Appearance's
- * corners and spacing; "This event" or "All upcoming events"), web's
+ * density; "This event" or "All upcoming events"), web's
  * `RadioGroup` on the phone. The rows sit in one `Group`, and a screen
  * reader hears one radio group, named by `label`, of radios checked or not.
  *
@@ -359,7 +359,7 @@ export function RadioGroup<T extends string>({
   children,
   setting,
 }: {
-  /** What is being picked, for a screen reader: "Corners and spacing". */
+  /** What is being picked, for a screen reader: "Density". */
   label: string;
   value: T | null;
   disabled?: boolean;

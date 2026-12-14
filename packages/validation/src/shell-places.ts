@@ -350,20 +350,24 @@ export const NEW_FRAPP_NOTICE_WORDS = {
  * web, the desktop app and the phone.
  */
 export const SHAPE_WORDS = {
-  title: "Corners and spacing",
+  title: "Density",
+  /**
+   * The stored names are the corner sets' (#6720), so a member's pick
+   * carries over by position (#7947): Soft is Comfortable.
+   */
   sets: {
-    soft: "Soft",
-    balanced: "Balanced",
-    crisp: "Crisp",
+    soft: "Comfortable",
+    balanced: "Standard",
+    crisp: "Compact",
   },
   /**
    * A set's line under its name, beside its drawing. What it looks like in
    * plain words: a member doesn't read a token's number.
    */
   lines: {
-    soft: "Round and roomy",
+    soft: "The most room",
     balanced: "A little tighter",
-    crisp: "Squared and compact",
+    crisp: "The most on screen",
   },
   /** On the phone, under the sets: what a pick there does. */
   restarts: "Frapp restarts to show a new pick.",

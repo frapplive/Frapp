@@ -11,6 +11,9 @@ import {
   useNow,
   useReleaseTask,
   useRemoveFromTaskGroup,
+  useAddSubtask,
+  useDeleteSubtask,
+  useSetSubtaskDone,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { loneMenuRow } from "@repo/hooks/event-menu";
@@ -23,6 +26,7 @@ import {
   type TaskPage as TaskPageData,
   type TaskPageFact,
   type TaskPagePerson,
+  type TaskPageSteps,
 } from "@repo/hooks/use-task-page";
 import {
   taskDeleteTarget,
@@ -36,10 +40,12 @@ import {
   moreLabel,
   taskMarkDoneCheck,
   recordMentionAddress,
+  TASK_SUBTASK_TITLE_MAX_LENGTH,
 } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { Button } from "../ui/button";
+import { Checkbox } from "../ui/checkbox";
 import { copyText } from "../ui/copy";
 import { Face } from "../ui/face";
 import { IconButton } from "../ui/icon-button";
@@ -49,6 +55,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
+import { AddLine, Sortable, type SortableRow } from "../ui/sortable";
 import {
   EmptyLine,
   ErrorCard,
@@ -390,6 +397,9 @@ function TaskPageBody({
               ) : null}
             </section>
           ) : null}
+          {page.steps ? (
+            <TaskSteps taskId={page.task.id} steps={page.steps} />
+          ) : null}
           {page.handedIn ? (
             <HandedIn
               taskId={page.task.id}
@@ -422,6 +432,95 @@ function TaskPageBody({
         </>
       );
   }
+}
+
+/**
+ * The task's steps (#7914), as today's task screen has them: each a box to
+ * tick, for the assignee or an officer; an officer's × takes one off and the
+ * last row adds one, where Enter adds and keeps the caret for the next, as
+ * the agenda's add line does. Rows wrap, since a step is read whole. A paid
+ * write on hold leaves the boxes read only.
+ */
+function TaskSteps({
+  taskId,
+  steps,
+}: {
+  taskId: string;
+  steps: TaskPageSteps;
+}) {
+  const tick = useSetSubtaskDone();
+  const add = useAddSubtask();
+  const remove = useDeleteSubtask();
+  const hold = usePaidWriteHold();
+  const writable = !hold.hold;
+  const failed = (error: unknown) =>
+    toast({ line: `${TASK_PAGE_WORDS.stepFailed} ${errorCopy(error)}` });
+  const rows: SortableRow[] = steps.rows.map((step) => ({
+    key: step.id,
+    label: step.title,
+    quiet: step.done,
+    struck: step.done,
+    title: (
+      <Checkbox
+        checked={step.done}
+        disabled={!steps.canTick || !writable}
+        onCheckedChange={(done) =>
+          tick.mutate({ taskId, subtaskId: step.id, done }, { onError: failed })
+        }
+      >
+        {step.title}
+      </Checkbox>
+    ),
+    trailing:
+      steps.canEdit && writable ? (
+        <IconButton
+          size="small"
+          label={TASK_PAGE_WORDS.removeStep(step.title)}
+          word={TASK_PAGE_WORDS.removeStepWord}
+          onClick={() =>
+            remove.mutate({ taskId, subtaskId: step.id }, { onError: failed })
+          }
+        >
+          <S.close aria-hidden="true" />
+        </IconButton>
+      ) : undefined,
+  }));
+  return (
+    <section
+      aria-label={TASK_PAGE_WORDS.steps}
+      className="fr:flex fr:flex-col fr:gap-2"
+    >
+      <SectionHeader
+        title={TASK_PAGE_WORDS.steps}
+        count={steps.count ?? undefined}
+      />
+      <Sortable
+        label={TASK_PAGE_WORDS.steps}
+        rows={rows}
+        movable={false}
+        gripSpace={false}
+        onMove={() => {}}
+      >
+        {steps.canEdit && writable && !steps.full ? (
+          <AddLine
+            label={TASK_PAGE_WORDS.addStep}
+            placeholder={
+              steps.rows.length > 0
+                ? TASK_PAGE_WORDS.stepPlaceholder
+                : TASK_PAGE_WORDS.addStep
+            }
+            maxLength={TASK_SUBTASK_TITLE_MAX_LENGTH}
+            onAdd={(text) => {
+              const title = text.trim();
+              if (!title) return false;
+              add.mutate({ taskId, title }, { onError: failed });
+              return true;
+            }}
+          />
+        ) : null}
+      </Sortable>
+    </section>
+  );
 }
 
 /**

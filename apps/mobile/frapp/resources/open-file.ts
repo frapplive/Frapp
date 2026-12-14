@@ -1,5 +1,9 @@
 import type { MinutesOpening } from "@repo/hooks";
 import { previewKind } from "@repo/hooks/preview-kind";
+import {
+  LINK_ARRIVAL_PARAM,
+  LINK_ARRIVAL_VALUE,
+} from "@/lib/links/link-arrival";
 import { MAX_VIEWER_BYTES } from "@/lib/pdf-viewer/read-file";
 import { eventPath, minutesPath } from "../shell/places";
 
@@ -58,4 +62,15 @@ export function minutesOpeningRoute(opening: MinutesOpening): string {
     case "today":
       return `/minutes-details?id=${encodeURIComponent(opening.meetingId)}`;
   }
+}
+
+/**
+ * Minutes known only by their id, not yet placed (an Ask source while the
+ * minutes list is on its way, an event's attachment): today's address
+ * marked as arriving by link, so its route reads them and hands them on to
+ * their meeting's screen or the editor (`useMinutesLinkHandoff`), keeping
+ * today's screen only for minutes with nowhere else to open.
+ */
+export function minutesArrivalRoute(meetingId: string): string {
+  return `${minutesOpeningRoute({ kind: "today", meetingId })}&${LINK_ARRIVAL_PARAM}=${LINK_ARRIVAL_VALUE}`;
 }

@@ -17,6 +17,7 @@ import {
   AGENDA_OFFER_MINUTES,
   type ChannelMeetingEvent,
 } from "@repo/hooks/channel-meeting";
+import { resetChatHintsForTest, seedChatHintForTest } from "@repo/hooks";
 import { CHAT_PICKER_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { resetEmojiChoicesForTests } from "./emoji-choices";
 import { MessageRow, type RowKit } from "./message-row";
@@ -45,6 +46,12 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     data: "https://cdn.test/preview.png",
     isPending: false,
   }),
+}));
+// The hint's own actions are covered in `chat-hint-line.spec.tsx`.
+vi.mock("@repo/hooks/chat-hints", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/chat-hints")>()),
+  useDismissChatHint: () => () => undefined,
+  useOpenChatHint: () => () => undefined,
 }));
 
 // Who the server resolved a message's `@` words to: here, whoever it names.
@@ -96,7 +103,7 @@ function draw(
   rowProps: Partial<
     Pick<
       ComponentProps<typeof MessageRow>,
-      "replyParent" | "receipt" | "albumOffer" | "agendaPending"
+      "replyParent" | "receipt" | "albumOffer" | "agendaPending" | "hints"
     >
   > = {},
 ) {
@@ -146,6 +153,68 @@ function quickButtons(): string[] {
     .map((button) => button.getAttribute("aria-label") ?? "")
     .filter((label) => label.startsWith("React with "));
 }
+
+describe("the hint under the viewer's own message (#7870)", () => {
+  const hint = {
+    status: "on_calendar" as const,
+    event: {
+      id: "e1",
+      name: "Cabinet Meeting",
+      start_time: "2026-12-20T21:00:00Z",
+      end_time: "2026-12-20T22:00:00Z",
+    },
+  };
+  afterEach(() => resetChatHintsForTest());
+
+  it("draws on the viewer's own row in the channel's timeline", () => {
+    seedChatHintForTest("m1", hint);
+    draw(message({ sender_id: VIEWER }), {}, { hints: true });
+    expect(screen.getByTestId("chat-hint")).toHaveTextContent(
+      "Cabinet Meeting is on the calendar",
+    );
+  });
+
+  it("draws on no one else's row, and not where hints are off", () => {
+    seedChatHintForTest("m1", hint);
+    draw(message({ sender_id: "member-2" }), {}, { hints: true });
+    expect(screen.queryByTestId("chat-hint")).toBeNull();
+    cleanup();
+    draw(message({ sender_id: VIEWER }));
+    expect(screen.queryByTestId("chat-hint")).toBeNull();
+  });
+});
+
+describe("an imported message's reactions (#7870)", () => {
+  it("draws the archive's totals as chips nobody can press", () => {
+    draw(
+      message({
+        kind: "imported",
+        payload: {
+          source: "discord",
+          reactions: [
+            { emoji: PARTY, name: null, count: 4 },
+            { emoji: "pepe_laugh", name: "pepe_laugh", count: 2 },
+          ],
+        },
+      }),
+    );
+    const chips = document.querySelectorAll("[data-slot=imported-reaction]");
+    expect(chips).toHaveLength(2);
+    expect(chips[0]).toHaveAttribute(
+      "aria-label",
+      MESSAGE_WORDS.importedReaction(4, PARTY),
+    );
+    expect(chips[1]).toHaveTextContent(":pepe_laugh:2");
+    expect(chips[0]!.closest("button")).toBeNull();
+  });
+
+  it("draws none for a message that wasn't imported", () => {
+    draw(message({ payload: { reactions: [{ emoji: PARTY, count: 3 }] } }));
+    expect(
+      document.querySelectorAll("[data-slot=imported-reaction]"),
+    ).toHaveLength(0);
+  });
+});
 
 describe("the toolbar's quick reactions", () => {
   it("are the four defaults for a new member", () => {

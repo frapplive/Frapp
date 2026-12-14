@@ -35,6 +35,7 @@ import {
   CONTROL_WORDS,
   MESSAGE_WORDS,
 } from "@repo/validation";
+import { useFloatingDay } from "@/lib/chat/floating-day";
 import { useThreadPlace } from "@/lib/chat/swipe-to-last";
 import { FOLLOW_ARRIVALS_WITHIN } from "@/lib/chat/use-jump-to-latest";
 import {
@@ -110,6 +111,8 @@ export function Timeline({
   jumping = false,
   resume = false,
   movedIn,
+  onVisibleMessages,
+  dayHidden = false,
 }: {
   channelId: string;
   /** The conversation's name, for a screen reader: "Brothers". */
@@ -156,9 +159,44 @@ export function Timeline({
    * (Cutover 4.2, #6560).
    */
   movedIn?: readonly MovedIn[];
+  /**
+   * The messages at least half on screen now, each time that changes: the
+   * Important strip marks the flagged ones seen as they scroll by (#7871,
+   * `useImportantMessages().reportVisible`), as web's timeline does.
+   */
+  onVisibleMessages?: (ids: string[]) => void;
+  /**
+   * Another line holds the top of the messages (a jump's, the Important
+   * line, the block list's): the floating day gives way to it.
+   */
+  dayHidden?: boolean;
 }) {
   // Newest first: the inverted list's order.
   const items = useMemo(() => [...rows].reverse(), [rows]);
+  // The day of the messages at the top of the screen, floating over them
+  // once that day's own line has scrolled away (#6325, #7870), as today's
+  // phone chat does: the rule is today's (`useFloatingDay`).
+  const dayLayout = useMemo(
+    () =>
+      new Map(
+        rows.map((item) => [
+          item.row.message.client_message_id,
+          {
+            startsRun: item.startsRun,
+            endsRun: false,
+            startsDay: item.startsDay,
+          },
+        ]),
+      ),
+    [rows],
+  );
+  const floatingDay = useFloatingDay({
+    layout: dayLayout,
+    resetKey: channelId,
+  });
+  // The day floats at the top; a New pill pointing up stacks under it
+  // (components.md § Floating day).
+  const dayShown = Boolean(floatingDay.label) && !dayHidden;
   // Drawn, never stored: no message row is written for a move-in. Placed by
   // the oldest-first index, as web's timeline places them.
   const tiles = useMemo(
@@ -220,6 +258,11 @@ export function Timeline({
     jumpTo: placeAtTop,
   });
   const placeViewableRef = useRef(place.onViewable);
+  // Read by the viewability callback, which FlatList keeps from mount.
+  const visibleRef = useRef(onVisibleMessages);
+  useEffect(() => {
+    visibleRef.current = onVisibleMessages;
+  }, [onVisibleMessages]);
   useEffect(() => {
     placeViewableRef.current = place.onViewable;
   }, [place.onViewable]);
@@ -309,6 +352,13 @@ export function Timeline({
           (entry): entry is { index: number; key: string; item?: Item } =>
             typeof entry.index === "number",
         );
+        visibleRef.current?.(
+          shown.flatMap(({ item }) =>
+            item && item.row.visibility !== "tombstone"
+              ? [item.row.message.id]
+              : [],
+          ),
+        );
         if (shown.length === 0) return;
         // Newest first on the inverted list: the lowest index is the newest.
         const ordered = [...shown].sort((a, b) => a.index - b.index);
@@ -326,6 +376,7 @@ export function Timeline({
         report();
       },
     },
+    ...floatingDay.pairs,
   ]);
 
   // The held message, kept above its sheet (#6990).
@@ -388,6 +439,7 @@ export function Timeline({
             tombstone={item.row.visibility === "tombstone"}
             kit={kit}
             lit={item.row.message.id === landingId}
+            hints
           />
           {/* What this member asked Frapp here, under the message newest
               when it was asked (#7370): in this row's cell, so it stays
@@ -493,11 +545,15 @@ export function Timeline({
           scrollIndicatorInsets={{ top: chrome.bottom, bottom: chrome.top }}
         />
       </AskPlacement>
+      {dayShown ? (
+        <FloatingDay label={floatingDay.label!} top={chrome.top + space[2]} />
+      ) : null}
       {unread.direction ? (
         <NewPill
           chrome={chrome}
           count={unread.count}
           direction={unread.direction}
+          underDay={dayShown}
           onJump={unread.jump}
           onMarkRead={unread.markRead}
         />
@@ -544,6 +600,31 @@ export function JumpLine({
   );
 }
 
+/**
+ * The floating day (#6325, #7870): the day line's own words in a small
+ * float, centred at the top of the messages. A label, not a control: a
+ * press passes through it, and a screen reader reads the day line instead.
+ */
+/** The floating day's height: one small line and its padding. */
+const FLOATING_DAY_HEIGHT = (text("small").lineHeight ?? 0) + space[1] * 2;
+
+function FloatingDay({ label, top }: { label: string; top: number }) {
+  return (
+    <View
+      pointerEvents="none"
+      style={[styles.jump, { top }]}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <View style={styles.floatingDay} testID="floating-day">
+        <Text style={styles.floatingDayWords} numberOfLines={1}>
+          {label}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 function DayLine({ label }: { label: string }) {
   if (!label) return null;
   return (
@@ -577,6 +658,7 @@ function NewPill({
   chrome,
   count,
   direction,
+  underDay,
   onJump,
   onMarkRead,
 }: {
@@ -584,6 +666,8 @@ function NewPill({
   chrome: { top: number; bottom: number };
   count: number;
   direction: "up" | "down";
+  /** The floating day is showing, so a pill pointing up sits under it. */
+  underDay: boolean;
   onJump: () => void;
   onMarkRead: () => void;
 }) {
@@ -592,7 +676,12 @@ function NewPill({
       style={[
         styles.pill,
         direction === "up"
-          ? { top: chrome.top + space[2] }
+          ? {
+              top:
+                chrome.top +
+                space[2] +
+                (underDay ? FLOATING_DAY_HEIGHT + space[2] : 0),
+            }
           : { bottom: chrome.bottom + space[2] },
       ]}
     >
@@ -704,4 +793,14 @@ const styles = StyleSheet.create({
     ...elevation("bar"),
   },
   jumpWords: { ...text("meta"), color: color.textMuted, flexShrink: 1 },
+  floatingDay: {
+    paddingVertical: space[1],
+    paddingHorizontal: space[3],
+    borderRadius: radius.group,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: color.line,
+    backgroundColor: color.float,
+    ...elevation("bar"),
+  },
+  floatingDayWords: { ...text("small", "semibold"), color: color.textMuted },
 });

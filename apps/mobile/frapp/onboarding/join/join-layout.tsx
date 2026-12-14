@@ -13,6 +13,7 @@ import {
 import { webBidUrl } from "../bid/bid-link";
 import { FrappFonts } from "../../fonts";
 import { frappStackScreenLayout } from "../../root/frapp-error";
+import { AskHost } from "../../ui/ask-host";
 import { FrappUi } from "../../ui/provider";
 import { JoinHolding } from "./join-frame";
 import {
@@ -85,6 +86,7 @@ export function JoinLayout() {
         ) : (
           <JoinHolding />
         )}
+        <AskHost />
       </FrappUi>
     </FrappFonts>
   );

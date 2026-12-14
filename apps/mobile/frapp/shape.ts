@@ -6,7 +6,8 @@ import { updateUserSettingsMutationKey, useUserSettings } from "@repo/hooks";
 import { parseShape, type ShapeSetName } from "@repo/theme/tokens";
 
 /**
- * A member's corners-and-spacing set on the phone (#6720). The pick lives on
+ * A member's density on the phone (#7947; corners and spacing until then,
+ * #6720). The pick lives on
  * their account (`GET` and `PATCH /v1/settings`, `shape`), so it follows
  * them to every device.
  *

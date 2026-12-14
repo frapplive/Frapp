@@ -417,6 +417,31 @@ describe("the composer's plus on the phone", () => {
     expect(menu!.props.accessibilityLabel).toBe(COMPOSER_WORDS.add);
   });
 
+  it("waits for the keyboard to go before opening, so the menu stands on the plus where it lands", async () => {
+    vi.mocked(Keyboard.isVisible).mockReturnValue(true);
+    vi.mocked(Keyboard.dismiss).mockClear();
+    vi.stubGlobal("requestAnimationFrame", (run: () => void) => {
+      run();
+      return 0;
+    });
+    try {
+      await draw({ attach: attachOf() });
+      await press(COMPOSER_WORDS.add);
+      // Not yet: placed now, it would float where the keyboard was.
+      expect(Keyboard.dismiss).toHaveBeenCalledOnce();
+      expect(menuRows()).toEqual([]);
+      vi.mocked(Keyboard.isVisible).mockReturnValue(false);
+      const hidden = vi
+        .mocked(Keyboard.addListener)
+        .mock.calls.filter(([name]) => name === "keyboardDidHide");
+      await act(async () => hidden.forEach(([, run]) => run(null as never)));
+      expect(menuRows()).toEqual([COMPOSER_WORDS.photo, COMPOSER_WORDS.gif]);
+    } finally {
+      vi.mocked(Keyboard.isVisible).mockReturnValue(false);
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("leaves GIF out where this server has no GIF search", async () => {
     await draw({ attach: attachOf({ gif: null }) });
     await press(COMPOSER_WORDS.add);

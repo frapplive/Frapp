@@ -233,6 +233,7 @@ const page: Ready = {
   meta: "43 of 50 came",
   facts: [],
   description: null,
+  attachments: [],
   askSubtitle: "Chapter · Sunday, November 29 · 6:48 PM",
   canEdit: false,
   canTakeAttendance: false,

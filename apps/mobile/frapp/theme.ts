@@ -54,17 +54,15 @@ export {
 } from "@repo/theme/tokens";
 
 /**
- * The radii and sizes, with the member's corners-and-spacing set written
- * over them (#6720). Read once, here, before any component builds its
- * styles; the tokens as they are (Soft) unless the member picked another
- * set (`./shape`).
+ * The sizes, with the member's density written over them (#7947; #6720).
+ * Read once, here, before any component builds its styles; the tokens as
+ * they are (Soft) unless the member picked another set (`./shape`). Corners
+ * are everyone's: a set changes none.
  */
 const shape = shapeOverrides(SHAPE_IN_FORCE);
 
-export const radius: { readonly [K in keyof typeof tokenRadius]: number } = {
-  ...tokenRadius,
-  ...shape.radius,
-};
+export const radius: { readonly [K in keyof typeof tokenRadius]: number } =
+  tokenRadius;
 
 export const size: { readonly [K in keyof typeof tokenSize]: number } = {
   ...tokenSize,

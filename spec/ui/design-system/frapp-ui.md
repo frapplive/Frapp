@@ -305,7 +305,7 @@ It never changes a page's view.
 
 ### RadioGroup
 
-`RadioGroup` and `RadioRow`: one of a few, each with a line under it, as rows in one `Group` (Appearance's corners and spacing; "This event" or "All upcoming events") ([#6987](https://github.com/frapplive/Frapp/issues/6987)).
+`RadioGroup` and `RadioRow`: one of a few, each with a line under it, as rows in one `Group` (Appearance's density; "This event" or "All upcoming events") ([#6987](https://github.com/frapplive/Frapp/issues/6987)).
 A row is a lead, a title and one meta line; the picked one sits on the held grey with a check at its trailing edge, and the whole row takes the press.
 
 - A screen reader hears one named radio group, and each row as a radio, checked or not, with its line; on the phone a press on a row not yet picked gives the selection tick.
@@ -510,6 +510,7 @@ It stays where it is from tab to tab (P4.4).
 ### ActionBar
 
 The floating glass bar that carries a screen's commit: the one main action, named, with a short summary and its related options beside it.
+The glass hugs what it holds and sits in the middle, its controls 6 apart, like the task bar Paul picked on 2026-11-18 (Paul, 2026-12-14, [#7947](https://github.com/frapplive/Frapp/issues/7947): a screen-wide bar with its buttons at opposite edges read as two stray buttons). An option that everyone reads as a symbol (Pause, Resume) is a round icon button; one that needs its word stays a quiet button.
 It is where a phone form commits, so no phone screen ends in a full-width button (principle 12).
 The one exception is joining (Cutover 4.2, #6560): the picked join boards (`M-Join`, `N-InviteStates`, the "Jordan joining" lane of `O-Paths`) stack the ways in, and each step's answer, full width in a panel at the foot, as web's join does, so the phone's `Button` takes `wide` there and nowhere else.
 Its main action greys the way `Button` does until it can be done.

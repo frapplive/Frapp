@@ -1,10 +1,10 @@
-import { Alert } from "react-native";
 import { isSessionOver } from "@repo/hooks/auth-error-copy";
 import {
   isAuthSessionMissingError,
   type SupabaseClient,
 } from "@supabase/supabase-js";
 import { reportAuthFailure } from "./sentry/auth-failures";
+import { appAlert } from "@/lib/ask";
 
 /**
  * Auth's verdict on a session this device held when it asked. A session
@@ -77,5 +77,5 @@ export function createRejectedSessionHandler(deps: {
 }
 
 function defaultNotify(): void {
-  Alert.alert(SESSION_ENDED_TITLE, SESSION_ENDED_BODY);
+  appAlert(SESSION_ENDED_TITLE, SESSION_ENDED_BODY);
 }

@@ -12,7 +12,7 @@ vi.mock("./ui/toast", () => ({ toast }));
 
 import { SHAPE_STORAGE_KEY, shapeCss, ShapeStyle, useShape } from "./shape";
 
-// Corners and spacing, a member's own setting (#6720).
+// Density, a member's own setting (#7947; corners and spacing until then, #6720).
 const require = createRequire(import.meta.url);
 const THEME_CSS = readFileSync(
   require.resolve("@repo/theme/frapp.css"),
@@ -24,11 +24,9 @@ describe("shapeCss", () => {
     expect(shapeCss("soft")).toBe("");
   });
 
-  it("writes the set over the stylesheet's own variables, buttons and fields with it", () => {
+  it("writes the set's spacing over the stylesheet's own variables, and no corner", () => {
     const css = shapeCss("balanced");
-    expect(css).toContain("--fr-radius-pane: 14px;");
-    expect(css).toContain("--fr-radius-button: 8px;");
-    expect(css).toContain("--fr-radius-field: 8px;");
+    expect(css).not.toContain("--fr-radius-");
     expect(css).toContain("--fr-spacing-window-inset: 8px;");
     expect(css).toContain("--fr-spacing-pane-pad: 24px;");
   });
@@ -38,10 +36,10 @@ describe("shapeCss", () => {
     const names = [...css.matchAll(/--fr-([a-z-]+):/g)].map(
       (match) => match[1],
     );
-    expect(names.length).toBeGreaterThan(10);
+    expect(names.length).toBe(4);
     for (const name of names) {
-      // The theme declares `--radius-pane`; the new tree's `fr` prefix makes
-      // it `--fr-radius-pane` in the built stylesheet.
+      // The theme declares `--spacing-pane-pad`; the new tree's `fr` prefix makes
+      // it `--fr-spacing-pane-pad` in the built stylesheet.
       expect(THEME_CSS).toContain(`--${name}:`);
     }
   });
@@ -118,7 +116,7 @@ describe("the member's set on web", () => {
     account = { shape: "crisp" };
     const { container } = draw();
     // Before the settings read has answered.
-    expect(style(container)).toContain("--fr-radius-pane: 10px;");
+    expect(style(container)).toContain("--fr-spacing-pane-pad: 20px;");
   });
 
   it("lets the account's set beat the copy, and rewrites the copy", async () => {
@@ -126,7 +124,7 @@ describe("the member's set on web", () => {
     account = { shape: "balanced" };
     const { container } = draw();
     await waitFor(() =>
-      expect(style(container)).toContain("--fr-radius-pane: 14px;"),
+      expect(style(container)).toContain("--fr-spacing-pane-pad: 24px;"),
     );
     await waitFor(() =>
       expect(window.localStorage.getItem(SHAPE_STORAGE_KEY)).toBe("balanced"),
@@ -145,7 +143,7 @@ describe("the member's set on web", () => {
     try {
       const { container } = draw();
       await waitFor(() =>
-        expect(style(container)).toContain("--fr-radius-pane: 14px;"),
+        expect(style(container)).toContain("--fr-spacing-pane-pad: 24px;"),
       );
       expect(window.localStorage.getItem(SHAPE_STORAGE_KEY)).toBe("crisp");
     } finally {
@@ -170,7 +168,7 @@ describe("the member's set on web", () => {
       await new Promise((done) => setTimeout(done, 20));
     });
     expect(window.localStorage.getItem(SHAPE_STORAGE_KEY)).toBe("crisp");
-    expect(style(container)).toContain("--fr-radius-pane: 14px;");
+    expect(style(container)).toContain("--fr-spacing-pane-pad: 24px;");
   });
 
   it("draws Soft over a tighter copy once the account says Soft", async () => {
@@ -197,7 +195,7 @@ describe("the member's set on web", () => {
     );
     act(() => choose("crisp"));
     await waitFor(() =>
-      expect(style(container)).toContain("--fr-radius-button: 6px;"),
+      expect(style(container)).toContain("--fr-spacing-pane-pad: 20px;"),
     );
     await waitFor(() =>
       expect(PATCH).toHaveBeenCalledWith("/v1/settings", {
@@ -215,7 +213,7 @@ describe("the member's set on web", () => {
     failSave = true;
     const { container } = draw();
     await waitFor(() =>
-      expect(style(container)).toContain("--fr-radius-pane: 14px;"),
+      expect(style(container)).toContain("--fr-spacing-pane-pad: 24px;"),
     );
     act(() => choose("crisp"));
     await waitFor(() =>
@@ -224,7 +222,7 @@ describe("the member's set on web", () => {
       }),
     );
     await waitFor(() =>
-      expect(style(container)).toContain("--fr-radius-pane: 14px;"),
+      expect(style(container)).toContain("--fr-spacing-pane-pad: 24px;"),
     );
     await waitFor(() =>
       expect(window.localStorage.getItem(SHAPE_STORAGE_KEY)).toBe("balanced"),

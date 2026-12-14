@@ -52,20 +52,33 @@ export function useWarmSettingsPages(
 export const WARM_ON_OPEN = 3;
 
 /**
+ * The pages a list warms as it opens on `opened`: that page, then the first
+ * `WARM_ON_OPEN` of `list`, each once. Web's window also warms them all when
+ * a row of another group is pointed at or focused (#7931), so a move into
+ * that group starts them with its own page's reads, not a frame later.
+ */
+export function settingsPagesToWarm(
+  list: readonly SettingsPageId[],
+  opened?: SettingsPageId,
+): SettingsPageId[] {
+  return [
+    ...new Set([...(opened ? [opened] : []), ...list.slice(0, WARM_ON_OPEN)]),
+  ];
+}
+
+/**
  * Starts the reads Settings opens with: `opened` (the page it opens on, on
- * web) and the first `WARM_ON_OPEN` of `list`. Runs again when either
- * changes, such as when the chapter's modules arrive and a feature page
- * joins the list; a read still fresh isn't asked again.
+ * web) and the first `WARM_ON_OPEN` of `list` (`settingsPagesToWarm`). Runs
+ * again when either changes, such as when the chapter's modules arrive and a
+ * feature page joins the list; a read still fresh, or already on its way,
+ * isn't asked again.
  */
 export function useWarmSettingsOnOpen(
   warm: (ids: readonly SettingsPageId[]) => void,
   list: readonly SettingsPageId[],
   opened?: SettingsPageId,
 ): void {
-  const ids = [
-    ...new Set([...(opened ? [opened] : []), ...list.slice(0, WARM_ON_OPEN)]),
-  ];
-  const key = ids.join(",");
+  const key = settingsPagesToWarm(list, opened).join(",");
   useEffect(() => {
     if (key) warm(key.split(",") as SettingsPageId[]);
   }, [key, warm]);

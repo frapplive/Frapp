@@ -111,6 +111,12 @@ export const SHELL_PATHS = {
   channelSearch: "/x/channel-search",
   /** A conversation's pinned messages, pushed over it (#6993). */
   channelPinned: "/x/channel-pinned",
+  /** A channel's Links, pushed over its details (#7871): `channelLinksPath`. */
+  channelLinks: "/x/channel-links",
+  /** Your saved messages, pushed over Chat from its ⋯ (#7871). */
+  saved: "/x/saved",
+  /** Your threads, pushed over Chat from its ⋯ (#7871). */
+  threads: "/x/threads",
   /** A form a chat card opened, to answer or its Responses (#7590): `formPath`. */
   form: "/x/form",
   /** Arrange channels, pushed over Chat or Settings (3H step 4, #7696). */
@@ -586,6 +592,11 @@ export function channelSearchPath(channelId: string): string {
 /** The path of one conversation's pinned messages (#6993). */
 export function channelPinnedPath(channelId: string): string {
   return `${SHELL_PATHS.channelPinned}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;
+}
+
+/** The path of one channel's Links (#7871). */
+export function channelLinksPath(channelId: string): string {
+  return `${SHELL_PATHS.channelLinks}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;
 }
 
 /** The address's name for which plus form opens, beside `channel`. */

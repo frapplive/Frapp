@@ -4,6 +4,7 @@ import Link from "next/link";
 import { cn } from "./cn";
 import { EVENT_COLOR_CLASSES, type EventColor } from "./chip";
 import { FOCUS_CLASS } from "./focus";
+import { ContextMenu, type MenuEntries } from "./menu";
 
 /**
  * A month of days in seven columns (R2Month): each day its number, a chip
@@ -11,13 +12,16 @@ import { FOCUS_CLASS } from "./focus";
  * didn't fit and the tasks due. Today's number sits on the chapter's
  * colour. Days from the weeks either side are drawn faint.
  *
- * A chip opens its event; the day's number opens the day.
+ * A chip opens its event, and its right click is the event's own menu, the
+ * rows Schedule's right click shows (#7925); the day's number opens the day.
  */
 export type MonthGridChip = {
   key: string;
   title: string;
   color: EventColor | null;
   href?: string;
+  /** The event's own menu on right click, and what the menu is called. */
+  menu?: { entries: MenuEntries; label: string };
 };
 
 export type MonthGridCell = {
@@ -145,16 +149,30 @@ function Cell({
           "fr:relative fr:block fr:rounded-chip fr:bg-fill-hover fr:py-1 fr:pr-1.5 fr:pl-2.5 fr:text-meta fr:font-semibold fr:text-text",
           !cell.inMonth && "fr:opacity-disabled",
         );
-        return chip.href ? (
-          <Link
-            key={chip.key}
-            href={chip.href}
-            tabIndex={-1}
-            className={cn(chipClass, "fr:hover:bg-fill-active")}
-          >
-            {body}
-          </Link>
-        ) : (
+        if (chip.href) {
+          const link = (
+            <Link
+              key={chip.key}
+              href={chip.href}
+              tabIndex={-1}
+              className={cn(chipClass, "fr:hover:bg-fill-active")}
+            >
+              {body}
+            </Link>
+          );
+          return chip.menu ? (
+            <ContextMenu
+              key={chip.key}
+              entries={chip.menu.entries}
+              label={chip.menu.label}
+            >
+              {link}
+            </ContextMenu>
+          ) : (
+            link
+          );
+        }
+        return (
           <span key={chip.key} className={chipClass}>
             {body}
           </span>

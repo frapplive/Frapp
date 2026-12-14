@@ -1,5 +1,4 @@
 import { useCallback } from "react";
-import { Alert } from "react-native";
 import {
   useAssignOpenTask,
   useDeleteOpenTask,
@@ -9,6 +8,7 @@ import {
 import { errorCopy } from "@repo/hooks/error-copy";
 import { TASK_AUDIENCE_COPY, type OpenTaskWhoEdit } from "@repo/validation";
 import { claimLost } from "@repo/hooks/open-task-lines";
+import { appAlert } from "@/lib/ask";
 
 const POSTING_FAILED = "That didn't go through. Try again.";
 
@@ -85,7 +85,7 @@ export function useOpenTaskOfficer(sinks: OpenTaskOfficerSinks) {
 
   const confirmDelete = useCallback(
     (posting: OpenTask) =>
-      Alert.alert(
+      appAlert(
         `Delete “${posting.title}”?`,
         `It comes off ${TASK_AUDIENCE_COPY.upForGrabs} for everyone.`,
         [

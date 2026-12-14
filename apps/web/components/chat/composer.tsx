@@ -122,6 +122,7 @@ import {
   type SlashCommand,
 } from "@repo/chat-core/integrations";
 import { MODULE_CATALOG } from "@repo/org-archetypes";
+import { SLASH_QUEUED_COMMANDS } from "@repo/chat-core/slash-step";
 import { ownOrigins } from "@/frapp/chat/own-link";
 
 /** The composer holds only the `/` that opens the slash palette (#3781). */
@@ -530,7 +531,7 @@ export async function runDispatch(
  * a message (`sendSimpleCommand` in `@repo/chat-core/dispatch`). Every other
  * implemented command POSTs straight to its controller and is refused offline.
  */
-const QUEUED_COMMANDS: ReadonlySet<string> = new Set(["poll", "announce"]);
+const QUEUED_COMMANDS = SLASH_QUEUED_COMMANDS;
 
 type UploadingFile = {
   key: string;

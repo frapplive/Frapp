@@ -1,12 +1,20 @@
 import {
   createContext,
   type ReactNode,
+  type RefObject,
   useCallback,
   useContext,
   useRef,
   useState,
 } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import {
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
+import type { ScreenScroll } from "@/lib/screen-scroll";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { color, scrollbar, size, space } from "../theme";
@@ -59,6 +67,14 @@ type ScreenProps = {
    * clear of the buttons itself.
    */
   bleed?: boolean;
+  /**
+   * The content's scroll view and every move of it, for something that
+   * tracks rows scrolled out of view (chat home's unread pills, #7872).
+   */
+  scrollRef?: RefObject<ScrollView | null>;
+  onScroll?: (scroll: ScreenScroll) => void;
+  /** Drawn over the content, outside its scroll view: it never moves a row. */
+  overlay?: ReactNode;
   children: ReactNode;
 };
 
@@ -78,6 +94,9 @@ export function Screen({
   bar,
   headerFloats = false,
   bleed = false,
+  scrollRef,
+  onScroll,
+  overlay,
   children,
 }: ScreenProps) {
   const insets = useSafeAreaInsets();
@@ -85,6 +104,24 @@ export function Screen({
   const target = useBlurTarget();
   const [locked, setLocked] = useState(false);
   const scroller = useRef<ScrollView | null>(null);
+  // Where the content is: kept whole, so a layout or a size change reports
+  // as a scroll does, and a list that never scrolled still says its size.
+  const at = useRef<ScreenScroll>({ y: 0, viewport: 0, content: 0 });
+  const tell = (change: Partial<ScreenScroll>) => {
+    at.current = { ...at.current, ...change };
+    onScroll?.(at.current);
+  };
+  const report = onScroll
+    ? (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+        const { contentOffset, layoutMeasurement, contentSize } =
+          event.nativeEvent;
+        tell({
+          y: contentOffset.y,
+          viewport: layoutMeasurement.height,
+          content: contentSize.height,
+        });
+      }
+    : undefined;
   // The content inside the scroll view: a view is measured against it, so
   // its offset is where it sits in the content, whatever is scrolled.
   const inner = useRef<View>(null as unknown as View);
@@ -97,8 +134,21 @@ export function Screen({
   }, []);
   const content = (
     <ScrollView
-      ref={scroller}
+      ref={(node) => {
+        scroller.current = node;
+        if (scrollRef) scrollRef.current = node;
+      }}
       innerViewRef={inner}
+      onScroll={report}
+      onLayout={
+        onScroll
+          ? (event) => tell({ viewport: event.nativeEvent.layout.height })
+          : undefined
+      }
+      onContentSizeChange={
+        onScroll ? (_width, height) => tell({ content: height }) : undefined
+      }
+      scrollEventThrottle={onScroll ? 16 : undefined}
       style={styles.fill}
       contentContainerStyle={[
         styles.content,
@@ -154,6 +204,7 @@ export function Screen({
           style={styles.fill}
         >
           {lifted}
+          {overlay}
         </BlurTarget>
         {headerFloats ? head : null}
         {bar}

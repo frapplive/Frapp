@@ -10,6 +10,7 @@ import {
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
   ASK_COPY,
   COMPOSER_WORDS,
+  SLASH_WORDS,
   CONTROL_WORDS,
   jpegWithExif,
   MESSAGE_MENU_WORDS,
@@ -20,7 +21,18 @@ import { toastLine } from "../root/toast-bridge";
 import { dismissToast } from "../ui/toast";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
-import { Composer, heldReason } from "./composer";
+import {
+  Composer,
+  heldReason,
+  type ComposerCreate,
+  type ComposerSlash,
+} from "./composer";
+import {
+  PLUS_MENU_CREATE_ROWS,
+  PLUS_MENU_PERMISSIONS,
+  plusCreateForms,
+  TASK_CREATE_PERMISSIONS,
+} from "@repo/chat-core/plus-menu";
 import {
   downloadPhotos,
   messageMenu,
@@ -779,14 +791,14 @@ describe("the composer", () => {
     expect(onCancelTarget).toHaveBeenCalledOnce();
   });
 
-  it("holds a command or a question for Frapp with a line, never posting it as words", async () => {
+  it("holds a command where none runs, never posting it as words", async () => {
     const user = userEvent.setup();
     const onSend = vi.fn();
     render(<Harness onSend={onSend} />);
     await user.type(screen.getByRole("textbox"), "/poll Lunch?{Enter}");
     expect(onSend).not.toHaveBeenCalled();
     expect(screen.getByRole("status")).toHaveTextContent(
-      COMPOSER_WORDS.notHereYet,
+      SLASH_WORDS.cantRunHere("poll"),
     );
     // Writing again clears the line.
     await user.type(screen.getByRole("textbox"), "!");
@@ -794,9 +806,152 @@ describe("the composer", () => {
   });
 });
 
+describe("slash commands in a channel's own box (#7873)", () => {
+  const gate = {
+    offline: false,
+    moduleStatus: "ready" as const,
+    isModuleEnabled: () => true,
+    canAnnounce: true,
+    permissions: undefined,
+  };
+  function SlashHarness({
+    run,
+    onOpen = vi.fn(),
+    onSend = vi.fn(),
+  }: {
+    run: ComposerSlash["run"];
+    onOpen?: ComposerCreate["onOpen"];
+    onSend?: (text: string) => void;
+  }) {
+    const [draft, setDraft] = useState("");
+    return (
+      <Composer
+        placeholder="Message # general"
+        draft={draft}
+        onDraftChange={setDraft}
+        target={null}
+        onCancelTarget={() => undefined}
+        onSend={onSend}
+        onSaveEdit={vi.fn(async () => undefined)}
+        onTyping={() => undefined}
+        create={{
+          context: {
+            rows: PLUS_MENU_CREATE_ROWS,
+            forms: plusCreateForms(
+              [
+                ...PLUS_MENU_PERMISSIONS.poll,
+                ...PLUS_MENU_PERMISSIONS.event,
+                ...PLUS_MENU_PERMISSIONS.task,
+                ...TASK_CREATE_PERMISSIONS,
+              ],
+              false,
+            ),
+            moduleStatus: "ready",
+            isModuleEnabled: () => true,
+            offline: false,
+            roleRetryHint: "",
+          },
+          drafts: new Set(),
+          onOpen,
+        }}
+        slash={{ gate, resolveMember: () => null, run }}
+      />
+    );
+  }
+
+  it("lists the commands over the field as / is typed, and a pick writes one", async () => {
+    const user = userEvent.setup();
+    render(<SlashHarness run={vi.fn(async () => null)} />);
+    const box = screen.getByRole("textbox");
+    await user.type(box, "/");
+    const list = screen.getByRole("listbox", { name: SLASH_WORDS.list });
+    expect(within(list).getAllByRole("option")[0]).toHaveTextContent("/event");
+    expect(within(list).queryByText("/dues")).not.toBeInTheDocument();
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(box).toHaveValue("/task ");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    // Escape closes it for these words.
+    await user.clear(box);
+    await user.type(box, "/p");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+
+  it("runs a typed command, clearing the box, and puts the words back with why when it didn't run", async () => {
+    const user = userEvent.setup();
+    let answer: (failure: string | null) => void = () => undefined;
+    const run = vi.fn(
+      () => new Promise<string | null>((resolve) => (answer = resolve)),
+    );
+    const onSend = vi.fn();
+    render(<SlashHarness run={run} onSend={onSend} />);
+    const box = screen.getByRole("textbox");
+    await user.type(box, "/points grant @nobody 5{Enter}");
+    expect(run).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "points" }),
+      "grant @nobody 5",
+    );
+    expect(onSend).not.toHaveBeenCalled();
+    expect(box).toHaveValue("");
+    await act(async () => answer("No member matches @nobody"));
+    expect(box).toHaveValue("/points grant @nobody 5");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "No member matches @nobody",
+    );
+  });
+
+  it("opens the plus's form for a command typed without details, and holds what has no form", async () => {
+    const user = userEvent.setup();
+    const onOpen = vi.fn();
+    const run = vi.fn(async () => null);
+    render(<SlashHarness run={run} onOpen={onOpen} />);
+    const box = screen.getByRole("textbox");
+    await user.type(box, "/task{Enter}");
+    expect(onOpen).toHaveBeenCalledWith("task", undefined);
+    expect(box).toHaveValue("");
+    await user.type(box, "/hours{Enter}");
+    expect(run).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      SLASH_WORDS.writeAs("hours", "log <duration> <description>"),
+    );
+  });
+
+  it("never posts a lone slash or a bare /title", async () => {
+    const user = userEvent.setup();
+    const onSend = vi.fn();
+    render(<SlashHarness run={vi.fn(async () => null)} onSend={onSend} />);
+    const box = screen.getByRole("textbox");
+    await user.type(box, "/title{Enter}");
+    expect(onSend).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      SLASH_WORDS.writeAs("title", "<text>"),
+    );
+    await user.clear(box);
+    await user.type(box, "/");
+    await user.keyboard("{Escape}{Enter}");
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it("sends /title as a titled message", async () => {
+    const user = userEvent.setup();
+    const onSend = vi.fn();
+    render(<SlashHarness run={vi.fn(async () => null)} onSend={onSend} />);
+    await user.type(screen.getByRole("textbox"), "/title Rush week{Enter}");
+    expect(onSend).toHaveBeenCalledWith(
+      "# Rush week",
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+});
+
 describe("what a send holds back", () => {
   it("holds today's slash commands and questions for Frapp, and lets everything else through", () => {
-    expect(heldReason("/poll Lunch?")).toBe(COMPOSER_WORDS.notHereYet);
+    expect(heldReason("/poll Lunch?")).toBe(SLASH_WORDS.cantRunHere("poll"));
+    // Recruitment's waits until after the flip; a title is words.
+    expect(heldReason("/rush add @sam")).toBe(SLASH_WORDS.notHere("rush"));
+    expect(heldReason("/title Rush week")).toBeNull();
     // Where there is nowhere to draw the answer (#7370): told where to ask,
     // held while Ask isn't known, ordinary words without it.
     expect(heldReason("@Frapp when is dues day?", "yes")).toBe(

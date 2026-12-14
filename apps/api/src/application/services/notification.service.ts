@@ -1489,7 +1489,7 @@ export class NotificationService {
     // The same for the read-receipts switch: NOT NULL, so null is not a clear.
     if (data.read_receipts != null) write.read_receipts = data.read_receipts;
     if (data.autoplay_gifs != null) write.autoplay_gifs = data.autoplay_gifs;
-    // The corners-and-spacing set (#6720): NOT NULL too.
+    // The density (#7947; #6720): NOT NULL too.
     if (data.shape != null) write.shape = data.shape;
     if (data.desktop_app_windows != null) {
       write.desktop_app_windows = data.desktop_app_windows;

@@ -13,6 +13,7 @@ import type {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { screenErrorLayout } from "@/components/route-error";
+import type { ScreenScroll } from "./screen-scroll";
 
 /**
  * Where the floating glass chrome sits (owner pick 2026-11-05, "Floating bar,
@@ -102,8 +103,8 @@ export function floatingScreenLayout(
   );
 }
 
-/** Where the body of a screen is scrolled: its offset, viewport and content height. */
-export type ScreenScroll = { y: number; viewport: number; content: number };
+/** Where the body of a screen is scrolled (moved to `./screen-scroll`). */
+export type { ScreenScroll };
 
 /**
  * A screen that reads where its own body is scrolled (Chat home's New unreads

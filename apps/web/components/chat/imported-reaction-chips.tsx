@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import {
   importedReactionGlyph,
   type ImportedReaction,
-} from "./imported-reactions";
+} from "@repo/chat-core/imported-reactions";
 
 /**
  * Read-only reaction totals from an imported Discord archive.

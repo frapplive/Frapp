@@ -5,9 +5,9 @@
  * cases are testable without freezing a clock — the convention
  * `lib/events/format.ts` and `lib/more/service-hours.ts` already set.
  *
- * ## Why these are not `up-next-strip.tsx`'s formatters
+ * ## Why these are not Up next's formatters (`@repo/hooks/up-next`)
  *
- * That strip answers "how soon" in a one-line pulse and renders lowercase
+ * Up next answers "how soon" in a one-line pulse and renders lowercase
  * fragments (`"due tmrw"`, `"overdue"`) that read as a clause beside a title.
  * The board draws a standalone subtitle under each title, and
  * `canvas-screens.dc.html` s08 sets it in sentence case — `"Due tomorrow"`,
@@ -16,7 +16,8 @@
  * surfaces to render the wrong one.
  *
  * `isDueUrgent` is **not** duplicated — urgency is one rule, not two, so it is
- * imported from the strip unchanged and re-exported for the board's callers.
+ * imported from `@repo/hooks/up-next` unchanged and re-exported for the
+ * board's callers.
  */
 
 import {
@@ -28,7 +29,7 @@ import {
   parseInstantOrBareLocalNoon,
 } from "@repo/formatting";
 
-export { isDueUrgent } from "@/components/chat/up-next-strip";
+export { isDueUrgent } from "@repo/hooks/up-next";
 
 /**
  * A bare `YYYY-MM-DD` parsed at local **noon**.

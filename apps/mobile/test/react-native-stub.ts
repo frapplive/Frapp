@@ -133,6 +133,8 @@ export const reactNativeStub = {
     timing: vi.fn(() => ({ start: vi.fn() })),
     delay: vi.fn(() => ({ start: vi.fn() })),
     sequence: vi.fn(() => ({ start: vi.fn() })),
+    // A recording's live dot breathes in a loop (#7947).
+    loop: vi.fn(() => ({ start: vi.fn(), stop: vi.fn() })),
   },
   Share: {
     share: vi.fn().mockResolvedValue({ action: "sharedAction" }),

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useRouter } from "expo-router";
 
 const state = vi.hoisted(() => ({
-  /** The corners-and-spacing set the account holds (#6720). */
+  /** The density the account holds (#6720). */
   shape: "soft",
   chapterId: "c1" as string | null,
   signOut: vi.fn(async () => undefined),
@@ -29,6 +29,22 @@ vi.mock("@/frapp/ask/ask-in-channel", () => ({
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
+// Chat home's two cards have their own spec (`chat/home-cards`).
+vi.mock("../chat/home-cards", () => ({
+  AwayCard: () => null,
+  UpNext: () => null,
+}));
+// The unread pills' measuring has its own spec (`lib/chat/use-unread-jump`).
+vi.mock("@/lib/chat/use-unread-jump", () => ({
+  useUnreadJump: () => ({
+    state: { above: null, below: null },
+    jump: () => undefined,
+    refFor: () => () => undefined,
+    onScroll: () => undefined,
+    litKey: null,
+  }),
+}));
+
 vi.mock("@repo/hooks", async () => {
   const pages = await vi.importActual<
     typeof import("@repo/hooks/settings-pages")
@@ -268,7 +284,7 @@ describe("the phone shell's table of where things open", () => {
 
 // A pick made on another device reaches this phone because the shell
 // itself follows the account (#6720): no screen has to be open for it.
-describe("the phone's shell and the member's corners-and-spacing set", () => {
+describe("the phone's shell and the member's density", () => {
   let tree: ReactTestRenderer | undefined;
   afterEach(() => {
     act(() => tree?.unmount());

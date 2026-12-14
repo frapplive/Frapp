@@ -41,6 +41,11 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { HoverWord } from "../ui/hover-word";
 import { IconButton } from "../ui/icon-button";
 import { ContextMenu, MoreMenu } from "../ui/menu";
+import {
+  importedReactionGlyph,
+  selectImportedReactions,
+} from "@repo/chat-core/imported-reactions";
+import { ChatHintLine } from "./chat-hint-line";
 import { mayShowAgendaOffer, MessageAgendaOffer } from "./agenda-offer";
 import { AlbumOfferLine, type AlbumOfferKit } from "./album-offer";
 import { recordEmojiUse, useQuickReactions } from "./emoji-choices";
@@ -117,6 +122,7 @@ export const MessageRow = memo(function MessageRow({
   receipt,
   albumOffer,
   agendaPending = false,
+  hints = false,
   kit,
 }: {
   message: ChatMessage;
@@ -136,6 +142,11 @@ export const MessageRow = memo(function MessageRow({
   albumOffer?: AlbumOfferKit | null;
   /** Whether an agenda-add mutation is in flight for this row. */
   agendaPending?: boolean;
+  /**
+   * Draws the hint Frapp found in the viewer's own message (#6299, #7870):
+   * the channel's timeline does, a thread's replies don't, as today.
+   */
+  hints?: boolean;
   kit: RowKit;
 }) {
   if (tombstone) {
@@ -163,6 +174,7 @@ export const MessageRow = memo(function MessageRow({
       receipt={receipt}
       albumOffer={albumOffer}
       agendaPending={agendaPending}
+      hints={hints}
       kit={kit}
     />
   );
@@ -176,6 +188,7 @@ type SentMessageProps = {
   receipt?: ConversationReadStatus | null;
   albumOffer?: AlbumOfferKit | null;
   agendaPending: boolean;
+  hints: boolean;
   kit: RowKit;
 };
 
@@ -216,6 +229,7 @@ function SentMessageBody({
   receipt = null,
   albumOffer = null,
   agendaPending,
+  hints,
   kit,
   photos,
 }: SentMessageProps & {
@@ -578,6 +592,12 @@ function SentMessageBody({
             </Button>
           </div>
         ) : null}
+        {hints && !!kit.viewerId && message.sender_id === kit.viewerId ? (
+          <ChatHintLine
+            messageId={message.id}
+            stale={message.is_deleted || !!message.edited_at}
+          />
+        ) : null}
         {receipt ? <ReadLine status={receipt} /> : null}
       </div>
       {showToolbar ? (
@@ -881,9 +901,29 @@ function Reactions({
       return emoji && users.length > 0 ? [[emoji, users] as const] : [];
     },
   );
-  if (entries.length === 0) return null;
+  // An imported message's reactions (Discord, #7870): totals only, as
+  // today's chat draws them, since who reacted came over as a count.
+  const imported = selectImportedReactions(message.kind, message.payload);
+  if (entries.length === 0 && imported.length === 0) return null;
   return (
     <div className="fr:mt-1.5 fr:flex fr:flex-wrap fr:items-center fr:gap-1.5">
+      {imported.map((reaction) => {
+        const glyph = importedReactionGlyph(reaction);
+        return (
+          <span
+            key={`imported:${reaction.emoji}:${reaction.name ?? ""}`}
+            role="img"
+            aria-label={MESSAGE_WORDS.importedReaction(reaction.count, glyph)}
+            data-slot="imported-reaction"
+            className={cn(CHIP_CLASS, CHIP_OFF_CLASS, "fr:pointer-events-none")}
+          >
+            <span aria-hidden="true">
+              {glyph === reaction.emoji ? <Emoji emoji={glyph} /> : glyph}
+            </span>
+            <span aria-hidden="true">{reaction.count}</span>
+          </span>
+        );
+      })}
       {entries.map(([emoji, users]) => {
         const mine = !!kit.viewerId && users.includes(kit.viewerId);
         return (

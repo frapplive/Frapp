@@ -55,9 +55,19 @@ export function floatingDayLabel(
   return dayDividerLabel(top.createdAt) || null;
 }
 
+/**
+ * The row a list item draws: a thread row itself (today's screens), or one
+ * the new look's timeline wraps with its run and day (`{ row }`, #7870).
+ */
 function rowOf(token: ViewToken): ThreadRow | null {
-  const item = token.item as ThreadRow | null | undefined;
-  return item?.message ? item : null;
+  const item = token.item as
+    | (ThreadRow & { row?: undefined })
+    | { row: ThreadRow; message?: undefined }
+    | null
+    | undefined;
+  if (!item) return null;
+  if (item.row?.message) return item.row;
+  return item.message ? (item as ThreadRow) : null;
 }
 
 /** The list's own measurements, for telling whether its footer shows. */

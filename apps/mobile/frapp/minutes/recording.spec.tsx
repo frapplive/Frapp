@@ -12,6 +12,8 @@ import type { RecorderState } from "@/lib/minutes/recorder/machine";
  */
 const state = vi.hoisted(() => ({
   recorder: { phase: "idle", refusal: null } as RecorderState,
+  refetch: vi.fn(),
+  meetingNotes: false,
   run: vi.fn(),
   finish: vi.fn(),
   start: vi.fn(),
@@ -59,11 +61,20 @@ vi.mock("@repo/hooks", () => ({
           event_name: "Chapter",
         },
   }),
-  useMeetingRecording: () => ({ data: null, isSuccess: true }),
+  useMeetingRecording: () => ({
+    data: null,
+    isSuccess: true,
+    refetch: state.refetch,
+  }),
+  useMeetingDraft: () => ({ data: null }),
   useMyPermissions: () => ({ data: { permissions: ["meetings:record"] } }),
 }));
 vi.mock("@/lib/ai/availability", () => ({
-  useAiSurfaces: () => ({ meetingNotes: false, ready: true, available: false }),
+  useAiSurfaces: () => ({
+    meetingNotes: state.meetingNotes,
+    ready: true,
+    available: state.meetingNotes,
+  }),
 }));
 vi.mock("@/lib/minutes/recorder/session", () => ({
   useMeetingRecorder: () => ({ state: state.recorder, recorder: null }),
@@ -149,6 +160,15 @@ const RECORDING: RecorderState = {
   paused: null,
 } as RecorderState;
 
+const MB = 1024 * 1024;
+const UPLOADING: RecorderState = {
+  phase: "uploading",
+  subject: { meetingId: "m1", eventName: "Chapter", maxSeconds: 7200 },
+  seconds: 1458,
+  sent: 18 * MB,
+  total: 36 * MB,
+} as RecorderState;
+
 let tree: ReactTestRenderer | undefined;
 beforeEach(() => {
   state.recorder = { phase: "idle", refusal: null };
@@ -160,7 +180,9 @@ beforeEach(() => {
   state.keptFile = null;
   state.meetingPending = false;
   state.rowArgs = null;
+  state.meetingNotes = false;
   for (const fn of [
+    state.refetch,
     state.ensureConsent,
     state.run,
     state.finish,
@@ -185,6 +207,19 @@ const pressable = (label: string) =>
       node.props.accessibilityLabel === label &&
       typeof node.props.onPress === "function",
   )[0]!;
+
+const labelled = (label: string) =>
+  tree!.root.findAll((node) => node.props.accessibilityLabel === label)[0];
+
+async function redraw(fromEvent = false) {
+  await act(async () =>
+    tree!.update(
+      <FrappUi>
+        <RecordingScreen meetingId="m1" fromEvent={fromEvent} />
+      </FrappUi>,
+    ),
+  );
+}
 
 async function drawScreen(record = false, fromEvent = false) {
   await act(async () => {
@@ -221,12 +256,13 @@ describe("the recording screen", () => {
     expect(state.start).toHaveBeenCalledTimes(1);
   });
 
-  it("draws the clock, the level, who is shown it, and Pause and Finish while it records", async () => {
+  it("draws the clock with its live dot, the level, who is shown it, and Pause and Finish while it records", async () => {
     state.recorder = RECORDING;
     await drawScreen();
     const words = screenText(tree!);
-    expect(words).toContain("Recording");
     expect(words).toContain("24:18");
+    // The dot says it, not a word repeating the title (#7947).
+    expect(labelled("Recording")).toBeDefined();
     expect(words).toContain("Shown as being recorded to all 50 invited");
     await act(async () => pressable("Pause").props.onPress());
     expect(state.run).toHaveBeenCalledWith("pause");
@@ -235,12 +271,12 @@ describe("the recording screen", () => {
   it("says Paused, and Resume, while paused", async () => {
     state.recorder = { ...RECORDING, paused: "user" } as RecorderState;
     await drawScreen();
-    expect(screenText(tree!)).toContain("Paused");
+    expect(labelled("Paused")).toBeDefined();
     await act(async () => pressable("Resume").props.onPress());
     expect(state.run).toHaveBeenCalledWith("resume");
   });
 
-  it("stays when Finish is cancelled, and goes back to the meeting once it stopped", async () => {
+  it("stays on Finish to show the steps, and Done goes back to the meeting (#7947)", async () => {
     state.recorder = RECORDING;
     state.finish.mockResolvedValue(false);
     await drawScreen(false, true);
@@ -249,32 +285,47 @@ describe("the recording screen", () => {
 
     state.finish.mockResolvedValue(true);
     await act(async () => pressable("Finish").props.onPress());
+    // The recorder has stopped and is sending: the screen stays, with the
+    // ring, the steps and Done.
+    state.recorder = UPLOADING;
+    await redraw(true);
     expect(state.back).not.toHaveBeenCalled();
-    // The recorder has stopped: back to the meeting.
-    state.recorder = { phase: "idle", refusal: null };
-    await act(async () =>
-      tree!.update(
-        <FrappUi>
-          <RecordingScreen meetingId="m1" fromEvent />
-        </FrappUi>,
-      ),
-    );
+    const words = screenText(tree!);
+    expect(words).toContain("50%");
+    expect(words).toContain("18 of 36 MB");
+    expect(words).toContain("Recorded · 24:18");
+    expect(words).toContain("Uploading");
+    expect(words).toContain("Transcribed");
+    expect(words).not.toContain("Keep Frapp open");
+    await act(async () => pressable("Stop sending").props.onPress());
+    expect(state.run).toHaveBeenCalledWith("cancel_upload");
+    await act(async () => pressable("Done").props.onPress());
     expect(state.back).toHaveBeenCalledTimes(1);
   });
 
-  it("opened from the pill, Finish lands on the meeting's own page", async () => {
+  it("keeps the steps once the file is sent, and asks the server again (#7947)", async () => {
+    state.meetingNotes = true;
     state.recorder = RECORDING;
     state.finish.mockResolvedValue(true);
-    await drawScreen();
+    await drawScreen(false, true);
     await act(async () => pressable("Finish").props.onPress());
+    state.recorder = UPLOADING;
+    await redraw(true);
+    expect(state.refetch).not.toHaveBeenCalled();
+    // Sent: the recorder lets go before the read knows.
     state.recorder = { phase: "idle", refusal: null };
-    await act(async () =>
-      tree!.update(
-        <FrappUi>
-          <RecordingScreen meetingId="m1" />
-        </FrappUi>,
-      ),
-    );
+    await redraw(true);
+    expect(state.refetch).toHaveBeenCalled();
+    const words = screenText(tree!);
+    expect(words).toContain("Transcribing");
+    expect(labelled("Record")).toBeUndefined();
+    expect(labelled("Done")).toBeTruthy();
+  });
+
+  it("opened from the pill, Done lands on the meeting's own page", async () => {
+    state.recorder = UPLOADING;
+    await drawScreen();
+    await act(async () => pressable("Done").props.onPress());
     expect(state.back).not.toHaveBeenCalled();
     expect(state.replace).toHaveBeenCalledWith("/x/event?id=e1");
   });
@@ -338,10 +389,12 @@ describe("the recording screen", () => {
       sent: 10,
       total: 100,
     } as unknown as RecorderState;
-    state.actions = [{ label: "Cancel", does: "cancel" }];
+    state.actions = [{ label: "Cancel", does: "cancel_upload" }];
     await drawScreen();
-    await act(async () => pressable("Cancel").props.onPress());
-    expect(state.run).toHaveBeenCalledWith("cancel");
+    // Stopping the upload is the bar's round cross, not a word too.
+    expect(screenText(tree!)).not.toContain("Cancel");
+    await act(async () => pressable("Stop sending").props.onPress());
+    expect(state.run).toHaveBeenCalledWith("cancel_upload");
   });
 
   it("lists the timed notes and adds one from the last row", async () => {

@@ -393,6 +393,15 @@ export const size = {
    */
   dot: 8,
   /**
+   * A recording's live dot by its clock, and a step still to come under it
+   * (#7947): a dot, read at a timer's size.
+   */
+  liveDot: 12,
+  /** The ring a recording's upload fills, across (#7947). */
+  uploadRing: 144,
+  /** The width of that ring's stroke. */
+  uploadRingStroke: 8,
+  /**
    * The notifications panel under the bell: its width, and the tallest it
    * grows before its list scrolls (R10Bell).
    */
@@ -642,16 +651,19 @@ export const radius = {
   bubbleTucked: 6,
   /**
    * A button (worded or a symbol), a picker, a segmented control, and a bar
-   * of buttons floating over a message. The control corner in every set
-   * (`shapeSets`): Paul squared the pills app-wide on 2026-12-10 (#7573),
-   * so a picker reads as the field it sits beside, not an old pill.
+   * of buttons floating over a message: fully round, like the glass they sit
+   * on (Paul, 2026-12-14, #7947: "all the buttons need to be rounded like
+   * the glass"), on the phone and the web. Paul squared them on 2026-12-10
+   * (#7573) and gave each member a corner set on 2026-12-04 (#6720); both
+   * are replaced, and corners no longer change with a member's pick.
    */
-  button: 12,
+  button: 9999,
   /**
-   * A search field and a door drawn as one (the phone's ask line). The
-   * control corner, as `button` is (#7573).
+   * A one-line field: a text field, a search field and a door drawn as one
+   * (the phone's ask line). Round as `button` is, so a picker and the field
+   * beside it match (#7947). A field of several lines keeps `control`.
    */
-  field: 12,
+  field: 9999,
   /**
    * The composer, and Ask's one-row box: a field that grows with its words.
    * Half the one-line box as drawn (the composer's 48 inside, plus a 1px
@@ -700,39 +712,28 @@ export const container = {
 } as const;
 
 /**
- * Corners and spacing, a member's own setting (#6720; Paul, 2026-12-04: "let
- * users just change their own settings as they choose"). Three sets, each a
- * step tighter than the last: Soft is the tokens above as they are, the look
- * every board is drawn in and what a member has until they pick another.
- * The pick is kept on the member's account (`user_settings.shape`, served by
- * `GET` and `PATCH /v1/settings`), so it follows them to every device.
+ * Density, a member's own setting (#7947): how much room there is around
+ * panes, rows and the screen's edge. Three sets, each a step tighter than
+ * the last: Soft (shown as Comfortable) is the tokens above as they are, the
+ * look every board is drawn in and what a member has until they pick
+ * another. The pick is kept on the member's account (`user_settings.shape`,
+ * served by `GET` and `PATCH /v1/settings`), so it follows them to every
+ * device. The stored names are the ones the corner sets had, so a member's
+ * pick carries over by position.
+ *
+ * It began as corners and spacing (#6720; Paul, 2026-12-04). Paul,
+ * 2026-12-14: "what I wanted out of that was people to be able to customize
+ * the density, not the shape of things" (#7947). Corners are now the same
+ * for everyone: what you press or type into is round, cards keep their
+ * corner.
  *
  * Nothing here is a token: no component reads a set. Web and the desktop app
  * write the member's set over the stylesheet's variables; the phone's theme
  * reads it when the app starts.
- *
- * A set carries the shape of buttons and fields too: every set gives them its
- * `control` corner (#7573).
  */
 export type ShapeSetName = "soft" | "balanced" | "crisp";
 
 export type ShapeSet = {
-  readonly radius: {
-    readonly [
-      K in
-        | "pane"
-        | "group"
-        | "control"
-        | "tile"
-        | "chip"
-        | "mark"
-        | "sheet"
-        | "button"
-        | "field"
-        | "composer"
-        | "send"
-    ]: number;
-  };
   readonly size: {
     readonly [
       K in "windowInset" | "paneGap" | "panePad" | "screenInset"
@@ -742,19 +743,6 @@ export type ShapeSet = {
 
 export const shapeSets: Readonly<Record<ShapeSetName, ShapeSet>> = {
   soft: {
-    radius: {
-      pane: radius.pane,
-      group: radius.group,
-      control: radius.control,
-      tile: radius.tile,
-      chip: radius.chip,
-      mark: radius.mark,
-      sheet: radius.sheet,
-      button: radius.button,
-      field: radius.field,
-      composer: radius.composer,
-      send: radius.send,
-    },
     size: {
       windowInset: size.windowInset,
       paneGap: size.paneGap,
@@ -763,19 +751,6 @@ export const shapeSets: Readonly<Record<ShapeSetName, ShapeSet>> = {
     },
   },
   balanced: {
-    radius: {
-      pane: 14,
-      group: 10,
-      control: 8,
-      tile: 8,
-      chip: 6,
-      mark: 4,
-      sheet: 24,
-      button: 8,
-      field: 8,
-      composer: 8,
-      send: sendRadius(8),
-    },
     size: {
       windowInset: 8,
       paneGap: 8,
@@ -784,19 +759,6 @@ export const shapeSets: Readonly<Record<ShapeSetName, ShapeSet>> = {
     },
   },
   crisp: {
-    radius: {
-      pane: 10,
-      group: 8,
-      control: 6,
-      tile: 6,
-      chip: 4,
-      mark: 3,
-      sheet: 18,
-      button: 6,
-      field: 6,
-      composer: 6,
-      send: sendRadius(6),
-    },
     size: {
       windowInset: 6,
       paneGap: 6,
@@ -817,7 +779,7 @@ export const SHAPE_SET_ORDER: readonly ShapeSetName[] = [
 export const DEFAULT_SHAPE: ShapeSetName = "soft";
 
 /**
- * The radii and sizes a set changes, by token name. Web turns these into
+ * The sizes a set changes, by token name. Web turns these into
  * its stylesheet's variables; the phone's theme spreads them over the
  * tokens.
  */

@@ -69,6 +69,22 @@ import {
 import { Face } from "@/frapp/ui/face";
 import { emojiImageUrl } from "@/frapp/ui/emoji";
 import { drawnText, screenText } from "@/test/screen-text";
+// The hint's own drawing is covered in `chat-hint-line.spec.tsx`; here,
+// only which rows carry it (#7870).
+vi.mock("./chat-hint-line", async () => {
+  const { Text } = await import("react-native");
+  return {
+    ChatHintLine: ({
+      messageId,
+      stale,
+    }: {
+      messageId: string;
+      stale: boolean;
+    }) => (
+      <Text testID="hint-under">{`${messageId}:${stale ? "stale" : "fresh"}`}</Text>
+    ),
+  };
+});
 import { MessageRow, type RowKit } from "./message-row";
 import { OverBackgroundContext } from "./over-background";
 
@@ -1309,6 +1325,60 @@ describe("a message on the phone, in the new look", () => {
 const QUOTE = { name: "Sam Whitlock", text: "Who's driving?" };
 
 /** What today's chat draws around a row's words, ported (#7590). */
+describe("the hint under the viewer's own message (#7870)", () => {
+  let tree: ReactTestRenderer | undefined;
+  const draw = (row: ChatMessage, hints: boolean) => {
+    act(() => {
+      tree = create(
+        <MessageRow
+          message={row}
+          startsRun
+          endsRun
+          tombstone={false}
+          kit={kit()}
+          hints={hints}
+        />,
+      );
+    });
+    return tree!;
+  };
+  const hints = (drawn: ReactTestRenderer) =>
+    drawn.root.findAll((node) => node.props.testID === "hint-under");
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+
+  it("goes under the viewer's own row in the channel's timeline", () => {
+    const under = hints(
+      draw(message("dinner friday at 7", { sender_id: "u2" }), true),
+    );
+    expect(under).toHaveLength(1);
+    expect(under[0]!.props.children).toBe("m1:fresh");
+  });
+
+  it("reads an edited message as stale", () => {
+    const under = hints(
+      draw(
+        message("dinner friday at 8", {
+          sender_id: "u2",
+          edited_at: "2026-12-04T18:05:00Z",
+        }),
+        true,
+      ),
+    );
+    expect(under[0]!.props.children).toBe("m1:stale");
+  });
+
+  it("goes under no one else's row, and not where hints are off", () => {
+    expect(hints(draw(message("dinner friday at 7"), true))).toHaveLength(0);
+    act(() => tree?.unmount());
+    expect(
+      hints(draw(message("dinner friday at 7", { sender_id: "u2" }), false)),
+    ).toHaveLength(0);
+  });
+});
+
 describe("what today's phone chat draws on a row", () => {
   let tree: ReactTestRenderer | undefined;
   const draw = (row: ChatMessage, over: Partial<RowKit> = {}) => {

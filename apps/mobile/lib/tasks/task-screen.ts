@@ -4,7 +4,6 @@
  * (its controls, menu, bar, History and copies) are `@repo/hooks/task-page`.
  */
 
-import { Alert } from "react-native";
 
 import {
   TASK_SERIES_SCOPE_COPY,
@@ -13,6 +12,7 @@ import {
 } from "@repo/validation";
 import type { TaskDeleteScope } from "@repo/hooks/task-page";
 import { askSeriesScope } from "@/lib/series-scope";
+import { appAlert } from "@/lib/ask";
 
 /**
  * Delete's question, the platform alert, for the task screen's More and a
@@ -40,7 +40,7 @@ export function confirmTaskDelete(
     });
     return;
   }
-  Alert.alert(
+  appAlert(
     everyone ? `Delete "${title}" for everyone?` : `Delete "${title}"?`,
     everyone
       ? "Every member's copy goes, including ones already marked done. This can't be undone."

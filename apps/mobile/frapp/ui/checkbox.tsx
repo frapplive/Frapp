@@ -20,6 +20,7 @@ export function Checkbox({
   lead,
   children,
   wordless = false,
+  struck = false,
 }: {
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
@@ -33,6 +34,11 @@ export function Checkbox({
    * names it already (the Directory's give-a-role mode, R8Bulk).
    */
   wordless?: boolean;
+  /**
+   * The words are struck through and muted: a step that is done (a task's
+   * steps, #7914), as web's `line-through` span draws it.
+   */
+  struck?: boolean;
 }) {
   return (
     <Pressable
@@ -56,7 +62,9 @@ export function Checkbox({
         ) : null}
       </View>
       {lead}
-      {wordless ? null : <Text style={styles.words}>{children}</Text>}
+      {wordless ? null : (
+        <Text style={[styles.words, struck && styles.struck]}>{children}</Text>
+      )}
     </Pressable>
   );
 }
@@ -81,4 +89,5 @@ const styles = StyleSheet.create({
   empty: { borderColor: color.controlMark },
   ticked: { borderColor: color.mainButton, backgroundColor: color.mainButton },
   words: { ...text("body"), color: color.text, flexShrink: 1 },
+  struck: { color: color.textMuted, textDecorationLine: "line-through" },
 });

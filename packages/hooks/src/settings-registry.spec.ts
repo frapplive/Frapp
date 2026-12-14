@@ -67,7 +67,7 @@ const KEY_ENTRY: Readonly<Record<string, string>> = {
   read_receipts: "read-receipts",
   autoplay_gifs: "autoplay-gifs",
   // Appearance, in the window since 3F10 (#7452).
-  shape: "corners-and-spacing",
+  shape: "density",
   // PERSONAL_SETTINGS_PAGES: each of today's pages, by a setting on it.
   "page.notifications": "quiet-hours",
   "page.chat": "chat-density",

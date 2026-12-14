@@ -1,23 +1,22 @@
 import { describe, expect, it, vi } from "vitest";
 
-// The phone's theme under a member's corners-and-spacing set (#6720): what
-// every component's styles are built from.
+// The phone's theme under a member's density (#7947; #6720): what every
+// component's styles are built from.
 vi.mock("@/frapp/shape", () => ({ SHAPE_IN_FORCE: "crisp" }));
 
 describe("the phone's theme under a member's set", () => {
-  it("draws with the set's radii and insets, buttons and fields with it", async () => {
+  it("draws with the set's insets, and everyone's corners", async () => {
     const { radius, sendCorner, size } = await import("./theme");
-    expect(radius.pane).toBe(10);
-    expect(radius.control).toBe(6);
-    expect(radius.button).toBe(6);
-    expect(radius.field).toBe(6);
-    expect(radius.composer).toBe(6);
-    // Send follows the composer's corner, at least 4 (#7599).
-    expect(radius.send).toBe(4);
     expect(size.screenInset).toBe(10);
+    // Corners are no longer the member's (#7947): buttons and one-line
+    // fields are round, cards keep theirs.
+    expect(radius.pane).toBe(20);
+    expect(radius.control).toBe(12);
+    expect(radius.button).toBe(radius.full);
+    expect(radius.field).toBe(radius.full);
+    expect(radius.composer).toBe(25);
     // What a set never touches stays the token's.
-    expect(radius.full).toBe(9999);
     expect(size.control).toBe(36);
-    expect(sendCorner(size.controlSmall)).toBe(4);
+    expect(sendCorner(size.controlSmall)).toBe(size.controlSmall / 2);
   });
 });

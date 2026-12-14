@@ -7,6 +7,7 @@ import {
   taskPageFacts,
   taskPageMeta,
   taskPagePerson,
+  taskPageSteps,
   taskPersonMark,
   TASK_PAGE_WORDS,
 } from "./use-task-page";
@@ -270,5 +271,62 @@ describe("a stored proof link", () => {
       opens: null,
     });
     expect(proofLinkShown(null)).toBeNull();
+  });
+});
+
+describe("a task's steps on its page (#7914)", () => {
+  const steps = [
+    { id: "s1", title: "Buy cups", done_at: "2026-12-02T10:00:00.000Z" },
+    { id: "s2", title: "Set up tables", done_at: null },
+    { id: "s3", title: "Sweep", done_at: null },
+  ];
+  const given = row({ subtasks: steps });
+
+  it("counts done of all, and lets the member it went to tick only", () => {
+    expect(taskPageSteps(given, { mine: true, canManage: false })).toEqual({
+      rows: [
+        { id: "s1", title: "Buy cups", done: true },
+        { id: "s2", title: "Set up tables", done: false },
+        { id: "s3", title: "Sweep", done: false },
+      ],
+      count: "1 of 3",
+      canTick: true,
+      canEdit: false,
+      full: false,
+    });
+  });
+
+  it("shows a chair someone else's steps, read only", () => {
+    const view = taskPageSteps(given, { mine: false, canManage: false });
+    expect(view?.canTick).toBe(false);
+    expect(view?.canEdit).toBe(false);
+  });
+
+  it("lets an exec tick, add and remove, and offers the first step's row", () => {
+    expect(
+      taskPageSteps(given, { mine: false, canManage: true }),
+    ).toMatchObject({ canTick: true, canEdit: true });
+    expect(
+      taskPageSteps(row(), { mine: false, canManage: true }),
+    ).toMatchObject({ rows: [], count: null, canEdit: true });
+    expect(taskPageSteps(row(), { mine: true, canManage: false })).toBeNull();
+  });
+
+  it("fixes them once points are given, and stops adding at the limit", () => {
+    const paid = row({ subtasks: steps, points_awarded: true });
+    expect(taskPageSteps(paid, { mine: true, canManage: true })).toMatchObject({
+      canTick: false,
+      canEdit: false,
+    });
+    const twenty = row({
+      subtasks: Array.from({ length: 20 }, (_, i) => ({
+        id: `s${i}`,
+        title: `Step ${i}`,
+        done_at: null,
+      })),
+    });
+    expect(taskPageSteps(twenty, { mine: false, canManage: true })?.full).toBe(
+      true,
+    );
   });
 });

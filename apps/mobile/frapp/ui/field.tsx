@@ -332,7 +332,8 @@ const styles = StyleSheet.create({
     height: size.controlLarge,
     paddingHorizontal: size.controlInset,
     paddingVertical: 0,
-    borderRadius: radius.control,
+    // Round, as the buttons beside it are (#7947).
+    borderRadius: radius.field,
     borderWidth: 1,
     borderColor: color.fieldEdge,
     backgroundColor: color.fillField,
@@ -344,6 +345,8 @@ const styles = StyleSheet.create({
     height: "auto",
     minHeight: size.fieldArea,
     paddingVertical: space[3],
+    // Several lines are a box, not a stretched capsule.
+    borderRadius: radius.control,
   },
   // The softer edge, as on web: the red line under the field carries the
   // alarm (#6681).

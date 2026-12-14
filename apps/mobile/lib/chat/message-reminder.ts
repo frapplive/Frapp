@@ -1,9 +1,10 @@
 import { useCallback } from "react";
-import { AccessibilityInfo, Alert } from "react-native";
+import { AccessibilityInfo } from "react-native";
 import { useSetMessageReminder } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { formatActedLabel, formatTimeOfDay } from "@repo/formatting";
 import { selectionHaptic } from "@/lib/haptics";
+import { appAlert } from "@/lib/ask";
 
 /** The alert title when a reminder can't be set or moved. */
 const REMINDER_FAILED_TITLE = "Couldn't set the reminder";
@@ -63,7 +64,7 @@ export function useRemindMessage() {
           );
         })
         .catch((error: unknown) => {
-          Alert.alert(REMINDER_FAILED_TITLE, errorCopy(error));
+          appAlert(REMINDER_FAILED_TITLE, errorCopy(error));
         });
     },
     [setReminder],

@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { formatBytes } from "@repo/formatting";
 import { shareNamedFile } from "@/lib/more/document-file";
-import { Alert, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { BIRTHDAY_POSTS_COPY } from "@repo/hooks/chapter-tab";
 import {
   BIRTHDAY_POSTS_OFF,
@@ -73,6 +73,7 @@ import {
   Footnote,
   type FeatureTabParts,
 } from "./feature-page-screen";
+import { appAlert } from "@/lib/ask";
 
 /**
  * Settings › Chapter › Chat on the phone (3F7, #7449; R12Phones): the same
@@ -268,7 +269,7 @@ function ReportList({
   const { busy, auditLogId } = actions;
 
   const askToRemove = (report: ChatReport, author: string) =>
-    Alert.alert(
+    appAlert(
       chatReportCopy.removeConfirm.title(author),
       chatReportCopy.removeConfirm.description(report.reported_content),
       [
