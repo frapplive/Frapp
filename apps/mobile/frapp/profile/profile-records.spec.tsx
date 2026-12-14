@@ -87,9 +87,30 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     classWord: "Pledge class",
     classNameOf: () => null,
     heldRolesOf: () => [],
+    can: { giveRole: false },
+    roles: [],
+    givableRolesFor: () => [],
   }),
   useStudySessions: () => ({ data: [], isError: false }),
   useRequestServiceProofUploadUrl: () => ({ mutateAsync: vi.fn() }),
+  // About's Pick your roles and More details (#7898), off here.
+  usePickableRoles: () => ({
+    roles: [],
+    heldKnown: true,
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+  useSetPickedRole: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+vi.mock("@repo/hooks/own-custom-fields", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useOwnCustomFields: () => ({ data: undefined }),
+  useUpdateOwnCustomFields: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useUpdateMemberRoles: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
 import { useRouter } from "expo-router";

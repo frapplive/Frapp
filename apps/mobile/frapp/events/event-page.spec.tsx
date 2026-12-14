@@ -139,6 +139,10 @@ vi.mock("@repo/hooks/use-chat", () => ({
 vi.mock("@repo/hooks/use-members", () => ({
   useMemberDisplayNames: () => ({ byId: {} }),
 }));
+// The task form's From reads the who directory (#7897).
+vi.mock("@repo/hooks/use-who-directory", () => ({
+  useWhoDirectory: () => ({ followers: [] }),
+}));
 vi.mock("@repo/hooks", async () => {
   const names = await vi.importActual<
     typeof import("@repo/hooks/display-names")

@@ -17,6 +17,8 @@ import {
   sortStanding,
   DIRECTORY_WORDS,
   type InvitedLineRow,
+  directoryHeader,
+  directoryRowMenu,
 } from "./directory-page";
 
 const member = (
@@ -219,21 +221,38 @@ describe("memberFacts", () => {
           birthday_day: 4,
           phone: "+15185550142",
           email: "cole@example.edu",
+          pronouns: "he/him",
+          created_at: "2024-03-15T12:00:00Z",
           // A typed number is no longer shown (#6529): the place is.
           order_number: 3,
         } as Parameters<typeof memberFacts>[0]["member"],
         className: "Fall 2024",
         place: 7,
+        orderWord: "Bond number",
         classWord: "Pledge class",
       }).map((f) => [f.label, f.value]),
     ).toEqual([
-      ["Pledge class", "Fall 2024, number 7"],
+      // Short facts, never "Fall 2024, number 7" (#7898 row 14).
+      ["Pledge class", "Fall 2024"],
+      ["Bond number", "7"],
       ["Graduating", "2027"],
       ["Major", "Finance"],
+      ["Pronouns", "he/him"],
       ["Birthday", "March 4"],
       ["Phone", "(518) 555-0142"],
       ["Email", "cole@example.edu"],
+      ["Member since", "March 2024"],
     ]);
+  });
+
+  it("leaves the place out without the chapter's word for its order", () => {
+    const facts = memberFacts({
+      member: {},
+      className: "Fall 2024",
+      place: 7,
+      classWord: "Pledge class",
+    });
+    expect(facts.map((f) => f.key)).toEqual(["class"]);
   });
 
   it("leads an alumnus with where they work and live", () => {
@@ -259,6 +278,80 @@ describe("memberFacts", () => {
     expect(phone.raw).toBe("+15185550142");
     expect(dialable("(518) 555-0142")).toBe("5185550142");
     expect(dialable("+1 518 555 0142")).toBe("+15185550142");
+  });
+});
+
+describe("directoryHeader (#7898 row 13)", () => {
+  const base = { canInvite: true, canGiveRole: true, hasMyLink: true };
+  it("keeps Invite as the one button on Actives", () => {
+    expect(directoryHeader({ ...base, list: "actives" })).toEqual({
+      button: "invite",
+      more: ["myLink", "giveRoleToSeveral"],
+      lone: null,
+    });
+  });
+  it("moves Invite into ... on Alumni and Invited", () => {
+    expect(directoryHeader({ ...base, list: "alumni" }).more).toEqual([
+      "myLink",
+      "giveRoleToSeveral",
+      "invite",
+    ]);
+    expect(directoryHeader({ ...base, list: "invited" })).toEqual({
+      button: null,
+      more: ["myLink", "invite"],
+      lone: null,
+    });
+  });
+  it("draws a one-item ... as that item's icon button", () => {
+    expect(
+      directoryHeader({
+        list: "actives",
+        canInvite: false,
+        canGiveRole: false,
+        hasMyLink: true,
+      }),
+    ).toEqual({ button: null, more: [], lone: "myLink" });
+    expect(
+      directoryHeader({
+        list: "alumni",
+        canInvite: false,
+        canGiveRole: false,
+        hasMyLink: false,
+      }),
+    ).toEqual({ button: null, more: [], lone: null });
+  });
+});
+
+describe("directoryRowMenu (#7898 row 7)", () => {
+  it("is Message and Roles, then Block after a separator", () => {
+    expect(
+      directoryRowMenu({
+        self: false,
+        canMessage: true,
+        canSetRoles: true,
+        blocked: false,
+      }),
+    ).toEqual(["message", "roles", "separator", "block"]);
+  });
+  it("offers Unblock for someone blocked, and no Roles to a member", () => {
+    expect(
+      directoryRowMenu({
+        self: false,
+        canMessage: false,
+        canSetRoles: false,
+        blocked: true,
+      }),
+    ).toEqual(["unblock"]);
+  });
+  it("never offers Message or Block on yourself", () => {
+    expect(
+      directoryRowMenu({
+        self: true,
+        canMessage: true,
+        canSetRoles: true,
+        blocked: false,
+      }),
+    ).toEqual(["roles"]);
   });
 });
 

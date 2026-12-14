@@ -147,3 +147,31 @@ export function followerLabel(
     )?.name ?? TASK_FOLLOWER_COPY.deleted
   );
 }
+
+/** The From picker's value for "Just you": a picker value can't be "". */
+export const FROM_JUST_YOU = "none";
+
+/**
+ * From's options in the new look (#7897): the task form on web and the
+ * phone, and an Ask card's suggested task (`ask-card-parts.tsx`). "Just
+ * you", then each tier, role and pledge class the viewer is in, in
+ * `listedFollowers`' order, with its kind and how many it reaches as the
+ * quiet line. The task's own follower stays listed by its read's name.
+ */
+export function fromPickerOptions(
+  choices: readonly FollowerChoice[],
+  value: string | null,
+  currentName: string | null = null,
+): { value: string; label: string; detail?: string }[] {
+  return [
+    { value: FROM_JUST_YOU, label: TASK_FOLLOWER_COPY.justYou },
+    ...listedFollowers(choices, value, currentName).map((choice) => ({
+      value: choice.entry,
+      label: choice.name,
+      detail:
+        choice.count > 0
+          ? `${FOLLOWER_HEADINGS[choice.kind]} · ${choice.count}`
+          : FOLLOWER_HEADINGS[choice.kind],
+    })),
+  ];
+}

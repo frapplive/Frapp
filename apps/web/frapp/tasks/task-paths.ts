@@ -34,6 +34,7 @@ export function taskPagePath(taskId: string): string {
  * The one spelling, which `preview.js` routes `/activity?new=1` to.
  */
 export { NEW_TASK_INTENT } from "../preview";
+import { NEW_TASK_INTENT } from "../preview";
 
 /** `/events?task=<id>&edit=1`: a task's Edit (3A9, #7008). */
 export function taskEditPath(taskId: string): string {
@@ -51,4 +52,12 @@ export function newEventOnPath(day: string): string {
  */
 export function duplicateEventPath(eventId: string): string {
   return `${PLACE_PATHS.calendar}?${ONE_SHOT_ADDRESS_PARAMS.new}=1&${P.duplicate}=${encodeURIComponent(eventId)}`;
+}
+
+/**
+ * `/events?new=task&duplicate=<id>`: New task filled in from that task, a
+ * task's Duplicate (#7897), as `duplicateEventPath` is an event's.
+ */
+export function duplicateTaskPath(taskId: string): string {
+  return `${PLACE_PATHS.calendar}?${ONE_SHOT_ADDRESS_PARAMS.new}=${NEW_TASK_INTENT}&${P.duplicate}=${encodeURIComponent(taskId)}`;
 }

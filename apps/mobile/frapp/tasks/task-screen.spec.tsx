@@ -133,6 +133,8 @@ function ready(
     canManage: viewer.canManage,
     mine: task.assigneeId === viewer.viewerId,
     due: "Due Sunday, December 6",
+    facts: [],
+    peopleReading: false,
     dueUrgent: false,
     meta: "Given by Tess Vaughn",
     statusLabel: "In progress",
@@ -289,6 +291,7 @@ describe("a task's screen on the phone", () => {
       taskId,
       userId: name,
       name,
+      mark: null,
       line: "To do",
       tone: "outline" as const,
       isViewer: false,
@@ -320,6 +323,45 @@ describe("a task's screen on the phone", () => {
     expect(state.pushed).toEqual(["/x/task?id=t-2"]);
   });
 
+  it("draws a person's state as a symbol, Confirm on the row and Send back in its menu (#7897)", async () => {
+    state.page = ready(
+      { assignee_id: "jordan", group_id: "g-1" },
+      {
+        people: {
+          rows: [
+            {
+              taskId: "t-2",
+              userId: "sam",
+              name: "Sam",
+              mark: { status: "waiting", word: "Marked it done" },
+              line: "Today at 9:00 AM",
+              tone: "warning",
+              isViewer: false,
+              review: true,
+              extensionId: null,
+              removable: true,
+              photo: null,
+            },
+          ],
+          count: "1 person",
+        },
+      },
+      { viewerId: "me", canManage: true },
+    );
+    await draw();
+    const row = tree!.root.find(
+      (node) => Array.isArray(node.props.menu) && node.props.title === "Sam",
+    );
+    expect(
+      row.props.menu.map((entry: string | { label?: string }) =>
+        typeof entry === "string" ? entry : entry.label,
+      ),
+    ).toEqual([TASK_PAGE_WORDS.sendBack, "separator", TASK_PAGE_WORDS.takeOff]);
+    expect(screenText(tree!)).toContain("Today at 9:00 AM");
+    await press(TASK_PAGE_WORDS.confirm);
+    expect(state.confirm).toHaveBeenCalledWith("t-2", expect.anything());
+  });
+
   it("lets an officer mark a member's open task done, and delete it for everyone", async () => {
     state.page = ready(
       { assignee_id: "sam", group_id: "g-1" },
@@ -333,14 +375,39 @@ describe("a task's screen on the phone", () => {
     const header = tree!.root.find(
       (node) => Array.isArray(node.props.more) && node.props.lead === "back",
     );
+    // The ⋯ (#7897): Duplicate and Copy link, a line, then the deletes.
+    expect(
+      header.props.more.map((entry: string | { label?: string }) =>
+        typeof entry === "string" ? entry : entry.label,
+      ),
+    ).toEqual([
+      TASK_PAGE_WORDS.duplicate,
+      TASK_PAGE_WORDS.copyLink,
+      "separator",
+      TASK_PAGE_WORDS.delete,
+      TASK_PAGE_WORDS.deleteForEveryone,
+    ]);
+  });
+
+  it("draws a member's lone Copy link as its own button, not a ⋯ of one (#7897)", async () => {
+    state.page = ready({ status: "COMPLETED", stored_status: "COMPLETED" });
+    await draw();
+    const header = tree!.root.find(
+      (node) => node.props.lead === "back" && "more" in node.props,
+    );
+    expect(header.props.more).toBeUndefined();
+    expect(labelled(TASK_PAGE_WORDS.copyLink).length).toBeGreaterThan(0);
+  });
+
+  it("gives a member Copy link beside Start, never a one-row menu (#7897)", async () => {
+    state.page = ready({ status: "TODO", stored_status: "TODO" });
+    await draw();
+    const header = tree!.root.find(
+      (node) => Array.isArray(node.props.more) && node.props.lead === "back",
+    );
     expect(
       header.props.more.map((entry: { label?: string }) => entry.label),
-    ).toEqual(
-      expect.arrayContaining([
-        TASK_PAGE_WORDS.delete,
-        TASK_PAGE_WORDS.deleteForEveryone,
-      ]),
-    );
+    ).toEqual([TASK_PAGE_WORDS.start, TASK_PAGE_WORDS.copyLink]);
   });
 
   it("gives whoever may change the task Edit, which pushes its form (#7008)", async () => {

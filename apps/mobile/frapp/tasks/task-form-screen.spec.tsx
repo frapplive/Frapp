@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   permissions: ["tasks:create", "tasks:manage", "members:view"] as string[],
   createTask: vi.fn(),
+  createOpenTask: vi.fn(),
   updateTask: vi.fn(),
   toasts: [] as { line: string; lasting?: boolean }[],
 }));
@@ -45,7 +46,13 @@ vi.mock("@repo/hooks", () => ({
   useCreateEvent: () => ({ mutateAsync: vi.fn() }),
   useUpdateEvent: () => ({ mutateAsync: vi.fn() }),
   useCreateTask: () => ({ mutateAsync: state.createTask }),
+  useCreateOpenTask: () => ({ mutateAsync: state.createOpenTask }),
   useUpdateTask: () => ({ mutateAsync: state.updateTask }),
+}));
+vi.mock("@repo/hooks/use-who-directory", () => ({
+  useWhoDirectory: () => ({
+    followers: [{ entry: "role:exec", kind: "role", name: "Exec", count: 4 }],
+  }),
 }));
 vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => {
   const real =
@@ -98,6 +105,7 @@ describe("New task and Edit on the phone", () => {
     forgetCreateDrafts();
     state.permissions = ["tasks:create", "tasks:manage", "members:view"];
     state.createTask.mockImplementation(async () => ({ id: "t1" }));
+    state.createOpenTask.mockImplementation(async () => ({ id: "o1" }));
     state.updateTask.mockImplementation(async () => ({ id: "t1" }));
     state.toasts = [];
   });
@@ -159,6 +167,64 @@ describe("New task and Edit on the phone", () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(text).not.toContain("Points");
     pointWords.current = { point: "point", points: "points" };
+  });
+
+  it("draws Steps, From and Up for grabs, and sends a step and From (#7897)", async () => {
+    await draw(<NewTaskScreen onClose={onClose} />);
+    const text = screenText(tree!);
+    const order = [
+      TASK_FORM_LABELS.details,
+      TASK_FORM_LABELS.steps,
+      TASK_FORM_LABELS.from,
+      TASK_FORM_LABELS.upForGrabs,
+    ].map((words) => text.indexOf(words));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    await type(TASK_FORM_LABELS.name, "Take out the recycling");
+    await pressRow(TASK_FORM_LABELS.people);
+    await press("Sam Ortiz");
+    const from = tree!.root.find(
+      (node) =>
+        node.props.label === TASK_FORM_LABELS.from &&
+        typeof node.props.onChange === "function",
+    );
+    await act(async () => from.props.onChange("role:exec"));
+    await pressRow(TASK_FORM_LABELS.steps);
+    await type(TASK_FORM_LABELS.addStep, "Rinse the bins");
+    const field = tree!.root
+      .findAll((each) => (each.type as unknown) === "TextInput")
+      .find(
+        (each) => each.props.accessibilityLabel === TASK_FORM_LABELS.addStep,
+      )!;
+    await act(async () => field.props.onSubmitEditing());
+    await press(TASK_FORM_LABELS.give);
+    expect(state.createTask).toHaveBeenCalledWith({
+      title: "Take out the recycling",
+      assignee_id: "u2",
+      subtasks: ["Rinse the bins"],
+      followed_by: "role:exec",
+    });
+  });
+
+  it("puts a task up for grabs only with a day, and only for a manager", async () => {
+    await draw(<NewTaskScreen onClose={onClose} />);
+    await type(TASK_FORM_LABELS.name, "Pick up the keg");
+    const grabs = tree!.root.find(
+      (node) =>
+        node.props.label === TASK_FORM_LABELS.upForGrabs &&
+        typeof node.props.onCheckedChange === "function",
+    );
+    await act(async () => grabs.props.onCheckedChange(true));
+    // Nobody picked is the whole chapter: Give can be pressed.
+    expect(give().props.accessibilityHint).toBeUndefined();
+    expect(screenText(tree!)).toContain(TASK_FORM_LABELS.upForGrabsHint(0));
+    await press(TASK_FORM_LABELS.give);
+    expect(state.createOpenTask).not.toHaveBeenCalled();
+    expect(screenText(tree!)).toContain(TASK_FORM_WORDS.grabsNeedsDue);
+    act(() => tree?.unmount());
+    state.permissions = ["tasks:create", "members:view"];
+    await draw(<NewTaskScreen onClose={onClose} />);
+    expect(screenText(tree!)).not.toContain(TASK_FORM_LABELS.upForGrabs);
   });
 
   it("keeps Give greyed until there is a name and someone it's for", async () => {

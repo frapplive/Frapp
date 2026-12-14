@@ -40,8 +40,13 @@ vi.mock("@repo/hooks/channel-meeting", async (importOriginal) => ({
     { value: "c-studio", label: "# studio" },
   ],
 }));
+// The task form's From reads the who directory (#7897).
+vi.mock("@repo/hooks/use-who-directory", () => ({
+  useWhoDirectory: () => ({ followers: [], sets: "ready" }),
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useCreateOpenTask: () => ({ mutateAsync: vi.fn() }),
   useCurrentChapter: () => ({
     data: chapter.data,
     isPending: false,
