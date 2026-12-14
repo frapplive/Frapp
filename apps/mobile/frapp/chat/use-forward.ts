@@ -26,6 +26,7 @@ import {
   type MentionPick,
 } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
+import { asRoute } from "@/lib/href";
 import { channelPath } from "../shell/places";
 import { toast } from "../ui/toast";
 import type { ComposerTarget } from "@repo/chat-core/composer-target";
@@ -188,11 +189,12 @@ export function useForwardFromThread(
       stageForward(destination.id, waiting);
       if (destination.id !== channelId) {
         router.push(channelPath(destination.id));
-      } else if (router.canGoBack()) {
-        router.back();
       } else {
-        // Opened with nothing under it: the channel takes its place.
-        router.replace(channelPath(channelId));
+        // Down to the channel where it is under the thread; where the thread
+        // came from somewhere else (a notification, the Threads list) or
+        // from nothing, the channel takes the thread's place. A plain back
+        // would land on that other place and leave the forward unseen.
+        router.dismissTo(asRoute(channelPath(channelId)));
       }
     },
     [channelId, router],

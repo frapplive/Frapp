@@ -558,8 +558,7 @@ describe("a thread on the phone", () => {
       expect(takeStagedForward("ch2")).toMatchObject({ messageId: "m3" });
     });
 
-    it("forwards to its own channel by going back to it, which takes the message", async () => {
-      vi.mocked(router().canGoBack).mockReturnValue(true);
+    it("forwards to its own channel by going down to it, which takes the message", async () => {
       await draw();
       await holdOn("Count me in");
       await press(MESSAGE_MENU_WORDS.forward);
@@ -570,10 +569,12 @@ describe("a thread on the phone", () => {
           direct: false,
         }),
       );
-      expect(router().back).toHaveBeenCalledTimes(1);
+      // Down to the channel, never a plain back: a thread opened from a
+      // notification or the Threads list has something else under it.
+      expect(router().dismissTo).toHaveBeenCalledWith(channelPath("ch1"));
+      expect(router().back).not.toHaveBeenCalled();
       expect(router().push).not.toHaveBeenCalled();
       expect(takeStagedForward("ch1")).toMatchObject({ messageId: "m3" });
-      vi.mocked(router().canGoBack).mockReturnValue(false);
     });
 
     it("flags a reply through the thread's writes, and says when that was refused", async () => {
