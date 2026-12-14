@@ -17,7 +17,9 @@ const state = vi.hoisted(() => ({
   replace: vi.fn(),
   offline: false,
   setTier: vi.fn(),
-  reportsAsked: [] as { status: string; enabled: boolean }[],
+  reportsAsked: [] as { status: string; enabled: boolean; channel?: string }[],
+  goTo: vi.fn(),
+  askDetails: vi.fn(),
 }));
 const toast = vi.hoisted(() => vi.fn());
 
@@ -34,10 +36,19 @@ vi.mock("next/navigation", () => ({
 // The Channels view has its own spec (`chapter-channels.spec.tsx`).
 vi.mock("./chapter-channels", () => ({
   ChannelsView: ({
-    channelHref,
+    onOpenChannel,
   }: {
-    channelHref: (channelId: string) => string;
-  }) => <a href={channelHref("c1")}>general</a>,
+    onOpenChannel: (channelId: string) => void;
+  }) => (
+    <button type="button" onClick={() => onOpenChannel("c1")}>
+      general
+    </button>
+  ),
+}));
+vi.mock("../shell/open-channel", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useOpenChannel: () => ({ askDetails: state.askDetails }),
+  useGoToConversation: () => state.goTo,
 }));
 // The import has its own specs (`discord-import/*.spec.tsx`).
 vi.mock("./discord-import/discord-import-view", () => ({
@@ -94,6 +105,8 @@ const AUDIT = { id: "c3", name: "audit-log", type: "text", is_audit_log: true };
 /** Settings › Chapter › Chat in the new look (3F7, #7449; R12Chapter). */
 describe("Chapter › Chat", () => {
   beforeEach(() => {
+    state.askDetails = vi.fn();
+    state.goTo = vi.fn();
     state.tab = null;
     state.permissions = ["*"];
     state.modules = {};
@@ -202,25 +215,27 @@ describe("Chapter › Chat", () => {
     ).toBeInTheDocument();
   });
 
-  it("lists the channels, each opening its settings where they are today", async () => {
+  it("lists the channels, each opening its Details in Chat (#7899 row 8)", async () => {
     render(<ChapterChatPage />);
     await userEvent.click(screen.getByText("Channels"));
-    const link = screen.getByRole("link", { name: /general/ });
-    expect(link.getAttribute("href")).toMatch(
-      /^\/settings\?tab=chat&page=chat-admin.*&channel=c1$/,
-    );
+    await userEvent.click(screen.getByRole("button", { name: /general/ }));
+    expect(state.askDetails).toHaveBeenCalledWith("c1");
+    expect(state.goTo).toHaveBeenCalledWith("/chat?channel=c1");
+    expect(
+      screen.queryByText(/open where they are today/),
+    ).not.toBeInTheDocument();
   });
 
   it("opens the channels straight from today's Chat admin address", () => {
     render(<ChapterChatPage view="channels" />);
-    expect(screen.getByRole("link", { name: /general/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /general/ })).toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "Chat" })).toBeNull();
   });
 
   it("opens the page, not the channels, for a role that can't manage them", () => {
     state.permissions = ["members:view"];
     render(<ChapterChatPage view="channels" />);
-    expect(screen.queryByRole("link", { name: /general/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /general/ })).toBeNull();
     expect(screen.getByRole("tab", { name: "Chat" })).toBeInTheDocument();
   });
 
@@ -273,10 +288,16 @@ describe("Chapter › Chat", () => {
     expect(state.patch).toHaveBeenCalledWith({ birthday_channel_id: "c1" });
   });
 
-  it("shows the announcements channel on Announcements", () => {
+  it("shows the announcements channel on Announcements, opening its Details", async () => {
     state.tab = "announcements";
     render(<ChapterChatPage />);
     expect(screen.getByText("#announcements")).toBeInTheDocument();
+    expect(
+      screen.queryByText("Who can post is set on the channel."),
+    ).toBeNull();
+    await userEvent.click(screen.getByText("Announcements channel"));
+    expect(state.askDetails).toHaveBeenCalled();
+    expect(state.goTo).toHaveBeenCalled();
   });
 
   describe("the report queue", () => {
@@ -285,6 +306,15 @@ describe("Chapter › Chat", () => {
       expect(screen.getByText("buy my crypto")).toBeInTheDocument();
       expect(screen.getByText("Devin Okafor")).toBeInTheDocument();
       expect(screen.getByText("Spam")).toBeInTheDocument();
+    });
+
+    it("shows one channel's reports when its Details opened the queue (#7899 row 14)", () => {
+      render(<ChapterChatPage view="reports" item="c9" />);
+      expect(state.reportsAsked).toContainEqual({
+        status: "open",
+        enabled: true,
+        channel: "c9",
+      });
     });
 
     it("opens the page, not the queue, for a role that can't review reports", () => {

@@ -59,7 +59,7 @@ export interface ChapterChatSpecState {
   reports: Record<string, unknown[] | undefined>;
   reportsError?: boolean;
   /** Every `useChatReports` call, to prove a viewer is never asked for more. */
-  reportsAsked: { status: string; enabled: boolean }[];
+  reportsAsked: { status: string; enabled: boolean; channel?: string }[];
   resolve: unknown;
   remove: unknown;
   /** The stored birthday posts channel; default none. */
@@ -127,8 +127,10 @@ export function chapterChatHookMocks(
       isError: false,
       refetch: fn(),
     }),
-    useChatReports: (status: string, _channel?: string, enabled = true) => {
-      state.reportsAsked.push({ status, enabled });
+    useChatReports: (status: string, channel?: string, enabled = true) => {
+      state.reportsAsked.push(
+        channel ? { status, enabled, channel } : { status, enabled },
+      );
       return {
         data: enabled ? state.reports[status] : undefined,
         isError: state.reportsError ?? false,

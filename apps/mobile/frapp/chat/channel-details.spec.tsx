@@ -2,11 +2,11 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * A channel's details on the phone (#7038), at the top of its Members
- * screen: web's `DetailsPane` (`apps/web/frapp/chat/details-pane.spec.tsx`)
- * case for case, in web's words. Web's last case, the strip of faces with
- * "See all", has no twin: on the phone the members follow on the same
- * screen (`members-screen.spec.tsx`).
+ * A channel's details on the phone (#7038), on their own screen (#7899):
+ * web's `DetailsPane` (`apps/web/frapp/chat/details-pane.spec.tsx`) case
+ * for case, in web's words. Web's strip of faces with "See all" is the
+ * screen's Members row on the phone (`channel-details-screen.spec.tsx`),
+ * and web's Links row has no phone screen to open.
  */
 const state = vi.hoisted(() => ({
   preferences: undefined as unknown[] | undefined,
@@ -27,6 +27,17 @@ const state = vi.hoisted(() => ({
   setBackground: vi.fn(),
   requestPhotoUrl: vi.fn(),
   setLock: vi.fn(),
+  setMute: vi.fn(),
+  permissions: [] as string[],
+  reports: undefined as unknown[] | undefined,
+  reportsAsked: [] as [string | undefined, boolean][],
+  categories: [{ id: "cat1", name: "General" }] as {
+    id: string;
+    name: string;
+    who_can_see?: string[] | null;
+    who_can_post?: string[] | null;
+  }[],
+  nav: vi.fn(),
 }));
 
 // The picker's list draws its rows here, as a phone does.
@@ -41,7 +52,7 @@ vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
   useChannelNotificationPreferences: () => ({ data: state.preferences }),
-  useSetChannelMute: () => ({ mutate: vi.fn() }),
+  useSetChannelMute: () => ({ mutate: state.setMute }),
   useSetChannelNotificationLevel: () => ({ mutate: state.setLevel }),
   useChannelAccessOptions: (enabled: boolean) => {
     state.optionsAsked.push(enabled);
@@ -68,7 +79,12 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     set: vi.fn(),
   }),
   useDeleteChannel: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useCategories: () => ({ data: [{ id: "cat1", name: "General" }] }),
+  useCategories: () => ({ data: state.categories }),
+  usePermissionList: () => state.permissions,
+  useChatReports: (_status: string, channelId?: string, enabled = true) => {
+    state.reportsAsked.push([channelId, enabled]);
+    return { data: enabled ? state.reports : undefined };
+  },
   useChatBackground: () => ({ data: state.background }),
   useChapterChatBackground: () => ({
     data: { background: "gold-glow", holiday_season: false },
@@ -88,6 +104,9 @@ vi.mock("@/lib/connection/use-connection", () => ({
 vi.mock("expo-router", () => ({
   router: { push: vi.fn(), dismissTo: vi.fn() },
 }));
+vi.mock("@/frapp/shell/use-shell-nav", () => ({
+  useShellNav: () => state.nav,
+}));
 
 import { Switch } from "react-native";
 import {
@@ -95,6 +114,7 @@ import {
   CHAPTER_PROFILE_WORDS,
   DELETE_CHANNEL_LABEL,
 } from "@repo/hooks";
+import { settingsPageRoute } from "@/frapp/shell/places";
 import {
   CHANNEL_DEFAULT_LEVEL_LABELS,
   FOLLOW_MY_SETTING_LABEL,
@@ -147,6 +167,12 @@ describe("a channel's details on the phone", () => {
     state.setBackground = vi.fn().mockResolvedValue({});
     state.requestPhotoUrl = vi.fn().mockResolvedValue({});
     state.setLock = vi.fn();
+    state.setMute = vi.fn();
+    state.permissions = [];
+    state.reports = undefined;
+    state.reportsAsked = [];
+    state.categories = [{ id: "cat1", name: "General" }];
+    state.nav = vi.fn();
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -264,6 +290,157 @@ describe("a channel's details on the phone", () => {
     expect(screenText(tree!)).not.toContain(CHANNEL_EDIT_WORDS.settings);
   });
 
+  it("has no Delete channel button or Pinned row for an officer: both are the ⋯ menu's (#7899 rows 6, 19)", async () => {
+    await draw(CHANNEL, true);
+    expect(screenText(tree!)).toContain(CHANNEL_EDIT_WORDS.settings);
+    expect(labelled(DELETE_CHANNEL_LABEL)).toHaveLength(0);
+    expect(screenText(tree!)).not.toContain(DELETE_CHANNEL_LABEL);
+    expect(screenText(tree!)).not.toContain("Pinned messages");
+  });
+
+  it("offers this channel's reports only to whoever reviews them, as the API does (#7899 row 14)", async () => {
+    await draw(CHANNEL, true);
+    expect(screenText(tree!)).not.toContain("Reports");
+    expect(state.reportsAsked.every(([, enabled]) => !enabled)).toBe(true);
+    act(() => tree?.unmount());
+    state.permissions = ["members:view", "channels:manage"];
+    state.reports = [{ id: "r1" }];
+    await draw(CHANNEL, true);
+    expect(screenText(tree!)).toContain("1 open");
+    const reports = tree!.root.find(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        typeof node.props.accessibilityLabel === "string" &&
+        node.props.accessibilityLabel.startsWith("Reports"),
+    );
+    act(() => reports.props.onPress());
+    expect(state.nav).toHaveBeenCalledWith(
+      settingsPageRoute(
+        { id: "chapter-chat" },
+        { view: "reports", item: "c1" },
+      ),
+    );
+    expect(state.reportsAsked).toContainEqual(["c1", true]);
+  });
+
+  it("mutes for a length, and ends a running mute (#7899 row 5)", async () => {
+    state.preferences = [
+      {
+        channel_id: "c1",
+        level: "all",
+        set_on_channel: false,
+        muted_until: null,
+      },
+    ];
+    await draw();
+    act(() => pressable("Mute for a while, Off").props.onPress());
+    act(() => pressable("For 1 hour").props.onPress());
+    expect(state.setMute).toHaveBeenCalledWith(
+      { channelId: "c1", minutes: 60 },
+      expect.anything(),
+    );
+    act(() => tree?.unmount());
+    const until = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    state.preferences = [
+      {
+        channel_id: "c1",
+        level: "all",
+        set_on_channel: false,
+        muted_until: until,
+      },
+    ];
+    await draw();
+    const pill = tree!.root.find(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        typeof node.props.accessibilityLabel === "string" &&
+        node.props.accessibilityLabel.startsWith(
+          "Mute for a while, Muted until",
+        ),
+    );
+    act(() => pill.props.onPress());
+    act(() => pressable("Unmute now").props.onPress());
+    expect(state.setMute).toHaveBeenLastCalledWith(
+      { channelId: "c1", minutes: null },
+      expect.anything(),
+    );
+  });
+
+  describe("matching the category's access (#7899 row 9)", () => {
+    const gatedSee: ScreenChannel = {
+      ...CHANNEL,
+      type: "ROLE_GATED",
+      who_can_see: ["role:r1"],
+      who_can_post: null,
+    };
+
+    it("shows a channel that follows its category as a check, with nothing to do", async () => {
+      state.categories = [
+        {
+          id: "cat1",
+          name: "General",
+          who_can_see: ["role:r1"],
+          who_can_post: null,
+        },
+      ];
+      await draw(gatedSee, true);
+      expect(
+        labelled("Matches General. Changes to it reach this channel too."),
+      ).not.toHaveLength(0);
+      expect(labelled("Match General")).toHaveLength(0);
+    });
+
+    it("lets an officer put a channel set apart back on its category", async () => {
+      state.categories = [
+        { id: "cat1", name: "General", who_can_see: null, who_can_post: null },
+      ];
+      await draw(gatedSee, true);
+      expect(labelled("Set differently from General")).not.toHaveLength(0);
+      await act(async () => pressable("Match General").props.onPress());
+      expect(state.update).toHaveBeenCalledWith({
+        id: "c1",
+        body: { match_category_access: true },
+      });
+    });
+
+    it("shows a member the status, never the way to change it", async () => {
+      state.categories = [
+        { id: "cat1", name: "General", who_can_see: null, who_can_post: null },
+      ];
+      await draw(gatedSee);
+      expect(labelled("Set differently from General")).not.toHaveLength(0);
+      expect(labelled("Match General")).toHaveLength(0);
+    });
+  });
+
+  describe("an old private channel's posters (#7899 row 10)", () => {
+    const oldPrivate: ScreenChannel = {
+      ...CHANNEL,
+      type: "PRIVATE",
+      who_can_see: null,
+      who_can_post: ["role:r1"],
+    };
+
+    it("lets an officer open it to everyone in it", async () => {
+      await draw(oldPrivate, true);
+      await act(async () =>
+        pressable("Let everyone in it post").props.onPress(),
+      );
+      expect(state.update).toHaveBeenCalledWith({
+        id: "c1",
+        body: { who_can_post: null },
+      });
+    });
+
+    it("isn't offered to a member, nor once everyone in it posts", async () => {
+      await draw(oldPrivate);
+      expect(labelled("Let everyone in it post")).toHaveLength(0);
+      act(() => tree?.unmount());
+      await draw({ ...oldPrivate, who_can_post: null }, true);
+      expect(labelled("Let everyone in it post")).toHaveLength(0);
+    });
+  });
+
   it("changes how the channel notifies you the moment a level is picked", async () => {
     await draw();
     act(() =>
@@ -330,9 +507,14 @@ describe("a channel's details on the phone", () => {
 
     it("sets this channel's display on this phone, as web's details", async () => {
       await draw();
-      expect(screenText(tree!)).toContain(
+      // What it means is a symbol whose word shows on a tap (#7899 row 18),
+      // not a caption under the row.
+      expect(screenText(tree!)).not.toContain(
         "Applies to this channel on this phone.",
       );
+      expect(
+        labelled("Applies to this channel on this phone."),
+      ).not.toHaveLength(0);
       act(() => pressable("Display, Your default (Cozy)").props.onPress());
       act(() => pressable("Compact here").props.onPress());
       expect(pressable("Display, Compact here")).toBeTruthy();
@@ -342,7 +524,11 @@ describe("a channel's details on the phone", () => {
       setChannelLocked("c1", true);
       await draw();
       expect(pressable("Display, Always formal").props.disabled).toBe(true);
-      expect(screenText(tree!)).toContain("Always formal: everyone sees");
+      expect(
+        labelled(
+          "Always formal: everyone sees this channel in the formal display.",
+        ),
+      ).not.toHaveLength(0);
     });
 
     it("offers Always formal only to whoever may set it, and saves it", async () => {

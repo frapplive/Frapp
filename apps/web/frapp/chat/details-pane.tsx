@@ -1,27 +1,32 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { ChevronRight, Flag, Link2 } from "lucide-react";
+import { useMemo, type ReactNode } from "react";
 import {
   CHANNEL_EDIT_WORDS,
   CHANNEL_LOOK_WORDS,
+  CHAPTER_CHAT_WORDS,
   CHAPTER_PROFILE_WORDS,
-  DELETE_CHANNEL_LABEL,
   channelBackgroundPicker,
   channelDisplayPicker,
   channelAccessPills,
   channelCategoryPicker,
   channelDefaultLevelPicker,
+  channelMutePicker,
   memberLabel,
+  settingsPageById,
+  settingsPagePath,
   useCategories,
   useChannelAccessNames,
   useChannelAlbumRow,
   useChannelDetailsEdit,
   useChannelMembers,
   useChapterChatBackground,
+  useChatReports,
   useChatBackground,
   useMemberDisplayNames,
   useNotificationLevel,
+  usePermissionList,
   useSetChannelBackground,
   useSetChannelDisplayLock,
   useSetChannelPinned,
@@ -30,14 +35,19 @@ import {
 } from "@repo/hooks";
 import { setChannelLocked } from "@repo/chat-core/density";
 import {
+  matchesCategoryAccess,
   takesChannelAccessLists,
   type ChannelAccessQuestion,
 } from "@repo/hooks/channel-access";
+import { chatToolAccess } from "@repo/hooks/chapter-chat-model";
 import {
   CHANNEL_SETTINGS_COPY,
   MORE_PANE_WORDS,
+  MUTE_FOR_A_WHILE_LABEL,
   SIDE_PANE_WORDS,
+  categoryAccessStatus,
   channelAlbumLine,
+  matchCategoryLabel,
 } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import {
@@ -48,18 +58,19 @@ import {
 } from "@/lib/chat/chat-density";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { SavedField } from "../settings/saved-field";
+import { AboutMark } from "../ui/about-mark";
 import { Button } from "../ui/button";
 import { EmojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Picker } from "../ui/picker";
-import { Group } from "../ui/row";
+import { Group, Row } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
+import { StatusSymbol } from "../ui/status-symbol";
 import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
 import { useBackgroundPick } from "./background-photo-pick";
-import { DeleteChannelDialog } from "./delete-channel-dialog";
 import { RolePills } from "./role-pills";
 
 /** How many faces stand for the members before "and 41 more". */
@@ -73,19 +84,27 @@ const SECTION_CLASS =
   "fr:m-0 fr:flex fr:items-baseline fr:gap-1.5 fr:px-1 fr:text-label fr:font-semibold fr:text-text-muted";
 
 /**
- * A channel's details (R15Messages), from the three dots in its header or a
- * right click on it in the sidebar: what it is for, then yours (how it
- * notifies you, and whether it is pinned to the top of your list), then the
- * channel's (who can see it and post in it, its category), then who is in
- * it.
+ * A channel's details (R15Messages), from the three dots in its header, a
+ * right click on it in the sidebar, or Settings › Chat › Channels (#7899):
+ * what it is for, then where to go from it (its Links, and its Reports for
+ * whoever reviews them), then yours (how it notifies you, a mute for a
+ * while, and whether it is pinned to the top of your list), then the
+ * channel's (who can see it and post in it, its category, and whether
+ * those still match the category), then who is in it.
  *
  * Whoever may manage channels changes the channel right here (#7833; Paul,
  * 12-13, Discord-style): its name and what it's for, who can see and post as
- * role pills with an X and a +, its category, its default notifications,
- * whether it's the chapter's default channel, whether it counts in Activity,
- * its photo album, and Delete, red and last. Each change saves at once and
- * offers Undo (Paul's pick, 12-13); typed text saves on Enter or on leaving
- * the field, and Escape puts it back.
+ * role pills with an X and a +, its category, putting it back on its
+ * category's access, its default notifications, whether it's the chapter's
+ * default channel, whether it counts in Activity, and its photo album. Each
+ * change saves at once and offers Undo (Paul's pick, 12-13); typed text
+ * saves on Enter or on leaving the field, and Escape puts it back. Delete
+ * and Pinned messages are in the channel's ⋯ menu, not here (#7899 rows 6,
+ * 19: a rare action is never a loud button, and a place to go is not a
+ * setting).
+ *
+ * What a setting means is a small symbol beside it, its words on hover
+ * (`AboutMark`), not a caption under it (#7899 row 18).
  *
  * Everyone reads the pills, each in its role's colour (Paul's pick, 12-13,
  * replacing "role names are an officer's to read"). There's no "Made" row
@@ -97,7 +116,6 @@ export function DetailsPane({
   canLockDisplay = false,
   canSetBackground = false,
   onSeeMembers,
-  onSeePinned,
   onSeeList,
   onClose,
   back,
@@ -111,10 +129,13 @@ export function DetailsPane({
   canSetBackground?: boolean;
   /** Opens Members in this pane's place. */
   onSeeMembers: () => void;
-  /** Opens the pinned messages in this pane's place. */
-  onSeePinned: () => void;
-  /** Opens the member's Saved, Threads or this channel's Links in its place (#7590). */
-  onSeeList?: (list: "saved" | "threads" | "links") => void;
+  /**
+   * Pinned messages are the ⋯ menu's now (#7899 row 19); kept only so a
+   * caller that still passes it compiles until it stops.
+   */
+  onSeePinned?: () => void;
+  /** Opens this channel's Links in its place (#7590); Saved and Threads are the rail's (#7899). */
+  onSeeList?: (list: "links") => void;
   onClose: () => void;
   /** In a narrow window, back to the conversation. */
   back?: { to: string; onBack: () => void };
@@ -159,7 +180,14 @@ export function DetailsPane({
   const categoryPicker = channelCategoryPicker(categoryRows, categoryId);
   const category = categoryRows.find((entry) => entry.id === categoryId);
   const album = useChannelAlbumRow(channelId, see);
-  const [deleting, setDeleting] = useState(false);
+  const matches =
+    lists && category
+      ? matchesCategoryAccess(see, post, category as CategoryAccess)
+      : null;
+  // The chat reports the API shows whoever reviews them
+  // (`chat-report.controller.ts`: members:view and channels:manage).
+  const { reviews } = chatToolAccess(usePermissionList());
+  const reports = useChatReports("open", channelId, reviews);
 
   const members = useChannelMembers(channelId);
   const people = members.data ?? [];
@@ -167,7 +195,7 @@ export function DetailsPane({
   const access = (question: ChannelAccessQuestion) => {
     const list = question === "see" ? see : post;
     const field = question === "see" ? "who_can_see" : "who_can_post";
-    return (
+    const pills = (
       <RolePills
         question={question}
         everyone={list === null}
@@ -179,7 +207,27 @@ export function DetailsPane({
         }
       />
     );
+    // A private channel made read-only before #3722 kept the roles that
+    // could post there; the pills' Open to everyone is only for channels
+    // that take lists, so it opens to everyone in it from here (today's
+    // "Let everyone in it post"). It can't be narrowed.
+    if (question === "post" && editing && !lists && list !== null) {
+      return (
+        <span className="fr:flex fr:flex-col fr:items-start fr:gap-1">
+          {pills}
+          <LinkButton
+            size="meta"
+            disabled={edit.busy}
+            onClick={() => void edit.change("who_can_post", null)}
+          >
+            {CHANNEL_SETTINGS_COPY.letEveryonePost}
+          </LinkButton>
+        </span>
+      );
+    }
+    return pills;
   };
+  const links = onSeeList ? () => onSeeList("links") : null;
 
   return (
     <Pane width={back ? "fill" : "side"} aria-label={SIDE_PANE_WORDS.details}>
@@ -222,21 +270,38 @@ export function DetailsPane({
             </p>
           ) : null}
 
+          {links || reviews ? (
+            <Group>
+              {links ? (
+                <Row
+                  size="compact"
+                  lead={<Link2 aria-hidden="true" className={NAV_ICON_CLASS} />}
+                  title={MORE_PANE_WORDS.links}
+                  trailing={<Opens />}
+                  onOpen={links}
+                />
+              ) : null}
+              {reviews ? (
+                <Row
+                  size="compact"
+                  lead={<Flag aria-hidden="true" className={NAV_ICON_CLASS} />}
+                  title={CHANNEL_EDIT_WORDS.reports}
+                  meta={
+                    reports.data !== undefined
+                      ? CHAPTER_CHAT_WORDS.openReports(reports.data.length)
+                      : undefined
+                  }
+                  trailing={<Opens />}
+                  href={channelReportsAddress(channelId)}
+                />
+              ) : null}
+            </Group>
+          ) : null}
+
           <Group>
             <div role="listitem" className={SETTING_ROW_CLASS}>
-              <span className="fr:flex fr:min-w-0 fr:flex-col">
-                <span className="fr:text-label fr:font-medium">
-                  {SIDE_PANE_WORDS.notifications}
-                </span>
-                {notify.mutedLabel ? (
-                  <span className="fr:text-meta fr:text-text-muted">
-                    {notify.mutedLabel}
-                    {" · "}
-                    <LinkButton size="meta" onClick={notify.unmute}>
-                      {CHANNEL_EDIT_WORDS.unmute}
-                    </LinkButton>
-                  </span>
-                ) : null}
+              <span className="fr:text-label fr:font-medium">
+                {SIDE_PANE_WORDS.notifications}
               </span>
               <Picker
                 size="chip"
@@ -253,6 +318,7 @@ export function DetailsPane({
                 onChange={notify.pick}
               />
             </div>
+            <MuteRow notify={notify} />
             <div role="listitem" className={SETTING_ROW_CLASS}>
               <span className="fr:text-label fr:font-medium">
                 {SIDE_PANE_WORDS.pinToTop}
@@ -267,18 +333,6 @@ export function DetailsPane({
             <DisplayRows channelId={channelId} canLock={canLockDisplay} />
             {canSetBackground ? <BackgroundRow channelId={channelId} /> : null}
           </Group>
-
-          {onSeeList ? (
-            <Group role="group" aria-label={MORE_PANE_WORDS.lists}>
-              {(["saved", "threads", "links"] as const).map((list) => (
-                <SettingRow key={list} title={MORE_PANE_WORDS[list]}>
-                  <LinkButton size="meta" onClick={() => onSeeList(list)}>
-                    {SIDE_PANE_WORDS.seeAll}
-                  </LinkButton>
-                </SettingRow>
-              ))}
-            </Group>
-          ) : null}
 
           <h2 className={SECTION_CLASS}>{SIDE_PANE_WORDS.theChannel}</h2>
           <Group role="group" aria-label={SIDE_PANE_WORDS.theChannel}>
@@ -322,16 +376,31 @@ export function DetailsPane({
                   </span>
                 )}
               </Fact>
+              {category && matches !== null ? (
+                <Fact label={CHANNEL_SETTINGS_COPY.access}>
+                  <span className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
+                    <StatusSymbol
+                      {...categoryAccessStatus(category.name, matches)}
+                    />
+                    {editing && !matches ? (
+                      <LinkButton
+                        size="meta"
+                        disabled={edit.busy}
+                        onClick={() =>
+                          void edit.matchCategory(category as CategoryAccess)
+                        }
+                      >
+                        {matchCategoryLabel(category.name)}
+                      </LinkButton>
+                    ) : null}
+                  </span>
+                </Fact>
+              ) : null}
             </dl>
           </Group>
 
           {editing ? (
-            <ChannelSettingsGroup
-              channel={channel}
-              edit={edit}
-              album={album}
-              onSeePinned={onSeePinned}
-            />
+            <ChannelSettingsGroup channel={channel} edit={edit} album={album} />
           ) : null}
 
           {members.data ? (
@@ -369,42 +438,83 @@ export function DetailsPane({
               </div>
             </>
           ) : null}
-
-          {editing ? (
-            <div className="fr:px-1 fr:pt-2">
-              <Button variant="danger" onClick={() => setDeleting(true)}>
-                <Trash2 aria-hidden="true" />
-                {DELETE_CHANNEL_LABEL}
-              </Button>
-            </div>
-          ) : null}
         </div>
       </div>
-      <DeleteChannelDialog
-        channel={deleting ? channel : null}
-        onClose={() => setDeleting(false)}
-        onDeleted={onClose}
-      />
     </Pane>
+  );
+}
+
+/** A category as Match reads it: its who can see and post. */
+type CategoryAccess = {
+  who_can_see?: readonly string[] | null;
+  who_can_post?: readonly string[] | null;
+};
+
+/**
+ * Where a channel's Reports row goes: Settings › Chapter › Chat's report
+ * queue, showing only this channel's (`?item=`, #7899 row 14).
+ */
+function channelReportsAddress(channelId: string): string {
+  const page = settingsPagePath(settingsPageById("chapter-chat"));
+  return `${page}?view=reports&item=${encodeURIComponent(channelId)}`;
+}
+
+const NAV_ICON_CLASS = "fr:size-icon-small fr:text-text-muted";
+
+function Opens() {
+  return (
+    <ChevronRight
+      aria-hidden="true"
+      className="fr:size-icon-small fr:text-text-faint"
+    />
+  );
+}
+
+/**
+ * Mute for a while (#7899 row 5), as the sidebar row's menu has it: the
+ * lengths, and Unmute now while a mute runs, whose end the pill says.
+ */
+function MuteRow({
+  notify,
+}: {
+  notify: ReturnType<typeof useNotificationLevel>;
+}) {
+  const mute = channelMutePicker(notify);
+  if (!mute.shown) return null;
+  return (
+    <SettingRow title={MUTE_FOR_A_WHILE_LABEL}>
+      <Picker<string>
+        size="chip"
+        align="end"
+        label={MUTE_FOR_A_WHILE_LABEL}
+        disabled={!notify.known}
+        value={mute.value}
+        placeholder={mute.placeholder}
+        options={mute.options}
+        onChange={(next) => {
+          const picked = mute.picked(next);
+          if (picked === "end") notify.unmute();
+          else if (picked !== null) notify.muteFor(picked);
+        }}
+      />
+    </SettingRow>
   );
 }
 
 /**
  * The channel's settings an officer changes from Details: its default
- * notifications, the chapter's default channel, Activity, its photo album,
- * and its pins. Today's Chat settings page has each (#6031); here they save
- * the same way, with Undo.
+ * notifications, the chapter's default channel, Activity and its photo
+ * album. Today's Chat settings page has each (#6031); here they save the
+ * same way, with Undo.
  */
 function ChannelSettingsGroup({
   channel,
   edit,
   album,
-  onSeePinned,
 }: {
   channel: ChatChannel;
   edit: ReturnType<typeof useChannelDetailsEdit>;
   album: ReturnType<typeof useChannelAlbumRow>;
-  onSeePinned: () => void;
 }) {
   const levelPicker = channelDefaultLevelPicker(
     channel,
@@ -421,7 +531,7 @@ function ChannelSettingsGroup({
       <Group role="group" aria-label={CHANNEL_EDIT_WORDS.settings}>
         <SettingRow
           title={CHANNEL_EDIT_WORDS.defaultNotifications}
-          meta={CHANNEL_SETTINGS_COPY.defaultsFootnote}
+          about={CHANNEL_SETTINGS_COPY.defaultsFootnote}
         >
           <Picker<string>
             size="chip"
@@ -440,7 +550,7 @@ function ChannelSettingsGroup({
         </SettingRow>
         <SettingRow
           title={CHANNEL_EDIT_WORDS.defaultChannel}
-          meta={CHANNEL_SETTINGS_COPY.defaultChannelLine}
+          about={CHANNEL_SETTINGS_COPY.defaultChannelLine}
         >
           <Switch
             label={CHANNEL_EDIT_WORDS.defaultChannel}
@@ -451,7 +561,7 @@ function ChannelSettingsGroup({
         </SettingRow>
         <SettingRow
           title={CHANNEL_EDIT_WORDS.leaveOutOfActivity}
-          meta={CHANNEL_SETTINGS_COPY.leaveOutOfActivityLine}
+          about={CHANNEL_SETTINGS_COPY.leaveOutOfActivityLine}
         >
           <Switch
             label={CHANNEL_EDIT_WORDS.leaveOutOfActivity}
@@ -465,7 +575,7 @@ function ChannelSettingsGroup({
         {album.shown ? (
           <SettingRow
             title={CHANNEL_EDIT_WORDS.keepPhotoAlbum}
-            meta={albumLine ?? undefined}
+            about={albumLine ?? undefined}
           >
             <Switch
               label={CHANNEL_EDIT_WORDS.keepPhotoAlbum}
@@ -480,11 +590,6 @@ function ChannelSettingsGroup({
             />
           </SettingRow>
         ) : null}
-        <SettingRow title={CHANNEL_EDIT_WORDS.pinnedMessages}>
-          <LinkButton size="meta" onClick={onSeePinned}>
-            {SIDE_PANE_WORDS.seeAll}
-          </LinkButton>
-        </SettingRow>
       </Group>
     </>
   );
@@ -513,7 +618,11 @@ function DisplayRows({
   });
   return (
     <>
-      <SettingRow title={CHANNEL_LOOK_WORDS.display} meta={display.meta}>
+      <SettingRow
+        title={CHANNEL_LOOK_WORDS.display}
+        about={display.meta}
+        locked={display.disabled}
+      >
         <Picker<string>
           size="chip"
           align="end"
@@ -544,7 +653,7 @@ function AlwaysFormalRow({
   return (
     <SettingRow
       title={CHANNEL_LOOK_WORDS.alwaysFormal}
-      meta={CHANNEL_LOOK_WORDS.alwaysFormalLine}
+      about={CHANNEL_LOOK_WORDS.alwaysFormalLine}
     >
       <Switch
         label={CHANNEL_LOOK_WORDS.alwaysFormal}
@@ -590,7 +699,7 @@ function BackgroundRow({ channelId }: { channelId: string }) {
     <>
       <SettingRow
         title={CHANNEL_LOOK_WORDS.background}
-        meta={CHANNEL_LOOK_WORDS.backgroundLine}
+        about={CHANNEL_LOOK_WORDS.backgroundLine}
       >
         <Picker<string>
           size="chip"
@@ -622,22 +731,27 @@ function BackgroundRow({ channelId }: { channelId: string }) {
   );
 }
 
-/** A setting: its name and one muted line, then its control. */
+/**
+ * A setting: its name, what it means as a symbol whose words show on hover
+ * (a lock when it can't be changed right now), then its control.
+ */
 function SettingRow({
   title,
-  meta,
+  about,
+  locked = false,
   children,
 }: {
   title: string;
-  meta?: string;
+  about?: string;
+  locked?: boolean;
   children: ReactNode;
 }) {
   return (
     <div role="listitem" className={SETTING_ROW_CLASS}>
-      <span className="fr:flex fr:min-w-0 fr:flex-col">
+      <span className="fr:flex fr:min-w-0 fr:items-center fr:gap-1">
         <span className="fr:text-label fr:font-medium">{title}</span>
-        {meta ? (
-          <span className="fr:text-meta fr:text-text-muted">{meta}</span>
+        {about ? (
+          <AboutMark word={about} mark={locked ? "lock" : "about"} />
         ) : null}
       </span>
       {children}

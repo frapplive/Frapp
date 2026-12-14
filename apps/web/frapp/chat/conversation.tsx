@@ -65,22 +65,21 @@ import {
   useBookmarkMessage,
   useChannelMembers,
   reminderSetDescription,
-  useLeaveChannel,
   useMemberDisplayNames,
   useMyPermissions,
   useSetChannelAlbum,
-  useSetChannelPinned,
   useSetMessageReminder,
-  useSidebarPinsKnown,
-  useSidebarPreferences,
   useUnbookmarkMessage,
   useViewerUserId,
   useImportantMessages,
   canSetChannelBackground,
   canSetChannelDisplayLock,
   conversationTitle,
-  useNotificationLevel,
   useComposerSendLater,
+  useCategories,
+  useChannelUnreadCounts,
+  sidebarUnreadCounts,
+  type ChapterCategoryRow,
 } from "@repo/hooks";
 import {
   canAddMessageToAgenda,
@@ -93,7 +92,6 @@ import {
   FORWARD_UNAVAILABLE_BODY,
   type ForwardDestination,
 } from "@repo/hooks/forward-destinations";
-import { HIDE_CONVERSATION_FAILED_TITLE } from "@repo/hooks/hide-conversation";
 import { useChannelPass } from "@repo/hooks/channel-pass";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
@@ -149,11 +147,12 @@ import {
   useGoToConversation,
   useOpenChannel,
 } from "../shell/open-channel";
+import { useChannelRowMenus } from "../shell/channel-menu";
 import { useWindowForm } from "../shell/use-window-form";
 import { EmojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { IconButton } from "../ui/icon-button";
-import { MoreButton, MoreMenu } from "../ui/menu";
+import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { copyText as copyWords } from "../ui/copy";
@@ -181,11 +180,6 @@ import {
 } from "../ask/ask-in-channel";
 import { useKeptCreateKinds } from "@repo/hooks/create-drafts";
 import { CreatePane } from "./create-pane";
-import {
-  conversationMenu,
-  LeaveConversationDialog,
-  NameConversationDialog,
-} from "./conversation-menu";
 import { DeleteMessageDialog } from "./delete-dialog";
 import { DetailsPane } from "./details-pane";
 import { takeFirstMessage } from "@repo/chat-core/first-message";
@@ -236,9 +230,9 @@ const THREAD_PARAMS = [CHAT_THREAD_PARAM, CHAT_MESSAGE_PARAM] as const;
  * or a channel's details behind the three dots. In a narrow window that
  * pane takes the conversation's place, with a back arrow to it (R15Shell).
  *
- * A direct conversation's three dots are a menu instead (R15Messages, "A
- * group conversation"): its people, its pinned messages, how it notifies
- * you, and leaving it (`conversationMenu`). A conversation New message has
+ * The three dots are a real menu on every conversation (#7899), the same
+ * rows as its right click in the sidebar (`useChannelRowMenus`): its
+ * details, how it notifies you, its pinned messages, then the way out. A conversation New message has
  * just started sends the words written there as it opens
  * (`takeFirstMessage`).
  *
@@ -405,20 +399,25 @@ export function Conversation({
       setAsked(kind);
     } else setAsked(side?.kind === kind ? null : kind);
   };
-  // The sidebar's right click asked for this channel's Details (#7833):
-  // open them here, over a thread as the header's "..." would.
-  const { detailsAsked, detailsOpened } = useOpenChannel();
-  const detailsHere = !direct && detailsAsked === channel.id;
-  const [detailsTaken, setDetailsTaken] = useState(false);
-  if (detailsHere !== detailsTaken) {
-    setDetailsTaken(detailsHere);
-    if (detailsHere) setAsked("details");
+  // The sidebar asked for one of this conversation's panes (#7833, #7899):
+  // its right click's Channel details or Pinned messages, or the rail's
+  // Saved and Threads. Open it here, over a thread as the header would.
+  const { paneAsked, paneOpened } = useOpenChannel();
+  const paneHere =
+    paneAsked?.channelId === channel.id &&
+    !(direct && paneAsked.pane === "details")
+      ? paneAsked.pane
+      : null;
+  const [paneTaken, setPaneTaken] = useState<AskedPane | null>(null);
+  if (paneHere !== paneTaken) {
+    setPaneTaken(paneHere);
+    if (paneHere) setAsked(paneHere);
   }
   useEffect(() => {
-    if (!detailsHere) return;
+    if (!paneHere) return;
     if (params.get(CHAT_THREAD_PARAM)) closeAddress(THREAD_PARAMS);
-    detailsOpened();
-  }, [detailsHere, detailsOpened, params]);
+    paneOpened();
+  }, [paneHere, paneOpened, params]);
   const showMembers = () => {
     if (side?.kind === "thread") closeThread();
     setAsked(null);
@@ -664,30 +663,44 @@ export function Conversation({
     }
   }, [channelId, send]);
 
-  // A direct conversation's own three dots.
-  const notify = useNotificationLevel(channelId, () =>
-    toast({ line: SIDE_PANE_WORDS.notificationsFailed }),
-  );
-  const { pinnedIds } = useSidebarPreferences();
-  const pinsKnown = useSidebarPinsKnown();
-  const pinToTop = useSetChannelPinned({
-    onError: () => toast({ line: SIDE_PANE_WORDS.pinToTopFailed }),
-  }).mutate;
-  const leave = useLeaveChannel().mutate;
-  const [leaving, setLeaving] = useState(false);
-  const [naming, setNaming] = useState(false);
+  // The header's ⋯ (#7899): the same rows, order and questions as the
+  // conversation's own right click in the sidebar and on Messages
+  // (`useChannelRowMenus`), less what the header shows as symbols of its
+  // own (a channel's Pinned).
   const group = channel.type === "GROUP_DM";
-  const leaveNow = () =>
-    leave(channelId, {
+  const unreadCounts = sidebarUnreadCounts(useChannelUnreadCounts());
+  const categories = useCategories().data;
+  const headerMenu = useChannelRowMenus({
+    onOpen: () => undefined,
+    categories: (categories ?? []) as ChapterCategoryRow[],
+    isUnread: (id) => (unreadCounts?.get(id)?.unreadCount ?? 0) > 0,
+    // A row opens its pane; it never closes one.
+    onDetails: () => (side?.kind === "details" ? undefined : ask("details")),
+    onPinnedMessages: () =>
+      side?.kind === "pinned" ? undefined : ask("pinned"),
+    conversations: {
+      titleOf: () => title,
       // It has left the member's list: Messages shows the list again.
-      onSuccess: () => go(CONVERSATION_PATHS.direct, "replace"),
-      onError: (error) =>
-        toast({
-          line: group
-            ? errorCopy(error, CONVERSATION_MENU_WORDS.leaveFailed)
-            : HIDE_CONVERSATION_FAILED_TITLE,
-        }),
-    });
+      onLeft: () => go(CONVERSATION_PATHS.direct, "replace"),
+    },
+    // New channel in its category belongs to the list, not one channel.
+    omit: direct ? ["new-channel"] : ["pinned-messages", "new-channel"],
+  });
+  const headerEntries = (() => {
+    const entries = headerMenu.entriesFor(channel);
+    // A group's people, after its name, as its header has no Members symbol.
+    if (!group) return entries;
+    const at = entries.findIndex(
+      (entry) =>
+        entry !== "separator" && entry.label === CONVERSATION_MENU_WORDS.name,
+    );
+    const people: MenuEntry = {
+      label: CONVERSATION_MENU_WORDS.people,
+      icon: <Users />,
+      onSelect: showMembers,
+    };
+    return [...entries.slice(0, at + 1), people, ...entries.slice(at + 1)];
+  })();
 
   const authorName = useCallback(
     (message: Pick<ChatMessage, "sender_id" | "author_name">) =>
@@ -1434,21 +1447,7 @@ export function Conversation({
         onPick={forwardTo}
         onClose={() => setForwarding(null)}
       />
-      <LeaveConversationDialog
-        open={leaving}
-        group={group}
-        name={title}
-        onClose={() => setLeaving(false)}
-        onConfirm={leaveNow}
-      />
-      {group ? (
-        <NameConversationDialog
-          open={naming}
-          channelId={channelId}
-          name={channel.name}
-          onClose={() => setNaming(false)}
-        />
-      ) : null}
+      {headerMenu.dialogs}
       <MakeAlbumDialog
         channelId={channelId}
         burst={albumFrom}
@@ -1581,35 +1580,14 @@ export function Conversation({
                   <Users aria-hidden="true" />
                 </IconButton>
               ) : null}
-              {direct ? (
-                <MoreMenu
-                  label={CONVERSATION_MENU_WORDS.more}
-                  entries={conversationMenu({
-                    group,
-                    hidden: channel.hidden === true,
-                    notify,
-                    pinnedToTop: pinsKnown ? pinnedIds.has(channelId) : null,
-                    on: {
-                      name: () => setNaming(true),
-                      people: showMembers,
-                      // A row opens its pane; it never closes one.
-                      pinned: () =>
-                        side?.kind === "pinned" ? undefined : ask("pinned"),
-                      notify: notify.pick,
-                      pinToTop: (pinned) => pinToTop({ channelId, pinned }),
-                      saved: () => ask("saved"),
-                      threads: () => ask("threads"),
-                      leave: () => setLeaving(true),
-                    },
-                  })}
-                />
-              ) : (
-                <MoreButton
-                  label={SIDE_PANE_WORDS.detailsOf(heading)}
-                  pressed={side?.kind === "details"}
-                  onPress={() => ask("details")}
-                />
-              )}
+              <MoreMenu
+                label={
+                  direct
+                    ? CONVERSATION_MENU_WORDS.more
+                    : SIDE_PANE_WORDS.detailsOf(heading)
+                }
+                entries={headerEntries}
+              />
             </>
           }
         />

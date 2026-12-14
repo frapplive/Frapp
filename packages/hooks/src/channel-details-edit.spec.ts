@@ -4,6 +4,7 @@ import {
   CHANNEL_EDIT_WORDS,
   channelAccessChoices,
   channelAccessPills,
+  channelMutePicker,
   accessNamesAsOptions,
   withAccessEntry,
   withoutAccessEntry,
@@ -143,5 +144,39 @@ describe("a mute for a while running out (#7833)", () => {
     );
     expect(after.mutedUntil).toBeNull();
     expect(after.mutedLabel).toBeNull();
+  });
+});
+
+describe("channelMutePicker (#7899 row 5)", () => {
+  const lengths = [
+    { key: "hour", label: "For 1 hour", ms: 3_600_000 },
+    { key: "day", label: "For 24 hours", ms: 86_400_000 },
+  ];
+
+  it("offers the lengths while no mute runs, its pill saying Off", () => {
+    const mute = channelMutePicker({ mutedLabel: null, muteLengths: lengths });
+    expect(mute.shown).toBe(true);
+    expect(mute.placeholder).toBe(CHANNEL_EDIT_WORDS.notMuted);
+    expect(mute.options.map((option) => option.label)).toEqual([
+      "For 1 hour",
+      "For 24 hours",
+    ]);
+    expect(mute.picked("day")).toBe(86_400_000);
+  });
+
+  it("puts Unmute now first while a mute runs, its pill saying when it ends", () => {
+    const mute = channelMutePicker({
+      mutedLabel: "Muted until 3:40 PM",
+      muteLengths: lengths,
+    });
+    expect(mute.placeholder).toBe("Muted until 3:40 PM");
+    expect(mute.options[0]).toEqual({ value: "end", label: "Unmute now" });
+    expect(mute.picked("end")).toBe("end");
+  });
+
+  it("isn't drawn where the server reports no mutes", () => {
+    expect(channelMutePicker({ mutedLabel: null, muteLengths: [] }).shown).toBe(
+      false,
+    );
   });
 });

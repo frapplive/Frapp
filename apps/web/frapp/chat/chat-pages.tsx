@@ -1,6 +1,12 @@
 "use client";
 
-import { useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { SquarePen } from "lucide-react";
 import { useSearchParams } from "next/navigation";
@@ -29,6 +35,7 @@ import {
   useMemberDisplayNames,
   useReopenConversation,
   useSidebarPreferences,
+  type ChapterCategoryRow,
 } from "@repo/hooks";
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import {
@@ -56,9 +63,11 @@ import {
   useGoToConversation,
   useOpenChannel,
 } from "../shell/open-channel";
+import { useChannelRowMenus } from "../shell/channel-menu";
 import { UnreadDot } from "../shell/count";
 import { useWindowForm } from "../shell/use-window-form";
 import { cn } from "../ui/cn";
+import { ContextMenu } from "../ui/menu";
 import { EmojiText } from "../ui/emoji";
 import { SearchField } from "../ui/field";
 import { Face } from "../ui/face";
@@ -129,6 +138,9 @@ export function ChatPage() {
  * member hid wait folded at the end of the list, and opening one brings it
  * back (`spec/behavior/chat/README.md` § Direct Messages).
  */
+/** Direct conversations sit in no category. */
+const NO_CATEGORIES: readonly ChapterCategoryRow[] = [];
+
 export function MessagesPage() {
   const { channels, query } = useChapterChannels();
   const params = useSearchParams();
@@ -217,6 +229,25 @@ export function MessagesPage() {
   );
   const open = state.kind === "open" ? state.channel : null;
   const go = useGoToConversation();
+  const { askPane } = useOpenChannel();
+  // A conversation's own menu on a right click (#7899): the rows and order
+  // of its header's ⋯ and of a channel's in the sidebar.
+  const menus = useChannelRowMenus({
+    onOpen: (channelId) => go(chatAddress(channelId, "direct")),
+    categories: NO_CATEGORIES,
+    isUnread: (channelId) => (counts?.get(channelId)?.unreadCount ?? 0) > 0,
+    onPinnedMessages: (channel) => {
+      go(chatAddress(channel.id, "direct"));
+      askPane(channel.id, "pinned");
+    },
+    conversations: {
+      titleOf: (channel) => titleOf(channel as ChatChannel),
+      // The open one left the list: Messages shows the list again.
+      onLeft: (channelId) => {
+        if (open?.id === channelId) go(CONVERSATION_PATHS.direct, "replace");
+      },
+    },
+  });
 
   const previewOf = (channel: ChatChannel) => {
     const row = latestById.get(channel.id);
@@ -258,49 +289,58 @@ export function MessagesPage() {
     // Named here: the token lint reads a word inside `cn` as a class.
     const look = current ? "current" : "rest";
     const weight = isUnread ? "unread" : "read";
-    return (
-      <li key={channel.id}>
-        <button
-          type="button"
-          aria-current={current ? "page" : undefined}
-          onClick={onOpen}
-          className={cn(
-            "fr:flex fr:h-row-large fr:w-full fr:cursor-pointer fr:items-center fr:gap-3 fr:rounded-control fr:border-0 fr:px-2.5 fr:text-left fr:text-text",
-            ROW_CLASSES[look],
-            FOCUS_CLASS,
-          )}
-        >
-          <Face
-            name={title}
-            src={other ? names.avatarFor(other) : null}
-            tint={other ? names.avatarTintFor(other) : null}
-            size="medium"
-          />
-          <span className="fr:min-w-0 fr:flex-1">
+    const button = (
+      <button
+        type="button"
+        aria-current={current ? "page" : undefined}
+        onClick={onOpen}
+        className={cn(
+          "fr:flex fr:h-row-large fr:w-full fr:cursor-pointer fr:items-center fr:gap-3 fr:rounded-control fr:border-0 fr:px-2.5 fr:text-left fr:text-text",
+          ROW_CLASSES[look],
+          FOCUS_CLASS,
+        )}
+      >
+        <Face
+          name={title}
+          src={other ? names.avatarFor(other) : null}
+          tint={other ? names.avatarTintFor(other) : null}
+          size="medium"
+        />
+        <span className="fr:min-w-0 fr:flex-1">
+          <span
+            className={cn(
+              "fr:block fr:truncate fr:text-label",
+              TITLE_CLASSES[weight],
+            )}
+          >
+            <EmojiText text={title} />
+          </span>
+          {kept ? null : (
             <span
               className={cn(
-                "fr:block fr:truncate fr:text-label",
-                TITLE_CLASSES[weight],
+                "fr:flex fr:items-center fr:gap-1.5 fr:text-meta",
+                LINE_CLASSES[weight],
               )}
             >
-              <EmojiText text={title} />
-            </span>
-            {kept ? null : (
-              <span
-                className={cn(
-                  "fr:flex fr:items-center fr:gap-1.5 fr:text-meta",
-                  LINE_CLASSES[weight],
-                )}
-              >
-                {status ? <ReadCheck status={status} /> : null}
-                <span className="fr:truncate">
-                  <EmojiText text={previewOf(channel)} />
-                </span>
+              {status ? <ReadCheck status={status} /> : null}
+              <span className="fr:truncate">
+                <EmojiText text={previewOf(channel)} />
               </span>
-            )}
-          </span>
-          {isUnread ? <UnreadDot /> : null}
-        </button>
+            </span>
+          )}
+        </span>
+        {isUnread ? <UnreadDot /> : null}
+      </button>
+    );
+    return (
+      <li key={channel.id}>
+        {folded ? (
+          button
+        ) : (
+          <ContextMenu entries={() => menus.entriesFor(channel)}>
+            {button}
+          </ContextMenu>
+        )}
       </li>
     );
   };
@@ -323,6 +363,7 @@ export function MessagesPage() {
 
   return (
     <>
+      {menus.dialogs}
       <Pane width={single ? "fill" : "list"}>
         <PaneHeader
           title={MESSAGES_PAGE_WORDS.title}
@@ -566,7 +607,9 @@ function useNamedConversation(
   const queryClient = useContext(QueryClientContext);
   const apiClient = useFrappClientIfAny();
   const { show } = useOpenChannel();
-  const last = viewerId ? readLastChannel(viewerId, chapterId, view) : undefined;
+  const last = viewerId
+    ? readLastChannel(viewerId, chapterId, view)
+    : undefined;
   // The name the list was last read again for (`conversationState`).
   const [verified, setVerified] = useState<string | null>(null);
   const state = conversationState({

@@ -163,9 +163,10 @@ export const BUILT_PAGE_SCREENS: Partial<
   // 3F6 (#7448).
   members: MembersPageScreen,
   // 3F7 (#7449): the feature pages' frame, and Chapter › Chat.
-  "chapter-chat": ({ view, tab, can, straight }) =>
+  "chapter-chat": ({ view, tab, can, straight, item }) =>
     view === "reports" ? (
-      <ReportQueueScreen />
+      // One channel's reports, from its Details (#7899), or the chapter's.
+      <ReportQueueScreen channelId={item} />
     ) : view === "channels" ? (
       <ChannelsScreen />
     ) : (

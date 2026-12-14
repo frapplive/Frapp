@@ -27,8 +27,6 @@ import { reportedMessageTimeline } from "@repo/chat-core/reported-message-reads"
 import { formatBytes } from "@repo/formatting";
 import {
   CHAPTER_CHAT_WORDS,
-  SETTINGS_INDEX,
-  settingWebPath,
   useChannelTree,
   useChannels,
   useChatReportAttachments,
@@ -51,6 +49,11 @@ import {
   can,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
+import {
+  chatAddress,
+  useGoToConversation,
+  useOpenChannel,
+} from "../shell/open-channel";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Picker } from "../ui/picker";
@@ -86,7 +89,14 @@ import { RowValue } from "./notifications-page";
  * The phone's page is `apps/mobile/frapp/settings/chapter-chat-screen.tsx`:
  * the same tabs, sections, words and order.
  */
-export function ChapterChatPage({ view }: { view?: SettingsPageView }) {
+export function ChapterChatPage({
+  view,
+  item,
+}: {
+  view?: SettingsPageView;
+  /** With `view=reports`: one channel's reports only, from its Details (#7899). */
+  item?: string;
+}) {
   const access = useChatToolAccess();
   const permissions = useMyPermissions();
   const { isOffline } = useNetwork();
@@ -94,14 +104,15 @@ export function ChapterChatPage({ view }: { view?: SettingsPageView }) {
   // the one-time handshake never waits on the permission read.
   const discordReturn = useDiscordReturn();
   // An address opens a tool only for who its row is shown to: a new
-  // report's notification opens the queue (`?view=reports`), today's Chat
+  // report's notification opens the queue (`?view=reports`, and a channel's
+  // Details its own reports with `&item=<channel>`), today's Chat
   // admin link opens the channels (`?view=channels`, `old-links.ts`), and
   // today's Discord import link, Discord's return among them, opens the
   // import (`?view=discord-import`). Anyone else gets the page without it,
   // and the queue asks nothing.
   const opened =
     view === "reports" && access.reviews
-      ? reportsView()
+      ? reportsView(item)
       : view === "channels" && access.manages
         ? channelsView()
         : view === "discord-import"
@@ -116,7 +127,11 @@ export function ChapterChatPage({ view }: { view?: SettingsPageView }) {
   // the permissions arrive and the address's view becomes allowed.
   return (
     <FeaturePage
-      key={opened?.key ?? "page"}
+      key={
+        opened?.key === "reports" && item
+          ? `reports:${item}`
+          : (opened?.key ?? "page")
+      }
       id="chapter-chat"
       parts={chatParts}
       opened={opened}
@@ -124,11 +139,11 @@ export function ChapterChatPage({ view }: { view?: SettingsPageView }) {
   );
 }
 
-function reportsView() {
+function reportsView(channelId?: string) {
   return {
     key: "reports",
     title: CHAPTER_CHAT_WORDS.reports,
-    body: <ReportQueue />,
+    body: <ReportQueue channelId={channelId} />,
   };
 }
 
@@ -136,7 +151,27 @@ function channelsView() {
   return {
     key: "channels",
     title: CHAPTER_CHAT_WORDS.channels,
-    body: <ChannelsView channelHref={todayChannelSettings} />,
+    body: <OpenableChannels />,
+  };
+}
+
+/**
+ * The chapter's channels, each opening its Details in Chat (#7899 row 8),
+ * the pane where an officer changes it: the channel opens and asks for its
+ * Details, as the sidebar's Channel details does.
+ */
+function OpenableChannels() {
+  const openDetails = useOpenChannelDetails();
+  return <ChannelsView onOpenChannel={openDetails} />;
+}
+
+/** Opens a channel in Chat with its Details pane open. */
+function useOpenChannelDetails() {
+  const { askDetails } = useOpenChannel();
+  const go = useGoToConversation();
+  return (channelId: string) => {
+    askDetails(channelId);
+    go(chatAddress(channelId));
   };
 }
 
@@ -188,18 +223,6 @@ function discordImportOpened(
 /** Who sees the Chat tab's tools: Channels, and the report queue. */
 function useChatToolAccess() {
   return chatToolAccess(usePermissionList());
-}
-
-const CHANNELS_ENTRY = SETTINGS_INDEX.find((entry) => entry.id === "channels");
-
-/**
- * A channel's own settings where they are today: Chat admin's channel page,
- * an address today's app keeps (`/settings?tab=`), so the preview never
- * takes it.
- */
-function todayChannelSettings(channelId: string): string {
-  const base = CHANNELS_ENTRY ? settingWebPath(CHANNELS_ENTRY) : null;
-  return `${base ?? "/settings?tab=chat&page=chat-admin"}&channel=${encodeURIComponent(channelId)}`;
 }
 
 function chatParts(tab: FeatureTab, open: OpenFeatureView): FeatureTabParts {
@@ -294,7 +317,7 @@ function ReportsRow({ onOpen }: { onOpen: () => void }) {
  * conversation and never who reported it; Remove takes the report, asks
  * first, and is offered only on an open report whose message is still there.
  */
-export function ReportQueue() {
+export function ReportQueue({ channelId }: { channelId?: string } = {}) {
   const { status, setStatus, tab, statusOptions, actions } = useReportQueue({
     timeline: reportedMessageTimeline,
     tell: (line) => toast({ line }),
@@ -310,14 +333,23 @@ export function ReportQueue() {
         onChange={setStatus}
         options={statusOptions}
       />
-      <ReportList key={status} tab={tab} actions={actions} />
+      <ReportList
+        key={status}
+        tab={tab}
+        actions={actions}
+        channelId={channelId}
+      />
     </div>
   );
 }
 
-function ReportList({ tab, actions }: ReportListProps) {
+function ReportList({
+  tab,
+  actions,
+  channelId,
+}: ReportListProps & { channelId?: string }) {
   const { reviews } = useChatToolAccess();
-  const query = useChatReports(tab.status, undefined, reviews);
+  const query = useChatReports(tab.status, channelId, reviews);
   const { isOffline } = useNetwork();
   const { nameFor } = useMemberDisplayNames();
   const now = useNow();
@@ -723,12 +755,14 @@ function BirthdayPosts() {
 
 /**
  * The chapter's announcements channel (#6030), found the way `/announce`
- * and the push worker find it, opening that channel's own settings, where
- * who can post in it is set since #3722. Only for a viewer who manages
- * channels; a chapter with no such channel gets no row.
+ * and the push worker find it, opening that channel's Details in Chat
+ * (#7899 row 8), where who can post in it is set since #3722 and shown, so
+ * no line under the row says so. Only for a viewer who manages channels; a
+ * chapter with no such channel gets no row.
  */
 function AnnouncementsChannel() {
   const permissions = usePermissionList();
+  const openDetails = useOpenChannelDetails();
   const { channels } = useChannelTree();
   if (!can("channels:manage", permissions)) return null;
   const channel = announcementsChannelOf(channels);
@@ -738,7 +772,7 @@ function AnnouncementsChannel() {
       <Group>
         <Row
           title={ANNOUNCEMENTS_CHANNEL_COPY.label}
-          href={todayChannelSettings(channel.id)}
+          onOpen={() => openDetails(channel.id)}
           trailing={
             <>
               <RowValue>#{channel.name}</RowValue>
@@ -747,9 +781,6 @@ function AnnouncementsChannel() {
           }
         />
       </Group>
-      <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
-        {ANNOUNCEMENTS_CHANNEL_COPY.footnote}
-      </p>
     </div>
   );
 }

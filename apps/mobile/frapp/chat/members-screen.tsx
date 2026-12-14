@@ -1,16 +1,14 @@
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
-  canSetChannelBackground,
-  canSetChannelDisplayLock,
   channelMemberTitle,
+  conversationTitle,
   useChannelMemberGroups,
-  useMyPermissions,
   useViewerUserId,
   type ChannelMemberRow,
 } from "@repo/hooks";
 import { awayWordFor } from "@repo/hooks/presence-status";
-import { can, SIDE_PANE_WORDS } from "@repo/validation";
+import { SIDE_PANE_WORDS, isDirectChannel } from "@repo/validation";
 import { usePresenceOf } from "@/lib/presence/presence-store";
 import { personPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
@@ -22,21 +20,19 @@ import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { ChannelDetails } from "./channel-details";
 import { useScreenChannel } from "./screen-channel";
 
 /**
  * Who can read a channel, on the phone (#6979, the phone's half of web's
- * `MembersPane`, R6Chat), pushed over the channel from its title: a group
+ * `MembersPane`, R6Chat), pushed over a channel's details from their
+ * Members row (#7899), as web's Details opens Members in its place, or
+ * over a group conversation from its ⋯ menu's People; its way back names
+ * the conversation as Messages does (`conversationTitle`): a group
  * per tier, the chapter's tiers top down, and in each the members by title,
  * then name, each officer's title under their name
  * (`groupChannelMembersByTier`, the rule web's pane and today's member
  * sheet use). Past `MEMBER_SEARCH_THRESHOLD` readers a field filters by
  * name. The words are web's (`SIDE_PANE_WORDS`).
- *
- * The channel's details stand above them (#7038, web's `DetailsPane`), so
- * the screen is titled with the channel and Members is a section of it, as
- * Slack's and Discord's channel screens are on a phone.
  *
  * Presence only fades an away face; it never moves a row, so the list holds
  * still as it arrives. A row opens that member's page (3D3, #7435), as a
@@ -44,14 +40,12 @@ import { useScreenChannel } from "./screen-channel";
  */
 export function MembersScreen({ channelId }: { channelId: string }) {
   const { channel } = useScreenChannel(channelId);
-  const permissions = useMyPermissions().data?.permissions as
-    readonly string[] | undefined;
   const [query, setQuery] = useState("");
   const { members, names, rows, groups, searchable } = useChannelMemberGroups(
     channelId,
     query,
   );
-  const { avatarFor, avatarTintFor } = names;
+  const { avatarFor, avatarTintFor, byId } = names;
   const nav = useShellNav();
   const viewerId = useViewerUserId();
 
@@ -117,27 +111,17 @@ export function MembersScreen({ channelId }: { channelId: string }) {
       header={
         <Header
           lead="back"
-          backTo={channel ? `# ${channel.name}` : undefined}
-          title={channel ? `# ${channel.name}` : SIDE_PANE_WORDS.members}
+          backTo={
+            channel
+              ? isDirectChannel(channel)
+                ? conversationTitle(channel, viewerId, byId)
+                : `# ${channel.name}`
+              : undefined
+          }
+          title={SIDE_PANE_WORDS.members}
         />
       }
     >
-      {channel ? (
-        <ChannelDetails
-          channel={channel}
-          canManage={can("channels:manage", permissions)}
-          canLockDisplay={canSetChannelDisplayLock(
-            channel,
-            viewerId,
-            permissions,
-          )}
-          canSetBackground={canSetChannelBackground(channel, permissions)}
-        />
-      ) : null}
-      <SectionHeader
-        title={SIDE_PANE_WORDS.members}
-        count={members.data ? rows.length : undefined}
-      />
       {body}
     </Screen>
   );
