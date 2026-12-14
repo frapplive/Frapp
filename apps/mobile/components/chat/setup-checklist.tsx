@@ -36,20 +36,11 @@ import { CheckGlyph } from "@/components/tasks/task-glyphs";
  * state points at the tab bar's +, where New event is). It has no screen for
  * study zones, so that line opens the same page of the web app in the in-app
  * browser, and says so before the tap, the way Settings' Study zones row says
- * where zones are managed. It never draws dues
- * ({@link MOBILE_SETUP_CHECKLIST_OMIT}).
+ * where zones are managed.
  *
  * Chat home calls the hook itself and hands the result in, so its pull to
  * refresh can re-read the lists too.
  */
-
-/**
- * Dues stays off the phone. Its web page is where the chapter's Frapp plan is
- * bought, which the app must not link to (apps/mobile/store/README.md, Review
- * notes), and counting it would cache every member's invoices on a
- * treasurer's phone, which the Dues tab's scoped read exists to prevent.
- */
-export const MOBILE_SETUP_CHECKLIST_OMIT = ["dues"] as const;
 
 /** Lines the phone does itself, and the route that does it. */
 const SETUP_CHECKLIST_APP_ROUTE: Partial<Record<SetupChecklistKey, string>> = {

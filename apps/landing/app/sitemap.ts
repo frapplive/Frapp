@@ -1,8 +1,8 @@
 import type { MetadataRoute } from "next";
 import { RELEASE_NOTES } from "@repo/validation";
-import { FEATURES, ROUTES } from "../lib/site";
+import { FEATURES, ROUTES, SITE_URL } from "../lib/site";
 
-const baseUrl = "https://frapp.live";
+const baseUrl = SITE_URL;
 
 type Entry = MetadataRoute.Sitemap[number];
 

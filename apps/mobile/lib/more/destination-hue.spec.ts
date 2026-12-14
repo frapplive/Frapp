@@ -38,11 +38,10 @@ describe("the You tab's place hues", () => {
     }
   });
 
-  // One tap apart: a dues notice opens Dues. A place that changed colour
+  // One tap apart: a service notice opens Service hours. A place that changed colour
   // between the two screens would make the hue mean nothing on either.
   it("draws a place in the hue its Notifications tile already has", () => {
     expect(destinationHue("service")).toBe(NOTIFICATION_TILE_HUE.service);
-    expect(destinationHue("dues")).toBe(NOTIFICATION_TILE_HUE.billing);
     expect(destinationHue("hostCheckIn")).toBe(NOTIFICATION_TILE_HUE.events);
   });
 

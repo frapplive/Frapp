@@ -25,7 +25,12 @@ import {
 import { profilePhotoProviders } from '#test/helpers/profile-photo-url.stub';
 import { CHAT_NOTIFICATION_PREFERENCE_REPOSITORY } from '#domain/repositories/chat-notification-preference.repository.interface';
 import { CHAT_PUSH_DISPATCH_REPOSITORY } from '#domain/repositories/chat-push-dispatch.repository.interface';
-import { CHAT_CHANNEL_REPOSITORY } from '#domain/repositories/chat.repository.interface';
+import {
+  CHAT_CHANNEL_REPOSITORY,
+  CHAT_MESSAGE_REPOSITORY,
+} from '#domain/repositories/chat.repository.interface';
+import { CHAT_MUTE_REPOSITORY } from '#domain/repositories/chat-mute.repository.interface';
+import { ChannelAccessService } from '../services/channel-access.service';
 import { ChannelCacheService } from '../services/channel-cache.service';
 import { fakeChannel, fakeRealtime } from '#test/helpers/fake-realtime';
 
@@ -135,6 +140,9 @@ describe('ChatPushWorkerService — presence channels and the fan-out span', () 
           provide: CHAT_CHANNEL_REPOSITORY,
           useValue: { findPushRouting: jest.fn() },
         },
+        { provide: CHAT_MESSAGE_REPOSITORY, useValue: {} },
+        { provide: CHAT_MUTE_REPOSITORY, useValue: {} },
+        ChannelAccessService,
         { provide: CHAT_PUSH_DISPATCH_REPOSITORY, useValue: { claim } },
         {
           provide: RbacService,

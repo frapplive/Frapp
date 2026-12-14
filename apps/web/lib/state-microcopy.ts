@@ -54,10 +54,4 @@ export const stateMicrocopy = {
     emptyTransactions: "No points in this period yet.",
     noTransactionMatches: "No transactions match these filters.",
   },
-  billing: {
-    loading: "Loading billing overview...",
-    empty: "No invoices yet.",
-    emptyMember: "You have no invoices.",
-    noMatches: "No invoices match these filters.",
-  },
 } as const;

@@ -19,9 +19,8 @@ export type ServiceStatus = "PENDING" | "APPROVED" | "REJECTED";
  * `PENDING` moves off `secondary` in the same change, for the same reason
  * attendance's `LATE` does: `secondary` is §5's **Neutral** kind, "counts and
  * unread markers", so a status was rendering in the count badge. Pending is
- * foundations §5's own word for `--warning`, and it is the same mapping
- * `invoice-status.ts` gives `OPEN` — a thing that is not yet settled rather
- * than a thing that went wrong.
+ * foundations §5's own word for `--warning`: a thing that is not yet settled
+ * rather than a thing that went wrong.
  *
  * There is no `default:` state to fall through to in practice — the union is
  * closed at three — but the arm is kept and returns §5's Hairline kind rather

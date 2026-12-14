@@ -7,8 +7,8 @@ import { routeMetadata } from "../../lib/route-metadata";
 import { Glow } from "../../components/site/glow";
 
 export const metadata: Metadata = routeMetadata({
-  title: "Chapters · Frapp",
-  description: `Chapters on Frapp. The first ${FOUNDING_CHAPTER_COUNT} chapters get their first semester free.`,
+  title: "Fraternity and sorority chapters on Frapp",
+  description: `Bring your fraternity or sorority chapter to Frapp. The first ${FOUNDING_CHAPTER_COUNT} chapters get their first semester free.`,
   path: "/chapters",
 });
 

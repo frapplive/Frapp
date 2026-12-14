@@ -8,7 +8,6 @@ describe("notificationScreensForPathname", () => {
     expect(notificationScreensForPathname("/event-details")).toEqual(["events"]);
     expect(notificationScreensForPathname("/task-details")).toEqual(["tasks"]);
     expect(notificationScreensForPathname("/points")).toEqual(["points"]);
-    expect(notificationScreensForPathname("/dues")).toEqual(["billing"]);
     expect(notificationScreensForPathname("/directory")).toEqual(["members"]);
     expect(notificationScreensForPathname("/activity")).toEqual([
       "tasks",
@@ -28,7 +27,9 @@ describe("notificationScreensForPathname", () => {
       "events",
       "tasks",
       "points",
-      "billing",
+      // Not "billing": it opens You, which doesn't show its subject, since
+      // the Dues screen went with dues's front end (#7928). It's read when
+      // opened.
       "service",
       "members",
       // The weekly recap push (#4985).

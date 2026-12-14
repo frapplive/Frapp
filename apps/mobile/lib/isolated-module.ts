@@ -5,7 +5,8 @@
  * requires a package that does not run in Go to sit behind a runtime check with
  * a graceful fallback, so importing a screen never crashes Go. Four modules
  * implemented that rule — `lib/keyboard.tsx`, `lib/apple-auth.ts`,
- * `lib/notifications/push.ts`, `lib/payments/stripe.ts` — and until this file
+ * `lib/notifications/push.ts`, `lib/payments/stripe.ts` (removed with dues's
+ * front end, #7928) — and until this file
  * existed each carried its own copy of the machinery. `lib/google-auth.ts`
  * (2026-11-06, #2126) is the fifth, and was built on this factory.
  *

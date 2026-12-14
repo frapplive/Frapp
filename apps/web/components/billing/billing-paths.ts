@@ -13,10 +13,10 @@ export {
 } from "@repo/hooks/billing-paths";
 
 /**
- * The pages Plan and billing's rows open (#6031): the plan table, and the
- * chapter's member invoices while dues is on. Each has a way back to the page.
+ * The pages Plan and billing's rows open (#6031): the plan table, with a way
+ * back to the page. (Member invoices went with dues's front end, #7928.)
  */
-export const BILLING_SETTINGS_PAGES = ["plan", "invoices"] as const;
+export const BILLING_SETTINGS_PAGES = ["plan"] as const;
 export type BillingSettingsPage = (typeof BILLING_SETTINGS_PAGES)[number];
 
 export function isBillingSettingsPage(

@@ -20,7 +20,6 @@ import { readAuthToken } from "./auth-token";
 import { readClientApp, readClientVersion } from "./client-version";
 import { useAuthSession } from "./auth-session";
 import { queryClient } from "./query-client";
-import { forgetDuesMemory } from "./dues/visit-memory";
 import { createRejectedSessionHandler } from "./rejected-session";
 import { createFreshAuthTokenReader } from "./fresh-auth-token";
 import { rolePreviewStore, useRolePreview } from "./role-preview-store";
@@ -91,8 +90,6 @@ export function FrappProvider({ children }: { children: React.ReactNode }) {
     queryClient.clear();
     // A role preview belongs to the chapter it started in (#4072).
     rolePreviewStore.stop();
-    // A chapter switch ends Dues' hold (`spec/ui/mobile/screens.md` s11).
-    forgetDuesMemory();
     // And every form draft kept for a screen to come back to (#4593).
     dropAllKeptDrafts();
   }, [chapterId]);

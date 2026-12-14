@@ -16,8 +16,9 @@ import {
 import { PLACE_PATHS } from "../shell/pages";
 
 /**
- * Where each live-data source opens in the new app. Dues has no page: it is
- * off for the beta (`askSourceOpenTarget` says so for both apps). A member's
+ * Where each live-data source opens in the new app. Dues has no page: its
+ * front end is gone until dues is built (Paul, 2026-12-14, #7928), so a dues
+ * source is plain text (`askSourceOpenTarget` says so for both apps). A member's
  * tasks are Calendar's Tasks.
  */
 const PAGE_PATHS_BY_SOURCE: Record<AskSourcePage, string | null> = {

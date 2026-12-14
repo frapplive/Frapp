@@ -63,18 +63,17 @@ import { ProChip } from "@/components/billing/pro-chip";
  * folded into Settings in #2946). Deriving beats a hand-kept list, which
  * would drift the first time a module shipped.
  *
- * Two deliberate adjustments to what the nav alone would produce:
+ * Deliberate adjustments to what the nav alone would produce:
  *
- * - **`dues` is added.** Its surface is this page's own invoice list rather
- *   than a nav row of its own, so the nav cannot see it — but invoice writes
- *   are genuinely subscription-gated (the `SubscriptionNotice` on this very
- *   screen is that gate), and `4d` draws a "Dues and invoices (Stripe)" row.
- *   Omitting it would understate what the subscription buys, on the page that
- *   sells it.
- * - **`polls` is listed by hand for the same reason.** Since #3871 retired
- *   the `/polls` page, polls live only in chat (the `/poll` command and the
- *   poll card's Vote), so no nav row carries the key, but the module still
- *   gates them and the subscription still buys it.
+ * - **`dues` is not added**, though it was until #7928: its surface was this
+ *   page's invoice list, which went with dues's front end (Paul,
+ *   2026-12-14). A row for it would sell something no screen has. The new
+ *   Settings' table (`planMatrixRows` in `@repo/hooks/plan-billing-settings`)
+ *   leaves it out the same way.
+ * - **`polls` is listed by hand.** Since #3871 retired the `/polls` page,
+ *   polls live only in chat (the `/poll` command and the poll card's Vote),
+ *   so no nav row carries the key, but the module still gates them and the
+ *   subscription still buys it.
  * - **`tasks` is listed by hand for the same reason.** Since #5948 the Tasks
  *   page folded into Activity, whose row carries no module, so no nav row
  *   carries the key; the module still gates tasks (Activity's Mine and
@@ -100,7 +99,6 @@ const SHIPPED_PAID_KEYS = new Set<string>([
     ...(item.views ?? []).flatMap((view) => view.anyModule),
   ]),
   ...SETTINGS_TOOLS.flatMap((tool) => (tool.module ? [tool.module] : [])),
-  "dues",
   "polls",
   "tasks",
 ]);

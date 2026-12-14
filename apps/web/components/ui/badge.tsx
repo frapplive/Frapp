@@ -98,7 +98,7 @@ interface BadgeProps
  *
  * Every domain status mapper returns this, so deleting a variant here becomes a
  * compile error in each of them instead of a silent fallback. It lives on the
- * primitive because every status mapper needs it — `billing/invoice-status.ts`,
+ * primitive because every status mapper needs it — `billing/subscription-status.ts`,
  * `events/attendance-status.ts`, `service/service-status.ts`,
  * `study/study-status.ts` and
  * `taskStatusTone` in `@repo/hooks/task-card` among them — and a local copy per mapper is the drift

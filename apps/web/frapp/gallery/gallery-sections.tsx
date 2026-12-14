@@ -4,7 +4,6 @@ import {
   ArrowUpRight,
   Bell,
   CalendarDays,
-  CreditCard,
   Download,
   FileText,
   Folder,
@@ -374,9 +373,6 @@ function Faces() {
           tint={PEOPLE[2].tint}
           badge={<Megaphone size="1em" />}
         />
-        <Face name="Dues" shape="notice" size="medium">
-          <CreditCard aria-hidden="true" />
-        </Face>
         <Face name="Chapter" shape="notice" size="medium">
           <CalendarDays aria-hidden="true" />
         </Face>

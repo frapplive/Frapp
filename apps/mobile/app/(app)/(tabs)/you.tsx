@@ -7,19 +7,16 @@ import {
   useCurrentUser,
   useEvents,
   useHiddenUnsetFeatures,
-  useInvoices,
   useListChapters,
   useMyPermissions,
   useMyProfileStats,
   useNowDate,
   usePermissionList,
-  useViewerUserId,
 } from "@repo/hooks";
 import { MEMBER_STATUS_LABEL, untilLabel } from "@repo/hooks/member-status";
 import { SignetTokens } from "@repo/theme/signet";
 import {
   can,
-  isBetaOffModule,
   isModuleEnabled,
   PHOTOS_COPY,
   SECTION_NAMES,
@@ -32,14 +29,12 @@ import {
   ChapterGlyph,
   DirectoryGlyph,
   DocumentsGlyph,
-  DuesGlyph,
   HostCheckInGlyph,
   InviteGlyph,
   PhotosGlyph,
   RecruitmentGlyph,
   SettingsGlyph,
 } from "@/components/more/more-glyphs";
-import { StatusChip } from "@/components/status-chip";
 import { StatusDot } from "@/components/account/status-dot";
 import { StatusSheet } from "@/components/account/status-sheet";
 import {
@@ -65,11 +60,6 @@ import {
 import { selectHostableEvent } from "@/lib/events/select";
 import { useRushEntry } from "@repo/hooks/rush-entry";
 import { selectViewerProfile } from "@/lib/more/profile";
-import {
-  dueChip,
-  selectInvoiceRows,
-  selectNextDueInvoice,
-} from "@/lib/dues/invoices";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 
 /**
@@ -155,9 +145,9 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
  *
  * ## Trailing statuses
  *
- * Dues draws its next due date; it renders no placeholder while its query is
- * in flight. Study and service hours have no rows here since #5950: their
- * numbers are the This semester gauges, which open their screens.
+ * Study and service hours have no rows here since #5950: their numbers are
+ * the This semester gauges, which open their screens. Dues had a row until
+ * its front end was taken out (Paul, 2026-12-14, #7928).
  */
 export default function YouTab() {
   return useIsCouncil() ? <CouncilYouScreen /> : <YouScreen />;
@@ -239,19 +229,6 @@ function YouScreen() {
     return selectHostableEvent(eventsQuery.data, now);
   }, [canHost, eventsQuery.data, now]);
 
-  // The Dues row's trailing status reads the viewer's own invoices.
-  const viewerUserId = useViewerUserId();
-  // The Dues row hides only while dues is off for every chapter in the beta
-  // (`BETA_OFF_MODULES`). A chapter's own dues switch leaves it, so a member
-  // can still pay an invoice the chapter already sent
-  // (`spec/product/modules.md` § Module disabling behavior).
-  const duesOn = !isBetaOffModule("dues");
-  // Viewer-filtered server-side, for the reason `dues.tsx` records: unfiltered,
-  // this row would pull the whole chapter's ledger onto an officer's device.
-  const invoicesQuery = useInvoices(viewerUserId ?? undefined, {
-    enabled: duesOn && !!viewerUserId,
-  });
-
   // The member's points, at the top right (#5281), pressed to open them
   // (#5950). Nothing at zero or with Points off; a failed read says so with a
   // dash rather than reading as zero. A module counts as on until the chapter
@@ -264,14 +241,6 @@ function YouScreen() {
     pointsOn &&
     stats.visible &&
     (stats.pointsFailed || (stats.points !== null && stats.points !== 0));
-
-  const duesDue = useMemo(() => {
-    if (!invoicesQuery.data || !viewerUserId) return null;
-    const next = selectNextDueInvoice(
-      selectInvoiceRows(invoicesQuery.data, viewerUserId),
-    );
-    return next ? dueChip(next, now) : null;
-  }, [invoicesQuery.data, viewerUserId, now]);
 
   return (
     <ScreenShell
@@ -296,30 +265,6 @@ function YouScreen() {
       {stats.hasChapter ? <StandingCards /> : null}
 
       <ListSection>
-        {duesOn ? (
-          <ListRow
-            label="Dues"
-            leading={tile(DuesGlyph, "dues")}
-            accessibilityHint="Opens your dues and payment history."
-            accessibilityValue={duesDue?.label}
-            trailing={
-              duesDue ? (
-                <StatusChip
-                  label={duesDue.label}
-                  // foundations.md §5 assigns "overdue" to the destructive role.
-                  // A late bill reading the same as an upcoming one is the
-                  // confusion the semantic palette exists to prevent.
-                  hue={
-                    duesDue.state === "past-due"
-                      ? tokens.color.semantic.destructive
-                      : tokens.color.semantic.warning
-                  }
-                />
-              ) : undefined
-            }
-            onPress={() => router.push("/dues")}
-          />
-        ) : null}
         {/* One row for what the chapter keeps (#5949), as web's sidebar has
             one: Documents, where a meeting's posted minutes are filed. Drawn
             while Documents is shown or the chapter keeps minutes in Frapp,

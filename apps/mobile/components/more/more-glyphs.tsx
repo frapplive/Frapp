@@ -70,11 +70,6 @@ export function ServiceGlyph(props: HubGlyphProps) {
   return <HubGlyph name="service" {...props} />;
 }
 
-/** Dues: web's Billing card. */
-export function DuesGlyph(props: HubGlyphProps) {
-  return <HubGlyph name="billing" {...props} />;
-}
-
 /** Also s21's file card (24) and the documents empty state. */
 export function DocumentsGlyph(props: HubGlyphProps) {
   return <HubGlyph name="documents" {...props} />;

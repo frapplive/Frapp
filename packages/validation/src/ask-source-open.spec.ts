@@ -44,13 +44,24 @@ describe("askSourceOpenTarget", () => {
     ).toEqual({ type: "page", page: "standings" });
   });
 
-  it("opens nothing for Dues while it is off for the beta", () => {
+  it("opens nothing for Dues, beta-off or not: it has no front end (#7928)", () => {
     const dues = source({ type: "page", page: "dues" });
     expect(askSourceOpenTarget(dues)).toBeNull();
     expect(canOpenAskSource(dues)).toBe(false);
     betaOff.keys = [];
-    expect(askSourceOpenTarget(dues)).toEqual({ type: "page", page: "dues" });
-    expect(canOpenAskSource(dues)).toBe(true);
+    expect(askSourceOpenTarget(dues)).toBeNull();
+    expect(canOpenAskSource(dues)).toBe(false);
+  });
+
+  it("opens nothing for a page whose module is off for the beta", () => {
+    const points = source({ type: "page", page: "points" });
+    betaOff.keys = ["points"];
+    expect(askSourceOpenTarget(points)).toBeNull();
+    betaOff.keys = [];
+    expect(askSourceOpenTarget(points)).toEqual({
+      type: "page",
+      page: "points",
+    });
   });
 
   it("opens nothing for a target this build doesn't know", () => {

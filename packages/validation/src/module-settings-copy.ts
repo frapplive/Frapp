@@ -46,7 +46,7 @@ export function moduleSwitchLine(module: {
  * module screen (#6030).
  *
  * `writing.md` §5 fixes the vocabulary for the six states it names and none of
- * these is among them, so `invoice-status.ts`'s disposition for Stripe's
+ * these is among them, so `subscription-status.ts`'s disposition for Stripe's
  * tokens applies: a vocabulary with no §5 row maps to plain language **once**,
  * here, rather than being re-cased at each call site. These are the two strings
  * the modules tab already shipped from its ternary; a repaint must not quietly

@@ -13,7 +13,6 @@ import {
   ChapterGlyph,
   DirectoryGlyph,
   DocumentsGlyph,
-  DuesGlyph,
   HostCheckInGlyph,
   RecruitmentGlyph,
   ServiceGlyph,
@@ -51,7 +50,6 @@ const TABS: ReadonlyArray<[string, typeof ChatGlyph, NavGlyphName]> = [
 const HUB: ReadonlyArray<[string, typeof StudyGlyph, NavGlyphName]> = [
   ["Study hours", StudyGlyph, "study"],
   ["Service hours", ServiceGlyph, "service"],
-  ["Dues", DuesGlyph, "billing"],
   ["Documents", DocumentsGlyph, "documents"],
   ["Directory", DirectoryGlyph, "directory"],
   ["Settings", SettingsGlyph, "settings"],

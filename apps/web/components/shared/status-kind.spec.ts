@@ -6,10 +6,7 @@ import {
 import { serviceStatusKind } from "@/components/service/service-status";
 import { studySessionStatusKind } from "@/components/study/study-status";
 import { taskStatusTone } from "@repo/hooks";
-import {
-  invoiceStatusKind,
-  subscriptionStatusKind,
-} from "@/components/billing/invoice-status";
+import { subscriptionStatusKind } from "@/components/billing/subscription-status";
 import { moduleTierKind } from "@/components/settings/settings-status";
 import { moduleTierLabel } from "@repo/validation";
 
@@ -48,7 +45,6 @@ const MAPPERS = {
       "LOCATION_INVALID",
     ],
   },
-  invoice: { fn: invoiceStatusKind, inputs: ["PAID", "OPEN", "VOID", "DRAFT"] },
   subscription: {
     fn: subscriptionStatusKind,
     inputs: ["active", "incomplete", "past_due", "canceled"],
@@ -61,15 +57,6 @@ const MAPPERS = {
     inputs: ["TODO", "IN_PROGRESS", "COMPLETED", "OVERDUE"],
   },
 } as const;
-
-describe("a cancelled invoice is not a failure", () => {
-  // VOID is a cancelled invoice, not a failed payment: quiet Hairline, as
-  // DRAFT is, and as mobile draws it.
-  it("draws VOID and DRAFT as Hairline, not danger", () => {
-    expect(invoiceStatusKind("VOID")).toBe("outline");
-    expect(invoiceStatusKind("DRAFT")).toBe("outline");
-  });
-});
 
 describe("status colour is never the chapter accent", () => {
   it("would have caught PRESENT, APPROVED and COMPLETED painted in it", () => {
@@ -137,9 +124,9 @@ describe("the mappings themselves", () => {
     expect(studySessionStatusKind("LOCATION_INVALID")).toBe("destructive");
   });
 
-  it("gives service review the same three kinds as invoice state", () => {
-    expect(serviceStatusKind("APPROVED")).toBe(invoiceStatusKind("PAID"));
-    expect(serviceStatusKind("PENDING")).toBe(invoiceStatusKind("OPEN"));
+  it("gives service review the success, warning and danger kinds", () => {
+    expect(serviceStatusKind("APPROVED")).toBe("success");
+    expect(serviceStatusKind("PENDING")).toBe("warning");
     expect(serviceStatusKind("REJECTED")).toBe("destructive");
   });
 

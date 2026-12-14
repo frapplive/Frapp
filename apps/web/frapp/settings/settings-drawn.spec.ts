@@ -15,8 +15,8 @@ import {
  * (#7900). `packages/hooks/src/settings-registry.spec.ts` holds every
  * stored setting to an entry with a page; this holds every entry to a mark
  * (`settingMark`, `Row`'s `setting`) in the code of that page, so an entry
- * whose page never draws it fails here, as Dues amounts did before #7900:
- * it had an entry and a page and nothing on the page.
+ * whose page never draws it fails here: an entry with a page and nothing on
+ * the page.
  *
  * A page's code is its file in `BUILT_PAGE_VIEWS` (`settings-window.tsx`)
  * and what it imports by a relative path from the new tree, past the
@@ -32,8 +32,6 @@ const FRAPP = path.resolve(HERE, "..");
  * still searched and still has a page; it is drawn by no control.
  */
 const NOT_DRAWN: Readonly<Record<string, string>> = {
-  "module-dues":
-    "Dues is off for every chapter during the beta: its switch comes back with it.",
 };
 
 /**

@@ -8,15 +8,14 @@ import { FrappThemeProvider } from "@/lib/theme";
 import { screenText } from "@/test/screen-text";
 
 /**
- * #2101. s09 works out three things against "now", and a tab screen is never
+ * #2101. s09 works out things against "now", and a tab screen is never
  * unmounted, so a `new Date()` read once would freeze each of them:
  *
- * - the Dues chip would keep an invoice "Due" after the day it fell due;
  * - the officer's Host check-in row would keep pointing at an event whose
  *   check-in window has closed;
  * - the Study hours total would keep counting last week.
  *
- * This pins that all three move on the shared ticking clock.
+ * This pins that they move on the shared ticking clock.
  *
  * The profile's head and details are stubbed here: `you-profile.spec.tsx`
  * owns them. This file is the hub's rows and the Status row.
@@ -31,7 +30,6 @@ import { screenText } from "@/test/screen-text";
 let permissions: string[] = [];
 let events: unknown[] = [];
 let sessions: unknown[] | undefined;
-let invoices: unknown[] = [];
 let notifications: unknown[] = [];
 const LOADED_USER = {
   isPending: false,
@@ -62,7 +60,6 @@ let profileStats = {
   pointsFailed: false,
   serviceFailed: false,
 };
-const invoiceReadOptions: ({ enabled?: boolean } | undefined)[] = [];
 /** The points read behind the header's balance. */
 const semesterRead: { points: unknown } = { points: undefined };
 /** The standing read behind This semester (#5779), and Last week's. */
@@ -72,9 +69,8 @@ let standingRead: { data: unknown; isPending: boolean } = {
 };
 let recapRead: { data: unknown } = { data: undefined };
 
-// `@repo/validation`'s beta list, emptied so these specs draw You as a
-// chapter with dues on sees it. The beta's own case, dues off, sets
-// `betaOff.keys`.
+// `@repo/validation`'s beta list, emptied so these specs pin the ordinary
+// module rule. A test that wants a module beta-off sets `betaOff.keys`.
 const betaOff = vi.hoisted(() => ({ keys: [] as string[] }));
 // The new Frapp's preview switch (#6443): not allowed unless a test says, as the API never answers since 2026-12-10.
 const newFrapp = vi.hoisted(() => ({
@@ -149,10 +145,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useEvents: () => ({ data: events }),
   useViewerUserId: () => "user-1",
   useStudySessions: () => ({ data: sessions }),
-  useInvoices: (_userId?: string, options?: { enabled?: boolean }) => {
-    invoiceReadOptions.push(options);
-    return { data: invoices };
-  },
   useCurrentUser: () => currentUser,
   useMyPoints: () => ({ data: semesterRead.points }),
   useMyProfileStats: (wanted?: { points?: boolean; service?: boolean }) => {
@@ -246,7 +238,6 @@ describe("You tab clock (#2101)", () => {
     permissions = [];
     events = [];
     sessions = undefined;
-    invoices = [];
     notifications = [];
   });
 
@@ -255,28 +246,6 @@ describe("You tab clock (#2101)", () => {
       for (const tree of mounted.splice(0)) tree.unmount();
     });
     vi.useRealTimers();
-  });
-
-  it("turns the Dues chip past due when the due day ends while the screen is up", () => {
-    vi.setSystemTime(new Date(2026, 8, 30, 23, 59, 30));
-    invoices = [
-      {
-        id: "inv-1",
-        user_id: "user-1",
-        title: "Spring dues",
-        amount: 12_500,
-        status: "OPEN",
-        due_date: "2026-09-30",
-        paid_at: null,
-      },
-    ];
-    const tree = render();
-    expect(screenText(tree)).toMatch(/(^|\n)Due September 30(\n|$)/);
-    expect(screenText(tree)).not.toContain("Past due");
-
-    tick();
-
-    expect(screenText(tree)).toMatch(/(^|\n)Past due September 30(\n|$)/);
   });
 
   it("moves Host check-in to the next event when a check-in window closes while the screen is up", () => {
@@ -324,7 +293,6 @@ describe("You tab anatomy (#1048, #3839)", () => {
     permissions = ["members:view"]; // every member role holds it
     events = [];
     sessions = undefined;
-    invoices = [];
     notifications = [];
   });
 
@@ -349,8 +317,9 @@ describe("You tab anatomy (#1048, #3839)", () => {
       );
     expect(order[0]).toBe("ProfileHead");
     expect(order[1]).toBe("Status");
-    // Study hours and Service hours left the rows for the gauges (#5950).
-    expect(order[2]).toBe("Dues");
+    // Study hours and Service hours left the rows for the gauges (#5950),
+    // and Dues with dues's front end (#7928).
+    expect(order[2]).toBe("Resources");
     expect(order.at(-1)).toBe("ProfileDetails");
     expect(screenText(tree)).toMatch(/^You/);
   });
@@ -457,7 +426,7 @@ describe("You tab anatomy (#1048, #3839)", () => {
 
   it("draws labels without a description line", () => {
     const text = screenText(render());
-    for (const label of ["Dues", "Resources", "Directory", "Settings"]) {
+    for (const label of ["Resources", "Directory", "Settings"]) {
       expect(text).toContain(label);
     }
   });
@@ -477,7 +446,7 @@ describe("You tab anatomy (#1048, #3839)", () => {
       );
     expect(sections).toEqual([
       ["Status"],
-      ["Dues", "Resources", "Directory", "Photos"],
+      ["Resources", "Directory", "Photos"],
       ["Settings"],
       ["Host check-in"],
     ]);
@@ -523,32 +492,11 @@ describe("You tab anatomy (#1048, #3839)", () => {
     expect(push).toHaveBeenCalledWith("/documents");
   });
 
-  it("drops the Dues row while dues is beta-off", () => {
-    betaOff.keys = ["dues"];
+  it("draws no Dues row: dues has no front end (#7928)", () => {
     const labels = render()
       .root.findAllByType(ListRow)
       .map((row) => row.props.label);
     expect(labels).not.toContain("Dues");
-    expect(labels).toContain("Resources");
-  });
-
-  // A member must still be able to pay an invoice the chapter already sent.
-  it("keeps the Dues row for a chapter that switched dues off itself", () => {
-    chapterModules = { dues: false };
-    try {
-      const labels = render()
-        .root.findAllByType(ListRow)
-        .map((row) => row.props.label);
-      expect(labels).toContain("Dues");
-    } finally {
-      chapterModules = {};
-    }
-  });
-
-  it("reads no invoices while dues is beta-off", () => {
-    betaOff.keys = ["dues"];
-    render();
-    expect(invoiceReadOptions.at(-1)).toEqual({ enabled: false });
   });
 
   it("draws no Study hours or Service hours row: the gauges open them (#5950)", () => {
@@ -660,7 +608,6 @@ describe("You tab anatomy (#1048, #3839)", () => {
     const labels = buttons.map((node) => node.props.accessibilityLabel);
     expect(labels).toEqual([
       "Status",
-      "Dues",
       "Resources",
       "Directory",
       "Photos",
@@ -793,7 +740,6 @@ describe("You tab points (#5281, #5950)", () => {
     permissions = [];
     events = [];
     sessions = undefined;
-    invoices = [];
     notifications = [];
     chapterModules = {};
     profileStats = { ...baseStats };

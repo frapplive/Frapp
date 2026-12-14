@@ -49,7 +49,13 @@ describe("old Chapter settings links on web (/settings?tab=)", () => {
     ["tab=org&page=vocabulary", "/settings/chapter/profile?view=vocabulary"],
     ["tab=semester", "/settings/chapter/semester"],
     ["tab=billing", "/settings/chapter/billing"],
-    ["tab=dues", "/settings/chapter/billing"],
+    // Dues has no page since its front end was taken out (#7928).
+    ["tab=dues", "/settings/chapter"],
+    ["tab=billing&page=invoices", "/settings/chapter/billing"],
+    [
+      "tab=billing&page=invoices&checkout=success",
+      "/settings/chapter/billing?checkout=success",
+    ],
     ["tab=roles", "/settings/chapter/roles"],
     ["tab=classes", "/settings/chapter/members?view=classes"],
     ["tab=fields", "/settings/chapter/members?view=fields"],
@@ -169,7 +175,6 @@ describe("old Chapter settings links on web (/settings?tab=)", () => {
     "tab=points&page=points-ledger&member=m1",
     // Stripe's return names Plan and billing's wait, and no other page's.
     "tab=roles&checkout=success",
-    "tab=billing&page=invoices&checkout=success",
   ])("keeps /settings?%s on today's page", (search) => {
     expect(web(search)).toBe("today");
     expect(
@@ -223,6 +228,8 @@ describe("old personal settings links on web (/preferences?section=)", () => {
     ["section=appearance", "/settings/chat"],
     ["section=gone", "/settings"],
     ["section=chat&setting=read-receipts", "/settings/chat"],
+    // My invoices went with dues's front end (#7928).
+    ["section=invoices", "/settings"],
   ])("/preferences?%s opens %s", (search, path) => {
     expect(web(search)).toBe(path);
   });
@@ -234,7 +241,6 @@ describe("old personal settings links on web (/preferences?section=)", () => {
     "section=discord",
     "section=ai",
     "section=account",
-    "section=invoices",
     // A sign-in's return only today's page spends.
     "section=chat&linked=google",
   ])("keeps /preferences?%s on today's page", (search) => {

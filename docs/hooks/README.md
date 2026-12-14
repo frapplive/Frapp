@@ -133,13 +133,6 @@ Core expectations for mutation hooks:
 
 ## Current focused hook coverage
 
-`useCreateInvoice` has dedicated tests in `packages/hooks/src/use-invoices.spec.tsx` for:
-
-- successful invoice creation via `POST /v1/invoices`
-- invalidating `["invoices"]` after a successful mutation
-- propagating API errors to the hook consumer
-- not invalidating invoice queries when the mutation fails
-
 `useAttendance` has dedicated tests in `packages/hooks/src/use-attendance.spec.tsx` for:
 
 - successful fetch for a valid `eventId`
@@ -167,7 +160,6 @@ From `packages/hooks` run:
 
 - `npx vitest run src/use-roles.spec.tsx` for focused `useRoles` coverage
 - `npm exec --workspace packages/hooks vitest run src/use-documents.spec.tsx` for focused `useDocuments` coverage
-- `npx vitest run src/use-invoices.spec.tsx` for the focused invoice hook tests
 - `npm exec --workspace packages/hooks vitest run src/use-attendance.spec.tsx` for focused `useAttendance` coverage
 - `npm exec --workspace packages/hooks vitest run src/use-members.spec.tsx` for focused `useMembers` coverage
 - `npx vitest run` for the full hooks package suite

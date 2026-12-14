@@ -12,7 +12,6 @@ import {
 } from "@repo/hooks";
 import { SIGN_IN_REFRESH_UNREACHABLE_MESSAGE } from "@repo/hooks/auth-error-copy";
 import { createReportingCaches } from "@/lib/sentry/query-errors";
-import { forgetDuesMemory } from "@/lib/dues/visit-memory";
 import { forgetCachedChatPhotos } from "@/lib/chat/photo-cache";
 import { forgetUnreadMemory } from "@/lib/chat/unread-memory";
 import { forgetFirstPaint } from "@/lib/launch/first-paint-cache";
@@ -231,9 +230,8 @@ export function noteRefreshedSignInToken(): void {
  */
 export function clearProductQueryCache(): void {
   queryClient.clear();
-  // Dues' captured payments outlive its screen, so they go with the cache.
-  forgetDuesMemory();
-  // So do chat photos cached on disk, which outlive the session entirely.
+  // Chat photos cached on disk go with the cache too: they outlive the
+  // session entirely.
   forgetCachedChatPhotos();
   // And the unread counts saved for the next launch's first paint (#4006).
   forgetUnreadMemory();
