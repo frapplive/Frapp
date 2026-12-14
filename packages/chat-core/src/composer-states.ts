@@ -32,6 +32,18 @@ import type { ComposerTarget } from "./composer-target";
  */
 export type ComposerSurface = "web" | "phone";
 
+/**
+ * The parts whose size the anatomy sets, each by its `composerAnatomy` key
+ * (#7629). Each app's contract test measures them in every state it draws:
+ * Send and the plus a control across, the box a composer high. A shell that
+ * gives one of them another size token fails there, though its token is legal.
+ */
+export const COMPOSER_SIZED_PARTS = {
+  send: "control",
+  plus: "control",
+  box: "height",
+} as const;
+
 /** What each surface's shell hands the model, whatever the state. */
 export const COMPOSER_SURFACES: Record<
   ComposerSurface,

@@ -977,6 +977,8 @@ export const composerAnatomy = {
     /** The phone's dictation (#7628): start it, stop it, keep the words. */
     mic: "mic",
     stop: "close",
+    /** Taking something back off the composer: the reply or edit strip, a staged file. */
+    remove: "close",
     /** The phone's camera beside the mic while the field is empty (#6503). */
     camera: "camera",
   },

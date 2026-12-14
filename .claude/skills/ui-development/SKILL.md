@@ -65,6 +65,36 @@ the new look comes from, what the cutover's fence allows and how a cutover delet
 see [`ui-cutover`](../ui-cutover/SKILL.md). For realtime subscriptions, connection
 state, and topic teardown, see [`realtime-resilience`](../realtime-resilience/SKILL.md).
 
+## Paired screens (web and phone)
+
+A screen both apps draw is built as one shared model (what it shows in each state, in a package), one
+anatomy (its sizes, colours and glyphs, in `@repo/theme/tokens`), two shells (the web and phone files
+that draw it) and a state contract both shells' specs draw every state of. Then it is registered in
+[`packages/eslint-config/ui-pairs.js`](../../../packages/eslint-config/ui-pairs.js) (#7629; Paul,
+2026-12-10: drift between them is "absolutely unacceptable"). The chat composer is the first pair: its
+model is `packages/chat-core/src/composer-model.ts`, its states `composer-states.ts`, its anatomy
+`composerAnatomy`.
+
+What blocks a merge, all in required jobs: each contract spec draws its shell in every shared state and
+checks the parts, Send, the press, the glyph and the anatomy's sizes (`COMPOSER_SIZED_PARTS`: another
+size token passes the token lint, so the size is measured); a glyph the anatomy names is read from it in
+a registered shell (lint); and `scripts/ui-pairs.test.mjs` (in `npm run check:ui-rules`) holds the
+register to the tree. A PR that changes one shell alone is not blocked (Paul, 2026-12-13): the
+advisory **UI pairs** step in `lint-and-typecheck` names the twin, so check whether it should match.
+
+**To register the next pair:**
+
+1. Move what both shells decide into a shared model, and every size, colour and glyph they draw into an
+   anatomy in `@repo/theme/tokens`. A shell keeps only what its platform needs to draw.
+2. Write the states list beside the model: each state's input and what any shell must draw in it,
+   written out, not computed by the model, with the parts whose size the anatomy sets.
+3. In each app's spec for the screen, draw the shell in every state `statesFor("<side>")` gives and
+   check the parts, their order, the sizes and the glyphs against the list.
+4. Add the entry to `UI_PAIRS`: the shells, the contract specs, the model, the states, the anatomy's
+   name, web's glyph-map file (and the name it exports) with its icon names, and the phone's glyph
+   names. A shell another pair already names is fine: each file gets the rules of every pair that
+   names it. Run `npm run check:ui-rules`.
+
 ## Architecture overview
 
 | Layer                | Location                                                            | Notes                                                                                                                                                                                                 |
