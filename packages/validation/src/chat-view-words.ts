@@ -286,10 +286,15 @@ export const CHANNEL_LIST_WORDS = {
   none: "No channels yet.",
 } as const;
 
-/** "1 more unread", "3 more unread": what is unread further down the list. */
-export function moreUnreadLabel(count: number): string {
-  return `${count} more unread`;
-}
+/**
+ * The channel list's pills while an unread channel is scrolled out of view
+ * that way (#6045, #7872), the same words on both apps: a press scrolls to
+ * the nearest one.
+ */
+export const UNREAD_JUMP_WORDS = {
+  above: "Unread above",
+  below: "Unread below",
+} as const;
 
 /** A count as a badge draws it, on both apps: "7", "99+". */
 export function countLabel(count: number): string {

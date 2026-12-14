@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import {
   FILTER_CHANNELS_LABEL,
@@ -30,12 +30,17 @@ import {
   type ChapterCategoryRow,
 } from "@repo/hooks";
 import {
+  unreadJumpRowKey,
+  unreadJumpTargets,
+  type UnreadJumpTarget,
+} from "@repo/hooks/unread-jump";
+import {
   CHANNEL_LIST_WORDS,
   canCreateChannel,
   isDirectChannel,
   showAllLabel,
 } from "@repo/validation";
-import { color, size, space } from "../theme";
+import { color, radius, size, space } from "../theme";
 import { IconButton } from "../ui/button";
 import { Menu, type MenuEntry, useMenu, useThingMenu } from "../ui/menu";
 import { Group, Row, type SpokenAction } from "../ui/row";
@@ -109,6 +114,7 @@ export function ChannelList({
   onArrange,
   holding = false,
   returnTo = null,
+  unreadJump,
 }: {
   onOpen: (channelId: string) => void;
   /** Opens Arrange channels; given only to who may arrange them. */
@@ -124,6 +130,16 @@ export function ChannelList({
    * over the list (`launch-channel.ts`), so the list never flashes first.
    */
   holding?: boolean;
+  /**
+   * Chat home's unread pills (#7872): the list says which rows are unread
+   * (`unreadJumpTargets`, web's rule too) and registers each one's view, and
+   * the screen measures them as it scrolls (`useUnreadJump`).
+   */
+  unreadJump?: {
+    onTargets: (targets: UnreadJumpTarget[]) => void;
+    refFor: (key: string) => (node: View | null) => void;
+    litKey: string | null;
+  };
 }) {
   const channelsQuery = useChannels();
   const categoriesQuery = useCategories();
@@ -197,6 +213,21 @@ export function ChannelList({
       }),
     [inputSections, preferences, unread, muted, quiets],
   );
+
+  const targets = useMemo(
+    () =>
+      unreadJumpTargets(arranged, {
+        unreadByChannelId: unread,
+        mutedChannelIds: muted,
+        quietsPlainUnread: quiets,
+        activeChannelId: null,
+      }),
+    [arranged, unread, muted, quiets],
+  );
+  const tellTargets = unreadJump?.onTargets;
+  useEffect(() => {
+    tellTargets?.(targets);
+  }, [targets, tellTargets]);
 
   // The entries and their rule are shared with web
   // (`channelListFilterMenu`); only the glyphs are the phone's.
@@ -303,9 +334,9 @@ export function ChannelList({
         ? countsLookUnread(false, counts, quiets(channel.id))
         : false;
       const addressed = counts ? addressedCount(false, counts) : 0;
-      return (
+      const jumpKey = unreadJumpRowKey(channel.id);
+      const row = (
         <Row
-          key={`${section.key}-${channel.id}`}
           size="compact"
           lead={
             <Symbol
@@ -332,6 +363,20 @@ export function ChannelList({
           menu={menus.entriesFor(channel)}
           spokenActions={spoken}
         />
+      );
+      // Measured by the screen while it is unread; lit a moment after a pill
+      // lands on it.
+      return unreadJump ? (
+        <View
+          key={`${section.key}-${channel.id}`}
+          ref={unreadJump.refFor(jumpKey)}
+          collapsable={false}
+          style={unreadJump.litKey === jumpKey ? styles.lit : undefined}
+        >
+          {row}
+        </View>
+      ) : (
+        <Fragment key={`${section.key}-${channel.id}`}>{row}</Fragment>
       );
     });
     // Unread only is one flat list: its headings would be all it kept.
@@ -382,6 +427,7 @@ const styles = StyleSheet.create({
   list: { gap: space[2] },
   section: { gap: space[1] },
   inset: { paddingHorizontal: size.screenInset },
+  lit: { backgroundColor: color.held, borderRadius: radius.control },
   head: {
     flexDirection: "row",
     alignItems: "center",

@@ -1,4 +1,7 @@
-import { useCallback } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import type { ScrollView } from "react-native";
+import type { UnreadJumpTarget } from "@repo/hooks/unread-jump";
+import { useUnreadJump } from "@/lib/chat/use-unread-jump";
 import { useListChapters, usePermissionList } from "@repo/hooks";
 import {
   MORE_PANE_WORDS,
@@ -9,7 +12,10 @@ import {
 import { ChannelList } from "../chat/channel-list";
 import { useNewFrappLaunchChannel } from "../chat/launch-channel";
 import { useSwipeToLast } from "../chat/swipe-to-last";
+import { UnreadPill } from "../chat/unread-pill";
+import { space } from "../theme";
 import { IconButton } from "../ui/button";
+import { useFloatingBarRoom } from "../ui/glass-tab-bar";
 import { Header } from "../ui/header";
 import { useUi } from "../ui/provider";
 import { Screen } from "../ui/screen";
@@ -61,6 +67,32 @@ export function ChatTab() {
       [open, reduceMotion],
     ),
   );
+  // "Unread above" and "Unread below" (#7872): the list names its unread
+  // rows, the screen reports its scroll, and the pill goes to the nearest.
+  // The tab bar floats over the list's foot, so a row under it is out of view.
+  const scrollRef = useRef<ScrollView | null>(null);
+  const [targets, setTargets] = useState<UnreadJumpTarget[]>([]);
+  const room = useFloatingBarRoom();
+  const insets = useMemo(() => ({ top: 0, bottom: room }), [room]);
+  const unread = useUnreadJump({ targets, scrollRef, insets });
+  const pills = (
+    <>
+      {unread.state.above ? (
+        <UnreadPill
+          side="above"
+          offset={space[2]}
+          onPress={() => unread.jump("above")}
+        />
+      ) : null}
+      {unread.state.below ? (
+        <UnreadPill
+          side="below"
+          offset={room + space[2]}
+          onPress={() => unread.jump("below")}
+        />
+      ) : null}
+    </>
+  );
   const arranges = can("channels:manage", usePermissionList());
   const chapterSettings = useHasChapterSettings();
   const door = chapterPageHasRows(
@@ -70,6 +102,9 @@ export function ChatTab() {
   );
   return swipe.area(
     <Screen
+      scrollRef={scrollRef}
+      onScroll={unread.onScroll}
+      overlay={pills}
       header={
         <Header
           title={name}
@@ -108,6 +143,11 @@ export function ChatTab() {
           arranges ? () => open(SHELL_PATHS.arrangeChannels) : undefined
         }
         returnTo={swipe.returnTo}
+        unreadJump={{
+          onTargets: setTargets,
+          refFor: unread.refFor,
+          litKey: unread.litKey,
+        }}
       />
     </Screen>,
   );
