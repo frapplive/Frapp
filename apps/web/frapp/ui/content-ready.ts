@@ -17,7 +17,7 @@ import {
  * (`shell/move-timer.tsx`), the screen's marker (`useContentReady`) and the
  * shared skeleton (`useHoldContent`, in `Skeleton`) end it. Each finished
  * move goes to Sentry as one `ui.move` span, and to `window.__frappMoves`
- * for the request-budget walk (`tests/budget/moves.spec.ts`), so CI and
+ * for the request-budget walk (`tests/visual/request-budget.spec.ts`), so CI and
  * staging count the same thing.
  */
 
@@ -27,6 +27,8 @@ const KEPT_MOVES = 200;
 declare global {
   interface Window {
     __frappMoves?: MoveRecord[];
+    /** The screen whose content last showed, for the walk to start from. */
+    __frappScreen?: string;
   }
 }
 
@@ -82,7 +84,14 @@ export const webMoveTimer = createMoveTimer({
   pageRequestsDuring,
 });
 
-const gate = createContentGate(webMoveTimer, (run) =>
+const gate = createContentGate(
+  {
+    content(screen, options) {
+      webMoveTimer.content(screen, options);
+      if (typeof window !== "undefined") window.__frappScreen = screen;
+    },
+  },
+  (run) =>
   typeof requestAnimationFrame === "undefined"
     ? setTimeout(run, 0)
     : requestAnimationFrame(() => run()),

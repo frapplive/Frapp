@@ -13,7 +13,8 @@ import { signInAsDemoPresident } from "./demo-sign-in";
  * second time inside the 30 s the read cache keeps an answer, reads the moves
  * the page recorded on `window.__frappMoves`, and checks them against
  * `scripts/request-budgets.json` (`scripts/ci/request-budgets.mjs`): a count
- * above the file is a regression, one below it means the file must come down.
+ * above the file fails as a regression; one below it is printed, for a
+ * recording run to bring the file down.
  *
  * **Signed in only, in the new look.** CI's `web-request-budget` job runs it
  * against the demo seed with the demo president in `new_frapp_preview`, after
@@ -23,7 +24,7 @@ import { signInAsDemoPresident } from "./demo-sign-in";
  *     npx playwright test request-budget
  *
  * `REQUEST_BUDGET_RECORD=1` writes the measured counts into the file instead
- * of checking them, naming #7606 on a new move over the budget.
+ * of checking them, naming the issue that owns a new move over the budget.
  */
 
 const RUN = process.env.REQUEST_BUDGET === "1";
@@ -64,6 +65,18 @@ type Move = {
 
 type Measured = Move & { app: "web"; visit: "first" | "again" };
 
+/**
+ * Waits for the page's first screen to show its content, so the first press
+ * isn't taken for the page still loading.
+ */
+async function settled(page: Page, screen: RegExp): Promise<void> {
+  await expect
+    .poll(() => page.evaluate(() => window.__frappScreen ?? ""), {
+      timeout: 15_000,
+    })
+    .toMatch(screen);
+}
+
 async function moveCount(page: Page): Promise<number> {
   return page.evaluate(() => window.__frappMoves?.length ?? 0);
 }
@@ -74,11 +87,7 @@ async function timedMove(page: Page, press: () => Promise<void>): Promise<Move> 
   await press();
   await expect
     .poll(() => moveCount(page), { timeout: 15_000 })
-    .toBeGreaterThan(before)
-    .catch(async (error) => {
-      console.log("DEBUG", page.url(), JSON.stringify(await page.evaluate(() => window.__frappMoves)));
-      throw error;
-    });
+    .toBeGreaterThan(before);
   // A move can end with a second record when an address settles twice; the
   // last one is the move the press made.
   return page.evaluate(() => {
@@ -115,6 +124,10 @@ test.describe("Request budgets for the new look's moves", () => {
     if (await notice.isVisible().catch(() => false)) await notice.click();
     const sidebar = page.getByRole("navigation").first();
     await expect(sidebar).toBeVisible();
+    await settled(page, /./);
+    // Every walk starts from the same screen, so its moves keep their keys.
+    await sidebar.getByRole("link", { name: /^Messages$/ }).click();
+    await settled(page, /^messages$/);
 
     const measured: Measured[] = [];
     for (const visit of ["first", "again"] as const) {
@@ -129,6 +142,7 @@ test.describe("Request budgets for the new look's moves", () => {
     await page.goto("/settings/notifications", { waitUntil: "networkidle" });
     const settings = page.getByRole("navigation", { name: "Settings" });
     await expect(settings).toBeVisible();
+    await settled(page, /^settings\/notifications$/);
     for (const visit of ["first", "again"] as const) {
       for (const name of SETTINGS) {
         const move = await timedMove(page, () =>
@@ -156,10 +170,14 @@ test.describe("Request budgets for the new look's moves", () => {
     if (RECORD) {
       writeFileSync(
         FILE,
-        `${JSON.stringify(recordMoves(file, measured, "#7606"), null, 2)}\n`,
+        `${JSON.stringify(recordMoves(file, measured), null, 2)}\n`,
       );
       return;
     }
-    expect(checkMoves(file, measured)).toEqual([]);
+    const { problems, lower } = checkMoves(file, measured);
+    if (lower.length > 0) {
+      console.log(`Lower in scripts/request-budgets.json:\n${lower.join("\n")}`);
+    }
+    expect(problems).toEqual([]);
   });
 });

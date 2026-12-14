@@ -1,1 +1,82 @@
-{ "moves": {} }
+{
+  "moves": {
+    "web chat/channel -> chat/channel (again)": {
+      "pageRequests": 0,
+      "apiReads": 0
+    },
+    "web chat/channel -> chat/channel (first)": {
+      "pageRequests": 0,
+      "apiReads": 2
+    },
+    "web chat/channel -> events (again)": {
+      "pageRequests": 0,
+      "apiReads": 0
+    },
+    "web documents -> messages (again)": {
+      "pageRequests": 0,
+      "apiReads": 0
+    },
+    "web documents -> messages (first)": {
+      "pageRequests": 0,
+      "apiReads": 1
+    },
+    "web events -> documents (again)": {
+      "pageRequests": 0,
+      "apiReads": 0
+    },
+    "web events -> documents (first)": {
+      "pageRequests": 0,
+      "apiReads": 5,
+      "issue": 7606
+    },
+    "web messages -> chat/channel (again)": {
+      "pageRequests": 1,
+      "apiReads": 0,
+      "issue": 7607
+    },
+    "web messages -> chat/channel (first)": {
+      "pageRequests": 1,
+      "apiReads": 4,
+      "issue": 7607
+    },
+    "web messages -> events (first)": {
+      "pageRequests": 0,
+      "apiReads": 4,
+      "issue": 7606
+    },
+    "web settings/account -> settings/chapter/members (again)": {
+      "pageRequests": 0,
+      "apiReads": 0
+    },
+    "web settings/account -> settings/chapter/members (first)": {
+      "pageRequests": 0,
+      "apiReads": 10,
+      "issue": 7606
+    },
+    "web settings/chapter/members -> settings/chapter/roles (again)": {
+      "pageRequests": 0,
+      "apiReads": 0
+    },
+    "web settings/chapter/members -> settings/chapter/roles (first)": {
+      "pageRequests": 0,
+      "apiReads": 4,
+      "issue": 7606
+    },
+    "web settings/chapter/roles -> settings/chat (again)": {
+      "pageRequests": 0,
+      "apiReads": 0
+    },
+    "web settings/chapter/roles -> settings/chat (first)": {
+      "pageRequests": 0,
+      "apiReads": 0
+    },
+    "web settings/chat -> settings/account (again)": {
+      "pageRequests": 0,
+      "apiReads": 0
+    },
+    "web settings/notifications -> settings/account (first)": {
+      "pageRequests": 0,
+      "apiReads": 0
+    }
+  }
+}
