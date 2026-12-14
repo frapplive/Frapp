@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { Download } from "lucide-react";
 import {
   createContext,
   useContext,
@@ -25,6 +24,7 @@ import { toast } from "../ui/toast";
 import { saveBackworkFile } from "../resources/backwork/backwork-file";
 import { askSourceHref } from "./source-href";
 import { usePointWords } from "@repo/hooks/use-point-words";
+import { S } from "../ui/symbol";
 
 /**
  * An answer's sources (R11Answer): the numbered marker after each cited
@@ -195,7 +195,7 @@ export function SourceChip({
             ) : null}
             {backwork ? (
               // Dimmed in place while its link is fetched: no spinner (P4.2).
-              <Download
+              <S.download
                 aria-hidden="true"
                 className={cn(
                   "fr:size-icon-small fr:shrink-0",

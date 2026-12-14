@@ -1,7 +1,6 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { ChevronLeft, Undo2 } from "lucide-react";
 import {
   useEffect,
   useId,
@@ -34,6 +33,7 @@ import { NumberField } from "../ui/number-field";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import type { OtherZone, ZoneMapFocus } from "./zone-map";
 
@@ -115,7 +115,7 @@ export function StudyZoneEditor({
             onClick={onClose}
             className="fr:inline-flex fr:items-center"
           >
-            <ChevronLeft aria-hidden="true" className="fr:size-icon-small" />
+            <S.back aria-hidden="true" className="fr:size-icon-small" />
             {STUDY_ZONES_WORDS.title}
           </LinkButton>
         </div>
@@ -501,7 +501,7 @@ function ZonePlace({
                 onChange({ ...shape, points: shape.points.slice(0, -1) })
               }
             >
-              <Undo2 aria-hidden="true" className="fr:size-icon-small" />
+              <S.undo aria-hidden="true" className="fr:size-icon-small" />
               {STUDY_ZONES_WORDS.undoCorner}
             </Button>
             <Button

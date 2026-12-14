@@ -1,6 +1,5 @@
 "use client";
 
-import { Plus, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import {
   MEMBERS_PAGE_WORDS as WORDS,
@@ -45,6 +44,7 @@ import { SectionHeader } from "../ui/section-header";
 import { AddLine, Sortable } from "../ui/sortable";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import {
@@ -211,7 +211,7 @@ function FieldList({
             disabled={isOffline}
             onClick={() => onDelete(field)}
           >
-            <Trash2 aria-hidden="true" />
+            <S.delete aria-hidden="true" />
           </IconButton>
         ),
       }))}
@@ -219,7 +219,7 @@ function FieldList({
       <Row
         size="compact"
         lead={
-          <Plus
+          <S.plus
             aria-hidden="true"
             className="fr:size-icon-small fr:text-text-muted"
           />
@@ -321,7 +321,7 @@ function FieldEditor({
             label={MEMBER_FIELDS_COPY.deleteField}
             onClick={onDelete}
           >
-            <Trash2 aria-hidden="true" />
+            <S.delete aria-hidden="true" />
           </IconButton>
         }
       />
@@ -503,7 +503,7 @@ function OptionsList({
                   onChange(choices.filter((entry) => entry !== choice))
                 }
               >
-                <X aria-hidden="true" />
+                <S.close aria-hidden="true" />
               </IconButton>
             ),
         }))}

@@ -1,6 +1,5 @@
 "use client";
 
-import { FileText, Folder, Triangle, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
@@ -13,6 +12,7 @@ import {
 import { Button } from "../ui/button";
 import { Face } from "../ui/face";
 import { Group, Row } from "../ui/row";
+import { S } from "../ui/symbol";
 import { ConnectDriveDialog } from "./drive-connect";
 import type { useResourceMenu } from "./resource-menu";
 import { uploadPath } from "./resource-paths";
@@ -66,7 +66,7 @@ export function ResourcesEmpty({
               <Row
                 lead={
                   <Face name={RESOURCES_WORDS.drive} shape="thing" size="medium">
-                    <Triangle aria-hidden="true" />
+                    <S.drive aria-hidden="true" />
                   </Face>
                 }
                 title={RESOURCES_WORDS.drive}
@@ -82,7 +82,7 @@ export function ResourcesEmpty({
               <Row
                 lead={
                   <Face name={RESOURCES_WORDS.computer} shape="thing" size="medium">
-                    <Upload aria-hidden="true" />
+                    <S.upload aria-hidden="true" />
                   </Face>
                 }
                 title={RESOURCES_WORDS.computer}
@@ -98,7 +98,7 @@ export function ResourcesEmpty({
               <Row
                 lead={
                   <Face name={RESOURCES_WORDS.frappFolder} shape="thing" size="medium">
-                    <Folder aria-hidden="true" />
+                    <S.folder aria-hidden="true" />
                   </Face>
                 }
                 title={RESOURCES_WORDS.frappFolder}
@@ -112,7 +112,7 @@ export function ResourcesEmpty({
           </Group>
           <p className="fr:m-0 fr:flex fr:items-center fr:gap-3.5 fr:px-control-inset fr:text-label fr:text-text-muted">
             <Face name={RESOURCES_WORDS.minutesLine} shape="thing" size="medium">
-              <FileText aria-hidden="true" />
+              <S.document aria-hidden="true" />
             </Face>
             {RESOURCES_WORDS.minutesLine}
           </p>

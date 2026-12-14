@@ -15,7 +15,8 @@
     "./signature": "./src/signature.ts",
     "./chat-backgrounds": "./src/chat-backgrounds.ts",
     "./crest": "./src/crest.ts",
-    "./event-form-glyphs": "./src/event-form-glyphs.ts"
+    "./event-form-glyphs": "./src/event-form-glyphs.ts",
+    "./symbols": "./src/symbols.ts"
   },
   "scripts": {
     "lint": "eslint . --max-warnings 0",

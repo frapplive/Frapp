@@ -1,6 +1,5 @@
 "use client";
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   addIsoDays,
@@ -18,6 +17,7 @@ import { useFieldControl } from "./field";
 import { IconButton } from "./icon-button";
 import { PickerPill, type PickerSize } from "./picker";
 import { Popover } from "./popover";
+import { S } from "./symbol";
 
 /**
  * A date is picked, never typed and never a native input (P7.6, rulebook
@@ -208,7 +208,7 @@ function Month({
             if (!noEarlier) move(addIsoMonths(cursor, -1), false);
           }}
         >
-          <ChevronLeft aria-hidden="true" />
+          <S.back aria-hidden="true" />
         </IconButton>
         <IconButton
           label={CONTROL_WORDS.nextMonth}
@@ -218,7 +218,7 @@ function Month({
             if (!noLater) move(addIsoMonths(cursor, 1), false);
           }}
         >
-          <ChevronRight aria-hidden="true" />
+          <S.open aria-hidden="true" />
         </IconButton>
       </div>
       <div ref={grid} role="grid" onKeyDown={onKeyDown}>

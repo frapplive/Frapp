@@ -14,7 +14,6 @@ vi.mock("react-native", async () => {
     }),
   };
 });
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
 import { PRODUCTION_APP_ORIGIN } from "@repo/validation";

@@ -1,15 +1,15 @@
 "use client";
 
-import { EyeOff, Info, Lock, type LucideIcon } from "lucide-react";
+import { S, type SymbolIcon } from "./symbol";
 import { cn } from "./cn";
 import { FOCUS_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
 
-const MARKS: Readonly<Record<"about" | "lock" | "hidden", LucideIcon>> = {
-  about: Info,
-  lock: Lock,
+const MARKS: Readonly<Record<"about" | "lock" | "hidden", SymbolIcon>> = {
+  about: S.details,
+  lock: S.lock,
   // Who else sees a value: a birthday only you see, a field only officers see (#7898).
-  hidden: EyeOff,
+  hidden: S.hide,
 };
 
 /**

@@ -11,7 +11,6 @@ import {
 import * as Haptics from "expo-haptics";
 import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
@@ -66,6 +65,7 @@ import { Switch } from "@/frapp/ui/switch";
 import { dismissToast, toast, Toaster } from "@/frapp/ui/toast";
 import { DraftRestored } from "@/frapp/ui/unsaved-guard";
 import { PHONE_WORDS } from "@/frapp/ui/words";
+import { drawnSymbol, drawnSymbols } from "@/test/symbols";
 
 /**
  * The rest of the phone's component list (#6446): the same names, states
@@ -139,17 +139,15 @@ describe("a status symbol", () => {
       </>,
     );
     const glyphs = STATUS_SYMBOLS.map((status) => {
-      const symbol = pressable(STATUS_WORDS[status]).findByType(
-        "Feather" as never,
-      );
-      return [symbol.props.name, symbol.props.color];
+      const symbol = drawnSymbol(pressable(STATUS_WORDS[status]));
+      return [symbol.name, symbol.color];
     });
     expect(glyphs).toEqual([
-      ["check-circle", color.ok],
-      ["clock", color.warn],
-      ["clock", color.warn],
-      ["minus-circle", color.textFaint],
-      ["x-circle", color.bad],
+      ["done", color.ok],
+      ["waiting", color.warn],
+      ["waiting", color.warn],
+      ["excused", color.textFaint],
+      ["absent", color.bad],
     ]);
     expect(new Set(glyphs.map(([name]) => name)).size).toBe(4);
   });
@@ -258,7 +256,7 @@ describe("a face", () => {
     });
     const thing = tree!.root.findByProps({ accessibilityLabel: "general" });
     expect(flat(thing.props.style).backgroundColor).toBe(color.fillActive);
-    expect(thing.findByType("Feather" as never).props.name).toBe("hash");
+    expect(drawnSymbol(thing).name).toBe("channel");
   });
 
   it("away fades the fill, never the letters, and says the word (#6680)", async () => {
@@ -371,9 +369,7 @@ describe("a row", () => {
       [Haptics.ImpactFeedbackStyle.Medium],
     ]);
     // A row's symbol is muted, as on web (R4Menus; #6681).
-    expect(
-      pressable("Message").findByType("Feather" as never).props.color,
-    ).toBe(color.textMuted);
+    expect(drawnSymbol(pressable("Message")).color).toBe(color.textMuted);
     act(() => pressable("Message").props.onPress());
     expect(message).toHaveBeenCalledTimes(1);
   });
@@ -419,11 +415,11 @@ describe("a row", () => {
           : "line",
       );
     expect(drawn).toEqual(["Officer", "Message", "line", "Remove"]);
-    const check = pressable("Officer")
-      .findAllByType("Feather" as never)
-      .find((node) => node.props.name === "check")!;
-    expect(check.props.color).toBe(color.text);
-    expect(check.props.size).toBe(size.iconSmall);
+    const check = drawnSymbols(pressable("Officer")).find(
+      (symbol) => symbol.name === "check",
+    )!;
+    expect(check.color).toBe(color.text);
+    expect(check.size).toBe(size.iconSmall);
   });
 
   it("as a sheet, its menu is headed by the row itself", async () => {
@@ -826,7 +822,7 @@ describe("a picker", () => {
     const pill = pressable("Role, Add a role");
     expect(drawnStyle(pill).borderStyle).toBe("dashed");
     // It keeps its chevron, as the boards' `.chip.pk.mty` and web's do.
-    expect(pill.findByType("Feather" as never).props.name).toBe("chevron-down");
+    expect(drawnSymbol(pill).name).toBe("expand");
   });
 
   it("checks the picked option small, in the text's colour, as web does", async () => {
@@ -839,11 +835,11 @@ describe("a picker", () => {
       />,
     );
     act(() => pressable("Sort by, Pledge class").props.onPress());
-    const check = pressable("Pledge class")
-      .findAllByType("Feather" as never)
-      .find((node) => node.props.name === "check")!;
-    expect(check.props.color).toBe(color.text);
-    expect(check.props.size).toBe(size.iconSmall);
+    const check = drawnSymbols(pressable("Pledge class")).find(
+      (symbol) => symbol.name === "check",
+    )!;
+    expect(check.color).toBe(color.text);
+    expect(check.size).toBe(size.iconSmall);
   });
 
   it("gets a search line past eight options, and says so when nothing matches", async () => {
@@ -1364,12 +1360,12 @@ describe("the Filter button", () => {
       </FilterButton>,
     );
     const button = pressable(CONTROL_WORDS.filter);
-    // The boards' three shortening lines, web's `list-filter`, not a
-    // Feather glyph (#6681).
-    const lines = button.findByType("Path" as never);
-    expect(lines.props.d).toBe("M4 7h16M7 12h10M10 17h4");
-    expect(lines.props.stroke).toBe(color.text);
-    expect(button.findAllByType("Feather" as never)).toHaveLength(0);
+    // The boards' three shortening lines: the register's `filter`, the
+    // same `list-filter` web draws (#6681, #7952).
+    expect(drawnSymbol(button)).toMatchObject({
+      name: "filter",
+      color: color.text,
+    });
   });
 });
 
@@ -1897,12 +1893,11 @@ describe("the header", () => {
 
   it("marks a door with a down chevron, or a right one where it pushes a screen", async () => {
     const chevrons = () =>
-      tree!.root
-        .findAll((node) => (node.type as unknown) === "Feather")
-        .map((node) => node.props.name as string)
-        .filter((name) => name.startsWith("chevron"));
+      drawnSymbols(tree!.root)
+        .map((symbol) => symbol.name as string)
+        .filter((name) => ["back", "expand", "open"].includes(name));
     await draw(<Header title="Northfield" onTitle={vi.fn()} />);
-    expect(chevrons()).toEqual(["chevron-down"]);
+    expect(chevrons()).toEqual(["expand"]);
     await draw(
       <Header
         title="general"
@@ -1913,7 +1908,7 @@ describe("the header", () => {
         titleCue="open"
       />,
     );
-    expect(chevrons()).toEqual(["chevron-left", "chevron-right"]);
+    expect(chevrons()).toEqual(["back", "open"]);
     // The chevron is inside the door a screen reader reaches by its name.
     expect(order()).toEqual(["Back", "Members"]);
   });

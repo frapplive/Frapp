@@ -1,6 +1,5 @@
 "use client";
 
-import { Pencil } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import type {
   FrappRole,
@@ -29,6 +28,7 @@ import { Picker, type PickerOption } from "../../ui/picker";
 import { Group, Row } from "../../ui/row";
 import { LinkButton, SectionHeader } from "../../ui/section-header";
 import { EmptyLine, ErrorCard } from "../../ui/states";
+import { S } from "../../ui/symbol";
 
 export type { RoleStepLock } from "@repo/hooks/discord-import/role-piles";
 
@@ -399,7 +399,7 @@ function RoleRow({
                 aria-expanded={showName}
                 onClick={() => setRenaming(!renaming)}
               >
-                <Pencil aria-hidden="true" />
+                <S.edit aria-hidden="true" />
               </IconButton>
             ) : null}
             <Picker

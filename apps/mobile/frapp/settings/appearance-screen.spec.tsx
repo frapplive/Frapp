@@ -22,7 +22,6 @@ const state = vi.hoisted(() => ({
   back: vi.fn(),
 }));
 
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("expo-router", () => ({ useRouter: () => ({ back: state.back }) }));
 vi.mock("@repo/hooks", () => ({
   useChapterAccent: () => null,

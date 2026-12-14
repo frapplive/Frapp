@@ -1,9 +1,9 @@
 "use client";
 
-import { X } from "lucide-react";
 import type { JumpNotice } from "@repo/hooks/message-jump";
 import { CONTROL_WORDS } from "@repo/validation";
 import { IconButton } from "../ui/icon-button";
+import { S } from "../ui/symbol";
 
 /**
  * What a jump that hasn't landed says, floating over the top of the
@@ -38,7 +38,7 @@ export function JumpLine({
               label={CONTROL_WORDS.dismiss}
               onClick={onDismiss}
             >
-              <X aria-hidden="true" />
+              <S.close aria-hidden="true" />
             </IconButton>
           </div>
         ) : null}

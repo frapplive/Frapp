@@ -34,7 +34,6 @@ const state = vi.hoisted(() => ({
   ownHouse: undefined as unknown,
 }));
 
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("react-native", async () => {
   const { reactNativeStub } = await import("@/test/react-native-stub");
   return { ...reactNativeStub, Linking: { openURL: state.openURL } };

@@ -1,6 +1,5 @@
 "use client";
 
-import { CheckSquare } from "lucide-react";
 import { Fragment, useState } from "react";
 import {
   FILE_KIND_WORD,
@@ -27,6 +26,7 @@ import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine } from "../ui/states";
+import { S } from "../ui/symbol";
 import type { useResourceMenu } from "./resource-menu";
 import {
   AudienceMark,
@@ -167,7 +167,7 @@ export function ResourcesPlaceHead({
   if (onSelect && movableFiles(place, data).length > 1) {
     entries.push("separator", {
       label: RESOURCES_WORDS.select,
-      icon: <CheckSquare />,
+      icon: <S.select />,
       onSelect,
     });
   }

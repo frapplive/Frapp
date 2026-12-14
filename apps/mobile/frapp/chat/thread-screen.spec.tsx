@@ -66,7 +66,6 @@ vi.mock("react-native", async () => {
   // The emoji picker's sections are drawn, so a pick can be pressed (#6967).
   return { ...reactNativeStub, SectionList: RenderingSectionList };
 });
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));

@@ -46,7 +46,6 @@ vi.mock("react-native", async () => {
     await import("@/test/react-native-stub");
   return { ...reactNativeStub, FlatList: RenderingFlatList };
 });
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 // `useNotificationLevel` and `useChannelDetailsEdit` read these inside
 // `@repo/hooks`, so they are mocked where it imports them from.
 vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({

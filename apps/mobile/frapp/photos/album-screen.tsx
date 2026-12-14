@@ -231,7 +231,7 @@ function AlbumPage({
       ? [
           {
             label: PHOTOS_COPY.saveAll,
-            icon: "save" as const,
+            icon: "download" as const,
             onSelect: () => void saver.save(saveAllKey, photos),
           },
         ]
@@ -251,7 +251,7 @@ function AlbumPage({
             ? [
                 edit({
                   label: PHOTOS_COPY.changeCover,
-                  icon: "photo",
+                  icon: "addPhoto",
                   onSelect: () => setPickingCover(true),
                 }),
               ]
@@ -273,7 +273,7 @@ function AlbumPage({
       ? [
           {
             label: `Save to ${CAMERA_ROLL_NAME}`,
-            icon: "save",
+            icon: "download",
             onSelect: () => void saver.save(saveOneKey(photo), [photo]),
           },
         ]
@@ -286,7 +286,7 @@ function AlbumPage({
         : [
             edit({
               label: PHOTOS_COPY.makeCover,
-              icon: "photo",
+              icon: "addPhoto",
               onSelect: () => void makeCover(photo),
             }),
           ]),

@@ -1,6 +1,5 @@
 "use client";
 
-import { BookOpen, Merge, Pencil, Trash2, User } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import {
   BACKWORK_WORDS,
@@ -15,6 +14,7 @@ import { PaneHeader } from "../../ui/pane-header";
 import { Group } from "../../ui/row";
 import { SectionHeader } from "../../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../../ui/states";
+import { S } from "../../ui/symbol";
 import { ResourceRow } from "../resource-rows";
 import {
   TaxonomyDeleteDialog,
@@ -67,14 +67,14 @@ export function BackworkCleanupPane({
           row.entity === "department"
             ? BACKWORK_WORDS.nameIt
             : BACKWORK_WORDS.rename,
-        icon: <Pencil />,
+        icon: <S.edit />,
         onSelect: () =>
           setOpen({ kind: "rename", target: { ...target, current: row.current } }),
         ...write,
       },
       {
         label: BACKWORK_WORDS.mergeEntry,
-        icon: <Merge />,
+        icon: <S.merge />,
         onSelect: () => setOpen({ kind: "merge", target }),
         ...write,
       },
@@ -82,7 +82,7 @@ export function BackworkCleanupPane({
     if (row.files === 0) {
       list.push("separator", {
         label: BACKWORK_WORDS.delete,
-        icon: <Trash2 />,
+        icon: <S.delete />,
         danger: true,
         onSelect: () => setOpen({ kind: "delete", target }),
         ...write,
@@ -151,12 +151,12 @@ export function BackworkCleanupPane({
         {section(
           BACKWORK_WORDS.departments,
           lists.departments,
-          <BookOpen aria-hidden="true" />,
+          <S.study aria-hidden="true" />,
         )}
         {section(
           BACKWORK_WORDS.professors,
           lists.professors,
-          <User aria-hidden="true" />,
+          <S.profile aria-hidden="true" />,
         )}
       </>
     );

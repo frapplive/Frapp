@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { Calendar, FileText } from "lucide-react";
 import {
   recordMentionShown,
   useNowDate,
@@ -11,6 +10,7 @@ import {
 import { frappLinkWebHref } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
+import { S } from "../ui/symbol";
 
 /**
  * An event or a document a message links, as a pill in its words (R6Composer,
@@ -32,7 +32,7 @@ export function RecordPill({
 }) {
   const read = useRecordMention({ kind, id });
   const shown = recordMentionShown(kind, read.data, useNowDate());
-  const Symbol = kind === "event" ? Calendar : FileText;
+  const Symbol = kind === "event" ? S.calendar : S.document;
   const body = (
     <>
       <Symbol

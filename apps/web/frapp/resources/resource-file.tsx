@@ -1,6 +1,5 @@
 "use client";
 
-import { ChevronLeft, Download, Triangle, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -23,6 +22,7 @@ import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { FileSkeleton, ImageFile, PdfFile } from "./file-view";
 import { previewKind, previewLabel } from "@repo/hooks/preview-kind";
+import { S } from "../ui/symbol";
 import type { useResourceMenu } from "./resource-menu";
 import { folderPath } from "./resource-paths";
 import { DriveMark } from "./resource-rows";
@@ -116,7 +116,7 @@ export function ResourceFile({
     <Pane aria-label={title}>
       <header className="fr:flex fr:h-pane-header-compact fr:shrink-0 fr:items-center fr:gap-2.5 fr:border-b fr:border-line fr:pr-4 fr:pl-2">
         <IconButton label={backLabel(back.to)} onClick={back.onBack}>
-          <ChevronLeft aria-hidden="true" />
+          <S.back aria-hidden="true" />
         </IconButton>
         <div className="fr:flex fr:min-w-16 fr:flex-1 fr:items-center fr:gap-2">
           <h1 className="fr:m-0 fr:min-w-0 fr:truncate fr:text-title">{title}</h1>
@@ -139,7 +139,7 @@ export function ResourceFile({
             label={RESOURCE_MENU_LABELS.download}
             onClick={() => menu.download(doc)}
           >
-            <Download aria-hidden="true" />
+            <S.download aria-hidden="true" />
           </IconButton>
         ) : null}
         <MoreMenu label={moreLabel(title)} entries={entries} />
@@ -149,7 +149,7 @@ export function ResourceFile({
             word={CONTROL_WORDS.close}
             onClick={close}
           >
-            <X aria-hidden="true" />
+            <S.close aria-hidden="true" />
           </IconButton>
         ) : null}
       </header>
@@ -191,7 +191,7 @@ function FilePreview({
     return (
       <div className="fr:flex fr:flex-1 fr:flex-col fr:items-center fr:justify-center fr:gap-1.5 fr:px-pane-pad fr:pb-16 fr:text-center">
         {drive ? (
-          <Triangle aria-hidden="true" className="fr:mb-2 fr:size-icon-large fr:text-text-faint" />
+          <S.drive aria-hidden="true" className="fr:mb-2 fr:size-icon-large fr:text-text-faint" />
         ) : null}
         <p className="fr:m-0 fr:text-body fr:font-medium fr:text-text">
           {RESOURCES_WORDS.cantPreview(previewLabel(doc))}

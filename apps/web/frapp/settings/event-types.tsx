@@ -1,6 +1,5 @@
 "use client";
 
-import { ChevronRight, Plus } from "lucide-react";
 import { useState } from "react";
 import {
   EVENT_TYPES_WORDS as WORDS,
@@ -19,6 +18,7 @@ import { NumberField } from "../ui/number-field";
 import { Group, Row } from "../ui/row";
 import { Choice } from "../ui/segments";
 import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
 import { RowValue } from "./notifications-page";
@@ -48,7 +48,7 @@ export function EventTypesRow({ onOpen }: { onOpen: () => void }) {
           {query.data !== undefined ? (
             <RowValue>{WORDS.count(types.length)}</RowValue>
           ) : null}
-          <ChevronRight
+          <S.open
             aria-hidden="true"
             className="fr:size-icon-small fr:text-text-faint"
           />
@@ -100,7 +100,7 @@ export function EventTypesView() {
             onClick={() => setEditing("new")}
             unmet={full ? WORDS.full : isOffline ? OFFLINE_WORD : undefined}
           >
-            <Plus aria-hidden="true" className="fr:size-icon-small" />
+            <S.plus aria-hidden="true" className="fr:size-icon-small" />
             {WORDS.newType}
           </Button>
         </div>
@@ -123,7 +123,7 @@ export function EventTypesView() {
                 onOpen={canManage ? () => setEditing(type) : undefined}
                 trailing={
                   canManage ? (
-                    <ChevronRight
+                    <S.open
                       aria-hidden="true"
                       className="fr:size-icon-small fr:text-text-faint"
                     />

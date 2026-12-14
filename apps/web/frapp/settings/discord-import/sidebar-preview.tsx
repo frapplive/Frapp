@@ -1,6 +1,5 @@
 "use client";
 
-import { Hash, Lock } from "lucide-react";
 import { useId } from "react";
 import {
   PREVIEW_ROWS,
@@ -8,6 +7,7 @@ import {
 } from "@repo/hooks/discord-import/sidebar-groups";
 import { Group, Row } from "../../ui/row";
 import { SectionHeader } from "../../ui/section-header";
+import { S } from "../../ui/symbol";
 
 const PREVIEW_WORDS = {
   title: "What chat will look like",
@@ -66,14 +66,14 @@ function PreviewGroup({ section }: { section: PreviewSection }) {
             lead={
               channel.locked ? (
                 <>
-                  <Lock
+                  <S.lock
                     aria-hidden="true"
                     className="fr:size-icon-small fr:text-text-faint"
                   />
                   <span className="fr:sr-only">{PREVIEW_WORDS.private}</span>
                 </>
               ) : (
-                <Hash
+                <S.channel
                   aria-hidden="true"
                   className="fr:size-icon-small fr:text-text-faint"
                 />

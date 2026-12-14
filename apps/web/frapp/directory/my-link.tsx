@@ -1,9 +1,9 @@
 "use client";
 
-import { Link } from "lucide-react";
 import { DIRECTORY_WORDS as WORDS, useMyChapterLinkShare } from "@repo/hooks";
 import { mintJoinUrl } from "@repo/validation";
 import { copyText } from "../ui/copy";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
 /**
@@ -31,7 +31,7 @@ export function useMyLinkItem(canInvite: boolean) {
   if (!token) return null;
   return {
     label: WORDS.copyLink,
-    icon: <Link />,
+    icon: <S.link />,
     onSelect: () => {
       const url = joinUrlFor(token);
       if (!url) {

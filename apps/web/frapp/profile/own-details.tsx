@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil } from "lucide-react";
 import {
   ownCustomFieldDraft,
   ownCustomFieldFormChanges,
@@ -32,6 +31,7 @@ import { AboutMark } from "../ui/about-mark";
 import { Picker } from "../ui/picker";
 import { Group } from "../ui/row";
 import { Switch } from "../ui/switch";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
 /** A pick can't hold an empty value, so "Not set" is this one. */
@@ -220,7 +220,7 @@ export function EditableFact({
         )}
       </button>
       {note ? <AboutMark word={note} mark="hidden" /> : null}
-      <Pencil
+      <S.edit
         aria-hidden="true"
         className="fr:size-icon-small fr:shrink-0 fr:text-text-faint fr:opacity-hidden fr:transition-opacity fr:duration-micro fr:group-hover:opacity-shown fr:group-focus-within:opacity-shown fr:pointer-coarse:opacity-shown"
       />

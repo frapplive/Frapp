@@ -1,6 +1,5 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Download, X } from "lucide-react";
 import {
   useEffect,
   useRef,
@@ -11,6 +10,7 @@ import { gesture } from "@repo/theme/tokens";
 import type { AlbumPhoto } from "@repo/hooks";
 import { CONTROL_WORDS, MESSAGE_WORDS, PHOTOS_COPY } from "@repo/validation";
 import { IconButton, IconLink } from "../ui/icon-button";
+import { S } from "../ui/symbol";
 import { Viewer, ViewerClose } from "../ui/viewer";
 
 /**
@@ -120,11 +120,11 @@ export function AlbumViewer({
               </span>
             ) : null}
             <IconLink label={PHOTOS_COPY.download} href={photo.url}>
-              <Download aria-hidden="true" />
+              <S.download aria-hidden="true" />
             </IconLink>
             <ViewerClose asChild>
               <IconButton label={CONTROL_WORDS.close}>
-                <X aria-hidden="true" />
+                <S.close aria-hidden="true" />
               </IconButton>
             </ViewerClose>
           </header>
@@ -134,7 +134,7 @@ export function AlbumViewer({
                 label={MESSAGE_WORDS.previousPhoto}
                 onClick={() => step(-1)}
               >
-                <ChevronLeft aria-hidden="true" />
+                <S.back aria-hidden="true" />
               </IconButton>
             ) : null}
             <div
@@ -163,7 +163,7 @@ export function AlbumViewer({
                 label={MESSAGE_WORDS.nextPhoto}
                 onClick={() => step(1)}
               >
-                <ChevronRight aria-hidden="true" />
+                <S.open aria-hidden="true" />
               </IconButton>
             ) : null}
           </div>

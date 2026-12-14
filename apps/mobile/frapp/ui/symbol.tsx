@@ -1,268 +1,379 @@
-import type { ComponentProps } from "react";
-import { Feather } from "@expo/vector-icons";
+import type { ComponentType } from "react";
 import Svg, { Path } from "react-native-svg";
+import type { LucideProps } from "lucide-react-native";
+import Activity from "lucide-react-native/icons/activity";
+import Archive from "lucide-react-native/icons/archive";
+import ArrowDown from "lucide-react-native/icons/arrow-down";
+import ArrowLeftRight from "lucide-react-native/icons/arrow-left-right";
+import ArrowRight from "lucide-react-native/icons/arrow-right";
+import ArrowUp from "lucide-react-native/icons/arrow-up";
+import AtSign from "lucide-react-native/icons/at-sign";
+import Award from "lucide-react-native/icons/award";
+import Ban from "lucide-react-native/icons/ban";
+import Bell from "lucide-react-native/icons/bell";
+import BellOff from "lucide-react-native/icons/bell-off";
+import BellRing from "lucide-react-native/icons/bell-ring";
+import BookOpen from "lucide-react-native/icons/book-open";
+import Bookmark from "lucide-react-native/icons/bookmark";
+import BookmarkMinus from "lucide-react-native/icons/bookmark-minus";
+import Bot from "lucide-react-native/icons/bot";
+import CalendarClock from "lucide-react-native/icons/calendar-clock";
+import CalendarDays from "lucide-react-native/icons/calendar-days";
+import CalendarPlus from "lucide-react-native/icons/calendar-plus";
+import CalendarX from "lucide-react-native/icons/calendar-x";
+import Camera from "lucide-react-native/icons/camera";
+import ChartNoAxesColumn from "lucide-react-native/icons/chart-no-axes-column";
+import Check from "lucide-react-native/icons/check";
+import CheckCheck from "lucide-react-native/icons/check-check";
+import ChevronDown from "lucide-react-native/icons/chevron-down";
+import ChevronLeft from "lucide-react-native/icons/chevron-left";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
+import ChevronUp from "lucide-react-native/icons/chevron-up";
+import Circle from "lucide-react-native/icons/circle";
+import CircleCheck from "lucide-react-native/icons/circle-check";
+import CircleDashed from "lucide-react-native/icons/circle-dashed";
+import CircleExclamationPoint from "lucide-react-native/icons/circle-exclamation-point";
+import CircleMinus from "lucide-react-native/icons/circle-minus";
+import CirclePause from "lucide-react-native/icons/circle-pause";
+import CirclePlay from "lucide-react-native/icons/circle-play";
+import CircleQuestionMark from "lucide-react-native/icons/circle-question-mark";
+import CircleX from "lucide-react-native/icons/circle-x";
+import ClipboardCopy from "lucide-react-native/icons/clipboard-copy";
+import Clock from "lucide-react-native/icons/clock";
+import CloudExclamationPoint from "lucide-react-native/icons/cloud-exclamation-point";
+import CloudOff from "lucide-react-native/icons/cloud-off";
+import Coins from "lucide-react-native/icons/coins";
+import Copy from "lucide-react-native/icons/copy";
+import CopyPlus from "lucide-react-native/icons/copy-plus";
+import CreditCard from "lucide-react-native/icons/credit-card";
+import Dot from "lucide-react-native/icons/dot";
+import Download from "lucide-react-native/icons/download";
+import Droplet from "lucide-react-native/icons/droplet";
+import Ellipsis from "lucide-react-native/icons/ellipsis";
+import ExternalLink from "lucide-react-native/icons/external-link";
+import Eye from "lucide-react-native/icons/eye";
+import EyeOff from "lucide-react-native/icons/eye-off";
+import FaceSlightlySmiling from "lucide-react-native/icons/face-slightly-smiling";
+import FaceSlightlySmilingPlus from "lucide-react-native/icons/face-slightly-smiling-plus";
+import FileDown from "lucide-react-native/icons/file-down";
+import FileSearch from "lucide-react-native/icons/file-search";
+import FileSpreadsheet from "lucide-react-native/icons/file-spreadsheet";
+import FileText from "lucide-react-native/icons/file-text";
+import Flag from "lucide-react-native/icons/flag";
+import Folder from "lucide-react-native/icons/folder";
+import FolderInput from "lucide-react-native/icons/folder-input";
+import FolderPlus from "lucide-react-native/icons/folder-plus";
+import FolderUp from "lucide-react-native/icons/folder-up";
+import Forward from "lucide-react-native/icons/forward";
+import Gift from "lucide-react-native/icons/gift";
+import Globe from "lucide-react-native/icons/globe";
+import GripVertical from "lucide-react-native/icons/grip-vertical";
+import Hand from "lucide-react-native/icons/hand";
+import Handshake from "lucide-react-native/icons/handshake";
+import Hash from "lucide-react-native/icons/hash";
+import Heart from "lucide-react-native/icons/heart";
+import House from "lucide-react-native/icons/house";
+import Image from "lucide-react-native/icons/image";
+import ImagePlus from "lucide-react-native/icons/image-plus";
+import Images from "lucide-react-native/icons/images";
+import Info from "lucide-react-native/icons/info";
+import Landmark from "lucide-react-native/icons/landmark";
+import Layers from "lucide-react-native/icons/layers";
+import LayoutGrid from "lucide-react-native/icons/layout-grid";
+import Lightbulb from "lucide-react-native/icons/lightbulb";
+import Link from "lucide-react-native/icons/link";
+import LinkBroken from "lucide-react-native/icons/link-broken";
+import ListChecks from "lucide-react-native/icons/list-checks";
+import ListFilter from "lucide-react-native/icons/list-filter";
+import ListIndentDecrease from "lucide-react-native/icons/list-indent-decrease";
+import ListIndentIncrease from "lucide-react-native/icons/list-indent-increase";
+import ListPlus from "lucide-react-native/icons/list-plus";
+import ListStart from "lucide-react-native/icons/list-start";
+import ListX from "lucide-react-native/icons/list-x";
+import LoaderCircle from "lucide-react-native/icons/loader-circle";
+import Lock from "lucide-react-native/icons/lock";
+import LogOut from "lucide-react-native/icons/log-out";
+import Mail from "lucide-react-native/icons/mail";
+import MapPin from "lucide-react-native/icons/map-pin";
+import Maximize2 from "lucide-react-native/icons/maximize-2";
+import Megaphone from "lucide-react-native/icons/megaphone";
+import Menu from "lucide-react-native/icons/menu";
+import Merge from "lucide-react-native/icons/merge";
+import MessageCircle from "lucide-react-native/icons/message-circle";
+import MessageSquare from "lucide-react-native/icons/message-square";
+import MessageSquareOff from "lucide-react-native/icons/message-square-off";
+import MessageSquareReply from "lucide-react-native/icons/message-square-reply";
+import MessagesSquare from "lucide-react-native/icons/messages-square";
+import Mic from "lucide-react-native/icons/mic";
+import Minimize2 from "lucide-react-native/icons/minimize-2";
+import Minus from "lucide-react-native/icons/minus";
+import Monitor from "lucide-react-native/icons/monitor";
+import MoveHorizontal from "lucide-react-native/icons/move-horizontal";
+import NotebookText from "lucide-react-native/icons/notebook-text";
+import Palette from "lucide-react-native/icons/palette";
+import Paperclip from "lucide-react-native/icons/paperclip";
+import Pause from "lucide-react-native/icons/pause";
+import PawPrint from "lucide-react-native/icons/paw-print";
+import Pencil from "lucide-react-native/icons/pencil";
+import Phone from "lucide-react-native/icons/phone";
+import Pin from "lucide-react-native/icons/pin";
+import PinOff from "lucide-react-native/icons/pin-off";
+import Pizza from "lucide-react-native/icons/pizza";
+import Plane from "lucide-react-native/icons/plane";
+import Play from "lucide-react-native/icons/play";
+import Plus from "lucide-react-native/icons/plus";
+import Presentation from "lucide-react-native/icons/presentation";
+import QrCode from "lucide-react-native/icons/qr-code";
+import Repeat from "lucide-react-native/icons/repeat";
+import Reply from "lucide-react-native/icons/reply";
+import RotateCcw from "lucide-react-native/icons/rotate-ccw";
+import RotateCcwClock from "lucide-react-native/icons/rotate-ccw-clock";
+import RotateCw from "lucide-react-native/icons/rotate-cw";
+import ScanSearch from "lucide-react-native/icons/scan-search";
+import Search from "lucide-react-native/icons/search";
+import Send from "lucide-react-native/icons/send";
+import Settings from "lucide-react-native/icons/settings";
+import Shapes from "lucide-react-native/icons/shapes";
+import Share from "lucide-react-native/icons/share";
+import Sheet from "lucide-react-native/icons/sheet";
+import ShieldCheck from "lucide-react-native/icons/shield-check";
+import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
+import Smartphone from "lucide-react-native/icons/smartphone";
+import Sparkle from "lucide-react-native/icons/sparkle";
+import SquareCheck from "lucide-react-native/icons/square-check";
+import SquarePen from "lucide-react-native/icons/square-pen";
+import Star from "lucide-react-native/icons/star";
+import StarOff from "lucide-react-native/icons/star-off";
+import Tag from "lucide-react-native/icons/tag";
+import Tags from "lucide-react-native/icons/tags";
+import TextAlignStart from "lucide-react-native/icons/text-align-start";
+import ThumbsDown from "lucide-react-native/icons/thumbs-down";
+import ThumbsUp from "lucide-react-native/icons/thumbs-up";
+import Timer from "lucide-react-native/icons/timer";
+import Trash from "lucide-react-native/icons/trash";
+import Triangle from "lucide-react-native/icons/triangle";
+import Undo2 from "lucide-react-native/icons/undo-2";
+import Unplug from "lucide-react-native/icons/unplug";
+import Upload from "lucide-react-native/icons/upload";
+import User from "lucide-react-native/icons/user";
+import UserCheck from "lucide-react-native/icons/user-check";
+import UserMinus from "lucide-react-native/icons/user-minus";
+import UserPlus from "lucide-react-native/icons/user-plus";
+import Users from "lucide-react-native/icons/users";
+import Volleyball from "lucide-react-native/icons/volleyball";
+import Wallet from "lucide-react-native/icons/wallet";
+import WifiOff from "lucide-react-native/icons/wifi-off";
+import Wrench from "lucide-react-native/icons/wrench";
+import X from "lucide-react-native/icons/x";
 import { GIF_GLYPH } from "@repo/chat-core/gif-layout";
+import {
+  FILLED_SYMBOLS,
+  type SymbolName as IconName,
+} from "@repo/theme/symbols";
 import { color, size, text } from "../theme";
 
 /**
- * The new Frapp's line symbols on the phone, named for what they mean, so a
- * meaning has one glyph everywhere and the set can change in this one file.
+ * The new Frapp's symbols on the phone, by meaning (`@repo/theme/symbols`),
+ * drawn from Lucide's phone package so each is the very shape web draws
+ * under the same name (`apps/web/frapp/ui/symbol.tsx`). Until 2026-12-14 the
+ * phone drew Feather, which lacks many shapes, so meanings borrowed the
+ * nearest one (Appearance drew Edit's pencil, Pin a map pin, Flag Report's
+ * flag; Paul, 2026-12-14). This is the one file in the phone's new tree that
+ * imports an icon set (`packages/eslint-config/ui-rules.js`), and
+ * `symbol.spec.tsx` checks each name draws the icon the register names.
  *
- * The glyphs are Feather's, the line set already in the phone's
- * dependencies. Web's new tree draws Lucide, which grew out of Feather, so
- * the two apps draw the same shapes under these names (P6.2).
- *
- * The exceptions are drawn here, on the same 24 grid, where Feather has no
- * glyph for the meaning: `filter`, three lines each shorter than the last
- * (web's Lucide `list-filter`; Feather's `filter` is a funnel, #6681);
- * `gif`, the letters in a frame, web's own GIF symbol, as no picture says
- * "GIF" (R6Composer); and `starred`, the star filled in its tint, as web
- * fills a kept GIF's star (Feather's lines can't be filled); and
- * `announcement`, web's Lucide megaphone, as Feather has none (#6672); and
- * `grip`, `indent` and `outdent`, web's Lucide grip and indent marks, for
- * a list put in order (#7283); and `ask` and `thinkHarder`, web's Lucide
- * sparkle and lightbulb, for Frapp Intelligence (3E5, #7366); and
- * `history`, web's Lucide history mark, for Ask's History (#7369).
+ * `gif` is the one drawn here: Lucide has no GIF mark, so it is web's own,
+ * from `@repo/chat-core/gif-layout`.
  */
-const GLYPH = {
-  back: "chevron-left",
-  close: "x",
-  more: "more-horizontal",
-  plus: "plus",
-  search: "search",
-  notifications: "bell",
-  open: "chevron-right",
-  /**
-   * Picks a row up to move it, at the row's end: Arrange channels (#7696;
-   * Paul picked the drawn handle, 2026-12-11). Other lists draw `grip`.
-   */
-  handle: "menu",
-  expand: "chevron-down",
-  check: "check",
-  /**
-   * Unread only, in the channel list's filters. Web draws its unread dot
-   * there; Feather's ring is the nearest glyph (#6980).
-   */
-  unread: "circle",
-  /** Leaves the app: a link that opens somewhere else. */
-  opens: "arrow-up-right",
+type LucideIcon = ComponentType<LucideProps>;
 
-  chat: "message-circle",
-  calendar: "calendar",
-  messages: "send",
-  profile: "user",
-  channel: "hash",
-  people: "users",
-  folder: "folder",
-  settings: "settings",
-  news: "gift",
-  leave: "log-out",
-
-  event: "calendar",
-  task: "check-circle",
-  message: "send",
-  hours: "clock",
-  upload: "upload",
-  minutes: "file-text",
-  document: "file-text",
-  /** A file sent in a message (web's Lucide `paperclip`). */
-  attachment: "paperclip",
-  photo: "image",
-  poll: "bar-chart-2",
-  invite: "user-plus",
-  study: "book-open",
-  checkIn: "check-square",
-  billing: "credit-card",
-  points: "award",
-  /**
-   * Points a Frapp Intelligence chat gave, on its History row (#7369;
-   * R11Phones' History draws a star where the rest of the app draws points'
-   * award, and web's row draws Lucide's star).
-   */
-  gavePoints: "star",
-  /** Star a file or a folder for yourself; `starred` once it is. */
-  star: "star",
-  /** A clean-up of a list's names (web's Lucide `wrench`). */
-  tool: "tool",
-  /** Disconnect a linked service (web's Lucide `unplug`; Feather has none). */
-  disconnect: "power",
-  activity: "activity",
-  reports: "bar-chart-2",
-
-  edit: "edit-2",
-  compose: "edit",
-  camera: "camera",
-  /** Dictation in the composer (#7628). */
-  mic: "mic",
-  reply: "corner-up-left",
-  forward: "corner-up-right",
-  copy: "copy",
-  link: "link",
-  remind: "clock",
-  pin: "map-pin",
-  save: "bookmark",
-  markUnread: "mail",
-  /** An email address: a sign-in by email and password. */
-  email: "mail",
-  thread: "message-square",
-  /** A video link's play button (web's Lucide `play`). */
-  play: "play",
-  /** Pause what is playing (a kept recording's play row, #7569). */
-  pause: "pause",
-  react: "smile",
-
-  // The emoji picker's sections (web's are Lucide's of the same meaning).
-  frequent: "clock",
-  smileys: "smile",
-  person: "user",
-  nature: "feather",
-  food: "coffee",
-  travel: "navigation",
-  activities: "dribbble",
-  objects: "package",
-  symbols: "heart",
-  flags: "flag",
-  /** Your own list's order, not a message's pin (web's `list-start`, `list-x`). */
-  pinToTop: "chevrons-up",
-  unpinFromTop: "chevrons-down",
-  /** One place up or down a list: a role's or tier's Move up and Move down (web's Lucide arrows). */
-  arrowUp: "arrow-up",
-  arrowDown: "arrow-down",
-  /** A role's Move to and each tier it can go to (web's Lucide Layers). */
-  tier: "layers",
-  /** View as a role (web's Lucide `eye`). */
-  viewAs: "eye",
-  /** A role's Custom color (web's Lucide `droplet`). */
-  customTint: "droplet",
-  /** A conversation leaves your own list; nothing is deleted. */
-  hide: "eye-off",
-  report: "flag",
-  /** A card closed to answers before its deadline (web's Lucide `lock`). */
-  lock: "lock",
-  /**
-   * Open to the whole chapter, where a limited list wears `lock` (#7891):
-   * a folder, a set of minutes (web's Lucide `globe`).
-   */
-  everyone: "globe",
-  delete: "trash-2",
-  retry: "refresh-cw",
-  /** Restart into a downloaded update; web's Restart to update draws Lucide's `RotateCw`. */
-  restart: "rotate-cw",
-
-  /** Put off to a later meeting (web's Lucide `circle-pause`). */
-  tabled: "pause-circle",
-  /** Resources (3C3): a file's kinds, and its menu's rows (R4Phones2). */
-  sheet: "grid",
-  slides: "monitor",
-  // A web-only fact (#7899): the screen it happens on.
-  web: "monitor",
-  newFolder: "folder-plus",
-  drive: "triangle",
-  share: "share",
-  details: "info",
-
-  done: "check-circle",
-  waiting: "clock",
-  excused: "minus-circle",
-  absent: "x-circle",
-  problem: "alert-circle",
-
-  /** Frapp Intelligence (3E5, #7366): what it read, and its answer's row. */
-  attendance: "user-check",
-  thinking: "loader",
-  send: "arrow-up",
-  thumbsUp: "thumbs-up",
-  thumbsDown: "thumbs-down",
-  download: "download",
-  unavailable: "minus-circle",
-} as const satisfies Record<string, ComponentProps<typeof Feather>["name"]>;
-
-/** Feather's line weight, which the drawn symbols keep unless they say. */
-const STROKE = 2;
-
-/**
- * The symbols drawn here rather than taken from Feather, each on a 24 grid:
- * its path, its line weight, and whether it is filled in its tint.
- */
-const DRAWN: Record<
-  | "filter"
-  | "gif"
-  | "starred"
-  | "announcement"
-  | "grip"
-  | "indent"
-  | "outdent"
-  | "ask"
-  | "thinkHarder"
-  | "history",
-  { d: string; stroke: number; filled: boolean }
-> = {
-  /**
-   * Frapp Intelligence: web's Lucide sparkle, as Feather has none (3E5,
-   * #7366; it was Feather's `zap` until the family's stage drew it).
-   */
-  ask: {
-    d: "M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z",
-    stroke: STROKE,
-    filled: false,
-  },
-  /** An answer's Think harder: web's Lucide lightbulb, as Feather has none. */
-  thinkHarder: {
-    d: "M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5M9 18h6M10 22h4",
-    stroke: STROKE,
-    filled: false,
-  },
-  /** Web's Lucide grip: six dots, what a row is dragged by (#7283). */
-  /** Ask's History (#7369): web's Lucide `History`, as Feather has none. */
-  history: {
-    d: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7v5l4 2",
-    stroke: STROKE,
-    filled: false,
-  },
-  grip: {
-    d: "M8 5a1 1 0 1 0 2 0a1 1 0 1 0-2 0M14 5a1 1 0 1 0 2 0a1 1 0 1 0-2 0M8 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0M14 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0M8 19a1 1 0 1 0 2 0a1 1 0 1 0-2 0M14 19a1 1 0 1 0 2 0a1 1 0 1 0-2 0",
-    stroke: STROKE,
-    filled: true,
-  },
-  /** Web's Lucide indent: in under the row above (#7283). */
-  indent: {
-    d: "M3 8l4 4-4 4M21 12H11M21 6H11M21 18H11",
-    stroke: STROKE,
-    filled: false,
-  },
-  /** Web's Lucide outdent: back out a level. */
-  outdent: {
-    d: "M7 8l-4 4 4 4M21 12H11M21 6H11M21 18H11",
-    stroke: STROKE,
-    filled: false,
-  },
-  /** The boards' Filter: three lines, each shorter than the last. */
-  filter: { d: "M4 7h16M7 12h10M10 17h4", stroke: STROKE, filled: false },
-  /** Web's GIF symbol, the one shape both apps draw, at its own weight. */
-  gif: {
-    d: GIF_GLYPH.paths.join(""),
-    stroke: GIF_GLYPH.strokeWidth,
-    filled: false,
-  },
-  /** Feather's star, filled: a GIF kept among your favorites. */
-  starred: {
-    d: "M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z",
-    stroke: STROKE,
-    filled: true,
-  },
-  /** Web's Lucide megaphone: an announcement. */
-  announcement: {
-    d: "M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14M8 6v8",
-    stroke: STROKE,
-    filled: false,
-  },
+const ICON: Record<IconName, LucideIcon> = {
+  back: ChevronLeft,
+  open: ChevronRight,
+  expand: ChevronDown,
+  collapse: ChevronUp,
+  close: X,
+  more: Ellipsis,
+  plus: Plus,
+  minus: Minus,
+  search: Search,
+  opens: ExternalLink,
+  goTo: ArrowRight,
+  arrowUp: ArrowUp,
+  arrowDown: ArrowDown,
+  expandPane: Maximize2,
+  collapsePane: Minimize2,
+  wide: MoveHorizontal,
+  handle: Menu,
+  grip: GripVertical,
+  home: House,
+  grid: LayoutGrid,
+  filter: ListFilter,
+  check: Check,
+  readAll: CheckCheck,
+  select: SquareCheck,
+  unread: Circle,
+  presence: Circle,
+  dot: Dot,
+  chat: MessageCircle,
+  calendar: CalendarDays,
+  messages: Send,
+  message: Send,
+  profile: User,
+  channel: Hash,
+  people: Users,
+  folder: Folder,
+  photos: Images,
+  recruitment: Handshake,
+  council: Landmark,
+  settings: Settings,
+  news: Gift,
+  notifications: Bell,
+  ask: Sparkle,
+  history: RotateCcwClock,
+  conversations: MessagesSquare,
+  edit: Pencil,
+  appearance: Palette,
+  status: FaceSlightlySmiling,
+  roles: Tags,
+  leave: LogOut,
+  undo: Undo2,
+  adjust: SlidersHorizontal,
+  phoneApp: Smartphone,
+  web: Monitor,
+  phone: Phone,
+  email: Mail,
+  qrCode: QrCode,
+  verified: ShieldCheck,
+  public: Globe,
+  everyone: Globe,
+  compose: SquarePen,
+  send: ArrowUp,
+  reply: Reply,
+  thread: MessageSquare,
+  threadReply: MessageSquareReply,
+  forward: Forward,
+  copy: Copy,
+  duplicate: CopyPlus,
+  link: Link,
+  unlink: LinkBroken,
+  disconnect: Unplug,
+  pin: Pin,
+  unpin: PinOff,
+  pinToTop: ListStart,
+  unpinFromTop: ListX,
+  save: Bookmark,
+  unsave: BookmarkMinus,
+  markUnread: Mail,
+  mention: AtSign,
+  react: FaceSlightlySmilingPlus,
+  tag: Tag,
+  report: Flag,
+  mute: MessageSquareOff,
+  block: Ban,
+  timeOut: Timer,
+  hide: EyeOff,
+  viewAs: Eye,
+  follow: BellRing,
+  unfollow: BellOff,
+  remind: Clock,
+  remindAt: CalendarClock,
+  announcement: Megaphone,
+  attachment: Paperclip,
+  mic: Mic,
+  camera: Camera,
+  photo: Image,
+  addPhoto: ImagePlus,
+  star: Star,
+  unstar: StarOff,
+  poll: ChartNoAxesColumn,
+  thumbsUp: ThumbsUp,
+  thumbsDown: ThumbsDown,
+  thinkHarder: Lightbulb,
+  thinking: LoaderCircle,
+  bot: Bot,
+  event: CalendarDays,
+  addToCalendar: CalendarPlus,
+  removeDate: CalendarX,
+  task: ListChecks,
+  addToAgenda: ListPlus,
+  place: MapPin,
+  repeat: Repeat,
+  description: TextAlignStart,
+  time: Clock,
+  minutes: NotebookText,
+  document: FileText,
+  records: FileSearch,
+  attendance: UserCheck,
+  start: CirclePlay,
+  tabled: CirclePause,
+  indent: ListIndentIncrease,
+  outdent: ListIndentDecrease,
+  merge: Merge,
+  scan: ScanSearch,
+  done: CircleCheck,
+  waiting: Clock,
+  excused: CircleMinus,
+  absent: CircleX,
+  problem: CircleExclamationPoint,
+  notStarted: CircleDashed,
+  help: CircleQuestionMark,
+  details: Info,
+  lock: Lock,
+  offline: WifiOff,
+  notSynced: CloudExclamationPoint,
+  cloudOff: CloudOff,
+  unavailable: CircleMinus,
+  upload: Upload,
+  download: Download,
+  exportPdf: FileDown,
+  sheet: FileSpreadsheet,
+  copyForSheets: ClipboardCopy,
+  spreadsheet: Sheet,
+  slides: Presentation,
+  newFolder: FolderPlus,
+  moveToFolder: FolderInput,
+  upFolder: FolderUp,
+  drive: Triangle,
+  share: Share,
+  archive: Archive,
+  delete: Trash,
+  retry: RotateCcw,
+  restart: RotateCw,
+  switchChapter: ArrowLeftRight,
+  tool: Wrench,
+  customTint: Droplet,
+  tier: Layers,
+  invite: UserPlus,
+  removeMember: UserMinus,
+  person: User,
+  points: Award,
+  gavePoints: Star,
+  starred: Star,
+  dues: Wallet,
+  adjustPoints: Coins,
+  billing: CreditCard,
+  study: BookOpen,
+  hours: Clock,
+  activity: Activity,
+  reports: ChartNoAxesColumn,
+  checkIn: SquareCheck,
+  play: Play,
+  pause: Pause,
+  frequent: Clock,
+  smileys: FaceSlightlySmiling,
+  bodies: Hand,
+  nature: PawPrint,
+  food: Pizza,
+  travel: Plane,
+  activities: Volleyball,
+  objects: Lightbulb,
+  symbols: Heart,
+  flags: Flag,
+  otherEmoji: Shapes,
 };
 
-type DrawnName = keyof typeof DRAWN;
-
-export type SymbolName = keyof typeof GLYPH | DrawnName;
-
-const isDrawn = (name: SymbolName): name is DrawnName => name in DRAWN;
+export type SymbolName = IconName | "gif";
 
 const SIZE = {
   /** Inside a face's corner badge: its caption type's size, as web's `1em`. */
@@ -271,6 +382,9 @@ const SIZE = {
   regular: size.icon,
   large: size.iconLarge,
 } as const;
+
+/** Lucide's line weight, which the GIF mark keeps at its own. */
+const STROKE = 2;
 
 /**
  * One symbol. Decorative by default: the control or the row it sits in
@@ -286,8 +400,7 @@ export function Symbol({
   /** A colour token; the text colour when not given. */
   tint?: string;
 }) {
-  if (isDrawn(name)) {
-    const { d, stroke, filled } = DRAWN[name];
+  if (name === "gif") {
     return (
       <Svg
         width={SIZE[step]}
@@ -298,21 +411,23 @@ export function Symbol({
         importantForAccessibility="no"
       >
         <Path
-          d={d}
+          d={GIF_GLYPH.paths.join("")}
           stroke={tint}
-          fill={filled ? tint : "none"}
-          strokeWidth={stroke}
+          fill="none"
+          strokeWidth={GIF_GLYPH.strokeWidth}
           strokeLinecap="round"
           strokeLinejoin="round"
         />
       </Svg>
     );
   }
+  const Icon = ICON[name];
   return (
-    <Feather
-      name={GLYPH[name]}
+    <Icon
       size={SIZE[step]}
       color={tint}
+      strokeWidth={STROKE}
+      fill={FILLED_SYMBOLS.includes(name) ? tint : "none"}
       accessibilityElementsHidden
       importantForAccessibility="no"
     />
