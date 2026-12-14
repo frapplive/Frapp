@@ -520,10 +520,14 @@ describe("taskFormRows: one form, every job (#7976)", () => {
   it("offers Up for grabs only on New task, and Points only to a manager", () => {
     expect(taskFormRows("chat", draft(), manager).upForGrabs).toBe(false);
     const member = { managesTasks: false, repeatEditable: true };
-    expect(taskFormRows("new", draft({ upForGrabs: true }), member)).toMatchObject({
-      grabs: false,
+    expect(taskFormRows("new", draft(), member)).toMatchObject({
       points: false,
       upForGrabs: false,
     });
+    // The rows follow what the form will send, not the permission read, so
+    // a kept draft up for grabs never shows rows its create would drop.
+    expect(
+      taskFormRows("new", draft({ upForGrabs: true }), member).grabs,
+    ).toBe(true);
   });
 });
