@@ -93,6 +93,7 @@ const styles = StyleSheet.create({
   body: { marginTop: space[3] },
   actions: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "flex-end",
     gap: space[2],
     marginTop: space[4],

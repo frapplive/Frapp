@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-import { Alert } from "react-native";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import {
@@ -13,6 +12,7 @@ import {
   useGoogleCalendarStatus,
   useStartGoogleCalendarConnect,
 } from "@repo/hooks";
+import { appAlert } from "@/lib/ask";
 
 export { GOOGLE_CALENDAR_WEB } from "@repo/hooks";
 
@@ -58,7 +58,7 @@ export function useGoogleCalendarConnection({
     finishedSignIns.add(url);
     if (outcome.kind !== "confirm") {
       if (outcome.kind !== "denied") {
-        Alert.alert(
+        appAlert(
           GOOGLE_CALENDAR_CONNECT_COPY.notConnectedTitle,
           outcome.kind === "expired"
             ? GOOGLE_CALENDAR_RETURN_COPY.expired
@@ -71,13 +71,13 @@ export function useGoogleCalendarConnection({
     finishedSignIns.add(outcome.state);
     void confirm({ code: outcome.code, state: outcome.state })
       .then(() =>
-        Alert.alert(
+        appAlert(
           GOOGLE_CALENDAR_CONNECT_COPY.connectedTitle,
           GOOGLE_CALENDAR_CONNECT_COPY.connectedLinePhone,
         ),
       )
       .catch((error: unknown) =>
-        Alert.alert(
+        appAlert(
           GOOGLE_CALENDAR_CONNECT_COPY.notConnectedTitle,
           errorCopy(error, GOOGLE_CALENDAR_RETURN_COPY.failed, {
             serverWritesForMembers: true,
@@ -103,7 +103,7 @@ export function useGoogleCalendarConnection({
       const result = await WebBrowser.openAuthSessionAsync(url, back);
       if (result.type === "success") finish(result.url);
     } catch (error) {
-      Alert.alert(
+      appAlert(
         "Couldn't open Google",
         errorCopy(error, "Try again in a moment."),
       );
@@ -112,7 +112,7 @@ export function useGoogleCalendarConnection({
 
   function confirmDisconnect() {
     const copy = googleCalendarDisconnectCopy(status.data?.google_email);
-    Alert.alert(copy.title, copy.description, [
+    appAlert(copy.title, copy.description, [
       { text: "Cancel", style: "cancel" },
       {
         text: "Disconnect",
@@ -121,7 +121,7 @@ export function useGoogleCalendarConnection({
           void disconnectMutation
             .mutateAsync()
             .catch((error: unknown) =>
-              Alert.alert(
+              appAlert(
                 "Couldn't disconnect",
                 errorCopy(error, "Try again in a moment."),
               ),

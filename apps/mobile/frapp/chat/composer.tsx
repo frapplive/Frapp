@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   type GestureResponderEvent,
+  Keyboard,
   Platform,
   Pressable,
   StyleSheet,
@@ -878,19 +879,46 @@ export function Composer({
   const gifOnly = model.plus === "gif";
   const hasPlus = model.plus !== null;
   // Opens upward from the plus's top left corner, so the menu stands over
-  // it and the field, never under the keyboard.
+  // it and the field, never under the keyboard. With the keyboard up the
+  // menu waits for it to go and measures the plus where it then sits: the
+  // menu takes the screen, the keyboard drops and the composer falls to the
+  // foot, and a menu placed first was left floating over a gap (Paul,
+  // 2026-12-14, Dev Log). iMessage and Slack put the keyboard away for
+  // their plus too.
+  const plusWaits = useRef(false);
+  const measurePlus = (fallback?: MenuPoint) => {
+    const view = plusButton.current;
+    if (view && typeof view.measureInWindow === "function") {
+      view.measureInWindow((x, y) => setPlusAt({ x, y }));
+    } else if (fallback) {
+      setPlusAt(fallback);
+    }
+  };
   const openPlus = (event: GestureResponderEvent) => {
     if (gifOnly) {
       setPickingGif(true);
       return;
     }
-    const view = plusButton.current;
-    if (view && typeof view.measureInWindow === "function") {
-      view.measureInWindow((x, y) => setPlusAt({ x, y }));
-    } else {
-      setPlusAt({ x: event.nativeEvent.pageX, y: event.nativeEvent.pageY });
+    if (Keyboard.isVisible()) {
+      plusWaits.current = true;
+      Keyboard.dismiss();
+      return;
     }
+    measurePlus({ x: event.nativeEvent.pageX, y: event.nativeEvent.pageY });
   };
+  // The keyboard is down: open a menu that waited for it, or move an open
+  // one to where the plus now sits, a frame on so the box has settled.
+  const keyboardDown = useEffectEvent(() => {
+    if (!plusWaits.current && plusAt === null) return;
+    plusWaits.current = false;
+    requestAnimationFrame(() => measurePlus());
+  });
+  useEffect(() => {
+    const subscription = Keyboard.addListener("keyboardDidHide", () =>
+      keyboardDown(),
+    );
+    return () => subscription.remove();
+  }, []);
   // The composer owns its bottom edge: a gap over the keyboard, or clear of
   // the home bar (#7626). The screens it sits in add nothing under it.
   const bottom = useScreenBottomPad(anatomy.edge);
@@ -1270,7 +1298,10 @@ export function Composer({
       <Menu
         at={plusAt}
         entries={entries}
-        onClose={() => setPlusAt(null)}
+        onClose={() => {
+          plusWaits.current = false;
+          setPlusAt(null);
+        }}
         side="above"
         label={COMPOSER_WORDS.add}
       />

@@ -257,7 +257,7 @@ const RadioGroupContext = createContext<RadioGroupState | null>(null);
 
 /**
  * A set of `RadioRow`s: pick one of a few, each with its line (Appearance's
- * corners and spacing; "This event" or "All upcoming events"). The rows sit
+ * density; "This event" or "All upcoming events"). The rows sit
  * in one `Group` and are one radio group and one Tab stop: Tab reaches the
  * checked row, the arrow keys, Home and End move between the rows, and a
  * press, Space or Enter picks.
@@ -282,7 +282,7 @@ export function RadioGroup<T extends string>({
   className,
   children,
 }: {
-  /** What is being picked, for a screen reader: "Corners and spacing". */
+  /** What is being picked, for a screen reader: "Density". */
   label: string;
   value: T | null;
   disabled?: boolean;

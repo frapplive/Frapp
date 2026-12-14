@@ -12,13 +12,14 @@ import { SHAPE_WORDS } from "@repo/validation";
 import { toast } from "./ui/toast";
 
 /**
- * A member's corners-and-spacing set on web and the desktop app (#6720).
+ * A member's density on web and the desktop app (#7947; corners and spacing
+ * until then, #6720). Corners are everyone's; a set changes spacing only.
  * The pick lives on their account (`GET` and `PATCH /v1/settings`,
  * `shape`), so it follows them to every device.
  *
- * Every class in the new tree reads its radius and spacing from the
- * stylesheet's variables (`fr:rounded-pane` is
- * `border-radius: var(--fr-radius-pane)`), so one style element over the
+ * Every class in the new tree reads its spacing from the stylesheet's
+ * variables (`fr:p-pane-pad` reads `var(--fr-spacing-pane-pad)`), so one
+ * style element over the
  * root changes every screen, every menu and every dialog at once, with no
  * reload.
  *
@@ -45,15 +46,10 @@ const kebab = (key: string) =>
  */
 export function shapeCss(set: ShapeSetName): string {
   if (set === DEFAULT_SHAPE) return "";
-  const { radius, size } = shapeOverrides(set);
-  const lines = [
-    ...Object.entries(radius).map(
-      ([key, value]) => `--fr-radius-${kebab(key)}: ${value}px;`,
-    ),
-    ...Object.entries(size).map(
-      ([key, value]) => `--fr-spacing-${kebab(key)}: ${value}px;`,
-    ),
-  ];
+  const { size } = shapeOverrides(set);
+  const lines = Object.entries(size).map(
+    ([key, value]) => `--fr-spacing-${kebab(key)}: ${value}px;`,
+  );
   // Unlayered, and after the stylesheet, so it beats the theme layer's own
   // declarations of the same variables.
   return `:root { ${lines.join(" ")} }`;

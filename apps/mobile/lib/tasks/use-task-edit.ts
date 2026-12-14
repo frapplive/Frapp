@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert } from "react-native";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
   dropKeptDraft,
@@ -49,6 +48,7 @@ import {
   TASK_PHOTO_GATE_COPY,
   uploadTaskPhotos,
 } from "@/lib/tasks/task-photos";
+import { appAlert } from "@/lib/ask";
 
 /** What the fields hold while they differ from the task; `null`, the task's. */
 interface TaskEditDrafts {
@@ -664,7 +664,7 @@ export function useTaskEdit(row: TaskRowModel): TaskEditing {
       }
       // The platform alert, as web's panel asks: the task starts over at To
       // do, and its assignee's progress doesn't carry.
-      Alert.alert(
+      appAlert(
         `Give it to ${nameOf(userId)}?`,
         `It starts over at To do. ${task.assigneeId ? `${nameOf(task.assigneeId)}'s progress doesn't carry.` : ""}`.trim(),
         [

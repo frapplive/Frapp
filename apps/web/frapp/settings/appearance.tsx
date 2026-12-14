@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  radius,
   SHAPE_SET_ORDER,
   shapeSets,
   space,
@@ -20,26 +21,28 @@ import { settingMark } from "@repo/hooks/settings-search";
 const PREVIEW_WIDTH = space[12] + space[12];
 
 /**
- * A set, drawn: a pane holding a button and a field, in that set's own
- * corners and its own step of spacing. It reads the set's numbers, never
- * the stylesheet's variables, so the three drawings differ whichever set
- * the page itself is drawn in. For the eye only: the row's name and line
- * say the same to a screen reader.
+ * A density, drawn: a pane holding a button and a field, with that set's
+ * own room around and between them. The corners are everyone's (#7947). It
+ * reads the set's numbers, never the stylesheet's variables, so the three
+ * drawings differ whichever set the page itself is drawn in. For the eye
+ * only: the row's name and line say the same to a screen reader.
  */
 function ShapePreview({ set }: { set: ShapeSetName }) {
-  const { radius, size } = shapeSets[set];
+  const { size } = shapeSets[set];
   return (
     // One height too, the tallest set's, so the three rows are one height.
     <div aria-hidden="true" className="fr:flex fr:h-14 fr:items-center">
       <div
         data-shape-preview={set}
-        className="fr:flex fr:items-center fr:gap-1.5 fr:border fr:border-line fr:bg-pane"
+        className="fr:flex fr:items-center fr:border fr:border-line fr:bg-pane"
         style={{
           width: PREVIEW_WIDTH,
           borderRadius: radius.pane,
-          // The window's inset is the set's step of spacing at this scale;
-          // a pane's own padding would leave no room for what it holds.
+          // The window's inset and the gap between panes are the set's
+          // step of spacing at this scale; a pane's own padding would leave
+          // no room for what it holds.
           padding: size.windowInset,
+          gap: size.paneGap,
         }}
       >
         <span
@@ -58,7 +61,8 @@ function ShapePreview({ set }: { set: ShapeSetName }) {
 }
 
 /**
- * Appearance: the member's own corners and spacing (#6720), one group of
+ * Appearance: the member's own density (#7947; corners and spacing until
+ * then, #6720), one group of
  * three sets. A pick is the commit: it redraws the app at once and is saved
  * to the account (`useShape`), so there is no Save.
  *
@@ -74,7 +78,7 @@ export function AppearanceSettings() {
   const [shape, setShape] = useShape();
   return (
     <section
-      {...settingMark("corners-and-spacing")}
+      {...settingMark("density")}
       className="fr:flex fr:flex-col fr:gap-1"
     >
       <SectionHeader title={SHAPE_WORDS.title} />

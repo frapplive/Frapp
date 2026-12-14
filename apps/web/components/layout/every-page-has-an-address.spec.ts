@@ -198,7 +198,7 @@ const NEW_TREE_ROUTES = dashboardRoutes(
 const NEW_TREE_NEW_ADDRESS: Readonly<Record<string, string>> = {
   "/x/settings/appearance":
     "Appearance (#6720), served at /settings/appearance: a member's own " +
-    "corners and spacing, a page of the Settings window under User since " +
+    "density, a page of the Settings window under User since " +
     "3F10 (#7452). Today's app has no page there. The flip PR adds its row " +
     "to WEB_ADDRESSES and the spec's § Addresses.",
   "/x/settings/[page]":

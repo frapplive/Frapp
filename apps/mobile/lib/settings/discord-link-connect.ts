@@ -1,5 +1,4 @@
 import { useEffect, useRef } from "react";
-import { Alert } from "react-native";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import { useQueryClient } from "@tanstack/react-query";
@@ -20,6 +19,7 @@ import {
   useUnlinkDiscordAuthor,
 } from "@repo/hooks";
 import { confirmAlert } from "@/lib/minutes/meetings-on";
+import { appAlert } from "@/lib/ask";
 
 /**
  * Link tokens this app has already spent, for the life of the process. The
@@ -81,7 +81,7 @@ export function useDiscordLinkConnection({
     if (outcome.kind !== "confirm") {
       // Cancelling is the member's own choice: nothing to tell them.
       if (outcome.kind !== "declined") {
-        Alert.alert(
+        appAlert(
           "Discord wasn't linked",
           DISCORD_LINK_RETURN_COPY[outcome.kind],
         );
@@ -100,13 +100,13 @@ export function useDiscordLinkConnection({
             linkedRef.current,
           ),
         );
-        Alert.alert(
+        appAlert(
           "Discord linked",
           discordLinkedMessage(result?.messages_linked ?? 0),
         );
       })
       .catch((error: unknown) =>
-        Alert.alert(
+        appAlert(
           "Discord wasn't linked",
           errorCopy(error, DISCORD_LINK_RETURN_COPY.failed, SERVER_WRITES),
         ),
@@ -136,7 +136,7 @@ export function useDiscordLinkConnection({
       );
       if (session.type === "success") finish(session.url);
     } catch (error) {
-      Alert.alert(
+      appAlert(
         "Couldn't open Discord",
         errorCopy(error, "Try again in a moment.", SERVER_WRITES),
       );
@@ -159,12 +159,12 @@ export function useDiscordLinkConnection({
         queryClient,
         discordUserId === null ? null : [discordUserId],
       );
-      Alert.alert(
+      appAlert(
         "Discord unlinked",
         discordUnlinkedMessage(result?.messages_restored ?? 0),
       );
     } catch (error) {
-      Alert.alert(
+      appAlert(
         "Couldn't unlink Discord",
         errorCopy(error, "Try again in a moment.", SERVER_WRITES),
       );

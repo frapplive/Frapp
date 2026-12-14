@@ -1,5 +1,5 @@
-import { Alert } from "react-native";
 import { canTryAgain, errorCopy } from "@repo/hooks/error-copy";
+import { appAlert } from "@/lib/ask";
 
 export interface FailureAlert {
   /** What failed, in the member's words: `Couldn't mark it done`. */
@@ -32,10 +32,10 @@ export function alertFailure({
 }: FailureAlert) {
   const body = message ?? errorCopy(error, fallback);
   if (retry === undefined || !canTryAgain(error)) {
-    Alert.alert(title, body);
+    appAlert(title, body);
     return;
   }
-  Alert.alert(title, body, [
+  appAlert(title, body, [
     { text: "Not now", style: "cancel" },
     {
       text: "Try again",

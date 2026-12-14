@@ -57,7 +57,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { AccessibilityInfo, Alert, AppState } from "react-native";
+import { AccessibilityInfo, AppState } from "react-native";
 import { useGlobalSearchParams, usePathname, useRouter } from "expo-router";
 import {
   useActiveChapterId,
@@ -136,6 +136,7 @@ import {
 import type { NotificationTarget } from "./targets";
 import type { PushNotificationResponse } from "./push-types";
 import { markTargetArrival } from "../links/link-arrival";
+import { appAlert } from "@/lib/ask";
 
 let handlerConfigured = false;
 
@@ -375,7 +376,7 @@ export function usePushRuntime(): void {
             flight.outcome === "refused"
               ? EXCUSE_LEFT_CHAPTER_NOTICE
               : EXCUSE_OTHER_CHAPTER_NOTICE;
-          Alert.alert(notice.title, notice.body);
+          appAlert(notice.title, notice.body);
         }
         openNotificationTarget(
           router,
@@ -436,7 +437,7 @@ export function usePushRuntime(): void {
         })
         .catch((error: unknown) => {
           const notice = excuseDecisionNotice(error);
-          Alert.alert(notice.title, notice.body);
+          appAlert(notice.title, notice.body);
         });
     }
     // The same fallback check `app/(app)/notifications.tsx` makes: an

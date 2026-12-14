@@ -20,7 +20,7 @@ import { ShapeStyle } from "../shape";
  * tester who moves between the two, so they are one implementation, opened
  * to the new tree by name in the fence (`WEB_PLUMBING` in
  * `scripts/dependency-cruiser.cjs`). Everything that is drawn is the new
- * tree's own: the face paint and the member's corners-and-spacing set here,
+ * tree's own: the face paint and the member's density here,
  * the toaster and the layer host in the `Window`, the connection line in
  * the shell.
  *
@@ -48,7 +48,7 @@ export function FrappRoot({
           <AnalyticsProvider>
             <NetworkProvider>
               <FacePaint>{children}</FacePaint>
-              {/* The member's corners-and-spacing set (#6720). */}
+              {/* The member's density (#6720). */}
               <ShapeStyle account={account} />
             </NetworkProvider>
           </AnalyticsProvider>

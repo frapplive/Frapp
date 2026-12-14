@@ -1,4 +1,5 @@
-import { Alert, Linking } from "react-native";
+import { Linking } from "react-native";
+import { appAlert } from "@/lib/ask";
 
 /**
  * A permission is off for Frapp and the OS won't ask again: say so, and
@@ -10,7 +11,7 @@ import { Alert, Linking } from "react-native";
 export function offerSettings(
   title: string,
   reason: string,
-  alert: typeof Alert.alert = Alert.alert,
+  alert: typeof appAlert = appAlert,
 ): void {
   alert(title, reason, [
     { text: "Cancel", style: "cancel" },
@@ -24,7 +25,7 @@ export function offerSettings(
 /** The camera is off for Frapp (#6464). */
 export function offerCameraSettings(
   reason: string,
-  alert: typeof Alert.alert = Alert.alert,
+  alert: typeof appAlert = appAlert,
 ): void {
   offerSettings("Camera is off for Frapp", reason, alert);
 }

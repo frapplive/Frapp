@@ -27,47 +27,57 @@ type ActionBarProps = {
 
 /**
  * The phone's floating glass action bar: where a screen's commit lives
- * (R3Phones). One labelled main button, with its options embedded beside it,
+ * (R3Phones). One labelled main button with its options right beside it,
  * never a full-width button at the foot of the page (principle 12; Paul,
  * 2026-11-20). It sits where the tab bar sits, on a screen that has none.
+ *
+ * The glass hugs what it holds and sits in the middle, every control close
+ * together, as the task bar Paul liked did (Paul, 2026-12-14, #7947): a
+ * screen-wide bar with its buttons pinned to opposite edges read as two
+ * stray buttons. A pause is a round icon option, the commit stays a pill.
  */
 export function ActionBar({ main, summary, options }: ActionBarProps) {
   const bottom = useFloatingBarBottom();
   return (
-    <View style={[styles.bar, { bottom }]}>
-      {/* The glass is its own clipped layer, so the greyed button's reason
-          can rise above the bar. */}
-      <Glass style={styles.glass} />
-      {summary ? (
-        <View style={styles.summary}>
-          <Text style={styles.title} numberOfLines={1}>
-            {summary.title}
-          </Text>
-          {summary.meta ? (
-            <Text style={styles.meta} numberOfLines={1}>
-              {summary.meta}
+    <View pointerEvents="box-none" style={[styles.dock, { bottom }]}>
+      <View style={styles.bar} accessibilityRole="toolbar">
+        {/* The glass is its own clipped layer, so the greyed button's reason
+            can rise above the bar. */}
+        <Glass style={styles.glass} />
+        {summary ? (
+          <View style={styles.summary}>
+            <Text style={styles.title} numberOfLines={1}>
+              {summary.title}
             </Text>
-          ) : null}
-        </View>
-      ) : null}
-      {options ? <View style={styles.options}>{options}</View> : null}
-      <View style={styles.fill} />
-      <Button variant="main" {...main} />
+            {summary.meta ? (
+              <Text style={styles.meta} numberOfLines={1}>
+                {summary.meta}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+        {options ? <View style={styles.options}>{options}</View> : null}
+        <Button variant="main" {...main} />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: {
+  dock: {
     position: "absolute",
     left: size.screenInset,
     right: size.screenInset,
+    alignItems: "center",
+  },
+  bar: {
+    maxWidth: "100%",
     height: size.floatingBar,
     borderRadius: radius.full,
     flexDirection: "row",
     alignItems: "center",
-    gap: space[2.5],
-    paddingHorizontal: space[2],
+    gap: space[1.5],
+    paddingHorizontal: space[1.5],
   },
   glass: {
     position: "absolute",
@@ -77,9 +87,8 @@ const styles = StyleSheet.create({
     bottom: 0,
     borderRadius: radius.full,
   },
-  summary: { flexShrink: 1, paddingLeft: space[3.5] },
+  summary: { flexShrink: 1, paddingLeft: space[3], paddingRight: space[1] },
   title: { ...text("body", "semibold"), color: color.text },
   meta: { ...text("meta"), color: color.textMuted },
-  options: { flexDirection: "row", alignItems: "center", gap: space[2] },
-  fill: { flex: 1 },
+  options: { flexDirection: "row", alignItems: "center", gap: space[1.5] },
 });

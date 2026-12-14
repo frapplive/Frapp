@@ -15,6 +15,7 @@ import { RESOURCES_FOLDER_PARAM } from "@/frapp/shell/places";
 import { StatusPills } from "@/frapp/shell/status-pills";
 import { NEW_FRAPP_SCREEN, channelScreenOptions } from "@/frapp/shell/stack";
 import { WhatsNewHost } from "@/frapp/shell/whats-new-host";
+import { AskHost } from "@/frapp/ui/ask-host";
 import { FrappUi } from "@/frapp/ui/provider";
 
 /**
@@ -93,6 +94,8 @@ export default function NewFrappLayout() {
             <WhatsNewHost />
           </AppGate>
         </FrappShell>
+        {/* Frapp's own dialog for questions (#7947), over every screen. */}
+        <AskHost />
       </FrappUi>
     </FrappFonts>
   );
