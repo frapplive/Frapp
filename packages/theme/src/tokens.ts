@@ -977,6 +977,8 @@ export const composerAnatomy = {
     /** The phone's dictation (#7628): start it, stop it, keep the words. */
     mic: "mic",
     stop: "close",
+    /** Taking something back off the composer: the reply or edit strip, a staged file. */
+    remove: "close",
     /** The phone's camera beside the mic while the field is empty (#6503). */
     camera: "camera",
   },
@@ -1137,6 +1139,12 @@ export const timing = {
    * itself. Go inside skips it.
    */
   frontDoorBeat: 1600,
+  /**
+   * A yes to a bid (#6561; `M-Bid` 2): how long Hold to accept is held
+   * before it accepts, the button filling in the chapter colour over it.
+   * Letting go early empties it.
+   */
+  holdToAccept: 1300,
   /**
    * Joining on the phone (#6560): how long Notifications waits for the
    * phone to say whether it can ask, before it asks anyway, so a slow read

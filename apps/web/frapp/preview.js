@@ -49,6 +49,11 @@ export const NEW_FRAPP_PREFIX = "/x";
  * after a join. The gate's "no chapter" and "welcome" hand an account to
  * them by these addresses (`JOIN_PATH`, `WELCOME_PATH` in `routes.ts`).
  *
+ * `/bid-night` is bid night (Cutover 4.3, #6561): the projector page a
+ * recruitment chair puts up, outside the shell like joining. Today's app
+ * has no page there, so leaving the preview lands on Recruitment
+ * (`NEW_ADDRESS_ROUTES`).
+ *
  * `/found` is founding a chapter (Cutover 4.4, #6562), outside the shell
  * like joining: an account with no chapter finds its chapter, picks its
  * colour and opens its house there, and `/join`'s Start a chapter leads to
@@ -76,6 +81,7 @@ export const NEW_FRAPP_ROUTES = Object.freeze([
   "/start-council",
   "/join",
   "/welcome",
+  "/bid-night",
   "/found",
   "/gallery",
 ]);
@@ -95,8 +101,9 @@ export const FOUND_TODAY = Object.freeze({
 
 /**
  * The new app's public pages (3G9, #7422): a chapter's interest form at
- * `/f/<slug>`, the withdraw link's page at `/withdraw` and the bid
- * confirmation at `/recruitment/confirm`. Anyone opens them with no account,
+ * `/f/<slug>` and the withdraw link's page at `/withdraw`. (The bid
+ * confirmation at `/recruitment/confirm` was one until #6561 served it to
+ * every browser: `OPEN_ROUTES`.) Anyone opens them with no account,
  * so unlike `NEW_FRAPP_ROUTES` they are not gated by `proxy.ts` and sit
  * behind none of the new app's gates (`app/(frapp)/(public)/x/layout.tsx`).
  *
@@ -109,7 +116,35 @@ export const FOUND_TODAY = Object.freeze({
  * `every-page-has-an-address.spec.ts` holds each to a page of the new tree.
  * The flip moves them with the rest (`spec/ui/cutover.md` § The flip PR).
  */
-export const PUBLIC_ROUTES = Object.freeze(["/f", "/withdraw", "/recruitment"]);
+export const PUBLIC_ROUTES = Object.freeze(["/f", "/withdraw"]);
+
+/**
+ * The new app's pages served to every browser, cookie or not: a page the
+ * API already sends real people to that today's app has no page for, so
+ * holding it behind the switch would answer them with a 404. Only the bid
+ * page at `/bid` (Cutover 4.3, #6561): the API emails a prospect
+ * `<origin>/bid#<token>` when a bid is extended, and the phone opens it on
+ * the web when the new Frapp is off there. Its link carries its token in
+ * the fragment, so the server can't tell a bid visit from any other, and
+ * the page itself asks for a sign-in when it needs one.
+ *
+ * And the paper bid's confirm at `/recruitment/confirm` (#6561), the one
+ * exception to the rule below: today's app has a page there, but a yes
+ * confirmed on paper now saves a seat and sends no invite email, so
+ * today's page ("we emailed you an invite") would leave every real
+ * prospect waiting for an email that never comes. Only that address, not
+ * the rest of `/recruitment`; it keeps the public pages' frame
+ * (`app/(frapp)/(public)/x/layout.tsx`), since it needs no account.
+ *
+ * Not gated by `proxy.ts`, like `PUBLIC_ROUTES`, and outside the preview
+ * switch too (`app/(frapp)/(open)/x/layout.tsx`): it draws no shell and
+ * links into none, and after a yes it hands the member to the chapter's
+ * real addresses, which the switch serves as it would anyway. Nothing to
+ * leave to, so it is never in `NEW_ADDRESS_ROUTES`. Otherwise an address
+ * belongs here only when today's app has nothing at it; a page today's app
+ * has stays behind the switch until the flip (#6460).
+ */
+export const OPEN_ROUTES = Object.freeze(["/bid", "/recruitment/confirm"]);
 
 /**
  * The new app's pages that today's app has no page for: a workbench served
@@ -141,6 +176,8 @@ export const NEW_ADDRESS_ROUTES = Object.freeze({
   "/settings/chapter": "/settings",
   "/settings/chapter/:page": "/settings",
   "/settings/:page": "/preferences",
+  // Bid night (#6561): today's nearest page is Recruitment.
+  "/bid-night": "/rush",
 });
 
 /** Whether an address fits a `NEW_ADDRESS_ROUTES` key, `:name` being one segment. */
@@ -570,6 +607,9 @@ const ON = [{ type: "cookie", key: NEW_FRAPP_COOKIE, value: "1" }];
  * The second rule is `:path+`, one segment or more: `:path*` also matches the
  * route itself, and would take every address the first rule leaves to today's
  * page.
+ *
+ * An `OPEN_ROUTES` page is served from its `/x` page with no condition:
+ * today's app has nothing there to keep.
  */
 export function newFrappRewrites() {
   return [
@@ -599,6 +639,13 @@ export function newFrappRewrites() {
       ...missingParams(),
       destination: `${NEW_FRAPP_PREFIX}${source}`,
     })),
+    ...OPEN_ROUTES.flatMap((route) => [
+      { source: route, destination: `${NEW_FRAPP_PREFIX}${route}` },
+      {
+        source: `${route}/:path+`,
+        destination: `${NEW_FRAPP_PREFIX}${route}/:path+`,
+      },
+    ]),
   ];
 }
 

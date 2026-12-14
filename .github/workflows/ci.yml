@@ -427,6 +427,15 @@ jobs:
       - name: UI lint rules still fire
         run: npm run check:ui-rules
 
+      # Advisory (#7629; Paul, 2026-12-13): names a registered web and phone
+      # pair's twin when a PR changes one side's shell alone (says nothing on a
+      # push to main, which has no base). It never fails:
+      # the pair's contract specs and lint rules are what block drift.
+      - name: UI pairs (advisory)
+        # A PR's checkout is its merge commit and a queue entry's is the queue
+        # commit, so the first parent is what the change lands on.
+        run: node scripts/ci/ui-pairs-notice.mjs --base "${{ github.event_name != 'push' && 'HEAD^1' || '' }}" --head HEAD
+
       - name: Landing unit tests
         run: npm run test -w apps/landing
 

@@ -125,6 +125,12 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
   // leads into it.
   "/x/found":
     "Founding a chapter, before the app, with Back on each step until it opens.",
+  // A bid (Cutover 4.3, #6561): a prospect's, before the app, served to
+  // every browser (`OPEN_ROUTES`, `app/(frapp)/(open)/x/layout.tsx`); it goes
+  // forward by signing in, the yes or Say no, then the welcome's steps.
+  "/x/bid": "A bid, before the app, with no shell around it.",
+  // Bid night: the projector page, full screen, with nothing to go back to.
+  "/x/bid-night": "Bid night on the projector, full screen with no chrome.",
 };
 
 const NEW_TREE_DIR = path.resolve(__dirname, "../../app/(frapp)");

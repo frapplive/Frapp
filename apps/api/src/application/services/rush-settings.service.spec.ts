@@ -13,6 +13,7 @@ import type { RushSettingsRow } from '#domain/entities/rush-pipeline.entity';
 import type { ChannelAccessService } from './channel-access.service';
 import type { RbacService } from './rbac.service';
 import type { InviteService } from './invite.service';
+import type { IPledgeClassRepository } from '#domain/repositories/pledge-class.repository.interface';
 
 const CHAPTER = 'ch-1';
 const ACTOR = 'officer-1';
@@ -46,7 +47,13 @@ describe('RushSettingsService', () => {
   let channelAccess: { channelReaders: jest.Mock };
   let rbac: { getChapterMemberAccess: jest.Mock };
   let inviteService: { findInvitableRoleIds: jest.Mock };
+  let pledgeClassRepo: { findByChapter: jest.Mock; findById: jest.Mock };
   let service: RushSettingsService;
+
+  const classes = [
+    { id: 'class-fall', name: 'Fall 2026', position: 1 },
+    { id: 'class-spring', name: 'Spring 2027', position: 2 },
+  ];
 
   const roles = [
     role('president', 'tier-exec', 0, ['*']),
@@ -67,6 +74,8 @@ describe('RushSettingsService', () => {
           new_member_role_id: null,
           contacts_role_id: null,
           card_channel_id: null,
+          new_member_class_id: null,
+          bid_night_screen: true,
           ...row,
           ...(patch as Partial<RushSettingsRow>),
           updated_at: 'now',
@@ -143,6 +152,12 @@ describe('RushSettingsService', () => {
         },
       ]),
     };
+    pledgeClassRepo = {
+      findByChapter: jest.fn().mockResolvedValue(classes),
+      findById: jest.fn((id: string) =>
+        Promise.resolve(classes.find((klass) => klass.id === id) ?? null),
+      ),
+    };
     inviteService = {
       findInvitableRoleIds: jest
         .fn()
@@ -154,6 +169,7 @@ describe('RushSettingsService', () => {
       tierRepo as unknown as IRoleTierRepository,
       channelRepo as unknown as IChatChannelRepository,
       userRepo as unknown as IUserRepository,
+      pledgeClassRepo as unknown as IPledgeClassRepository,
       channelAccess as unknown as ChannelAccessService,
       rbac as unknown as RbacService,
       inviteService as unknown as InviteService,
@@ -171,6 +187,8 @@ describe('RushSettingsService', () => {
       contacts_role_id: null,
       contacts_role_skipped: [],
       card_channel_id: null,
+      new_member_class_id: null,
+      bid_night_screen: true,
     });
     await expect(service.newMemberRoleId(CHAPTER)).resolves.toBe('pledge-a');
   });
@@ -305,5 +323,62 @@ describe('RushSettingsService', () => {
     await expect(
       service.save(CHAPTER, { card_channel_id: null }, ACTOR),
     ).resolves.toMatchObject({ card_channel_id: null });
+  });
+
+  // #6561: the class a bid saves a room in, the bid-night switch, and the
+  // card channel's rule checked again at every post.
+  describe('bids into a class (#6561)', () => {
+    it('extends into the newest class until one is picked, then the picked one', async () => {
+      await expect(service.bidClass(CHAPTER)).resolves.toMatchObject({
+        id: 'class-spring',
+      });
+      await expect(
+        service.save(CHAPTER, { new_member_class_id: 'class-fall' }, ACTOR),
+      ).resolves.toMatchObject({ new_member_class_id: 'class-fall' });
+      await expect(service.bidClass(CHAPTER)).resolves.toMatchObject({
+        id: 'class-fall',
+      });
+    });
+
+    it('extends into no class when the chapter keeps none', async () => {
+      pledgeClassRepo.findByChapter.mockResolvedValue([]);
+      await expect(service.bidClass(CHAPTER)).resolves.toBeNull();
+    });
+
+    it("refuses a class that isn't this chapter's", async () => {
+      await expect(
+        service.save(CHAPTER, { new_member_class_id: 'class-other' }, ACTOR),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('keeps bid night on until it is turned off', async () => {
+      await expect(service.bidNightScreen(CHAPTER)).resolves.toBe(true);
+      await expect(
+        service.save(CHAPTER, { bid_night_screen: false }, ACTOR),
+      ).resolves.toMatchObject({ bid_night_screen: false });
+      await expect(service.bidNightScreen(CHAPTER)).resolves.toBe(false);
+    });
+
+    it('posts to the card channel only while everyone who reads it holds rush:view', async () => {
+      row = {
+        chapter_id: CHAPTER,
+        stale_days: 7,
+        bid_expiry_days: 7,
+        new_member_role_id: null,
+        contacts_role_id: null,
+        card_channel_id: 'recruitment',
+        new_member_class_id: null,
+        bid_night_screen: true,
+        updated_at: 'now',
+      };
+      await expect(service.postableCardChannel(CHAPTER)).resolves.toMatchObject(
+        { channel: { id: 'recruitment' } },
+      );
+      // The channel opened up after it was picked: nothing is posted.
+      row = { ...row, card_channel_id: 'open' };
+      await expect(service.postableCardChannel(CHAPTER)).resolves.toBeNull();
+      row = { ...row, card_channel_id: null };
+      await expect(service.postableCardChannel(CHAPTER)).resolves.toBeNull();
+    });
   });
 });

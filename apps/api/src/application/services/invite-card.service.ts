@@ -117,12 +117,12 @@ export class InviteCardService {
     const chapterId = details.chapter_id;
     const [house, sharer] = await Promise.all([
       live
-        ? this.house(chapterId, now).catch((error: unknown) =>
+        ? this.anonymousHouse(chapterId, now).catch((error: unknown) =>
             this.cosmetic('house', chapterId, error),
           )
         : null,
       sharerUserId
-        ? this.sharer(chapterId, sharerUserId, live).catch((error: unknown) =>
+        ? this.sharerOf(chapterId, sharerUserId, live).catch((error: unknown) =>
             this.cosmetic('sharer', chapterId, error),
           )
         : null,
@@ -140,7 +140,11 @@ export class InviteCardService {
     return null;
   }
 
-  private async house(chapterId: string, now: Date): Promise<InviteHouse> {
+  /**
+   * The house with every name taken off: rooms as initials and faces, in
+   * fraternal order. The invite card's, and the bid page's (#6561).
+   */
+  async anonymousHouse(chapterId: string, now: Date): Promise<InviteHouse> {
     const house = await this.houseService.read(chapterId, null, now);
     return {
       classes: house.classes,
@@ -160,7 +164,12 @@ export class InviteCardService {
     };
   }
 
-  private async sharer(
+  /**
+   * A member as a visitor may see them before signing in: first name, last
+   * initial, office, and their face only when `live`. The invite card's
+   * sharer, and the bid page's extender (#6561).
+   */
+  async sharerOf(
     chapterId: string,
     userId: string,
     live: boolean,

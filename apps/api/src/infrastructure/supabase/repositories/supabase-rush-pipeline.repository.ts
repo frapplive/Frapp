@@ -123,7 +123,7 @@ export class SupabaseRushPipelineRepository implements IRushPipelineRepository {
   async findCandidate(
     candidateId: string,
     chapterId: string,
-  ): Promise<RushCandidateRow | null> {
+  ): Promise<RushCandidateTableRow | null> {
     const { data, error } = await this.supabase
       .from('rush_candidates')
       .select('*')

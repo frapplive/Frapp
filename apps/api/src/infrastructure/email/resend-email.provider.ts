@@ -6,9 +6,11 @@ import type {
   SendInterestFormReceiptEmailParams,
   SendInviteEmailParams,
   SendBidConfirmEmailParams,
+  SendBidEmailParams,
   SendSchoolCodeEmailParams,
   SendWaitlistJoinedEmailParams,
 } from '#domain/adapters/email.interface';
+import { BID_WORDS, bidEmailFooter } from '@repo/validation';
 import { logThrowable } from '../observability/log-throwable';
 
 export interface ResendProviderOptions {
@@ -279,6 +281,59 @@ function bidConfirmEmailText(params: SendBidConfirmEmailParams): string {
   return `${chapter}\n\n${bidConfirmLine(params)}\n\nConfirm my acceptance: ${params.confirmUrl}\n\n${bidConfirmFootnote(params)}`;
 }
 
+/** "Northfield is offering you a bid" (#6561, `BID_WORDS`). */
+function bidSubject(params: SendBidEmailParams): string {
+  return BID_WORDS.emailSubject(clipName(params.chapterName) ?? 'A chapter');
+}
+
+function bidLines(params: SendBidEmailParams): {
+  line: string;
+  until: string;
+  footer: string;
+} {
+  return {
+    footer: bidEmailFooter(clipName(params.chapterName) ?? 'the chapter'),
+    line: BID_WORDS.emailLine(
+      clipName(params.firstName),
+      clipName(params.className),
+    ),
+    until: BID_WORDS.openUntil(
+      params.expiresAt,
+      clipName(params.extenderFirstName),
+    ),
+  };
+}
+
+function bidEmailHtml(params: SendBidEmailParams): string {
+  const chapter = clipName(params.chapterName) ?? 'Your bid';
+  const { line, until, footer } = bidLines(params);
+  return (
+    EMAIL_WRAP_OPEN +
+    `<h1 style="margin:0 0 12px;font-size:24px;line-height:1.25">${escapeHtml(chapter)}</h1>` +
+    `<p style="margin:0 0 24px;font-size:16px">${escapeHtml(line)}</p>` +
+    `<p style="margin:0 0 8px"><a href="${escapeHtml(params.bidUrl)}" style="display:inline-block;background:#1b1a22;color:#ffffff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600">${escapeHtml(BID_WORDS.openBid)}</a></p>` +
+    (until
+      ? `<p style="margin:0 0 24px;font-size:13px;color:#5d5a6b">${escapeHtml(until)}</p>`
+      : '') +
+    `<p style="margin:0;font-size:13px;color:#5d5a6b">${escapeHtml(footer)}</p>` +
+    `</div>`
+  );
+}
+
+function bidEmailText(params: SendBidEmailParams): string {
+  const chapter = clipName(params.chapterName) ?? 'Your bid';
+  const { line, until, footer } = bidLines(params);
+  return [
+    chapter,
+    line,
+    `${BID_WORDS.openBid}: ${params.bidUrl}`,
+    until,
+    footer,
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+}
+
 /**
  * Resend's own words for a refused send (`{ name, message }`), for the log:
  * a bare 403 doesn't say whether the key, the domain or the recipient was
@@ -424,6 +479,15 @@ export class ResendEmailProvider implements IEmailProvider {
       subject: bidConfirmSubject(params),
       html: bidConfirmEmailHtml(params),
       text: bidConfirmEmailText(params),
+    }));
+  }
+
+  sendBidEmail(params: SendBidEmailParams): Promise<boolean> {
+    return this.send('bid', () => ({
+      to: params.to,
+      subject: bidSubject(params),
+      html: bidEmailHtml(params),
+      text: bidEmailText(params),
     }));
   }
 

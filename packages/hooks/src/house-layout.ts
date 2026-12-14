@@ -42,6 +42,12 @@ export type HouseResident = {
   userId?: string | null;
   /** Alumni move out: a resident marked so is never drawn. */
   alumni?: boolean;
+  /**
+   * A room kept on its class's floor for someone who hasn't answered yet (a
+   * bid still out, Cutover 4.3 #6561): both apps draw it dashed and empty,
+   * with no face.
+   */
+  waiting?: boolean;
 };
 
 /**

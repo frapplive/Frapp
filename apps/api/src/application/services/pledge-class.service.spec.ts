@@ -97,6 +97,8 @@ describe('PledgeClassService', () => {
       reorder: jest.fn().mockResolvedValue([]),
       delete: jest.fn(),
       assignMembers: jest.fn().mockResolvedValue([]),
+      findChannelId: jest.fn(),
+      setChannelIfUnset: jest.fn(),
       setFraternalOrder: jest.fn().mockResolvedValue([]),
     };
     memberRepo = { findByChapter: jest.fn().mockResolvedValue([]) };

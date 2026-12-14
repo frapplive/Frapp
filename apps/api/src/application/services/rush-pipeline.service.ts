@@ -64,6 +64,11 @@ import type { IRushBidRepository } from '#domain/repositories/rush-bid.repositor
 export interface RushPipelineViewer {
   id: string;
   canViewResults: Promise<boolean>;
+  /**
+   * Holds `rush:manage` (#6561): the prospects' decline notes are theirs to
+   * read. Left out, nobody's are shown.
+   */
+  canManage?: Promise<boolean>;
 }
 
 export interface RushStageInput {
@@ -189,6 +194,7 @@ export class RushPipelineService {
       results,
       staleDays,
       emailed,
+      manager,
     ] = await Promise.all([
       this.listStages(chapterId),
       this.pipelineRepo.listTags(chapterId),
@@ -199,6 +205,7 @@ export class RushPipelineService {
       viewer.canViewResults,
       this.staleDays(chapterId),
       this.bidRepo.candidatesWithConfirmationEmail(chapterId),
+      viewer.canManage ?? Promise.resolve(false),
     ]);
 
     const names = await this.userNames(
@@ -229,7 +236,7 @@ export class RushPipelineService {
             ? null
             : own.reduce((sum, row) => sum + row.rating, 0) / own.length;
         return {
-          ...rushBidView(candidate, names, emailed.has(candidate.id)),
+          ...rushBidView(candidate, names, emailed.has(candidate.id), manager),
           id: candidate.id,
           display_name: candidate.display_name,
           user_id: candidate.user_id,

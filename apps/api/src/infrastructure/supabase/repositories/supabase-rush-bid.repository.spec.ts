@@ -25,6 +25,10 @@ const candidate = (id: string) => ({
   bid_expires_at: LATER,
   bid_acceptance_recorded_at: AT,
   bid_invite_sent: null,
+  // Unique by design: the link and the seat each name one bid.
+  bid_token_hash: `bid-${id}`,
+  bid_invite_id: `seat-${id}`,
+  pledge_class_id: 'class-1',
   created_by: USER_SHARED,
   created_at: AT,
 });
@@ -50,6 +54,7 @@ const seed = () => ({
 
 const collisionExempt = {
   rush_bid_confirmations: ['candidate_id', 'token_hash'],
+  rush_candidates: ['bid_token_hash', 'bid_invite_id'],
 };
 
 /**
@@ -131,7 +136,7 @@ describe('SupabaseRushBidRepository — tenant scope', () => {
     ).toEqual([CANDIDATE_A]);
   });
 
-  it("setInviteSent touches only the caller's accepted bid", async () => {
+  it("setSeat touches only the caller's accepted bid, and only while its seat is the one named", async () => {
     await harness.expectTenantScoped(CHAPTER_B, () =>
       repo.transition(CANDIDATE_B, CHAPTER_B, {
         from: ['extended'],
@@ -141,14 +146,29 @@ describe('SupabaseRushBidRepository — tenant scope', () => {
     );
     await expect(
       harness.expectTenantScoped(CHAPTER_B, () =>
-        repo.setInviteSent(CANDIDATE_A, CHAPTER_B, true),
+        repo.setSeat(CANDIDATE_A, CHAPTER_B, 'inv-b', `seat-${CANDIDATE_A}`),
       ),
     ).resolves.toBeNull();
     await expect(
       harness.expectTenantScoped(CHAPTER_B, () =>
-        repo.setInviteSent(CANDIDATE_B, CHAPTER_B, true),
+        repo.setSeat(CANDIDATE_B, CHAPTER_B, 'inv-b', `seat-${CANDIDATE_B}`),
       ),
-    ).resolves.toMatchObject({ id: CANDIDATE_B, bid_invite_sent: true });
+    ).resolves.toMatchObject({
+      id: CANDIDATE_B,
+      bid_invite_sent: true,
+      bid_invite_id: 'inv-b',
+    });
+    // A second claim that expected the old seat loses.
+    await expect(
+      harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.setSeat(
+          CANDIDATE_B,
+          CHAPTER_B,
+          'inv-other',
+          `seat-${CANDIDATE_B}`,
+        ),
+      ),
+    ).resolves.toBeNull();
     expect(row('rush_candidates', (r) => r.id === CANDIDATE_A)).toMatchObject({
       bid_invite_sent: null,
     });
@@ -178,5 +198,29 @@ describe('SupabaseRushBidRepository — tenant scope', () => {
     await expect(
       repo.findConfirmationByTokenHash('unknown'),
     ).resolves.toBeNull();
+  });
+
+  it('counts one class of the caller chapter only, never naming anyone', async () => {
+    const klass = 'class-1';
+    await expect(
+      harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.countClassBids(CHAPTER_B, klass, AT),
+      ),
+    ).resolves.toEqual({ yes: 0, out: 1, expired: 0 });
+    await expect(
+      harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.countClassBids(CHAPTER_B, klass, '2026-12-05T00:00:00.000Z'),
+      ),
+    ).resolves.toEqual({ yes: 0, out: 0, expired: 1 });
+  });
+
+  it('the bid link resolves the one row its hash names, whichever chapter', async () => {
+    await expect(
+      repo.findByBidTokenHash(`bid-${CANDIDATE_A}`),
+    ).resolves.toMatchObject({ id: CANDIDATE_A, chapter_id: CHAPTER_A });
+    await expect(repo.findByBidTokenHash('nope')).resolves.toBeNull();
+    await expect(
+      repo.findBySeatInvite(`seat-${CANDIDATE_B}`),
+    ).resolves.toMatchObject({ id: CANDIDATE_B, chapter_id: CHAPTER_B });
   });
 });

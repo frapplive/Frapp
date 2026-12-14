@@ -1,6 +1,10 @@
 import type { RushWriteFailed } from "./rush-work";
 import { useState } from "react";
-import { RUSH_BID_RESCIND_REASON_MAX, sortRushStages } from "@repo/validation";
+import {
+  BID_WORDS,
+  RUSH_BID_RESCIND_REASON_MAX,
+  sortRushStages,
+} from "@repo/validation";
 import {
   RUSH_BID_STRIP_WORDS as STRIP,
   RUSH_BID_WORDS,
@@ -45,6 +49,12 @@ export interface RushProspectStripView {
   word: string;
   lead: string;
   detail: string | null;
+  /**
+   * A quiet line under the strip (#6561): "Leo said it wasn't them" on an
+   * open bid whose recorded yes the prospect disowned, or the note they left
+   * with their no (the API sends it to `rush:manage` holders only).
+   */
+  aside: string | null;
 }
 
 /**
@@ -61,7 +71,13 @@ export function rushProspectStrip(
   const status = rushBidStatus(candidate);
   const badge = rushBidBadge(candidate);
   if (bid && status && badge) {
-    return { status, word: badge.label, lead: bid.title, detail: bid.detail };
+    return {
+      status,
+      word: badge.label,
+      lead: bid.title,
+      detail: bid.detail,
+      aside: rushBidAside(candidate),
+    };
   }
   const current = stages.find((stage) => stage.key === candidate.stage);
   if (current?.category !== "closed") return null;
@@ -71,7 +87,23 @@ export function rushProspectStrip(
     word: current.label,
     lead: rushStageLabel(stages, candidate),
     detail: null,
+    aside: null,
   };
+}
+
+/**
+ * The bid's quiet line for the chair: a disowned recording while the bid is
+ * still out, or the decline note under Declined.
+ */
+function rushBidAside(candidate: RushPipelineCandidate): string | null {
+  if (candidate.bid_state === "extended" && candidate.bid_disowned_at) {
+    return BID_WORDS.disownedFlag(candidate.display_name);
+  }
+  const note = candidate.bid_decline_note?.trim();
+  if (candidate.bid_state === "declined" && note) {
+    return BID_WORDS.declineNote(note);
+  }
+  return null;
 }
 
 /** The first working stage, where Reopen puts a closed prospect back. */

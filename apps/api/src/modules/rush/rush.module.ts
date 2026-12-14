@@ -21,7 +21,19 @@ import { RUSH_BID_REPOSITORY } from '#domain/repositories/rush-bid.repository.in
 import { InviteModule } from '../invite/invite.module';
 import { EmailModule } from '../email/email.module';
 import { SupabaseChatChannelRepository } from '../../infrastructure/supabase/repositories/supabase-chat-channel.repository';
-import { CHAT_CHANNEL_REPOSITORY } from '#domain/repositories/chat.repository.interface';
+import { SupabaseChatMessageRepository } from '../../infrastructure/supabase/repositories/supabase-chat-message.repository';
+import {
+  CHAT_CHANNEL_REPOSITORY,
+  CHAT_MESSAGE_REPOSITORY,
+} from '#domain/repositories/chat.repository.interface';
+import { SupabasePledgeClassRepository } from '../../infrastructure/supabase/repositories/supabase-pledge-class.repository';
+import { PLEDGE_CLASS_REPOSITORY } from '#domain/repositories/pledge-class.repository.interface';
+import { BidService } from '../../application/services/bid.service';
+import { BidWelcomeService } from '../../application/services/bid-welcome.service';
+import { BidController } from '../../interface/controllers/bid.controller';
+import { RushBidNightController } from '../../interface/controllers/rush-bid-night.controller';
+import { AuthSyncInterceptor } from '../../interface/interceptors/auth-sync.interceptor';
+import { InviteCardModule } from '../invite-card/invite-card.module';
 
 @Module({
   // ChatModule → ChatService (posts the /rush card); AuthModule → USER_REPOSITORY
@@ -39,19 +51,38 @@ import { CHAT_CHANNEL_REPOSITORY } from '#domain/repositories/chat.repository.in
     // confirmation email (#5973).
     InviteModule,
     EmailModule,
+    // InviteCardModule → the anonymous house and the extender's card, which
+    // the bid page shows as the invite card does (#6561).
+    InviteCardModule,
   ],
   controllers: [
     RushController,
     RushPipelineController,
     RushBidController,
     RushBidConfirmationController,
+    // A prospect's own bid and the chair's bid night (#6561).
+    BidController,
+    RushBidNightController,
   ],
   providers: [
     RushService,
     RushPipelineService,
     RushSettingsService,
     RushBidService,
+    BidService,
+    BidWelcomeService,
+    AuthSyncInterceptor,
     { provide: RUSH_BID_REPOSITORY, useClass: SupabaseRushBidRepository },
+    // The bid's class, and the class channel it opens (#6561).
+    {
+      provide: PLEDGE_CLASS_REPOSITORY,
+      useClass: SupabasePledgeClassRepository,
+    },
+    // The class channel's pinned "Your first week" (#6561).
+    {
+      provide: CHAT_MESSAGE_REPOSITORY,
+      useClass: SupabaseChatMessageRepository,
+    },
     {
       provide: CHAT_CHANNEL_REPOSITORY,
       useClass: SupabaseChatChannelRepository,

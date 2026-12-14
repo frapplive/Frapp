@@ -91,6 +91,12 @@ const PUBLIC_ROUTES: Record<string, string> = {
     "The page a recorded bid acceptance's email opens on (#5973), for a PNM who may have no account; the 256-bit token in the body is the credential (only its hash is stored), and it shows only the chapter, who recorded it and whether it waits.",
   'RushBidConfirmationController.confirm':
     "The PNM's one tap confirming an acceptance a member recorded (#5973); the same token is the credential, it accepts only a waiting acceptance on an open bid, and a used token matches nothing.",
+  'RushBidConfirmationController.disown':
+    '"That wasn\'t me" from the same emailed link (#6561); the same token is the credential, and it only clears a recorded acceptance (the bid stays open) and flags it for the chair.',
+  'BidController.preview':
+    'The page a bid link opens on (#6561), for a prospect who may have no account; the 256-bit token in the body is the credential (only its hash is stored), and it names no member in full and the prospect by first name only.',
+  'BidController.decline':
+    "A prospect's no from their bid link (#6561); the same token is the inbox credential, and it answers only an open bid.",
   'PublicInterestFormController.get':
     "A chapter's interest form at /f/<form-slug> (ADR-27, #5977); the slug names one form, and it answers only the form's public fields.",
   'PublicInterestFormController.startCode':
@@ -140,6 +146,12 @@ const USER_ROUTES: Record<string, string> = {
   'InviteController.redeem':
     'Joins a chapter by invite token; the invite names the chapter.',
   'InviteController.listMine': 'Invites addressed to the caller.',
+  'BidController.accept':
+    "A prospect's yes (#6561); the bid names the chapter, and the service answers only a caller whose verified address is the bid's rush email.",
+  'BidController.mine':
+    "Open bids to the caller's own verified address, or linked to the caller (#6561).",
+  'BidController.declineMine':
+    "A no to one of the caller's own bids by id (#6561); the service finds it only among the caller's bids.",
   'InviteController.askForNewLink':
     "Asks a dead invite's sender for a new link; the caller is in no chapter the invite names yet.",
   'NewFrappPreviewController.get':

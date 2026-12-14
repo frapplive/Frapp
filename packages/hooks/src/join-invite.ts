@@ -95,7 +95,9 @@ export function inviteSharerName(sharer: InviteSharer | null): string | null {
  * resident's `name` is the initials spaced out, which the face draws back
  * as the same letters (`faceInitials`: the first letter of each word).
  */
-function residentOf(room: InviteHouse["members"][number]): HouseResident {
+export function inviteResidentOf(
+  room: InviteHouse["members"][number],
+): HouseResident {
   return {
     id: room.id,
     name: room.initials ? Array.from(room.initials).join(" ") : null,
@@ -198,7 +200,7 @@ export function joinInviteFrom(
   const input: HouseInput = house
     ? {
         classes: house.classes,
-        residents: house.members.map(residentOf),
+        residents: house.members.map(inviteResidentOf),
         invitedPending: house.invited_pending,
         viewer: viewerMemberId
           ? { memberId: viewerMemberId }

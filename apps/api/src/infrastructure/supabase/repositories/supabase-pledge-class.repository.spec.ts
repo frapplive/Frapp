@@ -23,6 +23,7 @@ const seed = () => ({
       id: CLASS_A,
       name: 'Alpha',
       position: 1,
+      channel_id: null,
       created_at: '2026-01-01T00:00:00.000Z',
       updated_at: '2026-01-01T00:00:00.000Z',
     }),
@@ -30,6 +31,7 @@ const seed = () => ({
       id: CLASS_B,
       name: 'Alpha',
       position: 1,
+      channel_id: null,
       created_at: '2026-01-01T00:00:00.000Z',
       updated_at: '2026-01-01T00:00:00.000Z',
     }),
@@ -43,6 +45,34 @@ describe('SupabasePledgeClassRepository — tenant scope', () => {
   beforeEach(() => {
     harness = createTenantHarness({ tables: seed() });
     repo = new SupabasePledgeClassRepository(harness.client);
+  });
+
+  it("the class channel (#6561) is read and set in the caller's chapter, and only while unset", async () => {
+    await expect(
+      harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.setChannelIfUnset(CLASS_A, CHAPTER_B, 'chan-1'),
+      ),
+    ).resolves.toBe(false);
+    await expect(
+      harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.setChannelIfUnset(CLASS_B, CHAPTER_B, 'chan-1'),
+      ),
+    ).resolves.toBe(true);
+    await expect(
+      harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.setChannelIfUnset(CLASS_B, CHAPTER_B, 'chan-2'),
+      ),
+    ).resolves.toBe(false);
+    await expect(
+      harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.findChannelId(CLASS_B, CHAPTER_B),
+      ),
+    ).resolves.toBe('chan-1');
+    await expect(
+      harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.findChannelId(CLASS_A, CHAPTER_B),
+      ),
+    ).resolves.toBeNull();
   });
 
   it("findByChapter returns only the caller chapter's classes", async () => {

@@ -47,6 +47,8 @@ import type { Chapter } from '#domain/entities/chapter.entity';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import { SCHOOL_REPOSITORY } from '#domain/repositories/school.repository.interface';
+import { RUSH_BID_REPOSITORY } from '#domain/repositories/rush-bid.repository.interface';
+import { PLEDGE_CLASS_REPOSITORY } from '#domain/repositories/pledge-class.repository.interface';
 import type { ISchoolRepository } from '#domain/repositories/school.repository.interface';
 import type { Invite, InviteShare } from '#domain/entities/invite.entity';
 import type { Role } from '#domain/entities/role.entity';
@@ -99,6 +101,8 @@ describe('InviteService', () => {
   let mockSchoolRepo: jest.Mocked<
     Pick<ISchoolRepository, 'findLiveVerifiedEmailsByUsers'>
   >;
+  let mockBidRepo: { findBySeatInvite: jest.Mock };
+  let mockPledgeClassRepo: { assignMembers: jest.Mock };
   let mockChapterRepo: jest.Mocked<IChapterRepository>;
   let mockLegalAcceptance: jest.Mocked<
     Pick<LegalAcceptanceService, 'requireOrAccept'>
@@ -216,6 +220,7 @@ describe('InviteService', () => {
       sendInviteEmail: jest.fn().mockResolvedValue(true),
       sendSchoolCodeEmail: jest.fn().mockResolvedValue(true),
       sendBidConfirmEmail: jest.fn().mockResolvedValue(true),
+      sendBidEmail: jest.fn().mockResolvedValue(true),
       sendWaitlistJoinedEmail: jest.fn().mockResolvedValue(true),
       sendInterestFormCodeEmail: jest.fn().mockResolvedValue(true),
       sendInterestFormReceiptEmail: jest.fn().mockResolvedValue(true),
@@ -240,6 +245,8 @@ describe('InviteService', () => {
     mockSchoolRepo = {
       findLiveVerifiedEmailsByUsers: jest.fn().mockResolvedValue(new Map()),
     };
+    mockBidRepo = { findBySeatInvite: jest.fn().mockResolvedValue(null) };
+    mockPledgeClassRepo = { assignMembers: jest.fn().mockResolvedValue([]) };
     // #422: `resolveInviteRole` reads `chapters.default_invite_role_id`
     // through the chapter repository whenever the caller does not name a
     // role. Defaults to "no default configured", which is the pre-#422 world
@@ -291,6 +298,8 @@ describe('InviteService', () => {
         { provide: LegalAcceptanceService, useValue: mockLegalAcceptance },
         { provide: RbacService, useValue: mockRbac },
         { provide: SCHOOL_REPOSITORY, useValue: mockSchoolRepo },
+        { provide: RUSH_BID_REPOSITORY, useValue: mockBidRepo },
+        { provide: PLEDGE_CLASS_REPOSITORY, useValue: mockPledgeClassRepo },
       ],
     }).compile();
 
@@ -1356,6 +1365,8 @@ describe('InviteService', () => {
           // An invite into the Everyone role names no role (#4191).
           role: null,
           expires_at: LIVE_UNTIL,
+          // Which chapter, so the paper bid confirm can find its seat (#6561).
+          chapter_id: 'ch-1',
           token: 'mine-token',
         },
       ]);
@@ -1398,6 +1409,75 @@ describe('InviteService', () => {
       await expect(
         service.findPendingForVerifiedEmail('alice@school.edu', 'joiner'),
       ).resolves.toEqual([]);
+    });
+  });
+
+  // #6561: a bid's seat, however it is redeemed (the bid page, or an older
+  // build's join screen listing it to the verified address), puts the new
+  // member in the bid's class; nothing else does, and a failure never fails
+  // the join.
+  describe('redeem joins a bid seat to its class (#6561)', () => {
+    const seatInvite = () =>
+      inviteRow({ id: 'inv-seat', email: 'leo@state.edu', reusable: false });
+    const member = {
+      id: 'mem-leo',
+      user_id: 'user-2',
+      chapter_id: 'ch-1',
+      order_number: null,
+    } as unknown as Member;
+
+    it('sets the class the bid was extended into', async () => {
+      arrangeRedeem({ invite: seatInvite(), member });
+      mockBidRepo.findBySeatInvite.mockResolvedValue({
+        id: 'cand-1',
+        chapter_id: 'ch-1',
+        pledge_class_id: 'class-spring',
+      });
+
+      await service.redeem('test-uuid', 'user-2');
+
+      expect(mockBidRepo.findBySeatInvite).toHaveBeenCalledWith('inv-seat');
+      expect(mockPledgeClassRepo.assignMembers).toHaveBeenCalledWith('ch-1', [
+        {
+          member_id: 'mem-leo',
+          pledge_class_id: 'class-spring',
+          order_number: null,
+        },
+      ]);
+    });
+
+    it('sets nothing for an invite that is no bid seat', async () => {
+      arrangeRedeem({ invite: seatInvite(), member });
+
+      await service.redeem('test-uuid', 'user-2');
+
+      expect(mockPledgeClassRepo.assignMembers).not.toHaveBeenCalled();
+    });
+
+    it('never looks for a seat behind a chapter link', async () => {
+      arrangeRedeem({
+        invite: inviteRow({ email: null, reusable: true }),
+        member,
+      });
+
+      await service.redeem('test-uuid', 'user-2');
+
+      expect(mockBidRepo.findBySeatInvite).not.toHaveBeenCalled();
+    });
+
+    it('still joins when the class write fails', async () => {
+      arrangeRedeem({ invite: seatInvite(), member });
+      mockBidRepo.findBySeatInvite.mockResolvedValue({
+        id: 'cand-1',
+        chapter_id: 'ch-1',
+        pledge_class_id: 'class-spring',
+      });
+      mockPledgeClassRepo.assignMembers.mockRejectedValue(new Error('down'));
+
+      await expect(service.redeem('test-uuid', 'user-2')).resolves.toEqual({
+        chapterId: 'ch-1',
+        memberId: 'mem-leo',
+      });
     });
   });
 
@@ -2836,9 +2916,9 @@ describe('InviteService', () => {
   // #4071, #1830 (Paul, 2026-11-16): an invite grants only a role ranked
   // below the inviter, and never the President's, checked at create and
   // again at redeem.
-  // #5973: an accepted PNM's invite goes out as from someone the redeem will
-  // accept as its sender, or not at all.
-  describe('createForAcceptedProspect', () => {
+  // #5973, #6561: an accepted PNM's seat is made as from someone the redeem
+  // will accept as its sender, or not at all, and it emails no one.
+  describe('createSeatForAcceptedProspect', () => {
     beforeEach(() => {
       mockRoleRepo.findByChapter.mockResolvedValue(tieredChapterRoles());
       mockRoleRepo.findByIds.mockImplementation((ids: string[]) =>
@@ -2847,56 +2927,126 @@ describe('InviteService', () => {
       mockRbac.getRankContext.mockImplementation((_c: string, userId: string) =>
         Promise.resolve(tieredRankContext(userId)),
       );
-      mockInviteRepo.createMany.mockImplementation((rows: Partial<Invite>[]) =>
-        Promise.resolve(
-          rows.map((row, i) => ({ ...row, id: `inv-${i}` }) as Invite),
-        ),
+      mockInviteRepo.create.mockImplementation((row: Partial<Invite>) =>
+        Promise.resolve({ ...row, id: 'inv-seat' } as Invite),
       );
     });
 
-    it('skips a sender who may not invite, and sends as the first who may', async () => {
-      const sent = await service.createForAcceptedProspect({
+    it('seats as the first sender who may invite, and emails no one', async () => {
+      const seat = await service.createSeatForAcceptedProspect({
         chapterId: CHAPTER_ID,
         senders: [USER.brother, USER.riskChair],
         roleId: 'role-pledge',
         email: 'Jake@RPI.edu',
       });
-      expect(sent).toBe(true);
-      expect(mockInviteRepo.createEmailed).toHaveBeenCalledWith(
+      expect(seat).toEqual(
         expect.objectContaining({
-          createdBy: USER.riskChair,
-          invites: [
-            expect.objectContaining({
-              email: 'jake@rpi.edu',
-              role: 'Associate',
-            }),
-          ],
+          id: 'inv-seat',
+          created_by: USER.riskChair,
+          email: 'jake@rpi.edu',
+          role: 'Associate',
+          reusable: false,
         }),
       );
+      expect(mockEmailProvider.sendInviteEmail).not.toHaveBeenCalled();
+      expect(mockInviteRepo.createEmailed).not.toHaveBeenCalled();
     });
 
-    it('sends nothing when no sender may invite into the role', async () => {
+    it('answers the seat an earlier try made while it is live', async () => {
+      const live = {
+        id: 'inv-old',
+        chapter_id: CHAPTER_ID,
+        token: 'tok-old',
+        used_at: null,
+        revoked_at: null,
+        expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+      } as Invite;
+      mockInviteRepo.findById.mockResolvedValue(live);
       await expect(
-        service.createForAcceptedProspect({
+        service.createSeatForAcceptedProspect({
+          chapterId: CHAPTER_ID,
+          senders: [USER.riskChair],
+          roleId: 'role-pledge',
+          email: 'jake@rpi.edu',
+          reuse: 'inv-old',
+        }),
+      ).resolves.toBe(live);
+      expect(mockInviteRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('keeps a live seat even once the role setting is cleared', async () => {
+      const live = {
+        id: 'inv-old',
+        chapter_id: CHAPTER_ID,
+        token: 'tok-old',
+        used_at: null,
+        revoked_at: null,
+        expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+      } as Invite;
+      mockInviteRepo.findById.mockResolvedValue(live);
+      await expect(
+        service.createSeatForAcceptedProspect({
+          chapterId: CHAPTER_ID,
+          senders: [USER.riskChair],
+          roleId: null,
+          email: 'jake@rpi.edu',
+          reuse: 'inv-old',
+        }),
+      ).resolves.toBe(live);
+      // Without a role and without a live seat, there is none to answer.
+      mockInviteRepo.findById.mockResolvedValue(null);
+      await expect(
+        service.createSeatForAcceptedProspect({
+          chapterId: CHAPTER_ID,
+          senders: [USER.riskChair],
+          roleId: null,
+          email: 'jake@rpi.edu',
+          reuse: 'inv-old',
+        }),
+      ).resolves.toBeNull();
+      expect(mockInviteRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('makes a new seat when the earlier one was revoked', async () => {
+      mockInviteRepo.findById.mockResolvedValue({
+        id: 'inv-old',
+        chapter_id: CHAPTER_ID,
+        used_at: new Date().toISOString(),
+        revoked_at: new Date().toISOString(),
+        expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+      } as Invite);
+      const seat = await service.createSeatForAcceptedProspect({
+        chapterId: CHAPTER_ID,
+        senders: [USER.riskChair],
+        roleId: 'role-pledge',
+        email: 'jake@rpi.edu',
+        reuse: 'inv-old',
+      });
+      expect(seat?.id).toBe('inv-seat');
+    });
+
+    it('seats nobody when no sender may invite into the role', async () => {
+      await expect(
+        service.createSeatForAcceptedProspect({
           chapterId: CHAPTER_ID,
           senders: [USER.brother],
           roleId: 'role-pledge',
           email: 'jake@rpi.edu',
         }),
-      ).resolves.toBe(false);
-      expect(mockInviteRepo.createEmailed).not.toHaveBeenCalled();
+      ).resolves.toBeNull();
+      expect(mockInviteRepo.create).not.toHaveBeenCalled();
       expect(mockEmailProvider.sendInviteEmail).not.toHaveBeenCalled();
     });
 
-    it('never invites into a role that holds everything', async () => {
+    it('never seats into a role that holds everything', async () => {
       await expect(
-        service.createForAcceptedProspect({
+        service.createSeatForAcceptedProspect({
           chapterId: CHAPTER_ID,
           senders: [USER.president],
           roleId: 'role-president',
           email: 'jake@rpi.edu',
         }),
-      ).resolves.toBe(false);
+      ).resolves.toBeNull();
     });
   });
 

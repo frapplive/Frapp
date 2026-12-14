@@ -124,6 +124,11 @@ describe('RushPipelineService', () => {
     bid_answered_via: null,
     bid_rescind_reason: null,
     bid_invite_sent: null,
+    bid_token_hash: null,
+    bid_invite_id: null,
+    pledge_class_id: null,
+    bid_decline_note: null,
+    bid_disowned_at: null,
     pnm_id: null,
     origin: 'manual',
   };
@@ -962,6 +967,8 @@ describe('RushPipelineService', () => {
         new_member_role_id: null,
         contacts_role_id: null,
         card_channel_id: null,
+        new_member_class_id: null,
+        bid_night_screen: true,
         updated_at: 'x',
       });
 

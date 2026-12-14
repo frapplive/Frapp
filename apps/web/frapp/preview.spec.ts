@@ -42,6 +42,7 @@ import {
   NEW_ADDRESS_ROUTES,
   POSTING_ADDRESS,
   POSTING_PARAM,
+  OPEN_ROUTES,
   PREFERENCES_REDIRECT,
   PREFERENCES_RETURNS,
   PREVIEW_ONLY_ROUTES,
@@ -160,7 +161,6 @@ describe("new Frapp preview routing", () => {
       ["/f/sigma-spring", "/x/f/sigma-spring"],
       ["/f/sigma-spring?src=quad", "/x/f/sigma-spring"],
       ["/withdraw", "/x/withdraw"],
-      ["/recruitment/confirm", "/x/recruitment/confirm"],
       // Recruitment opens a prospect beside its board (3G3, #7474).
       ["/rush?prospect=x", "/x/rush"],
       // New event, New task and Edit are Calendar's own (3A9, #7008).
@@ -272,7 +272,6 @@ describe("new Frapp preview routing", () => {
       // Every real prospect keeps today's public pages until the flip.
       "/f/sigma-spring",
       "/withdraw",
-      "/recruitment/confirm",
       "/preferences?section=apps",
       "/preferences?section=account&linking=google",
     ])("without the cookie, %s stays on today's page", (address) => {
@@ -306,6 +305,41 @@ describe("new Frapp preview routing", () => {
       ).toBe("/preferences");
       // And leaves today's own Settings alone.
       expect(servedFrom(newFrappRedirects(), "/settings", "")).toBeNull();
+    });
+
+    // The bid page (#6561): the API emails real prospects `/bid#<token>`,
+    // and today's app has no page there, so it is served to every browser,
+    // cookie or not, and nothing beside it leaves the switch.
+    // And the paper bid's confirm (#6561): its yes saves a seat and sends
+    // no invite email, which today's page still promises.
+    it.each([
+      ["/bid", "/x/bid"],
+      ["/bid?src=email", "/x/bid"],
+      [`/bid?${CURRENT_APP_PARAM}=0`, "/x/bid"],
+      ["/recruitment/confirm", "/x/recruitment/confirm"],
+      [`/recruitment/confirm?${CURRENT_APP_PARAM}=0`, "/x/recruitment/confirm"],
+    ])("cookie or not, %s is served from %s", (address, served) => {
+      for (const cookie of [ON, "", `${NEW_FRAPP_COOKIE}=0`]) {
+        expect(servedFrom(newFrappRewrites(), address, cookie)).toBe(served);
+      }
+    });
+
+    it.each(["/bid-night", "/bidx", "/rush", "/recruitment", "/recruitment/x"])(
+      "without the cookie, %s is not served as an open page",
+      (address) => {
+        expect(servedFrom(newFrappRewrites(), address, "")).toBeNull();
+      },
+    );
+
+    it("sends /x/bid without the cookie to /bid, which then serves it", () => {
+      expect(servedFrom(newFrappRedirects(), "/x/bid", "")).toBe("/bid");
+      expect(servedFrom(newFrappRedirects(), "/bid", "")).toBeNull();
+      expect(
+        servedFrom(newFrappRedirects(), "/x/recruitment/confirm", ""),
+      ).toBe("/recruitment/confirm");
+      expect(
+        servedFrom(newFrappRedirects(), "/recruitment/confirm", ""),
+      ).toBeNull();
     });
 
     it.each([
@@ -467,6 +501,17 @@ describe("new Frapp preview routing", () => {
   it("keeps the public pages apart from the member's pages", () => {
     for (const route of PUBLIC_ROUTES) {
       expect(NEW_FRAPP_ROUTES).not.toContain(route);
+    }
+  });
+
+  it("keeps the pages served to every browser off every other list", () => {
+    for (const route of OPEN_ROUTES) {
+      expect(NEW_FRAPP_ROUTES).not.toContain(route);
+      expect(PUBLIC_ROUTES).not.toContain(route);
+      expect(PREVIEW_ONLY_ROUTES).not.toContain(route);
+      expect(Object.keys(NEW_ADDRESS_ROUTES)).not.toContain(route);
+      // Leaving the preview from it stays on it: it is the same page.
+      expect(currentAppPathFor(`/x${route}`)).toBe(route);
     }
   });
 
@@ -1115,7 +1160,9 @@ describe("leaving the preview", () => {
   it("serves every new address from a route the new app takes, and lands on one of today's pages", () => {
     for (const [address, lands] of Object.entries(NEW_ADDRESS_ROUTES)) {
       expect(
-        NEW_FRAPP_ROUTES.some((route) => address.startsWith(`${route}/`)),
+        NEW_FRAPP_ROUTES.some(
+          (route) => address === route || address.startsWith(`${route}/`),
+        ),
       ).toBe(true);
       expect(webAddressRow(address)).toBeNull();
       expect(webAddressRow(lands)?.path).toBe(lands);

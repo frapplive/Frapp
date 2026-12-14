@@ -6,6 +6,7 @@ import {
   newTreeMobileSyntaxExcept,
   TEST_FILES,
 } from "@repo/eslint-config/ui-rules";
+import { pairedConfigs } from "@repo/eslint-config/ui-pairs";
 
 /**
  * A dynamic `import()` of a non-Expo-Go native module (see the rule below).
@@ -194,6 +195,14 @@ export default [
       ],
     },
   })),
+  // A registered web and phone pair's shells (#7629, ui-pairs.js) read each
+  // glyph their anatomy names from it; every new-tree rule still holds.
+  // `scripts/ui-pairs.test.mjs` proves this reaches every registered shell.
+  ...pairedConfigs("mobile", [
+    ...mobileUiSyntaxExcept([]),
+    ...newTreeMobileSyntax,
+    nativeModuleImport,
+  ]),
   {
     // Specs use emoji as members' own content (a reaction, a message body);
     // they keep the native-module guard. A later object replaces the rule's

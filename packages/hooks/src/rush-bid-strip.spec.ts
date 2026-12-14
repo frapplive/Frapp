@@ -124,7 +124,41 @@ describe("rushProspectStrip", () => {
       word: "Passed",
       lead: "Passed",
       detail: null,
+      aside: null,
     });
+  });
+
+  it("tells the chair the prospect said a recorded yes wasn't them (#6561)", () => {
+    const view = rushProspectStrip(
+      candidate({
+        ...OPEN,
+        display_name: "Leo Park",
+        bid_disowned_at: "2026-11-25T12:00:00Z",
+      }),
+      STAGES,
+      TODAY,
+    );
+    expect(view?.aside).toBe("Leo said it wasn't them");
+    expect(rushProspectStrip(candidate(OPEN), STAGES, TODAY)?.aside).toBeNull();
+  });
+
+  it("shows the note a prospect left with their no, under Declined", () => {
+    const declined = {
+      bid_state: "declined" as const,
+      bid_answered_at: "2026-11-25T12:00:00Z",
+      bid_answered_via: "pnm" as const,
+    };
+    expect(
+      rushProspectStrip(
+        candidate({ ...declined, bid_decline_note: " Going elsewhere " }),
+        STAGES,
+        TODAY,
+      )?.aside,
+    ).toBe("Their note: “Going elsewhere”");
+    // Absent for anyone without rush:manage: the API leaves it off.
+    expect(
+      rushProspectStrip(candidate(declined), STAGES, TODAY)?.aside,
+    ).toBeNull();
   });
 });
 
@@ -138,7 +172,7 @@ describe("the bid's words", () => {
 
   it("words the toasts and the reason's count", () => {
     expect(rushConfirmedLine("Owen", true)).toBe(
-      "Owen accepted. They were emailed an invite to join.",
+      "Owen accepted. Their room is saved. They join from their bid.",
     );
     expect(rushConfirmedLine("Owen", false)).toBe(
       "Owen accepted. No invite went out. Invite them from Members.",
@@ -208,7 +242,7 @@ describe("useRushBidStrip", () => {
     const options = calls.confirm!.mock.calls[0]![1];
     options.onSuccess({ invite_sent: true });
     expect(onToast).toHaveBeenCalledWith(
-      "Owen Bradley accepted. They were emailed an invite to join.",
+      "Owen Bradley accepted. Their room is saved. They join from their bid.",
     );
   });
 

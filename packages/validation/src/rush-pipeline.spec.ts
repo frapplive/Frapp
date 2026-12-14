@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_RUSH_STAGES,
+  RUSH_BID_CONFIRM_WORDS,
   RUSH_CONTACT_KINDS,
   RUSH_STAGE_LABEL_MAX,
   RUSH_STAGES_MAX,
@@ -295,5 +296,14 @@ describe("contacts, follow-ups and the stale alert (#5934)", () => {
     expect(RUSH_CONTACT_KINDS).toHaveLength(6);
     expect(isRushContactKind("social_dm")).toBe(true);
     expect(isRushContactKind("pigeon")).toBe(false);
+  });
+});
+
+describe("RUSH_BID_CONFIRM_WORDS.invited", () => {
+  it("says the seat is saved for sign-in, never that an invite was emailed (#6561)", () => {
+    const line = RUSH_BID_CONFIRM_WORDS.invited("Northfield");
+    expect(line).not.toMatch(/emailed/i);
+    expect(line).toContain("Sign in");
+    expect(line).toContain("Northfield");
   });
 });

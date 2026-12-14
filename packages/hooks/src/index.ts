@@ -16,6 +16,7 @@ export * from "./backwork-course-edit";
 export * from "./backwork-library";
 export * from "./backwork-upload";
 export * from "./backwork-view";
+export * from "./bid-house";
 export * from "./calendar-birthdays";
 export * from "./calendar-tasks";
 export * from "./calendar-time-grid";
@@ -179,6 +180,8 @@ export * from "./use-ask-post";
 export * from "./use-ask-proposal-card";
 export * from "./use-attendance";
 export * from "./use-backwork";
+// A yes to a bid, in the house (Cutover 4.3, #6561).
+export * from "./use-bids";
 export * from "./use-billing";
 export * from "./use-calendar-feed";
 export * from "./use-changed-conversations";

@@ -408,6 +408,13 @@ export class PendingInviteDto
   implements PendingInvite
 {
   @ApiProperty({
+    format: 'uuid',
+    description:
+      'The invite’s chapter (#6561): the paper bid confirm checks that the seat it saved is among these.',
+  })
+  chapter_id: string;
+
+  @ApiProperty({
     description:
       'The single-use token, for redeem. Returned only because the invite was emailed to the address Auth verified for the caller.',
   })

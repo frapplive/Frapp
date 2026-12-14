@@ -1,36 +1,10 @@
 "use client";
 
-import {
-  ArrowUp,
-  Camera,
-  Check,
-  Mic,
-  Plus,
-  X,
-  type LucideIcon,
-} from "lucide-react";
 import { composerAnatomy } from "@repo/theme/tokens";
+import { COMPOSER_GLYPH } from "./composer-glyphs";
 import { cn } from "./cn";
 import { FOCUS_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
-
-/**
- * The composer's glyphs (`composerAnatomy.glyph`, the phone's `Symbol`
- * names) as web draws them.
- */
-export const COMPOSER_GLYPH: Record<
-  (typeof composerAnatomy.glyph)[keyof typeof composerAnatomy.glyph],
-  LucideIcon
-> = {
-  plus: Plus,
-  send: ArrowUp,
-  check: Check,
-  // The phone's dictation and camera (#7628, #6503); web draws neither,
-  // but the anatomy's glyphs are one set.
-  mic: Mic,
-  close: X,
-  camera: Camera,
-};
 
 /**
  * Send, in the composer and in Ask's field: one shape wherever it is drawn,

@@ -31,5 +31,7 @@ import { ProfilePhotoModule } from '../profile-photo/profile-photo.module';
     { provide: ROLE_REPOSITORY, useClass: SupabaseRoleRepository },
     { provide: ROLE_TIER_REPOSITORY, useClass: SupabaseRoleTierRepository },
   ],
+  // The bid page draws the same house and extender (#6561, RushModule).
+  exports: [InviteCardService],
 })
 export class InviteCardModule {}

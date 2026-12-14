@@ -51,6 +51,8 @@ import { MessageGifImage } from "./gif-image";
 import { LinkPreviewCard } from "./link-preview";
 import { FaceHat, NameFlair } from "./flair";
 import { MessageBody } from "./message-body";
+import { readBidAcceptedPayload } from "@repo/chat-core/bid-accepted";
+import { BidAcceptedCard } from "./bid-accepted-card";
 import { MessageCard } from "./message-card";
 import { MessageFiles } from "./message-files";
 import { ReadLine } from "./read-check";
@@ -267,6 +269,8 @@ function SentMessageBody({
   const wordsState: keyof typeof WORDS_STATE_CLASSES =
     confirmed || failed ? "settled" : "sending";
   const card = readDrawnCard(message);
+  // A yes to a bid (#6561): a card `readDrawnCard` doesn't know yet.
+  const bidCard = card ? null : readBidAcceptedPayload(message);
   const note =
     card?.kind === "minutes" ? minutesCardNote(message, card.payload) : null;
   // The member's density here (`useChatDensity`): Compact leads with the
@@ -423,7 +427,19 @@ function SentMessageBody({
             </HoverWord>
           </div>
         ) : null}
-        {card ? (
+        {bidCard ? (
+          <>
+            <BidAcceptedCard payload={bidCard} />
+            {hasRowMarks(message, flag) ? (
+              <div
+                data-slot="card-marks"
+                className="fr:mt-1 fr:flex fr:flex-wrap fr:gap-x-1.5"
+              >
+                <RowMarks message={message} flag={flag} under />
+              </div>
+            ) : null}
+          </>
+        ) : card ? (
           <>
             {/* Minutes sent to the channel carry the sender's note above
                 the card, never the fallback line the card already says. */}
