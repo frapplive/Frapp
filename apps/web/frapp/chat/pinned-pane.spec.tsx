@@ -148,18 +148,37 @@ describe("the pinned pane", () => {
     ).toBeInTheDocument();
   });
 
-  it("goes to a pin's message from its menu", async () => {
+  it("gives a member who can't unpin no menu: the arrow and a press on the pin go to its message (#7899)", async () => {
     pins.data = [pin("a")];
     const { onGo } = pane();
+    // A menu of one is no menu (Paul, 12-14).
+    expect(
+      screen.queryByRole("button", {
+        name: moreLabel(SIDE_PANE_WORDS.pinOf("Person u2")),
+      }),
+    ).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: SIDE_PANE_WORDS.goToMessage }),
+    );
+    expect(onGo).toHaveBeenCalledWith("a");
+    onGo.mockClear();
+    await userEvent.click(screen.getByRole("article"));
+    expect(onGo).toHaveBeenCalledWith("a");
+  });
+
+  it("gives an officer the menu, Go to message and Unpin, and a press on the pin does nothing", async () => {
+    pins.data = [pin("a")];
+    const { onGo } = pane({ canUnpin: true });
+    await userEvent.click(screen.getByRole("article"));
+    expect(onGo).not.toHaveBeenCalled();
     await userEvent.click(
       screen.getByRole("button", {
         name: moreLabel(SIDE_PANE_WORDS.pinOf("Person u2")),
       }),
     );
-    // Unpin shows only to people who can pin.
     expect(
-      screen.queryByRole("menuitem", { name: MESSAGE_MENU_WORDS.unpin }),
-    ).toBeNull();
+      screen.getAllByRole("menuitem").map((row) => row.textContent),
+    ).toEqual([SIDE_PANE_WORDS.goToMessage, MESSAGE_MENU_WORDS.unpin]);
     await userEvent.click(
       screen.getByRole("menuitem", { name: SIDE_PANE_WORDS.goToMessage }),
     );
