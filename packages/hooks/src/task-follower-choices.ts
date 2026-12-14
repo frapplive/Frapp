@@ -152,31 +152,26 @@ export function followerLabel(
 export const FROM_JUST_YOU = "none";
 
 /**
- * From's options in the new look's task form (#7897), on web and the phone
- * alike: "Just you", then each tier, role and pledge class the viewer is in,
- * with its kind and how many it reaches as the quiet line. The task's own
- * follower stays listed by its read's name (`listedFollowers`).
+ * From's options in the new look (#7897): the task form on web and the
+ * phone, and an Ask card's suggested task (`ask-card-parts.tsx`). "Just
+ * you", then each tier, role and pledge class the viewer is in, in
+ * `listedFollowers`' order, with its kind and how many it reaches as the
+ * quiet line. The task's own follower stays listed by its read's name.
  */
 export function fromPickerOptions(
   choices: readonly FollowerChoice[],
   value: string | null,
   currentName: string | null = null,
 ): { value: string; label: string; detail?: string }[] {
-  const kinds: TaskFollowerKind[] = ["tier", "role", "group"];
-  const listed = listedFollowers(choices, value, currentName);
   return [
     { value: FROM_JUST_YOU, label: TASK_FOLLOWER_COPY.justYou },
-    ...kinds.flatMap((kind) =>
-      listed
-        .filter((choice) => choice.kind === kind)
-        .map((choice) => ({
-          value: choice.entry,
-          label: choice.name,
-          detail:
-            choice.count > 0
-              ? `${FOLLOWER_HEADINGS[kind]} · ${choice.count}`
-              : FOLLOWER_HEADINGS[kind],
-        })),
-    ),
+    ...listedFollowers(choices, value, currentName).map((choice) => ({
+      value: choice.entry,
+      label: choice.name,
+      detail:
+        choice.count > 0
+          ? `${FOLLOWER_HEADINGS[choice.kind]} · ${choice.count}`
+          : FOLLOWER_HEADINGS[choice.kind],
+    })),
   ];
 }

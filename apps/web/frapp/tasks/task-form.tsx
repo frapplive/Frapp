@@ -154,7 +154,10 @@ export function NewTaskPane({
   const [problem, setProblem] = useState<Problem>(null);
 
   const submit = () => {
-    const checked = taskFormCreate(draft, new Date());
+    const checked = taskFormCreate(
+      chat ? { ...draft, upForGrabs: false } : draft,
+      new Date(),
+    );
     if (!checked.ok) {
       setProblem({ field: checked.field, text: checked.problem });
       return;
@@ -213,6 +216,9 @@ export function NewTaskPane({
       actionLabel={TASK_FORM_LABELS.give}
       draft={draft}
       creating
+      // A task up for grabs posts no card, so a conversation's New task
+      // gives to people only.
+      offersGrabs={!chat}
       update={(next) => {
         setProblem(null);
         kept.update(next);
@@ -453,6 +459,7 @@ function TaskFormFrame({
   changed,
   editing = false,
   creating = false,
+  offersGrabs = false,
   suggested = false,
   fromName = null,
   repeatEditable = true,
@@ -478,6 +485,8 @@ function TaskFormFrame({
   repeatEditable?: boolean;
   /** New task: Steps and Up for grabs are a new task's only. */
   creating?: boolean;
+  /** New task's Up for grabs, where nothing needs its card posted. */
+  offersGrabs?: boolean;
   /** The task's From by its read's name, when the viewer isn't in it. */
   fromName?: string | null;
   /**
@@ -507,7 +516,7 @@ function TaskFormFrame({
   // Points are a manager's to give (`tasks:manage`), as the API holds;
   // so is putting a task up for grabs (`POST /v1/open-tasks`).
   const givesPoints = can("tasks:manage", permissions);
-  const grabs = creating && draft.upForGrabs;
+  const grabs = creating && offersGrabs && draft.upForGrabs;
 
   return (
     <FormPane
@@ -720,7 +729,7 @@ function TaskFormFrame({
           />
         </PropertyRow>
       ) : null}
-      {creating && givesPoints ? (
+      {creating && offersGrabs && givesPoints ? (
         <PropertyRow label={TASK_FORM_LABELS.upForGrabs}>
           <Switch
             label={TASK_FORM_LABELS.upForGrabs}

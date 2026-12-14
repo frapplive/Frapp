@@ -1148,7 +1148,7 @@ describe("a task's Duplicate (#7897)", () => {
   }
 
   it("keeps its words, who, points, proof, steps, From and an ahead day", () => {
-    expect(taskDuplicateSeed(row(), [], NOW)).toMatchObject({
+    expect(taskDuplicateSeed(row(), [], NOW, () => true)).toMatchObject({
       title: "Sweep the porch",
       description: "Front and back",
       assigneeIds: ["a"],
@@ -1159,6 +1159,30 @@ describe("a task's Duplicate (#7897)", () => {
       followedBy: "role:exec",
       fixedDeadline: true,
     });
+  });
+
+  it("drops a From the viewer isn't in, which the API would refuse", () => {
+    expect(
+      taskDuplicateSeed(row(), [], NOW, (entry) => entry === "role:social")
+        .followedBy,
+    ).toBeNull();
+  });
+
+  it("drops a time that has gone on a day still ahead", () => {
+    const seed = taskDuplicateSeed(
+      row({
+        due_date: "2026-12-14",
+        due_at: new Date(2026, 11, 14, 9, 0).toISOString(),
+      }),
+      [],
+      NOW,
+    );
+    expect(seed).toMatchObject({ due: "2026-12-14", dueAt: null });
+    const later = new Date(2026, 11, 14, 18, 0).toISOString();
+    expect(
+      taskDuplicateSeed(row({ due_date: "2026-12-14", due_at: later }), [], NOW)
+        .dueAt,
+    ).toBe(later);
   });
 
   it("drops a day that has gone, and its fixed deadline", () => {

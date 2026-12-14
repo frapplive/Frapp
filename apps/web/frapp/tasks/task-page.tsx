@@ -28,6 +28,7 @@ import {
   useRemoveFromTaskGroup,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
+import { loneMenuRow } from "@repo/hooks/event-menu";
 import { useUploadTaskPhotos } from "@repo/hooks/task-photo-upload";
 import {
   markDoneProblem,
@@ -46,12 +47,17 @@ import {
   type TaskPageMenuKey,
   type TaskPersonMenuKey,
 } from "@repo/hooks/task-page";
-import { moreLabel, taskMarkDoneCheck, taskWebHref } from "@repo/validation";
+import {
+  moreLabel,
+  taskMarkDoneCheck,
+  recordMentionAddress,
+} from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { Button } from "../ui/button";
 import { copyText } from "../ui/copy";
 import { Face } from "../ui/face";
+import { IconButton } from "../ui/icon-button";
 import { FactSymbol } from "../ui/fact-symbol";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
@@ -169,7 +175,9 @@ export function TaskPage({ taskId }: { taskId: string }) {
           icon: <Link2 />,
           onSelect: () =>
             copyText(
-              `${window.location.origin}${taskWebHref(task.id)}`,
+              // The task mention's address, which chat turns into its chip and the
+              // new look sends on to the task's page.
+              recordMentionAddress("task", task.id, window.location.origin),
               TASK_PAGE_WORDS.linkCopied,
               TASK_PAGE_WORDS.copyFailed,
             ),
@@ -196,6 +204,8 @@ export function TaskPage({ taskId }: { taskId: string }) {
         entryFor(key, ready.task),
       )
     : [];
+  // A ⋯ of one row (a member's Copy link) is that row's own icon button.
+  const lone = loneMenuRow(more);
 
   return (
     <Pane>
@@ -203,16 +213,29 @@ export function TaskPage({ taskId }: { taskId: string }) {
         title={ready ? ready.task.title : calendar.title}
         back={{ to: TASK_PAGE_WORDS.back, onBack: back }}
         action={
-          ready?.controls.edit ? (
-            <Button
-              unmet={hold.hold}
-              onClick={() => router.push(taskEditPath(ready.task.id))}
-            >
-              {TASK_PAGE_WORDS.edit}
-            </Button>
+          lone || ready?.controls.edit ? (
+            <>
+              {lone ? (
+                <IconButton
+                  label={lone.label}
+                  disabled={lone.disabled}
+                  onClick={lone.onSelect}
+                >
+                  {lone.icon}
+                </IconButton>
+              ) : null}
+              {ready?.controls.edit ? (
+                <Button
+                  unmet={hold.hold}
+                  onClick={() => router.push(taskEditPath(ready.task.id))}
+                >
+                  {TASK_PAGE_WORDS.edit}
+                </Button>
+              ) : null}
+            </>
           ) : undefined
         }
-        more={more}
+        more={lone ? undefined : more}
         onClose={calendar.closes ? () => router.push(CHAT_PATH) : undefined}
       />
       <PaneBody>

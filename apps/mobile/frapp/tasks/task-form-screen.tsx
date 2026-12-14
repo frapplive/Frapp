@@ -152,7 +152,10 @@ export function NewTaskScreen({
   const [problem, setProblem] = useState<Problem>(null);
 
   const submit = () => {
-    const checked = taskFormCreate(draft, new Date());
+    const checked = taskFormCreate(
+      chat ? { ...draft, upForGrabs: false } : draft,
+      new Date(),
+    );
     if (!checked.ok) {
       setProblem({ field: checked.field, text: checked.problem });
       return;
@@ -211,6 +214,9 @@ export function NewTaskScreen({
       actionLabel={TASK_FORM_LABELS.give}
       draft={draft}
       creating
+      // A task up for grabs posts no card, so a conversation's New task
+      // gives to people only.
+      offersGrabs={!chat}
       update={(next) => {
         setProblem(null);
         kept.update(next);
@@ -485,6 +491,7 @@ function TaskFormFrame({
   changed,
   editing = false,
   creating = false,
+  offersGrabs = false,
   suggested = false,
   fromName = null,
   repeatEditable = true,
@@ -511,6 +518,8 @@ function TaskFormFrame({
   question?: ReactNode;
   /** New task: Steps and Up for grabs are a new task's only. */
   creating?: boolean;
+  /** New task's Up for grabs, where nothing needs its card posted. */
+  offersGrabs?: boolean;
   /** A suggestion's accept takes no From or fixed deadline: neither row. */
   suggested?: boolean;
   /** The task's From by its read's name, when the viewer isn't in it. */
@@ -538,7 +547,7 @@ function TaskFormFrame({
   // Points are a manager's to give (`tasks:manage`), as the API holds;
   // so is putting a task up for grabs (`POST /v1/open-tasks`).
   const givesPoints = can("tasks:manage", permissions);
-  const grabs = creating && draft.upForGrabs;
+  const grabs = creating && offersGrabs && draft.upForGrabs;
   const names = draft.assigneeIds.map((id) => people.nameOf("person", id));
   const who = names.length > 0 ? names.join(", ") : null;
 
@@ -718,7 +727,7 @@ function TaskFormFrame({
               onChange={(fixedDeadline) => update({ ...draft, fixedDeadline })}
             />
           ) : null}
-          {creating && givesPoints ? (
+          {creating && offersGrabs && givesPoints ? (
             <SwitchRow
               title={TASK_FORM_LABELS.upForGrabs}
               checked={draft.upForGrabs}
@@ -864,8 +873,15 @@ export function DuplicateTaskScreen({
   onClose: () => void;
 }) {
   const page = useTaskPage(taskId);
+  const who = useWhoDirectory();
   const [now] = useState(() => new Date());
-  if (page.status === "ready") {
+  // The form keeps what it opens on, so it waits for the group's people
+  // and the viewer's From choices, as web's `DuplicateTaskPlace`.
+  if (
+    page.status === "ready" &&
+    !page.peopleReading &&
+    who.sets !== "loading"
+  ) {
     return (
       <NewTaskScreen
         duplicate={{
@@ -874,6 +890,7 @@ export function DuplicateTaskScreen({
             page.task,
             page.people?.rows.map((person) => person.userId) ?? [],
             now,
+            (entry) => who.followers.some((choice) => choice.entry === entry),
           ),
         }}
         onClose={onClose}
@@ -891,7 +908,7 @@ export function DuplicateTaskScreen({
       }
     >
       <View style={styles.form}>
-        {page.status === "loading" ? (
+        {page.status === "loading" || page.status === "ready" ? (
           <Skeleton label={TASK_PAGE_WORDS.loading}>
             <SkeletonRow lead="none" />
             <SkeletonRow lead="none" />

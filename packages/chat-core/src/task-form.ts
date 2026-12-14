@@ -61,7 +61,8 @@ export interface TaskFormDraft {
   description: string;
   /**
    * Its steps (subtasks, #4003), in order: a new task's only, as today's
-   * New task. Edit changes them on the task's page.
+   * New task, whose Edit has no steps either (`PATCH /v1/tasks/:id` takes
+   * none; steps have their own routes).
    */
   steps: string[];
   /**
@@ -278,7 +279,6 @@ export const TASK_FORM_WORDS = {
   editOnePerson: "An edit can give the task to one person",
   /** Up for grabs: whoever claims it gets it by a day (#4295). */
   grabsNeedsDue: "A task up for grabs needs a due day",
-  grabsNoRepeat: "A task up for grabs can't repeat",
   fromNoRepeat: TASK_FOLLOWER_COPY.noRepeat,
   tooManySteps: `A task can have up to ${TASK_SUBTASKS_MAX} steps`,
   stepTooLong: tooLongRefusal("a step", TASK_SUBTASK_TITLE_MAX_LENGTH),
@@ -399,13 +399,6 @@ function checkShared(
   }
   const entry = dueEntryOf(draft);
   let rule: string | null = null;
-  if (draft.repeat.preset !== "NONE" && draft.upForGrabs) {
-    return {
-      ok: false,
-      field: "repeat",
-      problem: TASK_FORM_WORDS.grabsNoRepeat,
-    };
-  }
   if (draft.repeat.preset !== "NONE" && draft.followedBy) {
     return {
       ok: false,
@@ -489,7 +482,9 @@ export function taskFormSteps(steps: readonly string[]): string[] {
 /**
  * New task's create (#7897): `POST /v1/tasks` as {@link checkTaskForm}
  * makes it, or, up for grabs, `POST /v1/open-tasks`, which takes no From,
- * fixed deadline or repeat (the form hides them while it is on).
+ * fixed deadline or repeat. The form hides those rows while it is on, and,
+ * as today's New task, nothing hidden is sent: a repeat or From set before
+ * the switch is left out, never refused from a row that isn't drawn.
  */
 export function taskFormCreate(
   draft: TaskFormDraft,
@@ -502,7 +497,12 @@ export function taskFormCreate(
       : checked;
   }
   const checked = checkShared(
-    { ...draft, followedBy: null, fixedDeadline: false },
+    {
+      ...draft,
+      repeat: { ...draft.repeat, preset: "NONE" },
+      followedBy: null,
+      fixedDeadline: false,
+    },
     now,
   );
   if (!checked.ok) return checked;

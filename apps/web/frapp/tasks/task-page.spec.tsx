@@ -167,6 +167,21 @@ function draw() {
 }
 
 describe("a member's task", () => {
+  it("draws a lone Copy link as its own button, never a ⋯ of one (#7897)", () => {
+    state.task = taskRead({
+      status: "COMPLETED",
+      stored_status: "COMPLETED",
+      completed_at: new Date().toISOString(),
+    });
+    draw();
+    expect(screen.getByRole("button", { name: "Copy link" })).toBeTruthy();
+    expect(
+      screen.queryByRole("button", {
+        name: "More for Submit your spring housing form",
+      }),
+    ).toBeNull();
+  });
+
   it("draws its head: Task, the name, the due, and who gave it", () => {
     state.task = taskRead({ meeting_id: "m-1", proof_kind: "link" });
     draw();

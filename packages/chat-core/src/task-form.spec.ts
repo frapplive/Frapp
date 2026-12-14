@@ -432,17 +432,17 @@ describe("Steps, From, Fixed deadline and Up for grabs (#7897)", () => {
     ).toEqual(["user-jordan"]);
   });
 
-  it("refuses a repeat on a task up for grabs", () => {
-    expect(
-      taskFormCreate(
-        draft({
-          upForGrabs: true,
-          due: "2026-12-10",
-          repeat: pickRepeatPreset(draft().repeat, "WEEKLY"),
-        }),
-        now,
-      ),
-    ).toMatchObject({ ok: false, problem: TASK_FORM_WORDS.grabsNoRepeat });
+  it("leaves out a repeat set before Up for grabs, as its row is hidden", () => {
+    const checked = taskFormCreate(
+      draft({
+        upForGrabs: true,
+        due: "2026-12-10",
+        repeat: pickRepeatPreset(draft().repeat, "WEEKLY"),
+      }),
+      now,
+    );
+    expect(checked.ok && checked.value.route).toBe("open-tasks");
+    expect(checked.ok && "recurrence_rule" in checked.value.body).toBe(false);
   });
 
   it("edits From and Fixed deadline only when they change", () => {

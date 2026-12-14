@@ -13,6 +13,7 @@ import { useEvent, useMyPermissions } from "@repo/hooks";
 import { editableEventOf } from "@repo/hooks/event-edit-target";
 import { taskDuplicateSeed } from "@repo/hooks/task-page";
 import { useTaskPage } from "@repo/hooks/use-task-page";
+import { useWhoDirectory } from "@repo/hooks/use-who-directory";
 import { TASK_FORM_LABELS } from "@repo/chat-core/task-form";
 import {
   can,
@@ -183,8 +184,13 @@ function DuplicateTaskPlace({
     toast({ line: TASK_FORM_LABELS.cantOpen });
     leave.current();
   }, [failed]);
+  const who = useWhoDirectory();
   const [now] = useState(() => new Date());
-  if (page.status !== "ready") return <CalendarPage />;
+  // The form keeps what it opens on, so it waits for the group's people
+  // and the viewer's From choices rather than opening on half of them.
+  if (page.status !== "ready" || page.peopleReading || who.sets === "loading") {
+    return <CalendarPage />;
+  }
   return (
     <NewTaskPane
       width="fill"
@@ -194,6 +200,7 @@ function DuplicateTaskPlace({
           page.task,
           page.people?.rows.map((person) => person.userId) ?? [],
           now,
+          (entry) => who.followers.some((choice) => choice.entry === entry),
         ),
       }}
       onClose={onLeave}

@@ -25,6 +25,7 @@ import {
   type StatusSymbolName,
 } from "@repo/validation";
 import { extensionDueWords } from "./activity-rows";
+import { EVENT_MENU_WORDS } from "./event-menu";
 import { useMemberDisplayNames } from "./use-members";
 import { useMeeting } from "./use-meetings";
 import { useNow } from "./use-now";
@@ -154,11 +155,11 @@ export const TASK_PAGE_WORDS = {
   takenOff: (name: string) => `${name} is off this task`,
   deleted: "Task deleted",
   givenBack: "Given back",
-  /** The ⋯'s rows (#7897), as the event's ⋯ words them. */
-  duplicate: "Duplicate",
-  copyLink: "Copy link",
-  linkCopied: "Link copied",
-  copyFailed: "Couldn't copy the link. Copy it from the address bar.",
+  /** The ⋯'s rows (#7897), in the event's ⋯ words (`EVENT_MENU_WORDS`). */
+  duplicate: EVENT_MENU_WORDS.duplicate,
+  copyLink: EVENT_MENU_WORDS.copyLink,
+  linkCopied: EVENT_MENU_WORDS.linkCopied,
+  copyFailed: EVENT_MENU_WORDS.copyFailed,
   /** The head's facts' words (#7897), on hover or a tap of each symbol. */
   facts: {
     repeats: (pattern: string) =>
@@ -269,6 +270,11 @@ export type TaskPage =
        * that isn't theirs.
        */
       extensionToDecide: { id: string; line: string } | null;
+      /**
+       * The group's copies are still being read (an officer's view of a
+       * group task): `people` stands for nobody yet, not for nobody.
+       */
+      peopleReading: boolean;
       /** Everyone the task went to, for an officer; `null` for a member. */
       people: {
         rows: TaskPagePerson[];
@@ -629,6 +635,8 @@ export function useTaskPage(taskId: string): TaskPage {
     moreTimeLines: extensionLines(task, { viewerId, canManage, now }),
     controls,
     extensionToDecide,
+    peopleReading:
+      canManage && !!task.groupId && all.data === undefined && !all.isError,
     people:
       rows.length > 0
         ? {

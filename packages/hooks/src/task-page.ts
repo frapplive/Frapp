@@ -580,7 +580,8 @@ export type TaskPageMenuKey =
  * the assignee, Duplicate for whoever may create, Copy link for anyone who
  * can see it, then after a line the deletes. Edit is the header's button,
  * Mark done, Confirm and More time the page's own. Copy link is always
- * there, so the menu is never a lone row.
+ * there; where it is the only row, the page draws it as its own icon
+ * button (`loneMenuRow`), never a ⋯ of one.
  */
 export function taskPageMenuKeys(
   controls: TaskScreenControls,
@@ -1089,18 +1090,24 @@ export function taskFormStoredOfRow(row: TaskRowModel): {
 }
 
 /**
- * What New task opens on for a task's Duplicate (#7897), as today's phone
- * Duplicate (`taskDuplicateOf`, #5492): its words, points, proof, steps,
- * From, fixed deadline and who, as a new task. Who is the same person, or
- * every person a group's copies went to. Not its photos, its repeat, nor
- * anything that happened to it. Its day stays while it is still ahead, and
- * a time that has gone goes, so the form opens ready to give.
+ * What New task opens on for a task's Duplicate (#7897), after today's
+ * phone Duplicate (`taskDuplicateOf`, #5492): its words, points, proof,
+ * steps, fixed deadline and who, as a new task. Who is the same person, or
+ * for a group's copy every person its copies went to: the new form gives
+ * to people, so a chapter-, role- or tier-wide task comes back as the
+ * people it reached, where today's kept the audience. Its From only when
+ * `follows` says the viewer is in it, since `POST /v1/tasks` refuses a
+ * From its creator isn't in. Not its photos, its repeat, nor anything that
+ * happened to it. Its day stays while it is still ahead, and a time that
+ * has gone goes, so the form opens ready to give.
  */
 export function taskDuplicateSeed(
   row: TaskRowModel,
   /** A group copy's people, in order (the task page's People). */
   groupPeople: readonly string[],
   now: Date,
+  /** Whether the viewer is in a tier, role or group (their From choices). */
+  follows: (entry: string) => boolean = () => false,
 ): TaskFormSeed {
   const stored = taskFormStoredOfRow(row);
   const day = row.dueDay;
@@ -1122,7 +1129,10 @@ export function taskDuplicateSeed(
     pointReward: row.pointReward,
     proofKind: row.proofKind,
     steps: row.subtasks.map((subtask) => subtask.title),
-    followedBy: stored.followed_by,
+    followedBy:
+      stored.followed_by && follows(stored.followed_by)
+        ? stored.followed_by
+        : null,
     fixedDeadline: ahead && row.fixedDeadline,
   };
 }

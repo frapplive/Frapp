@@ -401,13 +401,6 @@ export const EVENT_LINK_PARAM = "event";
 export function eventWebHref(eventId: string): string {
   return `${EVENT_LINK_PATH}?${EVENT_LINK_PARAM}=${encodeURIComponent(eventId)}`;
 }
-/**
- * A task's shareable address (#7897): `/activity?task=<id>`, which today's
- * app opens and the new look sends on to the task's page in Calendar.
- */
-export function taskWebHref(taskId: string): string {
-  return `/activity?task=${encodeURIComponent(taskId)}`;
-}
 /** Minutes open in the new look's one-page editor in Calendar's place (#7288). */
 export const MINUTES_EDITOR_PARAM = "minutes";
 /** `/events?minutes=<id>`: those minutes in the one-page editor. */
