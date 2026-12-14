@@ -301,7 +301,7 @@ export type ResourcesData = {
   /** The member's folder rows, for the menus' Move rule (`fileMenu`). */
   folderRows: readonly ResourceFolderRow[] | null;
   viewer: ResourceViewer;
-  /** Who sees a folder, in a word or two ("Officers only", "Everyone"). */
+  /** Who sees a folder, in a word or two ("Actives", "Everyone in the chapter"). */
   audience: (whoCanSee: readonly string[] | null | undefined) => string;
   loading: boolean;
   failed: boolean;
@@ -337,6 +337,7 @@ export function useResourcesData(options?: { enabled?: boolean }): ResourcesData
     (folders.data ?? []).some((folder) => folder.my_can_add);
   const access = useDocumentAccessOptions({ enabled: enabled && mayReadTiers });
   const accessOptions = access.data?.options;
+  const keptTiers = access.data?.kept_tiers;
 
   const index = useMemo(
     () =>
@@ -351,8 +352,8 @@ export function useResourcesData(options?: { enabled?: boolean }): ResourcesData
   );
   const audience = useMemo(
     () => (whoCanSee: readonly string[] | null | undefined) =>
-      resourceAudienceLabel(whoCanSee, accessOptions),
-    [accessOptions],
+      resourceAudienceLabel(whoCanSee, accessOptions, keptTiers),
+    [accessOptions, keptTiers],
   );
 
   const failed =

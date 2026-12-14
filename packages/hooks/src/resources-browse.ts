@@ -422,38 +422,56 @@ export function resourceFolderLine(
   return parts.join(" · ");
 }
 
-/** Who sees a folder everyone who can open Resources sees. */
-export const RESOURCE_AUDIENCE_EVERYONE = "Everyone";
+/**
+ * Who sees a folder open to the whole chapter: a deliberate choice since
+ * folders start closed (#7889), so it is the one that is marked.
+ */
+export const RESOURCE_AUDIENCE_EVERYONE = "Everyone in the chapter";
 
 /** Who sees a limited folder, when its list can't be named. */
 export const RESOURCE_AUDIENCE_LIMITED = "Limited";
 
 /**
- * Who sees a folder, in a word or two (R4Docs: "Officers only",
- * "Everyone"). A list of tiers reads as their names ("Officers only",
- * "Exec and Officers only"), which is what the board's chapter has. A list
- * that names a role or a pledge class, one of more than two tiers, and any
- * list while the chapter's tiers aren't known (`options` is what
- * `GET /v1/documents/access-options` offers, which a member without a level
- * anywhere can't read) say "Limited" rather than name people it may not
- * mean.
+ * Who sees a folder, in a word or two (#7891): "Actives", "Actives and Exec
+ * board", "Everyone in the chapter". A folder now starts closed to the
+ * chapter's Actives and the maker's tier and above (#7889), so the tiers a
+ * list always keeps (`kept`, the access options' `kept_tiers`) go unnamed
+ * beside anything else: the default reads "Actives", whatever the chapter
+ * calls that role. Tiers and roles read by name, up to two. A pledge
+ * class, a removed entry, more than two names, and any list while the
+ * options aren't known (`options` is what `GET /v1/documents/access-options`
+ * offers, which a member without a level anywhere can't read) say
+ * "Limited" rather than name people it may not mean.
  */
 export function resourceAudienceLabel(
   whoCanSee: readonly string[] | null | undefined,
   options?: readonly Pick<ChannelAccessOption, "entry" | "kind" | "name">[],
+  kept?: readonly string[],
 ): string {
   if (whoCanSee == null) return RESOURCE_AUDIENCE_EVERYONE;
   const byEntry = new Map(
-    (options ?? []).map((option) => [option.entry, option]),
+    (options ?? []).map((option) => [option.entry.toLowerCase(), option]),
   );
-  const names: string[] = [];
+  const keptSet = new Set((kept ?? []).map((entry) => entry.toLowerCase()));
+  const named: { name: string; kept: boolean }[] = [];
   for (const entry of whoCanSee) {
-    const option = byEntry.get(entry);
-    if (!option || option.kind !== "tier") return RESOURCE_AUDIENCE_LIMITED;
-    names.push(option.name);
+    const option = byEntry.get(entry.toLowerCase());
+    if (!option || (option.kind !== "tier" && option.kind !== "role")) {
+      return RESOURCE_AUDIENCE_LIMITED;
+    }
+    named.push({ name: option.name, kept: keptSet.has(entry.toLowerCase()) });
   }
+  const others = named.filter((one) => !one.kept);
+  const names = (others.length > 0 ? others : named).map((one) => one.name);
   if (names.length === 0 || names.length > 2) return RESOURCE_AUDIENCE_LIMITED;
-  return `${names.join(" and ")} only`;
+  return names.join(" and ");
+}
+
+/** Whether a folder's list is open to the whole chapter: the marked case. */
+export function resourceAudienceOpen(
+  whoCanSee: readonly string[] | null | undefined,
+): boolean {
+  return whoCanSee == null;
 }
 
 /** A file's kind in a word, as its row's meta line leads with it (R4Docs). */

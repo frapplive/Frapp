@@ -4,6 +4,7 @@ import {
   documentChangedAt,
   prepareResourceSearch,
   resourceAudienceLabel,
+  resourceAudienceOpen,
   resourceFolderLine,
   resourcePath,
   resourcePlaceOf,
@@ -322,32 +323,48 @@ describe("resourceAudienceLabel", () => {
     { entry: "tier:exec", kind: "tier", name: "Exec" },
     { entry: "tier:members", kind: "tier", name: "Members" },
     { entry: "role:treasurer", kind: "role", name: "Treasurer" },
+    { entry: "role:actives", kind: "role", name: "Actives" },
+    { entry: "group:fall", kind: "group", name: "Fall 2026" },
   ];
 
-  it("says Everyone for a folder with no list", () => {
-    expect(resourceAudienceLabel(null, options)).toBe("Everyone");
-    expect(resourceAudienceLabel(undefined)).toBe("Everyone");
+  it("says Everyone in the chapter for a folder with no list", () => {
+    expect(resourceAudienceLabel(null, options)).toBe("Everyone in the chapter");
+    expect(resourceAudienceLabel(undefined)).toBe("Everyone in the chapter");
+    expect(resourceAudienceOpen(null)).toBe(true);
+    expect(resourceAudienceOpen(["role:actives"])).toBe(false);
   });
 
-  it("names a list of one or two tiers", () => {
-    expect(resourceAudienceLabel(["tier:officers"], options)).toBe(
-      "Officers only",
-    );
+  it("reads the closed default as Actives: kept tiers go unnamed beside it", () => {
+    expect(
+      resourceAudienceLabel(["role:actives", "tier:officers"], options, [
+        "tier:officers",
+      ]),
+    ).toBe("Actives");
+    // A list of kept tiers alone still names them.
+    expect(
+      resourceAudienceLabel(["tier:officers"], options, ["tier:officers"]),
+    ).toBe("Officers");
+  });
+
+  it("names a list of one or two tiers or roles", () => {
+    expect(resourceAudienceLabel(["tier:officers"], options)).toBe("Officers");
     expect(resourceAudienceLabel(["tier:exec", "tier:officers"], options)).toBe(
-      "Exec and Officers only",
+      "Exec and Officers",
     );
+    expect(
+      resourceAudienceLabel(["role:actives", "tier:exec"], options),
+    ).toBe("Actives and Exec");
   });
 
   it("says Limited rather than name people a list may not mean", () => {
-    expect(
-      resourceAudienceLabel(["tier:officers", "role:treasurer"], options),
-    ).toBe("Limited");
     expect(
       resourceAudienceLabel(
         ["tier:officers", "tier:exec", "tier:members"],
         options,
       ),
     ).toBe("Limited");
+    expect(resourceAudienceLabel(["group:fall"], options)).toBe("Limited");
+    expect(resourceAudienceLabel(["role:gone"], options)).toBe("Limited");
     // The chapter's tiers aren't known (a member can't read the options).
     expect(resourceAudienceLabel(["tier:officers"])).toBe("Limited");
     expect(resourceAudienceLabel([], options)).toBe("Limited");

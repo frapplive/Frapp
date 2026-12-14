@@ -105,6 +105,11 @@ export const ACCESS_WORDS = {
   onlyThese: "Only these",
   onlyTheseLine: "Of those who can see its folder",
   noOptions: "Your tier can't set who sees a file. You can open it back up.",
+  /** The footer (#7891): how many can open the folder as the rows stand. */
+  peopleCanOpen: (count: number) =>
+    `${count.toLocaleString("en-US")} ${count === 1 ? "person can" : "people can"} open it`,
+  /** Under Everyone else when the rows already cover the whole chapter. */
+  everyoneElseNobody: "Nobody else: the rows above cover the whole chapter",
 } as const;
 
 function lower(list: readonly string[] | null | undefined): Set<string> {
@@ -420,4 +425,79 @@ export function useFolderAccessForm({
     pending: save.isPending || checking,
     submit: () => void submit(),
   };
+}
+
+/** One part of who "Everyone else" covers: "New members 9". */
+export type AudiencePart = { name: string; count: number };
+
+export type FolderAudienceCounts = {
+  /** How many people can open the folder as the rows stand: the footer. */
+  total: number;
+  /**
+   * Who "Everyone else" names, by the roles they hold that have no row
+   * above No access ("New members 9 · Alumni 41"), and "Others" for the
+   * rest; empty when the rows cover everyone.
+   */
+  everyoneElse: AudiencePart[];
+  /** How many "Everyone else" names, each counted once. */
+  everyoneElseCount: number;
+};
+
+/** "Others": people Everyone else covers who hold no role without a row. */
+export const EVERYONE_ELSE_OTHERS = "Others";
+
+/**
+ * Who the folder's rows let in, counted on the client from what the editor
+ * already loads (`access-options` carries each option's `user_ids`), each
+ * person counted once (`channelAccessReach`). With Everyone else at Can
+ * view, the whole chapter; else everyone holding a row above No access.
+ * Someone who passes only as an `*` holder on no listed entry isn't
+ * counted (the President is normally in the top tier, which every list
+ * keeps).
+ */
+export function folderAudienceCounts(
+  state: Pick<AccessState, "everyoneElse" | "rows" | "kept">,
+  options: readonly ChannelAccessOption[],
+): FolderAudienceCounts {
+  const chapter = new Set(options.flatMap((option) => option.user_ids));
+  const byEntry = new Map(
+    options.map((option) => [option.entry.toLowerCase(), option]),
+  );
+  const listed = [
+    ...state.rows.filter((row) => row.level !== "none").map((row) => row.entry),
+    ...state.kept,
+  ];
+  const inside = new Set<string>();
+  for (const entry of listed) {
+    for (const id of byEntry.get(entry.toLowerCase())?.user_ids ?? []) {
+      inside.add(id);
+    }
+  }
+  const outside = [...chapter].filter((id) => !inside.has(id));
+  const outsideSet = new Set(outside);
+  const parts: AudiencePart[] = [];
+  const named = new Set<string>();
+  for (const row of state.rows) {
+    if (row.kind !== "role" || row.level !== "none") continue;
+    const ids = (byEntry.get(row.entry.toLowerCase())?.user_ids ?? []).filter(
+      (id) => outsideSet.has(id),
+    );
+    if (ids.length === 0) continue;
+    ids.forEach((id) => named.add(id));
+    parts.push({ name: row.name, count: ids.length });
+  }
+  const others = outside.filter((id) => !named.has(id)).length;
+  if (others > 0) parts.push({ name: EVERYONE_ELSE_OTHERS, count: others });
+  return {
+    total: state.everyoneElse === "view" ? chapter.size : inside.size,
+    everyoneElse: parts,
+    everyoneElseCount: outside.length,
+  };
+}
+
+/** "New members 9 · Alumni 41 · Others 2". */
+export function audiencePartsLine(parts: readonly AudiencePart[]): string {
+  return parts
+    .map((part) => `${part.name} ${part.count.toLocaleString("en-US")}`)
+    .join(" · ");
 }
