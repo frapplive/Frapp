@@ -74,6 +74,7 @@ import { Checkbox } from "../ui/checkbox";
 import { Face } from "../ui/face";
 import { FactSymbol } from "../ui/fact-symbol";
 import { TextArea, TextField } from "../ui/field";
+import { AddLine } from "../ui/sortable";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
@@ -553,7 +554,6 @@ function StoredPhoto({
   );
 }
 
-/** What was handed in (R3Phones' "Jordan Ellis marked this done"). */
 /**
  * Steps (#7914): the task's checklist, web's `TaskSteps`. The assignee or
  * an officer ticks a step; an officer (tasks:manage) adds one in the last
@@ -570,18 +570,9 @@ function TaskSteps({
   const add = useAddSubtask();
   const remove = useDeleteSubtask();
   const hold = usePaidWriteHold();
-  const [words, setWords] = useState("");
   const writable = !hold.hold;
   const failed = (error: unknown) =>
     toast({ line: `${TASK_PAGE_WORDS.stepFailed} ${errorCopy(error)}` });
-  const commit = () => {
-    const title = words.trim();
-    if (!title || add.isPending) return;
-    add.mutate(
-      { taskId, title },
-      { onSuccess: () => setWords(""), onError: failed },
-    );
-  };
   return (
     <View accessibilityLabel={TASK_PAGE_WORDS.steps}>
       <SectionHeader
@@ -622,32 +613,31 @@ function TaskSteps({
           </View>
         ))}
         {steps.canEdit && writable && !steps.full ? (
-          <View key="add" style={styles.stepRow}>
-            <View style={styles.stepBox}>
-              <TextField
-                size="base"
-                accessibilityLabel={TASK_PAGE_WORDS.addStep}
-                placeholder={
-                  steps.rows.length > 0
-                    ? TASK_PAGE_WORDS.stepPlaceholder
-                    : TASK_PAGE_WORDS.addStep
-                }
-                maxLength={TASK_SUBTASK_TITLE_MAX_LENGTH}
-                value={words}
-                disabled={add.isPending}
-                onChangeText={setWords}
-                onSubmitEditing={commit}
-                submitBehavior="submit"
-                returnKeyType="done"
-              />
-            </View>
-          </View>
+          // The agenda's add line: Return adds and keeps the keyboard up.
+          <AddLine
+            key="add"
+            label={TASK_PAGE_WORDS.addStep}
+            placeholder={
+              steps.rows.length > 0
+                ? TASK_PAGE_WORDS.stepPlaceholder
+                : TASK_PAGE_WORDS.addStep
+            }
+            maxLength={TASK_SUBTASK_TITLE_MAX_LENGTH}
+            ruled={steps.rows.length > 0}
+            onAdd={(text) => {
+              const title = text.trim();
+              if (!title) return false;
+              add.mutate({ taskId, title }, { onError: failed });
+              return true;
+            }}
+          />
         ) : null}
       </Group>
     </View>
   );
 }
 
+/** What was handed in (R3Phones' "Jordan Ellis marked this done"). */
 function HandedIn({
   taskId,
   title,

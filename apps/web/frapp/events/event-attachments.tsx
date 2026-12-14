@@ -40,7 +40,7 @@ export function EventAttachments({ links }: { links: readonly FrappLink[] }) {
 }
 
 function AttachmentList({ links }: { links: readonly FrappLink[] }) {
-  const { resolved } = useFrappLinks(links);
+  const { resolved, isLoading } = useFrappLinks(links);
   return (
     <section
       aria-label={FRAPP_LINK_COPY.attachments}
@@ -61,6 +61,10 @@ function AttachmentList({ links }: { links: readonly FrappLink[] }) {
               {KIND_ICONS[link.kind]}
             </span>
           );
+          // Not pressable while its name is still on its way, so a record
+          // the reader can't open is never a live link before it says so.
+          // One the answer never came for opens, and its page decides.
+          const opens = row.opens && !(row.pending && isLoading);
           const muted = row.pending || !row.opens;
           const title = (
             <span className={cn(muted ? "fr:text-text-muted" : undefined)}>
@@ -74,12 +78,12 @@ function AttachmentList({ links }: { links: readonly FrappLink[] }) {
               title={title}
               meta={row.detail ?? undefined}
               href={
-                row.opens && link.kind !== "link"
+                opens && link.kind !== "link"
                   ? frappLinkWebHref(link)
                   : undefined
               }
               onOpen={
-                row.opens && link.kind === "link"
+                opens && link.kind === "link"
                   ? () => window.open(link.url, "_blank", "noopener,noreferrer")
                   : undefined
               }

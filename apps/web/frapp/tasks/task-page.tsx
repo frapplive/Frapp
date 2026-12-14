@@ -50,12 +50,12 @@ import { copyText } from "../ui/copy";
 import { Face } from "../ui/face";
 import { IconButton } from "../ui/icon-button";
 import { FactSymbol } from "../ui/fact-symbol";
-import { TextField } from "../ui/field";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
+import { AddLine, Sortable, type SortableRow } from "../ui/sortable";
 import {
   EmptyLine,
   ErrorCard,
@@ -437,8 +437,9 @@ function TaskPageBody({
 /**
  * The task's steps (#7914), as today's task screen has them: each a box to
  * tick, for the assignee or an officer; an officer's × takes one off and the
- * last row adds one, where Enter adds and keeps the cursor, as New task's
- * Steps field does. A paid write on hold leaves the boxes read only.
+ * last row adds one, where Enter adds and keeps the caret for the next, as
+ * the agenda's add line does. Rows wrap, since a step is read whole. A paid
+ * write on hold leaves the boxes read only.
  */
 function TaskSteps({
   taskId,
@@ -451,18 +452,39 @@ function TaskSteps({
   const add = useAddSubtask();
   const remove = useDeleteSubtask();
   const hold = usePaidWriteHold();
-  const [text, setText] = useState("");
   const writable = !hold.hold;
   const failed = (error: unknown) =>
     toast({ line: `${TASK_PAGE_WORDS.stepFailed} ${errorCopy(error)}` });
-  const commit = () => {
-    const title = text.trim();
-    if (!title || add.isPending) return;
-    add.mutate(
-      { taskId, title },
-      { onSuccess: () => setText(""), onError: failed },
-    );
-  };
+  const rows: SortableRow[] = steps.rows.map((step) => ({
+    key: step.id,
+    label: step.title,
+    quiet: step.done,
+    struck: step.done,
+    title: (
+      <Checkbox
+        checked={step.done}
+        disabled={!steps.canTick || !writable}
+        onCheckedChange={(done) =>
+          tick.mutate({ taskId, subtaskId: step.id, done }, { onError: failed })
+        }
+      >
+        {step.title}
+      </Checkbox>
+    ),
+    trailing:
+      steps.canEdit && writable ? (
+        <IconButton
+          size="small"
+          label={TASK_PAGE_WORDS.removeStep(step.title)}
+          word={TASK_PAGE_WORDS.removeStepWord}
+          onClick={() =>
+            remove.mutate({ taskId, subtaskId: step.id }, { onError: failed })
+          }
+        >
+          <S.close aria-hidden="true" />
+        </IconButton>
+      ) : undefined,
+  }));
   return (
     <section
       aria-label={TASK_PAGE_WORDS.steps}
@@ -472,81 +494,31 @@ function TaskSteps({
         title={TASK_PAGE_WORDS.steps}
         count={steps.count ?? undefined}
       />
-      <Group>
-        {steps.rows.map((step) => (
-          <Row
-            key={step.id}
-            title={
-              <Checkbox
-                checked={step.done}
-                disabled={!steps.canTick || !writable}
-                onCheckedChange={(done) =>
-                  tick.mutate(
-                    { taskId, subtaskId: step.id, done },
-                    { onError: failed },
-                  )
-                }
-              >
-                <span
-                  className={
-                    step.done
-                      ? "fr:text-text-muted fr:line-through"
-                      : "fr:text-text"
-                  }
-                >
-                  {step.title}
-                </span>
-              </Checkbox>
-            }
-            trailing={
-              steps.canEdit && writable ? (
-                <IconButton
-                  size="small"
-                  label={TASK_PAGE_WORDS.removeStep(step.title)}
-                  word={TASK_PAGE_WORDS.removeStepWord}
-                  onClick={() =>
-                    remove.mutate(
-                      { taskId, subtaskId: step.id },
-                      { onError: failed },
-                    )
-                  }
-                >
-                  <S.close aria-hidden="true" />
-                </IconButton>
-              ) : undefined
-            }
-          />
-        ))}
+      <Sortable
+        label={TASK_PAGE_WORDS.steps}
+        rows={rows}
+        movable={false}
+        gripSpace={false}
+        onMove={() => {}}
+      >
         {steps.canEdit && writable && !steps.full ? (
-          <Row
-            lead={<S.plus aria-hidden="true" className="fr:text-text-muted" />}
-            title={
-              <TextField
-                size="base"
-                aria-label={TASK_PAGE_WORDS.addStep}
-                placeholder={
-                  steps.rows.length > 0
-                    ? TASK_PAGE_WORDS.stepPlaceholder
-                    : TASK_PAGE_WORDS.addStep
-                }
-                maxLength={TASK_SUBTASK_TITLE_MAX_LENGTH}
-                value={text}
-                disabled={add.isPending}
-                onChange={(event) => setText(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key !== "Enter" || event.nativeEvent.isComposing) {
-                    return;
-                  }
-                  event.preventDefault();
-                  commit();
-                }}
-                onBlur={commit}
-                className="fr:w-full"
-              />
+          <AddLine
+            label={TASK_PAGE_WORDS.addStep}
+            placeholder={
+              steps.rows.length > 0
+                ? TASK_PAGE_WORDS.stepPlaceholder
+                : TASK_PAGE_WORDS.addStep
             }
+            maxLength={TASK_SUBTASK_TITLE_MAX_LENGTH}
+            onAdd={(text) => {
+              const title = text.trim();
+              if (!title) return false;
+              add.mutate({ taskId, title }, { onError: failed });
+              return true;
+            }}
           />
         ) : null}
-      </Group>
+      </Sortable>
     </section>
   );
 }

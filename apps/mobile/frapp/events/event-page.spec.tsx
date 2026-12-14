@@ -591,6 +591,7 @@ describe("an event's screen on the phone", () => {
         },
         { id: "b", kind: "document", document_id: "d-1" },
         { id: "c", kind: "document", document_id: "d-2" },
+        { id: "d", kind: "minutes", meeting_id: "m-1" },
       ],
     });
     await draw();
@@ -603,6 +604,12 @@ describe("an event's screen on the phone", () => {
     await press("Rush budget, Chapter Files");
     expect(state.push).toHaveBeenCalledWith("/x/resource-file?id=d-1");
     expect(labelled("You don't have access, Document")).toEqual([]);
+    // Minutes go by today's address marked as a link's arrival, which hands
+    // them on to their meeting's screen or the editor.
+    await press("Minutes");
+    expect(state.push).toHaveBeenCalledWith(
+      "/minutes-details?id=m-1&from=link",
+    );
   });
 
   it("asks to be excused from a sheet: Send stays held until there is a reason", async () => {
@@ -732,7 +739,12 @@ describe("an event's screen on the phone", () => {
       folder_open_to_everyone: false,
       readers_added: ["role:new"],
       groups: [
-        { entry: "role:actives", label: "Actives", count: 37, state: "on_folder" },
+        {
+          entry: "role:actives",
+          label: "Actives",
+          count: 37,
+          state: "on_folder",
+        },
         { entry: "role:new", label: "New members", count: 9, state: "added" },
       ],
       total: 46,
@@ -742,9 +754,7 @@ describe("an event's screen on the phone", () => {
     expect(glyphs).toContain("lock");
     expect(screenText(tree!)).not.toContain("46 can read");
     await press("Actives and New members");
-    expect(screenText(tree!)).toContain(
-      "46 can read: Actives, + New members",
-    );
+    expect(screenText(tree!)).toContain("46 can read: Actives, + New members");
   });
 
   it("puts a posted meeting's Summary under the head, led by who posted", async () => {
@@ -1150,8 +1160,18 @@ describe("an event's screen on the phone", () => {
       folder_open_to_everyone: false,
       readers_added: [],
       groups: [
-        { entry: "role:actives", label: "Actives", count: 37, state: "on_folder" },
-        { entry: "role:new", label: "New members", count: 9, state: "invited_off" },
+        {
+          entry: "role:actives",
+          label: "Actives",
+          count: 37,
+          state: "on_folder",
+        },
+        {
+          entry: "role:new",
+          label: "New members",
+          count: 9,
+          state: "invited_off",
+        },
       ],
       total: 37,
     };

@@ -10,7 +10,7 @@ import {
   type FrappLinkKind,
 } from "@repo/validation";
 import { asRoute } from "@/lib/href";
-import { minutesOpeningRoute } from "../resources/open-file";
+import { minutesArrivalRoute } from "../resources/open-file";
 import { channelPath, eventPath, resourceFilePath } from "../shell/places";
 import { color, radius, size } from "../theme";
 import { FactSymbol } from "../ui/fact-symbol";
@@ -40,9 +40,8 @@ function recordPath(link: Exclude<FrappLink, { kind: "link" }>): string {
     case "message":
       return channelPath(link.channel_id, link.message_id);
     case "minutes":
-      // Only the minutes' id is stored, not their event's: today's minutes
-      // screen opens them by it, as the Chapter Files list's do.
-      return minutesOpeningRoute({ kind: "today", meetingId: link.meeting_id });
+      // Only the minutes' id is stored: their route places them.
+      return minutesArrivalRoute(link.meeting_id);
   }
 }
 
@@ -60,7 +59,7 @@ export function EventAttachments({ links }: { links: readonly FrappLink[] }) {
 
 function AttachmentList({ links }: { links: readonly FrappLink[] }) {
   const router = useRouter();
-  const { resolved } = useFrappLinks(links);
+  const { resolved, isLoading } = useFrappLinks(links);
   return (
     <View accessibilityLabel={FRAPP_LINK_COPY.attachments}>
       <SectionHeader
@@ -73,6 +72,10 @@ function AttachmentList({ links }: { links: readonly FrappLink[] }) {
             link.kind === "link" ? undefined : resolved.get(frappLinkKey(link));
           const row = frappLinkRow(link, answer);
           const locked = link.kind !== "link" && answer?.state === "hidden";
+          // Not pressable while its name is still on its way, so a record
+          // the reader can't open is never a live link before it says so.
+          // One the answer never came for opens, and its page decides.
+          const opens = row.opens && !(row.pending && isLoading);
           return (
             <Row
               key={link.id}
@@ -89,7 +92,7 @@ function AttachmentList({ links }: { links: readonly FrappLink[] }) {
               title={row.name}
               meta={row.detail ?? undefined}
               onOpen={
-                !row.opens
+                !opens
                   ? undefined
                   : link.kind === "link"
                     ? () =>

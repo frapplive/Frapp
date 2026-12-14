@@ -55,7 +55,12 @@ import {
 } from "./task-page";
 import { extensionLines, type ExtensionLine } from "./task-more-time";
 import { taskHandedInLine } from "./task-review";
-import { useTask, useTasks, useUpdateTaskStatus } from "./use-tasks";
+import {
+  subtaskProgress,
+  useTask,
+  useTasks,
+  useUpdateTaskStatus,
+} from "./use-tasks";
 import { useMyPermissions, useViewerUserId } from "./use-user";
 import { usePointWords } from "./use-point-words";
 
@@ -537,11 +542,9 @@ export function taskPageSteps(
   // A task with no steps shows the section only to whoever may add the
   // first: Edit sets steps on a new task alone, so this row is the way in.
   if (task.subtasks.length === 0 && !canEdit) return null;
-  const done = task.subtasks.filter((step) => step.done).length;
   return {
     rows: task.subtasks,
-    count:
-      task.subtasks.length > 0 ? `${done} of ${task.subtasks.length}` : null,
+    count: subtaskProgress(task.subtasks)?.label ?? null,
     canTick: open && (mine || canManage),
     canEdit,
     full: task.subtasks.length >= TASK_SUBTASKS_MAX,

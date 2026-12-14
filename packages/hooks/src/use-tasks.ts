@@ -1234,13 +1234,19 @@ function editCachedSubtasks(
 
 /**
  * How far through its subtasks a task is: `"2 of 5"`, or `null` for a task
- * with none. Rows and cards show it beside the due date (#4003).
+ * with none. Rows and cards show it beside the due date (#4003), and the
+ * task page above its steps (#7914).
  */
 export function subtaskProgress(
-  subtasks: readonly { done_at: string | null }[] | null | undefined,
+  subtasks:
+    | readonly ({ done_at: string | null } | { done: boolean })[]
+    | null
+    | undefined,
 ): { done: number; total: number; label: string } | null {
   if (!subtasks || subtasks.length === 0) return null;
-  const done = subtasks.filter((subtask) => subtask.done_at).length;
+  const done = subtasks.filter((subtask) =>
+    "done" in subtask ? subtask.done : subtask.done_at,
+  ).length;
   return {
     done,
     total: subtasks.length,

@@ -26,10 +26,14 @@ const state = vi.hoisted(() => ({
   minutes: { status: "none" } as unknown,
   go: vi.fn(),
   resolved: new Map<string, unknown>(),
+  linksLoading: false,
 }));
 
 vi.mock("@repo/hooks/use-frapp-links", () => ({
-  useFrappLinks: () => ({ resolved: state.resolved, isLoading: false }),
+  useFrappLinks: () => ({
+    resolved: state.resolved,
+    isLoading: state.linksLoading,
+  }),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -682,6 +686,22 @@ describe("the event's ⋯ (#7897)", () => {
     expect(
       within(section).getByRole("button", { name: "Private document" }),
     ).toBeTruthy();
+  });
+
+  it("leaves a record unpressable until its name is read (#7924)", () => {
+    state.resolved = new Map();
+    state.linksLoading = true;
+    state.page = ready({
+      attachments: [{ id: "b", kind: "document", document_id: "d-1" }],
+    });
+    try {
+      render(<EventPage eventId="e1" />);
+      const section = screen.getByRole("region", { name: "Attachments" });
+      expect(within(section).getByText("Document")).toBeTruthy();
+      expect(within(section).queryByRole("link")).toBeNull();
+    } finally {
+      state.linksLoading = false;
+    }
   });
 
   it("draws no Attachments when nothing is attached", () => {
