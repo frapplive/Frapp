@@ -23,7 +23,7 @@ import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
-import { AccessFact } from "./category-access-dialog";
+import { Fact } from "./fact";
 import { RolePills } from "./role-pills";
 
 function tell(line: string) {
@@ -148,7 +148,7 @@ function NewChannelForm({
       {access ? (
         <Group role="group" aria-label={WORDS.newChannel}>
           <dl className="fr:m-0">
-            <AccessFact label={SIDE_PANE_WORDS.whoCanSee}>
+            <Fact label={SIDE_PANE_WORDS.whoCanSee}>
               <RolePills
                 question="see"
                 everyone={access.see === null}
@@ -157,8 +157,8 @@ function NewChannelForm({
                 disabled={!access.known}
                 onChange={access.setSee}
               />
-            </AccessFact>
-            <AccessFact label={SIDE_PANE_WORDS.whoCanPost}>
+            </Fact>
+            <Fact label={SIDE_PANE_WORDS.whoCanPost}>
               <RolePills
                 question="post"
                 everyone={access.post === null}
@@ -167,7 +167,7 @@ function NewChannelForm({
                 disabled={!access.known}
                 onChange={access.setPost}
               />
-            </AccessFact>
+            </Fact>
           </dl>
         </Group>
       ) : null}

@@ -1,6 +1,5 @@
 "use client";
 
-import type { ReactNode } from "react";
 import {
   CATEGORY_ACCESS_WORDS as WORDS,
   categoryFollowersLine,
@@ -14,9 +13,7 @@ import { Group } from "../ui/row";
 import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { toast } from "../ui/toast";
 import { RolePills } from "./role-pills";
-
-const FACT_ROW_CLASS =
-  "fr:flex fr:min-h-row-compact fr:items-start fr:gap-3 fr:border-t fr:border-line fr:px-4 fr:py-2.5 fr:first:border-t-0";
+import { Fact } from "./fact";
 
 /**
  * A category's who can see and who can post (#7899 row 11), from its
@@ -84,38 +81,14 @@ function CategoryAccess({ category }: { category: ChapterCategoryRow }) {
   return (
     <Group role="group" aria-label={WORDS.title}>
       <dl className="fr:m-0">
-        <AccessFact label={WORDS.whoCanSee}>{pills("see")}</AccessFact>
-        <AccessFact label={WORDS.whoCanPost}>{pills("post")}</AccessFact>
-        <AccessFact label={WORDS.following}>
+        <Fact label={WORDS.whoCanSee}>{pills("see")}</Fact>
+        <Fact label={WORDS.whoCanPost}>{pills("post")}</Fact>
+        <Fact label={WORDS.following}>
           <span className="fr:text-label">
             {categoryFollowersLine(edit.following)}
           </span>
-        </AccessFact>
+        </Fact>
       </dl>
     </Group>
-  );
-}
-
-/**
- * One row of who can see, who can post and the like: its name in a third of
- * the row, its answer beside it, as Details' facts. New channel's lists use
- * it too.
- */
-export function AccessFact({
-  label,
-  children,
-}: {
-  label: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className={FACT_ROW_CLASS}>
-      <dt className="fr:w-1/3 fr:shrink-0 fr:pt-1 fr:text-meta fr:text-text-muted">
-        {label}
-      </dt>
-      <dd className="fr:m-0 fr:min-w-0 fr:flex-1 fr:text-label fr:break-words">
-        {children}
-      </dd>
-    </div>
   );
 }

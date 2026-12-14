@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import type { ChapterCategoryRow } from "@repo/hooks";
 import {
   CATEGORY_ACCESS_WORDS as WORDS,
@@ -7,12 +7,13 @@ import {
   useCategoryAccessEdit,
 } from "@repo/hooks/category-access";
 import type { ChannelAccessQuestion } from "@repo/hooks/channel-access";
-import { color, size, space, text } from "../theme";
+import { space } from "../theme";
 import { Group } from "../ui/row";
 import { Sheet } from "../ui/sheet";
 import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { toast } from "../ui/toast";
 import { RolePills } from "./role-pills";
+import { Fact } from "./fact";
 
 /**
  * A category's who can see and who can post on the phone (#7899 row 11), as
@@ -72,61 +73,15 @@ function CategoryAccess({ category }: { category: ChapterCategoryRow }) {
     const following = categoryFollowersLine(edit.following);
     body = (
       <Group>
-        <AccessFact label={WORDS.whoCanSee}>{pills("see")}</AccessFact>
-        <AccessFact label={WORDS.whoCanPost}>{pills("post")}</AccessFact>
-        <AccessFact label={WORDS.following} spoken={following}>
-          <Text style={styles.value}>{following}</Text>
-        </AccessFact>
+        <Fact label={WORDS.whoCanSee}>{pills("see")}</Fact>
+        <Fact label={WORDS.whoCanPost}>{pills("post")}</Fact>
+        <Fact label={WORDS.following} value={following} />
       </Group>
     );
   }
   return <View style={styles.body}>{body}</View>;
 }
 
-/**
- * One row of who can see, who can post and the like, as the channel's
- * details draw their facts: its name in a third of the row, its answer
- * beside it. New channel's lists use it too.
- */
-export function AccessFact({
-  label,
-  spoken,
-  children,
-}: {
-  label: string;
-  /** Read out with the label, for an answer that only reads. */
-  spoken?: string;
-  children: ReactNode;
-}) {
-  return (
-    <View
-      accessible={spoken !== undefined}
-      accessibilityLabel={spoken !== undefined ? `${label}, ${spoken}` : undefined}
-      style={styles.fact}
-    >
-      <Text style={styles.label}>{label}</Text>
-      <View style={styles.answer}>{children}</View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   body: { paddingHorizontal: space[4], paddingBottom: space[4] },
-  fact: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: space[3],
-    minHeight: size.rowCompact,
-    paddingHorizontal: size.controlInset,
-    paddingVertical: space[2.5],
-  },
-  // A third of the row, as web's fact rows give the label.
-  label: {
-    width: "33%",
-    ...text("meta"),
-    color: color.textMuted,
-    paddingTop: space[1],
-  },
-  answer: { flex: 1, flexDirection: "row" },
-  value: { flex: 1, ...text("label"), color: color.text },
 });

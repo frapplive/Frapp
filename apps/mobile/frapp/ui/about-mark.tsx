@@ -18,7 +18,7 @@ const GLYPH: Readonly<Record<"about" | "lock" | "web", SymbolName>> = {
   about: "details",
   lock: "lock",
   // Feather's monitor: a screen, where the tool runs.
-  web: "slides",
+  web: "web",
 };
 
 export function AboutMark({

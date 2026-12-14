@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { StyleSheet, Text, View, type ViewStyle } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import {
   CHANNEL_EDIT_WORDS,
   CHANNEL_LOOK_WORDS,
@@ -68,6 +68,7 @@ import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { RolePills } from "./role-pills";
 import type { ScreenChannel } from "./screen-channel";
+import { Fact } from "./fact";
 
 /**
  * A channel's details on the phone (#7038, the phone's half of web's
@@ -692,48 +693,6 @@ function BackgroundRow({ channelId }: { channelId: string }) {
   );
 }
 
-/**
- * One thing about the channel: what it is, then its answer. Words, or
- * anything read only with `spoken`, are read out as one ("Category,
- * General"); controls are left to be reached one by one.
- */
-function Fact({
-  label,
-  value,
-  spoken,
-  center = false,
-  children,
-}: {
-  label: string;
-  /** The answer in words. */
-  value?: string;
-  /** What a screen reader hears for `children` that only read. */
-  spoken?: string;
-  /** A control answers it: centred on the row, not on the label's line. */
-  center?: boolean;
-  children?: ReactNode;
-}) {
-  const row: ViewStyle[] = [styles.fact];
-  if (center) row.push(styles.factCenter);
-  const said = value ?? spoken;
-  return (
-    <View
-      accessible={said !== undefined}
-      accessibilityLabel={said !== undefined ? `${label}, ${said}` : undefined}
-      style={row}
-    >
-      <Text style={styles.factLabel}>{label}</Text>
-      <View style={styles.factAnswer}>
-        {value !== undefined ? (
-          <Text style={styles.factValue}>{value}</Text>
-        ) : (
-          children
-        )}
-      </View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   details: { gap: space[3], paddingBottom: space[3] },
   fields: { gap: space[3], paddingHorizontal: size.screenInset },
@@ -743,22 +702,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: size.screenInset,
   },
   trailing: { flexDirection: "row", alignItems: "center", gap: space[2] },
-  fact: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: space[3],
-    minHeight: size.rowCompact,
-    paddingHorizontal: size.controlInset,
-    paddingVertical: space[2.5],
-  },
-  factCenter: { alignItems: "center" },
-  // A third of the row, as web's fact rows give the label.
-  factLabel: {
-    width: "33%",
-    ...text("meta"),
-    color: color.textMuted,
-    paddingTop: space[1],
-  },
-  factAnswer: { flex: 1, flexDirection: "row" },
-  factValue: { flex: 1, ...text("label"), color: color.text },
 });

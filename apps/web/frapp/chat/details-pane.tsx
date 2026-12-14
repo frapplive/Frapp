@@ -72,14 +72,13 @@ import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
 import { useBackgroundPick } from "./background-photo-pick";
 import { RolePills } from "./role-pills";
+import { Fact } from "./fact";
 
 /** How many faces stand for the members before "and 41 more". */
 const FACES_SHOWN = 6;
 
 const SETTING_ROW_CLASS =
   "fr:flex fr:min-h-row fr:items-center fr:justify-between fr:gap-3 fr:border-t fr:border-line fr:px-4 fr:py-2 fr:first:border-t-0";
-const FACT_ROW_CLASS =
-  "fr:flex fr:min-h-row-compact fr:items-start fr:gap-3 fr:border-t fr:border-line fr:px-4 fr:py-2.5 fr:first:border-t-0";
 const SECTION_CLASS =
   "fr:m-0 fr:flex fr:items-baseline fr:gap-1.5 fr:px-1 fr:text-label fr:font-semibold fr:text-text-muted";
 
@@ -755,20 +754,6 @@ function SettingRow({
         ) : null}
       </span>
       {children}
-    </div>
-  );
-}
-
-/** One thing about the channel: what it is, then its answer. */
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className={FACT_ROW_CLASS}>
-      <dt className="fr:w-1/3 fr:shrink-0 fr:pt-1 fr:text-meta fr:text-text-muted">
-        {label}
-      </dt>
-      <dd className="fr:m-0 fr:min-w-0 fr:flex-1 fr:text-label fr:break-words">
-        {children}
-      </dd>
     </div>
   );
 }
