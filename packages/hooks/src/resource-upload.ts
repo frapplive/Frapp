@@ -67,6 +67,8 @@ export const UPLOAD_WORDS = {
   uploadHere: (folder: string) => `Upload to ${folder}`,
   addFiles: "Add files",
   addPhotos: "Add photos",
+  /** Web only (#7900): the phone has no folder picker. */
+  importFolder: "Import a folder",
   folder: "Folder",
   files: "Files",
   noFiles: "Add the files to upload",

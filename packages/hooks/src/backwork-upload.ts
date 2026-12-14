@@ -23,10 +23,10 @@ export const BACKWORK_UPLOAD_WORDS = {
     `${total.toLocaleString("en-US")} · ${ready.toLocaleString("en-US")} ready`,
   addFiles: "Add files",
   addFolder: "Add a folder",
-  dropHere: "Drop PDFs or folders here",
+  dropHere: "Drop files or folders here",
   dropLine:
-    "Each one is described, then saved as a draft only you can see. Names are blacked out on this device before anything uploads.",
-  chooseFiles: "Choose PDFs",
+    "Each one is described, then saved as a draft only you can see. Names are blacked out on a PDF on this device before anything uploads.",
+  chooseFiles: "Choose files",
   /** A queue item's state, as its row's meta line and symbol's word. */
   loading: "Loading",
   needsDetails: "Needs its details",
@@ -49,9 +49,19 @@ export const BACKWORK_UPLOAD_WORDS = {
   skipAndGoOn: "Skip it and go on",
   stop: "Stop and open them one by one",
   allCaughtUp: "All caught up",
-  allCaughtUpLine: "Check the drafts and publish them, or add more PDFs.",
+  allCaughtUpLine: "Check the drafts and publish them, or add more files.",
   finishing: "Finishing the last uploads",
-  finishingLine: "You can add more PDFs while these finish.",
+  finishingLine: "You can add more files while these finish.",
+  /**
+   * A file that isn't a PDF (#7835): it can't be boxed in the browser, so
+   * it is saved as it is, a draft that can't be a Student copy, as today's
+   * one-file upload files it.
+   */
+  notPdfMeta: "Saved as it is, without boxes",
+  notPdfRefused: (reason: "type" | "size", limit: string) =>
+    reason === "size"
+      ? `Over ${limit}, the most Backwork takes`
+      : "Not a type Backwork takes",
   /** What happens to the file, under the details. */
   flattens:
     "This copy is flattened on this device with the boxes burned in, and only that is uploaded, named after the title. The title starts as the file's name, so make sure it doesn't name a student.",

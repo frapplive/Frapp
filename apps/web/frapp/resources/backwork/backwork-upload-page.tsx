@@ -14,11 +14,8 @@ import {
   type BackworkDraft,
 } from "@repo/hooks";
 import { useAuthUserId } from "@/lib/auth/use-auth-user-id";
-import {
-  collectFromDrop,
-  collectFromList,
-  isPdfFile,
-} from "@/lib/bulk-upload/collect-files";
+import { acceptAttribute } from "@repo/validation";
+import { collectFromDrop, collectFromList } from "@/lib/bulk-upload/collect-files";
 import { DRAFT_COLUMNS, cellPatch, columnSpec, draftLabel, type DraftColumn } from "@/lib/backwork-bulk/drafts";
 import type { Prepared, Submission } from "@/lib/backwork-bulk/session";
 import { suggestionNote } from "@/lib/backwork-bulk/suggest-boxes";
@@ -45,10 +42,14 @@ import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../../ui/states";
 import { StatusSymbol } from "../../ui/status-symbol";
 import { BACKWORK_UPLOAD_PATH, BACKWORK_VIEW_PATH } from "./backwork-paths";
 import { BoxEditor } from "./box-editor";
+import { useOtherFiles, type OtherFile } from "./other-files";
 import { DocumentFieldsForm, DraftFieldsForm } from "./upload-fields";
 
 
 type Item = QueueItem<Prepared, Submission>;
+
+/** Takes every file: PDFs go to the boxes, the rest are saved as they are. */
+const keepAll = () => true;
 type Workspace = ReturnType<typeof useBulkWorkspace>;
 type Review = ReturnType<typeof useDraftsReview>;
 
@@ -133,6 +134,22 @@ function UploadWorkspace({
   const { hold } = usePaidWriteHold();
   const ws = useBulkWorkspace({ userId, chapterId, allowed: !hold });
   const review = useDraftsReview(!hold);
+  // Files that aren't PDFs, saved as they are (#7835).
+  const others = useOtherFiles({ allowed: !hold });
+  const add = (collected: Parameters<Workspace["addCollected"]>[0]) => {
+    const pdfs = others.split(collected);
+    // Only other files: they show as rows of their own, and the PDF queue's
+    // "No PDFs added" would read as if nothing was taken.
+    if (
+      pdfs.files.length === 0 &&
+      collected.files.length > 0 &&
+      !pdfs.skipped &&
+      !pdfs.unreadable
+    ) {
+      return;
+    }
+    ws.addCollected(pdfs);
+  };
   const single = useWindowForm() !== "wide";
   // A saved draft opened beside the list, by id so it follows the cache.
   const [openId, setOpenId] = useState<string | null>(null);
@@ -149,7 +166,7 @@ function UploadWorkspace({
 
   const opened = review.drafts.find((draft) => draft.id === openId) ?? null;
   const queued = ws.snapshot.items.filter((item) => item.status !== "done");
-  const total = queued.length + review.drafts.length;
+  const total = queued.length + others.rows.length + review.drafts.length;
   const ready = review.drafts.filter(
     (draft) => draftRowState(draft, review.failures.get(draft.id) ?? null).symbol === "done",
   ).length;
@@ -172,9 +189,8 @@ function UploadWorkspace({
     if (hold) return;
     // `collectFromDrop` takes the entries before its first await, while the
     // browser still holds them.
-    void collectFromDrop(event.dataTransfer.items, isPdfFile).then(
-      ws.addCollected,
-      () => ws.addCollected({ files: [], skipped: 0, unreadable: 1 }),
+    void collectFromDrop(event.dataTransfer.items, keepAll).then(add, () =>
+      ws.addCollected({ files: [], skipped: 0, unreadable: 1 }),
     );
   };
   const pickers = (
@@ -182,13 +198,13 @@ function UploadWorkspace({
       <input
         ref={pickFiles}
         type="file"
-        accept=".pdf,application/pdf"
+        accept={acceptAttribute("document")}
         multiple
         hidden
         data-testid="backwork-file-input"
         onChange={(event) => {
           if (event.target.files) {
-            ws.addCollected(collectFromList(Array.from(event.target.files), isPdfFile));
+            add(collectFromList(Array.from(event.target.files), keepAll));
           }
           event.target.value = "";
         }}
@@ -200,7 +216,7 @@ function UploadWorkspace({
         hidden
         onChange={(event) => {
           if (event.target.files) {
-            ws.addCollected(collectFromList(Array.from(event.target.files), isPdfFile));
+            add(collectFromList(Array.from(event.target.files), keepAll));
           }
           event.target.value = "";
         }}
@@ -316,6 +332,9 @@ function UploadWorkspace({
                     ws={ws}
                     hold={hold}
                   />
+                ))}
+                {others.rows.map((row) => (
+                  <OtherFileRow key={row.id} row={row} others={others} hold={hold} />
                 ))}
                 {review.drafts.map((draft) => (
                   <DraftRow
@@ -446,6 +465,61 @@ function QueueRow({
           trailing={
             <>
               <StatusSymbol status={state.symbol} word={state.meta} />
+              {more}
+            </>
+          }
+        />
+      )}
+    </MenuRow>
+  );
+}
+
+/**
+ * A file that isn't a PDF (#7835), while it is saved as it is, or once it
+ * failed: Try again and Remove in its menu, as a PDF's row has them.
+ */
+function OtherFileRow({
+  row,
+  others,
+  hold,
+}: {
+  row: OtherFile;
+  others: ReturnType<typeof useOtherFiles>;
+  hold: string | null;
+}) {
+  const failed = row.state === "failed";
+  const word = failed ? (row.reason ?? W.couldntUpload) : W.uploading;
+  const entries: MenuEntry[] = [];
+  if (failed && row.retryable) {
+    entries.push(
+      {
+        label: W.tryAgain,
+        icon: <RotateCcw />,
+        disabled: Boolean(hold),
+        detail: hold ?? undefined,
+        onSelect: () => others.retry(row),
+      },
+      "separator",
+    );
+  }
+  if (failed) {
+    entries.push({
+      label: W.remove,
+      icon: <X />,
+      danger: true,
+      onSelect: () => others.remove(row.id),
+    });
+  }
+  return (
+    <MenuRow entries={entries} title={row.file.name}>
+      {(more) => (
+        <Row
+          lead={<FileFace name={row.file.name} />}
+          title={row.file.name}
+          meta={failed ? word : `${W.uploading} · ${W.notPdfMeta}`}
+          trailing={
+            <>
+              <StatusSymbol status={failed ? "absent" : "waiting"} word={word} />
               {more}
             </>
           }
