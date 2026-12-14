@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { S } from "../ui/symbol";
 import {
   useActivityStanding,
   useDeleteServiceEntry,
@@ -47,6 +46,7 @@ import { StatusSymbol } from "../ui/status-symbol";
 import { toast } from "../ui/toast";
 import { useLogHours } from "./log-hours-dialog";
 import { usePointWords } from "@repo/hooks/use-point-words";
+import { S } from "../ui/symbol";
 
 /**
  * Your Profile's Hours tab (#6454 step 3D6, #7438; R9bHours, R15Profile):

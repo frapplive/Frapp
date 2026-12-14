@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import {
   RUSH_DASHBOARD_TITLES,
   rushDashboard,
@@ -12,6 +11,7 @@ import { formatRushRatingAverage } from "@repo/validation";
 import { Face } from "../ui/face";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
+import { S } from "../ui/symbol";
 
 /** A stage's bar, as a share of the fullest stage's, in percent. */
 function share(count: number, most: number): number {

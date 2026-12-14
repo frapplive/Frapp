@@ -7,7 +7,6 @@ import {
   type ChangeEvent,
   type KeyboardEvent,
 } from "react";
-import { S } from "../ui/symbol";
 import {
   formatScheduledFor,
   SCHEDULE_COPY,
@@ -35,6 +34,7 @@ import { Field, TextArea } from "../ui/field";
 import { FOCUS_CLASS } from "../ui/focus";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Popover } from "../ui/popover";
+import { S } from "../ui/symbol";
 import { TimeField } from "../ui/time-field";
 import { toast } from "../ui/toast";
 import { useComposerMentions } from "./composer-mentions";

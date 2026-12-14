@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import type { ReactNode } from "react";
 import {
   CHAPTER_PROFILE_WORDS as WORDS,
@@ -9,6 +8,7 @@ import {
 import { ViewOnly } from "../ui/locked";
 import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { S } from "../ui/symbol";
 
 /**
  * Chapter profile's own parts, shared by its pages: the config read's

@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "./symbol";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useElementWidth } from "./element-width";
 import { size } from "@repo/theme/tokens";
@@ -26,6 +25,7 @@ import {
 } from "./narrow";
 import { usePaneWidth } from "./pane";
 import { Popover } from "./popover";
+import { S } from "./symbol";
 
 /**
  * A pane's header, and the one place a page's actions live (rulebook § 2,

@@ -2,7 +2,6 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { S } from "../ui/symbol";
 import {
   useEventMinutes,
   useMinutesPeople,
@@ -54,6 +53,7 @@ import { openMinutesEditor } from "./minutes-not-yet";
 import { useMinutesMenu } from "../minutes/minutes-menu";
 import { MinutesReadersChip } from "../minutes/minutes-readers";
 import type { MeetingMinutes } from "@repo/hooks/use-meetings";
+import { S } from "../ui/symbol";
 import { SendMinutesPicker } from "./send-minutes-picker";
 import { EventPeople } from "./event-people";
 import { eventEditorPath, loneEntry, useEventMenu } from "./event-menu";

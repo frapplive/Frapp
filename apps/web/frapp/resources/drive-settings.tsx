@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { useState } from "react";
 import {
   DRIVE_SETTINGS_WORDS as WORDS,
@@ -16,6 +15,7 @@ import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
 import { ErrorCard, SkeletonRow } from "../ui/states";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { ConnectDriveDialog } from "./drive-connect";
 import { accessPath } from "./resource-paths";

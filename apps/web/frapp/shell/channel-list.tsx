@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import {
   useCallback,
   useEffect,
@@ -59,6 +58,7 @@ import { ContextMenu, Menu, type MenuEntry } from "../ui/menu";
 import { scrollWithin } from "../ui/scroll-within";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { useChannelRowMenus } from "./channel-menu";
 import { useOpenChannel } from "./open-channel";

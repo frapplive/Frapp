@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { S } from "../ui/symbol";
 import {
   ownCustomFieldDraft,
   ownCustomFieldFormChanges,
@@ -32,6 +31,7 @@ import { AboutMark } from "../ui/about-mark";
 import { Picker } from "../ui/picker";
 import { Group } from "../ui/row";
 import { Switch } from "../ui/switch";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
 /** A pick can't hold an empty value, so "Not set" is this one. */

@@ -1,8 +1,8 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { S } from "./symbol";
 import { describe, expect, it, vi } from "vitest";
 import { ContextMenu, MoreMenu, moreEntry, type MenuEntry } from "./menu";
+import { S } from "./symbol";
 
 /**
  * One list draws in one order on web and on the phone (#6446's contract,

@@ -1,4 +1,3 @@
-import { S } from "../ui/symbol";
 import { blockActionLabel } from "@repo/chat-core/block-copy";
 import type { ClosableCardKind } from "@repo/chat-core/chat-client";
 import { flagChoices, flagPicked } from "@repo/chat-core/message-extras";
@@ -24,6 +23,7 @@ import {
 import { timing } from "@repo/theme/tokens";
 import { desktopBridge, type DesktopBridge } from "@/lib/desktop/bridge";
 import { moreEntry, type MenuEntry } from "../ui/menu";
+import { S } from "../ui/symbol";
 
 /** What the menu on one message may offer, and what each row does. */
 export type MessageMenuInput = {

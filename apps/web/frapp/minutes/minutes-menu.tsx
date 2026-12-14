@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
-import { S } from "../ui/symbol";
 import { useDeleteMeeting, useMyPermissions } from "@repo/hooks";
 import {
   MINUTES_MENU_WORDS,
@@ -27,6 +26,7 @@ import { openMinutesEditor } from "../events/minutes-not-yet";
 import { ConfirmDialog } from "../tasks/task-dialogs";
 import { copyText } from "../ui/copy";
 import type { MenuEntry } from "../ui/menu";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { MinutesDetailsDialog } from "./minutes-details";
 

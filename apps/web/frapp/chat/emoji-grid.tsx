@@ -9,7 +9,6 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { S } from "../ui/symbol";
 import {
   GroupedVirtuoso,
   type CalculateViewLocation,
@@ -29,6 +28,7 @@ import { Emoji } from "../ui/emoji";
 import { SearchField } from "../ui/field";
 import { FOCUS_CLASS } from "../ui/focus";
 import { IconButton } from "../ui/icon-button";
+import { S } from "../ui/symbol";
 import {
   chooseSkinTone,
   useFrequentEmoji,

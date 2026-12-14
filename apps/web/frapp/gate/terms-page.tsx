@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { useState, type FormEvent } from "react";
 import { termsPromptErrorCopy, useAcceptLegalTerms } from "@repo/hooks";
 import {
@@ -15,6 +14,7 @@ import { Checkbox } from "../ui/checkbox";
 import { FOCUS_CLASS } from "../ui/focus";
 import { MoreMenu } from "../ui/menu";
 import { cn } from "../ui/cn";
+import { S } from "../ui/symbol";
 import { GateFrame } from "./gate-frame";
 import { useLeaveAccount } from "./use-leave-account";
 

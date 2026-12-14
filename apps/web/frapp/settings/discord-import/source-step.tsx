@@ -1,9 +1,9 @@
 "use client";
 
-import { S } from "../../ui/symbol";
 import type { ImportSource } from "@repo/hooks/discord-import/staged";
 import { Face } from "../../ui/face";
 import { Group, Row } from "../../ui/row";
+import { S } from "../../ui/symbol";
 
 export type { ImportSource };
 

@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "./symbol";
 import {
   createContext,
   useContext,
@@ -15,6 +14,7 @@ import { CONTROL_WORDS } from "@repo/validation";
 import { cn } from "./cn";
 import type { ControlSize } from "./control-size";
 import { FOCUS_CLASS } from "./focus";
+import { S } from "./symbol";
 
 /**
  * The field set: what a person types into. A text field, a text area and a

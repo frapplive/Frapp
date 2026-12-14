@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { S, type SymbolIcon } from "../ui/symbol";
 import { useMemo } from "react";
 import {
   availableNewActions,
@@ -14,6 +13,7 @@ import { newIntentPath, PLACE_PATHS, profilePath } from "../shell/pages";
 import { NEW_TASK_INTENT } from "../tasks/task-paths";
 import { useShellAccess } from "../shell/use-shell-access";
 import { Button } from "../ui/button";
+import { S, type SymbolIcon } from "../ui/symbol";
 
 /**
  * Where each of New's actions opens, with its symbol (R10New, R11Start).

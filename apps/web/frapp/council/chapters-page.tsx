@@ -1,7 +1,6 @@
 "use client";
 
 import { Command } from "cmdk";
-import { S } from "../ui/symbol";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
@@ -31,6 +30,7 @@ import {
   type CouncilLinkDecision,
 } from "@repo/validation";
 import { InviteDialog } from "../directory/invite-dialog";
+import { S } from "../ui/symbol";
 import { councilIdentity } from "./council-identity";
 import { CHAT_PATH, PAGE_PATHS, PLACE_PATHS, shellPage } from "../shell/pages";
 import { useShellAccess } from "../shell/use-shell-access";

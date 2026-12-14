@@ -1,7 +1,6 @@
 "use client";
 
 import { Command } from "cmdk";
-import { S } from "./symbol";
 import {
   useEffect,
   useRef,
@@ -16,6 +15,7 @@ import type { ControlSize } from "./control-size";
 import { useFieldControl } from "./field";
 import { FOCUS_CLASS } from "./focus";
 import { Popover } from "./popover";
+import { S } from "./symbol";
 
 /**
  * The pill a picked value sits in (the boards' `.chip.pk`): the value in

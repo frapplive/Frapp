@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import type {
   DispatchResult,
   EventInput,
@@ -28,6 +27,7 @@ import {
   POLL_QUESTION_MAX_LENGTH,
 } from "@repo/validation";
 import { NewEventPane } from "../events/event-form";
+import { S } from "../ui/symbol";
 import type { PostFindTime } from "./find-time-pane";
 import { NewTaskPane } from "../tasks/task-form";
 import { TextField } from "../ui/field";

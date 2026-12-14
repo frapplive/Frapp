@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { useState } from "react";
 import type { SettingsPagesContext, SettingsPageView } from "@repo/hooks";
 import {
@@ -21,6 +20,7 @@ import { ModuleSwitchSection } from "./feature-page";
 import { ReportView } from "./reports-report";
 import { MODULE_SETTINGS } from "@repo/hooks/module-settings";
 import { settingMark } from "@repo/hooks/settings-search";
+import { S } from "../ui/symbol";
 
 /** Reports' own switch, which no feature page draws (#7900). */
 const REPORTS_MODULE = MODULE_SETTINGS.find((module) => module.key === "reports");

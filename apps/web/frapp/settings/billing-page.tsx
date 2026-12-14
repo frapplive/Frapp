@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
@@ -40,6 +39,7 @@ import { BillingInvoices } from "./billing-invoices";
 import { BillingPlanTable } from "./billing-plan-table";
 import { RowValue } from "./notifications-page";
 import { settingMark } from "@repo/hooks/settings-search";
+import { S } from "../ui/symbol";
 
 /**
  * Settings › Chapter › Plan and billing in the new Frapp (3F10, #7452): the

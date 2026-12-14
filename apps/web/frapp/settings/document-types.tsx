@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { useState } from "react";
 import {
   DOCUMENT_TYPES_WORDS as WORDS,
@@ -15,6 +14,7 @@ import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 import { Group, Row } from "../ui/row";
 import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
 import { RowValue } from "./notifications-page";

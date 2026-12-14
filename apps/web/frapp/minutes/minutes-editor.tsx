@@ -8,7 +8,6 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { S } from "../ui/symbol";
 import { formatClockShort, formatDayTimeRange } from "@repo/formatting";
 import { useMemberDisplayNames, useViewerUserId } from "@repo/hooks";
 import {
@@ -61,6 +60,7 @@ import {
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { minutesMenuAlone } from "@repo/hooks/minutes-menu";
+import { S } from "../ui/symbol";
 import { useMinutesMenu } from "./minutes-menu";
 import { MinutesReadersChip, MinutesReadersRows } from "./minutes-readers";
 

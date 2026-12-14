@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { S } from "../ui/symbol";
 import { formatTimeOfDay } from "@repo/formatting";
 import {
   useAddInterestFormLabel,
@@ -31,6 +30,7 @@ import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
 /** How many of today's sign-ups show before "Show all". */

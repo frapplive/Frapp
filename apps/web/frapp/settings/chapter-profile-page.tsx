@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { useState, type ReactNode } from "react";
 import {
   CHAPTER_PROFILE_VIEW_TITLES,
@@ -38,6 +37,7 @@ import { ChapterMark } from "../shell/chapter-mark";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
+import { S } from "../ui/symbol";
 import {
   IdentityView,
   TypeView,

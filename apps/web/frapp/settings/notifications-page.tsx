@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   NOTIFICATION_PAGE_WORDS,
@@ -42,6 +41,7 @@ import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
+import { S } from "../ui/symbol";
 import { TimeField } from "../ui/time-field";
 import { toast } from "../ui/toast";
 

@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../../ui/symbol";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import {
@@ -41,6 +40,7 @@ import { Group, Row } from "../../ui/row";
 import { LinkButton, SectionHeader } from "../../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../../ui/states";
 import { StatusSymbol } from "../../ui/status-symbol";
+import { S } from "../../ui/symbol";
 import { BACKWORK_UPLOAD_PATH, BACKWORK_VIEW_PATH } from "./backwork-paths";
 import { BoxEditor } from "./box-editor";
 import { useOtherFiles, type OtherFile } from "./other-files";

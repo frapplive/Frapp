@@ -1,7 +1,6 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { S } from "../ui/symbol";
 import { isCardClosed } from "@repo/chat-core/card-closing";
 import { cardExportFilenamePrefix } from "@repo/chat-core/form-responses";
 import type { PendingPollPicks } from "@repo/chat-core/polls";
@@ -41,6 +40,7 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { Menu } from "../ui/menu";
 import { LinkButton } from "../ui/section-header";
 import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
+import { S } from "../ui/symbol";
 import { exportEntries } from "./export-entries";
 import type { RowKit } from "./row-kit";
 

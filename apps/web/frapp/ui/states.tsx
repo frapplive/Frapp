@@ -1,12 +1,12 @@
 "use client";
 
 import { useHoldContent } from "./content-ready";
-import { S } from "./symbol";
 import type { ReactNode } from "react";
 import { canTryAgain, errorCopy } from "@repo/hooks/error-copy";
 import { ERROR_CARD_WORDS } from "@repo/validation";
 import { Button } from "./button";
 import { cn } from "./cn";
+import { S } from "./symbol";
 
 /**
  * The empty line: one muted line where the rows would be, and at most one

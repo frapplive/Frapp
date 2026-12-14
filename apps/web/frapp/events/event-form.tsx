@@ -69,7 +69,6 @@ import {
   type EventEditTarget,
 } from "@repo/validation";
 import { RepeatPicker } from "../calendar/repeat-picker";
-import { S } from "../ui/symbol";
 import type { EventTiming } from "@repo/validation";
 import { IconButton } from "../ui/icon-button";
 import { Menu } from "../ui/menu";
@@ -99,6 +98,7 @@ import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { formProblemText } from "@repo/chat-core/points-input";
+import { S } from "../ui/symbol";
 
 type Problem = { field: EventFormField; text: string } | null;
 

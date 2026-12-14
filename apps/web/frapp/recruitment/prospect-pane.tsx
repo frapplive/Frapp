@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState, type JSX, type ReactNode } from "react";
-import { S } from "../ui/symbol";
 import {
   formatTimeOfDay,
   formatWeekdayDay,
@@ -58,6 +57,7 @@ import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Picker } from "../ui/picker";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { S } from "../ui/symbol";
 import { failed } from "./failed";
 import { ProspectStrip, useProspectBid } from "./bid-strip";
 import { ProspectSide } from "./prospect-side";

@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { useDesktopDownloads } from "@repo/hooks";
 import { RESTART_TO_UPDATE_WORDS } from "@repo/validation";
 import { desktopBridge } from "@/lib/desktop/bridge";
@@ -12,6 +11,7 @@ import {
 import { useDesktopUpdate } from "@/lib/desktop/update-ready";
 import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
+import { S } from "../ui/symbol";
 
 export const DOWNLOAD_THE_UPDATE_WORD = "Download the update";
 

@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -23,6 +22,7 @@ import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { FileSkeleton, ImageFile, PdfFile } from "./file-view";
 import { previewKind, previewLabel } from "@repo/hooks/preview-kind";
+import { S } from "../ui/symbol";
 import type { useResourceMenu } from "./resource-menu";
 import { folderPath } from "./resource-paths";
 import { DriveMark } from "./resource-rows";

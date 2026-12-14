@@ -9,7 +9,6 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { S } from "../ui/symbol";
 import {
   GIF_GLYPH,
   gifColumns,
@@ -32,6 +31,7 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { Popover } from "../ui/popover";
 import { Tabs } from "../ui/segments";
 import { EmptyLine, ErrorCard } from "../ui/states";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { GifStill, useGifHover } from "./gif-image";
 

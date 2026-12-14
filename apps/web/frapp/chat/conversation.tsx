@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { S } from "../ui/symbol";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { ViewerImage } from "@repo/chat-core/attachments";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
@@ -184,6 +183,7 @@ import { CreatePane } from "./create-pane";
 import { DeleteMessageDialog } from "./delete-dialog";
 import { DetailsPane } from "./details-pane";
 import { takeFirstMessage } from "@repo/chat-core/first-message";
+import { S } from "../ui/symbol";
 import { ForwardPicker } from "./forward-picker";
 import { ImportantLine } from "./important-line";
 import { MembersPane } from "./members-pane";

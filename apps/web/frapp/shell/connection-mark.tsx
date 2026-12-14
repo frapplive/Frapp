@@ -1,11 +1,11 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { connectionIndicator } from "@repo/validation";
 import { useOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { IconButton } from "../ui/icon-button";
 import { Popover } from "../ui/popover";
+import { S } from "../ui/symbol";
 
 /** A whole list per tone: `cn` joins and never merges. */
 const MARK_TONE_CLASSES = {

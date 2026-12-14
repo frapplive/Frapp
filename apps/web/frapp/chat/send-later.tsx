@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { S } from "../ui/symbol";
 import {
   SCHEDULE_COPY,
   SCHEDULE_MAX_DAYS,
@@ -18,6 +17,7 @@ import { Dialog } from "../ui/dialog";
 import { Field } from "../ui/field";
 import { IconButton } from "../ui/icon-button";
 import { Menu, type MenuEntry } from "../ui/menu";
+import { S } from "../ui/symbol";
 import { TimeField } from "../ui/time-field";
 
 /**

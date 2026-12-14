@@ -1,6 +1,5 @@
 "use client";
 
-import { S, type SymbolIcon } from "../ui/symbol";
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import {
@@ -60,6 +59,7 @@ import {
 } from "@repo/hooks/settings-old-links";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { serviceReviewWebPath } from "@repo/hooks/settings-pages";
+import { S, type SymbolIcon } from "../ui/symbol";
 
 /** A notification, as far as the panel reads it. */
 type NotificationRow = {

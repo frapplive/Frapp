@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { useEffect, useState } from "react";
 import {
   usePhotoAlbum,
@@ -29,6 +28,7 @@ import { PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { ConfirmDialog } from "./album-dialogs";
 import { ALBUM_TILE_ATTRIBUTE, AlbumViewer } from "./album-viewer";

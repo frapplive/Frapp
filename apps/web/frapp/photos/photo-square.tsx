@@ -1,10 +1,10 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import type { ReactNode } from "react";
 import { blurStyle, usePhotoSource } from "@/lib/photo-image";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
+import { S } from "../ui/symbol";
 
 /** What a square draws: a stored photo's URLs and its ThumbHash. */
 export interface SquarePhoto {

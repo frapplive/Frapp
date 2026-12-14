@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import {
   useEffect,
   useRef,
@@ -11,6 +10,7 @@ import { gesture } from "@repo/theme/tokens";
 import type { AlbumPhoto } from "@repo/hooks";
 import { CONTROL_WORDS, MESSAGE_WORDS, PHOTOS_COPY } from "@repo/validation";
 import { IconButton, IconLink } from "../ui/icon-button";
+import { S } from "../ui/symbol";
 import { Viewer, ViewerClose } from "../ui/viewer";
 
 /**

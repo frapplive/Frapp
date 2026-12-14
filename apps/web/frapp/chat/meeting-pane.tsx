@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { useRouter } from "next/navigation";
 import {
   CHANNEL_MEETING_WORDS,
@@ -26,6 +25,7 @@ import {
   SkeletonLine,
   SkeletonRow,
 } from "../ui/states";
+import { S } from "../ui/symbol";
 
 /**
  * A channel's next meeting beside its conversation (#7689): what it is,

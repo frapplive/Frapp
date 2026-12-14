@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import {
   DIRECTORY_WORDS as WORDS,
   useMemberDisplayNames,
@@ -10,6 +9,7 @@ import { useOfficeList } from "@repo/hooks/office-list";
 import { Face } from "../ui/face";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
+import { S } from "../ui/symbol";
 
 /**
  * "Sorted by office" (R8Office): who holds what, by tier, so "who is the

@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "./symbol";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   addIsoDays,
@@ -18,6 +17,7 @@ import { useFieldControl } from "./field";
 import { IconButton } from "./icon-button";
 import { PickerPill, type PickerSize } from "./picker";
 import { Popover } from "./popover";
+import { S } from "./symbol";
 
 /**
  * A date is picked, never typed and never a native input (P7.6, rulebook

@@ -1,12 +1,12 @@
 "use client";
 
-import { S } from "./symbol";
 import type { ReactNode } from "react";
 import { LOCKED_WORDS } from "@repo/validation";
 import { cn } from "./cn";
 import { useFieldControl } from "./field";
 import { FOCUS_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
+import { S } from "./symbol";
 
 /**
  * Facts and things you change look different (Paul, 2026-12-14; rulebook §

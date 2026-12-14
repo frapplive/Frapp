@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { useState, type ReactNode } from "react";
 import {
   CALENDAR_LINK_COPY,
@@ -26,6 +25,7 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
+import { S } from "../ui/symbol";
 import {
   useCalendarLinkRow,
   useDiscordRow,

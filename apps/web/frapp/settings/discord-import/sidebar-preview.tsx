@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../../ui/symbol";
 import { useId } from "react";
 import {
   PREVIEW_ROWS,
@@ -8,6 +7,7 @@ import {
 } from "@repo/hooks/discord-import/sidebar-groups";
 import { Group, Row } from "../../ui/row";
 import { SectionHeader } from "../../ui/section-header";
+import { S } from "../../ui/symbol";
 
 const PREVIEW_WORDS = {
   title: "What chat will look like",

@@ -1,7 +1,6 @@
 "use client";
 
 import { Command } from "cmdk";
-import { S } from "../ui/symbol";
 import { useState } from "react";
 import {
   SCHOOL_SEARCH_MIN_LENGTH,
@@ -40,6 +39,7 @@ import { Popover } from "../ui/popover";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
 /**

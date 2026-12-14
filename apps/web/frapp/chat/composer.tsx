@@ -11,7 +11,6 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { S } from "../ui/symbol";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import { getSlashCommand, parseSlashInput } from "@repo/chat-core/integrations";
 import {
@@ -81,6 +80,7 @@ import {
   type ComposerMentions,
 } from "./mention-list";
 import { minutesSendFailureBody } from "@repo/hooks/minutes-send";
+import { S } from "../ui/symbol";
 import { useStagedFiles, type StagedFile } from "./staged-files";
 import { ownOrigins } from "./own-link";
 import { SendLater } from "./send-later";

@@ -8,7 +8,6 @@ import {
   useSyncExternalStore,
 } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
-import { S } from "../ui/symbol";
 import { useSearchParams } from "next/navigation";
 import {
   channelPreviewLine,
@@ -85,6 +84,7 @@ import {
   hasNewMessageDraft,
   subscribeNewMessageDrafts,
 } from "@repo/chat-core/first-message";
+import { S } from "../ui/symbol";
 import { NewMessagePane } from "./new-message-pane";
 import {
   isCandidateChannelId,

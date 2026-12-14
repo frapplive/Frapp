@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { exportFileName, rowsToCsv } from "@repo/formatting";
 import { useState, type ReactNode } from "react";
 import {
@@ -55,6 +54,7 @@ import { Choice } from "../ui/segments";
 import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Switch } from "../ui/switch";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { RowValue } from "./notifications-page";
 import { StudyZoneEditor } from "./zone-editor";

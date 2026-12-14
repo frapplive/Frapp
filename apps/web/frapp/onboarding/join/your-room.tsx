@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { S } from "../../ui/symbol";
 import {
   useCurrentUser,
   useHouse,
@@ -22,6 +21,7 @@ import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
 import { Field, TextField } from "../../ui/field";
 import { ErrorCard } from "../../ui/states";
+import { S } from "../../ui/symbol";
 
 type Me = {
   id?: string;

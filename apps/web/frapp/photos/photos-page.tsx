@@ -1,7 +1,6 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { S } from "../ui/symbol";
 import { useCallback, useEffect, useState } from "react";
 import {
   useDeletePhotoAlbum,
@@ -36,6 +35,7 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { Pane, PaneBody } from "../ui/pane";
 import { NewButton, PaneHeader } from "../ui/pane-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { AddPhotosPane } from "./add-photos";
 import {

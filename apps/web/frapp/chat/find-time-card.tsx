@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef } from "react";
-import { S } from "../ui/symbol";
 import {
   canAnswerFindTime,
   canScheduleFindTime,
@@ -45,6 +44,7 @@ import {
   CardType,
 } from "../ui/message-card";
 import { LinkButton } from "../ui/section-header";
+import { S } from "../ui/symbol";
 import type { RowKit } from "./row-kit";
 
 /**

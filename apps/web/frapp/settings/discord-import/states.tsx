@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { S } from "../../ui/symbol";
 import { useState, type ReactNode } from "react";
 import { formatDay } from "@repo/formatting";
 import { useDiscordImports } from "@repo/hooks";
@@ -34,6 +33,7 @@ import { Group, Row } from "../../ui/row";
 import { SectionHeader } from "../../ui/section-header";
 import { EmptyLine } from "../../ui/states";
 import { StatusSymbol } from "../../ui/status-symbol";
+import { S } from "../../ui/symbol";
 import {
   ArrivalCategories,
   ArrivalMark,

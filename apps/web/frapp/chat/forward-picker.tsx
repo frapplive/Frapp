@@ -1,7 +1,6 @@
 "use client";
 
 import { Command } from "cmdk";
-import { S } from "../ui/symbol";
 import { useRef, useState } from "react";
 import {
   FORWARD_SEARCH_PLACEHOLDER,
@@ -21,6 +20,7 @@ import {
   OPTION_ROW_CLASS,
   OPTION_SEARCH_CLASS,
 } from "../ui/picker";
+import { S } from "../ui/symbol";
 
 const LEAD_CLASS = "fr:size-icon-small fr:shrink-0 fr:text-text-muted";
 

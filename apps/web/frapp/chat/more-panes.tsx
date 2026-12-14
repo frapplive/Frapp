@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, type ReactNode } from "react";
-import { S } from "../ui/symbol";
 import type { components } from "@repo/api-sdk";
 import { TOMBSTONE_TEXT } from "@repo/chat-core/block-copy";
 import { forwardedFromOf } from "@repo/chat-core/types";
@@ -30,6 +29,7 @@ import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { S } from "../ui/symbol";
 
 /**
  * The member's own lists beside a conversation, from its More (#7590 part

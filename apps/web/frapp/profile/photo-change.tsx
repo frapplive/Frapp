@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { S } from "../ui/symbol";
 import {
   putSignedUpload,
   useActiveChapterId,
@@ -19,6 +18,7 @@ import {
 } from "@repo/validation";
 import { downscaleImage } from "@/lib/downscale-image";
 import { type MenuEntry } from "../ui/menu";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
 /**

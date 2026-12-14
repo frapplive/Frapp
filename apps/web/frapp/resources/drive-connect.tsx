@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   DRIVE_STATUS_WORDS as WORDS,
@@ -29,6 +28,7 @@ import { CopyButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 import { Group, Row } from "../ui/row";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
 function refusal(caught: unknown): string {

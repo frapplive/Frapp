@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { S } from "../ui/symbol";
 import {
   createContext,
   useContext,
@@ -25,6 +24,7 @@ import { toast } from "../ui/toast";
 import { saveBackworkFile } from "../resources/backwork/backwork-file";
 import { askSourceHref } from "./source-href";
 import { usePointWords } from "@repo/hooks/use-point-words";
+import { S } from "../ui/symbol";
 
 /**
  * An answer's sources (R11Answer): the numbered marker after each cited

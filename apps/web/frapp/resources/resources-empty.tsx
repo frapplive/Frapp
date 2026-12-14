@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
@@ -13,6 +12,7 @@ import {
 import { Button } from "../ui/button";
 import { Face } from "../ui/face";
 import { Group, Row } from "../ui/row";
+import { S } from "../ui/symbol";
 import { ConnectDriveDialog } from "./drive-connect";
 import type { useResourceMenu } from "./resource-menu";
 import { uploadPath } from "./resource-paths";

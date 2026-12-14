@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import {
   REPORT_PREVIEW_ROWS,
   REPORTS_PAGE_WORDS as WORDS,
@@ -24,6 +23,7 @@ import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import {
   downloadLink,

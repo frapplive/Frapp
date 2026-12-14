@@ -9,7 +9,6 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { S } from "../ui/symbol";
 import type { ViewerImage } from "@repo/chat-core/attachments";
 import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import type {
@@ -49,6 +48,7 @@ import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
 import { threadTitle } from "@repo/hooks/chat-row-facts";
 import { useComposerSendLater } from "@repo/hooks/use-scheduled-messages";
+import { S } from "../ui/symbol";
 import { Composer, ComposerClosed } from "./composer";
 import { ScheduledLine } from "./scheduled";
 import { useChapterModules } from "./chapter-modules";

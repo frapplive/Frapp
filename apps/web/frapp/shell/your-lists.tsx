@@ -1,9 +1,9 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { MORE_PANE_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
+import { S } from "../ui/symbol";
 import { useOpenChannel, type AskablePane } from "./open-channel";
 
 const LIST_ROW_CLASS =

@@ -16,7 +16,6 @@
  * is behind the fence.
  */
 
-import { S } from "../../ui/symbol";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { curve, motion, timing } from "@repo/theme/tokens";
 import type { ImportRow } from "@repo/hooks/discord-import/import-progress";
@@ -24,6 +23,7 @@ import type { CategoryTile } from "@repo/hooks/discord-import/category-progress"
 import { Group, Row } from "../../ui/row";
 import { SectionHeader } from "../../ui/section-header";
 import { cn } from "../../ui/cn";
+import { S } from "../../ui/symbol";
 
 /**
  * The moment's beats, from the signature class: the count runs for one

@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { S } from "../ui/symbol";
 import { useMyPermissions } from "@repo/hooks";
 import { existingTaskLine } from "@repo/hooks/similar-tasks";
 import {
@@ -26,6 +25,7 @@ import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { S } from "../ui/symbol";
 import { ActionItemWhoChip } from "./action-item-who";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { toast } from "../ui/toast";

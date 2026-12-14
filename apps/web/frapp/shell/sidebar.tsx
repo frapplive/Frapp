@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { S, type SymbolIcon } from "../ui/symbol";
 import type { ReactNode } from "react";
 import {
   isAddressed,
@@ -26,6 +25,7 @@ import { HoverWord } from "../ui/hover-word";
 import { IconButton } from "../ui/icon-button";
 import { Menu } from "../ui/menu";
 import { Popover } from "../ui/popover";
+import { S, type SymbolIcon } from "../ui/symbol";
 import { AccountMenu } from "./account-menu";
 import { ChannelList } from "./channel-list";
 import { ChapterButton } from "./chapter-button";

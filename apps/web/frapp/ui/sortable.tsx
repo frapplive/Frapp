@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "./symbol";
 import {
   useCallback,
   useEffect,
@@ -17,6 +16,7 @@ import { cn } from "./cn";
 import { FOCUS_CLASS } from "./focus";
 import { ContextMenu, MoreMenu, type MenuEntry } from "./menu";
 import { useSortableList } from "./sortable-list";
+import { S } from "./symbol";
 
 /**
  * A list a person puts in order (cutover 3B9, #7283; R15Meetings' agenda):

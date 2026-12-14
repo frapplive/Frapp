@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import {
   useEffect,
   useRef,
@@ -33,6 +32,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { Picker } from "../ui/picker";
 import { Choice } from "../ui/segments";
 import { EmptyLine, Skeleton, SkeletonLine } from "../ui/states";
+import { S } from "../ui/symbol";
 import {
   AddPhotoSquare,
   PHOTO_CORNER_CLASS,

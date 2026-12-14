@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { S } from "../ui/symbol";
 import {
   RUSH_NEEDS_FOLLOW_UP,
   rushStageLabel,
@@ -42,6 +41,7 @@ import { Popover } from "../ui/popover";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
+import { S } from "../ui/symbol";
 import { failed } from "./failed";
 
 /** A member the owner picker offers (`rushMemberOptions`). */

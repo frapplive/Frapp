@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { S } from "../ui/symbol";
 import { isViewableImage } from "@repo/chat-core/attachments";
 import type { PhotoBurst } from "@repo/chat-core/photo-burst";
 import {
@@ -25,6 +24,7 @@ import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 import { IconButton } from "../ui/icon-button";
+import { S } from "../ui/symbol";
 
 /**
  * The album offer under a burst of your own photos (#6462,

@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { useEffect, useState, type ReactNode } from "react";
 import type { AskOpeningMode } from "@repo/hooks";
 import {
@@ -11,6 +10,7 @@ import {
 } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
+import { S } from "../ui/symbol";
 import { AskQuestionBubble } from "./ask-answer";
 
 /**

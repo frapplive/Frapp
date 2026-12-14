@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import type { RushPayload } from "@repo/chat-core/integrations/payloads";
 import type { ChatMessage } from "@repo/chat-core/types";
 import {
@@ -23,6 +22,7 @@ import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
 import { CHAT_CARD_WORDS, MORE_CARD_WORDS } from "@repo/validation";
 import { Button } from "../ui/button";
 import { EmojiText } from "../ui/emoji";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
 import { useChapterModules, usePaidWriteHold } from "./chapter-modules";

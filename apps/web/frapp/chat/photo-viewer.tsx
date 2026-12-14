@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { useEffect, useRef, type KeyboardEvent } from "react";
 import { formatDayTime, formatTimestampFull } from "@repo/formatting";
 import type { MessageAttachment } from "@repo/hooks";
@@ -10,6 +9,7 @@ import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { HoverWord } from "../ui/hover-word";
 import { IconButton, IconLink } from "../ui/icon-button";
+import { S } from "../ui/symbol";
 import { Viewer, ViewerClose } from "../ui/viewer";
 import type { RowKit } from "./row-kit";
 

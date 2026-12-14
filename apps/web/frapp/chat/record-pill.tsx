@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { S } from "../ui/symbol";
 import {
   recordMentionShown,
   useNowDate,
@@ -11,6 +10,7 @@ import {
 import { frappLinkWebHref } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
+import { S } from "../ui/symbol";
 
 /**
  * An event or a document a message links, as a pill in its words (R6Composer,

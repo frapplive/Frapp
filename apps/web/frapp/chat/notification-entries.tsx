@@ -1,4 +1,3 @@
-import { S } from "../ui/symbol";
 import type { ReactNode } from "react";
 import type { channelNotificationState } from "@repo/hooks";
 import {
@@ -7,6 +6,7 @@ import {
   type ChannelNotificationPick,
 } from "@repo/validation";
 import type { MenuEntry } from "../ui/menu";
+import { S } from "../ui/symbol";
 
 const LEVEL_ICONS: Record<ChannelNotificationPick, ReactNode> = {
   follow: <S.adjust />,

@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
@@ -24,6 +23,7 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { Tabs } from "../ui/segments";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { RowValue } from "./notifications-page";
 import { PermissionView, WhoCanGroup } from "./who-can";

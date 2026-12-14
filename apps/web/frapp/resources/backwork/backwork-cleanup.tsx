@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../../ui/symbol";
 import { useMemo, useState, type ReactNode } from "react";
 import {
   BACKWORK_WORDS,
@@ -15,6 +14,7 @@ import { PaneHeader } from "../../ui/pane-header";
 import { Group } from "../../ui/row";
 import { SectionHeader } from "../../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../../ui/states";
+import { S } from "../../ui/symbol";
 import { ResourceRow } from "../resource-rows";
 import {
   TaxonomyDeleteDialog,

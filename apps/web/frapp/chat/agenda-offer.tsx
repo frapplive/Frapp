@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { useNowDate } from "@repo/hooks/use-now";
 import {
@@ -14,6 +13,7 @@ import {
 import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
 import { LinkButton } from "../ui/section-header";
+import { S } from "../ui/symbol";
 
 /**
  * The line under a message about the channel's next meeting (#7689). No

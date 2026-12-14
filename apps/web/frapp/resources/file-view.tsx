@@ -1,7 +1,6 @@
 "use client";
 
 import { HoldContent } from "../ui/content-ready";
-import { S } from "../ui/symbol";
 import {
   useCallback,
   useEffect,
@@ -29,6 +28,7 @@ import {
   type PdfPageSize,
 } from "../ui/pdf";
 import { ErrorCard } from "../ui/states";
+import { S } from "../ui/symbol";
 import {
   PDF_PX_PER_POINT,
   canStep,

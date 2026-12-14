@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { S } from "../ui/symbol";
 import { linkPreviewSiteLabel } from "@repo/chat-core/links";
 import type { LinkPreview } from "@repo/chat-core/types";
 import { useLinkPreviewImage } from "@repo/hooks";
@@ -16,6 +15,7 @@ import {
 } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
+import { S } from "../ui/symbol";
 
 /** The Open Graph image's shape, held before it loads so the row never jumps. */
 const OG_SHAPE = 1.91;

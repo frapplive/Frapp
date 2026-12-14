@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../../ui/symbol";
 import {
   asNewChannel,
   choiceIsReadOnly,
@@ -19,6 +18,7 @@ import { Group, Row } from "../../ui/row";
 import { Choice } from "../../ui/segments";
 import { StatusSymbol } from "../../ui/status-symbol";
 import { Switch } from "../../ui/switch";
+import { S } from "../../ui/symbol";
 import {
   PermissionList,
   visibilityOptions,

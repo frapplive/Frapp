@@ -2,7 +2,6 @@
 
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { S } from "../ui/symbol";
 import {
   DIRECTORY_WORDS as WORDS,
   directoryRowMenu,
@@ -27,6 +26,7 @@ import { useBlockedUserIds } from "@repo/hooks/use-chat-safety";
 import { AskFirst, BlockDialog } from "../chat/moderation-dialogs";
 import { chatAddress } from "../shell/open-channel";
 import type { MenuEntry } from "../ui/menu";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { MemberRolesDialog } from "./member-roles";
 

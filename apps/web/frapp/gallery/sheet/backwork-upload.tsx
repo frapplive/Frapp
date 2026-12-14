@@ -1,10 +1,10 @@
 "use client";
 
-import { S } from "../../ui/symbol";
 import { useState } from "react";
 import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
 import { Field, TextField } from "../../ui/field";
+import { S } from "../../ui/symbol";
 import { PageTitle } from "./page-title";
 import { Pane, PaneBody } from "../../ui/pane";
 import { PaneHeader } from "../../ui/pane-header";

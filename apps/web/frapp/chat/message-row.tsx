@@ -1,7 +1,6 @@
 "use client";
 
 import { memo, useCallback, useMemo, useState, type ReactNode } from "react";
-import { S } from "../ui/symbol";
 import { viewerImages, type ViewerImage } from "@repo/chat-core/attachments";
 import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
 import { mentionsViewer } from "@repo/chat-core/mentions-viewer";
@@ -52,6 +51,7 @@ import { LinkPreviewCard } from "./link-preview";
 import { FaceHat, NameFlair } from "./flair";
 import { MessageBody } from "./message-body";
 import { readBidAcceptedPayload } from "@repo/chat-core/bid-accepted";
+import { S } from "../ui/symbol";
 import { BidAcceptedCard } from "./bid-accepted-card";
 import { MessageCard } from "./message-card";
 import { MessageFiles } from "./message-files";

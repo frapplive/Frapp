@@ -1,7 +1,6 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { S } from "../ui/symbol";
 import {
   RUSH_BID_STRIP_WORDS as STRIP,
   RUSH_BID_WORDS,
@@ -24,6 +23,7 @@ import { Dialog } from "../ui/dialog";
 import { Field, TextArea, TextField } from "../ui/field";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { StatusSymbol } from "../ui/status-symbol";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { failed } from "./failed";
 

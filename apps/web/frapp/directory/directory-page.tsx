@@ -2,7 +2,6 @@
 
 import { useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { S } from "../ui/symbol";
 import {
   DIRECTORY_ORDER_SORT,
   DIRECTORY_WORDS as WORDS,
@@ -46,6 +45,7 @@ import { Picker } from "../ui/picker";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { S } from "../ui/symbol";
 import {
   GiveRoleBar,
   useGiveRoleMode,

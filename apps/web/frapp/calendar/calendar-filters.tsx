@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import {
   CALENDAR_WORDS,
   monthTitle,
@@ -14,6 +13,7 @@ import { IconButton } from "../ui/icon-button";
 import { Popover } from "../ui/popover";
 import { LinkButton } from "../ui/section-header";
 import { Choice } from "../ui/segments";
+import { S } from "../ui/symbol";
 
 const SCOPES = [
   { value: "mine", label: CALENDAR_WORDS.mine },

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
-import { S } from "../ui/symbol";
 import { pinnedByName } from "@repo/chat-core/pins";
 import { normalizeRow, type ChatMessage } from "@repo/chat-core/types";
 import { formatDay, formatTimestampFull } from "@repo/formatting";
@@ -28,6 +27,7 @@ import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { S } from "../ui/symbol";
 import { MessageFiles } from "./message-files";
 import { Words } from "./message-row";
 

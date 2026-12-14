@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ARRANGE_CHANNELS_WORDS,
@@ -20,6 +19,7 @@ import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
 import { GRIP_CLASS, HELD_ROW_CLASS, SLIDING_ROW_CLASS } from "../ui/sortable";
 import { useSortableList } from "../ui/sortable-list";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
 /** The rows a drawn section gives the rail, in order: its heading, then its channels. */

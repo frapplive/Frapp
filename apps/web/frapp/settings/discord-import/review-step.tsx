@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../../ui/symbol";
 import { useMemo, useState, type ReactNode } from "react";
 import { useChannels } from "@repo/hooks";
 import {
@@ -35,6 +34,7 @@ import { DateField } from "../../ui/date-field";
 import { Picker } from "../../ui/picker";
 import { Group, Row } from "../../ui/row";
 import { LinkButton, SectionHeader } from "../../ui/section-header";
+import { S } from "../../ui/symbol";
 
 export {
   discordCreatedAt,

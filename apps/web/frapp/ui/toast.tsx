@@ -2,12 +2,12 @@
 
 import * as RadixToast from "@radix-ui/react-toast";
 import { useSyncExternalStore } from "react";
-import { S } from "./symbol";
 import { timing } from "@repo/theme/tokens";
 import { CONTROL_WORDS } from "@repo/validation";
 import { cn } from "./cn";
 import { FOCUS_CLASS } from "./focus";
 import { IconButton } from "./icon-button";
+import { S } from "./symbol";
 
 /**
  * A toast: one solid floating line at the bottom of the window, for

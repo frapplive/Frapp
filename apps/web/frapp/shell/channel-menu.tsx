@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { useState } from "react";
 import {
   HIDE_CONVERSATION_FAILED_TITLE,
@@ -31,6 +30,7 @@ import { NewChannelDialog } from "../chat/new-channel-dialog";
 import { notificationEntries } from "../chat/notification-entries";
 import type { MenuEntry } from "../ui/menu";
 import { copyText } from "../ui/copy";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { chatAddress, useOpenChannel } from "./open-channel";
 

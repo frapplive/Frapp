@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import * as Sentry from "@sentry/nextjs";
-import { S } from "../ui/symbol";
 import {
   addFindTimeRow,
   checkFindTimeForm,
@@ -30,6 +29,7 @@ import { FormPane, FormTitle, PropertyRow, useFocusFirst } from "../ui/form-pane
 import { IconButton } from "../ui/icon-button";
 import { Picker } from "../ui/picker";
 import { LinkButton } from "../ui/section-header";
+import { S } from "../ui/symbol";
 import { TimeField } from "../ui/time-field";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";

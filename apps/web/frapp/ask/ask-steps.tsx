@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { S, type SymbolIcon } from "../ui/symbol";
 import {
   ASK_COPY,
   askReadRowSpoken,
@@ -14,6 +13,7 @@ import {
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
 import { usePointWords } from "@repo/hooks/use-point-words";
+import { S, type SymbolIcon } from "../ui/symbol";
 
 /** One symbol per kind of read, as today's web and the phone draw them. */
 const KIND_ICONS: Record<AskStepKind, SymbolIcon> = {

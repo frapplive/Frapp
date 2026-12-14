@@ -2,7 +2,6 @@
 
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { Command } from "cmdk";
-import { S, type SymbolIcon } from "../ui/symbol";
 import { useMemo, useState } from "react";
 import { timing } from "@repo/theme/tokens";
 import {
@@ -52,6 +51,7 @@ import { OPTION_ROW_CLASS } from "../ui/picker";
 import { FLOAT_ENTER_CLASS } from "../ui/popover";
 import { ErrorCard } from "../ui/states";
 import { useAskHost } from "../ask/ask-host";
+import { S, type SymbolIcon } from "../ui/symbol";
 import { PAGE_PATHS, PLACE_PATHS, memberAddress } from "./pages";
 
 /** The kinds search finds, in the order its chips and its results show. */

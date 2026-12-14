@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { useState } from "react";
 import {
   DRIVE_STATUS_WORDS,
@@ -17,6 +16,7 @@ import { errorCopy } from "@repo/hooks/error-copy";
 import { featurePage } from "@repo/hooks/settings-feature-page";
 import { settingsPagePath } from "@repo/hooks/settings-pages";
 import { toastLine } from "../root/toast-bridge";
+import { S } from "../ui/symbol";
 import { drivePanelPath } from "./resource-paths";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";

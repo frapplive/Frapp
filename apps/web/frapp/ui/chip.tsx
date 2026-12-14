@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "./symbol";
 import {
   eventTypeColorKeyOrNull,
   type EventTypeColorKey,
@@ -8,6 +7,7 @@ import {
 import type { ReactNode } from "react";
 import { cn } from "./cn";
 import { FOCUS_CLASS } from "./focus";
+import { S } from "./symbol";
 
 /**
  * A chip. States are squared and controls are round:

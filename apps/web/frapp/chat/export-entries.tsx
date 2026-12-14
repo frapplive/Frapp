@@ -1,12 +1,12 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { REPORTS_PAGE_WORDS } from "@repo/hooks/reports-settings";
 import {
   exportReportRows,
   type ReportExportFormat,
 } from "../settings/reports-export";
 import type { MenuEntry } from "../ui/menu";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
 /**

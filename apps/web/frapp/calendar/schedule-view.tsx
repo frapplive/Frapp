@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { useEffect } from "react";
 import {
   CALENDAR_WORDS,
@@ -30,6 +29,7 @@ import { SectionHeader } from "../ui/section-header";
 import { EmptyLine } from "../ui/states";
 import { scrollWithin } from "../ui/scroll-within";
 import { StatusSymbol } from "../ui/status-symbol";
+import { S } from "../ui/symbol";
 
 /** The id a day's section carries, so `?day=` can land on it. */
 export function scheduleDayId(day: string): string {

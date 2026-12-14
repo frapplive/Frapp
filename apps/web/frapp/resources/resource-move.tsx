@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import {
   RESOURCES_WORDS,
   useMoveDocuments,
@@ -17,6 +16,7 @@ import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
 import { Group, Row } from "../ui/row";
 import { EmptyLine } from "../ui/states";
+import { S } from "../ui/symbol";
 import { RESOURCE_TOASTS } from "./resource-dialogs";
 
 /**

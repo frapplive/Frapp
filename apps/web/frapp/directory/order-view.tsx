@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import {
   useEffect,
   useMemo,
@@ -49,6 +48,7 @@ import { Group } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { AddLine } from "../ui/sortable";
 import { useSortableList } from "../ui/sortable-list";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { MemberRow } from "./member-rows";
 

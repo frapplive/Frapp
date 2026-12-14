@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { viewableImageExtension } from "@repo/chat-core/attachments";
 import { useTaskPhotoUrl, type LiveTaskPhoto } from "@repo/hooks";
@@ -8,6 +7,7 @@ import { TASK_PAGE_WORDS } from "@repo/hooks/use-task-page";
 import { CONTROL_WORDS, MESSAGE_WORDS, PHOTOS_COPY } from "@repo/validation";
 import { downloadBlob } from "../download";
 import { IconButton } from "../ui/icon-button";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { Viewer, ViewerClose } from "../ui/viewer";
 

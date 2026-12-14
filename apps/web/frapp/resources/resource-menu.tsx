@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { useRouter } from "next/navigation";
 import { useRef, type ReactNode } from "react";
 import { errorCopy } from "@repo/hooks/error-copy";
@@ -42,6 +41,7 @@ import { acceptAttribute, documentWebHref } from "@repo/validation";
 import type { MenuEntry } from "../ui/menu";
 import { toastLine } from "../root/toast-bridge";
 import { copyText } from "../ui/copy";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { ResourceDetails } from "./resource-details";
 import {

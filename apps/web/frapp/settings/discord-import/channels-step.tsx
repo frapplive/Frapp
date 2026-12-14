@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../../ui/symbol";
 import { useMemo, useState, type ReactNode } from "react";
 import { useCategories, useChannels } from "@repo/hooks";
 import type { ChannelPatch } from "@repo/hooks/discord-import/bulk-visibility";
@@ -24,6 +23,7 @@ import { MoreMenu } from "../../ui/menu";
 import { Group, Row } from "../../ui/row";
 import { SectionHeader } from "../../ui/section-header";
 import { EmptyLine } from "../../ui/states";
+import { S } from "../../ui/symbol";
 import {
   KeepCategoriesRow,
   NeedsAttention,

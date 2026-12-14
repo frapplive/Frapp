@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import * as Sentry from "@sentry/nextjs";
-import { S } from "../ui/symbol";
 import { postFromForm } from "@repo/chat-core/create-form";
 import type { DispatchResult, TaskInput } from "@repo/chat-core/dispatch";
 import {
@@ -88,6 +87,7 @@ import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { formProblemText } from "@repo/chat-core/points-input";
+import { S } from "../ui/symbol";
 
 type Problem = { field: TaskFormField; text: string } | null;
 

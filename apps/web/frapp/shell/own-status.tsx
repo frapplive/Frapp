@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import {
   useOwnStatusAt,
   useUpdateUserSettings,
@@ -17,6 +16,7 @@ import {
   useOwnStatusControls,
 } from "@repo/hooks/own-status-controls";
 import type { MenuEntry } from "../ui/menu";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
 export { OWN_STATUSES };

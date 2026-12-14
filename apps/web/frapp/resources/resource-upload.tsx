@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { useRef, useState, type FormEvent } from "react";
 import {
   DOCUMENT_TYPES_WORDS,
@@ -39,6 +38,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { StatusSymbol } from "../ui/status-symbol";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { FileLead } from "./resource-rows";
 

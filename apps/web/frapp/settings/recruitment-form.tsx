@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import QRCode from "qrcode";
 import { useState } from "react";
 import {
@@ -34,6 +33,7 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
 import { CopyButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
+import { S } from "../ui/symbol";
 import { ConfirmDelete } from "./roles-parts";
 import { Field, TextField } from "../ui/field";
 import { IconButton } from "../ui/icon-button";

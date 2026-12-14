@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { S } from "../ui/symbol";
 import {
   RUSH_SIGNUPS_WORDS as WORDS,
   rushSignupUrl,
@@ -14,6 +13,7 @@ import { copyText } from "../ui/copy";
 import { IconButton } from "../ui/icon-button";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { Viewer, ViewerClose } from "../ui/viewer";
 

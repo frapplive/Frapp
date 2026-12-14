@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../../ui/symbol";
 import { BACKWORK_UPLOAD_WORDS as W } from "@repo/hooks";
 import {
   BOX_CORNERS,
@@ -10,6 +9,7 @@ import {
 import { Button } from "../../ui/button";
 import { cn } from "../../ui/cn";
 import { IconButton } from "../../ui/icon-button";
+import { S } from "../../ui/symbol";
 
 /** Where each corner's handle sits on a selected box, and its cursor. */
 const CORNER_CLASSES = {

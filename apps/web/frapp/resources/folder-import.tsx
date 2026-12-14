@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import {
   memo,
   useEffect,
@@ -58,6 +57,7 @@ import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { StatusSymbol } from "../ui/status-symbol";
+import { S } from "../ui/symbol";
 
 /** Import a folder's words, web only: the phone has no folder picker. */
 export const FOLDER_IMPORT_WORDS = {

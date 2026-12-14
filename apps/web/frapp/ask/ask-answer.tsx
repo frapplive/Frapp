@@ -1,6 +1,5 @@
 "use client";
 
-import { S, type SymbolIcon } from "../ui/symbol";
 import {
   useCallback,
   useLayoutEffect,
@@ -42,6 +41,7 @@ import { copyText } from "../ui/copy";
 import { FOCUS_CLASS } from "../ui/focus";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { S, type SymbolIcon } from "../ui/symbol";
 import { AskAnswerCards, AskCardFold, AskProposalCard } from "./ask-card";
 import { AskMarkdown, AskPreviewMarkdown } from "./ask-markdown";
 import { AskSteps } from "./ask-steps";

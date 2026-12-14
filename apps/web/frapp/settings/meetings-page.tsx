@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import {
   FEATURE_PAGE_WORDS,
   MEETING_SECTIONS_WORDS as WORDS,
@@ -12,6 +11,7 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { Group, Row } from "../ui/row";
 import { ErrorCard, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { FeaturePage, type OpenFeatureView } from "./feature-page";
 import { RowValue } from "./notifications-page";

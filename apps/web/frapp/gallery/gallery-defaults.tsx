@@ -1,10 +1,10 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { useState } from "react";
 import { Field, TextArea, TextField } from "../ui/field";
 import { IconButton } from "../ui/icon-button";
 import { Group, Row } from "../ui/row";
+import { S } from "../ui/symbol";
 import type { GallerySection } from "./gallery-sections";
 import { Sample, Samples } from "./gallery-kit";
 

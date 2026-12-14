@@ -1,7 +1,6 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { S } from "../ui/symbol";
 import {
   useEffect,
   useId,
@@ -34,6 +33,7 @@ import { NumberField } from "../ui/number-field";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import type { OtherZone, ZoneMapFocus } from "./zone-map";
 

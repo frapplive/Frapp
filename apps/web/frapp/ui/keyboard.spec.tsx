@@ -2,7 +2,6 @@ import { act, cleanup, render, screen, waitFor, within } from "@testing-library/
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { S } from "./symbol";
 import { STATUS_SYMBOLS, STATUS_WORDS } from "@repo/validation";
 import { Gallery } from "../gallery/gallery";
 import { Button } from "./button";
@@ -16,6 +15,7 @@ import { Group, Row } from "./row";
 import { Choice, Tabs, ViewSwitch } from "./segments";
 import { ErrorCard } from "./states";
 import { StatusSymbol } from "./status-symbol";
+import { S } from "./symbol";
 import { dismissToast, toast } from "./toast";
 import { useUnsavedGuard } from "./unsaved-guard";
 import { Window } from "./window";

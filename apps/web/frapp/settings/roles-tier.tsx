@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { ROLES_PAGE_WORDS, type RolesPageData } from "@repo/hooks/roles-page";
 import { type TierRow } from "@repo/hooks/role-tiers";
 import { useRoleRowMenus } from "@repo/hooks/role-row-menu";
@@ -11,6 +10,7 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { Switch } from "../ui/switch";
+import { S } from "../ui/symbol";
 import { RowValue } from "./notifications-page";
 import {
   ConfirmDelete,

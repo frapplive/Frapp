@@ -1,9 +1,9 @@
 "use client";
 
-import { S } from "./symbol";
 import { useId, type ReactNode } from "react";
 import { cn } from "./cn";
 import { FOCUS_CLASS } from "./focus";
+import { S } from "./symbol";
 
 /**
  * A checkbox: one thing agreed to or picked, with its words beside it (the

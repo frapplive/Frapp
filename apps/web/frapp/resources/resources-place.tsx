@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { Fragment, useState } from "react";
 import {
   FILE_KIND_WORD,
@@ -27,6 +26,7 @@ import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine } from "../ui/states";
+import { S } from "../ui/symbol";
 import type { useResourceMenu } from "./resource-menu";
 import {
   AudienceMark,

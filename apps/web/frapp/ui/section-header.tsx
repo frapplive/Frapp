@@ -1,9 +1,9 @@
 "use client";
 
-import { S } from "./symbol";
 import type { ComponentPropsWithRef, ReactNode } from "react";
 import { cn } from "./cn";
 import { FOCUS_CLASS } from "./focus";
+import { S } from "./symbol";
 
 /**
  * A section's title: small, muted, in sentence case, never bold capitals

@@ -1,9 +1,9 @@
-import { S } from "../ui/symbol";
 import {
   CONVERSATION_READ_STATUS_LABEL,
   type ConversationReadStatus,
 } from "@repo/chat-core/channel-preview";
 import { cn } from "../ui/cn";
+import { S } from "../ui/symbol";
 
 const READ_CHECK_CLASSES: Record<ConversationReadStatus, string> = {
   sent: "fr:text-text-faint",

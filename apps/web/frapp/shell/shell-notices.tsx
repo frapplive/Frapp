@@ -2,7 +2,6 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
-import { S } from "../ui/symbol";
 import {
   useDesktopDownloads,
   useUserSettings,
@@ -38,6 +37,7 @@ import { Face } from "../ui/face";
 import { Glass } from "../ui/glass";
 import { IconButton } from "../ui/icon-button";
 import { Group, Row } from "../ui/row";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
 /**

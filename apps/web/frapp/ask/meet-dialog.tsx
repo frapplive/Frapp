@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { useState, type ReactNode } from "react";
 import { errorCopy, useFrappAiChoice } from "@repo/hooks";
 import { useAiConsentPrompt } from "@repo/hooks/ai-consent-prompt";
@@ -10,6 +9,7 @@ import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
 import { FOCUS_CLASS } from "../ui/focus";
+import { S } from "../ui/symbol";
 
 /**
  * Meet Frapp Intelligence in the new app (R15Ask, "The first time"): the one

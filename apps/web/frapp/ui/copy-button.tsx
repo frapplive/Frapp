@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { S } from "./symbol";
 import { timing } from "@repo/theme/tokens";
 import { MEMBER_CONTACT_COPY } from "@repo/validation";
 import { IconButton } from "./icon-button";
+import { S } from "./symbol";
 import { toast } from "./toast";
 
 /**

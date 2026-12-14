@@ -2,7 +2,6 @@
 
 import * as RadixContext from "@radix-ui/react-context-menu";
 import * as RadixDropdown from "@radix-ui/react-dropdown-menu";
-import { S } from "./symbol";
 import type { ReactNode } from "react";
 import { float } from "@repo/theme/tokens";
 import { CONTROL_WORDS, menuOrder } from "@repo/validation";
@@ -11,6 +10,7 @@ import type { ControlSize } from "./control-size";
 import { IconButton } from "./icon-button";
 import { useFloatLayerClass, useLayerHost } from "./layer-host";
 import { FLOAT_ENTER_CLASS, FLOAT_SURFACE_CLASS } from "./popover";
+import { S } from "./symbol";
 
 /**
  * The one action menu (rulebook § 9): a short list on a solid floating

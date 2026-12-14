@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { S } from "../ui/symbol";
 import {
   useCurrentUser,
   useMemberByUserId,
@@ -50,6 +49,7 @@ import { PointsTab } from "./points-tab";
 import { StatusDialog } from "./status-dialog";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { pointsTitle } from "@repo/validation";
+import { S } from "../ui/symbol";
 
 /**
  * Your own Profile (#6454 step 3D5, #7437; R9bBeside, R9bStatus, R9bEdit,

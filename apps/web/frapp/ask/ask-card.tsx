@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
-import { S, type SymbolIcon } from "../ui/symbol";
 import { eventFormDraftOfProposal } from "@repo/chat-core/event-form";
 import { TASK_FORM_WORDS } from "@repo/chat-core/task-form";
 import {
@@ -95,6 +94,7 @@ import { TimeField } from "../ui/time-field";
 import { PointsMembers, TaskFromPicker, TaskWhoPill } from "./ask-card-parts";
 import { ReportAnswerDialog } from "./report-answer-dialog";
 import { usePointWords } from "@repo/hooks/use-point-words";
+import { S, type SymbolIcon } from "../ui/symbol";
 
 /**
  * A request's card in Frapp Intelligence (R11Card, R15Ask states 6 and 7;

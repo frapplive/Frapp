@@ -8,7 +8,6 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { S } from "../ui/symbol";
 import {
   recordMentionFact,
   taskMentionFacts,
@@ -51,6 +50,7 @@ import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { MENU_ITEM_CLASS, MENU_SEPARATOR_CLASS } from "../ui/menu";
 import { FLOAT_ENTER_CLASS, FLOAT_SURFACE_CLASS } from "../ui/popover";
+import { S } from "../ui/symbol";
 
 /**
  * The `@` list (R6Composer, "Mentioning a person or a role"; #6450 step 3d):

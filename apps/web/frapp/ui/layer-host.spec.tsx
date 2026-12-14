@@ -1,11 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { S } from "./symbol";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { Dialog } from "./dialog";
 import { ContextMenu, MoreMenu, moreEntry } from "./menu";
 import { Popover } from "./popover";
+import { S } from "./symbol";
 import { TimeField } from "./time-field";
 import { Viewer } from "./viewer";
 

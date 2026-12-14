@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { useState, type ReactNode } from "react";
 import { RESOURCES_WORDS } from "@repo/hooks";
 import { fileKind, type FileKind } from "@repo/hooks/document-library";
@@ -9,6 +8,7 @@ import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { ContextMenu, MoreMenu, type MenuEntry } from "../ui/menu";
 import { Row } from "../ui/row";
+import { S } from "../ui/symbol";
 
 const KIND_ICONS: Record<FileKind, ReactNode> = {
   minutes: <S.document aria-hidden="true" />,

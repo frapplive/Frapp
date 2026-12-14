@@ -2,7 +2,6 @@
 
 import { MORE_CARD_WORDS } from "@repo/validation";
 
-import { S } from "../ui/symbol";
 import { isCardClosed } from "@repo/chat-core/card-closing";
 import { cardFacts } from "@repo/chat-core/card-lines";
 import { isFormCreator } from "@repo/chat-core/form-responses";
@@ -19,6 +18,7 @@ import { useOwnFormResponse } from "@repo/hooks/own-form-response";
 import { Button } from "../ui/button";
 import { EmojiText } from "../ui/emoji";
 import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
+import { S } from "../ui/symbol";
 import type { RowKit } from "./row-kit";
 
 /**

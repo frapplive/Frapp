@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CHANNEL_MEETING_WORDS } from "@repo/hooks/channel-meeting";
@@ -28,6 +27,7 @@ import { IconButton } from "../ui/icon-button";
 import type { MenuEntry } from "../ui/menu";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { AddLine, Sortable, type SortableRow } from "../ui/sortable";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
 type Ready = Extract<EventPage, { status: "ready" }>;

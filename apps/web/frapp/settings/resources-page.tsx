@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import {
   DRIVE_SETTINGS_WORDS as WORDS,
   useDriveSettings,
@@ -10,6 +9,7 @@ import {
 import { DOCUMENT_TYPES_WORDS } from "@repo/hooks/document-types-settings";
 import { DriveSettingsView } from "../resources/drive-settings";
 import { Group, Row } from "../ui/row";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import {
   FeaturePage,

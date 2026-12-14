@@ -1,7 +1,6 @@
 "use client";
 
 import { Command } from "cmdk";
-import { S } from "../ui/symbol";
 import { useState } from "react";
 import {
   CHANNEL_EDIT_WORDS,
@@ -27,6 +26,7 @@ import {
   OPTION_SEARCH_CLASS,
 } from "../ui/picker";
 import { Popover } from "../ui/popover";
+import { S } from "../ui/symbol";
 
 /**
  * Who can see a channel, or post in it, as pills in each role's own colour

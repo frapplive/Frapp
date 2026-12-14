@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { useState, type ReactNode } from "react";
 import { anyFilterRow, filtersOn } from "@repo/hooks/filter-rows";
 import { moreLabel, STATUS_SYMBOLS } from "@repo/validation";
@@ -18,6 +17,7 @@ import {
   CardType,
 } from "../ui/message-card";
 import { Glass } from "../ui/glass";
+import { S } from "../ui/symbol";
 import { Viewer, ViewerClose } from "../ui/viewer";
 import { CopyButton } from "../ui/copy-button";
 import { IconButton, IconLink } from "../ui/icon-button";

@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import {
   IMPORTANT_STRIP_DISMISS_LABEL,
   importantStripActionLabel,
@@ -11,6 +10,7 @@ import {
 import { IconButton } from "../ui/icon-button";
 import { FOCUS_CLASS } from "../ui/focus";
 import { cn } from "../ui/cn";
+import { S } from "../ui/symbol";
 
 /**
  * "1 important message" (#4186), as today's chat shows it over a channel's

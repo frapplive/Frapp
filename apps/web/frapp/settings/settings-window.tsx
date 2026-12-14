@@ -1,7 +1,6 @@
 "use client";
 
 import * as RadixDialog from "@radix-ui/react-dialog";
-import { S } from "../ui/symbol";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Fragment,
@@ -51,6 +50,7 @@ import { LayerHost, useLayerHost } from "../ui/layer-host";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
+import { S } from "../ui/symbol";
 import { AccountPage } from "./account-page";
 import { AppearanceSettings } from "./appearance";
 import { ChapterProfilePage } from "./chapter-profile-page";

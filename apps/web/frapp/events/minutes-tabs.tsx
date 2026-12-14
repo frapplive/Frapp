@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { handEventFormPrefill } from "@repo/chat-core/event-form";
-import { S } from "../ui/symbol";
 import { useMemberDisplayNames } from "@repo/hooks";
 import {
   type DraftMinutes,
@@ -66,6 +65,7 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice, Tabs } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
+import { S } from "../ui/symbol";
 import { ActionItemWhoChip } from "./action-item-who";
 import { TellRecipientChip } from "./tell-recipient";
 

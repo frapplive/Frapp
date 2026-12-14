@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "../ui/symbol";
 import { useMemo, type ReactNode } from "react";
 import {
   CHANNEL_EDIT_WORDS,
@@ -71,6 +70,7 @@ import { Group, Row } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Switch } from "../ui/switch";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { useBackgroundPick } from "./background-photo-pick";
 import { RolePills } from "./role-pills";

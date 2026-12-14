@@ -2,7 +2,6 @@
 
 import { type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { S } from "../ui/symbol";
 import {
   DIRECTORY_WORDS as WORDS,
   dialable,
@@ -62,6 +61,7 @@ import { Group, Row } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { MemberRolesDialog } from "./member-roles";
 
