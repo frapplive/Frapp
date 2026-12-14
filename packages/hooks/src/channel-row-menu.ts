@@ -45,9 +45,7 @@ export interface RowMenuChannel {
 
 /** A category heading's own rows (#7899), beside New channel there. */
 export type CategoryMenuKey =
-  | "rename-category"
-  | "category-access"
-  | "delete-category";
+  "rename-category" | "category-access" | "delete-category";
 
 /** Every row a channel's or a category's menu can hold. */
 export type ChannelRowMenuKey = ChannelRowActionKey | CategoryMenuKey;
@@ -70,6 +68,7 @@ const ROW_ORDER: readonly (readonly ChannelRowActionKey[])[] = [
     "details",
     "edit",
     "name",
+    "people",
     "notifications",
     "pinned-messages",
     "mark-read",
@@ -129,6 +128,8 @@ export function useChannelRowMenuModel({
     pinnedMessages?: (channel: RowMenuChannel) => void;
     /** Names a group conversation (#7220). */
     name?: (channel: RowMenuChannel) => void;
+    /** Lists a group conversation's people (#7899). */
+    people?: (channel: RowMenuChannel) => void;
     /** Asks first, then hides a one-to-one or leaves a group. */
     leave?: (channel: RowMenuChannel) => void;
     /** A category heading's officer rows (#7899). */
@@ -177,6 +178,7 @@ export function useChannelRowMenuModel({
         newChannel: true,
         pinnedMessages: on.pinnedMessages !== undefined,
         group: on.leave !== undefined,
+        people: on.people !== undefined,
       },
     });
     const build: Record<ChannelRowActionKey, () => ChannelRowMenuRow | null> = {
@@ -234,6 +236,14 @@ export function useChannelRowMenuModel({
               key: "name",
               label: CONVERSATION_MENU_WORDS.name,
               onSelect: () => on.name?.(channel),
+            }
+          : null,
+      people: () =>
+        on.people
+          ? {
+              key: "people",
+              label: CONVERSATION_MENU_WORDS.people,
+              onSelect: () => on.people?.(channel),
             }
           : null,
       // Nobody can add you back to a group: red, as Delete is.

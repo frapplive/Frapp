@@ -128,11 +128,6 @@ export function DetailsPane({
   canSetBackground?: boolean;
   /** Opens Members in this pane's place. */
   onSeeMembers: () => void;
-  /**
-   * Pinned messages are the ⋯ menu's now (#7899 row 19); kept only so a
-   * caller that still passes it compiles until it stops.
-   */
-  onSeePinned?: () => void;
   /** Opens this channel's Links in its place (#7590); Saved and Threads are the rail's (#7899). */
   onSeeList?: (list: "links") => void;
   onClose: () => void;

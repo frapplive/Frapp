@@ -152,7 +152,7 @@ import { useWindowForm } from "../shell/use-window-form";
 import { EmojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { IconButton } from "../ui/icon-button";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { MoreMenu } from "../ui/menu";
 import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { copyText as copyWords } from "../ui/copy";
@@ -678,6 +678,8 @@ export function Conversation({
     onDetails: () => (side?.kind === "details" ? undefined : ask("details")),
     onPinnedMessages: () =>
       side?.kind === "pinned" ? undefined : ask("pinned"),
+    // A group's people, as its header has no Members symbol.
+    onPeople: showMembers,
     conversations: {
       titleOf: () => title,
       // It has left the member's list: Messages shows the list again.
@@ -686,21 +688,7 @@ export function Conversation({
     // New channel in its category belongs to the list, not one channel.
     omit: direct ? ["new-channel"] : ["pinned-messages", "new-channel"],
   });
-  const headerEntries = (() => {
-    const entries = headerMenu.entriesFor(channel);
-    // A group's people, after its name, as its header has no Members symbol.
-    if (!group) return entries;
-    const at = entries.findIndex(
-      (entry) =>
-        entry !== "separator" && entry.label === CONVERSATION_MENU_WORDS.name,
-    );
-    const people: MenuEntry = {
-      label: CONVERSATION_MENU_WORDS.people,
-      icon: <Users />,
-      onSelect: showMembers,
-    };
-    return [...entries.slice(0, at + 1), people, ...entries.slice(at + 1)];
-  })();
+  const headerEntries = headerMenu.entriesFor(channel);
 
   const authorName = useCallback(
     (message: Pick<ChatMessage, "sender_id" | "author_name">) =>
@@ -1405,7 +1393,6 @@ export function Conversation({
         )}
         canSetBackground={canSetChannelBackground(channel, permissions)}
         onSeeMembers={showMembers}
-        onSeePinned={() => setAsked("pinned")}
         onSeeList={setAsked}
         onClose={() => setAsked(null)}
         back={backToConversation}

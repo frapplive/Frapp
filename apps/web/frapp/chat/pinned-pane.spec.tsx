@@ -158,7 +158,9 @@ describe("the pinned pane", () => {
       }),
     ).toBeNull();
     await userEvent.click(
-      screen.getByRole("button", { name: SIDE_PANE_WORDS.goToMessage }),
+      screen.getByRole("button", {
+        name: SIDE_PANE_WORDS.goToPinOf("Person u2"),
+      }),
     );
     expect(onGo).toHaveBeenCalledWith("a");
     onGo.mockClear();

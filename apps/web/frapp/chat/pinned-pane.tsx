@@ -230,7 +230,7 @@ function PinnedMessage({
         ) : (
           <IconButton
             size="small"
-            label={SIDE_PANE_WORDS.goToMessage}
+            label={SIDE_PANE_WORDS.goToPinOf(author)}
             onClick={() => onGo(message.id)}
           >
             <ArrowRight aria-hidden="true" />

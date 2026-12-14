@@ -36,6 +36,7 @@ export type ChannelRowActionKey =
   // conversation's name, and leaving a group conversation.
   | "pinned-messages"
   | "name"
+  | "people"
   | "leave";
 
 export const MARK_AS_READ_LABEL = "Mark as read";
@@ -106,6 +107,8 @@ export interface ChannelRowActionInput {
      * "Name the conversation", and Leave, last, where a channel has Delete.
      */
     group?: boolean;
+    /** The surface lists a group conversation's people from here (#7899). */
+    people?: boolean;
   };
 }
 
@@ -139,6 +142,7 @@ export function channelRowActions({
   if (surface.pinnedMessages) member.push("pinned-messages");
   if (surface.group && channel.type === "GROUP_DM") {
     member.push("name");
+    if (surface.people) member.push("people");
     if (!channel.hidden) member.push("leave");
   }
   if (

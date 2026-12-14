@@ -184,6 +184,8 @@ export function useConversationMenu(
     },
     pinnedMessages: onPinned,
     name: actions.name,
+    // A group's people, under its name, as web's ⋯ has them.
+    people: (channel) => router.push(membersPath(channel.id)),
     leave: actions.leave,
     onDeleted: () => router.dismissTo(TABS.chat.path),
   });
@@ -197,19 +199,6 @@ export function useConversationMenu(
     hidden: conversation.hidden,
   };
   const entries = menus.entriesFor(channel, { omit: ["new-channel"] });
-  // A group's people sit under its name, as web's menu has them: the shared
-  // model has no row for them, since only a group's header offers it.
-  if (conversation.type === "GROUP_DM") {
-    const at = entries.findIndex(
-      (entry) =>
-        entry !== "separator" && entry.label === CONVERSATION_MENU_WORDS.name,
-    );
-    entries.splice(at + 1, 0, {
-      label: CONVERSATION_MENU_WORDS.people,
-      icon: "people",
-      onSelect: () => router.push(membersPath(conversation.id)),
-    });
-  }
   return {
     entries,
     node: (

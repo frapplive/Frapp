@@ -15,6 +15,7 @@ import {
   Plus,
   ShieldCheck,
   Trash2,
+  Users,
 } from "lucide-react";
 import { useState } from "react";
 import {
@@ -64,6 +65,8 @@ function rowIcon(key: ChannelRowMenuKey, on: boolean | undefined) {
       return <Info />;
     case "copy-link":
       return <Link2 />;
+    case "people":
+      return <Users />;
     case "edit":
     case "name":
     case "rename-category":
@@ -114,6 +117,7 @@ export function useChannelRowMenus({
   isUnread,
   onDetails,
   onPinnedMessages,
+  onPeople,
   conversations,
   omit,
 }: {
@@ -129,6 +133,8 @@ export function useChannelRowMenus({
    * row: a channel's header has a Pinned symbol of its own.
    */
   onPinnedMessages?: (channel: MenuChannel) => void;
+  /** Lists a group's people; left out, the menu has no such row. */
+  onPeople?: (channel: MenuChannel) => void;
   /**
    * The menu also serves direct conversations: Name a group, and Hide a
    * one-to-one or Leave a group, each asking first. `titleOf` names the
@@ -179,6 +185,7 @@ export function useChannelRowMenus({
       delete: setDeleting,
       pinFailed: () => toast({ line: SIDE_PANE_WORDS.pinToTopFailed }),
       pinnedMessages: onPinnedMessages,
+      people: onPeople,
       name: conversations ? setNaming : undefined,
       leave: conversations ? setLeaving : undefined,
       renameCategory: (id) => editing.setRenaming(categoryOf(id)),

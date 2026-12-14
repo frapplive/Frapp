@@ -50,6 +50,8 @@ function rowIcon(key: ChannelRowMenuKey, on: boolean | undefined): SymbolName {
       return "plus";
     case "pinned-messages":
       return "pin";
+    case "people":
+      return "people";
     case "leave":
       return "leave";
     case "hide":
@@ -98,6 +100,7 @@ export function useChannelRowMenus({
   isUnread,
   pinnedMessages,
   name,
+  people,
   leave,
   onArrange,
   onDeleted,
@@ -109,6 +112,8 @@ export function useChannelRowMenus({
   pinnedMessages?: (channel: MenuChannel) => void;
   /** Names a group conversation (asks first). */
   name?: (channel: MenuChannel) => void;
+  /** Lists a group conversation's people: a header's More has it. */
+  people?: (channel: MenuChannel) => void;
   /** Hides a one-to-one or leaves a group (asks first). */
   leave?: (channel: MenuChannel) => void;
   /** Opens Arrange channels; given only to who may arrange them. */
@@ -159,6 +164,7 @@ export function useChannelRowMenus({
       pinFailed: () => toast({ line: SIDE_PANE_WORDS.pinToTopFailed }),
       pinnedMessages,
       name,
+      people,
       leave,
       renameCategory: (categoryId) => {
         const category = categoryById(categoryId);
