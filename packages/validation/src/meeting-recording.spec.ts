@@ -239,7 +239,7 @@ describe("the phone's recorder", () => {
     expect(
       MEETING_RECORDER_COPY.uploading(14 * 1_048_576, 28 * 1_048_576),
     ).toBe(
-      "Uploading the recording: 50% of 28 MB. Keep Frapp open until it finishes.",
+      "Uploading the recording: 50% of 28 MB.",
     );
     expect(MEETING_RECORDER_COPY.uploading(0, 0)).toContain("0%");
     expect(MEETING_RECORDER_COPY.kept(4320)).toBe(
