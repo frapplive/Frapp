@@ -179,9 +179,11 @@ describe("a member's task", () => {
     ).toBeTruthy();
     expect(screen.getByText(/^Due /)).toBeTruthy();
     expect(
-      screen.getByText(
-        "From Cabinet Meeting · Given by Tess Vaughn · A link is needed",
-      ),
+      screen.getByText("From Cabinet Meeting · Given by Tess Vaughn"),
+    ).toBeTruthy();
+    // What Mark done needs is a fact, a symbol with its word (#7897).
+    expect(
+      screen.getByRole("button", { name: TASK_PAGE_WORDS.facts.link }),
     ).toBeTruthy();
   });
 
@@ -362,18 +364,24 @@ describe("an officer's task given to many", () => {
       screen.getByText("3 people · 1 done · 2 waiting on you"),
     ).toBeTruthy();
     const jordan = screen.getByRole("listitem", { current: true });
-    expect(within(jordan).getByText(/Marked it done today/)).toBeTruthy();
+    // Where their part stands is a symbol with its word; when is the line.
     expect(
-      within(jordan).getByRole("button", { name: "Send back" }),
+      within(jordan).getByRole("button", { name: "Marked it done" }),
     ).toBeTruthy();
+    expect(within(jordan).getByText(/^Today at /)).toBeTruthy();
+    // The main answer is the row's button; Send back is in its menu (#7897).
     expect(
       within(jordan).getByRole("button", { name: "Confirm" }),
     ).toBeTruthy();
     expect(
-      screen.getByText(/Asked for until .*“Two exams this week”/),
+      within(jordan).queryByRole("button", { name: "Send back" }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Asked for more time" }),
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Decline" })).toBeTruthy();
+    expect(screen.getByText(/^Until .*“Two exams this week”/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Approve" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Decline" })).toBeNull();
   });
 
   it("opens a reviewer's proof thumbnail large, with Download (#6770)", async () => {
@@ -411,7 +419,10 @@ describe("an officer's task given to many", () => {
       { taskId: "t-2", requestId: "x-1" },
       expect.anything(),
     );
-    await userEvent.click(screen.getByRole("button", { name: "Send back" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Jordan Ellis" }),
+    );
+    await userEvent.click(screen.getByRole("menuitem", { name: "Send back" }));
     const dialog = screen.getByRole("dialog", { name: "Send it back" });
     await userEvent.type(
       within(dialog).getByRole("textbox"),
@@ -428,7 +439,10 @@ describe("an officer's task given to many", () => {
 
   it("declines more time with why", async () => {
     draw();
-    await userEvent.click(screen.getByRole("button", { name: "Decline" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Sam Whitlock" }),
+    );
+    await userEvent.click(screen.getByRole("menuitem", { name: "Decline" }));
     const dialog = screen.getByRole("dialog", { name: "Decline more time" });
     await userEvent.type(within(dialog).getByRole("textbox"), "It's Friday");
     await userEvent.click(
@@ -465,6 +479,20 @@ describe("an officer's task given to many", () => {
     draw();
     await userEvent.click(screen.getByRole("button", { name: "Sam Whitlock" }));
     expect(state.push).toHaveBeenCalledWith("/events?task=t-2");
+  });
+
+  it("puts Duplicate and Copy link first in More, the deletes after (#7897)", async () => {
+    draw();
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "More for Submit your spring housing form",
+      }),
+    );
+    expect(
+      screen.getAllByRole("menuitem").map((item) => item.textContent),
+    ).toEqual(["Duplicate", "Copy link", "Delete task", "Delete for everyone"]);
+    await userEvent.click(screen.getByRole("menuitem", { name: "Duplicate" }));
+    expect(state.push).toHaveBeenCalledWith("/events?new=task&duplicate=t-1");
   });
 
   it("deletes one person's part, or the task for everyone, from More", async () => {

@@ -10,7 +10,9 @@ import {
   taskFormDraftFrom,
   taskFormDraftOfSeed,
   taskFormDraftOf,
+  taskFormCreate,
   taskFormSave,
+  withTaskFormDefaults,
   taskFormUnmet,
   taskFormSeriesLine,
   withoutTaskFormAudience,
@@ -24,6 +26,7 @@ import {
   type TaskFormSeed,
 } from "@repo/chat-core/task-form";
 import {
+  useCreateOpenTask,
   useCreateTask,
   useMyPermissions,
   useUpdateTask,
@@ -38,13 +41,24 @@ import {
 import type { TaskSuggestionEdits } from "@repo/hooks/use-ai-suggestions";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { useWhoChoices } from "@repo/hooks/event-who-choices";
-import { taskFormStoredOfRow, type TaskRowModel } from "@repo/hooks/task-page";
+import {
+  taskDuplicateSeed,
+  taskFormStoredOfRow,
+  type TaskRowModel,
+} from "@repo/hooks/task-page";
+import {
+  fromPickerOptions,
+  FROM_JUST_YOU,
+} from "@repo/hooks/task-follower-choices";
+import { useWhoDirectory } from "@repo/hooks/use-who-directory";
 import { TASK_PAGE_WORDS, useTaskPage } from "@repo/hooks/use-task-page";
 import {
   AI_SUGGESTION_COPY,
   can,
   CREATE_CARD_WORDS,
   TASK_SERIES_SCOPE_COPY,
+  TASK_SUBTASK_TITLE_MAX_LENGTH,
+  TASK_SUBTASKS_MAX,
   TASK_TITLE_MAX_LENGTH,
   taskFirstDue,
   taskSeriesBody,
@@ -54,6 +68,7 @@ import {
   ControlRow,
   FormTitle,
   ProblemLine,
+  SwitchRow,
   TypedRow,
   ValueRow,
 } from "../calendar/form-rows";
@@ -66,9 +81,11 @@ import { calendarFormKey } from "@repo/chat-core/event-form";
 import { color, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
 import { DateField, TimeField } from "../ui/date-field";
+import { TextField } from "../ui/field";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
-import { Group } from "../ui/row";
+import { Group, Row } from "../ui/row";
+import { Sheet } from "../ui/sheet";
 import { Screen } from "../ui/screen";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
@@ -101,35 +118,60 @@ export type TaskFormChat = {
  */
 export function NewTaskScreen({
   chat,
+  duplicate,
   onClose,
 }: {
   chat?: TaskFormChat;
+  /**
+   * A task's Duplicate (#7897), web's `NewTaskPane` `duplicate`: New task
+   * filled in from it, kept under its own key.
+   */
+  duplicate?: { taskId: string; seed: TaskFormSeed };
   onClose: () => void;
 }) {
   const ownViewerId = useViewerUserId();
   const viewerId = chat ? chat.viewerId : ownViewerId;
   const chapterId = useActiveChapterId();
   const create = useCreateTask();
+  const createOpen = useCreateOpenTask();
   const paid = usePaidWriteHold();
   const kept = useCreateDraft<TaskFormDraft>(
     {
       viewerId,
-      channelId: chat?.channelId ?? calendarFormKey(chapterId),
+      channelId: duplicate
+        ? `duplicate:${duplicate.taskId}`
+        : (chat?.channelId ?? calendarFormKey(chapterId)),
       onDone: onClose,
     },
     "task",
-    () => taskFormDraftFrom(),
+    () =>
+      duplicate ? taskFormDraftOfSeed(duplicate.seed) : taskFormDraftFrom(),
   );
+  // A draft kept by an older build lacks the newer rows' fields.
+  const draft = withTaskFormDefaults(kept.draft);
   const [problem, setProblem] = useState<Problem>(null);
 
   const submit = () => {
-    const checked = checkTaskForm(kept.draft, new Date());
+    const checked = taskFormCreate(draft, new Date());
     if (!checked.ok) {
       setProblem({ field: checked.field, text: checked.problem });
       return;
     }
     setProblem(null);
-    const body = checked.value;
+    if (checked.value.route === "open-tasks") {
+      const open = checked.value.body;
+      void kept.send(async () => {
+        try {
+          await createOpen.mutateAsync(open);
+          toast({ line: TASK_FORM_LABELS.posted(open.title) });
+          return null;
+        } catch (error) {
+          return errorCopy(error, CREATE_CARD_WORDS.postFailed);
+        }
+      });
+      return;
+    }
+    const body = checked.value.body;
     if (chat && body.assignee_id) {
       const input: TaskInput = { ...body, assignee_id: body.assignee_id };
       void kept.send(() =>
@@ -167,7 +209,8 @@ export function NewTaskScreen({
     <TaskFormFrame
       heading={TASK_FORM_LABELS.newTitle}
       actionLabel={TASK_FORM_LABELS.give}
-      draft={kept.draft}
+      draft={draft}
+      creating
       update={(next) => {
         setProblem(null);
         kept.update(next);
@@ -243,6 +286,7 @@ export function SuggestionTaskScreen({
       heading={AI_SUGGESTION_COPY.change}
       actionLabel={AI_SUGGESTION_COPY.accept}
       draft={draft}
+      suggested
       update={(next) => {
         setProblem(null);
         setDraft(next);
@@ -332,6 +376,7 @@ export function EditTaskScreen({
     "task",
     () => taskFormDraftOf(stored),
   );
+  const draft = withTaskFormDefaults(kept.draft);
   const [problem, setProblem] = useState<Problem>(null);
   const [asking, setAsking] = useState<TaskFormEdit | null>(null);
 
@@ -355,7 +400,7 @@ export function EditTaskScreen({
   const submit = () => {
     const saved = taskFormSave(
       stored,
-      kept.draft,
+      draft,
       { status: task.displayStatus ?? "TODO", series: task.series },
       new Date(),
     );
@@ -380,7 +425,8 @@ export function EditTaskScreen({
     <TaskFormFrame
       heading={TASK_FORM_LABELS.editTitle}
       actionLabel={TASK_FORM_LABELS.save}
-      draft={kept.draft}
+      draft={draft}
+      fromName={task.followedByName}
       update={(next) => {
         setProblem(null);
         kept.update(next);
@@ -402,7 +448,7 @@ export function EditTaskScreen({
       question={
         <SeriesQuestion
           open={asking !== null}
-          line={taskFormSeriesLine(kept.draft)}
+          line={taskFormSeriesLine(draft)}
           thisDay={task.dueDate ?? task.createdAt ?? new Date().toISOString()}
           words={{
             title: TASK_SERIES_SCOPE_COPY.saveTitle,
@@ -438,6 +484,9 @@ function TaskFormFrame({
   failure,
   changed,
   editing = false,
+  creating = false,
+  suggested = false,
+  fromName = null,
   repeatEditable = true,
   question,
 }: {
@@ -460,11 +509,18 @@ function TaskFormFrame({
   repeatEditable?: boolean;
   /** Edit's series question, drawn over the form. */
   question?: ReactNode;
+  /** New task: Steps and Up for grabs are a new task's only. */
+  creating?: boolean;
+  /** A suggestion's accept takes no From or fixed deadline: neither row. */
+  suggested?: boolean;
+  /** The task's From by its read's name, when the viewer isn't in it. */
+  fromName?: string | null;
 }) {
   const words = usePointWords();
   const guard = useUnsavedGuard({ changed });
   const permissions = useMyPermissions().data?.permissions;
   const people = useWhoChoices({ roles: false });
+  const followers = useWhoDirectory().followers;
   const [finding, setFinding] = useState(false);
   const unmet = hold ?? taskFormUnmet(draft);
   // A refused points field says so in the chapter's word (#7551).
@@ -479,8 +535,10 @@ function TaskFormFrame({
           draft.repeat.timeZone,
         )
       : null) ?? new Date();
-  // Points are a manager's to give (`tasks:manage`), as the API holds.
+  // Points are a manager's to give (`tasks:manage`), as the API holds;
+  // so is putting a task up for grabs (`POST /v1/open-tasks`).
   const givesPoints = can("tasks:manage", permissions);
+  const grabs = creating && draft.upForGrabs;
   const names = draft.assigneeIds.map((id) => people.nameOf("person", id));
   const who = names.length > 0 ? names.join(", ") : null;
 
@@ -587,7 +645,7 @@ function TaskFormFrame({
               </>
             ) : null}
           </ControlRow>
-          {repeatEditable ? (
+          {repeatEditable && !grabs ? (
             <RepeatSheet
               owner="task"
               label={TASK_FORM_LABELS.repeats}
@@ -626,6 +684,54 @@ function TaskFormFrame({
           />
         </Group>
         <ProblemLine problem={problemOf("points")} />
+        <Group>
+          {creating ? (
+            <StepsRow
+              steps={draft.steps}
+              onChange={(steps) => update({ ...draft, steps })}
+            />
+          ) : null}
+          {grabs || suggested ? null : (
+            <ControlRow title={TASK_FORM_LABELS.from}>
+              <Picker
+                size="chip"
+                label={TASK_FORM_LABELS.from}
+                value={draft.followedBy ?? FROM_JUST_YOU}
+                options={fromPickerOptions(
+                  followers,
+                  draft.followedBy,
+                  fromName,
+                )}
+                onChange={(entry) =>
+                  update({
+                    ...draft,
+                    followedBy: entry === FROM_JUST_YOU ? null : entry,
+                  })
+                }
+              />
+            </ControlRow>
+          )}
+          {draft.due && !grabs && !suggested ? (
+            <SwitchRow
+              title={TASK_FORM_LABELS.fixedDeadline}
+              checked={draft.fixedDeadline}
+              onChange={(fixedDeadline) => update({ ...draft, fixedDeadline })}
+            />
+          ) : null}
+          {creating && givesPoints ? (
+            <SwitchRow
+              title={TASK_FORM_LABELS.upForGrabs}
+              checked={draft.upForGrabs}
+              onChange={(upForGrabs) => update({ ...draft, upForGrabs })}
+            />
+          ) : null}
+        </Group>
+        {grabs ? (
+          <Text style={styles.hint}>
+            {TASK_FORM_LABELS.upForGrabsHint(draft.assigneeIds.length)}
+          </Text>
+        ) : null}
+        <ProblemLine problem={problemOf("steps")} />
       </View>
       <WhoSheet
         peopleOnly
@@ -655,4 +761,151 @@ const styles = StyleSheet.create({
   form: { gap: space[4], paddingTop: space[2], paddingBottom: space[8] },
   inset: { gap: space[3], paddingHorizontal: size.screenInset },
   failure: { ...text("meta"), color: color.bad },
+  hint: {
+    ...text("meta"),
+    color: color.textMuted,
+    paddingHorizontal: size.screenInset,
+  },
+  steps: { gap: space[2], paddingHorizontal: size.screenInset },
 });
+
+/**
+ * A new task's steps (#4003), web's `StepsField` as a row: Steps and how
+ * many, opening a sheet with each step and its ×, and a field where Return
+ * adds the next and keeps the keyboard up.
+ */
+function StepsRow({
+  steps,
+  onChange,
+}: {
+  steps: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const full = steps.length >= TASK_SUBTASKS_MAX;
+  const commit = () => {
+    const step = text.trim();
+    if (!step || full) return;
+    onChange([...steps, step]);
+    setText("");
+  };
+  return (
+    <>
+      <ValueRow
+        title={TASK_FORM_LABELS.steps}
+        value={steps.length > 0 ? String(steps.length) : null}
+        placeholder={TASK_FORM_LABELS.addStep}
+        onOpen={() => setOpen(true)}
+      />
+      <Sheet
+        open={open}
+        onClose={() => {
+          commit();
+          setOpen(false);
+        }}
+        title={TASK_FORM_LABELS.steps}
+      >
+        <View style={styles.steps}>
+          {steps.length > 0 ? (
+            <Group>
+              {steps.map((step, index) => (
+                <Row
+                  key={`${index}-${step}`}
+                  size="base"
+                  title={step}
+                  trailing={
+                    <IconButton
+                      symbol="close"
+                      size="base"
+                      label={TASK_FORM_LABELS.removeStep(step)}
+                      onPress={() =>
+                        onChange(steps.filter((_, at) => at !== index))
+                      }
+                    />
+                  }
+                />
+              ))}
+            </Group>
+          ) : null}
+          {full ? null : (
+            <TextField
+              accessibilityLabel={TASK_FORM_LABELS.addStep}
+              placeholder={
+                steps.length > 0
+                  ? TASK_FORM_LABELS.stepPlaceholder
+                  : TASK_FORM_LABELS.addStep
+              }
+              maxLength={TASK_SUBTASK_TITLE_MAX_LENGTH}
+              value={text}
+              autoFocus
+              onChangeText={setText}
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={commit}
+            />
+          )}
+        </View>
+      </Sheet>
+    </>
+  );
+}
+
+/**
+ * A task's Duplicate (#7897), `/x/task-new?duplicate=<id>`, web's
+ * `DuplicateTaskPlace`: New task filled in from the task once its page has
+ * read it (`taskDuplicateSeed`); a task that can't be read says so.
+ */
+export function DuplicateTaskScreen({
+  taskId,
+  onClose,
+}: {
+  taskId: string;
+  onClose: () => void;
+}) {
+  const page = useTaskPage(taskId);
+  const [now] = useState(() => new Date());
+  if (page.status === "ready") {
+    return (
+      <NewTaskScreen
+        duplicate={{
+          taskId,
+          seed: taskDuplicateSeed(
+            page.task,
+            page.people?.rows.map((person) => person.userId) ?? [],
+            now,
+          ),
+        }}
+        onClose={onClose}
+      />
+    );
+  }
+  return (
+    <Screen
+      header={
+        <Header
+          lead="close"
+          title={TASK_FORM_LABELS.newTitle}
+          onLead={onClose}
+        />
+      }
+    >
+      <View style={styles.form}>
+        {page.status === "loading" ? (
+          <Skeleton label={TASK_PAGE_WORDS.loading}>
+            <SkeletonRow lead="none" />
+            <SkeletonRow lead="none" />
+          </Skeleton>
+        ) : page.status === "error" ? (
+          <ErrorCard
+            title={TASK_FORM_LABELS.cantOpen}
+            retrying={page.retrying}
+            onRetry={page.retry}
+          />
+        ) : (
+          <EmptyLine line={TASK_PAGE_WORDS.gone} />
+        )}
+      </View>
+    </Screen>
+  );
+}

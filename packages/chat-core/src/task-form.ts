@@ -8,8 +8,12 @@ import {
 import {
   MINUTES_DRAFT_COPY,
   noTaskRepeatDraft,
+  TASK_EXTENSION_COPY,
+  TASK_FOLLOWER_COPY,
   TASK_PEOPLE_MAX,
   TASK_REPEAT_NEEDS_DUE_DATE,
+  TASK_SUBTASK_TITLE_MAX_LENGTH,
+  TASK_SUBTASKS_MAX,
   TASK_TITLE_MAX_LENGTH,
   taskFirstDue,
   taskRepeatDraftFromRule,
@@ -55,6 +59,24 @@ export interface TaskFormDraft {
   /** Points, as typed. Blank reads as none. */
   pointsInput: string;
   description: string;
+  /**
+   * Its steps (subtasks, #4003), in order: a new task's only, as today's
+   * New task. Edit changes them on the task's page.
+   */
+  steps: string[];
+  /**
+   * The tier, role or group it is from (#5473, `tier:<id>` …), or `null`
+   * for from its creator alone. Not on a repeating task yet.
+   */
+  followedBy: string | null;
+  /** A fixed deadline (#6096): no more time, urgent to whoever has it. */
+  fixedDeadline: boolean;
+  /**
+   * Up for grabs (#4295): one task the first to claim it gets, among the
+   * people picked, or the whole chapter with nobody picked. A new task's
+   * only; it needs a due day and can't repeat.
+   */
+  upForGrabs: boolean;
 }
 
 /** A who the form holds in place of people: everyone the meeting invites. */
@@ -74,6 +96,24 @@ export function taskFormDraftFrom(
     proof: "none",
     pointsInput: "",
     description: "",
+    steps: [],
+    followedBy: null,
+    fixedDeadline: false,
+    upForGrabs: false,
+  };
+}
+
+/**
+ * A draft with every row's field, for one kept by an older build before
+ * Steps, From, Fixed deadline and Up for grabs were rows (#7897).
+ */
+export function withTaskFormDefaults(draft: TaskFormDraft): TaskFormDraft {
+  return {
+    ...draft,
+    steps: draft.steps ?? [],
+    followedBy: draft.followedBy ?? null,
+    fixedDeadline: draft.fixedDeadline ?? false,
+    upForGrabs: draft.upForGrabs ?? false,
   };
 }
 
@@ -92,6 +132,9 @@ export interface TaskFormStored {
    * such a copy's Repeat can change: a one-off task starts no series.
    */
   recurrence_rule: string | null;
+  /** `tier:<id>` / `role:<id>` / `group:<id>`, or `null` (#5473). */
+  followed_by?: string | null;
+  fixed_deadline?: boolean | null;
 }
 
 /** A stored task read back into the form, its due on this device's clock. */
@@ -107,6 +150,10 @@ export function taskFormDraftOf(task: TaskFormStored): TaskFormDraft {
     proof: task.proof_kind ?? "none",
     pointsInput: task.point_reward ? String(task.point_reward) : "",
     description: task.description ?? "",
+    steps: [],
+    followedBy: task.followed_by ?? null,
+    fixedDeadline: !!task.fixed_deadline,
+    upForGrabs: false,
   };
 }
 
@@ -129,6 +176,10 @@ export interface TaskFormSeed {
   recurrenceRule?: string | null;
   pointReward?: number | null;
   proofKind?: TaskProofKind | null;
+  /** A Duplicate's steps, From and fixed deadline (#7897). */
+  steps?: readonly string[];
+  followedBy?: string | null;
+  fixedDeadline?: boolean;
 }
 
 /** A suggested task's draft, for Change before creating. */
@@ -143,7 +194,10 @@ export function taskFormDraftOfSeed(seed: TaskFormSeed): TaskFormDraft {
       point_reward: seed.pointReward ?? null,
       proof_kind: seed.proofKind ?? null,
       recurrence_rule: seed.recurrenceRule ?? null,
+      followed_by: seed.followedBy ?? null,
+      fixed_deadline: seed.fixedDeadline ?? false,
     }),
+    steps: [...(seed.steps ?? [])],
     assigneeIds: [...seed.assigneeIds],
     // Everyone invited stands in for people, never beside them.
     audience: seed.assigneeIds.length > 0 ? null : (seed.audience ?? null),
@@ -222,6 +276,12 @@ export const TASK_FORM_WORDS = {
   points: POINTS_INPUT_PROBLEM,
   /** Edit changes one person's task; several are given out from New task. */
   editOnePerson: "An edit can give the task to one person",
+  /** Up for grabs: whoever claims it gets it by a day (#4295). */
+  grabsNeedsDue: "A task up for grabs needs a due day",
+  grabsNoRepeat: "A task up for grabs can't repeat",
+  fromNoRepeat: TASK_FOLLOWER_COPY.noRepeat,
+  tooManySteps: `A task can have up to ${TASK_SUBTASKS_MAX} steps`,
+  stepTooLong: tooLongRefusal("a step", TASK_SUBTASK_TITLE_MAX_LENGTH),
 } as const;
 
 /**
@@ -229,11 +289,12 @@ export const TASK_FORM_WORDS = {
  * New event says of Create. The rest is said when it is pressed.
  */
 export function taskFormReady(draft: TaskFormDraft): boolean {
-  return draft.title.trim() !== "" && hasWho(draft);
+  return draft.title.trim() !== "" && (draft.upForGrabs || hasWho(draft));
 }
 
 /** Which row a problem belongs under. */
-export type TaskFormField = "title" | "people" | "due" | "repeat" | "points";
+export type TaskFormField =
+  "title" | "people" | "due" | "repeat" | "points" | "steps";
 
 export type TaskFormCheck<T> =
   { ok: true; value: T } | { ok: false; field: TaskFormField; problem: string };
@@ -251,7 +312,30 @@ export interface TaskFormBody {
   proof_kind?: TaskProofKind;
   point_reward?: number;
   description?: string;
+  subtasks?: string[];
+  followed_by?: string;
+  fixed_deadline?: boolean;
 }
+
+/**
+ * The create body for a task up for grabs: `POST /v1/open-tasks`'s. Who may
+ * claim it is the people picked (`user_ids`), else the whole chapter.
+ */
+export interface OpenTaskFormBody {
+  title: string;
+  description?: string;
+  due_date: string;
+  due_at?: string;
+  point_reward?: number;
+  proof_kind?: TaskProofKind;
+  subtasks?: string[];
+  user_ids?: string[];
+}
+
+/** Which create a New task sends. */
+export type TaskFormCreate =
+  | { route: "tasks"; body: TaskFormBody }
+  | { route: "open-tasks"; body: OpenTaskFormBody };
 
 interface Checked {
   title: string;
@@ -281,7 +365,8 @@ function checkShared(
       problem: TASK_FORM_WORDS.titleTooLong,
     };
   }
-  if (!hasWho(draft)) {
+  // Up for grabs with nobody picked is open to the whole chapter.
+  if (!draft.upForGrabs && !hasWho(draft)) {
     return {
       ok: false,
       field: "people",
@@ -309,8 +394,25 @@ function checkShared(
   ) {
     return { ok: false, field: "due", problem: TASK_FORM_WORDS.timePassed };
   }
+  if (draft.upForGrabs && !draft.due) {
+    return { ok: false, field: "due", problem: TASK_FORM_WORDS.grabsNeedsDue };
+  }
   const entry = dueEntryOf(draft);
   let rule: string | null = null;
+  if (draft.repeat.preset !== "NONE" && draft.upForGrabs) {
+    return {
+      ok: false,
+      field: "repeat",
+      problem: TASK_FORM_WORDS.grabsNoRepeat,
+    };
+  }
+  if (draft.repeat.preset !== "NONE" && draft.followedBy) {
+    return {
+      ok: false,
+      field: "repeat",
+      problem: TASK_FORM_WORDS.fromNoRepeat,
+    };
+  }
   if (draft.repeat.preset !== "NONE") {
     // Everyone invited is a copy each, as several people are.
     if (draft.assigneeIds.length > 1 || draft.audience === "invited") {
@@ -333,6 +435,13 @@ function checkShared(
   const points = pointsFromInput(draft.pointsInput);
   if (points === null) {
     return { ok: false, field: "points", problem: TASK_FORM_WORDS.points };
+  }
+  const steps = taskFormSteps(draft.steps);
+  if (steps.length > TASK_SUBTASKS_MAX) {
+    return { ok: false, field: "steps", problem: TASK_FORM_WORDS.tooManySteps };
+  }
+  if (steps.some((step) => step.length > TASK_SUBTASK_TITLE_MAX_LENGTH)) {
+    return { ok: false, field: "steps", problem: TASK_FORM_WORDS.stepTooLong };
   }
   return {
     ok: true,
@@ -365,7 +474,53 @@ export function checkTaskForm(
   if (points > 0) body.point_reward = points;
   const description = draft.description.trim();
   if (description) body.description = description;
+  const steps = taskFormSteps(draft.steps);
+  if (steps.length > 0) body.subtasks = steps;
+  if (draft.followedBy) body.followed_by = draft.followedBy;
+  if (draft.fixedDeadline && draft.due) body.fixed_deadline = true;
   return { ok: true, value: body };
+}
+
+/** A step list as sent: trimmed, blanks dropped. */
+export function taskFormSteps(steps: readonly string[]): string[] {
+  return steps.map((step) => step.trim()).filter(Boolean);
+}
+
+/**
+ * New task's create (#7897): `POST /v1/tasks` as {@link checkTaskForm}
+ * makes it, or, up for grabs, `POST /v1/open-tasks`, which takes no From,
+ * fixed deadline or repeat (the form hides them while it is on).
+ */
+export function taskFormCreate(
+  draft: TaskFormDraft,
+  now: Date,
+): TaskFormCheck<TaskFormCreate> {
+  if (!draft.upForGrabs) {
+    const checked = checkTaskForm(draft, now);
+    return checked.ok
+      ? { ok: true, value: { route: "tasks", body: checked.value } }
+      : checked;
+  }
+  const checked = checkShared(
+    { ...draft, followedBy: null, fixedDeadline: false },
+    now,
+  );
+  if (!checked.ok) return checked;
+  const { title, dueFields, points } = checked.value;
+  // Checked above: up for grabs always has a day.
+  const body: OpenTaskFormBody = {
+    title,
+    due_date: dueFields.due_date!,
+    ...(dueFields.due_at ? { due_at: dueFields.due_at } : {}),
+  };
+  if (draft.proof !== "none") body.proof_kind = draft.proof;
+  if (points > 0) body.point_reward = points;
+  const description = draft.description.trim();
+  if (description) body.description = description;
+  const steps = taskFormSteps(draft.steps);
+  if (steps.length > 0) body.subtasks = steps;
+  if (draft.assigneeIds.length > 0) body.user_ids = [...draft.assigneeIds];
+  return { ok: true, value: { route: "open-tasks", body } };
 }
 
 /** What an edit sends: only what changed (`PATCH /v1/tasks/:id`). */
@@ -379,6 +534,8 @@ export interface TaskFormEdit {
   proof_kind?: TaskProofKind;
   /** Present when the Repeat changed; `null` stops it. */
   recurrence_rule?: string | null;
+  followed_by?: string | null;
+  fixed_deadline?: boolean;
 }
 
 /**
@@ -439,6 +596,10 @@ export function taskFormEdit(
     body.proof_kind = draft.proof;
   }
   if (series && rule !== stored.recurrence_rule) body.recurrence_rule = rule;
+  if (draft.followedBy !== was.followedBy) body.followed_by = draft.followedBy;
+  // A fixed deadline needs a day: a day taken off takes it with it.
+  const fixed = draft.fixedDeadline && !!draft.due;
+  if (fixed !== was.fixedDeadline) body.fixed_deadline = fixed;
   return { ok: true, value: { body, movesDay } };
 }
 
@@ -465,6 +626,22 @@ export const TASK_FORM_LABELS = {
   points: (words: PointWords) => raised(words.points),
   details: "Details",
   detailsPlaceholder: "Add details",
+  steps: "Steps",
+  addStep: "Add a step",
+  stepPlaceholder: "Next step",
+  removeStep: (step: string) => `Remove ${step}`,
+  from: TASK_FOLLOWER_COPY.field,
+  justYou: TASK_FOLLOWER_COPY.justYou,
+  fromHint: TASK_FOLLOWER_COPY.hint,
+  fixedDeadline: TASK_EXTENSION_COPY.fixedDeadline,
+  fixedDeadlineHint: TASK_EXTENSION_COPY.fixedDeadlineHint,
+  upForGrabs: "Up for grabs",
+  /** Under Up for grabs: who may claim it. */
+  upForGrabsHint: (people: number) =>
+    people === 0
+      ? "The first in the chapter to claim it gets it."
+      : "The first of these people to claim it gets it.",
+  posted: (title: string) => `${title} is up for grabs`,
   none: "None",
   given: (title: string) => `${title} is given out`,
   /** Several people from chat: the API posts no card for a group's copies. */

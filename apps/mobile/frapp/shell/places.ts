@@ -542,6 +542,14 @@ export function eventEditPath(eventId: string): string {
   return `${SHELL_PATHS.eventEdit}?${EVENT_ID_PARAM}=${encodeURIComponent(eventId)}`;
 }
 
+/**
+ * A task's Duplicate (#7897), `/x/task-new?duplicate=<id>`: web's
+ * `/events?new=task&duplicate=<id>`.
+ */
+export function duplicateTaskPath(taskId: string): string {
+  return `${SHELL_PATHS.taskNew}?${EVENT_DUPLICATE_PARAM}=${encodeURIComponent(taskId)}`;
+}
+
 /** A task's Edit, `/x/task-edit?id=<id>` (3A9, #7008). */
 export function taskEditPath(taskId: string): string {
   return `${SHELL_PATHS.taskEdit}?${TASK_ID_PARAM}=${encodeURIComponent(taskId)}`;

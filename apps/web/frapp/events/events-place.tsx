@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   EVENT_FORM_LABELS,
   eventFormDraftDuplicate,
@@ -11,7 +11,9 @@ import {
 } from "@repo/chat-core/event-form";
 import { useEvent, useMyPermissions } from "@repo/hooks";
 import { editableEventOf } from "@repo/hooks/event-edit-target";
+import { taskDuplicateSeed } from "@repo/hooks/task-page";
 import { useTaskPage } from "@repo/hooks/use-task-page";
+import { TASK_FORM_LABELS } from "@repo/chat-core/task-form";
 import {
   can,
   canAll,
@@ -99,6 +101,16 @@ export function EventsPlace() {
     return <TaskPage key={taskId} taskId={taskId} />;
   }
   if (intent === NEW_TASK_INTENT && canAll(TASK_CREATE_PERMISSIONS, granted)) {
+    const duplicateOf = params.get(WEB_ADDRESS_PARAMS.events.duplicate);
+    if (duplicateOf) {
+      return (
+        <DuplicateTaskPlace
+          key={duplicateOf}
+          taskId={duplicateOf}
+          onLeave={() => router.replace(CALENDAR_TASKS_PATH)}
+        />
+      );
+    }
     return (
       <NewTaskPane
         width="fill"
@@ -146,6 +158,47 @@ export function EventsPlace() {
     );
   }
   return <CalendarPage />;
+}
+
+/**
+ * A task's Duplicate (#7897, `?new=task&duplicate=<id>`): New task filled
+ * in from it once its page has read it (`taskDuplicateSeed`). A task that
+ * can't be read says so and leaves; Calendar shows while it reads.
+ */
+function DuplicateTaskPlace({
+  taskId,
+  onLeave,
+}: {
+  taskId: string;
+  onLeave: () => void;
+}) {
+  const page = useTaskPage(taskId);
+  const failed = page.status === "gone" || page.status === "error";
+  const leave = useRef(onLeave);
+  useEffect(() => {
+    leave.current = onLeave;
+  });
+  useEffect(() => {
+    if (!failed) return;
+    toast({ line: TASK_FORM_LABELS.cantOpen });
+    leave.current();
+  }, [failed]);
+  const [now] = useState(() => new Date());
+  if (page.status !== "ready") return <CalendarPage />;
+  return (
+    <NewTaskPane
+      width="fill"
+      duplicate={{
+        taskId,
+        seed: taskDuplicateSeed(
+          page.task,
+          page.people?.rows.map((person) => person.userId) ?? [],
+          now,
+        ),
+      }}
+      onClose={onLeave}
+    />
+  );
 }
 
 /** A task's Edit, once its page has read it; back to the page after. */

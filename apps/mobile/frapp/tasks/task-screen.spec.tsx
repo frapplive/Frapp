@@ -133,6 +133,7 @@ function ready(
     canManage: viewer.canManage,
     mine: task.assigneeId === viewer.viewerId,
     due: "Due Sunday, December 6",
+    facts: [],
     dueUrgent: false,
     meta: "Given by Tess Vaughn",
     statusLabel: "In progress",
@@ -289,6 +290,7 @@ describe("a task's screen on the phone", () => {
       taskId,
       userId: name,
       name,
+      mark: null,
       line: "To do",
       tone: "outline" as const,
       isViewer: false,
@@ -333,14 +335,29 @@ describe("a task's screen on the phone", () => {
     const header = tree!.root.find(
       (node) => Array.isArray(node.props.more) && node.props.lead === "back",
     );
+    // The ⋯ (#7897): Duplicate and Copy link, a line, then the deletes.
+    expect(
+      header.props.more.map((entry: string | { label?: string }) =>
+        typeof entry === "string" ? entry : entry.label,
+      ),
+    ).toEqual([
+      TASK_PAGE_WORDS.duplicate,
+      TASK_PAGE_WORDS.copyLink,
+      "separator",
+      TASK_PAGE_WORDS.delete,
+      TASK_PAGE_WORDS.deleteForEveryone,
+    ]);
+  });
+
+  it("gives a member Copy link beside Start, never a one-row menu (#7897)", async () => {
+    state.page = ready({ status: "TODO", stored_status: "TODO" });
+    await draw();
+    const header = tree!.root.find(
+      (node) => Array.isArray(node.props.more) && node.props.lead === "back",
+    );
     expect(
       header.props.more.map((entry: { label?: string }) => entry.label),
-    ).toEqual(
-      expect.arrayContaining([
-        TASK_PAGE_WORDS.delete,
-        TASK_PAGE_WORDS.deleteForEveryone,
-      ]),
-    );
+    ).toEqual([TASK_PAGE_WORDS.start, TASK_PAGE_WORDS.copyLink]);
   });
 
   it("gives whoever may change the task Edit, which pushes its form (#7008)", async () => {

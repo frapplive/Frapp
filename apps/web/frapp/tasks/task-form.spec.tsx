@@ -49,6 +49,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     avatarTintFor: () => null,
   }),
 }));
+vi.mock("@repo/hooks/use-who-directory", () => ({
+  useWhoDirectory: () => ({ followers: [] }),
+}));
 vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-who-choices")>()),
   useWhoChoices: () => ({
@@ -149,7 +152,9 @@ describe("the chapter's word for points (#7551)", () => {
     const field = screen.getByRole("textbox", { name: "Merits" });
     expect(screen.queryByRole("textbox", { name: "Points" })).toBeNull();
     await user.type(field, "lots");
-    await user.click(screen.getByRole("button", { name: TASK_FORM_LABELS.save }));
+    await user.click(
+      screen.getByRole("button", { name: TASK_FORM_LABELS.save }),
+    );
     expect(
       await screen.findByText(/^Merits must be a whole number/),
     ).toBeDefined();

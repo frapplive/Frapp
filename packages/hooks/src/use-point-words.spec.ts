@@ -11,7 +11,7 @@ import {
 } from "./profile-records";
 import { notificationCategoryRows } from "./settings-notifications";
 import { endedNotice, type StudySessionModel } from "./study/session";
-import { taskPageMeta } from "./use-task-page";
+import { taskPageFacts } from "./use-task-page";
 import { pointWordsOf } from "./use-point-words";
 
 /** A chapter that calls its points merits (#7551). */
@@ -117,29 +117,29 @@ describe("the chapter's word for points across the new tree's copy (#7551)", () 
       { kind: "points", word: "1 merit for coming", label: "1" },
     ]);
     expect(
-      taskPageMeta(
+      taskPageFacts(
         {
-          meeting: null,
-          givenBy: null,
+          series: null,
+          due: null,
           proofKind: "none",
           points: 3,
-          group: null,
+          fixedDeadline: false,
         },
         MERITS,
       ),
-    ).toBe("+3 merits");
+    ).toEqual([{ kind: "points", word: "3 merits for doing it", label: "3" }]);
     expect(
-      taskPageMeta(
+      taskPageFacts(
         {
-          meeting: null,
-          givenBy: null,
+          series: null,
+          due: null,
           proofKind: "none",
           points: 3,
-          group: null,
+          fixedDeadline: false,
         },
         POINTS,
       ),
-    ).toBe("+3 pts");
+    ).toEqual([{ kind: "points", word: "3 points for doing it", label: "3" }]);
     expect(
       taskCardFacts({ due: null, proofKind: "none", points: 2, words: MERITS }),
     ).toBe("2 merits");

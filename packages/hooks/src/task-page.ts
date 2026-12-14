@@ -33,7 +33,12 @@
  * index.
  */
 
-import { formatPointsChip, formatRelativeDayTime } from "@repo/formatting";
+import {
+  formatPointsChip,
+  formatRelativeDayTime,
+  localIsoDate,
+} from "@repo/formatting";
+import type { TaskFormSeed } from "@repo/chat-core/task-form";
 import {
   cantAskForMoreTime,
   readFrappLinks,
@@ -559,6 +564,75 @@ export function taskMenuKeys(
   return keys;
 }
 
+/** A task page's ⋯ rows (#7897), in the order they are drawn. */
+export type TaskPageMenuKey =
+  | "start"
+  | "release"
+  | "duplicate"
+  | "copyLink"
+  | "delete"
+  | "deleteForEveryone";
+
+/**
+ * Which rows a task page's ⋯ draws (#7897), on web
+ * (`apps/web/frapp/tasks/task-page.tsx`) and the phone
+ * (`apps/mobile/frapp/tasks/task-screen.tsx`): Start and Give it back for
+ * the assignee, Duplicate for whoever may create, Copy link for anyone who
+ * can see it, then after a line the deletes. Edit is the header's button,
+ * Mark done, Confirm and More time the page's own. Copy link is always
+ * there, so the menu is never a lone row.
+ */
+export function taskPageMenuKeys(
+  controls: TaskScreenControls,
+): TaskPageMenuKey[] {
+  const keys: TaskPageMenuKey[] = [];
+  if (controls.start) keys.push("start");
+  if (controls.release) keys.push("release");
+  if (controls.duplicate) keys.push("duplicate");
+  keys.push("copyLink");
+  if (controls.delete) keys.push("delete");
+  if (controls.deleteForEveryone) keys.push("deleteForEveryone");
+  return keys;
+}
+
+/**
+ * The ⋯ as both apps draw it: the common rows, a line, then the red ones.
+ * `entryFor` makes one app's row.
+ */
+export function taskPageMenuEntries<E>(
+  keys: readonly TaskPageMenuKey[],
+  entryFor: (key: TaskPageMenuKey) => E,
+): (E | "separator")[] {
+  const red = (key: TaskPageMenuKey) =>
+    key === "delete" || key === "deleteForEveryone";
+  const entries: (E | "separator")[] = keys
+    .filter((key) => !red(key))
+    .map(entryFor);
+  const reds = keys.filter(red);
+  if (reds.length > 0) entries.push("separator", ...reds.map(entryFor));
+  return entries;
+}
+
+/** A person row's answers on a task's People (#7897). */
+export type TaskPersonMenuKey = "sendBack" | "decline" | "takeOff";
+
+/**
+ * A person row's ⋯ (#7897): the rare answers sit here, the main one
+ * (Confirm, Approve) stays the row's button. Send back beside a Confirm,
+ * Decline beside an Approve, then after a line Take off this task, in red.
+ */
+export function taskPersonMenuKeys(person: {
+  review: boolean;
+  extensionId: string | null;
+  removable: boolean;
+}): TaskPersonMenuKey[] {
+  const keys: TaskPersonMenuKey[] = [];
+  if (person.review) keys.push("sendBack");
+  if (person.extensionId) keys.push("decline");
+  if (person.removable) keys.push("takeOff");
+  return keys;
+}
+
 /** What a Delete removes: one copy, every copy of a group, or the repeat. */
 export type TaskDeleteScope = "instance" | "group" | "series";
 
@@ -995,8 +1069,12 @@ export function taskFormStoredOfRow(row: TaskRowModel): {
   point_reward: number | null;
   proof_kind: TaskProofKind;
   recurrence_rule: string | null;
+  followed_by: string | null;
+  fixed_deadline: boolean;
 } {
   return {
+    followed_by: row.followedBy,
+    fixed_deadline: row.fixedDeadline,
     title: row.title,
     description: row.description,
     assignee_id: row.assigneeId,
@@ -1007,5 +1085,44 @@ export function taskFormStoredOfRow(row: TaskRowModel): {
     recurrence_rule: taskSeriesLive(row.series)
       ? (row.series?.recurrence_rule ?? null)
       : null,
+  };
+}
+
+/**
+ * What New task opens on for a task's Duplicate (#7897), as today's phone
+ * Duplicate (`taskDuplicateOf`, #5492): its words, points, proof, steps,
+ * From, fixed deadline and who, as a new task. Who is the same person, or
+ * every person a group's copies went to. Not its photos, its repeat, nor
+ * anything that happened to it. Its day stays while it is still ahead, and
+ * a time that has gone goes, so the form opens ready to give.
+ */
+export function taskDuplicateSeed(
+  row: TaskRowModel,
+  /** A group copy's people, in order (the task page's People). */
+  groupPeople: readonly string[],
+  now: Date,
+): TaskFormSeed {
+  const stored = taskFormStoredOfRow(row);
+  const day = row.dueDay;
+  const ahead = !!day && day >= localIsoDate(now);
+  const time = ahead && row.dueAt ? row.dueAt : null;
+  const assigneeIds =
+    row.groupId && groupPeople.length > 0
+      ? [...new Set(groupPeople)]
+      : row.assigneeId
+        ? [row.assigneeId]
+        : [];
+  const keepsTime = !!time && new Date(time).getTime() > now.getTime();
+  return {
+    title: row.title,
+    description: row.description,
+    assigneeIds,
+    due: ahead ? day : null,
+    dueAt: keepsTime ? time : null,
+    pointReward: row.pointReward,
+    proofKind: row.proofKind,
+    steps: row.subtasks.map((subtask) => subtask.title),
+    followedBy: stored.followed_by,
+    fixedDeadline: ahead && row.fixedDeadline,
   };
 }
