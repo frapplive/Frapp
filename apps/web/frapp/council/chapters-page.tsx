@@ -37,6 +37,7 @@ import { useShellAccess } from "../shell/use-shell-access";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
+import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
@@ -52,8 +53,50 @@ import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
 
-/** A member chapter the council is about to suspend or remove: asked first. */
-type Asking = { row: CouncilChapterRow; to: "suspended" | "ended" };
+/**
+ * A step the council is about to take on a chapter, asked first: suspend or
+ * remove a member, decline a request, cancel an invite.
+ */
+type Asking = {
+  row: CouncilChapterRow;
+  step: "suspend" | "remove" | "decline" | "cancel";
+};
+
+/** What each asked step sends, its question, its line and its button. */
+const ASKED: Record<
+  Asking["step"],
+  {
+    to: CouncilLinkDecision;
+    title: (name: string) => string;
+    line: string;
+    confirm: string;
+  }
+> = {
+  suspend: {
+    to: "suspended",
+    title: COPY.suspendTitle,
+    line: COPY.suspendBody,
+    confirm: COPY.suspend,
+  },
+  remove: {
+    to: "ended",
+    title: COPY.removeTitle,
+    line: COPY.removeBody,
+    confirm: COPY.remove,
+  },
+  decline: {
+    to: "declined",
+    title: COPY.declineTitle,
+    line: COPY.declineBody,
+    confirm: COPY.decline,
+  },
+  cancel: {
+    to: "ended",
+    title: COPY.cancelInviteTitle,
+    line: COPY.cancelInviteBody,
+    confirm: COPY.cancelInvite,
+  },
+};
 
 /**
  * A council's Chapters in the new Frapp (3H step 3, #7695; board
@@ -62,9 +105,11 @@ type Asking = { row: CouncilChapterRow; to: "suspended" | "ended" };
  * council-chapters-page.tsx`, #5974) in the new look, at its address.
  *
  * What needs the council's answer comes first (the chapters asking to join,
- * each with Accept and Decline in its "..."), then the member chapters
+ * each with Accept and a quiet Decline), then the member chapters
  * (Suspend or Reinstate, and Remove from council, asked first), then the
- * invites still out (Cancel invite). Slack Connect's invitations, GitHub's
+ * invites still out (a quiet Cancel invite). Decline and Cancel invite are
+ * one rare step each, so a quiet button that asks first, never a "..."
+ * holding one item (#7900). Slack Connect's invitations, GitHub's
  * organization membership requests and Discord's server members lay out who
  * is waiting, who is in and who was invited the same way.
  *
@@ -194,23 +239,28 @@ export function ChaptersPage() {
                   row={row}
                   busy={busyId === row.link.id}
                   action={
-                    <Button
-                      size="small"
-                      pending={busyId === row.link.id}
-                      aria-label={`${COPY.accept}: ${row.chapter.name}`}
-                      onClick={() => void decideLink(row, "accepted")}
-                    >
-                      {COPY.accept}
-                    </Button>
+                    <>
+                      <Button
+                        size="small"
+                        pending={busyId === row.link.id}
+                        aria-label={`${COPY.accept}: ${row.chapter.name}`}
+                        onClick={() => void decideLink(row, "accepted")}
+                      >
+                        {COPY.accept}
+                      </Button>
+                      {/* One rare step: a quiet button that asks first,
+                          never a "..." holding one item (#7900). */}
+                      <IconButton
+                        size="small"
+                        label={`${COPY.decline}: ${row.chapter.name}`}
+                        disabled={busyId === row.link.id}
+                        onClick={() => setAsking({ row, step: "decline" })}
+                      >
+                        <X aria-hidden="true" />
+                      </IconButton>
+                    </>
                   }
-                  entries={[
-                    {
-                      label: COPY.decline,
-                      icon: <X aria-hidden="true" />,
-                      danger: true,
-                      onSelect: () => void decideLink(row, "declined"),
-                    },
-                  ]}
+                  entries={[]}
                 />
               ))}
             </Group>
@@ -257,14 +307,15 @@ export function ChaptersPage() {
                                   label: COPY.suspend,
                                   icon: <Ban aria-hidden="true" />,
                                   onSelect: () =>
-                                    setAsking({ row, to: "suspended" }),
+                                    setAsking({ row, step: "suspend" }),
                                 },
                             "separator",
                             {
                               label: COPY.remove,
                               icon: <X aria-hidden="true" />,
                               danger: true,
-                              onSelect: () => setAsking({ row, to: "ended" }),
+                              onSelect: () =>
+                                setAsking({ row, step: "remove" }),
                             },
                           ]
                         : []
@@ -286,14 +337,17 @@ export function ChaptersPage() {
                   row={row}
                   busy={busyId === row.link.id}
                   emphasis="read"
-                  entries={[
-                    {
-                      label: COPY.cancelInvite,
-                      icon: <X aria-hidden="true" />,
-                      danger: true,
-                      onSelect: () => void decideLink(row, "ended"),
-                    },
-                  ]}
+                  action={
+                    <IconButton
+                      size="small"
+                      label={`${COPY.cancelInvite}: ${row.chapter.name}`}
+                      disabled={busyId === row.link.id}
+                      onClick={() => setAsking({ row, step: "cancel" })}
+                    >
+                      <X aria-hidden="true" />
+                    </IconButton>
+                  }
+                  entries={[]}
                 />
               ))}
             </Group>
@@ -337,14 +391,8 @@ export function ChaptersPage() {
       <Dialog
         open={asking !== null}
         onOpenChange={(open) => !open && setAsking(null)}
-        title={
-          asking
-            ? asking.to === "suspended"
-              ? COPY.suspendTitle(asking.row.chapter.name)
-              : COPY.removeTitle(asking.row.chapter.name)
-            : ""
-        }
-        line={asking?.to === "suspended" ? COPY.suspendBody : COPY.removeBody}
+        title={asking ? ASKED[asking.step].title(asking.row.chapter.name) : ""}
+        line={asking ? ASKED[asking.step].line : undefined}
         actions={
           <>
             <Button onClick={() => setAsking(null)}>
@@ -354,12 +402,12 @@ export function ChaptersPage() {
               variant="danger"
               onClick={() => {
                 if (!asking) return;
-                const { row, to } = asking;
+                const { row, step } = asking;
                 setAsking(null);
-                void decideLink(row, to);
+                void decideLink(row, ASKED[step].to);
               }}
             >
-              {asking?.to === "suspended" ? COPY.suspend : COPY.remove}
+              {asking ? ASKED[asking.step].confirm : ""}
             </Button>
           </>
         }
@@ -389,6 +437,7 @@ function ChapterRow({
   /** "Suspended", beside the listing. */
   status?: string | null;
   action?: React.ReactNode;
+  /** The row's "..." entries; none draws no "...". */
   entries: readonly MenuEntry[];
   emphasis?: "read";
 }) {
@@ -407,10 +456,12 @@ function ChapterRow({
             aria-busy={busy ? true : undefined}
           >
             {action}
-            <MoreMenu
-              label={moreLabel(row.chapter.name)}
-              entries={busy ? [] : entries}
-            />
+            {entries.length > 0 ? (
+              <MoreMenu
+                label={moreLabel(row.chapter.name)}
+                entries={busy ? [] : entries}
+              />
+            ) : null}
           </span>
         ) : undefined
       }

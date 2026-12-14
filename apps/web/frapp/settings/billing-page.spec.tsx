@@ -53,6 +53,8 @@ const state = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => vi.fn());
 
+// Dues draws on its own spec (`billing-dues.spec.tsx`).
+vi.mock("./billing-dues", () => ({ BillingDues: () => null }));
 vi.mock("../ui/toast", () => ({ toast }));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(state.search),

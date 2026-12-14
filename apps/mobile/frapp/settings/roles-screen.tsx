@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import {
   can,
@@ -39,6 +39,8 @@ import {
 } from "@repo/hooks/use-roles-overview";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
+import { space } from "../theme";
+import { AboutMark } from "../ui/about-mark";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Header } from "../ui/header";
@@ -254,9 +256,12 @@ function Overview({ data }: { data: RolesPageData }) {
           <SectionHeader
             title={ROLES_PAGE_WORDS.nonChapterBusiness}
             action={
-              list.addsOutside
-                ? addRoleLink({ tierId: null, pickable: true })
-                : undefined
+              <View style={styles.headerActions}>
+                <AboutMark word={SELF_ASSIGNABLE_SECTION_CAPTION} />
+                {list.addsOutside
+                  ? addRoleLink({ tierId: null, pickable: true })
+                  : null}
+              </View>
             }
           />
           <Group>
@@ -266,7 +271,6 @@ function Overview({ data }: { data: RolesPageData }) {
               <EmptyLine line={ROLES_PAGE_WORDS.noneYet} />
             )}
           </Group>
-          <Footnote>{SELF_ASSIGNABLE_SECTION_CAPTION}</Footnote>
         </View>
       ) : null}
 
@@ -511,3 +515,7 @@ function TransferBody({ data }: { data: RolesPageData }) {
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  headerActions: { flexDirection: "row", alignItems: "center", gap: space[2] },
+});
