@@ -67,6 +67,21 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useRequestServiceProofUploadUrl: () => ({ mutateAsync: state.requestUpload }),
   putSignedUpload: state.put,
 }));
+// About's own reads (Pick your roles, More details) aren't this spec's:
+// `profile-pane.spec.tsx` covers them.
+vi.mock("@repo/hooks/use-self-assignable-roles", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  usePickableRoles: () => ({ roles: [], heldKnown: true }),
+}));
+vi.mock("@repo/hooks/own-custom-fields", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useOwnCustomFields: () => ({ data: [] }),
+  useUpdateOwnCustomFields: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  usePermissionList: () => [],
+}));
 
 function dir() {
   return {

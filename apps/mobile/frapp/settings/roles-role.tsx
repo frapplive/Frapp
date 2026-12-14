@@ -16,6 +16,14 @@ import {
   useChapterRoleColors,
   useIsPermissionHidden,
 } from "@repo/hooks";
+import { memberLabel } from "@repo/hooks/display-names";
+import { parseChapterRoles } from "@repo/hooks/chapter-roles";
+import {
+  holderTakeable,
+  MEMBER_ROLES_WORDS,
+  ROLE_HOLDER_WORDS,
+  useTakeRole,
+} from "@repo/hooks/member-roles";
 import {
   ROLES_PAGE_WORDS,
   roleHoldersValue,
@@ -49,6 +57,7 @@ import { rolePreviewStore } from "@/lib/role-preview-store";
 import { HOME_PATH, settingsPageRoute } from "../shell/places";
 import { color, radius, scrollbar, size, space, text } from "../theme";
 import { Field, TextField } from "../ui/field";
+import { IconButton } from "../ui/button";
 import { Header } from "../ui/header";
 import { LockedValue } from "../ui/locked";
 import { MenuSheet } from "../ui/menu";
@@ -60,6 +69,7 @@ import { SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
+import { toast } from "../ui/toast";
 import {
   ColorDot,
   ConfirmDelete,
@@ -114,7 +124,7 @@ function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
     failed,
     onDeleted: () => router.back(),
   });
-  const { everyone, lockedReason, names, membersOpen } = view;
+  const { everyone, lockedReason, writable, names, membersOpen } = view;
 
   return (
     <Screen
@@ -191,11 +201,14 @@ function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
               </>
             }
           />
-          {membersOpen
-            ? names.map((name, index) => (
-                <Row key={`${name}-${index}`} size="compact" title={name} />
-              ))
-            : null}
+          {membersOpen ? (
+            <Holders
+              data={data}
+              role={role}
+              names={names}
+              writable={writable}
+            />
+          ) : null}
           <Row
             size="compact"
             title={view.mentionWords}
@@ -257,6 +270,89 @@ function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
       />
     </Screen>
   );
+}
+
+/**
+ * Who holds the role, A to Z, under its Members row. Someone who may change
+ * the role gets a Remove on each row that takes it from that member at once
+ * (`PATCH /v1/members/{id}/roles`, which checks their rank again and says
+ * why it refuses); giving it back undoes it, so nothing asks first.
+ */
+function Holders({
+  data,
+  role,
+  names,
+  writable,
+}: {
+  data: RolesPageData;
+  role: TieredRole;
+  names: readonly string[];
+  /** The viewer may change this role (`useRoleView`). */
+  writable: boolean;
+}) {
+  const takeRole = useTakeRole();
+  const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
+  const holders = (data.membersQuery.data ?? [])
+    .filter((member) => member.role_ids?.includes(role.id))
+    .map((member) => ({
+      member,
+      name: memberLabel(member.display_name, member.user_id),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  if (holders.length === 0) {
+    return names.map((name, index) => (
+      <Row key={`${name}-${index}`} size="compact" title={name} />
+    ));
+  }
+  const take = (member: (typeof holders)[number]["member"], name: string) => {
+    if (pending.has(member.id)) return;
+    const id = member.id;
+    setPending((prev) => new Set(prev).add(id));
+    // From a fresh read of their roles, as web's holder rows take it.
+    takeRole
+      .take({
+        memberId: id,
+        userId: member.user_id,
+        roleId: role.id,
+        roles: parseChapterRoles(data.rolesQuery.data),
+      })
+      .then(
+        () => toast({ line: ROLE_HOLDER_WORDS.removed(name, role.name) }),
+        (error: unknown) => failed(MEMBER_ROLES_WORDS.failed, error),
+      )
+      .finally(() =>
+        setPending((prev) => {
+          const next = new Set(prev);
+          next.delete(id);
+          return next;
+        }),
+      );
+  };
+  return holders.map(({ member, name }) => (
+    <Row
+      key={member.id}
+      size="compact"
+      title={name}
+      trailing={
+        holderTakeable({
+          writable,
+          canManage: data.canManage,
+          reach: data.reach,
+          role,
+          roles: data.roles,
+          tiers: data.tiers,
+          member,
+        }) ? (
+          <IconButton
+            size="base"
+            symbol="close"
+            label={ROLE_HOLDER_WORDS.remove(name, role.name)}
+            onPress={() => take(member, name)}
+          />
+        ) : undefined
+      }
+    />
+  ));
 }
 
 /** The role's tier, as web's `TierPicker` (`roleTierChoices`). */

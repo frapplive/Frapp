@@ -1,21 +1,25 @@
 "use client";
 
-import { Info, Lock, type LucideIcon } from "lucide-react";
+import { EyeOff, Info, Lock, type LucideIcon } from "lucide-react";
 import { cn } from "./cn";
 import { FOCUS_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
 
-const MARKS: Readonly<Record<"about" | "lock", LucideIcon>> = {
+const MARKS: Readonly<Record<"about" | "lock" | "hidden", LucideIcon>> = {
   about: Info,
   lock: Lock,
+  // Who else sees a value: a birthday only you see, a field only officers see (#7898).
+  hidden: EyeOff,
 };
 
 /**
  * A fact about a setting as a small symbol beside it, its words on hover,
  * focus or a tap (#7899 row 18; Paul, 12-14: "Maybe it's an icon, that you
  * hover over and you see something"), in place of a caption sentence under
- * the row. `about` is an i in a circle; `lock` is what a setting the
- * viewer can't change right now says why with. The phone's is
+ * the row. `about` is an i in a circle; `lock` is what a setting or a
+ * value the viewer can't change says why with (a name the chapter set, a
+ * role out of reach); `hidden` an eye struck through, saying who else sees
+ * a value. The phone's is
  * `apps/mobile/frapp/ui/about-mark.tsx`.
  *
  * It is a button, as `StatusSymbol` is, so the words are reachable by

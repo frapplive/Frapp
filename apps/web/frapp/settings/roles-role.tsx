@@ -1,20 +1,30 @@
 "use client";
 
-import { Ban, ChevronDown, ChevronRight, Droplet, Eye } from "lucide-react";
+import { Ban, ChevronDown, ChevronRight, Droplet, Eye, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
   useId,
+  useMemo,
+  useState,
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
 } from "react";
 import { hsvToHex, type Hsv } from "@repo/color";
 import {
+  memberLabel,
   settingsPageById,
   settingsPagePath,
   useChapterRoleColors,
   useIsPermissionHidden,
 } from "@repo/hooks";
+import { parseChapterRoles } from "@repo/hooks/chapter-roles";
+import {
+  holderTakeable,
+  MEMBER_ROLES_WORDS,
+  ROLE_HOLDER_WORDS,
+  useTakeRole,
+} from "@repo/hooks/member-roles";
 import {
   ROLES_PAGE_WORDS,
   roleHoldersValue,
@@ -50,6 +60,7 @@ import { useRolePreviewStore } from "@/lib/stores/role-preview-store";
 import { CHAT_PATH } from "../shell/pages";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
+import { IconButton } from "../ui/icon-button";
 import { Picker, PickerPill, type PickerOption } from "../ui/picker";
 import { Field, TextField } from "../ui/field";
 import { LockedValue } from "../ui/locked";
@@ -57,6 +68,7 @@ import { Popover } from "../ui/popover";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { Switch } from "../ui/switch";
+import { toast } from "../ui/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
 import { RowValue } from "./notifications-page";
 import {
@@ -137,7 +149,7 @@ function RoleBody({
     failed,
     onDeleted: onBack,
   });
-  const { everyone, lockedReason, names, membersOpen } = view;
+  const { everyone, lockedReason, writable, names, membersOpen } = view;
 
   return (
     <div className="fr:flex fr:flex-col fr:gap-5">
@@ -219,11 +231,9 @@ function RoleBody({
             </>
           }
         />
-        {membersOpen
-          ? names.map((name, index) => (
-              <Row key={`${name}-${index}`} size="compact" title={name} />
-            ))
-          : null}
+        {membersOpen ? (
+          <HolderRows data={data} role={role} writable={writable} />
+        ) : null}
         <Row
           size="compact"
           title={view.mentionWords}
@@ -282,6 +292,87 @@ function RoleBody({
       />
     </div>
   );
+}
+
+/**
+ * Who holds the role, A to Z, each with Remove for an officer who may take
+ * it from them (#7898 row 1): the role is theirs to change (`writable`),
+ * isn't Everyone or the President's, and the member sits within their reach
+ * by the rank rules, as giving it is gated (the API checks both again). Removing one role is undone by
+ * giving it back, so it isn't asked first; a toast says it's done.
+ */
+function HolderRows({
+  data,
+  role,
+  writable,
+}: {
+  data: RolesPageData;
+  role: TieredRole;
+  /** The viewer may change this role, and is online (`useRoleView`). */
+  writable: boolean;
+}) {
+  const { reach, roles, tiers, canManage, rolesQuery, membersQuery } = data;
+  const takeRole = useTakeRole();
+  const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
+  const chapterRoles = useMemo(
+    () => parseChapterRoles(rolesQuery.data),
+    [rolesQuery.data],
+  );
+  const holders = useMemo(
+    () =>
+      (membersQuery.data ?? [])
+        .filter((member) => (member.role_ids ?? []).includes(role.id))
+        .map((member) => ({
+          member,
+          name: memberLabel(member.display_name, member.user_id),
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [membersQuery.data, role.id],
+  );
+  const mayTake = (member: { user_id: string; role_ids?: string[] | null }) =>
+    holderTakeable({ writable, canManage, reach, role, roles, tiers, member });
+  const take = (member: (typeof holders)[number]["member"], name: string) => {
+    if (!member.id || pending.has(member.id)) return;
+    const id = member.id;
+    setPending((prev) => new Set(prev).add(id));
+    takeRole
+      .take({
+        memberId: id,
+        userId: member.user_id,
+        roleId: role.id,
+        roles: chapterRoles,
+      })
+      .then(
+        () => toast({ line: ROLE_HOLDER_WORDS.removed(name, role.name) }),
+        (error: unknown) => failed(MEMBER_ROLES_WORDS.failed, error),
+      )
+      .finally(() =>
+        setPending((prev) => {
+          const next = new Set(prev);
+          next.delete(id);
+          return next;
+        }),
+      );
+  };
+  return holders.map(({ member, name }) => (
+    <Row
+      key={member.user_id}
+      size="compact"
+      title={name}
+      trailing={
+        mayTake(member) ? (
+          <IconButton
+            size="small"
+            label={ROLE_HOLDER_WORDS.remove(name, role.name)}
+            disabled={pending.has(member.id)}
+            onClick={() => take(member, name)}
+          >
+            <X aria-hidden="true" />
+          </IconButton>
+        ) : undefined
+      }
+    />
+  ));
 }
 
 /** The role's tier, as a picker (`roleTierChoices`). */

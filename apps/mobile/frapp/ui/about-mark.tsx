@@ -14,9 +14,11 @@ import { Symbol, type SymbolName } from "./symbol";
  * It is a button, as `StatusSymbol` is, so a screen reader reads the words
  * as its name and nobody has to tap to learn them.
  */
-const GLYPH: Readonly<Record<"about" | "lock" | "web", SymbolName>> = {
+const GLYPH: Readonly<Record<"about" | "lock" | "hidden" | "web", SymbolName>> = {
   about: "details",
   lock: "lock",
+  // Who else sees a value: a birthday only you see, a field only officers see (#7898).
+  hidden: "hide",
   // Feather's monitor: a screen, where the tool runs.
   web: "web",
 };

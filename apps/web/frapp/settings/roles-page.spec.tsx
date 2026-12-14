@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render as draw, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,6 +10,9 @@ const { state, toast, hooks, fixtures } = await vi.hoisted(async () => {
 });
 
 const presidency = vi.hoisted(() => ({ line: null as string | null }));
+const setRoles = vi.hoisted(() => vi.fn());
+// A holder's Remove reads the member again first (`useTakeRole`).
+const byUser = vi.hoisted(() => vi.fn());
 
 vi.mock("../ui/toast", () => ({ toast }));
 // The claim's own rules are `@repo/hooks/presidency-claim.spec.tsx`'s.
@@ -37,6 +40,11 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useIsPermissionHidden: () => () => false,
   useChapterRoleColors: () => [],
   useViewerDisplayName: () => "Alex Rivera",
+}));
+// A holder's Remove (#7898 row 1) writes through this, at its own path.
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useUpdateMemberRoles: () => ({ mutateAsync: setRoles, isPending: false }),
 }));
 
 // The shared roles hooks (`@repo/hooks/use-role-view` and the rest) import
@@ -66,13 +74,25 @@ vi.mock("@repo/hooks/roles-page", async (importOriginal) =>
   ),
 );
 
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { FrappClientProvider } from "@repo/hooks";
 import { PRESIDENCY_CLAIM_WORDS, pickRoleColor } from "@repo/validation";
-import { act } from "react";
+import { act, type ReactNode } from "react";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 import { useRolePreviewStore } from "@/lib/stores/role-preview-store";
 import { RolesPage } from "./roles-page";
 
 const context = () => ({ permissions: state.permissions });
+const render = (ui: ReactNode) =>
+  draw(ui, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={new QueryClient()}>
+        <FrappClientProvider client={{ GET: byUser } as never} chapterId="c1">
+          {children}
+        </FrappClientProvider>
+      </QueryClientProvider>
+    ),
+  });
 
 /** Settings › Chapter › Roles and permissions (3F5, #7447; R15Settings). */
 describe("Roles and permissions", () => {
@@ -422,6 +442,42 @@ describe("Roles and permissions", () => {
       await userEvent.click(screen.getByRole("button", { name: "Members" }));
       expect(screen.getByText("Casey Park")).toBeInTheDocument();
       expect(screen.getByText("Jordan Lee")).toBeInTheDocument();
+    });
+
+    it("takes the role from a holder with Remove, for an officer who may (#7898 row 1)", async () => {
+      setRoles.mockReset().mockResolvedValue({});
+      // A fresh read holds a role given since the list was read: it stays.
+      byUser.mockReset().mockResolvedValue({
+        data: { role_ids: ["r-vp", "r-rec", "r-alum"] },
+        error: undefined,
+      });
+      render(<RolesPage context={context()} view="role" item="r-rec" />);
+      await userEvent.click(screen.getByRole("button", { name: "Members" }));
+      await userEvent.click(
+        screen.getByRole("button", {
+          name: "Remove Jordan Lee from Recruitment Chair",
+        }),
+      );
+      expect(byUser).toHaveBeenCalledWith("/v1/members/by-user/{userId}", {
+        params: { path: { userId: "u-jordan" } },
+      });
+      expect(setRoles).toHaveBeenCalledWith({
+        id: "m-u-jordan",
+        role_ids: ["r-vp", "r-alum"],
+      });
+      expect(toast).toHaveBeenCalledWith({
+        line: "Jordan Lee no longer holds Recruitment Chair",
+      });
+    });
+
+    it("offers no Remove to a viewer who can't manage roles", async () => {
+      state.permissions = ["members:view"];
+      render(<RolesPage context={context()} view="role" item="r-rec" />);
+      await userEvent.click(screen.getByRole("button", { name: "Members" }));
+      expect(screen.getByText("Casey Park")).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: /^Remove .* from Recruitment Chair$/ }),
+      ).toBeNull();
     });
 
     it("deletes after asking, and goes back", async () => {

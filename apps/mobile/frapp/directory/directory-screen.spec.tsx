@@ -26,6 +26,10 @@ const state = vi.hoisted(() => ({
   classes: [] as { id: string; name: string }[],
   moveClass: vi.fn(),
   createClass: vi.fn(),
+  dm: vi.fn(),
+  block: vi.fn(),
+  updateRoles: vi.fn(),
+  blockIds: new Set<string>(),
 }));
 const toast = vi.hoisted(() => vi.fn());
 
@@ -86,7 +90,33 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
-  useGiveRole: () => ({ mutate: state.give, isPending: false }),
+  // Give role's sheet calls `mutate`; the Roles list's tick, `mutateAsync`.
+  useGiveRole: () => ({
+    mutate: state.give,
+    mutateAsync: state.give,
+    isPending: false,
+  }),
+  useUpdateMemberRoles: () => ({
+    mutateAsync: state.updateRoles,
+    isPending: false,
+  }),
+}));
+// A row's long press (#7898 row 7): Message, Roles, Block.
+vi.mock("@repo/hooks/use-chat-safety", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat-safety")>()),
+  useBlockMember: () => ({ mutate: state.block, isPending: false }),
+  useUnblockMember: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useBlockedUserIds: () => ({
+    status: "ready",
+    ids: state.blockIds,
+    isPaused: false,
+    isRetrying: false,
+    retry: vi.fn(),
+  }),
+}));
+vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
+  useGetOrCreateDm: () => ({ mutate: state.dm, isPending: false }),
 }));
 vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-invites")>()),
@@ -95,7 +125,8 @@ vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
 }));
 
 import { useRouter } from "expo-router";
-import { DIRECTORY_WORDS as WORDS } from "@repo/hooks";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { DIRECTORY_WORDS as WORDS, FrappClientProvider } from "@repo/hooks";
 import { DirectoryScreen } from "@/frapp/directory/directory-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -113,6 +144,8 @@ function directory(overrides: Record<string, unknown> = {}) {
       viewerId: "me",
       roles: [{ id: "r1", name: "Secretary" }],
       givableRoles: [{ id: "r1", name: "Secretary" }],
+      givableRolesFor: () => [{ id: "r1", name: "Secretary" }],
+      rowFor: () => null,
       filters: [
         {
           key: "status",
@@ -132,16 +165,31 @@ function directory(overrides: Record<string, unknown> = {}) {
 }
 
 let tree: ReactTestRenderer | undefined;
-const draw = async () => {
+const draw = async (screen: React.ReactElement = <DirectoryScreen />) => {
   await act(async () => {
     tree = create(
-      <FrappUi>
-        <DirectoryScreen />
-      </FrappUi>,
+      <QueryClientProvider client={new QueryClient()}>
+        <FrappClientProvider client={{} as never}>
+          <FrappUi>{screen}</FrappUi>
+        </FrappClientProvider>
+      </QueryClientProvider>,
     );
   });
 };
 const text = () => screenText(tree!);
+const menuRows = () =>
+  tree!.root
+    .findAll((node) => node.props.accessibilityRole === "menuitem")
+    .filter((node) => typeof node.props.onPress === "function")
+    .map((node) => node.props.accessibilityLabel as string);
+const labels = () =>
+  tree!.root
+    .findAll(
+      (node) =>
+        typeof node.props.onPress === "function" &&
+        typeof node.props.accessibilityLabel === "string",
+    )
+    .map((node) => node.props.accessibilityLabel as string);
 /** A control or a row, by what a screen reader hears. */
 const pressable = (label: string | RegExp) =>
   tree!.root.find(
@@ -164,6 +212,7 @@ beforeEach(() => {
   state.dir = directory();
   state.classes = [];
   state.myLink = null;
+  state.blockIds = new Set();
 });
 afterEach(() => {
   act(() => tree?.unmount());
@@ -171,10 +220,11 @@ afterEach(() => {
 });
 
 describe("the Directory on the phone", () => {
-  it("lets a member who can't invite copy their own link (#6560)", async () => {
+  it("lets a member who can't invite copy their own link (#6560), its own button when it's all there is", async () => {
     state.myLink = { token: "tok-mine" };
     await draw();
-    await press(/^More for/);
+    // A "..." of one is that one's button (#7898 row 13).
+    expect(labels().some((label) => label.startsWith("More for"))).toBe(false);
     await press(WORDS.copyLink);
     const { setStringAsync } = await import("expo-clipboard");
     expect(setStringAsync).toHaveBeenCalledWith(
@@ -199,13 +249,7 @@ describe("the Directory on the phone", () => {
     state.dir = directory({
       can: { invite: true, giveRole: false, seesPhoneReach: false },
     });
-    await act(async () => {
-      tree = create(
-        <FrappUi>
-          <DirectoryScreen opensOn="invited" />
-        </FrappUi>,
-      );
-    });
+    await draw(<DirectoryScreen opensOn="invited" />);
     // Invited's list, not Actives' rows.
     expect(text()).not.toContain("Aaron Blake");
   });
@@ -347,7 +391,6 @@ describe("giving a role to several on the phone", () => {
 
   it("chooses members, gives the role, and says what happened to each", async () => {
     await draw();
-    await press(/^More for/);
     await press(WORDS.giveRoleToSeveral);
     await press(WORDS.choose("Aaron Blake"));
     await press(WORDS.choose("Andre Whitfield"));
@@ -380,7 +423,6 @@ describe("giving a role to several on the phone", () => {
 
   it("shows a refusal's reason, and already held", async () => {
     await draw();
-    await press(/^More for/);
     await press(WORDS.giveRoleToSeveral);
     await press(WORDS.choose("Aaron Blake"));
     await press(WORDS.choose("Ben Castillo"));
@@ -406,14 +448,12 @@ describe("giving a role to several on the phone", () => {
 
   it("leaves by the way back, which clears the choice", async () => {
     await draw();
-    await press(/^More for/);
     await press(WORDS.giveRoleToSeveral);
     await press(WORDS.choose("Aaron Blake"));
     await press(/^Back/);
     expect(text()).not.toContain(WORDS.chosen(1));
     expect(text()).toContain(WORDS.title);
     // Back in, nobody is chosen.
-    await press(/^More for/);
     await press(WORDS.giveRoleToSeveral);
     expect(text()).toContain(WORDS.chosen(0));
   });
@@ -589,5 +629,124 @@ describe("the Directory's fraternal order on the phone", () => {
         rows.some((each) => each.name === node.props.children),
     );
     expect(new Set(names.map((node) => node.props.children)).size).toBe(count);
+  });
+});
+
+describe("the Directory's header, by web's rule (#7898 row 13)", () => {
+  it("gives an inviter Invite as the button on Actives, with no ... for nothing", async () => {
+    state.dir = directory({
+      can: { invite: true, giveRole: false, seesPhoneReach: false },
+    });
+    await draw();
+    expect(labels()).toContain(WORDS.invite);
+    expect(labels().some((label) => label.startsWith("More for"))).toBe(false);
+  });
+
+  it("puts Invite in ... off Actives, after Give a role to several", async () => {
+    state.dir = directory({
+      can: { invite: true, giveRole: true, seesPhoneReach: false },
+    });
+    await draw();
+    await press(`${WORDS.alumni}, 212`);
+    expect(labels()).not.toContain(WORDS.invite);
+    await press(/^More for/);
+    const rows = menuRows();
+    expect(rows).toEqual([WORDS.giveRoleToSeveral, WORDS.invite]);
+  });
+
+  it("draws a lone Invite off Actives as its own button", async () => {
+    state.dir = directory({
+      can: { invite: true, giveRole: false, seesPhoneReach: false },
+    });
+    await draw();
+    await press(`${WORDS.alumni}, 212`);
+    expect(labels()).toContain(WORDS.invite);
+    expect(labels().some((label) => label.startsWith("More for"))).toBe(false);
+  });
+});
+
+describe("a Directory row's long press (#7898 row 7)", () => {
+  const holdRow = async (name: string) => {
+    const row = tree!.root.find(
+      (node) =>
+        typeof node.props.onLongPress === "function" &&
+        typeof node.props.accessibilityLabel === "string" &&
+        node.props.accessibilityLabel.startsWith(name),
+    );
+    await act(async () =>
+      row.props.onLongPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
+    );
+  };
+
+  it("offers a member Message, then Block after a line", async () => {
+    await draw();
+    await holdRow("Aaron Blake");
+    expect(menuRows()).toEqual([WORDS.message, "Block Aaron Blake"]);
+    await press(WORDS.message);
+    expect(state.dm).toHaveBeenCalledWith(
+      { member_id: "u1" },
+      expect.anything(),
+    );
+    const done = state.dm.mock.calls[0]![1] as {
+      onSuccess: (data: unknown) => void;
+    };
+    await act(async () => done.onSuccess({ id: "dm1" }));
+    expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
+      "/x/channel?channel=dm1",
+    );
+  });
+
+  it("offers an officer Roles, the member page's list that gives and takes", async () => {
+    state.dir = directory({
+      can: { invite: false, giveRole: true, seesPhoneReach: false },
+    });
+    state.give.mockResolvedValue([
+      { member_id: "m-u1", outcome: "given", message: "Given" },
+    ]);
+    await draw();
+    await holdRow("Aaron Blake");
+    expect(menuRows()).toEqual([
+      WORDS.message,
+      WORDS.roles,
+      "Block Aaron Blake",
+    ]);
+    await press(WORDS.roles);
+    expect(text()).toContain("Aaron Blake");
+    await press("Secretary");
+    expect(state.give).toHaveBeenCalledWith({
+      role_id: "r1",
+      member_ids: ["m-u1"],
+    });
+    expect(state.updateRoles).not.toHaveBeenCalled();
+  });
+
+  it("offers Unblock for someone blocked, and asks before blocking", async () => {
+    state.blockIds = new Set(["u3"]);
+    await draw();
+    await holdRow("Ben Castillo");
+    expect(menuRows()).toEqual(["Unblock Ben Castillo"]);
+    act(() => tree!.unmount());
+    state.blockIds = new Set();
+    await draw();
+    await holdRow("Aaron Blake");
+    await press("Block Aaron Blake");
+    expect(text()).toContain("Block Aaron Blake?");
+    expect(state.block).not.toHaveBeenCalled();
+  });
+
+  it("holds no menu on your own row", async () => {
+    state.dir = directory({
+      rows: directoryRowsFixture([
+        { member: { id: "m-me", user_id: "me" } as never },
+      ]),
+    });
+    await draw();
+    const own = tree!.root.findAll(
+      (node) =>
+        typeof node.props.onLongPress === "function" &&
+        typeof node.props.accessibilityLabel === "string" &&
+        node.props.accessibilityLabel.startsWith("Aaron Blake"),
+    );
+    expect(own).toHaveLength(0);
   });
 });
