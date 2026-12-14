@@ -55,6 +55,14 @@ describe("the database's snapshots", () => {
     expect(rows.map((row) => row.ms_delta)).toEqual([null, null, 300]);
   });
 
+  it("treat a moved reset time as a reset even when the totals rose past the hour before's", async () => {
+    const db = await database();
+    await storeDbSnapshot(db, "staging", hour(10), snapshot(1_000, 100, 0, [["1", 10, 600]]));
+    expect(await storeDbSnapshot(db, "staging", hour(11), snapshot(5_000, 900, 0, [["1", 90, 4_000]], new Date("2026-12-13T10:20:00Z")))).toBe(false);
+    const { rows } = await db.query<{ ms_delta: number | null }>("select ms_delta from console.db_top_queries where env = 'staging' and at = '2026-12-13T11:00:00Z'");
+    expect(rows.map((row) => row.ms_delta)).toEqual([null]);
+  });
+
   it("treat totals that went down as a reset even when the reset time did not move", async () => {
     const db = await database();
     await storeDbSnapshot(db, "staging", hour(10), snapshot(5_000, 500, 0, []));
@@ -81,6 +89,13 @@ describe("the database pass", () => {
       { env: "production", ok: false, refused: true, reason: "No PRODUCTION_READ_DATABASE_URL is stored." },
       { env: "staging", ok: true, refused: false, reason: null },
     ]);
+  });
+
+  it("says a connection string that could not be looked up is a failure, not a string never stored", async () => {
+    const db = await database();
+    await databasePass(db, { staging: null, production: new Error("Secret Manager could not be read for PRODUCTION_READ_DATABASE_URL: HTTP 403") }, { now: hour(10) });
+    const { rows } = await db.query<{ refused: boolean; reason: string }>("select refused, reason from console.api_load_reads where env = 'production'");
+    expect(rows[0]).toEqual({ refused: false, reason: "Secret Manager could not be read for PRODUCTION_READ_DATABASE_URL: HTTP 403" });
   });
 
   it("records a refused read as refused, and any other failure as failed, never throwing", async () => {

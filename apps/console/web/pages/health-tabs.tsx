@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 
@@ -64,6 +65,41 @@ function Stats({ stats }: { stats: readonly { label: string; value: string }[] }
 }
 
 /**
+ * A table of the server's cells, each row's first column its heading: a route or statement in the mono face ("route"),
+ * or the plain one ("plain"). Speed › API's tables all draw through it.
+ */
+function CellTable({ columns, rows, head = "route", wrap = false }: { columns: readonly string[]; rows: readonly { key: string; head: ReactNode; cells: readonly string[]; className?: string | undefined }[]; head?: "route" | "plain"; wrap?: boolean }) {
+  const headClass = head === "route" ? (wrap ? "rte stm" : "rte") : undefined;
+  return (
+    <div className="grp mtw">
+      <table className="mtb">
+        <thead>
+          <tr>
+            {columns.map((column) => (
+              <th key={column} scope="col">
+                {column}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.key} className={row.className}>
+              <th scope="row" className={headClass}>
+                {row.head}
+              </th>
+              {row.cells.map((cell, index) => (
+                <td key={index}>{cell}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/**
  * The API's own record (#7512), first on Speed › API: its span switch and totals, where the busiest routes' time went,
  * the routes by their share of the API's time (each linking to its sample requests in Sentry), and who called.
  */
@@ -88,111 +124,49 @@ function Recorded({ view }: { view: ApiRecordView }) {
         <section className="st" aria-label={view.routes.title}>
           <h3 className="sec">{view.routes.title}</h3>
           <p className="note">{view.routes.note}</p>
-          <div className="grp mtw">
-            <table className="mtb">
-              <thead>
-                <tr>
-                  {view.routes.columns.map((column) => (
-                    <th key={column} scope="col">
-                      {column}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {view.routes.rows.map((row) => (
-                  <tr key={row.key} className={row.hot ? "hot" : undefined}>
-                    <th scope="row" className="rte">
-                      {row.href ? (
-                        <a href={row.href} target="_blank" rel="noreferrer" title="Sample requests in Sentry">
-                          {row.route}
-                        </a>
-                      ) : (
-                        row.route
-                      )}
-                    </th>
-                    {row.cells.map((cell, index) => (
-                      <td key={index}>{cell}</td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <CellTable
+            columns={view.routes.columns}
+            rows={view.routes.rows.map((row) => ({
+              key: row.key,
+              className: row.hot ? "hot" : undefined,
+              head: row.href ? (
+                <a href={row.href} target="_blank" rel="noreferrer" title="Sample requests in Sentry">
+                  {row.route}
+                </a>
+              ) : (
+                row.route
+              ),
+              cells: row.cells,
+            }))}
+          />
         </section>
       ) : null}
       {view.callers.rows.length ? (
         <section className="st" aria-label={view.callers.title}>
           <h3 className="sec">{view.callers.title}</h3>
           <p className="note">{view.callers.note}</p>
-          <div className="grp mtw">
-            <table className="mtb">
-              <thead>
-                <tr>
-                  {view.callers.columns.map((column) => (
-                    <th key={column} scope="col">
-                      {column}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {view.callers.rows.map((row) => (
-                  <tr key={row.key}>
-                    {row.cells.map((cell, index) =>
-                      index === 0 ? (
-                        <th key={index} scope="row">
-                          {cell}
-                          {row.flag ? (
-                            <>
-                              {" "}
-                              <span className="flg">{row.flag}</span>
-                            </>
-                          ) : null}
-                        </th>
-                      ) : (
-                        <td key={index}>{cell}</td>
-                      ),
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <CellTable
+            columns={view.callers.columns}
+            head="plain"
+            rows={view.callers.rows.map((row) => ({
+              key: row.key,
+              head: (
+                <>
+                  {row.cells[0]}
+                  {row.flag ? (
+                    <>
+                      {" "}
+                      <span className="flg">{row.flag}</span>
+                    </>
+                  ) : null}
+                </>
+              ),
+              cells: row.cells.slice(1),
+            }))}
+          />
         </section>
       ) : null}
     </section>
-  );
-}
-
-/** A table of the server's cells under its heading, the first column a row's heading. */
-function CellTable({ columns, rows }: { columns: readonly string[]; rows: readonly { key: string; head: string; cells: readonly string[] }[] }) {
-  return (
-    <div className="grp mtw">
-      <table className="mtb">
-        <thead>
-          <tr>
-            {columns.map((column) => (
-              <th key={column} scope="col">
-                {column}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.key}>
-              <th scope="row" className="rte stm">
-                {row.head}
-              </th>
-              {row.cells.map((cell, index) => (
-                <td key={index}>{cell}</td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
   );
 }
 
@@ -223,6 +197,7 @@ function Load({ view }: { view: ApiLoadView }) {
       <p className="note" role="status">
         <strong>{view.verdict}</strong>
       </p>
+      <p className="note">{view.verdictNote}</p>
       <Stats stats={view.stats} />
       {view.empty ? <p className="note">{view.empty}</p> : null}
       {view.charts.map((chart) => (
@@ -242,7 +217,7 @@ function Load({ view }: { view: ApiLoadView }) {
         <p className="note">{view.database.note}</p>
         {view.database.realtime ? <p className="note">{view.database.realtime}</p> : null}
         {view.database.empty ? <p className="note">{view.database.empty}</p> : null}
-        {view.database.rows.length ? <CellTable columns={view.database.columns} rows={view.database.rows.map((row) => ({ key: row.key, head: row.query, cells: row.cells }))} /> : null}
+        {view.database.rows.length ? <CellTable columns={view.database.columns} wrap rows={view.database.rows.map((row) => ({ key: row.key, head: row.query, cells: row.cells }))} /> : null}
       </section>
     </section>
   );

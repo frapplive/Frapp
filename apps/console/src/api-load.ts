@@ -1,4 +1,6 @@
+import { HOURS_KEPT_DAYS } from "./api-speed.js";
 import { pruneBefore, type Db } from "./db.js";
+import { firstProject, posthogRequest } from "./posthog-http.js";
 import { metadataToken } from "./secrets.js";
 import type { Env } from "./speed.js";
 import type { SpeedRange } from "../web/routes.js";
@@ -39,6 +41,8 @@ export const LOAD_SPAN_MS = 15 * 60_000;
 /** Kept: minutes a day past the 7-day view, hours 90 days. */
 export const LOAD_MINUTES_KEPT_DAYS = 8;
 export const LOAD_HOURS_KEPT_DAYS = 90;
+/** The database's statements and totals: as long as the other speed windows (api-speed.ts `HOURS_KEPT_DAYS`). */
+export const DB_KEPT_DAYS = HOURS_KEPT_DAYS;
 /** A page of time series is followed at most this many times a metric, so a read is bounded in calls. */
 const MOST_PAGES = 3;
 
@@ -262,6 +266,7 @@ export async function readCloudRun(env: Env, { fetchImpl = fetch, token, now = n
   const end = new Date(Math.floor(now.getTime() / 60_000) * 60_000);
   const start = new Date(end.getTime() - LOAD_SPAN_MS);
   const read = {} as Record<MetricKey, TimeSeries[]>;
+  let answered = 0;
   for (const metric of METRICS) {
     const series: TimeSeries[] = [];
     let pageToken: string | undefined;
@@ -281,13 +286,20 @@ export async function readCloudRun(env: Env, { fetchImpl = fetch, token, now = n
       }
       const body = (await response.json()) as { timeSeries?: TimeSeries[]; nextPageToken?: string };
       series.push(...(body.timeSeries ?? []));
+      answered += body.timeSeries?.length ?? 0;
       pageToken = body.nextPageToken || undefined;
       if (!pageToken) break;
     }
     read[metric.key] = series;
   }
+  // An answer with no series at all: the service sent nothing (staging asleep), or the API project is not in the
+  // metrics scope yet, which Monitoring answers the same way, with 200 and nothing (#7866). The pass tells them apart.
+  if (!answered) throw new NoFigures(`Cloud Monitoring answered with no figures for ${API_SERVICE} in ${API_PROJECTS[env]}.`);
   return minutesOf(read);
 }
+
+/** Every metric answered with no series. */
+export class NoFigures extends Error {}
 
 // ── PostHog: members active per hour ─────────────────────────────────────────
 
@@ -316,13 +328,7 @@ export function membersHogql(): string {
 /** Members active per hour in `env`, with the PostHog key connected on Health. Throws `LoadRefused` on a 401 or 403. */
 export async function readActiveMembers(env: Env, key: { key: string; host: string }, fetchImpl: typeof fetch = fetch): Promise<{ at: Date; members: number }[]> {
   const call = async (path: string, body?: unknown) => {
-    const response = await fetchImpl(`https://${key.host}${path}`, {
-      method: body === undefined ? "GET" : "POST",
-      headers: { Authorization: `Bearer ${key.key}`, Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      redirect: "error",
-      signal: AbortSignal.timeout(20_000),
-    });
+    const response = await fetchImpl(...posthogRequest(key, path, body, AbortSignal.timeout(20_000)));
     if (response.status === 401 || response.status === 403) {
       await response.body?.cancel().catch(() => {});
       throw new LoadRefused(`PostHog refused the key (HTTP ${response.status}): it needs project:read and query:read.`);
@@ -333,10 +339,9 @@ export async function readActiveMembers(env: Env, key: { key: string; host: stri
     }
     return (await response.json()) as Record<string, unknown>;
   };
-  const projects = (await call("/api/projects/")).results;
-  const first = Array.isArray(projects) ? (projects[0] as { id?: unknown } | undefined)?.id : undefined;
-  if (typeof first !== "number") throw new Error("PostHog's key sees no project.");
-  const answer = await call(`/api/projects/${first}/query/`, { query: { kind: "HogQLQuery", query: membersHogql(), values: { env } } });
+  const project = firstProject(await call("/api/projects/"));
+  if (!project) throw new Error("PostHog's key sees no project.");
+  const answer = await call(`/api/projects/${project.id}/query/`, { query: { kind: "HogQLQuery", query: membersHogql(), values: { env } } });
   const rows = Array.isArray(answer.results) ? answer.results : [];
   return rows.flatMap((row) => {
     if (!Array.isArray(row)) return [];
@@ -428,7 +433,16 @@ export async function cloudRunPass(db: Db, options: LoadReadOptions & { log?: (l
   const now = options.now ?? new Date();
   for (const env of ENVS) {
     try {
-      const minutes = await readCloudRun(env, { ...options, now });
+      let minutes: LoadMinute[];
+      try {
+        minutes = await readCloudRun(env, { ...options, now });
+      } catch (error) {
+        if (!(error instanceof NoFigures)) throw error;
+        // Nothing, ever, from an environment is the owner's step not done yet; nothing after figures is a quiet span.
+        const { rows } = await db.query<{ any: boolean }>("select exists (select 1 from console.api_load_minutes where env = $1) as any", [env]);
+        if (!rows[0]?.any) throw new LoadRefused(`${error.message} None has ever come: the project is not in ${SCOPING_PROJECT}'s metrics scope yet.`);
+        minutes = [];
+      }
       await storeLoadMinutes(db, env, minutes);
       await storeLoadRead(db, "cloud-run", env, now, null);
     } catch (error) {
@@ -458,8 +472,8 @@ export async function pruneApiLoad(db: Db, now = new Date()): Promise<number> {
   const gone = await Promise.all([
     pruneBefore(db, "api_load_minutes", new Date(now.getTime() - LOAD_MINUTES_KEPT_DAYS * day)),
     pruneBefore(db, "api_load_hours", new Date(now.getTime() - LOAD_HOURS_KEPT_DAYS * day)),
-    pruneBefore(db, "db_top_queries", new Date(now.getTime() - 31 * day)),
-    pruneBefore(db, "db_query_totals", new Date(now.getTime() - 31 * day)),
+    pruneBefore(db, "db_top_queries", new Date(now.getTime() - DB_KEPT_DAYS * day)),
+    pruneBefore(db, "db_query_totals", new Date(now.getTime() - DB_KEPT_DAYS * day)),
   ]);
   return gone.reduce((sum, one) => sum + one, 0);
 }
@@ -483,7 +497,7 @@ export interface LoadStep {
   activeMembers: number | null;
 }
 
-/** One hour, for the verdict. */
+/** One hour with Cloud Run figures, for the verdict and the requests per active member. */
 export interface LoadHour {
   at: Date;
   requests: number;
@@ -527,9 +541,10 @@ export async function readApiLoad(db: Db, env: Env, range: SpeedRange, since: Da
     `with h as (select * from console.api_load_hours where env = $1 and at >= $2),
      m as (
        select date_bin($3::interval, at, timestamptz '2000-01-01 00:00:00+00') as at,
+         date_bin('1 hour', at, timestamptz '2000-01-01 00:00:00+00') as hour,
          sum(requests_2xx + requests_3xx + requests_4xx + requests_5xx) as requests, sum(requests_5xx) as failed,
          max(cpu_p95) as cpu, max(latency_p95_ms) as latency, max(instances) as instances, sum(cold_starts) as cold
-       from console.api_load_minutes where env = $1 and at >= $2 and $4 group by 1
+       from console.api_load_minutes where env = $1 and at >= $2 and $4 group by 1, 2
      ),
      q as (
        select queryid, role_name, sum(calls_delta) as calls, sum(ms_delta) as ms,
@@ -540,14 +555,14 @@ export async function readApiLoad(db: Db, env: Env, range: SpeedRange, since: Da
      select json_build_object(
        'steps', case when $4 then
            (select coalesce(json_agg(json_build_object('at', m.at, 'requests', m.requests, 'failed', m.failed, 'cpu', m.cpu, 'latency', m.latency,
-             'instances', m.instances, 'cold', m.cold, 'members', null) order by m.at), '[]'::json) from m)
+             'instances', m.instances, 'cold', m.cold, 'members', h.active_members) order by m.at), '[]'::json) from m left join h on h.at = m.hour)
          else
            (select coalesce(json_agg(json_build_object('at', h.at, 'requests', h.requests_2xx + h.requests_3xx + h.requests_4xx + h.requests_5xx,
              'failed', h.requests_5xx, 'cpu', h.cpu_p95_peak, 'latency', h.latency_p95_peak, 'instances', h.instances_peak, 'cold', h.cold_starts,
-             'members', h.active_members) order by h.at), '[]'::json) from h)
+             'members', h.active_members) order by h.at), '[]'::json) from h where h.minutes > 0)
          end,
        'hours', (select coalesce(json_agg(json_build_object('at', h.at, 'requests', h.requests_2xx + h.requests_3xx + h.requests_4xx + h.requests_5xx,
-           'cpu', h.cpu_p95_peak, 'latency', h.latency_p95_ms, 'members', h.active_members) order by h.at), '[]'::json) from h),
+           'cpu', h.cpu_p95_peak, 'latency', h.latency_p95_ms, 'members', h.active_members) order by h.at), '[]'::json) from h where h.minutes > 0),
        'queries', (select coalesce(json_agg(json_build_object('queryid', q.queryid::text, 'role', q.role_name, 'query', q.query, 'calls', q.calls, 'ms', q.ms) order by q.ms desc), '[]'::json) from q),
        'total', (select json_build_object('ms', sum(ms_delta), 'realtime', sum(realtime_delta), 'calls', sum(calls_delta), 'hours', count(ms_delta))
            from console.db_query_totals where env = $1 and at >= $2),

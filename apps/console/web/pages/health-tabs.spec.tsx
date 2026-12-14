@@ -333,6 +333,7 @@ const LOAD: NonNullable<SpeedData["load"]> = {
   note: "From Google Cloud's own figures.",
   needs: [{ key: "database", words: "The database: Needs access. No PRODUCTION_READ_DATABASE_URL is stored.", action: { label: "Set up", href: "https://github.com/frapplive/Frapp/issues/7867", outside: true } }],
   verdict: "Busy-hour slowness does not match CPU near 100%: in the 2 slow hours, CPU peaked at 42%.",
+  verdictNote: "A slow hour is one whose slowest 5% is at least twice the quiet hours'.",
   stats: [{ label: "Highest CPU", value: "42%" }],
   empty: null,
   charts: [

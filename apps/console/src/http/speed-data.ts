@@ -329,7 +329,10 @@ export function loadView(load: ApiLoad, env: SpeedEnv, range: SpeedRange, postho
       said: [
         `${plural(step.requests, "request")}${step.failed ? `, ${count(step.failed)} failed` : ""}`,
         ...(step.coldStarts ? [plural(step.coldStarts, "cold start")] : []),
-        ...(step.activeMembers ? [`${plural(step.activeMembers, "member")} active, ${perCall(step.requests / step.activeMembers)} requests each`] : []),
+        // A day's steps are ten minutes of an hour whose members were counted; a week's are the hour itself.
+        ...(step.activeMembers
+          ? [range === "24h" ? `${plural(step.activeMembers, "member")} active that hour` : `${plural(step.activeMembers, "member")} active, ${perCall(step.requests / step.activeMembers)} requests each`]
+          : []),
       ],
     })),
   });
@@ -367,6 +370,7 @@ ${one.role}`,
     note: SPEED_MEANS.load,
     needs: loadNeeds(load, env, posthogConnect),
     verdict: loadVerdict(load.hours),
+    verdictNote: SPEED_MEANS.verdict,
     stats,
     empty: load.steps.length ? null : `No Cloud Run figures for the ${span} yet.`,
     charts,

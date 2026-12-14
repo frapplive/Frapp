@@ -11,6 +11,7 @@ import {
   membersHogql,
   membersPass,
   mergeDistributions,
+  NoFigures,
   METRICS,
   minutesOf,
   MONITORING,
@@ -158,7 +159,8 @@ describe("Cloud Monitoring's answer", () => {
       calls += 1;
       return new Response(JSON.stringify({ timeSeries: [], nextPageToken: "more" }), { status: 200 });
     }) as unknown as typeof fetch;
-    await readCloudRun("staging", { fetchImpl, token: async () => "t", now: NOW });
+    // Every page empty: the whole read is said to have no figures, after three pages of each metric.
+    await expect(readCloudRun("staging", { fetchImpl, token: async () => "t", now: NOW })).rejects.toBeInstanceOf(NoFigures);
     expect(calls).toBe(3 * METRICS.length);
   });
 
@@ -188,6 +190,24 @@ describe("the Cloud Run pass", () => {
     expect(Number(rows[0]?.n)).toBe(2);
     expect(lines.join("\n")).toContain('"env":"production"');
     expect(lines.join("\n")).not.toContain("Bearer");
+  });
+
+  it("calls an empty answer from an environment never heard from the owner's step, and one after figures a quiet span", async () => {
+    const db = await database();
+    const empty = (async () => new Response(JSON.stringify({}), { status: 200 })) as unknown as typeof fetch;
+    await cloudRunPass(db, { fetchImpl: empty, token: async () => "t", now: NOW });
+    const reads = async () => (await db.query<{ env: string; ok: boolean; refused: boolean }>("select env, ok, refused from console.api_load_reads where source = 'cloud-run' order by env")).rows;
+    expect(await reads()).toEqual([
+      { env: "production", ok: false, refused: true },
+      { env: "staging", ok: false, refused: true },
+    ]);
+    // Staging once sent figures; its next empty answer is staging asleep, not a step left undone.
+    await storeLoadMinutes(db, "staging", [minute(new Date("2026-12-13T10:00:00Z"))]);
+    await cloudRunPass(db, { fetchImpl: empty, token: async () => "t", now: NOW });
+    expect(await reads()).toEqual([
+      { env: "production", ok: false, refused: true },
+      { env: "staging", ok: true, refused: false },
+    ]);
   });
 
   it("never throws when the machine has no Google identity", async () => {
@@ -229,6 +249,18 @@ describe("storage", () => {
     expect(rows[0]?.latency_p95_ms).toBeCloseTo((20 * 300 + 31 * 600) / 51, 5);
   });
 
+  it("prunes the database's statements and totals past 31 days", async () => {
+    const db = await database();
+    const now = new Date("2026-12-13T15:00:00Z");
+    for (const at of ["2026-11-01T10:00:00Z", "2026-12-13T10:00:00Z"]) {
+      await db.query("insert into console.db_query_totals (env, at, total_ms, calls, realtime_ms) values ('staging', $1, 1, 1, 0)", [at]);
+      await db.query("insert into console.db_top_queries (env, at, queryid, role_name, query, calls, total_ms) values ('staging', $1, 1, 'authenticator', 'select 1', 1, 1)", [at]);
+    }
+    expect(await pruneApiLoad(db, now)).toBe(2);
+    const { rows } = await db.query<{ n: string | number }>("select (select count(*) from console.db_query_totals) + (select count(*) from console.db_top_queries) as n");
+    expect(Number(rows[0]?.n)).toBe(2);
+  });
+
   it("prunes minutes past 8 days and hours past 90", async () => {
     const db = await database();
     const now = new Date("2026-12-13T15:00:00Z");
@@ -253,15 +285,27 @@ describe("the page's read", () => {
     const since = new Date("2026-12-12T16:00:00Z");
     const day = await readApiLoad(db, "staging", "24h", since);
     expect(day.steps.map((step) => step.at.toISOString())).toEqual(["2026-12-13T14:00:00.000Z", "2026-12-13T14:10:00.000Z"]);
-    expect(day.steps[0]).toMatchObject({ requests: 20, cpuP95: 0.8, instances: 2, activeMembers: null });
+    expect(day.steps[0]).toMatchObject({ requests: 20, cpuP95: 0.8, instances: 2 });
     expect(day.steps[1]).toMatchObject({ requests: 7, failed: 2 });
     expect(day.hours).toEqual([expect.objectContaining({ requests: 27, cpuPeak: 0.8, activeMembers: 3 })]);
     expect(day.queries).toEqual([]);
     expect(day.dbTotal).toBeNull();
     const week = await readApiLoad(db, "staging", "7d", since);
     expect(week.steps).toEqual([expect.objectContaining({ requests: 27, activeMembers: 3 })]);
+    // A day's ten-minute steps carry their hour's members for the tooltip.
+    expect(day.steps.map((step) => step.activeMembers)).toEqual([3, 3]);
     // Production has nothing; staging's rows are not its.
     expect((await readApiLoad(db, "production", "24h", since)).steps).toEqual([]);
+  });
+});
+
+describe("an hour with members counted but no Cloud Run figures", () => {
+  it("is no step and no hour of the week: the page says there are no figures instead of drawing zeros", async () => {
+    const db = await database();
+    await storeActiveMembers(db, "production", [{ at: new Date("2026-12-13T14:00:00Z"), members: 9 }]);
+    const week = await readApiLoad(db, "production", "7d", new Date("2026-12-06T16:00:00Z"));
+    expect(week.steps).toEqual([]);
+    expect(week.hours).toEqual([]);
   });
 });
 

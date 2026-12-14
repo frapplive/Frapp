@@ -544,15 +544,17 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
     const posthog = await providerKeys.read("posthog").catch(() => null);
     await membersPass(db, posthog?.host ? { key: posthog.key, host: posthog.host } : null, { log: (line) => console.error(line) });
     // A reader of one connection for each database, made for the pass and closed after it: nothing is held between hours.
+    // A refused look of Secret Manager is said as that on the page, never as a string not stored.
     const productionUrl = await loadProductionReadUrl({ projectId: config.gcpProjectId, env }).catch((error: unknown) => {
       console.error(JSON.stringify({ event: "production_read_blocked", reason: reason(error).slice(0, 300) }));
-      return null;
+      return new Error(`Secret Manager could not be read for PRODUCTION_READ_DATABASE_URL: ${reason(error).slice(0, 200)}`);
     });
-    const readers = { staging: stagingUrl ? createDbStatsReader(stagingUrl, { ca }) : null, production: productionUrl ? createDbStatsReader(productionUrl, { ca }) : null };
+    const staging = stagingUrl ? createDbStatsReader(stagingUrl, { ca }) : null;
+    const production = typeof productionUrl === "string" ? createDbStatsReader(productionUrl, { ca }) : productionUrl;
     try {
-      await databasePass(db, readers, { log: (line) => console.error(line) });
+      await databasePass(db, { staging, production }, { log: (line) => console.error(line) });
     } finally {
-      await Promise.all([readers.staging?.close(), readers.production?.close()].map((closing) => closing?.catch(() => {})));
+      await Promise.all([staging?.close(), production instanceof Error ? undefined : production?.close()].map((closing) => closing?.catch(() => {})));
     }
     announce(live, ["health"]);
   });

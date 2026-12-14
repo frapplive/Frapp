@@ -516,6 +516,8 @@ export interface ApiLoadView {
   needs: readonly { key: string; words: string; action: LineAction | null }[];
   /** One plain sentence: does busy-hour slowness match CPU near 100%, or too little to say. */
   verdict: string;
+  /** What the verdict's words mean: a slow hour, the quiet hours, near 100%. */
+  verdictNote: string;
   stats: readonly { label: string; value: string }[];
   /** Nothing to draw, and why; the charts are empty then. */
   empty: string | null;

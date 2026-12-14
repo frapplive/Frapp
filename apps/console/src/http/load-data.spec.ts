@@ -48,6 +48,20 @@ describe("the verdict", () => {
     expect(loadVerdict(hours)).toBe(`Too little to say yet: 1 hour with requests, CPU and speed all read, and the verdict needs ${VERDICT_LEAST_HOURS}.`);
   });
 
+  it("measures slow hours against the quiet hours' middle, not the whole window's", () => {
+    // Four quiet hours at 200 ms and four busy ones at 700: the whole window's middle is 450 ms (900 to be slow, so none
+    // would be), the quiet hours' 200 ms (400 to be slow, so all four busy ones are).
+    const hours = [...[0, 1, 2, 3].map((h) => hour(h, 100, 200, 0.2)), ...[18, 19, 20, 21].map((h) => hour(h, 1_000, 700, 0.5))];
+    expect(loadVerdict(hours)).toContain("in the 4 slow hours (slowest 5% at least 400 ms;");
+  });
+
+  it("counts an hour at exactly twice the quiet hours' middle as slow, and CPU at exactly 85% as near 100%", () => {
+    const hours = [...[0, 1, 2, 3, 4, 5].map((h) => hour(h, 100, 300, 0.2)), hour(18, 1_000, 600, CPU_NEAR_FULL)];
+    expect(loadVerdict(hours)).toBe("Busy-hour slowness matches CPU near 100%: in the 1 slow hour (slowest 5% at least 600 ms; 1 of them busier than the middle hour), the API's CPU reached 85%.");
+    const under = [...hours.slice(0, 6), hour(18, 1_000, 599, 0.84)];
+    expect(loadVerdict(under)).toMatch(/^No slow hours/);
+  });
+
   it("names its thresholds as constants for the owner to tune", () => {
     expect([BUSY_FACTOR, CPU_NEAR_FULL]).toEqual([2, 0.85]);
   });
@@ -100,6 +114,10 @@ describe("the charts and the database", () => {
       ["instances", "line", [2]],
     ]);
     expect(view.charts[0]?.points[0]?.said).toEqual(["600 requests, 3 failed", "1 cold start", "12 members active, 50 requests each"]);
+    // A day's ten-minute step names its hour's members, not a share of them.
+    const daySaid = loadView({ ...EMPTY, steps: [{ at, requests: 60, failed: 0, cpuP95: 0.1, latencyP95Ms: 100, instances: 1, coldStarts: 0, activeMembers: 12 }] }, "staging", "24h").charts[0]?.points[0]?.said;
+    expect(daySaid).toEqual(["60 requests", "12 members active that hour"]);
+    expect(view.verdictNote).toMatch(/^A slow hour is one whose slowest 5%/);
     expect(view.stats).toEqual([
       { label: "Requests", value: "600" },
       { label: "Highest CPU", value: "46%" },

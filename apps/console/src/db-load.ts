@@ -1,5 +1,6 @@
 import pg from "pg";
 
+import { hourOf } from "./api-speed.js";
 import { failureOf, LoadRefused, storeLoadRead } from "./api-load.js";
 import { tlsOptions, withoutTlsSettings, type Db } from "./db.js";
 import type { Env } from "./speed.js";
@@ -38,6 +39,17 @@ export interface DbStatsReader {
   close(): Promise<void>;
 }
 
+/**
+ * Postgres's refusals that are the owner's step, not a fault: 28000 and 28P01 (the role may not log in, or the password
+ * is wrong), 42501 (permission denied), 42883 and 3F000 (the function or its schema is not there: the migration has not
+ * reached that database).
+ */
+const REFUSALS = new Set(["28000", "28P01", "42501", "42883", "3F000"]);
+function refusedOr(error: unknown): unknown {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === "string" && REFUSALS.has(code) ? new LoadRefused(`The database refused console_reader's statistics (${code}).`) : error;
+}
+
 /** A reader on a pool of one, apart from the console's own database and from `staging_query`'s pool. */
 export function createDbStatsReader(url: string, { ca = null }: { ca?: string | null } = {}): DbStatsReader {
   const pool = new pg.Pool({
@@ -52,7 +64,12 @@ export function createDbStatsReader(url: string, { ca = null }: { ca?: string | 
   pool.on("error", (error) => console.error(JSON.stringify({ event: "db_stats_connection_lost", reason: error.message.slice(0, 200) })));
   return {
     async snapshot() {
-      const client = await pool.connect();
+      let client: pg.PoolClient;
+      try {
+        client = await pool.connect();
+      } catch (error) {
+        throw refusedOr(error);
+      }
       let broken: Error | undefined;
       try {
         await client.query("begin read only");
@@ -70,10 +87,7 @@ export function createDbStatsReader(url: string, { ca = null }: { ca?: string | 
         };
       } catch (error) {
         await client.query("rollback").catch((failed: Error) => (broken = failed));
-        // 42501 is "permission denied", 42883 a function not there yet (the migration has not reached the database).
-        const code = (error as { code?: unknown } | null)?.code;
-        if (code === "42501" || code === "42883" || code === "3F000") throw new LoadRefused(`The database refused console_reader's statistics (${String(code)}).`);
-        throw error;
+        throw refusedOr(error);
       } finally {
         client.release(broken);
       }
@@ -83,8 +97,6 @@ export function createDbStatsReader(url: string, { ca = null }: { ca?: string | 
     },
   };
 }
-
-const hourOf = (at: Date) => new Date(Math.floor(at.getTime() / 3_600_000) * 3_600_000);
 
 /**
  * Stores this hour's snapshot, and what it added since the hour before (read again within an hour, the hour is written
@@ -149,11 +161,16 @@ export async function storeDbSnapshot(db: Db, env: Env, now: Date, snapshot: DbS
   });
 }
 
-/** The database pass: each environment with a reader is read; one without says it needs its owner's step. Never throws. */
-export async function databasePass(db: Db, readers: Readonly<Record<Env, DbStatsReader | null>>, { now = new Date(), log }: { now?: Date; log?: (line: string) => void } = {}): Promise<void> {
+/**
+ * The database pass: each environment with a reader is read; one without says it needs its owner's step, and one whose
+ * connection string could not be looked up says why. Never throws.
+ */
+export async function databasePass(db: Db, readers: Readonly<Record<Env, DbStatsReader | Error | null>>, { now = new Date(), log }: { now?: Date; log?: (line: string) => void } = {}): Promise<void> {
   for (const env of ["staging", "production"] as const) {
     try {
       const reader = readers[env];
+      // The secret could not be read (Secret Manager refused or failed): a fault, not a string never stored.
+      if (reader instanceof Error) throw reader;
       if (!reader) throw new LoadRefused(`No ${env === "staging" ? "STAGING" : "PRODUCTION"}_READ_DATABASE_URL is stored.`);
       await storeDbSnapshot(db, env, now, await reader.snapshot());
       await storeLoadRead(db, "database", env, now, null);
