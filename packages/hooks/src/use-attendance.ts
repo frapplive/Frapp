@@ -13,6 +13,8 @@ import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { invalidatePointReads } from "./use-points";
 
 export interface AttendanceOptions {
+  /** `false` holds the read back, for a viewer it would refuse. */
+  enabled?: boolean;
   /**
    * Re-read the roster on a timer, in ms, or `false` for no timer (the
    * default). For a screen that shows a count while members arrive, such as
@@ -46,7 +48,7 @@ export function useAttendance(
       return result.data;
     },
     staleTime: 30_000,
-    enabled: !!eventId,
+    enabled: (options.enabled ?? true) && !!eventId,
     refetchInterval: options.refetchInterval ?? false,
   });
 }

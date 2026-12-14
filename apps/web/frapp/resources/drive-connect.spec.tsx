@@ -93,7 +93,6 @@ describe("ConnectDriveDialog", () => {
     expect(state.connectPicked).toHaveBeenCalledWith({
       folderId: "drive-1",
       accessToken: "t",
-      whoCanSee: null,
     });
     expect(toast).toHaveBeenCalledWith({
       line: "Chapter files connected. Copying it now",
@@ -186,7 +185,6 @@ describe("ConnectDriveDialog", () => {
     expect(state.connectPicked).toHaveBeenLastCalledWith({
       folderId: "drive-2",
       accessToken: "t2",
-      whoCanSee: null,
     });
     expect(onClose).toHaveBeenCalled();
   });

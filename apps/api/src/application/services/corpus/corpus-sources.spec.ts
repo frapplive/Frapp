@@ -49,6 +49,7 @@ const meeting = (overrides: Partial<Meeting> = {}): Meeting => ({
   posted_at: '2026-11-10T01:00:00.000Z',
   created_at: '2026-11-10T00:00:00.000Z',
   updated_at: '2026-11-10T01:00:00.000Z',
+  readers_added: null,
   transcript: null,
   ...overrides,
 });

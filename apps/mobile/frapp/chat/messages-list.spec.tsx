@@ -31,6 +31,9 @@ const state = vi.hoisted(() => ({
   toasts: [] as string[],
   // The conversation this phone last had open (`writeLastChannel`).
   stored: null as string | null,
+  // What each row's long press was built with (#7899).
+  menuArgs: null as Record<string, unknown> | null,
+  menuOmits: [] as { id: string; omit?: readonly string[] }[],
 }));
 
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
@@ -98,6 +101,35 @@ vi.mock("@repo/hooks", async () => {
 vi.mock("@repo/hooks/use-chat", () => ({
   useGetOrCreateDm: () => ({ mutateAsync: state.reopen, isPending: false }),
 }));
+// A row's menu is `useChannelRowMenus`' and its questions
+// `useConversationActions`', each checked in its own spec; here only that a
+// shown row carries it and a hidden one doesn't.
+vi.mock("@/frapp/chat/channel-row-menu", () => ({
+  useChannelRowMenus: (args: Record<string, unknown>) => {
+    state.menuArgs = args;
+    return {
+      entriesFor: (
+        row: { id: string },
+        options?: { omit?: readonly string[] },
+      ) => {
+        state.menuOmits.push({ id: row.id, omit: options?.omit });
+        return [
+          { label: `Menu of ${row.id}`, icon: "details", onSelect: () => {} },
+        ];
+      },
+      sectionEntriesFor: () => [],
+      newChannel: () => {},
+      node: null,
+    };
+  },
+}));
+vi.mock("@/frapp/chat/conversation-menu", () => ({
+  useConversationActions: () => ({
+    name: () => {},
+    leave: () => {},
+    node: null,
+  }),
+}));
 vi.mock("@/frapp/ui/toast", async () => ({
   ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
     "@/frapp/ui/toast",
@@ -118,7 +150,11 @@ import { useRouter } from "expo-router";
 import { keepNewMessageDraft } from "@repo/chat-core/first-message";
 import { MESSAGES_EMPTY_COPY, NEW_MESSAGE_TITLE } from "@repo/hooks/dm-search";
 import { MessagesList, MessagesTab } from "@/frapp/chat/messages-list";
-import { channelPath, SHELL_PATHS } from "@/frapp/shell/places";
+import {
+  channelPath,
+  channelPinnedPath,
+  SHELL_PATHS,
+} from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -272,6 +308,42 @@ describe("the phone's Messages", () => {
     await press("Jordan Ellis");
     expect(state.toasts).toEqual([CONVERSATION_MENU_WORDS.reopenFailed]);
     expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it("gives each shown conversation its own menu on a long press, and a hidden one none (#7899)", async () => {
+    state.channels = [dm("new", "u2"), dm("gone", "u1", { hidden: true })];
+    state.menuOmits = [];
+    await draw();
+    await press(HIDDEN_CONVERSATIONS_LABEL);
+    const rowNamed = (start: string) =>
+      tree!.root.find(
+        (node) =>
+          (node.type as unknown) === "Pressable" &&
+          typeof node.props.accessibilityLabel === "string" &&
+          node.props.accessibilityLabel.startsWith(start),
+      );
+    expect(rowNamed("Ava Stone").props.onLongPress).toBeTypeOf("function");
+    expect(rowNamed("Ava Stone").props.accessibilityActions).toEqual([
+      { name: "0", label: "Menu of new" },
+    ]);
+    expect(rowNamed("Jordan Ellis").props.onLongPress).toBeUndefined();
+    // Names and leaves (asking first), and lists its pins, as web's does.
+    expect(state.menuArgs).toMatchObject({
+      name: expect.any(Function),
+      leave: expect.any(Function),
+      pinnedMessages: expect.any(Function),
+    });
+    expect(state.menuOmits.map((each) => each.id)).not.toContain("gone");
+    const router = vi.mocked(useRouter)();
+    await act(async () =>
+      (state.menuArgs!.pinnedMessages as (row: { id: string }) => void)({
+        id: "new",
+      }),
+    );
+    expect(vi.mocked(router.push).mock.calls).toEqual([
+      [channelPath("new")],
+      [channelPinnedPath("new")],
+    ]);
   });
 
   it("says when there are none yet", async () => {
@@ -495,9 +567,11 @@ describe("the phone's Messages swipes back to the last conversation", () => {
   it("offers the swipe on every row as Return to, for a screen reader", async () => {
     await draw();
     const row = rowOf("Jordan Ellis");
-    expect(row.props.accessibilityActions).toEqual([
-      { name: "return-to", label: "Return to Ava Stone" },
-    ]);
+    // After its menu's own rows (#7899).
+    expect(row.props.accessibilityActions.at(-1)).toEqual({
+      name: "return-to",
+      label: "Return to Ava Stone",
+    });
     await act(async () =>
       row.props.onAccessibilityAction({
         nativeEvent: { actionName: "return-to" },
@@ -510,7 +584,11 @@ describe("the phone's Messages swipes back to the last conversation", () => {
     state.stored = null;
     await draw();
     expect(pan().config.enabled).toBe(false);
-    expect(rowOf("Jordan Ellis").props.accessibilityActions).toBeUndefined();
+    expect(
+      (
+        rowOf("Jordan Ellis").props.accessibilityActions as { name: string }[]
+      ).map((action) => action.name),
+    ).not.toContain("return-to");
   });
 
   it("pauses while the search field has focus, so a drag there moves the caret", async () => {

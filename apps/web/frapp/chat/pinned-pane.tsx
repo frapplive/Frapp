@@ -19,9 +19,11 @@ import {
   moreLabel,
   SIDE_PANE_WORDS,
 } from "@repo/validation";
+import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { HoverWord } from "../ui/hover-word";
+import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
@@ -168,22 +170,38 @@ function PinnedMessage({
     tint: message.sender_id ? avatarTintFor(message.sender_id) : null,
   };
   const pinnedDay = formatDay(message.pinned_at);
+  // An officer's ⋯ holds Go to message and Unpin; a member who can't unpin
+  // has one thing to do, so a press on the pin goes there, with an arrow
+  // for it, not a menu of one (#7899; Paul, 12-14).
   const entries: MenuEntry[] = [
     {
       label: SIDE_PANE_WORDS.goToMessage,
       icon: <ArrowRight />,
       onSelect: () => onGo(message.id),
     },
-  ];
-  if (canUnpin) {
-    entries.push({
+    {
       label: MESSAGE_MENU_WORDS.unpin,
       icon: <PinOff />,
       onSelect: () => onUnpin(message.id),
-    });
-  }
+    },
+  ];
   return (
-    <article className="fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-3 fr:pt-2 fr:pb-3">
+    <article
+      onClick={
+        canUnpin
+          ? undefined
+          : (event) => {
+              // A link, a file or a chip inside it does its own thing.
+              const target = event.target as HTMLElement;
+              if (target.closest("a, button")) return;
+              onGo(message.id);
+            }
+      }
+      className={cn(
+        "fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-3 fr:pt-2 fr:pb-3",
+        canUnpin ? null : "fr:cursor-pointer fr:hover:bg-fill-hover",
+      )}
+    >
       <header className="fr:flex fr:items-center fr:gap-2">
         <Face
           name={sender.name}
@@ -203,11 +221,21 @@ function PinnedMessage({
           </time>
         </HoverWord>
         <span className="fr:flex-1" />
-        <MoreMenu
-          size="small"
-          label={moreLabel(SIDE_PANE_WORDS.pinOf(author))}
-          entries={entries}
-        />
+        {canUnpin ? (
+          <MoreMenu
+            size="small"
+            label={moreLabel(SIDE_PANE_WORDS.pinOf(author))}
+            entries={entries}
+          />
+        ) : (
+          <IconButton
+            size="small"
+            label={SIDE_PANE_WORDS.goToPinOf(author)}
+            onClick={() => onGo(message.id)}
+          >
+            <ArrowRight aria-hidden="true" />
+          </IconButton>
+        )}
       </header>
       <div className="fr:pt-1 fr:text-label fr:break-words fr:whitespace-pre-wrap">
         <Words message={message} chips={chips} />

@@ -84,6 +84,7 @@ vi.mock("@repo/hooks/use-task-page", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useDeleteEvent: () => ({ mutate: vi.fn(), isPending: false }),
   useClaimOpenTask: () => ({ mutate: state.claim, isPending: false }),
   useChapterAccent: () => null,
   useNow: () => NOW.getTime(),
@@ -245,7 +246,17 @@ describe("the phone's Calendar", () => {
     expect(text).toContain("Submit your spring housing form");
     expect(text).toContain("Power Point Night");
     expect(text).not.toContain("Open game night");
-    expect(text).toContain("Required");
+    // Required is a fact on the row: its symbol, its word on a tap (#7897).
+    expect(named("Required")).toBeTruthy();
+  });
+
+  it("opens an event's own menu on a long press (#7897)", async () => {
+    state.permissions = ["*"];
+    await draw();
+    const row = named("Power Point Night");
+    expect(
+      row?.props.accessibilityActions.map((a: { label: string }) => a.label),
+    ).toEqual(["Edit event", "Duplicate", "Copy link", "Delete event"]);
   });
 
   it("opens an event's page", async () => {

@@ -141,7 +141,7 @@ function ConnectForm({ onClose }: { onClose: () => void }) {
   const submit = () => {
     if (!trimmed || connect.isPending) return;
     connect.mutate(
-      { folderLink: trimmed, whoCanSee: null },
+      { folderLink: trimmed },
       {
         onSuccess: () => {
           toast({ line: DRIVE_STATUS_WORDS.connected });

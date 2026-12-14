@@ -141,6 +141,8 @@ const GLYPH = {
   /** Resources (3C3): a file's kinds, and its menu's rows (R4Phones2). */
   sheet: "grid",
   slides: "monitor",
+  // A web-only fact (#7899): the screen it happens on.
+  web: "monitor",
   newFolder: "folder-plus",
   drive: "triangle",
   share: "share",

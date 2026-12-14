@@ -84,7 +84,7 @@ export class GoogleDriveController {
       chapterId,
       userId,
       body.folder_link,
-      body.who_can_see ?? null,
+      body.who_can_see,
     );
   }
 
@@ -105,7 +105,7 @@ export class GoogleDriveController {
       userId,
       body.folder_id,
       body.access_token,
-      body.who_can_see ?? null,
+      body.who_can_see,
     );
   }
 

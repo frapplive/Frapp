@@ -10,12 +10,13 @@ import { MeetingService } from './meeting.service';
  * "File minutes as documents"; `spec/behavior/chapter-docs.md` § Minutes), so
  * Documents lists them beside the chapter's files.
  *
- * The row holds no text and no audience. Where it is filed (the chapter's
- * Minutes folder, or its repeating meeting's own folder under it) and what it
- * is named are the database's `file_minutes_document`, one transaction, so
- * two posts never make a folder twice. Who sees it is the meeting's own rule,
- * read each time by `ChapterDocumentService` through
- * `MeetingService.readablePosted`; nothing here copies it.
+ * The row holds no text. Where it is filed (the chapter's Minutes folder, or
+ * its repeating meeting's own folder under it) and what it is named are the
+ * database's `file_minutes_document`, one transaction, so two posts never
+ * make a folder twice; it also carries the draft's added readers onto the row
+ * (`also_seen_by`, #7890). Who reads the minutes is the meeting's invite AND
+ * the row's lists (#7889), decided by `MeetingService` for every door and
+ * read by `ChapterDocumentService` through `MeetingService.readablePosted`.
  *
  * Minutes are filed when they post, and their row follows the meeting's name
  * on each later save. A filing that fails never fails the post

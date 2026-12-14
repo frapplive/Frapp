@@ -31,7 +31,7 @@ const cadence = (every: number) => (every === 1 ? "Every minute" : `Every ${ever
 /** What a target's rule needs said on each of its cells. */
 const NOTE: Record<string, string> = {
   "behind-wall": "Vercel's sign-in wall answering counts as up",
-  serving: "Read from Google Cloud: the latest revision is ready and serving. The service is never sent a request",
+  serving: "Read from Google Cloud: the revisions taking traffic are ready. The service is never sent a request",
 };
 
 /** The anchor a domain's row has on Uptime. */

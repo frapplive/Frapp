@@ -32,6 +32,14 @@ import {
   withEventFormWhoRemoved,
   handEventFormPrefill,
   handedEventFormName,
+  EVENT_FORM_ZONE_WORDS,
+  eventFormDraftDuplicate,
+  eventFormRequiredEntries,
+  eventFormRequiredMixed,
+  eventFormTiming,
+  eventFormZone,
+  withEventFormEntryRequired,
+  withEventFormTiming,
   type EventFormDraft,
 } from "./event-form";
 
@@ -427,7 +435,11 @@ describe("Edit", () => {
     notes: "Bring the slides",
     point_value: 10,
     check_in_opens_minutes: 30,
-    check_in_zone: [{ lat: 40.1, lng: -88.2 }],
+    check_in_zone: [
+      { lat: 40.1, lng: -88.2 },
+      { lat: 40.1, lng: -88.21 },
+      { lat: 40.11, lng: -88.2 },
+    ],
     check_in_zone_name: "Alumni Hall",
     event_type_id: null,
     attendance: {
@@ -761,5 +773,235 @@ describe("eventFormDraftOfProposal (#7367)", () => {
       required: true,
     });
     expect(draft.attendance.everyone).toBe("required");
+  });
+});
+
+describe("parity with today's editor (#7897)", () => {
+  const mixed: EventEditStored = {
+    name: "Chapter",
+    start_time: new Date(2026, 11, 13, 18, 0).toISOString(),
+    end_time: new Date(2026, 11, 13, 19, 0).toISOString(),
+    location: null,
+    description: null,
+    point_value: 10,
+    check_in_opens_minutes: 10,
+    event_type_id: null,
+    attendance: {
+      is_mandatory: false,
+      others_invited: false,
+      required_role_ids: ["role-actives"],
+      optional_role_ids: ["role-pledges"],
+      excluded_role_ids: [],
+    },
+  };
+  const patchOf = (stored: EventEditStored, draft: EventFormDraft) => {
+    const values = eventFormEditValues(draft, {
+      ...officer,
+      series: repeatEditSeriesOf(
+        {
+          event: {
+            ...stored,
+            id: "e",
+            parent_event_id: null,
+            recurrence_rule: null,
+          },
+          seriesRule: null,
+          parent: null,
+        } as EventEditTarget,
+        new Date(stored.start_time),
+        now,
+      ),
+    });
+    if (!values.ok) throw new Error(values.problem);
+    return eventEditPatch(stored, null, values.value);
+  };
+
+  it("an event required for some roles opens mixed, and a title change leaves who comes as it was", () => {
+    const draft = eventFormDraftOf(mixed, null);
+    expect(eventFormRequiredMixed(draft)).toBe(true);
+    expect(eventFormRequiredEntries(draft)).toEqual(
+      expect.arrayContaining([
+        { kind: "role", id: "role-actives", required: true },
+        { kind: "role", id: "role-pledges", required: false },
+      ]),
+    );
+    expect(patchOf(mixed, { ...draft, name: "Chapter meeting" })).toEqual({
+      name: "Chapter meeting",
+    });
+  });
+
+  it("changing one role's Required changes only that role", () => {
+    const draft = withEventFormEntryRequired(
+      eventFormDraftOf(mixed, null),
+      { kind: "role", id: "role-pledges" },
+      true,
+    );
+    expect(draft.required).toBe(true);
+    expect(eventFormRequiredMixed(draft)).toBe(false);
+    const back = withEventFormEntryRequired(
+      draft,
+      { kind: "role", id: "role-actives" },
+      false,
+    );
+    expect(eventFormRequiredEntries(back)).toEqual(
+      expect.arrayContaining([
+        { kind: "role", id: "role-actives", required: false },
+        { kind: "role", id: "role-pledges", required: true },
+      ]),
+    );
+    expect(back.required).toBe(false);
+  });
+
+  it("a Time TBD event opens as Time TBD and saves untouched as nothing", () => {
+    const tbd: EventEditStored = {
+      ...mixed,
+      timing: "time_tbd",
+      start_date: "2026-12-20",
+      start_time: "2026-12-20T08:00:00.000Z",
+      end_time: "2026-12-20T08:00:00.000Z",
+    };
+    const draft = eventFormDraftOf(tbd, null);
+    expect(draft).toMatchObject({
+      timeTbd: true,
+      allDay: false,
+      date: "2026-12-20",
+    });
+    expect(eventFormTiming(draft)).toBe("time_tbd");
+    expect(eventFormReady(draft)).toBe(true);
+    expect(patchOf(tbd, draft)).toEqual({});
+  });
+
+  it("a new Time TBD event sends its day, and no times", () => {
+    const body = okBody(
+      withEventFormTiming(
+        draftNamed("Formal", { date: "2026-12-20" }),
+        "time_tbd",
+      ),
+    );
+    expect(body).toMatchObject({
+      timing: "time_tbd",
+      start_date: "2026-12-20",
+    });
+    expect(body.start_time).toBeUndefined();
+    expect(body.end_time).toBeUndefined();
+  });
+
+  it("Check-in opens and the zone go with the create, and a bad one is said under Check-in", () => {
+    const zone = [
+      { lat: "40.1", lng: "-88.2" },
+      { lat: "40.1", lng: "-88.21" },
+      { lat: "40.11", lng: "-88.2" },
+    ];
+    expect(
+      okBody(
+        draftNamed("Chapter", { checkInOpens: "30", zone, zoneName: " Hall " }),
+      ),
+    ).toMatchObject({
+      check_in_opens_minutes: 30,
+      check_in_zone: [
+        { lat: 40.1, lng: -88.2 },
+        { lat: 40.1, lng: -88.21 },
+        { lat: 40.11, lng: -88.2 },
+      ],
+      check_in_zone_name: "Hall",
+    });
+    expect(
+      okBody(draftNamed("Chapter")).check_in_opens_minutes,
+    ).toBeUndefined();
+    expect(
+      checkEventForm(draftNamed("Chapter", { checkInOpens: "500" }), officer),
+    ).toMatchObject({
+      ok: false,
+      field: "checkIn",
+    });
+    expect(eventFormZone(zone.slice(0, 2))).toEqual({
+      ok: false,
+      problem: EVENT_FORM_ZONE_WORDS.incomplete,
+    });
+  });
+
+  it("Duplicate opens a past event a week at a time ahead of now, as a one-time event", () => {
+    const past = {
+      ...mixed,
+      start_time: new Date(2026, 10, 29, 18, 0).toISOString(),
+      end_time: new Date(2026, 10, 29, 19, 0).toISOString(),
+    };
+    const draft = eventFormDraftDuplicate(past, now);
+    expect(draft).toMatchObject({
+      name: "Chapter",
+      date: "2026-12-06",
+      startTime: "18:00",
+      endTime: "19:00",
+    });
+    expect(draft.repeat.preset).toBe("NONE");
+    expect(eventFormRequiredMixed(draft)).toBe(true);
+  });
+  it("names a bad corner by the row it is typed in, a blank row above it or not", () => {
+    expect(
+      eventFormZone([
+        { lat: "", lng: "" },
+        { lat: "95", lng: "1" },
+        { lat: "1", lng: "1" },
+        { lat: "2", lng: "2" },
+      ]),
+    ).toEqual({ ok: false, problem: EVENT_FORM_ZONE_WORDS.badPoint(2) });
+  });
+
+  it("Duplicate moves an event of years ago to the next same weekday", () => {
+    const old = {
+      ...mixed,
+      start_time: new Date(2023, 2, 5, 18, 0).toISOString(),
+      end_time: new Date(2023, 2, 5, 19, 0).toISOString(),
+    };
+    const draft = eventFormDraftDuplicate(old, now);
+    expect(draft.date >= "2026-12-04").toBe(true);
+    expect(draft.date <= "2026-12-11").toBe(true);
+    expect(new Date(`${draft.date}T12:00:00`).getDay()).toBe(0);
+  });
+
+  it("Everyone toggled in the chooser keeps a role's own answer", () => {
+    const start = eventFormDraftOf(
+      {
+        ...mixed,
+        attendance: {
+          is_mandatory: false,
+          others_invited: true,
+          required_role_ids: ["role-officers"],
+          optional_role_ids: [],
+          excluded_role_ids: [],
+        },
+      },
+      null,
+    );
+    const on = withEventFormEntryRequired(start, { kind: "everyone" }, true);
+    const off = withEventFormEntryRequired(on, { kind: "everyone" }, false);
+    expect(eventFormRequiredEntries(off)).toEqual(
+      expect.arrayContaining([
+        { kind: "everyone", required: false },
+        { kind: "role", id: "role-officers", required: true },
+      ]),
+    );
+  });
+
+  it("a chair's Duplicate of a required event is optional for everyone, so it can be made", () => {
+    const required = {
+      ...mixed,
+      start_time: new Date(2030, 0, 6, 18, 0).toISOString(),
+      end_time: new Date(2030, 0, 6, 19, 0).toISOString(),
+      attendance: {
+        is_mandatory: true,
+        others_invited: true,
+        required_role_ids: [],
+        optional_role_ids: [],
+        excluded_role_ids: [],
+      },
+    };
+    const draft = eventFormDraftDuplicate(required, now, false);
+    expect(eventFormRequiredEntries(draft).every((e) => !e.required)).toBe(
+      true,
+    );
+    expect(checkEventForm(draft, { now, setsRequirements: false }).ok).toBe(
+      true,
+    );
   });
 });

@@ -21,6 +21,7 @@ import {
 import {
   SETTINGS_INDEX,
   SETTINGS_PAGE_VIEWS,
+  canChangeSetting,
   searchSettings,
   settingEntryById,
 } from "./settings-search";
@@ -104,6 +105,41 @@ describe("the new Settings' pages", () => {
       USER.filter((id) => id !== "appearance"),
     );
     expect(ids(as(["members:view", "rush:view"]))).toEqual(USER);
+  });
+
+  it("gives a page to whoever can read it, or holds one of its tools (#7900)", () => {
+    const fresh = (permissions: string[]) => ({
+      ...as(permissions),
+      newSettings: true,
+    });
+    // A treasurer with billing:view alone reads Plan and billing.
+    expect(ids(fresh(["billing:view"]))).toEqual([...USER, "billing"]);
+    // A points chair or a treasurer reaches Points and hours by a tool.
+    expect(ids(fresh(["points:view_all"]))).toEqual([
+      ...USER,
+      "points-and-hours",
+    ]);
+    // Adjust points sits in the ledger, which takes `points:view_all`.
+    expect(ids(fresh(["points:adjust"]))).toEqual(USER);
+    expect(ids(fresh(["service:approve"]))).toContain("points-and-hours");
+    // A config reader reads Roles and permissions and the AI switches.
+    const reader = ids(fresh(["chapter-config:view", "members:view"]));
+    expect(reader).toContain("roles");
+    expect(reader).toContain("chapter-intelligence");
+    // A member reads none of them.
+    expect(ids(fresh(["members:view", "rush:view"]))).toEqual(USER);
+  });
+
+  it("can't change what it only reads (#7900)", () => {
+    const plan = settingEntryById("plan")!;
+    expect(canChangeSetting(plan, ["billing:view"])).toBe(false);
+    expect(canChangeSetting(plan, ["billing:view", "billing:manage"])).toBe(
+      true,
+    );
+    const ai = settingEntryById("chapter-ai")!;
+    expect(canChangeSetting(ai, ["chapter-config:view"])).toBe(false);
+    expect(canChangeSetting(ai, ["*"])).toBe(true);
+    expect(canChangeSetting(plan, undefined)).toBe(false);
   });
 
   it("hides an area whose module is off", () => {

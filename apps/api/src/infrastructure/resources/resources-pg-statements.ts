@@ -1,7 +1,7 @@
 /**
  * Way B's two statements (#7606, PROOF ONLY): the bodies of
  * `documents_list_for` and `document_folders_for` (migration
- * 20261211033614) with their comments dropped, each table named with its
+ * 20261214050634, which redefines those of 20261211033614) with their comments dropped, each table named with its
  * schema (a direct connection has no function's pinned `search_path`),
  * the closing semicolon dropped (each is wrapped as a subquery), and
  * each argument as a numbered parameter, sent to Postgres by `PgResourcesReader`. Read the
@@ -158,6 +158,7 @@ export const DOCUMENTS_LIST_STATEMENT = `
             or (x.d).who_can_see && v.entries
           )
         )
+        or coalesce((x.d).also_seen_by && v.entries, false)
       )
   )
   select json_build_object(
@@ -239,24 +240,19 @@ export const DOCUMENT_FOLDERS_STATEMENT = `
     from public.chapter_document_folders f
     where f.chapter_id = $1::uuid
   ),
-  seen_folders as (
-    select x.f
-    from all_folders x, v
-    where (x.f).who_can_see is null
-       or v.wildcard
-       or (x.f).who_can_see && v.entries
-  ),
-  series as (
-    select (x.f).name as name
-    from seen_folders x
-    where (x.f).minutes_series_key is not null
-      and (x.f).minutes_series_key <> 'root'
-  ),
   series_docs as (
     select d
     from public.chapter_documents d
     where d.chapter_id = $1::uuid
-      and d.folder in (select s.name from series s)
+      and (
+        d.also_seen_by is not null
+        or d.folder in (
+          select (x.f).name
+          from all_folders x
+          where (x.f).minutes_series_key is not null
+            and (x.f).minutes_series_key <> 'root'
+        )
+      )
   ),
   meetings_on as (
     select coalesce(
@@ -305,6 +301,33 @@ export const DOCUMENT_FOLDERS_STATEMENT = `
         )
       )
   ),
+  widened as (
+    select distinct (x.d).folder as name
+    from series_docs x
+    cross join v
+    where (x.d).folder is not null
+      and (x.d).also_seen_by && v.entries
+      and ((x.d).meeting_id is null
+           or (x.d).meeting_id in (select rm.id from readable_minutes rm))
+  ),
+  seen_folders as (
+    select
+      x.f,
+      ((x.f).who_can_see is null
+        or v.wildcard
+        or (x.f).who_can_see && v.entries) as on_list
+    from all_folders x, v
+    where (x.f).who_can_see is null
+       or v.wildcard
+       or (x.f).who_can_see && v.entries
+       or (x.f).name in (select w.name from widened w)
+  ),
+  series as (
+    select (x.f).name as name
+    from seen_folders x
+    where (x.f).minutes_series_key is not null
+      and (x.f).minutes_series_key <> 'root'
+  ),
   shown_series as (
     select distinct (x.d).folder as name
     from series_docs x
@@ -326,18 +349,21 @@ export const DOCUMENT_FOLDERS_STATEMENT = `
             or (x.d).who_can_see && v.entries
           )
         )
+        or coalesce((x.d).also_seen_by && v.entries, false)
       )
+      and (x.d).folder in (select s.name from series s)
   ),
   leveled as (
     select
       x.f,
       case
+        when not x.on_list then 'view'
         when v.manages_docs or v.wildcard then 'manage'
         when (x.f).can_manage && v.level_entries then 'manage'
         when (x.f).can_edit && v.level_entries then 'edit'
         else 'view'
       end as my_level,
-      v.uploads_docs
+      v.uploads_docs and x.on_list as uploads_docs
     from seen_folders x, v
     where (x.f).minutes_series_key is null
        or (x.f).minutes_series_key = 'root'

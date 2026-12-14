@@ -54,6 +54,7 @@ export type MeetingWrite = Partial<
     | 'updated_by'
     | 'posted_by'
     | 'posted_at'
+    | 'readers_added'
   >
 >;
 

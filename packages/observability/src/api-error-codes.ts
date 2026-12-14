@@ -237,6 +237,9 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   // the other's newer version (#4312).
   "meeting.already_started",
   "meeting.stale",
+  // Readers sent for minutes posted meanwhile: once posted, they are changed
+  // on the minutes' Documents row (#7890).
+  "meeting.readers_on_row",
   // Ask's beta diagnostics window (#4315): it is already on, this chapter
   // is not the one it is offered to, or the caller is not the president.
   "ai.ask.diagnostics.already_on",

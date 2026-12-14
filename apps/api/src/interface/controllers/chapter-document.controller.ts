@@ -579,7 +579,7 @@ export class ChapterDocumentController {
   @Patch(':id')
   @ApiOperation({
     summary:
-      'Rename a document or move it to another folder (not a copy from the Google Drive folder)',
+      'Rename a document, move it to another folder (not a copy from the Google Drive folder), or set the readers it adds past its folder (`also_seen_by`, #7890: its uploader or whoever manages its folder)',
   })
   @ApiOkResponse({ type: ChapterDocumentDto })
   async update(
@@ -591,6 +591,7 @@ export class ChapterDocumentController {
     return this.chapterDocumentService.updateDocument(id, chapterId, userId, {
       title: dto.title,
       folder: dto.folder,
+      also_seen_by: dto.also_seen_by,
     });
   }
 

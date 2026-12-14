@@ -2,13 +2,11 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * A channel's members on the phone (#6979), pushed over the channel: web's
- * `MembersPane` (`apps/web/frapp/chat/members-pane.spec.tsx`) as a screen.
- * The grouping itself is `groupChannelMembersByTier`, specified where it
- * lives; these pin what the screen draws from it, in web's words.
- *
- * The channel's details stand at its top (#7038); what they say is
- * `channel-details.spec.tsx`'s, so here they are stood in for.
+ * A channel's members on the phone (#6979), pushed over its details
+ * (#7899): web's `MembersPane` (`apps/web/frapp/chat/members-pane.spec.tsx`)
+ * as a screen. The grouping itself is `groupChannelMembersByTier`, specified
+ * where it lives; these pin what the screen draws from it, in web's words.
+ * The details are their own screen now (`channel-details-screen.spec.tsx`).
  */
 type Member = {
   user_id: string;
@@ -22,14 +20,6 @@ const state = vi.hoisted(() => ({
   members: [] as Member[] | undefined,
   isError: false,
   refetch: vi.fn(),
-  permissions: [] as string[],
-  /** What the details were drawn with. */
-  details: [] as {
-    channel: { id: string };
-    canManage: boolean;
-    canLockDisplay?: boolean;
-    canSetBackground?: boolean;
-  }[],
 }));
 
 vi.mock("react-native", async () => {
@@ -39,17 +29,6 @@ vi.mock("react-native", async () => {
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
-}));
-vi.mock("@/frapp/chat/channel-details", () => ({
-  ChannelDetails: (props: {
-    channel: { id: string };
-    canManage: boolean;
-    canLockDisplay?: boolean;
-    canSetBackground?: boolean;
-  }) => {
-    state.details.push(props);
-    return "channel details";
-  },
 }));
 vi.mock("@repo/hooks", async () => {
   const names = await vi.importActual<
@@ -61,22 +40,12 @@ vi.mock("@repo/hooks", async () => {
   const groups = await vi.importActual<
     typeof import("@repo/hooks/use-channel-member-groups")
   >("@repo/hooks/use-channel-member-groups");
-  // Who may set Always formal and a background: the real rules.
-  const chat = await vi.importActual<typeof import("@repo/hooks/use-chat")>(
-    "@repo/hooks/use-chat",
-  );
-  const backgrounds = await vi.importActual<
-    typeof import("@repo/hooks/use-chat-background")
-  >("@repo/hooks/use-chat-background");
   return {
     ...names,
     ...members,
     ...groups,
-    canSetChannelDisplayLock: chat.canSetChannelDisplayLock,
-    canSetChannelBackground: backgrounds.canSetChannelBackground,
     useChapterAccent: () => null,
     useCurrentChapter: () => ({ data: undefined }),
-    useMyPermissions: () => ({ data: { permissions: state.permissions } }),
     useViewerUserId: () => "me",
     useChannels: () => ({
       data: [{ id: "c1", name: "general", type: "TEXT" }],
@@ -142,8 +111,6 @@ describe("a channel's members on the phone", () => {
     vi.clearAllMocks();
     state.members = [];
     state.isError = false;
-    state.permissions = [];
-    state.details = [];
     setChapterPresence(PRESENCE_NOT_READY);
   });
   afterEach(() => {
@@ -171,29 +138,14 @@ describe("a channel's members on the phone", () => {
         typeof node.props.placeholder === "string",
     );
 
-  it("is titled with its channel, with the way back to it, and Members is a section counting its readers", async () => {
+  it("is titled Members, with the way back to the channel's details (#7899)", async () => {
     state.members = [member("a", true), member("b", false)];
     await draw();
     const lines = screenText(tree!).split("\n");
-    expect(lines[0]).toBe("# general");
+    expect(lines[0]).toBe(SIDE_PANE_WORDS.members);
     expect(labelled("Back to # general").length).toBeGreaterThan(0);
-    const section = lines.indexOf(SIDE_PANE_WORDS.members);
-    expect(section).toBeGreaterThan(0);
-    expect(lines[section + 1]).toBe("2");
-  });
-
-  it("opens on the channel's details, above its members (#7038)", async () => {
-    state.members = [member("a", true)];
-    await draw();
-    expect(state.details.at(-1)).toMatchObject({
-      channel: { id: "c1" },
-      canManage: false,
-    });
-    const drawn = JSON.stringify(tree!.toJSON());
-    expect(drawn.indexOf("channel details")).toBeGreaterThan(-1);
-    expect(drawn.indexOf("channel details")).toBeLessThan(
-      drawn.indexOf("Exec board"),
-    );
+    // No channel details here: they are their own screen.
+    expect(lines).not.toContain(SIDE_PANE_WORDS.notifications);
   });
 
   it("opens a reader's page from their row (3D3)", async () => {
@@ -223,23 +175,6 @@ describe("a channel's members on the phone", () => {
     await act(async () => row.props.onPress());
     expect(vi.mocked(useRouter)().dismissTo).toHaveBeenCalledWith("/x/profile");
     expect(vi.mocked(useRouter)().push).not.toHaveBeenCalled();
-  });
-
-  it("tells the details whether the member manages channels", async () => {
-    state.permissions = ["channels:manage"];
-    state.members = [member("a", true)];
-    await draw();
-    expect(state.details.at(-1)?.canManage).toBe(true);
-    // And so may set the channel's Always formal and its background (#7590).
-    expect(state.details.at(-1)?.canLockDisplay).toBe(true);
-    expect(state.details.at(-1)?.canSetBackground).toBe(true);
-  });
-
-  it("offers neither Always formal nor Background to a member who doesn't manage channels", async () => {
-    state.members = [member("a", true)];
-    await draw();
-    expect(state.details.at(-1)?.canLockDisplay).toBe(false);
-    expect(state.details.at(-1)?.canSetBackground).toBe(false);
   });
 
   it("groups readers by tier with their count, and an officer's title under their name", async () => {

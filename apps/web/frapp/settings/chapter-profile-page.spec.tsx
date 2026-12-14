@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
   refetchConfig: vi.fn(),
   council: undefined as Record<string, unknown> | undefined,
   settingsAsked: [] as unknown[],
+  removeLogo: vi.fn(),
 }));
 const toast = vi.hoisted(() => vi.fn());
 
@@ -49,7 +50,10 @@ vi.mock("@repo/hooks", async () => {
       refetch: vi.fn(),
     }),
     useUploadChapterLogo: () => ({ mutateAsync: vi.fn(), isPending: false }),
-    useRemoveChapterLogo: () => ({ mutateAsync: vi.fn(), isPending: false }),
+    useRemoveChapterLogo: () => ({
+      mutateAsync: state.removeLogo,
+      isPending: false,
+    }),
   };
 });
 
@@ -238,6 +242,21 @@ describe("Chapter profile", () => {
       screen.getByRole("button", { name: "Chapter profile" }),
     );
     expect(field("Name")).toBeInTheDocument();
+  });
+
+  it("removes the logo only after asking (#7900)", async () => {
+    state.removeLogo.mockResolvedValue({});
+    state.settings = settings({ logoUrl: "https://example.test/logo.png" });
+    render(<ChapterProfilePage view="mark" />);
+    await userEvent.click(screen.getByRole("button", { name: "Remove logo" }));
+    expect(state.removeLogo).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole("dialog", {
+      name: "Remove the chapter's logo?",
+    });
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Remove logo" }),
+    );
+    expect(state.removeLogo).toHaveBeenCalled();
   });
 
   it("opens a page from the address", () => {

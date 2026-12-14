@@ -171,11 +171,11 @@ export function useFolderManagement({
           ...(accessChanged ? { who_can_see: folderDraft.whoCanSee } : {}),
         });
       } else {
+        // Sent even as null: "Everyone" is a choice the dialog shows, and a
+        // folder sent without a list starts closed (#7889).
         await createFolder.mutateAsync({
           name,
-          ...(folderDraft.whoCanSee !== null
-            ? { who_can_see: folderDraft.whoCanSee }
-            : {}),
+          who_can_see: folderDraft.whoCanSee,
         });
       }
       toast({

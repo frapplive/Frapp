@@ -45,6 +45,7 @@ import {
 import {
   ListMeetingsQueryDto,
   MeetingDto,
+  MinutesReadersDto,
   MeetingListItemDto,
   MeetingLiveRecordingDto,
   MeetingSummaryDto,
@@ -95,6 +96,7 @@ function dtoOf(view: MeetingView): MeetingDto {
     posted_by: view.meeting.posted_by,
     created_at: view.meeting.created_at,
     transcript: view.meeting.transcript ?? null,
+    readers_added: view.meeting.readers_added ?? null,
     can_edit: view.can_edit,
     can_delete: view.can_delete,
   };
@@ -193,6 +195,20 @@ export class MeetingController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<MeetingDto> {
     return dtoOf(await this.meetings.get(chapterId, id, userId));
+  }
+
+  @Get(':id/readers')
+  @ApiOperation({
+    summary:
+      'Who can read these minutes (#7889): the members the meeting invites who pass the lists of the Documents folder they are filed in, or the readers they add, with each group the Readers picker shows. For whoever may read them (a draft: its author and `meetings:edit`)',
+  })
+  @ApiOkResponse({ type: MinutesReadersDto })
+  readers(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<MinutesReadersDto> {
+    return this.meetings.readers(chapterId, id, userId);
   }
 
   @Post()

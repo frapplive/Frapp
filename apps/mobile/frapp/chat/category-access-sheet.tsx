@@ -1,0 +1,87 @@
+import type { ReactNode } from "react";
+import { StyleSheet, View } from "react-native";
+import type { ChapterCategoryRow } from "@repo/hooks";
+import {
+  CATEGORY_ACCESS_WORDS as WORDS,
+  categoryFollowersLine,
+  useCategoryAccessEdit,
+} from "@repo/hooks/category-access";
+import type { ChannelAccessQuestion } from "@repo/hooks/channel-access";
+import { space } from "../theme";
+import { Group } from "../ui/row";
+import { Sheet } from "../ui/sheet";
+import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
+import { toast } from "../ui/toast";
+import { RolePills } from "./role-pills";
+import { Fact } from "./fact";
+
+/**
+ * A category's who can see and who can post on the phone (#7899 row 11), as
+ * web's `CategoryAccessDialog` (`apps/web/frapp/chat/
+ * category-access-dialog.tsx`): from the category heading's menu, for
+ * whoever may manage channels. Details' pills (`RolePills`), each change
+ * saved at once with Undo, and the channels that follow the category named
+ * under them as a fact. Done closes it. `category` is `null` while it's
+ * closed.
+ */
+export function CategoryAccessSheet({
+  category,
+  onClose,
+}: {
+  category: ChapterCategoryRow | null;
+  onClose: () => void;
+}) {
+  return (
+    <Sheet
+      open={category !== null}
+      onClose={onClose}
+      title={category ? WORDS.titleFor(category.name) : WORDS.title}
+    >
+      {category ? (
+        <CategoryAccess key={category.id} category={category} />
+      ) : null}
+    </Sheet>
+  );
+}
+
+function CategoryAccess({ category }: { category: ChapterCategoryRow }) {
+  const edit = useCategoryAccessEdit(category, toast);
+  let body: ReactNode;
+  if (edit.failed) {
+    body = <ErrorCard title={WORDS.loadFailed} onRetry={edit.retry} />;
+  } else if (!edit.known) {
+    body = (
+      <Skeleton label={WORDS.title}>
+        <SkeletonLine width="long" />
+        <SkeletonLine width="medium" />
+      </Skeleton>
+    );
+  } else {
+    const pills = (question: ChannelAccessQuestion) => {
+      const list = question === "see" ? edit.see : edit.post;
+      return (
+        <RolePills
+          question={question}
+          everyone={list === null}
+          pills={question === "see" ? edit.seePills : edit.postPills}
+          options={edit.options}
+          disabled={edit.busy}
+          onChange={(next) => void edit.change(question, next)}
+        />
+      );
+    };
+    const following = categoryFollowersLine(edit.following);
+    body = (
+      <Group>
+        <Fact label={WORDS.whoCanSee}>{pills("see")}</Fact>
+        <Fact label={WORDS.whoCanPost}>{pills("post")}</Fact>
+        <Fact label={WORDS.following} value={following} />
+      </Group>
+    );
+  }
+  return <View style={styles.body}>{body}</View>;
+}
+
+const styles = StyleSheet.create({
+  body: { paddingHorizontal: space[4], paddingBottom: space[4] },
+});

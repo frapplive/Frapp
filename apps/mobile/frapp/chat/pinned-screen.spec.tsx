@@ -202,7 +202,7 @@ describe("a conversation's pinned messages on the phone", () => {
     expect(text).not.toContain("Person u3");
   });
 
-  it("goes back to the conversation and its message, from a press or its menu", async () => {
+  it("goes back to the conversation and its message from a press, with no More for a member (#7899)", async () => {
     state.pins = [pin("a")];
     const jumped: string[] = [];
     function Listener() {
@@ -210,9 +210,18 @@ describe("a conversation's pinned messages on the phone", () => {
       return null;
     }
     await draw();
-    await press(moreLabel(SIDE_PANE_WORDS.pinOf("Person u2")));
-    expect(menuRows()).toEqual([SIDE_PANE_WORDS.goToMessage]);
-    await press(SIDE_PANE_WORDS.goToMessage);
+    // A More of Go to message alone would only repeat the press.
+    expect(
+      pressables().some(
+        (node) =>
+          node.props.accessibilityLabel ===
+          moreLabel(SIDE_PANE_WORDS.pinOf("Person u2")),
+      ),
+    ).toBe(false);
+    const card = pressables().find(
+      (node) => node.props.accessibilityHint === SIDE_PANE_WORDS.goToMessage,
+    );
+    await act(async () => card!.props.onPress());
     expect(useRouter().back).toHaveBeenCalledTimes(1);
     await act(async () => {
       create(<Listener />);
@@ -229,6 +238,9 @@ describe("a conversation's pinned messages on the phone", () => {
       SIDE_PANE_WORDS.goToMessage,
       MESSAGE_MENU_WORDS.unpin,
     ]);
+    await press(SIDE_PANE_WORDS.goToMessage);
+    expect(useRouter().back).toHaveBeenCalledTimes(1);
+    await press(moreLabel(SIDE_PANE_WORDS.pinOf("Person u2")));
     await press(MESSAGE_MENU_WORDS.unpin);
     expect(state.setPinned).toHaveBeenCalledWith(expect.anything(), {
       channelId: "c1",

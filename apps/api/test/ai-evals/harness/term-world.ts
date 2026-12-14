@@ -1297,6 +1297,7 @@ export function createTermWorld(
         posted_at: held,
         created_at: held,
         updated_at: held,
+        readers_added: null,
         transcript: null,
       };
       return { meeting, content };

@@ -371,21 +371,17 @@ function DiscordRow({
     <>
       <LinkedRow lead={lead} name={name} state={state}>
         {state.tone === "connected" ? (
-          <MoreMenu
+          // Unlink is its one action: a button, not a one-item menu
+          // (#7900). Asks first, as the phone's does: it moves every
+          // imported message back to the Discord name.
+          <IconButton
             size="small"
-            label={LINKED_APPS_WORDS.more(name)}
-            entries={[
-              {
-                label: LINKED_APPS_WORDS.unlink,
-                icon: <Unlink aria-hidden="true" />,
-                danger: true,
-                disabled: discord.busy,
-                // Asks first, as the phone's does: it moves every imported
-                // message back to the Discord name.
-                onSelect: () => setAsking(true),
-              },
-            ]}
-          />
+            label={`${LINKED_APPS_WORDS.unlink}: ${name}`}
+            disabled={discord.busy}
+            onClick={() => setAsking(true)}
+          >
+            <Unlink aria-hidden="true" />
+          </IconButton>
         ) : (
           <Button
             size="small"

@@ -133,16 +133,10 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
   "/minutes": opens(RESOURCES_MINUTES_PATH),
   "/minutes-series": opens(RESOURCES_MINUTES_PATH, "folded into Minutes"),
   "/notifications": opens(SHELL_PATHS.notifications),
-  "/photo-album": {
-    kind: "building",
-    issue: 7694,
-    waits: "an album on the chapter's page",
-  },
-  "/photos": {
-    kind: "building",
-    issue: 7694,
-    waits: "Photos and albums on the chapter's page",
-  },
+  // Photos and one album are in the new tree (3H, #7694); today's album
+  // takes the same `id` the new one reads (`ALBUM_PARAM`).
+  "/photo-album": opens(SHELL_PATHS.photoAlbum),
+  "/photos": opens(PLACE_PATHS.photos),
   // Points, Service hours and Study are your Profile's tabs (3D7, #7439).
   "/points": opens(profilePath("points")),
   "/role-tier": opens(settingsPageRoute({ id: "roles" }, { view: "tier" }), {

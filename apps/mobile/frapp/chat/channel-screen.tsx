@@ -82,7 +82,7 @@ import {
   channelSearchPath,
   createPath,
   eventPath,
-  membersPath,
+  channelDetailsPath,
   threadPath,
   type TabKey,
 } from "../shell/places";
@@ -165,15 +165,17 @@ type StagedHere = Extract<ComposerTarget, { kind: "reply" | "edit" }>;
  * (`useConversationMenu`). One New message has just started sends the words
  * written there as it opens (`takeFirstMessage`, #6989), as web's does.
  *
- * A channel's title is the door to its members, pushed over it (#6979), as
- * iMessage, WhatsApp and Slack open a conversation's people from its name
- * (Paul's pick; web has a Members button beside the pane). A direct
+ * A channel's title is the door to its details, their own screen pushed
+ * over it (#7899; `channelDetailsPath`), with its members a row there, as
+ * iMessage, WhatsApp and Slack open a conversation's info from its name
+ * (Paul's pick; web opens its Details pane from the same title). A direct
  * conversation's title opens nothing, as web offers it no Members. The
  * title's right chevron says it is a door (#6993, as Discord marks it).
  *
- * The header's search pushes a search inside the conversation, and its More
- * holds the pinned messages (#6993): web's Search and Pinned panes, as
- * screens. A message the route names (`message=`), or one a pin or a search
+ * The header's search pushes a search inside the conversation (#6993), as
+ * web's Search pane, and its More is the conversation's full menu
+ * (#7899), the one shared model web's header ⋯ and the row's long press
+ * read (`useChannelRowMenuModel`). A message the route names (`message=`), or one a pin or a search
  * hit asks for from a screen over this one (`jump-request.ts`), is gone to
  * by web's rules (`useMessageJump`).
  *
@@ -220,7 +222,7 @@ export function ChannelScreen({
       ? conversationTitle(channel, viewerId, byId)
       : channel.name
     : "";
-  // A direct conversation's own three dots; a channel's hold its pins.
+  // The conversation's three dots: the shared menu (#7899).
   const menu = useConversationMenu(
     channel ? { ...channel, title: name, direct } : null,
     () => router.push(channelPinnedPath(channelId)),
@@ -256,7 +258,9 @@ export function ChannelScreen({
           }
           more={menu.entries}
           onTitle={
-            hasMembers ? () => router.push(membersPath(channelId)) : undefined
+            hasMembers
+              ? () => router.push(channelDetailsPath(channelId))
+              : undefined
           }
           // Web's name for the same door, its three dots (#7038).
           titleLabel={SIDE_PANE_WORDS.detailsOf(`# ${name}`)}

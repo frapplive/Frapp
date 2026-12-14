@@ -632,10 +632,10 @@ stack that opens on a tab navigator (`app/(app)/(frapp)/x/(tabs)/`): Chat at `/x
 new Frapp opens, then Calendar, Messages and Profile, on the glass tab bar with the plus. What each
 holds, and who sees it, is the same section of `surfaces.md`. The shell's own pushed screens are
 the chapter's page, Search and Notifications, and the pilot adds a channel's conversation
-(`/x/channel`, #6851), with a thread (`/x/thread`) and the channel's details and members (`/x/members`) pushed
+(`/x/channel`, #6851), with a thread (`/x/thread`), the channel's details (`/x/channel-details`) and its members (`/x/members`) pushed
 over it, since the phone has no room for web's pane beside the conversation (#6979: a message's
-thread summary opens the thread, the channel's title opens its details, with its members under
-them, #7038), a search inside the
+thread summary opens the thread; the channel's title opens its details, #7038, a screen of their own
+since #7899, with Members a row there), a search inside the
 conversation (`/x/channel-search`) from the header's search and its pinned messages
 (`/x/channel-pinned`) from its More (#6993), the composer plus's forms (`/x/channel-create`,
 #7037 and #7090: Poll, Event and Task) over the conversation, a form a card opens
@@ -643,7 +643,7 @@ conversation (`/x/channel-search`) from the header's search and its pinned messa
 in Messages' header and the plus's Message tile, #6720 added Appearance
 (`/x/appearance`, since 3F10 a page of Settings at `/x/settings-page?page=appearance`, and the route
 gone), Calendar's 3A6 an event's page (`/x/event`, #7005), 3A7 its Take / Edit
-attendance (`/x/attendance`, #7006), 3A8 a task's page (`/x/task`, #7007) and 3A9 New event, New task and their Edit (`/x/event-new`, `/x/event-edit`, `/x/task-new`, `/x/task-edit`, #7008, which the plus's New event and New task tiles open too, and a Find a time's Schedule as `/x/event-new?schedule=<key>`, #7590), 3B4 a part of a meeting's posted minutes pushed from its Notes row (`/x/minutes-part?id=&part=`, #7287), 3B6 the one-page minutes editor (`/x/minutes?id=`, #7288), 3C3 Resources
+attendance (`/x/attendance`, #7006), 3A8 a task's page (`/x/task`, #7007) and 3A9 New event, New task and their Edit (`/x/event-new`, `/x/event-edit`, `/x/task-new`, `/x/task-edit`, #7008, which the plus's New event and New task tiles open too, and a Find a time's Schedule as `/x/event-new?schedule=<key>`, #7590, and an event's Duplicate as `/x/event-new?duplicate=<id>`, #7897), 3B4 a part of a meeting's posted minutes pushed from its Notes row (`/x/minutes-part?id=&part=`, #7287), 3B6 the one-page minutes editor (`/x/minutes?id=`, #7288), 3C3 Resources
 (`/x/resources`, #7295, a folder pushed as `/x/resources?folder=<key>`), 3D5 and 3D6 (#7437, #7438) the
 Profile tab's Edit profile (`/x/edit-profile`) and one of your service entries
 (`/x/service-entry?entry=<id>`), and 3F1 (#6456) your
@@ -742,7 +742,8 @@ Known limits until Stage 1:
   (#7288: the one-page minutes editor), `attend` on `/events` since 3A7 (#7006: Take / Edit
   attendance over the event's page), `task` since 3A8 (#7007: a task's page), and `view` and
   `whose` since 3A5 (#7004: the Tasks view, and whose tasks it shows), and `posting` since #7713 (an
-  open task up for grabs, its row picked out on Whole chapter). Since #7713 a parameter whose job
+  open task up for grabs, its row picked out on Whole chapter), and `duplicate` since #7897 (an
+  event's Duplicate, New event filled in from it). Since #7713 a parameter whose job
   another page does is sent there with the switch on (`MOVED_ADDRESS_PARAMS`): today's hour grid
   (`/events?hours=<day>`) opens that day (`day`), Google Calendar's sign-in return (`gcal`,
   `gcal_code`, `gcal_state`) goes to Linked apps, which spends the code, and the points ledger on one

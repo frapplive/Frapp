@@ -427,11 +427,12 @@ describe("Members and invites", () => {
 
     it("deletes a field only after asking", async () => {
       render(<MembersPage context={context()} view="fields" item="f2" />);
+      // Delete is the field's one action: a button, not a ⋯ (#7900).
+      expect(
+        screen.queryByRole("button", { name: "More for Shirt size" }),
+      ).not.toBeInTheDocument();
       await userEvent.click(
-        screen.getByRole("button", { name: "More for Shirt size" }),
-      );
-      await userEvent.click(
-        await screen.findByRole("menuitem", { name: /Delete field/ }),
+        screen.getByRole("button", { name: "Delete field" }),
       );
       expect(state.deleteField).not.toHaveBeenCalled();
       const dialog = await screen.findByRole("dialog");
