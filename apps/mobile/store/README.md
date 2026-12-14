@@ -383,6 +383,9 @@ Features
 - Member directory with roles
 - Push notifications you control, with quiet hours
 
+> *2026-12-14 (#7936):* the line "Dues, invoices and payment history" was removed from this
+> list, because neither app has dues since #7928.
+
 > **Two bullets were narrowed 2026-09-21, because the wider version was not true of the
 > iOS binary (Guideline 2.3).** "direct messages" → "direct messages your chapter has
 > started": a member can read and reply in an existing DM, but **nothing in the iOS app
@@ -452,7 +455,7 @@ states what a reviewer will actually be shown.
 | Location confirms "inside a chapter study zone" | Seeded: the chapter carries study zones at fixed coordinates on its campus in Akron, Ohio, and the reviewer has past sessions in them (the required `pglite-migrations` CI check asserts both). A reviewer anywhere else is told the device is outside a zone when starting one, which is the check working; § Review notes says so, so it does not read as broken. Zone creation is web-dashboard-only, so it cannot be done from the app being reviewed |
 | "direct messages" (was "direct messages your chapter has started" until 2026-11-05) | Seeded by `--reviewer`: one DM from the chapter's treasurer into the reviewer's account. The DIRECT section is hidden entirely when the list is empty. Starting a new DM from the directory's Message action needs another real member in the roster, which the seeded chapter has |
 | "Long-press any message from another member to report it or block them" | Seeded: #general and the chapter's other public channels carry ordinary text messages from other members, and `--reviewer` adds the treasurer's in the reviewer's DM, so a long-press in #general offers Block. The required `pglite-migrations` CI check goes red, blocking the merge, if #general has no such message left. A reseed or a hand edit must keep at least one such message, **from another real member of the seeded chapter**, in a channel the reviewer can read. The system actor's posts — the welcome post, the audit bridge — offer Report only, never Block (it is unblockable by design), and the reviewer's own messages offer nothing, so a chapter whose only chat is system posts cannot show Guideline 1.2's block control at all. Any real member's message offers Block, including one from a member who joined after the app loaded its roster; the only other member it is withheld for is one a block attempt already proved has left the chapter. It inverts the `chat_messages` count in § Identity |
-| *(nothing — dues are not in the app)* | **Nothing to seed.** A build from `main` after [#7928](https://github.com/frapplive/Frapp/issues/7928) (2026-12-14) shows no invoices to anyone, so invoices are no longer a reviewer concern. `--reviewer` still leaves the reviewer none, and `verify` still checks it. **Do not void or delete the 2 OPEN invoices in § Identity's production reading** — they belong to the two pre-existing auth users and are live beta-chapter billing |
+| *(nothing — dues are not in the app)* | **Leave the reviewer with no invoices**, which `--reviewer` does and `verify` checks. A build from `main` after [#7928](https://github.com/frapplive/Frapp/issues/7928) (2026-12-14) has no dues, invoice or payment screen, but the API still sends a "New Invoice" notification when an invoice opens, and the phone lists it (tapping it opens You). An invoice-free reviewer never sees one. **Do not void or delete the 2 OPEN invoices in § Identity's production reading** — they belong to the two pre-existing auth users and are live beta-chapter billing |
 
 ## Review notes (App Store Connect → App Review Information)
 
@@ -680,9 +683,8 @@ Where each answer comes from:
   wrong; see the ‡ footnote.
 - **Payment Info is declared not collected.** A build from `main` after
   [#7928](https://github.com/frapplive/Frapp/issues/7928) (2026-12-14) has no dues, invoice
-  or payment screen. `@stripe/stripe-react-native` is still bundled until the next native
-  build, but nothing in the app imports it or opens a payment flow. A build that adds a
-  payment screen back makes this row false: declare Financial Info → Payment Info in the
+  or payment screen, and nothing in it opens a payment flow (the bundled Stripe module:
+  § Identity's Price row). A build that adds a payment screen back makes this row false: declare Financial Info → Payment Info in the
   same sitting. *(Before #7928 this row rested on no Stripe key in EAS `production`, per
   #2415, while PaymentSheet was wired end to end.)*
 - **Search History is declared not collected, which turns on a retention question
@@ -695,7 +697,9 @@ Where each answer comes from:
   #3104). So the only way this becomes "collected" is if the API retains query strings in
   access logs. Confirm that it does not, or declare the row.
 - **Purchases is declared not collected.** Since #7928 the app has no invoice ledger or
-  payment history screen, so it shows no purchase-history data at all. **This row and
+  payment history screen. The only invoice data left on the phone is a "New Invoice"
+  notification the API still sends a member when their invoice opens: a real-world chapter
+  dues notice, not purchase-history data about a purchase made in the app. **This row and
   Payment Info above change together:** if a payment screen comes back, revisit both in the
   same sitting.
 - **Tracking is No on all eleven.** Apple's definition is linking app data with
