@@ -18,7 +18,13 @@ import {
 } from "@repo/hooks";
 import { memberLabel } from "@repo/hooks/display-names";
 import { useUpdateMemberRoles } from "@repo/hooks/use-members";
-import { MEMBER_ROLES_WORDS } from "@repo/hooks/member-roles";
+import { parseChapterRoles } from "@repo/hooks/chapter-roles";
+import {
+  holderTakeable,
+  MEMBER_ROLES_WORDS,
+  memberRolesAfterTick,
+  ROLE_HOLDER_WORDS,
+} from "@repo/hooks/member-roles";
 import {
   ROLES_PAGE_WORDS,
   roleHoldersValue,
@@ -46,7 +52,6 @@ import {
   isActiveRole,
   roleColorLabel,
   roleColorOrNull,
-  rolesAfterSave,
 } from "@repo/validation";
 import { rolePreviewStore } from "@/lib/role-preview-store";
 import { HOME_PATH, settingsPageRoute } from "../shell/places";
@@ -196,7 +201,7 @@ function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
               data={data}
               role={role}
               names={names}
-              canRemove={writable && !everyone && !view.wildcard}
+              writable={writable}
             />
           ) : null}
           <Row
@@ -260,12 +265,6 @@ function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
   );
 }
 
-/** Taking this role from one member (#7898 row 1); its words are the phone's until a shared home holds them. */
-const HOLDER_WORDS = {
-  remove: (name: string, role: string) => `Remove ${name} from ${role}`,
-  removed: (name: string, role: string) => `${name} no longer holds ${role}`,
-} as const;
-
 /**
  * Who holds the role, A to Z, under its Members row. Someone who may change
  * the role gets a Remove on each row that takes it from that member at once
@@ -276,12 +275,13 @@ function Holders({
   data,
   role,
   names,
-  canRemove,
+  writable,
 }: {
   data: RolesPageData;
   role: TieredRole;
   names: readonly string[];
-  canRemove: boolean;
+  /** The viewer may change this role (`useRoleView`). */
+  writable: boolean;
 }) {
   const update = useUpdateMemberRoles();
   const [pending, setPending] = useState<string | null>(null);
@@ -303,16 +303,17 @@ function Holders({
     update
       .mutateAsync({
         id: member.id,
-        // Settled as the API settles it, as the member page's Roles list does
-        // (`memberRolesAfterTick`): the Everyone role stays.
-        role_ids: rolesAfterSave(
-          (member.role_ids ?? []).filter((id) => id !== role.id),
+        // Settled as the API settles it, as the member page's Roles list
+        // does: the Everyone role stays.
+        role_ids: memberRolesAfterTick(
           member.role_ids ?? [],
-          data.roles,
+          role.id,
+          false,
+          parseChapterRoles(data.rolesQuery.data),
         ),
       })
       .then(
-        () => toast({ line: HOLDER_WORDS.removed(name, role.name) }),
+        () => toast({ line: ROLE_HOLDER_WORDS.removed(name, role.name) }),
         (error: unknown) => failed(MEMBER_ROLES_WORDS.failed, error),
       )
       .finally(() => setPending(null));
@@ -323,11 +324,19 @@ function Holders({
       size="compact"
       title={name}
       trailing={
-        canRemove ? (
+        holderTakeable({
+          writable,
+          canManage: data.canManage,
+          reach: data.reach,
+          role,
+          roles: data.roles,
+          tiers: data.tiers,
+          member,
+        }) ? (
           <IconButton
             size="base"
             symbol="close"
-            label={HOLDER_WORDS.remove(name, role.name)}
+            label={ROLE_HOLDER_WORDS.remove(name, role.name)}
             onPress={() => take(member, name)}
           />
         ) : undefined

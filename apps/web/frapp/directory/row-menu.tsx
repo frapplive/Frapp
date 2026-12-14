@@ -1,0 +1,167 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { Ban, MessageSquare, Tag } from "lucide-react";
+import {
+  DIRECTORY_WORDS as WORDS,
+  directoryRowMenu,
+  type Directory,
+  type DirectoryRow,
+  type DirectoryRowAction,
+} from "@repo/hooks";
+import {
+  messageRowState,
+  otherRealMemberId,
+  startDmFailedTitle,
+} from "@repo/chat-core/message-member";
+import {
+  blockActionLabel,
+  unblockActionLabel,
+} from "@repo/chat-core/block-copy";
+import { useUnblockAsk } from "@repo/hooks/ask-first";
+import { dmChannelIdOf } from "@repo/hooks/dm-search";
+import { errorCopy } from "@repo/hooks/error-copy";
+import { useGetOrCreateDm } from "@repo/hooks/use-chat";
+import { useBlockedUserIds } from "@repo/hooks/use-chat-safety";
+import { AskFirst, BlockDialog } from "../chat/moderation-dialogs";
+import { chatAddress } from "../shell/open-channel";
+import type { MenuEntry } from "../ui/menu";
+import { toast } from "../ui/toast";
+import { MemberRolesDialog } from "./member-roles";
+
+type Asked = {
+  action: Exclude<DirectoryRowAction, "message">;
+  row: DirectoryRow;
+};
+
+/**
+ * A Directory row's right-click menu (#7898 row 7; `directoryRowMenu`, the
+ * phone's long-press holds the same): Message, Roles for an officer who may
+ * set one of theirs, then after a line Block or Unblock. Each opens what the
+ * member's page opens: the direct conversation, the Roles list, and the
+ * Block and Unblock questions. The menu is a shortcut; the member's page
+ * stays the visible way in to each.
+ *
+ * The questions are drawn once for the page (`dialogs`), outside every row,
+ * so nothing opened from a menu sits inside a row's right-click.
+ */
+export function useDirectoryRowMenu(dir: Directory) {
+  const router = useRouter();
+  const blockList = useBlockedUserIds();
+  const dm = useGetOrCreateDm({ awaitRefetch: false });
+  const [asked, setAsked] = useState<Asked | null>(null);
+  const close = () => setAsked(null);
+  const target = asked
+    ? { userId: asked.row.member.user_id, name: asked.row.name }
+    : null;
+
+  const message = (row: DirectoryRow) =>
+    dm.mutate(
+      { member_id: row.member.user_id },
+      {
+        onSuccess: (data) => {
+          const channelId = dmChannelIdOf(data);
+          if (channelId) router.push(chatAddress(channelId, "direct"));
+          else toast({ line: startDmFailedTitle(row.name) });
+        },
+        onError: (error) =>
+          toast({
+            line: `${startDmFailedTitle(row.name)}. ${errorCopy(error)}`,
+          }),
+      },
+    );
+
+  const entriesOf = (row: DirectoryRow): MenuEntry[] => {
+    const userId = row.member.user_id;
+    const roleIds = row.member.role_ids ?? [];
+    const actions = directoryRowMenu({
+      self: userId === dir.viewerId,
+      canMessage:
+        messageRowState({
+          memberId: otherRealMemberId(userId, dir.viewerId),
+          blockList,
+        }).kind === "ready",
+      canSetRoles:
+        dir.can.giveRole &&
+        Boolean(row.member.id) &&
+        dir.givableRolesFor({ userId, roleIds }).length > 0,
+      blocked: blockList.ids.has(userId),
+    });
+    return actions.map((action): MenuEntry => {
+      switch (action) {
+        case "separator":
+          return "separator";
+        case "message":
+          return {
+            label: WORDS.message,
+            icon: <MessageSquare />,
+            onSelect: () => message(row),
+          };
+        case "roles":
+          return {
+            label: WORDS.roles,
+            icon: <Tag />,
+            onSelect: () => setAsked({ action, row }),
+          };
+        case "block":
+          return {
+            label: blockActionLabel(row.name || null),
+            icon: <Ban />,
+            danger: true,
+            onSelect: () => setAsked({ action, row }),
+          };
+        case "unblock":
+          return {
+            label: unblockActionLabel(row.name || null),
+            icon: <Ban />,
+            onSelect: () => setAsked({ action, row }),
+          };
+      }
+    });
+  };
+
+  const roleRow = asked?.action === "roles" ? asked.row : null;
+  const dialogs: ReactNode = (
+    <>
+      {roleRow ? (
+        <MemberRolesDialog
+          open
+          onOpenChange={(open) => (open ? undefined : close())}
+          memberId={roleRow.member.id}
+          name={roleRow.name}
+          roles={dir.roles}
+          givable={dir.givableRolesFor({
+            userId: roleRow.member.user_id,
+            roleIds: roleRow.member.role_ids ?? [],
+          })}
+          held={roleRow.member.role_ids ?? []}
+        />
+      ) : null}
+      {asked?.action === "block" && target ? (
+        <BlockDialog
+          target={{ ...target, inDirectory: true }}
+          onClose={close}
+          onNotAMember={close}
+        />
+      ) : null}
+      {asked?.action === "unblock" && target ? (
+        <UnblockAsk target={target} onClose={close} />
+      ) : null}
+    </>
+  );
+
+  return { entriesOf, dialogs };
+}
+
+/** Unblock, asked first in today's words (`useUnblockAsk`), as the member's page asks. */
+function UnblockAsk({
+  target,
+  onClose,
+}: {
+  target: { userId: string; name: string };
+  onClose: () => void;
+}) {
+  const unblock = useUnblockAsk(target);
+  return <AskFirst open onClose={onClose} {...unblock} />;
+}

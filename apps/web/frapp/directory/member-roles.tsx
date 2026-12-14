@@ -1,0 +1,183 @@
+"use client";
+
+import { useState } from "react";
+import type { ChapterRole } from "@repo/hooks/chapter-roles";
+import { errorCopy } from "@repo/hooks/error-copy";
+import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
+import {
+  MEMBER_ROLES_WORDS,
+  useMemberRoles,
+} from "@repo/hooks/member-roles";
+import { nothingMatchesLine } from "@repo/validation";
+import { Button } from "../ui/button";
+import { Checkbox } from "../ui/checkbox";
+import { Dialog } from "../ui/dialog";
+import { SearchField } from "../ui/field";
+import { LockMark } from "../ui/lock-mark";
+import { PICKER_SEARCH_PAST } from "../ui/picker";
+import { toast } from "../ui/toast";
+
+/** One row of a list of roles that are each held or not. */
+export type RoleToggleRow = {
+  id: string;
+  name: string;
+  held: boolean;
+  /** Can't be changed here: a lock with `lockedWord` stands in for the box. */
+  locked?: boolean;
+};
+
+/**
+ * A list of roles, each ticked while it is held, that gives and takes with
+ * one press per row (#7898 rows 1 and 2), as Discord's member roles and
+ * Slack's user groups are set: a member's Roles, and your own Pick your
+ * roles. A row being saved dims in place; a locked row shows a lock whose
+ * word says why. Past eight roles a find field narrows the rows.
+ */
+export function RoleToggleList({
+  rows,
+  pending,
+  onToggle,
+  label,
+  lockedWord,
+}: {
+  rows: readonly RoleToggleRow[];
+  pending: ReadonlySet<string>;
+  onToggle: (id: string) => void;
+  /** What the list is, for a screen reader: "Roles". */
+  label: string;
+  lockedWord?: string;
+}) {
+  const [query, setQuery] = useState("");
+  const searchable = rows.length > PICKER_SEARCH_PAST;
+  const shown = searchable
+    ? rows.filter((row) => optionMatchesSearch({ label: row.name }, query))
+    : rows;
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-2">
+      {searchable ? (
+        <SearchField
+          size="base"
+          value={query}
+          onChange={setQuery}
+          placeholder={MEMBER_ROLES_WORDS.find}
+          label={MEMBER_ROLES_WORDS.find}
+        />
+      ) : null}
+      {shown.length === 0 ? (
+        <p className="fr:m-0 fr:py-2 fr:text-label fr:text-text-muted">
+          {nothingMatchesLine(query)}
+        </p>
+      ) : (
+        <ul
+          aria-label={label}
+          className="fr:m-0 fr:flex fr:max-h-picker-list fr:list-none fr:flex-col fr:overflow-y-auto fr:p-0"
+        >
+          {shown.map((row) => (
+            <li
+              key={row.id}
+              className="fr:flex fr:min-h-menu-row fr:items-center fr:py-1"
+            >
+              {row.locked ? (
+                <span className="fr:flex fr:min-w-0 fr:items-center fr:gap-3">
+                  <LockMark
+                    word={lockedWord ?? MEMBER_ROLES_WORDS.lockedWord}
+                    className="fr:-mx-1"
+                  />
+                  <span className="fr:truncate fr:text-body fr:text-text">
+                    {row.name}
+                  </span>
+                </span>
+              ) : (
+                <Checkbox
+                  checked={row.held}
+                  disabled={pending.has(row.id)}
+                  onCheckedChange={() => onToggle(row.id)}
+                  className="fr:min-w-0"
+                >
+                  {row.name}
+                </Checkbox>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A member's Roles (#7898 row 1): every role the viewer may give them,
+ * ticked when held, and the ones they hold that the viewer can't change,
+ * locked. Each press saves at once (`useMemberRoles`), so there is no Save:
+ * Done closes. Opened from the member's "...", the "Add role" beside "No
+ * base role yet", a Directory row's right-click, and your own Profile.
+ */
+export function MemberRolesDialog({
+  open,
+  onOpenChange,
+  memberId,
+  name,
+  roles,
+  givable,
+  held,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** `members.id`, which the write takes. */
+  memberId: string;
+  name: string;
+  roles: readonly ChapterRole[];
+  givable: readonly Pick<ChapterRole, "id">[];
+  held: readonly string[];
+}) {
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={MEMBER_ROLES_WORDS.title}
+      line={name}
+      actions={
+        <Button size="small" onClick={() => onOpenChange(false)}>
+          {MEMBER_ROLES_WORDS.done}
+        </Button>
+      }
+    >
+      {open ? (
+        <MemberRolesList
+          memberId={memberId}
+          roles={roles}
+          givable={givable}
+          held={held}
+        />
+      ) : null}
+    </Dialog>
+  );
+}
+
+function MemberRolesList({
+  memberId,
+  roles,
+  givable,
+  held,
+}: {
+  memberId: string;
+  roles: readonly ChapterRole[];
+  givable: readonly Pick<ChapterRole, "id">[];
+  held: readonly string[];
+}) {
+  const list = useMemberRoles({
+    memberId,
+    roles,
+    givable,
+    held,
+    say: (line, error) => toast({ line: `${line}. ${errorCopy(error)}` }),
+  });
+  return (
+    <RoleToggleList
+      rows={list.rows}
+      pending={list.pending}
+      onToggle={list.toggle}
+      label={MEMBER_ROLES_WORDS.title}
+    />
+  );
+}

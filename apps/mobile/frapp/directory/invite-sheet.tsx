@@ -256,7 +256,7 @@ export function InviteSheet({
                 <IconButton
                   size="base"
                   symbol="share"
-                  label={SHARE_WORD}
+                  label={WORDS.share}
                   onPress={shareLink}
                 />
               </>
@@ -285,7 +285,6 @@ export function InviteSheet({
 }
 
 /** The share button's name: an icon says Share (rulebook § 4). */
-const SHARE_WORD = "Share";
 
 const styles = StyleSheet.create({
   inset: { paddingHorizontal: size.screenInset, paddingBottom: space[2] },

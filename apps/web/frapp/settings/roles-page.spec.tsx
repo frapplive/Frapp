@@ -10,6 +10,7 @@ const { state, toast, hooks, fixtures } = await vi.hoisted(async () => {
 });
 
 const presidency = vi.hoisted(() => ({ line: null as string | null }));
+const setRoles = vi.hoisted(() => vi.fn());
 
 vi.mock("../ui/toast", () => ({ toast }));
 // The claim's own rules are `@repo/hooks/presidency-claim.spec.tsx`'s.
@@ -37,6 +38,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useIsPermissionHidden: () => () => false,
   useChapterRoleColors: () => [],
   useViewerDisplayName: () => "Alex Rivera",
+  // A holder's Remove (#7898 row 1).
+  useUpdateMemberRoles: () => ({ mutateAsync: setRoles, isPending: false }),
 }));
 
 // The shared roles hooks (`@repo/hooks/use-role-view` and the rest) import
@@ -415,6 +418,34 @@ describe("Roles and permissions", () => {
       await userEvent.click(screen.getByRole("button", { name: "Members" }));
       expect(screen.getByText("Casey Park")).toBeInTheDocument();
       expect(screen.getByText("Jordan Lee")).toBeInTheDocument();
+    });
+
+    it("takes the role from a holder with Remove, for an officer who may (#7898 row 1)", async () => {
+      setRoles.mockReset().mockResolvedValue({});
+      render(<RolesPage context={context()} view="role" item="r-rec" />);
+      await userEvent.click(screen.getByRole("button", { name: "Members" }));
+      await userEvent.click(
+        screen.getByRole("button", {
+          name: "Remove Jordan Lee from Recruitment Chair",
+        }),
+      );
+      expect(setRoles).toHaveBeenCalledWith({
+        id: "m-u-jordan",
+        role_ids: ["r-vp"],
+      });
+      expect(toast).toHaveBeenCalledWith({
+        line: "Jordan Lee no longer holds Recruitment Chair",
+      });
+    });
+
+    it("offers no Remove to a viewer who can't manage roles", async () => {
+      state.permissions = ["members:view"];
+      render(<RolesPage context={context()} view="role" item="r-rec" />);
+      await userEvent.click(screen.getByRole("button", { name: "Members" }));
+      expect(screen.getByText("Casey Park")).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: /^Remove .* from Recruitment Chair$/ }),
+      ).toBeNull();
     });
 
     it("deletes after asking, and goes back", async () => {

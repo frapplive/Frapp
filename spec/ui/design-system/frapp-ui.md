@@ -211,6 +211,12 @@ Status is a symbol, and its word shows under the pointer, on focus or on a tap (
 There are five statuses on four symbols: late and waiting share the yellow clock and are told apart by the word.
 Never a text pill for a status, and the same status is the same symbol on both apps (P6.2).
 
+### LockMark
+
+Why a value can't be changed here, or who sees it: a small lock (a name the chapter set, a role out of the viewer's reach) or a struck-through eye (a birthday only you see, a field only officers see), with its word under the pointer, on focus or on a tap (#7898; Paul, 2026-12-14: "Maybe it's an icon, that you hover over and you see something").
+The value beside it is plain text: never a greyed field and never a "Your role can't…" sentence.
+Web's `LockMark` (`apps/web/frapp/ui/lock-mark.tsx`) is a button, like `StatusSymbol`, so the word is reachable by keyboard and touch; the phone draws the same as `HoverWord` around a `lock` or `hide` `Symbol`.
+
 ### Emoji
 
 An emoji anyone wrote, drawn as Google's Noto image from Frapp's own server, so it looks the same on every device (#6735).

@@ -1,4 +1,10 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DIRECTORY_WORDS as WORDS } from "@repo/hooks";
@@ -34,6 +40,10 @@ const state = vi.hoisted(() => ({
   dir: {} as Record<string, unknown>,
   showRole: vi.fn(),
   setQuery: vi.fn(),
+  blocked: new Set<string>(),
+  dm: vi.fn(),
+  unblock: vi.fn(),
+  setRoles: vi.fn(),
 }));
 
 vi.mock("@/lib/address/address", () => ({
@@ -92,9 +102,38 @@ vi.mock("../ui/copy", () => ({
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
   useGiveRole: () => ({ mutate: vi.fn(), isPending: false }),
+  useUpdateMemberRoles: () => ({ mutateAsync: state.setRoles, isPending: false }),
 }));
 vi.mock("@repo/hooks/gone-after-recheck", () => ({
   useGoneAfterRecheck: () => false,
+}));
+// A row's right-click menu (#7898 row 7): who is blocked, Message's
+// conversation, Unblock's ask and the Roles list's write.
+vi.mock("@repo/hooks/use-chat-safety", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useBlockedUserIds: () => ({
+    ids: state.blocked,
+    status: "ready",
+    isPaused: false,
+    isRetrying: false,
+    retry: vi.fn(),
+  }),
+}));
+vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useGetOrCreateDm: () => ({ mutate: state.dm, isPending: false }),
+}));
+vi.mock("@repo/hooks/ask-first", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useUnblockAsk: (target: { name: string } | null) => ({
+    title: `Unblock ${target?.name ?? ""}?`,
+    line: "",
+    commit: "Unblock",
+    done: "",
+    failed: "",
+    failedBody: "",
+    run: state.unblock,
+  }),
 }));
 
 const row = directoryRowFixture;
@@ -111,6 +150,7 @@ beforeEach(() => {
   state.windowForm = "wide";
   state.dir = directory();
   state.myLink = null;
+  state.blocked = new Set();
   vi.clearAllMocks();
 });
 afterEach(cleanup);
@@ -132,15 +172,14 @@ describe("DirectoryPage", () => {
     expect(screen.queryByRole("button", { name: "Invite" })).toBeNull();
   });
 
-  it("lets a member who can't invite copy their own link (#6560)", async () => {
+  it("lets a member who can't invite copy their own link, as one icon button (#6560, #7898 row 13)", async () => {
     state.myLink = { token: "tok-mine" };
     render(<DirectoryPage />);
-    await userEvent.click(
-      screen.getByRole("button", { name: "More for Directory" }),
-    );
-    await userEvent.click(
-      screen.getByRole("menuitem", { name: WORDS.copyLink }),
-    );
+    // One item is its own button, never a "..." of one.
+    expect(
+      screen.queryByRole("button", { name: "More for Directory" }),
+    ).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: WORDS.copyLink }));
     expect(state.copy).toHaveBeenCalledWith(
       `${window.location.origin}/join?token=tok-mine`,
       WORDS.linkCopied,
@@ -148,17 +187,98 @@ describe("DirectoryPage", () => {
     );
   });
 
+  it("holds Invite as the button on Actives, and in \"...\" on Alumni (#7898 row 13)", async () => {
+    state.dir = directory({
+      can: { invite: true, giveRole: true, seesPhoneReach: false },
+      givableRolesFor: () => [],
+    });
+    render(<DirectoryPage />);
+    expect(screen.getByRole("button", { name: "Invite" })).toBeInTheDocument();
+    // Give a role to several is then the one rare item: its icon button.
+    expect(
+      screen.getByRole("button", { name: "Give a role to several" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "More for Directory" }),
+    ).toBeNull();
+    cleanup();
+    state.params = new URLSearchParams("tab=alumni");
+    render(<DirectoryPage />);
+    expect(screen.queryByRole("button", { name: "Invite" })).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Directory" }),
+    );
+    expect(
+      screen.getAllByRole("menuitem").map((item) => item.textContent),
+    ).toEqual(["Give a role to several", "Invite"]);
+  });
+
+  it("opens Message, Roles and Block from a row's right-click (#7898 row 7)", async () => {
+    state.dir = directory({
+      can: { invite: false, giveRole: true, seesPhoneReach: false },
+      givableRolesFor: () => [{ id: "r-soc", name: "Social Chair" }],
+      roles: [{ id: "r-soc", name: "Social Chair" }],
+    });
+    state.dm.mockImplementation(
+      (_body: unknown, { onSuccess }: { onSuccess: (d: unknown) => void }) =>
+        onSuccess({ id: "dm-1" }),
+    );
+    render(<DirectoryPage />);
+    const row = () =>
+      within(screen.getByRole("list", { name: "Directory" })).getAllByRole(
+        "listitem",
+      )[0]!;
+    const menu = async () => {
+      fireEvent.contextMenu(row());
+      return (await screen.findAllByRole("menuitem")).map(
+        (item) => item.textContent,
+      );
+    };
+    expect(await menu()).toEqual(["Message", "Roles", "Block Aaron Blake"]);
+    await userEvent.click(screen.getByRole("menuitem", { name: "Message" }));
+    expect(state.dm).toHaveBeenCalledWith(
+      { member_id: "u1" },
+      expect.anything(),
+    );
+    expect(state.push).toHaveBeenCalledWith(expect.stringContaining("dm-1"));
+    await menu();
+    await userEvent.click(screen.getByRole("menuitem", { name: "Roles" }));
+    const dialog = screen.getByRole("dialog", { name: "Roles" });
+    expect(within(dialog).getByText("Aaron Blake")).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("checkbox", { name: "Social Chair" }),
+    ).not.toBeChecked();
+  });
+
+  it("offers Unblock for someone you blocked, and no Message", async () => {
+    state.blocked = new Set(["u1"]);
+    render(<DirectoryPage />);
+    fireEvent.contextMenu(
+      within(screen.getByRole("list", { name: "Directory" })).getAllByRole(
+        "listitem",
+      )[0]!,
+    );
+    expect(
+      (await screen.findAllByRole("menuitem")).map((item) => item.textContent),
+    ).toEqual(["Unblock Aaron Blake"]);
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Unblock Aaron Blake" }),
+    );
+    expect(
+      screen.getByRole("dialog", { name: "Unblock Aaron Blake?" }),
+    ).toBeInTheDocument();
+  });
+
   it("clears give-a-role's choice when the mode is left", async () => {
     state.dir = directory({
       can: { invite: false, giveRole: true, seesPhoneReach: false },
+      givableRolesFor: () => [],
     });
     render(<DirectoryPage />);
+    // Its only header item: an icon button of its own.
     const enter = async () => {
       await userEvent.click(
-        screen.getByRole("button", { name: "More for Directory" }),
-      );
-      await userEvent.click(
-        screen.getByRole("menuitem", { name: "Give a role to several" }),
+        screen.getByRole("button", { name: "Give a role to several" }),
       );
     };
     await enter();

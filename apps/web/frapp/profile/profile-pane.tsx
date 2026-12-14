@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { ChevronDown, Pencil, Smile } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown, Pencil, Smile, Tags } from "lucide-react";
 import {
   useCurrentUser,
   useMemberByUserId,
   useMemberDisplayNames,
+  usePickableRoles,
   DIRECTORY_WORDS,
   type Directory,
 } from "@repo/hooks";
@@ -26,11 +27,12 @@ import {
 import { useProfileOpening } from "@repo/hooks/use-profile-opening";
 import { formatPhone } from "@repo/formatting";
 import { useChapterModules } from "../chat/chapter-modules";
-import { GiveRoleDialog } from "../directory/member-pane";
+import { MemberRolesDialog } from "../directory/member-roles";
 import { ownStatusEntries, useOwnStatus } from "../shell/own-status";
 import { Chip } from "../ui/chip";
 import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
+import { LockMark } from "../ui/lock-mark";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
@@ -41,7 +43,9 @@ import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
 import { cn } from "../ui/cn";
 import { EditProfile, useHasOwnProfileDraft } from "./edit-profile";
 import { HoursTab, ServiceEntryPane } from "./hours-tab";
+import { EditableFact, OwnDetails } from "./own-details";
 import { usePhotoChange } from "./photo-change";
+import { PickRolesDialog } from "./pick-roles";
 import { PointsTab } from "./points-tab";
 import { StatusDialog } from "./status-dialog";
 import { usePointWords } from "@repo/hooks/use-point-words";
@@ -52,13 +56,16 @@ import { pointsTitle } from "@repo/validation";
  * R15Profile's photo menu): your member page, opened beside the Directory
  * at `/profile`, where anyone else's opens at `/members?member=<id>`.
  *
- * Your face, your name, your class, and your status under your name, which
- * opens Set status (Online, Idle, Do Not Disturb, Invisible, and your own
- * line with when it clears). No Edit button sits on the page: Edit profile,
- * Set a status and Change photo are behind "..." (Paul, 2026-11-30, 10:48 AM).
- * About holds your bio, your roles (three, then "N more") and your facts as
- * plain lines, where a fact you haven't given reads Add in its own place and
- * opens Edit profile on that field (R9bPhones' new member).
+ * Your face, your name, and your status under your name, which opens Set
+ * status (Online, Idle, Do Not Disturb, Invisible, and your own line with
+ * when it clears). No Edit button sits on the page: Edit profile, Set a
+ * status, Pick your roles (while your chapter offers any) and Change photo
+ * are behind "..." (Paul, 2026-11-30, 10:48 AM; #7898 row 9). About holds
+ * your bio, your roles (three, then "N more", and Add role, the Roles list
+ * on yourself, for an officer who may give roles), your facts and your More
+ * details. Each fact you can change is a row that opens its editor, one you
+ * haven't given reading Add inside it (R9bPhones' new member); your class,
+ * the chapter's to set, is plain with a lock, and your email plain.
  *
  * Points and Hours are tabs beside About (3D6, #7438; R9bRecord, R9bHours,
  * R15Profile), each only where the chapter uses its module, read from the
@@ -100,7 +107,10 @@ export function ProfilePane({
   const [editing, setEditing] = useState<{ focus: string | null } | null>(() =>
     draftWaiting ? { focus: null } : null,
   );
-  const [asking, setAsking] = useState<"status" | "role" | null>(null);
+  const [asking, setAsking] = useState<"status" | "role" | "pick" | null>(
+    null,
+  );
+  const pickable = usePickableRoles();
   const { tab, hoursView, pickTab, pickHoursView } = useProfileOpening(
     opening,
     onDoor,
@@ -163,12 +173,12 @@ export function ProfilePane({
           width={back ? "fill" : "side"}
         />
         {member ? (
-          <GiveRoleDialog
+          <MemberRolesDialog
             open={asking === "role"}
             onOpenChange={(open) => setAsking(open ? "role" : null)}
             memberId={member.id}
             name={name}
-            dir={dir}
+            roles={dir.roles}
             givable={givable}
             held={roleIds}
           />
@@ -198,6 +208,15 @@ export function ProfilePane({
       icon: <Smile />,
       onSelect: () => setAsking("status"),
     },
+    ...(pickable.roles.length > 0
+      ? [
+          {
+            label: WORDS.pickRoles,
+            icon: <Tags />,
+            onSelect: () => setAsking("pick"),
+          },
+        ]
+      : []),
     photo.entry(Boolean(profile.photoUrl)),
   ];
 
@@ -232,7 +251,6 @@ export function ProfilePane({
             name={name}
             userId={profile.id}
             photoUrl={profile.photoUrl}
-            line={dir.classNameOf(member?.pledge_class_id ?? null)}
             onCustom={() => setAsking("status")}
           />
           {tabs.length > 1 ? (
@@ -272,32 +290,37 @@ export function ProfilePane({
         onOpenChange={(open) => setAsking(open ? "status" : null)}
       />
       {member ? (
-        <GiveRoleDialog
+        <MemberRolesDialog
           open={asking === "role"}
           onOpenChange={(open) => setAsking(open ? "role" : null)}
           memberId={member.id}
           name={name}
-          dir={dir}
+          roles={dir.roles}
           givable={givable}
           held={roleIds}
         />
       ) : null}
+      <PickRolesDialog
+        open={asking === "pick"}
+        onOpenChange={(open) => setAsking(open ? "pick" : null)}
+      />
     </Pane>
   );
 }
 
-/** Your face, name and class, and your status under your name (R9bStatus). */
+/**
+ * Your face and name, and your status under your name (R9bStatus). Your
+ * class is About's fact, said once (#7898 row 10).
+ */
 function Header({
   name,
   userId,
   photoUrl,
-  line,
   onCustom,
 }: {
   name: string;
   userId: string;
   photoUrl: string | null;
-  line: string | null;
   onCustom: () => void;
 }) {
   const faces = useMemberDisplayNames();
@@ -322,9 +345,6 @@ function Header({
       />
       <div className="fr:min-w-0">
         <h2 className="fr:m-0 fr:truncate fr:text-display">{name}</h2>
-        {line ? (
-          <p className="fr:m-0 fr:text-meta fr:text-text-muted">{line}</p>
-        ) : null}
       </div>
       {own.status ? (
         <div>
@@ -360,7 +380,7 @@ function Header({
   );
 }
 
-/** Bio, roles, then your facts as plain lines, a missing one reading Add. */
+/** Bio, roles, then your facts, a missing one reading Add, then More details. */
 function About({
   bio,
   facts,
@@ -426,10 +446,17 @@ function About({
           <FactLine key={fact.key} fact={fact} onAdd={onAdd} />
         ))}
       </Group>
+      <OwnDetails />
     </div>
   );
 }
 
+/**
+ * One fact. One you change is a row that opens Edit profile on its field
+ * (`ADD_FOCUS`). Your class is the chapter's to set: plain, with a lock
+ * whose word says so. Your email is plain: it isn't edited here. A birthday
+ * nobody else sees carries a struck-through eye whose word is "Only you".
+ */
 function FactLine({
   fact,
   onAdd,
@@ -437,35 +464,32 @@ function FactLine({
   fact: OwnFact;
   onAdd: (focus: string | null) => void;
 }) {
-  let value: ReactNode;
-  if (fact.value === null) {
-    value = (
-      <span className="fr:flex">
-        <LinkButton size="meta" onClick={() => onAdd(ADD_FOCUS[fact.key])}>
-          {WORDS.add}
-        </LinkButton>
-      </span>
-    );
-  } else {
-    value = (
-      <span className="fr:text-body fr:text-text">
-        {fact.value}
-        {fact.note ? (
-          <span className="fr:text-text-muted"> · {fact.note}</span>
-        ) : null}
-      </span>
+  const focus = ADD_FOCUS[fact.key];
+  if (focus !== null) {
+    return (
+      <EditableFact
+        label={fact.label}
+        value={fact.value}
+        note={fact.note}
+        onEdit={() => onAdd(focus)}
+      />
     );
   }
   return (
     <div
       role="listitem"
       className={cn(
-        "fr:flex fr:min-h-row fr:min-w-0 fr:flex-col fr:justify-center fr:px-control-inset fr:py-2",
+        "fr:flex fr:min-h-row fr:min-w-0 fr:items-center fr:gap-1 fr:pr-2",
         fact.key === "email" && "fr:col-span-2",
       )}
     >
-      <span className="fr:text-meta fr:text-text-muted">{fact.label}</span>
-      {value}
+      <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:justify-center fr:px-control-inset fr:py-2">
+        <span className="fr:text-meta fr:text-text-muted">{fact.label}</span>
+        <span className="fr:truncate fr:text-body fr:text-text">
+          {fact.value}
+        </span>
+      </div>
+      {fact.key === "class" ? <LockMark word={WORDS.nameLocked} /> : null}
     </div>
   );
 }

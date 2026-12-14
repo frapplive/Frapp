@@ -1,8 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { rolesAfterSave } from "@repo/validation";
+import { isEveryoneRole, rolesAfterSave } from "@repo/validation";
 import type { ChapterRole } from "./chapter-roles";
+import {
+  assignsRole,
+  isWildcardRole,
+  memberStanding,
+  type Reach,
+  type TieredRole,
+  type TierRow,
+} from "./role-tiers";
 import { useUpdateMemberRoles } from "./use-members";
 
 /**
@@ -150,4 +158,47 @@ export function useMemberRoles({
     pending,
     toggle,
   };
+}
+
+/** The words of a role's holder rows in Settings › Role › Members (#7898 row 1). */
+export const ROLE_HOLDER_WORDS = {
+  remove: (name: string, role: string) => `Remove ${name} from ${role}`,
+  removed: (name: string, role: string) => `${name} no longer holds ${role}`,
+} as const;
+
+/**
+ * Whether a role's holder row offers Remove (#7898 row 1), on both apps: the
+ * viewer may change the role (`writable`) and manage roles, it isn't the
+ * Everyone role or the President's, and the member sits within the viewer's
+ * reach by the rank rules, as giving the role is gated. The API checks all of
+ * it again.
+ */
+export function holderTakeable(input: {
+  writable: boolean;
+  canManage: boolean;
+  reach: Reach;
+  role: TieredRole;
+  roles: readonly TieredRole[];
+  tiers: readonly TierRow[];
+  member: { user_id: string; role_ids?: readonly string[] | null };
+}): boolean {
+  const { reach, role, roles, tiers, member } = input;
+  return (
+    input.writable &&
+    input.canManage &&
+    reach.known &&
+    !isEveryoneRole(role) &&
+    !isWildcardRole(role) &&
+    assignsRole(
+      reach,
+      role,
+      tiers,
+      memberStanding(
+        reach,
+        { userId: member.user_id, roleIds: member.role_ids ?? [] },
+        roles,
+        tiers,
+      ),
+    )
+  );
 }

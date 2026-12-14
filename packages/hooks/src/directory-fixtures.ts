@@ -93,6 +93,7 @@ export function directoryFixture(
     modules: { points: true, service: true },
     roles: [],
     givableRoles: [],
+    givableRolesFor: () => [],
     sort: "name:asc",
     sortOptions: [
       { value: "name:asc", label: "Name", says: "Sorted by name" },

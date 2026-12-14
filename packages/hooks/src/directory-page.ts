@@ -502,7 +502,7 @@ export function memberFacts(input: {
 }
 
 /** "March 2024", or `null` for a missing or unreadable time. */
-export function monthAndYear(at: string | null | undefined): string | null {
+function monthAndYear(at: string | null | undefined): string | null {
   if (!at) return null;
   const date = new Date(at);
   if (Number.isNaN(date.getTime())) return null;
@@ -754,6 +754,8 @@ export const DIRECTORY_WORDS = {
   joined: "Joined",
   ranOut: "Ran out",
   copyLink: "Copy the link",
+  /** The phone's native share for an invite link (#7898 row 12). */
+  share: "Share",
   linkCopied: "Link copied",
   copyLinkFailed: "Couldn't copy the link",
   sendAgain: "Send again",

@@ -15,6 +15,7 @@ import {
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
 import {
   can,
+  CUSTOM_FIELD_AUDIENCE_LINE,
   customFieldTextMaxLength,
   OWN_CUSTOM_FIELDS_COPY,
   ownCustomFieldRule,
@@ -84,6 +85,16 @@ export function OwnDetails() {
               key={field.field_id}
               label={field.label}
               value={formatCustomFieldValue(field.type, field.value) ?? null}
+              // Who else sees it, when that isn't the whole chapter, as web
+              // marks it (`CUSTOM_FIELD_AUDIENCE_LINE`).
+              mark={
+                field.visibility === "chapter"
+                  ? undefined
+                  : {
+                      symbol: "hide",
+                      word: CUSTOM_FIELD_AUDIENCE_LINE[field.visibility],
+                    }
+              }
               onEdit={() => setEditing(field)}
             />
           ),

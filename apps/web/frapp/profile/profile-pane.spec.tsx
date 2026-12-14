@@ -22,6 +22,11 @@ const state = vi.hoisted(() => ({
   removePhoto: vi.fn(),
   put: vi.fn(),
   downscale: vi.fn(),
+  pickable: [] as Record<string, unknown>[],
+  pick: vi.fn(),
+  fields: [] as Record<string, unknown>[],
+  saveFields: vi.fn(),
+  setRoles: vi.fn(),
 }));
 
 // The chapter's word for points (#7551): "points" unless a test sets its own.
@@ -62,12 +67,34 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useConfirmAvatar: () => ({ mutateAsync: state.confirmPhoto }),
   useRemoveAvatar: () => ({ mutate: state.removePhoto }),
   putSignedUpload: state.put,
+  // Pick your roles (#7898 row 2): the roles the chapter lets you pick.
+  usePickableRoles: () => ({
+    roles: state.pickable,
+    heldKnown: true,
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+  useSetPickedRole: () => ({ mutateAsync: state.pick, isPending: false }),
 }));
-// Give a role's dialog is the Directory's (`@repo/hooks/member-page`), which
-// reads the write where it lives.
+// The Roles list on yourself is the Directory's (`@repo/hooks/member-roles`),
+// which reads the write where it lives.
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
-  useGiveRole: () => ({ mutate: vi.fn(), isPending: false }),
+  useUpdateMemberRoles: () => ({ mutateAsync: state.setRoles, isPending: false }),
+}));
+// Your More details (#7898 row 3).
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  usePermissionList: () => ["members:view"],
+}));
+vi.mock("@repo/hooks/own-custom-fields", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/own-custom-fields")>()),
+  useOwnCustomFields: () => ({ data: state.fields }),
+  useUpdateOwnCustomFields: () => ({
+    mutateAsync: state.saveFields,
+    isPending: false,
+  }),
 }));
 
 const MAYA = {
@@ -140,6 +167,11 @@ beforeEach(() => {
       async (image: { body: File; filename: string; contentType: string }) =>
         image,
     );
+  state.pickable = [];
+  state.pick.mockReset().mockResolvedValue({});
+  state.fields = [];
+  state.saveFields.mockReset().mockResolvedValue([]);
+  state.setRoles.mockReset().mockResolvedValue({});
   dropAllKeptDrafts();
 });
 afterEach(cleanup);
@@ -148,7 +180,12 @@ describe("your page", () => {
   it("draws your name, class, status, bio, roles cut at three and your facts", () => {
     open();
     expect(screen.getByRole("heading", { name: "Maya Kim" })).toBeTruthy();
-    expect(screen.getAllByText("Fall 2025").length).toBeGreaterThan(0);
+    // Your class once, as About's fact, with a lock: the chapter sets it
+    // (#7898 rows 9 and 10).
+    expect(screen.getAllByText("Fall 2025")).toHaveLength(1);
+    expect(
+      screen.getByRole("button", { name: "Set by your chapter" }),
+    ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Status: Online" })).toBeTruthy();
     expect(screen.getByText("Sophomore from Rochester.")).toBeTruthy();
     expect(screen.getByText("Role rec")).toBeTruthy();
@@ -157,8 +194,9 @@ describe("your page", () => {
     // The class alone: the typed number is not shown since #6529.
     expect(screen.queryByText(/number 4/)).toBeNull();
     expect(screen.getByText("Computer Science")).toBeTruthy();
-    // A birthday nobody else sees says so.
-    expect(screen.getByText("· Only you")).toBeTruthy();
+    // A birthday nobody else sees says so with a symbol, not words.
+    expect(screen.queryByText(/Only you/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Only you" })).toBeTruthy();
     expect(screen.getByText("(518) 555-0117")).toBeTruthy();
   });
 
@@ -168,9 +206,27 @@ describe("your page", () => {
     expect(screen.queryByRole("button", { name: "Edit profile" })).toBeNull();
     await user.click(screen.getByRole("button", { name: /More/ }));
     const menu = screen.getByRole("menu");
-    expect(within(menu).getByText("Edit profile")).toBeTruthy();
-    expect(within(menu).getByText("Set a status")).toBeTruthy();
-    expect(within(menu).getByText("Change photo")).toBeTruthy();
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Edit profile", "Set a status", "Change photo"]);
+  });
+
+  it("each fact you change is a row that opens Edit profile on its field", async () => {
+    const user = userEvent.setup();
+    open();
+    await user.click(
+      screen.getByRole("button", { name: "Major: Computer Science" }),
+    );
+    expect(screen.getByRole("heading", { name: "Edit profile" })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByLabelText("Major"));
+  });
+
+  it("your email is plain, not a row to press", () => {
+    open();
+    expect(screen.getByText("maya.kim@example.edu")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Email:/ })).toBeNull();
   });
 
   it("a new member's missing facts read Add, with no zeros", async () => {
@@ -182,9 +238,14 @@ describe("your page", () => {
       last_name: "Frost",
     };
     open();
-    const adds = screen.getAllByRole("button", { name: "Add" });
-    // Graduating, Major, Birthday, Phone.
-    expect(adds).toHaveLength(4);
+    const adds = screen.getAllByRole("button", { name: /: Add$/ });
+    // Graduating, Major, Birthday, Phone: each its row, reading Add.
+    expect(adds.map((add) => add.getAttribute("aria-label"))).toEqual([
+      "Graduating: Add",
+      "Major: Add",
+      "Birthday: Add",
+      "Phone: Add",
+    ]);
     expect(screen.queryByText("0")).toBeNull();
     await user.click(adds[1]!);
     expect(screen.getByRole("heading", { name: "Edit profile" })).toBeTruthy();
@@ -489,6 +550,18 @@ describe("Edit profile", () => {
     expect(state.save).toHaveBeenCalledWith({ current_city: "" });
   });
 
+  it("a name the chapter set is a plain fact with a lock, not a greyed field (#7898 row 11)", async () => {
+    state.me = { ...MAYA, display_name_locked: true };
+    await edit();
+    expect(screen.queryByLabelText("First name")).toBeNull();
+    expect(screen.getByText("Name")).toBeTruthy();
+    expect(screen.getByText("Maya Kim")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Set by your chapter" }),
+    ).toBeTruthy();
+    expect(screen.queryByText(/can't/)).toBeNull();
+  });
+
   it("Add role shows only for someone who may give roles", async () => {
     await edit();
     expect(screen.queryByRole("button", { name: "Add role" })).toBeNull();
@@ -517,5 +590,121 @@ describe("Edit profile", () => {
     expect(givableRolesFor).toHaveBeenCalledWith(
       expect.objectContaining({ userId: MAYA.id }),
     );
+  });
+});
+
+describe("Pick your roles (#7898 row 2)", () => {
+  it("is in \"...\" only while your chapter offers a role to pick, and joins or leaves", async () => {
+    const user = userEvent.setup();
+    open();
+    await user.click(screen.getByRole("button", { name: /More/ }));
+    expect(
+      screen.queryByRole("menuitem", { name: "Pick your roles" }),
+    ).toBeNull();
+    cleanup();
+    state.pickable = [
+      { id: "intra", name: "Intramurals", held: true, joinable: true },
+      { id: "games", name: "Video games", held: false, joinable: true },
+    ];
+    open();
+    await user.click(screen.getByRole("button", { name: /More/ }));
+    expect(
+      screen.getAllByRole("menuitem").map((item) => item.textContent),
+    ).toEqual(["Edit profile", "Set a status", "Pick your roles", "Change photo"]);
+    await user.click(screen.getByRole("menuitem", { name: "Pick your roles" }));
+    const dialog = screen.getByRole("dialog", { name: "Pick your roles" });
+    expect(
+      within(dialog).getByRole("checkbox", { name: "Intramurals" }),
+    ).toBeChecked();
+    await user.click(
+      within(dialog).getByRole("checkbox", { name: "Video games" }),
+    );
+    expect(state.pick).toHaveBeenCalledWith({ id: "games", join: true });
+    await user.click(
+      within(dialog).getByRole("checkbox", { name: "Intramurals" }),
+    );
+    expect(state.pick).toHaveBeenLastCalledWith({ id: "intra", join: false });
+  });
+});
+
+describe("Add role on yourself (#7898 row 2)", () => {
+  it("opens the Roles list on your own member", async () => {
+    const user = userEvent.setup();
+    open({
+      can: { invite: false, giveRole: true, seesPhoneReach: false },
+      roles: ["rec", "intra", "a", "b", "c", "x"].map((id) => ({
+        id,
+        name: id === "x" ? "Social" : `Role ${id}`,
+      })),
+      givableRoles: [{ id: "x", name: "Social" }],
+    });
+    await user.click(screen.getByRole("button", { name: "Add role" }));
+    const dialog = screen.getByRole("dialog", { name: "Roles" });
+    await user.click(within(dialog).getByRole("checkbox", { name: "Social" }));
+    expect(state.setRoles).toHaveBeenCalledWith({
+      id: "m-maya",
+      role_ids: ["rec", "intra", "a", "b", "c", "x"],
+    });
+  });
+});
+
+describe("your More details (#7898 row 3)", () => {
+  const FIELDS = [
+    {
+      field_id: "f-shirt",
+      key: "shirt",
+      label: "T-shirt size",
+      type: "select",
+      visibility: "chapter",
+      required: false,
+      choices: ["S", "M", "L"],
+      max_length: null,
+      value: "M",
+    },
+    {
+      field_id: "f-allergy",
+      key: "allergy",
+      label: "Allergies",
+      type: "text",
+      visibility: "exec",
+      required: false,
+      choices: null,
+      max_length: null,
+      value: null,
+    },
+  ];
+
+  it("saves a pick on the pick, and a typed field from its short dialog", async () => {
+    const user = userEvent.setup();
+    state.fields = FIELDS;
+    open();
+    const details = screen.getByRole("list", { name: "More details" });
+    // Fewer than the whole chapter see it: a symbol says who.
+    expect(
+      within(details).getByRole("button", { name: "Officers see this" }),
+    ).toBeTruthy();
+    await user.click(
+      within(details).getByRole("button", { name: "T-shirt size, M" }),
+    );
+    await user.click(screen.getByRole("option", { name: "L" }));
+    expect(state.saveFields).toHaveBeenCalledWith([
+      { field_id: "f-shirt", value: "L" },
+    ]);
+    await user.click(
+      within(details).getByRole("button", { name: "Allergies: Add" }),
+    );
+    const dialog = screen.getByRole("dialog", { name: "Allergies" });
+    const allergies = within(dialog).getByLabelText("Allergies");
+    expect(document.activeElement).toBe(allergies);
+    await user.type(allergies, "Peanuts");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(state.saveFields).toHaveBeenLastCalledWith([
+      { field_id: "f-allergy", value: "Peanuts" },
+    ]);
+  });
+
+  it("draws nothing for a chapter with no fields", () => {
+    open();
+    expect(screen.queryByRole("list", { name: "More details" })).toBeNull();
   });
 });
