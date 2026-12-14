@@ -1,13 +1,18 @@
 "use client";
 
 import { useMemberDisplayNames } from "@repo/hooks";
-import { EVENT_PAGE_WORDS, type EventPage } from "@repo/hooks/event-page";
+import {
+  EVENT_PAGE_WORDS,
+  eventPersonStatus,
+  type EventPage,
+} from "@repo/hooks/event-page";
 import { useEventPeopleList } from "@repo/hooks/event-people-view";
 import { Face } from "../ui/face";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { StatusSymbol } from "../ui/status-symbol";
 
 type Ready = Extract<EventPage, { status: "ready" }>;
 
@@ -60,22 +65,36 @@ export function EventPeople({ page }: { page: Ready }) {
         <EmptyLine>{list.emptyLine}</EmptyLine>
       ) : (
         <Group>
-          {list.visible.map((person) => (
-            <Row
-              key={person.userId}
-              lead={
-                <Face
-                  name={person.name}
-                  src={person.avatarUrl}
-                  tint={avatarTintFor(person.userId)}
-                />
-              }
-              title={person.name}
-            />
-          ))}
+          {list.visible.map((person) => {
+            // Each person's mark as its symbol and word (#7897), never a
+            // sentence: Here, Late, Excused, and after it Didn't come.
+            const mark = page.people
+              ? eventPersonStatus(person, page.phase, page.people.kind)
+              : null;
+            return (
+              <Row
+                key={person.userId}
+                lead={
+                  <Face
+                    name={person.name}
+                    src={person.avatarUrl}
+                    tint={avatarTintFor(person.userId)}
+                  />
+                }
+                title={person.name}
+                trailing={
+                  mark ? (
+                    <StatusSymbol status={mark.status} word={mark.word} />
+                  ) : undefined
+                }
+              />
+            );
+          })}
           {list.moreLabel ? (
             <div className="fr:border-t fr:border-line fr:px-control-inset fr:py-3">
-              <LinkButton onClick={list.toggleMore}>{list.moreLabel}</LinkButton>
+              <LinkButton onClick={list.toggleMore}>
+                {list.moreLabel}
+              </LinkButton>
             </div>
           ) : null}
         </Group>

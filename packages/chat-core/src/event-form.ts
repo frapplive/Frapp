@@ -1,5 +1,9 @@
 import { localClock, localIsoDate } from "@repo/formatting";
 import {
+  CHECK_IN_OPENS_ERROR,
+  checkInOpensMinutes,
+  DEFAULT_CHECK_IN_OPENS_MINUTES,
+  parseCheckInOpens,
   addEventDays,
   attendanceFromEvent,
   attendanceInvitesNobody,
@@ -91,6 +95,11 @@ export interface EventFormDraft extends Omit<
   typeFilledName: string | null;
   /** All day: `date` to `lastDay`, no times. */
   allDay: boolean;
+  /**
+   * Time TBD (#7897): the day is set and the time isn't yet. Never with
+   * `allDay`; it takes no attendance until a time is set.
+   */
+  timeTbd: boolean;
   /** An all-day event's last day (`YYYY-MM-DD`), or `null` for one day. */
   lastDay: string | null;
   location: string;
@@ -114,6 +123,25 @@ export interface EventFormDraft extends Omit<
   showsIn: string | null;
   /** Whether More options is open, kept with the draft. */
   moreOpen: boolean;
+  /**
+   * More options' Check-in opens (#7897): minutes before the start, as
+   * typed. Blank is the default (`parseCheckInOpens`).
+   */
+  checkInOpens: string;
+  /** The check-in zone's name, as typed. */
+  zoneName: string;
+  /**
+   * The check-in zone's corners as typed, latitude and longitude, in order:
+   * none, or at least three (`eventFormZone`). Members must be inside it to
+   * check in.
+   */
+  zone: EventFormZonePoint[];
+}
+
+/** One corner of the check-in zone as typed. */
+export interface EventFormZonePoint {
+  lat: string;
+  lng: string;
 }
 
 /** Points for coming on a new event: the spec's default. */
@@ -139,6 +167,7 @@ export function eventFormDraftFrom(
     eventTypeId: null,
     typeFilledName: null,
     allDay: false,
+    timeTbd: false,
     lastDay: null,
     location: quick.location ?? "",
     attendance: emptyAttendanceDraft(),
@@ -149,6 +178,9 @@ export function eventFormDraftFrom(
     tentative: false,
     showsIn: null,
     moreOpen: false,
+    checkInOpens: String(DEFAULT_CHECK_IN_OPENS_MINUTES),
+    zoneName: "",
+    zone: [],
   };
 }
 
@@ -250,6 +282,7 @@ export function eventFormDraftOf(
     eventTypeId: event.event_type_id,
     typeFilledName: null,
     allDay: eventTiming(event) === "all_day",
+    timeTbd: eventTiming(event) === "time_tbd",
     lastDay: last && last !== date ? last : null,
     location: event.location ?? "",
     attendance,
@@ -260,7 +293,94 @@ export function eventFormDraftOf(
     tentative: event.is_tentative === true,
     showsIn: event.shows_in_channel_id ?? null,
     moreOpen: false,
+    checkInOpens: String(checkInOpensMinutes(event.check_in_opens_minutes)),
+    zoneName: event.check_in_zone_name ?? "",
+    zone: storedZonePoints(event.check_in_zone),
   };
+}
+
+/** A stored zone's finite corners as the form types them; else none. */
+function storedZonePoints(value: unknown): EventFormZonePoint[] {
+  if (!Array.isArray(value)) return [];
+  const points: EventFormZonePoint[] = [];
+  for (const point of value) {
+    if (!point || typeof point !== "object") return [];
+    const { lat, lng } = point as { lat?: unknown; lng?: unknown };
+    if (typeof lat !== "number" || typeof lng !== "number") return [];
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return [];
+    points.push({ lat: String(lat), lng: String(lng) });
+  }
+  return points;
+}
+
+/** The zone's words, today's editor's (`event-editor-dialog.tsx`). */
+export const EVENT_FORM_ZONE_WORDS = {
+  incomplete:
+    "A check-in zone must have at least 3 points, or be empty to clear it.",
+  badPoint: (n: number) =>
+    `Point ${n} needs a latitude from -90 to 90 and a longitude from -180 to 180.`,
+} as const;
+
+/**
+ * The zone as typed, as the API takes it (`check_in_zone`): no corners is
+ * no zone; otherwise every corner a real latitude and longitude, and at
+ * least three. A blank row is skipped, as today's editor does.
+ */
+export function eventFormZone(
+  points: readonly EventFormZonePoint[],
+):
+  | { ok: true; zone: { lat: number; lng: number }[] }
+  | { ok: false; problem: string } {
+  const rows = points.filter((p) => p.lat.trim() !== "" || p.lng.trim() !== "");
+  if (rows.length === 0) return { ok: true, zone: [] };
+  const zone: { lat: number; lng: number }[] = [];
+  for (const [index, row] of rows.entries()) {
+    const lat = Number(row.lat.trim());
+    const lng = Number(row.lng.trim());
+    if (
+      row.lat.trim() === "" ||
+      row.lng.trim() === "" ||
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      Math.abs(lat) > 90 ||
+      Math.abs(lng) > 180
+    ) {
+      return { ok: false, problem: EVENT_FORM_ZONE_WORDS.badPoint(index + 1) };
+    }
+    zone.push({ lat, lng });
+  }
+  if (zone.length < 3) {
+    return { ok: false, problem: EVENT_FORM_ZONE_WORDS.incomplete };
+  }
+  return { ok: true, zone };
+}
+
+/**
+ * An event's Duplicate (#7897, today's `duplicateEventTemplate`): New event
+ * filled in from it, as a one-time event, under its own key. One that has
+ * already begun moves forward a week at a time until it starts ahead of
+ * `now`, keeping its weekday, its times and how many days it runs, so
+ * duplicating last Sunday's chapter gives next Sunday's.
+ */
+export function eventFormDraftDuplicate(
+  event: EventEditStored,
+  now: Date,
+): EventFormDraft {
+  const draft = eventFormDraftOf(event, null);
+  const ahead = (date: string, time: string) => {
+    if (draft.allDay || !time) return date >= localIsoDate(now);
+    const at = localDateTimeToIso(date, time);
+    return at !== null && new Date(at) > now;
+  };
+  let moved = draft;
+  // A year of weeks at most: a date that never comes ahead stays as it was.
+  for (let week = 0; week < 60 && !ahead(moved.date, moved.startTime); week++) {
+    const date = addEventDays(moved.date, 7);
+    if (!date) return draft;
+    moved = withEventFormDate(moved, date);
+    if (moved.lastDay) moved.lastDay = addEventDays(moved.lastDay, 7);
+  }
+  return ahead(moved.date, moved.startTime) ? moved : draft;
 }
 
 /** An event an Ask card proposes, as the form reads it (`NewEventSuggestionDto`). */
@@ -325,13 +445,37 @@ export function eventFormDraftOfProposal(
 }
 
 /**
- * The draft's shape. The board draws no Time TBD, so a stored one opens
- * timed with its times blank, and saving it asks for them.
+ * The draft's shape: all day, Time TBD (a day with no time yet, #7897), or
+ * timed.
  */
 export function eventFormTiming(
-  draft: Pick<EventFormDraft, "allDay">,
+  draft: Pick<EventFormDraft, "allDay"> & { timeTbd?: boolean },
 ): EventTiming {
-  return draft.allDay ? "all_day" : "timed";
+  if (draft.allDay) return "all_day";
+  return draft.timeTbd ? "time_tbd" : "timed";
+}
+
+/** Whether the draft is set by day, with no times: all day or Time TBD. */
+export function eventFormDated(
+  draft: Pick<EventFormDraft, "allDay" | "timeTbd">,
+): boolean {
+  return draft.allDay || draft.timeTbd;
+}
+
+/**
+ * When's shape picked (#7897): Timed, All day or Time TBD, one of three as
+ * today's editor offers. Time TBD is one day; All day keeps its last day.
+ */
+export function withEventFormTiming(
+  draft: EventFormDraft,
+  timing: EventTiming,
+): EventFormDraft {
+  return {
+    ...draft,
+    allDay: timing === "all_day",
+    timeTbd: timing === "time_tbd",
+    lastDay: timing === "all_day" ? draft.lastDay : null,
+  };
 }
 
 /** The draft after its day moves: the end moves by as many days. */
@@ -467,6 +611,83 @@ export function eventFormWhoEditable(draft: EventFormDraft): boolean {
   return draft.attendance.calendarOnly !== true;
 }
 
+/** One invited entry as Required's chooser lists it. */
+export interface EventFormRequiredEntry {
+  kind: "everyone" | "role" | "person";
+  /** The role, tier entry or user id; absent for Everyone. */
+  id?: string;
+  required: boolean;
+}
+
+/**
+ * Who is invited, each with whether they must come (#7897), as today's
+ * attendance editor sets it per role, tier and person: Everyone first, then
+ * the roles, then the people. Empty on the calendar only.
+ */
+export function eventFormRequiredEntries(
+  draft: EventFormDraft,
+): EventFormRequiredEntry[] {
+  const { attendance } = draft;
+  if (attendance.calendarOnly) return [];
+  const entries: EventFormRequiredEntry[] = [];
+  if (invited(attendance.everyone)) {
+    entries.push({
+      kind: "everyone",
+      required: attendance.everyone === "required",
+    });
+  }
+  for (const [id, status] of Object.entries(attendance.roles)) {
+    if (invited(status)) {
+      entries.push({ kind: "role", id, required: status === "required" });
+    }
+  }
+  for (const [id, status] of Object.entries(attendance.people ?? {})) {
+    if (invited(status)) {
+      entries.push({ kind: "person", id, required: status === "required" });
+    }
+  }
+  return entries;
+}
+
+/**
+ * Whether some invited must come and others needn't (#7897): Required then
+ * shows who, and its switch isn't drawn, so one press can't flatten a rule
+ * made per role or person.
+ */
+export function eventFormRequiredMixed(draft: EventFormDraft): boolean {
+  const entries = eventFormRequiredEntries(draft);
+  return (
+    entries.some((entry) => entry.required) &&
+    entries.some((entry) => !entry.required)
+  );
+}
+
+/**
+ * One invited entry made required or optional from Required's chooser,
+ * leaving every other entry as it was. The switch then reads whether all
+ * are required.
+ */
+export function withEventFormEntryRequired(
+  draft: EventFormDraft,
+  entry: Pick<EventFormRequiredEntry, "kind" | "id">,
+  required: boolean,
+): EventFormDraft {
+  const { attendance } = draft;
+  if (attendance.calendarOnly) return draft;
+  const status: EventAttendanceStatus = required ? "required" : "optional";
+  let next: EventAttendanceDraft = attendance;
+  if (entry.kind === "everyone") {
+    if (!invited(attendance.everyone)) return draft;
+    next = withEveryone(attendance, status);
+  } else if (entry.id) {
+    const key = entry.kind === "role" ? "roles" : "people";
+    const entries = attendance[key] ?? {};
+    if (!invited(entries[entry.id] ?? "not_invited")) return draft;
+    next = { ...attendance, [key]: { ...entries, [entry.id]: status } };
+  }
+  return { ...draft, attendance: next, required: requiresAllInvited(next) };
+}
+
 /** Required turned on or off: every invited entry follows it. */
 export function withEventFormRequired(
   draft: EventFormDraft,
@@ -591,6 +812,7 @@ export const EVENT_FORM_WORDS = {
   needsWho: "Choose who it's for",
   onlyOfficersRequire: "Only officers who manage events can make one required",
   points: POINTS_INPUT_PROBLEM,
+  checkInOpens: CHECK_IN_OPENS_ERROR,
   seriesTitle: "Change which events?",
   seriesThis: "This event",
   seriesUpcoming: "All upcoming events",
@@ -605,7 +827,7 @@ export const EVENT_FORM_WORDS = {
  */
 export function eventFormReady(draft: EventFormDraft): boolean {
   if (!draft.name.trim() || !draft.date) return false;
-  return draft.allDay || (!!draft.startTime && !!draft.endTime);
+  return eventFormDated(draft) || (!!draft.startTime && !!draft.endTime);
 }
 
 /** The create body a draft makes: `POST /v1/events`'s. */
@@ -613,7 +835,7 @@ export interface EventFormBody {
   name: string;
   start_time?: string;
   end_time?: string;
-  timing?: "all_day";
+  timing?: "all_day" | "time_tbd";
   start_date?: string;
   end_date?: string;
   is_tentative?: true;
@@ -632,11 +854,21 @@ export interface EventFormBody {
   recurrence_rule?: string;
   event_type_id?: string;
   shows_in_channel_id?: string;
+  check_in_opens_minutes?: number;
+  check_in_zone?: { lat: number; lng: number }[];
+  check_in_zone_name?: string;
 }
 
 /** Which row a problem belongs under. */
 export type EventFormField =
-  "name" | "when" | "repeat" | "where" | "who" | "points" | "details";
+  | "name"
+  | "when"
+  | "repeat"
+  | "where"
+  | "who"
+  | "points"
+  | "details"
+  | "checkIn";
 
 export type EventFormCheck<T> =
   | { ok: true; value: T }
@@ -652,7 +884,7 @@ export interface EventFormCheckOptions {
 function timesOf(
   draft: EventFormDraft,
 ): EventFormCheck<{ start: Date; end: Date }> {
-  if (draft.allDay) {
+  if (eventFormDated(draft)) {
     const start = localDateTimeToIso(draft.date, "00:00");
     if (!start) {
       return { ok: false, field: "when", problem: EVENT_FORM_WORDS.needsTime };
@@ -686,6 +918,7 @@ function checkShared(
   end: Date;
   rule: string | null;
   points: number | null;
+  checkIn: EventFormCheckIn | null;
 }> {
   const name = draft.name.trim();
   if (!name) {
@@ -697,12 +930,16 @@ function checkShared(
   const times = timesOf(draft);
   if (!times.ok) return times;
   const { start, end } = times.value;
-  if (draft.allDay) {
-    const problem = eventDatesProblem("all_day", draft.date, draft.lastDay);
+  if (eventFormDated(draft)) {
+    const problem = eventDatesProblem(
+      eventFormTiming(draft),
+      draft.date,
+      draft.allDay ? draft.lastDay : null,
+    );
     if (problem) return { ok: false, field: "when", problem };
   }
-  // A repeating event stays timed (#6098): an all-day one sends no rule.
-  const repeat = draft.allDay
+  // A repeating event stays timed (#6098): a dated one sends no rule.
+  const repeat = eventFormDated(draft)
     ? ({ ok: true, rule: null } as const)
     : repeatOf(start);
   if (!repeat.ok) return { ok: false, field: "repeat", problem: repeat.error };
@@ -744,7 +981,55 @@ function checkShared(
       problem: EVENT_FORM_WORDS.detailsTooLong,
     };
   }
-  return { ok: true, value: { name, start, end, rule: repeat.rule, points } };
+  const checkIn = checkInOf(draft, takes && setsRequirements);
+  if (!checkIn.ok) return checkIn;
+  return {
+    ok: true,
+    value: {
+      name,
+      start,
+      end,
+      rule: repeat.rule,
+      points,
+      checkIn: checkIn.value,
+    },
+  };
+}
+
+/** What More options' Check-in rows send, or `null` when they aren't drawn. */
+interface EventFormCheckIn {
+  opensMinutes: number;
+  zone: { lat: number; lng: number }[];
+  zoneName: string;
+}
+
+/**
+ * Check-in opens and the zone (#7897), for an event that takes attendance
+ * and someone who may set it (`events:update`, the API's rule for both).
+ */
+function checkInOf(
+  draft: EventFormDraft,
+  drawn: boolean,
+): EventFormCheck<EventFormCheckIn | null> {
+  if (!drawn) return { ok: true, value: null };
+  const opensMinutes = parseCheckInOpens(draft.checkInOpens);
+  if (opensMinutes === null) {
+    return {
+      ok: false,
+      field: "checkIn",
+      problem: EVENT_FORM_WORDS.checkInOpens,
+    };
+  }
+  const zone = eventFormZone(draft.zone);
+  if (!zone.ok) return { ok: false, field: "checkIn", problem: zone.problem };
+  return {
+    ok: true,
+    value: {
+      opensMinutes,
+      zone: zone.zone,
+      zoneName: zone.zone.length > 0 ? draft.zoneName.trim() : "",
+    },
+  };
 }
 
 /**
@@ -761,8 +1046,8 @@ export function checkEventForm(
     repeatRuleOf(draft.repeat, start),
   );
   if (!checked.ok) return checked;
-  const { name, start, end, rule, points } = checked.value;
-  const passed = draft.allDay
+  const { name, start, end, rule, points, checkIn } = checked.value;
+  const passed = eventFormDated(draft)
     ? draft.date < localIsoDate(options.now)
     : start < options.now;
   if (passed) {
@@ -780,6 +1065,9 @@ export function checkEventForm(
     if (draft.lastDay && draft.lastDay !== draft.date) {
       body.end_date = draft.lastDay;
     }
+  } else if (draft.timeTbd) {
+    body.timing = "time_tbd";
+    body.start_date = draft.date;
   } else {
     body.start_time = start.toISOString();
     body.end_time = end.toISOString();
@@ -807,13 +1095,24 @@ export function checkEventForm(
   if (rule) body.recurrence_rule = rule;
   if (draft.eventTypeId) body.event_type_id = draft.eventTypeId;
   if (draft.showsIn) body.shows_in_channel_id = draft.showsIn;
+  // Sent only when it differs from what the API would set, so a plain event
+  // still creates against an API that predates them.
+  if (checkIn) {
+    if (checkIn.opensMinutes !== DEFAULT_CHECK_IN_OPENS_MINUTES) {
+      body.check_in_opens_minutes = checkIn.opensMinutes;
+    }
+    if (checkIn.zone.length > 0) {
+      body.check_in_zone = checkIn.zone;
+      if (checkIn.zoneName) body.check_in_zone_name = checkIn.zoneName;
+    }
+  }
   return { ok: true, value: body };
 }
 
 /**
  * The draft as an edit's values, for `eventEditPatch` in `@repo/validation`
- * to turn into only what changed: a field the board doesn't draw (the
- * check-in zone, when check-in opens, the agenda, notes) is never sent, so
+ * to turn into only what changed: a field the form doesn't draw (the
+ * agenda, notes; Check-in for someone who can't set it) is never sent, so
  * an edit can't wipe it. `series` is the series a Repeat change applies to
  * (`repeatEditSeriesOf`), for every event, a one-time one included: it is
  * what refuses a started event beginning a series, and anchors a change on
@@ -828,7 +1127,7 @@ export function eventFormEditValues(
     repeatRuleForEdit(draft.repeat, options.series),
   );
   if (!checked.ok) return checked;
-  const { name, start, end, rule, points } = checked.value;
+  const { name, start, end, rule, points, checkIn } = checked.value;
   const values: EventEditValues = {
     name,
     timing: eventFormTiming(draft),
@@ -840,16 +1139,23 @@ export function eventFormEditValues(
     event_type_id: draft.eventTypeId,
     shows_in_channel_id: draft.showsIn,
   };
-  if (draft.allDay) {
+  if (eventFormDated(draft)) {
     values.start_date = draft.date;
     values.end_date =
-      draft.lastDay && draft.lastDay !== draft.date ? draft.lastDay : null;
+      draft.allDay && draft.lastDay && draft.lastDay !== draft.date
+        ? draft.lastDay
+        : null;
   } else {
     values.start = start;
     values.end = end;
     values.recurrence_rule = rule;
   }
   if (points !== null) values.point_value = points;
+  if (checkIn) {
+    values.check_in_opens_minutes = checkIn.opensMinutes;
+    values.check_in_zone = checkIn.zone;
+    values.check_in_zone_name = checkIn.zoneName;
+  }
   return { ok: true, value: values };
 }
 
@@ -889,7 +1195,7 @@ export function eventFormSave(
   draft: EventFormDraft,
   options: EventFormCheckOptions,
 ): EventFormSave {
-  const start = draft.allDay
+  const start = eventFormDated(draft)
     ? null
     : draft.startTime
       ? localDateTimeToIso(draft.date, draft.startTime)
@@ -958,6 +1264,10 @@ export const EVENT_FORM_LABELS = {
   lastDay: "Last day",
   to: "to",
   allDay: "All day",
+  /** When's three shapes (#7897), as today's editor offers them. */
+  timing: "Timing",
+  timed: "Timed",
+  timeTbd: "Time TBD",
   repeats: "Repeats",
   where: "Where",
   wherePlaceholder: "Add a place",
@@ -969,6 +1279,9 @@ export const EVENT_FORM_LABELS = {
   removeWho: (name: string) => `Remove ${name}`,
   calendarOnlyWho: "Everyone sees it on the calendar",
   required: "Required",
+  /** Required's chooser (#7897): who must come, entry by entry. */
+  chooseRequired: "Choose who must come",
+  requiredSome: (names: string) => `Required for ${names}`,
   /** The chapter's word for points (#7551): "Merits for coming". */
   points: (words: PointWords) => `${raised(words.points)} for coming`,
   details: "Details",
@@ -980,6 +1293,16 @@ export const EVENT_FORM_LABELS = {
   showsIn: "Shows in",
   showsInAuto: "The channel for who's invited",
   calendarOnly: "Show on the calendar only",
+  /** More options' Check-in rows (#7897), today's editor's. */
+  checkInOpens: "Check-in opens, minutes early",
+  zone: "Check-in zone",
+  zoneNote:
+    "Optional. Members must be inside it to check in. At least 3 points; don't repeat the first.",
+  zoneName: "Zone name",
+  zoneLat: (n: number) => `Point ${n} latitude`,
+  zoneLng: (n: number) => `Point ${n} longitude`,
+  addZonePoint: "Add a point",
+  removeZonePoint: (n: number) => `Remove point ${n}`,
   findTime: "Find a time instead",
   /** Said once an edit lands. */
   saved: "Saved",

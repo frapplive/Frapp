@@ -9,6 +9,7 @@ import {
   space,
   text,
 } from "../theme";
+import { type MenuEntry, useThingMenu } from "./menu";
 
 /**
  * A list of days (R2Phones, R15Required), web's `ui/day-list.tsx` on the
@@ -60,6 +61,7 @@ export function TimeRow({
   trailing,
   onOpen,
   label,
+  menu,
 }: {
   time?: string;
   /** The event type's colour key; `null` draws the rail in the line's grey. */
@@ -70,8 +72,11 @@ export function TimeRow({
   trailing?: ReactNode;
   onOpen?: () => void;
   label?: string;
+  /** The thing's menu: a long press opens it (an event's ⋯, #7897). */
+  menu?: readonly MenuEntry[];
 }) {
   const named = label ?? (meta ? `${title}, ${meta}` : title);
+  const thing = useThingMenu(menu, { label: named });
   const words = (
     <>
       {time !== undefined ? (
@@ -108,7 +113,9 @@ export function TimeRow({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={named}
+          {...thing.actions}
           onPress={onOpen}
+          onLongPress={thing.onLongPress}
           style={({ pressed }) => [styles.press, pressed && styles.pressed]}
         >
           {words}
@@ -137,6 +144,7 @@ export function TimeRow({
           <View style={styles.trailing}>{trailing}</View>
         )
       ) : null}
+      {thing.node}
     </View>
   );
 }

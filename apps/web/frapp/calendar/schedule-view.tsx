@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, UserCheck } from "lucide-react";
 import { useEffect } from "react";
 import {
   CALENDAR_WORDS,
@@ -11,9 +11,12 @@ import {
   type ScheduleRow,
 } from "@repo/hooks";
 import { localIsoDate } from "@repo/formatting";
-import { eventWebHref } from "@repo/validation";
+import { eventWebHref, moreLabel } from "@repo/validation";
+import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
+import { useEventMenu } from "../events/event-menu";
 import { taskPagePath } from "../tasks/task-paths";
-import { Chip } from "../ui/chip";
+import { FactSymbol } from "../ui/fact-symbol";
+import { ContextMenu } from "../ui/menu";
 import {
   DayGroup,
   DayList,
@@ -53,6 +56,8 @@ export function ScheduleView({
 }) {
   const schedule = useCalendarSchedule(data, now, day);
   const names = useMemberDisplayNames();
+  // An event row's right click is the event's own ⋯ (#7897).
+  const menu = useEventMenu();
 
   useEffect(() => {
     if (!day) return;
@@ -64,21 +69,32 @@ export function ScheduleView({
   const rowOf = (row: ScheduleRow) => {
     if (row.kind === "event") {
       return (
-        <TimeRow
+        <ContextMenu
           key={row.key}
-          time={row.time}
-          color={row.color}
-          title={row.event.name}
-          meta={row.meta}
-          href={eventWebHref(row.event.id)}
-          trailing={
-            row.mark ? (
-              <StatusSymbol status={row.mark.status} word={row.mark.word} />
-            ) : row.required ? (
-              <Chip>{CALENDAR_WORDS.required}</Chip>
-            ) : undefined
-          }
-        />
+          entries={() => menu.entriesFor(row.event)}
+          label={moreLabel(row.event.name)}
+        >
+          <div>
+            <TimeRow
+              time={row.time}
+              color={row.color}
+              title={row.event.name}
+              meta={row.meta}
+              href={eventWebHref(row.event.id)}
+              trailing={
+                row.mark ? (
+                  <StatusSymbol status={row.mark.status} word={row.mark.word} />
+                ) : row.required ? (
+                  // A fact, not a control (#7897): its word on hover.
+                  <FactSymbol
+                    icon={<UserCheck />}
+                    word={EVENT_PAGE_WORDS.facts.required}
+                  />
+                ) : undefined
+              }
+            />
+          </div>
+        </ContextMenu>
       );
     }
     if (row.kind === "task") {
@@ -166,6 +182,7 @@ export function ScheduleView({
   const today = localIsoDate(now);
   return (
     <DayList label={CALENDAR_WORDS.schedule}>
+      {menu.dialogs}
       {data.picks.required &&
       schedule.days.length === 0 &&
       schedule.earlier.length === 0 ? (

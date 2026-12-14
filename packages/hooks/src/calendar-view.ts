@@ -152,6 +152,9 @@ export interface CalendarEvent extends EventTimingFields {
   point_value: number | null;
   event_type_id: string | null;
   attendance: EventAttendanceFields;
+  /** Its series, so its menu's Delete asks which events (#7897). */
+  parent_event_id?: string | null;
+  recurrence_rule?: string | null;
 }
 
 function text(row: Record<string, unknown>, key: string): string | null {
@@ -181,6 +184,8 @@ export function readCalendarEvent(value: unknown): CalendarEvent | null {
     point_value: typeof row.point_value === "number" ? row.point_value : null,
     event_type_id: text(row, "event_type_id"),
     attendance: attendanceFieldsOf(row),
+    parent_event_id: text(row, "parent_event_id"),
+    recurrence_rule: text(row, "recurrence_rule"),
     ...eventTimingFieldsOf(row),
   };
 }

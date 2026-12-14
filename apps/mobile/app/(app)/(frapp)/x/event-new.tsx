@@ -2,14 +2,18 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { canAll, EVENT_CREATE_PERMISSIONS } from "@repo/validation";
 import { FormGate } from "@/frapp/calendar/form-gate";
 import {
+  eventFormDraftDuplicate,
   handEventFormPrefill,
   handedEventFormName,
 } from "@repo/chat-core/event-form";
+import { useEvent } from "@repo/hooks";
+import { editableEventOf } from "@repo/hooks/event-edit-target";
 import { handedFindTimeSchedule } from "@repo/chat-core/find-time-schedule";
 import { ScheduledNewEventScreen } from "@/frapp/chat/find-time-schedule-screen";
 import { NewEventScreen } from "@/frapp/events/event-form-screen";
 import {
   EVENT_DAY_PARAM,
+  EVENT_DUPLICATE_PARAM,
   EVENT_SCHEDULE_PARAM,
   TABS,
   eventPath,
@@ -24,15 +28,20 @@ import { firstParam } from "@/lib/route-params";
  * `/events?new=1&day=`. Or `?schedule=<key>` from a Find a time card's
  * Schedule (#7590), filled in from that card's time
  * (`ScheduledNewEventScreen`); a key nothing was handed under (the app was
- * reopened on it) opens the form empty. A made event opens its screen in
- * the form's place.
+ * reopened on it) opens the form empty. Or `?duplicate=<id>`, an event's
+ * Duplicate (#7897): filled in from that event once it is read
+ * (`eventFormDraftDuplicate`), as web's `?new=1&duplicate=`. A made event
+ * opens its screen in the form's place.
  */
 export default function NewFrappEventNew() {
   const router = useRouter();
   const params = useLocalSearchParams<{
     [EVENT_DAY_PARAM]?: string | string[];
     [EVENT_SCHEDULE_PARAM]?: string | string[];
+    [EVENT_DUPLICATE_PARAM]?: string | string[];
   }>();
+  const duplicateOf = firstParam(params[EVENT_DUPLICATE_PARAM]) ?? null;
+  const original = editableEventOf(useEvent(duplicateOf ?? "").data);
   const day = firstParam(params[EVENT_DAY_PARAM]) ?? null;
   const schedule = handedFindTimeSchedule(
     firstParam(params[EVENT_SCHEDULE_PARAM]) ?? null,
@@ -48,7 +57,26 @@ export default function NewFrappEventNew() {
       allowed={(granted) => canAll(EVENT_CREATE_PERMISSIONS, granted)}
       fallback={TABS.calendar.path}
     >
-      {schedule ? (
+      {duplicateOf ? (
+        original ? (
+          <NewEventScreen
+            key={duplicateOf}
+            template={{
+              key: `duplicate:${duplicateOf}`,
+              draft: eventFormDraftDuplicate(original, new Date()),
+              channelId: null,
+              // No conversation: nothing is posted, so nothing is tracked.
+              track: () => {
+                throw new Error("A duplicate posts no card.");
+              },
+            }}
+            onClose={leave}
+            onCreated={(id) =>
+              id ? router.replace(asRoute(eventPath(id))) : leave()
+            }
+          />
+        ) : null
+      ) : schedule ? (
         <ScheduledNewEventScreen
           schedule={schedule}
           onLeave={leave}

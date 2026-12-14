@@ -1,8 +1,16 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import { Pencil, Send } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import {
+  Award,
+  CalendarDays,
+  CircleHelp,
+  Pencil,
+  Repeat,
+  Send,
+  UserCheck,
+} from "lucide-react";
 import {
   useEventMinutes,
   useMinutesPeople,
@@ -13,10 +21,9 @@ import {
   EVENT_PAGE_WORDS,
   useEventPage,
   type EventPage as EventPageData,
+  type EventPageFact,
 } from "@repo/hooks/event-page";
 import {
-  EVENT_PAGE_COPY,
-  eventWebHref,
   MINUTES_CARD_WORDS,
   MINUTES_DRAFT_COPY,
   MINUTES_PAGE_COPY,
@@ -28,6 +35,8 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { Button } from "../ui/button";
 import { Chip, EventDot, eventColorOf } from "../ui/chip";
+import { FactSymbol } from "../ui/fact-symbol";
+import type { MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
 import {
@@ -53,6 +62,8 @@ import { EventMinutes } from "./event-minutes";
 import { openMinutesEditor } from "./minutes-not-yet";
 import { SendMinutesPicker } from "./send-minutes-picker";
 import { EventPeople } from "./event-people";
+import { eventEditorPath, loneEntry, useEventMenu } from "./event-menu";
+import { IconButton } from "../ui/icon-button";
 
 /** The one-shot mark a link uses to open Ask to be excused (`?excuse=1`). */
 const EXCUSE_PARAM = WEB_ADDRESS_PARAMS.events.excuse;
@@ -60,11 +71,6 @@ const EXCUSE_PARAM = WEB_ADDRESS_PARAMS.events.excuse;
 const ATTEND_PARAM = WEB_ADDRESS_PARAMS.events.attend;
 /** The minutes' tab (`&tab=tasks`). */
 const TAB_PARAM = WEB_ADDRESS_PARAMS.events.tab;
-
-/** Edit, the new form over the event's place (`&edit=1`, 3A9, #7008). */
-function editorPath(eventId: string): string {
-  return `${eventWebHref(eventId)}&${WEB_ADDRESS_PARAMS.events.edit}=1`;
-}
 
 type Ready = Extract<EventPageData, { status: "ready" }>;
 
@@ -109,6 +115,9 @@ export function EventPage({ eventId }: { eventId: string }) {
   );
   const hold = usePaidWriteHold();
   const calendar = shellPage(PLACE_PATHS.calendar);
+  const menu = useEventMenu({
+    onDeleted: () => router.push(PLACE_PATHS.calendar),
+  });
   const [asking, setAsking] = useState(false);
   const [changing, setChanging] = useState<SuggestionFormSeed | null>(null);
   const [sending, setSending] = useState(false);
@@ -148,8 +157,48 @@ export function EventPage({ eventId }: { eventId: string }) {
   }
   const editEvent =
     page.status === "ready" && page.canEdit
-      ? () => router.push(editorPath(eventId))
+      ? () => router.push(eventEditorPath(eventId))
       : null;
+  // The minutes' rows fold into the event's ⋯ before its line (#7897):
+  // Send to a channel on posted minutes, for anyone who reads them; Edit
+  // minutes for whoever may edit them.
+  const minutesRows: MenuEntry[] =
+    minutes.status === "posted"
+      ? [
+          {
+            label: MINUTES_CARD_WORDS.sendToChannel,
+            icon: <Send />,
+            onSelect: () => setSending(true),
+          },
+          ...(minutes.canEdit
+            ? [
+                {
+                  label: MINUTES_PAGE_COPY.editMinutes,
+                  icon: <Pencil />,
+                  onSelect: () => openMinutesEditor(minutes.meeting.id),
+                },
+              ]
+            : []),
+        ]
+      : [];
+  // The event's Edit is the header's button, except while the reader's
+  // draft holds the header: then it is the ⋯'s first row, as on the phone
+  // (#5564).
+  const more =
+    page.status === "ready"
+      ? menu.entriesFor(page.event, { withEdit: !!draft, extra: minutesRows })
+      : undefined;
+  // A ⋯ of one row is that row's own icon button (#7897).
+  const lone = loneEntry(more);
+  const loneButton = lone ? (
+    <IconButton
+      label={lone.label}
+      disabled={lone.disabled}
+      onClick={lone.onSelect}
+    >
+      {lone.icon}
+    </IconButton>
+  ) : null;
   return (
     <Pane>
       <PaneHeader
@@ -161,6 +210,7 @@ export function EventPage({ eventId }: { eventId: string }) {
         action={
           page.status === "ready" && draft ? (
             <div className="fr:flex fr:items-center fr:gap-2">
+              {loneButton}
               <Button
                 // A change from the tabs still waiting to save goes first, so
                 // the editor opens on it.
@@ -175,7 +225,8 @@ export function EventPage({ eventId }: { eventId: string }) {
                 variant="main"
                 pending={draft.editor.posting}
                 onClick={async () => {
-                  if (!(await draft.editor.post({ sendMessages: true }))) return;
+                  if (!(await draft.editor.post({ sendMessages: true })))
+                    return;
                   toast({ line: MINUTES_DRAFT_COPY.postedToast });
                   // Posted minutes open on Tasks, where the named items now
                   // stand as tasks.
@@ -189,43 +240,18 @@ export function EventPage({ eventId }: { eventId: string }) {
                   : MINUTES_DRAFT_COPY.post}
               </Button>
             </div>
-          ) : editEvent ? (
-            <Button unmet={hold.hold} onClick={editEvent}>
-              {EVENT_PAGE_WORDS.edit}
-            </Button>
+          ) : editEvent || loneButton ? (
+            <div className="fr:flex fr:items-center fr:gap-2">
+              {loneButton}
+              {editEvent ? (
+                <Button unmet={hold.hold} onClick={editEvent}>
+                  {EVENT_PAGE_WORDS.edit}
+                </Button>
+              ) : null}
+            </div>
           ) : undefined
         }
-        more={
-          page.status !== "ready"
-            ? undefined
-            : minutes.status === "posted"
-              ? [
-                  {
-                    label: MINUTES_CARD_WORDS.sendToChannel,
-                    icon: <Send />,
-                    onSelect: () => setSending(true),
-                  },
-                  ...(minutes.canEdit
-                    ? [
-                        {
-                          label: MINUTES_PAGE_COPY.editMinutes,
-                          icon: <Pencil />,
-                          onSelect: () => openMinutesEditor(minutes.meeting.id),
-                        },
-                      ]
-                    : []),
-                ]
-              : draft && editEvent
-                ? [
-                    {
-                      label: MINUTES_DRAFT_COPY.editEvent,
-                      icon: <Pencil />,
-                      onSelect: editEvent,
-                      disabled: hold.hold !== null,
-                    },
-                  ]
-                : undefined
-        }
+        more={lone ? undefined : more}
         onClose={calendar.closes ? () => router.push(CHAT_PATH) : undefined}
       />
       <PaneBody>
@@ -244,6 +270,7 @@ export function EventPage({ eventId }: { eventId: string }) {
           onClose={() => setSending(false)}
         />
       ) : null}
+      {menu.dialogs}
       {page.status === "ready" ? (
         <AskExcuseDialog
           eventId={eventId}
@@ -372,7 +399,7 @@ function EventHead({
   const meta = [posted, page.meta].filter(Boolean).join(" · ");
   return (
     <div className="fr:flex fr:flex-col fr:gap-1">
-      {page.type || page.required || draft ? (
+      {page.type || page.facts.length > 0 || draft ? (
         <div className="fr:flex fr:items-center fr:gap-2 fr:text-label fr:text-text-muted">
           {page.type ? (
             <span className="fr:flex fr:items-center fr:gap-2">
@@ -380,7 +407,18 @@ function EventHead({
               {page.type.name}
             </span>
           ) : null}
-          {page.required ? <Chip>{EVENT_PAGE_COPY.required}</Chip> : null}
+          {page.facts.length > 0 ? (
+            <span className="fr:flex fr:items-center">
+              {page.facts.map((fact) => (
+                <FactSymbol
+                  key={fact.kind}
+                  icon={FACT_ICONS[fact.kind]}
+                  word={fact.word}
+                  label={fact.label}
+                />
+              ))}
+            </span>
+          ) : null}
           {draft ? <Chip>{MINUTES_DRAFT_COPY.badge}</Chip> : null}
         </div>
       ) : null}
@@ -395,9 +433,23 @@ function EventHead({
       {meta ? (
         <p className="fr:m-0 fr:text-label fr:text-text-muted">{meta}</p>
       ) : null}
+      {page.description ? (
+        <p className="fr:m-0 fr:mt-2 fr:whitespace-pre-wrap fr:text-body fr:text-text">
+          {page.description}
+        </p>
+      ) : null}
     </div>
   );
 }
+
+/** Each fact's symbol (#7897); the phone draws the same kinds. */
+const FACT_ICONS: Record<EventPageFact["kind"], ReactNode> = {
+  required: <UserCheck />,
+  repeats: <Repeat />,
+  points: <Award />,
+  tentative: <CircleHelp />,
+  calendarOnly: <CalendarDays />,
+};
 
 /**
  * While it is on: Happening now, who is here, until when (R3Event), and for

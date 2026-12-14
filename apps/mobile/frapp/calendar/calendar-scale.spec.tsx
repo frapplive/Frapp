@@ -72,6 +72,7 @@ vi.mock("@/frapp/chat/chapter-modules", () => ({
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useDeleteEvent: () => ({ mutate: vi.fn(), isPending: false }),
   useMyPermissions: () => ({ data: { permissions: [] } }),
   useClaimOpenTask: () => ({ mutate: vi.fn(), isPending: false }),
   useChapterAccent: () => null,

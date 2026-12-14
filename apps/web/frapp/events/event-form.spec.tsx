@@ -441,6 +441,75 @@ describe("Edit", () => {
   });
 });
 
+describe("Edit keeps what today's editor set (#7897)", () => {
+  const next = new Date();
+  next.setDate(next.getDate() + 7);
+  next.setHours(18, 45, 0, 0);
+  const end = new Date(next.getTime() + 60 * 60_000);
+  const mixed = () => ({
+    event: {
+      id: "e2",
+      name: "Formal",
+      start_time: next.toISOString(),
+      end_time: end.toISOString(),
+      parent_event_id: null,
+      recurrence_rule: null,
+      location: null,
+      description: null,
+      point_value: 10,
+      event_type_id: null,
+      attendance: {
+        is_mandatory: false,
+        others_invited: false,
+        required_role_ids: ["r-exec"],
+        optional_role_ids: [],
+        excluded_role_ids: [],
+        required_user_ids: [],
+        optional_user_ids: ["u1"],
+        excluded_user_ids: [],
+      },
+    },
+    seriesRule: null,
+    parent: null,
+    seriesStarts: [],
+  });
+
+  it("says who must come on a mixed event, draws no switch to flatten it, and a name change sends only the name", async () => {
+    const user = userEvent.setup();
+    state.target = mixed();
+    const onSaved = vi.fn();
+    render(<EditEventPane eventId="e2" onClose={vi.fn()} onSaved={onSaved} />);
+    expect(screen.getByText("Required for Executive Board")).toBeTruthy();
+    expect(
+      screen.queryByRole("switch", { name: EVENT_FORM_LABELS.required }),
+    ).toBeNull();
+    const name = screen.getByRole("textbox", { name: EVENT_FORM_LABELS.name });
+    await user.clear(name);
+    await user.type(name, "Spring formal");
+    await user.click(main(EVENT_FORM_LABELS.save));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(state.updateEvent).toHaveBeenCalledWith({
+      id: "e2",
+      body: { name: "Spring formal", scope: "instance" },
+    });
+  });
+
+  it("makes one person required from the chooser, and leaves the role as it was", async () => {
+    const user = userEvent.setup();
+    state.target = mixed();
+    render(<EditEventPane eventId="e2" onClose={vi.fn()} onSaved={vi.fn()} />);
+    await user.click(
+      screen.getByRole("button", { name: EVENT_FORM_LABELS.chooseRequired }),
+    );
+    await user.click(
+      screen.getByRole("menuitemcheckbox", { name: "Devin Okafor" }),
+    );
+    expect(
+      screen.getByRole("switch", { name: EVENT_FORM_LABELS.required }),
+    ).toBeTruthy();
+  });
+});
+
 describe("New task", () => {
   it("is grey until it has a name and someone, and won't repeat for several", async () => {
     const user = userEvent.setup();
