@@ -19,6 +19,7 @@ import type { ReadFamily } from "./tool-switches.js";
 import { withoutSecretShapes } from "./secret-shapes.js";
 import { refusalWords, scrubbed, SENTRY_ORG, SENTRY_PROJECTS, SentryRefused, sentryGet, webUrlOf } from "./sentry.js";
 import { BOUNDS, boundedQuery, capped, ReadRefused, tool, type Tool, type ToolContext } from "./tool-kit.js";
+import { posthogRequest } from "./posthog-http.js";
 
 // ── What every read shares ───────────────────────────────────────────────────
 
@@ -325,13 +326,7 @@ async function posthog(context: ToolContext, key: { key: string; host: string },
   const reads = context.reads as NonNullable<ToolContext["reads"]>;
   let response: Response;
   try {
-    response = await reads.fetch(`https://${key.host}${path}`, {
-      method: body === undefined ? "GET" : "POST",
-      headers: { Authorization: `Bearer ${key.key}`, Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      redirect: "error",
-      signal: signalOf(context),
-    });
+    response = await reads.fetch(...posthogRequest(key, path, body, signalOf(context)));
   } catch (error) {
     if (signalOf(context).aborted) throw error;
     throw unreachable("PostHog", error);

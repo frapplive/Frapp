@@ -43,14 +43,14 @@ const MAKE: Record<Provider, { where: string; href: string; press: string; name?
 /** The test call's words, for the step that says what comes next. */
 const NEXT: Record<Provider, string> = {
   sentry: `New errors from ${Object.keys(SENTRY_PROJECTS).join(", ")} show on Health within a minute.`,
-  posthog: "",
+  posthog: "Speed › API counts members active each hour with it, at the next hour's read, and agents' analytics_query reads with it at once.",
   vercel: "Health's Speed data reads web speed with it within a minute.",
 };
 
 /** What Disconnect stops, by provider. Infisical is not read while a key is kept here, so whether it holds a token is not known until this one is gone. */
 const AFTER: Record<Provider, string> = {
   sentry: "Within a minute the console reads Sentry with the token stored in Infisical, if there is one, and otherwise stops reading new errors.",
-  posthog: "Nothing in the console reads PostHog yet, so nothing else stops.",
+  posthog: "Agents' analytics_query stops at once, and Speed › API stops counting members active from the next hour's read.",
   vercel: "Within a minute the console reads web speed with VERCEL_READ_TOKEN from Infisical, if one is stored, and otherwise web speed stops reading.",
 };
 

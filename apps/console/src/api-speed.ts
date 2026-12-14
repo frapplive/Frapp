@@ -214,7 +214,7 @@ export function parseReport(body: unknown, now: Date): SpeedReport {
   return { env, instance, revision, minutes: parsed, skipped };
 }
 
-const hourOf = (at: Date) => new Date(Math.floor(at.getTime() / 3_600_000) * 3_600_000);
+export const hourOf = (at: Date) => new Date(Math.floor(at.getTime() / 3_600_000) * 3_600_000);
 
 /** Versions kept apart for one app in one hour; past it a new version is counted as `(other)`, so a caller cannot grow the table by inventing versions. */
 export const VERSIONS_PER_APP = 20;

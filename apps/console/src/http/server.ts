@@ -966,7 +966,7 @@ export function createApp(options: AppOptions) {
       return keptJson(request, response, read, String(person.owner), async () =>
         source === "console"
           ? consoleSpeed(timings.read(), opens.read())
-          : appSpeed(db, source, env, await healthKept("speed", ["health"], () => speedReads(db)), now(), speedConnect(person.owner), speedRange(url.searchParams.get("range"))), by(read));
+          : appSpeed(db, source, env, await healthKept("speed", ["health"], () => speedReads(db)), now(), speedConnect(person.owner), speedRange(url.searchParams.get("range")), connectAction("posthog", person.owner)), by(read));
     }
     if (path === `${ERRORS_PATH}.json`) {
       const read = errorsRead(url.searchParams);

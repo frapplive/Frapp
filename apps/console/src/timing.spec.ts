@@ -199,9 +199,10 @@ const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   // Speed reads the session alone (its numbers are in memory); the app's reads the session, the collector's last reads
   // (for why a source has none) and its two queries, the routes and the windows. Errors reads the session and Sentry's
   // errors with their count. Deploys reads the session alone: GitHub's answer is kept in memory. The API's source reads
-  // one more, beside those two: its own record (#7512), in one query.
+  // one more, beside those two: its own record (#7512), in one query; and one more again, its load beside speed (#7513),
+  // in one query too.
   "/health/speed.json?source=console": 1,
-  "/health/speed.json?source=api&env=staging": 5,
+  "/health/speed.json?source=api&env=staging": 6,
   "/health/errors.json": 3,
   "/health/deploys.json": 1,
 };
