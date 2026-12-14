@@ -5,8 +5,9 @@ import {
   DOCUMENT_TYPE_DELETE_CONSEQUENCE,
   DOCUMENT_TYPE_NAME_MAX_LENGTH,
   DOCUMENT_TYPES_MAX,
+  LOCKED_WORDS,
   TYPE_DELETE,
-  TYPE_NAME_REQUIRED,
+  TYPE_NAME_NEEDED,
   TYPE_NONE,
   can,
   documentTypeKey,
@@ -50,13 +51,13 @@ export const DOCUMENT_TYPES_WORDS = {
   deleteTitle: (name: string) => `Delete ${name}?`,
   deleteLine: DOCUMENT_TYPE_DELETE_CONSEQUENCE,
   deleteConfirm: "Delete",
-  full: `A chapter can keep up to ${DOCUMENT_TYPES_MAX} types.`,
-  nameTaken: "A type already has that name.",
-  unchanged: "Nothing has changed.",
+  full: `Limit reached · ${DOCUMENT_TYPES_MAX}`,
+  nameTaken: "Name already used",
+  unchanged: "No changes",
   saveFailed: "Couldn't save the type.",
   deleteFailed: "Couldn't delete the type.",
   /** The lock's word for a viewer who can't change them. */
-  cantChange: "Your role can't change document types.",
+  cantChange: LOCKED_WORDS.why,
   offline: CHAPTER_CHANNELS_WORDS.offline,
   /** Upload's Type picker. */
   type: "Type",
@@ -112,7 +113,7 @@ export function documentTypeDraftUnmet(
   types: readonly DocumentTypeRow[],
 ): string | null {
   const tidy = tidyTypeName(name);
-  if (!tidy || documentTypeKey(tidy) === "") return TYPE_NAME_REQUIRED;
+  if (!tidy || documentTypeKey(tidy) === "") return TYPE_NAME_NEEDED;
   const key = documentTypeKey(tidy);
   if (
     types.some(

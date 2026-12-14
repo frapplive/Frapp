@@ -212,7 +212,7 @@ export const ACT_COPY = {
   field_invited: "Invited",
   add_time: "Add a time",
   add_place: "Add a place",
-  time_first: "Add a time first.",
+  time_first: "Time needed",
   /** The X that folds an event card's form back into the card (web). */
   close_event_form: "Close the form",
   mine_only: "Only you see this.",

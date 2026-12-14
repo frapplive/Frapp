@@ -74,8 +74,18 @@ export type IconButtonProps = Omit<
   ComponentPropsWithRef<"button">,
   "aria-label"
 > & {
-  /** What it does, in a word or two: "Close", "More for Calendar". */
+  /**
+   * What it does and to what, its accessible name: "Close", "More for
+   * Calendar". A screen reader hears it whole, so a list's buttons stay
+   * apart.
+   */
   label: string;
+  /**
+   * The word on hover, when `label` names its thing too: "More" for "More
+   * for Calendar". The pointer is already on the thing, and a hover word is
+   * two to four words (`frapp-ui.md` § HoverWord). Left out, the label.
+   */
+  word?: string;
   size?: IconButtonSize;
   tone?: keyof typeof ICON_BUTTON_TONE_CLASSES;
   /** Don't show the word on hover: for a control whose word is beside it. */
@@ -87,6 +97,7 @@ export type IconButtonProps = Omit<
 
 export function IconButton({
   label,
+  word,
   size = "base",
   tone = "plain",
   quietLabel = false,
@@ -98,7 +109,7 @@ export function IconButton({
   ...props
 }: IconButtonProps) {
   return (
-    <HoverWord word={quietLabel ? null : label}>
+    <HoverWord word={quietLabel ? null : (word ?? label)}>
       <button
         type={type ?? "button"}
         aria-label={label}
@@ -118,18 +129,21 @@ export function IconButton({
  */
 export function IconLink({
   label,
+  word,
   href,
   download,
   children,
 }: {
   label: string;
+  /** The word on hover, when `label` names its thing too (`IconButton`). */
+  word?: string;
   href: string;
   /** The name the saved file takes, where the browser honours it. */
   download?: string;
   children: ReactNode;
 }) {
   return (
-    <HoverWord word={label}>
+    <HoverWord word={word ?? label}>
       <a
         href={href}
         target="_blank"

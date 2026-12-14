@@ -44,7 +44,7 @@ export const DUES_WORDS = {
   days: "days",
   installments: "Allow installments",
   installmentCount: "Number of installments",
-  offForBeta: "Dues is off during the beta",
+  offForBeta: "Off during the beta",
   needsAmount: "Enter an amount, like 425 or 42.50",
   saveFailed: "Couldn't save dues",
   loadFailed: "Couldn't load dues",

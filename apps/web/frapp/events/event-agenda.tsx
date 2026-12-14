@@ -287,6 +287,7 @@ function AgendaSuggestions({ agenda }: { agenda: EventAgenda }) {
                   <IconButton
                     size="small"
                     label={AGENDA_WORDS.suggestDismissLabel(suggestion.text)}
+                    word={AGENDA_WORDS.suggestDismiss}
                     disabled={list.busy !== null}
                     onClick={() => list.dismiss(suggestion.id)}
                   >

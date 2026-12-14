@@ -9,7 +9,7 @@ import {
   type EventType,
 } from "@repo/hooks";
 import { usePointWords } from "@repo/hooks/use-point-words";
-import { CONTROL_WORDS } from "@repo/validation";
+import { CONTROL_WORDS, OFFLINE_WORD } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
 import { EventDot, eventColorOf } from "../ui/chip";
@@ -98,7 +98,7 @@ export function EventTypesView() {
         <div>
           <Button
             onClick={() => setEditing("new")}
-            unmet={full ? WORDS.full : isOffline ? WORDS.offline : undefined}
+            unmet={full ? WORDS.full : isOffline ? OFFLINE_WORD : undefined}
           >
             <Plus aria-hidden="true" className="fr:size-icon-small" />
             {WORDS.newType}
@@ -170,7 +170,7 @@ function EventTypeForm({
   const words = usePointWords();
   const form = useEventTypeForm({ type, types, tell });
   const [confirming, setConfirming] = useState(false);
-  const unmet = isOffline ? WORDS.offline : form.unmet;
+  const unmet = isOffline ? OFFLINE_WORD : form.unmet;
 
   if (confirming && type) {
     return (
@@ -188,7 +188,7 @@ function EventTypeForm({
           <Button
             variant="danger"
             pending={form.deleting}
-            unmet={isOffline ? WORDS.offline : undefined}
+            unmet={isOffline ? OFFLINE_WORD : undefined}
             onClick={() =>
               void form.remove().then((done) => {
                 if (done) onClose();

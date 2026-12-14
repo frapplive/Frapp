@@ -207,6 +207,7 @@ function FieldList({
           <IconButton
             size="small"
             label={`${MEMBER_FIELDS_COPY.deleteField}: ${field.label}`}
+            word={MEMBER_FIELDS_COPY.deleteField}
             disabled={isOffline}
             onClick={() => onDelete(field)}
           >
@@ -497,6 +498,7 @@ function OptionsList({
               <IconButton
                 size="small"
                 label={WORDS.remove(choice)}
+                word={CONTROL_WORDS.remove}
                 onClick={() =>
                   onChange(choices.filter((entry) => entry !== choice))
                 }

@@ -26,7 +26,7 @@ export function LockMark({
   why,
   className,
 }: {
-  /** Why it can't be changed: "At or above your rank". */
+  /** Why it can't be changed: "Your rank or higher". */
   why?: string | null;
   className?: string;
 }) {

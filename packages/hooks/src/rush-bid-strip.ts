@@ -458,6 +458,6 @@ export function useRushRescindReason() {
     typed,
     count: rushRescindCount(reason),
     /** Why Rescind is greyed, or `null` once a reason is written. */
-    unmet: typed ? null : RUSH_BID_WORDS.rescindReasonMissing,
+    unmet: typed ? null : RUSH_BID_WORDS.rescindReasonNeeded,
   };
 }

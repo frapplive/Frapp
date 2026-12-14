@@ -225,13 +225,11 @@ describe("Settings › Chapter › Points and hours", () => {
     expect(
       screen.getByText("Adjustments per officer each hour"),
     ).toBeInTheDocument();
-    const locks = screen.getAllByRole("button", {
-      name: "Your role can't change this",
-    });
+    // Every lock now says the same short word, the section's own as well.
+    const locks = screen
+      .getAllByRole("button", { name: "Locked for your role" })
+      .filter((lock) => /^\d+/.test(lock.parentElement?.textContent ?? ""));
     expect(locks).toHaveLength(2);
-    for (const lock of locks) {
-      expect(lock.parentElement).toHaveTextContent(/^\d+/);
-    }
     expect(screen.queryByText(/Your role can't/)).toBeNull();
   });
 
@@ -299,7 +297,7 @@ describe("Settings › Chapter › Points and hours", () => {
       render(<PointsPage view="goal-points" />);
       expect(screen.queryByLabelText("Everyone (points)")).toBeNull();
       const [everyone] = screen.getAllByRole("button", {
-        name: "Your role can't change this",
+        name: "Locked for your role",
       });
       expect(everyone!.parentElement).toHaveTextContent(/^120 points$/);
       expect(

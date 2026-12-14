@@ -1,5 +1,6 @@
 import { MODULE_CATALOG } from "@repo/org-archetypes";
 import {
+  LOCKED_WORDS,
   canAll,
   EVENT_CREATE_PERMISSIONS,
   TASK_CREATE_PERMISSIONS,
@@ -232,7 +233,15 @@ export interface PlusMenuModel {
   rows: PlusMenuRow[];
   /** One line per kind of absence, each naming what is missing and why. */
   footer: string[];
+  /**
+   * The same absences, in the same order, as a held control's hover word:
+   * each named in a few words, never the line's explanation.
+   */
+  footerWords: string[];
 }
+
+/** What a form's held commit says when its kind is switched off. */
+export const PLUS_SWITCHED_OFF_WORD = "Off in Settings";
 
 function listLabels(labels: string[]): string {
   if (labels.length <= 1) return labels.join("");
@@ -297,18 +306,22 @@ export function plusMenuModel(ctx: PlusMenuContext): PlusMenuModel {
     });
   }
   const footer: string[] = [];
+  const footerWords: string[] = [];
   if (roleHidden.length > 0) {
     footer.push(`Your role can't create ${listOr(roleHidden)}.`);
+    footerWords.push(LOCKED_WORDS.why);
   }
   if (roleUnknown.length > 0) {
     footer.push(
       `Couldn't check whether your role can create ${listOr(roleUnknown)}. ${ctx.roleRetryHint}`,
     );
+    footerWords.push(LOCKED_WORDS.checking);
   }
   if (switchedOff.length > 0) {
     footer.push(
       `${listLabels(switchedOff)} are turned off in this chapter's Settings.`,
     );
+    footerWords.push(PLUS_SWITCHED_OFF_WORD);
   }
   return {
     attachDisabledReason:
@@ -317,6 +330,7 @@ export function plusMenuModel(ctx: PlusMenuContext): PlusMenuModel {
         : null,
     rows,
     footer,
+    footerWords,
   };
 }
 
@@ -400,5 +414,5 @@ export function plusCreateHold(
   });
   const row = model.rows[0];
   if (row) return { loading: false, refused: row.disabledReason };
-  return { loading: false, refused: model.footer[0] ?? null };
+  return { loading: false, refused: model.footerWords[0] ?? null };
 }

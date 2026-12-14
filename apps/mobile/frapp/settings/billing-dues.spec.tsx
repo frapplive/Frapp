@@ -115,7 +115,7 @@ describe("the phone's Plan and billing › Dues", () => {
     expect(said).toContain("$425");
     expect(said).toContain("$25.50");
     expect(fields()).toHaveLength(0);
-    expect(locks("Your role can't change this").length).toBeGreaterThan(0);
+    expect(locks("Locked for your role").length).toBeGreaterThan(0);
   });
 
   it("saves an amount typed in dollars as cents, with the rest of dues", async () => {
@@ -147,6 +147,6 @@ describe("the phone's Plan and billing › Dues", () => {
     state.betaOff = ["dues"];
     await draw();
     expect(fields()).toHaveLength(0);
-    expect(locks("Dues is off during the beta").length).toBeGreaterThan(0);
+    expect(locks("Off during the beta").length).toBeGreaterThan(0);
   });
 });

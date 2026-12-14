@@ -11,7 +11,7 @@ import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import { color, radius, size, space, text } from "../theme";
 import type { ControlSize } from "./control-size";
 import { Glass } from "./glass";
-import { useHoverWord } from "./hover-word";
+import { holdHoverWord, useHoverWord } from "./hover-word";
 import { useAccent } from "./provider";
 import { Symbol, type SymbolName } from "./symbol";
 import { touchReach } from "./touch";
@@ -98,6 +98,7 @@ export function Button({
   // it is handed to `ref`.
   const { anchor, show: say, node: reason } = useHoverWord();
   const greyed = unmet !== null;
+  holdHoverWord(unmet);
   const held = greyed || pending;
   const filled = FILLED[variant];
   const ink = held

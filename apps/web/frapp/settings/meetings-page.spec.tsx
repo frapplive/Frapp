@@ -111,7 +111,7 @@ describe("Settings › Chapter › Meetings", () => {
     // Facts, never greyed switches or a sentence under them.
     expect(screen.queryByRole("switch", { name: "Decisions" })).toBeNull();
     const locks = screen.getAllByRole("button", {
-      name: "Your role can't change this",
+      name: "Locked for your role",
     });
     expect(locks.length).toBeGreaterThan(1);
     for (const lock of locks) {

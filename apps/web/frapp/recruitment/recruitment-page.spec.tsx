@@ -399,7 +399,7 @@ describe("Recruitment's board (R14Board)", () => {
   });
 
   it("lets nobody drag while the chapter's paid writes are held", () => {
-    state.hold = "Your chapter's plan has lapsed.";
+    state.hold = "Payment past due";
     render(<RecruitmentPage />);
     expect(screen.getAllByRole("listitem")[0]).toHaveAttribute(
       "draggable",

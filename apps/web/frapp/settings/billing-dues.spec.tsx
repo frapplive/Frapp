@@ -88,8 +88,7 @@ describe("Plan and billing's Dues", () => {
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByRole("switch")).toBeNull();
     expect(
-      screen.getAllByRole("button", { name: "Your role can't change this" })
-        .length,
+      screen.getAllByRole("button", { name: "Locked for your role" }).length,
     ).toBeGreaterThan(0);
   });
 
@@ -132,8 +131,7 @@ describe("Plan and billing's Dues", () => {
     render(<BillingDues />);
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(
-      screen.getAllByRole("button", { name: "Dues is off during the beta" })
-        .length,
+      screen.getAllByRole("button", { name: "Off during the beta" }).length,
     ).toBeGreaterThan(0);
   });
 

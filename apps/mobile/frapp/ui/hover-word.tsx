@@ -14,7 +14,6 @@ import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   color,
-  elevation,
   float,
   motion,
   opacity,
@@ -24,29 +23,38 @@ import {
   text,
   timing,
 } from "../theme";
+import { hoverWordFailure } from "@repo/validation";
 import { Layer } from "./layer";
 
 type Box = { x: number; y: number; width: number; height: number };
 type Shown = { word: string; detail?: string; at: Box };
 
 /**
- * Where a word's bubble goes: centred over its control, above it, or under
+ * Where a word's label goes: centred over its control, above it, or under
  * it when there is no room above; pulled back inside the screen's insets.
+ * `below` says which, so the arrow points the right way, and `arrow` is the
+ * arrow's centre from the label's left edge, kept off its corners.
  */
 export function wordPosition(
   at: Box,
   bubble: { width: number; height: number },
   frame: { width: number; height: number },
   inset: { top: number; side: number; gap: number },
-): { left: number; top: number } {
+): { left: number; top: number; below: boolean; arrow: number } {
   const centred = at.x + at.width / 2 - bubble.width / 2;
   const left = Math.min(
     Math.max(centred, inset.side),
     Math.max(inset.side, frame.width - inset.side - bubble.width),
   );
   const above = at.y - inset.gap - bubble.height;
-  const top = above >= inset.top ? above : at.y + at.height + inset.gap;
-  return { left, top };
+  const below = above < inset.top;
+  const top = below ? at.y + at.height + inset.gap : above;
+  const edge = radius.hoverWord + size.hoverWordArrow / 2;
+  const arrow = Math.min(
+    Math.max(at.x + at.width / 2 - left, edge),
+    Math.max(edge, bubble.width - edge),
+  );
+  return { left, top, below, arrow };
 }
 
 function Bubble({ shown }: { shown: Shown }) {
@@ -59,7 +67,7 @@ function Bubble({ shown }: { shown: Shown }) {
     ? wordPosition(shown.at, box, frame, {
         top: insets.top + space[2],
         side: size.screenInset,
-        gap: float.offset,
+        gap: float.offset + arrowHalf,
       })
     : null;
   return (
@@ -72,9 +80,21 @@ function Bubble({ shown }: { shown: Shown }) {
         setBox({ width, height });
       }}
       // Drawn once unseen to learn its size, then placed.
-      style={[styles.bubble, place ?? styles.unplaced]}
+      style={[
+        styles.bubble,
+        place ? { left: place.left, top: place.top } : styles.unplaced,
+      ]}
       testID="hover-word"
     >
+      {place ? (
+        <View
+          style={[
+            styles.arrow,
+            place.below ? styles.arrowUp : styles.arrowDown,
+            { left: place.arrow - arrowSideHalf },
+          ]}
+        />
+      ) : null}
       <Text style={styles.word}>{shown.word}</Text>
       {shown.detail ? <Text style={styles.detail}>{shown.detail}</Text> : null}
     </Animated.View>
@@ -133,7 +153,18 @@ export function useHoverWord(): {
 type HoverWordProps = {
   /** What the control is or what the status says. */
   word: string;
-  /** A second, quieter line: who and when. */
+  /**
+   * The word is the thing's own text, not a label Frapp words: a full time,
+   * a name, a quote. It isn't held to the two-to-four-word rule
+   * (`hoverWordProblem`).
+   */
+  verbatim?: boolean;
+  /**
+   * What a screen reader hears, when the control says more than its word
+   * ("View only. Locked for your role"). Left out, the word.
+   */
+  name?: string;
+  /** A second line: who and when ("Jordan Hale · Dec 3"). */
   detail?: string;
   style?: StyleProp<ViewStyle>;
   /** What is tapped: a status symbol, a small mark. */
@@ -142,21 +173,31 @@ type HoverWordProps = {
 
 /**
  * The word a symbol shows when it is tapped: web's hover word, on a phone
- * (principle 7; R9bPhones, "The Hours tab"). One or two short lines on a
- * solid floating layer, beside what was tapped.
+ * (principle 7; R9bPhones, "The Hours tab"). The same small ink label as
+ * web's: light on dark inverted, small type, a tight corner and an arrow at
+ * what was tapped, with no edge and no shadow (Paul, 2026-12-14).
  *
- * It names what is already there and never carries an instruction. A screen
- * reader reads the word as the control's name, so nobody has to tap to
- * learn it.
+ * It names what is there in two to four words and never explains the rule
+ * behind it (`hoverWordProblem` in `@repo/validation/hover-words`), and it
+ * never carries an instruction. A screen reader reads the word as the
+ * control's name, so nobody has to tap to learn it.
  */
-export function HoverWord({ word, detail, style, children }: HoverWordProps) {
+export function HoverWord({
+  word,
+  detail,
+  verbatim = false,
+  name,
+  style,
+  children,
+}: HoverWordProps) {
+  if (!verbatim) holdHoverWord(word);
   const { anchor, show, node } = useHoverWord();
   return (
     <>
       <Pressable
         ref={anchor}
         accessibilityRole="button"
-        accessibilityLabel={detail ? `${word}. ${detail}` : word}
+        accessibilityLabel={name ?? (detail ? `${word}. ${detail}` : word)}
         hitSlop={space[2]}
         onPress={() => show(word, detail)}
         style={style}
@@ -168,19 +209,45 @@ export function HoverWord({ word, detail, style, children }: HoverWordProps) {
   );
 }
 
+/**
+ * In tests, a word that breaks the hover word rule fails the spec of the
+ * screen that draws it. A build a person runs draws it as it is.
+ */
+export function holdHoverWord(word: string | null | undefined) {
+  // Vitest sets VITEST in every run; NODE_ENV may already say development.
+  // eslint-disable-next-line turbo/no-undeclared-env-vars -- the test runner sets it, never a build
+  if (typeof process === "undefined" || !process.env.VITEST) return;
+  const failure = hoverWordFailure(word);
+  if (failure) throw new Error(failure);
+}
+
+const arrowHalf = size.hoverWordArrow / 2;
+// The arrow is a square turned on its corner, half under the label: its
+// diagonal is the arrow's width, so it shows `arrowHalf` past the edge.
+const arrowSide = size.hoverWordArrow * Math.SQRT1_2;
+const arrowSideHalf = arrowHalf * Math.SQRT1_2;
+
 const styles = StyleSheet.create({
   bubble: {
     position: "absolute",
     maxWidth: size.hoverWord,
-    paddingVertical: space[2],
-    paddingHorizontal: space[3],
-    borderRadius: radius.control,
-    borderWidth: 1,
-    borderColor: color.lineStrong,
-    backgroundColor: color.float,
-    ...elevation("bar"),
+    paddingVertical: space[0.5],
+    paddingHorizontal: space[2],
+    borderRadius: radius.hoverWord,
+    backgroundColor: color.text,
   },
   unplaced: { top: 0, left: 0, opacity: opacity.hidden },
-  word: { ...text("meta", "semibold"), color: color.text },
-  detail: { ...text("small"), color: color.textMuted },
+  word: { ...text("small", "medium"), color: color.ground },
+  detail: { ...text("small"), color: color.ground },
+  // In the label's colour and drawn under its words, so it reads as one
+  // piece with the label.
+  arrow: {
+    position: "absolute",
+    width: arrowSide,
+    height: arrowSide,
+    backgroundColor: color.text,
+    transform: [{ rotate: "45deg" }],
+  },
+  arrowDown: { bottom: -arrowSideHalf },
+  arrowUp: { top: -arrowSideHalf },
 });

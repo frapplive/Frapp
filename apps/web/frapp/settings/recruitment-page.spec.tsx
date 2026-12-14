@@ -242,7 +242,7 @@ describe("Settings › Chapter › Recruitment", () => {
     expect(screen.getByText("Needs follow-up after")).toBeInTheDocument();
     // Its number and unit, and a lock whose word is why: no sentence.
     const locks = screen.getAllByRole("button", {
-      name: "Your role can't change this.",
+      name: "Locked for your role",
     });
     expect(locks.map((lock) => lock.parentElement?.textContent)).toContain(
       "7 days",
@@ -387,10 +387,10 @@ describe("Settings › Chapter › Recruitment", () => {
     expect(screen.queryByLabelText("Add a tag")).toBeNull();
     expect(
       screen.getByRole("button", {
-        name: "View only. Your role can't change this.",
+        name: "View only. Locked for your role",
       }),
     ).toHaveAttribute("data-view-only");
-    expect(screen.queryByText("Your role can't change this.")).toBeNull();
+    expect(screen.queryByText("Locked for your role")).toBeNull();
   });
 
   // Cutover 4.3 (#6561): the class a yes moves into, and bid night's switch.
@@ -430,7 +430,7 @@ describe("Settings › Chapter › Recruitment", () => {
       screen.queryByRole("button", { name: /New member class/ }),
     ).toBeNull();
     const values = screen
-      .getAllByRole("button", { name: "Your role can't change this." })
+      .getAllByRole("button", { name: "Locked for your role" })
       .map((lock) => lock.parentElement?.textContent);
     expect(values).toEqual([
       "7 days",

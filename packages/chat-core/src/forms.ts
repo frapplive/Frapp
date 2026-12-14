@@ -428,7 +428,7 @@ export const FORM_PAGE_WORDS = {
   updated: "Answers updated",
   /** Why the card's buttons wait. */
   notPostedYet: "Opens once the form has posted",
-  cantAnswerHere: "This conversation doesn't take answers",
+  cantAnswerHere: "Answers off here",
   /** The form went away while it was open. */
   gone: "This form isn't here any more.",
 } as const;

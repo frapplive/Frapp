@@ -72,9 +72,7 @@ describe("InviteDialog", () => {
       screen.getByRole("textbox", { name: "Email addresses" }),
       "owen@example.edu liam.ortiz@ ",
     );
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "One address is not finished",
-    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Address unfinished");
     await userEvent.click(screen.getByRole("button", { name: /^Send/ }));
     expect(state.send).not.toHaveBeenCalled();
   });

@@ -8,7 +8,11 @@ import {
 import { usePickableRoles, useRoles, useSetPickedRole } from "@repo/hooks";
 import { parseChapterRoles } from "@repo/hooks/chapter-roles";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { CHAT_CARD_WORDS, MORE_CARD_WORDS } from "@repo/validation";
+import {
+  CHAT_CARD_WORDS,
+  MORE_CARD_WORDS,
+  OFFLINE_WORD,
+} from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { color, space, text } from "../theme";
 import { Button } from "../ui/button";
@@ -123,7 +127,7 @@ export function RolePickerCard({
                     ? MORE_CARD_WORDS.joinRole(row.name)
                     : MORE_CARD_WORDS.leaveRole(row.name)
                 }
-                unmet={isOffline ? CHAT_CARD_WORDS.offline : null}
+                unmet={isOffline ? OFFLINE_WORD : null}
                 pending={
                   !confirmed || (setPicked.isPending && tapped === row.id)
                 }

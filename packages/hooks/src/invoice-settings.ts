@@ -55,7 +55,7 @@ export const INVOICE_CREATE_WORDS = {
   submit: "Create draft",
   needMember: "Pick a member",
   needName: "Add a title",
-  needAmount: "Enter an amount above zero",
+  needAmount: "Amount needed",
   needDue: "Pick a due date",
   drafted: "Invoice drafted. Send it to notify the member.",
   failed: "Couldn't create invoice",

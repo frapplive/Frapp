@@ -20,7 +20,7 @@ import {
   type PlanAction,
 } from "@repo/hooks/plan-billing-settings";
 import type { SettingsPageView, SettingsPagesContext } from "@repo/hooks";
-import { CHAT_CARD_WORDS } from "@repo/validation";
+import { OFFLINE_WORD } from "@repo/validation";
 import { goWithinPage } from "@/lib/address/address";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
@@ -332,7 +332,7 @@ function PlanActionSlot({ plan, action }: { plan: Plan; action: PlanAction }) {
     <Button
       size="small"
       variant={action.main ? "main" : "quiet"}
-      unmet={plan.isOffline ? CHAT_CARD_WORDS.offline : null}
+      unmet={plan.isOffline ? OFFLINE_WORD : null}
       pending={stripe.pending}
       onClick={() => void run()}
     >

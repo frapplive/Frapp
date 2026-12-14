@@ -341,9 +341,7 @@ describe("how the channel looks (#7590)", () => {
     setChannelLocked("c1", true);
     pane();
     expect(screen.getByRole("button", { name: /^Display/ })).toBeDisabled();
-    const why = screen.getByRole("button", {
-      name: /Always formal: everyone sees/,
-    });
+    const why = screen.getByRole("button", { name: "Always formal" });
     expect(why).toHaveAttribute("data-mark", "lock");
   });
 

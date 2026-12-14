@@ -153,6 +153,8 @@ export const TASK_EXTENSION_COPY = {
   restore: "Restore extension requests",
   restored: "Extension requests restored",
   blockedBadge: `Can't ask for more time (${TASK_EXTENSION_BLOCK_COUNT} extensions in ${TASK_EXTENSION_BLOCK_DAYS} days)`,
+  /** The member's status mark: its name, not the count behind it. */
+  blockedWord: "Extensions blocked",
   /** The row in an officer's Needs you. */
   asks: (name: string) => `${name} asks for more time`,
 } as const;

@@ -5,6 +5,7 @@ import { normalizeHex } from "@repo/color";
 import {
   CHAPTER_PROFILE_PERMISSIONS,
   CHAT_BACKGROUND_LABELS,
+  LOCKED_WORDS,
   MAX_UPLOAD_LABEL,
   can,
   canAll,
@@ -16,11 +17,7 @@ import {
   normalizeAccentInput,
   type AccentSwatch,
 } from "./chapter-identity";
-import {
-  CHAPTER_TAB_COPY,
-  chapterLettersHidden,
-  readChapterBranding,
-} from "./chapter-tab";
+import { chapterLettersHidden, readChapterBranding } from "./chapter-tab";
 import { useCurrentChapter } from "./use-chapters";
 import { useOrgConfig } from "./use-org-config";
 import { usePermissionList } from "./use-user";
@@ -96,7 +93,7 @@ export const CHAPTER_PROFILE_WORDS = {
   backgroundLoadFailed: "The chat background didn't load",
   offline: "You're offline. Reconnect to change this.",
   /** Over a page the viewer's role can only read. */
-  readOnly: CHAPTER_TAB_COPY.readOnly,
+  readOnly: LOCKED_WORDS.why,
 } as const;
 
 /** The pages the rows open, in the page's order. */

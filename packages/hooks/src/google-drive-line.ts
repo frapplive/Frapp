@@ -107,9 +107,9 @@ export function driveSyncState(
 export const DRIVE_STATUS_WORDS = {
   label: "Google Drive",
   states: {
-    current: "Up to date with Google Drive",
-    copying: "Copying from Google Drive",
-    lost: "Can't reach the folder in Google Drive",
+    current: "Drive up to date",
+    copying: "Copying from Drive",
+    lost: "Drive folder unreachable",
   } satisfies Record<DriveSyncState, string>,
   lostLine: (email: string | null) =>
     email

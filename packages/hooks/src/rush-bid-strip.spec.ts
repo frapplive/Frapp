@@ -331,7 +331,7 @@ describe("useRushAcceptanceForm", () => {
 describe("useRushRescindReason", () => {
   it("greys Rescind until a reason is written", () => {
     const { result } = renderHook(() => useRushRescindReason());
-    expect(result.current.unmet).toBe("Say why the bid is rescinded");
+    expect(result.current.unmet).toBe("Reason needed");
     act(() => result.current.setReason("  "));
     expect(result.current.unmet).not.toBeNull();
     act(() => result.current.setReason(" Grades "));

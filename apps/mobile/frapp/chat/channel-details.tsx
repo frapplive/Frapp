@@ -39,6 +39,7 @@ import { chatToolAccess } from "@repo/hooks/chapter-chat-model";
 import {
   CHANNEL_SETTINGS_COPY,
   MUTE_FOR_A_WHILE_LABEL,
+  OFFLINE_WORD,
   SIDE_PANE_WORDS,
   categoryAccessStatus,
   channelAlbumLine,
@@ -687,7 +688,7 @@ function BackgroundRow({ channelId }: { channelId: string }) {
               size="base"
               label={CHAPTER_PROFILE_WORDS.replacePhoto}
               pending={picking !== null}
-              unmet={isOffline ? CHAPTER_PROFILE_WORDS.offline : null}
+              unmet={isOffline ? OFFLINE_WORD : null}
               onPress={() => void pick("photo")}
             />
           }

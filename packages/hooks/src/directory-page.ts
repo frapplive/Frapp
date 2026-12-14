@@ -824,11 +824,10 @@ export const DIRECTORY_WORDS = {
   inviteTo: (chapter: string) => `Invite to ${chapter}`,
   inviteAddresses: "Email addresses",
   inviteAddressesHint: "Type or paste addresses",
-  notAnAddress: "One address is not finished",
-  notAddresses: (count: number) => `${count} addresses are not finished`,
-  tooManyAddresses: (max: number) =>
-    `Up to ${max} addresses at a time. Remove some, then send.`,
-  addAddressFirst: "Add an address first",
+  notAnAddress: "Address unfinished",
+  notAddresses: (count: number) => `${count} addresses unfinished`,
+  tooManyAddresses: (max: number) => `Over ${max} addresses`,
+  addAddressFirst: "Address needed",
   asRole: (role: string) => `As ${role}`,
   send: (count: number) => (count > 0 ? `Send ${count}` : "Send"),
   sent: (count: number) =>
@@ -843,6 +842,8 @@ export const DIRECTORY_WORDS = {
   removeAddress: (email: string) => `Remove ${email}`,
   // Give a role to several (R8Bulk).
   giveRoleToSeveral: "Give a role to several",
+  /** Its symbol button's hover word. */
+  giveRoles: "Give roles",
   chosen: (count: number) => `${count} selected`,
   choose: (name: string) => `Choose ${name}`,
   cancel: "Cancel",

@@ -993,7 +993,7 @@ export function Forms({ say }: { say: Say }) {
               <Switch
                 label="Your role can't change it"
                 checked
-                locked="Your role can't change chapter settings"
+                locked="Locked for your role"
                 onCheckedChange={() => undefined}
               />
             }
@@ -1002,11 +1002,11 @@ export function Forms({ say }: { say: Say }) {
             size="base"
             title="A value you can't change"
             trailing={
-              <LockedValue why="At or above your rank">Founders</LockedValue>
+              <LockedValue why="Your rank or higher">Founders</LockedValue>
             }
           />
         </Group>
-        <ViewOnly why="Your role can't change who can" />
+        <ViewOnly why="Locked for your role" />
         <Note>Saves the moment it is pressed; on is in the chapter colour</Note>
       </Section>
 

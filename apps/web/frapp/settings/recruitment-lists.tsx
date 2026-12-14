@@ -19,6 +19,7 @@ import {
 } from "@repo/hooks/recruitment-settings";
 import {
   CONTROL_WORDS,
+  OFFLINE_WORD,
   RUSH_STAGE_CATEGORIES,
   RUSH_STAGE_CATEGORY_LABELS,
   RUSH_STAGE_LABEL_MAX,
@@ -218,7 +219,7 @@ export function TagsView() {
             <Button
               variant="danger"
               pending={tags.pending}
-              unmet={isOffline ? WORDS.offline : null}
+              unmet={isOffline ? OFFLINE_WORD : null}
               onClick={confirmDelete}
             >
               {WORDS.tags.deleteAction}

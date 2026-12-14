@@ -855,7 +855,7 @@ describe("the recruitment card", () => {
     cleanup();
 
     data.rushOn = true;
-    data.hold = "Your chapter's subscription isn't active.";
+    data.hold = "Payment past due";
     draw(message({ kind: "rush", payload: RUSH }));
     await userEvent.click(screen.getByRole("button", { name: "Vote" }));
     expect(data.vote).not.toHaveBeenCalled();

@@ -60,9 +60,9 @@ export const ROLES_PAGE_WORDS = {
   off: "Off",
   /** Under a permission a role holds apart from its tier: the cue beside the colour. */
   setForRole: "Set for this role",
-  lockedOwn: "Your own role does not have this",
-  wildcardLocked:
-    "This role can do everything. That only moves through Transfer presidency.",
+  lockedOwn: "Not in your role",
+  /** The lock's hover word on the role that holds everything. */
+  wildcardLocked: "Changes with Transfer presidency",
   everyoneLine:
     "Every member holds it, including someone who has just joined and has no base role yet.",
   moveUp: "Move up",

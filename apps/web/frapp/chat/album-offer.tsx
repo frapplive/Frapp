@@ -177,7 +177,7 @@ function MakeAlbumForm({
   };
 
   const unmet = files.isError
-    ? ALBUM_OFFER_WORDS.photosLoadFailed
+    ? ALBUM_OFFER_WORDS.photosLoadFailedWord
     : !made && !name
       ? ALBUM_OFFER_WORDS.needsTitle
       : null;

@@ -41,19 +41,15 @@ describe("document types settings (#7900)", () => {
   });
 
   it("says why a name can't be saved", () => {
-    expect(documentTypeDraftUnmet("  ", null, TYPES)).toBe(
-      "Give the type a name.",
-    );
-    expect(documentTypeDraftUnmet("--", null, TYPES)).toBe(
-      "Give the type a name.",
-    );
+    expect(documentTypeDraftUnmet("  ", null, TYPES)).toBe("Name needed");
+    expect(documentTypeDraftUnmet("--", null, TYPES)).toBe("Name needed");
     // Told apart as the server tells them: case and punctuation don't count.
     expect(documentTypeDraftUnmet("by-laws", null, TYPES)).toBe(
-      "A type already has that name.",
+      "Name already used",
     );
     expect(documentTypeDraftUnmet("Budget", null, TYPES)).toBeNull();
     expect(documentTypeDraftUnmet("Bylaws", TYPES[0]!, TYPES)).toBe(
-      "Nothing has changed.",
+      "No changes",
     );
     // Its own name, respelled, is a rename.
     expect(documentTypeDraftUnmet("By-Laws", TYPES[0]!, TYPES)).toBeNull();

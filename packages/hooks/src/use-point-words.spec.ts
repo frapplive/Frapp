@@ -114,7 +114,7 @@ describe("the chapter's word for points across the new tree's copy (#7551)", () 
 
   it("puts an event's and a task's points in it, on their page and card", () => {
     expect(eventPageFacts({ required: false, points: 1 }, MERITS)).toEqual([
-      { kind: "points", word: "1 merit for coming", label: "1" },
+      { kind: "points", word: "1 merit", label: "1" },
     ]);
     expect(
       taskPageFacts(
@@ -127,7 +127,7 @@ describe("the chapter's word for points across the new tree's copy (#7551)", () 
         },
         MERITS,
       ),
-    ).toEqual([{ kind: "points", word: "3 merits for doing it", label: "3" }]);
+    ).toEqual([{ kind: "points", word: "3 merits", label: "3" }]);
     expect(
       taskPageFacts(
         {
@@ -139,7 +139,7 @@ describe("the chapter's word for points across the new tree's copy (#7551)", () 
         },
         POINTS,
       ),
-    ).toEqual([{ kind: "points", word: "3 points for doing it", label: "3" }]);
+    ).toEqual([{ kind: "points", word: "3 points", label: "3" }]);
     expect(
       taskCardFacts({ due: null, proofKind: "none", points: 2, words: MERITS }),
     ).toBe("2 merits");

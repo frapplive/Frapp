@@ -88,7 +88,7 @@ export const POINTS_LEDGER_WORDS = {
   title: "Points ledger",
   /** The rows on screen as a spreadsheet (#7897 row 13; today's Export). */
   exportCsv: "Export CSV",
-  nothingToExport: "No rows on screen to export.",
+  nothingToExport: "Nothing to export",
   exportFile: "points-ledger",
   /** The row's value: the chapter's total transactions isn't known, so it says what it opens. */
   rowMeta: (words: PointWords) => `Every ${words.point} given or taken`,
@@ -420,12 +420,12 @@ export const ADJUST_WORDS = {
   reasonPlaceholder: "Why, and which rule it follows.",
   submit: "Submit adjustment",
   cancel: CONTROL_WORDS.cancel,
-  unmetMember: "Pick a member first.",
-  memberGone: "That member isn't in the chapter anymore. Pick another.",
-  unmetAmount: "Use a whole number other than 0, like 10 or -5.",
+  unmetMember: "Member needed",
+  memberGone: "Member left the chapter",
+  unmetAmount: "Whole number needed",
   tooMuch: (words: PointWords) =>
-    `Adjust by at most ${pointsCountOf(POINTS_ADJUSTMENT_MAX, words)} at a time.`,
-  unmetReason: `Give a reason of at least ${ADJUST_REASON_MIN} characters, for the ledger.`,
+    `Over ${pointsCountOf(POINTS_ADJUSTMENT_MAX, words)}`,
+  unmetReason: "Reason too short",
   done: (amount: number, words: PointWords) =>
     `${signedPoints(amount)} ${Math.abs(amount) === 1 ? words.point : words.points} recorded.`,
   failed: (words: PointWords) => `The ${words.points} weren't adjusted.`,
@@ -945,7 +945,7 @@ export const STUDY_ZONES_WORDS = {
   feet: "ft",
   undoCorner: "Undo corner",
   clearCorners: "Clear",
-  noCorners: "No corners yet.",
+  noCorners: "No corners yet",
   mapDown:
     "The map couldn't load. Check your connection and open the zone again.",
   roomLine:
@@ -968,14 +968,18 @@ export const STUDY_ZONES_WORDS = {
   deleteLine:
     "Anyone studying there now has their session ended at the next check.",
   deleteConfirm: "Delete",
-  nameRequired: "Give the zone a name first.",
-  rulesUnmet:
-    "Each needs a whole number of 1 or more. The shortest session can be 0.",
-  unchanged: "Nothing has changed.",
+  nameRequired: "Name needed",
+  rulesUnmet: "Whole numbers needed",
+  /** Save's hover word while the shape isn't drawn; the map's hint says how. */
+  pinNeeded: "Pin needed",
+  cornersNeeded: "Corners needed",
+  tooManyCorners: "Too many corners",
+  unchanged: "No changes",
   saveFailed: "Couldn't save the zone.",
   switchFailed: (name: string, on: boolean) =>
     `Couldn't turn ${name} ${on ? "on" : "off"}. Try again in a moment.`,
   deleteFailed: "Couldn't delete the zone.",
+  /** The view's line for a role that can't manage zones: a line, not a hover word. */
   cantChange: "Your role can't manage study zones.",
   offline: OFFLINE,
 } as const;
@@ -1208,13 +1212,21 @@ export function studyZoneEditorChange(
   if (!named.ok) return named;
   const moved = !zone || !sameZoneShape(draft.shape, draftFromZone(zone));
   const shape = moved ? zoneShapeBody(draft.shape) : null;
-  if (shape && !shape.ok) return { ok: false, unmet: shape.error };
+  if (shape && !shape.ok) return { ok: false, unmet: shapeUnmet(draft.shape) };
   const body = { ...named.body, ...(shape?.ok ? shape.body : {}) };
   if (!zone) return { ok: true, body: { ...body, is_active: true } };
   if (Object.keys(body).length === 0) {
     return { ok: false, unmet: STUDY_ZONES_WORDS.unchanged };
   }
   return { ok: true, body };
+}
+
+/** Save's hover word for a shape `zoneShapeBody` refuses: a name, not the how. */
+function shapeUnmet(shape: ZoneDraft): string {
+  if (shape.mode === "circle") return STUDY_ZONES_WORDS.pinNeeded;
+  return shape.points.length < 3
+    ? STUDY_ZONES_WORDS.cornersNeeded
+    : STUDY_ZONES_WORDS.tooManyCorners;
 }
 
 /** What the map says to do next, by what is drawn so far. */

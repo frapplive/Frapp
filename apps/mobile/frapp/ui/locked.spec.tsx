@@ -53,13 +53,13 @@ const flat = (style: unknown): Record<string, unknown> =>
 describe("a locked value", () => {
   it("draws the value and a lock, and a tap on the lock shows why", async () => {
     vi.useFakeTimers();
-    await draw(<LockedValue why="At or above your rank">30 days</LockedValue>);
+    await draw(<LockedValue why="Your rank or higher">30 days</LockedValue>);
     expect(texts()).toContain("30 days");
     expect(locks()).toHaveLength(1);
-    expect(texts()).not.toContain("At or above your rank");
-    const [lock] = pressables("At or above your rank");
+    expect(texts()).not.toContain("Your rank or higher");
+    const [lock] = pressables("Your rank or higher");
     act(() => lock!.props.onPress());
-    expect(texts()).toContain("At or above your rank");
+    expect(texts()).toContain("Your rank or higher");
   });
 
   it("says the plain reason when the screen gives none", async () => {
@@ -82,11 +82,11 @@ describe("a locked value", () => {
   });
 
   it("marks a part the viewer can only read as View only, with the lock", async () => {
-    await draw(<ViewOnly why="Your role can't change who can" />);
+    await draw(<ViewOnly why="Locked for your role" />);
     expect(texts()).toContain(LOCKED_WORDS.viewOnly);
     expect(locks()).toHaveLength(1);
     expect(
-      pressables(`${LOCKED_WORDS.viewOnly}. Your role can't change who can`),
+      pressables(`${LOCKED_WORDS.viewOnly}. Locked for your role`),
     ).toHaveLength(1);
   });
 });
@@ -97,13 +97,13 @@ describe("a locked switch", () => {
       <Switch
         label="Show Greek letters"
         checked
-        locked="Your role can't change this."
+        locked="Locked for your role"
         onCheckedChange={() => undefined}
       />,
     );
     expect(tree!.root.findAllByType(NativeSwitch)).toHaveLength(0);
     expect(texts()).toContain(LOCKED_WORDS.on);
-    expect(pressables("Your role can't change this.")).toHaveLength(1);
+    expect(pressables("Locked for your role")).toHaveLength(1);
   });
 
   it("takes `true` for the plain reason, and stays a switch when unlocked", async () => {
@@ -141,15 +141,13 @@ describe("a locked saved field", () => {
       <SavedField
         label="Name"
         value="Northfield"
-        locked="Your role can't change chapter settings."
+        locked="Locked for your role"
         onSave={async () => true}
       />,
     );
     expect(typed()).toHaveLength(0);
     expect(texts()).toEqual(expect.arrayContaining(["Name", "Northfield"]));
-    expect(pressables("Your role can't change chapter settings.")).toHaveLength(
-      1,
-    );
+    expect(pressables("Locked for your role")).toHaveLength(1);
   });
 
   it("says Not set for a blank one", async () => {

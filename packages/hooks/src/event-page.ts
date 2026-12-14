@@ -139,14 +139,18 @@ export const EVENT_PAGE_WORDS = {
   editExcuse: "Edit",
   withdraw: "Withdraw",
   withdrawFailed: "Couldn't withdraw it. Try again.",
-  /** The head's facts' words (#7897), on hover or a tap of each symbol. */
+  /**
+   * The head's facts' words (#7897), on hover or a tap of each symbol. Hover
+   * words: each names the fact and never explains the rule behind it (Paul,
+   * 2026-12-14; `hover-words.ts` in `@repo/validation`).
+   */
   facts: {
-    required: "Required: missing it counts as absent",
-    tentative: `${EVENT_TENTATIVE_LABEL}: it might not happen`,
-    calendarOnly: `${EVENT_CALENDAR_ONLY_LABEL}: nobody checks in`,
+    required: "Required event",
+    tentative: EVENT_TENTATIVE_LABEL,
+    calendarOnly: EVENT_CALENDAR_ONLY_LABEL,
     repeats: (cadence: string) =>
       `Repeats ${cadence.charAt(0).toLowerCase()}${cadence.slice(1)}`,
-    points: (points: string) => `${points} for coming`,
+    points: (points: string) => points,
   },
   /** A person's mark on People (#7897), as their symbol's word. */
   personStatus: {

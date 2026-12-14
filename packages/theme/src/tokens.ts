@@ -531,6 +531,8 @@ export const size = {
   menu: 236,
   popover: 340,
   hoverWord: 280,
+  /** The arrow under a hover word, pointing at what it names: its width; it is half as tall. */
+  hoverWordArrow: 8,
   /** A dialog that asks a short question, and one that holds a small form. */
   dialog: 420,
   dialogWide: 580,
@@ -619,6 +621,11 @@ export const radius = {
   mark: 6,
   /** A thin bar: a meter, a scroll thumb, an event's colour stripe. */
   bar: 3,
+  /**
+   * A hover word: a small printed label, not a control, so it keeps a tight
+   * corner in every set (Paul, 2026-12-14). Not in `shapeSets`.
+   */
+  hoverWord: 4,
   /** The top of a phone sheet. */
   sheet: 30,
   /**

@@ -52,9 +52,7 @@ describe("dues settings (#7900)", () => {
 
   it("locks for the beta first, then for the role", () => {
     expect(duesLocked({ manages: true }, false)).toBe(DUES_WORDS.offForBeta);
-    expect(duesLocked({ manages: false }, true)).toBe(
-      "Your role can't change this",
-    );
+    expect(duesLocked({ manages: false }, true)).toBe("Locked for your role");
     expect(duesLocked({ manages: true }, true)).toBe(false);
   });
 

@@ -7,7 +7,7 @@ import {
   RESOURCES_WORDS,
   useDriveSettings,
 } from "@repo/hooks";
-import { CONTROL_WORDS, moreLabel } from "@repo/validation";
+import { CONTROL_WORDS, OFFLINE_WORD, moreLabel } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
@@ -74,7 +74,7 @@ export function DriveSettingsView() {
           <Button
             variant="main"
             onClick={() => setConnecting(true)}
-            unmet={isOffline ? WORDS.offline : undefined}
+            unmet={isOffline ? OFFLINE_WORD : undefined}
           >
             {WORDS.connect}
           </Button>

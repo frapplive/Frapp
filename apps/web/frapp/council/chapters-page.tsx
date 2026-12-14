@@ -253,6 +253,7 @@ export function ChaptersPage() {
                       <IconButton
                         size="small"
                         label={`${COPY.decline}: ${row.chapter.name}`}
+                        word={COPY.decline}
                         disabled={busyId === row.link.id}
                         onClick={() => setAsking({ row, step: "decline" })}
                       >
@@ -341,6 +342,7 @@ export function ChaptersPage() {
                     <IconButton
                       size="small"
                       label={`${COPY.cancelInvite}: ${row.chapter.name}`}
+                      word={COPY.cancelInvite}
                       disabled={busyId === row.link.id}
                       onClick={() => setAsking({ row, step: "cancel" })}
                     >

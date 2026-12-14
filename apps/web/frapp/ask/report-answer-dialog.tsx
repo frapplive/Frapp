@@ -110,7 +110,7 @@ export function ReportAnswerDialog({
           </Button>
           <Button
             variant="main"
-            unmet={reason ? null : AI_REPORT_COPY.prompt}
+            unmet={reason ? null : AI_REPORT_COPY.reasonNeeded}
             pending={report.isPending || keepsText === null}
             onClick={() => void send()}
           >

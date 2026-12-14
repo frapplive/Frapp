@@ -9,6 +9,7 @@ import {
   scheduleParts,
   schedulePresets,
   scheduleTimeProblem,
+  scheduleTimeWord,
   sendLaterPresets,
 } from "@repo/hooks";
 import { addIsoDays, localIsoDate } from "@repo/formatting";
@@ -170,7 +171,12 @@ function PickTime({
         <Button type="button" variant="quiet" onClick={onClose}>
           {SCHEDULE_COPY.cancel}
         </Button>
-        <Button type="submit" variant="main" pending={busy} unmet={problem}>
+        <Button
+          type="submit"
+          variant="main"
+          pending={busy}
+          unmet={problem ? scheduleTimeWord(at, new Date()) : null}
+        >
           {SCHEDULE_COPY.schedule}
         </Button>
       </div>

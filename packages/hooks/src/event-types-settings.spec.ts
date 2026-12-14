@@ -27,7 +27,7 @@ describe("event types in Settings (3F8, #7450)", () => {
         null,
         [],
       ),
-    ).toBe("Give the type a name.");
+    ).toBe("Name needed");
     expect(
       eventTypeDraftUnmet(
         { name: "Philanthropy", points: "1.5", required: false },

@@ -77,7 +77,8 @@ failed and how it was fixed or filed, by id or rulebook section. The questions t
   plain words, the failed part not reading as zero, every state the data has reachable? (14, 20, P1.3,
   P4, P5.9)
 - **Status and controls:** status as a symbol with its word on tap or hover; no bare control whose result
-  is a guess; a draft never lost? (7, 17, 21)
+  is a guess; a draft never lost? (7, 17, 21) Every hover word names the thing in two to four words,
+  never the rule behind it (rulebook § 6; its specs fail otherwise)?
 - **Rows:** compact rows not cards, long names at real scale, a long-press and right-click menu? (16,
   P3.6, P5, P7.4)
 - **Words:** no explaining line, no abbreviation, no internal, no emoji, the same words on both apps?

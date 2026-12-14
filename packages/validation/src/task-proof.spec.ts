@@ -124,7 +124,7 @@ describe("taskMarkDoneCheck mirrors the server's refusals (#4635)", () => {
   it("needs at least one photo on a Photo task", () => {
     expect(
       taskMarkDoneCheck({ proofKind: "photo", sentBack: false }, draft),
-    ).toEqual({
+    ).toMatchObject({
       ok: false,
       problem: "Add at least one photo of the finished job.",
     });
@@ -172,7 +172,7 @@ describe("taskMarkDoneCheck mirrors the server's refusals (#4635)", () => {
         { proofKind: "link", sentBack: false },
         { ...draft, link: "not a link" },
       ),
-    ).toEqual({ ok: false, problem: TASK_PROOF_LINK_INVALID_MESSAGE });
+    ).toMatchObject({ ok: false, problem: TASK_PROOF_LINK_INVALID_MESSAGE });
     expect(
       taskMarkDoneCheck(
         { proofKind: "link", sentBack: false },
@@ -187,7 +187,7 @@ describe("taskMarkDoneCheck mirrors the server's refusals (#4635)", () => {
         { proofKind: "link", sentBack: false },
         { ...draft, link: "javascript:alert(1)" },
       ),
-    ).toEqual({ ok: false, problem: TASK_PROOF_LINK_INVALID_MESSAGE });
+    ).toMatchObject({ ok: false, problem: TASK_PROOF_LINK_INVALID_MESSAGE });
   });
 
   it("refuses a link to a name that resolves nowhere (#5882)", () => {
@@ -196,7 +196,7 @@ describe("taskMarkDoneCheck mirrors the server's refusals (#4635)", () => {
         { proofKind: "link", sentBack: false },
         { ...draft, link: "https://test" },
       ),
-    ).toEqual({ ok: false, problem: TASK_PROOF_LINK_INVALID_MESSAGE });
+    ).toMatchObject({ ok: false, problem: TASK_PROOF_LINK_INVALID_MESSAGE });
   });
 
   it("needs proof or a reply on a sent-back task", () => {

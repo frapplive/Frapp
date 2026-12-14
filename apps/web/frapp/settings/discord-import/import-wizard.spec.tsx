@@ -312,7 +312,7 @@ describe("the Discord import wizard (#7697)", () => {
     await userEvent.click(continueButton());
     await userEvent.click(screen.getByText("Import general"));
     expect(continueButton()).toHaveAccessibleDescription(
-      "Checking the new names against your existing channels…",
+      "Checking channel names",
     );
   });
 
@@ -413,7 +413,7 @@ describe("the Discord import wizard (#7697)", () => {
       await userEvent.click(continueButton());
       await userEvent.click(screen.getByText("Pick a date"));
       expect(continueButton("Start import")).toHaveAccessibleDescription(
-        "Pick a date, or choose Everything.",
+        "Date needed",
       );
       await userEvent.click(screen.getByText("Since January"));
       await userEvent.click(continueButton("Start import"));

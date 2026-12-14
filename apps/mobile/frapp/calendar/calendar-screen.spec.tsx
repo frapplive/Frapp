@@ -288,7 +288,7 @@ describe("the phone's Calendar", () => {
 
   it("greys New event with the plan's hold", async () => {
     state.permissions = ["events:create", "events:update", "members:view"];
-    state.hold = "Your chapter's plan has lapsed";
+    state.hold = "Payment past due";
     await draw();
     expect(named("New event")?.props.accessibilityHint).toBe(state.hold);
     await press("New event");

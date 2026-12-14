@@ -83,7 +83,7 @@ describe("useCreateInvoiceForm", () => {
     });
     expect(result.current.unmet).toBe("Pick a member");
     act(() => result.current.set({ member: "u2", title: " Fall dues " }));
-    expect(result.current.unmet).toBe("Enter an amount above zero");
+    expect(result.current.unmet).toBe("Amount needed");
     act(() => result.current.set({ amount: "150.50" }));
     expect(result.current.unmet).toBe("Pick a due date");
     act(() => result.current.set({ due: "2026-12-01" }));

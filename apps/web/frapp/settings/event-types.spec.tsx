@@ -228,7 +228,7 @@ describe("Settings › Chapter › Calendar › Event types", () => {
     // "View only" with a lock whose word is why, never a sentence under it.
     expect(
       screen.getByRole("button", {
-        name: "View only. Your role can't change event types.",
+        name: "View only. Locked for your role",
       }),
     ).toHaveAttribute("data-view-only");
     expect(

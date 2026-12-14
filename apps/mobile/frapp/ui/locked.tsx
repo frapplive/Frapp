@@ -24,7 +24,7 @@ import { Symbol } from "./symbol";
 export function LockMark({
   why,
 }: {
-  /** Why it can't be changed: "At or above your rank". */
+  /** Why it can't be changed: "Your rank or higher". */
   why?: string | null;
 }) {
   return (
@@ -41,7 +41,11 @@ export function LockMark({
 export function ViewOnly({ why }: { why?: string | null }) {
   const word = why || LOCKED_WORDS.why;
   return (
-    <HoverWord word={`${LOCKED_WORDS.viewOnly}. ${word}`} style={styles.view}>
+    <HoverWord
+      word={word}
+      name={`${LOCKED_WORDS.viewOnly}. ${word}`}
+      style={styles.view}
+    >
       <Symbol name="lock" size="small" tint={color.textFaint} />
       <Text style={styles.viewWord} numberOfLines={1}>
         {LOCKED_WORDS.viewOnly}

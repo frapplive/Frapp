@@ -422,6 +422,7 @@ export function ResourcesPage() {
     only !== undefined ? (
       <IconButton
         label={RESOURCES_HEADER_LABELS[only]}
+        word={only === "clean-up" ? BACKWORK_WORDS.cleanUpTitle : undefined}
         onClick={() => runHeader(only)}
       >
         {HEADER_ICONS[only]}
