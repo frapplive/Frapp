@@ -13,7 +13,6 @@ import { loadConfig } from "./config.js";
 import { bootHint, connect, isLocalDatabase } from "./db.js";
 import { pruneApiSpeed } from "./api-speed.js";
 import { cloudRunPass, LOAD_EVERY_MS, membersPass, pruneApiLoad } from "./api-load.js";
-import { createDbStatsReader, databasePass } from "./db-load.js";
 import { createEgressMeter, pruneEgress } from "./db-egress.js";
 import { createActs, type Acts } from "./github-act.js";
 import { createGithubApp, type GithubApp } from "./github-app.js";
@@ -28,8 +27,7 @@ import { createApp } from "./http/server.js";
 import { announce, areasForCopy } from "./changes.js";
 import { createLive } from "./live.js";
 import { migrate, readMigrations } from "./migrate.js";
-import { loadGithubSecrets, loadManagerKey, loadProductionReadUrl, loadSecrets, loadSentrySecrets, loadStagingReadUrl, loadVercelToken } from "./secrets.js";
-import { createStagingReader, type StagingReader } from "./staging-read.js";
+import { loadGithubSecrets, loadManagerKey, loadSecrets, loadSentrySecrets, loadVercelToken } from "./secrets.js";
 import { createSentry, type Sentry, type SentrySecrets } from "./sentry.js";
 import { giveBack, readAccounts, sealKey, sweepStarts } from "./starts.js";
 import { cliFromEnv } from "./claude-cli.js";
@@ -212,10 +210,6 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   // The manager's Anthropic key (#6877), held in memory only; null keeps the manager off. Its first use is step 2.
   let managerKey: string | null = null;
   let managerBlocked: string | null = null;
-  // The reader of staging for `staging_query` (#7764), once its connection string is stored, and the string it was
-  // made from, so a changed string makes a new pool and a removed one closes it.
-  let staging: StagingReader | null = null;
-  let stagingUrl: string | null = null;
   // The reader of Sentry (sentry.ts), once its token is stored, and why it could not be read when that failed.
   let sentry: Sentry | null = null;
   let sentryBlocked: string | null = null;
@@ -252,7 +246,6 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
       sentrySource: () => sentrySource,
       sentryToken: () => speedSentryToken,
       vercelSource: () => vercelSource,
-      staging: () => staging,
       egress,
       connectionKey: () => providerKey,
       // A key kept or removed on Health is taken at the next minute's tick, not in five. A Vercel token also starts a
@@ -379,23 +372,6 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   };
   setTimeout(() => void keepManagerKey(), 5_000).unref();
   setInterval(() => void keepManagerKey(), 300_000).unref();
-  // Staging's read string, looked for every five minutes as the manager's key is: storing, changing or removing it
-  // needs no restart. A refused read keeps the reader held before.
-  const keepStaging = async () => {
-    try {
-      const found = await loadStagingReadUrl({ projectId: config.gcpProjectId, env });
-      if (found === stagingUrl) return;
-      const before = staging;
-      staging = found ? createStagingReader(found, { ca }) : null;
-      stagingUrl = found;
-      console.log(JSON.stringify({ event: found ? "staging_read_stored" : "staging_read_removed" }));
-      await before?.close().catch(() => {});
-    } catch (error) {
-      console.error(JSON.stringify({ event: "staging_read_blocked", reason: reason(error).slice(0, 300) }));
-    }
-  };
-  setTimeout(() => void keepStaging(), 5_000).unref();
-  setInterval(() => void keepStaging(), 300_000).unref();
   // Sentry: look for its token every five minutes until it is stored, so storing it needs no restart; once
   // connected, read every minute (every five where it sends a webhook, which is checked here every minute too).
   let sentrySecrets: SentrySecrets | null = null;
@@ -532,8 +508,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   nextSpeed();
 
   // Load beside speed (#7513): the API's Cloud Run figures every 10 minutes (api-load.ts), and every hour the members
-  // active in PostHog and each database's costliest statements (db-load.ts). Each says on Speed › API when it may not
-  // read yet, and none throws into its timer. A pass still running skips the next.
+  // active in PostHog. Each says on Speed › API when it may not read yet, and none throws into its timer. A pass still running skips the next.
   const loadPasses = oneAtATime(async () => {
     await cloudRunPass(db, { log: (line) => console.error(line) });
     announce(live, ["health"]);
@@ -543,19 +518,6 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   const loadHourly = oneAtATime(async () => {
     const posthog = await providerKeys.read("posthog").catch(() => null);
     await membersPass(db, posthog?.host ? { key: posthog.key, host: posthog.host } : null, { log: (line) => console.error(line) });
-    // A reader of one connection for each database, made for the pass and closed after it: nothing is held between hours.
-    // A refused look of Secret Manager is said as that on the page, never as a string not stored.
-    const productionUrl = await loadProductionReadUrl({ projectId: config.gcpProjectId, env }).catch((error: unknown) => {
-      console.error(JSON.stringify({ event: "production_read_blocked", reason: reason(error).slice(0, 300) }));
-      return new Error(`Secret Manager could not be read for PRODUCTION_READ_DATABASE_URL: ${reason(error).slice(0, 200)}`);
-    });
-    const staging = stagingUrl ? createDbStatsReader(stagingUrl, { ca }) : null;
-    const production = typeof productionUrl === "string" ? createDbStatsReader(productionUrl, { ca }) : productionUrl;
-    try {
-      await databasePass(db, { staging, production }, { log: (line) => console.error(line) });
-    } finally {
-      await Promise.all([staging?.close(), production instanceof Error ? undefined : production?.close()].map((closing) => closing?.catch(() => {})));
-    }
     announce(live, ["health"]);
   });
   setTimeout(() => void loadHourly.tick(), 120_000).unref();

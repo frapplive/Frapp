@@ -249,18 +249,6 @@ describe("storage", () => {
     expect(rows[0]?.latency_p95_ms).toBeCloseTo((20 * 300 + 31 * 600) / 51, 5);
   });
 
-  it("prunes the database's statements and totals past 31 days", async () => {
-    const db = await database();
-    const now = new Date("2026-12-13T15:00:00Z");
-    for (const at of ["2026-11-01T10:00:00Z", "2026-12-13T10:00:00Z"]) {
-      await db.query("insert into console.db_query_totals (env, at, total_ms, calls, realtime_ms) values ('staging', $1, 1, 1, 0)", [at]);
-      await db.query("insert into console.db_top_queries (env, at, queryid, role_name, query, calls, total_ms) values ('staging', $1, 1, 'authenticator', 'select 1', 1, 1)", [at]);
-    }
-    expect(await pruneApiLoad(db, now)).toBe(2);
-    const { rows } = await db.query<{ n: string | number }>("select (select count(*) from console.db_query_totals) + (select count(*) from console.db_top_queries) as n");
-    expect(Number(rows[0]?.n)).toBe(2);
-  });
-
   it("prunes minutes past 8 days and hours past 90", async () => {
     const db = await database();
     const now = new Date("2026-12-13T15:00:00Z");
@@ -288,8 +276,6 @@ describe("the page's read", () => {
     expect(day.steps[0]).toMatchObject({ requests: 20, cpuP95: 0.8, instances: 2 });
     expect(day.steps[1]).toMatchObject({ requests: 7, failed: 2 });
     expect(day.hours).toEqual([expect.objectContaining({ requests: 27, cpuPeak: 0.8, activeMembers: 3 })]);
-    expect(day.queries).toEqual([]);
-    expect(day.dbTotal).toBeNull();
     const week = await readApiLoad(db, "staging", "7d", since);
     expect(week.steps).toEqual([expect.objectContaining({ requests: 27, activeMembers: 3 })]);
     // A day's ten-minute steps carry their hour's members for the tooltip.

@@ -52,8 +52,8 @@ and `spec/`. Three groups are different:
   proven done from code. Skip `fp=beta-watch/` too: [`beta-watch`](../beta-watch/SKILL.md) owns
   them, and a crash or tester report can't be proven fixed from a code read either.
   (`fp=beta-watch/dev-channel/` issues carry no `suggestion` label, so they are out of scope here
-  anyway.) Skip `fp=ai-edits/` as well: [`ai-edits-review`](../ai-edits-review/SKILL.md) owns
-  them, and closes one only when its numbers stay under the threshold two weeks running.
+  anyway.) Skip `fp=ai-edits/` as well: those came from the retired AI edits review (2026-12-01
+  to 2026-12-14), and no read is left that could prove one fixed; leave them to a person.
 - `scope:production` issues are held by owner decision (the roster's `scope:production` entry in
   routines.md), not aging. Never mark them `stale`, raise their priority for age, or file
   duplicates of them.
@@ -145,11 +145,6 @@ and it exists for signal quality: `/next` ranks this backlog, and filler buries 
     [`alert-routing.md`](../../../docs/ops/alert-routing.md). A wrong slug returns 403,
     which looks like a revoked grant, so call `find_organizations` before recording Sentry as
     unreachable.
-  - Supabase MCP: `get_advisors` security and performance findings from both hosted projects.
-    Their advisor sets differ (some extensions exist on production only), so reading one misses
-    findings. Take both from [`.github/environments.json`](../../../.github/environments.json)
-    (read via `scripts/ci/lib/environments.mjs`), match its `supabaseProjectName` entries against
-    `list_projects`, and attribute each finding to its environment.
   - GitHub MCP: repeated CI failures or flaky jobs on recent `main` runs. A deploy workflow
     triggered by `workflow_run` fails without turning any PR check red. Read its job log
     (`get_job_logs`), and check for an open `incident` on it before filing anything.

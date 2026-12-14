@@ -23,8 +23,7 @@ import type { Timings } from "../timing.js";
 import type { OpenRow } from "../opens.js";
 import { speedHref, SPEED_ENVS, SPEED_RANGES, SPEED_SOURCES, type ApiLoadView, type ApiRecordView, type LoadChart, type SpeedBar, type SpeedBars, type SpeedData, type SpeedEnv, type SpeedRange, type SpeedSource } from "../../web/routes.js";
 import { rangeStart, readApiRecord, type ApiRecord } from "../api-speed.js";
-import { CLOUD_RUN_SETUP_ISSUE, DAY_STEP_MINUTES, PRODUCTION_DB_SETUP_ISSUE, readApiLoad, type ApiLoad, type LoadHour, type LoadSource } from "../api-load.js";
-import { SETUP_ISSUE as STAGING_DB_SETUP_ISSUE } from "../staging-read.js";
+import { CLOUD_RUN_SETUP_ISSUE, DAY_STEP_MINUTES, readApiLoad, type ApiLoad, type LoadHour, type LoadSource } from "../api-load.js";
 import { SENTRY_ORG } from "../sentry.js";
 import { count, plural } from "./text.js";
 
@@ -292,17 +291,16 @@ export function loadVerdict(hours: readonly LoadHour[]): string {
     : `Busy-hour slowness does not match CPU near 100%: in the ${which}, CPU peaked at ${share(peak)}.`;
 }
 
-const SOURCE_NAME: Record<LoadSource, string> = { "cloud-run": "Cloud Run", database: "The database", members: "Members active" };
+const SOURCE_NAME: Record<LoadSource, string> = { "cloud-run": "Cloud Run", members: "Members active" };
 const ISSUE = (number: number): LineAction => ({ label: "Set up", href: `https://github.com/frapplive/Frapp/issues/${number}`, outside: true });
 
 /** What each source not reading says, with the owner's step: never read, refused, or failing. */
-function loadNeeds(load: ApiLoad, env: SpeedEnv, posthogConnect: readonly LineAction[]): ApiLoadView["needs"] {
+function loadNeeds(load: ApiLoad, posthogConnect: readonly LineAction[]): ApiLoadView["needs"] {
   const step: Record<LoadSource, LineAction | null> = {
     "cloud-run": ISSUE(CLOUD_RUN_SETUP_ISSUE),
-    database: ISSUE(env === "production" ? PRODUCTION_DB_SETUP_ISSUE : STAGING_DB_SETUP_ISSUE),
     members: posthogConnect[0] ?? null,
   };
-  return (["cloud-run", "database", "members"] as const).flatMap((source) => {
+  return (["cloud-run", "members"] as const).flatMap((source) => {
     const read = load.reads.find((one) => one.source === source);
     if (read?.ok) return [];
     if (!read) return [{ key: source, words: `${SOURCE_NAME[source]}: not read yet.`, action: null }];
@@ -358,30 +356,15 @@ export function loadView(load: ApiLoad, env: SpeedEnv, range: SpeedRange, postho
       value: memberHours ? `${perCall(members.reduce((sum, hour) => sum + hour.requests, 0) / memberHours)} an hour` : "Not read",
     },
   ];
-  const total = load.dbTotal;
-  const rows = load.queries.map((one) => ({
-    key: `${one.queryid}
-${one.role}`,
-    query: one.query,
-    cells: [one.role, count(one.calls), time(one.ms), time(one.calls ? one.ms / one.calls : 0), total?.ms ? percent(one.ms, total.ms) : "Not read"],
-  }));
   return {
     title: `Load beside speed, ${span}`,
     note: SPEED_MEANS.load,
-    needs: loadNeeds(load, env, posthogConnect),
+    needs: loadNeeds(load, posthogConnect),
     verdict: loadVerdict(load.hours),
     verdictNote: SPEED_MEANS.verdict,
     stats,
     empty: load.steps.length ? null : `No Cloud Run figures for the ${span} yet.`,
     charts,
-    database: {
-      title: `Database time by statement, ${span}`,
-      note: SPEED_MEANS.database,
-      empty: rows.length ? null : total ? `No statement's time was told apart in the ${span}: it takes two hourly reads.` : `No hourly read of the database in the ${span} yet.`,
-      realtime: total?.ms ? `Realtime polling: ${percent(total.realtimeMs, total.ms)} of the database's time (${time(total.realtimeMs)} of ${time(total.ms)}).` : null,
-      columns: ["Statement", "Run by", "Calls", "Time", "Each", "Share"],
-      rows,
-    },
   };
 }
 

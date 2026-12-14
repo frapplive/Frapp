@@ -3,8 +3,7 @@ name: board-sweep
 description: >
   Run the Board Sweep routine (2 of 3): once a week, in one session, harvest what last week's PRs
   left for a human (pr-followups), maintain the agent-owned suggestions and file a few new ones
-  (issue-curator), find what Frapp Intelligence's suggestions keep getting wrong from people's edits
-  (ai-edits-review), then prioritize the triage inbox (issue-triage), and tell the owner only about
+  (issue-curator), then prioritize the triage inbox (issue-triage), and tell the owner only about
   decisions waiting on him. Runs as a Frapp console job (get_start answers a job start for
   board-sweep) and, until it is switched off, as the scheduled "Board Sweep" Claude task. Use when
   either fires, or when asked for the weekly tracker pass.
@@ -35,10 +34,8 @@ The order matters: each phase files what the next one sorts.
 1. **PR follow-ups**: follow [`pr-followups`](../pr-followups/SKILL.md) (audit, harvest, publish
    the Human Action List).
 2. **Curate**: follow [`issue-curator`](../issue-curator/SKILL.md).
-3. **AI edits review**: follow [`ai-edits-review`](../ai-edits-review/SKILL.md) (added
-   2026-12-01, Paul: learn from what people change in Frapp Intelligence's suggestions).
-4. **Triage**: follow [`issue-triage`](../issue-triage/SKILL.md), Pass A (the inbox, including
-   what phases 1 to 3 just filed), and Pass B (its Backlog batch) only when the console's
+3. **Triage**: follow [`issue-triage`](../issue-triage/SKILL.md), Pass A (the inbox, including
+   what phases 1 and 2 just filed), and Pass B (its Backlog batch) only when the console's
    [`backlog-grooming`](../backlog-grooming/SKILL.md) job is off. It is on when the newest
    `routine-schedule: v1 job=backlog-grooming …` line that `frapp-console[bot]` posted on
    [#2966](https://github.com/frapplive/Frapp/issues/2966) (its own comment ending
@@ -106,10 +103,13 @@ most urgent first. Don't list PRs waiting to merge: he merges everything anyway.
 him, the line reads "Needs you: nothing."
 
 **Connectors.** The session holds every connector the owner has, write tools included. Use Sentry,
-Supabase, Vercel and PostHog for reads only, and never call Stripe, Gmail, Resend or any
-messaging connector. A console job lands in whichever account has room, which may lack one a phase
-reads (ai-edits-review needs Supabase staging and production): call `report_gap`, skip that phase,
-and name it under `phases` on the ledger, as for a phase skipped for budget.
+Vercel and PostHog for reads only. Never call a Supabase connector or run SQL (Paul, 2026-12-14,
+#7943: no agent reads the app's databases), and never call Stripe, Gmail, Resend or any messaging
+connector. A console job lands in whichever account has room, which may lack one a phase reads:
+call `report_gap`, skip what needs it, and name it under `phases` on the ledger, as for a phase
+skipped for budget. Until 2026-12-14 a phase between curation and triage, `ai-edits-review`, read
+what people changed in Frapp Intelligence's suggestions from the databases; it went with that
+decision.
 
 ## How the run ends
 
@@ -121,7 +121,7 @@ your next tool call.
 
 ```text
 board-sweep run: v1 date=YYYY-MM-DD start=<console start number>
-phases:    pr-followups done · curator done · ai-edits done · triage A done (or "skipped: <why>")
+phases:    pr-followups done · curator done · triage A done (or "skipped: <why>")
 filed:     #a, #b | none
 closed:    #c (reason) | none
 moved:     #d triage→backlog P2 | none
