@@ -139,6 +139,8 @@ export const SETTINGS_PAGE_VIEWS = [
   "tags",
   // 3F10 (#7452): Plan and billing's invoices.
   "invoices",
+  // #7900: Account's My invoices, which today's /preferences drew.
+  "my-invoices",
   // 3H step 5 (#7697): Chat's Discord import.
   "discord-import",
 ] as const;
@@ -547,6 +549,39 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
       anchor: "settings-archetype",
       params: { page: "type" },
     },
+    phone: {
+      screen: "/chapter-settings",
+      anchor: "organization-type",
+      chapterOnly: true,
+    },
+  },
+  {
+    // The chapter's school and its councils (#7712): today's School and
+    // council page (`/affiliations`), which no settings search reached, on
+    // Chapter profile's page of that name in the new Settings.
+    id: "school-and-council",
+    label: "School and council",
+    area: "chapter",
+    section: "Chapter",
+    home: { page: "chapter-profile", view: "type" },
+    newSettingsOnly: true,
+    keywords: [
+      "school",
+      "university",
+      "college",
+      "council",
+      "affiliations",
+      "join a council",
+      "leave council",
+      "ifc",
+      "panhellenic",
+      "nphc",
+    ],
+    requires: CONFIG,
+    // The affiliations read takes `chapter-config:view`
+    // (`affiliation.controller.ts`), so a config reader sees the steps as facts.
+    views: ["chapter-config:view"],
+    web: { page: "org", params: { page: "type" } },
     phone: {
       screen: "/chapter-settings",
       anchor: "organization-type",
@@ -1623,7 +1658,7 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     label: "My invoices",
     area: "personal",
     section: "My invoices",
-    home: { page: "account" },
+    home: { page: "account", view: "my-invoices" },
     keywords: ["dues", "pay", "payments", "bills", "receipts"],
     betaModule: "dues",
     web: { page: "invoices", anchor: "my-invoices" },
@@ -1652,6 +1687,37 @@ export function settingEntryById(
   id: string | null | undefined,
 ): SettingEntry | undefined {
   return id ? BY_ID.get(id) : undefined;
+}
+
+/**
+ * The mark a Settings page puts on what draws an entry (#7900): web spreads
+ * `settingMark(id)` (a `data-setting` attribute) on the section, row or
+ * field, the phone passes `settingTestId(id)` as its `testID`. Each app's
+ * `settings-drawn.spec.ts` holds every entry to a mark on its own page, so
+ * an entry whose page never draws it (Dues amounts, before #7900) fails
+ * there, and a mark naming no entry fails too.
+ */
+export function settingMark(id: string): { "data-setting": string } {
+  return { "data-setting": id };
+}
+
+/**
+ * An entry's id where a page hands it on rather than marking it in place
+ * (a table of a few rows, as Recruitment's days): the drawn specs read the
+ * id by this name, as they read `settingMark`'s.
+ */
+export function settingId(id: string): string {
+  return id;
+}
+
+/** A chapter word's entry (`vocab-pledge`), by its term in `CHAPTER_VOCABULARY_TERMS`. */
+export function vocabularySettingId(termId: string): string {
+  return `vocab-${termId}`;
+}
+
+/** The phone's mark for an entry: see `settingMark`. */
+export function settingTestId(id: string): string {
+  return `setting-${id}`;
 }
 
 export type SettingsSearchContext = {

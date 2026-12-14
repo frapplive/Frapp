@@ -66,7 +66,7 @@ import { RoleColorPicker } from "@/components/roles/role-color-picker";
 import { PermissionSwitchList } from "@/components/roles/permission-switch-list";
 import { RoleOverrideList } from "@/components/roles/role-override-list";
 import { ColorDot } from "@/components/roles/roles-overview";
-import { useStepRole } from "@/components/roles/use-step-role";
+import { useStepRole } from "@repo/hooks/roles-page";
 import { useRolePermissionToggle } from "@/components/roles/use-role-permission-toggle";
 import { useRolesData } from "@/components/roles/use-roles-data";
 import { CANT_GIVE, lockedReasonFor } from "@repo/hooks/use-roles-data";

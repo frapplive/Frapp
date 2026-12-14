@@ -139,6 +139,7 @@ function IntelligenceRows({
       <View>
         <Group>
           <Row
+            setting="frapp-ai"
             title={FRAPP_AI_COPY.settingsSwitch}
             meta={FRAPP_AI_COPY.settingsCaption}
             trailing={
@@ -154,6 +155,7 @@ function IntelligenceRows({
             <Row
               size="compact"
               danger
+              setting="delete-history"
               title={INTELLIGENCE_PAGE_WORDS.deleteHistory}
               onOpen={() => setAsking(true)}
             />

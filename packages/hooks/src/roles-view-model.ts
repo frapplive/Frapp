@@ -29,7 +29,29 @@ export type RolesMenuItem =
       disabled: boolean;
       detail?: string;
       danger?: boolean;
-    };
+    }
+  | RolesMoveToItem;
+
+/**
+ * A role row's Move to: the places it can go, its own left out and a tier
+ * the caller can't reach never listed. Web opens them beside the row as a
+ * submenu, the phone in a sheet titled Move to.
+ */
+export type RolesMoveToItem = {
+  kind: "moveTo";
+  label: string;
+  disabled: boolean;
+  choices: readonly RolesMoveChoice[];
+  detail?: never;
+  danger?: never;
+};
+
+/** One place a role can move to: a tier, or outside the tiers. */
+export type RolesMoveChoice = {
+  key: string;
+  label: string;
+  onSelect: () => void;
+};
 
 /** Move up and Move down where offered, then a separator and the removal. */
 export function rolesMenu(

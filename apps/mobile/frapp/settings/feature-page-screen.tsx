@@ -12,6 +12,8 @@ import {
   type SettingsPageId,
   type SettingsTabId,
 } from "@repo/hooks";
+import type { ModuleSettings } from "@repo/hooks/module-settings";
+import { moduleSettingId } from "@repo/hooks/settings-search";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, space, text } from "../theme";
@@ -116,7 +118,9 @@ function FeatureTabBody({
   const words = FEATURE_PAGE_WORDS.sections;
   return (
     <View style={styles.groups}>
-      {tab.module ? <SwitchGroup tab={tab} module={switched} /> : null}
+      {tab.module ? (
+        <SwitchGroup settings={tab.module} module={switched} />
+      ) : null}
       {shown ? (
         <>
           <Section title={words.rules}>{parts.rules}</Section>
@@ -152,20 +156,29 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/**
+ * A module's switch on a screen that isn't a feature page (Reports and
+ * data, #7900): web's `ModuleSwitchSection`, reading the module itself.
+ */
+export function ModuleSwitchGroup({ settings }: { settings: ModuleSettings }) {
+  const switched = useFeatureModule(settings);
+  return <SwitchGroup settings={settings} module={switched} />;
+}
+
 /** The module's switch: "On" beside it, or a lock and "Always on". */
 function SwitchGroup({
-  tab,
+  settings,
   module,
 }: {
-  tab: FeatureTab;
+  settings: ModuleSettings;
   module: ReturnType<typeof useFeatureModule>;
 }) {
-  const settings = tab.module!;
   if (!module.ready) return null;
   const line = featureSwitchLine(settings, module.on);
   return (
     <Group>
       <Row
+        setting={moduleSettingId(settings.key)}
         size={line ? "large" : "base"}
         title={settings.label}
         meta={line}

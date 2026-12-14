@@ -12,6 +12,7 @@ import {
   type ChapterProfileView,
   type SettingsPageView,
 } from "@repo/hooks";
+import { settingTestId } from "@repo/hooks/settings-search";
 import {
   chapterAboutRows,
   chapterProfileFieldSave,
@@ -179,31 +180,37 @@ function ProfileFields({
   const save = chapterProfileFieldSave(profile, update, savedOrSaid);
   return (
     <View style={styles.fields}>
-      <SavedField
-        label={WORDS.name}
-        value={profile.name}
-        maxLength={CHAPTER_NAME_MAX_LENGTH}
-        disabled={disabled}
-        locked={locked}
-        onSave={save("name")}
-      />
-      <SavedField
-        label={WORDS.university}
-        value={profile.university}
-        maxLength={CHAPTER_UNIVERSITY_MAX_LENGTH}
-        disabled={disabled}
-        locked={locked}
-        onSave={save("university")}
-      />
-      <SavedField
-        label={WORDS.donationLink}
-        value={profile.donation_url}
-        keyboardType="url"
-        placeholder={WORDS.donationPlaceholder}
-        disabled={disabled}
-        locked={locked}
-        onSave={save("donation_url")}
-      />
+      <View testID={settingTestId("chapter-name")}>
+        <SavedField
+          label={WORDS.name}
+          value={profile.name}
+          maxLength={CHAPTER_NAME_MAX_LENGTH}
+          disabled={disabled}
+          locked={locked}
+          onSave={save("name")}
+        />
+      </View>
+      <View testID={settingTestId("university")}>
+        <SavedField
+          label={WORDS.university}
+          value={profile.university}
+          maxLength={CHAPTER_UNIVERSITY_MAX_LENGTH}
+          disabled={disabled}
+          locked={locked}
+          onSave={save("university")}
+        />
+      </View>
+      <View testID={settingTestId("donation-link")}>
+        <SavedField
+          label={WORDS.donationLink}
+          value={profile.donation_url}
+          keyboardType="url"
+          placeholder={WORDS.donationPlaceholder}
+          disabled={disabled}
+          locked={locked}
+          onSave={save("donation_url")}
+        />
+      </View>
     </View>
   );
 }

@@ -56,6 +56,7 @@ function SectionsRow() {
     <Group>
       <Row
         size="base"
+        setting="minutes-sections"
         title={WORDS.title}
         meta={sections.count ?? undefined}
         trailing={<Symbol name="open" size="small" tint={color.textFaint} />}

@@ -171,6 +171,7 @@ function StartRow({
   return (
     <Row
       size="compact"
+      setting="new-semester"
       title={COPY.newRow}
       onOpen={onOpen}
       trailing={

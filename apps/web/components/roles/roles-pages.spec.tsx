@@ -80,6 +80,12 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useReorderRoleTiers: () => mutation(h.reorderTiers),
   };
 });
+// `useStepRole` (`@repo/hooks/roles-page`) reaches the reorder through its
+// own module, which mocking the barrel doesn't reach.
+vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useReorderRoles: () => ({ mutateAsync: h.reorderRoles, isPending: false }),
+}));
 vi.mock("@/lib/hooks/use-chapter-vocabulary", () => ({
   useChapterVocabulary: () => h.vocabulary,
 }));

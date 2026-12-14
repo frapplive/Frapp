@@ -16,6 +16,7 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, space } from "../theme";
+import { AboutMark } from "../ui/about-mark";
 import { LockedValue } from "../ui/locked";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
@@ -23,10 +24,11 @@ import { SectionHeader } from "../ui/section-header";
 import { ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
-import { FeaturePageScreen, Footnote } from "./feature-page-screen";
+import { FeaturePageScreen } from "./feature-page-screen";
 import { InterestFormScreen } from "./recruitment-form";
 import { StagesScreen, TagsScreen } from "./recruitment-lists";
 import { SavedNumberRow } from "./saved-field";
+import { settingId } from "@repo/hooks/settings-search";
 
 /**
  * Settings › Chapter › Recruitment on the phone (3F9, #7451; R12Phones):
@@ -71,6 +73,12 @@ function tell(line: string) {
   toast({ line });
 }
 
+/** Each days rule's Settings entry (`Row`'s `setting`). */
+const DAYS_MARK: Readonly<Record<RecruitmentDays, string>> = {
+  stale: settingId("follow-up-days"),
+  bid: settingId("bid-expiry"),
+};
+
 function Rules() {
   const { isOffline } = useConnection();
   const page = useRecruitmentSettings({ tell });
@@ -95,6 +103,7 @@ function Rules() {
     const rule = RECRUITMENT_DAYS[kind];
     return (
       <SavedNumberRow
+        setting={DAYS_MARK[kind]}
         title={rule.label}
         meta={rule.hint}
         value={String(stored)}
@@ -117,9 +126,13 @@ function Rules() {
       {picks ? (
         <>
           <View>
-            <SectionHeader title={WORDS.joining.heading} />
+            <SectionHeader
+              title={WORDS.joining.heading}
+              action={<AboutMark word={WORDS.joining.footnote} />}
+            />
             <Group>
               <PickRow
+                settingId="joining-role"
                 title={WORDS.joining.label}
                 meta={picks.role.noRole ? WORDS.joining.noRole : undefined}
                 value={picks.role.value}
@@ -137,12 +150,15 @@ function Rules() {
                 onPick={(next) => void page.pick("role", next)}
               />
             </Group>
-            <Footnote>{WORDS.joining.footnote}</Footnote>
           </View>
           <View>
-            <SectionHeader title={WORDS.signUps.heading} />
+            <SectionHeader
+              title={WORDS.signUps.heading}
+              action={<AboutMark word={WORDS.signUps.footnote} />}
+            />
             <Group>
               <PickRow
+                settingId="signup-contacts"
                 title={WORDS.signUps.contacts}
                 meta={picks.contacts.skipped ?? WORDS.signUps.contactsHint}
                 value={picks.contacts.value}
@@ -156,6 +172,7 @@ function Rules() {
                 onPick={(next) => void page.pick("contacts", next)}
               />
               <PickRow
+                settingId="card-channel"
                 title={WORDS.signUps.card}
                 meta={WORDS.signUps.cardHint}
                 value={picks.card.value}
@@ -166,7 +183,6 @@ function Rules() {
                 onPick={(next) => void page.pick("card", next)}
               />
             </Group>
-            <Footnote>{WORDS.signUps.footnote}</Footnote>
           </View>
         </>
       ) : null}
@@ -175,6 +191,7 @@ function Rules() {
 }
 
 function PickRow({
+  settingId,
   title,
   meta,
   value,
@@ -185,6 +202,8 @@ function PickRow({
   unread,
   onPick,
 }: {
+  /** The Settings entry the row draws (`settingTestId`). */
+  settingId: string;
   title: string;
   meta?: string;
   value: string | null;
@@ -202,6 +221,7 @@ function PickRow({
 }) {
   return (
     <Row
+      setting={settingId}
       size={meta ? "large" : "base"}
       title={title}
       meta={meta}
@@ -238,6 +258,7 @@ function Tools() {
     <Group>
       <Row
         size="base"
+        setting="interest-form"
         title={WORDS.form.title}
         meta={interestFormStatus(page.form.data) ?? undefined}
         trailing={opens}
@@ -245,6 +266,7 @@ function Tools() {
       />
       <Row
         size="base"
+        setting="recruitment-stages"
         title={WORDS.stages.title}
         meta={pipeline ? shownStageCount(pipeline.stages) : undefined}
         trailing={opens}
@@ -252,6 +274,7 @@ function Tools() {
       />
       <Row
         size="base"
+        setting="recruitment-tags"
         title={WORDS.tags.title}
         meta={pipeline ? WORDS.tagCount(pipeline.tags.length) : undefined}
         trailing={opens}

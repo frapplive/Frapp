@@ -14,6 +14,7 @@ import {
   useUpdateChapter,
   type ChapterProfileSettings,
 } from "@repo/hooks";
+import { settingTestId } from "@repo/hooks/settings-search";
 import type { AccentSwatch } from "@repo/hooks/chapter-identity";
 import {
   CHAPTER_BACKGROUND_OPTIONS,
@@ -83,15 +84,17 @@ export function MarkScreen({ settings }: { settings: ChapterProfileSettings }) {
       <LogoRow settings={settings} branding={branding} />
       <ConfigGate settings={settings} rows={2}>
         <View style={styles.stack}>
-          <SavedField
-            label={WORDS.shortName}
-            value={settings.branding.short_name ?? ""}
-            maxLength={CHAPTER_SHORT_NAME_MAX_LENGTH}
-            // Offline holds it; only the role makes it a fact.
-            disabled={!mark.canManage}
-            locked={!settings.canManage}
-            onSave={mark.saveShortName}
-          />
+          <View testID={settingTestId("short-name")}>
+            <SavedField
+              label={WORDS.shortName}
+              value={settings.branding.short_name ?? ""}
+              maxLength={CHAPTER_SHORT_NAME_MAX_LENGTH}
+              // Offline holds it; only the role makes it a fact.
+              disabled={!mark.canManage}
+              locked={!settings.canManage}
+              onSave={mark.saveShortName}
+            />
+          </View>
           {settings.lettersHidden ? null : (
             <Group>
               <Row
@@ -157,6 +160,7 @@ function LogoRow({
     <View style={styles.stack}>
       <Group>
         <Row
+          setting="logo"
           title={WORDS.logo}
           lead={
             <ChapterMark
@@ -233,15 +237,19 @@ export function AccentScreen({
       {settings.canEditProfile
         ? accent.groups.map((entry) => group(entry.title, entry.swatches))
         : null}
-      <SavedField
-        label={settings.canEditProfile ? WORDS.customColor : WORDS.accentColor}
-        value={settings.canEditProfile ? accent.shown : accent.shownName}
-        maxLength={7}
-        disabled={!accent.editable}
-        locked={!settings.canEditProfile}
-        check={accent.checkCustom}
-        onSave={accent.saveCustom}
-      />
+      <View testID={settingTestId("accent")}>
+        <SavedField
+          label={
+            settings.canEditProfile ? WORDS.customColor : WORDS.accentColor
+          }
+          value={settings.canEditProfile ? accent.shown : accent.shownName}
+          maxLength={7}
+          disabled={!accent.editable}
+          locked={!settings.canEditProfile}
+          check={accent.checkCustom}
+          onSave={accent.saveCustom}
+        />
+      </View>
     </>
   );
 }
@@ -339,13 +347,15 @@ export function BackgroundScreen({
     <>
       {editable ? null : <ReadOnlyLine />}
       <View style={styles.stack}>
-        <Choices
-          label={WORDS.background}
-          value={picking ?? stored}
-          options={CHAPTER_BACKGROUND_OPTIONS}
-          editable={editable && !isOffline && picking === null}
-          onChange={(next) => void pick(next)}
-        />
+        <View testID={settingTestId("chat-background")}>
+          <Choices
+            label={WORDS.background}
+            value={picking ?? stored}
+            options={CHAPTER_BACKGROUND_OPTIONS}
+            editable={editable && !isOffline && picking === null}
+            onChange={(next) => void pick(next)}
+          />
+        </View>
         <Footnote>{CHAT_BACKGROUND_PHOTO_NOTE}</Footnote>
         {editable && stored === "photo" ? (
           <View style={styles.actions}>

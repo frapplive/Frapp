@@ -1,9 +1,18 @@
 "use client";
 
-import { ChevronRight, CircleAlert } from "lucide-react";
-import { useState } from "react";
+import { Ban, CircleAlert, CircleCheck, Send } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import {
-  BILLING_INVOICES_PATH,
+  INVOICE_ACTION_WORDS as ACTIONS,
+  INVOICE_CREATE_WORDS as CREATE,
+  INVOICE_MOVE_STATUS,
+  canPayInvoice,
+  invoiceExportRows,
+  invoiceMoves,
+  useCreateInvoiceForm,
+  type InvoiceMove,
+} from "@repo/hooks/invoice-settings";
+import {
   INVOICE_FILTERS,
   INVOICE_FILTER_WORDS,
   INVOICE_LIST_WORDS as WORDS,
@@ -17,45 +26,62 @@ import {
   type BillingInvoice,
   type InvoiceFilter,
 } from "@repo/hooks/plan-billing-settings";
-import { STATUS_LABELS } from "@repo/validation";
+import { STATUS_LABELS, moreLabel } from "@repo/validation";
+import { isStripeConfigured } from "@/lib/stripe";
+import { exportEntries } from "../chat/export-entries";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { currentAppAddress } from "../preview.js";
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
-import { SearchField } from "../ui/field";
+import { DateField } from "../ui/date-field";
+import { Dialog } from "../ui/dialog";
+import { Field, SearchField, TextArea, TextField } from "../ui/field";
+import { Menu, MoreMenu, type MenuEntry } from "../ui/menu";
+import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { toast } from "../ui/toast";
 import { RowValue } from "./notifications-page";
+import { PayInvoiceDialog, type PayableInvoice } from "./pay-invoice";
+import { ConfirmDelete } from "./roles-parts";
+
+const tell = (line: string) => toast({ line });
+
+const MOVE_ICONS: Readonly<Record<InvoiceMove, ReactNode>> = {
+  send: <Send />,
+  markPaid: <CircleCheck />,
+  void: <Ban />,
+};
+
+const MOVE_WORDS: Readonly<Record<InvoiceMove, string>> = {
+  send: ACTIONS.send,
+  markPaid: ACTIONS.markPaid,
+  void: ACTIONS.void,
+};
 
 /**
- * Today's member invoices page, marked to stay on today's app: the old-link
- * map (3F10) would otherwise send `/settings?tab=billing&page=invoices` back
- * here to the new list.
- */
-const TODAYS_INVOICES_PAGE = (() => {
-  const [pathname = "/settings", search = ""] =
-    BILLING_INVOICES_PATH.split("?");
-  return currentAppAddress(pathname, search);
-})();
-
-/**
- * Plan and billing's member invoices (today's `InvoiceList`), drawn only
- * while dues is on: the chapter's invoices with their counts, a search and
- * the status filter, the server's overdue list, and an officer's Send, Mark
- * paid and Void, each the request today's list sends and each held while the
- * subscription or the connection can't take a paid write.
+ * Plan and billing's member invoices (today's `InvoiceList`,
+ * `apps/web/components/billing/invoice-list.tsx`), drawn only while dues is
+ * on: the chapter's invoices with their counts, a search and the status
+ * filter, the server's overdue list, and Export of the invoices shown.
  *
- * Create, Pay and Export stay on today's page for now, behind one row:
- * Pay needs Stripe's card form, which only today's tree loads.
+ * An officer (`billing:manage`) has New invoice, and each row's ⋯ (and its
+ * right click) holds its moves: Send on a draft; Mark paid on an open one,
+ * then Void after a line, red and asked first. Each is today's request and
+ * waits while the subscription or the connection can't take a paid write.
+ * Your own open invoice has Pay (Stripe's card form, `pay-invoice.tsx`).
+ * The phone's list is `apps/mobile/frapp/settings/billing-screen.tsx`.
  */
 export function BillingInvoices() {
   const list = useBillingInvoices();
   const { hold } = usePaidWriteHold();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<InvoiceFilter>("all");
+  const [creating, setCreating] = useState(false);
+  const [voiding, setVoiding] = useState<BillingInvoice | null>(null);
+  const [paying, setPaying] = useState<PayableInvoice | null>(null);
+  const stripeReady = isStripeConfigured();
   const shown = filterInvoices(list.invoices, {
     search,
     filter,
@@ -63,11 +89,29 @@ export function BillingInvoices() {
     nameOf: list.nameOf,
   });
 
-  const move = (invoice: BillingInvoice, next: "OPEN" | "PAID" | "VOID") => {
+  const move = (invoice: BillingInvoice, next: InvoiceMove) => {
     list
-      .move(invoice, next)
-      .then((line) => toast({ line }))
-      .catch((error: Error) => toast({ line: error.message }));
+      .move(invoice, INVOICE_MOVE_STATUS[next])
+      .then(tell)
+      .catch((error: Error) => tell(error.message));
+  };
+
+  const entriesFor = (invoice: BillingInvoice): MenuEntry[] => {
+    const moving = list.transitioningId === invoice.id;
+    const entries: MenuEntry[] = [];
+    for (const kind of invoiceMoves(invoice, list.canManage)) {
+      if (kind === "void") entries.push("separator");
+      entries.push({
+        label: MOVE_WORDS[kind],
+        icon: MOVE_ICONS[kind],
+        danger: kind === "void",
+        disabled: Boolean(hold) || moving,
+        detail: hold ?? undefined,
+        onSelect: () =>
+          kind === "void" ? setVoiding(invoice) : move(invoice, kind),
+      });
+    }
+    return entries;
   };
 
   let body;
@@ -114,10 +158,12 @@ export function BillingInvoices() {
       <Group>
         {shown.map((invoice) => {
           const overdue = list.overdueIds.has(invoice.id);
-          const moving = list.transitioningId === invoice.id;
+          const entries = entriesFor(invoice);
           return (
             <Row
               key={invoice.id}
+              menu={entries}
+              menuLabel={moreLabel(invoice.title)}
               lead={
                 overdue ? (
                   <StatusSymbol
@@ -145,37 +191,26 @@ export function BillingInvoices() {
               trailing={
                 <>
                   <RowValue>{formatInvoiceAmount(invoice.amount)}</RowValue>
-                  {list.canManage && invoice.status === "DRAFT" ? (
+                  {canPayInvoice(invoice, list.viewerId, stripeReady) ? (
                     <Button
                       size="small"
-                      unmet={hold}
-                      pending={moving}
-                      onClick={() => move(invoice, "OPEN")}
+                      variant="main"
+                      onClick={() =>
+                        setPaying({
+                          id: invoice.id,
+                          title: invoice.title,
+                          amount: invoice.amount,
+                        })
+                      }
                     >
-                      {WORDS.send}
+                      {ACTIONS.pay}
                     </Button>
                   ) : null}
-                  {list.canManage && invoice.status === "OPEN" ? (
-                    <>
-                      <Button
-                        size="small"
-                        unmet={hold}
-                        pending={moving}
-                        onClick={() => move(invoice, "PAID")}
-                      >
-                        {WORDS.markPaid}
-                      </Button>
-                      <Button
-                        size="small"
-                        variant="quietDanger"
-                        unmet={hold}
-                        pending={moving}
-                        onClick={() => move(invoice, "VOID")}
-                      >
-                        {WORDS.void}
-                      </Button>
-                    </>
-                  ) : null}
+                  <MoreMenu
+                    size="small"
+                    label={moreLabel(invoice.title)}
+                    entries={entries}
+                  />
                 </>
               }
             />
@@ -197,6 +232,31 @@ export function BillingInvoices() {
             list.status === "ready"
               ? WORDS.counts(list.openCount, list.overdueCount, list.paidCount)
               : undefined
+          }
+          action={
+            <div className="fr:flex fr:items-center fr:gap-3">
+              {shown.length > 0 ? (
+                <Menu
+                  label={ACTIONS.exportLabel}
+                  entries={() =>
+                    exportEntries(ACTIONS.exportFilePrefix, () =>
+                      invoiceExportRows(shown),
+                    )
+                  }
+                  trigger={<LinkButton>{ACTIONS.export}</LinkButton>}
+                />
+              ) : null}
+              {list.canManage ? (
+                <Button
+                  size="small"
+                  variant="main"
+                  unmet={hold}
+                  onClick={() => setCreating(true)}
+                >
+                  {ACTIONS.create}
+                </Button>
+              ) : null}
+            </div>
           }
         />
       </div>
@@ -233,22 +293,104 @@ export function BillingInvoices() {
         </p>
       ) : null}
       {body}
-      <Group>
-        <Row
-          size="compact"
-          title={WORDS.more}
-          href={TODAYS_INVOICES_PAGE}
-          trailing={
-            <>
-              <RowValue>{WORDS.moreMeta}</RowValue>
-              <ChevronRight
-                aria-hidden="true"
-                className="fr:size-icon-small fr:text-text-faint"
-              />
-            </>
-          }
-        />
-      </Group>
+      <Dialog
+        open={creating}
+        onOpenChange={setCreating}
+        size="wide"
+        title={CREATE.title}
+        line={CREATE.line}
+      >
+        {creating ? (
+          <CreateInvoiceForm onClose={() => setCreating(false)} />
+        ) : null}
+      </Dialog>
+      <ConfirmDelete
+        open={voiding !== null}
+        onOpenChange={(open) => (open ? undefined : setVoiding(null))}
+        words={{
+          title: voiding ? ACTIONS.voidTitle(voiding.title) : "",
+          body: ACTIONS.voidBody,
+          action: ACTIONS.void,
+        }}
+        unmet={hold}
+        onConfirm={() => {
+          if (voiding) move(voiding, "void");
+          setVoiding(null);
+        }}
+      />
+      <PayInvoiceDialog invoice={paying} onClose={() => setPaying(null)} />
     </section>
+  );
+}
+
+/** Create draft: today's dialog's fields, Create greyed until each is set. */
+function CreateInvoiceForm({ onClose }: { onClose: () => void }) {
+  const form = useCreateInvoiceForm({ tell });
+  const { hold } = usePaidWriteHold();
+  const unmet = hold ?? form.unmet;
+  return (
+    <form
+      className="fr:flex fr:flex-col fr:gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (unmet || form.saving) return;
+        void form.save().then((done) => {
+          if (done) onClose();
+        });
+      }}
+    >
+      <Field label={CREATE.member}>
+        <Picker<string>
+          value={form.draft.member || null}
+          placeholder={CREATE.pickMember}
+          options={form.members}
+          onChange={(member) => form.set({ member })}
+        />
+      </Field>
+      <Field label={CREATE.name}>
+        <TextField
+          size="base"
+          value={form.draft.title}
+          placeholder={CREATE.namePlaceholder}
+          onChange={(event) => form.set({ title: event.target.value })}
+        />
+      </Field>
+      <Field label={CREATE.description}>
+        <TextArea
+          value={form.draft.description}
+          onChange={(event) => form.set({ description: event.target.value })}
+        />
+      </Field>
+      <div className="fr:grid fr:grid-cols-2 fr:gap-3">
+        <Field label={CREATE.amount}>
+          <TextField
+            size="base"
+            inputMode="decimal"
+            value={form.draft.amount}
+            onChange={(event) => form.set({ amount: event.target.value })}
+          />
+        </Field>
+        <Field label={CREATE.due}>
+          <DateField
+            value={form.draft.due}
+            placeholder={CREATE.pickDue}
+            onChange={(due) => form.set({ due })}
+          />
+        </Field>
+      </div>
+      <div className="fr:flex fr:items-center fr:justify-end fr:gap-2">
+        <Button variant="quiet" onClick={onClose}>
+          {CREATE.cancel}
+        </Button>
+        <Button
+          type="submit"
+          variant="main"
+          unmet={unmet ?? null}
+          pending={form.saving}
+        >
+          {CREATE.submit}
+        </Button>
+      </div>
+    </form>
   );
 }

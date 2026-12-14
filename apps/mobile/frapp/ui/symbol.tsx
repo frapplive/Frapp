@@ -122,6 +122,8 @@ const GLYPH = {
   /** One place up or down a list: a role's or tier's Move up and Move down (web's Lucide arrows). */
   arrowUp: "arrow-up",
   arrowDown: "arrow-down",
+  /** A role's Move to and each tier it can go to (web's Lucide Layers). */
+  tier: "layers",
   /** View as a role (web's Lucide `eye`). */
   viewAs: "eye",
   /** A role's Custom color (web's Lucide `droplet`). */

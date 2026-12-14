@@ -307,6 +307,7 @@ A row is a lead, a title and one meta line; the picked one sits on the held grey
 - Short: common entries first, a symbol on every row, rare ones last (principle 15).
 - A destructive entry is red, last, and under a line.
 - Right click and long press are shortcuts, never the only way to an action.
+- A row with a menu takes it as `Row`'s `menu` on both apps: on the phone a long press opens it, on web a right click anywhere on the row; the row's "..." (`MoreMenu` in its trailing slot) is the visible way in (#7900).
 - A header whose rest is too much for a menu opens its thing's details beside it with the same "..." (`MoreButton`, pressed while they are open): a channel's (R6Chat, R15Messages). The menu's file stays the only one that draws the "...".
 
 ### Picker

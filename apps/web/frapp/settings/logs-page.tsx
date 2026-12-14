@@ -11,6 +11,7 @@ import { FilterButton } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { settingMark } from "@repo/hooks/settings-search";
 
 /**
  * Settings › Chapter › Logs (3F10, #7452; R15Settings): the chapter's record
@@ -77,7 +78,7 @@ export function LogsPage() {
   }
 
   return (
-    <div className="fr:flex fr:flex-col fr:gap-4">
+    <div {...settingMark("logs")} className="fr:flex fr:flex-col fr:gap-4">
       <div className="fr:flex fr:flex-col fr:gap-2">
         <div className="fr:flex fr:justify-end">
           <FilterButton count={logs.filtersOn}>
