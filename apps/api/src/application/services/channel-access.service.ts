@@ -526,24 +526,32 @@ export class ChannelAccessService {
 
   /**
    * Every chapter member who can read `channel`, with what each holds: the
-   * audience behind {@link listChannelMembers}, for a caller that has to ask
-   * something of each reader (whether everyone in the channel could open
-   * what a Frapp Intelligence answer drew on, `AskPostService`, #4713). The caller
-   * authorizes the channel first; this decides nothing about the caller.
+   * audience behind {@link listChannelMembers}, for callers that need the
+   * channel's readers (`AskPostService`, #4713; `ChatPushWorkerService`, which
+   * holds {@link ChatChannelPushRouting}). The caller authorizes the channel
+   * first; this decides nothing about the caller.
    */
   async channelReaders(
-    channel: ChatChannel,
+    channel: Pick<
+      ChannelAccessFields,
+      'type' | 'member_ids' | 'who_can_see' | 'who_can_post'
+    >,
     chapterId: string,
     withTiers = false,
   ): Promise<ChapterMemberAccess[]> {
-    const predicateChannel = toPredicateChannel(channel);
+    const readChannel = {
+      type: channel.type,
+      member_ids: channel.member_ids,
+      who_can_see: channel.who_can_see ?? null,
+      who_can_post: channel.who_can_post ?? null,
+    };
     const access = await this.rbac.getChapterMemberAccess(
       chapterId,
-      listsNameGroups(predicateChannel),
+      listsNameGroups(readChannel),
       undefined,
       withTiers,
     );
-    return access.filter((member) => canReadAs(predicateChannel, member));
+    return access.filter((member) => canReadAs(readChannel, member));
   }
 
   /**

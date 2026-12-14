@@ -66,8 +66,8 @@ function BrowserDefaults() {
         label="Selected text and the caret: the chapter's colour, the words white"
       >
         <p className="fr:max-w-dialog fr:text-body">
-          Chapter meeting moved to the Founders Room at 7. Bring your dues form
-          if you haven&apos;t turned it in.
+          Chapter meeting moved to the Founders Room at 7. Bring your sign-in
+          sheet if you haven&apos;t turned it in.
         </p>
         <Field label="Notes">
           <TextArea defaultValue="Select these words, or click to place the caret." />

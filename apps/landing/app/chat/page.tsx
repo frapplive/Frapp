@@ -6,8 +6,8 @@ import { routeMetadata } from "../../lib/route-metadata";
 const copy = FEATURE_PAGES.chat;
 
 export const metadata: Metadata = routeMetadata({
-  title: "Chat · Frapp",
-  description: copy.sub,
+  title: "Chapter chat for fraternities and sororities · Frapp",
+  description: `Chapter chat for fraternities and sororities. ${copy.sub}`,
   path: "/chat",
 });
 

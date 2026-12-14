@@ -7,16 +7,11 @@ import {
   ACCOUNT_PAGE_WORDS,
   SIGN_IN_LINK_COPY,
   isLinkableSignInMethod,
-  isSettingListed,
   linkedStatusLabel,
   loadSignInMethods,
-  settingEntryById,
-  settingsPageById,
   signInMethodLabel,
   signInMethodsQueryKey,
   type LinkableSignInMethodKey,
-  type SettingsPageView,
-  type SettingsPagesContext,
   type SignInMethod,
   type SignInMethodKey,
 } from "@repo/hooks";
@@ -40,20 +35,19 @@ import { Chip } from "../ui/chip";
 import { Dialog } from "../ui/dialog";
 import { MoreMenu } from "../ui/menu";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
-import { MyInvoices } from "./my-invoices";
 import { RowValue } from "./notifications-page";
 
 /**
  * Settings › Account in the new Frapp (3F3, #7445; R15Settings): how you
  * sign in, each way with its mark, then the two ways out, Sign out and
- * Delete account; the New Frapp switch while the preview runs; and My
- * invoices where a chapter's dues are on (hidden for the beta).
+ * Delete account; and the New Frapp switch while the preview runs. (My
+ * invoices was taken out with dues, Paul 2026-12-14, #7928.)
  *
  * Google and Apple link and unlink here (#2223), as GitHub's sign-in
  * methods and Google's "Ways you sign in" do: Link on one you haven't added
@@ -64,36 +58,7 @@ import { RowValue } from "./notifications-page";
  *
  * The phone's page is `apps/mobile/frapp/settings/account-screen.tsx`.
  */
-export function AccountPage({
-  context,
-  view,
-}: {
-  context: SettingsPagesContext;
-  view?: SettingsPageView;
-  item?: string;
-}) {
-  const invoices = settingEntryById("my-invoices");
-  const showInvoices =
-    !!invoices && isSettingListed(invoices, { ...context, platform: "web" });
-  const [openList, setOpenList] = useState(
-    view === "my-invoices" && showInvoices,
-  );
-  if (openList && showInvoices) {
-    return (
-      <section className="fr:flex fr:flex-col fr:gap-4">
-        <div>
-          <LinkButton
-            onClick={() => setOpenList(false)}
-            className="fr:inline-flex fr:items-center"
-          >
-            <S.back aria-hidden="true" className="fr:size-icon-small" />
-            {settingsPageById("account").title}
-          </LinkButton>
-        </div>
-        <MyInvoices />
-      </section>
-    );
-  }
+export function AccountPage() {
   return (
     <div className="fr:flex fr:flex-col fr:gap-6">
       <section
@@ -108,22 +73,6 @@ export function AccountPage({
         <SessionRows />
       </section>
       <NewFrappRow />
-      {showInvoices ? (
-        <Group>
-          <Row
-            size="compact"
-            setting="my-invoices"
-            title={ACCOUNT_PAGE_WORDS.invoices}
-            onOpen={() => setOpenList(true)}
-            trailing={
-              <S.open
-                aria-hidden="true"
-                className="fr:size-icon-small fr:text-text-faint"
-              />
-            }
-          />
-        </Group>
-      ) : null}
     </div>
   );
 }

@@ -43,7 +43,6 @@ import { TaskListSkeleton, TaskRow, TaskRowSkeleton } from "./tasks/task-row";
 import { TaskDetailSkeleton } from "./tasks/task-facts";
 import { ChoiceRow, ChoiceRowSkeleton } from "./auth/choice-row";
 import { CardListSkeleton } from "./card-list-skeleton";
-import { BalanceCardSkeleton } from "./dues/balance-card";
 import { StartCardSkeleton } from "./study/start-card";
 import { ThreadSkeleton } from "./chat/thread-skeleton";
 import { ChannelListSkeleton } from "./chat/channel-row";
@@ -235,7 +234,7 @@ describe("Every skeleton draws its shapes with SkeletonBlock", () => {
       <CardListSkeleton
         key="c"
         label="Loading"
-        card={<BalanceCardSkeleton />}
+        card={<StartCardSkeleton />}
         summary
       />,
     ],
@@ -312,7 +311,7 @@ describe("Skeleton bars take the step above their own ground", () => {
       render(
         <CardListSkeleton
           label="Loading"
-          card={<BalanceCardSkeleton />}
+          card={<StartCardSkeleton />}
           summary
         />,
       ),
@@ -320,7 +319,7 @@ describe("Skeleton bars take the step above their own ground", () => {
     const cardOnly = fills(
       render(
         <SkeletonRegion label="Loading">
-          <BalanceCardSkeleton />
+          <StartCardSkeleton />
         </SkeletonRegion>,
       ),
     );
@@ -380,12 +379,12 @@ describe("Screen skeletons sit on their screen's frames", () => {
         row={
           {
             id: "n-1",
-            title: "Dues reminder",
-            body: "Spring dues are open.",
-            data: { target: { screen: "billing" } },
+            title: "Points awarded",
+            body: "You earned 5 points.",
+            data: { target: { screen: "points" } },
             time: "9:41 PM",
             isUnread: false,
-            target: { pathname: "/dues" },
+            target: { pathname: "/points" },
           } as never
         }
         onPress={() => {}}
@@ -538,8 +537,8 @@ describe("CardListSkeleton", () => {
   it("draws every shape as a SkeletonBlock, so the shimmer lands once", () => {
     const tree = render(
       <CardListSkeleton
-        label="Loading your dues"
-        card={<BalanceCardSkeleton />}
+        label="Loading study hours"
+        card={<StartCardSkeleton />}
         rows={3}
         summary
       />,
@@ -547,9 +546,9 @@ describe("CardListSkeleton", () => {
     const blocks = tree.root.findAllByType(SkeletonBlock);
     const drawn = tree.root.findAllByType("Animated.View" as never);
 
-    // Card: label, amount, button. Summary: two. Caption: one. Rows: three
-    // of title, meta and trailing.
-    expect(blocks).toHaveLength(3 + 2 + 1 + 9);
+    // Card: Study's start card, four. Summary: two. Caption: one. Rows:
+    // three of title, meta and trailing.
+    expect(blocks).toHaveLength(4 + 2 + 1 + 9);
     expect(drawn).toHaveLength(blocks.length);
   });
 
@@ -570,8 +569,7 @@ describe("CardListSkeleton", () => {
   });
 
   // Each screen's card draws its own skeleton, so Study's start card (a zone
-  // row and a grace line) and Dues' balance card (a display-size amount) each
-  // land in place, rather than one approximate card serving both.
+  // row and a grace line) lands in place, rather than one approximate card.
   it("draws each card's own button at that card's height", () => {
     const button = (node: React.ReactElement) =>
       render(node)
@@ -581,7 +579,6 @@ describe("CardListSkeleton", () => {
         )!.props.height;
 
     expect(button(<StartCardSkeleton />)).toBe(tokens.touch.buttonLarge);
-    expect(button(<BalanceCardSkeleton />)).toBe(tokens.touch.buttonLarge);
   });
 });
 

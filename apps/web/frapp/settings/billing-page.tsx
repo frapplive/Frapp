@@ -18,7 +18,6 @@ import {
   useStripeHandoff,
   type PlanAction,
 } from "@repo/hooks/plan-billing-settings";
-import type { SettingsPageView, SettingsPagesContext } from "@repo/hooks";
 import { CHAT_CARD_WORDS } from "@repo/validation";
 import { goWithinPage } from "@/lib/address/address";
 import { useNetwork } from "@/lib/providers/network-provider";
@@ -34,8 +33,6 @@ import {
 } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { toast } from "../ui/toast";
-import { BillingDues } from "./billing-dues";
-import { BillingInvoices } from "./billing-invoices";
 import { BillingPlanTable } from "./billing-plan-table";
 import { RowValue } from "./notifications-page";
 import { settingMark } from "@repo/hooks/settings-search";
@@ -43,13 +40,13 @@ import { S } from "../ui/symbol";
 
 /**
  * Settings › Chapter › Plan and billing in the new Frapp (3F10, #7452): the
- * plan with its status and its one Stripe action, the rows that open the
- * plan table and the member invoices, and Cancel or close. The owner's
+ * plan with its status and its one Stripe action, the row that opens the
+ * plan table, and Cancel or close. The owner's
  * decision: the screens move and no billing behaviour changes, so every
  * rule, call and word is today's page's (`apps/web/components/billing/`),
  * shared with the phone through `@repo/hooks/plan-billing-settings`. Dues
- * stays beta-off, and while it is the invoices row and its list stay away,
- * as today.
+ * and member invoices have no front end (Paul, 2026-12-14, #7928): the API
+ * keeps them, and they come back when dues is built.
  *
  * The Stripe calls send what today's sends, return addresses included.
  * Stripe's return (`/settings?tab=billing&checkout=…`) opens this page with
@@ -58,19 +55,11 @@ import { S } from "../ui/symbol";
  * plan's heading and Cancel or close keep the element ids Search lands on
  * (`plan-panel-heading`, `plan-cancel-or-close`).
  */
-export function BillingPage({
-  view: opened,
-}: {
-  context?: SettingsPagesContext;
-  view?: SettingsPageView;
-  item?: string;
-}) {
+export function BillingPage() {
   const { isOffline } = useNetwork();
   const plan = usePlanBilling(isOffline);
   const stripeReturn = useStripeReturn(plan.status);
-  const [view, setView] = useState<"page" | "plan" | "invoices">(
-    opened === "invoices" ? "invoices" : "page",
-  );
+  const [view, setView] = useState<"page" | "plan">("page");
   const back = (
     <div>
       <LinkButton
@@ -87,15 +76,6 @@ export function BillingPage({
       <section className="fr:flex fr:flex-col fr:gap-4">
         {back}
         <BillingPlanTable onPaidPlan={plan.onPaidPlan} />
-      </section>
-    );
-  }
-  // While dues is beta-off the list isn't there: a link to it opens the page.
-  if (view === "invoices" && plan.duesOn) {
-    return (
-      <section className="fr:flex fr:flex-col fr:gap-4">
-        {back}
-        <BillingInvoices />
       </section>
     );
   }
@@ -123,25 +103,8 @@ export function BillingPage({
               </>
             }
           />
-          {plan.duesOn ? (
-            <Row
-              size="compact"
-              setting="chapter-invoices"
-              title={WORDS.invoices}
-              onOpen={() => setView("invoices")}
-              trailing={
-                <>
-                  {plan.openInvoices !== null ? (
-                    <RowValue>{WORDS.openInvoices(plan.openInvoices)}</RowValue>
-                  ) : null}
-                  {opens}
-                </>
-              }
-            />
-          ) : null}
         </Group>
       </section>
-      <BillingDues />
       <CancelOrClose cancel={plan.cancel} />
     </div>
   );

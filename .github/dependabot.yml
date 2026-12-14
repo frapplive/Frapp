@@ -135,26 +135,6 @@ updates:
         patterns:
           - "@sentry/nestjs"
           - "@sentry/nextjs"
-      # `@stripe/react-stripe-js` peer-requires `@stripe/stripe-js` inside ONE
-      # major (6.12.0: `>=9.16.0 <10.0.0`; 7.0.0: `>=10.0.0 <11.0.0`, checked
-      # 2026-10-05), and both are apps/web dependencies. Moving one major alone
-      # makes npm nest a second stripe-js beside the hoisted one, and
-      # `pay-invoice-dialog.tsx`'s `<Elements stripe=…>` stops type-checking:
-      # #3191 and #3192 arrived as two single-package PRs and neither could
-      # go green. Majors only, so no package can match two groups.
-      stripe-js:
-        patterns:
-          - "@stripe/stripe-js"
-          - "@stripe/react-stripe-js"
-        update-types:
-          - major
-      # Same patterns, security lane; see `sentry-security`. Dormant while
-      # Dependabot alerts are disabled (#921).
-      stripe-js-security:
-        applies-to: security-updates
-        patterns:
-          - "@stripe/stripe-js"
-          - "@stripe/react-stripe-js"
       # `@electric-sql/pglite-pgvector` peer-requires `@electric-sql/pglite` at
       # an EXACT version (0.0.17 -> 0.5.16, `npm view` 2026-11-12), the same
       # shape as the vitest pair above, so it carries no `update-types` either.

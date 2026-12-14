@@ -23,7 +23,7 @@ import { useChapterSubscription } from "@/lib/hooks/use-subscription-write-state
 import {
   subscriptionStatusKind,
   subscriptionStatusLabel,
-} from "@/components/billing/invoice-status";
+} from "@/components/billing/subscription-status";
 import { formatDay } from "@repo/formatting";
 import { PlanPanelSkeleton } from "@/components/billing/billing-skeleton";
 import {

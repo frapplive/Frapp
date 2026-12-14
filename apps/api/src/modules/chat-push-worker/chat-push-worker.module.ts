@@ -32,7 +32,7 @@ import { ProfilePhotoModule } from '../profile-photo/profile-photo.module';
  *
  * Imports `NotificationModule` to reuse the preference-aware,
  * quiet-hours-aware Expo fanout; `ChapterModule` to access
- * `MEMBER_REPOSITORY` for chapter membership enumeration.
+ * `CHAPTER_REPOSITORY` (used by `remindAbout` for chapter module toggles).
  */
 @Module({
   // `RbacModule` → `RbacService`, used to resolve effective permissions when

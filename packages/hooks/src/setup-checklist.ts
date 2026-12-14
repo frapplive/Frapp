@@ -17,7 +17,6 @@ import { useEvents } from "./use-events";
 import { useGeofences } from "./use-study";
 import { documentCountOf, useHasDocuments } from "./use-documents";
 import { useInvites } from "./use-invites";
-import { useInvoices } from "./use-invoices";
 import { useActiveChapterId } from "./use-frapp-client";
 import { useMyPermissions } from "./use-user";
 import { activeZoneCount } from "./unset-features";
@@ -38,16 +37,12 @@ import { activeZoneCount } from "./unset-features";
  * maps a line's `key` to its own route.
  */
 
-export type SetupChecklistKey =
-  "invite" | "event" | "study-zone" | "document" | "dues";
+export type SetupChecklistKey = "invite" | "event" | "study-zone" | "document";
 
 interface SetupChecklistDefinition {
   key: SetupChecklistKey;
   label: string;
-  /**
-   * Every permission the line needs: its action, and the read that counts it
-   * (the server returns the whole chapter's invoices only to `billing:view`).
-   */
+  /** Every permission the line needs: its action, and the read that counts it. */
   permissions: readonly string[];
   /** The module the server gates the action on, or null for always on. */
   module: string | null;
@@ -75,9 +70,6 @@ export const SETUP_CHECKLIST_WEB_PATH: Readonly<
   // Zones row opens (#6030).
   "study-zone": "/settings?tab=geofences&page=study-zones",
   document: "/documents",
-  // Member invoices, with New invoice, are a page of Plan and billing
-  // (#3827, #6031).
-  dues: "/settings?tab=billing&page=invoices",
 };
 
 /** In the order an officer usually does them. */
@@ -116,13 +108,6 @@ export const SETUP_CHECKLIST_LINES: readonly SetupChecklistDefinition[] = [
     module: "documents",
     doneAt: 1,
   },
-  {
-    key: "dues",
-    label: "Send the first dues",
-    permissions: ["billing:manage", "billing:view"],
-    module: "dues",
-    doneAt: 1,
-  },
 ];
 
 interface SetupChecklistLine {
@@ -145,30 +130,16 @@ export interface SetupChecklistInput {
   dismissed: readonly string[] | undefined;
   /** Items per line; undefined while that line's list loads. */
   counts: Partial<Record<SetupChecklistKey, number | undefined>>;
-  /** Lines this client never draws, whatever the viewer may do. */
-  omit?: readonly SetupChecklistKey[];
-}
-
-export interface SetupChecklistOptions {
-  /**
-   * Lines this client never draws, and never reads a list for. Mobile leaves
-   * out dues: its web page is where the Frapp plan is bought, which the app
-   * must not link to, and counting it would cache the chapter's whole invoice
-   * ledger on a treasurer's phone.
-   */
-  omit?: readonly SetupChecklistKey[];
 }
 
 /** The lines this viewer can act on, before any list has loaded. */
 export function eligibleSetupLines(
   permissions: readonly string[] | undefined,
   enabledModules: Record<string, boolean> | null | undefined,
-  omit: readonly SetupChecklistKey[] = [],
 ): SetupChecklistKey[] {
   if (!permissions || !enabledModules) return [];
   return SETUP_CHECKLIST_LINES.filter(
     (line) =>
-      !omit.includes(line.key) &&
       canAll(line.permissions, permissions) &&
       (line.module === null || isModuleEnabled(enabledModules, line.module)),
   ).map((line) => line.key);
@@ -181,12 +152,10 @@ export function eligibleSetupLines(
 export function selectSetupChecklist(
   input: SetupChecklistInput,
 ): SetupChecklist | null {
-  const { permissions, enabledModules, dismissed, counts, omit } = input;
+  const { permissions, enabledModules, dismissed, counts } = input;
   if (!permissions || !enabledModules || !dismissed) return null;
   if (dismissed.includes(SETUP_CHECKLIST_DISMISS_KEY)) return null;
-  const eligible = new Set(
-    eligibleSetupLines(permissions, enabledModules, omit),
-  );
+  const eligible = new Set(eligibleSetupLines(permissions, enabledModules));
   const lines: SetupChecklistLine[] = [];
   for (const line of SETUP_CHECKLIST_LINES) {
     if (!eligible.has(line.key)) continue;
@@ -221,7 +190,7 @@ function sumOf(...counts: (number | undefined)[]): number | undefined {
  * so a member, or an officer who hid it, costs nothing beyond the reads every
  * screen already makes.
  */
-export function useChapterSetupChecklist(options: SetupChecklistOptions = {}): {
+export function useChapterSetupChecklist(): {
   checklist: SetupChecklist | null;
   hide: () => void;
   /**
@@ -230,7 +199,6 @@ export function useChapterSetupChecklist(options: SetupChecklistOptions = {}): {
    */
   refetch: () => Promise<unknown>;
 } {
-  const { omit } = options;
   const activeChapterId = useActiveChapterId();
   const { data: permissionsPayload } = useMyPermissions();
   const permissions = permissionsPayload?.permissions as
@@ -261,7 +229,7 @@ export function useChapterSetupChecklist(options: SetupChecklistOptions = {}): {
   const shown =
     dismissed !== undefined && !dismissed.includes(SETUP_CHECKLIST_DISMISS_KEY);
   const eligible = new Set(
-    shown ? eligibleSetupLines(permissions, enabledModules, omit) : [],
+    shown ? eligibleSetupLines(permissions, enabledModules) : [],
   );
   // The display roster, which chat already holds, not the full profiles.
   const roster = useChapterRoster();
@@ -270,8 +238,6 @@ export function useChapterSetupChecklist(options: SetupChecklistOptions = {}): {
   const zones = useGeofences({ enabled: eligible.has("study-zone") });
   // Whether any exists, not the list: the line is done at one (#7112).
   const documents = useHasDocuments({ enabled: eligible.has("document") });
-  // No user id: an officer who can send dues reads the whole chapter's.
-  const invoices = useInvoices(undefined, { enabled: eligible.has("dues") });
 
   const checklist = selectSetupChecklist({
     permissions,
@@ -283,9 +249,7 @@ export function useChapterSetupChecklist(options: SetupChecklistOptions = {}): {
       // Active zones only, the same count that shows Study hours to members.
       "study-zone": activeZoneCount(zones.data),
       document: documentCountOf(documents.data),
-      dues: lengthOf(invoices.data),
     },
-    omit,
   });
 
   // Only the reads that are on: a disabled query's refetch would fire it.
@@ -295,7 +259,6 @@ export function useChapterSetupChecklist(options: SetupChecklistOptions = {}): {
     [events, eligible.has("event")],
     [zones, eligible.has("study-zone")],
     [documents, eligible.has("document")],
-    [invoices, eligible.has("dues")],
   ] as const;
   function refetch() {
     return Promise.all(

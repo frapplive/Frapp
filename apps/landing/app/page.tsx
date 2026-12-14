@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { AskScene } from "../components/scenes/ask-scene";
 import { ChannelsScene } from "../components/scenes/chat-scene";
@@ -13,6 +14,7 @@ import { SiteShell } from "../components/site/site-shell";
 import { FeatureList } from "../components/site/feature-list";
 import { WashField } from "../components/site/wash-field";
 import { Glow } from "../components/site/glow";
+import { HOME_DESCRIPTION, SITE_URL } from "../lib/site";
 
 /*
  * The home page (#6138), from the approved canvas: `Home` at 1440 and
@@ -269,19 +271,47 @@ function AskSection() {
 }
 
 /**
- * What a search engine reads about the product. No offers: production has
- * no plan to sign up to while the site is a waitlist.
+ * The home `<head>` is the root layout's; the page adds only its canonical,
+ * which a layout cannot set without every page below it inheriting `/`.
+ */
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+};
+
+/**
+ * What a search engine reads about the product, the company and the site, as
+ * one graph. No offers: production has no plan to sign up to while the site
+ * is a waitlist.
  */
 const STRUCTURED_DATA = {
   "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  name: "Frapp",
-  applicationCategory: "CommunicationApplication",
-  operatingSystem: "iOS, Android, macOS, Windows, Web",
-  url: "https://frapp.live",
-  description:
-    "Frapp is a chat app for your chapter, with channels and direct messages. What gets said there turns into events, tasks and answers.",
-  brand: { "@type": "Brand", name: "Frapp" },
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      name: "Frapp",
+      applicationCategory: "CommunicationApplication",
+      operatingSystem: "iOS, Android, macOS, Windows, Web",
+      url: `${SITE_URL}/`,
+      description: HOME_DESCRIPTION,
+      brand: { "@type": "Brand", name: "Frapp" },
+      publisher: { "@id": `${SITE_URL}/#organization` },
+    },
+    {
+      "@type": "Organization",
+      "@id": `${SITE_URL}/#organization`,
+      name: "Frapp",
+      url: `${SITE_URL}/`,
+      logo: `${SITE_URL}/icon.png`,
+      email: "team@frapp.live",
+    },
+    {
+      "@type": "WebSite",
+      "@id": `${SITE_URL}/#website`,
+      name: "Frapp",
+      url: `${SITE_URL}/`,
+      publisher: { "@id": `${SITE_URL}/#organization` },
+    },
+  ],
 };
 
 export default function Home() {

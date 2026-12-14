@@ -1,6 +1,5 @@
 import {
   PERSONAL_SETTINGS_PAGES,
-  isBetaOffModule,
   type PersonalSettingsPage,
 } from "@repo/validation";
 
@@ -22,15 +21,6 @@ export const PERSONAL_SETTINGS_SECTIONS = PERSONAL_SETTINGS_PAGES;
 export type PersonalSettingsSection = PersonalSettingsPage;
 
 /**
- * Sections that belong to one module, and leave while it is off for every
- * chapter in the beta (`BETA_OFF_MODULES`). Dues is off for the beta, so My
- * invoices has nothing to list and no row.
- */
-const SECTION_MODULES: Partial<Record<PersonalSettingsSection, string>> = {
-  invoices: "dues",
-};
-
-/**
  * Whether a section is in the product right now. `aiAvailable` is whether the
  * server has AI (`aiAvailableFrom(useAiConsent())`): the AI section shows
  * only on `true`, so with `AI_ENABLED` off, or before the server answers,
@@ -40,9 +30,7 @@ export function isPersonalSettingsSectionShown(
   section: PersonalSettingsSection,
   aiAvailable?: boolean,
 ): boolean {
-  if (section === "ai") return aiAvailable === true;
-  const moduleKey = SECTION_MODULES[section];
-  return !(moduleKey && isBetaOffModule(moduleKey));
+  return section === "ai" ? aiAvailable === true : true;
 }
 
 /** The section the page opens on, and falls back to for an unknown `?section=`. */

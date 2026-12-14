@@ -14,8 +14,6 @@ import type {
   RealtimePostgresInsertPayload,
 } from '@supabase/supabase-js';
 import { SUPABASE_CLIENT } from '../../infrastructure/supabase/supabase.provider';
-import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
-import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import {
@@ -33,7 +31,6 @@ import type {
   ChatMessage,
   ChatThreadFollowRowState,
 } from '#domain/entities/chat.entity';
-import type { Member } from '#domain/entities/member.entity';
 import {
   CHAT_THREAD_REPOSITORY,
   type IChatThreadRepository,
@@ -58,12 +55,8 @@ import {
   SYSTEM_SENDER_ID,
   isUnnamedGroupDmName,
 } from '@repo/validation';
-import {
-  listsNameGroups,
-  type ChannelAccessHolder,
-} from '#domain/utils/channel-access';
-import { canReadAs } from '../services/channel-access.service';
-import { RbacService } from '../services/rbac.service';
+import { ChannelAccessService } from '../services/channel-access.service';
+import type { ChapterMemberAccess } from '../services/rbac.service';
 import type { FrappSupabaseClient } from '../../infrastructure/supabase/database.types';
 import { ChatBlockService } from '../services/chat-block.service';
 import { ChannelCacheService } from '../services/channel-cache.service';
@@ -317,9 +310,10 @@ export function fanOutStartTime(createdAt: string, now: number): Date {
  * chain per recipient, and fans out through `NotificationService.notifyMembers`.
  *
  * **Both audience filters are disclosure boundaries, and they answer different
- * questions.** `filterCanReadChannel` asks "may this member read this channel";
- * `ChatBlockService.filterOutBlockers` asks "has this member blocked the
- * sender". The second is not implied by the first — a blocker and a blocked
+ * questions.** `ChannelAccessService.channelReaders` (`canReadAs` over
+ * `RbacService.getChapterMemberAccess`) asks "may this member read this
+ * channel"; `ChatBlockService.filterOutBlockers` asks "has this member blocked
+ * the sender". The second is not implied by the first — a blocker and a blocked
  * member are usually in the same channels — and it is applied at the audience
  * level rather than by blanking the preview, so no push is sent and no
  * notification row is persisted.
@@ -377,8 +371,6 @@ export class ChatPushWorkerService
 
   constructor(
     @Inject(SUPABASE_CLIENT) private readonly supabase: FrappSupabaseClient,
-    @Inject(MEMBER_REPOSITORY)
-    private readonly memberRepo: IMemberRepository,
     private readonly notificationService: NotificationService,
     @Inject(CHAT_NOTIFICATION_PREFERENCE_REPOSITORY)
     private readonly prefRepo: IChatNotificationPreferenceRepository,
@@ -386,7 +378,7 @@ export class ChatPushWorkerService
     private readonly dispatches: IChatPushDispatchRepository,
     @Inject(CHAT_CHANNEL_REPOSITORY)
     private readonly channels: IChatChannelRepository,
-    private readonly rbac: RbacService,
+    private readonly channelAccess: ChannelAccessService,
     /**
      * Channel rows, cached to keep a hot channel from re-querying per message.
      * Shared with `ChatService` (see `ChannelCacheModule`), which evicts an
@@ -400,9 +392,9 @@ export class ChatPushWorkerService
     private readonly channelCache: ChannelCacheService,
     /**
      * Per-chapter blocks (#2257). The audience is narrowed by this as well as
-     * by `filterCanReadChannel`: "can read the channel" and "has not blocked
-     * the sender" are different questions, and only the first one was being
-     * asked.
+     * by `ChannelAccessService.channelReaders` (`canReadAs`): "can read the
+     * channel" and "has not blocked the sender" are different questions, and
+     * only the first one was being asked.
      */
     private readonly chatBlocks: ChatBlockService,
     /** The sender's display name, which every chat push now carries (#2771). */
@@ -699,22 +691,33 @@ export class ChatPushWorkerService
     const channel = await this.resolveChannel(row.channel_id);
     if (!channel) return outcome;
 
-    // A task the message mentions reminds its assignee first (#6485). Whoever
-    // it reminds gets that push in place of this message's chat push
-    // (Winston, 2026-12-01: one push, not two), so it runs here, before the
-    // audience is pushed, rather than in the send, where it would race this.
-    const reminded = await this.remindAbout(row, channel.chapter_id);
+    const threadRootId = row.thread_root_id ?? null;
 
-    const members = await this.memberRepo.findByChapter(channel.chapter_id);
-    const candidateIds = members
-      .map((m) => m.user_id)
-      .filter((uid): uid is string => !!uid && uid !== row.sender_id);
-    if (candidateIds.length === 0) return outcome;
+    // Stage 1: run independent reads concurrently after the channel resolves.
+    // - `remindAbout`: a task the message mentions reminds its assignee first
+    //   (#6485). Whoever it reminds gets that push in place of this message's
+    //   chat push (Winston, 2026-12-01: one push, not two), so it runs here,
+    //   before the audience is pushed, rather than in the send, where it would
+    //   race this.
+    // - `loadChannelReaders`: delegates to `ChannelAccessService.channelReaders`
+    //   (`canReadAs` over `RbacService.getChapterMemberAccess`, which loads
+    //   members, roles, and optional group memberships in parallel); fails
+    //   closed on error.
+    // - `threads.findFollowStates`: thread replies push followers only (#3785);
+    //   fails closed by throwing so an unreadable follow table never widens a
+    //   reply to the whole channel.
+    const [reminded, readers, followStates] = await Promise.all([
+      this.remindAbout(row, channel.chapter_id),
+      this.loadChannelReaders(channel),
+      threadRootId
+        ? this.threads.findFollowStates(threadRootId)
+        : Promise.resolve(null),
+    ]);
 
     // Narrow the chapter roster to people who may actually READ this channel.
     //
     // This is a disclosure boundary, not an optimisation. The push payload
-    // carries a 200-character preview of the body and `notifyUser` also
+    // carries a 200-character preview of the body and `notifyMembers` also
     // persists a notification row, so notifying a non-member hands them the
     // content of a channel they cannot open. It matters most for a mention:
     // `decidePush` returns 'send' on `hasMention` *before* the level check
@@ -724,88 +727,69 @@ export class ChatPushWorkerService
     // false because the worker read a `mentions` field that did not exist —
     // so resolving mentions for real is exactly what would have turned a
     // latent chapter-wide fan-out into a real one.
-    const readerIds = await this.filterCanReadChannel(
-      channel,
-      candidateIds,
-      members,
-    );
+    const readerIds = readers
+      .map((member) => member.user_id)
+      .filter((uid): uid is string => !!uid && uid !== row.sender_id);
     if (readerIds.length === 0) return outcome;
 
-    // Then drop anyone who has blocked the sender (#2257,
-    // `spec/behavior/chat/README.md` § Report and block).
-    //
-    // **At the audience level, not by blanking the preview.** A push is the
-    // one delivery that reaches past every client-side list: it lands on a
-    // lock screen and `notifyUser` persists a notification row, so masking
-    // the body would still buzz the blocker's phone every time the member
-    // they blocked posts, and still leave a row in their notification list.
-    // Removing them here means neither exists.
-    //
-    // It has to be here and not inside the loop below, because a mention is
-    // the sharpest case: `decidePush` returns 'send' on `hasMention` BEFORE
-    // the level check, so a blocked member can force a push through a channel
-    // the blocker deliberately muted. The block has to win over that, and the
-    // only way it can is by the recipient not being in the audience at all.
-    //
-    // **Fails closed by throwing.** This sits inside `handleMessage`'s
-    // try/catch, so an unreadable block list costs this message its
-    // notifications for everybody — the conservative side. Degrading to the
-    // unfiltered audience would deliver a blocked member's content to the
-    // blocker for as long as the table was unreachable, silently.
-    const recipientIds = await this.chatBlocks.filterOutBlockers(
-      channel.chapter_id,
-      row.sender_id,
-      readerIds,
-    );
-    outcome.recipients = recipientIds.length;
-    if (recipientIds.length === 0) return outcome;
-
-    const presenceMap = this.readPresence(channel.id);
     const senderPreview = chatPushPreview(row);
     // A forward with no comment previews the copy (#4864), whose author is
     // not the sender: a recipient who blocked that author gets the preview
-    // without their words. Fails closed like the block read above.
+    // without their words. Fails closed like the sender block read.
     const withheldPreview = chatPushPreview(row, { withholdForwarded: true });
     const forwardedAuthor =
       senderPreview !== withheldPreview &&
       typeof row.forwarded_from?.sender_id === 'string'
         ? row.forwarded_from.sender_id
         : null;
-    const copyReaders = forwardedAuthor
-      ? new Set(
-          await this.chatBlocks.filterOutBlockers(
+
+    // Stage 2: once `readerIds` is known, run block checks and preference reads
+    // concurrently, always passing `readerIds` as the bounded candidate set.
+    //
+    // **Block filtering at the audience level, not by blanking the preview**
+    // (#2257, `spec/behavior/chat/README.md` § Report and block). A push lands
+    // on a lock screen and persists a notification row, and a mention overrides
+    // a muted channel, so removing blockers from `recipientIds` guarantees the
+    // block wins over every preference and mention rule.
+    //
+    // **Batched preferences:** one read for the whole audience, not one per
+    // recipient (this loop used to await a preference lookup per member, so a
+    // 150-member channel issued ~150 queries per message on a path with no
+    // backpressure). A user with no stored preferences is simply absent from
+    // the map.
+    //
+    // **Fail-closed vs fallback.** Only the block reads (and the follow read in
+    // Stage 1) fail closed by throwing into `handleMessage`'s try/catch, so an
+    // unreadable block or follow table drops this message's pushes rather than
+    // delivering unfiltered content. `prefRepo.findForUsers` never rejects: a
+    // failed chunk falls back to each channel's default level
+    // (`supabase-chat-notification-preference.repository.ts`, `readChunkIsolated`).
+    const [recipientIds, forwardedAllowedIds, prefsByUser] = await Promise.all([
+      this.chatBlocks.filterOutBlockers(
+        channel.chapter_id,
+        row.sender_id,
+        readerIds,
+      ),
+      forwardedAuthor
+        ? this.chatBlocks.filterOutBlockers(
             channel.chapter_id,
             forwardedAuthor,
-            recipientIds,
-          ),
-        )
+            readerIds,
+          )
+        : Promise.resolve(null),
+      this.prefRepo.findForUsers(readerIds, channel.chapter_id),
+    ]);
+    outcome.recipients = recipientIds.length;
+    if (recipientIds.length === 0) return outcome;
+
+    const presenceMap = this.readPresence(channel.id);
+    const copyReaders = forwardedAllowedIds
+      ? new Set(forwardedAllowedIds)
       : null;
     // `chat_messages.mentions` is a `users.id[]` resolved by the API at send
-    // time. Until C1 this read went through a structural cast over a column
-    // that had never existed and was typed as a map, so it resolved to `{}`
-    // on every message and the mentions tier had never fired for anyone.
-    // A missing array still means "no mentions". The column is NOT NULL with
-    // a default, so this guards a malformed payload, not a historical row.
+    // time. A missing array still means "no mentions". The column is NOT NULL
+    // with a default, so this guards a malformed payload, not a historical row.
     const mentions = row.mentions ?? [];
-
-    // One batched read for the whole audience, not one per recipient. This
-    // loop used to `await` a preference lookup per member, so a 150-member
-    // channel issued ~150 queries per message on a path with no
-    // backpressure. A user with no stored preferences is simply absent from
-    // the map, which is what the per-user read's empty array meant.
-    const prefsByUser = await this.prefRepo.findForUsers(
-      recipientIds,
-      channel.chapter_id,
-    );
-
-    // A thread reply pushes its followers only (#3785). One batched read; a
-    // member with no row does not follow. Fails closed like the block read:
-    // an unreadable follow table costs this reply its pushes, it never widens
-    // them to the channel.
-    const threadRootId = row.thread_root_id ?? null;
-    const followStates = threadRootId
-      ? await this.threads.findFollowStates(threadRootId)
-      : null;
 
     const decidedRecipientIds: string[] = [];
     const overridesByUser = new Map<string, NotifyRecipientOverride>();
@@ -940,59 +924,34 @@ export class ChatPushWorkerService
   }
 
   /**
-   * Reduce candidates to those allowed to `read` the channel, via
-   * `canReadAs`: the one reader rule every reader list composes (the channel's
-   * member list, `readersOf`, and the `@` mentions a channel offers and
-   * stores, #6783) over the `canAccessChannel` predicate the chat and poll
-   * surfaces authorize through, so the push audience cannot drift from the read
-   * audience, `members:view` included (#5643): a member whose roles carry
-   * neither it nor `*` gets no push from any channel, DMs included.
+   * Resolve the chapter members who may read `channel` via
+   * `ChannelAccessService.channelReaders` (`canReadAs` over
+   * `RbacService.getChapterMemberAccess`, which fetches members, roles, and
+   * optional group memberships in parallel). Reusing `channelReaders` keeps
+   * the push audience identical to the read audience, `members:view` included
+   * (#5643, #6783).
    *
-   * What members hold is read once for the whole chapter
-   * (`getChapterMemberAccess`) rather than once per candidate, for every
-   * channel type, since `members:view` decides each of them. The roster
-   * `fanOut` already read is handed in, so the roles are the only added read.
+   * Fails closed and reports at error level: an unresolved roster/permission
+   * lookup drops this claimed message's pushes and must page via Sentry.
    */
-  private async filterCanReadChannel(
+  private async loadChannelReaders(
     channel: ChannelRow,
-    candidateIds: string[],
-    roster: readonly Member[],
-  ): Promise<string[]> {
-    const shape = {
-      id: channel.id,
-      type: channel.type,
-      member_ids: channel.member_ids,
-      who_can_see: channel.who_can_see ?? null,
-      who_can_post: channel.who_can_post ?? null,
-    };
-
-    let holders: Map<string, ChannelAccessHolder>;
+  ): Promise<ChapterMemberAccess[]> {
     try {
-      const access = await this.rbac.getChapterMemberAccess(
+      return await this.channelAccess.channelReaders(
+        channel,
         channel.chapter_id,
-        listsNameGroups(shape),
-        () => Promise.resolve(roster),
-      );
-      holders = new Map(
-        access.map((member) => [member.user_id, member.channel_access]),
       );
     } catch (err) {
-      // Fail closed: an unresolved list of holders must not become a push.
+      // Fail closed: an unresolved list of readers must not become a push.
       reportCaughtFailure(this.logger, {
-        level: 'warning',
+        level: 'error',
         site: 'chat-push-permission-lookup',
         message: `chat-push: member access lookup failed for channel ${channel.id}; skipping`,
         error: err,
       });
       return [];
     }
-
-    return candidateIds.filter((userId) => {
-      const holder = holders.get(userId);
-      // Not in the chapter's roster: not a reader.
-      if (!holder) return false;
-      return canReadAs(shape, { user_id: userId, channel_access: holder });
-    });
   }
 
   private async resolveChannel(channelId: string): Promise<ChannelRow | null> {

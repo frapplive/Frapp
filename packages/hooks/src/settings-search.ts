@@ -42,7 +42,7 @@ import { MODULE_SETTINGS } from "./module-settings";
  * names the phone screen and the row's anchor (`SettingAnchor` in
  * `apps/mobile/components/settings/setting-anchor.tsx`). An entry the phone
  * has no screen for is still listed there and opens the web dashboard, so
- * an officer who searches "dues" on the phone learns where it lives.
+ * an officer who searches for it on the phone learns where it lives.
  *
  * Keep an entry's `label` in the words its page uses, so the result reads like
  * the field it lands on.
@@ -139,10 +139,6 @@ export const SETTINGS_PAGE_VIEWS = [
   "interest-form",
   "stages",
   "tags",
-  // 3F10 (#7452): Plan and billing's invoices.
-  "invoices",
-  // #7900: Account's My invoices, which today's /preferences drew.
-  "my-invoices",
   // 3H step 5 (#7697): Chat's Discord import.
   "discord-import",
   // #7900: Resources' document types.
@@ -250,7 +246,7 @@ export type SettingEntry = {
 
 const CONFIG = ["chapter-config:view", "chapter-config:manage"] as const;
 
-/** `GET /v1/billing/status` and the invoice list (`billing.controller.ts`). */
+/** `GET /v1/billing/status` (`billing.controller.ts`). */
 const BILLING_READ = ["billing:view"] as const;
 
 /**
@@ -300,7 +296,6 @@ const MODULE_KEYWORDS: Readonly<Record<string, readonly string[]>> = {
   backwork: ["coursework", "tests", "exams", "old tests", "test bank"],
   reports: ["export", "csv", "spreadsheet"],
   rush: ["rush", "prospects", "pnm", "bids", "intake"],
-  dues: ["payments", "fees", "money", "late fee", "payment plan"],
 };
 
 /**
@@ -322,7 +317,6 @@ export const MODULE_HOMES: Readonly<Record<string, SettingHome>> = {
   backwork: { page: "resources", tab: "backwork" },
   reports: { page: "reports" },
   rush: { page: "recruitment" },
-  dues: { page: "billing" },
 };
 
 /** A module's home; a module this table doesn't name fails loudly. */
@@ -852,26 +846,6 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     requires: ["billing:view", "billing:manage"],
     views: BILLING_READ,
     web: { page: "billing", anchor: "plan-panel-heading" },
-  },
-  {
-    id: "chapter-invoices",
-    label: "Chapter invoices",
-    area: "chapter",
-    section: "Plan and billing",
-    home: { page: "billing", view: "invoices" },
-    keywords: ["receipts", "billing history", "payments", "invoice"],
-    // A `billing:view` reader reads the list in the new Settings (#7900);
-    // its moves stay with `billing:manage`.
-    requires: ["billing:view", "billing:manage"],
-    views: BILLING_READ,
-    // The list is drawn only while dues is on (off for the beta), on its
-    // own page of Plan and billing (#6031).
-    betaModule: "dues",
-    web: {
-      page: "billing",
-      anchor: "invoice-list-heading",
-      params: { page: "invoices" },
-    },
   },
   {
     id: "cancel-chapter",
@@ -1436,25 +1410,6 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     module: "reports",
     web: { page: "reports", params: { page: "reports" } },
   },
-  {
-    id: "dues-amounts",
-    label: "Dues amounts",
-    area: "chapter",
-    section: "Dues",
-    home: { page: "billing" },
-    keywords: [
-      "fees",
-      "cost",
-      "installments",
-      "payment plan",
-      "late fee",
-      "grace period",
-      "scholarship",
-    ],
-    requires: CONFIG,
-    betaModule: "dues",
-    web: { page: "dues", anchor: "settings-dues" },
-  },
 ];
 
 const PERSONAL_ENTRIES: readonly SettingEntry[] = [
@@ -1687,16 +1642,6 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     web: { page: "blocked", anchor: "blocked-members" },
     phone: { screen: "/preferences", anchor: "blocked" },
   },
-  {
-    id: "my-invoices",
-    label: "My invoices",
-    area: "personal",
-    section: "My invoices",
-    home: { page: "account", view: "my-invoices" },
-    keywords: ["dues", "pay", "payments", "bills", "receipts"],
-    betaModule: "dues",
-    web: { page: "invoices", anchor: "my-invoices" },
-  },
 ];
 
 export const SETTINGS_INDEX: readonly SettingEntry[] = [
@@ -1728,8 +1673,8 @@ export function settingEntryById(
  * `settingMark(id)` (a `data-setting` attribute) on the section, row or
  * field, the phone passes `settingTestId(id)` as its `testID`. Each app's
  * `settings-drawn.spec.ts` holds every entry to a mark on its own page, so
- * an entry whose page never draws it (Dues amounts, before #7900) fails
- * there, and a mark naming no entry fails too.
+ * an entry whose page never draws it fails there, and a mark naming no
+ * entry fails too.
  */
 export function settingMark(id: string): { "data-setting": string } {
   return { "data-setting": id };

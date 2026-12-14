@@ -41,7 +41,12 @@ import {
   type ChatNotificationPreferenceRow,
 } from '#domain/repositories/chat-notification-preference.repository.interface';
 import { CHAT_PUSH_DISPATCH_REPOSITORY } from '#domain/repositories/chat-push-dispatch.repository.interface';
-import { CHAT_CHANNEL_REPOSITORY } from '#domain/repositories/chat.repository.interface';
+import {
+  CHAT_CHANNEL_REPOSITORY,
+  CHAT_MESSAGE_REPOSITORY,
+} from '#domain/repositories/chat.repository.interface';
+import { CHAT_MUTE_REPOSITORY } from '#domain/repositories/chat-mute.repository.interface';
+import { ChannelAccessService } from '../services/channel-access.service';
 import { RbacService } from '../services/rbac.service';
 import {
   EMPTY_ACCESS_HOLDER,
@@ -184,6 +189,60 @@ describe('ChatPushWorkerService', () => {
    * map), which is what the cross-instance claim cases need: two of these
    * behind one claim store are two API processes behind one database.
    */
+  function channelAccessProviders(findPushRoutingFn: jest.Mock) {
+    return [
+      {
+        provide: CHAT_CHANNEL_REPOSITORY,
+        useValue: { findPushRouting: findPushRoutingFn },
+      },
+      { provide: CHAT_MESSAGE_REPOSITORY, useValue: {} },
+      { provide: CHAT_MUTE_REPOSITORY, useValue: {} },
+      ChannelAccessService,
+    ];
+  }
+
+  function commonWorkerProviders(overrides?: {
+    openChannel?: jest.Mock;
+    findByChapterFn?: jest.Mock;
+    channelCache?: ChannelCacheService;
+  }) {
+    const openChannel =
+      overrides?.openChannel ??
+      jest.fn(() => ({
+        subscribe: jest.fn(),
+        presenceState: () => ({}),
+      }));
+    return [
+      ChatPushWorkerService,
+      { provide: TaskMentionService, useValue: taskMentionsStub },
+      {
+        provide: CHAPTER_REPOSITORY,
+        useValue: {
+          findById: jest.fn().mockResolvedValue({ enabled_modules: null }),
+        },
+      },
+      ...profilePhotoProviders(),
+      { provide: CHAT_THREAD_REPOSITORY, useValue: threadRepoStub },
+      { provide: USER_REPOSITORY, useValue: { findDisplayIdentitiesByIds } },
+      overrides?.channelCache
+        ? { provide: ChannelCacheService, useValue: overrides.channelCache }
+        : ChannelCacheService,
+      {
+        // Only the presence subscription reaches the client directly; every
+        // test seeds its channel through `__setChannelForTest`. An empty
+        // roster by default: nobody is reading.
+        provide: SUPABASE_CLIENT,
+        useValue: { channel: openChannel },
+      },
+      {
+        provide: MEMBER_REPOSITORY,
+        useValue: {
+          findByChapter: overrides?.findByChapterFn ?? findByChapter,
+        },
+      },
+    ];
+  }
+
   async function compileWorker(
     dispatches: {
       claim: (messageId: string) => Promise<string>;
@@ -197,29 +256,7 @@ describe('ChatPushWorkerService', () => {
   ): Promise<ChatPushWorkerService> {
     const mod = await Test.createTestingModule({
       providers: [
-        ChatPushWorkerService,
-        { provide: TaskMentionService, useValue: taskMentionsStub },
-        {
-          provide: CHAPTER_REPOSITORY,
-          useValue: {
-            findById: jest.fn().mockResolvedValue({ enabled_modules: null }),
-          },
-        },
-        ...profilePhotoProviders(),
-        { provide: CHAT_THREAD_REPOSITORY, useValue: threadRepoStub },
-        { provide: USER_REPOSITORY, useValue: { findDisplayIdentitiesByIds } },
-        ChannelCacheService,
-        {
-          // Only the presence subscription reaches the client directly; every
-          // test seeds its channel through `__setChannelForTest`. An empty
-          // roster by default: nobody is reading.
-          provide: SUPABASE_CLIENT,
-          useValue: { channel: openChannel },
-        },
-        {
-          provide: MEMBER_REPOSITORY,
-          useValue: { findByChapter },
-        },
+        ...commonWorkerProviders({ openChannel }),
         {
           provide: NotificationService,
           useValue: { notifyUser, notifyMembers },
@@ -228,10 +265,7 @@ describe('ChatPushWorkerService', () => {
           provide: CHAT_NOTIFICATION_PREFERENCE_REPOSITORY,
           useValue: { findForUsers },
         },
-        {
-          provide: CHAT_CHANNEL_REPOSITORY,
-          useValue: { findPushRouting },
-        },
+        ...channelAccessProviders(findPushRouting),
         { provide: CHAT_PUSH_DISPATCH_REPOSITORY, useValue: dispatches },
         {
           provide: RbacService,
@@ -273,11 +307,13 @@ describe('ChatPushWorkerService', () => {
    * wrong reason" failure this helper exists to remove, so it is worth the two
    * lines to say it here rather than rediscover it.
    *
-   * It does **not** discriminate `candidateIds` from `recipientIds`. Both tests
-   * using it run a roster where every candidate can read the channel, so the
-   * two arrays are equal and a swap is invisible — catching that needs a
-   * fixture with a member who cannot read the channel, which is
-   * `filterCanReadChannel`'s own concern rather than this helper's.
+   * It does **not** discriminate `readerIds` from `recipientIds` (`findForUsers`
+   * receives `readerIds`, before block filtering). Both tests using it run a
+   * roster where every member can read the channel and nobody blocked the
+   * sender, so the two arrays are equal and a swap is invisible — catching
+   * non-readers needs a fixture with a member who cannot read the channel,
+   * which is `ChannelAccessService.channelReaders` (`canReadAs`)'s own concern
+   * rather than this helper's.
    *
    * A user with no rows is **absent** from the map rather than present with an
    * empty array, which is what pins the call site's `?? []` instead of assuming
@@ -428,11 +464,10 @@ describe('ChatPushWorkerService', () => {
       expect(delivered).not.toHaveBeenCalled();
     });
 
-    it('never reads preferences for an audience it has not filtered', async () => {
-      // Ordering, as an assertion. The block filter has to run before anything
-      // that could produce a delivery — a preference read is harmless on its
-      // own, but it is the step immediately before the fan-out loop, so if the
-      // blocker is still in the list here they are still in it at `delivered`.
+    it('reads preferences for readerIds in parallel with block filtering and never delivers to a blocker', async () => {
+      // Stage 2 overlaps the harmless preference read with block filtering on
+      // `readerIds`; the block filter still runs before the fan-out loop, so a
+      // blocker is excluded from `delivered` even when mentioned.
       service.__setChannelForTest(CHANNEL);
       setMembers(['sender', 'blocker', 'bystander']);
       filterOutBlockers.mockResolvedValue(['bystander']);
@@ -443,11 +478,15 @@ describe('ChatPushWorkerService', () => {
         sender_id: 'sender',
         content: 'hello',
         kind: 'text',
-        mentions: ['bystander'],
+        mentions: ['blocker', 'bystander'],
         created_at: '',
       });
 
-      expect(findForUsers).toHaveBeenCalledWith(['bystander'], 'chap-1');
+      expect(findForUsers).toHaveBeenCalledWith(
+        ['blocker', 'bystander'],
+        'chap-1',
+      );
+      expect(delivered.mock.calls.map((c) => c[0])).toEqual(['bystander']);
     });
 
     it('sends nothing at all when the block list cannot be read', async () => {
@@ -941,37 +980,13 @@ describe('ChatPushWorkerService', () => {
 
     const mod = await Test.createTestingModule({
       providers: [
-        ChatPushWorkerService,
+        ...commonWorkerProviders(),
         NotificationService,
-        { provide: TaskMentionService, useValue: taskMentionsStub },
-        {
-          provide: CHAPTER_REPOSITORY,
-          useValue: {
-            findById: jest.fn().mockResolvedValue({ enabled_modules: null }),
-          },
-        },
-        ...profilePhotoProviders(),
-        { provide: CHAT_THREAD_REPOSITORY, useValue: threadRepoStub },
-        { provide: USER_REPOSITORY, useValue: { findDisplayIdentitiesByIds } },
-        ChannelCacheService,
-        {
-          provide: SUPABASE_CLIENT,
-          useValue: {
-            channel: jest.fn(() => ({
-              subscribe: jest.fn(),
-              presenceState: () => ({}),
-            })),
-          },
-        },
-        { provide: MEMBER_REPOSITORY, useValue: { findByChapter } },
         {
           provide: CHAT_NOTIFICATION_PREFERENCE_REPOSITORY,
           useValue: { findForUsers },
         },
-        {
-          provide: CHAT_CHANNEL_REPOSITORY,
-          useValue: { findPushRouting },
-        },
+        ...channelAccessProviders(findPushRouting),
         {
           provide: CHAT_PUSH_DISPATCH_REPOSITORY,
           useValue: { claim, purgeBefore },
@@ -1388,20 +1403,15 @@ describe('ChatPushWorkerService', () => {
         mentions: ['pledge', 'officer'],
       });
 
-      // One roster read: the worker hands the roster it already read to the
-      // chapter-wide resolve, which adds only the roles.
-      expect(findByChapter).toHaveBeenCalledTimes(1);
+      // One chapter-wide access read via ChannelAccessService.channelReaders ->
+      // RbacService.getChapterMemberAccess (loads members and roles in parallel).
       expect(getChapterMemberAccess).toHaveBeenCalledTimes(1);
-      const [, , roster] = getChapterMemberAccess.mock.calls[0] as [
-        string,
-        boolean,
-        () => Promise<{ user_id: string }[]>,
-      ];
-      expect((await roster()).map((m) => m.user_id)).toEqual([
-        'sender',
-        'officer',
-        'pledge',
-      ]);
+      expect(getChapterMemberAccess).toHaveBeenCalledWith(
+        CHANNEL.chapter_id,
+        false,
+        undefined,
+        false,
+      );
       expect(delivered.mock.calls.map((c) => c[0])).toEqual(
         shape.type === 'DM' ? [] : ['officer'],
       );
@@ -1429,7 +1439,7 @@ describe('ChatPushWorkerService', () => {
     });
 
     expect(delivered).not.toHaveBeenCalled();
-    expect(findByChapter).not.toHaveBeenCalled();
+    expect(getChapterMemberAccess).not.toHaveBeenCalled();
   });
 
   it('exits on a posted Frapp Intelligence answer: no push, no notification, no roster read (#4713)', async () => {
@@ -1447,7 +1457,7 @@ describe('ChatPushWorkerService', () => {
     });
 
     expect(delivered).not.toHaveBeenCalled();
-    expect(findByChapter).not.toHaveBeenCalled();
+    expect(getChapterMemberAccess).not.toHaveBeenCalled();
   });
 
   it('does not push an imported message that mentions a member', async () => {
@@ -1511,16 +1521,17 @@ describe('ChatPushWorkerService', () => {
 
       expect(store).toHaveBeenCalledTimes(2);
       expect(delivered.mock.calls.map((c) => c[0]).sort()).toEqual(['a', 'b']);
-      // The loser stopped at the claim: one roster load, not two.
-      expect(findByChapter).toHaveBeenCalledTimes(1);
+      // The loser stopped at the claim: one access/roster load, not two.
+      expect(getChapterMemberAccess).toHaveBeenCalledTimes(1);
     });
 
-    it('a caught failure that drops a claimed message reports to Sentry', async () => {
-      // Past the claim no other instance will send this message, so the
-      // failure is a dropped fan-out, not a log line.
+    async function assertDroppedFanOutReportsError(
+      setupFailure: () => void,
+      caughtAt: string,
+    ): Promise<void> {
       const worker = await compileWorker({ claim: sharedClaimStore() });
       worker.__setChannelForTest(ANNOUNCEMENT_CHANNEL);
-      findByChapter.mockRejectedValue(new Error('roster read failed'));
+      setupFailure();
       jest.mocked(Sentry.captureException).mockClear();
 
       await expect(worker.handleMessage(MESSAGE)).resolves.toBeUndefined();
@@ -1531,8 +1542,28 @@ describe('ChatPushWorkerService', () => {
         jest.mocked(Sentry.captureException).mock.calls[0]?.[1],
       ).toMatchObject({
         level: 'error',
-        tags: { caught_at: 'chat-push-fan-out-failed' },
+        tags: { caught_at: caughtAt },
       });
+    }
+
+    it('a caught failure that drops a claimed message reports to Sentry', async () => {
+      // Past the claim no other instance will send this message, so the
+      // failure is a dropped fan-out, not a log line.
+      await assertDroppedFanOutReportsError(() => {
+        setMembers(['sender', 'a']);
+        filterOutBlockers.mockRejectedValue(new Error('block read failed'));
+      }, 'chat-push-fan-out-failed');
+    });
+
+    it('reports a failed roster/access read to Sentry at error level and pushes nothing', async () => {
+      // The members read now happens inside getChapterMemberAccess; if it
+      // fails, the claimed message drops all pushes and must still page at
+      // error level (Sentry rule 6297121).
+      await assertDroppedFanOutReportsError(() => {
+        getChapterMemberAccess.mockRejectedValueOnce(
+          new Error('members table unreadable'),
+        );
+      }, 'chat-push-permission-lookup');
     });
 
     it('reports a failed push to one recipient as a warning, and pushes the rest', async () => {
@@ -1691,7 +1722,7 @@ describe('ChatPushWorkerService', () => {
         await service.handleMessage(MESSAGE);
 
         expect(claim).toHaveBeenCalledWith('m-claim');
-        expect(findByChapter).not.toHaveBeenCalled();
+        expect(getChapterMemberAccess).not.toHaveBeenCalled();
         expect(delivered).not.toHaveBeenCalled();
       },
     );
@@ -2663,7 +2694,7 @@ describe('ChatPushWorkerService', () => {
         ],
       });
       error.mockRestore();
-      expect(findByChapter).not.toHaveBeenCalled();
+      expect(getChapterMemberAccess).not.toHaveBeenCalled();
       expect(delivered).not.toHaveBeenCalled();
     });
 
@@ -2674,7 +2705,7 @@ describe('ChatPushWorkerService', () => {
 
       expect(findPushRouting).toHaveBeenCalledWith('ch-uncached');
       expect(warn).not.toHaveBeenCalled();
-      expect(findByChapter).not.toHaveBeenCalled();
+      expect(getChapterMemberAccess).not.toHaveBeenCalled();
       expect(delivered).not.toHaveBeenCalled();
     });
 
@@ -2686,7 +2717,12 @@ describe('ChatPushWorkerService', () => {
       await service.handleMessage({ ...MESSAGE, id: 'm-lookup-2' });
 
       expect(findPushRouting).toHaveBeenCalledTimes(1);
-      expect(findByChapter).toHaveBeenCalledWith('chap-1');
+      expect(getChapterMemberAccess).toHaveBeenCalledWith(
+        'chap-1',
+        false,
+        undefined,
+        false,
+      );
     });
   });
 
@@ -2722,29 +2758,11 @@ describe('ChatPushWorkerService', () => {
 
       const mod = await Test.createTestingModule({
         providers: [
-          ChatPushWorkerService,
-          { provide: TaskMentionService, useValue: taskMentionsStub },
-          {
-            provide: CHAPTER_REPOSITORY,
-            useValue: {
-              findById: jest.fn().mockResolvedValue({ enabled_modules: null }),
-            },
-          },
-          ...profilePhotoProviders(),
-          { provide: CHAT_THREAD_REPOSITORY, useValue: threadRepoStub },
-          {
-            provide: USER_REPOSITORY,
-            useValue: { findDisplayIdentitiesByIds },
-          },
-          { provide: ChannelCacheService, useValue: channelCache },
-          {
-            provide: SUPABASE_CLIENT,
-            useValue: { channel: () => channelStub },
-          },
-          {
-            provide: MEMBER_REPOSITORY,
-            useValue: { findByChapter: raceFindByChapter },
-          },
+          ...commonWorkerProviders({
+            openChannel: jest.fn(() => channelStub),
+            findByChapterFn: raceFindByChapter,
+            channelCache,
+          }),
           {
             provide: NotificationService,
             useValue: {
@@ -2760,7 +2778,7 @@ describe('ChatPushWorkerService', () => {
             provide: CHAT_NOTIFICATION_PREFERENCE_REPOSITORY,
             useValue: { findForUsers: jest.fn().mockResolvedValue(new Map()) },
           },
-          { provide: CHAT_CHANNEL_REPOSITORY, useValue: { findPushRouting } },
+          ...channelAccessProviders(findPushRouting),
           {
             provide: CHAT_PUSH_DISPATCH_REPOSITORY,
             useValue: { claim: jest.fn().mockResolvedValue('claimed') },
@@ -2769,6 +2787,7 @@ describe('ChatPushWorkerService', () => {
             provide: RbacService,
             useValue: {
               getEffectivePermissions: jest.fn().mockResolvedValue([]),
+              getChapterMemberAccess: jest.fn().mockResolvedValue([]),
             },
           },
           {
@@ -2808,6 +2827,457 @@ describe('ChatPushWorkerService', () => {
       // Without epoch fencing this would cache CHANNEL for a fresh 30s,
       // silently undoing the invalidate that raced it.
       expect(channelCache.get(CHANNEL.id)).toBeNull();
+    });
+  });
+
+  describe('parallel fan-out stages and sequential hop depth', () => {
+    function deferred<T>() {
+      let resolve!: (value: T) => void;
+      let reject!: (reason?: unknown) => void;
+      const promise = new Promise<T>((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      return { promise, resolve, reject };
+    }
+
+    it('runs Stage 1 reads concurrently after resolveChannel and Stage 2 reads concurrently after readerIds', async () => {
+      const accessGate = deferred<
+        Array<{
+          user_id: string;
+          channel_access: typeof MEMBER_ACCESS_HOLDER;
+        }>
+      >();
+      const threadGate = deferred<Map<string, 'following' | 'muted'>>();
+      const senderGate =
+        deferred<
+          Array<{ id: string; display_name: string; avatar_url: string | null }>
+        >();
+      const senderBlockGate = deferred<string[]>();
+      const forwardBlockGate = deferred<string[]>();
+      const prefsGate =
+        deferred<Map<string, ChatNotificationPreferenceRow[]>>();
+
+      const events: string[] = [];
+
+      service.__setChannelForTest(CHANNEL);
+      getChapterMemberAccess.mockImplementation(() => {
+        events.push('stage1:access');
+        return accessGate.promise;
+      });
+      threadRepoStub.findFollowStates.mockImplementationOnce(() => {
+        events.push('stage1:threads');
+        return threadGate.promise;
+      });
+      findDisplayIdentitiesByIds.mockImplementationOnce(() => {
+        events.push('lazy:sender');
+        return senderGate.promise;
+      });
+      filterOutBlockers.mockImplementation(
+        (_chapterId: string, senderId: string | null) => {
+          if (senderId === 'sender') {
+            events.push('stage2:sender-blocks');
+            return senderBlockGate.promise;
+          }
+          events.push('stage2:forward-blocks');
+          return forwardBlockGate.promise;
+        },
+      );
+      findForUsers.mockImplementationOnce(() => {
+        events.push('stage2:prefs');
+        return prefsGate.promise;
+      });
+
+      const run = service.handleMessage({
+        id: 'm-parallel-1',
+        channel_id: CHANNEL.id,
+        sender_id: 'sender',
+        content: '',
+        kind: 'text',
+        mentions: ['alice', 'bob'],
+        thread_root_id: 'root-1',
+        forwarded_from: { sender_id: 'orig-author', content: 'original copy' },
+        created_at: '',
+      });
+
+      // Flush claim microtask so Stage 1 begins (without reading the sender yet).
+      await new Promise((r) => setImmediate(r));
+      expect(events).toEqual(['stage1:access', 'stage1:threads']);
+      expect(findDisplayIdentitiesByIds).not.toHaveBeenCalled();
+      // ChannelAccessService.channelReaders invokes RbacService.getChapterMemberAccess
+      // without a pre-fetched roster.
+      expect(getChapterMemberAccess).toHaveBeenCalledWith(
+        CHANNEL.chapter_id,
+        false,
+        undefined,
+        false,
+      );
+
+      // Resolve Stage 1 -> Stage 2 must launch all three reads concurrently with readerIds.
+      accessGate.resolve([
+        { user_id: 'sender', channel_access: MEMBER_ACCESS_HOLDER },
+        { user_id: 'alice', channel_access: MEMBER_ACCESS_HOLDER },
+        { user_id: 'bob', channel_access: MEMBER_ACCESS_HOLDER },
+      ]);
+      threadGate.resolve(
+        new Map([
+          ['alice', 'following'],
+          ['bob', 'following'],
+        ]),
+      );
+
+      await new Promise((r) => setImmediate(r));
+      expect(events).toEqual([
+        'stage1:access',
+        'stage1:threads',
+        'stage2:sender-blocks',
+        'stage2:forward-blocks',
+        'stage2:prefs',
+      ]);
+      expect(findDisplayIdentitiesByIds).not.toHaveBeenCalled();
+      // Both block checks receive the bounded readerIds set.
+      expect(filterOutBlockers).toHaveBeenCalledWith('chap-1', 'sender', [
+        'alice',
+        'bob',
+      ]);
+      expect(filterOutBlockers).toHaveBeenCalledWith('chap-1', 'orig-author', [
+        'alice',
+        'bob',
+      ]);
+      expect(findForUsers).toHaveBeenCalledWith(['alice', 'bob'], 'chap-1');
+
+      // alice did not block anyone; bob blocked orig-author (so gets withheld preview).
+      senderBlockGate.resolve(['alice', 'bob']);
+      forwardBlockGate.resolve(['alice']);
+      prefsGate.resolve(new Map());
+
+      await new Promise((r) => setImmediate(r));
+      expect(events).toEqual([
+        'stage1:access',
+        'stage1:threads',
+        'stage2:sender-blocks',
+        'stage2:forward-blocks',
+        'stage2:prefs',
+        'lazy:sender',
+      ]);
+
+      senderGate.resolve([
+        { id: 'sender', display_name: 'Sam Rivera', avatar_url: null },
+      ]);
+
+      await run;
+      expect(delivered).toHaveBeenCalledWith(
+        'alice',
+        'chap-1',
+        expect.objectContaining({ body: 'Forwarded: original copy' }),
+      );
+      expect(delivered).toHaveBeenCalledWith(
+        'bob',
+        'chap-1',
+        expect.objectContaining({ body: 'Forwarded a message' }),
+      );
+    });
+
+    it('fails closed when Stage 1 thread follow lookup rejects and skips Stage 2', async () => {
+      service.__setChannelForTest(CHANNEL);
+      setMembers(['sender', 'alice']);
+      threadRepoStub.findFollowStates.mockRejectedValueOnce(
+        new Error('threads down'),
+      );
+
+      await expect(
+        service.handleMessage({
+          id: 'm-thread-fail',
+          channel_id: CHANNEL.id,
+          sender_id: 'sender',
+          content: 'reply',
+          kind: 'text',
+          mentions: ['alice'],
+          thread_root_id: 'root-fail',
+          created_at: '',
+        }),
+      ).resolves.toBeUndefined();
+
+      expect(filterOutBlockers).not.toHaveBeenCalled();
+      expect(findForUsers).not.toHaveBeenCalled();
+      expect(delivered).not.toHaveBeenCalled();
+    });
+
+    it('fails closed when Stage 2 forwarded-author block check rejects', async () => {
+      service.__setChannelForTest(CHANNEL);
+      setMembers(['sender', 'alice']);
+      filterOutBlockers.mockImplementation(
+        async (_chapterId: string, senderId: string | null, ids: string[]) => {
+          if (senderId === 'orig-author') {
+            throw new Error('blocks table unreachable');
+          }
+          return ids;
+        },
+      );
+
+      await expect(
+        service.handleMessage({
+          id: 'm-fwd-block-fail',
+          channel_id: CHANNEL.id,
+          sender_id: 'sender',
+          content: '',
+          kind: 'text',
+          mentions: ['alice'],
+          forwarded_from: { sender_id: 'orig-author', content: 'secret' },
+          created_at: '',
+        }),
+      ).resolves.toBeUndefined();
+
+      expect(delivered).not.toHaveBeenCalled();
+    });
+
+    it('completes a warm-cache fan-out in 7 sequential hops for NORMAL chat and 6 hops for URGENT announcements', async () => {
+      const measureHops = async (
+        channel: CachedChannelRow,
+        message: Parameters<ChatPushWorkerService['handleMessage']>[0],
+      ) => {
+        let wave = 0;
+        let inWave = false;
+        const callWaves: Array<{ label: string; wave: number }> = [];
+
+        const traced = <T>(label: string, fn: () => T): Promise<T> => {
+          if (!inWave) {
+            wave += 1;
+            inWave = true;
+            // End the current synchronous wave on the next macrotask so every
+            // call launched in the same Promise.all shares the same wave number.
+            setImmediate(() => {
+              inWave = false;
+            });
+          }
+          callWaves.push({ label, wave });
+          return new Promise<T>((resolve) => {
+            setImmediate(() => resolve(fn()));
+          });
+        };
+
+        const sendBatch = jest.fn(() =>
+          traced('push.sendBatch', () => ({ invalidTokens: [] })),
+        );
+        const mod = await Test.createTestingModule({
+          providers: [
+            ChatPushWorkerService,
+            NotificationService,
+            ChannelCacheService,
+            { provide: TaskMentionService, useValue: taskMentionsStub },
+            {
+              provide: CHAPTER_REPOSITORY,
+              useValue: {
+                findById: jest.fn(() =>
+                  traced('chapters.findById', () => ({
+                    enabled_modules: null,
+                  })),
+                ),
+              },
+            },
+            ...profilePhotoProviders(),
+            {
+              provide: CHAT_THREAD_REPOSITORY,
+              useValue: {
+                findFollowStates: jest.fn(() =>
+                  traced(
+                    'threads.findFollowStates',
+                    () => new Map([['alice', 'following' as const]]),
+                  ),
+                ),
+              },
+            },
+            {
+              provide: USER_REPOSITORY,
+              useValue: {
+                findDisplayIdentitiesByIds: jest.fn(() =>
+                  traced('users.findDisplayIdentitiesByIds', () => [
+                    {
+                      id: 'sender',
+                      display_name: 'Sam Rivera',
+                      avatar_url: null,
+                    },
+                  ]),
+                ),
+              },
+            },
+            {
+              provide: SUPABASE_CLIENT,
+              useValue: {
+                channel: () => ({
+                  subscribe: jest.fn(),
+                  presenceState: () => ({}),
+                }),
+              },
+            },
+            {
+              provide: MEMBER_REPOSITORY,
+              useValue: { findByChapter: jest.fn().mockResolvedValue([]) },
+            },
+            {
+              provide: CHAT_NOTIFICATION_PREFERENCE_REPOSITORY,
+              useValue: {
+                findForUsers: jest.fn(() =>
+                  traced('chatPrefs.findForUsers', () => new Map()),
+                ),
+              },
+            },
+            ...channelAccessProviders(jest.fn()),
+            {
+              provide: CHAT_PUSH_DISPATCH_REPOSITORY,
+              useValue: {
+                claim: jest.fn(() =>
+                  traced('dispatches.claim', () => 'claimed' as const),
+                ),
+              },
+            },
+            {
+              provide: RbacService,
+              useValue: {
+                getChapterMemberAccess: jest.fn(() =>
+                  traced('rbac.getChapterMemberAccess', () => [
+                    { user_id: 'sender', channel_access: MEMBER_ACCESS_HOLDER },
+                    { user_id: 'alice', channel_access: MEMBER_ACCESS_HOLDER },
+                  ]),
+                ),
+              },
+            },
+            {
+              provide: ChatBlockService,
+              useValue: {
+                filterOutBlockers: jest.fn(
+                  (_c: string, senderId: string | null, ids: string[]) =>
+                    traced(`blocks.filterOutBlockers(${senderId})`, () => ids),
+                ),
+                listBlockedUserIds: jest.fn().mockResolvedValue([]),
+              },
+            },
+            {
+              provide: NOTIFICATION_PREFERENCE_REPOSITORY,
+              useValue: {
+                findByUsersChapterCategory: jest.fn().mockResolvedValue([]),
+              },
+            },
+            {
+              provide: USER_SETTINGS_REPOSITORY,
+              useValue: {
+                findByUserIds: jest.fn(() =>
+                  traced('settings.findByUserIds', () => []),
+                ),
+              },
+            },
+            {
+              provide: NOTIFICATION_REPOSITORY,
+              useValue: {
+                createMany: jest.fn((rows: Array<{ user_id: string }>) =>
+                  traced('notifications.createMany', () =>
+                    rows.map((r, i) => ({
+                      id: `n-${i}`,
+                      chapter_id: channel.chapter_id,
+                      user_id: r.user_id,
+                      title: '',
+                      body: '',
+                      data: {},
+                      read_at: null,
+                      created_at: '',
+                    })),
+                  ),
+                ),
+              },
+            },
+            {
+              provide: PUSH_TOKEN_REPOSITORY,
+              useValue: {
+                findByUserIds: jest.fn(() =>
+                  traced('pushTokens.findByUserIds', () => [
+                    {
+                      id: 'pt-1',
+                      user_id: 'alice',
+                      token: 'ExponentPushToken[alice]',
+                      device_name: 'iPhone',
+                      created_at: '',
+                      last_registered_at: '',
+                      notifications_enabled: true,
+                      draws_chat_pushes: true,
+                    },
+                  ]),
+                ),
+                deleteByToken: jest.fn().mockResolvedValue(undefined),
+              },
+            },
+            {
+              provide: NOTIFICATION_PROVIDER,
+              useValue: { sendToUser: jest.fn(), sendBatch },
+            },
+          ],
+        }).compile();
+
+        const worker = mod.get(ChatPushWorkerService);
+        worker.__setChannelForTest(channel);
+        await worker.handleMessage(message);
+
+        expect(sendBatch).toHaveBeenCalledTimes(1);
+        return { totalHops: wave, callWaves };
+      };
+
+      type HopMessage = Parameters<ChatPushWorkerService['handleMessage']>[0];
+      const hopMessage = (
+        channel: CachedChannelRow,
+        overrides: Partial<HopMessage> & Pick<HopMessage, 'id'>,
+      ): HopMessage => ({
+        channel_id: channel.id,
+        sender_id: 'sender',
+        content: '',
+        kind: 'text',
+        mentions: ['alice'],
+        created_at: '',
+        ...overrides,
+      });
+
+      // Warm-cache NORMAL chat reply with thread + forwarded message = 7 hops
+      // (claim -> Stage 1 -> Stage 2 -> lazy resolveSender -> settings+tokens -> createMany -> sendBatch)
+      const normal = await measureHops(
+        CHANNEL,
+        hopMessage(CHANNEL, {
+          id: 'm-hop-normal',
+          thread_root_id: 'root-hop',
+          forwarded_from: { sender_id: 'orig-author', content: 'forwarded' },
+        }),
+      );
+      expect(normal.totalHops).toBe(7);
+
+      // Warm-cache NORMAL chat with a task mention: `chapters.findById` runs in
+      // Stage 1's wave alongside `rbac.getChapterMemberAccess` and
+      // `threads.findFollowStates`, keeping the total at 7 hops.
+      const withTaskMention = await measureHops(
+        CHANNEL,
+        hopMessage(CHANNEL, {
+          id: 'm-hop-task-mention',
+          content:
+            'please check https://app.frapp.live/activity?task=0b8c7a52-1f0e-4c4a-9d55-1d2b3c4d5e6f',
+          thread_root_id: 'root-hop',
+        }),
+      );
+      expect(withTaskMention.totalHops).toBe(7);
+      const chapterWave = withTaskMention.callWaves.find(
+        (c) => c.label === 'chapters.findById',
+      )?.wave;
+      const accessWave = withTaskMention.callWaves.find(
+        (c) => c.label === 'rbac.getChapterMemberAccess',
+      )?.wave;
+      expect(chapterWave).toBe(2);
+      expect(chapterWave).toBe(accessWave);
+
+      // Warm-cache URGENT announcement = 6 hops (createMany + pushTokens overlap)
+      const urgent = await measureHops(
+        ANNOUNCEMENT_CHANNEL,
+        hopMessage(ANNOUNCEMENT_CHANNEL, {
+          id: 'm-hop-urgent',
+          content: 'important update',
+          mentions: [],
+        }),
+      );
+      expect(urgent.totalHops).toBe(6);
     });
   });
 });

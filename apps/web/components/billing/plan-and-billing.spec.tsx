@@ -1,20 +1,6 @@
 import { render, screen } from "@testing-library/react";
-import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { chapterSubscription } from "@/tests/chapter-subscription";
-
-// `@repo/validation`'s beta list, emptied so this spec pins the ordinary
-// module rule with dues as its example. A test that wants dues beta-off, as
-// it is for the beta, sets `betaOff.keys`.
-const betaOff = vi.hoisted(() => ({ keys: [] as string[] }));
-vi.mock("@repo/validation/beta-off-modules", () => ({
-  get BETA_OFF_MODULES() {
-    return betaOff.keys;
-  },
-  isBetaOffModule: (key: string) => betaOff.keys.includes(key),
-}));
-afterEach(() => {
-  betaOff.keys = [];
-});
 
 /**
  * The route body: what it puts on the screen, and what it refuses to.
@@ -25,22 +11,6 @@ afterEach(() => {
  * are stubbed here so a failure lands on the page rather than on whichever of
  * them happened to change.
  */
-
-const invoicesQuery: {
-  isPending: boolean;
-  isSuccess: boolean;
-  isError: boolean;
-  fetchStatus: "fetching" | "paused" | "idle";
-  data: unknown;
-  refetch: () => void;
-} = {
-  isPending: false,
-  isSuccess: true,
-  isError: false,
-  fetchStatus: "idle",
-  data: [],
-  refetch: vi.fn(),
-};
 
 const currentUserQuery: {
   isPending: boolean;
@@ -68,20 +38,13 @@ const billingStatusQuery: {
   data: { stripe_customer_id: "cus_1" },
 };
 
-const { mockCurrentChapter, networkState, invoiceReadOptions } = vi.hoisted(
-  () => ({
-    invoiceReadOptions: [] as ({ enabled?: boolean } | undefined)[],
-    mockCurrentChapter: vi.fn(),
-    networkState: { isOffline: false },
-  }),
-);
+const { mockCurrentChapter, networkState } = vi.hoisted(() => ({
+  mockCurrentChapter: vi.fn(),
+  networkState: { isOffline: false },
+}));
 
 vi.mock("@repo/hooks", () => ({
   useCurrentChapter: () => mockCurrentChapter(),
-  useInvoices: (_userId?: string, options?: { enabled?: boolean }) => {
-    invoiceReadOptions.push(options);
-    return invoicesQuery;
-  },
   useCurrentUser: () => currentUserQuery,
   useBillingStatus: () => billingStatusQuery,
 }));
@@ -105,9 +68,6 @@ vi.mock("@/components/billing/plan-matrix", () => ({
     onPaidPlan ? "What your plan includes" : "What the subscription unlocks",
   planMatrixModuleCount: () => 12,
 }));
-vi.mock("@/components/billing/invoice-list", () => ({
-  InvoiceList: () => <div data-testid="invoice-list" />,
-}));
 
 const { PlanAndBilling: BillingPage } = await import("./plan-and-billing");
 
@@ -116,11 +76,7 @@ const chapter = chapterSubscription(mockCurrentChapter);
 beforeEach(() => {
   vi.clearAllMocks();
   networkState.isOffline = false;
-  invoicesQuery.isPending = false;
-  invoicesQuery.isSuccess = true;
-  invoicesQuery.isError = false;
-  invoicesQuery.fetchStatus = "idle";
-  invoicesQuery.data = [];
+  currentUserQuery.isPending = false;
   currentUserQuery.fetchStatus = "idle";
   currentUserQuery.data = { id: "u-1" };
   billingStatusQuery.isPending = false;
@@ -140,9 +96,9 @@ describe("the route is flush on the shell", () => {
 
   it("draws no h1 on the offline path either", () => {
     networkState.isOffline = true;
-    invoicesQuery.data = undefined;
-    invoicesQuery.isPending = true;
-    invoicesQuery.fetchStatus = "paused";
+    currentUserQuery.data = undefined;
+    currentUserQuery.isPending = true;
+    currentUserQuery.fetchStatus = "paused";
     render(<BillingPage />);
 
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
@@ -156,8 +112,7 @@ describe("the route is flush on the shell", () => {
       /subscription status/i,
       /showing preview billing data/i,
       /sign in to load live chapter/i,
-      // `4d`'s own sub-line, which is false on this route: a member reaches it
-      // to pay their own invoice.
+      // `4d`'s own sub-line, which the page never drew.
       /members never see this page/i,
     ]) {
       expect(screen.queryByText(narration)).not.toBeInTheDocument();
@@ -166,31 +121,26 @@ describe("the route is flush on the shell", () => {
 });
 
 /*
- * The settings-row shape (#6031): a title, the plan as one row, then rows for
- * the plan table and the member invoices, each opening a page of its own with
- * a way back. No pricing, legal or plan wording changed.
+ * The settings-row shape (#6031): a title, the plan as one row, then a row for
+ * the plan table, opening a page of its own with a way back. No pricing,
+ * legal or plan wording changed. Member invoices were taken out with dues's
+ * front end (#7928).
  */
 describe("the page in rows", () => {
-  it("titles itself, then the plan, then the table's and the invoices' rows", () => {
+  it("titles itself, then the plan, then the table's row, and no invoices", () => {
     render(<BillingPage />);
 
     expect(
       screen.getByRole("heading", { level: 2, name: "Plan and billing" }),
     ).toBeInTheDocument();
     expect(screen.getByTestId("plan-panel")).toBeInTheDocument();
-    // Neither the table nor the list is on the page itself.
+    // The table isn't on the page itself.
     expect(screen.queryByTestId("plan-matrix")).toBeNull();
-    expect(screen.queryByTestId("invoice-list")).toBeNull();
 
     const table = screen.getByRole("link", { name: /What your plan includes/ });
     expect(table).toHaveAttribute("href", "/settings?tab=billing&page=plan");
     expect(table).toHaveTextContent("12 modules");
-    const invoices = screen.getByRole("link", { name: /Member invoices/ });
-    expect(invoices).toHaveAttribute(
-      "href",
-      "/settings?tab=billing&page=invoices",
-    );
-    expect(invoices).toHaveTextContent("None open");
+    expect(screen.queryByRole("link", { name: /Member invoices/ })).toBeNull();
   });
 
   it("names the table for a chapter off a paid plan as the page always did", () => {
@@ -199,27 +149,6 @@ describe("the page in rows", () => {
     expect(
       screen.getByRole("link", { name: /What the subscription unlocks/ }),
     ).toBeInTheDocument();
-  });
-
-  it("counts the open invoices, and shows no count until the read answers", () => {
-    invoicesQuery.data = [
-      { id: "i-1", status: "OPEN" },
-      { id: "i-2", status: "OPEN" },
-      { id: "i-3", status: "PAID" },
-    ];
-    const { unmount } = render(<BillingPage />);
-    expect(
-      screen.getByRole("link", { name: /Member invoices/ }),
-    ).toHaveTextContent("2 open");
-    unmount();
-
-    invoicesQuery.isSuccess = false;
-    invoicesQuery.isPending = true;
-    invoicesQuery.data = undefined;
-    render(<BillingPage />);
-    expect(
-      screen.getByRole("link", { name: /Member invoices/ }),
-    ).toHaveTextContent(/^Member invoices$/);
   });
 
   it("opens the plan table as its own page, with a way back", () => {
@@ -238,52 +167,14 @@ describe("the page in rows", () => {
     expect(screen.queryByTestId("plan-panel")).toBeNull();
   });
 
-  it("opens the member invoices as their own page, with a way back", () => {
-    render(<BillingPage page="invoices" />);
-
-    expect(
-      screen.getByRole("heading", { level: 2, name: "Member invoices" }),
-    ).toBeInTheDocument();
-    expect(screen.getByTestId("invoice-list")).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "Plan and billing" }),
-    ).toHaveAttribute("href", "/settings?tab=billing");
-  });
-
-  it("draws the page itself for a page it doesn't have", () => {
-    render(<BillingPage page="nope" />);
-    expect(
-      screen.getByRole("heading", { level: 2, name: "Plan and billing" }),
-    ).toBeInTheDocument();
-  });
-});
-
-describe("while dues is beta-off", () => {
-  it("drops the invoices row, and its page draws the page itself", () => {
-    betaOff.keys = ["dues"];
-    const { unmount } = render(<BillingPage />);
-
-    expect(invoiceReadOptions.at(-1)).toEqual({ enabled: false });
-    expect(screen.queryByRole("link", { name: /Member invoices/ })).toBeNull();
-    unmount();
-
-    render(<BillingPage page="invoices" />);
-    expect(screen.queryByTestId("invoice-list")).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { level: 2, name: "Plan and billing" }),
-    ).toBeInTheDocument();
-  });
-
-  it("does not hold the page offline on an invoice read it never makes", () => {
-    betaOff.keys = ["dues"];
-    networkState.isOffline = true;
-    invoicesQuery.data = undefined;
-    invoicesQuery.isPending = true;
-    invoicesQuery.fetchStatus = "paused";
-    render(<BillingPage />);
-
-    expect(screen.queryByText(/unavailable offline/i)).not.toBeInTheDocument();
-    expect(screen.getByTestId("plan-panel")).toBeInTheDocument();
+  it("draws the page itself for a page it doesn't have, invoices included", () => {
+    for (const page of ["nope", "invoices"]) {
+      const { unmount } = render(<BillingPage page={page} />);
+      expect(
+        screen.getByRole("heading", { level: 2, name: "Plan and billing" }),
+      ).toBeInTheDocument();
+      unmount();
+    }
   });
 });
 
@@ -348,25 +239,15 @@ describe("the lapse banner, this page only (4d note 4)", () => {
 describe("the offline path (#1621)", () => {
   it("keeps rendering the page when the reads are cached", () => {
     networkState.isOffline = true;
-    render(<BillingPage page="invoices" />);
+    render(<BillingPage />);
 
-    expect(screen.getByTestId("invoice-list")).toBeInTheDocument();
+    expect(screen.getByTestId("plan-panel")).toBeInTheDocument();
     expect(screen.queryByText(/unavailable offline/i)).not.toBeInTheDocument();
   });
 
-  it("shows the offline screen when the invoice read is uncached", () => {
-    networkState.isOffline = true;
-    invoicesQuery.data = undefined;
-    invoicesQuery.isPending = true;
-    invoicesQuery.fetchStatus = "paused";
-    render(<BillingPage />);
-
-    expect(screen.getByText(/unavailable offline/i)).toBeInTheDocument();
-  });
-
   it("shows the offline screen when the caller's identity is uncached", () => {
-    // Pay is gated on `invoice.user_id === currentUserId`, so without it a
-    // member sees their own OPEN invoice with no way to pay it.
+    // Checkout sends the caller's email (`plan-panel.tsx`), so without the
+    // caller the plan's one action can't be taken.
     networkState.isOffline = true;
     currentUserQuery.data = undefined;
     currentUserQuery.isPending = true;
@@ -379,12 +260,16 @@ describe("the offline path (#1621)", () => {
   it("does not gate the page on the permission-scoped billing read", () => {
     // `BillingController` is class-level `@RequirePermissions(billing:view)`,
     // which most members do not hold. Conjoining it would fire the offline
-    // screen for exactly the members who came here to pay an invoice — so it
-    // is not among this page's queries at all.
+    // screen for members who hold no billing read at all, so it is not among
+    // this page's offline gate.
     networkState.isOffline = true;
-    render(<BillingPage page="invoices" />);
+    billingStatusQuery.isPending = true;
+    billingStatusQuery.isSuccess = false;
+    billingStatusQuery.fetchStatus = "paused";
+    billingStatusQuery.data = undefined;
+    render(<BillingPage />);
 
-    expect(screen.getByTestId("invoice-list")).toBeInTheDocument();
+    expect(screen.getByTestId("plan-panel")).toBeInTheDocument();
   });
 });
 

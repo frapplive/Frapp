@@ -6,7 +6,6 @@ import type { ClosableCardKind } from "@repo/chat-core/chat-client";
 import type { NameResolver } from "@repo/hooks";
 import { AnnouncementCard } from "./announcement-card";
 import { AskAnswerCard } from "./ask-answer-card";
-import { ComingSoonCard } from "./coming-soon-card";
 import { EventCard } from "./event-card";
 import { FindTimeCard } from "./find-time-card";
 import { FormCard } from "./form-card";
@@ -170,8 +169,6 @@ export function MessageRenderer({
       return <HoursCard message={message} viewerId={viewerId} />;
     case "rush":
       return <RushCard message={message} isConfirmed={isConfirmed} />;
-    case "dues":
-      return <ComingSoonCard message={message} />;
     default:
       return (
         <TextRenderer message={message} trailing={trailing} muted={muted} />

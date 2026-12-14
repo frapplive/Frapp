@@ -354,9 +354,6 @@ function Faces() {
           tint={PEOPLE[2].tint}
           badge={<S.announcement size="1em" />}
         />
-        <Face name="Dues" shape="notice" size="medium">
-          <S.billing aria-hidden="true" />
-        </Face>
         <Face name="Chapter" shape="notice" size="medium">
           <S.calendar aria-hidden="true" />
         </Face>

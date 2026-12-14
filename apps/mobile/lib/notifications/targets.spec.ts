@@ -31,7 +31,7 @@ describe("resolveNotificationTarget", () => {
       pathname: "/activity",
     });
     expect(resolveNotificationTarget(payload({ screen: "billing" }))).toEqual({
-      pathname: "/dues",
+      pathname: "/you",
     });
     expect(resolveNotificationTarget(payload({ screen: "service" }))).toEqual({
       pathname: "/service-hours",

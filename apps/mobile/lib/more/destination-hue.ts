@@ -18,8 +18,8 @@ import { roleColor, type RoleColorHex } from "@repo/validation";
  * **A place keeps its hue wherever a tile draws it.** The Notifications rows
  * already tile a notice in its kind's hue (`NOTIFICATION_TILE_HUE`), so the
  * places both screens show read their hue from that map: a service notice
- * and the Service hours row are both teal, a dues notice and the Dues row
- * sand, an event notice and Host check-in sky. The role palette has ten
+ * and the Service hours row are both teal, an event notice and Host
+ * check-in sky. The role palette has ten
  * hues and the app has more places than that, so a hue can stand for a
  * different place on another screen (green is a task there and Switch
  * chapter here), but never for two places on one screen.
@@ -43,7 +43,6 @@ import { roleColor, type RoleColorHex } from "@repo/validation";
 export type YouDestination =
   | "study"
   | "service"
-  | "dues"
   | "resources"
   | "directory"
   | "settings"
@@ -56,7 +55,6 @@ export type YouDestination =
 export const YOU_DESTINATION_HUE: Record<YouDestination, RoleColorHex> = {
   study: roleColor("periwinkle"),
   service: NOTIFICATION_TILE_HUE.service,
-  dues: NOTIFICATION_TILE_HUE.billing,
   // Documents' violet: the row opens Documents, where minutes are filed
   // since #5949 (Minutes had rose while it was its own row).
   resources: roleColor("violet"),

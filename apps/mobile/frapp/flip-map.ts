@@ -111,9 +111,6 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
   "/host-check-in": opens(SHELL_PATHS.attendance, "Take attendance"),
   "/directory": opens(PLACE_PATHS.directory),
   "/documents": opens(PLACE_PATHS.resources),
-  // Dues is Later (Paul, 2026-11-30): the screen is deleted at the flip and
-  // rebuilt in the new look when dues returns; an old link lands on Profile.
-  "/dues": opens(TABS.profile.path, "dues is Later: deleted at the flip"),
   "/event-details": opens(SHELL_PATHS.event),
   "/events": opens(TABS.calendar.path),
   // The welcome's Your room (Cutover 4.2, #6560): the name, the photo and

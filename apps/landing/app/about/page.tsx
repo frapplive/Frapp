@@ -7,7 +7,7 @@ import { ROUTES } from "../../lib/site";
 export const metadata: Metadata = routeMetadata({
   title: "About · Frapp",
   description:
-    "Frapp is made by people who run a chapter. It started inside our own chapter, and our chapter still gets every change first.",
+    "Frapp, the chapter app for fraternities and sororities, is made by people who run a chapter. It started inside our own chapter, and our chapter still gets every change first.",
   path: "/about",
 });
 

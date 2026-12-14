@@ -3,9 +3,8 @@
 import { Suspense, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMyPermissions } from "@repo/hooks";
-import { can, isBetaOffModule } from "@repo/validation";
+import { can } from "@repo/validation";
 import { BILLING_SETTINGS_PATH } from "@/components/billing/billing-paths";
-import { personalSettingsHref } from "@/components/personal-settings/personal-settings-sections";
 import { SettingsBodySkeleton } from "@/components/settings/settings-skeleton";
 
 /**
@@ -16,9 +15,8 @@ import { SettingsBodySkeleton } from "@/components/settings/settings-skeleton";
  *   sidebar entry turned into. `?checkout=` rides along, so a Stripe session
  *   that began before this shipped (its return URL still says `/billing`)
  *   lands on the panel's activation wait as it would have.
- * - **Anyone else**: their own invoices, which is what a member came to
- *   `/billing` for (an invoice notification). While dues is beta-off there
- *   are none and no My invoices row, so they go to chat, the app's home.
+ * - **Anyone else**: chat, the app's home. Member invoices have no front end
+ *   (Paul, 2026-12-14, #7928).
  * - **Permissions that failed to load**: Plan and billing. That page fails
  *   open on unknown permissions and its section says what it can't read,
  *   where guessing "member" would hide the plan from a treasurer.
@@ -40,8 +38,6 @@ function BillingRedirectInner() {
       target = checkout
         ? `${BILLING_SETTINGS_PATH}&checkout=${encodeURIComponent(checkout)}`
         : BILLING_SETTINGS_PATH;
-    } else if (!isBetaOffModule("dues")) {
-      target = personalSettingsHref("invoices");
     } else {
       target = "/chat";
     }

@@ -6,8 +6,8 @@ import { routeMetadata } from "../../lib/route-metadata";
 const copy = FEATURE_PAGES.events;
 
 export const metadata: Metadata = routeMetadata({
-  title: "Events · Frapp",
-  description: copy.sub,
+  title: "Chapter events and attendance · Frapp",
+  description: `Events and attendance for fraternity and sorority chapters. ${copy.sub}`,
   path: "/events",
 });
 
