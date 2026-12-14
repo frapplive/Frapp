@@ -121,6 +121,7 @@ export function IntelligencePage({
         <Group>
           <Row
             size="compact"
+            setting="frapp-ai"
             title={FRAPP_AI_COPY.settingsSwitch}
             meta={FRAPP_AI_COPY.settingsCaption}
             trailing={
@@ -177,6 +178,7 @@ function DeleteHistoryRow() {
     <>
       <Row
         size="compact"
+        setting="delete-history"
         title={
           <span className="fr:text-bad">
             {INTELLIGENCE_PAGE_WORDS.deleteHistory}

@@ -21,6 +21,7 @@ import {
   useViewerDisplayName,
   type SettingsPageView,
 } from "@repo/hooks";
+import { settingTestId } from "@repo/hooks/settings-search";
 import {
   ROLES_PAGE_WORDS,
   groupsCount,
@@ -158,11 +159,13 @@ function Overview({ data }: { data: RolesPageData }) {
   }
 
   const addRoleLink = (place: RolesAdding) => (
-    <LinkButton
-      label={ROLES_PAGE_WORDS.addRole}
-      disabled={isOffline}
-      onPress={() => list.setAdding(place)}
-    />
+    <View testID={settingTestId("new-role")}>
+      <LinkButton
+        label={ROLES_PAGE_WORDS.addRole}
+        disabled={isOffline}
+        onPress={() => list.setAdding(place)}
+      />
+    </View>
   );
   const roleRow = (role: TieredRole) => (
     <RoleRow
@@ -175,7 +178,7 @@ function Overview({ data }: { data: RolesPageData }) {
   );
 
   return (
-    <View style={rolesStyles.groups}>
+    <View testID={settingTestId("roles")} style={rolesStyles.groups}>
       <PresidencyStatus />
       {list.tiers.map(({ tier, fold, fewer, adds, permissionsValue }) => (
         <View key={tier.id}>
@@ -290,6 +293,7 @@ function Overview({ data }: { data: RolesPageData }) {
         {reach.wildcard ? (
           <Row
             size="compact"
+            setting="transfer-presidency"
             title={ROLES_PAGE_WORDS.transferPresidency}
             onOpen={() =>
               open(settingsPageRoute({ id: "roles" }, { view: "transfer" }))

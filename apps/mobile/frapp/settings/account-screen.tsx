@@ -90,12 +90,14 @@ function AccountRows({ showInvoices }: { showInvoices: boolean }) {
           <Group>
             <Row
               size="compact"
+              setting="sign-out"
               title={ACCOUNT_PAGE_WORDS.signOut}
               onOpen={() => void out()}
             />
             <Row
               size="compact"
               danger
+              setting="delete-account"
               title={ACCOUNT_PAGE_WORDS.deleteAccount}
               onOpen={deleting.ask}
             />
@@ -186,7 +188,7 @@ function SignInGroup() {
   return (
     <View>
       <SectionHeader title={ACCOUNT_PAGE_WORDS.signIn} />
-      <Group>
+      <Group setting="sign-in">
         {signIn.data.map((method) => {
           const connected = method.tone === "connected";
           const linkable = isLinkableSignInMethod(method.key);

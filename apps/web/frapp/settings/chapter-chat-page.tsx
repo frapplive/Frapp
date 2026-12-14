@@ -43,6 +43,7 @@ import {
   type FeatureTab,
   type SettingsPageView,
 } from "@repo/hooks";
+import { settingMark } from "@repo/hooks/settings-search";
 import {
   ANNOUNCEMENTS_CHANNEL_COPY,
   CONTROL_WORDS,
@@ -246,6 +247,7 @@ function ChatTools({ open }: { open: OpenFeatureView }) {
       {reviews ? <ReportsRow onOpen={() => open(reportsView())} /> : null}
       {manages ? (
         <Row
+          setting="discord-import"
           title={CHAPTER_CHAT_WORDS.discordImport}
           onOpen={() => open(discordImportView())}
           trailing={
@@ -275,6 +277,7 @@ function ChannelsRow({ onOpen }: { onOpen: () => void }) {
   const tree = useChannelTree();
   return (
     <Row
+      setting="channels"
       title={CHAPTER_CHAT_WORDS.channels}
       onOpen={onOpen}
       trailing={
@@ -710,6 +713,7 @@ function BirthdayPosts() {
   return (
     <section
       id="settings-birthday-posts"
+      {...settingMark("birthday-posts")}
       className="fr:flex fr:flex-col fr:gap-1"
     >
       <SectionHeader title={BIRTHDAY_POSTS_COPY.title} />

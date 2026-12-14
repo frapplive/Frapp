@@ -10,6 +10,7 @@ import {
   type ChapterCouncilRow,
   type SchoolSummary,
 } from "@repo/hooks";
+import { settingMark } from "@repo/hooks/settings-search";
 import {
   affiliationAskingWords,
   councilRowMeta,
@@ -90,7 +91,10 @@ export function SchoolAndCouncil() {
   const asked = page.asking ? affiliationAskingWords(page.asking) : null;
   return (
     <>
-      <section className="fr:flex fr:flex-col fr:gap-1">
+      <section
+        {...settingMark("school-and-council")}
+        className="fr:flex fr:flex-col fr:gap-1"
+      >
         <SectionHeader title={COPY.school} action={readOnly} />
         {schools.length === 0 ? (
           <EmptyLine

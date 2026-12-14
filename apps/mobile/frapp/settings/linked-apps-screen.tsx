@@ -130,7 +130,7 @@ export function LinkedAppsScreen() {
     >
       <View>
         {chapterName ? <SectionHeader title={chapterName} /> : null}
-        <Group>
+        <Group setting="linked-apps">
           {google.status.isError && !google.status.data ? (
             <FailedRow
               lead={<Symbol name="calendar" tint={color.textMuted} />}
@@ -352,6 +352,7 @@ function CalendarAppsRow() {
   return (
     <>
       <Row
+        setting="calendar"
         lead={<Symbol name="link" tint={color.textMuted} />}
         title={LINKED_APPS_WORDS.calendarApps}
         meta={LINKED_APPS_WORDS.calendarAppsLine}

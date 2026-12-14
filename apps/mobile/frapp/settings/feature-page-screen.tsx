@@ -12,6 +12,7 @@ import {
   type SettingsPageId,
   type SettingsTabId,
 } from "@repo/hooks";
+import { moduleSettingId } from "@repo/hooks/settings-search";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, space, text } from "../theme";
@@ -166,6 +167,7 @@ function SwitchGroup({
   return (
     <Group>
       <Row
+        setting={moduleSettingId(settings.key)}
         size={line ? "large" : "base"}
         title={settings.label}
         meta={line}

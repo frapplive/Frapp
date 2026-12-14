@@ -1689,6 +1689,37 @@ export function settingEntryById(
   return id ? BY_ID.get(id) : undefined;
 }
 
+/**
+ * The mark a Settings page puts on what draws an entry (#7900): web spreads
+ * `settingMark(id)` (a `data-setting` attribute) on the section, row or
+ * field, the phone passes `settingTestId(id)` as its `testID`. Each app's
+ * `settings-drawn.spec.ts` holds every entry to a mark on its own page, so
+ * an entry whose page never draws it (Dues amounts, before #7900) fails
+ * there, and a mark naming no entry fails too.
+ */
+export function settingMark(id: string): { "data-setting": string } {
+  return { "data-setting": id };
+}
+
+/**
+ * An entry's id where a page hands it on rather than marking it in place
+ * (a table of a few rows, as Recruitment's days): the drawn specs read the
+ * id by this name, as they read `settingMark`'s.
+ */
+export function settingId(id: string): string {
+  return id;
+}
+
+/** A chapter word's entry (`vocab-pledge`), by its term in `CHAPTER_VOCABULARY_TERMS`. */
+export function vocabularySettingId(termId: string): string {
+  return `vocab-${termId}`;
+}
+
+/** The phone's mark for an entry: see `settingMark`. */
+export function settingTestId(id: string): string {
+  return `setting-${id}`;
+}
+
 export type SettingsSearchContext = {
   /** The viewer's grants; nothing chapter-side is listed while unknown. */
   permissions: readonly string[] | null | undefined;

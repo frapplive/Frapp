@@ -167,6 +167,7 @@ function PlanScreen({ plan, straight }: { plan: Plan; straight: boolean }) {
           <View>
             <Group>
               <Row
+                setting="plan"
                 lead={
                   <StatusSymbol
                     status={subscriptionStatusSymbol(plan.shownStatus)}

@@ -34,6 +34,7 @@ import {
   useGeofences,
   usePermissionList,
 } from "@repo/hooks";
+import { settingMark } from "@repo/hooks/settings-search";
 import type { PointCategory } from "@repo/validation";
 import { goWithinPage } from "@/lib/address/address";
 import { usePaidWriteHold } from "../chat/chapter-modules";
@@ -104,6 +105,7 @@ export function PointsLedgerRow({ onOpen }: { onOpen: () => void }) {
   if (!canView) return null;
   return (
     <Row
+      setting="points-ledger"
       title={ledgerTitle(words)}
       meta={POINTS_LEDGER_WORDS.rowMeta(words)}
       onOpen={onOpen}
@@ -148,7 +150,11 @@ export function PointsLedgerView() {
         />
         <span className="fr:flex-1" />
         {ledger.canAdjust ? (
-          <Button unmet={hold} onClick={() => setAdjusting(true)}>
+          <Button
+            {...settingMark("adjust-points")}
+            unmet={hold}
+            onClick={() => setAdjusting(true)}
+          >
             <Plus aria-hidden="true" className="fr:size-icon-small" />
             {POINTS_LEDGER_WORDS.adjust(words)}
           </Button>
@@ -329,6 +335,7 @@ export function ServiceHistoryRow({ onOpen }: { onOpen: () => void }) {
   }
   return (
     <Row
+      setting="service-history"
       title={SERVICE_HISTORY_WORDS.title}
       onOpen={onOpen}
       trailing={<Opens />}
@@ -444,6 +451,7 @@ export function StudyZonesRow({ onOpen }: { onOpen: () => void }) {
   if (!manages) return null;
   return (
     <Row
+      setting="study-zones"
       title={STUDY_ZONES_WORDS.title}
       onOpen={onOpen}
       trailing={

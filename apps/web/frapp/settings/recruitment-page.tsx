@@ -39,6 +39,7 @@ import { RowValue } from "./notifications-page";
 import { InterestFormView } from "./recruitment-form";
 import { StagesView, TagsView } from "./recruitment-lists";
 import { SavedNumberRow } from "./saved-field";
+import { settingId } from "@repo/hooks/settings-search";
 
 /**
  * Settings › Chapter › Recruitment (3F9, #7451; R12Chapter): today's
@@ -103,6 +104,12 @@ function recruitmentParts(
   return { rules: <Rules />, tools: <Tools open={open} /> };
 }
 
+/** Each days rule's Settings entry (`Row`'s `setting`). */
+const DAYS_MARK: Readonly<Record<RecruitmentDays, string>> = {
+  stale: settingId("follow-up-days"),
+  bid: settingId("bid-expiry"),
+};
+
 /** The days, typed in place, and the three picks. */
 function Rules() {
   const { isOffline } = useNetwork();
@@ -136,6 +143,7 @@ function Rules() {
     const rule = RECRUITMENT_DAYS[kind];
     return (
       <SavedNumberRow
+        setting={DAYS_MARK[kind]}
         title={rule.label}
         meta={rule.hint}
         value={String(stored)}
@@ -165,6 +173,7 @@ function Rules() {
             />
             <Group>
               <PickRow
+                settingId="joining-role"
                 title={WORDS.joining.label}
                 meta={picks.role.noRole ? WORDS.joining.noRole : undefined}
                 value={picks.role.value}
@@ -190,6 +199,7 @@ function Rules() {
             />
             <Group>
               <PickRow
+                settingId="signup-contacts"
                 title={WORDS.signUps.contacts}
                 meta={picks.contacts.skipped ?? WORDS.signUps.contactsHint}
                 value={picks.contacts.value}
@@ -203,6 +213,7 @@ function Rules() {
                 onPick={(next) => void page.pick("contacts", next)}
               />
               <PickRow
+                settingId="card-channel"
                 title={WORDS.signUps.card}
                 meta={WORDS.signUps.cardHint}
                 value={picks.card.value}
@@ -300,6 +311,7 @@ function BidRules({
 }
 
 function PickRow({
+  settingId,
   title,
   meta,
   value,
@@ -310,6 +322,8 @@ function PickRow({
   unread,
   onPick,
 }: {
+  /** The Settings entry the row draws (`settingMark`). */
+  settingId?: string;
   title: string;
   meta?: string;
   value: string | null;
@@ -327,6 +341,7 @@ function PickRow({
 }) {
   return (
     <Row
+      setting={settingId}
       title={title}
       meta={meta}
       trailing={
@@ -360,6 +375,7 @@ function Tools({ open }: { open: OpenFeatureView }) {
   return (
     <Group>
       <ToolRow
+        settingId="interest-form"
         title={WORDS.form.title}
         value={status}
         onOpen={() =>
@@ -371,6 +387,7 @@ function Tools({ open }: { open: OpenFeatureView }) {
         }
       />
       <ToolRow
+        settingId="recruitment-stages"
         title={WORDS.stages.title}
         value={pipeline ? shownStageCount(pipeline.stages) : null}
         onOpen={() =>
@@ -382,6 +399,7 @@ function Tools({ open }: { open: OpenFeatureView }) {
         }
       />
       <ToolRow
+        settingId="recruitment-tags"
         title={WORDS.tags.title}
         value={pipeline ? WORDS.tagCount(pipeline.tags.length) : null}
         onOpen={() =>
@@ -393,16 +411,20 @@ function Tools({ open }: { open: OpenFeatureView }) {
 }
 
 function ToolRow({
+  settingId,
   title,
   value,
   onOpen,
 }: {
+  /** The Settings entry the row draws (`settingMark`). */
+  settingId: string;
   title: string;
   value: string | null;
   onOpen: () => void;
 }) {
   return (
     <Row
+      setting={settingId}
       title={title}
       onOpen={onOpen}
       trailing={

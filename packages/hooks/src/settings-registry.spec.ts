@@ -29,6 +29,10 @@ import {
  * the twenty (`settings-pages.ts`) and that Search settings finds by its
  * own label. A key with no entry fails here until it gets one, or is named
  * below with why it is not a setting of the window.
+ *
+ * That each page also draws its entries is held in the apps:
+ * `settings-drawn.spec.ts` in `apps/web/frapp/settings` and
+ * `apps/mobile/frapp/settings` (#7900).
  */
 
 /** A key's entry in the search index. */

@@ -52,6 +52,7 @@ function DriveRow({ open }: { open: OpenFeatureView }) {
   return (
     <Group>
       <Row
+        setting="drive-folder"
         title={WORDS.title}
         onOpen={() =>
           open({ key: "drive", title: WORDS.title, body: <DriveSettingsView /> })

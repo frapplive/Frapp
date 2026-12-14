@@ -15,6 +15,7 @@ import {
   useSetChapterChatLevel,
   type ChangedConversation,
 } from "@repo/hooks";
+import { settingTestId } from "@repo/hooks/settings-search";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import {
   CHAT_CHAPTER_LEVEL_OPTIONS,
@@ -156,7 +157,7 @@ export function NotificationsScreen() {
       }
     >
       <View style={styles.groups}>
-        <Group>
+        <Group setting="push">
           <PushRow />
         </Group>
 
@@ -164,6 +165,7 @@ export function NotificationsScreen() {
           <Group>
             <Row
               size="compact"
+              setting="quiet-hours"
               title={NOTIFICATION_PAGE_WORDS.quietHours}
               meta={
                 loading
@@ -198,7 +200,7 @@ export function NotificationsScreen() {
           </Text>
         </View>
 
-        <View>
+        <View testID={settingTestId("chapter-alerts")}>
           <SectionHeader title={chapterName} />
           {!sync.chapterId ? (
             <EmptyLine line={NOTIFICATION_PAGE_WORDS.pickChapter} />
@@ -206,6 +208,7 @@ export function NotificationsScreen() {
             <Group>
               <Row
                 size="compact"
+                setting="chat-notifications"
                 title={NOTIFICATION_PAGE_WORDS.chatMessages}
                 meta={
                   shownLevel
@@ -269,6 +272,7 @@ export function NotificationsScreen() {
         {nudges.data ? (
           <Group>
             <Row
+              setting="nudges"
               title={NOTIFICATION_PAGE_WORDS.nudges}
               meta={NOTIFICATION_PAGE_WORDS.nudgesLine}
               trailing={

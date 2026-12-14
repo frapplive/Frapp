@@ -9,6 +9,7 @@ import {
   type SettingsPagesContext,
   type SettingsPageView,
 } from "@repo/hooks";
+import { settingMark } from "@repo/hooks/settings-search";
 import {
   ROLES_PAGE_WORDS,
   groupsCount,
@@ -201,7 +202,11 @@ function Overview({
   }
 
   const addRoleLink = (place: RolesAdding) => (
-    <LinkButton disabled={isOffline} onClick={() => list.setAdding(place)}>
+    <LinkButton
+      {...settingMark("new-role")}
+      disabled={isOffline}
+      onClick={() => list.setAdding(place)}
+    >
       {ROLES_PAGE_WORDS.addRole}
     </LinkButton>
   );
@@ -216,7 +221,7 @@ function Overview({
   );
 
   return (
-    <div className="fr:flex fr:flex-col fr:gap-5">
+    <div {...settingMark("roles")} className="fr:flex fr:flex-col fr:gap-5">
       <PresidencyStatus />
       {list.tiers.map(({ tier, fold, fewer, adds, permissionsValue }) => (
         <section key={tier.id} className="fr:flex fr:flex-col fr:gap-1">
@@ -331,6 +336,7 @@ function Overview({
         {reach.wildcard ? (
           <Row
             size="compact"
+            setting="transfer-presidency"
             title={ROLES_PAGE_WORDS.transferPresidency}
             onOpen={() => open({ view: "transfer" })}
             trailing={opens}

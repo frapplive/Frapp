@@ -40,6 +40,7 @@ export function EventTypesRow({ onOpen }: { onOpen: () => void }) {
   const { query, types } = useEventTypesSettings();
   return (
     <Row
+      setting="event-types"
       title={WORDS.title}
       onOpen={onOpen}
       trailing={

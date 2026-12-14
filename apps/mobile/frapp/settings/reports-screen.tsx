@@ -1,5 +1,6 @@
 import { StyleSheet, View } from "react-native";
 import { usePermissionList } from "@repo/hooks";
+import { settingTestId } from "@repo/hooks/settings-search";
 import {
   REPORT_KINDS,
   REPORTS_PAGE_WORDS as WORDS,
@@ -76,7 +77,7 @@ export function ReportsScreen({
 function ReportRows() {
   const open = useShellNav();
   return (
-    <View>
+    <View testID={settingTestId("export-reports")}>
       <SectionHeader title={WORDS.reports} />
       <Group>
         {REPORT_KINDS.map((kind) => (
@@ -101,7 +102,7 @@ function Analytics() {
   const { isOffline } = useConnection();
   const analytics = useChapterAnalyticsSetting({ tell });
   return (
-    <View>
+    <View testID={settingTestId("analytics")}>
       <SectionHeader title={WORDS.privacy} />
       {analytics.status === "error" ? (
         <ErrorCard

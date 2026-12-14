@@ -21,6 +21,7 @@ import {
   type SignInMethod,
   type SignInMethodKey,
 } from "@repo/hooks";
+import { settingMark } from "@repo/hooks/settings-search";
 import { describeIdentityLinkError } from "@repo/hooks/auth-error-copy";
 import {
   CONTROL_WORDS,
@@ -95,7 +96,10 @@ export function AccountPage({
   }
   return (
     <div className="fr:flex fr:flex-col fr:gap-6">
-      <section className="fr:flex fr:flex-col fr:gap-1">
+      <section
+        {...settingMark("sign-in")}
+        className="fr:flex fr:flex-col fr:gap-1"
+      >
         <SectionHeader title={ACCOUNT_PAGE_WORDS.signIn} />
         <SignInMethods />
       </section>
@@ -330,11 +334,13 @@ function SessionRows() {
       <Group>
         <Row
           size="compact"
+          setting="sign-out"
           title={ACCOUNT_PAGE_WORDS.signOut}
           onOpen={busy ? undefined : signOut}
         />
         <Row
           size="compact"
+          setting="delete-account"
           title={
             <span className="fr:text-bad">
               {ACCOUNT_PAGE_WORDS.deleteAccount}

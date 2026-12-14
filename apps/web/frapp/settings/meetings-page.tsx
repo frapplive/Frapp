@@ -46,6 +46,7 @@ function SectionsRow({ open }: { open: OpenFeatureView }) {
   return (
     <Group>
       <Row
+        setting="minutes-sections"
         title={WORDS.title}
         onOpen={() =>
           open({ key: "sections", title: WORDS.title, body: <SectionsView /> })
