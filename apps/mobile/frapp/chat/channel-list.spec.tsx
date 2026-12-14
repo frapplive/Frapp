@@ -33,6 +33,7 @@ const state = vi.hoisted(() => ({
   refetch: vi.fn(),
   permissions: [] as string[],
   newChannel: vi.fn(),
+  menuArgs: null as { onArrange?: () => void } | null,
 }));
 
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
@@ -90,14 +91,17 @@ vi.mock("@repo/hooks", async () => {
 // A channel's own menu is its own module's, checked there; here only that
 // every row carries it and the + opens New channel.
 vi.mock("@/frapp/chat/channel-row-menu", () => ({
-  useChannelRowMenus: () => ({
-    entriesFor: (row: { name: string }) => [
-      { label: `Menu of ${row.name}`, icon: "details", onSelect: () => {} },
-    ],
-    sectionEntriesFor: () => [],
-    newChannel: state.newChannel,
-    node: null,
-  }),
+  useChannelRowMenus: (args: { onArrange?: () => void }) => {
+    state.menuArgs = args;
+    return {
+      entriesFor: (row: { name: string }) => [
+        { label: `Menu of ${row.name}`, icon: "details", onSelect: () => {} },
+      ],
+      sectionEntriesFor: () => [],
+      newChannel: state.newChannel,
+      node: null,
+    };
+  },
 }));
 vi.mock("@/frapp/ui/toast", async () => ({
   ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
@@ -460,7 +464,7 @@ describe("the phone's channel list", () => {
     expect(state.newChannel).toHaveBeenCalledTimes(1);
   });
 
-  it("ends the menu with Arrange channels for who may arrange them (#7696)", async () => {
+  it("keeps Arrange channels out of the filter menu, for the headings' officer rows (#7696, #7899)", async () => {
     state.channels = chapter(9);
     const onArrange = vi.fn();
     await draw(false, null, onArrange);
@@ -469,11 +473,10 @@ describe("the phone's channel list", () => {
       HIDE_MUTED_LABEL,
       "separator",
       FOLD_ALL_LABEL,
-      "separator",
-      ARRANGE_CHANNELS_LABEL,
     ]);
-    await act(async () => menuItem(ARRANGE_CHANNELS_LABEL).props.onPress());
-    expect(onArrange).toHaveBeenCalledTimes(1);
+    expect(labels()).not.toContain(ARRANGE_CHANNELS_LABEL);
+    // A category's heading offers it (`useChannelRowMenus`), for who may.
+    expect(state.menuArgs?.onArrange).toBe(onArrange);
   });
 
   it("turns each filter on and off through the account's saved preferences", async () => {

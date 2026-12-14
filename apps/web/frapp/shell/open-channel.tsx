@@ -34,35 +34,46 @@ type OpenChannel = {
   /** The chat page says what it shows, and `null` as it leaves. */
   show: (channelId: string | null) => void;
   /**
-   * A channel whose Details the sidebar asked for (its right click's
-   * Channel details or Edit channel, #7833), until its conversation opens
-   * them and says so with `detailsOpened`.
+   * A pane the sidebar asked a conversation to open (its right click's
+   * Channel details, Edit channel or Pinned messages, #7833, #7899; the
+   * rail's Saved and Threads, #7899), until that conversation opens it and
+   * says so with `paneOpened`.
    */
-  detailsAsked: string | null;
+  paneAsked: PaneAsk | null;
+  askPane: (channelId: string, pane: AskablePane) => void;
+  /** `askPane(channelId, "details")`. */
   askDetails: (channelId: string) => void;
-  detailsOpened: () => void;
+  paneOpened: () => void;
 };
+
+/** The panes the sidebar can ask a conversation to open. */
+export type AskablePane = "details" | "pinned" | "saved" | "threads";
+export type PaneAsk = { channelId: string; pane: AskablePane };
 
 const OpenChannelContext = createContext<OpenChannel>({
   channelId: null,
   show: () => undefined,
-  detailsAsked: null,
+  paneAsked: null,
+  askPane: () => undefined,
   askDetails: () => undefined,
-  detailsOpened: () => undefined,
+  paneOpened: () => undefined,
 });
 
 export function OpenChannelProvider({ children }: { children: ReactNode }) {
   const [channelId, setChannelId] = useState<string | null>(null);
-  const [detailsAsked, setDetailsAsked] = useState<string | null>(null);
+  const [paneAsked, setPaneAsked] = useState<PaneAsk | null>(null);
   const value = useMemo(
     () => ({
       channelId,
       show: setChannelId,
-      detailsAsked,
-      askDetails: setDetailsAsked,
-      detailsOpened: () => setDetailsAsked(null),
+      paneAsked,
+      askPane: (id: string, pane: AskablePane) =>
+        setPaneAsked({ channelId: id, pane }),
+      askDetails: (id: string) =>
+        setPaneAsked({ channelId: id, pane: "details" }),
+      paneOpened: () => setPaneAsked(null),
     }),
-    [channelId, detailsAsked],
+    [channelId, paneAsked],
   );
   return <OpenChannelContext value={value}>{children}</OpenChannelContext>;
 }

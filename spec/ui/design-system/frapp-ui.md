@@ -211,11 +211,11 @@ Status is a symbol, and its word shows under the pointer, on focus or on a tap (
 There are five statuses on four symbols: late and waiting share the yellow clock and are told apart by the word.
 Never a text pill for a status, and the same status is the same symbol on both apps (P6.2).
 
-### LockMark
+### AboutMark
 
-Why a value can't be changed here, or who sees it: a small lock (a name the chapter set, a role out of the viewer's reach) or a struck-through eye (a birthday only you see, a field only officers see), with its word under the pointer, on focus or on a tap (#7898; Paul, 2026-12-14: "Maybe it's an icon, that you hover over and you see something").
-The value beside it is plain text: never a greyed field and never a "Your role can't…" sentence.
-Web's `LockMark` (`apps/web/frapp/ui/lock-mark.tsx`) is a button, like `StatusSymbol`, so the word is reachable by keyboard and touch; the phone's twin (`apps/mobile/frapp/ui/lock-mark.tsx`) is a `HoverWord` around the `lock` or `hide` `Symbol`.
+What a setting means, or why it can't be changed right now, as a small faint symbol beside it whose words show under the pointer, on focus or on a tap, in place of a caption line under the row (#7899; Paul, 2026-12-14: "Maybe it's an icon, that you hover over and you see something").
+`about` is an i in a circle, `lock` a setting held for now or a value the viewer can't change (a name the chapter set, a role out of their reach; its words say why), `hidden` an eye struck through saying who else sees a value (a birthday only you see, a field only officers see; #7898), and on the phone `web` a tool that runs on the web only. The value beside a lock is plain text: never a greyed field and never a "Your role can't…" sentence.
+It is a button, as `StatusSymbol` is, so the words are its name for a screen reader. Web's is `apps/web/frapp/ui/about-mark.tsx`, the phone's `apps/mobile/frapp/ui/about-mark.tsx`.
 
 ### Emoji
 

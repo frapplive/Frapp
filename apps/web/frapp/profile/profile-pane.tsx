@@ -32,7 +32,7 @@ import { ownStatusEntries, useOwnStatus } from "../shell/own-status";
 import { Chip } from "../ui/chip";
 import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
-import { LockMark } from "../ui/lock-mark";
+import { AboutMark } from "../ui/about-mark";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
@@ -489,7 +489,7 @@ function FactLine({
           {fact.value}
         </span>
       </div>
-      {fact.key === "class" ? <LockMark word={WORDS.nameLocked} /> : null}
+      {fact.key === "class" ? <AboutMark mark="lock" word={WORDS.nameLocked} /> : null}
     </div>
   );
 }

@@ -88,8 +88,13 @@ vi.mock("@repo/hooks/event-page", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-page")>()),
   useEventPage: () => state.page,
 }));
+const eventMenuState = vi.hoisted(() => ({ permissions: [] as string[] }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useDeleteEvent: () => ({ mutate: vi.fn(), isPending: false }),
+  useMyPermissions: () => ({
+    data: { permissions: eventMenuState.permissions },
+  }),
   useDecideEventExcuse: () => ({ mutate: state.decide, isPending: false }),
   useSendEventExcuse: () => ({ mutateAsync: state.send, isPending: false }),
   useEditEventExcuse: () => ({ mutateAsync: state.edit, isPending: false }),
@@ -124,7 +129,13 @@ function ready(overrides: Partial<Ready> = {}): Ready {
     type: { name: "Chapter meeting", color: null },
     required: true,
     when: "Sunday, December 6 · 6:48 – 7:48 PM",
-    meta: "Every Sunday · 10 points",
+    meta: "Third Floor Lounge",
+    facts: [
+      { kind: "required", word: "Required: missing it counts as absent" },
+      { kind: "repeats", word: "Repeats every Sunday" },
+      { kind: "points", word: "10 points for coming", label: "10" },
+    ],
+    description: null,
     askSubtitle: "Chapter · Sunday, December 6 · 6:48 PM",
     canEdit: false,
     canTakeAttendance: false,
@@ -145,6 +156,7 @@ function ready(overrides: Partial<Ready> = {}): Ready {
 
 beforeEach(() => {
   state.params = new URLSearchParams();
+  eventMenuState.permissions = [];
   state.minutes = { status: "none" };
   state.go.mockReset();
   takeStagedMinutes("none");
@@ -170,11 +182,19 @@ describe("the event page", () => {
       screen.getByRole("heading", { level: 1, name: "Chapter" }),
     ).toBeTruthy();
     expect(screen.getByText("Chapter meeting")).toBeTruthy();
-    expect(screen.getByText("Required")).toBeTruthy();
+    // Required is a fact: a symbol whose word shows on hover (#7897).
+    expect(screen.getByRole("button", { name: /^Required/ })).toBeTruthy();
     expect(
       screen.getByText("Sunday, December 6 · 6:48 – 7:48 PM"),
     ).toBeTruthy();
-    expect(screen.getByText("Every Sunday · 10 points")).toBeTruthy();
+    expect(screen.getByText("Third Floor Lounge")).toBeTruthy();
+    // How it repeats and its points are facts: symbols with their words.
+    expect(
+      screen.getByRole("button", { name: "Repeats every Sunday" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "10 points for coming" }),
+    ).toBeTruthy();
     expect(screen.getByText("Who's coming")).toBeTruthy();
     expect(screen.getByText("Owen Park")).toBeTruthy();
     // No Edit for a member, and no attendance yet.
@@ -262,13 +282,19 @@ describe("the event page", () => {
             status: "PENDING",
             meta: "Away for a family event · Sent Friday at 3:20 PM",
             decidable: true,
+            mark: null,
           },
           {
             userId: "u-sam",
             name: "Sam Whitlock",
             status: "APPROVED",
-            meta: "At a conference · Approved by Tess Vaughn",
+            meta: "At a conference",
             decidable: false,
+            mark: {
+              status: "done",
+              word: "Approved",
+              detail: "Approved by Tess Vaughn",
+            },
           },
         ],
       },
@@ -425,6 +451,7 @@ describe("Send to a channel on posted minutes (#7285)", () => {
 
   it("isn't offered on a draft", async () => {
     state.page = ready({ phase: "past", canEdit: true });
+    eventMenuState.permissions = ["*"];
     state.minutes = {
       status: "draft",
       meeting: MEETING,
@@ -444,5 +471,91 @@ describe("Send to a channel on posted minutes (#7285)", () => {
     expect(
       screen.queryByRole("menuitem", { name: /Send to a channel/ }),
     ).toBeNull();
+  });
+});
+
+describe("the event's ⋯ (#7897)", () => {
+  const rowsOf = () =>
+    screen.getAllByRole("menuitem").map((row) => row.textContent?.trim());
+
+  it("gives a member Copy link as its own icon button, never a ⋯ of one row", () => {
+    state.page = ready({
+      event: {
+        id: "e1",
+        name: "Chapter",
+        start_time: "2026-12-06T23:48:00Z",
+      } as Ready["event"],
+    });
+    render(<EventPage eventId="e1" />);
+    expect(screen.getByRole("button", { name: "Copy link" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^More/ })).toBeNull();
+  });
+
+  it("gives an exec Duplicate, Copy link, then Delete last, with Edit as the header's button", async () => {
+    eventMenuState.permissions = ["*"];
+    state.page = ready({
+      canEdit: true,
+      event: {
+        id: "e1",
+        name: "Chapter",
+        start_time: "2030-12-06T23:48:00Z",
+      } as Ready["event"],
+    });
+    render(<EventPage eventId="e1" />);
+    expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: /^More/ }));
+    expect(rowsOf()).toEqual(["Duplicate", "Copy link", "Delete event"]);
+    await userEvent.click(screen.getByRole("menuitem", { name: "Duplicate" }));
+    expect(state.push).toHaveBeenCalledWith("/events?new=1&duplicate=e1");
+  });
+
+  it("asks which events before deleting one of a series", async () => {
+    eventMenuState.permissions = ["*"];
+    state.page = ready({
+      event: {
+        id: "e1",
+        name: "Chapter",
+        start_time: "2030-12-06T23:48:00Z",
+        recurrence_rule: "WEEKLY",
+        parent_event_id: null,
+      } as Ready["event"],
+    });
+    render(<EventPage eventId="e1" />);
+    await userEvent.click(screen.getByRole("button", { name: /^More/ }));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Delete event" }),
+    );
+    const dialog = screen.getByRole("dialog", {
+      name: "Delete a repeating event",
+    });
+    expect(
+      within(dialog).getByRole("radio", { name: /All upcoming events/ }),
+    ).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Delete" })).toBeTruthy();
+  });
+
+  it("asks before Delete", async () => {
+    eventMenuState.permissions = ["*"];
+    state.page = ready({
+      event: {
+        id: "e1",
+        name: "Chapter",
+        start_time: "2030-12-06T23:48:00Z",
+      } as Ready["event"],
+    });
+    render(<EventPage eventId="e1" />);
+    await userEvent.click(screen.getByRole("button", { name: /^More/ }));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Delete event" }),
+    );
+    expect(
+      screen.getByRole("dialog", { name: "Delete this event?" }),
+    ).toBeTruthy();
+  });
+
+  it("draws the event's details", () => {
+    state.page = ready({ description: "Bring dues and the formal form." });
+    render(<EventPage eventId="e1" />);
+    expect(screen.getByText("Bring dues and the formal form.")).toBeTruthy();
   });
 });

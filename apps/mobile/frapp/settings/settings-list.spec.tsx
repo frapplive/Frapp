@@ -49,15 +49,20 @@ vi.mock("@repo/hooks", async () => {
 });
 vi.mock("@/lib/tenant-kind", () => ({ useIsCouncil: () => state.council }));
 // Chapter › Chat is built (3F7, #7449) and reads the API: its own spec draws
-// it. Here a stand-in says whether it was opened in its list's place.
+// it. Here a stand-in says whether it was opened in its list's place, and
+// another which channel its report queue was opened on.
 const opened = vi.hoisted(() => vi.fn());
+const queued = vi.hoisted(() => vi.fn());
 vi.mock("./chapter-chat-screen", () => ({
   ChapterChatScreen: (props: { straight?: boolean }) => {
     opened(props);
     return null;
   },
   ChannelsScreen: () => null,
-  ReportQueueScreen: () => null,
+  ReportQueueScreen: (props: { channelId?: string }) => {
+    queued(props);
+    return null;
+  },
 }));
 vi.mock("./resources-screen", () => ({
   ResourcesScreen: () => null,
@@ -235,6 +240,17 @@ describe("the phone's Settings lists", () => {
     expect(opened).toHaveBeenCalledWith(
       expect.objectContaining({ straight: true }),
     );
+  });
+
+  it("opens one channel's reports from the route's item, as a channel's Details links it (#7899)", async () => {
+    state.permissions = ["members:view", "channels:manage"];
+    await draw(
+      <SettingsPageScreen id="chapter-chat" view="reports" item="ch1" />,
+    );
+    expect(queued).toHaveBeenCalledWith(
+      expect.objectContaining({ channelId: "ch1" }),
+    );
+    expect(opened).not.toHaveBeenCalled();
   });
 
   it("holds a built Chapter page in its shape until the grants are read", async () => {

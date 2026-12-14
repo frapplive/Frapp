@@ -95,6 +95,8 @@ export const RECRUITMENT_WORDS = {
   copyFailed: "Couldn't copy the link.",
   replaceTitle: "Replace the interest form?",
   removeCode: "Remove code",
+  /** Asked before a code goes (#7900): a removal used to run at once. */
+  removeCodeTitle: (name: string) => `Remove ${name}?`,
   moreFor: (name: string) => `More for ${name}`,
   showQr: "Show QR code",
   shareLink: "Share link",

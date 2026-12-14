@@ -23,6 +23,7 @@ import { Face } from "../ui/face";
 import { TextArea } from "../ui/field";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
+import { StatusSymbol } from "../ui/status-symbol";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 
@@ -65,6 +66,15 @@ export function EventExcuses({
               lead={<Face name={row.name} />}
               title={row.name}
               meta={row.meta}
+              trailing={
+                row.mark ? (
+                  <StatusSymbol
+                    status={row.mark.status}
+                    word={row.mark.word}
+                    detail={row.mark.detail || undefined}
+                  />
+                ) : undefined
+              }
             />
             {row.decidable ? (
               <View style={styles.decide}>

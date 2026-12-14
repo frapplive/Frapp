@@ -7,7 +7,7 @@ import { nothingMatchesLine } from "@repo/validation";
 import { color, size, space, text } from "../theme";
 import { Checkbox } from "../ui/checkbox";
 import { SearchField } from "../ui/field";
-import { LockMark } from "../ui/lock-mark";
+import { AboutMark } from "../ui/about-mark";
 import { matchingOptions, PICKER_SEARCH_PAST } from "../ui/picker";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine } from "../ui/states";
@@ -110,7 +110,7 @@ export function MemberRolesSheet({
               <Text style={styles.name} numberOfLines={1}>
                 {row.name}
               </Text>
-              <LockMark word={MEMBER_ROLES_WORDS.lockedWord} />
+              <AboutMark mark="lock" word={MEMBER_ROLES_WORDS.lockedWord} />
             </View>
           ) : (
             <Checkbox

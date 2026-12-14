@@ -288,7 +288,8 @@ export function ledgerEmptyLine(
  */
 export function usePointsLedger(options?: { member?: string | null }) {
   const words = usePointWords();
-  const access = ledgerAccess(useMyPermissions().data?.permissions);
+  const granted = useMyPermissions().data?.permissions;
+  const access = ledgerAccess(granted);
   const [filters, setFilters] = useState<LedgerFilters>({
     ...ANY_FILTERS,
     member: options?.member || "ALL",
@@ -298,7 +299,12 @@ export function usePointsLedger(options?: { member?: string | null }) {
     history: (string | undefined)[];
   }>({ before: undefined, history: [] });
   const { byId, nameFor } = useMemberDisplayNames();
-  const config = useOrgConfig({ enabled: access.canView });
+  // The config read is refused without `chapter-config:view`, so a ledger
+  // reader who lacks it never asks (#7900: Settings lists the ledger for
+  // `points:view_all` alone).
+  const config = useOrgConfig({
+    enabled: access.canView && can("chapter-config:view", granted ?? []),
+  });
   const policy = { ...ORG_POINTS_DEFAULTS, ...config.data?.points };
   const query = usePointsTransactions({
     userId: filters.member === "ALL" ? undefined : filters.member,

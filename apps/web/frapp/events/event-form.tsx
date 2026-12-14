@@ -14,10 +14,15 @@ import {
   eventFormUnmet,
   calendarFormKey,
   eventFormSeriesLine,
+  eventFormDated,
+  eventFormRequiredEntries,
+  eventFormRequiredMixed,
   eventFormTiming,
   eventFormWho,
   eventFormWhoEditable,
   withEventFormCalendarOnly,
+  withEventFormEntryRequired,
+  withEventFormTiming,
   withEventFormDate,
   withEventFormEnd,
   withEventFormEveryone,
@@ -64,6 +69,10 @@ import {
   type EventEditTarget,
 } from "@repo/validation";
 import { RepeatPicker } from "../calendar/repeat-picker";
+import { Plus, User, Users, X } from "lucide-react";
+import type { EventTiming } from "@repo/validation";
+import { IconButton } from "../ui/icon-button";
+import { Menu } from "../ui/menu";
 import { Picker } from "../ui/picker";
 import { SeriesQuestion } from "../calendar/series-question";
 import { WhoFinder } from "../calendar/who-finder";
@@ -642,7 +651,7 @@ function EventFormFrame({
               ? EVENT_FORM_LABELS.fewerOptions
               : EVENT_FORM_LABELS.moreOptions}
           </LinkButton>
-          {draft.moreOpen ? (
+          {draft.moreOpen || problem?.field === "checkIn" ? (
             <div className="fr:flex fr:flex-col fr:rounded-pane fr:border fr:border-line">
               <PropertyRow label={EVENT_FORM_LABELS.tentative}>
                 <Switch
@@ -662,6 +671,16 @@ function EventFormFrame({
                   }
                 />
               </PropertyRow>
+              {/* Whoever may save the form sets check-in (the create route
+                  takes it from events:create), on an event that takes
+                  attendance. */}
+              {takes ? (
+                <CheckInRows
+                  draft={draft}
+                  update={update}
+                  problem={problemOf("checkIn")}
+                />
+              ) : null}
               {grants.setsRequirements ? (
                 <PropertyRow label={EVENT_FORM_LABELS.showsIn}>
                   <Picker
@@ -696,7 +715,7 @@ function EventFormFrame({
           value={draft.date || null}
           onChange={(date) => update(withEventFormDate(draft, date))}
         />
-        {draft.allDay ? (
+        {draft.timeTbd ? null : draft.allDay ? (
           <>
             <span className="fr:text-label fr:text-text-muted">
               {EVENT_FORM_LABELS.to}
@@ -731,12 +750,20 @@ function EventFormFrame({
             />
           </>
         )}
+        <Picker<EventTiming>
+          label={EVENT_FORM_LABELS.timing}
+          value={eventFormTiming(draft)}
+          options={TIMING_OPTIONS}
+          align="end"
+          onChange={(timing) => update(withEventFormTiming(draft, timing))}
+        />
       </PropertyRow>
-      <PropertyRow
-        label={EVENT_FORM_LABELS.repeats}
-        problem={problemOf("repeat")}
-      >
-        {draft.allDay ? null : (
+      {/* A dated event doesn't repeat (#6098): its row isn't drawn. */}
+      {eventFormDated(draft) ? null : (
+        <PropertyRow
+          label={EVENT_FORM_LABELS.repeats}
+          problem={problemOf("repeat")}
+        >
           <RepeatPicker
             owner="event"
             label={EVENT_FORM_LABELS.repeats}
@@ -745,16 +772,8 @@ function EventFormFrame({
             series={series}
             onChange={(repeat) => update({ ...draft, repeat })}
           />
-        )}
-        <span className="fr:flex fr:items-center fr:gap-2 fr:text-label fr:text-text-muted">
-          {EVENT_FORM_LABELS.allDay}
-          <Switch
-            label={EVENT_FORM_LABELS.allDay}
-            checked={draft.allDay}
-            onCheckedChange={(allDay) => update({ ...draft, allDay })}
-          />
-        </span>
-      </PropertyRow>
+        </PropertyRow>
+      )}
       <PropertyRow label={EVENT_FORM_LABELS.where} problem={problemOf("where")}>
         <TextField
           size="base"
@@ -827,11 +846,13 @@ function EventFormFrame({
       </PropertyRow>
       {grants.setsRequirements && takes ? (
         <PropertyRow label={EVENT_FORM_LABELS.required}>
-          <Switch
-            label={EVENT_FORM_LABELS.required}
-            checked={draft.required}
-            onCheckedChange={(required) =>
-              update(withEventFormRequired(draft, required))
+          <RequiredControl
+            draft={draft}
+            update={update}
+            nameOf={(kind, id) =>
+              kind === "everyone"
+                ? EVENT_FORM_LABELS.everyone(null)
+                : who.nameOf(kind, id ?? "")
             }
           />
         </PropertyRow>
@@ -854,5 +875,166 @@ function EventFormFrame({
         </PropertyRow>
       ) : null}
     </FormPane>
+  );
+}
+
+/** When's three shapes (#7897), today's editor's. */
+const TIMING_OPTIONS: readonly { value: EventTiming; label: string }[] = [
+  { value: "timed", label: EVENT_FORM_LABELS.timed },
+  { value: "all_day", label: EVENT_FORM_LABELS.allDay },
+  { value: "time_tbd", label: EVENT_FORM_LABELS.timeTbd },
+];
+
+/**
+ * Required (#7897): one switch while everyone invited is treated alike, and
+ * a chooser of who must come, entry by entry, as today's attendance editor
+ * sets it per role, tier and person. An event required for some and not
+ * others says who and draws no switch, so one press can't flatten it.
+ */
+function RequiredControl({
+  draft,
+  update,
+  nameOf,
+}: {
+  draft: EventFormDraft;
+  update: (next: EventFormDraft) => void;
+  nameOf: (kind: "everyone" | "role" | "person", id?: string) => string;
+}) {
+  const entries = eventFormRequiredEntries(draft);
+  const mixed = eventFormRequiredMixed(draft);
+  const required = entries.filter((entry) => entry.required);
+  return (
+    <div className="fr:flex fr:min-w-0 fr:flex-1 fr:items-center fr:justify-end fr:gap-2">
+      {mixed ? (
+        <span className="fr:min-w-0 fr:truncate fr:text-label fr:text-text">
+          {EVENT_FORM_LABELS.requiredSome(
+            required.map((entry) => nameOf(entry.kind, entry.id)).join(", "),
+          )}
+        </span>
+      ) : null}
+      {entries.length > 1 ? (
+        <Menu
+          label={EVENT_FORM_LABELS.chooseRequired}
+          entries={entries.map((entry) => ({
+            label: nameOf(entry.kind, entry.id),
+            icon: entry.kind === "person" ? <User /> : <Users />,
+            checked: entry.required,
+            onSelect: () =>
+              update(withEventFormEntryRequired(draft, entry, !entry.required)),
+          }))}
+          trigger={
+            <Button size="small">{EVENT_FORM_LABELS.chooseRequired}</Button>
+          }
+        />
+      ) : null}
+      {mixed ? null : (
+        <Switch
+          label={EVENT_FORM_LABELS.required}
+          checked={draft.required}
+          onCheckedChange={(on) => update(withEventFormRequired(draft, on))}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * More options' Check-in (#7897), today's editor's: how many minutes early
+ * it opens, and the zone members must be inside to check in, its name and
+ * its corners. On an event that takes attendance, for whoever may save the
+ * form.
+ */
+function CheckInRows({
+  draft,
+  update,
+  problem,
+}: {
+  draft: EventFormDraft;
+  update: (next: EventFormDraft) => void;
+  problem: string | null;
+}) {
+  const setPoint = (index: number, key: "lat" | "lng", value: string) =>
+    update({
+      ...draft,
+      zone: draft.zone.map((point, at) =>
+        at === index ? { ...point, [key]: value } : point,
+      ),
+    });
+  return (
+    <>
+      <PropertyRow label={EVENT_FORM_LABELS.checkInOpens} problem={problem}>
+        <TextField
+          size="base"
+          inputMode="numeric"
+          aria-label={EVENT_FORM_LABELS.checkInOpens}
+          value={draft.checkInOpens}
+          onChange={(event) =>
+            update({ ...draft, checkInOpens: event.target.value })
+          }
+          className="fr:w-16 fr:text-right"
+        />
+      </PropertyRow>
+      <div className="fr:flex fr:flex-col fr:gap-2 fr:border-t fr:border-line fr:px-4 fr:py-3">
+        <span className="fr:text-label fr:font-semibold fr:text-text">
+          {EVENT_FORM_LABELS.zone}
+        </span>
+        <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+          {EVENT_FORM_LABELS.zoneNote}
+        </p>
+        <TextField
+          size="base"
+          aria-label={EVENT_FORM_LABELS.zoneName}
+          placeholder={EVENT_FORM_LABELS.zoneName}
+          maxLength={120}
+          value={draft.zoneName}
+          onChange={(event) =>
+            update({ ...draft, zoneName: event.target.value })
+          }
+        />
+        {draft.zone.map((point, index) => (
+          <div key={index} className="fr:flex fr:items-center fr:gap-2">
+            <TextField
+              size="base"
+              inputMode="decimal"
+              aria-label={EVENT_FORM_LABELS.zoneLat(index + 1)}
+              placeholder={EVENT_FORM_LABELS.zoneLat(index + 1)}
+              value={point.lat}
+              onChange={(event) => setPoint(index, "lat", event.target.value)}
+              className="fr:min-w-0 fr:flex-1"
+            />
+            <TextField
+              size="base"
+              inputMode="decimal"
+              aria-label={EVENT_FORM_LABELS.zoneLng(index + 1)}
+              placeholder={EVENT_FORM_LABELS.zoneLng(index + 1)}
+              value={point.lng}
+              onChange={(event) => setPoint(index, "lng", event.target.value)}
+              className="fr:min-w-0 fr:flex-1"
+            />
+            <IconButton
+              label={EVENT_FORM_LABELS.removeZonePoint(index + 1)}
+              size="small"
+              onClick={() =>
+                update({
+                  ...draft,
+                  zone: draft.zone.filter((_, at) => at !== index),
+                })
+              }
+            >
+              <X aria-hidden="true" />
+            </IconButton>
+          </div>
+        ))}
+        <LinkButton
+          className="fr:self-start"
+          onClick={() =>
+            update({ ...draft, zone: [...draft.zone, { lat: "", lng: "" }] })
+          }
+        >
+          <Plus aria-hidden="true" className="fr:size-icon" />
+          {EVENT_FORM_LABELS.addZonePoint}
+        </LinkButton>
+      </div>
+    </>
   );
 }

@@ -26,6 +26,7 @@ import {
   arrangeChannelSidebar,
   channelListFilterMenu,
   countsLookUnread,
+  MANAGE_CHANNELS_PERMISSION,
   foldSectionLabel,
   groupChannelsByCategory,
   landingChannelId,
@@ -44,11 +45,14 @@ import {
   useSidebarPreferences,
   usePermissionList,
   CHAPTER_CHANNELS_WORDS,
+  type ArrangeCategoryInput,
+  type ArrangeChannelInput,
   type ChannelListFilterKind,
   type ChapterCategoryRow,
 } from "@repo/hooks";
 import {
   CHANNEL_LIST_WORDS,
+  can,
   canCreateChannel,
   isDirectChannel,
   moreUnreadLabel,
@@ -64,7 +68,14 @@ import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { toast } from "../ui/toast";
 import { useChannelRowMenus } from "./channel-menu";
+import { useOpenChannel } from "./open-channel";
+import { YourLists } from "./your-lists";
 import { Count, UnreadDot } from "./count";
+import {
+  RAIL_LEAD_UNDER_GRIP_CLASS,
+  railItems,
+  useRailDrag,
+} from "./rail-drag";
 
 /**
  * A fold or a filter that didn't save: the hook re-reads what is saved,
@@ -206,12 +217,34 @@ export function ChannelList({
     const counts = unread?.get(channelId);
     return counts ? countsLookUnread(false, counts, quiets(channelId)) : false;
   };
+  const { askPane } = useOpenChannel();
   const menus = useChannelRowMenus({
     onOpen,
     categories: (categoriesQuery.data ?? []) as ChapterCategoryRow[],
     isUnread,
+    // The same rows as the header's ⋯ and the phone's press (#7899 row 1).
+    onPinnedMessages: (channel) => {
+      onOpen(channel.id);
+      askPane(channel.id, "pinned");
+    },
   });
-  const canCreate = canCreateChannel(usePermissionList());
+  const permissionList = usePermissionList();
+  const canCreate = canCreateChannel(permissionList);
+
+  // Whoever may manage channels drags them into place (#7899 row 13); Unread
+  // only draws no headings to drop under, so it has no grips.
+  const withHeadings = !preferences.filters.unreadOnly;
+  const railRows = useMemo(
+    () => railItems(arranged.sections, withHeadings),
+    [arranged.sections, withHeadings],
+  );
+  const drag = useRailDrag({
+    items: railRows,
+    channels: (channelsQuery.data ?? []) as ArrangeChannelInput[],
+    categories: (categoriesQuery.data ?? []) as ArrangeCategoryInput[],
+    enabled: withHeadings && can(MANAGE_CHANNELS_PERMISSION, permissionList),
+  });
+  let railIndex = 0;
 
   // The entries and their rule are shared with the phone
   // (`channelListFilterMenu`); only the glyphs are web's.
@@ -340,16 +373,21 @@ export function ChannelList({
       // A category's heading offers New channel there to whoever may make
       // one; any other heading keeps the list's filters on a right click.
       rows.push(
-        headingMenu.length > 0 ? (
-          <ContextMenu
-            key={`section-${section.key}`}
-            entries={headingMenu}
-            label={section.label}
-          >
-            {heading}
-          </ContextMenu>
-        ) : (
-          heading
+        drag.row(
+          railIndex++,
+          `section-${section.key}`,
+          section.label,
+          headingMenu.length > 0 ? (
+            <ContextMenu
+              key={`section-${section.key}`}
+              entries={headingMenu}
+              label={section.label}
+            >
+              {heading}
+            </ContextMenu>
+          ) : (
+            heading
+          ),
         ),
       );
     }
@@ -361,43 +399,49 @@ export function ChannelList({
       const addressed = counts ? addressedCount(false, counts) : 0;
       const current = channel.id === openChannelId;
       const state = current ? "current" : looksUnread ? "unread" : "read";
+      const index = railIndex++;
       rows.push(
-        <ContextMenu
-          key={`${section.key}-${channel.id}`}
-          entries={() => menus.entriesFor(channel)}
-          label={channel.name}
-        >
-          <button
-            type="button"
-            aria-current={current ? "page" : undefined}
-            data-unread={looksUnread && !current ? "true" : undefined}
-            onClick={() => onOpen(channel.id)}
-            className={cn(
-              CHANNEL_ROW_BASE_CLASS,
-              CHANNEL_ROW_CLASSES[state],
-              FOCUS_CLASS,
-            )}
+        drag.row(
+          index,
+          `${section.key}-${channel.id}`,
+          channel.name,
+          <ContextMenu
+            entries={() => menus.entriesFor(channel)}
+            label={channel.name}
           >
-            <Hash
-              aria-hidden="true"
+            <button
+              type="button"
+              aria-current={current ? "page" : undefined}
+              data-unread={looksUnread && !current ? "true" : undefined}
+              onClick={() => onOpen(channel.id)}
               className={cn(
-                "fr:size-icon-small fr:shrink-0",
-                current ? "fr:text-accent-text" : "fr:text-text-faint",
+                CHANNEL_ROW_BASE_CLASS,
+                CHANNEL_ROW_CLASSES[state],
+                FOCUS_CLASS,
               )}
-            />
-            <span className="fr:min-w-0 fr:flex-1 fr:truncate">
-              <EmojiText text={channel.name} />
-            </span>
-            {counts && looksUnread ? (
-              <span className="fr:sr-only">{unreadAnnouncement(counts)}</span>
-            ) : null}
-            {addressed > 0 ? (
-              <Count count={addressed} size="small" />
-            ) : looksUnread ? (
-              <UnreadDot className="fr:mr-1.5" />
-            ) : null}
-          </button>
-        </ContextMenu>,
+            >
+              <Hash
+                aria-hidden="true"
+                className={cn(
+                  "fr:size-icon-small fr:shrink-0",
+                  current ? "fr:text-accent-text" : "fr:text-text-faint",
+                  drag.grips(index) && RAIL_LEAD_UNDER_GRIP_CLASS,
+                )}
+              />
+              <span className="fr:min-w-0 fr:flex-1 fr:truncate">
+                <EmojiText text={channel.name} />
+              </span>
+              {counts && looksUnread ? (
+                <span className="fr:sr-only">{unreadAnnouncement(counts)}</span>
+              ) : null}
+              {addressed > 0 ? (
+                <Count count={addressed} size="small" />
+              ) : looksUnread ? (
+                <UnreadDot className="fr:mr-1.5" />
+              ) : null}
+            </button>
+          </ContextMenu>,
+        ),
       );
     }
   }
@@ -407,7 +451,9 @@ export function ChannelList({
       {head}
       {menus.dialogs}
       <ChannelScroller menu={listMenu} label={CHANNEL_LIST_WORDS.list}>
+        <YourLists channelId={openChannelId} />
         {rows}
+        {drag.live}
         {listed.length === 0 ? (
           <EmptyLine>{CHANNEL_LIST_WORDS.none}</EmptyLine>
         ) : arranged.emptiedByFilters ? (

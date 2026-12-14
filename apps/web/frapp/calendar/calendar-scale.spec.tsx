@@ -85,6 +85,7 @@ vi.mock("@repo/hooks/use-task-page", async (importOriginal) => ({
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useClaimOpenTask: () => ({ mutate: vi.fn(), isPending: false }),
+  useDeleteEvent: () => ({ mutate: vi.fn(), isPending: false }),
   useNow: () => NOW.getTime(),
   useCalendarData: () => state.data,
   useMyPermissions: () => ({

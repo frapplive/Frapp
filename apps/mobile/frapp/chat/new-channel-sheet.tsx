@@ -1,30 +1,38 @@
 import { StyleSheet, View } from "react-native";
 import {
+  CHANNEL_DESCRIPTION_MAX,
+  CHANNEL_EDIT_WORDS,
   CHAPTER_CHANNELS_WORDS as WORDS,
+  channelAccessPills,
   useNewChannelForm,
+  usePermissionList,
   type ChapterCategoryRow,
 } from "@repo/hooks";
+import { CHANNEL_SETTINGS_COPY, SIDE_PANE_WORDS, can } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { space } from "../theme";
 import { Button } from "../ui/button";
-import { Field, TextField } from "../ui/field";
+import { Field, TextArea, TextField } from "../ui/field";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { Sheet } from "../ui/sheet";
 import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
-import { Footnote } from "../settings/feature-page-screen";
+import { Fact } from "./fact";
+import { RolePills } from "./role-pills";
 
 function tell(line: string) {
   toast({ line });
 }
 
 /**
- * New channel on the phone (#7449, #7833), as web's `NewChannelDialog`: a
- * name, a category and Private, in a sheet. Opened from Settings › Channels,
- * from the + over the Chat tab's list, and from a channel's long press,
- * which starts it in that channel's category. Who can see and who can post
- * copy the category's; they are changed after, in the channel's details.
+ * New channel on the phone (#7449, #7833, #7899 row 12), as web's
+ * `NewChannelDialog`, in the same order: a name, what it's for, a category
+ * and Private, in a sheet, and for whoever may manage channels who can see
+ * and who can post, as the details' role pills, showing the category's until
+ * they're changed (`useNewChannelForm`). Opened from Settings › Channels,
+ * from the + over the Chat tab's list, and from a channel's or a category's
+ * long press, which starts it in that category.
  */
 export function NewChannelSheet({
   open,
@@ -72,10 +80,11 @@ function NewChannelForm({
     tell,
     onDone: onClose,
     startCategoryId,
+    canSetAccess: can("channels:manage", usePermissionList()),
   });
+  const access = form.access;
   return (
     <View style={styles.form}>
-      <Footnote>{WORDS.newChannelLine}</Footnote>
       <Field label={WORDS.channelName} error={form.problem}>
         <TextField
           size="base"
@@ -85,6 +94,17 @@ function NewChannelForm({
           onChangeText={form.setName}
           onSubmitEditing={form.save}
           returnKeyType="done"
+        />
+      </Field>
+      <Field
+        label={CHANNEL_SETTINGS_COPY.description}
+        error={form.descriptionProblem}
+      >
+        <TextArea
+          value={form.description}
+          placeholder={CHANNEL_EDIT_WORDS.descriptionPlaceholder}
+          maxLength={CHANNEL_DESCRIPTION_MAX}
+          onChangeText={form.setDescription}
         />
       </Field>
       <Group>
@@ -114,6 +134,30 @@ function NewChannelForm({
           }
         />
       </Group>
+      {access ? (
+        <Group>
+          <Fact label={SIDE_PANE_WORDS.whoCanSee}>
+            <RolePills
+              question="see"
+              everyone={access.see === null}
+              pills={channelAccessPills(access.see, access.options)}
+              options={access.options}
+              disabled={!access.known}
+              onChange={access.setSee}
+            />
+          </Fact>
+          <Fact label={SIDE_PANE_WORDS.whoCanPost}>
+            <RolePills
+              question="post"
+              everyone={access.post === null}
+              pills={channelAccessPills(access.post, access.options)}
+              options={access.options}
+              disabled={!access.known}
+              onChange={access.setPost}
+            />
+          </Fact>
+        </Group>
+      ) : null}
       <Button
         variant="main"
         label={WORDS.create}

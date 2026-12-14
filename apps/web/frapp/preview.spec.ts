@@ -388,6 +388,7 @@ describe("new Frapp preview routing", () => {
         "new",
         "edit",
         "posting",
+        "duplicate",
       ],
       "/documents": [
         "folder",
@@ -918,10 +919,7 @@ describe("addresses moved to the page that does their job (#7713)", () => {
   });
 
   it("sends Google Calendar's return to Linked apps with its code and sign-in", () => {
-    const sent = at(
-      "/events?gcal=confirm&gcal_code=c&gcal_state=s",
-      ON,
-    )!;
+    const sent = at("/events?gcal=confirm&gcal_code=c&gcal_state=s", ON)!;
     expect(sent.pathname).toBe(PREFERENCES_RETURNS.apps);
     expect(sent.searchParams.get("gcal")).toBe("confirm");
     expect(sent.searchParams.get("gcal_code")).toBe("c");

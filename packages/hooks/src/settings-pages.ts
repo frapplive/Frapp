@@ -23,9 +23,10 @@ import {
  * under the same words.
  *
  * Every setting in the search index (`settings-search.ts`) names its page
- * here (`home`), and a page is listed only for a viewer who can change
+ * here (`home`), and a page is listed for a viewer who can change
  * something on it (Paul's rule 5 on R12: "You see only what you can
- * change"). So the list, the chair who opens straight to their one area
+ * change") or, since #7900, read it or reach one of its tools (`views`
+ * on an entry), where it shows them facts. So the list, the chair who opens straight to their one area
  * (R12Chair) and Search settings all read one rule, `settingsPagesFor`.
  */
 
@@ -365,7 +366,7 @@ export function settingNewWebPath(entry: SettingEntry): string | null {
   return settingWebPath(entry);
 }
 
-/** The settings on a page this viewer can change, in the index's order. */
+/** The settings on a page this viewer can change or read, in the index's order. */
 export function settingsOnPage(
   id: SettingsPageId,
   ctx: SettingsPagesContext,
@@ -377,7 +378,7 @@ export function settingsOnPage(
 
 /**
  * The pages this viewer has, in the list's order: each one holding at least
- * one setting they can change. A member has the six under User, a chair
+ * one setting they can change or read (#7900). A member has the six under User, a chair
  * those and their own area, an exec all twenty (R12Member, R12Chair).
  */
 export function settingsPagesFor(ctx: SettingsPagesContext): SettingsPage[] {

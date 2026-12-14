@@ -1,4 +1,11 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render as renderPlain,
+  screen,
+  within,
+} from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactElement, ReactNode } from "react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -28,6 +35,7 @@ const state = vi.hoisted(() => ({
   permissions: [] as string[],
   pick: vi.fn(),
   markRead: vi.fn(),
+  reorder: vi.fn(),
 }));
 const toast = vi.hoisted(() => vi.fn());
 
@@ -42,6 +50,15 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
     isError: state.levelsFailed,
   }),
   useMarkChannelRead: () => ({ mutate: state.markRead }),
+  // The writes the rail and its menus hold (no server here).
+  useReorderChannels: () => ({
+    mutateAsync: state.reorder,
+    isPending: false,
+  }),
+  useCreateCategory: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useUpdateCategory: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useDeleteCategory: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useReorderCategories: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock(
   "../../../../packages/hooks/src/use-chat-sidebar",
@@ -110,6 +127,10 @@ vi.mock("@repo/hooks", async () => {
       unmute: vi.fn(),
     }),
     useDeleteChannel: () => ({ mutate: vi.fn(), isPending: false }),
+    useReorderChannels: () => ({
+      mutateAsync: state.reorder,
+      isPending: false,
+    }),
     useSetSidebarSectionCollapsed: (options?: { onError?: () => void }) => {
       if (options?.onError) state.writeErrors.push(options.onError);
       return { mutate: state.setCollapsed };
@@ -118,10 +139,12 @@ vi.mock("@repo/hooks", async () => {
 });
 
 import {
+  CATEGORY_MENU_WORDS,
   CHANNEL_DETAILS_LABEL,
   CHANNEL_NOTIFICATIONS_LABEL,
   CHAPTER_CHANNELS_WORDS,
   COPY_CHANNEL_LINK_LABEL,
+  FrappClientProvider,
   DELETE_CHANNEL_LABEL,
   EDIT_CHANNEL_LABEL,
   MARK_AS_READ_LABEL,
@@ -136,10 +159,38 @@ import {
 } from "@repo/hooks";
 import {
   CHANNEL_LIST_WORDS,
+  CONVERSATION_MENU_WORDS,
   categorySectionKey,
   moreUnreadLabel,
 } from "@repo/validation";
 import { ChannelList } from "./channel-list";
+
+/**
+ * The writes the rail's menus and drag hold reach a client that never
+ * answers: nothing here goes to a server.
+ */
+function render(ui: ReactElement) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, enabled: false } },
+  });
+  const never = () => new Promise(() => {});
+  const client = {
+    GET: never,
+    POST: never,
+    PATCH: never,
+    PUT: never,
+    DELETE: never,
+  };
+  return renderPlain(ui, {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>
+        <FrappClientProvider client={client as never}>
+          {children}
+        </FrappClientProvider>
+      </QueryClientProvider>
+    ),
+  });
+}
 
 const channel = (
   id: string,
@@ -169,6 +220,8 @@ describe("the channel list", () => {
     state.permissions = [];
     state.pick.mockReset();
     state.markRead.mockReset();
+    state.reorder.mockReset();
+    state.reorder.mockResolvedValue(undefined);
     toast.mockReset();
   });
 
@@ -368,12 +421,22 @@ describe("the channel list", () => {
     const words = [...menu.querySelectorAll('[role^="menuitem"]')].map(
       (row) => row.textContent ?? "",
     );
-    expect(words[0]).toBe(MARK_AS_READ_LABEL);
+    // One order everywhere (#7899): details, notifications, mark read, pin
+    // to the top, copy link. The rail has no Pinned messages row.
     expect(
-      words.some((word) => word.startsWith(CHANNEL_NOTIFICATIONS_LABEL)),
-    ).toBe(true);
-    expect(words).toContain(CHANNEL_DETAILS_LABEL);
-    expect(words).toContain(COPY_CHANNEL_LINK_LABEL);
+      words.map((word) =>
+        word.startsWith(CHANNEL_NOTIFICATIONS_LABEL)
+          ? CHANNEL_NOTIFICATIONS_LABEL
+          : word,
+      ),
+    ).toEqual([
+      CHANNEL_DETAILS_LABEL,
+      CHANNEL_NOTIFICATIONS_LABEL,
+      CONVERSATION_MENU_WORDS.pinnedMessages,
+      MARK_AS_READ_LABEL,
+      CONVERSATION_MENU_WORDS.pinToTop,
+      COPY_CHANNEL_LINK_LABEL,
+    ]);
     // A member is offered nothing an officer does.
     expect(words).not.toContain(EDIT_CHANNEL_LABEL);
     expect(words).not.toContain(DELETE_CHANNEL_LABEL);
@@ -420,6 +483,49 @@ describe("the channel list", () => {
     fireEvent.contextMenu(screen.getByText("Committees"));
     menu = await screen.findByRole("menu");
     expect(menu).toHaveTextContent(newChannelHereLabel("Committees"));
+  });
+
+  it("gives whoever manages channels a category's Rename, Who can see and post, and Delete last behind a line (#7899)", async () => {
+    const id = "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b";
+    state.categories = [{ id, name: "Committees" }];
+    state.channels = [channel("r", "recruitment", id)];
+    const entries = (menu: HTMLElement) =>
+      [...menu.querySelectorAll('[role^="menuitem"], [role="separator"]')].map(
+        (row) =>
+          row.getAttribute("role") === "separator"
+            ? "—"
+            : (row.textContent ?? ""),
+      );
+    // A chair without channels:manage (which the category's PATCH and
+    // DELETE check) gets none of them: the heading keeps the list's filters.
+    state.permissions = ["channels:create"];
+    const { unmount } = render(
+      <ChannelList openChannelId={null} onOpen={vi.fn()} />,
+    );
+    fireEvent.contextMenu(screen.getByText("Committees"));
+    const chairs = entries(await screen.findByRole("menu"));
+    expect(chairs).toContain(UNREAD_ONLY_LABEL);
+    for (const word of Object.values(CATEGORY_MENU_WORDS))
+      expect(chairs).not.toContain(word);
+    unmount();
+    state.permissions = ["channels:create", "channels:manage"];
+    render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+    fireEvent.contextMenu(screen.getByText("Committees"));
+    const menu = await screen.findByRole("menu");
+    expect(entries(menu)).toEqual([
+      newChannelHereLabel("Committees"),
+      CATEGORY_MENU_WORDS.rename,
+      CATEGORY_MENU_WORDS.access,
+      "—",
+      CATEGORY_MENU_WORDS.delete,
+    ]);
+    // Rename asks for the new name first, as Settings does.
+    await userEvent.click(
+      within(menu).getByRole("menuitem", { name: CATEGORY_MENU_WORDS.rename }),
+    );
+    expect(
+      await screen.findByRole("dialog", { name: CATEGORY_MENU_WORDS.rename }),
+    ).toBeInTheDocument();
   });
 
   it("shows the + for a new channel only to who can make one (#7833)", () => {
@@ -501,6 +607,68 @@ describe("the channel list", () => {
     expect(toast).toHaveBeenCalledTimes(onErrors.length);
     expect(toast).toHaveBeenLastCalledWith({
       line: SIDEBAR_SAVE_FAILED_LINE,
+    });
+  });
+  // #7899 row 13: an officer drags channels into place in the rail, as the
+  // phone's Arrange channels does; the grip's arrows move it a row.
+  describe("arranging by drag", () => {
+    const CAT = "0f6a3b4c-1d2e-4f50-8a9b-0c1d2e3f4a5b";
+    beforeEach(() => {
+      state.categories = [{ id: CAT, name: "Committees" }];
+      state.channels = [
+        channel("a", "announcements"),
+        channel("b", "everyone"),
+        channel("c", "rush", CAT),
+      ];
+    });
+
+    it("gives no grip without channels:manage", () => {
+      state.permissions = ["channels:create"];
+      render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+      expect(screen.queryByRole("button", { name: /^Reorder / })).toBeNull();
+    });
+
+    it("gives each channel a grip for an officer", () => {
+      state.permissions = ["channels:manage"];
+      render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+      expect(
+        screen
+          .getAllByRole("button", { name: /^Reorder / })
+          .map((grip) => grip.getAttribute("aria-label")),
+      ).toEqual(["Reorder announcements", "Reorder everyone", "Reorder rush"]);
+    });
+
+    it("moves a channel down a row with its grip's arrow, saving its section", () => {
+      state.permissions = ["channels:manage"];
+      render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+      fireEvent.keyDown(
+        screen.getByRole("button", { name: "Reorder announcements" }),
+        { key: "ArrowDown" },
+      );
+      expect(state.reorder).toHaveBeenCalledWith({
+        category_id: null,
+        channel_ids: ["b", "a"],
+      });
+    });
+
+    it("moves a channel over a heading into that category", () => {
+      state.permissions = ["channels:manage"];
+      render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+      fireEvent.keyDown(screen.getByRole("button", { name: "Reorder rush" }), {
+        key: "ArrowUp",
+      });
+      expect(state.reorder).toHaveBeenCalledWith({
+        category_id: null,
+        channel_ids: ["a", "b", "c"],
+      });
+    });
+
+    it("draws no grips on Unread only, which has no headings", () => {
+      state.permissions = ["channels:manage"];
+      state.filters = { unreadOnly: true, hideMuted: false };
+      state.unread = [{ channel_id: "a", unread_count: 1, mention_count: 0 }];
+      render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+      expect(screen.queryByRole("button", { name: /^Reorder / })).toBeNull();
     });
   });
 });

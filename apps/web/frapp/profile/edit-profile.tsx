@@ -43,7 +43,7 @@ import { Chip } from "../ui/chip";
 import { Face } from "../ui/face";
 import { Field, TextArea, TextField } from "../ui/field";
 import { IconButton } from "../ui/icon-button";
-import { LockMark } from "../ui/lock-mark";
+import { AboutMark } from "../ui/about-mark";
 import { Pane, PaneBody } from "../ui/pane";
 import { Picker } from "../ui/picker";
 import { Switch } from "../ui/switch";
@@ -254,7 +254,7 @@ export function EditProfile({
                   {name}
                 </span>
               </div>
-              <LockMark word={WORDS.nameLocked} />
+              <AboutMark mark="lock" word={WORDS.nameLocked} />
             </div>
           ) : (
             <div className="fr:grid fr:grid-cols-2 fr:gap-3">

@@ -153,7 +153,6 @@ export function usePickedConnect(
       await connect.mutateAsync({
         folderId: picked.id,
         accessToken: picked.accessToken,
-        whoCanSee: null,
       });
       if (mine !== generation.current) return;
       toast({
@@ -391,7 +390,7 @@ function LinkForm({
     event.preventDefault();
     if (!trimmed || connect.isPending) return;
     connect.mutate(
-      { folderLink: trimmed, whoCanSee: null },
+      { folderLink: trimmed },
       {
         onSuccess: () => {
           toast({ line: WORDS.connected });

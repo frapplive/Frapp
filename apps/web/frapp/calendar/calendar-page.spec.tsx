@@ -95,6 +95,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useNow: () => NOW.getTime(),
   useCalendarData: () => state.data,
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+  useDeleteEvent: () => ({ mutate: vi.fn(), isPending: false }),
   useMemberDisplayNames: () => ({
     nameFor: (id: string) => id,
     avatarFor: () => null,
@@ -245,7 +246,10 @@ describe("Schedule", () => {
     const cleanup = screen
       .getByRole("link", { name: "House cleanup" })
       .closest("[role=listitem]") as HTMLElement;
-    expect(within(cleanup).getByText("Required")).toBeTruthy();
+    // Required is a fact on the row: its symbol, its word on hover (#7897).
+    expect(
+      within(cleanup).getByRole("button", { name: /^Required/ }),
+    ).toBeTruthy();
     expect(screen.getByText("Jordan Ellis's birthday")).toBeTruthy();
   });
 
@@ -276,6 +280,18 @@ describe("Schedule", () => {
         .getByRole("link", { name: "Power Point Night" })
         .getAttribute("href"),
     ).toBe("/events?event=power");
+  });
+
+  it("opens the event's own menu on a right click (#7897)", async () => {
+    state.permissions = ["*"];
+    draw();
+    await userEvent.pointer({
+      keys: "[MouseRight]",
+      target: screen.getByRole("link", { name: "Power Point Night" }),
+    });
+    expect(
+      screen.getAllByRole("menuitem").map((row) => row.textContent?.trim()),
+    ).toEqual(["Edit event", "Duplicate", "Copy link", "Delete event"]);
   });
 
   it("goes to Tasks from the overdue row", async () => {

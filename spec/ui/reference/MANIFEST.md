@@ -794,6 +794,8 @@ _Every board in this row is not exported; see [Not exported](#not-exported-not-p
 
 *Changed 2026-12-13 in #7833 (Paul's ask and picks, 2026-12-13): the details are no longer read-only. On web and the phone an officer (`channels:manage`) changes the name, description, who can see and who can post (role pills in each role's colour, with a + and an X), the category, the default notifications and the channel settings in place, each change saved at once with Undo; Delete sits last. A member sees the same facts, and the roles as read-only pills. The Made row is gone.*
 
+*Changed 2026-12-14 in #7899 (Paul's overnight go): the details are a screen of their own (`/x/channel-details`), with Members a row there, and the channel's More is the full channel menu, led by Channel details (Edit channel for `channels:manage`). Delete left the details for that menu's last row.*
+
 *Changed 2026-12-06 in #7037 (plan 125, Paul's yes): the plus's Poll, Event and Task forms are pushed screens over the conversation, since a form with several sections to fill in is not a sheet (`frapp-ui.md` § Sheet). Each mirrors web's form, its words and rows in web's order, with its commit ("Create poll") in the floating action bar, greyed with its reason as web's header button is. The X asks before discarding; a swipe back or Android's back keeps the draft, and the plus row then reads "Draft". As on web, the plus draws no footer lines. A thread's reply has a plus that opens the GIF picker itself, as web's does. Poll is built; Event and Task follow (4g3).*
 
 *Corrected 2026-12-06 in #7090 (plan 137, Paul's yes): Event and Task are built too. All three forms are on the phone.*
@@ -1622,6 +1624,8 @@ _Every board in this row is not exported; see [Not exported](#not-exported-not-p
 > 3. A setting about one thing stays on that thing: a conversation, a folder, a channel. Settings shows what you changed there, and Search settings finds it.
 > 4. No page for one switch.
 > 5. You see only what you can change. A member has five pages. A chair has those and their own area. An exec has all nineteen.
+>
+> Changed in #7900 by `pdcarlson`, 2026-12-14: a page is also listed for whoever can read it or holds one of its tools (a treasurer with `billing:view`, a config reader, a points chair), as today's rail did, and shows them facts, not controls (Paul's overnight go: "full exposure of all the tools that need to be exposed for the right users").
 > 6. The same pages, words and order on the web and the phone.
 > 7. No grey line under a row. The label says what it does and the row shows what it is set to.
 >

@@ -41,7 +41,7 @@ import { color, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Field, TextArea, TextField } from "../ui/field";
 import { Header } from "../ui/header";
-import { LockMark } from "../ui/lock-mark";
+import { AboutMark } from "../ui/about-mark";
 import { Picker } from "../ui/picker";
 import { Screen } from "../ui/screen";
 import { Skeleton, SkeletonRow } from "../ui/states";
@@ -208,7 +208,7 @@ function EditProfileForm({
             <Text style={styles.lockedValue} numberOfLines={2}>
               {profile.displayName ?? ""}
             </Text>
-            <LockMark word={WORDS.nameLocked} />
+            <AboutMark mark="lock" word={WORDS.nameLocked} />
           </View>
         ) : (
           <>

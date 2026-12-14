@@ -57,7 +57,12 @@ const state = vi.hoisted(() => ({
   pinToTop: vi.fn(),
   leave: vi.fn(),
   rename: vi.fn(),
+  /** Delete channel's request, from the header More's typed-name dialog. */
+  deleteChannel: vi.fn<(channelId: string) => Promise<unknown>>(),
   pickLevel: vi.fn(),
+  markChannelRead: vi.fn(),
+  /** The member's notification levels, as the menus read them (#7899). */
+  levels: [] as Record<string, unknown>[],
   /** Forward (#7028): the request, the cache it merges into, the link. */
   forwardSend: vi.fn<(input: Record<string, unknown>) => Promise<unknown>>(),
   /** Send to a channel's card (#7285), as Forward's request. */
@@ -109,6 +114,14 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   // (`@repo/hooks/channel-pass`), which reads these from this module.
   useForwardMessage: () => ({ mutateAsync: state.forwardSend }),
   useSendMinutes: () => ({ mutateAsync: state.minutesSend }),
+  // A conversation's header More reads and writes these in the shared menu
+  // model (`@repo/hooks/channel-row-menu`, #7899).
+  useChannelNotificationPreferences: () => ({ data: state.levels }),
+  useSetChannelNotificationLevel: () => ({
+    mutate: (input: { level: string }) => state.pickLevel(input.level),
+  }),
+  useSetChannelMute: () => ({ mutate: vi.fn() }),
+  useMarkChannelRead: () => ({ mutate: state.markChannelRead }),
   // The Forward picker's list, read in the shared hook
   // (`@repo/hooks/use-forward-destinations`, #7062).
   useChannels: () => ({
@@ -118,6 +131,28 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
     refetch: state.refetchChannels,
   }),
 }));
+// Not a public path of `@repo/hooks`, so mocked by its file.
+vi.mock(
+  "../../../../packages/hooks/src/use-chat-sidebar",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("../../../../packages/hooks/src/use-chat-sidebar")
+    >()),
+    useSidebarPreferences: () => ({ pinnedIds: state.pinnedIds }),
+    useSidebarPinsKnown: () => true,
+    useSetChannelPinned: () => ({ mutate: state.pinToTop }),
+  }),
+);
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  usePermissionList: () => state.permissions,
+}));
+// What the header's menu opens beside it has its own specs; here, the rows.
+// Delete channel's typed-name dialog is drawn for real: where it lands after
+// is this screen's (`useConversationMenu`'s `onDeleted`).
+vi.mock("./new-channel-sheet", () => ({ NewChannelSheet: () => null }));
+vi.mock("./category-access-sheet", () => ({ CategoryAccessSheet: () => null }));
+vi.mock("./category-dialogs", () => ({ CategoryDialogs: () => null }));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
   // The Forward picker's names, read in the shared hook (#7062).
@@ -183,6 +218,13 @@ vi.mock("@repo/hooks", async () => {
   const naming = await vi.importActual<
     typeof import("@repo/hooks/name-conversation")
   >("@repo/hooks/name-conversation");
+  // The shared menu model and the rules it reads (#7899).
+  const rowMenu = await vi.importActual<
+    typeof import("@repo/hooks/channel-row-menu")
+  >("@repo/hooks/channel-row-menu");
+  const sidebarRules = await vi.importActual<
+    typeof import("@repo/hooks/channel-sidebar")
+  >("@repo/hooks/channel-sidebar");
   const words =
     await vi.importActual<typeof import("@repo/validation")>(
       "@repo/validation",
@@ -207,6 +249,13 @@ vi.mock("@repo/hooks", async () => {
     ...names,
     ...hide,
     ...naming,
+    ...rowActions,
+    useChannelRowMenuModel: rowMenu.useChannelRowMenuModel,
+    countsLookUnread: sidebarRules.countsLookUnread,
+    sidebarUnreadCounts: sidebarRules.sidebarUnreadCounts,
+    useCategories: () => ({ data: [] }),
+    useChannelUnreadCounts: () => ({ data: [], isError: false }),
+    useCategoryActions: () => ({ rename: vi.fn(), remove: vi.fn() }),
     useViewerUserId: () => "u2",
     useNotificationLevel: () => ({
       known: true,
@@ -222,6 +271,10 @@ vi.mock("@repo/hooks", async () => {
     useSidebarPinsKnown: () => true,
     useSetChannelPinned: () => ({ mutate: state.pinToTop }),
     useLeaveChannel: () => ({ mutate: state.leave }),
+    useDeleteChannel: () => ({
+      mutateAsync: state.deleteChannel,
+      isPending: false,
+    }),
     ...newMessages,
     ...useNew,
     MARK_AS_READ_LABEL: rowActions.MARK_AS_READ_LABEL,
@@ -457,8 +510,10 @@ import {
   CONTROL_WORDS,
   ASK_POST_COPY,
   CONVERSATION_MENU_WORDS,
+  END_MUTE_LABEL,
   MESSAGE_MENU_WORDS,
   MESSAGE_WORDS,
+  MUTE_FOR_A_WHILE_LABEL,
   MESSAGES_PAGE_WORDS,
   MINUTES_CARD_WORDS,
   moreLabel,
@@ -487,6 +542,13 @@ import {
   hideConversationConfirmTitle,
 } from "@repo/hooks/hide-conversation";
 import { errorCopy, MemberFacingError } from "@repo/hooks/error-copy";
+import {
+  CHANNEL_DETAILS_LABEL,
+  CHANNEL_NOTIFICATIONS_LABEL,
+  COPY_CHANNEL_LINK_LABEL,
+  DELETE_CHANNEL_LABEL,
+  EDIT_CHANNEL_LABEL,
+} from "@repo/hooks/channel-row-actions";
 import {
   MESSAGE_REMINDER_PRESETS,
   reminderSetDescription,
@@ -536,6 +598,8 @@ import {
   channelSearchPath,
   eventPath,
   createPath,
+  membersPath,
+  TABS,
 } from "@/frapp/shell/places";
 import {
   JUMP_MAX_OLDER_PAGES,
@@ -2606,11 +2670,11 @@ describe("a channel on the phone", () => {
     ).toEqual([]);
   });
 
-  it("opens the channel's members from its title, and a direct conversation's title opens nothing", async () => {
+  it("opens the channel's details from its title, and a direct conversation's title opens nothing", async () => {
     await draw();
     await press(SIDE_PANE_WORDS.detailsOf("# general"));
     expect(vi.mocked(expoRouter.useRouter)().push).toHaveBeenCalledWith(
-      "/x/members?channel=ch1",
+      "/x/channel-details?channel=ch1",
     );
     act(() => tree!.unmount());
     state.channels = [{ id: "ch1", name: "Sam Rivera", type: "DM" }];
@@ -2685,6 +2749,12 @@ describe("a channel on the phone", () => {
       );
     };
     const NOTIFY_ROW = `${SIDE_PANE_WORDS.notifications}. ${CHANNEL_DEFAULT_LEVEL_LABELS.all}`;
+    beforeEach(() => {
+      state.levels = [{ channel_id: "ch1", level: "all" }];
+    });
+    afterEach(() => {
+      state.levels = [];
+    });
     const menuRows = () =>
       tree!.root
         .findAll(
@@ -2714,14 +2784,15 @@ describe("a channel on the phone", () => {
       );
     });
 
-    it("offers a one-to-one's rows in web's order, Hide last", async () => {
+    it("offers a one-to-one's rows in the shared order, Hide last (#7899)", async () => {
       state.channels = [oneToOne];
       await draw();
       await openMore("Jordan Ellis");
       expect(menuRows()).toEqual([
-        CONVERSATION_MENU_WORDS.pinnedMessages,
         NOTIFY_ROW,
+        CONVERSATION_MENU_WORDS.pinnedMessages,
         CONVERSATION_MENU_WORDS.pinToTop,
+        COPY_CHANNEL_LINK_LABEL,
         HIDE_CONVERSATION_LABEL,
       ]);
     });
@@ -2733,9 +2804,11 @@ describe("a channel on the phone", () => {
       await openMore("Jordan Ellis, Ava Stone");
       expect(menuRows()).toEqual([
         CONVERSATION_MENU_WORDS.name,
-        CONVERSATION_MENU_WORDS.pinnedMessages,
+        CONVERSATION_MENU_WORDS.people,
         NOTIFY_ROW,
+        CONVERSATION_MENU_WORDS.pinnedMessages,
         CONVERSATION_MENU_WORDS.unpinFromTop,
+        COPY_CHANNEL_LINK_LABEL,
         CONVERSATION_MENU_WORDS.leave,
       ]);
       await press(CONVERSATION_MENU_WORDS.unpinFromTop);
@@ -2743,6 +2816,40 @@ describe("a channel on the phone", () => {
         channelId: "ch1",
         pinned: false,
       });
+    });
+
+    it("opens a group's people from People (#7899)", async () => {
+      state.channels = [group];
+      await draw();
+      await openMore("Jordan Ellis, Ava Stone");
+      await press(CONVERSATION_MENU_WORDS.people);
+      expect(expoRouter.useRouter().push).toHaveBeenCalledWith(
+        membersPath("ch1"),
+      );
+    });
+
+    it("mutes for a while from the levels' sheet, or ends a mute (#7899)", async () => {
+      state.channels = [oneToOne];
+      state.levels = [{ channel_id: "ch1", level: "all", muted_until: null }];
+      await draw();
+      await openMore("Jordan Ellis");
+      await press(NOTIFY_ROW);
+      expect(screenText(tree!)).toContain(MUTE_FOR_A_WHILE_LABEL);
+    });
+
+    it("says a mute for a while on its row, and offers to end it", async () => {
+      state.channels = [oneToOne];
+      const until = new Date(Date.now() + 60 * 60_000).toISOString();
+      state.levels = [{ channel_id: "ch1", level: "all", muted_until: until }];
+      await draw();
+      await openMore("Jordan Ellis");
+      const row = menuRows().find((label) =>
+        label.startsWith(`${CHANNEL_NOTIFICATIONS_LABEL}. `),
+      );
+      expect(row).toBeDefined();
+      expect(row).not.toBe(NOTIFY_ROW);
+      await press(row!);
+      expect(screenText(tree!)).toContain(END_MUTE_LABEL);
     });
 
     it("names a group from its first row, and says a refusal as a sentence (#7220)", async () => {
@@ -3092,17 +3199,67 @@ describe("a channel on the phone", () => {
       );
     });
 
-    it("holds the channel's pinned messages in its More, and pushes them", async () => {
-      await draw();
-      await openChannelMore();
-      const rows = tree!.root
+    const channelMenuRows = () =>
+      tree!.root
         .findAll(
           (node) =>
             (node.type as unknown) === "Pressable" &&
             node.props.accessibilityRole === "menuitem",
         )
         .map((node) => node.props.accessibilityLabel as string);
-      expect(rows).toEqual([CONVERSATION_MENU_WORDS.pinnedMessages]);
+
+    it("holds a channel's own menu in its More, the row menu's order (#7899)", async () => {
+      await draw();
+      await openChannelMore();
+      expect(channelMenuRows()).toEqual([
+        CHANNEL_DETAILS_LABEL,
+        CHANNEL_NOTIFICATIONS_LABEL,
+        CONVERSATION_MENU_WORDS.pinnedMessages,
+        CONVERSATION_MENU_WORDS.pinToTop,
+        COPY_CHANNEL_LINK_LABEL,
+      ]);
+    });
+
+    it("gives an officer Edit channel in place of details, and Delete last (#7899)", async () => {
+      state.permissions = ["channels:manage", "channels:create"];
+      await draw();
+      await openChannelMore();
+      const rows = channelMenuRows();
+      expect(rows[0]).toBe(EDIT_CHANNEL_LABEL);
+      expect(rows).not.toContain(CHANNEL_DETAILS_LABEL);
+      // New channel is the list's, not a conversation's.
+      expect(rows.some((label) => label.startsWith("New channel"))).toBe(false);
+      expect(rows.at(-1)).toBe(DELETE_CHANNEL_LABEL);
+    });
+
+    it("takes an officer back to the Chat tab once they delete the channel from its More", async () => {
+      state.permissions = ["channels:manage", "channels:create"];
+      state.deleteChannel.mockResolvedValue(undefined);
+      const { dismissTo } = expoRouter.useRouter() as unknown as {
+        dismissTo: ReturnType<typeof vi.fn>;
+      };
+      dismissTo.mockClear();
+      await draw();
+      await openChannelMore();
+      await press(DELETE_CHANNEL_LABEL);
+      const field = tree!.root.find(
+        (node) =>
+          (node.type as unknown) === "TextInput" &&
+          node.props.autoCapitalize === "none" &&
+          node.props.returnKeyType === "done",
+      );
+      await act(async () => field.props.onChangeText("general"));
+      const confirm = pressables().filter(
+        (each) => each.props.accessibilityLabel === DELETE_CHANNEL_LABEL,
+      );
+      await act(async () => confirm.at(-1)!.props.onPress());
+      expect(state.deleteChannel).toHaveBeenCalledWith("ch1");
+      expect(dismissTo).toHaveBeenCalledWith(TABS.chat.path);
+    });
+
+    it("pushes the channel's pinned messages from its More", async () => {
+      await draw();
+      await openChannelMore();
       await press(CONVERSATION_MENU_WORDS.pinnedMessages);
       expect(expoRouter.useRouter().push).toHaveBeenCalledWith(
         channelPinnedPath("ch1"),

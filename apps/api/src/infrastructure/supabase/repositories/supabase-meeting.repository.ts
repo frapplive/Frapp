@@ -25,7 +25,7 @@ import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
 
 /** `meetings` without `transcript` (#5549, #5949). */
 const SUMMARY_COLUMNS =
-  'id, chapter_id, event_id, event_name, event_start_time, meeting_type, other_label, status, content, created_by, updated_by, posted_by, posted_at, created_at, updated_at';
+  'id, chapter_id, event_id, event_name, event_start_time, meeting_type, other_label, status, content, created_by, updated_by, posted_by, posted_at, created_at, updated_at, readers_added';
 
 @Injectable()
 export class SupabaseMeetingRepository implements IMeetingRepository {

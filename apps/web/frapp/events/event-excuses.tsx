@@ -24,6 +24,7 @@ import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
 import { Field, TextArea } from "../ui/field";
 import { Group, Row } from "../ui/row";
+import { StatusSymbol } from "../ui/status-symbol";
 import { SectionHeader } from "../ui/section-header";
 import { toast } from "../ui/toast";
 
@@ -88,6 +89,12 @@ export function EventExcuses({
                     {EVENT_PAGE_WORDS.approve}
                   </Button>
                 </div>
+              ) : row.mark ? (
+                <StatusSymbol
+                  status={row.mark.status}
+                  word={row.mark.word}
+                  detail={row.mark.detail || undefined}
+                />
               ) : undefined
             }
           />

@@ -62,26 +62,22 @@ export function stageListEdits(
   };
 }
 
-/** A stage's row, with the Rename entry when the viewer can change it. */
-export function stageRow<Icon>(
-  draft: StageDraft,
-  {
-    manage,
-    renameIcon,
-    onRename,
-  }: { manage: boolean; renameIcon: Icon; onRename: () => void },
-) {
+/**
+ * A stage's row. Its Rename is a button beside its Show switch, drawn by
+ * each app, not a one-item menu (#7900).
+ */
+export function stageRow(draft: StageDraft) {
   return {
     key: draft.rowKey,
     label: draft.label,
     title: draft.label,
     meta: draft.hidden ? WORDS.stages.hidden : undefined,
     quiet: draft.hidden,
-    menu: manage
-      ? [{ label: WORDS.rename, icon: renameIcon, onSelect: onRename }]
-      : undefined,
   };
 }
+
+/** A stage's Rename button's words: "Rename Contacted". */
+export const renameStageLabel = (label: string) => `${WORDS.rename} ${label}`;
 
 /** A tag's Rename and Delete, held while offline. */
 export function tagMenuEntries<Icon>(

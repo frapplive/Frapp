@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   formUpdate: vi.fn(),
   stagesSave: vi.fn(),
   createTag: vi.fn(),
+  removeLabel: vi.fn(),
   form: null as unknown,
   bidClass: null as string | null,
   bidNight: true,
@@ -141,7 +142,7 @@ vi.mock("@repo/hooks/use-interest-form", async (importOriginal) => ({
   useInterestFormSettings: () => query(state.form),
   useUpdateInterestForm: () => mutation(state.formUpdate),
   useAddInterestFormLabel: () => mutation(vi.fn()),
-  useRemoveInterestFormLabel: () => mutation(vi.fn()),
+  useRemoveInterestFormLabel: () => mutation(state.removeLabel),
   useReplaceInterestForm: () => mutation(vi.fn()),
 }));
 vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
@@ -272,6 +273,42 @@ describe("Settings › Chapter › Recruitment", () => {
     );
     expect(state.formUpdate).toHaveBeenCalledWith({ is_open: false });
     expect(screen.getByText("tabling-quad")).toBeInTheDocument();
+  });
+
+  it("removes a code from its ⋯ only after asking (#7900)", async () => {
+    render(<RecruitmentPage view="interest-form" />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for tabling-quad" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: /Remove code/ }),
+    );
+    expect(state.removeLabel).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole("dialog", {
+      name: "Remove tabling-quad?",
+    });
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Remove code" }),
+    );
+    expect(state.removeLabel).toHaveBeenCalledWith("l1");
+  });
+
+  it("gives a code's QR its own button where it can't be removed", () => {
+    state.permissions = ["members:view", "rush:view"];
+    render(<RecruitmentPage view="interest-form" />);
+    expect(
+      screen.queryByRole("button", { name: "More for tabling-quad" }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Download QR: tabling-quad" }),
+    ).toBeInTheDocument();
+  });
+
+  it("renames a stage from its own button, not a one-item menu (#7900)", async () => {
+    render(<RecruitmentPage view="stages" />);
+    const rename = screen.getAllByRole("button", { name: /^Rename / })[0]!;
+    await userEvent.click(rename);
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 
   it("holds the form's writes offline", () => {

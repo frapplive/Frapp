@@ -249,6 +249,7 @@ async function runMinutesNotesWith(
     posted_at: null,
     created_at: V1,
     updated_at: V1,
+    readers_added: null,
     transcript: null,
   };
   const savedContents: Array<{ discussion_log?: string }> = [];

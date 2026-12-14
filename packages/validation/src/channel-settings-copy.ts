@@ -62,6 +62,25 @@ export function channelAccessFootnote(
     : `Set differently from ${categoryName}.`;
 }
 
+/**
+ * Whether a channel still follows its category's who can see and post, as
+ * a status symbol in its Details (#7899 row 9): a green check, "Matches
+ * Social", or a grey dash, "Set differently from Social", each word shown
+ * on hover or a tap. `channelAccessFootnote` is today's sentence for it.
+ */
+export function categoryAccessStatus(
+  categoryName: string,
+  matches: boolean,
+): { status: "done" | "excused"; word: string; detail?: string } {
+  return matches
+    ? {
+        status: "done",
+        word: `Matches ${categoryName}`,
+        detail: "Changes to it reach this channel too.",
+      }
+    : { status: "excused", word: `Set differently from ${categoryName}` };
+}
+
 /** The row that puts a channel back on its category's answers. */
 export function matchCategoryLabel(categoryName: string): string {
   return `Match ${categoryName}`;

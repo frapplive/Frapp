@@ -226,6 +226,18 @@ export const SEMESTER_ROLLOVER_PERMISSIONS = [
   "semester:rollover",
 ] as const;
 
+/** What `PATCH /v1/events/:id` needs: the route's and the controller's. */
+export const EDIT_EVENT_PERMISSIONS = [
+  "events:update",
+  "members:view",
+] as const;
+
+/** What `DELETE /v1/events/:id` needs: the route's and the controller's. */
+export const DELETE_EVENT_PERMISSIONS = [
+  "events:delete",
+  "members:view",
+] as const;
+
 /**
  * What it takes to create an event: `POST /v1/events` carries `events:create`,
  * and `EventController` adds `members:view` at class level, which

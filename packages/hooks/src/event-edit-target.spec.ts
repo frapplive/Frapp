@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { editableEventOf } from "./event-edit-target";
 
 describe("editableEventOf", () => {
-  it("reads what Edit compares, and leaves out what the form has no field for", () => {
+  it("reads what Edit compares, check-in included (#7897), and leaves out what the form has no field for", () => {
     const event = editableEventOf({
       id: "e1",
       name: "Chapter",
@@ -15,6 +15,9 @@ describe("editableEventOf", () => {
       is_mandatory: true,
       others_invited: true,
       check_in_zone: [{ lat: 1, lng: 2 }],
+      check_in_opens_minutes: 30,
+      check_in_zone_name: "Hall",
+      shows_in_channel_id: "c1",
       notes: "Bring the slides",
     });
     expect(event).toMatchObject({
@@ -24,7 +27,13 @@ describe("editableEventOf", () => {
       point_value: 10,
       attendance: { is_mandatory: true },
     });
-    expect(event).not.toHaveProperty("check_in_zone");
+    // More options edits check-in now, so Edit opens on what is stored.
+    expect(event).toMatchObject({
+      check_in_zone: [{ lat: 1, lng: 2 }],
+      check_in_opens_minutes: 30,
+      check_in_zone_name: "Hall",
+      shows_in_channel_id: "c1",
+    });
     expect(event).not.toHaveProperty("notes");
   });
 

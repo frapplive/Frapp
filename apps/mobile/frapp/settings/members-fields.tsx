@@ -35,12 +35,11 @@ import {
 import { useConnection } from "@/lib/connection/use-connection";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { Button } from "../ui/button";
+import { Button, IconButton } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 import { NumberField } from "../ui/number-field";
 import { Header } from "../ui/header";
-import type { MenuEntry } from "../ui/menu";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
@@ -150,15 +149,15 @@ function FieldListScreen() {
                 />
               ),
               meta: `${memberFieldFacts(field)} · ${MEMBER_FIELD_VISIBILITY_LABEL[field.visibility]}`,
-              menu: [
-                {
-                  label: MEMBER_FIELDS_COPY.deleteField,
-                  icon: "delete",
-                  danger: true,
-                  disabled: isOffline,
-                  onSelect: () => remove.ask(field),
-                },
-              ],
+              // Its one action is a button, not a one-item menu (#7900).
+              trailing: isOffline ? undefined : (
+                <IconButton
+                  size="base"
+                  symbol="delete"
+                  label={`${MEMBER_FIELDS_COPY.deleteField}: ${field.label}`}
+                  onPress={() => remove.ask(field)}
+                />
+              ),
             }))}
           >
             <Row
@@ -261,16 +260,15 @@ function FieldScreen({ id }: { id: string }) {
       : isOffline
         ? Promise.resolve(WORDS.offline)
         : savedOrSaid(() => update.mutateAsync({ id: field.id, body }), failed);
-  const more: MenuEntry[] | undefined = field
-    ? [
-        {
-          label: MEMBER_FIELDS_COPY.deleteField,
-          icon: "delete",
-          danger: true,
-          onSelect: () => remove.ask(field),
-        },
-      ]
-    : undefined;
+  // Delete is the field's one action: a button, not a one-item menu (#7900).
+  const deleteButton = field ? (
+    <IconButton
+      surface="glass"
+      symbol="delete"
+      label={MEMBER_FIELDS_COPY.deleteField}
+      onPress={() => remove.ask(field)}
+    />
+  ) : undefined;
   return (
     <Screen
       header={
@@ -278,7 +276,7 @@ function FieldScreen({ id }: { id: string }) {
           lead="back"
           backTo={MEMBER_FIELDS_COPY.pageTitle}
           title={field?.label ?? MEMBER_FIELDS_COPY.pageTitle}
-          more={more}
+          action={deleteButton}
         />
       }
     >
@@ -460,18 +458,17 @@ function OptionsList({
           key: choice,
           label: choice,
           title: choice,
-          menu: disabled
-            ? undefined
-            : [
-                {
-                  label: WORDS.remove(choice),
-                  icon: "close",
-                  danger: true,
-                  disabled: keepOne && choices.length <= 1,
-                  onSelect: () =>
-                    onChange(choices.filter((entry) => entry !== choice)),
-                },
-              ],
+          trailing:
+            disabled || (keepOne && choices.length <= 1) ? undefined : (
+              <IconButton
+                size="base"
+                symbol="close"
+                label={WORDS.remove(choice)}
+                onPress={() =>
+                  onChange(choices.filter((entry) => entry !== choice))
+                }
+              />
+            ),
         }))}
       >
         <AddLine

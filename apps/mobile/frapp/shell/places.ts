@@ -98,8 +98,10 @@ export const SHELL_PATHS = {
   channel: "/x/channel",
   /** A thread, pushed over its channel (#6979): `threadPath` names which. */
   thread: "/x/thread",
-  /** A channel's members, pushed over it (#6979): `membersPath`. */
+  /** A channel's members, pushed over its details (#6979): `membersPath`. */
   members: "/x/members",
+  /** A channel's details, pushed over it (#7899): `channelDetailsPath`. */
+  channelDetails: "/x/channel-details",
   /** A member's page, pushed over the Directory or a list of people (3D3, #7435): `memberPath`. */
   member: "/x/member",
   /** A search inside a conversation, pushed over it (#6993). */
@@ -237,6 +239,15 @@ export function formPath(
 /** The path of one channel's members, `/x/members?channel=<id>` (#6979). */
 export function membersPath(channelId: string): string {
   return `${SHELL_PATHS.members}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;
+}
+
+/**
+ * The path of one channel's details, `/x/channel-details?channel=<id>`
+ * (#7899): its own screen, pushed from the channel's title, its row's long
+ * press and Settings › Chat › Channels, as web opens its Details pane.
+ */
+export function channelDetailsPath(channelId: string): string {
+  return `${SHELL_PATHS.channelDetails}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;
 }
 
 /** Which field Edit profile opens on: the one an Add on Profile named. */
@@ -513,6 +524,17 @@ export const EVENT_SCHEDULE_PARAM = "schedule";
  */
 export function scheduleEventPath(key: string): string {
   return `${SHELL_PATHS.eventNew}?${EVENT_SCHEDULE_PARAM}=${encodeURIComponent(key)}`;
+}
+
+/** The event New event is filled in from, an event's Duplicate (#7897). */
+export const EVENT_DUPLICATE_PARAM = "duplicate";
+
+/**
+ * An event's Duplicate (#7897), `/x/event-new?duplicate=<id>`: web's
+ * `/events?new=1&duplicate=<id>`.
+ */
+export function duplicateEventPath(eventId: string): string {
+  return `${SHELL_PATHS.eventNew}?${EVENT_DUPLICATE_PARAM}=${encodeURIComponent(eventId)}`;
 }
 
 /** An event's Edit, `/x/event-edit?id=<id>` (3A9, #7008). */

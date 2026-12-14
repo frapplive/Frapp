@@ -1,30 +1,43 @@
 "use client";
 
 import {
+  CHANNEL_DESCRIPTION_MAX,
+  CHANNEL_EDIT_WORDS,
   CHAPTER_CHANNELS_WORDS as WORDS,
+  channelAccessPills,
   useNewChannelForm,
+  usePermissionList,
   type ChapterCategoryRow,
 } from "@repo/hooks";
-import { CONTROL_WORDS } from "@repo/validation";
+import {
+  CHANNEL_SETTINGS_COPY,
+  CONTROL_WORDS,
+  SIDE_PANE_WORDS,
+  can,
+} from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
-import { Field, TextField } from "../ui/field";
+import { Field, TextArea, TextField } from "../ui/field";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
+import { Fact } from "./fact";
+import { RolePills } from "./role-pills";
 
 function tell(line: string) {
   toast({ line });
 }
 
 /**
- * New channel (#7449, #7833): a name, a category and Private, in a dialog.
- * Opened from Settings › Channels, from the + at the top of the sidebar's
- * list, and from a channel's right click, which starts it in that
- * channel's category. Who can see and who can post copy the category's;
- * they are changed after, in the channel's Details.
+ * New channel (#7449, #7833, #7899 row 12): a name, what it's for, a
+ * category and Private, in a dialog, and for whoever may manage channels who
+ * can see and who can post, as Details' role pills, showing the category's
+ * until they're changed (`useNewChannelForm`). Opened from Settings ›
+ * Channels, from the + at the top of the sidebar's list, and from a
+ * channel's or a category's right click, which starts it in that category.
+ * The phone's `NewChannelSheet` asks the same, in the same order.
  */
 export function NewChannelDialog({
   open,
@@ -42,12 +55,7 @@ export function NewChannelDialog({
   onCreated?: (channelId: string) => void;
 }) {
   return (
-    <Dialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title={WORDS.newChannel}
-      line={WORDS.newChannelLine}
-    >
+    <Dialog open={open} onOpenChange={onOpenChange} title={WORDS.newChannel}>
       {open ? (
         <NewChannelForm
           categories={categories}
@@ -77,7 +85,9 @@ function NewChannelForm({
     tell,
     onDone: onClose,
     startCategoryId,
+    canSetAccess: can("channels:manage", usePermissionList()),
   });
+  const access = form.access;
   return (
     <form
       className="fr:flex fr:flex-col fr:gap-4"
@@ -93,6 +103,18 @@ function NewChannelForm({
           placeholder={WORDS.channelNamePlaceholder}
           autoFocus
           onChange={(event) => form.setName(event.target.value)}
+        />
+      </Field>
+      <Field
+        label={CHANNEL_SETTINGS_COPY.description}
+        error={form.descriptionProblem}
+      >
+        <TextArea
+          rows={2}
+          value={form.description}
+          placeholder={CHANNEL_EDIT_WORDS.descriptionPlaceholder}
+          maxLength={CHANNEL_DESCRIPTION_MAX}
+          onChange={(event) => form.setDescription(event.target.value)}
         />
       </Field>
       <Group>
@@ -123,6 +145,32 @@ function NewChannelForm({
           }
         />
       </Group>
+      {access ? (
+        <Group role="group" aria-label={WORDS.newChannel}>
+          <dl className="fr:m-0">
+            <Fact label={SIDE_PANE_WORDS.whoCanSee}>
+              <RolePills
+                question="see"
+                everyone={access.see === null}
+                pills={channelAccessPills(access.see, access.options)}
+                options={access.options}
+                disabled={!access.known}
+                onChange={access.setSee}
+              />
+            </Fact>
+            <Fact label={SIDE_PANE_WORDS.whoCanPost}>
+              <RolePills
+                question="post"
+                everyone={access.post === null}
+                pills={channelAccessPills(access.post, access.options)}
+                options={access.options}
+                disabled={!access.known}
+                onChange={access.setPost}
+              />
+            </Fact>
+          </dl>
+        </Group>
+      ) : null}
       <div className="fr:flex fr:items-center fr:justify-end fr:gap-2">
         <Button variant="quiet" onClick={() => onClose(null)}>
           {CONTROL_WORDS.cancel}

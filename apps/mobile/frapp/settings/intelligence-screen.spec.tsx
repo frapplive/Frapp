@@ -224,8 +224,9 @@ describe("the phone's Frapp Intelligence settings", () => {
     expect(screenText(tree!)).toContain("What the chapter has on");
   });
 
-  it("gives no door to an officer who can't change the chapter's switches", async () => {
-    state.permissions = ["chapter-config:view"];
+  it("gives no door to a member who can't read the chapter's switches", async () => {
+    // A config reader has the page read-only since #7900, as today's AI tab.
+    state.permissions = ["members:view"];
     await draw();
     expect(screenText(tree!)).not.toContain("What the chapter has on");
   });

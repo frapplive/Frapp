@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHANNEL_EDIT_WORDS, CHAPTER_PROFILE_WORDS } from "@repo/hooks";
@@ -39,6 +39,16 @@ const state = vi.hoisted(() => ({
     | { background: string; source: string; photo_url: null; paint: string },
   setBackground: vi.fn(),
   setLock: vi.fn(),
+  setMute: vi.fn(),
+  permissions: [] as string[],
+  reports: undefined as unknown[] | undefined,
+  reportsAsked: [] as [string | undefined, boolean][],
+  categories: [{ id: "cat1", name: "General" }] as {
+    id: string;
+    name: string;
+    who_can_see?: string[] | null;
+    who_can_post?: string[] | null;
+  }[],
 }));
 // `useNotificationLevel` reads these inside `@repo/hooks`, so they are
 // mocked where it imports them from.
@@ -46,7 +56,7 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
   useChannelNotificationPreferences: () => ({ data: state.preferences }),
   useSetChannelNotificationLevel: () => ({ mutate: state.setLevel }),
-  useSetChannelMute: () => ({ mutate: vi.fn() }),
+  useSetChannelMute: () => ({ mutate: state.setMute }),
   useChannelAccessOptions: (enabled: boolean) => {
     state.optionsAsked.push(enabled);
     return { data: enabled ? state.options : undefined };
@@ -70,7 +80,12 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     busy: false,
     set: vi.fn(),
   }),
-  useCategories: () => ({ data: [{ id: "cat1", name: "General" }] }),
+  useCategories: () => ({ data: state.categories }),
+  usePermissionList: () => state.permissions,
+  useChatReports: (_status: string, channelId?: string, enabled = true) => {
+    state.reportsAsked.push([channelId, enabled]);
+    return { data: enabled ? state.reports : undefined };
+  },
   useChannelMembers: () => ({ data: state.members }),
   useChatBackground: () => ({ data: state.background }),
   useChapterChatBackground: () => ({
@@ -148,6 +163,11 @@ beforeEach(() => {
   };
   state.setBackground = vi.fn().mockResolvedValue({});
   state.setLock = vi.fn();
+  state.setMute = vi.fn();
+  state.permissions = [];
+  state.reports = undefined;
+  state.reportsAsked = [];
+  state.categories = [{ id: "cat1", name: "General" }];
 });
 afterEach(cleanup);
 
@@ -296,9 +316,16 @@ describe("how the channel looks (#7590)", () => {
 
   it("sets this channel's display on this browser", async () => {
     pane();
+    // What it means is a symbol whose words show on hover (#7899 row 18),
+    // not a caption under the row.
     expect(
-      screen.getByText("Applies to this channel on this browser."),
+      screen.getByRole("button", {
+        name: "Applies to this channel on this browser.",
+      }),
     ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Applies to this channel on this browser."),
+    ).not.toBeInTheDocument();
     await userEvent.click(
       screen.getByRole("button", { name: "Display, Your default (Cozy)" }),
     );
@@ -314,9 +341,10 @@ describe("how the channel looks (#7590)", () => {
     setChannelLocked("c1", true);
     pane();
     expect(screen.getByRole("button", { name: /^Display/ })).toBeDisabled();
-    expect(
-      screen.getByText(/Always formal: everyone sees/),
-    ).toBeInTheDocument();
+    const why = screen.getByRole("button", {
+      name: /Always formal: everyone sees/,
+    });
+    expect(why).toHaveAttribute("data-mark", "lock");
   });
 
   it("offers Always formal only to whoever may set it, and saves it", async () => {
@@ -429,20 +457,185 @@ describe("how the channel looks (#7590)", () => {
   });
 });
 
-describe("the member's lists from the details (#7590)", () => {
-  it("opens Saved, Threads and the channel's Links in the pane's place", async () => {
+describe("where Details goes (#7590, #7899 rows 14 and 19)", () => {
+  it("opens the channel's Links in the pane's place, and no Saved, Threads or Pinned", async () => {
     const onSeeList = vi.fn();
-    pane(CHANNEL, { onSeeList });
-    const lists = screen.getByRole("group", { name: "Your lists" });
-    const seeAll = within(lists).getAllByRole("button", {
-      name: SIDE_PANE_WORDS.seeAll,
+    pane(CHANNEL, { onSeeList, canManage: true });
+    await userEvent.click(screen.getByRole("button", { name: "Links" }));
+    expect(onSeeList).toHaveBeenCalledWith("links");
+    expect(screen.queryByText("Saved")).not.toBeInTheDocument();
+    expect(screen.queryByText("Threads")).not.toBeInTheDocument();
+    expect(screen.queryByText("Pinned messages")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: SIDE_PANE_WORDS.seeAll }),
+    ).toBeInTheDocument(); // Members' only.
+    expect(
+      screen.getAllByRole("button", { name: SIDE_PANE_WORDS.seeAll }),
+    ).toHaveLength(1);
+  });
+
+  it("offers this channel's reports only to whoever reviews them, as the API does", () => {
+    pane(CHANNEL, { canManage: true });
+    expect(screen.queryByText("Reports")).not.toBeInTheDocument();
+    expect(state.reportsAsked.every(([, enabled]) => !enabled)).toBe(true);
+    cleanup();
+    state.permissions = ["members:view", "channels:manage"];
+    state.reports = [{ id: "r1" }, { id: "r2" }];
+    pane(CHANNEL, { canManage: true });
+    const reports = screen.getByRole("link", { name: "Reports" });
+    expect(reports).toHaveAttribute(
+      "href",
+      "/settings/chapter/chat?view=reports&item=c1",
+    );
+    expect(screen.getByText("2 open")).toBeInTheDocument();
+    expect(state.reportsAsked).toContainEqual(["c1", true]);
+  });
+});
+
+describe("what an officer no longer finds in Details (#7899 row 6)", () => {
+  it("has no Delete channel button: Delete is the ⋯ menu's", () => {
+    pane(CHANNEL, { canManage: true });
+    expect(
+      screen.queryByRole("button", { name: /Delete channel/ }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("mute for a while (#7899 row 5)", () => {
+  it("mutes for a length, and ends a running mute", async () => {
+    state.preferences = [
+      {
+        channel_id: "c1",
+        level: "all",
+        set_on_channel: false,
+        muted_until: null,
+      },
+    ];
+    pane();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Mute for a while, Off" }),
+    );
+    await userEvent.click(screen.getByRole("option", { name: "For 1 hour" }));
+    expect(state.setMute).toHaveBeenCalledWith(
+      { channelId: "c1", minutes: 60 },
+      expect.anything(),
+    );
+    cleanup();
+    const until = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    state.preferences = [
+      {
+        channel_id: "c1",
+        level: "all",
+        set_on_channel: false,
+        muted_until: until,
+      },
+    ];
+    pane();
+    await userEvent.click(
+      screen.getByRole("button", { name: /^Mute for a while, Muted until/ }),
+    );
+    await userEvent.click(screen.getByRole("option", { name: "Unmute now" }));
+    expect(state.setMute).toHaveBeenLastCalledWith(
+      { channelId: "c1", minutes: null },
+      expect.anything(),
+    );
+  });
+
+  it("isn't offered where the server reports no mutes", () => {
+    pane();
+    expect(
+      screen.queryByRole("button", { name: /^Mute for a while/ }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("matching the category's access (#7899 row 9)", () => {
+  const gated: ChatChannel = {
+    ...CHANNEL,
+    type: "ROLE_GATED",
+    who_can_see: ["role:r1"],
+    who_can_post: null,
+  };
+
+  it("shows a channel that follows its category as a check, with nothing to do", () => {
+    state.categories = [
+      {
+        id: "cat1",
+        name: "General",
+        who_can_see: ["role:r1"],
+        who_can_post: null,
+      },
+    ];
+    pane(gated, { canManage: true });
+    expect(
+      screen.getByRole("button", {
+        name: "Matches General. Changes to it reach this channel too.",
+      }),
+    ).toHaveAttribute("data-status", "done");
+    expect(
+      screen.queryByRole("button", { name: "Match General" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("lets an officer put a channel set apart back on its category", async () => {
+    state.categories = [
+      { id: "cat1", name: "General", who_can_see: null, who_can_post: null },
+    ];
+    pane(gated, { canManage: true });
+    expect(
+      screen.getByRole("button", { name: "Set differently from General" }),
+    ).toHaveAttribute("data-status", "excused");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Match General" }),
+    );
+    expect(state.update).toHaveBeenCalledWith({
+      id: "c1",
+      body: { match_category_access: true },
     });
-    expect(seeAll).toHaveLength(3);
-    for (const button of seeAll) await userEvent.click(button);
-    expect(onSeeList.mock.calls.map(([list]) => list)).toEqual([
-      "saved",
-      "threads",
-      "links",
-    ]);
+  });
+
+  it("shows a member the status, never the way to change it", () => {
+    state.categories = [
+      { id: "cat1", name: "General", who_can_see: null, who_can_post: null },
+    ];
+    pane(gated);
+    expect(
+      screen.getByRole("button", { name: "Set differently from General" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Match General" }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("an old private channel's posters (#7899 row 10)", () => {
+  const oldPrivate: ChatChannel = {
+    ...CHANNEL,
+    type: "PRIVATE",
+    who_can_see: null,
+    who_can_post: ["role:r1"],
+  };
+
+  it("lets an officer open it to everyone in it", async () => {
+    pane(oldPrivate, { canManage: true });
+    await userEvent.click(
+      screen.getByRole("button", { name: "Let everyone in it post" }),
+    );
+    expect(state.update).toHaveBeenCalledWith({
+      id: "c1",
+      body: { who_can_post: null },
+    });
+  });
+
+  it("isn't offered to a member, nor once everyone in it posts", () => {
+    pane(oldPrivate);
+    expect(
+      screen.queryByRole("button", { name: "Let everyone in it post" }),
+    ).not.toBeInTheDocument();
+    cleanup();
+    pane({ ...oldPrivate, who_can_post: null }, { canManage: true });
+    expect(
+      screen.queryByRole("button", { name: "Let everyone in it post" }),
+    ).not.toBeInTheDocument();
   });
 });

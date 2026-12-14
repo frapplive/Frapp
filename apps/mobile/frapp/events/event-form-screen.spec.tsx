@@ -449,6 +449,32 @@ describe("New event and Edit on the phone", () => {
     expect(onCreated).not.toHaveBeenCalled();
   });
 
+  it("says who must come on a mixed event and draws no switch to flatten it (#7897)", async () => {
+    state.target = targetOf(
+      stored({
+        attendance: {
+          is_mandatory: false,
+          others_invited: false,
+          required_role_ids: ["r1"],
+          optional_role_ids: ["r2"],
+          excluded_role_ids: [],
+        },
+      }),
+    );
+    await drawEdit();
+    expect(named(EVENT_FORM_LABELS.required)).toBeUndefined();
+    expect(row(EVENT_FORM_LABELS.required)).toBeDefined();
+    await type(EVENT_FORM_LABELS.name, "Alumni brunch");
+    await press(EVENT_FORM_LABELS.save);
+    expect(state.updateEvent.mock.calls[0]![0]).toMatchObject({
+      id: "e1",
+      body: { name: "Alumni brunch", scope: "instance" },
+    });
+    expect(state.updateEvent.mock.calls[0]![0].body).not.toHaveProperty(
+      "required_role_ids",
+    );
+  });
+
   it("saves a one-time event's change to it alone, asking nothing", async () => {
     state.target = targetOf(stored());
     await drawEdit();

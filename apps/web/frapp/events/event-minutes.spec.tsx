@@ -99,6 +99,7 @@ vi.mock("@repo/hooks/event-page", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useDeleteEvent: () => ({ mutate: vi.fn(), isPending: false }),
   // `/events` reads who may open its forms (#7008); none opens here.
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
   useDecideEventExcuse: () => ({ mutate: vi.fn(), isPending: false }),
@@ -117,7 +118,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   // To tell's picker (#7531) lists the viewer's conversations.
   useViewerUserId: () => "me",
   useChannels: () => ({
-    data: [{ id: "c-general", name: "general", type: "PUBLIC", member_ids: [] }],
+    data: [
+      { id: "c-general", name: "general", type: "PUBLIC", member_ids: [] },
+    ],
     isPending: false,
     isError: false,
     isFetching: false,
@@ -129,7 +132,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
   useChannels: () => ({
-    data: [{ id: "c-general", name: "general", type: "PUBLIC", member_ids: [] }],
+    data: [
+      { id: "c-general", name: "general", type: "PUBLIC", member_ids: [] },
+    ],
     isPending: false,
     isError: false,
     isFetching: false,
@@ -142,8 +147,10 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
 }));
 // A To tell row's words for a conversation read the chat (#7531).
 vi.mock("@repo/hooks/minutes-tell", () => ({
-  useMinutesTellLabel: (row: { to: { kind: string }; toLabel: string | null }) =>
-    row.to.kind === "channel" ? "#general" : row.toLabel,
+  useMinutesTellLabel: (row: {
+    to: { kind: string };
+    toLabel: string | null;
+  }) => (row.to.kind === "channel" ? "#general" : row.toLabel),
 }));
 // Who may make an event, for a Coming up date's Add to Calendar (#7008).
 vi.mock("@repo/hooks/coming-up-tracking", () => ({
@@ -185,6 +192,8 @@ const page: Ready = {
   required: false,
   when: "Sunday, November 29 · 6:48 – 7:48 PM",
   meta: "43 of 50 came",
+  facts: [],
+  description: null,
   askSubtitle: "Chapter · Sunday, November 29 · 6:48 PM",
   canEdit: false,
   canTakeAttendance: false,
@@ -792,6 +801,7 @@ describe("the reader's own draft under the tabs (3B7)", () => {
   it("opens in four tabs with its chip, its save line, Edit and Post minutes", async () => {
     state.minutes = draftMinutes(items);
     state.page = { ...page, canEdit: true };
+    state.permissions = ["*"];
     render(<EventPage eventId="e1" />);
     expect(screen.getByText("Draft · Not posted yet")).toBeTruthy();
     expect(screen.getByText("Saved at 9:41 PM · 43 of 50 came")).toBeTruthy();
@@ -944,9 +954,7 @@ describe("a draft's To tell (#7531)", () => {
       }),
     ).toBeTruthy();
     // A message is not a task: it has no who or date chips.
-    expect(
-      screen.queryByRole("button", { name: /^Who Tell Sam/ }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Who Tell Sam/ })).toBeNull();
   });
 
   it("sends it to a member or a channel picked from Forward's picker", async () => {
@@ -968,7 +976,10 @@ describe("a draft's To tell (#7531)", () => {
     expect(edit).toHaveBeenLastCalledWith({
       action_items: [
         items[0],
-        { ...items[1], tell: { ...items[1]!.tell, to_user_id: "sam", to_channel_id: null } },
+        {
+          ...items[1],
+          tell: { ...items[1]!.tell, to_user_id: "sam", to_channel_id: null },
+        },
         items[2],
       ],
     });
@@ -992,7 +1003,11 @@ describe("a draft's To tell (#7531)", () => {
         items[0],
         {
           ...items[1],
-          tell: { ...items[1]!.tell, to_user_id: null, to_channel_id: "c-general" },
+          tell: {
+            ...items[1]!.tell,
+            to_user_id: null,
+            to_channel_id: "c-general",
+          },
         },
         items[2],
       ],

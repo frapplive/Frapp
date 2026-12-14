@@ -12,6 +12,7 @@ import {
   type EventTiming,
   type EventTimingFields,
 } from "./event-timing";
+import { checkInOpensMinutes } from "./check-in-window";
 import { isRepeatRule } from "./recurrence";
 import type { RepeatEditSeries } from "./repeat-draft";
 
@@ -348,8 +349,12 @@ function sameInstant(a: Date, iso: string): boolean {
   return a.getTime() === new Date(iso).getTime();
 }
 
-/** A stored zone's finite points, in order; anything malformed reads as none. */
-function storedZone(value: unknown): GeofencePoint[] {
+/**
+ * A stored zone's finite points, in order; a malformed point is skipped.
+ * The one reader: Edit's form opens on it (`@repo/chat-core/event-form`)
+ * and the save compares against it, so an untouched zone sends nothing.
+ */
+export function storedZone(value: unknown): GeofencePoint[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((point: unknown) => {
     if (!point || typeof point !== "object") return [];
@@ -453,7 +458,9 @@ export function eventEditPatch(
   }
   if (
     values.check_in_opens_minutes !== undefined &&
-    values.check_in_opens_minutes !== stored.check_in_opens_minutes
+    // A row without one opens at the default, so the default is no change.
+    values.check_in_opens_minutes !==
+      checkInOpensMinutes(stored.check_in_opens_minutes)
   ) {
     patch.check_in_opens_minutes = values.check_in_opens_minutes;
   }

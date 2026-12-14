@@ -4,6 +4,7 @@ import { Pencil, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import {
   stageListEdits,
+  renameStageLabel,
   stageRow,
   tagMenuEntries,
   typedAdder,
@@ -28,6 +29,7 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
+import { IconButton } from "../ui/icon-button";
 import { MoreMenu } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
@@ -94,19 +96,24 @@ export function StagesView() {
           movable={manage && own.length > 1}
           onMove={(from, to) => edits.move(key, from, to)}
           rows={own.map((draft) => ({
-            ...stageRow(draft, {
-              manage,
-              renameIcon: <Pencil />,
-              onRename: () => setRenaming(draft),
-            }),
+            ...stageRow(draft),
             trailing: manage ? (
-              <Switch
-                label={WORDS.stages.show(draft.label)}
-                checked={!draft.hidden}
-                onCheckedChange={(shown) =>
-                  edits.replace(draft.rowKey, { hidden: !shown })
-                }
-              />
+              <span className="fr:inline-flex fr:items-center fr:gap-2">
+                <IconButton
+                  size="small"
+                  label={renameStageLabel(draft.label)}
+                  onClick={() => setRenaming(draft)}
+                >
+                  <Pencil aria-hidden="true" />
+                </IconButton>
+                <Switch
+                  label={WORDS.stages.show(draft.label)}
+                  checked={!draft.hidden}
+                  onCheckedChange={(shown) =>
+                    edits.replace(draft.rowKey, { hidden: !shown })
+                  }
+                />
+              </span>
             ) : undefined,
           }))}
         >

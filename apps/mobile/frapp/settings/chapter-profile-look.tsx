@@ -33,7 +33,7 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { pickAndSetChapterLogo } from "@/lib/onboarding/chapter-wizard/chapter-logo";
 import { ChapterMark } from "../shell/chapter-mark";
 import { color, radius, size, space } from "../theme";
-import { Button } from "../ui/button";
+import { Button, IconButton } from "../ui/button";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
@@ -46,6 +46,7 @@ import {
   Footnote,
   ReadOnlyLine,
 } from "./chapter-profile-field";
+import { ConfirmDelete } from "./roles-parts";
 import { SavedField, savedOrSaid } from "./saved-field";
 
 /**
@@ -136,7 +137,9 @@ function LogoRow({
     }
   };
 
+  const [removing, setRemoving] = useState(false);
   const drop = () => {
+    setRemoving(false);
     if (refuseOffline()) return;
     setBusy(true);
     remove
@@ -152,7 +155,6 @@ function LogoRow({
       <Group>
         <Row
           title={WORDS.logo}
-          meta={settings.logoUrl ? WORDS.logoAdded : WORDS.logoNone}
           lead={
             <ChapterMark
               name={settings.name}
@@ -171,17 +173,22 @@ function LogoRow({
             pending={busy}
             onPress={() => void upload()}
           />
-          {settings.logoUrl ? (
-            <Button
+          {settings.logoUrl && !busy ? (
+            <IconButton
               size="base"
-              variant="quietDanger"
+              symbol="delete"
               label={WORDS.removeLogo}
-              pending={busy}
-              onPress={drop}
+              onPress={() => setRemoving(true)}
             />
           ) : null}
         </View>
       ) : null}
+      <ConfirmDelete
+        open={removing}
+        onClose={() => setRemoving(false)}
+        words={{ title: WORDS.removeLogoTitle, action: WORDS.removeLogo }}
+        onConfirm={drop}
+      />
     </View>
   );
 }

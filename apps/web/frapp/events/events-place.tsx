@@ -1,8 +1,16 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { handEventFormPrefill, handedEventFormName } from "@repo/chat-core/event-form";
-import { useMyPermissions } from "@repo/hooks";
+import { useEffect, useRef } from "react";
+import {
+  EVENT_FORM_LABELS,
+  eventFormDraftDuplicate,
+  handEventFormPrefill,
+  handedEventFormName,
+  type EventFormTemplateOpening,
+} from "@repo/chat-core/event-form";
+import { useEvent, useMyPermissions } from "@repo/hooks";
+import { editableEventOf } from "@repo/hooks/event-edit-target";
 import { useTaskPage } from "@repo/hooks/use-task-page";
 import {
   can,
@@ -24,6 +32,7 @@ import {
   taskPagePath,
 } from "../tasks/task-paths";
 import { TaskPage } from "../tasks/task-page";
+import { toast } from "../ui/toast";
 import { EditEventPane, NewEventPane } from "./event-form";
 import { EventPage } from "./event-page";
 import { MinutesPartPage } from "./minutes-part";
@@ -58,7 +67,13 @@ export function EventsPlace() {
   }
   if (eventId) {
     if (isMinutesPart(part)) {
-      return <MinutesPartPage key={`${eventId}-${part}`} eventId={eventId} part={part} />;
+      return (
+        <MinutesPartPage
+          key={`${eventId}-${part}`}
+          eventId={eventId}
+          part={part}
+        />
+      );
     }
     // Take / Edit attendance over the event (3A7, #7006): `&attend=1`.
     if (params.get(WEB_ADDRESS_PARAMS.events.attend) !== null) {
@@ -98,6 +113,18 @@ export function EventsPlace() {
     intent !== NEW_TASK_INTENT &&
     canAll(EVENT_CREATE_PERMISSIONS, granted)
   ) {
+    const duplicateOf = params.get(WEB_ADDRESS_PARAMS.events.duplicate);
+    if (duplicateOf) {
+      return (
+        <DuplicateEventPlace
+          key={duplicateOf}
+          eventId={duplicateOf}
+          onLeave={(id) =>
+            router.replace(id ? eventWebHref(id) : PLACE_PATHS.calendar)
+          }
+        />
+      );
+    }
     const day = params.get(WEB_ADDRESS_PARAMS.events.day);
     const name = handedEventFormName(day);
     return (
@@ -129,4 +156,56 @@ function EditTaskPlace({ taskId }: { taskId: string }) {
   if (page.status !== "ready") return <TaskPage taskId={taskId} />;
   if (!page.controls.edit) return <TaskPage taskId={taskId} />;
   return <EditTaskPane task={page.task} onClose={back} />;
+}
+
+/**
+ * An event's Duplicate (#7897, `?new=1&duplicate=<id>`): New event filled
+ * in from it once it is read, as a one-time event a week at a time ahead of
+ * now (`eventFormDraftDuplicate`), kept under its own key so it never takes
+ * Calendar's blank draft. Calendar shows while it reads.
+ */
+function DuplicateEventPlace({
+  eventId,
+  onLeave,
+}: {
+  eventId: string;
+  onLeave: (createdId: string | null) => void;
+}) {
+  const read = useEvent(eventId);
+  const granted = useMyPermissions().data?.permissions;
+  const event = editableEventOf(read.data);
+  // An event that can't be read (deleted, not theirs to see, or the read
+  // failed) says so and leaves, rather than waiting on Calendar forever.
+  const failed = !event && read.isError;
+  const leave = useRef(onLeave);
+  useEffect(() => {
+    leave.current = onLeave;
+  });
+  useEffect(() => {
+    if (!failed) return;
+    toast({ line: EVENT_FORM_LABELS.cantOpen });
+    leave.current(null);
+  }, [failed]);
+  if (!event) return <CalendarPage />;
+  const template: EventFormTemplateOpening = {
+    key: `duplicate:${eventId}`,
+    draft: eventFormDraftDuplicate(
+      event,
+      new Date(),
+      can("events:update", granted),
+    ),
+    channelId: null,
+    // No conversation: nothing is posted, so nothing is tracked.
+    track: () => {
+      throw new Error("A duplicate posts no card.");
+    },
+  };
+  return (
+    <NewEventPane
+      width="fill"
+      template={template}
+      onClose={() => onLeave(null)}
+      onCreated={(id) => onLeave(id)}
+    />
+  );
 }

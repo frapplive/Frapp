@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { eventCardFacts, taskCardFacts } from "@repo/chat-core/card-lines";
 import { directorySorts, DIRECTORY_WORDS } from "./directory-page";
-import { eventPageMeta } from "./event-page";
+import { eventPageFacts } from "./event-page";
 import { EVENT_TYPES_WORDS, eventTypeDraftUnmet } from "./event-types-settings";
 import { notificationKindLabel } from "./notification-rows";
 import {
@@ -113,9 +113,9 @@ describe("the chapter's word for points across the new tree's copy (#7551)", () 
   });
 
   it("puts an event's and a task's points in it, on their page and card", () => {
-    expect(eventPageMeta({ location: "Lounge", points: 1 }, MERITS)).toBe(
-      "Lounge · 1 merit",
-    );
+    expect(eventPageFacts({ required: false, points: 1 }, MERITS)).toEqual([
+      { kind: "points", word: "1 merit for coming", label: "1" },
+    ]);
     expect(
       taskPageMeta(
         {

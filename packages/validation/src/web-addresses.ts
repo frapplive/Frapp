@@ -73,6 +73,9 @@ export const WEB_ADDRESS_PARAMS = {
     // An open task up for grabs, its row picked out in the Tasks view on
     // Whole chapter (#7713), where today's Activity opened it (`posting`).
     posting: "posting",
+    // An event's Duplicate (#7897): New event filled in from it,
+    // `?new=1&duplicate=<id>`.
+    duplicate: "duplicate",
   },
   // Tasks folded into Activity with #5948 (`/tasks` only redirects here).
   activity: {
@@ -354,8 +357,20 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   {
     path: "/events",
     params: Object.values(P.events),
-    ids: [P.events.event, P.events.minutes, P.events.task, P.events.posting],
+    ids: [
+      P.events.event,
+      P.events.minutes,
+      P.events.task,
+      P.events.posting,
+      P.events.duplicate,
+    ],
     frapp: [
+      // An event's Duplicate (#7897): New event filled in from it.
+      {
+        when: [P.events.duplicate],
+        pathname: "/x/event-new",
+        params: { [P.events.duplicate]: "duplicate" },
+      },
       // An event (#7005), with Ask to be excused once (`excuse=1`). Its
       // editor, a day and the hours stay on the dashboard page.
       {

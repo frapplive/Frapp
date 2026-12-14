@@ -280,6 +280,8 @@ export const LEARNED_ADDRESS_PARAMS = Object.freeze({
     // the Tasks view on Whole chapter, where today's Activity opened the
     // manager's panel for it.
     "posting",
+    // An event's Duplicate (#7897): New event filled in from that event.
+    "duplicate",
   ]),
   // Resources stands in a folder (3C2, #7294): `folder` names it by its
   // place's key, or, on a link from before, by its full name; and opens a
@@ -384,7 +386,11 @@ function movedActivityRedirects() {
       source: "/activity",
       has: [
         ...ON,
-        { type: "query", key: POSTING_PARAM, value: `(?<${POSTING_PARAM}>[^&]+)` },
+        {
+          type: "query",
+          key: POSTING_PARAM,
+          value: `(?<${POSTING_PARAM}>[^&]+)`,
+        },
       ],
       missing: kept,
       destination: POSTING_ADDRESS,

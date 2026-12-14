@@ -13,8 +13,13 @@ import {
   parseBareDateLocalNoon,
 } from "@repo/formatting";
 import {
+  ATTENDANCE_READ_PERMISSIONS,
   can,
+  canAny,
+  EVENT_CALENDAR_ONLY_LABEL,
   EVENT_PAGE_COPY,
+  EVENT_TENTATIVE_LABEL,
+  eventTakesAttendance,
   eventPagePhase,
   eventTiming,
   type EventAttendanceFields,
@@ -22,6 +27,7 @@ import {
   type EventTimingFields,
   DEFAULT_POINT_WORDS,
   type PointWords,
+  type StatusSymbolName,
 } from "@repo/validation";
 import { rosterRowCame } from "./event-roster";
 import {
@@ -30,7 +36,11 @@ import {
 } from "./fraternal-order";
 import { seriesCadenceOf, type SeriesEventLike } from "./event-series";
 import { memberLabel } from "./display-names";
-import { selectOwnAttendance, useMyAttendance } from "./use-attendance";
+import {
+  selectOwnAttendance,
+  useAttendance,
+  useMyAttendance,
+} from "./use-attendance";
 import {
   canDecideExcuse,
   myExcuseView,
@@ -129,7 +139,101 @@ export const EVENT_PAGE_WORDS = {
   editExcuse: "Edit",
   withdraw: "Withdraw",
   withdrawFailed: "Couldn't withdraw it. Try again.",
+  /** The head's facts' words (#7897), on hover or a tap of each symbol. */
+  facts: {
+    required: "Required: missing it counts as absent",
+    tentative: `${EVENT_TENTATIVE_LABEL}: it might not happen`,
+    calendarOnly: `${EVENT_CALENDAR_ONLY_LABEL}: nobody checks in`,
+    repeats: (cadence: string) =>
+      `Repeats ${cadence.charAt(0).toLowerCase()}${cadence.slice(1)}`,
+    points: (points: string) => `${points} for coming`,
+  },
+  /** A person's mark on People (#7897), as their symbol's word. */
+  personStatus: {
+    here: "Here",
+    came: "Came",
+    late: "Late",
+    excused: "Excused",
+    absent: "Didn't come",
+  },
 } as const;
+
+/**
+ * A fact about the event, drawn as a symbol whose word shows on hover or a
+ * tap (#7897; Paul: "there needs to be a clear difference between what is
+ * something you change and what's just a fact"). `label` is the few
+ * characters drawn beside it, when the symbol alone can't say it: the
+ * points' number.
+ */
+export interface EventPageFact {
+  kind: "required" | "repeats" | "points" | "tentative" | "calendarOnly";
+  word: string;
+  label?: string;
+}
+
+/** The head's facts, in the order they are drawn. */
+export function eventPageFacts(
+  parts: {
+    required: boolean;
+    cadence?: string | null;
+    points?: number | null;
+    tentative?: boolean | null;
+    calendarOnly?: boolean | null;
+  },
+  words: PointWords = DEFAULT_POINT_WORDS,
+): EventPageFact[] {
+  const facts: EventPageFact[] = [];
+  if (parts.required) {
+    facts.push({ kind: "required", word: EVENT_PAGE_WORDS.facts.required });
+  }
+  if (parts.cadence) {
+    facts.push({
+      kind: "repeats",
+      word: EVENT_PAGE_WORDS.facts.repeats(parts.cadence),
+    });
+  }
+  if (parts.points && parts.points > 0) {
+    facts.push({
+      kind: "points",
+      word: EVENT_PAGE_WORDS.facts.points(formatPoints(parts.points, words)),
+      label: String(parts.points),
+    });
+  }
+  if (parts.tentative) {
+    facts.push({ kind: "tentative", word: EVENT_PAGE_WORDS.facts.tentative });
+  }
+  if (parts.calendarOnly) {
+    facts.push({
+      kind: "calendarOnly",
+      word: EVENT_PAGE_WORDS.facts.calendarOnly,
+    });
+  }
+  return facts;
+}
+
+/**
+ * A person's mark on People as a status symbol and its word (#7897), or
+ * `null` while there is nothing to say: Here (Came, after it), Late,
+ * Excused, and after it Didn't come. Who's coming before it marks nobody.
+ */
+export function eventPersonStatus(
+  person: Pick<EventPagePerson, "came" | "late" | "excused">,
+  phase: EventPagePhase,
+  kind: "roster" | "invitees",
+): { status: StatusSymbolName; word: string } | null {
+  if (kind !== "roster") return null;
+  const words = EVENT_PAGE_WORDS.personStatus;
+  if (person.late) return { status: "late", word: words.late };
+  if (person.came) {
+    return {
+      status: "done",
+      word: phase === "past" ? words.came : words.here,
+    };
+  }
+  if (person.excused) return { status: "excused", word: words.excused };
+  if (phase === "past") return { status: "absent", word: words.absent };
+  return null;
+}
 
 /**
  * "Today, Sunday, December 6 · 6:48 – 7:48 PM" (R3Event): the event's full
@@ -159,25 +263,18 @@ export function eventPageWhen(
 }
 
 /**
- * The quiet line under the when: where, how often, the points, and once it
- * has happened how many came. "Third Floor Lounge · Every Sunday · 10
- * points · 9 of 11 came". `null` when there is nothing to say.
+ * The quiet line under the when: where, and once it has happened how many
+ * came. "Third Floor Lounge · 9 of 11 came". How often and the points are
+ * facts, drawn as symbols (`eventPageFacts`, #7897). `null` when there is
+ * nothing to say.
  */
-export function eventPageMeta(
-  parts: {
-    location?: string | null;
-    cadence?: string | null;
-    points?: number | null;
-    came?: string | null;
-  },
-  words: PointWords = DEFAULT_POINT_WORDS,
-): string | null {
-  const line = [
-    parts.location?.trim() || null,
-    parts.cadence ?? null,
-    parts.points && parts.points > 0 ? formatPoints(parts.points, words) : null,
-    parts.came ?? null,
-  ].filter((part): part is string => !!part);
+export function eventPageMeta(parts: {
+  location?: string | null;
+  came?: string | null;
+}): string | null {
+  const line = [parts.location?.trim() || null, parts.came ?? null].filter(
+    (part): part is string => !!part,
+  );
   return line.length > 0 ? line.join(" · ") : null;
 }
 
@@ -219,6 +316,12 @@ export interface EventPageExcuse {
   meta: string;
   /** Approve and Decline are offered (`canDecideExcuse`). */
   decidable: boolean;
+  /**
+   * Where it stands, as a status symbol (#7897), on a row with no Approve
+   * and Decline: its word, and who decided and when (or when it was sent)
+   * as its second line. `meta` is then the reason alone.
+   */
+  mark: { status: StatusSymbolName; word: string; detail: string } | null;
 }
 
 /** The member's own excuse, as its card says it. */
@@ -253,10 +356,15 @@ export type EventPage =
       phase: EventPagePhase;
       /** The event type's name and colour key, when it has one. */
       type: { name: string; color: string | null } | null;
-      /** The event requires the viewer: the head's Required chip. */
+      /** The event requires the viewer: the head's Required fact. */
       required: boolean;
       when: string | null;
+      /** Where, and once it has happened how many came, as text. */
       meta: string | null;
+      /** Required, repeats, points, tentative: symbols with their words. */
+      facts: EventPageFact[];
+      /** What the event's details say, or `null` for none (#7897). */
+      description: string | null;
       /** "Chapter · Sunday, December 13 · 6:45 – 7:45 PM", the ask's subtitle. */
       askSubtitle: string;
       canEdit: boolean;
@@ -294,6 +402,26 @@ export type EventPage =
        */
       peopleFailed: { retry: () => void; retrying: boolean } | null;
     };
+
+/** An excuse's standing as its symbol, for a row with nothing to press. */
+function excuseMark(
+  status: EventExcuseStatus,
+  when: string,
+): NonNullable<EventPageExcuse["mark"]> {
+  if (status === "APPROVED") {
+    return { status: "done", word: EXCUSE_WORDS.APPROVED, detail: when };
+  }
+  if (status === "DECLINED") {
+    return { status: "absent", word: EXCUSE_WORDS.DECLINED, detail: when };
+  }
+  return { status: "waiting", word: EXCUSE_WORDS.PENDING, detail: when };
+}
+
+const EXCUSE_WORDS: Record<EventExcuseStatus, string> = {
+  PENDING: "Waiting for a decision",
+  APPROVED: "Approved",
+  DECLINED: "Declined",
+};
 
 /** The organizer's excuse row's meta: the reason, then where it stands. */
 function excuseMeta(
@@ -414,8 +542,20 @@ export function useEventPage(eventId: string): EventPage {
   const takes = !!event?.can_take_attendance;
   const decides = !!event?.can_decide_excuses;
   const showsRoster = takes && phase !== "upcoming";
+  // Who came, read only (#7897, today's `events:view_attendance` roster):
+  // an officer or chair who may see it but not take it gets the same list
+  // without its marking, from `GET /v1/events/:id/attendance`.
+  // `can_take_attendance` is false too on an event that takes none
+  // (calendar only, time to be decided), where there is no one to list.
+  const viewsRoster =
+    !takes &&
+    phase !== "upcoming" &&
+    !!event &&
+    eventTakesAttendance(event as unknown as EventTimingFields) &&
+    canAny(ATTENDANCE_READ_PERMISSIONS, permissions);
 
   const roster = useAttendanceRoster(eventId, { enabled: showsRoster });
+  const attendance = useAttendance(eventId, { enabled: viewsRoster });
   const excuses = useEventExcuses(eventId, { enabled: decides });
   const required = event
     ? requiredOf(event as unknown as EventAttendanceFields)
@@ -441,6 +581,42 @@ export function useEventPage(eventId: string): EventPage {
       ),
     [members.data, classes.data],
   );
+  const viewedPeople = useMemo<EventPagePerson[] | null>(() => {
+    if (!viewsRoster || !attendance.data || !invitees) return null;
+    const marks = new Map(
+      (attendance.data as { user_id?: string; status?: string }[])
+        .filter((row) => !!row.user_id)
+        .map((row) => [row.user_id!, row.status ?? null]),
+    );
+    // Whoever the event invites, and anyone marked who came without being
+    // on its list (a walk-in), as the organizer's roster keeps them.
+    const invitedIds = new Set(invitees.map((member) => member.user_id));
+    const walkIns = (
+      (members.data ?? []) as {
+        user_id?: string | null;
+        display_name?: string | null;
+        avatar_url?: string | null;
+      }[]
+    ).filter((member) => {
+      if (!member.user_id || invitedIds.has(member.user_id)) return false;
+      const status = marks.get(member.user_id);
+      return status === "PRESENT" || status === "LATE";
+    });
+    return [...invitees, ...walkIns]
+      .map((member) => ({ ...member, user_id: member.user_id! }))
+      .sort(compare)
+      .map((member) => {
+        const status = marks.get(member.user_id) ?? null;
+        return {
+          userId: member.user_id,
+          name: memberLabel(member.display_name, member.user_id),
+          avatarUrl: member.avatar_url ?? null,
+          came: status === "PRESENT" || status === "LATE",
+          late: status === "LATE",
+          excused: status === "EXCUSED",
+        };
+      });
+  }, [viewsRoster, attendance.data, invitees, members.data, compare]);
   const rosterPeople = useMemo<EventPagePerson[] | null>(() => {
     if (!roster.data) return null;
     return [...roster.data.rows]
@@ -480,11 +656,12 @@ export function useEventPage(eventId: string): EventPage {
     (series.data ?? []) as SeriesEventLike[],
     event as unknown as SeriesEventLike,
   );
+  const cameFrom = rosterPeople ?? viewedPeople;
   const came =
-    phase === "past" && rosterPeople
+    phase === "past" && cameFrom
       ? EVENT_PAGE_WORDS.came(
-          rosterPeople.filter((person) => person.came).length,
-          rosterPeople.length,
+          cameFrom.filter((person) => person.came).length,
+          cameFrom.length,
         )
       : null;
 
@@ -507,24 +684,34 @@ export function useEventPage(eventId: string): EventPage {
   }
 
   const canUpdateEvents = can("events:update", permissions);
-  const decider = { viewerId, canUpdateEvents };
+  const deciding = { viewerId, canUpdateEvents };
   const excuseRows =
     decides && excuses.data
-      ? sortExcusesForReview(excuses.data).map((excuse) => ({
-          userId: excuse.user_id,
-          name: memberLabel(excuse.display_name, excuse.user_id),
-          status: excuse.status,
-          meta: excuseMeta(
-            excuse,
-            excuse.decided_by
-              ? excuse.decided_by === viewerId
-                ? EVENT_PAGE_WORDS.you
-                : nameFor(excuse.decided_by)
-              : null,
-            now,
-          ),
-          decidable: canDecideExcuse(excuse, decider),
-        }))
+      ? sortExcusesForReview(excuses.data).map((excuse) => {
+          const decider = excuse.decided_by
+            ? excuse.decided_by === viewerId
+              ? EVENT_PAGE_WORDS.you
+              : nameFor(excuse.decided_by)
+            : null;
+          const decidable = canDecideExcuse(excuse, deciding);
+          const meta = excuseMeta(excuse, decider, now);
+          const reason = excuse.reason.trim();
+          return {
+            userId: excuse.user_id,
+            name: memberLabel(excuse.display_name, excuse.user_id),
+            status: excuse.status,
+            // A row to decide keeps its whole line beside its buttons; any
+            // other says where it stands with its symbol, the reason below.
+            meta: decidable ? meta : reason,
+            decidable,
+            mark: decidable
+              ? null
+              : excuseMark(
+                  excuse.status,
+                  excuseMeta({ ...excuse, reason: "" }, decider, now),
+                ),
+          };
+        })
       : null;
 
   const view = myExcuseView({
@@ -544,9 +731,11 @@ export function useEventPage(eventId: string): EventPage {
     ? roster.isError && !roster.data
       ? roster
       : null
-    : members.isError && !members.data
-      ? members
-      : null;
+    : viewsRoster && attendance.isError && !attendance.data
+      ? attendance
+      : members.isError && !members.data
+        ? members
+        : null;
   let people: Extract<EventPage, { status: "ready" }>["people"] = null;
   if (showsRoster) {
     people = rosterPeople
@@ -556,6 +745,14 @@ export function useEventPage(eventId: string): EventPage {
           count: EVENT_PAGE_WORDS.required(
             roster.data?.rows.filter((row) => row.required).length ?? 0,
           ),
+        }
+      : null;
+  } else if (viewsRoster) {
+    people = viewedPeople
+      ? {
+          kind: "roster",
+          rows: viewedPeople,
+          count: EVENT_PAGE_WORDS.peopleCount(viewedPeople.length),
         }
       : null;
   } else if (invitees) {
@@ -584,15 +781,18 @@ export function useEventPage(eventId: string): EventPage {
     type: type ? { name: type.name, color: type.color_key ?? null } : null,
     required,
     when: eventPageWhen(event, now),
-    meta: eventPageMeta(
+    meta: eventPageMeta({ location: event.location, came }),
+    facts: eventPageFacts(
       {
-        location: event.location,
+        required,
         cadence,
         points: event.point_value,
-        came,
+        tentative: event.is_tentative,
+        calendarOnly: event.calendar_only,
       },
       words,
     ),
+    description: event.description?.trim() || null,
     askSubtitle: [event.name, formatEventDayTime(event, now)]
       .filter((part): part is string => !!part)
       .join(" · "),

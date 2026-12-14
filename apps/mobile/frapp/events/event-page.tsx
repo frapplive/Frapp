@@ -13,9 +13,9 @@ import {
   EVENT_PAGE_WORDS,
   useEventPage,
   type EventPage as EventPageData,
+  type EventPageFact,
 } from "@repo/hooks/event-page";
 import {
-  EVENT_PAGE_COPY,
   MINUTES_CARD_WORDS,
   MINUTES_DRAFT_COPY,
   MINUTES_PAGE_COPY,
@@ -34,10 +34,12 @@ import {
 } from "../shell/places";
 import { color, radius, size, space, text } from "../theme";
 import { ActionBar } from "../ui/action-bar";
-import { Button } from "../ui/button";
+import { Button, IconButton } from "../ui/button";
 import { Chip, EventDot } from "../ui/chip";
+import { FactSymbol } from "../ui/fact-symbol";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
+import type { SymbolName } from "../ui/symbol";
 import { Screen } from "../ui/screen";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
@@ -54,6 +56,7 @@ import { EventAgenda } from "./event-agenda";
 import { AskExcuseSheet, EventExcuses, MyExcuse } from "./event-excuses";
 import { EventMinutes } from "./event-minutes";
 import { EventPeople } from "./event-people";
+import { loneEntry, useEventMenu } from "./event-menu";
 import { useMinutesBarElement } from "./minutes-bar";
 import type { SuggestionChange } from "./suggested-task-card";
 
@@ -124,6 +127,7 @@ export function EventScreen({
   const [notesUnsaved, setNotesUnsaved] = useState(false);
   const guard = useUnsavedGuard({ changed: notesUnsaved });
   const hold = usePaidWriteHold();
+  const menu = useEventMenu({ onDeleted: () => router.back() });
   // The link's ask waits until the page knows whether one can be asked, then
   // opens once (state set while rendering, as React's "storing information
   // from previous renders" does, so it opens in the same paint).
@@ -185,6 +189,19 @@ export function EventScreen({
         }
       : null;
 
+  // With the reader's draft open, the event's Edit is the ⋯'s first row, as
+  // on web (#5564, #7897).
+  const editEvent =
+    page.status === "ready" && page.canEdit && !draft
+      ? () => router.push(eventEditPath(eventId))
+      : null;
+  const more =
+    page.status === "ready"
+      ? menu.entriesFor(page.event, { withEdit: !!draft, extra: minutesMore })
+      : undefined;
+  // A ⋯ of one row is that row's own icon button (#7897), as web's.
+  const lone = loneEntry(more);
+
   if (changing) {
     return (
       <SuggestionTaskScreen
@@ -223,11 +240,13 @@ export function EventScreen({
                 : MINUTES_DRAFT_COPY.post,
               pending: draft.editor.posting,
               onPress: () =>
-                void draft.editor.post({ sendMessages: true }).then((posted) => {
-                  if (!posted) return;
-                  toast({ line: MINUTES_DRAFT_COPY.postedToast });
-                  setTab("tasks");
-                }),
+                void draft.editor
+                  .post({ sendMessages: true })
+                  .then((posted) => {
+                    if (!posted) return;
+                    toast({ line: MINUTES_DRAFT_COPY.postedToast });
+                    setTab("tasks");
+                  }),
             }}
           />
         ) : undefined) ??
@@ -248,20 +267,28 @@ export function EventScreen({
           onLead={() => guard.attempt(() => router.back())}
           thing={page.status === "ready" ? page.event.name : undefined}
           action={
-            page.status === "ready" && page.canEdit ? (
-              <Button
-                size="base"
-                label={EVENT_PAGE_WORDS.edit}
-                unmet={hold.hold}
-                onPress={() => router.push(eventEditPath(eventId))}
-              />
+            editEvent || lone ? (
+              <View style={styles.actions}>
+                {lone ? (
+                  <IconButton
+                    size="base"
+                    symbol={lone.icon}
+                    label={lone.label}
+                    onPress={lone.onSelect}
+                  />
+                ) : null}
+                {editEvent ? (
+                  <Button
+                    size="base"
+                    label={EVENT_PAGE_WORDS.edit}
+                    unmet={hold.hold}
+                    onPress={editEvent}
+                  />
+                ) : null}
+              </View>
             ) : undefined
           }
-          more={
-            page.status === "ready" && minutesMore.length > 0
-              ? minutesMore
-              : undefined
-          }
+          more={lone ? undefined : more}
         />
       }
     >
@@ -299,6 +326,7 @@ export function EventScreen({
           onClose={() => setSendingMinutes(false)}
         />
       ) : null}
+      {menu.dialogs}
       {guard.dialog}
     </Screen>
   );
@@ -419,7 +447,7 @@ function EventHead({
   const meta = [posted, page.meta].filter(Boolean).join(" · ");
   return (
     <View style={[styles.inset, styles.head]}>
-      {page.type || page.required || draft ? (
+      {page.type || page.facts.length > 0 || draft ? (
         <View style={styles.typeLine}>
           {page.type ? (
             <View style={styles.type}>
@@ -427,7 +455,14 @@ function EventHead({
               <Text style={styles.typeName}>{page.type.name}</Text>
             </View>
           ) : null}
-          {page.required ? <Chip label={EVENT_PAGE_COPY.required} /> : null}
+          {page.facts.map((fact) => (
+            <FactSymbol
+              key={fact.kind}
+              icon={FACT_SYMBOLS[fact.kind]}
+              word={fact.word}
+              label={fact.label}
+            />
+          ))}
           {draft ? <Chip label={MINUTES_DRAFT_COPY.barTitle} /> : null}
         </View>
       ) : null}
@@ -436,9 +471,21 @@ function EventHead({
       </Text>
       {page.when ? <Text style={styles.when}>{page.when}</Text> : null}
       {meta ? <Text style={styles.meta}>{meta}</Text> : null}
+      {page.description ? (
+        <Text style={styles.description}>{page.description}</Text>
+      ) : null}
     </View>
   );
 }
+
+/** Each fact's symbol (#7897), web's `FACT_ICONS`. */
+const FACT_SYMBOLS: Record<EventPageFact["kind"], SymbolName> = {
+  required: "attendance",
+  repeats: "restart",
+  points: "points",
+  tentative: "problem",
+  calendarOnly: "calendar",
+};
 
 /** While it is on: Happening now, who is here, until when (R3Phones). */
 function LiveCard({ live }: { live: NonNullable<Ready["live"]> }) {
@@ -456,6 +503,7 @@ function LiveCard({ live }: { live: NonNullable<Ready["live"]> }) {
 
 const styles = StyleSheet.create({
   body: { gap: space[5] },
+  actions: { flexDirection: "row", alignItems: "center", gap: space[2] },
   inset: { paddingHorizontal: size.screenInset },
   head: { gap: space[1] },
   typeLine: { flexDirection: "row", alignItems: "center", gap: space[2] },
@@ -464,6 +512,7 @@ const styles = StyleSheet.create({
   name: { ...text("display"), color: color.text },
   when: { ...text("body", "semibold"), color: color.text },
   meta: { ...text("meta"), color: color.textMuted },
+  description: { ...text("body"), color: color.text, marginTop: space[2] },
   card: {
     marginHorizontal: size.screenInset,
     borderRadius: radius.pane,

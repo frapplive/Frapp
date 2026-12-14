@@ -184,7 +184,7 @@ describe("the phone's Plan and billing", () => {
     expect(said()).toContain(
       "Your role can't open the chapter's plan and billing.",
     );
-    expect(said()).not.toContain("Manage on the web");
+    expect(said()).not.toContain("Plan changes are made on the web dashboard.");
     expect(state.reads).toBe(0);
     act(() => tree?.unmount());
     await draw("invoices");
@@ -194,12 +194,14 @@ describe("the phone's Plan and billing", () => {
     expect(state.reads).toBe(0);
   });
 
-  it("shows the plan and its status, and Manage on the web", async () => {
+  it("shows the plan and its status, and that plan changes are on the web", async () => {
     await draw();
     const text = said();
     expect(text).toContain("Pro");
     expect(text).toContain("Active");
-    expect(text).toContain("Manage on the web");
+    expect(text).toContain("Plan changes are made on the web dashboard.");
+    // A footnote, not a row that looks pressable and opens nothing (#7900).
+    expect(text).not.toContain("Manage on the web");
     expect(state.reads).toBeGreaterThan(0);
   });
 
@@ -263,7 +265,7 @@ describe("the phone's Plan and billing", () => {
   it("has no invoices row while dues is beta-off", async () => {
     await draw("invoices");
     expect(said()).not.toContain("Member invoices");
-    expect(said()).toContain("Manage on the web");
+    expect(said()).toContain("Plan changes are made on the web dashboard.");
   });
 
   it("opens the member invoices while dues is on, to read", async () => {

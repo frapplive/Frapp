@@ -167,12 +167,10 @@ function PlanScreen({ plan, straight }: { plan: Plan; straight: boolean }) {
                   }
                 />
               ) : null}
-              <Row
-                size="base"
-                title={WORDS.manageOnWeb}
-                meta={WORDS.manageOnWebMeta}
-              />
             </Group>
+            {/* A fact, not a row that looks pressable but does nothing
+                (#7900): plan changes are the web dashboard's. */}
+            <Text style={styles.footnote}>{WORDS.manageOnWebMeta}</Text>
             {plan.statusReadFailed ? (
               <Text style={styles.footnote}>{WORDS.statusReadFailed}</Text>
             ) : null}

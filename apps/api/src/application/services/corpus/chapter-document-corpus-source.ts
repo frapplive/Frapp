@@ -156,6 +156,7 @@ export class ChapterDocumentCorpusSource implements CorpusSourceAdapter {
     const lists = folderListsByName(folders);
     const inPlay = listsInPlay([
       ...documents.map((document) => document.who_can_see),
+      ...documents.map((document) => document.also_seen_by),
       ...folders.map((folder) => folder.who_can_see),
     ]);
     const ids = (kept: typeof documents) =>

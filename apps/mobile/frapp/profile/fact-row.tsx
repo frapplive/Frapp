@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View, Pressable } from "react-native";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
 import { color, size, space, text } from "../theme";
-import { LockMark } from "../ui/lock-mark";
+import { AboutMark } from "../ui/about-mark";
 import { Symbol } from "../ui/symbol";
 
 /**
@@ -40,7 +40,7 @@ export function OwnFactRow({
           </Text>
         )}
         {mark ? (
-          <LockMark word={mark.word} symbol={mark.symbol} />
+          <AboutMark word={mark.word} mark={mark.symbol} />
         ) : null}
       </View>
     </>

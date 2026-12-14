@@ -13,7 +13,7 @@ import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Dialog } from "../ui/dialog";
 import { SearchField } from "../ui/field";
-import { LockMark } from "../ui/lock-mark";
+import { AboutMark } from "../ui/about-mark";
 import { PICKER_SEARCH_PAST } from "../ui/picker";
 import { toast } from "../ui/toast";
 
@@ -86,7 +86,7 @@ export function RoleToggleList({
             >
               {row.locked ? (
                 <span className="fr:flex fr:min-w-0 fr:items-center fr:gap-3">
-                  <LockMark
+                  <AboutMark mark="lock"
                     word={lockedWord ?? MEMBER_ROLES_WORDS.lockedWord}
                     className="fr:-mx-1"
                   />

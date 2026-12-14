@@ -2220,7 +2220,12 @@ describe("DocumentsPage folder management (#791)", () => {
     await user.click(screen.getByRole("button", { name: /^create folder$/i }));
 
     await waitFor(() =>
-      expect(mockCreateFolder).toHaveBeenCalledWith({ name: "Finance" }),
+      // "Everyone" is sent as null: left out, a folder starts closed
+      // (#7889).
+      expect(mockCreateFolder).toHaveBeenCalledWith({
+        name: "Finance",
+        who_can_see: null,
+      }),
     );
   });
 

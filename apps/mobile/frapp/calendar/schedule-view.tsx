@@ -9,7 +9,9 @@ import {
 import { recordMentionToken } from "@repo/validation";
 import { openBodyLink } from "../chat/open-link";
 import { color, size, space, text } from "../theme";
-import { Chip } from "../ui/chip";
+import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
+import { useEventMenu } from "../events/event-menu";
+import { FactSymbol } from "../ui/fact-symbol";
 import { DaySection, TaskCircle, TimeRow } from "../ui/day-list";
 import { Face } from "../ui/face";
 import { Group } from "../ui/row";
@@ -32,10 +34,18 @@ function openTask(id: string) {
 }
 
 /** One row of a day, the phone's half of web's `ScheduleView` rows. */
-export function ScheduleRowView({ row }: { row: ScheduleRow }) {
+export function ScheduleRowView({
+  row,
+  menu,
+}: {
+  row: ScheduleRow;
+  /** The event menu's rows (#7897): a long press opens them. */
+  menu?: ReturnType<typeof useEventMenu>;
+}) {
   if (row.kind === "event") {
     return (
       <TimeRow
+        menu={menu?.entriesFor(row.event)}
         time={row.time}
         color={row.color}
         title={row.event.name}
@@ -45,7 +55,11 @@ export function ScheduleRowView({ row }: { row: ScheduleRow }) {
           row.mark ? (
             <StatusSymbol status={row.mark.status} word={row.mark.word} />
           ) : row.required ? (
-            <Chip label={CALENDAR_WORDS.required} />
+            // A fact, not a control (#7897): its word on a tap.
+            <FactSymbol
+              icon="attendance"
+              word={EVENT_PAGE_WORDS.facts.required}
+            />
           ) : undefined
         }
       />
@@ -86,6 +100,9 @@ export function ScheduleDayView({
   empty?: string;
 }) {
   const names = useMemberDisplayNames();
+  // An event row's long press is the event's own ⋯ (#7897), as web's right
+  // click is.
+  const menu = useEventMenu();
   const birthdays = entry.rows.filter((row) => row.kind === "birthday");
   const rows = entry.rows.filter((row) => row.kind !== "birthday");
   return (
@@ -120,8 +137,9 @@ export function ScheduleDayView({
             />
           ) : null}
           {rows.map((row) => (
-            <ScheduleRowView key={row.key} row={row} />
+            <ScheduleRowView key={row.key} row={row} menu={menu} />
           ))}
+          {menu.dialogs}
         </Group>
       ) : birthdays.length === 0 && empty ? (
         <Group>

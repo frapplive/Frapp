@@ -1,4 +1,12 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render as renderPlain,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import type { ReactElement, ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,7 +17,17 @@ import {
   MESSAGES_EMPTY_COPY,
   NEW_MESSAGE_TITLE,
 } from "@repo/hooks";
-import { MESSAGES_PAGE_WORDS, NEW_MESSAGE_WORDS } from "@repo/validation";
+import {
+  CHANNEL_NOTIFICATIONS_LABEL,
+  COPY_CHANNEL_LINK_LABEL,
+  HIDE_CONVERSATION_LABEL,
+  MARK_AS_READ_LABEL,
+} from "@repo/hooks";
+import {
+  CONVERSATION_MENU_WORDS,
+  MESSAGES_PAGE_WORDS,
+  NEW_MESSAGE_WORDS,
+} from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { MessagesPage } from "./chat-pages";
 import { keepNewMessageDraft } from "@repo/chat-core/first-message";
@@ -31,6 +49,11 @@ const page = vi.hoisted(() => ({
   last: null as string | null,
   latest: [] as unknown[],
   reopen: vi.fn(),
+  unread: [] as { channel_id: string; unread_count: number }[],
+  permissions: [] as string[],
+  leave: vi.fn(),
+  markRead: vi.fn(),
+  askPane: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -42,6 +65,28 @@ vi.mock("next/navigation", () => ({
 vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
   useGetOrCreateDm: () => ({ mutateAsync: page.reopen, isPending: false }),
+  // A row's right-click menu (`useChannelRowMenus`) reads and writes these
+  // inside `@repo/hooks` (#7899).
+  useChannelNotificationPreferences: () => ({
+    data: [{ channel_id: "dm-sam", level: "all", source: "member_default" }],
+  }),
+  useMarkChannelRead: () => ({ mutate: page.markRead }),
+  useLeaveChannel: () => ({ mutate: page.leave }),
+}));
+vi.mock(
+  "../../../../packages/hooks/src/use-chat-sidebar",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("../../../../packages/hooks/src/use-chat-sidebar")
+    >()),
+    useSidebarPreferences: () => ({ pinnedIds: new Set<string>() }),
+    useSidebarPinsKnown: () => true,
+    useSetChannelPinned: () => ({ mutate: vi.fn() }),
+  }),
+);
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  usePermissionList: () => page.permissions,
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -53,7 +98,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     refetch: vi.fn(async () => undefined),
   }),
   useChannelLatestMessages: () => ({ data: page.latest }),
-  useChannelUnreadCounts: () => ({ data: [], isError: false }),
+  useChannelUnreadCounts: () => ({ data: page.unread, isError: false }),
+  useLeaveChannel: () => ({ mutate: page.leave }),
   useSidebarPreferences: () => ({ pinnedIds: new Set<string>() }),
   useActiveChapterId: () => "chapter",
   useMemberDisplayNames: () => ({
@@ -79,7 +125,7 @@ vi.mock("@/lib/address/address", () => ({
 }));
 vi.mock("../shell/open-channel", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../shell/open-channel")>()),
-  useOpenChannel: () => ({ show: vi.fn() }),
+  useOpenChannel: () => ({ show: vi.fn(), askPane: page.askPane }),
 }));
 vi.mock("../shell/use-window-form", () => ({
   useWindowForm: () => page.form,
@@ -119,6 +165,33 @@ const DM_RAVI = {
   hidden: true,
 };
 
+/**
+ * Every page here holds a row menu, whose writes reach a client that never
+ * answers: nothing here goes to a server.
+ */
+function render(ui: ReactElement) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, enabled: false } },
+  });
+  const never = () => new Promise(() => {});
+  const client = {
+    GET: never,
+    POST: never,
+    PATCH: never,
+    PUT: never,
+    DELETE: never,
+  };
+  return renderPlain(ui, {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>
+        <FrappClientProvider client={client as never}>
+          {children}
+        </FrappClientProvider>
+      </QueryClientProvider>
+    ),
+  });
+}
+
 const middle = () => screen.queryByTestId("middle")?.textContent ?? null;
 const pencil = () => screen.getByRole("button", { name: NEW_MESSAGE_TITLE });
 
@@ -133,6 +206,11 @@ beforeEach(() => {
   page.last = null;
   page.latest = [];
   page.reopen = vi.fn(async () => ({ id: "dm-ravi" }));
+  page.unread = [];
+  page.permissions = [];
+  page.leave = vi.fn();
+  page.markRead = vi.fn();
+  page.askPane = vi.fn();
   keepNewMessageDraft("me", "chapter", { to: [], text: "" });
 });
 afterEach(cleanup);
@@ -248,6 +326,135 @@ describe("conversations the member hid", () => {
   });
 });
 
+describe("a conversation's right click on Messages (#7899)", () => {
+  const GROUP = {
+    id: "group-social",
+    name: "Social",
+    type: "GROUP_DM",
+    member_ids: ["me", "sam", "ravi"],
+  };
+  /** The menu's rows and lines, a Notifications row by its name alone. */
+  const entries = async () => {
+    const menu = await screen.findByRole("menu");
+    return [
+      ...menu.querySelectorAll('[role^="menuitem"], [role="separator"]'),
+    ].map((row) => {
+      if (row.getAttribute("role") === "separator") return "—";
+      const words = row.textContent ?? "";
+      return words.startsWith(CHANNEL_NOTIFICATIONS_LABEL)
+        ? CHANNEL_NOTIFICATIONS_LABEL
+        : words;
+    });
+  };
+
+  it("gives a one-to-one its header's rows, Hide last behind a line, whatever the viewer's role", async () => {
+    for (const permissions of [[], ["channels:create", "channels:manage"]]) {
+      page.permissions = permissions;
+      const { unmount } = render(<MessagesPage />);
+      fireEvent.contextMenu(
+        screen.getByRole("button", { name: /Sam Whitlock/ }),
+      );
+      expect(await entries()).toEqual([
+        CHANNEL_NOTIFICATIONS_LABEL,
+        CONVERSATION_MENU_WORDS.pinnedMessages,
+        CONVERSATION_MENU_WORDS.pinToTop,
+        COPY_CHANNEL_LINK_LABEL,
+        "—",
+        HIDE_CONVERSATION_LABEL,
+      ]);
+      unmount();
+    }
+  });
+
+  it("gives a group its Name and Leave, and Mark as read while it is unread", async () => {
+    page.channels = [GROUP];
+    page.unread = [{ channel_id: "group-social", unread_count: 2 }];
+    render(<MessagesPage />);
+    fireEvent.contextMenu(screen.getByRole("button", { name: /Social/ }));
+    expect(await entries()).toEqual([
+      CONVERSATION_MENU_WORDS.name,
+      CHANNEL_NOTIFICATIONS_LABEL,
+      CONVERSATION_MENU_WORDS.pinnedMessages,
+      MARK_AS_READ_LABEL,
+      CONVERSATION_MENU_WORDS.pinToTop,
+      COPY_CHANNEL_LINK_LABEL,
+      "—",
+      CONVERSATION_MENU_WORDS.leave,
+    ]);
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: MARK_AS_READ_LABEL }),
+    );
+    expect(page.markRead).toHaveBeenCalledWith("group-social");
+  });
+
+  it("opens the conversation's pinned messages beside it", async () => {
+    render(<MessagesPage />);
+    fireEvent.contextMenu(screen.getByRole("button", { name: /Sam Whitlock/ }));
+    await userEvent.click(
+      await screen.findByRole("menuitem", {
+        name: CONVERSATION_MENU_WORDS.pinnedMessages,
+      }),
+    );
+    expect(page.push).toHaveBeenCalledWith("/messages?channel=dm-sam");
+    expect(page.askPane).toHaveBeenCalledWith("dm-sam", "pinned");
+  });
+
+  it("asks before hiding a one-to-one, then hides it", async () => {
+    render(<MessagesPage />);
+    fireEvent.contextMenu(screen.getByRole("button", { name: /Sam Whitlock/ }));
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: HIDE_CONVERSATION_LABEL }),
+    );
+    expect(page.leave).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Hide" }),
+    );
+    expect(page.leave).toHaveBeenCalledWith("dm-sam", expect.anything());
+  });
+
+  it("stays on the open conversation when another is hidden from its row, and shows the list when the open one is", async () => {
+    page.params = new URLSearchParams("channel=dm-sam");
+    page.channels = [DM_SAM, { ...DM_RAVI, hidden: false }];
+    page.leave = vi.fn((_id: string, options: { onSuccess: () => void }) =>
+      options.onSuccess(),
+    );
+    render(<MessagesPage />);
+    expect(middle()).toBe("conversation dm-sam");
+    const hide = async (row: RegExp) => {
+      page.replace.mockClear();
+      page.push.mockClear();
+      fireEvent.contextMenu(screen.getByRole("button", { name: row }));
+      await userEvent.click(
+        await screen.findByRole("menuitem", { name: HIDE_CONVERSATION_LABEL }),
+      );
+      await userEvent.click(
+        within(screen.getByRole("dialog")).getByRole("button", {
+          name: "Hide",
+        }),
+      );
+    };
+
+    await hide(/Ravi Shah/);
+    expect(page.leave).toHaveBeenCalledWith("dm-ravi", expect.anything());
+    expect(page.replace).not.toHaveBeenCalled();
+    expect(page.push).not.toHaveBeenCalled();
+
+    await hide(/Sam Whitlock/);
+    expect(page.leave).toHaveBeenCalledWith("dm-sam", expect.anything());
+    expect(page.replace).toHaveBeenCalledWith("/messages");
+  });
+
+  it("gives no menu to a hidden conversation waiting folded at the end", async () => {
+    page.channels = [DM_SAM, DM_RAVI];
+    render(<MessagesPage />);
+    await userEvent.click(
+      screen.getByRole("button", { name: HIDDEN_CONVERSATIONS_LABEL }),
+    );
+    fireEvent.contextMenu(screen.getByRole("button", { name: /Ravi Shah/ }));
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+});
+
 describe("emoji in Messages' list (#6735)", () => {
   it("draws a group's name and its last line in Noto, keeping the words", () => {
     page.channels = [
@@ -296,7 +503,7 @@ describe("conversation prefetching on Messages", () => {
       getChapterId: () => "chapter",
       batchFirstScreenReads: true,
     });
-    return render(
+    return renderPlain(
       <QueryClientProvider client={queryClient}>
         <FrappClientProvider client={client} chapterId="chapter">
           <MessagesPage />

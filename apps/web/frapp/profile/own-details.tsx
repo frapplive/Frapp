@@ -28,7 +28,7 @@ import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 import { FOCUS_CLASS } from "../ui/focus";
-import { LockMark } from "../ui/lock-mark";
+import { AboutMark } from "../ui/about-mark";
 import { Picker } from "../ui/picker";
 import { Group } from "../ui/row";
 import { Switch } from "../ui/switch";
@@ -170,7 +170,7 @@ function InlineFact({
       <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:px-control-inset fr:py-2 fr:text-meta fr:text-text-muted">
         {field.label}
       </span>
-      {note ? <LockMark word={note} symbol="hidden" /> : null}
+      {note ? <AboutMark word={note} mark="hidden" /> : null}
       {control}
     </div>
   );
@@ -219,7 +219,7 @@ export function EditableFact({
           <span className="fr:truncate fr:text-body fr:text-text">{value}</span>
         )}
       </button>
-      {note ? <LockMark word={note} symbol="hidden" /> : null}
+      {note ? <AboutMark word={note} mark="hidden" /> : null}
       <Pencil
         aria-hidden="true"
         className="fr:size-icon-small fr:shrink-0 fr:text-text-faint fr:opacity-hidden fr:transition-opacity fr:duration-micro fr:group-hover:opacity-shown fr:group-focus-within:opacity-shown fr:pointer-coarse:opacity-shown"
