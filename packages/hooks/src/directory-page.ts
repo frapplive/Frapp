@@ -377,11 +377,16 @@ export type MemberFact = {
     | "company"
     | "city"
     | "class"
+    | "order"
     | "year"
     | "major"
+    | "pronouns"
     | "birthday"
     | "phone"
-    | "email";
+    | "email"
+    | "joined"
+    | "invitedBy"
+    | "since";
   label: string;
   value: string;
   /** The raw value to copy, call or text, where it differs from what shows. */
@@ -416,13 +421,26 @@ export function memberFacts(input: {
     current_city?: string | null;
     graduation_year?: number | null;
     major?: string | null;
+    pronouns?: string | null;
     birthday_month?: number | null;
     birthday_day?: number | null;
     phone?: string | null;
     email?: string | null;
+    /**
+     * When their membership was made in Frapp: "Member since March 2024",
+     * as today's profile labels it. Not when they joined the chapter
+     * (`spec/behavior/members.md` § Directory), which for a chapter that
+     * moved to Frapp is later.
+     */
+    created_at?: string | null;
   };
   /** The member's class's name, or `null`. */
   className: string | null;
+  /**
+   * The chapter's word for its order ("Bond number"), labelling the place as
+   * its own short fact (#7898 row 14), or `null` to leave it out.
+   */
+  orderWord?: string | null;
   /**
    * The member's place in the chapter's fraternal order (#6529), 1 to N
    * across actives, or `null`. Never the order number an officer once typed.
@@ -449,16 +467,11 @@ export function memberFacts(input: {
     push("company", DIRECTORY_WORDS.worksAt, member.current_company);
     push("city", DIRECTORY_WORDS.livesIn, member.current_city);
   }
-  const number = typeof input.place === "number" ? input.place : null;
-  push(
-    "class",
-    classWord,
-    className
-      ? number !== null
-        ? `${className}, number ${number}`
-        : className
-      : null,
-  );
+  push("class", classWord, className);
+  // The place as its own short fact, never "Alpha, number 12" (#7898 row 14).
+  if (typeof input.place === "number" && input.orderWord) {
+    push("order", input.orderWord, String(input.place));
+  }
   push(
     "year",
     DIRECTORY_WORDS.graduating,
@@ -467,6 +480,7 @@ export function memberFacts(input: {
       : null,
   );
   push("major", DIRECTORY_WORDS.major, member.major);
+  push("pronouns", DIRECTORY_WORDS.pronouns, member.pronouns);
   const month = member.birthday_month;
   const day = member.birthday_day;
   push(
@@ -488,7 +502,77 @@ export function memberFacts(input: {
     );
   }
   push("email", DIRECTORY_WORDS.email, member.email);
+  push("since", DIRECTORY_WORDS.memberSince, monthAndYear(member.created_at));
   return facts;
+}
+
+/** "March 2024", or `null` for a missing or unreadable time. */
+function monthAndYear(at: string | null | undefined): string | null {
+  if (!at) return null;
+  const date = new Date(at);
+  if (Number.isNaN(date.getTime())) return null;
+  return `${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+}
+
+/** What the Directory's header holds (#7898 row 13), the same on web and phone. */
+export type DirectoryHeaderItem = "invite" | "myLink" | "giveRoleToSeveral";
+
+/**
+ * One rule for the Directory's header on both apps: Invite is its one
+ * action button on Actives (where people are invited to), for a viewer who
+ * may invite; everywhere else it joins "...", after My link and Give a role
+ * to several. A "..." that would hold one item is that item's icon button
+ * instead (`lone`), and none is drawn when it holds nothing.
+ */
+export function directoryHeader(input: {
+  list: DirectoryList;
+  canInvite: boolean;
+  canGiveRole: boolean;
+  /** The viewer has a link of their own to share. */
+  hasMyLink: boolean;
+}): {
+  button: "invite" | null;
+  more: DirectoryHeaderItem[];
+  lone: DirectoryHeaderItem | null;
+} {
+  const button = input.canInvite && input.list === "actives" ? "invite" : null;
+  const more: DirectoryHeaderItem[] = [
+    ...(input.hasMyLink ? (["myLink"] as const) : []),
+    ...(input.canGiveRole && input.list !== "invited"
+      ? (["giveRoleToSeveral"] as const)
+      : []),
+    ...(input.canInvite && button === null ? (["invite"] as const) : []),
+  ];
+  return more.length === 1
+    ? { button, more: [], lone: more[0]! }
+    : { button, more, lone: null };
+}
+
+/** A Directory row's menu (#7898 row 7): right-click on web, long-press on the phone. */
+export type DirectoryRowAction = "message" | "roles" | "block" | "unblock";
+
+/**
+ * Message (another real member), Roles (for a viewer who may set one of
+ * theirs), then after a separator Block or Unblock (never yourself).
+ */
+export function directoryRowMenu(input: {
+  self: boolean;
+  canMessage: boolean;
+  canSetRoles: boolean;
+  blocked: boolean;
+}): (DirectoryRowAction | "separator")[] {
+  const first: DirectoryRowAction[] = [
+    ...(input.canMessage && !input.self ? (["message"] as const) : []),
+    ...(input.canSetRoles ? (["roles"] as const) : []),
+  ];
+  const last: DirectoryRowAction[] = input.self
+    ? []
+    : [input.blocked ? "unblock" : "block"];
+  return [
+    ...first,
+    ...(first.length > 0 && last.length > 0 ? (["separator"] as const) : []),
+    ...last,
+  ];
 }
 
 /** A member's phone number as a `tel:` or `sms:` address keeps it: digits and a leading +. */
@@ -675,6 +759,8 @@ export const DIRECTORY_WORDS = {
   joined: "Joined",
   ranOut: "Ran out",
   copyLink: "Copy the link",
+  /** The phone's native share for an invite link (#7898 row 12). */
+  share: "Share",
   linkCopied: "Link copied",
   copyLinkFailed: "Couldn't copy the link",
   sendAgain: "Send again",
@@ -703,6 +789,11 @@ export const DIRECTORY_WORDS = {
   birthday: "Birthday",
   phone: "Phone",
   phoneApp: "Phone app",
+  pronouns: "Pronouns",
+  memberSince: "Member since",
+  invitedByLabel: "Invited by",
+  chapterLink: "The chapter link",
+  joinedLabel: "Joined",
   notSet: "Not set",
   set: "Set",
   roles: "Roles",
@@ -710,16 +801,14 @@ export const DIRECTORY_WORDS = {
   fewerRoles: "Show fewer",
   addRole: "Add role",
   points: (words: PointWords) => raised(words.points),
-  pointsLine: (total: string, place: string | null) =>
-    place ? `${total} · ${place}` : total,
   placeOf: (rank: number, of: number) => `${ordinal(rank)} of ${of}`,
   moreDetails: "More details",
-  joinedOn: (day: string) => `Joined ${day}`,
-  invitedBy: (name: string) => `Invited by ${name}`,
-  joinedWithLink: "Joined with the chapter link",
   memberActions: (name: string) => `More for ${name}`,
   editNameAndYear: "Edit name and year",
   giveRole: "Give a role",
+  restoreExtension: "Restore extension requests",
+  /** A toast's title: why follows it (`TASK_EXTENSION_COPY.restoreFailed` is a whole sentence). */
+  restoreFailed: "Couldn't restore extension requests",
   removeFrom: (chapter: string) => `Remove from ${chapter}`,
   removeTitle: (name: string, chapter: string) =>
     `Remove ${name} from ${chapter}?`,

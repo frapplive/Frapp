@@ -17,6 +17,13 @@ const state = vi.hoisted(() => ({
   signOut: vi.fn(),
   leave: vi.fn(),
   settingsData: { status: "online" } as Record<string, unknown>,
+  pickable: [] as Record<string, unknown>[],
+  pick: vi.fn(),
+  giveRole: false,
+  updateRoles: vi.fn(),
+  give: vi.fn(),
+  fields: undefined as Record<string, unknown>[] | undefined,
+  saveFields: vi.fn(),
 }));
 
 // The chapter's word for points (#7551): "points" unless a test sets its own.
@@ -71,7 +78,29 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     classNameOf: (id: string | null) => (id === "c1" ? "Fall 2025" : null),
     heldRolesOf: (ids: readonly string[]) =>
       ids.map((id) => ({ id, name: `Role ${id}` })),
+    can: { giveRole: state.giveRole },
+    roles: [
+      { id: "rec", name: "Role rec" },
+      { id: "social", name: "Social Chair" },
+    ],
+    givableRolesFor: () => [
+      { id: "rec", name: "Role rec" },
+      { id: "social", name: "Social Chair" },
+    ],
+    takeableRolesFor: () => [
+      { id: "rec", name: "Role rec" },
+      { id: "social", name: "Social Chair" },
+    ],
   }),
+  usePickableRoles: () => ({
+    roles: state.pickable,
+    heldKnown: true,
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+  useSetPickedRole: () => ({ mutate: state.pick, isPending: false }),
+  usePermissionList: () => ["members:view"],
   useUpdateUser: () => ({ mutateAsync: state.save, isPending: false }),
   useUserSettings: () => ({ data: state.settingsData }),
   useUpdateUserSettings: () => ({
@@ -85,11 +114,34 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useRemoveAvatar: () => ({ mutate: vi.fn() }),
 }));
 
+// Your More details (#7898 row 3) and the Roles list you give yourself from.
+vi.mock("@repo/hooks/own-custom-fields", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useOwnCustomFields: () => ({ data: state.fields }),
+  useUpdateOwnCustomFields: () => ({
+    mutate: state.saveFields,
+    isPending: false,
+  }),
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useGiveRole: () => ({ mutateAsync: state.give, isPending: false }),
+  useUpdateMemberRoles: () => ({
+    mutateAsync: state.updateRoles,
+    isPending: false,
+  }),
+}));
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
+import { FrappClientProvider } from "@repo/hooks";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import { PREVIEW_WORDS } from "@repo/validation";
 import { EditProfileScreen } from "@/frapp/profile/edit-profile-screen";
-import { ProfileScreen } from "@/frapp/profile/profile-screen";
+import {
+  ProfileScreen,
+  testScreenEntries,
+} from "@/frapp/profile/profile-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -110,7 +162,13 @@ const MAYA = {
 let tree: ReactTestRenderer | undefined;
 const draw = async (node: React.ReactNode) => {
   await act(async () => {
-    tree = create(<FrappUi>{node}</FrappUi>);
+    tree = create(
+      <QueryClientProvider client={new QueryClient()}>
+        <FrappClientProvider client={{} as never}>
+          <FrappUi>{node}</FrappUi>
+        </FrappClientProvider>
+      </QueryClientProvider>,
+    );
   });
 };
 const text = () => screenText(tree!);
@@ -132,6 +190,8 @@ const press = async (label: string) => {
     node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
   );
 };
+const labels = () =>
+  pressables().map((node) => node.props.accessibilityLabel as string);
 const menuLabels = () =>
   tree!.root
     .findAll((node) => node.props.accessibilityRole === "menuitem")
@@ -160,6 +220,9 @@ beforeEach(() => {
     is_alumni: false,
   };
   state.settingsData = { status: "online" };
+  state.pickable = [];
+  state.giveRole = false;
+  state.fields = undefined;
   state.save.mockResolvedValue({});
   state.settings.mockResolvedValue({});
   dropAllKeptDrafts();
@@ -180,38 +243,158 @@ describe("your Profile tab", () => {
     expect(shown).not.toContain("Role b");
     expect(shown).toContain("2 more");
     expect(shown).not.toContain("number 4");
-    expect(shown).toContain("· Only you");
+    // Your class is a fact, said once, not again under your name (#7898 row 10).
+    expect(shown.split("Fall 2025")).toHaveLength(2);
+    // "Only you" is the closed eye's word, not text after the birthday.
+    expect(shown).not.toContain("Only you");
+    expect(labels()).toContain("Only you");
+    // Your class is your chapter's: plain, with the lock's word.
+    expect(labels()).toContain("Set by your chapter");
+    expect(labels().some((label) => label.startsWith("Pledge class"))).toBe(
+      false,
+    );
     expect(shown).toContain("(518) 555-0117");
   });
 
-  it("a new member's missing facts read Add, and Add opens Edit on that field", async () => {
-    state.me = { id: MAYA.id, display_name: "Dylan Frost" };
+  it("makes each fact you can change a row that opens Edit profile on it (#7898 row 9)", async () => {
     await draw(<ProfileScreen />);
-    const adds = pressables().filter(
-      (node) => node.props.accessibilityLabel === "Add",
-    );
-    expect(adds).toHaveLength(4);
-    await act(async () => adds[1]!.props.onPress());
+    await press("Major, Computer Science");
     expect(vi.mocked(useRouter().push)).toHaveBeenCalledWith(
       "/x/edit-profile?focus=major",
     );
   });
 
-  it("holds Edit profile, status and photo first in its menu, then the shell's", async () => {
+  it("a new member's missing facts read Add, and Add opens Edit on that field", async () => {
+    state.me = { id: MAYA.id, display_name: "Dylan Frost" };
+    await draw(<ProfileScreen />);
+    const adds = pressables().filter((node) =>
+      (node.props.accessibilityLabel as string).endsWith(", Add"),
+    );
+    expect(adds).toHaveLength(4);
+    expect(text()).toContain("Add");
+    await press("Major, Add");
+    expect(vi.mocked(useRouter().push)).toHaveBeenCalledWith(
+      "/x/edit-profile?focus=major",
+    );
+  });
+
+  it("groups its menu: you, the photo, the shell, the test screens, then Sign out last (#7898 row 9)", async () => {
     await draw(<ProfileScreen />);
     await press("More for Profile");
+    // A development build draws the test screens (`__DEV__` in specs).
     expect(menuLabels()).toEqual([
       "Edit profile",
       "Set a status",
       "Take a photo",
       "Choose from your photos",
       "What's new",
+      "Appearance",
       "Gallery",
       "Glass test",
-      "Appearance",
+      "Ring switch test",
       PREVIEW_WORDS.leave,
       "Sign out",
     ]);
+  });
+
+  it("keeps the test screens off a release build for anyone but the ring proof's tester", () => {
+    expect(testScreenEntries(false, vi.fn())).toEqual([]);
+    const shown = testScreenEntries(true, vi.fn());
+    expect(shown[0]).toBe("separator");
+    expect(
+      shown.flatMap((entry) => (entry === "separator" ? [] : [entry.label])),
+    ).toEqual(["Gallery", "Glass test", "Ring switch test"]);
+  });
+
+  it("offers Pick your roles while there is one to pick, and joins or leaves it (#7898 row 2)", async () => {
+    state.pickable = [
+      { id: "intra", name: "Intramurals", held: true, joinable: true },
+      { id: "games", name: "Video games", held: false, joinable: true },
+    ];
+    await draw(<ProfileScreen />);
+    await press("More for Profile");
+    expect(menuLabels().slice(0, 3)).toEqual([
+      "Edit profile",
+      "Set a status",
+      "Pick your roles",
+    ]);
+    await press("Pick your roles");
+    await press("Video games");
+    expect(state.pick).toHaveBeenCalledWith(
+      { id: "games", join: true },
+      expect.anything(),
+    );
+    await press("Intramurals");
+    expect(state.pick).toHaveBeenLastCalledWith(
+      { id: "intra", join: false },
+      expect.anything(),
+    );
+  });
+
+  it("gives an officer Add role, the Roles list for themselves (#7898 row 2)", async () => {
+    state.giveRole = true;
+    state.give.mockResolvedValue([
+      { member_id: "m-maya", outcome: "given", message: "Given" },
+    ]);
+    await draw(<ProfileScreen />);
+    await press("Add role");
+    await press("Social Chair");
+    // A give adds the one role on the server, never a whole list.
+    expect(state.give).toHaveBeenCalledWith({
+      role_id: "social",
+      member_ids: ["m-maya"],
+    });
+    expect(state.updateRoles).not.toHaveBeenCalled();
+  });
+
+  it("shows no Add role to a member who can't give one", async () => {
+    await draw(<ProfileScreen />);
+    expect(labels()).not.toContain("Add role");
+  });
+
+  it("shows your More details as facts you change in place (#7898 row 3)", async () => {
+    state.fields = [
+      { field_id: "f-size", key: "size", label: "T-shirt size", type: "select", visibility: "chapter", required: false, choices: ["S", "M", "L"], max_length: null, value: "M" },
+      { field_id: "f-allergy", key: "allergy", label: "Allergies", type: "text", visibility: "exec", required: false, choices: null, max_length: null, value: null },
+      { field_id: "f-drive", key: "drive", label: "Can drive", type: "boolean", visibility: "chapter", required: false, choices: null, max_length: null, value: "false" },
+    ];
+    await draw(<ProfileScreen />);
+    expect(text()).toContain("More details");
+    // A pick opens its choices and saves on the pick.
+    await press("T-shirt size, M");
+    const large = tree!.root
+      .findAll(
+        (node) =>
+          node.props.accessibilityRole === "radio" &&
+          node.props.accessibilityLabel === "L" &&
+          typeof node.props.onPress === "function",
+      )
+      .at(0)!;
+    await act(async () => large.props.onPress());
+    expect(state.saveFields).toHaveBeenLastCalledWith(
+      [{ field_id: "f-size", value: "L" }],
+      expect.anything(),
+    );
+    // Nothing set reads Add; typed opens a short dialog, saved on Save.
+    await press("Allergies, Add");
+    await type("Allergies", "Peanuts");
+    await press("Save");
+    expect(state.saveFields).toHaveBeenLastCalledWith(
+      [{ field_id: "f-allergy", value: "Peanuts" }],
+      expect.anything(),
+    );
+    // Yes or no is a switch in its row.
+    const drive = tree!.root.find(
+      (node) =>
+        node.props.accessibilityRole === "switch" &&
+        node.props.accessibilityLabel === "Can drive" &&
+        typeof node.props.onValueChange === "function",
+    );
+    await act(async () => drive.props.onValueChange(true));
+    expect(state.saveFields).toHaveBeenLastCalledWith(
+      [{ field_id: "f-drive", value: "true" }],
+      expect.anything(),
+    );
   });
 
   it("opens Settings, Appearance and signs out, as the shell's tab did", async () => {
@@ -350,6 +533,16 @@ describe("a custom status's Clear after on the phone", () => {
 });
 
 describe("Edit profile on the phone", () => {
+  it("draws a name the chapter set as a fact with a lock, not a greyed field (#7898 row 11)", async () => {
+    state.me = { ...MAYA, display_name_locked: true };
+    await draw(<EditProfileScreen focus={null} />);
+    expect(text()).toContain("Name");
+    expect(text()).toContain("Maya Kim");
+    expect(labels()).toContain("Set by your chapter");
+    expect(() => field("First name")).toThrow();
+    expect(text()).not.toContain("Ask an officer");
+  });
+
   it("sends only what changed", async () => {
     await draw(<EditProfileScreen focus={null} />);
     await type("Major", "Economics");
