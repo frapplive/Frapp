@@ -15,7 +15,8 @@
       ([`supabase.md`](supabase.md#plan-and-quotas)).
 - [x] The API on Cloud Run in each environment's Google Cloud project, behind its own load
       balancer, deployed by commit from the workflows ([`cloud-run.md`](cloud-run.md); it replaced
-      Render on 2026-11-17, #5228).
+      Render on 2026-11-17, #5228, and Render's two API services were suspended and deleted once
+      Render left the repo in [#5380](https://github.com/frapplive/Frapp/pull/5380)).
 - [x] Vercel `frapp-web` and `frapp-landing`, disconnected from Git. Both take their config from
       Infisical, not from Vercel's env settings
       ([`vercel.md` § 4](vercel.md#4-vercel-setup)). There is no docs project.
@@ -39,13 +40,11 @@
 - [ ] The first production EAS build ([`mobile.md`](mobile.md),
       [#2526](https://github.com/pdcarlson/Frapp/issues/2526),
       [#938](https://github.com/pdcarlson/Frapp/issues/938)).
-- [ ] Delete the Render leftovers once nothing in the repo reads Render: both services (which
-      takes the old staging deploy hook of [#2679](https://github.com/pdcarlson/Frapp/issues/2679)
-      with them), the two Infisical Render syncs and the Render App Connection, and the
-      `RENDER_API_KEY` GitHub environment secrets.
 - [ ] Play's closed test (then the production application) and the TestFlight beta group, then the public listings for grads
       ([`mobile.md` § 6.9](mobile.md#69-production-testers-play-closed-test-and-testflight-beta),
       [#7335](https://github.com/frapplive/Frapp/issues/7335)).
+
+_(Render cutover and deletion of the old Render API services are complete; see [`cloud-run.md`](cloud-run.md#cloud-run-api), [#5380](https://github.com/frapplive/Frapp/pull/5380).)_
 
 ---
 

@@ -57,31 +57,32 @@ the staging syncs, their `Preview · main` rows and the unscoped Preview rows ar
 Production rows were deleted the same day, so neither project holds an env variable in any
 environment. The authoritative sync map and
 the setup procedure live in
-[`SECRETS_MANAGEMENT.md`](../../internal/environment/SECRETS_MANAGEMENT.md), and the complete
-variable list in [`ENV_REFERENCE.md`](../../internal/environment/ENV_REFERENCE.md). The tables
-below record what each project must end up with, and are what to check a live value against — to
-change one, change it in Infisical.
+[`SECRETS_MANAGEMENT.md`](../../internal/environment/SECRETS_MANAGEMENT.md).
 
-#### `frapp-web` (Web Dashboard)
+Rather than duplicating per-project tables here, use the two canonical sources:
 
-| Variable                        | Production                       | Staging (Infisical `staging`)       |
-| ------------------------------- | -------------------------------- | ----------------------------------- |
-| `NEXT_PUBLIC_SUPABASE_URL`      | `https://<PROD_REF>.supabase.co` | `https://<STAGING_REF>.supabase.co` |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `<prod anon key>`                | `<staging anon key>`                |
-| `NEXT_PUBLIC_API_URL`           | `https://api.frapp.live`         | `https://api-staging.frapp.live`    |
+- **Required and optional keys per project:** `APP_CONFIG_KEYS` in
+  [`scripts/ci/lib/vercel-build-env.mjs`](../../../scripts/ci/lib/vercel-build-env.mjs)
+  (`infisicalBuildEnv` aborts the build before `vercel pull` / `vercel build` if any required key is
+  missing from Infisical):
+  - **`frapp-web` (`apps/web`):** requires `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
+    and `NEXT_PUBLIC_SUPABASE_URL` (plus optional keys in `APP_CONFIG_KEYS["frapp-web"].optional`).
+  - **`frapp-landing` (`apps/landing`):** requires **both** `NEXT_PUBLIC_API_URL` and
+    `NEXT_PUBLIC_APP_URL` (plus optional keys in `APP_CONFIG_KEYS["frapp-landing"].optional`).
+- **Per-environment values and semantics:**
+  [`ENV_REFERENCE.md` § apps/web](../../internal/environment/ENV_REFERENCE.md#appsweb-nextjs--vercel)
+  and
+  [`ENV_REFERENCE.md` § apps/landing](../../internal/environment/ENV_REFERENCE.md#appslanding-nextjs--vercel)
+  (and [§ Canonical Variables](../../internal/environment/ENV_REFERENCE.md#canonical-variables--the-complete-grid)
+  for the underlying `API_URL` / `APP_URL` / `SUPABASE_*` values in Infisical `staging` and `prod`).
+  To change a value, change it in Infisical and redeploy.
 
-> ⚠️ **`NEXT_PUBLIC_API_URL` is the bare origin — no `/v1`.** The SDK's generated
-> paths already include it, so a value ending in `/v1` yields `/v1/v1/...` and
-> 404s every dashboard request. This table previously showed the `/v1` form, so
-> **check the value in Infisical `prod` and `staging`** and drop the suffix if it is
-> there. It is a build-time inlined variable: changing it requires a redeploy to
-> take effect.
-
-#### `frapp-landing` (Marketing Site)
-
-| Variable              | Production               | Staging (Infisical `staging`)    |
-| --------------------- | ------------------------ | -------------------------------- |
-| `NEXT_PUBLIC_APP_URL` | `https://app.frapp.live` | `https://app.staging.frapp.live` |
+> ⚠️ **`NEXT_PUBLIC_API_URL` is the bare origin — no `/v1`, no trailing slash.** Follow the single
+> canonical bare-origin rule in
+> [`ENV_REFERENCE.md` § Core App Secrets](../../internal/environment/ENV_REFERENCE.md#core-app-secrets):
+> the generated OpenAPI paths already include `/v1`, so a value ending in `/v1` yields `/v1/v1/...`
+> and 404s requests. Because `NEXT_PUBLIC_*` values are inlined at build time, changing one in
+> Infisical requires a redeploy to take effect.
 
 ### 4.3 Domain Configuration
 
