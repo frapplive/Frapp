@@ -10,6 +10,7 @@ import {
   chapterPageLabel,
 } from "@repo/validation";
 import { ChannelList } from "../chat/channel-list";
+import { AwayCard, UpNext } from "../chat/home-cards";
 import { useNewFrappLaunchChannel } from "../chat/launch-channel";
 import { useSwipeToLast } from "../chat/swipe-to-last";
 import { UnreadPill } from "../chat/unread-pill";
@@ -136,6 +137,8 @@ export function ChatTab() {
         />
       }
     >
+      <AwayCard onOpen={(channelId) => open(channelPath(channelId))} />
+      <UpNext onOpenPath={open} />
       <ChannelList
         holding={holding}
         onOpen={(channelId) => open(channelPath(channelId))}
