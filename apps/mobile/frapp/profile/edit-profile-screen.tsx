@@ -41,6 +41,7 @@ import { color, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Field, TextArea, TextField } from "../ui/field";
 import { Header } from "../ui/header";
+import { AboutMark } from "../ui/about-mark";
 import { Picker } from "../ui/picker";
 import { Screen } from "../ui/screen";
 import { Skeleton, SkeletonRow } from "../ui/states";
@@ -200,12 +201,15 @@ function EditProfileForm({
         ) : null}
 
         {profile.nameLocked ? (
-          <>
-            <Field label={WORDS.firstName}>
-              <TextField value={profile.displayName ?? ""} disabled />
-            </Field>
-            <Text style={styles.note}>{WORDS.nameLocked}</Text>
-          </>
+          // A name the chapter set is a fact, not a field (#7898 row 11):
+          // plain, with a lock whose word says why.
+          <View style={styles.locked}>
+            <Text style={styles.lockedLabel}>{WORDS.name}</Text>
+            <Text style={styles.lockedValue} numberOfLines={2}>
+              {profile.displayName ?? ""}
+            </Text>
+            <AboutMark mark="lock" word={WORDS.nameLocked} />
+          </View>
         ) : (
           <>
             <Field label={WORDS.firstName} error={problemOn("firstName")}>
@@ -370,7 +374,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: size.screenInset,
     paddingBottom: space[4],
   },
-  note: { ...text("meta"), color: color.textMuted },
+  locked: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[3],
+    minHeight: size.row,
+  },
+  lockedLabel: { ...text("label"), width: "33%", color: color.textMuted },
+  lockedValue: { ...text("label"), flexShrink: 1, color: color.text },
   row: { flexDirection: "row", gap: space[3] },
   year: { flex: 1 },
   birthday: { flex: 2 },

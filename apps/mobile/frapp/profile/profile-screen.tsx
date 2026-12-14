@@ -7,6 +7,7 @@ import {
   useDirectory,
   useMemberByUserId,
   useMemberDisplayNames,
+  usePickableRoles,
 } from "@repo/hooks";
 import { cutChips } from "@repo/hooks/member-assignments";
 import {
@@ -27,6 +28,7 @@ import { PREVIEW_WORDS, SHELL_WORDS, pointsTitle } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { useChapterModules } from "../chat/chapter-modules";
 import { useRingProofAllowed } from "../dev/ring-proof";
+import { MemberRolesSheet } from "../directory/member-roles-sheet";
 import {
   SHELL_PATHS,
   editProfilePath,
@@ -46,9 +48,12 @@ import { Tabs } from "../ui/segments";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "../ui/symbol";
+import { OwnFactRow } from "./fact-row";
 import { HoursTab } from "./hours-tab";
+import { OwnDetails } from "./own-details";
 import { useOwnStatus } from "./own-status";
 import { usePhotoChange } from "./photo-change";
+import { PickRolesSheet } from "./pick-roles-sheet";
 import { PointsTab } from "./points-tab";
 import { StatusSheet } from "./status-sheet";
 import { useProfileStudy } from "./study-panel";
@@ -57,13 +62,17 @@ import { usePointWords } from "@repo/hooks/use-point-words";
 /**
  * The Profile tab is your page (R9bPhones, #6454 step 3D5, #7437): web's
  * `frapp/profile/profile-pane.tsx` as the tab's own screen. Your face, your
- * name, your class, and your status under your name, which opens the status
- * sheet. No button for editing sits on it: Edit profile, Set a status and
- * Change photo are first in "...", then the shell's own entries (What's
- * new, Appearance, and while the new Frapp is a preview its two screens and
- * the way back), then Sign out. About holds your roles (three, then "N
- * more"), your bio and your facts, a missing one reading Add in its own
- * place, then your Settings.
+ * name, and your status under your name, which opens the status sheet (your
+ * class is a fact below, not said twice, #7898 row 10). No button for
+ * editing sits on it: "..." holds, in its groups (#7898 row 9), Edit
+ * profile, Set a status and Pick your roles (while there is one to pick);
+ * the photo; What's new and Appearance; the preview's test screens, on a
+ * build for development or a tester's account only; then Leave preview and
+ * Sign out. About holds your roles (three, then "N more", and Add role for
+ * an officer who may give themselves one), your bio, your facts, each a
+ * row that opens Edit profile on its field, a missing one reading Add in
+ * its own place (your class and email are your chapter's and plain), your
+ * More details (`own-details.tsx`), then your Settings.
  *
  * Points and Hours are tabs under your status (3D6, #7438; R9bPhones), each
  * only where the chapter uses its module, as web's pane draws them:
@@ -145,6 +154,13 @@ export function ProfileScreen({
   const edit = (focus: string | null = null) =>
     router.push(editProfilePath(focus));
 
+  const pickable = usePickableRoles();
+  const [picking, setPicking] = useState(false);
+  const [givingSelf, setGivingSelf] = useState(false);
+  // The preview's test screens, on a build for development or the tester's
+  // account the ring proof names (#7638), never anyone else's.
+  const tests = __DEV__ || ringProof;
+
   const more: MenuEntry[] = [
     { label: WORDS.editProfile, icon: "edit", onSelect: () => edit() },
     {
@@ -152,6 +168,16 @@ export function ProfileScreen({
       icon: "react",
       onSelect: () => setStatusOpen(true),
     },
+    ...(pickable.roles.length > 0
+      ? [
+          {
+            label: WORDS.pickRoles,
+            icon: "people" as const,
+            onSelect: () => setPicking(true),
+          },
+        ]
+      : []),
+    "separator",
     // R15Profile's photo sheet: take one or choose one.
     {
       label: WORDS.takePhoto,
@@ -171,26 +197,6 @@ export function ProfileScreen({
       icon: "news",
       onSelect: () => open(SHELL_PATHS.whatsNew),
     },
-    {
-      label: PREVIEW_WORDS.gallery,
-      icon: "photo",
-      onSelect: () => open(SHELL_PATHS.gallery),
-    },
-    {
-      label: PREVIEW_WORDS.glassTest,
-      icon: "filter",
-      onSelect: () => open(SHELL_PATHS.glassTest),
-    },
-    // The ring proof (#7638): drawn for one tester's account on staging only.
-    ...(ringProof
-      ? [
-          {
-            label: "Ring switch test",
-            icon: "filter" as const,
-            onSelect: () => open(SHELL_PATHS.ringProof),
-          },
-        ]
-      : []),
     // Your corners and spacing (#6720). A row here until your Settings are
     // built and hold the page (#6456).
     {
@@ -198,6 +204,7 @@ export function ProfileScreen({
       icon: "edit",
       onSelect: () => open(settingsPageRoute({ id: "appearance" })),
     },
+    ...testScreenEntries(tests, open),
     "separator",
     {
       label: PREVIEW_WORDS.leave,
@@ -255,8 +262,15 @@ export function ProfileScreen({
 
   const name = profile.displayName ?? "";
   const className = dir.classNameOf(member?.pledge_class_id ?? null);
-  const roles = dir.heldRolesOf(member?.role_ids ?? []);
+  const roleIds = member?.role_ids ?? [];
+  const roles = dir.heldRolesOf(roleIds);
   const cut = cutChips(roles, rolesOpen);
+  // An officer gives themselves a role from the same list as a member's
+  // page (#7898 row 2), as web's pane does.
+  const givable = member
+    ? dir.givableRolesFor({ userId: profile.id, roleIds })
+    : [];
+  const canAddRole = dir.can.giveRole && givable.length > 0;
   const facts = ownFacts({
     profile,
     phoneShown: formatPhone(profile.phone),
@@ -267,12 +281,19 @@ export function ProfileScreen({
 
   const about = (
     <View style={styles.body}>
-      {roles.length > 0 ? (
+      {roles.length > 0 || canAddRole ? (
         <View style={styles.section}>
           <View style={styles.chips}>
             {cut.shown.map((role) => (
               <Chip key={role.id} label={role.name} />
             ))}
+            {canAddRole ? (
+              <Chip
+                label={WORDS.addRole}
+                tone="on"
+                onPress={() => setGivingSelf(true)}
+              />
+            ) : null}
           </View>
           {cut.toggle ? (
             <LinkButton
@@ -305,10 +326,12 @@ export function ProfileScreen({
           <FactLine
             key={fact.key}
             fact={fact}
-            onAdd={() => edit(ADD_FOCUS[fact.key])}
+            onEdit={() => edit(ADD_FOCUS[fact.key])}
           />
         ))}
       </Group>
+
+      <OwnDetails />
 
       {settings}
     </View>
@@ -328,7 +351,6 @@ export function ProfileScreen({
           <Text style={styles.name} accessibilityRole="header">
             {name}
           </Text>
-          {className ? <Text style={styles.line}>{className}</Text> : null}
           {own.status ? (
             <PickerPill
               shown={own.until ? `${own.line} · ${own.until}` : own.line}
@@ -370,30 +392,78 @@ export function ProfileScreen({
         )}
       </View>
       <StatusSheet open={statusOpen} onClose={() => setStatusOpen(false)} />
+      <PickRolesSheet
+        open={picking}
+        onClose={() => setPicking(false)}
+        pickable={pickable}
+      />
+      {member ? (
+        <MemberRolesSheet
+          open={givingSelf}
+          onClose={() => setGivingSelf(false)}
+          memberId={member.id}
+          userId={profile.id}
+          name={name}
+          dir={dir}
+          held={roleIds}
+        />
+      ) : null}
       {primer}
     </Screen>
   );
 }
 
-function FactLine({ fact, onAdd }: { fact: OwnFact; onAdd: () => void }) {
+/**
+ * The preview's test screens in Profile's "...", in their own group: the
+ * gallery, the glass test and the ring switch test, only where `shown`
+ * (a build for development, or the ring proof's tester, #7898 row 9).
+ */
+export function testScreenEntries(
+  shown: boolean,
+  open: (path: string) => void,
+): MenuEntry[] {
+  if (!shown) return [];
+  return [
+    "separator",
+    {
+      label: PREVIEW_WORDS.gallery,
+      icon: "photo",
+      onSelect: () => open(SHELL_PATHS.gallery),
+    },
+    {
+      label: PREVIEW_WORDS.glassTest,
+      icon: "filter",
+      onSelect: () => open(SHELL_PATHS.glassTest),
+    },
+    {
+      label: "Ring switch test",
+      icon: "filter",
+      onSelect: () => open(SHELL_PATHS.ringProof),
+    },
+  ];
+}
+
+/**
+ * One of your facts: a row that opens Edit profile on its field, except
+ * your class and email, which are your chapter's and read as plain text, the
+ * class with a lock whose word says so. A birthday only you see carries the
+ * closed eye, its word "Only you".
+ */
+function FactLine({ fact, onEdit }: { fact: OwnFact; onEdit: () => void }) {
+  const editable = ADD_FOCUS[fact.key] !== null;
   return (
-    <View style={styles.fact}>
-      <Text style={styles.factLabel} numberOfLines={1}>
-        {fact.label}
-      </Text>
-      {fact.value === null ? (
-        <View style={styles.factValueBox}>
-          <LinkButton size="meta" label={WORDS.add} onPress={onAdd} />
-        </View>
-      ) : (
-        <Text style={styles.factValue} numberOfLines={2} selectable>
-          {fact.value}
-          {fact.note ? (
-            <Text style={styles.factNote}>{` · ${fact.note}`}</Text>
-          ) : null}
-        </Text>
-      )}
-    </View>
+    <OwnFactRow
+      label={fact.label}
+      value={fact.value}
+      mark={
+        fact.key === "class"
+          ? { symbol: "lock", word: WORDS.nameLocked }
+          : fact.note
+            ? { symbol: "hidden", word: fact.note }
+            : undefined
+      }
+      onEdit={editable ? onEdit : undefined}
+    />
   );
 }
 
@@ -405,19 +475,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: size.screenInset,
   },
   name: { ...text("display", "light"), color: color.text, textAlign: "center" },
-  line: { ...text("meta"), color: color.textMuted },
   section: { gap: space[2], paddingHorizontal: size.screenInset },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space[1.5] },
   bio: { ...text("body"), color: color.text },
-  fact: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[3],
-    minHeight: size.row,
-    paddingHorizontal: size.controlInset,
-  },
-  factLabel: { ...text("label"), width: "33%", color: color.textMuted },
-  factValue: { ...text("label"), flex: 1, color: color.text },
-  factValueBox: { flex: 1, alignItems: "flex-start" },
-  factNote: { ...text("label"), color: color.textMuted },
 });

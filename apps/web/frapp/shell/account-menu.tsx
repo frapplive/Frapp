@@ -1,9 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import {
   Circle,
   LogOut,
   Palette,
+  Pencil,
   SlidersHorizontal,
   Sparkles,
   Undo2,
@@ -11,6 +13,7 @@ import {
 } from "lucide-react";
 import { useCurrentUser, useMemberAvatarPaint } from "@repo/hooks";
 import { MEMBER_STATUS_LABEL } from "@repo/hooks/member-status";
+import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
 import {
   PREVIEW_WORDS,
   SHELL_WORDS,
@@ -18,6 +21,7 @@ import {
 } from "@repo/validation";
 import { signOutCurrentSession } from "@/lib/auth/session";
 import { useWhatsNewUnread } from "@/lib/whats-new";
+import { StatusDialog } from "../profile/status-dialog";
 import { SIGN_IN_PATH } from "../routes";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
@@ -44,7 +48,8 @@ const ACCOUNT_RAIL_BUTTON_CLASS =
 
 /**
  * Your own menu at the foot of the sidebar (R10MenuB, "yours only"): your
- * status, your Profile, your Settings and Appearance, then What's new and
+ * status, Set a custom status (#7898 row 8, in the words of the status
+ * pill's menu on your Profile), your Profile, your Settings and Appearance, then What's new and
  * Sign out.
  * The chapter's things are not here: they open from the chapter's name
  * (Paul, 2026-11-30, 11:36 AM).
@@ -76,6 +81,7 @@ export function AccountMenu({
   const paint = useMemberAvatarPaint();
   const preview = useLeavePreview();
   const prefetch = usePrefetchPages();
+  const [editingLine, setEditingLine] = useState(false);
 
   const name = user?.display_name ?? "";
 
@@ -98,6 +104,11 @@ export function AccountMenu({
             icon: <Circle aria-hidden="true" />,
             onSelect: () => undefined,
             submenu: ownStatusEntries(status, setStatus),
+          } satisfies MenuEntry,
+          {
+            label: OWN_PROFILE_WORDS.customStatus,
+            icon: <Pencil aria-hidden="true" />,
+            onSelect: () => setEditingLine(true),
           } satisfies MenuEntry,
         ]
       : []),
@@ -169,6 +180,7 @@ export function AccountMenu({
   return (
     <>
       {dropDialog}
+      <StatusDialog open={editingLine} onOpenChange={setEditingLine} />
       <Menu
         label={label}
         align="start"

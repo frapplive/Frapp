@@ -214,7 +214,7 @@ Never a text pill for a status, and the same status is the same symbol on both a
 ### AboutMark
 
 What a setting means, or why it can't be changed right now, as a small faint symbol beside it whose words show under the pointer, on focus or on a tap, in place of a caption line under the row (#7899; Paul, 2026-12-14: "Maybe it's an icon, that you hover over and you see something").
-`about` is an i in a circle, `lock` a setting held for now (its words say why), and on the phone `web` a tool that runs on the web only.
+`about` is an i in a circle, `lock` a setting held for now or a value the viewer can't change (a name the chapter set, a role out of their reach; its words say why), `hidden` an eye struck through saying who else sees a value (a birthday only you see, a field only officers see; #7898), and on the phone `web` a tool that runs on the web only. The value beside a lock is plain text: never a greyed field and never a "Your role can't…" sentence.
 It is a button, as `StatusSymbol` is, so the words are its name for a screen reader. Web's is `apps/web/frapp/ui/about-mark.tsx`, the phone's `apps/mobile/frapp/ui/about-mark.tsx`.
 
 ### Emoji
