@@ -1,6 +1,11 @@
 import { useCallback } from "react";
 import { useListChapters, usePermissionList } from "@repo/hooks";
-import { SHELL_WORDS, can, chapterPageLabel } from "@repo/validation";
+import {
+  MORE_PANE_WORDS,
+  SHELL_WORDS,
+  can,
+  chapterPageLabel,
+} from "@repo/validation";
 import { ChannelList } from "../chat/channel-list";
 import { useNewFrappLaunchChannel } from "../chat/launch-channel";
 import { useSwipeToLast } from "../chat/swipe-to-last";
@@ -17,7 +22,9 @@ import { useShellNav } from "./use-shell-nav";
 /**
  * Chat, the tab the new Frapp opens on (R10Phones, "What opens first"): the
  * chapter's name as its title, then Search and the bell as round glass
- * buttons.
+ * buttons, and the member's own lists, Threads and Saved, behind the round
+ * ⋯ beside them (#7871; Paul's pick 12-14, option B, as web's chat rail
+ * opens with them).
  *
  * The name opens the chapter's page, where today it opens a menu of two
  * (Paul, 2026-11-30, 11:50 AM). It is a door only while that page has
@@ -79,6 +86,18 @@ export function ChatTab() {
           action={
             <BellButton onPress={() => open(SHELL_PATHS.notifications)} />
           }
+          more={[
+            {
+              label: MORE_PANE_WORDS.threads,
+              icon: "conversations",
+              onSelect: () => open(SHELL_PATHS.threads),
+            },
+            {
+              label: MORE_PANE_WORDS.saved,
+              icon: "save",
+              onSelect: () => open(SHELL_PATHS.saved),
+            },
+          ]}
         />
       }
     >
