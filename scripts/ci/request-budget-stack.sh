@@ -47,12 +47,17 @@ EOF
 
 db="$(docker ps --format '{{.Names}}' | grep '^supabase_db_' | head -n 1)"
 DB_CONTAINER="$db" SUPABASE_URL="$url" bash scripts/demo/setup-demo.sh
-# The demo president previews the new look with its notice already seen.
+# The demo president previews the new look with its notice and What's new
+# already seen.
 docker exec -i "$db" psql -U postgres -d postgres -q -v ON_ERROR_STOP=1 <<'SQL'
 insert into public.new_frapp_preview (user_id, switched_on, switched_at, notice_seen_at)
 values ('c0ffee00-0000-4000-8000-100000000001', true, now(), now())
 on conflict (user_id) do update
   set switched_on = true, switched_at = now(), notice_seen_at = now();
+-- What's new would open over the sidebar a moment after the first page (the
+-- account has seen no entry yet); a version past every entry keeps it shut.
+update public.users set whats_new_seen_version = '9999-12-31#9999'
+  where id = 'c0ffee00-0000-4000-8000-100000000001';
 SQL
 
 npm run build -w apps/api
