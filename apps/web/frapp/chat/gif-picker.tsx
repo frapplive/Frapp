@@ -16,6 +16,7 @@ import {
   gifTileHeight,
 } from "@repo/chat-core/gif-layout";
 import {
+  useAutoplayGifs,
   useGifFavorites,
   useGifSearch,
   useToggleGifFavorite,
@@ -32,6 +33,7 @@ import { Popover } from "../ui/popover";
 import { Tabs } from "../ui/segments";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { toast } from "../ui/toast";
+import { GifStill, useGifHover } from "./gif-image";
 
 /**
  * The GIF picker (#4631, R6Composer): the composer's plus opens it, as the
@@ -343,25 +345,7 @@ function GifColumns({
         >
           {column.map((gif) => (
             <li key={gif.id} className="fr:group fr:relative">
-              <button
-                type="button"
-                onClick={() => onPick(gif)}
-                aria-label={GIF_PICKER_WORDS.send(gif.title)}
-                className={cn(
-                  "fr:block fr:w-full fr:cursor-pointer fr:overflow-hidden fr:rounded-tile fr:border-0 fr:bg-fill-active fr:p-0",
-                  FOCUS_CLASS,
-                )}
-                style={{ height: tileHeight(gif) }}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element -- the provider's animated WebP, hotlinked; Next's image optimiser would re-encode it. */}
-                <img
-                  src={gif.preview.url}
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                  className="fr:block fr:size-full fr:object-cover"
-                />
-              </button>
+              <GifTile gif={gif} onPick={onPick} />
               <StarButton
                 starred={isStarred(gif.id)}
                 onPress={() => onStar(gif)}
@@ -371,6 +355,55 @@ function GifColumns({
         </ul>
       ))}
     </div>
+  );
+}
+
+/**
+ * One result. It plays on sight unless Play GIFs automatically is off; then
+ * it holds its first frame and plays while hovered or focused, as a GIF in
+ * a message does (#6817). A tap sends it, so it carries no "GIF" mark.
+ */
+function GifTile({
+  gif,
+  onPick,
+}: {
+  gif: GifResult;
+  onPick: (gif: GifResult) => void;
+}) {
+  const autoplay = useAutoplayGifs();
+  const { playing, on } = useGifHover();
+  const height = tileHeight(gif);
+  return (
+    <button
+      type="button"
+      onClick={() => onPick(gif)}
+      aria-label={GIF_PICKER_WORDS.send(gif.title)}
+      className={cn(
+        "fr:relative fr:block fr:w-full fr:cursor-pointer fr:overflow-hidden fr:rounded-tile fr:border-0 fr:bg-fill-active fr:p-0",
+        FOCUS_CLASS,
+      )}
+      style={{ height }}
+      {...(autoplay ? {} : on)}
+    >
+      {autoplay ? (
+        // eslint-disable-next-line @next/next/no-img-element -- the provider's animated WebP, hotlinked; Next's image optimiser would re-encode it.
+        <img
+          src={gif.preview.url}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          className="fr:block fr:size-full fr:object-cover"
+        />
+      ) : (
+        <GifStill
+          url={gif.preview.url}
+          width={Math.round(TILE_WIDTH)}
+          height={Math.round(height)}
+          playing={playing}
+          className="fr:block fr:size-full fr:object-cover"
+        />
+      )}
+    </button>
   );
 }
 

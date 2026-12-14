@@ -54,11 +54,17 @@ import {
   CREATE_CARD_WORDS,
   MESSAGE_MENU_WORDS,
   MINUTES_CARD_WORDS,
+  MORE_PANE_WORDS,
   SIDE_PANE_WORDS,
 } from "@repo/validation";
-import { closeAddress } from "@/lib/address/address";
+import { closeAddress, consumeAddressParam } from "@/lib/address/address";
+import { resetChatDensityForTests } from "@/lib/chat/chat-density";
+import {
+  CHAT_DENSITY_STORAGE_KEY,
+  setChannelLocked,
+} from "@repo/chat-core/density";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
-import { CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
+import { CHAT_MESSAGE_PARAM, CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
 import type { MenuEntry } from "../ui/menu";
 import type { ComposerCreate } from "./composer";
 import { Conversation } from "./conversation";
@@ -111,6 +117,32 @@ const page = vi.hoisted(() => ({
   loadOlder: (() => undefined) as (...args: unknown[]) => unknown,
   /** Whether the block list draws the loaded messages (deleted ones it doesn't). */
   drawn: true,
+  /** Who the viewer's block list hides. */
+  blockedIds: [] as string[],
+  /** `useImportantMessages`' answer for the open channel. */
+  important: {
+    total: 0,
+    next: null as null | {
+      id: string;
+      created_at: string;
+      flagged_at: string;
+      sender_id: string | null;
+      author_name: string | null;
+      excerpt: string;
+    },
+    markSeen: vi.fn(),
+    reportVisible: vi.fn(),
+    dismiss: vi.fn(),
+  },
+  /** The channel's resolved background, as `useChatBackground` selects it. */
+  background: undefined as
+    | undefined
+    | {
+        background: string;
+        source: string;
+        photo_url: string | null;
+        paint: string;
+      },
   mark: null as null | { lastReadAt: string; count: number },
   kit: null as unknown,
   /** `useMentionChips` as a row under the conversation reads it. */
@@ -122,6 +154,19 @@ const page = vi.hoisted(() => ({
   ],
   mentionRoles: [{ name: "New Member" }],
   threadTools: null as unknown,
+  /** Who the details pane was told may set Always formal and a background. */
+  detailsLook: null as null | {
+    canLockDisplay?: boolean;
+    canSetBackground?: boolean;
+  },
+  /** What the thread pane was given to seek, and how it lets it go. */
+  threadSeek: undefined as
+    | undefined
+    | {
+        seek: string | null;
+        onSought?: (id: string) => void;
+        onClose?: () => void;
+      },
   edit: vi.fn(async () => undefined),
   /** The channel draft's picks, as `useChatChannel` keeps them (#6844). */
   draftPicks: { people: [], links: [] } as unknown,
@@ -209,8 +254,23 @@ const askWire = vi.hoisted(() => ({
   askPost: null as object | null,
   cancel: vi.fn(),
 }));
+// The background reads the API (`@repo/hooks/conversation-background`);
+// `chat-background.spec.tsx` draws it.
+vi.mock("@repo/hooks/use-chat-background", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat-background")>()),
+  useChatBackground: () => ({ data: page.background }),
+}));
+vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chapters")>()),
+  useCurrentChapter: () => ({ data: undefined }),
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  // The season's flair reads the chapter (`row-people.spec.tsx`).
+  useHolidayFlair: () => false,
+  useHanukkahCandles: () => null,
+  // The Important line reads the API; `important-line.spec.tsx` draws it.
+  useImportantMessages: () => page.important,
   // Send later's hook schedules through the API (`scheduled.spec.tsx`).
   useComposerSendLater: () => ({ offline: false, schedule: async () => {} }),
   // Asking Frapp from a channel has its own spec (`ask-in-channel.spec`).
@@ -390,7 +450,7 @@ vi.mock("@/lib/chat/use-thread-block-list", () => ({
     },
     blockState: {
       status: "ready",
-      ids: new Set(),
+      ids: new Set(page.blockedIds),
       unblocked: new Set(),
       cleared: new Set(),
     },
@@ -481,16 +541,45 @@ vi.mock("./members-pane", () => ({
   MembersPane: () => <div data-testid="pane">members</div>,
 }));
 vi.mock("./thread-pane", () => ({
-  ThreadPane: (props: { tools: unknown }) => {
+  ThreadPane: (props: {
+    tools: unknown;
+    seek?: string | null;
+    onSought?: (id: string) => void;
+    onClose: () => void;
+  }) => {
     page.threadTools = props.tools;
+    page.threadSeek = {
+      seek: props.seek ?? null,
+      onSought: props.onSought,
+      onClose: props.onClose,
+    };
     return null;
   },
 }));
 vi.mock("./details-pane", () => ({
-  DetailsPane: ({ onSeeMembers }: { onSeeMembers: () => void }) => (
-    <div data-testid="pane">
-      details<button onClick={onSeeMembers}>see all</button>
-    </div>
+  DetailsPane: ({
+    onSeeMembers,
+    canLockDisplay,
+    canSetBackground,
+  }: {
+    onSeeMembers: () => void;
+    canLockDisplay?: boolean;
+    canSetBackground?: boolean;
+  }) => {
+    page.detailsLook = { canLockDisplay, canSetBackground };
+    return (
+      <div data-testid="pane">
+        details<button onClick={onSeeMembers}>see all</button>
+      </div>
+    );
+  },
+}));
+// The lists from More have their own spec (`more-panes.spec.tsx`).
+vi.mock("./more-panes", () => ({
+  SavedPane: () => <div data-testid="pane">saved</div>,
+  ThreadsPane: () => <div data-testid="pane">threads</div>,
+  LinksPane: ({ channelId }: { channelId: string }) => (
+    <div data-testid="pane">links {channelId}</div>
   ),
 }));
 vi.mock("./pinned-pane", () => ({
@@ -560,6 +649,16 @@ const press = (name: string) =>
   userEvent.click(screen.getByRole("button", { name }));
 
 beforeEach(() => {
+  page.detailsLook = null;
+  page.blockedIds = [];
+  page.background = undefined;
+  page.important = {
+    total: 0,
+    next: null,
+    markSeen: vi.fn(),
+    reportVisible: vi.fn(),
+    dismiss: vi.fn(),
+  };
   page.flag.mockClear();
   page.removePreview.mockClear();
   page.setDraft.mockClear();
@@ -601,6 +700,7 @@ beforeEach(() => {
   page.mark = null;
   page.kit = null;
   page.threadTools = null;
+  page.threadSeek = undefined;
   page.act = vi.fn(async () => undefined);
   page.timeline = null;
   page.composer = null;
@@ -670,6 +770,9 @@ describe("a direct conversation's three dots (R15Messages)", () => {
       CONVERSATION_MENU_WORDS.name,
       CONVERSATION_MENU_WORDS.people,
       CONVERSATION_MENU_WORDS.pinnedMessages,
+      // The member's own lists (#7590).
+      MORE_PANE_WORDS.saved,
+      MORE_PANE_WORDS.threads,
       // What it is set to now, beside the row.
       `${SIDE_PANE_WORDS.notifications}Every message`,
       CONVERSATION_MENU_WORDS.pinToTop,
@@ -852,11 +955,29 @@ describe("a direct conversation's three dots (R15Messages)", () => {
     });
   });
 
+  it("opens the member's Saved and Threads beside the conversation (#7590)", async () => {
+    render(<Conversation channel={DIRECT} />);
+    await userEvent.click(
+      within(await open()).getByRole("menuitem", {
+        name: MORE_PANE_WORDS.saved,
+      }),
+    );
+    expect(screen.getByTestId("pane")).toHaveTextContent("saved");
+    await userEvent.click(
+      within(await open()).getByRole("menuitem", {
+        name: MORE_PANE_WORDS.threads,
+      }),
+    );
+    expect(screen.getByTestId("pane")).toHaveTextContent("threads");
+  });
+
   it("hides a one-to-one, which has no people row and can't be left", async () => {
     render(<Conversation channel={DIRECT} />);
     const menu = await open();
     expect(rows(menu)).toEqual([
       CONVERSATION_MENU_WORDS.pinnedMessages,
+      MORE_PANE_WORDS.saved,
+      MORE_PANE_WORDS.threads,
       `${SIDE_PANE_WORDS.notifications}Every message`,
       CONVERSATION_MENU_WORDS.pinToTop,
       HIDE_CONVERSATION_LABEL,
@@ -921,6 +1042,49 @@ describe("the pane beside a channel", () => {
     expect(pane()).toContain("details");
     await press("see all");
     expect(pane()).toBe("members");
+  });
+});
+
+describe("who may change a channel's look from its details (#4031)", () => {
+  const openDetails = async (channel: ChatChannel) => {
+    render(<Conversation channel={channel} />);
+    await press(SIDE_PANE_WORDS.detailsOf("# general"));
+  };
+
+  it("lets the channel's own creator turn on Always formal without channels:manage, but not set a background", async () => {
+    page.permissions = [];
+    await openDetails({ ...CHANNEL, created_by: "u1" });
+    expect(page.detailsLook).toEqual({
+      canLockDisplay: true,
+      canSetBackground: false,
+    });
+  });
+
+  it("gives a member who neither made nor manages it neither", async () => {
+    page.permissions = [];
+    await openDetails({ ...CHANNEL, created_by: "u2" });
+    expect(page.detailsLook).toEqual({
+      canLockDisplay: false,
+      canSetBackground: false,
+    });
+  });
+
+  it("gives whoever manages channels both", async () => {
+    page.permissions = ["channels:manage"];
+    await openDetails(CHANNEL);
+    expect(page.detailsLook).toEqual({
+      canLockDisplay: true,
+      canSetBackground: true,
+    });
+  });
+
+  it("sets no background in the audit log or an archived channel, even for a manager", async () => {
+    page.permissions = ["channels:manage"];
+    await openDetails({ ...CHANNEL, is_audit_log: true });
+    expect(page.detailsLook?.canSetBackground).toBe(false);
+    cleanup();
+    await openDetails({ ...CHANNEL, archived_at: "2026-11-17T00:00:00.000Z" });
+    expect(page.detailsLook?.canSetBackground).toBe(false);
   });
 });
 
@@ -1086,6 +1250,127 @@ describe("pins are a channel's", () => {
   });
 });
 
+describe("the conversation's density", () => {
+  afterEach(() => {
+    window.localStorage.clear();
+    resetChatDensityForTests();
+    setChannelLocked("c1", false);
+  });
+
+  it("draws its rows, and its thread's, in this browser's pick", () => {
+    window.localStorage.setItem(CHAT_DENSITY_STORAGE_KEY, "compact");
+    resetChatDensityForTests();
+    page.params = new URLSearchParams({ thread: "m1" });
+    render(<Conversation channel={CHANNEL} />);
+    expect((page.kit as RowKit).density).toBe("compact");
+    expect((page.threadTools as ThreadTools).density).toBe("compact");
+  });
+
+  it("draws Cozy, the formal display, in an Always-formal channel", () => {
+    window.localStorage.setItem(CHAT_DENSITY_STORAGE_KEY, "compact");
+    resetChatDensityForTests();
+    render(<Conversation channel={{ ...CHANNEL, display_locked: true }} />);
+    expect((page.kit as RowKit).density).toBe("cozy");
+  });
+});
+
+describe("the channel's background", () => {
+  it("draws the channel's background behind its messages", () => {
+    page.background = {
+      background: "gold-glow",
+      source: "channel",
+      photo_url: null,
+      paint: "gold-glow",
+    };
+    const { container } = render(<Conversation channel={CHANNEL} />);
+    const drawn = container.querySelector('[data-chat-background="gold-glow"]');
+    expect(drawn).not.toBeNull();
+    // The background comes first, so the messages' stage paints over it.
+    expect(drawn?.nextElementSibling?.className).toContain("fr:relative");
+  });
+
+  it("draws nothing for plain, and while the read is out", () => {
+    const { container, rerender } = render(<Conversation channel={CHANNEL} />);
+    expect(container.querySelector("[data-chat-background]")).toBeNull();
+    page.background = {
+      background: "plain",
+      source: "chapter",
+      photo_url: null,
+      paint: "plain",
+    };
+    rerender(<Conversation channel={CHANNEL} />);
+    expect(container.querySelector("[data-chat-background]")).toBeNull();
+  });
+});
+
+describe("the Important line (#7590)", () => {
+  it("jumps to the oldest unseen Important message and marks it seen", async () => {
+    page.important = {
+      ...page.important,
+      total: 2,
+      next: {
+        id: "m1",
+        created_at: "2026-11-20T18:00:00Z",
+        flagged_at: "2026-11-20T18:05:00Z",
+        sender_id: "u2",
+        author_name: null,
+        excerpt: "Dues are due Friday",
+      },
+    };
+    render(<Conversation channel={CHANNEL} />);
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "2 important messages. Jump to the oldest",
+      }),
+    );
+    expect(page.important.markSeen).toHaveBeenCalledWith(["m1"]);
+  });
+});
+
+describe("Copy text on a forward (#6997)", () => {
+  const labels = (entries: readonly MenuEntry[]): string[] =>
+    entries.flatMap((entry) =>
+      entry === "separator"
+        ? []
+        : [entry.label, ...labels(entry.submenu ?? [])],
+    );
+  // A realtime echo the server hasn't masked: the copy's words are there,
+  // and only the viewer's block list can hide them.
+  const forward = (): ChatMessage =>
+    normalizeRow({
+      id: "f1",
+      channel_id: "c1",
+      sender_id: "u2",
+      content: "",
+      created_at: "2026-11-28T19:02:00Z",
+      forwarded_from: {
+        message_id: "m9",
+        channel_id: "c7",
+        sender_id: "u3",
+        author_name: null,
+        content: "words the list hides",
+        gif: null,
+        attachment_count: 0,
+        created_at: "2026-11-28T19:00:00Z",
+      },
+    } as Parameters<typeof normalizeRow>[0]);
+
+  it("offers no Copy text where the block list hides the forward's author", () => {
+    page.blockedIds = ["u3"];
+    render(<Conversation channel={CHANNEL} />);
+    expect(labels((page.kit as RowKit).menuOf(forward()))).not.toContain(
+      MESSAGE_MENU_WORDS.copyText,
+    );
+  });
+
+  it("copies the forward's words where the list clears its author", () => {
+    render(<Conversation channel={CHANNEL} />);
+    expect(labels((page.kit as RowKit).menuOf(forward()))).toContain(
+      MESSAGE_MENU_WORDS.copyText,
+    );
+  });
+});
+
 describe("today's rows on a message (#7590)", () => {
   const labels = (entries: readonly MenuEntry[]): string[] =>
     entries.flatMap((entry) =>
@@ -1207,6 +1492,35 @@ describe("today's rows on a message (#7590)", () => {
         flaggedBy: "Person u3",
       },
     );
+  });
+});
+
+describe("a link to a thread's reply (#7194)", () => {
+  it("hands the reply to the thread pane, not the timeline, and takes it off the address once there", () => {
+    page.params = new URLSearchParams({ thread: "m1", message: "r3" });
+    render(<Conversation channel={CHANNEL} />);
+    expect(page.threadSeek?.seek).toBe("r3");
+    expect(page.timeline).toMatchObject({ landing: null });
+    page.threadSeek?.onSought?.("r3");
+    expect(consumeAddressParam).toHaveBeenCalledWith(CHAT_MESSAGE_PARAM, "r3");
+  });
+
+  it("takes the reply off the address with the thread when the thread closes, so the timeline doesn't go looking for it", () => {
+    page.params = new URLSearchParams({ thread: "m1", message: "r3" });
+    render(<Conversation channel={CHANNEL} />);
+    page.threadSeek?.onClose?.();
+    expect(closeAddress).toHaveBeenCalledWith([
+      CHAT_THREAD_PARAM,
+      CHAT_MESSAGE_PARAM,
+    ]);
+    // Not a jump in the timeline meanwhile: the reply is the thread's.
+    expect(page.timeline).toMatchObject({ landing: null });
+  });
+
+  it("gives the thread pane nothing to seek for a thread named alone", () => {
+    page.params = new URLSearchParams({ thread: "m1" });
+    render(<Conversation channel={CHANNEL} />);
+    expect(page.threadSeek?.seek).toBeNull();
   });
 });
 
@@ -1459,7 +1773,10 @@ describe("the plus's forms and Close poll (#6450 step 3c, #6804)", () => {
     page.params = new URLSearchParams({ thread: "m1" });
     render(<Conversation channel={CHANNEL} />);
     act(() => (page.composer!.create as ComposerCreate).onOpen("task"));
-    expect(closeAddress).toHaveBeenCalledWith([CHAT_THREAD_PARAM]);
+    expect(closeAddress).toHaveBeenCalledWith([
+      CHAT_THREAD_PARAM,
+      CHAT_MESSAGE_PARAM,
+    ]);
   });
 
   it("opens a form from the plus in the pane beside, and posts there", async () => {
@@ -1712,7 +2029,10 @@ describe("Forward is pick, then go (#6524)", () => {
     render(<Conversation channel={CHANNEL} />);
     act(() => (page.threadTools as ThreadTools).forward(message("m2")));
     await userEvent.click(screen.getByRole("button", { name: "to here" }));
-    expect(closeAddress).toHaveBeenCalledWith([CHAT_THREAD_PARAM]);
+    expect(closeAddress).toHaveBeenCalledWith([
+      CHAT_THREAD_PARAM,
+      CHAT_MESSAGE_PARAM,
+    ]);
     expect(target()).toMatchObject({ kind: "forward", messageId: "m2" });
   });
 });

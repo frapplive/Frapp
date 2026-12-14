@@ -1,10 +1,9 @@
 "use client";
 
 import { Check } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import {
   CHAPTER_PROFILE_WORDS as WORDS,
-  chatBackgroundErrorCopy,
   usePatchOrgConfig,
   usePendingConfigKeys,
   useChapterChatBackground,
@@ -33,6 +32,7 @@ import {
 } from "@repo/validation";
 import { downscaleImage } from "@/lib/downscale-image";
 import { useNetwork } from "@/lib/providers/network-provider";
+import { useBackgroundPick } from "../chat/background-photo-pick";
 import { ChapterMark } from "../shell/chapter-mark";
 import { Button } from "../ui/button";
 import { Group, Row } from "../ui/row";
@@ -314,10 +314,11 @@ export function BackgroundView({
   const current = useChapterChatBackground();
   const setDefault = useSetChapterChatBackground();
   const holiday = useSetChatBackgroundHolidaySeason();
-  const refuseOffline = useRefuseOffline();
   const { isOffline } = useNetwork();
-  const input = useRef<HTMLInputElement | null>(null);
-  const [picking, setPicking] = useState<ChatBackgroundKey | null>(null);
+  const { picking, pick, replacePhoto, fileInput } =
+    useBackgroundPick<ChatBackgroundKey>((background, photo) =>
+      setDefault.mutateAsync({ background, photo }),
+    );
   const editable = settings.canEditProfile;
 
   if (!current.data) {
@@ -347,28 +348,6 @@ export function BackgroundView({
     isOffline,
     say,
   });
-  const save = (
-    background: ChatBackgroundKey,
-    photo?: { body: Blob; filename: string; contentType: string },
-  ) => {
-    setPicking(background);
-    setDefault
-      .mutateAsync({ background, photo })
-      .catch((error: unknown) =>
-        toast({ line: chatBackgroundErrorCopy(error) }),
-      )
-      .finally(() => setPicking(null));
-  };
-
-  const pick = (next: ChatBackgroundKey) => {
-    if (refuseOffline()) return;
-    if (next === "photo") {
-      input.current?.click();
-      return;
-    }
-    save(next);
-  };
-
   return (
     <>
       {editable ? null : <ReadOnlyLine />}
@@ -389,39 +368,13 @@ export function BackgroundView({
               size="small"
               pending={setDefault.isPending}
               disabled={isOffline}
-              onClick={() => pick("photo")}
+              onClick={replacePhoto}
             >
               {WORDS.replacePhoto}
             </Button>
           </div>
         ) : null}
-        <input
-          ref={input}
-          type="file"
-          hidden
-          accept={acceptAttribute("image")}
-          aria-label={WORDS.photo}
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            event.target.value = "";
-            if (!file) return;
-            const inspected = inspectUploadFile("image", file);
-            if (!inspected.ok) {
-              toast({
-                line:
-                  inspected.reason === "size"
-                    ? WORDS.photoTooLarge
-                    : WORDS.photoWrongType,
-              });
-              return;
-            }
-            save("photo", {
-              body: file,
-              filename: file.name,
-              contentType: inspected.contentType,
-            });
-          }}
-        />
+        {fileInput}
       </section>
       <Group>
         <Row

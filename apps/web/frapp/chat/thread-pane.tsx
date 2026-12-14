@@ -2,6 +2,7 @@
 
 import {
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -11,17 +12,18 @@ import {
 import { BellOff, BellRing } from "lucide-react";
 import type { ViewerImage } from "@repo/chat-core/attachments";
 import type { ComposerTarget } from "@repo/chat-core/composer-target";
-import {
-  canChangeMessagePin,
-  copyableText,
-  messageActionsFor,
-  type MemberLookup,
-  type MessageActions,
+import type {
+  MemberLookup,
+  MessageActions,
 } from "@repo/chat-core/message-actions";
 import type { ClosableCardKind } from "@repo/chat-core/chat-client";
-import { closableCardKind } from "@repo/chat-core/message-menu";
+import {
+  closableCardKind,
+  messageMenuInputFor,
+} from "@repo/chat-core/message-menu";
 import { visibleReactions, visibleTypingUsers } from "@repo/chat-core/blocks";
 import { decorateThread } from "@repo/chat-core/grouping";
+import { useMessageJump } from "@repo/hooks/message-jump";
 import { typingLabel } from "@repo/chat-core/typing-label";
 import { reactionActionType, type ChatMessage } from "@repo/chat-core/types";
 import {
@@ -57,6 +59,7 @@ import {
   type ClosingCard,
 } from "./close-poll-dialog";
 import { DeleteMessageDialog } from "./delete-dialog";
+import { JumpLine } from "./jump-line";
 import type { ComposerMentions } from "./mention-list";
 import type { MessageExtras } from "./message-extras";
 import { messageMenu } from "./message-menu";
@@ -72,6 +75,10 @@ export type ThreadTools = {
   openProfile: RowKit["openProfile"];
   mentionedIn: RowKit["mentionedIn"];
   forwardOf: RowKit["forwardOf"];
+  /** The Holiday season's flair the conversation read (#6919). */
+  flair?: RowKit["flair"];
+  /** The conversation's density, which its thread draws too. */
+  density?: RowKit["density"];
   /** Who is still in the chapter, for a menu's Report (`rosterMembership`). */
   isMember: MemberLookup;
   /** `channels:manage`: pin and unpin the first message. */
@@ -191,6 +198,8 @@ export function ThreadPane({
   tools,
   onClose,
   back,
+  seek = null,
+  onSought,
 }: {
   channelId: string;
   /** The channel's name, or a group's people. */
@@ -208,6 +217,20 @@ export function ThreadPane({
   onClose: () => void;
   /** In a narrow window, back to the conversation. */
   back?: { to: string; onBack: () => void };
+  /**
+   * A reply to bring on screen, as a link to it names it
+   * (`&thread=<root>&message=<reply>`, #7194): scrolled to and lit, with
+   * older replies paged back for while it isn't loaded, by the jump rules
+   * the conversation keeps (`useMessageJump`, `@repo/chat-core/jump`): one
+   * failed read ends it, the bound holds, a reply the block list hasn't
+   * answered for waits, and one out of reach says why.
+   */
+  seek?: string | null;
+  /**
+   * The reply is on screen, or can't be reached (the thread itself among
+   * the ways it can't): the link is spent.
+   */
+  onSought?: (messageId: string) => void;
 }) {
   const { viewerId } = tools;
   // Under the title: "# Brothers", or a group's people (R6Thread).
@@ -310,16 +333,24 @@ export function ThreadPane({
   const menuOf = useCallback(
     (message: ChatMessage, photos?: readonly ViewerImage[]): MenuEntry[] => {
       const first = message.id === rootId;
-      // The first message edits as a channel post; a reply as a reply.
-      const actions = messageActionsFor(message, viewerId, {
-        isMember,
-        canReply: false,
-        canPost: first ? canPost : canReply,
-        canManageChannel: canManage,
-        inAuditLog: isAuditLog,
-      });
+      // The first message edits as a channel post; a reply as a reply. The
+      // rules both apps share (#6997), Copy text's masking among them.
+      const { actions, copyText, rows } = messageMenuInputFor(
+        message,
+        viewerId,
+        {
+          isMember,
+          canReply: false,
+          canPost: first ? canPost : canReply,
+          canManageChannel: canManage,
+          inAuditLog: isAuditLog,
+          blockState,
+          saved: saved.has(message.id),
+          threads: false,
+          forwardIn: "rare",
+        },
+      );
       if (!actions.canOpen) return [];
-      const copyText = copyableText(message);
       const more = extrasFor?.(message, actions);
       // As Close poll: nothing where the conversation takes no answers.
       const closable =
@@ -328,20 +359,18 @@ export function ThreadPane({
           : null;
       return messageMenu({
         ...more,
+        ...rows,
         canMention: false,
-        own: !!viewerId && message.sender_id === viewerId,
         actions,
         copyText,
         // Download (#7567): the photos of a message that is still there.
         photos: message.is_deleted ? [] : photos,
         sentAt: message.created_at,
-        saved: saved.has(message.id),
-        canPin: first && canChangeMessagePin(message, canManage, isAuditLog),
-        pinned: message.is_pinned,
+        // In a thread only its first message pins and has a link; a reply
+        // isn't in the channel's list for Mark unread to move to.
+        canPin: first && rows.canPin,
         canMarkUnread: false,
         canCopyLink: first,
-        canThread: false,
-        canRemind: !message.is_deleted,
         // Where the conversation takes no answers it takes no Close either
         // (#5388): `act` is null there.
         canClosePoll:
@@ -351,7 +380,6 @@ export function ThreadPane({
             canManageChannels: canManage,
           }),
         closeCard: closable,
-        canForward: actions.canForward,
         on: {
           ...more?.on,
           mention: undefined,
@@ -394,6 +422,7 @@ export function ThreadPane({
       canReply,
       canManage,
       isAuditLog,
+      blockState,
       act,
       saved,
       copy,
@@ -415,6 +444,8 @@ export function ThreadPane({
       openProfile,
       mentionedIn,
       forwardOf,
+      flair: tools.flair,
+      density: tools.density,
       reactionsOf: (message) =>
         visibleReactions(message.reactions, blockState, viewerId),
       menuOf,
@@ -472,6 +503,8 @@ export function ThreadPane({
       act,
       memberCount,
       tools.flagOf,
+      tools.flair,
+      tools.density,
       tools.scheduleFindTime,
       tools.openForm,
     ],
@@ -488,6 +521,62 @@ export function ThreadPane({
     const node = list.current;
     if (node && atEnd.current) node.scrollTop = node.scrollHeight;
   }, [replyCount, hasRoot]);
+
+  // A link to a reply (#7194), by the conversation's own jump rules
+  // (`useMessageJump`): once its row is drawn, scroll to it and light it
+  // for a moment. One older than the loaded replies is paged back for, a
+  // page at a time, within the bound, and a failed page ends it; one held by
+  // a block list that hasn't answered waits for it; one out of reach says
+  // why over the replies. Either way the link is let go (`onSought`), and so
+  // is one into a thread that didn't load. A thread's replies are read
+  // newest first as it opens, so there is nothing newer to read for it.
+  const {
+    hasOlder: olderLeft,
+    isLoadingOlder,
+    isReadingReplies,
+    loadOlder: loadOlderReplies,
+  } = thread;
+  const rootFailed = !root && Boolean(thread.metaError);
+  const drawnIds = useMemo(
+    () => new Set(rows.map(({ row }) => row.message.id)),
+    [rows],
+  );
+  const loadOlderForJump = useCallback(async () => {
+    const result = await loadOlderReplies();
+    setOlderFailed(Boolean(result.error));
+    return result;
+  }, [loadOlderReplies]);
+  const nothingNewer = useCallback(async () => 0, []);
+  const letGo = useCallback(
+    (messageId: string) => onSought?.(messageId),
+    [onSought],
+  );
+  const jumping = useMessageJump({
+    named: seek,
+    ready: hasRoot || rootFailed,
+    messages: thread.messages,
+    drawnIds,
+    isLoading: !rootFailed && (thread.isLoading || isReadingReplies),
+    loadError: rootFailed || (Boolean(thread.repliesError) && replyCount === 0),
+    hasOlder: olderLeft,
+    isLoadingOlder,
+    olderError: olderFailed,
+    loadOlder: loadOlderForJump,
+    loadNewer: nothingNewer,
+    consumeNamed: letGo,
+  });
+  const { landing } = jumping;
+  const litId = landing?.id ?? null;
+  useEffect(() => {
+    if (!landing) return;
+    const node = list.current?.querySelector(
+      `[data-message-id="${CSS.escape(landing.id)}"]`,
+    );
+    if (!node) return;
+    // The reader is where the link put them, not at the newest.
+    atEnd.current = false;
+    scrollWithin(node, { block: "center", container: list.current });
+  }, [landing]);
 
   // The line under the first message: the thread's own count while older
   // replies aren't loaded yet, else the replies held. Unsent ones never
@@ -595,6 +684,7 @@ export function ThreadPane({
             message={row.message}
             startsRun={startsRun}
             tombstone={row.visibility === "tombstone"}
+            lit={row.message.id === litId}
             kit={kit}
           />
         ))}
@@ -636,6 +726,7 @@ export function ThreadPane({
         more={more}
         onClose={back ? undefined : onClose}
       />
+      <JumpLine notice={jumping.notice} onDismiss={jumping.dismiss} />
       {body}
       <ScheduledLine channelId={channelId} threadRootId={rootId} />
       {canReply ? (

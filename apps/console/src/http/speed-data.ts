@@ -21,8 +21,10 @@ import { keyMissing, keyNotStored, MEMBER_PROJECTS, MEMBER_SOURCES, type MemberS
 import type { LineAction } from "../../web/routes.js";
 import type { Timings } from "../timing.js";
 import type { OpenRow } from "../opens.js";
-import { speedHref, SPEED_ENVS, SPEED_RANGES, SPEED_SOURCES, type ApiRecordView, type SpeedBar, type SpeedBars, type SpeedData, type SpeedEnv, type SpeedRange, type SpeedSource } from "../../web/routes.js";
-import { readApiRecord, type ApiRecord } from "../api-speed.js";
+import { speedHref, SPEED_ENVS, SPEED_RANGES, SPEED_SOURCES, type ApiLoadView, type ApiRecordView, type LoadChart, type SpeedBar, type SpeedBars, type SpeedData, type SpeedEnv, type SpeedRange, type SpeedSource } from "../../web/routes.js";
+import { rangeStart, readApiRecord, type ApiRecord } from "../api-speed.js";
+import { CLOUD_RUN_SETUP_ISSUE, DAY_STEP_MINUTES, PRODUCTION_DB_SETUP_ISSUE, readApiLoad, type ApiLoad, type LoadHour, type LoadSource } from "../api-load.js";
+import { SETUP_ISSUE as STAGING_DB_SETUP_ISSUE } from "../staging-read.js";
 import { SENTRY_ORG } from "../sentry.js";
 import { count, plural } from "./text.js";
 
@@ -133,6 +135,7 @@ export function consoleSpeed(read: ReturnType<Timings["read"]>, opens: readonly 
     emptyAction: null,
     opens: opensBars(opens),
     recorded: null,
+    load: null,
   };
 }
 
@@ -252,6 +255,136 @@ export function recordedView(record: ApiRecord, env: SpeedEnv, range: SpeedRange
   };
 }
 
+/** A slow hour's slowest 5% is at least this many times the quiet hours' median (#7513); first guesses, for the owner to tune. */
+export const BUSY_FACTOR = 2;
+/** CPU at or past this share counts as near 100%. */
+export const CPU_NEAR_FULL = 0.85;
+/** Hours with requests, CPU and speed all read before the verdict says anything. */
+export const VERDICT_LEAST_HOURS = 6;
+
+const middle = (values: readonly number[]) => {
+  const sorted = [...values].sort((a, b) => a - b);
+  const half = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? (sorted[half] as number) : ((sorted[half - 1] as number) + (sorted[half] as number)) / 2;
+};
+const share = (value: number) => `${count(Math.round(value * 100))}%`;
+
+/**
+ * Whether busy-hour slowness matches CPU near 100%, in one plain sentence (#7513). The quiet hours are the ones with no
+ * more requests than the middle hour; a slow hour is one whose slowest 5% is `BUSY_FACTOR` times the quiet hours'
+ * middle or more; and the verdict reads the highest CPU of the slow hours against `CPU_NEAR_FULL`. With fewer than
+ * `VERDICT_LEAST_HOURS` hours read it says so rather than guess.
+ */
+export function loadVerdict(hours: readonly LoadHour[]): string {
+  const read = hours.filter((hour) => hour.requests > 0 && hour.latencyP95Ms !== null && hour.cpuPeak !== null);
+  if (read.length < VERDICT_LEAST_HOURS) {
+    return `Too little to say yet: ${plural(read.length, "hour")} with requests, CPU and speed all read, and the verdict needs ${VERDICT_LEAST_HOURS}.`;
+  }
+  const busiest = middle(read.map((hour) => hour.requests));
+  const quiet = middle(read.filter((hour) => hour.requests <= busiest).map((hour) => hour.latencyP95Ms as number));
+  const slow = read.filter((hour) => (hour.latencyP95Ms as number) >= BUSY_FACTOR * quiet);
+  if (!slow.length) return `No slow hours: no hour's slowest 5% reached ${BUSY_FACTOR} times the quiet hours' ${time(quiet)}, so there is no busy-hour slowness to explain.`;
+  const peak = Math.max(...slow.map((hour) => hour.cpuPeak as number));
+  const busy = slow.filter((hour) => hour.requests > busiest).length;
+  const which = `${plural(slow.length, "slow hour")} (slowest 5% at least ${time(BUSY_FACTOR * quiet)}; ${count(busy)} of them busier than the middle hour)`;
+  return peak >= CPU_NEAR_FULL
+    ? `Busy-hour slowness matches CPU near 100%: in the ${which}, the API's CPU reached ${share(peak)}.`
+    : `Busy-hour slowness does not match CPU near 100%: in the ${which}, CPU peaked at ${share(peak)}.`;
+}
+
+const SOURCE_NAME: Record<LoadSource, string> = { "cloud-run": "Cloud Run", database: "The database", members: "Members active" };
+const ISSUE = (number: number): LineAction => ({ label: "Set up", href: `https://github.com/frapplive/Frapp/issues/${number}`, outside: true });
+
+/** What each source not reading says, with the owner's step: never read, refused, or failing. */
+function loadNeeds(load: ApiLoad, env: SpeedEnv, posthogConnect: readonly LineAction[]): ApiLoadView["needs"] {
+  const step: Record<LoadSource, LineAction | null> = {
+    "cloud-run": ISSUE(CLOUD_RUN_SETUP_ISSUE),
+    database: ISSUE(env === "production" ? PRODUCTION_DB_SETUP_ISSUE : STAGING_DB_SETUP_ISSUE),
+    members: posthogConnect[0] ?? null,
+  };
+  return (["cloud-run", "database", "members"] as const).flatMap((source) => {
+    const read = load.reads.find((one) => one.source === source);
+    if (read?.ok) return [];
+    if (!read) return [{ key: source, words: `${SOURCE_NAME[source]}: not read yet.`, action: null }];
+    if (read.refused) return [{ key: source, words: `${SOURCE_NAME[source]}: Needs access. ${read.reason ?? ""}`.trim(), action: step[source] }];
+    return [{ key: source, words: `${SOURCE_NAME[source]}: the last read failed. ${read.reason ?? ""}`.trim(), action: null }];
+  });
+}
+
+/** Load beside speed as Speed › API draws it (#7513). Every word is written here. */
+export function loadView(load: ApiLoad, env: SpeedEnv, range: SpeedRange, posthogConnect: readonly LineAction[] = []): ApiLoadView {
+  const span = RANGE_SPAN[range];
+  const stepMinutes = range === "24h" ? DAY_STEP_MINUTES : 60;
+  const labels = windowLabels(load.steps.map((step) => step.at));
+  const perMinute = (requests: number) => Math.round((10 * requests) / stepMinutes) / 10;
+  const chart = (key: string, title: string, kind: LoadChart["kind"], series: string, suffix: string, value: (step: ApiLoad["steps"][number]) => number): LoadChart => ({
+    key,
+    title,
+    kind,
+    series,
+    suffix,
+    points: load.steps.map((step, index) => ({
+      label: labels[index] as string,
+      value: value(step),
+      said: [
+        `${plural(step.requests, "request")}${step.failed ? `, ${count(step.failed)} failed` : ""}`,
+        ...(step.coldStarts ? [plural(step.coldStarts, "cold start")] : []),
+        // A day's steps are ten minutes of an hour whose members were counted; a week's are the hour itself.
+        ...(step.activeMembers
+          ? [range === "24h" ? `${plural(step.activeMembers, "member")} active that hour` : `${plural(step.activeMembers, "member")} active, ${perCall(step.requests / step.activeMembers)} requests each`]
+          : []),
+      ],
+    })),
+  });
+  const charts = load.steps.length
+    ? [
+        chart("requests", `Requests a minute, ${range === "24h" ? "every 10 minutes" : "hourly"}`, "bar", "Requests a minute", "", (step) => perMinute(step.requests)),
+        chart("cpu", "API CPU, slowest 5% of instances", "line", "CPU", "%", (step) => Math.round((step.cpuP95 ?? 0) * 100)),
+        chart("latency", `${SPEED_WORD.slowest}, at Cloud Run's front door`, "line", `${SPEED_WORD.slowest} ms`, " ms", (step) => Math.round(step.latencyP95Ms ?? 0)),
+        chart("instances", "Instances", "line", "Instances", "", (step) => step.instances ?? 0),
+      ]
+    : [];
+  const members = load.hours.filter((hour) => hour.activeMembers);
+  const memberHours = members.reduce((sum, hour) => sum + (hour.activeMembers as number), 0);
+  const cpus = load.steps.flatMap((step) => (step.cpuP95 === null ? [] : [step.cpuP95]));
+  const instances = load.steps.flatMap((step) => (step.instances === null ? [] : [step.instances]));
+  const stats = [
+    { label: "Requests", value: count(load.steps.reduce((sum, step) => sum + step.requests, 0)) },
+    { label: "Highest CPU", value: cpus.length ? share(Math.max(...cpus)) : "Not read" },
+    { label: "Most instances", value: instances.length ? count(Math.max(...instances)) : "Not read" },
+    { label: "Cold starts", value: count(load.steps.reduce((sum, step) => sum + step.coldStarts, 0)) },
+    {
+      label: "Requests per active member",
+      value: memberHours ? `${perCall(members.reduce((sum, hour) => sum + hour.requests, 0) / memberHours)} an hour` : "Not read",
+    },
+  ];
+  const total = load.dbTotal;
+  const rows = load.queries.map((one) => ({
+    key: `${one.queryid}
+${one.role}`,
+    query: one.query,
+    cells: [one.role, count(one.calls), time(one.ms), time(one.calls ? one.ms / one.calls : 0), total?.ms ? percent(one.ms, total.ms) : "Not read"],
+  }));
+  return {
+    title: `Load beside speed, ${span}`,
+    note: SPEED_MEANS.load,
+    needs: loadNeeds(load, env, posthogConnect),
+    verdict: loadVerdict(load.hours),
+    verdictNote: SPEED_MEANS.verdict,
+    stats,
+    empty: load.steps.length ? null : `No Cloud Run figures for the ${span} yet.`,
+    charts,
+    database: {
+      title: `Database time by statement, ${span}`,
+      note: SPEED_MEANS.database,
+      empty: rows.length ? null : total ? `No statement's time was told apart in the ${span}: it takes two hourly reads.` : `No hourly read of the database in the ${span} yet.`,
+      realtime: total?.ms ? `Realtime polling: ${percent(total.realtimeMs, total.ms)} of the database's time (${time(total.realtimeMs)} of ${time(total.ms)}).` : null,
+      columns: ["Statement", "Run by", "Calls", "Time", "Each", "Share"],
+      rows,
+    },
+  };
+}
+
 /** One stored window: its start, its calls, and its calls-weighted median. */
 export interface LineWindow {
   at: Date;
@@ -332,10 +465,11 @@ export async function appSpeed(
   now: Date,
   connect: (source: Exclude<SpeedSource, "console">) => readonly LineAction[] = () => [],
   range: SpeedRange = "24h",
+  posthogConnect: readonly LineAction[] = [],
 ): Promise<SpeedData> {
   // Two queries (Speed's budget, timing.spec.ts): the routes' 24-hour summaries with the members' figures, and the windows;
-  // and for the API a third, its own record (#7512), in one query.
-  const [summaries, windows, record] = await Promise.all([
+  // and for the API a third, its own record (#7512), in one query, and a fourth, its load (#7513), in one more.
+  const [summaries, windows, record, load] = await Promise.all([
     db.query<MemberRow & { kind: "r" | "m"; cold: number | null }>(
       "(select 'r' as kind, source, range, route, calls, p50_ms, p95_ms, cold from console.speed_summaries where source = $1 and env = $2 and range = '24h' and p50_ms is not null order by p50_ms desc, route limit $3) " +
         "union all " +
@@ -347,6 +481,7 @@ export async function appSpeed(
       [source, env, new Date(now.getTime() - 86_400_000)],
     ),
     source === "api" ? readApiRecord(db, env, range, now) : null,
+    source === "api" ? readApiLoad(db, env, range, rangeStart(range, now)) : null,
   ]);
   // A union keeps no order, so the slowest-first order is put back here.
   const routes = { rows: summaries.rows.filter((row) => row.kind === "r").sort((a, b) => b.p50_ms - a.p50_ms || a.route.localeCompare(b.route)) };
@@ -401,5 +536,6 @@ export async function appSpeed(
     emptyAction: missing ? (connect(source)[0] ?? null) : null,
     opens: null,
     recorded: record ? recordedView(record, env, range, now) : null,
+    load: load ? loadView(load, env, range, posthogConnect) : null,
   };
 }

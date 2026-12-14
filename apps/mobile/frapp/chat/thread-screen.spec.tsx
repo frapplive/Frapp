@@ -4,7 +4,7 @@ import {
   CLOSE_SIGNUP_CONFIRM_LABEL,
   CLOSE_SIGNUP_LABEL,
 } from "@repo/chat-core/signups";
-import type { ChatMessage } from "@repo/chat-core/types";
+import { normalizeRow, type ChatMessage } from "@repo/chat-core/types";
 
 const state = vi.hoisted(() => ({
   channels: [] as Record<string, unknown>[],
@@ -24,6 +24,17 @@ const state = vi.hoisted(() => ({
   /** Who the composer's `@` offers (`useMentionPickerSources`). */
   pickerMembers: [] as { user_id: string; display_name: string }[],
   gifsAvailable: true,
+  /** Each refresh of a task's mentions list after a send (#7062). */
+  refreshedMentions: [] as string[],
+  /** What the sheet's Forward picker was handed (#7667). */
+  forwardPicker: null as null | {
+    open: boolean;
+    onPick: (destination: {
+      id: string;
+      label: string;
+      direct: boolean;
+    }) => void;
+  },
   replyPhotos: [
     {
       id: "a1",
@@ -67,7 +78,12 @@ vi.mock("@repo/hooks/use-message-reminders", async () => ({
   )),
   useSetMessageReminder: () => ({ mutate: vi.fn() }),
 }));
-vi.mock("./forward-picker", () => ({ ForwardPicker: () => null }));
+vi.mock("./forward-picker", () => ({
+  ForwardPicker: (props: NonNullable<typeof state.forwardPicker>) => {
+    state.forwardPicker = props;
+    return null;
+  },
+}));
 // Send later's line and hook read the scheduled list (their own spec).
 vi.mock("./scheduled", () => ({
   ScheduledLine: () => null,
@@ -181,6 +197,9 @@ vi.mock("@repo/hooks", async () => {
     }),
     useRecordMentionOptions: () => ({ options: [], isLoading: false }),
     useRecordMentionLabelFor: () => (target: { id: string }) => target.id,
+    // What went out, for the tasks it links (#7062).
+    useRefreshTaskMentionsAfterSend: () => (content: string) =>
+      state.refreshedMentions.push(content),
     useNowDate: () => new Date("2026-12-05T12:00:00Z"),
     useAutoplayGifs: () => true,
     // A reply's photos read like a channel row's (#7570). The same array
@@ -236,7 +255,9 @@ import {
   SIDE_PANE_WORDS,
 } from "@repo/validation";
 import * as expoRouter from "expo-router";
+import { takeStagedForward } from "@repo/chat-core/staged-forward";
 import { ThreadScreen } from "@/frapp/chat/thread-screen";
+import { channelPath } from "@/frapp/shell/places";
 import { Header } from "@/frapp/ui/header";
 import { FrappUi } from "@/frapp/ui/provider";
 import { drawnText, screenText } from "@/test/screen-text";
@@ -254,20 +275,30 @@ function message(
 ): ChatMessage {
   sequence += 1;
   const at = `2026-12-04T18:0${sequence}:00Z`;
+  // The row as the API serves it, read the way the app reads one.
   return {
-    id: `m${sequence}`,
-    client_message_id: `c${sequence}`,
-    channel_id: "ch1",
-    sender_id: sender,
-    content,
-    created_at: at,
-    updated_at: at,
-    edited_at: null,
-    is_deleted: false,
-    reactions: {},
-    _status: "confirmed",
+    ...normalizeRow({
+      id: `m${sequence}`,
+      client_message_id: `c${sequence}`,
+      channel_id: "ch1",
+      sender_id: sender,
+      content,
+      kind: "text",
+      created_at: at,
+      edited_at: null,
+      deleted_at: null,
+    }),
     ...extra,
-  } as unknown as ChatMessage;
+  } as ChatMessage;
+}
+
+/** A reply in the thread under `m1`, as the API serves one. */
+function reply(
+  sender: string,
+  content: string,
+  extra: Partial<ChatMessage> = {},
+): ChatMessage {
+  return message(sender, content, { thread_root_id: "m1", ...extra });
 }
 
 /**
@@ -294,9 +325,13 @@ describe("a thread on the phone", () => {
     state.offline = false;
     state.reported = [];
     state.toasts = [];
+    state.refreshedMentions = [];
+    state.forwardPicker = null;
     state.writes = {
       react: vi.fn(async () => undefined),
       unreact: vi.fn(async () => undefined),
+      edit: vi.fn(async () => undefined),
+      flag: vi.fn(async () => undefined),
       reactionError: null,
       clearReactionError: vi.fn(),
     };
@@ -311,10 +346,7 @@ describe("a thread on the phone", () => {
       repliesError: null,
       retryLoad: vi.fn(),
       refreshRoot: vi.fn(),
-      messages: [
-        message("u2", "I can take four"),
-        message("u1", "Count me in"),
-      ],
+      messages: [reply("u2", "I can take four"), reply("u1", "Count me in")],
       hasOlder: false,
       isLoadingOlder: false,
       loadOlder: vi.fn(async () => ({ error: null })),
@@ -403,6 +435,171 @@ describe("a thread on the phone", () => {
     expect(rows).not.toContain(MESSAGE_MENU_WORDS.markUnread);
   });
 
+  describe("a held row's Edit, Forward and Flag (#7667)", () => {
+    const holdOn = async (words: string) => {
+      const row = tree!.root
+        .findAll(
+          (node) =>
+            typeof node.props.onLongPress === "function" &&
+            String(node.props.accessibilityLabel).includes(words),
+        )
+        .at(0);
+      if (!row) throw new Error(`No row holding "${words}"`);
+      await act(async () => row.props.onLongPress());
+    };
+    const rows = () =>
+      tree!.root
+        .findAll((node) => node.props.accessibilityRole === "menuitem")
+        .map((node) => node.props.accessibilityLabel as string);
+    const router = () => vi.mocked(expoRouter.useRouter)();
+
+    it("offers the channel's rows on a reply, in the channel's order, with no Copy link (#7033)", async () => {
+      await draw();
+      // Someone else's reply.
+      await holdOn("Count me in");
+      const others = rows();
+      expect(others).toContain(MESSAGE_MENU_WORDS.forward);
+      expect(others).toContain(MESSAGE_MENU_WORDS.flag);
+      // A reply isn't in the channel's list, so it has no link of its own,
+      // and holds no thread (web's thread pane, #7033).
+      expect(others).not.toContain(MESSAGE_MENU_WORDS.copyLink);
+      expect(others).not.toContain(MESSAGE_MENU_WORDS.replyInThread);
+      expect(others).not.toContain(MESSAGE_MENU_WORDS.edit);
+      // Forward right after the main rows' lead, as the channel's sheet.
+      expect(others.indexOf(MESSAGE_MENU_WORDS.forward)).toBeLessThan(
+        others.indexOf(MESSAGE_MENU_WORDS.copyText),
+      );
+      expect(others.indexOf(MESSAGE_MENU_WORDS.flag)).toBeGreaterThan(
+        others.indexOf(MESSAGE_MENU_WORDS.copyText),
+      );
+    });
+
+    it("keeps Copy link on the first message, which is the channel's own (#7033)", async () => {
+      await draw();
+      await holdOn("Who's driving Friday?");
+      expect(rows()).toContain(MESSAGE_MENU_WORDS.copyLink);
+    });
+
+    it("edits the viewer's own reply in the composer and saves it through the thread's writes", async () => {
+      await draw();
+      await holdOn("I can take four");
+      const own = rows();
+      // Edit leads the viewer's own, in Reply's place.
+      expect(own[0]).toBe(MESSAGE_MENU_WORDS.edit);
+      await press(MESSAGE_MENU_WORDS.edit);
+      expect(screenText(tree!)).toContain(COMPOSER_WORDS.editing);
+      expect(field().props.value).toBe("I can take four");
+      await type("I can take five");
+      const save = tree!.root
+        .findAll((node) => (node.type as unknown) === "Pressable")
+        .find(
+          (node) => node.props.accessibilityLabel === COMPOSER_WORDS.saveEdit,
+        )!;
+      await act(async () => save.props.onPress());
+      expect(state.writes.edit).toHaveBeenCalledWith(
+        "m2",
+        "I can take five",
+        [],
+        [],
+      );
+      // Never sent as a reply of its own.
+      expect(state.thread.send).not.toHaveBeenCalled();
+      // The strip closes, the box is the thread's again, and the tasks the
+      // new words link are read again (#7062).
+      expect(screenText(tree!)).not.toContain(COMPOSER_WORDS.editing);
+      expect(field().props.value).toBe("");
+      expect(state.refreshedMentions).toEqual(["I can take five"]);
+    });
+
+    it("offers no Edit on the first message where the member can only reply, as web's", async () => {
+      // A read-only channel takes replies in a thread but no posts.
+      state.channels = [
+        {
+          id: "ch1",
+          name: "announcements",
+          type: "TEXT",
+          can_post: false,
+          is_read_only: true,
+        },
+      ];
+      state.thread = {
+        ...state.thread,
+        // The thread's own first message, as its address names it.
+        root: message("u2", "Formal is Saturday", {
+          id: "m1",
+          thread: {
+            reply_count: 1,
+            last_reply_at: null,
+            recent_sender_ids: [],
+          },
+        } as Partial<ChatMessage>),
+        messages: [reply("u2", "Bring a date")],
+      };
+      await draw();
+      await holdOn("Formal is Saturday");
+      expect(rows()).not.toContain(MESSAGE_MENU_WORDS.edit);
+      await act(async () => tree!.unmount());
+      tree = undefined;
+      await draw();
+      await holdOn("Bring a date");
+      expect(rows()).toContain(MESSAGE_MENU_WORDS.edit);
+    });
+
+    it("forwards a reply to another conversation, pushed over the thread with the message waiting", async () => {
+      await draw();
+      await holdOn("Count me in");
+      await press(MESSAGE_MENU_WORDS.forward);
+      expect(state.forwardPicker?.open).toBe(true);
+      await act(async () =>
+        state.forwardPicker!.onPick({
+          id: "ch2",
+          label: "#rides",
+          direct: false,
+        }),
+      );
+      expect(router().push).toHaveBeenCalledWith(channelPath("ch2"));
+      // The conversation picked takes it as it opens.
+      expect(takeStagedForward("ch2")).toMatchObject({ messageId: "m3" });
+    });
+
+    it("forwards to its own channel by going down to it, which takes the message", async () => {
+      await draw();
+      await holdOn("Count me in");
+      await press(MESSAGE_MENU_WORDS.forward);
+      await act(async () =>
+        state.forwardPicker!.onPick({
+          id: "ch1",
+          label: "#general",
+          direct: false,
+        }),
+      );
+      // Down to the channel, never a plain back: a thread opened from a
+      // notification or the Threads list has something else under it.
+      expect(router().dismissTo).toHaveBeenCalledWith(channelPath("ch1"));
+      expect(router().back).not.toHaveBeenCalled();
+      expect(router().push).not.toHaveBeenCalled();
+      expect(takeStagedForward("ch1")).toMatchObject({ messageId: "m3" });
+    });
+
+    it("flags a reply through the thread's writes, and says when that was refused", async () => {
+      await draw();
+      await holdOn("Count me in");
+      await press(MESSAGE_MENU_WORDS.flag);
+      await press("Important");
+      expect(state.writes.flag).toHaveBeenLastCalledWith("m3", "important");
+      state.writes.flag = vi.fn(async () => {
+        throw new Error("Couldn't flag message. Try again.");
+      });
+      await act(async () => tree!.unmount());
+      tree = undefined;
+      await draw();
+      await holdOn("Count me in");
+      await press(MESSAGE_MENU_WORDS.flag);
+      await press("Important");
+      expect(state.toasts.join(" ")).toContain("Couldn't change the flag");
+    });
+  });
+
   it("draws a reply's photo, as a channel row does (#7570)", async () => {
     state.thread = {
       ...state.thread,
@@ -444,6 +641,8 @@ describe("a thread on the phone", () => {
       [],
     );
     expect(field().props.value).toBe("");
+    // The tasks a reply links are read again, as web's thread does (#7062).
+    expect(state.refreshedMentions).toEqual(["On my way"]);
   });
 
   it("sends an @ pick beside the reply's words (#6996)", async () => {

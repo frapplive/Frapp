@@ -102,7 +102,9 @@ describe("the bell", () => {
     const { user } = await openBell();
     await user.click(document.body);
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Notifications" })).toBeNull(),
+      expect(
+        screen.queryByRole("dialog", { name: "Notifications" }),
+      ).toBeNull(),
     );
   });
 
@@ -395,13 +397,13 @@ describe("entryAddress", () => {
     ).toBe("/chat?channel=c1&message=m7");
   });
 
-  it("opens a thread reply's notice at its thread's first message", () => {
+  it("opens a thread reply's notice in its thread, at the reply (#7194)", () => {
     expect(
       chat(
         { target: { screen: "chat", channelId: "c1", threadRootId: "root" } },
         "reply-3",
       ),
-    ).toBe("/chat?channel=c1&message=root");
+    ).toBe("/chat?channel=c1&thread=root&message=reply-3");
   });
 
   it("opens the conversation alone for a notice tied to no message", () => {
@@ -429,9 +431,9 @@ describe("entryAddress", () => {
         places,
         isMember,
       );
-    expect(
-      notice({ target: { screen: "members" }, memberUserId: "u-1" }),
-    ).toBe("/members?member=u-1");
+    expect(notice({ target: { screen: "members" }, memberUserId: "u-1" })).toBe(
+      "/members?member=u-1",
+    );
     // A join that names no one, or someone not in the chapter ("asked for
     // a new invite"), opens the Directory.
     expect(notice({ target: { screen: "members" } })).toBe("/members");

@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
+  canSetChannelBackground,
+  canSetChannelDisplayLock,
   channelMemberTitle,
   useChannelMemberGroups,
   useMyPermissions,
@@ -124,6 +126,12 @@ export function MembersScreen({ channelId }: { channelId: string }) {
         <ChannelDetails
           channel={channel}
           canManage={can("channels:manage", permissions)}
+          canLockDisplay={canSetChannelDisplayLock(
+            channel,
+            viewerId,
+            permissions,
+          )}
+          canSetBackground={canSetChannelBackground(channel, permissions)}
         />
       ) : null}
       <SectionHeader

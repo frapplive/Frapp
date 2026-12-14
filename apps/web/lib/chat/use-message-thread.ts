@@ -357,6 +357,11 @@ export function useMessageThread(
     followState: meta.data?.follow_state ?? null,
     metaError: meta.error,
     isLoading: meta.isLoading || replies.isLoading,
+    /**
+     * A read of the replies is out, the first or a later one: a reopened
+     * thread reads its gap, and maybe an older page, over what it held.
+     */
+    isReadingReplies: replies.isFetching,
     repliesError: replies.error,
     retryLoad: () => {
       void meta.refetch();

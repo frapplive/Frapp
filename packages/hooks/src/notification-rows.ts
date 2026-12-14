@@ -539,34 +539,24 @@ export function notificationMessagePlace(row: {
 }
 
 /**
- * The message a chat row opens at on a channel's timeline: the one it is
- * tied to, or for a thread reply its thread's first message, which the
- * timeline holds (`notificationMessagePlace`).
- */
-function notificationMessageAt(row: {
-  data?: unknown;
-  chat_message_id?: string | null;
-}): string | null {
-  const { messageId, threadRootId } = notificationMessagePlace(row);
-  return threadRootId ?? messageId;
-}
-
-/**
- * Where a chat row opens: its conversation, and the message in it
- * (`notificationMessageAt`). `null` for a row that isn't about a
- * conversation, or names none.
+ * Where a chat row opens: its conversation, the message in it, and for a
+ * thread reply its thread's first message, so the link opens the thread at
+ * the reply (`notificationMessagePlace`, #7194). `null` for a row that isn't
+ * about a conversation, or names none.
  */
 export function notificationChatTarget(row: {
   data?: unknown;
   chat_message_id?: string | null;
-}): { channelId: string; messageId: string | null } | null {
+}): {
+  channelId: string;
+  messageId: string | null;
+  threadRootId: string | null;
+} | null {
   const data = isRecord(row.data) ? row.data : null;
   const target = data && isRecord(data.target) ? data.target : null;
   if (!target || stringAt(target, "screen") !== "chat") return null;
   const channelId = stringAt(target, "channelId");
-  return channelId
-    ? { channelId, messageId: notificationMessageAt(row) }
-    : null;
+  return channelId ? { channelId, ...notificationMessagePlace(row) } : null;
 }
 
 /**

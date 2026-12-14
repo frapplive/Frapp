@@ -250,7 +250,11 @@ test("the machine's identity holds project roles in the console project only", (
   const r = run();
   assert.equal(r.status, 0, r.stderr);
   const projectGrants = r.calls.filter((c) => c.includes("projects add-iam-policy-binding"));
-  assert.equal(projectGrants.length, 3);
+  // Read secrets, write logs and metrics, and read the metrics scope that holds the API projects' Cloud Run metrics (#7513).
+  assert.deepEqual(
+    projectGrants.map((c) => /--role=(\S+)/.exec(c)?.[1]).sort(),
+    ["roles/logging.logWriter", "roles/monitoring.metricWriter", "roles/monitoring.viewer", "roles/secretmanager.secretAccessor"],
+  );
   for (const grant of projectGrants) {
     assert.match(grant, /projects add-iam-policy-binding frapp-console /);
     assert.match(grant, /--member=serviceAccount:console-runtime@frapp-console\.iam\.gserviceaccount\.com/);

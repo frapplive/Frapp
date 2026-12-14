@@ -15,6 +15,7 @@ import { mentionTargets } from "@repo/hooks/chat-row-people";
 import { normalizeRow } from "@repo/chat-core/types";
 import type { MentionChipRole } from "@repo/validation";
 import { MessageBody } from "./message-body";
+import { OverBackgroundContext } from "./over-background";
 
 /**
  * A message's words in the new look (#6450). Emoji in them draw as Noto's
@@ -46,6 +47,22 @@ describe("MessageBody", () => {
     const container = body("run `echo 🎉`");
     expect(container.querySelector("img")).toBeNull();
     expect(container.querySelector("code")?.textContent).toBe("echo 🎉");
+  });
+
+  it("paints code on an opaque fill over a chat background", () => {
+    const words = <MessageBody content="run `ls` then" chips={noChips} />;
+    const { container, rerender } = render(words);
+    expect(container.querySelector("code")?.className).toContain(
+      "fr:bg-fill-active",
+    );
+    rerender(
+      <OverBackgroundContext.Provider value={true}>
+        {words}
+      </OverBackgroundContext.Provider>,
+    );
+    const code = container.querySelector("code")?.className ?? "";
+    expect(code).toContain("fr:bg-raised");
+    expect(code).not.toContain("fr:bg-fill-active");
   });
 
   it("draws an emoji inside a link", () => {

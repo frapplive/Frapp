@@ -9,6 +9,8 @@ import { useWidth } from "./use-width.js";
 export interface ChartPoint {
   label: string;
   values: Readonly<Record<string, number>>;
+  /** More lines for the step's tooltip and its name, after its numbers ("120 requests", "3 members active"). */
+  said?: readonly string[];
 }
 
 interface ChartProps {
@@ -91,7 +93,7 @@ export function Chart({ title, kind, series, points, filter = true, goal, stacke
   const said = (point: ChartPoint, name: string) => `${name} ${valueOf(point, name)}${suffix}`;
 
   const pointed = at === null ? undefined : points[at];
-  const tipLines = pointed && at !== null ? [pointed.label, ...shown.map((name) => said(pointed, name)), ...over(at).map((band) => band.said)] : [];
+  const tipLines = pointed && at !== null ? [pointed.label, ...shown.map((name) => said(pointed, name)), ...over(at).map((band) => band.said), ...(pointed.said ?? [])] : [];
   const tipHeight = TIP_LINE * tipLines.length + 12;
   const tipW = pointed ? tipWidth(tipLines, width) : 0;
   const tipX = at === null ? 0 : Math.min(Math.max(x(at) - tipW / 2, 0), width - tipW);
@@ -179,7 +181,7 @@ export function Chart({ title, kind, series, points, filter = true, goal, stacke
             height={height}
             tabIndex={0}
             role="img"
-            aria-label={[`${point.label}: ${shown.map((name) => said(point, name)).join(", ")}`, ...over(index).map((band) => band.said)].join(". ")}
+            aria-label={[`${point.label}: ${shown.map((name) => said(point, name)).join(", ")}`, ...over(index).map((band) => band.said), ...(point.said ?? [])].join(". ")}
             onMouseEnter={() => setAt(index)}
             onFocus={() => setAt(index)}
             onBlur={() => setAt(null)}

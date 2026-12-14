@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GifResult } from "@repo/hooks";
 
 const state = vi.hoisted(() => ({
+  autoplay: true,
   results: [] as GifResult[],
   searchError: false,
   searchLoading: false,
@@ -28,6 +29,7 @@ vi.mock("@/lib/haptics", async () => ({
   },
 }));
 vi.mock("@repo/hooks", () => ({
+  useAutoplayGifs: () => state.autoplay,
   useChapterAccent: () => null,
   useGifSearch: (query: string, enabled: boolean) => {
     state.queries.push({ query, enabled });
@@ -88,6 +90,7 @@ function gif(id: string, width = 200, height = 200, title = ""): GifResult {
 describe("the GIF picker on the phone", () => {
   let tree: ReactTestRenderer | undefined;
   beforeEach(() => {
+    state.autoplay = true;
     state.results = [gif("a", 200, 100, "Wave"), gif("b"), gif("c")];
     state.searchError = false;
     state.searchLoading = false;
@@ -138,6 +141,20 @@ describe("the GIF picker on the phone", () => {
     expect(byLabel(GIF_PICKER_WORDS.send(""))).toHaveLength(2);
     // A blank query is trending; the search runs while its side is shown.
     expect(state.queries.at(-1)).toEqual({ query: "", enabled: true });
+  });
+
+  it("plays the tiles with Play GIFs automatically on, and holds them still with it off (#6817)", async () => {
+    const tileImages = () => tree!.root.findAllByType("ExpoImage" as never);
+    await draw();
+    expect(tileImages()).toHaveLength(3);
+    expect(tileImages().every((image) => image.props.autoplay)).toBe(true);
+    act(() => tree?.unmount());
+    state.autoplay = false;
+    await draw();
+    expect(tileImages()).toHaveLength(3);
+    expect(tileImages().every((image) => image.props.autoplay === false)).toBe(
+      true,
+    );
   });
 
   it("sends a GIF with one tap, and closes", async () => {
