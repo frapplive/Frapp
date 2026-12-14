@@ -25,14 +25,13 @@ vi.mock("@/lib/hooks/use-tenant-kind", () => ({
 const { SetupChecklistSection } = await import("./setup-checklist");
 const { HIDE_SETUP_CHECKLIST_LABEL } = await import("@repo/hooks");
 
-const TWO_OF_FIVE: SetupChecklist = {
+const TWO_OF_FOUR: SetupChecklist = {
   doneCount: 2,
   lines: [
     { key: "invite", label: "Invite members", done: true },
     { key: "event", label: "Schedule the first event", done: true },
     { key: "study-zone", label: "Add a study zone", done: false },
     { key: "document", label: "Upload the bylaws", done: false },
-    { key: "dues", label: "Send the first dues", done: false },
   ],
 };
 
@@ -45,7 +44,7 @@ beforeEach(() => {
 describe("SetupChecklistSection", () => {
   it("names a council's list as the council's (#5933)", () => {
     tenant.council = true;
-    state.checklist = TWO_OF_FIVE;
+    state.checklist = TWO_OF_FOUR;
     render(<SetupChecklistSection />);
     expect(
       screen.getByRole("heading", { name: "Set up your council" }),
@@ -58,14 +57,14 @@ describe("SetupChecklistSection", () => {
   });
 
   it("names the list and how far along it is", () => {
-    state.checklist = TWO_OF_FIVE;
+    state.checklist = TWO_OF_FOUR;
     render(<SetupChecklistSection />);
     const region = screen.getByRole("region", { name: "Set up your chapter" });
-    expect(within(region).getByText("2 of 5")).toBeInTheDocument();
+    expect(within(region).getByText("2 of 4")).toBeInTheDocument();
   });
 
   it("links each line to the screen where it gets done", () => {
-    state.checklist = TWO_OF_FIVE;
+    state.checklist = TWO_OF_FOUR;
     render(<SetupChecklistSection />);
     const links = screen.getAllByRole("link");
     expect(links.map((a) => a.getAttribute("href"))).toEqual([
@@ -78,7 +77,7 @@ describe("SetupChecklistSection", () => {
   });
 
   it("tells a screen reader which lines are done", () => {
-    state.checklist = TWO_OF_FIVE;
+    state.checklist = TWO_OF_FOUR;
     render(<SetupChecklistSection />);
     expect(
       screen.getByRole("link", { name: "Invite members, done" }),
@@ -91,7 +90,7 @@ describe("SetupChecklistSection", () => {
   it("draws lines on the Row step: 28 on a mouse, 44 on touch", () => {
     // foundations.md §9. The row is hand-rolled, so the primitives'
     // touch-floor spec does not cover it.
-    state.checklist = TWO_OF_FIVE;
+    state.checklist = TWO_OF_FOUR;
     render(<SetupChecklistSection />);
     const row = screen.getByRole("link", { name: "Add a study zone" });
     expect(row.className.split(" ")).toEqual(
@@ -104,7 +103,7 @@ describe("SetupChecklistSection", () => {
   });
 
   it("hides from an icon button with its own label", () => {
-    state.checklist = TWO_OF_FIVE;
+    state.checklist = TWO_OF_FOUR;
     render(<SetupChecklistSection />);
     fireEvent.click(
       screen.getByRole("button", { name: HIDE_SETUP_CHECKLIST_LABEL }),

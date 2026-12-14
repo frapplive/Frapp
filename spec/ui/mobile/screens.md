@@ -496,7 +496,9 @@ The drawn `THIS WEEK · 5.4 of 6.0 hrs` line, written in the shared duration for
 
 ### s11 Dues
 
-Route: `(app)/dues.tsx`.
+_Changed in #7928 by `pdcarlson`, 2026-12-14 (plan 380, Paul: "remove everything related on the front end to dues and just leave it API stubbed"): dues and member invoices are removed from both front ends, legacy and new; the API is kept, and they are rebuilt when dues is built. This screen, its route and You's Dues row are deleted; an old `/dues` link has no screen, and a billing push opens You. What follows is kept as the record of the screen to rebuild from._
+
+Route: `(app)/dues.tsx` (deleted).
 
 Live — the viewer's own invoices from `GET /v1/invoices` (the route serves a `billing:view` holder the whole chapter, so the screen filters), balance from OPEN rows (listed one per row under the card when two or more are open, since History holds settled rows only), and Stripe PaymentSheet behind the `isStripeAvailable` guard in `lib/payments/stripe.ts`.
 A completed sheet shows **payment received, confirmation pending** and flips to Paid only when the webhook has written it, per [`billing.md`](../../behavior/billing.md) § Member payment flow, which owns that rule.

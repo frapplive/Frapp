@@ -59,6 +59,8 @@
 - Financial transactions log payments. The `type` column also permits `REFUND` and `ADJUSTMENT`, which no production path writes today — [`../behavior/billing.md`](../behavior/billing.md) owns the detail.
 - Overdue tracking with notifications.
 
+_2026-12-14, Paul: dues and member invoices removed from both front ends; API kept; rebuilt when dues is built ([#7928](https://github.com/frapplive/Frapp/issues/7928))._ Web and the phone draw no invoice, payment, dues setting or Dues row; the API's routes, tables and reminders below stay as they are.
+
 ## Communications
 
 ### Real-time Chat
@@ -288,6 +290,7 @@ Free always-on modules (chat, members, announcements, audit-log, chapter-setting
 A module in `BETA_OFF_MODULES` (`@repo/validation`) is off for **every** chapter, whatever its `enabled_modules` holds, until the key is removed from that list. Today that is `dues` (Paul, 2026-11-06: the beta chapter doesn't collect dues in Frapp). `meetings` was held here until the AI build-out ([ADR-28](../architecture/adr/adr-28.md)) reached `main`, and left on 2026-11-12 (Paul). `isModuleEnabled` answers `false` for it, so every gate above treats it as switched off, and it answers so before any chapter has loaded. On top of the ordinary disabled behavior:
 
 - Settings → Modules leaves it out, and the plan matrix on `/billing` has no row for it, rather than offering what can't be turned on. No ops-setup nudge asks to enable it, and a slash command typed out in full says it is off for the beta rather than pointing at Settings → Modules.
+- _2026-12-14, Paul: dues and member invoices removed from both front ends; API kept; rebuilt when dues is built ([#7928](https://github.com/frapplive/Frapp/issues/7928))._ The bullet below records what the front ends did while they had dues surfaces; none of them are drawn now. The API's half (no reminders, ungated routes) still holds.
 - For dues, its own surfaces read `isBetaOffModule` directly, because a chapter's ordinary dues switch must not hide them (the paragraph above): `/billing` drops the member invoice list, Settings drops the Dues tab and the dues grace workflow, mobile More drops the Dues row (the Dues screen sends a stray deep link back to More), copy that promises dues reminders drops them, the officer setup checklist has no dues line (it follows `isModuleEnabled`), the Billing notification switch is hidden on mobile Settings and web Profile (URGENT subscription alerts bypass it, so it would govern nothing; the stored preference is kept), and the API sends no invoice due or overdue reminders. The member-invoice routes stay ungated, per the paragraph above.
 
 **Chapter billing** is the other beta-off switch, beside this list in the same file: `CHAPTER_BILLING_BETA_OFF` (Paul, 2026-11-15). While it is on, a new chapter starts `active` with no Stripe customer and the web wizard ends on chat. It hides no module; what it does and how to turn it back off are owned by [`../behavior/onboarding.md` § First-Officer Onboarding Wizard](../behavior/onboarding.md#first-officer-onboarding-wizard).

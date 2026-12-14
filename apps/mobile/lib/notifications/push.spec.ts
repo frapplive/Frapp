@@ -9,8 +9,7 @@ import type {
 
 // The module caches its load attempt, so each test re-imports a fresh copy.
 // `vi.hoisted`, because the factory below is lifted to the top of the file —
-// the pattern `lib/keyboard.spec.ts` established and `lib/payments/stripe.spec.ts`
-// copied for the sibling isolation module.
+// the pattern `lib/keyboard.spec.ts` established.
 const constantsState = vi.hoisted(() => ({
   executionEnvironment: "bare",
   projectId: "00000000-0000-4000-8000-000000000000" as string | undefined,

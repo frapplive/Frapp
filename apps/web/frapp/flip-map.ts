@@ -72,7 +72,7 @@ export type FlipEntry =
 /** The pages outside `app/(dashboard)` a member reaches from inside the app. */
 export const EXTRA_ROUTES = ["/check-in"] as const;
 
-/** `/billing` landing a member without `billing:view` on My invoices (#7918). */
+/** `/billing` landing a member without `billing:view` on chat (#7918). */
 const BILLING_BY_ROLE = 7918;
 /** A posting up for grabs opened to manage it (#7840). */
 const MANAGE_POSTING = 7840;
@@ -208,13 +208,12 @@ export const WEB_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
   // Today's single-file Upload took any document; the new one does too,
   // saving a file that isn't a PDF as it is (#7835).
   "/backwork/upload": HOME,
-  // Today's sends a member without `billing:view` to My invoices (chat while
-  // dues is beta-off). My invoices has a page in the new Settings since
-  // #7900, but one address can't branch by role, so that landing is owed
-  // (#7918). A Stripe return's `checkout` rides along to its activation
-  // wait (#7713).
+  // Today's sends a member without `billing:view` to chat. One address
+  // can't branch by role, so that landing is owed (#7918); My invoices is
+  // gone from both front ends with dues (Paul, 2026-12-14, #7928). A Stripe
+  // return's `checkout` rides along to its activation wait (#7713).
   "/billing": redirect(settingsTarget(SETTINGS_REDIRECTS["/billing"]), {
-    lacks: { "a member's own invoices": BILLING_BY_ROLE },
+    lacks: { "a member without billing:view on chat": BILLING_BY_ROLE },
     by: {
       checkout: carrying(
         settingsTarget(SETTINGS_REDIRECTS["/billing"]),

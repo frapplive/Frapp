@@ -67,6 +67,8 @@ Placeholder secrets (`sk_test_dummy`, `sk_test_ci_not_real`, `sk_test_placeholde
 
 ## Member Invoices (Dues)
 
+_2026-12-14, Paul: dues and member invoices removed from both front ends; API kept; rebuilt when dues is built ([#7928](https://github.com/frapplive/Frapp/issues/7928))._ This section is the API's behavior, which is kept; no client draws it until dues is built.
+
 - Admins with `billing:manage` create invoices for individual members (e.g. semester dues).
 - **Field bounds** (rejected with 400 at the edge, so a client form can pre-validate against them): `amount` is in cents and must be **1 – 99,999,999** — the upper bound is Stripe's own per-charge maximum for USD ($999,999.99), above which the PaymentIntent could never be created, so accepting the invoice would only defer the failure to payment time. `title` is capped at 255 characters and `description` at 2,000.
 - Invoice statuses: DRAFT (not yet sent), OPEN (sent, awaiting payment), PAID, VOID.

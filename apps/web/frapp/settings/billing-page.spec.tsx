@@ -3,21 +3,10 @@ import {
   fireEvent,
   render,
   screen,
-  waitFor,
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-type Invoice = {
-  id: string;
-  user_id: string;
-  title: string;
-  amount: number;
-  status: "DRAFT" | "OPEN" | "PAID" | "VOID";
-  due_date: string;
-  created_at: string;
-};
 
 const state = vi.hoisted(() => ({
   chapter: {
@@ -43,17 +32,9 @@ const state = vi.hoisted(() => ({
   },
   permissions: ["billing:view", "billing:manage"] as string[] | undefined,
   email: "treasurer@example.test" as string | undefined,
-  invoices: undefined as Invoice[] | undefined,
-  invoicesError: false,
-  overdue: [] as { id: string }[],
   checkout: vi.fn(),
   portal: vi.fn(),
-  transition: vi.fn(),
-  create: vi.fn(),
-  stripeReady: false,
   offline: false,
-  hold: null as string | null,
-  betaOff: ["dues"] as string[],
   // The address's query, as `useSearchParams` reads it.
   search: "",
   invalidate: vi.fn(),
@@ -62,15 +43,6 @@ const state = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => vi.fn());
 
-// Dues draws on its own spec (`billing-dues.spec.tsx`).
-vi.mock("./billing-dues", () => ({ BillingDues: () => null }));
-// Export's menu, reduced to one entry that hands over the rows it would write.
-const exported = vi.hoisted(() => vi.fn());
-vi.mock("../chat/export-entries", () => ({
-  exportEntries: (_prefix: string, rowsOf: () => Record<string, string>[]) => [
-    { label: "CSV", onSelect: () => exported(rowsOf()) },
-  ],
-}));
 vi.mock("../ui/toast", () => ({ toast }));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(state.search),
@@ -86,13 +58,6 @@ vi.mock("@/lib/address/address", () => ({
 }));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),
-}));
-vi.mock("../chat/chapter-modules", () => ({
-  usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
-}));
-vi.mock("@repo/validation", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/validation")>()),
-  isBetaOffModule: (key: string) => state.betaOff.includes(key),
 }));
 vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chapters")>()),
@@ -111,65 +76,12 @@ vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
       : { data: undefined, isSuccess: false },
   useCurrentUser: () => ({ data: { id: "u1", email: state.email } }),
 }));
-vi.mock("@repo/hooks/use-invoices", () => ({
-  useInvoices: () => ({
-    data: state.invoices,
-    isSuccess: state.invoices !== undefined,
-    isError: state.invoicesError,
-    error: state.invoicesError ? new Error("boom") : null,
-    isFetching: false,
-    refetch: vi.fn(),
-  }),
-  useOverdueInvoices: () => ({
-    data: state.overdue,
-    isSuccess: true,
-    isError: false,
-    isPending: false,
-    fetchStatus: "idle",
-  }),
-  useTransitionInvoiceStatus: () => ({
-    mutateAsync: state.transition,
-    isPending: false,
-  }),
-  useCreateInvoice: () => ({ mutateAsync: state.create, isPending: false }),
-}));
-vi.mock("@/lib/stripe", () => ({
-  isStripeConfigured: () => state.stripeReady,
-  getStripe: () => null,
-}));
-// Stripe's card form is its own module's to prove (`pay-invoice.spec.tsx`).
-vi.mock("./pay-invoice", () => ({
-  PayInvoiceDialog: ({ invoice }: { invoice: { title: string } | null }) =>
-    invoice ? <p>Paying {invoice.title}</p> : null,
-}));
-vi.mock("@repo/hooks/use-members", () => ({
-  useMembers: () => ({
-    data: [{ user_id: "u2", display_name: "Sam Rivera" }],
-  }),
-}));
 
 import {
   ACTIVATION_POLL_ATTEMPTS,
   ACTIVATION_POLL_INTERVAL_MS,
 } from "@repo/hooks/checkout-return";
 import { BillingPage } from "./billing-page";
-
-const FALL: Invoice = {
-  id: "i1",
-  user_id: "u2",
-  title: "Fall dues",
-  amount: 15000,
-  status: "OPEN",
-  due_date: "2026-12-01",
-  created_at: "2026-11-01T00:00:00Z",
-};
-const DRAFT: Invoice = {
-  ...FALL,
-  id: "i2",
-  title: "Formal",
-  status: "DRAFT",
-  created_at: "2026-10-01T00:00:00Z",
-};
 
 const setStatus = (status: string | undefined) => {
   state.chapter.data = { subscription_status: status, past_due_since: null };
@@ -188,13 +100,7 @@ describe("Plan and billing", () => {
     state.billing.fetchStatus = "idle";
     state.permissions = ["billing:view", "billing:manage"];
     state.email = "treasurer@example.test";
-    state.invoices = undefined;
-    state.invoicesError = false;
-    state.overdue = [];
     state.offline = false;
-    state.hold = null;
-    state.stripeReady = false;
-    state.betaOff = ["dues"];
     state.search = "";
     for (const fn of [
       state.invalidate,
@@ -202,8 +108,6 @@ describe("Plan and billing", () => {
       state.goWithinPage,
       state.checkout,
       state.portal,
-      state.transition,
-      state.create,
       toast,
       state.chapter.refetch,
       state.billing.refetch,
@@ -362,199 +266,10 @@ describe("Plan and billing", () => {
     expect(screen.getByText("Cancel or close")).toBeInTheDocument();
   });
 
-  it("has no invoices row or list while dues is beta-off", () => {
-    render(<BillingPage view="invoices" />);
+  it("has no member invoices row", () => {
+    render(<BillingPage />);
     expect(screen.queryByText("Member invoices")).toBeNull();
     expect(screen.getByText("Cancel or close")).toBeInTheDocument();
-  });
-
-  describe("while dues is on", () => {
-    beforeEach(() => {
-      state.betaOff = [];
-    });
-
-    it("counts open invoices only once the read answers", () => {
-      const { unmount } = render(<BillingPage />);
-      expect(screen.getByText("Member invoices")).toBeInTheDocument();
-      expect(screen.queryByText(/open$/)).toBeNull();
-      unmount();
-      state.invoices = [FALL, DRAFT];
-      render(<BillingPage />);
-      expect(screen.getByText("1 open")).toBeInTheDocument();
-    });
-
-    it("lists invoices with member names, and an officer's moves send today's request", async () => {
-      state.invoices = [FALL, DRAFT];
-      state.overdue = [{ id: "i1" }];
-      state.transition.mockResolvedValue({});
-      render(<BillingPage view="invoices" />);
-      expect(
-        screen.getByText("1 open · 1 overdue · 0 paid"),
-      ).toBeInTheDocument();
-      expect(screen.getByText(/^1 invoice past due/)).toBeInTheDocument();
-      expect(screen.getAllByText(/Sam Rivera/).length).toBe(2);
-      expect(screen.getAllByText("$150.00")).toHaveLength(2);
-      // No loose buttons on the row: the moves are its ⋯ (#7900).
-      expect(screen.queryByRole("button", { name: "Mark paid" })).toBeNull();
-      await userEvent.click(
-        screen.getByRole("button", { name: "More for Fall dues" }),
-      );
-      const items = screen
-        .getAllByRole("menuitem")
-        .map((item) => item.textContent);
-      expect(items).toEqual(["Mark paid", "Void"]);
-      await userEvent.click(screen.getByRole("menuitem", { name: "Mark paid" }));
-      expect(state.transition).toHaveBeenCalledWith({
-        id: "i1",
-        body: { status: "PAID" },
-      });
-      expect(toast).toHaveBeenCalledWith({
-        line: "Invoice updated. Fall dues → PAID.",
-      });
-      // Today's page is no longer a stop on the way (#7900).
-      expect(screen.queryByText(/today's billing page/)).toBeNull();
-    });
-
-    it("sends a draft from its menu, and asks before voiding", async () => {
-      state.invoices = [FALL, { ...DRAFT, title: "Spring dues" }];
-      state.transition.mockResolvedValue({});
-      render(<BillingPage view="invoices" />);
-      await userEvent.click(
-        screen.getByRole("button", { name: "More for Spring dues" }),
-      );
-      await userEvent.click(screen.getByRole("menuitem", { name: "Send" }));
-      expect(state.transition).toHaveBeenCalledWith({
-        id: "i2",
-        body: { status: "OPEN" },
-      });
-      await userEvent.click(
-        screen.getByRole("button", { name: "More for Fall dues" }),
-      );
-      await userEvent.click(screen.getByRole("menuitem", { name: "Void" }));
-      const asking = screen.getByRole("dialog", { name: "Void Fall dues?" });
-      expect(state.transition).toHaveBeenCalledTimes(1);
-      await userEvent.click(
-        within(asking).getByRole("button", { name: "Void" }),
-      );
-      expect(state.transition).toHaveBeenLastCalledWith({
-        id: "i1",
-        body: { status: "VOID" },
-      });
-    });
-
-    it("exports the invoices shown, not the whole list", async () => {
-      state.invoices = [FALL, DRAFT];
-      exported.mockReset();
-      render(<BillingPage view="invoices" />);
-      await userEvent.type(
-        screen.getByLabelText("Search invoices or members"),
-        "Formal",
-      );
-      await userEvent.click(screen.getByRole("button", { name: "Export" }));
-      await userEvent.click(screen.getByRole("menuitem", { name: "CSV" }));
-      expect(exported).toHaveBeenCalledTimes(1);
-      const rows = exported.mock.calls[0]![0] as { Title: string }[];
-      expect(rows.map((row) => row.Title)).toEqual(["Formal"]);
-    });
-
-    it("offers a reader no moves and no New invoice", () => {
-      state.permissions = ["billing:view"];
-      state.invoices = [FALL, DRAFT];
-      render(<BillingPage view="invoices" />);
-      expect(screen.queryByRole("button", { name: /More for/ })).toBeNull();
-      expect(screen.queryByRole("button", { name: "New invoice" })).toBeNull();
-      expect(screen.getByRole("button", { name: "Export" })).toBeInTheDocument();
-    });
-
-    it("offers Pay on your own open invoice only, where Stripe is set up", async () => {
-      state.invoices = [FALL, { ...FALL, id: "i3", user_id: "u1", title: "My dues" }];
-      const { unmount } = render(<BillingPage view="invoices" />);
-      expect(screen.queryByRole("button", { name: "Pay" })).toBeNull();
-      unmount();
-      state.stripeReady = true;
-      render(<BillingPage view="invoices" />);
-      const pay = screen.getAllByRole("button", { name: "Pay" });
-      expect(pay).toHaveLength(1);
-      await userEvent.click(pay[0]!);
-      expect(screen.getByText("Paying My dues")).toBeInTheDocument();
-    });
-
-    it("drafts a new invoice with today's request, greyed until it is complete", async () => {
-      state.invoices = [];
-      state.create.mockResolvedValue({});
-      render(<BillingPage view="invoices" />);
-      await userEvent.click(screen.getByRole("button", { name: "New invoice" }));
-      const dialog = screen.getByRole("dialog", { name: "New invoice" });
-      const submit = within(dialog).getByRole("button", {
-        name: "Create draft",
-      });
-      expect(submit).toHaveAttribute("aria-disabled", "true");
-      await userEvent.click(within(dialog).getByRole("button", { name: /Member/ }));
-      await userEvent.click(
-        await screen.findByRole("option", { name: "Sam Rivera" }),
-      );
-      await userEvent.type(within(dialog).getByLabelText("Title"), "Fall dues");
-      await userEvent.type(
-        within(dialog).getByLabelText("Amount (USD)"),
-        "150.5",
-      );
-      // Still greyed without a due day, and nothing sent.
-      expect(submit).toHaveAttribute("aria-disabled", "true");
-      await userEvent.click(submit);
-      expect(state.create).not.toHaveBeenCalled();
-      // Pick a day from the month the field opens on.
-      await userEvent.click(
-        within(dialog).getByRole("button", { name: /Due date/ }),
-      );
-      await userEvent.click(screen.getAllByRole("gridcell")[17]!);
-      expect(submit).not.toHaveAttribute("aria-disabled", "true");
-      await userEvent.click(submit);
-      expect(state.create).toHaveBeenCalledTimes(1);
-      expect(state.create).toHaveBeenCalledWith({
-        user_id: "u2",
-        title: "Fall dues",
-        description: undefined,
-        amount: 15050,
-        due_date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-      });
-      // Drafted: the dialog closes.
-      await waitFor(() =>
-        expect(screen.queryByRole("dialog", { name: "New invoice" })).toBeNull(),
-      );
-    });
-
-    it("holds the moves while the subscription can't take a paid write", async () => {
-      state.invoices = [DRAFT];
-      state.hold = "Offline";
-      render(<BillingPage view="invoices" />);
-      expect(
-        screen.getByRole("button", { name: "New invoice" }),
-      ).toHaveAttribute("aria-disabled", "true");
-      await userEvent.click(
-        screen.getByRole("button", { name: `More for ${DRAFT.title}` }),
-      );
-      expect(screen.getByRole("menuitem", { name: /Send/ })).toHaveAttribute(
-        "data-disabled",
-      );
-    });
-
-    it("says when the list failed, is empty, or matches nothing", async () => {
-      state.invoicesError = true;
-      const { unmount } = render(<BillingPage view="invoices" />);
-      expect(screen.getByText("Couldn't load invoices")).toBeInTheDocument();
-      unmount();
-      state.invoicesError = false;
-      state.invoices = [];
-      const second = render(<BillingPage view="invoices" />);
-      expect(screen.getByText("No invoices yet.")).toBeInTheDocument();
-      second.unmount();
-      state.invoices = [FALL];
-      render(<BillingPage view="invoices" />);
-      await userEvent.click(screen.getByRole("button", { name: "Paid" }));
-      expect(
-        screen.getByText("No invoices match these filters."),
-      ).toBeInTheDocument();
-    });
   });
 
   // Stripe's return (#860, in the new Settings by #7713): today's wait.

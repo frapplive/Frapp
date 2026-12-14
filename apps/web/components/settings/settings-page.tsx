@@ -10,7 +10,6 @@ import {
   useSettingsRowsAddress,
 } from "@/components/settings/settings-rows-address";
 import {
-  type OrgDues,
   useCurrentChapter,
   aiAvailableFrom,
   isFirstAiReadInFlight,
@@ -115,7 +114,6 @@ import {
   MeetingSectionsRules,
 } from "@/components/meetings/meeting-sections-rules";
 import {
-  DuesGraceRule,
   PointsRules,
   ServiceHoursRules,
 } from "@/components/settings/module-rules";
@@ -134,7 +132,6 @@ import {
 } from "@/components/settings/settings-semester-tab";
 import { PlanAndBilling } from "@/components/billing/plan-and-billing";
 import { SettingsOrgTab } from "@/components/settings/settings-org-tab";
-import { SettingsDuesTab } from "@/components/settings/settings-dues-tab";
 import { SettingsRolesTab } from "@/components/settings/settings-roles-tab";
 import { SettingsBirthdayPosts } from "@/components/settings/settings-birthday-posts";
 import { SettingsMemberNames } from "@/components/settings/settings-member-names";
@@ -146,20 +143,6 @@ import {
   SettingsBodySkeleton,
   SettingsTabSkeleton,
 } from "@/components/settings/settings-skeleton";
-
-// Fallback shown before the config query resolves. Mirrors the API's
-// chapter_dues_config defaults for an unconfigured chapter.
-const DEFAULT_DUES: OrgDues = {
-  cadence: "per_semester",
-  active_amount_cents: 0,
-  new_member_amount_cents: 0,
-  alumni_amount_cents: 0,
-  installments_allowed: false,
-  installment_count: 1,
-  late_fee_cents: 0,
-  grace_days: 7,
-  scholarship_pool_cents: 0,
-};
 
 /** The Chapter tab page a settings-search result lives on, if any. */
 function chapterPageOfSetting(settingId: string | null): string | undefined {
@@ -459,7 +442,6 @@ function SettingsPageContent() {
   const branding = readChapterBranding(config?.branding);
   const enabledModules = config?.enabled_modules;
   const workflows = config?.workflows ?? [];
-  const dues = config?.dues ?? DEFAULT_DUES;
   const semesters = asArray<SemesterArchive>(semestersQuery.data);
 
   // One profile field, saved on its own (#6033): the field shows "Saved", so
@@ -625,24 +607,6 @@ function SettingsPageContent() {
         />,
       );
       goalsFor(MODULE_GOAL_METRICS.points!);
-    } else if (key === "dues" && canViewConfig) {
-      rules = renderConfigGated(
-        <div className="space-y-4">
-          <SettingsDuesTab
-            dues={dues}
-            canManage={canManage}
-            isSaving={pendingConfigKeys.has("dues")}
-            onSave={(next) => patchConfig({ dues: next }, "Dues saved")}
-            pledgeTerm={pledgeTerm}
-          />
-          <DuesGraceRule
-            workflows={workflows}
-            canManage={canManage}
-            saving={pendingConfigKeys.has("workflows")}
-            onPatch={patchRules}
-          />
-        </div>,
-      );
     } else if (
       key === "meetings" &&
       canViewConfig &&
@@ -937,7 +901,7 @@ function SettingsPageContent() {
           {/*
             Plan and billing (#3827): the old `/billing` route, gated on
             `billing:view` like the sidebar row it replaces. No config gate:
-            it reads the billing record and invoices, not chapter config.
+            it reads the billing record, not chapter config.
           */}
           <TabsContent value="billing" className="mt-0">
             <PlanAndBilling page={searchParams.get("page")} />

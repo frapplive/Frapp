@@ -294,9 +294,9 @@ Body text MUST NOT render below 16. Label and caption are for controls and metad
 **Money is a figure, not a code-like string.** Amounts are stored and
 transported as integer **cents** (`financial_invoices.amount`, bounded
 1–99,999,999 per [`../../behavior/billing.md`](../../behavior/billing.md); every
-dues-config field is a `*_cents` non-negative integer). They render through one
-helper per platform — [`apps/web/lib/currency.ts`](../../../apps/web/lib/currency.ts)
-and `apps/mobile/lib/dues/invoices.ts` — as `$X,XXX.XX`, and take
+dues-config field is a `*_cents` non-negative integer). They rendered through one
+helper per platform (web's `lib/currency.ts`, the phone's `lib/dues/invoices.ts`,
+both removed with dues's front end in #7928) as `$X,XXX.XX`, and take
 `tabular-nums` so a column of amounts is comparable down the page. They do
 **not** take mono: the reserved list above is ids, tokens, keys and points
 cells, where the string is code-like. The `$` is a literal rather than a locale

@@ -415,13 +415,13 @@ export const PERMISSION_REGISTRY: readonly PermissionDefinition[] = [
     "billing:view",
     "billing",
     "See billing",
-    "See the chapter's plan and every member's invoices.",
+    "See the chapter's plan and its billing status.",
   ),
   chapterPermission(
     "billing:manage",
     "billing",
-    "Manage billing and invoices",
-    "Change the chapter's plan and create member invoices.",
+    "Manage billing",
+    "Change the chapter's plan and its payment method.",
   ),
 
   // Council keys, `school-layer.md` § 5.1 and `council-types.md` § Default

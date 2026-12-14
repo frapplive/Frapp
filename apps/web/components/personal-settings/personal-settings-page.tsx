@@ -17,7 +17,6 @@ import { AiSection } from "@/components/personal-settings/ai-section";
 import { ChapterAlertsSection } from "@/components/personal-settings/chapter-alerts-section";
 import { ChatSection } from "@/components/personal-settings/chat-section";
 import { QuietHoursSection } from "@/components/personal-settings/quiet-hours-section";
-import { MyInvoicesSection } from "@/components/personal-settings/my-invoices-section";
 import { PersonalSettingsBodySkeleton } from "@/components/personal-settings/personal-settings-skeleton";
 import {
   PERSONAL_SETTINGS_SECTIONS,
@@ -137,8 +136,6 @@ function SectionBody({ section }: { section: PersonalSettingsSection }) {
         failed read of the block list must not look like "nobody is blocked".
       */
       return <BlockedMembersCard />;
-    case "invoices":
-      return <MyInvoicesSection />;
     case "apps":
       return <LinkedAppsSection />;
   }

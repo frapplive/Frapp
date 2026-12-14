@@ -55,7 +55,6 @@ export const SCREEN_TITLES = {
   study: "Study hours",
   // A member's own points and their history, pushed from You (#5950).
   points: "Points",
-  dues: "Dues",
   // Titled Resources, as web's page and the You row are: a meeting's
   // minutes are filed here (#5949).
   documents: SECTION_NAMES.resources,

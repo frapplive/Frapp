@@ -101,7 +101,6 @@ export const ACCOUNT_PAGE_WORDS = {
   signInLoadFailed: "Couldn't load how you sign in",
   /** The ⋯ beside a sign-in method. */
   more: (label: string) => `More for ${label}`,
-  invoices: "My invoices",
 } as const;
 
 /** Your Frapp Intelligence page in the new look (R15Settings). */

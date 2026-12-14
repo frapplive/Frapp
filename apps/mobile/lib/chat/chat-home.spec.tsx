@@ -54,7 +54,6 @@ const {
   chapterScope,
   refetches,
   setupChecklist,
-  setupChecklistOptions,
   permissionList,
   markReadMutate,
   setLevelMutate,
@@ -80,7 +79,6 @@ const {
   connection: { writeBlockedReason: null as string | null },
   // The officer setup checklist's state (#3535's hook), null for a member.
   setupChecklist: { value: null as unknown },
-  setupChecklistOptions: { value: undefined as unknown },
   channelsData: { value: [] as unknown[] },
   categoriesData: { value: [] as unknown },
   unreadData: {
@@ -318,8 +316,7 @@ vi.mock("@repo/hooks", async () => {
       // As TanStack reports it: 0 until a read has answered.
       dataUpdatedAt: unreadData.value === undefined ? 0 : 1,
     }),
-    useChapterSetupChecklist: (options?: { omit?: readonly string[] }) => {
-      setupChecklistOptions.value = options;
+    useChapterSetupChecklist: () => {
       return {
         checklist: setupChecklist.value,
         hide: vi.fn(),
@@ -2542,11 +2539,6 @@ describe("Chat home setup checklist (spec/product/modules.md § Setup checklist)
     tenant.council = true;
     setupChecklist.value = ONE_LINE;
     expect(render().root.findAllByType(SetupChecklistView)).toHaveLength(0);
-  });
-
-  it("asks the shared hook to leave dues off the phone", () => {
-    render();
-    expect(setupChecklistOptions.value).toEqual({ omit: ["dues"] });
   });
 
   it("re-reads the checklist's lists on a pull", async () => {

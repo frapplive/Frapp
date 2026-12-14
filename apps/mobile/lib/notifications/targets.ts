@@ -43,7 +43,7 @@
  * parameters out, as the link reader's thread does.
  *
  * The rest have no web address with a phone screen behind it (`/points`,
- * `/dues`, `/task-details`, …), so they stay literals here, written as
+ * `/task-details`, …), so they stay literals here, written as
  * `pathname: "…"`: `lib/routes.spec.ts` checks route strings against the
  * file tree by matching double-quoted literals at five syntactic sites, and
  * `pathname: "…"` is one of them. Writing `points: "/points"` would compile,
@@ -124,7 +124,10 @@ const ROUTES: Record<
   // "Points awarded" and "deducted" open the member's own points (#5950;
   // the task board until then, when the phone had no points screen).
   points: { pathname: "/points" },
-  billing: { pathname: "/dues" },
+  // A chapter's billing alert (its plan, Chapter Pro): the phone has no
+  // billing screen since dues's front end was taken out (#7928), so it
+  // opens You.
+  billing: { pathname: "/you" },
   service: { pathname: "/service-hours" },
   members: { pathname: "/directory" },
   // Tasks suggested from posted minutes (#4313): the officer's list.

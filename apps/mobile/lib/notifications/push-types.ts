@@ -5,8 +5,9 @@
  * The `typeof import(...)` form puts the package in Metro's dependency graph
  * from a *type* position, which defeats the platform split in `push-module.ts`
  * — the web bundle would pull it back in and `expo export --platform web` would
- * die before any runtime guard could run. `lib/payments/stripe-types.ts` learned
- * this the same way; the rule is recorded in `spec/ui/mobile/README.md`.
+ * die before any runtime guard could run. The Stripe sheet's types (removed
+ * with dues, #7928) learned this the same way; the rule is recorded in
+ * `spec/ui/mobile/README.md`.
  *
  * ## `getDevicePushTokenAsync` is deliberately absent
  *
