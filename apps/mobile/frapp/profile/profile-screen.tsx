@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { BackHandler, StyleSheet, Text, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useIsFocused, useRouter } from "expo-router";
 import {
   DIRECTORY_WORDS,
   useActivityStanding,
@@ -16,6 +16,7 @@ import {
   OWN_PROFILE_WORDS as WORDS,
   ownFacts,
   ownProfileOf,
+  profileRolesLine,
   type OwnFact,
 } from "@repo/hooks/own-profile";
 import {
@@ -57,9 +58,6 @@ import { RolesSheet } from "./roles-sheet";
 import { StatusSheet } from "./status-sheet";
 import { useProfileStudy } from "./study-panel";
 import { usePointWords } from "@repo/hooks/use-point-words";
-
-/** Roles named on the card before "and N more". */
-const ROLES_NAMED = 3;
 
 /**
  * The Profile tab is your page (#6454 step 3D5, #7437), rebuilt as one page
@@ -163,16 +161,25 @@ export function ProfileScreen({
     showRef.current("hours", "study");
   }, [sessionId]);
   // Android's back on Points or Hours goes back to the profile, as the
-  // header's arrow does, rather than out of the app.
-  const onPage = shownTab !== "about";
+  // header's arrow does, rather than out of the app. Only while this tab is
+  // in front (every tab stays mounted), and one subscription for the page's
+  // life reading the latest `pickTab`: re-subscribing on each render would
+  // put it above a sheet opened on the page, which must answer back first
+  // (`ui/layer.tsx` says why).
+  const focused = useIsFocused();
+  const onPage = shownTab !== "about" && focused;
+  const backToProfile = useRef(() => pickTab("about"));
+  useEffect(() => {
+    backToProfile.current = () => pickTab("about");
+  });
   useEffect(() => {
     if (!onPage) return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      pickTab("about");
+      backToProfile.current();
       return true;
     });
     return () => sub.remove();
-  }, [onPage, pickTab]);
+  }, [onPage]);
   const edit = (focus: string | null = null) =>
     router.push(editProfilePath(focus));
 
@@ -436,27 +443,24 @@ function RolesRow({
   roles: readonly { id: string; name: string }[];
   onPress: () => void;
 }) {
-  const named = roles.slice(0, ROLES_NAMED).map((role) => role.name);
-  const hidden = roles.length - named.length;
-  const line = named.join(", ");
-  const rest = hidden > 0 ? ` ${WORDS.andMoreRoles(hidden)}` : "";
+  const { line, more, spoken } = profileRolesLine(roles);
   return (
     <StackedRow
       label={WORDS.roles}
-      spoken={`${WORDS.roles}: ${roles.map((role) => role.name).join(", ") || WORDS.addRole}`}
+      spoken={spoken}
       onPress={onPress}
       trailing={<Symbol name="open" size="small" tint={color.textFaint} />}
     >
       <Text style={styles.value}>
-        {line || WORDS.addRole}
-        {rest ? <Text style={styles.muted}>{rest}</Text> : null}
+        {line}
+        {more ? <Text style={styles.muted}> {more}</Text> : null}
       </Text>
     </StackedRow>
   );
 }
 
 /**
- * The preview's test screens in Profile's "...", in their own group: the
+ * The preview's test screens in Profile's gear, in their own group: the
  * gallery, the glass test and the ring switch test, only where `shown`
  * (a build for development, or the ring proof's tester, #7898 row 9).
  */

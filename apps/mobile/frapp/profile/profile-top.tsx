@@ -132,7 +132,9 @@ export function ProfileTop({
   }
 
   return (
-    <View style={[styles.portraitTop, { paddingTop: insets.top + space[12] }]}>
+    // Without a photo the screen already keeps the content clear of the
+    // status bar and the floating buttons (no bleed), so only a step here.
+    <View style={styles.portraitTop}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={WORDS.changePhoto}
@@ -241,7 +243,7 @@ const TONE = {
 
 const styles = StyleSheet.create({
   pressed: { opacity: opacity.pressed },
-  portraitTop: { alignItems: "center", gap: space[3] },
+  portraitTop: { alignItems: "center", gap: space[3], paddingTop: space[4] },
   who: { gap: space[1], paddingHorizontal: size.screenInset },
   centred: { alignItems: "center" },
   // Up over the photo's faded foot: the name's two lines and the status.

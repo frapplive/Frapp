@@ -32,23 +32,19 @@ export const OWN_PROFILE_WORDS = {
   settings: "Settings",
   /** The web Profile's gear, whose rows are you; Settings is the account menu's. */
   profileSettings: "Profile settings",
-  tabs: "Profile sections",
   about: "About",
   points: "Points",
   hours: "Hours",
   cancel: "Cancel",
   save: "Save",
-  /** A fact you haven't given, in its own place (R9bPhones, a new member). */
+  /** A chapter field you haven't filled, on your Profile's card, its only editor. */
   add: "Add",
   /** After a birthday nobody else sees (R9bBeside). */
   onlyYou: "Only you",
   roles: "Roles",
   addRole: "Add role",
-  moreRoles: (count: number) => `${count} more`,
   /** After the three roles your Profile's card names (Paul, 2026-12-14). */
   andMoreRoles: (count: number) => `and ${count} more`,
-  fewerRoles: "Fewer",
-  noBio: "Add a line about yourself",
   loading: "Loading your profile",
   loadFailed: "Your profile didn't load. Check your connection.",
   retry: "Try again",
@@ -390,4 +386,28 @@ export function ownProfileOf(data: unknown): OwnProfile | null {
   const fields = ownProfileFields(data);
   const id = isRecord(data) ? str(data, "id") : null;
   return fields && id ? { id, ...fields } : null;
+}
+
+/** How many roles your Profile's card names before "and N more". */
+const PROFILE_ROLES_NAMED = 3;
+
+/**
+ * Your Profile card's Roles row, on both apps (Paul, 2026-12-14: "if it's
+ * gonna say roles, just show me the roles"): the first three names as
+ * words, then "and N more" for the rest, which a press on the row lists.
+ * With no roles the row reads Add role, drawn only for someone who may give
+ * themselves one. `spoken` names every role.
+ */
+export function profileRolesLine(roles: readonly { name: string }[]): {
+  line: string;
+  more: string | null;
+  spoken: string;
+} {
+  const named = roles.slice(0, PROFILE_ROLES_NAMED).map((role) => role.name);
+  const hidden = roles.length - named.length;
+  return {
+    line: named.join(", ") || OWN_PROFILE_WORDS.addRole,
+    more: hidden > 0 ? OWN_PROFILE_WORDS.andMoreRoles(hidden) : null,
+    spoken: `${OWN_PROFILE_WORDS.roles}: ${roles.map((role) => role.name).join(", ") || OWN_PROFILE_WORDS.addRole}`,
+  };
 }

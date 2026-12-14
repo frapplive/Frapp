@@ -640,6 +640,18 @@ describe("Pick your roles (#7898 row 2)", () => {
 });
 
 describe("Add role on yourself (#7898 row 2)", () => {
+  it("an officer who holds no roles still finds Add role on the card", async () => {
+    const user = userEvent.setup();
+    state.member = { ...state.member!, role_ids: [] };
+    open({
+      can: { invite: false, giveRole: true, seesPhoneReach: false },
+      givableRoles: [{ id: "x", name: "Social" }],
+    });
+    await user.click(screen.getByRole("button", { name: "Roles: Add role" }));
+    expect(screen.getByRole("button", { name: "Add role" })).toBeTruthy();
+  });
+
+
   it("opens the Roles list on your own member", async () => {
     const user = userEvent.setup();
     open({

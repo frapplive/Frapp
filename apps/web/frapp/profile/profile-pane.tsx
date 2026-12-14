@@ -15,6 +15,7 @@ import {
   ADD_FOCUS,
   OWN_PROFILE_WORDS as WORDS,
   ownFacts,
+  profileRolesLine,
   ownProfileOf,
   type OwnFact,
 } from "@repo/hooks/own-profile";
@@ -209,6 +210,7 @@ export function ProfilePane({
           }
           compact
           back={{ to: WORDS.title, onBack: () => pickTab("about") }}
+          onClose={back ? undefined : onClose}
         />
         <PaneBody>
           {shownTab === "points" ? (
@@ -293,6 +295,7 @@ export function ProfilePane({
         <Card
           bio={profile.bio}
           roles={roles}
+          canAddRole={Boolean(addRole)}
           onRoles={() => setAsking("roles")}
           facts={facts}
           onEdit={(focus) => setEditing({ focus })}
@@ -347,6 +350,7 @@ export function ProfilePane({
 function Card({
   bio,
   roles,
+  canAddRole,
   onRoles,
   facts,
   onEdit,
@@ -354,13 +358,14 @@ function Card({
 }: {
   bio: string | null;
   roles: readonly { id: string; name: string }[];
+  /** You may give yourself a role: the row shows even with none held. */
+  canAddRole: boolean;
   onRoles: () => void;
   facts: readonly OwnFact[];
   onEdit: (focus: string | null) => void;
   details: readonly ReactElement[];
 }) {
-  const shownRoles = roles.slice(0, 3).map((role) => role.name).join(", ");
-  const hidden = roles.length - 3;
+  const rolesLine = profileRolesLine(roles);
   return (
     <Group aria-label={WORDS.about} className="fr:grid fr:grid-cols-2">
       {bio?.trim() ? (
@@ -374,12 +379,12 @@ function Card({
           </span>
         </div>
       ) : null}
-      {roles.length > 0 ? (
+      {roles.length > 0 || canAddRole ? (
         <div role="listitem" className="fr:col-span-2 fr:flex">
           <button
             type="button"
             onClick={onRoles}
-            aria-label={`${WORDS.roles}: ${roles.map((role) => role.name).join(", ")}`}
+            aria-label={rolesLine.spoken}
             className={cn(
               "fr:flex fr:min-w-0 fr:flex-1 fr:cursor-pointer fr:items-center fr:gap-2 fr:rounded-tile fr:border-0 fr:bg-transparent fr:px-control-inset fr:py-2 fr:text-left fr:font-sans fr:hover:bg-fill-hover",
               FOCUS_CLASS,
@@ -390,12 +395,9 @@ function Card({
                 {WORDS.roles}
               </span>
               <span className="fr:text-body fr:text-text">
-                {shownRoles}
-                {hidden > 0 ? (
-                  <span className="fr:text-text-muted">
-                    {" "}
-                    {WORDS.andMoreRoles(hidden)}
-                  </span>
+                {rolesLine.line}
+                {rolesLine.more ? (
+                  <span className="fr:text-text-muted"> {rolesLine.more}</span>
                 ) : null}
               </span>
             </span>

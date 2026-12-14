@@ -116,8 +116,8 @@ export function ProfileTop({
                 type="button"
                 aria-label={`${WORDS.status}: ${own.line}${own.until ? `, ${own.until}` : ""}`}
                 className={cn(
-                  "fr:inline-flex fr:max-w-full fr:cursor-pointer fr:items-center fr:gap-2 fr:self-start fr:rounded-tile fr:border-0 fr:bg-transparent fr:p-0 fr:text-meta fr:text-text-muted fr:hover:text-text",
-                  !shown && "fr:self-center",
+                  "fr:inline-flex fr:max-w-full fr:cursor-pointer fr:items-center fr:gap-2 fr:rounded-tile fr:border-0 fr:bg-transparent fr:p-0 fr:text-meta fr:text-text-muted fr:hover:text-text",
+                  shown ? "fr:self-start" : "fr:self-center",
                   FOCUS_CLASS,
                 )}
               >

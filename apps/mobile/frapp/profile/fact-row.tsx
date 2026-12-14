@@ -12,7 +12,7 @@ import { AboutMark } from "../ui/about-mark";
  * Edit profile, which the gear's menu also opens; a fact you can't (your
  * class, your email) is plain, selectable text. A small symbol after the
  * value carries a word on a tap: the closed eye on a birthday only you see.
- * Web's `OwnFact` in `own-details.tsx` draws the same.
+ * Web's `FactLine` in `profile-pane.tsx`, with `EditableFact`, draws the same.
  *
  * `value` is `null` only for one of your chapter's own fields you haven't
  * filled in (T-shirt size): this card is where you fill those, so it reads

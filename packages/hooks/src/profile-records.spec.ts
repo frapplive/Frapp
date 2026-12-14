@@ -369,6 +369,19 @@ describe("the two numbers under your name (Paul, 2026-12-14)", () => {
     });
   });
 
+  it("says one hour as one", () => {
+    const one = {
+      ...hours,
+      service: { approved_minutes: 60, pending_minutes: 0, goal_minutes: null },
+    } as unknown as ActivityStanding;
+    expect(
+      profileFigures({
+        points: { on: false, data: null },
+        hours: { on: true, standing: one },
+      }).hours?.spoken,
+    ).toBe("1 service hour");
+  });
+
   it("says points in the chapter's word", () => {
     const shown = profileFigures({
       points: { on: true, data: { balance: 1, transactions: [] } },

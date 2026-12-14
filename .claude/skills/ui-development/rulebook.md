@@ -108,8 +108,9 @@ These cause most of the iterations, so they come first.
   or screen header; one drawn over a list in the body is the same defect, caught in review.
   (11-24, #5943)
   *Changed (2026-12-01) by Paul (#6445): in the new app a page's views are a rounded switch in the
-  header, as the picked boards draw it (R2Schedule, R2Month, R15Required, R15Profile): Calendar's Schedule,
-  Month and Tasks, Mine and Whole chapter, Profile's About, Points and Hours. It is one small switch,
+  header, as the picked boards draw it (R2Schedule, R2Month, R15Required): Calendar's Schedule,
+  Month and Tasks, Mine and Whole chapter (Profile's About, Points and Hours were one until Paul
+  made them two numbers that open pages, 2026-12-14). It is one small switch,
   the current view on the held grey, never the chapter's colour. The legacy `ViewLabels` rule and its
   lint bind legacy screens only; a switcher over a list is still banned.*
 - **One create button, one look, everywhere.** Every "New …" action is the same shared component with
@@ -153,7 +154,7 @@ These cause most of the iterations, so they come first.
   channel. (11-12, 11-19)
 - **Rare controls a couple of taps away behind `⋯`**, never on the header or the row: settings, mute
   state, rename, move, report. Don't expose everything at once. (11-06, P3.4, P3.5) A rare action
-  never gets a loud button: Edit profile lives in the "..." menu. (11-30)
+  never gets a loud button: Edit profile lives in the menu, Profile's gear since 12-14. (11-30)
 - **A thing has one page, and every action on it lives there**, however you arrive; a row only opens it
   and keeps at most its one most-used action. (11-28, principle 1)
 - **Destructive actions never sit in a record's body or footer.** An action aimed at a person lives in

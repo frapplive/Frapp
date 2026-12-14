@@ -212,7 +212,6 @@ export function lineProblem(value: string, max: number): string | null {
 /** The custom status line's cap, the same one the API and the column enforce. */
 export const CUSTOM_STATUS_MAX = 80;
 
-/** What each picked status is called, on both clients. */
 /**
  * The tone of the small dot before a status where it is a mark, not a word
  * (your Profile's status line, Paul 2026-11-30: status as a symbol): online
@@ -229,6 +228,7 @@ export const MEMBER_STATUS_TONE: Record<
   invisible: "faint",
 };
 
+/** What each picked status is called, on both clients. */
 export const MEMBER_STATUS_LABEL: Record<MemberStatus, string> = {
   online: "Online",
   idle: "Idle",

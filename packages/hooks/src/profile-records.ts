@@ -42,6 +42,7 @@ export const PROFILE_RECORDS_WORDS = {
   theirPointsFailed: (words: PointWords) => `Their ${words.points} didn't load`,
   // Hours (R9bHours, R15Profile).
   serviceHours: "service hours",
+  serviceHour: "service hour",
   /** The number's label under your name (Paul, 2026-12-14). */
   serviceHoursTitle: "Service hours",
   studyHours: "study hours this week",
@@ -129,9 +130,11 @@ export function profileFigures(input: {
   words?: PointWords;
 }): { points: ProfileFigure | null; hours: ProfileFigure | null } {
   const words = input.words ?? DEFAULT_POINT_WORDS;
-  const balance = input.points.on
-    ? pointsRecord(input.points.data, new Date(), words).balance
-    : null;
+  // The balance alone: `pointsRecord` would also word and sort every line.
+  const balance =
+    input.points.on && isRecord(input.points.data)
+      ? num(input.points.data, "balance")
+      : null;
   const service = input.hours.on
     ? hoursHeadlines(input.hours.standing).service
     : null;
@@ -148,7 +151,7 @@ export function profileFigures(input: {
       ? {
           figure: service.figure,
           label: WORDS.serviceHoursTitle,
-          spoken: `${service.figure} ${WORDS.serviceHours}`,
+          spoken: `${service.figure} ${service.figure === "1" ? WORDS.serviceHour : WORDS.serviceHours}`,
         }
       : null,
   };
