@@ -192,17 +192,19 @@ describe("your page", () => {
   it("draws your name, class, status, bio, roles cut at three and your facts", () => {
     open();
     expect(screen.getByRole("heading", { name: "Maya Kim" })).toBeTruthy();
-    // Your class once, as About's fact, with a lock: the chapter sets it
-    // (#7898 rows 9 and 10).
+    // Your class once, as a plain fact (#7898 row 10): no lock, no pencil
+    // (Paul, 2026-12-14).
     expect(screen.getAllByText("Fall 2025")).toHaveLength(1);
     expect(
-      screen.getByRole("button", { name: "Set by your chapter" }),
-    ).toBeTruthy();
+      screen.queryByRole("button", { name: "Set by your chapter" }),
+    ).toBeNull();
     expect(screen.getByRole("button", { name: "Status: Online" })).toBeTruthy();
+    // One card: Bio and Roles labelled, roles as words, three then the rest.
+    expect(screen.getByText("Bio")).toBeTruthy();
     expect(screen.getByText("Sophomore from Rochester.")).toBeTruthy();
-    expect(screen.getByText("Role rec")).toBeTruthy();
-    expect(screen.queryByText("Role b")).toBeNull();
-    expect(screen.getByRole("button", { name: "2 more" })).toBeTruthy();
+    expect(screen.getByText(/^Role rec, Role intra, Role a/)).toBeTruthy();
+    expect(screen.queryByText(/Role b/)).toBeNull();
+    expect(screen.getByText("and 2 more")).toBeTruthy();
     // The class alone: the typed number is not shown since #6529.
     expect(screen.queryByText(/number 4/)).toBeNull();
     expect(screen.getByText("Computer Science")).toBeTruthy();
@@ -212,17 +214,18 @@ describe("your page", () => {
     expect(screen.getByText("(518) 555-0117")).toBeTruthy();
   });
 
-  it("has no Edit button on the page: Edit, status and photo are behind ...", async () => {
+  it("has no Edit button on the page: Edit and status are behind the gear (Paul, 2026-12-14)", async () => {
     const user = userEvent.setup();
     open();
     expect(screen.queryByRole("button", { name: "Edit profile" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: /More/ }));
+    expect(screen.queryByRole("button", { name: /^More/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Profile settings" }));
     const menu = screen.getByRole("menu");
     expect(
       within(menu)
         .getAllByRole("menuitem")
         .map((item) => item.textContent),
-    ).toEqual(["Edit profile", "Set a status", "Change photo"]);
+    ).toEqual(["Edit profile", "Set a status"]);
   });
 
   it("each fact you change is a row that opens Edit profile on its field", async () => {
@@ -241,7 +244,7 @@ describe("your page", () => {
     expect(screen.queryByRole("button", { name: /^Email:/ })).toBeNull();
   });
 
-  it("a new member's missing facts read Add, with no zeros", async () => {
+  it("a new member's missing facts are left out, with no zeros (Paul, 2026-12-14)", async () => {
     const user = userEvent.setup();
     state.me = {
       id: MAYA.id,
@@ -250,18 +253,14 @@ describe("your page", () => {
       last_name: "Frost",
     };
     open();
-    const adds = screen.getAllByRole("button", { name: /: Add$/ });
-    // Graduating, Major, Birthday, Phone: each its row, reading Add.
-    expect(adds.map((add) => add.getAttribute("aria-label"))).toEqual([
-      "Graduating: Add",
-      "Major: Add",
-      "Birthday: Add",
-      "Phone: Add",
-    ]);
+    expect(screen.queryAllByRole("button", { name: /: Add$/ })).toEqual([]);
+    expect(screen.queryByText("Major")).toBeNull();
+    expect(screen.queryByText("Bio")).toBeNull();
     expect(screen.queryByText("0")).toBeNull();
-    await user.click(adds[1]!);
-    expect(screen.getByRole("heading", { name: "Edit profile" })).toBeTruthy();
-    expect(document.activeElement).toBe(screen.getByLabelText("Major"));
+    // Edit profile, in the gear, still reaches every field.
+    await user.click(screen.getByRole("button", { name: "Profile settings" }));
+    await user.click(screen.getByRole("menuitem", { name: "Edit profile" }));
+    expect(screen.getByLabelText("Major")).toBeTruthy();
   });
 
   it("the status under your name sets one of the four", async () => {
@@ -338,8 +337,8 @@ describe("your photo", () => {
   async function photoMenu() {
     const user = userEvent.setup();
     open();
-    await user.click(screen.getByRole("button", { name: /More/ }));
-    await user.click(screen.getByRole("menuitem", { name: "Change photo" }));
+    // The photo is its own button: a press opens Change photo's rows.
+    await user.click(screen.getByRole("button", { name: "Change photo" }));
     return user;
   }
 
@@ -349,8 +348,7 @@ describe("your photo", () => {
     const items = screen
       .getAllByRole("menuitem")
       .map((item) => item.textContent);
-    expect(items).toContain("Upload a photo");
-    expect(items).toContain("Remove photo");
+    expect(items).toEqual(["Upload a photo", "Remove photo"]);
     screen.getByRole("menuitem", { name: "Remove photo" }).focus();
     await user.keyboard("{Enter}");
     expect(state.removePhoto).toHaveBeenCalledTimes(1);
@@ -435,7 +433,7 @@ describe("Edit profile", () => {
   async function edit() {
     const user = userEvent.setup();
     const view = open();
-    await user.click(screen.getByRole("button", { name: /More/ }));
+    await user.click(screen.getByRole("button", { name: "Profile settings" }));
     await user.click(screen.getByRole("menuitem", { name: "Edit profile" }));
     return { user, view };
   }
@@ -583,8 +581,10 @@ describe("Edit profile", () => {
       can: { invite: false, giveRole: true, seesPhoneReach: false },
       givableRoles: [{ id: "x", name: "Social" }],
     });
+    await user.click(screen.getByRole("button", { name: /^Roles: / }));
     expect(screen.getByRole("button", { name: "Add role" })).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: /More/ }));
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Profile settings" }));
     await user.click(screen.getByRole("menuitem", { name: "Edit profile" }));
     expect(screen.getByRole("button", { name: "Add role" })).toBeTruthy();
   });
@@ -606,10 +606,10 @@ describe("Edit profile", () => {
 });
 
 describe("Pick your roles (#7898 row 2)", () => {
-  it("is in \"...\" only while your chapter offers a role to pick, and joins or leaves", async () => {
+  it("is in the gear only while your chapter offers a role to pick, and joins or leaves", async () => {
     const user = userEvent.setup();
     open();
-    await user.click(screen.getByRole("button", { name: /More/ }));
+    await user.click(screen.getByRole("button", { name: "Profile settings" }));
     expect(
       screen.queryByRole("menuitem", { name: "Pick your roles" }),
     ).toBeNull();
@@ -619,10 +619,10 @@ describe("Pick your roles (#7898 row 2)", () => {
       { id: "games", name: "Video games", held: false, joinable: true },
     ];
     open();
-    await user.click(screen.getByRole("button", { name: /More/ }));
+    await user.click(screen.getByRole("button", { name: "Profile settings" }));
     expect(
       screen.getAllByRole("menuitem").map((item) => item.textContent),
-    ).toEqual(["Edit profile", "Set a status", "Pick your roles", "Change photo"]);
+    ).toEqual(["Edit profile", "Set a status", "Pick your roles"]);
     await user.click(screen.getByRole("menuitem", { name: "Pick your roles" }));
     const dialog = screen.getByRole("dialog", { name: "Pick your roles" });
     expect(
@@ -640,6 +640,18 @@ describe("Pick your roles (#7898 row 2)", () => {
 });
 
 describe("Add role on yourself (#7898 row 2)", () => {
+  it("an officer who holds no roles still finds Add role on the card", async () => {
+    const user = userEvent.setup();
+    state.member = { ...state.member!, role_ids: [] };
+    open({
+      can: { invite: false, giveRole: true, seesPhoneReach: false },
+      givableRoles: [{ id: "x", name: "Social" }],
+    });
+    await user.click(screen.getByRole("button", { name: "Roles: Add role" }));
+    expect(screen.getByRole("button", { name: "Add role" })).toBeTruthy();
+  });
+
+
   it("opens the Roles list on your own member", async () => {
     const user = userEvent.setup();
     open({
@@ -650,6 +662,8 @@ describe("Add role on yourself (#7898 row 2)", () => {
       })),
       givableRoles: [{ id: "x", name: "Social" }],
     });
+    // The Roles row opens every role, then Add role the list to give from.
+    await user.click(screen.getByRole("button", { name: /^Roles: / }));
     await user.click(screen.getByRole("button", { name: "Add role" }));
     const dialog = screen.getByRole("dialog", { name: "Roles" });
     state.give.mockResolvedValue([
@@ -695,7 +709,8 @@ describe("your More details (#7898 row 3)", () => {
     const user = userEvent.setup();
     state.fields = FIELDS;
     open();
-    const details = screen.getByRole("list", { name: "More details" });
+    // In the one card, with no heading of their own (Paul, 2026-12-14).
+    const details = screen.getByRole("list", { name: "About" });
     // Fewer than the whole chapter see it: a symbol says who.
     expect(
       within(details).getByRole("button", { name: "Officers see this" }),
@@ -722,6 +737,6 @@ describe("your More details (#7898 row 3)", () => {
 
   it("draws nothing for a chapter with no fields", () => {
     open();
-    expect(screen.queryByRole("list", { name: "More details" })).toBeNull();
+    expect(screen.queryByText("T-shirt size")).toBeNull();
   });
 });

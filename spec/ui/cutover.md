@@ -167,7 +167,7 @@ could, and the API refused everyone else (`403 new_frapp.not_allowed`). The API 
   new sidebar's **Back to the current Frapp** turns it off.
 - **Turning it on, phone:** You shows **New Frapp** under Settings. Pressing
   it turns the switch on and opens the new Frapp on its Chat tab. **Back to the current Frapp**, in
-  the Profile tab's "..." menu, turns it off. While it is on, the app opens in the new Frapp when it would have opened on Chat home,
+  the Profile tab's gear menu, turns it off. While it is on, the app opens in the new Frapp when it would have opened on Chat home,
   if the switch is read within the launch window (10 seconds from app start, the same window as the
   jump to the last channel); a notification or a link still opens the screen it names. The new Frapp
   opens over today's tabs, so back from the new Frapp's tabs lands on them. The jump to the last

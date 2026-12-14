@@ -87,6 +87,11 @@ type HeaderProps = {
   /** The page's menu: the same entries a long press on the thing opens. */
   more?: readonly MenuEntry[];
   /**
+   * The menu is the page's settings: its button is the gear, named
+   * `moreLabel` (your Profile's, Paul 2026-12-14), not "...".
+   */
+  moreIsSettings?: { label: string };
+  /**
    * A conversation's header, floating over messages that scroll under it
    * (#7834; redrawn 2026-12-14 after Paul's device test, Paul's pick
    * "one round ··· on the right"): separate pieces of glass, as iOS draws
@@ -133,6 +138,7 @@ export function Header({
   status,
   action,
   more,
+  moreIsSettings,
   floating = false,
   titleIcon,
 }: HeaderProps) {
@@ -265,7 +271,11 @@ export function Header({
           {more ? (
             <MoreMenu
               surface="glass"
-              label={name ? moreLabel(name) : CONTROL_WORDS.more}
+              label={
+                moreIsSettings?.label ??
+                (name ? moreLabel(name) : CONTROL_WORDS.more)
+              }
+              symbol={moreIsSettings ? "settings" : "more"}
               entries={more}
             />
           ) : null}

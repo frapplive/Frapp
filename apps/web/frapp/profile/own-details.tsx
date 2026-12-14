@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactElement, type ReactNode } from "react";
 import {
   ownCustomFieldDraft,
   ownCustomFieldFormChanges,
@@ -29,34 +29,37 @@ import { Field, TextField } from "../ui/field";
 import { FOCUS_CLASS } from "../ui/focus";
 import { AboutMark } from "../ui/about-mark";
 import { Picker } from "../ui/picker";
-import { Group } from "../ui/row";
 import { Switch } from "../ui/switch";
-import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
 /** A pick can't hold an empty value, so "Not set" is this one. */
 const NOT_SET = "__not_set__";
 
 /**
- * Your own More details on About (#7898 row 3): the fields your chapter
- * keeps on a member (T-shirt size, allergies, an emergency contact), each
- * changed where it stands and saved on its own, as Slack's profile fields
- * are: a pick saves on the pick, yes or no is a switch in its row, and a
- * typed one opens a short dialog with Save. One with no value reads Add. A
- * field fewer than the whole chapter sees carries a struck-through eye whose
- * word says who does. Only what changed is sent
- * (`ownCustomFieldFormChanges`), checked on save, not per key.
+ * Your chapter's own fields (#7898 row 3): T-shirt size, allergies, an
+ * emergency contact. They sit in your Profile's one card under your facts,
+ * with no heading of their own (Paul, 2026-12-14: one card, not twelve
+ * surfaces), each changed where it stands and saved on its own, as Slack's
+ * profile fields are: a pick saves on the pick, yes or no is a switch in its
+ * row, and a typed one opens a short dialog with Save. One with no value
+ * reads Add, since this card is its only editor. A field fewer than the
+ * whole chapter sees carries a struck-through eye whose word says who does.
+ * Only what changed is sent (`ownCustomFieldFormChanges`), checked on save,
+ * not per key.
  *
- * Nothing draws for a chapter with no fields, or before you can read the
- * directory (`members:view`, the route's gate).
+ * `rows` are the card's rows and `editors` the typed field's dialog, drawn
+ * by the page. Nothing draws for a chapter with no fields, or before you
+ * can read the directory (`members:view`, the route's gate).
  */
-export function OwnDetails() {
+export function useOwnDetailRows(): {
+  rows: ReactElement[];
+  editors: ReactNode;
+} {
   const enabled = can("members:view", usePermissionList());
   const query = useOwnCustomFields({ enabled });
   const update = useUpdateOwnCustomFields();
-  const fields = query.data ?? [];
+  const fields = enabled ? (query.data ?? []) : [];
   const [editing, setEditing] = useState<string | null>(null);
-  if (!enabled || fields.length === 0) return null;
   const saveOne = (field: OwnCustomField, value: string) => {
     const { values, problems } = ownCustomFieldFormChanges([field], {
       [field.field_id]: value,
@@ -74,42 +77,34 @@ export function OwnDetails() {
     );
   };
   const typed = fields.find((field) => field.field_id === editing) ?? null;
-  return (
-    <section
-      className="fr:flex fr:flex-col fr:gap-2"
-      aria-label={WORDS.moreDetails}
-    >
-      <h3 className="fr:m-0 fr:text-label fr:font-regular fr:text-text-muted">
-        {WORDS.moreDetails}
-      </h3>
-      <Group aria-label={WORDS.moreDetails} className="fr:grid fr:grid-cols-2">
-        {fields.map((field) => {
-          const note =
-            field.visibility === "chapter"
-              ? undefined
-              : CUSTOM_FIELD_AUDIENCE_LINE[field.visibility];
-          if (field.type === "select" || field.type === "boolean") {
-            return (
-              <InlineFact
-                key={field.field_id}
-                field={field}
-                note={note}
-                disabled={update.isPending}
-                onSave={(value) => saveOne(field, value)}
-              />
-            );
-          }
-          return (
-            <EditableFact
-              key={field.field_id}
-              label={field.label}
-              value={formatCustomFieldValue(field.type, field.value)}
-              note={note}
-              onEdit={() => setEditing(field.field_id)}
-            />
-          );
-        })}
-      </Group>
+  const rows = fields.map((field) => {
+    const note =
+      field.visibility === "chapter"
+        ? undefined
+        : CUSTOM_FIELD_AUDIENCE_LINE[field.visibility];
+    if (field.type === "select" || field.type === "boolean") {
+      return (
+        <InlineFact
+          key={field.field_id}
+          field={field}
+          note={note}
+          disabled={update.isPending}
+          onSave={(value) => saveOne(field, value)}
+        />
+      );
+    }
+    return (
+      <EditableFact
+        key={field.field_id}
+        label={field.label}
+        value={formatCustomFieldValue(field.type, field.value)}
+        note={note}
+        onEdit={() => setEditing(field.field_id)}
+      />
+    );
+  });
+  const editors =
+    fields.length > 0 ? (
       <Dialog
         open={typed !== null}
         onOpenChange={(open) => (open ? undefined : setEditing(null))}
@@ -119,8 +114,8 @@ export function OwnDetails() {
           <TypedForm field={typed} onClose={() => setEditing(null)} />
         ) : null}
       </Dialog>
-    </section>
-  );
+    ) : null;
+  return { rows, editors };
 }
 
 /** A pick or a yes-or-no, changed in its own row and saved at once. */
@@ -177,9 +172,11 @@ function InlineFact({
 }
 
 /**
- * One fact you can change: a row that looks pressable (a fill on hover, a
- * pencil at its end) and opens its editor. A missing value reads Add, muted,
- * inside the same row. `note` is who sees it, as a symbol beside the value.
+ * One fact you can change: a row that fills on hover and opens its editor,
+ * with no pencil (Paul, 2026-12-14: the page is yours, so every fact on it
+ * is). A missing value reads Add, muted, inside the same row: only your
+ * chapter's fields show one, since your own facts are left out until given.
+ * `note` is who sees it, as a symbol beside the value.
  */
 export function EditableFact({
   label,
@@ -199,7 +196,7 @@ export function EditableFact({
     <div
       role="listitem"
       className={cn(
-        "fr:group fr:flex fr:min-h-row fr:min-w-0 fr:items-center fr:gap-1 fr:rounded-tile fr:pr-2 fr:transition-colors fr:hover:bg-fill-hover",
+        "fr:flex fr:min-h-row fr:min-w-0 fr:items-center fr:gap-1 fr:rounded-tile fr:pr-2 fr:transition-colors fr:hover:bg-fill-hover",
         wide && "fr:col-span-2",
       )}
     >
@@ -220,10 +217,6 @@ export function EditableFact({
         )}
       </button>
       {note ? <AboutMark word={note} mark="hidden" /> : null}
-      <S.edit
-        aria-hidden="true"
-        className="fr:size-icon-small fr:shrink-0 fr:text-text-faint fr:opacity-hidden fr:transition-opacity fr:duration-micro fr:group-hover:opacity-shown fr:group-focus-within:opacity-shown fr:pointer-coarse:opacity-shown"
-      />
     </div>
   );
 }

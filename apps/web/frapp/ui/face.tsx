@@ -35,6 +35,8 @@ const FACE_SIZE_CLASSES = {
   base: "fr:size-face fr:text-caption",
   medium: "fr:size-face-medium fr:text-meta",
   large: "fr:size-face-large fr:text-label",
+  /** Your own Profile's portrait when you have no photo (2026-12-14). */
+  portrait: "fr:size-face-portrait fr:text-display-large",
 } as const;
 
 const FACE_SHAPE_CLASSES = {

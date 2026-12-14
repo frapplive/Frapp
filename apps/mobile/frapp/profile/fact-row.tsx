@@ -1,16 +1,23 @@
-import { StyleSheet, Text, View, Pressable } from "react-native";
+import type { ReactNode } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
 import { color, size, space, text } from "../theme";
 import { AboutMark } from "../ui/about-mark";
-import { Symbol } from "../ui/symbol";
 
 /**
- * One fact on your own Profile (#7898 rows 9 and 14): what you can change
- * looks it, a row that opens its editor, with a pencil at its end and Add in
- * muted words in a value's place; what you can't (your class, your email)
- * is plain text. A small symbol after the value carries a word on a tap:
- * the lock on a fact your chapter set, the closed eye on a birthday only
- * you see. Web's `FactLine` in `profile-pane.tsx` draws the same.
+ * One fact on your own Profile's card (Paul, 2026-12-14: "facts vs
+ * editables", one card instead of twelve surfaces): its label, then its
+ * value, read as a fact. Nothing on it says "edit": no pencil, no lock. A
+ * fact you can change still opens its editor on a press, a shortcut into
+ * Edit profile, which the gear's menu also opens; a fact you can't (your
+ * class, your email) is plain, selectable text. A small symbol after the
+ * value carries a word on a tap: the closed eye on a birthday only you see.
+ * Web's `FactLine` in `profile-pane.tsx`, with `EditableFact`, draws the same.
+ *
+ * `value` is `null` only for one of your chapter's own fields you haven't
+ * filled in (T-shirt size): this card is where you fill those, so it reads
+ * Add in muted words. Your other facts are left out when empty; Edit
+ * profile lists them.
  */
 export function OwnFactRow({
   label,
@@ -39,9 +46,7 @@ export function OwnFactRow({
             {value}
           </Text>
         )}
-        {mark ? (
-          <AboutMark word={mark.word} mark={mark.symbol} />
-        ) : null}
+        {mark ? <AboutMark word={mark.word} mark={mark.symbol} /> : null}
       </View>
     </>
   );
@@ -52,11 +57,59 @@ export function OwnFactRow({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${label}, ${value ?? WORDS.add}`}
+      accessibilityHint={WORDS.editProfile}
       onPress={onEdit}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       {words}
-      <Symbol name="edit" size="small" tint={color.textFaint} />
+    </Pressable>
+  );
+}
+
+/**
+ * A labeled line that is more than a word (your bio, your roles): its label
+ * small above, the words under it, a `trailing` symbol where a press opens
+ * more (Roles' full list). Telegram's and Luma's profile cards set theirs
+ * the same way.
+ */
+export function StackedRow({
+  label,
+  children,
+  trailing,
+  onPress,
+  spoken,
+}: {
+  label: string;
+  children: ReactNode;
+  trailing?: ReactNode;
+  onPress?: () => void;
+  /** What a screen reader hears for the whole row. */
+  spoken?: string;
+}) {
+  const body = (
+    <>
+      <View style={styles.stack}>
+        <Text style={styles.stackLabel}>{label}</Text>
+        {children}
+      </View>
+      {trailing}
+    </>
+  );
+  if (!onPress) {
+    return (
+      <View style={styles.stackRow} accessible accessibilityLabel={spoken}>
+        {body}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={spoken}
+      onPress={onPress}
+      style={({ pressed }) => [styles.stackRow, pressed && styles.pressed]}
+    >
+      {body}
     </Pressable>
   );
 }
@@ -79,4 +132,13 @@ const styles = StyleSheet.create({
   },
   value: { ...text("label"), flexShrink: 1, color: color.text },
   add: { ...text("label"), color: color.textMuted },
+  stackRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[2],
+    paddingVertical: space[2.5],
+    paddingHorizontal: size.controlInset,
+  },
+  stack: { flex: 1, gap: space[0.5] },
+  stackLabel: { ...text("meta"), color: color.textMuted },
 });

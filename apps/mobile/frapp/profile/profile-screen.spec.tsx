@@ -2,12 +2,12 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * The Profile tab is your page (#6454 step 3D5; R9bPhones), web's
- * `profile-pane.spec.tsx` as the tab's screen: your name, class and status,
- * roles three then "N more", facts with Add for what is missing, Edit
- * profile, Set a status, Take a photo and Choose from your photos first in "...", then the shell's
- * own entries; and Edit profile sends only what changed, asks before the X
- * throws a change away, and keeps a draft when left.
+ * The Profile tab is your page (#6454 step 3D5; redrawn 2026-12-14 on
+ * Paul's picks): your photo or portrait, name, a status line, one card with
+ * Bio, Roles (three, then "and N more") and only the facts you have, the
+ * photo's own menu, and a round gear holding Edit profile, Set a status and
+ * the shell's entries; and Edit profile sends only what changed, asks before
+ * the X throws a change away, and keeps a draft when left.
  */
 const state = vi.hoisted(() => ({
   me: undefined as Record<string, unknown> | undefined,
@@ -189,6 +189,27 @@ const press = async (label: string) => {
     node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
   );
 };
+const pressMenu = async (label: string) => {
+  const node = tree!.root
+    .findAll(
+      (each) =>
+        each.props.accessibilityRole === "menuitem" &&
+        each.props.accessibilityLabel === label &&
+        typeof each.props.onPress === "function",
+    )
+    .at(0);
+  if (!node) throw new Error(`No menu row "${label}"`);
+  await act(async () =>
+    node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
+  );
+};
+const pressStarting = async (start: string) => {
+  const node = pressables().find((each) =>
+    (each.props.accessibilityLabel as string).startsWith(start),
+  );
+  if (!node) throw new Error(`Nothing starts "${start}"`);
+  await act(async () => node.props.onPress());
+};
 const labels = () =>
   pressables().map((node) => node.props.accessibilityLabel as string);
 const menuLabels = () =>
@@ -238,17 +259,18 @@ describe("your Profile tab", () => {
     expect(shown).toContain("Maya Kim");
     expect(shown).toContain("Fall 2025");
     expect(shown).toContain("Online");
-    expect(shown).toContain("Role a");
+    expect(shown).toContain("Bio");
+    expect(shown).toContain("Role rec, Role intra, Role a");
     expect(shown).not.toContain("Role b");
-    expect(shown).toContain("2 more");
+    expect(shown).toContain("and 2 more");
     expect(shown).not.toContain("number 4");
     // Your class is a fact, said once, not again under your name (#7898 row 10).
     expect(shown.split("Fall 2025")).toHaveLength(2);
     // "Only you" is the closed eye's word, not text after the birthday.
     expect(shown).not.toContain("Only you");
     expect(labels()).toContain("Only you");
-    // Your class is your chapter's: plain, with the lock's word.
-    expect(labels()).toContain("Set by your chapter");
+    // Your class is a plain fact: no lock, no pencil (Paul, 2026-12-14).
+    expect(labels()).not.toContain("Set by your chapter");
     expect(labels().some((label) => label.startsWith("Pledge class"))).toBe(
       false,
     );
@@ -263,31 +285,32 @@ describe("your Profile tab", () => {
     );
   });
 
-  it("a new member's missing facts read Add, and Add opens Edit on that field", async () => {
+  it("a new member's missing facts are left out, not drawn as Add rows (Paul, 2026-12-14)", async () => {
     state.me = { id: MAYA.id, display_name: "Dylan Frost" };
     await draw(<ProfileScreen />);
-    const adds = pressables().filter((node) =>
-      (node.props.accessibilityLabel as string).endsWith(", Add"),
-    );
-    expect(adds).toHaveLength(4);
-    expect(text()).toContain("Add");
-    await press("Major, Add");
+    expect(
+      labels().filter((label) => label.endsWith(", Add")),
+    ).toHaveLength(0);
+    expect(text()).not.toContain("Major");
+    expect(text()).not.toContain("Bio");
+    // Edit profile in the gear still reaches every field.
+    await press("Settings");
+    await press("Edit profile");
     expect(vi.mocked(useRouter().push)).toHaveBeenCalledWith(
-      "/x/edit-profile?focus=major",
+      "/x/edit-profile",
     );
   });
 
-  it("groups its menu: you, the photo, the shell, the test screens, then Sign out last (#7898 row 9)", async () => {
+  it("groups its gear: you, the shell, the test screens, then Sign out last (Paul, 2026-12-14)", async () => {
     await draw(<ProfileScreen />);
-    await press("More for Profile");
+    await press("Settings");
     // A development build draws the test screens (`__DEV__` in specs).
     expect(menuLabels()).toEqual([
       "Edit profile",
       "Set a status",
-      "Take a photo",
-      "Choose from your photos",
-      "What's new",
+      "Settings",
       "Appearance",
+      "What's new",
       "Gallery",
       "Glass test",
       "Ring switch test",
@@ -311,7 +334,7 @@ describe("your Profile tab", () => {
       { id: "games", name: "Video games", held: false, joinable: true },
     ];
     await draw(<ProfileScreen />);
-    await press("More for Profile");
+    await press("Settings");
     expect(menuLabels().slice(0, 3)).toEqual([
       "Edit profile",
       "Set a status",
@@ -336,6 +359,7 @@ describe("your Profile tab", () => {
       { member_id: "m-maya", outcome: "given", message: "Given" },
     ]);
     await draw(<ProfileScreen />);
+    await pressStarting("Roles: ");
     await press("Add role");
     await press("Social Chair");
     // A give adds the one role on the server, never a whole list.
@@ -348,6 +372,7 @@ describe("your Profile tab", () => {
 
   it("shows no Add role to a member who can't give one", async () => {
     await draw(<ProfileScreen />);
+    await pressStarting("Roles: ");
     expect(labels()).not.toContain("Add role");
   });
 
@@ -358,7 +383,8 @@ describe("your Profile tab", () => {
       { field_id: "f-drive", key: "drive", label: "Can drive", type: "boolean", visibility: "chapter", required: false, choices: null, max_length: null, value: "false" },
     ];
     await draw(<ProfileScreen />);
-    expect(text()).toContain("More details");
+    // Your chapter's fields sit in the one card, with no heading of their own.
+    expect(text()).not.toContain("More details");
     // A pick opens its choices and saves on the pick.
     await press("T-shirt size, M");
     const large = tree!.root
@@ -399,8 +425,9 @@ describe("your Profile tab", () => {
   it("opens Settings, Appearance and signs out, as the shell's tab did", async () => {
     await draw(<ProfileScreen />);
     await press("Settings");
+    await pressMenu("Settings");
     expect(vi.mocked(useRouter().push)).toHaveBeenCalledWith("/x/settings");
-    await press("More for Profile");
+    await press("Settings");
     await press("Sign out");
     expect(state.signOut).toHaveBeenCalledTimes(1);
   });
@@ -408,12 +435,12 @@ describe("your Profile tab", () => {
   it("takes a photo with the camera, or chooses one from the library (R15Profile)", async () => {
     const { pickAndSetProfilePhoto } = await import("@/lib/more/profile-photo");
     await draw(<ProfileScreen />);
-    await press("More for Profile");
+    await press("Change photo");
     await press("Take a photo");
     expect(vi.mocked(pickAndSetProfilePhoto).mock.calls.at(-1)?.[1]).toBe(
       "camera",
     );
-    await press("More for Profile");
+    await press("Change photo");
     await press("Choose from your photos");
     expect(vi.mocked(pickAndSetProfilePhoto).mock.calls.at(-1)?.[1]).toBe(
       "library",
@@ -423,13 +450,17 @@ describe("your Profile tab", () => {
   it("a photo adds Remove photo, last and red", async () => {
     state.me = { ...MAYA, avatar_url: "https://example.com/a.jpg" };
     await draw(<ProfileScreen />);
-    await press("More for Profile");
-    expect(menuLabels().at(-1)).toBe("Remove photo");
+    await press("Change photo");
+    expect(menuLabels()).toEqual([
+      "Take a photo",
+      "Choose from your photos",
+      "Remove photo",
+    ]);
   });
 
   it("the status under your name opens the four choices and sets one", async () => {
     await draw(<ProfileScreen />);
-    await press("Status, Online");
+    await press("Status: Online");
     expect(text()).toContain("Do Not Disturb");
     await press("Idle");
     expect(state.settings).toHaveBeenCalledWith(
@@ -443,7 +474,7 @@ describe("a status with an end on the phone (R15Profile)", () => {
   it("Do Not Disturb lists how long, and sends when it ends", async () => {
     state.settingsData = { status: "dnd" };
     await draw(<ProfileScreen />);
-    await press("Status, Do Not Disturb");
+    await press("Status: Do Not Disturb");
     expect(text()).toContain("How long");
     expect(text()).toContain("Until tomorrow");
     const before = Date.now();
@@ -467,7 +498,7 @@ describe("a status with an end on the phone (R15Profile)", () => {
     await draw(<ProfileScreen />);
     const { untilLabel } = await import("@repo/hooks/member-status");
     const now = new Date();
-    await press(`Status, Do Not Disturb · At practice · ${untilLabel(lineEnds.getTime(), now)}`);
+    await press(`Status: Do Not Disturb · At practice · ${untilLabel(lineEnds.getTime(), now)}`);
     expect(text()).toContain(`How long · ${untilLabel(dndEnds.getTime(), now)}`);
   });
 
@@ -499,7 +530,7 @@ describe("a custom status's Clear after on the phone", () => {
   it("an unchanged Done just closes, keeping a line that doesn't clear", async () => {
     state.settingsData = NEVER_CLEARS;
     await draw(<ProfileScreen />);
-    await press("Status, At practice");
+    await press("Status: At practice");
     expect(
       pressables().some(
         (node) => node.props.accessibilityLabel === "Clear after, Don't clear",
@@ -512,7 +543,7 @@ describe("a custom status's Clear after on the phone", () => {
   it("a changed Clear after alone is written", async () => {
     state.settingsData = NEVER_CLEARS;
     await draw(<ProfileScreen />);
-    await press("Status, At practice");
+    await press("Status: At practice");
     await press("Clear after, Don't clear");
     const hour = tree!.root
       .findAll(
