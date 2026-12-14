@@ -47,6 +47,10 @@ vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
+// The task form's From reads the who directory (#7897).
+vi.mock("@repo/hooks/use-who-directory", () => ({
+  useWhoDirectory: () => ({ followers: [] }),
+}));
 vi.mock("@repo/hooks", () => ({
   useChapterAccent: () => null,
   useViewerUserId: () => "u1",
@@ -56,6 +60,7 @@ vi.mock("@repo/hooks", () => ({
   useCreateEvent: () => ({ mutateAsync: state.createEvent }),
   useUpdateEvent: () => ({ mutateAsync: vi.fn() }),
   useCreateTask: () => ({ mutateAsync: state.createTask }),
+  useCreateOpenTask: () => ({ mutateAsync: vi.fn() }),
   useUpdateTask: () => ({ mutateAsync: vi.fn() }),
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
   useCurrentChapter: () => ({ data: null, fetchStatus: "idle" }),

@@ -1657,6 +1657,22 @@ describe("the + menu's Task, Service hours and Points forms post as their comman
     expect(placeholderCount(ctx)).toBe(1);
   });
 
+  it("postTask sends From and a fixed deadline the form set (#7897)", async () => {
+    const post = okPost();
+    await postTask(buildCtx(post), CHANNEL_ID, {
+      title: "Sweep the porch",
+      assignee_id: "user-2",
+      due_date: "2026-11-12",
+      followed_by: "role:exec",
+      fixed_deadline: true,
+    });
+    const [, { body }] = post.mock.calls[0]!;
+    expect(body).toMatchObject({
+      followed_by: "role:exec",
+      fixed_deadline: true,
+    });
+  });
+
   it("postTask drops the placeholder and names the refusal", async () => {
     const post = vi.fn().mockResolvedValue({
       data: undefined,

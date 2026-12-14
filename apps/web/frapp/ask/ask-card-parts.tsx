@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { X } from "lucide-react";
 import {
-  FOLLOWER_HEADINGS,
-  listedFollowers,
+  fromPickerOptions,
+  FROM_JUST_YOU,
   type FollowerChoice,
 } from "@repo/hooks/task-follower-choices";
 import {
@@ -192,9 +192,6 @@ function WhoGroup({
   );
 }
 
-/** "Just you" in From's list: a picker's value can't be "". */
-const JUST_YOU = "__just_you";
-
 /**
  * From (#5473): Just you, or a tier, role or group the viewer is in, each
  * kind under its own words. A task already from one the viewer isn't in
@@ -213,22 +210,15 @@ export function TaskFromPicker({
   onChange: (entry: string | null) => void;
   disabled: boolean;
 }) {
-  const listed = listedFollowers(choices, value, currentName);
-  const options: PickerOption<string>[] = [
-    { value: JUST_YOU, label: TASK_FOLLOWER_COPY.justYou },
-    ...listed.map((choice) => ({
-      value: choice.entry,
-      label: choice.name,
-      detail:
-        choice.count > 0
-          ? `${FOLLOWER_HEADINGS[choice.kind]} · ${choice.count}`
-          : FOLLOWER_HEADINGS[choice.kind],
-    })),
-  ];
+  const options: PickerOption<string>[] = fromPickerOptions(
+    choices,
+    value,
+    currentName,
+  );
   return (
     <Picker
-      value={value ?? JUST_YOU}
-      onChange={(next) => onChange(next === JUST_YOU ? null : next)}
+      value={value ?? FROM_JUST_YOU}
+      onChange={(next) => onChange(next === FROM_JUST_YOU ? null : next)}
       options={options}
       label={TASK_FOLLOWER_COPY.field}
       disabled={disabled}

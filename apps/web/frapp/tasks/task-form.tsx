@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import * as Sentry from "@sentry/nextjs";
-import { X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { postFromForm } from "@repo/chat-core/create-form";
 import type { DispatchResult, TaskInput } from "@repo/chat-core/dispatch";
 import {
@@ -12,7 +12,9 @@ import {
   taskFormDraftFrom,
   taskFormDraftOfSeed,
   taskFormDraftOf,
+  taskFormCreate,
   taskFormSave,
+  withTaskFormDefaults,
   taskFormUnmet,
   taskFormSeriesLine,
   withoutTaskFormAudience,
@@ -31,6 +33,7 @@ import {
   useMemberDisplayNames,
   useMyPermissions,
   useAcceptAiSuggestion,
+  useCreateOpenTask,
   useUpdateTask,
   useViewerUserId,
   type AiSuggestionGuess,
@@ -44,10 +47,17 @@ import { errorCopy } from "@repo/hooks/error-copy";
 import { useWhoChoices } from "@repo/hooks/event-who-choices";
 import { taskFormStoredOfRow, type TaskRowModel } from "@repo/hooks/task-page";
 import {
+  fromPickerOptions,
+  FROM_JUST_YOU,
+} from "@repo/hooks/task-follower-choices";
+import { useWhoDirectory } from "@repo/hooks/use-who-directory";
+import {
   AI_SUGGESTION_COPY,
   can,
   CREATE_CARD_WORDS,
   TASK_SERIES_SCOPE_COPY,
+  TASK_SUBTASK_TITLE_MAX_LENGTH,
+  TASK_SUBTASKS_MAX,
   TASK_TITLE_MAX_LENGTH,
   taskFirstDue,
   taskSeriesBody,
@@ -70,7 +80,9 @@ import {
   useFocusFirst,
 } from "../ui/form-pane";
 import { IconButton } from "../ui/icon-button";
+import { Picker } from "../ui/picker";
 import { Choice } from "../ui/segments";
+import { Switch } from "../ui/switch";
 import { TimeField } from "../ui/time-field";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
@@ -98,6 +110,7 @@ export type TaskFormChat = {
 export function NewTaskPane({
   chat,
   prefill,
+  duplicate,
   viewerId: givenViewerId,
   onClose,
   back,
@@ -105,6 +118,11 @@ export function NewTaskPane({
 }: {
   chat?: TaskFormChat;
   prefill?: Parameters<typeof taskFormDraftFrom>[0];
+  /**
+   * A task's Duplicate (#7897): New task filled in from it, kept under its
+   * own key so it never takes Calendar's blank draft.
+   */
+  duplicate?: { taskId: string; seed: TaskFormSeed };
   /** The conversation's viewer, so the plus's Draft mark finds this draft. */
   viewerId?: string | null;
   onClose: () => void;
@@ -115,26 +133,50 @@ export function NewTaskPane({
   const viewerId = givenViewerId !== undefined ? givenViewerId : ownViewerId;
   const chapterId = useActiveChapterId();
   const create = useCreateTask();
+  const createOpen = useCreateOpenTask();
   const paid = usePaidWriteHold();
   const kept = useCreateDraft<TaskFormDraft>(
     {
       viewerId,
-      channelId: chat?.channelId ?? calendarFormKey(chapterId),
+      channelId: duplicate
+        ? `duplicate:${duplicate.taskId}`
+        : (chat?.channelId ?? calendarFormKey(chapterId)),
       onDone: onClose,
     },
     "task",
-    () => taskFormDraftFrom(prefill),
+    () =>
+      duplicate
+        ? taskFormDraftOfSeed(duplicate.seed)
+        : taskFormDraftFrom(prefill),
   );
+  // A draft kept by an older build lacks the newer rows' fields.
+  const draft = withTaskFormDefaults(kept.draft);
   const [problem, setProblem] = useState<Problem>(null);
 
   const submit = () => {
-    const checked = checkTaskForm(kept.draft, new Date());
+    const checked = taskFormCreate(
+      chat ? { ...draft, upForGrabs: false } : draft,
+      new Date(),
+    );
     if (!checked.ok) {
       setProblem({ field: checked.field, text: checked.problem });
       return;
     }
     setProblem(null);
-    const body = checked.value;
+    if (checked.value.route === "open-tasks") {
+      const open = checked.value.body;
+      void kept.send(async () => {
+        try {
+          await createOpen.mutateAsync(open);
+          toast({ line: TASK_FORM_LABELS.posted(open.title) });
+          return null;
+        } catch (error) {
+          return errorCopy(error, CREATE_CARD_WORDS.postFailed);
+        }
+      });
+      return;
+    }
+    const body = checked.value.body;
     if (chat && body.assignee_id) {
       const input: TaskInput = { ...body, assignee_id: body.assignee_id };
       void kept.send(() =>
@@ -172,7 +214,11 @@ export function NewTaskPane({
     <TaskFormFrame
       heading={TASK_FORM_LABELS.newTitle}
       actionLabel={TASK_FORM_LABELS.give}
-      draft={kept.draft}
+      draft={draft}
+      creating
+      // A task up for grabs posts no card, so a conversation's New task
+      // gives to people only.
+      offersGrabs={!chat}
       update={(next) => {
         setProblem(null);
         kept.update(next);
@@ -256,6 +302,7 @@ export function SuggestionTaskPane({
       heading={AI_SUGGESTION_COPY.change}
       actionLabel={AI_SUGGESTION_COPY.accept}
       draft={draft}
+      suggested
       update={(next) => {
         setProblem(null);
         setChanged(true);
@@ -300,6 +347,7 @@ export function EditTaskPane({
     "task",
     () => taskFormDraftOf(stored),
   );
+  const draft = withTaskFormDefaults(kept.draft);
   const [problem, setProblem] = useState<Problem>(null);
   const [asking, setAsking] = useState<TaskFormEdit | null>(null);
 
@@ -323,7 +371,7 @@ export function EditTaskPane({
   const submit = () => {
     const saved = taskFormSave(
       stored,
-      kept.draft,
+      draft,
       { status: task.displayStatus ?? "TODO", series: task.series },
       new Date(),
     );
@@ -349,7 +397,8 @@ export function EditTaskPane({
       <TaskFormFrame
         heading={TASK_FORM_LABELS.editTitle}
         actionLabel={TASK_FORM_LABELS.save}
-        draft={kept.draft}
+        draft={draft}
+        fromName={task.followedByName}
         update={(next) => {
           setProblem(null);
           kept.update(next);
@@ -372,7 +421,7 @@ export function EditTaskPane({
       />
       <SeriesQuestion
         open={asking !== null}
-        line={taskFormSeriesLine(kept.draft)}
+        line={taskFormSeriesLine(draft)}
         thisDay={task.dueDate ?? task.createdAt ?? new Date().toISOString()}
         words={{
           title: TASK_SERIES_SCOPE_COPY.saveTitle,
@@ -409,6 +458,10 @@ function TaskFormFrame({
   failure,
   changed,
   editing = false,
+  creating = false,
+  offersGrabs = false,
+  suggested = false,
+  fromName = null,
   repeatEditable = true,
 }: {
   heading: string;
@@ -430,12 +483,24 @@ function TaskFormFrame({
   editing?: boolean;
   /** A one-off task starts no series on an edit. */
   repeatEditable?: boolean;
+  /** New task: Steps and Up for grabs are a new task's only. */
+  creating?: boolean;
+  /** New task's Up for grabs, where nothing needs its card posted. */
+  offersGrabs?: boolean;
+  /** The task's From by its read's name, when the viewer isn't in it. */
+  fromName?: string | null;
+  /**
+   * A suggestion's Change before creating: its accept takes no From or
+   * fixed deadline (`TaskSuggestionEdits`), so neither row is drawn.
+   */
+  suggested?: boolean;
 }) {
   const words = usePointWords();
   const guard = useUnsavedGuard({ changed });
   const titleRef = useFocusFirst();
   const permissions = useMyPermissions().data?.permissions;
   const people = useWhoChoices({ roles: false });
+  const followers = useWhoDirectory().followers;
   const { avatarFor, avatarTintFor } = useMemberDisplayNames();
   const unmet = hold ?? taskFormUnmet(draft);
   // A refused points field says so in the chapter's word (#7551).
@@ -448,8 +513,10 @@ function TaskFormFrame({
           draft.repeat.timeZone,
         )
       : null) ?? new Date();
-  // Points are a manager's to give (`tasks:manage`), as the API holds.
+  // Points are a manager's to give (`tasks:manage`), as the API holds;
+  // so is putting a task up for grabs (`POST /v1/open-tasks`).
   const givesPoints = can("tasks:manage", permissions);
+  const grabs = creating && offersGrabs && draft.upForGrabs;
 
   return (
     <FormPane
@@ -584,7 +651,7 @@ function TaskFormFrame({
           </>
         ) : null}
       </PropertyRow>
-      {repeatEditable ? (
+      {repeatEditable && !grabs ? (
         <PropertyRow
           label={TASK_FORM_LABELS.repeats}
           problem={problemOf("repeat")}
@@ -624,6 +691,137 @@ function TaskFormFrame({
           />
         </PropertyRow>
       ) : null}
+      {creating ? (
+        <PropertyRow
+          label={TASK_FORM_LABELS.steps}
+          problem={problemOf("steps")}
+        >
+          <StepsField
+            steps={draft.steps}
+            onChange={(steps) => update({ ...draft, steps })}
+          />
+        </PropertyRow>
+      ) : null}
+      {grabs || suggested ? null : (
+        <PropertyRow label={TASK_FORM_LABELS.from}>
+          <Picker
+            label={TASK_FORM_LABELS.from}
+            value={draft.followedBy ?? FROM_JUST_YOU}
+            options={fromPickerOptions(followers, draft.followedBy, fromName)}
+            onChange={(entry) =>
+              update({
+                ...draft,
+                followedBy: entry === FROM_JUST_YOU ? null : entry,
+              })
+            }
+          />
+        </PropertyRow>
+      )}
+      {draft.due && !grabs && !suggested ? (
+        <PropertyRow label={TASK_FORM_LABELS.fixedDeadline}>
+          <Switch
+            label={TASK_FORM_LABELS.fixedDeadline}
+            title={TASK_FORM_LABELS.fixedDeadlineHint}
+            checked={draft.fixedDeadline}
+            onCheckedChange={(fixedDeadline) =>
+              update({ ...draft, fixedDeadline })
+            }
+          />
+        </PropertyRow>
+      ) : null}
+      {creating && offersGrabs && givesPoints ? (
+        <PropertyRow label={TASK_FORM_LABELS.upForGrabs}>
+          <Switch
+            label={TASK_FORM_LABELS.upForGrabs}
+            checked={draft.upForGrabs}
+            onCheckedChange={(upForGrabs) => update({ ...draft, upForGrabs })}
+          />
+          {grabs ? (
+            <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+              {TASK_FORM_LABELS.upForGrabsHint(draft.assigneeIds.length)}
+            </p>
+          ) : null}
+        </PropertyRow>
+      ) : null}
     </FormPane>
+  );
+}
+
+/**
+ * A new task's steps (#4003), as today's `SubtaskListEditor`: each step a
+ * line with its ×, and a field where Enter adds the next and keeps the
+ * cursor, the way Todoist's and Apple Reminders' subtask entry works.
+ * Leaving the field with text in it adds that text too.
+ */
+function StepsField({
+  steps,
+  onChange,
+}: {
+  steps: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const [text, setText] = useState("");
+  const full = steps.length >= TASK_SUBTASKS_MAX;
+  const commit = () => {
+    const step = text.trim();
+    if (!step || full) return;
+    onChange([...steps, step]);
+    setText("");
+  };
+  return (
+    <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:gap-1">
+      {steps.map((step, index) => (
+        <div
+          key={`${index}-${step}`}
+          className="fr:flex fr:min-w-0 fr:items-center fr:gap-2"
+        >
+          <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:text-body fr:text-text">
+            {step}
+          </span>
+          <IconButton
+            size="small"
+            label={TASK_FORM_LABELS.removeStep(step)}
+            onClick={() => onChange(steps.filter((_, at) => at !== index))}
+          >
+            <X aria-hidden="true" />
+          </IconButton>
+        </div>
+      ))}
+      {full ? null : (
+        <div className="fr:flex fr:min-w-0 fr:items-center fr:gap-2">
+          <TextField
+            size="base"
+            aria-label={TASK_FORM_LABELS.addStep}
+            placeholder={
+              steps.length > 0
+                ? TASK_FORM_LABELS.stepPlaceholder
+                : TASK_FORM_LABELS.addStep
+            }
+            maxLength={TASK_SUBTASK_TITLE_MAX_LENGTH}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            onKeyDown={(event) => {
+              // Enter here means "next step", not "give the task".
+              if (event.key !== "Enter" || event.nativeEvent.isComposing) {
+                return;
+              }
+              event.preventDefault();
+              commit();
+            }}
+            onBlur={commit}
+            className="fr:min-w-0 fr:flex-1"
+          />
+          {text.trim() ? (
+            <IconButton
+              size="small"
+              label={TASK_FORM_LABELS.addStep}
+              onClick={commit}
+            >
+              <Plus aria-hidden="true" />
+            </IconButton>
+          ) : null}
+        </div>
+      )}
+    </div>
   );
 }
