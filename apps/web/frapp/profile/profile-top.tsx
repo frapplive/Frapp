@@ -1,6 +1,5 @@
 "use client";
 
-import { Pencil } from "lucide-react";
 import { useMemberDisplayNames } from "@repo/hooks";
 import { MEMBER_STATUS_TONE } from "@repo/hooks/member-status";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
@@ -10,6 +9,7 @@ import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { Menu, type MenuEntry } from "../ui/menu";
+import { S } from "../ui/symbol";
 
 const TONE_CLASSES = {
   ok: "fr:bg-ok",
@@ -50,7 +50,7 @@ export function ProfileTop({
     "separator",
     {
       label: WORDS.customStatus,
-      icon: <Pencil aria-hidden="true" />,
+      icon: <S.edit aria-hidden="true" />,
       onSelect: onCustomStatus,
     },
   ];

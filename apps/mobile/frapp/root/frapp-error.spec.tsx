@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as Sentry from "@sentry/react-native";
 import { useRouter } from "expo-router";
 
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));

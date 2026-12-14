@@ -6,7 +6,6 @@ import { forgetMovesSent, movesSent } from "../ui/content-ready";
 import { Skeleton } from "../ui/states";
 import { MoveTiming } from "./move-timer";
 
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
 let tree: ReactTestRenderer | undefined;

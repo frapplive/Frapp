@@ -1,6 +1,5 @@
 "use client";
 
-import { Check } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { MinutesEditor } from "@repo/hooks/minutes-editor";
@@ -28,6 +27,7 @@ import { Popover } from "../ui/popover";
 import { Group } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
 const C = MINUTES_READERS_COPY;
@@ -209,7 +209,7 @@ function ReaderRow({
           <div className="fr:flex fr:items-start fr:gap-3">
             <span className="fr:mt-px fr:flex fr:size-icon fr:shrink-0 fr:items-center fr:justify-center">
               {row.ticked ? (
-                <Check
+                <S.check
                   aria-hidden="true"
                   className="fr:size-icon-small fr:text-text-muted"
                 />

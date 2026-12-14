@@ -8,7 +8,6 @@ import {
   useSyncExternalStore,
 } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
-import { SquarePen } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import {
   channelPreviewLine,
@@ -85,6 +84,7 @@ import {
   hasNewMessageDraft,
   subscribeNewMessageDrafts,
 } from "@repo/chat-core/first-message";
+import { S } from "../ui/symbol";
 import { NewMessagePane } from "./new-message-pane";
 import {
   isCandidateChannelId,
@@ -377,7 +377,7 @@ export function MessagesPage() {
               aria-pressed={writing}
               onClick={writing ? stopNew : startNew}
             >
-              <SquarePen aria-hidden="true" />
+              <S.compose aria-hidden="true" />
             </IconButton>
           }
         />

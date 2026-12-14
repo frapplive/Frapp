@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { FileText, Trash2 } from "lucide-react";
 import {
   useActivityStanding,
   useDeleteServiceEntry,
@@ -47,6 +46,7 @@ import { StatusSymbol } from "../ui/status-symbol";
 import { toast } from "../ui/toast";
 import { useLogHours } from "./log-hours-dialog";
 import { usePointWords } from "@repo/hooks/use-point-words";
+import { S } from "../ui/symbol";
 
 /**
  * Your Profile's Hours tab (#6454 step 3D6, #7438; R9bHours, R15Profile):
@@ -332,7 +332,7 @@ function useEntryActions(
   if (entry.proofPath) {
     entries.push({
       label: WORDS.viewProof,
-      icon: <FileText />,
+      icon: <S.document />,
       onSelect: viewProof,
     });
   }
@@ -340,7 +340,7 @@ function useEntryActions(
     if (entries.length > 0) entries.push("separator");
     entries.push({
       label: WORDS.withdraw,
-      icon: <Trash2 />,
+      icon: <S.delete />,
       danger: true,
       onSelect: () => setAsking(true),
     });

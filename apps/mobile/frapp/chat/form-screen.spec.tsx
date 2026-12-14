@@ -22,7 +22,6 @@ vi.mock("react-native", async () => {
   const { reactNativeStub } = await import("@/test/react-native-stub");
   return reactNativeStub;
 });
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("../ui/toast", () => ({ toast: data.toast }));
 vi.mock("@/lib/chat/share-csv", () => ({ shareCsv: data.shareCsv }));
 vi.mock("@/lib/chat/use-message-thread", () => ({

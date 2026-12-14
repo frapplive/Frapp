@@ -1,15 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import {
-  Calendar,
-  CircleCheck,
-  Clock,
-  NotebookText,
-  Send,
-  Upload,
-  type LucideIcon,
-} from "lucide-react";
 import { useMemo } from "react";
 import {
   availableNewActions,
@@ -22,6 +13,7 @@ import { newIntentPath, PLACE_PATHS, profilePath } from "../shell/pages";
 import { NEW_TASK_INTENT } from "../tasks/task-paths";
 import { useShellAccess } from "../shell/use-shell-access";
 import { Button } from "../ui/button";
+import { S, type SymbolIcon } from "../ui/symbol";
 
 /**
  * Where each of New's actions opens, with its symbol (R10New, R11Start).
@@ -36,18 +28,18 @@ import { Button } from "../ui/button";
  * list belong to the phone or to another row (`WEB_NEW_ACTIONS`).
  */
 const ACTIONS: Partial<
-  Record<NewActionKey, { href: string; icon: LucideIcon }>
+  Record<NewActionKey, { href: string; icon: SymbolIcon }>
 > = {
   // Minutes are filed in Resources: New minutes opens over its Minutes
   // folder, whose "..." holds it too (#7713).
-  newMinutes: { href: NEW_MINUTES_PATH, icon: NotebookText },
-  newEvent: { href: newIntentPath(PLACE_PATHS.calendar), icon: Calendar },
+  newMinutes: { href: NEW_MINUTES_PATH, icon: S.minutes },
+  newEvent: { href: newIntentPath(PLACE_PATHS.calendar), icon: S.calendar },
   // Calendar's New task (3A9, #7008).
-  newTask: { href: newIntentPath(PLACE_PATHS.calendar, NEW_TASK_INTENT), icon: CircleCheck },
-  message: { href: newIntentPath(PLACE_PATHS.messages), icon: Send },
+  newTask: { href: newIntentPath(PLACE_PATHS.calendar, NEW_TASK_INTENT), icon: S.done },
+  message: { href: newIntentPath(PLACE_PATHS.messages), icon: S.messages },
   // Your Profile's Hours tab holds the form (3D7, #7439).
-  logHours: { href: newIntentPath(profilePath("service")), icon: Clock },
-  upload: { href: newIntentPath(PLACE_PATHS.resources), icon: Upload },
+  logHours: { href: newIntentPath(profilePath("service")), icon: S.hours },
+  upload: { href: newIntentPath(PLACE_PATHS.resources), icon: S.upload },
 };
 
 /**

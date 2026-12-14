@@ -43,7 +43,6 @@ const { query, permissions, displayNames } = vi.hoisted(() => {
   return { query, permissions, displayNames };
 });
 
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));

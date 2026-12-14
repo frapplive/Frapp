@@ -1,6 +1,5 @@
 "use client";
 
-import { LogOut, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { termsPromptErrorCopy, useAcceptLegalTerms } from "@repo/hooks";
 import {
@@ -15,6 +14,7 @@ import { Checkbox } from "../ui/checkbox";
 import { FOCUS_CLASS } from "../ui/focus";
 import { MoreMenu } from "../ui/menu";
 import { cn } from "../ui/cn";
+import { S } from "../ui/symbol";
 import { GateFrame } from "./gate-frame";
 import { useLeaveAccount } from "./use-leave-account";
 
@@ -129,7 +129,7 @@ export function TermsPage() {
           entries={[
             {
               label: DELETE_ACCOUNT_WORDS.action,
-              icon: <Trash2 aria-hidden="true" />,
+              icon: <S.delete aria-hidden="true" />,
               danger: true,
               disabled: busy,
               onSelect: () => {
@@ -165,7 +165,7 @@ export function TermsPage() {
               void leave.signOut();
             }}
           >
-            <LogOut aria-hidden="true" className="fr:size-icon-small" />
+            <S.leave aria-hidden="true" className="fr:size-icon-small" />
             {TERMS_PROMPT_COPY.signOut}
           </Button>
           <Button

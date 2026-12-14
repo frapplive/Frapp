@@ -1,20 +1,5 @@
 "use client";
 
-import {
-  Award,
-  Camera,
-  CirclePlay,
-  CopyPlus,
-  Link,
-  Link2,
-  Lock,
-  Repeat,
-  RotateCcw,
-  Trash2,
-  Undo2,
-  UserMinus,
-  X,
-} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
@@ -72,6 +57,7 @@ import {
   SkeletonRow,
 } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import {
   AskMoreTimeDialog,
@@ -138,7 +124,7 @@ export function TaskPage({ taskId }: { taskId: string }) {
       case "start":
         return {
           label: TASK_PAGE_WORDS.start,
-          icon: <CirclePlay />,
+          icon: <S.start />,
           onSelect: () =>
             void moves.start(task).catch((error: unknown) =>
               toast({
@@ -149,7 +135,7 @@ export function TaskPage({ taskId }: { taskId: string }) {
       case "release":
         return {
           label: TASK_PAGE_WORDS.giveBack,
-          icon: <Undo2 />,
+          icon: <S.undo />,
           onSelect: () =>
             release.mutate(task.id, {
               onSuccess: () => {
@@ -165,14 +151,14 @@ export function TaskPage({ taskId }: { taskId: string }) {
       case "duplicate":
         return {
           label: TASK_PAGE_WORDS.duplicate,
-          icon: <CopyPlus />,
+          icon: <S.duplicate />,
           disabled: hold.hold !== null,
           onSelect: () => router.push(duplicateTaskPath(task.id)),
         };
       case "copyLink":
         return {
           label: TASK_PAGE_WORDS.copyLink,
-          icon: <Link2 />,
+          icon: <S.link />,
           onSelect: () =>
             copyText(
               // The task mention's address, which chat turns into its chip and the
@@ -185,7 +171,7 @@ export function TaskPage({ taskId }: { taskId: string }) {
       case "delete":
         return {
           label: TASK_PAGE_WORDS.delete,
-          icon: <Trash2 />,
+          icon: <S.delete />,
           danger: true,
           onSelect: () => setOpen({ kind: "delete", everyone: false }),
         };
@@ -193,7 +179,7 @@ export function TaskPage({ taskId }: { taskId: string }) {
       case "deleteForEveryone":
         return {
           label: TASK_PAGE_WORDS.deleteForEveryone,
-          icon: <Trash2 />,
+          icon: <S.delete />,
           danger: true,
           onSelect: () => setOpen({ kind: "delete", everyone: true }),
         };
@@ -498,11 +484,11 @@ function TaskHead({ page }: { page: Ready }) {
 
 /** Each fact's symbol (#7897); the phone draws the same kinds. */
 const FACT_ICONS: Record<TaskPageFact["kind"], ReactNode> = {
-  repeats: <Repeat />,
-  photo: <Camera />,
-  link: <Link />,
-  points: <Award />,
-  fixedDeadline: <Lock />,
+  repeats: <S.repeat />,
+  photo: <S.camera />,
+  link: <S.link />,
+  points: <S.points />,
+  fixedDeadline: <S.lock />,
 };
 
 /**
@@ -597,7 +583,7 @@ function MyMoves({ page, onAskMore }: { page: Ready; onAskMore: () => void }) {
               )
             }
           >
-            <RotateCcw aria-hidden="true" />
+            <S.retry aria-hidden="true" />
             {TASK_PAGE_WORDS.reopen}
           </Button>
         ) : null}
@@ -722,9 +708,9 @@ function People({
 }
 
 const PERSON_ICONS: Record<TaskPersonMenuKey, ReactNode> = {
-  sendBack: <Undo2 />,
-  decline: <X />,
-  takeOff: <UserMinus />,
+  sendBack: <S.undo />,
+  decline: <S.close />,
+  takeOff: <S.removeMember />,
 };
 
 /**

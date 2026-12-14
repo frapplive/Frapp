@@ -1,10 +1,10 @@
 "use client";
 
-import { Plus } from "lucide-react";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Group, Row } from "../ui/row";
+import { S } from "../ui/symbol";
 
 /**
  * Your roles, every one, opened from the Roles row on your Profile's card
@@ -41,7 +41,7 @@ export function RolesDialog({
         ))}
         {onAddRole ? (
           <Row
-            lead={<Plus aria-hidden="true" className="fr:size-icon" />}
+            lead={<S.plus aria-hidden="true" className="fr:size-icon" />}
             title={WORDS.addRole}
             onOpen={onAddRole}
           />

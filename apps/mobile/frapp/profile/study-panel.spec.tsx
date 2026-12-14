@@ -37,7 +37,6 @@ vi.mock("react-native", async () => {
     await import("@/test/react-native-stub");
   return { ...reactNativeStub, FlatList: RenderingFlatList };
 });
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useChapterAccent: () => null,

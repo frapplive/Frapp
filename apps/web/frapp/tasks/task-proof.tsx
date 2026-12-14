@@ -1,6 +1,5 @@
 "use client";
 
-import { ImagePlus, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTaskPhotoUrl, type LiveTaskPhoto } from "@repo/hooks";
 import { taskPhotosProblem } from "@repo/hooks/task-photo-upload";
@@ -20,6 +19,7 @@ import { Field, TextArea, TextField } from "../ui/field";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
 import { IconButton } from "../ui/icon-button";
+import { S } from "../ui/symbol";
 import { TASK_PHOTO_ATTRIBUTE, TaskPhotoViewer } from "./task-photo-viewer";
 
 /** What the assignee has put together for Mark done, before it sends. */
@@ -209,7 +209,7 @@ function PickedPhoto({ file, onRemove }: { file: File; onRemove: () => void }) {
         className="fr:absolute fr:-top-2 fr:-right-2"
         onClick={onRemove}
       >
-        <X aria-hidden="true" />
+        <S.close aria-hidden="true" />
       </IconButton>
     </div>
   );
@@ -269,7 +269,7 @@ export function ProofFields({
             ))}
             {room > 0 ? (
               <Button size="small" onClick={() => picker.current?.click()}>
-                <ImagePlus aria-hidden="true" />
+                <S.addPhoto aria-hidden="true" />
                 {TASK_PAGE_WORDS.addPhotos}
               </Button>
             ) : null}

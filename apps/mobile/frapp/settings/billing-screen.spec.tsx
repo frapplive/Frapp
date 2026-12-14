@@ -31,7 +31,6 @@ vi.mock("@repo/validation/beta-off-modules", () => ({
   BETA_OFF_MODULES: [],
   isBetaOffModule: () => false,
 }));
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));

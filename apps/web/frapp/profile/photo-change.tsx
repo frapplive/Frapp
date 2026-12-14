@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Camera, Trash2 } from "lucide-react";
 import {
   putSignedUpload,
   useActiveChapterId,
@@ -19,6 +18,7 @@ import {
 } from "@repo/validation";
 import { downscaleImage } from "@/lib/downscale-image";
 import { type MenuEntry } from "../ui/menu";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
 /**
@@ -103,7 +103,7 @@ export function usePhotoChange() {
     entries: (hasPhoto: boolean): MenuEntry[] => [
       {
         label: WORDS.uploadPhoto,
-        icon: <Camera />,
+        icon: <S.camera />,
         disabled: busy,
         onSelect: pick,
       },
@@ -112,7 +112,7 @@ export function usePhotoChange() {
             "separator" as const,
             {
               label: WORDS.removePhoto,
-              icon: <Trash2 />,
+              icon: <S.delete />,
               danger: true,
               disabled: busy,
               onSelect: drop,

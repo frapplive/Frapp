@@ -36,14 +36,7 @@ import {
   formatRushDay,
   formatRushRatingAverage,
 } from "@repo/validation";
-import {
-  ArrowDown,
-  ArrowRight,
-  ArrowUp,
-  SquareArrowOutUpRight,
-  Star,
-  UserRound,
-} from "lucide-react";
+import { S } from "../ui/symbol";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
@@ -178,13 +171,13 @@ export function ProspectList({
     return [
       {
         label: RUSH_BOARD_WORDS.open,
-        icon: <SquareArrowOutUpRight />,
+        icon: <S.opens />,
         onSelect: () => onOpen(candidate),
       },
       ...(canMove
         ? rushMoveTargets(candidate, movable).map((stage): MenuEntry => ({
             label: `${RUSH_MOVE_WORDS.moveTo} ${stage.label}`,
-            icon: <ArrowRight />,
+            icon: <S.goTo />,
             onSelect: () => onMove(candidate, [stage]),
           }))
         : []),
@@ -192,11 +185,11 @@ export function ProspectList({
         ? [
             {
               label: RUSH_LIST_WORDS.giveTo,
-              icon: <UserRound />,
+              icon: <S.person />,
               onSelect: () => undefined,
               submenu: choices.map((choice): MenuEntry => ({
                 label: choice.label,
-                icon: <UserRound />,
+                icon: <S.person />,
                 onSelect: () =>
                   give(candidate, choice.ownerId, choice.ownerName),
               })),
@@ -370,7 +363,7 @@ export function ProspectList({
                         aria-label={RUSH_BOARD_WORDS.rating(rating)}
                         className="fr:flex fr:items-center fr:gap-0.5 fr:tabular-nums"
                       >
-                        <Star
+                        <S.star
                           aria-hidden="true"
                           fill="currentColor"
                           className="fr:size-icon-small"
@@ -474,7 +467,7 @@ function SortHeader({
   sort: "asc" | "desc" | null;
   onSort: () => void;
 }) {
-  const Arrow = sort === "asc" ? ArrowUp : ArrowDown;
+  const Arrow = sort === "asc" ? S.arrowUp : S.arrowDown;
   return (
     <th
       scope="col"

@@ -596,7 +596,7 @@ function DraftTaskRow({
             ? [
                 {
                   label: MINUTES_EDITOR_COPY.actionItem.removeDue,
-                  icon: "close" as const,
+                  icon: "removeDate" as const,
                   onSelect: () => onChange({ ...item, due_date: null }),
                 },
               ]

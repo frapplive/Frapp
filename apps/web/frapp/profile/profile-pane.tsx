@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type ReactElement } from "react";
-import { ChevronRight, Pencil, Smile, Tags } from "lucide-react";
 import {
   useActivityStanding,
   useCurrentUser,
@@ -49,6 +48,7 @@ import { RolesDialog } from "./roles-dialog";
 import { StatusDialog } from "./status-dialog";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { pointsTitle } from "@repo/validation";
+import { S } from "../ui/symbol";
 
 /**
  * Your own Profile (#6454 step 3D5, #7437; redrawn on Paul's picks,
@@ -233,19 +233,19 @@ export function ProfilePane({
   const settings: MenuEntry[] = [
     {
       label: WORDS.editProfile,
-      icon: <Pencil />,
+      icon: <S.edit />,
       onSelect: () => setEditing({ focus: null }),
     },
     {
       label: WORDS.setStatus,
-      icon: <Smile />,
+      icon: <S.status />,
       onSelect: () => setAsking("status"),
     },
     ...(pickable.roles.length > 0
       ? [
           {
             label: WORDS.pickRoles,
-            icon: <Tags />,
+            icon: <S.roles />,
             onSelect: () => setAsking("pick"),
           },
         ]
@@ -401,7 +401,7 @@ function Card({
                 ) : null}
               </span>
             </span>
-            <ChevronRight
+            <S.open
               aria-hidden="true"
               className="fr:size-icon-small fr:shrink-0 fr:text-text-faint"
             />

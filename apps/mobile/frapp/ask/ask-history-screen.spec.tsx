@@ -29,7 +29,6 @@ const state = vi.hoisted(() => ({
   toasts: [] as string[],
 }));
 
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -113,6 +112,7 @@ import {
 } from "@repo/validation";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
+import { drawnSymbols } from "@/test/symbols";
 import { SHELL_PATHS } from "../shell/places";
 import { AskHistoryScreen } from "./ask-history-screen";
 
@@ -239,11 +239,9 @@ describe("Ask's History on the phone (#7369)", () => {
         `give Riley 10 points for running the car wash, ${meta(yesterday, 1)}, ${ASK_HISTORY_COPY.made.task}, ${ASK_HISTORY_COPY.made.points}`,
       ),
     ).not.toHaveLength(0);
-    const symbols = tree!.root
-      .findAll((node) => (node.type as unknown) === "Feather")
-      .map((node) => node.props.name as string);
+    const symbols = drawnSymbols(tree!.root).map((symbol) => symbol.name);
     expect(symbols).toEqual(
-      expect.arrayContaining(["calendar", "check-circle", "star"]),
+      expect.arrayContaining(["event", "task", "gavePoints"]),
     );
   });
 

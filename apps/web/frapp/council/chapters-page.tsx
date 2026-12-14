@@ -1,7 +1,6 @@
 "use client";
 
 import { Command } from "cmdk";
-import { Ban, RotateCcw, Settings, UserPlus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
@@ -31,6 +30,7 @@ import {
   type CouncilLinkDecision,
 } from "@repo/validation";
 import { InviteDialog } from "../directory/invite-dialog";
+import { S } from "../ui/symbol";
 import { councilIdentity } from "./council-identity";
 import { CHAT_PATH, PAGE_PATHS, PLACE_PATHS, shellPage } from "../shell/pages";
 import { useShellAccess } from "../shell/use-shell-access";
@@ -190,14 +190,14 @@ export function ChaptersPage() {
   if (canInviteDelegates) {
     more.push({
       label: COUNCIL_HOME_COPY.invite,
-      icon: <UserPlus aria-hidden="true" />,
+      icon: <S.invite aria-hidden="true" />,
       onSelect: () => setInvitingDelegates(true),
     });
   }
   if (canOpenSettings) {
     more.push({
       label: COUNCIL_HOME_COPY.settings,
-      icon: <Settings aria-hidden="true" />,
+      icon: <S.settings aria-hidden="true" />,
       onSelect: () => router.push(PLACE_PATHS.chapterSettings),
     });
   }
@@ -257,7 +257,7 @@ export function ChaptersPage() {
                         disabled={busyId === row.link.id}
                         onClick={() => setAsking({ row, step: "decline" })}
                       >
-                        <X aria-hidden="true" />
+                        <S.close aria-hidden="true" />
                       </IconButton>
                     </>
                   }
@@ -300,20 +300,20 @@ export function ChaptersPage() {
                             suspended
                               ? {
                                   label: COPY.reinstate,
-                                  icon: <RotateCcw aria-hidden="true" />,
+                                  icon: <S.retry aria-hidden="true" />,
                                   onSelect: () =>
                                     void decideLink(row, "accepted"),
                                 }
                               : {
                                   label: COPY.suspend,
-                                  icon: <Ban aria-hidden="true" />,
+                                  icon: <S.block aria-hidden="true" />,
                                   onSelect: () =>
                                     setAsking({ row, step: "suspend" }),
                                 },
                             "separator",
                             {
                               label: COPY.remove,
-                              icon: <X aria-hidden="true" />,
+                              icon: <S.close aria-hidden="true" />,
                               danger: true,
                               onSelect: () =>
                                 setAsking({ row, step: "remove" }),
@@ -346,7 +346,7 @@ export function ChaptersPage() {
                       disabled={busyId === row.link.id}
                       onClick={() => setAsking({ row, step: "cancel" })}
                     >
-                      <X aria-hidden="true" />
+                      <S.close aria-hidden="true" />
                     </IconButton>
                   }
                   entries={[]}

@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
-import { CopyPlus, Link2, Pencil, Trash2 } from "lucide-react";
 import { useDeleteEvent, useMyPermissions } from "@repo/hooks";
 import {
   EVENT_DELETE_SERIES_WORDS,
@@ -21,6 +20,7 @@ import { ConfirmDialog } from "../tasks/task-dialogs";
 import { duplicateEventPath } from "../tasks/task-paths";
 import { copyText } from "../ui/copy";
 import type { MenuEntry } from "../ui/menu";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
 export type { EventMenuEvent } from "@repo/hooks/event-menu-model";
@@ -31,10 +31,10 @@ export function eventEditorPath(eventId: string): string {
 }
 
 const ICONS: Record<EventMenuKey, ReactNode> = {
-  edit: <Pencil />,
-  duplicate: <CopyPlus />,
-  copyLink: <Link2 />,
-  delete: <Trash2 />,
+  edit: <S.edit />,
+  duplicate: <S.duplicate />,
+  copyLink: <S.link />,
+  delete: <S.delete />,
 };
 
 /**

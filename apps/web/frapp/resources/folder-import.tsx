@@ -1,6 +1,5 @@
 "use client";
 
-import { FolderUp, RotateCcw } from "lucide-react";
 import {
   memo,
   useEffect,
@@ -58,6 +57,7 @@ import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { StatusSymbol } from "../ui/status-symbol";
+import { S } from "../ui/symbol";
 
 /** Import a folder's words, web only: the phone has no folder picker. */
 export const FOLDER_IMPORT_WORDS = {
@@ -323,7 +323,7 @@ export function FolderImportPane({
                 unmet={hold}
                 onClick={() => pickFolder.current?.click()}
               >
-                <FolderUp aria-hidden="true" />
+                <S.upFolder aria-hidden="true" />
                 {W.chooseFolder}
               </Button>
               <Button unmet={hold} onClick={() => pickFiles.current?.click()}>
@@ -720,7 +720,7 @@ function ImportProgress({
                     word={W.tryAgain}
                     onClick={() => run.retry(item.id)}
                   >
-                    <RotateCcw aria-hidden="true" />
+                    <S.retry aria-hidden="true" />
                   </IconButton>
                 }
               />

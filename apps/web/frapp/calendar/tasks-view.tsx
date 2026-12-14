@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Sparkle } from "lucide-react";
 import {
   minutesOpeningWebHref,
   useClaimOpenTask,
@@ -33,6 +32,7 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { scrollWithin } from "../ui/scroll-within";
 import { Choice } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
 /**
@@ -226,7 +226,7 @@ function SuggestedRow({
   return (
     <Row
       lead={
-        <Sparkle
+        <S.ask
           aria-hidden="true"
           className="fr:size-icon fr:shrink-0 fr:text-accent-text"
         />

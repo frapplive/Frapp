@@ -30,7 +30,6 @@ const state = vi.hoisted(() => ({
   current: undefined as unknown,
 }));
 
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@repo/hooks", async () => {
   const gate = await vi.importActual<typeof import("@repo/hooks/app-gate")>(
     "@repo/hooks/app-gate",

@@ -11,7 +11,6 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { ArrowDown, ArrowUp } from "lucide-react";
 import { dayDividerLabel, type DecoratedRow } from "@repo/chat-core/grouping";
 import type { ThreadRow } from "@repo/chat-core/blocks";
 import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
@@ -36,6 +35,7 @@ import { CHANNEL_VIEW_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
+import { S } from "../ui/symbol";
 import type { JumpLanding } from "./message-jump";
 import { scrollWithin } from "../ui/scroll-within";
 import type { AlbumOfferKit } from "./album-offer";
@@ -482,7 +482,7 @@ export function Timeline({
             onClick={toLatest}
             className="fr:pointer-events-auto fr:bg-float fr:shadow-bar"
           >
-            <ArrowDown aria-hidden="true" className="fr:size-icon-small" />
+            <S.arrowDown aria-hidden="true" className="fr:size-icon-small" />
             {jumpToLatestLabel(false)}
           </Button>
         </div>
@@ -536,7 +536,7 @@ function NewPill({
   onJump: () => void;
   onMarkRead: () => void;
 }) {
-  const Arrow = direction === "up" ? ArrowUp : ArrowDown;
+  const Arrow = direction === "up" ? S.arrowUp : S.arrowDown;
   return (
     <div
       className={cn(

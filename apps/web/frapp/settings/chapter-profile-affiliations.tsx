@@ -1,7 +1,6 @@
 "use client";
 
 import { Command } from "cmdk";
-import { LogOut, X } from "lucide-react";
 import { useState } from "react";
 import {
   SCHOOL_SEARCH_MIN_LENGTH,
@@ -40,6 +39,7 @@ import { Popover } from "../ui/popover";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
 /**
@@ -153,7 +153,7 @@ export function SchoolAndCouncil() {
                       })
                     }
                   >
-                    <X aria-hidden="true" />
+                    <S.close aria-hidden="true" />
                   </IconButton>
                 );
               }
@@ -311,7 +311,7 @@ function CouncilRow({
         disabled={busy || isOffline}
         onClick={onLeave}
       >
-        <LogOut aria-hidden="true" />
+        <S.leave aria-hidden="true" />
       </IconButton>
     );
   }

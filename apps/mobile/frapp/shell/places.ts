@@ -88,8 +88,8 @@ export const PLACE_SYMBOLS: Record<ShellPlace, SymbolName> = {
   calendar: "calendar",
   resources: "folder",
   directory: "people",
-  recruitment: "invite",
-  photos: "photo",
+  recruitment: "recruitment",
+  photos: "photos",
   chapterSettings: "settings",
 };
 

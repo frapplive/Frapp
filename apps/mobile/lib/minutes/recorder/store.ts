@@ -3,6 +3,7 @@ import type {
   RecorderIdentity,
   RecorderStore,
   StoredRecording,
+  StoredUpload,
 } from "./controller";
 
 /**
@@ -11,12 +12,33 @@ import type {
  * record per member and chapter, so signing in as someone else, or opening
  * another chapter, never writes over a recording that hasn't been uploaded.
  * A record holds the file's place, whose it is, the meeting and the length
- * so far: no audio, no upload signature and nothing said in the meeting.
+ * so far: no audio and nothing said in the meeting. Once an upload begins it
+ * also holds that upload's signature, which writes only that one file and
+ * lapses in two hours, so a relaunch carries on instead of starting over
+ * (#7946).
  */
 const PREFIX = "frapp.meeting-recorder.v1:";
 
 const keyOf = (identity: RecorderIdentity) =>
   `${PREFIX}${identity.userId}:${identity.chapterId}`;
+
+function isUpload(value: unknown): value is StoredUpload {
+  if (!value || typeof value !== "object") return false;
+  const row = value as Partial<StoredUpload>;
+  const target = row.target;
+  return (
+    typeof row.meetingId === "string" &&
+    typeof row.size === "number" &&
+    typeof row.at === "number" &&
+    typeof row.handedOff === "boolean" &&
+    !!target &&
+    typeof target.uploadId === "string" &&
+    typeof target.bucket === "string" &&
+    typeof target.path === "string" &&
+    typeof target.token === "string" &&
+    typeof target.contentType === "string"
+  );
+}
 
 function isStored(value: unknown): value is StoredRecording {
   if (!value || typeof value !== "object") return false;
@@ -34,7 +56,9 @@ function isStored(value: unknown): value is StoredRecording {
     typeof row.subject.meetingId === "string" &&
     typeof row.subject.eventName === "string" &&
     typeof row.subject.maxSeconds === "number" &&
-    (row.subject.keepOnPhone === undefined || row.subject.keepOnPhone === true)
+    (row.subject.keepOnPhone === undefined ||
+      row.subject.keepOnPhone === true) &&
+    (row.upload === undefined || isUpload(row.upload))
   );
 }
 

@@ -102,7 +102,7 @@ export function LinkedAppsScreen() {
               }
             : {
                 label: LINKED_APPS_WORDS.openGoogleCalendar,
-                icon: "calendar",
+                icon: "opens",
                 opens: true,
                 onSelect: () =>
                   void Linking.openURL(GOOGLE_CALENDAR_WEB).catch(() =>
@@ -111,7 +111,7 @@ export function LinkedAppsScreen() {
               },
           {
             label: LINKED_APPS_WORDS.disconnect,
-            icon: "close",
+            icon: "disconnect",
             danger: true,
             onSelect: google.confirmDisconnect,
           },
@@ -376,13 +376,13 @@ function CalendarAppsRow() {
                 },
                 {
                   label: LINKED_APPS_WORDS.addOutlook,
-                  icon: "calendar",
+                  icon: "opens",
                   opens: true,
                   onSelect: () => void add("outlook"),
                 },
                 {
                   label: LINKED_APPS_WORDS.addOutlookWork,
-                  icon: "calendar",
+                  icon: "opens",
                   opens: true,
                   onSelect: () => void add("outlookWork"),
                 },

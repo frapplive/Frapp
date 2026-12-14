@@ -1,6 +1,5 @@
 "use client";
 
-import { FolderPlus, NotebookText, Wrench } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   useDeferredValue,
@@ -51,6 +50,7 @@ import { Pane, PaneBody } from "../ui/pane";
 import { ViewSwitch } from "../ui/segments";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { S } from "../ui/symbol";
 import { BackworkCleanupPane } from "./backwork/backwork-cleanup";
 import { BackworkView } from "./backwork/backwork-view";
 import {
@@ -88,9 +88,9 @@ import { ResourcesTopView } from "./resources-top";
 
 /** Each header action's symbol, as the phone's (`resources-screen.tsx`). */
 const HEADER_ICONS: Record<ResourcesHeaderAction, ReactNode> = {
-  "new-folder": <FolderPlus />,
-  "new-minutes": <NotebookText />,
-  "clean-up": <Wrench />,
+  "new-folder": <S.newFolder />,
+  "new-minutes": <S.minutes />,
+  "clean-up": <S.tool />,
 };
 
 /**

@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccessibilityInfo, Text } from "react-native";
 import * as Haptics from "expo-haptics";
 
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => palette.value }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
@@ -27,6 +26,7 @@ import {
 import { FrappUi } from "@/frapp/ui/provider";
 import { useUnsavedGuard } from "@/frapp/ui/unsaved-guard";
 import { PHONE_WORDS } from "@/frapp/ui/words";
+import { drawnSymbol } from "@/test/symbols";
 
 const flat = (style: unknown): Record<string, unknown> =>
   Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
@@ -375,10 +375,9 @@ describe("the tab bar", () => {
         .find((t) => t.props.children === label)!;
     expect(flat(word("Calendar").props.style).color).toBe("#666666");
     expect(flat(word("Chat").props.style).color).toBe(color.textMuted);
-    const glyph = (label: string) =>
-      pressable(label).findByType("Feather" as never);
-    expect(glyph("Calendar").props.color).toBe("#666666");
-    expect(glyph("Chat").props.color).toBe(color.textMuted);
+    const glyph = (label: string) => drawnSymbol(pressable(label));
+    expect(glyph("Calendar").color).toBe("#666666");
+    expect(glyph("Chat").color).toBe(color.textMuted);
     // The lens fills its slot an even step inside the bar.
     const bar = pressable("Calendar").parent!;
     expect(flat(bar.props.style)).toMatchObject({

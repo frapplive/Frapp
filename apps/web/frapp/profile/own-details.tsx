@@ -30,6 +30,7 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { AboutMark } from "../ui/about-mark";
 import { Picker } from "../ui/picker";
 import { Switch } from "../ui/switch";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
 /** A pick can't hold an empty value, so "Not set" is this one. */

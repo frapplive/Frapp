@@ -1,13 +1,5 @@
 "use client";
 
-import {
-  ChevronLeft,
-  ChevronRight,
-  ListFilter,
-  Plus,
-  Search,
-  X,
-} from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useElementWidth } from "./element-width";
 import { size } from "@repo/theme/tokens";
@@ -33,6 +25,7 @@ import {
 } from "./narrow";
 import { usePaneWidth } from "./pane";
 import { Popover } from "./popover";
+import { S } from "./symbol";
 
 /**
  * A pane's header, and the one place a page's actions live (rulebook § 2,
@@ -225,7 +218,7 @@ export function PaneHeader({
               className="fr:min-w-0 fr:flex-1"
             />
             <IconButton label={CONTROL_WORDS.close} onClick={closeSearch}>
-              <X aria-hidden="true" />
+              <S.close aria-hidden="true" />
             </IconButton>
           </>
         ) : (
@@ -238,7 +231,7 @@ export function PaneHeader({
                   onClick={back.onBack}
                   className="fr:-ml-2.5"
                 >
-                  <ChevronLeft aria-hidden="true" />
+                  <S.back aria-hidden="true" />
                 </IconButton>
                 <h1 className="fr:sr-only">{title}</h1>
                 <button
@@ -268,7 +261,7 @@ export function PaneHeader({
                 >
                   {path.from}
                 </button>
-                <ChevronRight
+                <S.open
                   aria-hidden="true"
                   className="fr:size-icon fr:shrink-0 fr:text-text-faint"
                 />
@@ -338,7 +331,7 @@ export function PaneHeader({
                   label={CONTROL_WORDS.search}
                   onClick={() => setSearching(true)}
                 >
-                  <Search aria-hidden="true" />
+                  <S.search aria-hidden="true" />
                 </IconButton>
               ) : (
                 <SearchField
@@ -366,7 +359,7 @@ export function PaneHeader({
                 word={CONTROL_WORDS.close}
                 onClick={onClose}
               >
-                <X aria-hidden="true" />
+                <S.close aria-hidden="true" />
               </IconButton>
             ) : null}
           </>
@@ -390,7 +383,7 @@ export function NewButton({
   thing: string;
 }) {
   return (
-    <Button variant="main" glyph={<Plus aria-hidden="true" />} {...props}>
+    <Button variant="main" glyph={<S.plus aria-hidden="true" />} {...props}>
       {newThingLabel(thing)}
     </Button>
   );
@@ -423,7 +416,7 @@ export function FilterButton({
             label={filterButtonLabel(count)}
             tone={on ? "on" : "plain"}
           >
-            <ListFilter aria-hidden="true" />
+            <S.filter aria-hidden="true" />
           </IconButton>
         ) : (
           <Button
@@ -431,7 +424,7 @@ export function FilterButton({
             variant={on ? "quietOn" : "quiet"}
             aria-label={filterButtonLabel(count)}
           >
-            <ListFilter aria-hidden="true" className="fr:size-icon-small" />
+            <S.filter aria-hidden="true" className="fr:size-icon-small" />
             {CONTROL_WORDS.filter}
             {on ? <span className="fr:tabular-nums">{count}</span> : null}
           </Button>

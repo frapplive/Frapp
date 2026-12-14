@@ -36,7 +36,6 @@ const state = vi.hoisted(() => ({
   menuOmits: [] as { id: string; omit?: readonly string[] }[],
 }));
 
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));

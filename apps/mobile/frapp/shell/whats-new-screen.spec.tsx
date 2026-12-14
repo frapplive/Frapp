@@ -29,7 +29,6 @@ vi.mock("@repo/validation", async () => {
     await vi.importActual<typeof import("@repo/validation")>("@repo/validation");
   return { ...actual, RELEASE_NOTES: Object.freeze(notes) };
 });
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));

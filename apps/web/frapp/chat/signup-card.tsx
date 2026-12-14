@@ -1,7 +1,6 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { Check } from "lucide-react";
 import { isCardClosed } from "@repo/chat-core/card-closing";
 import { cardExportFilenamePrefix } from "@repo/chat-core/form-responses";
 import type { PendingPollPicks } from "@repo/chat-core/polls";
@@ -41,6 +40,7 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { Menu } from "../ui/menu";
 import { LinkButton } from "../ui/section-header";
 import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
+import { S } from "../ui/symbol";
 import { exportEntries } from "./export-entries";
 import type { RowKit } from "./row-kit";
 
@@ -178,7 +178,7 @@ export function SignupCard({
                   >
                     <EmojiText text={slot.label} />
                     {action.held ? (
-                      <Check
+                      <S.check
                         aria-hidden="true"
                         className="fr:size-icon-small fr:shrink-0"
                       />

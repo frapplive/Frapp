@@ -7,7 +7,6 @@ import {
   withTiming,
 } from "react-native-reanimated";
 
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
 import { HOUSE_STATES, type HouseInput } from "@repo/hooks/house-layout";

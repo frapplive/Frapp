@@ -1,6 +1,5 @@
 "use client";
 
-import { ArrowUpRight, Triangle } from "lucide-react";
 import { useState } from "react";
 import {
   DRIVE_STATUS_WORDS,
@@ -17,6 +16,7 @@ import { errorCopy } from "@repo/hooks/error-copy";
 import { featurePage } from "@repo/hooks/settings-feature-page";
 import { settingsPagePath } from "@repo/hooks/settings-pages";
 import { toastLine } from "../root/toast-bridge";
+import { S } from "../ui/symbol";
 import { drivePanelPath } from "./resource-paths";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
@@ -98,7 +98,7 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
           data-state={state}
           className={STATE_TONE_CLASSES[state]}
         >
-          <Triangle aria-hidden="true" />
+          <S.drive aria-hidden="true" />
         </IconButton>
       }
     >
@@ -142,7 +142,7 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
               rel="noopener noreferrer"
             >
               {DRIVE_STATUS_WORDS.openFolder}
-              <ArrowUpRight aria-hidden="true" />
+              <S.opens aria-hidden="true" />
             </a>
           </Button>
           {/* Drive's own settings: Settings › Chapter › Resources (3F8). */}

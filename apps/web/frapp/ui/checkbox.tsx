@@ -1,9 +1,9 @@
 "use client";
 
-import { Check } from "lucide-react";
 import { useId, type ReactNode } from "react";
 import { cn } from "./cn";
 import { FOCUS_CLASS } from "./focus";
+import { S } from "./symbol";
 
 /**
  * A checkbox: one thing agreed to or picked, with its words beside it (the
@@ -53,7 +53,7 @@ export function Checkbox({
           )}
         />
         {checked ? (
-          <Check
+          <S.check
             aria-hidden="true"
             strokeWidth={3}
             className="fr:pointer-events-none fr:absolute fr:inset-0 fr:m-auto fr:size-icon-small fr:text-on-main-button"
