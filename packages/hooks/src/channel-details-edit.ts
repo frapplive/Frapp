@@ -3,6 +3,7 @@ import {
   CHANNEL_DEFAULT_LEVEL_LABELS,
   CHANNEL_SETTINGS_COPY,
   CHAT_NOTIFICATION_LEVELS,
+  END_MUTE_LABEL,
   SIDE_PANE_WORDS,
   builtInChannelDefault,
   sameChannelAccessList,
@@ -103,6 +104,10 @@ export const CHANNEL_EDIT_WORDS = {
   unmute: "Unmute",
   /** What the Notifications pill says while a mute runs. */
   muted: "Muted for now",
+  /** Mute for a while's pill while no mute runs (#7899 row 5). */
+  notMuted: "Off",
+  /** A Reports row's count, in this channel (#7899 row 14). */
+  reports: CHANNEL_SETTINGS_COPY.reports,
 } as const;
 
 /** Each field's name in its toast line. */
@@ -212,7 +217,89 @@ export function useChannelDetailsEdit(
     return saved;
   }
 
-  return { shown, change, busy: rows.busy };
+  /**
+   * Put the channel back on its category's who can see and post (#7899 row
+   * 9; today's "Match {category}", `match_category_access`), with Undo,
+   * which puts back the two lists it showed just before.
+   */
+  async function matchCategory(category: {
+    who_can_see?: readonly string[] | null;
+    who_can_post?: readonly string[] | null;
+  }): Promise<boolean> {
+    const before = {
+      who_can_see: shown("who_can_see"),
+      who_can_post: shown("who_can_post"),
+    };
+    const error = await rows.save(
+      {
+        who_can_see: category.who_can_see ? [...category.who_can_see] : null,
+        who_can_post: category.who_can_post ? [...category.who_can_post] : null,
+      },
+      () =>
+        update.mutateAsync({
+          id: channel.id,
+          body: { match_category_access: true },
+        }),
+    );
+    if (error) {
+      notify({ line: CHANNEL_EDIT_WORDS.failed });
+      return false;
+    }
+    notify({
+      line: CHANNEL_EDIT_WORDS.changed(CHANNEL_SETTINGS_COPY.access),
+      action: {
+        label: CHANNEL_EDIT_WORDS.undo,
+        onAction: () => {
+          void rows
+            .save(before, () =>
+              update.mutateAsync({ id: channel.id, body: before }),
+            )
+            .then((undoError) => {
+              notify({
+                line: undoError
+                  ? CHANNEL_EDIT_WORDS.failed
+                  : CHANNEL_EDIT_WORDS.undone,
+              });
+            });
+        },
+      },
+    });
+    return true;
+  }
+
+  return { shown, change, matchCategory, busy: rows.busy };
+}
+
+/** Mute for a while's row for ending a running mute. */
+const END_MUTE_VALUE = "end";
+
+/**
+ * Details' Mute for a while picker (#7899 row 5), on both apps: the lengths
+ * a mute can run, and Unmute now while one runs, whose end the pill says
+ * ("Muted until 3:40 PM"). Not drawn where the server reports no mutes.
+ */
+export function channelMutePicker(state: {
+  mutedLabel: string | null;
+  muteLengths: readonly { key: string; label: string; ms: number }[];
+}) {
+  const lengths = state.muteLengths.map((length) => ({
+    value: length.key,
+    label: length.label,
+  }));
+  return {
+    shown: state.muteLengths.length > 0,
+    value: null,
+    placeholder: state.mutedLabel ?? CHANNEL_EDIT_WORDS.notMuted,
+    options: state.mutedLabel
+      ? [{ value: END_MUTE_VALUE, label: END_MUTE_LABEL }, ...lengths]
+      : lengths,
+    /** What a pick does: a length in ms, or `"end"`. */
+    picked: (value: string): number | "end" | null =>
+      value === END_MUTE_VALUE
+        ? "end"
+        : (state.muteLengths.find((length) => length.key === value)?.ms ??
+          null),
+  };
 }
 
 /** One thing a list names, as a pill: its name and its role's colour. */

@@ -137,9 +137,6 @@ export const CHAPTER_CHAT_WORDS = {
   channels: "Channels",
   channelCount: (count: number) =>
     count === 1 ? "1 channel" : `${count.toLocaleString("en-US")} channels`,
-  /** Over the list: a channel's own settings stay on the channel (R12 rule 3). */
-  channelsLine:
-    "A channel's own settings open where they are today, until they're rebuilt.",
   channelsFailed: "Couldn't load the channels.",
   noChannels: "No channels yet.",
   newChannel: "New channel",

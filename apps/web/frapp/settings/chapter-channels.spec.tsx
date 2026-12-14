@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -65,7 +65,7 @@ vi.mock("@repo/hooks", async () => {
 
 import { ChannelsView } from "./chapter-channels";
 
-const href = (id: string) => `/settings?tab=chat&page=chat-admin&channel=${id}`;
+const onOpenChannel = vi.fn();
 
 describe("Chapter › Chat › Channels", () => {
   beforeEach(() => {
@@ -84,22 +84,22 @@ describe("Chapter › Chat › Channels", () => {
     ];
   });
 
-  it("lists each channel under its category, opening its settings where they are today", () => {
-    render(<ChannelsView channelHref={href} />);
+  it("lists each channel under its category, opening its details in Chat (#7899)", () => {
+    render(<ChannelsView onOpenChannel={onOpenChannel} />);
     const social = screen
       .getByRole("heading", { name: /^Social/ })
       .closest("section")!;
-    const link = within(social).getByRole("link", { name: /parties/ });
-    expect(link.getAttribute("href")).toBe(href("c2"));
-    expect(screen.getByRole("link", { name: /general/ })).toBeTruthy();
+    fireEvent.click(within(social).getByRole("button", { name: /parties/ }));
+    expect(onOpenChannel).toHaveBeenCalledWith("c2");
+    expect(screen.getByRole("button", { name: /general/ })).toBeTruthy();
   });
 
   it("shows a skeleton while loading and a retry when the read failed", async () => {
     state.loaded = false;
-    const { rerender } = render(<ChannelsView channelHref={href} />);
+    const { rerender } = render(<ChannelsView onOpenChannel={onOpenChannel} />);
     expect(screen.queryByRole("link")).toBeNull();
     state.failed = true;
-    rerender(<ChannelsView channelHref={href} />);
+    rerender(<ChannelsView onOpenChannel={onOpenChannel} />);
     await userEvent.click(
       screen.getByRole("button", { name: /Try again|Retry/ }),
     );
@@ -107,14 +107,14 @@ describe("Chapter › Chat › Channels", () => {
   });
 
   it("adds a category from the list's last line", async () => {
-    render(<ChannelsView channelHref={href} />);
+    render(<ChannelsView onOpenChannel={onOpenChannel} />);
     const field = screen.getByLabelText("Add a category");
     await userEvent.type(field, "Rush{Enter}");
     expect(state.create).toHaveBeenCalledWith("Rush");
   });
 
   it("asks before deleting a category", async () => {
-    render(<ChannelsView channelHref={href} />);
+    render(<ChannelsView onOpenChannel={onOpenChannel} />);
     const row = screen.getAllByText("Social")[0]!.closest("[class*=group]")!;
     await userEvent.pointer({ keys: "[MouseRight]", target: row });
     await userEvent.click(
@@ -130,7 +130,7 @@ describe("Chapter › Chat › Channels", () => {
   });
 
   it("offers New channel only to who can make one", async () => {
-    render(<ChannelsView channelHref={href} />);
+    render(<ChannelsView onOpenChannel={onOpenChannel} />);
     await userEvent.click(screen.getByText("New channel"));
     await userEvent.click(
       screen.getByRole("button", { name: "Create channel" }),
@@ -140,7 +140,7 @@ describe("Chapter › Chat › Channels", () => {
 
   it("hides New channel without channels:create", () => {
     state.permissions = ["channels:manage"];
-    render(<ChannelsView channelHref={href} />);
+    render(<ChannelsView onOpenChannel={onOpenChannel} />);
     expect(screen.queryByText("New channel")).toBeNull();
   });
 });

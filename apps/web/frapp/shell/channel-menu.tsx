@@ -1,56 +1,63 @@
 "use client";
 
 import {
-  AtSign,
   Bell,
   BellOff,
   CheckCheck,
-  Clock,
+  EyeOff,
   Info,
   Link2,
   ListStart,
   ListX,
+  LogOut,
   PenLine,
+  Pin,
   Plus,
-  SlidersHorizontal,
+  ShieldCheck,
   Trash2,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import {
+  HIDE_CONVERSATION_FAILED_TITLE,
+  useCategoryActions,
   useChannelRowMenuModel,
-  type ChannelRowActionKey,
+  useLeaveChannel,
+  type ChannelRowMenuKey,
   type ChannelRowMenuRow,
   type ChapterCategoryRow,
   type RowMenuChannel,
+  type ChannelRowActionKey,
 } from "@repo/hooks";
+import { useCategoryEditing } from "@repo/hooks/chapter-channels-model";
+import { errorCopy } from "@repo/hooks/error-copy";
 import {
-  END_MUTE_LABEL,
+  CONVERSATION_MENU_WORDS,
   MESSAGE_MENU_WORDS,
-  MUTE_FOR_A_WHILE_LABEL,
   SIDE_PANE_WORDS,
-  type ChannelNotificationPick,
 } from "@repo/validation";
+import { CategoryAccessDialog } from "../chat/category-access-dialog";
+import { CategoryDialogs } from "../chat/category-dialogs";
+import {
+  LeaveConversationDialog,
+  NameConversationDialog,
+} from "../chat/conversation-menu";
 import { DeleteChannelDialog } from "../chat/delete-channel-dialog";
 import { NewChannelDialog } from "../chat/new-channel-dialog";
+import { notificationEntries } from "../chat/notification-entries";
 import type { MenuEntry } from "../ui/menu";
 import { copyText } from "../ui/copy";
 import { toast } from "../ui/toast";
 import { chatAddress, useOpenChannel } from "./open-channel";
 
-const LEVEL_ICONS: Record<ChannelNotificationPick, ReactNode> = {
-  follow: <SlidersHorizontal />,
-  all: <Bell />,
-  mentions: <AtSign />,
-  off: <BellOff />,
-};
-
 /** Each row's symbol; `on` is a pinned channel or a running mute. */
-function rowIcon(key: ChannelRowActionKey, on: boolean | undefined) {
+function rowIcon(key: ChannelRowMenuKey, on: boolean | undefined) {
   switch (key) {
     case "mark-read":
       return <CheckCheck />;
     case "notifications":
       return on ? <BellOff /> : <Bell />;
+    case "pinned-messages":
+      return <Pin />;
     case "toggle-pin":
       return on ? <ListX /> : <ListStart />;
     case "details":
@@ -58,49 +65,97 @@ function rowIcon(key: ChannelRowActionKey, on: boolean | undefined) {
     case "copy-link":
       return <Link2 />;
     case "edit":
+    case "name":
+    case "rename-category":
       return <PenLine />;
     case "new-channel":
       return <Plus />;
+    case "category-access":
+      return <ShieldCheck />;
+    case "hide":
+      return <EyeOff />;
+    case "leave":
+      return <LogOut />;
     case "delete":
+    case "delete-category":
       return <Trash2 />;
     default:
       return null;
   }
 }
 
-/** A channel, as its right-click menu reads it. */
+/** A channel, as its menu reads it. */
 export type MenuChannel = RowMenuChannel;
 
 /**
- * Each channel row's own menu in the sidebar, on right click (#7833; Paul,
- * 2026-12-10 and 12-13): Mark as read when it's unread, Notifications with
- * what each choice means and a mute for a while, Pin to the top, Channel
- * details, Copy link; then, for whoever may manage channels, Edit channel
- * (the same details, which they change in place), New channel in its
- * category, and Delete channel, red and last, asking for the name. A right
- * click on a category's heading offers New channel there.
+ * A channel's or a direct conversation's own menu, wherever web draws one
+ * (#7833, #7899; Paul, 2026-12-10, 12-13 and 12-14): a right click on its
+ * row in the sidebar or on Messages, and the ⋯ in its header. One order
+ * everywhere: Channel details (Edit channel for whoever may manage
+ * channels; a group's Name the conversation), Notifications with what each
+ * choice means and a mute for a while, Pinned messages, Mark as read when
+ * it's unread, Pin to the top, Copy link; then, for an officer, New channel
+ * in its category; then the way out, last: Hide a one-to-one, Leave a
+ * group, or Delete a channel, red, asking for its name.
+ *
+ * A right click on a category's heading offers New channel there and, to
+ * whoever may manage channels, Rename category, Who can see and post, and
+ * Delete category, last.
  *
  * The rows and what each does are `useChannelRowMenuModel` in `@repo/hooks`,
- * which the phone's press and hold reads too; this gives each its symbol and
- * opens Notifications as a submenu. The list's filters stay on the filter
- * symbol, and on a right click on the list's empty space.
+ * which the phone's press and hold and its header's More read too; this
+ * gives each its symbol, opens Notifications as a submenu, and holds the
+ * questions the rows ask (delete, leave, name, a category's rename, delete
+ * and access) in `dialogs`, to draw once beside the list.
  */
 export function useChannelRowMenus({
   onOpen,
   categories,
   isUnread,
+  onDetails,
+  onPinnedMessages,
+  conversations,
+  omit,
 }: {
   /** Opens a channel. */
   onOpen: (channelId: string) => void;
   categories: readonly ChapterCategoryRow[];
   /** Whether a row reads as unread now, as the list draws it. */
   isUnread: (channelId: string) => boolean;
+  /** Opens a channel's details; the sidebar's opens it, then its details. */
+  onDetails?: (channel: MenuChannel) => void;
+  /**
+   * Opens a conversation's pinned messages. Left out, the menu has no such
+   * row: a channel's header has a Pinned symbol of its own.
+   */
+  onPinnedMessages?: (channel: MenuChannel) => void;
+  /**
+   * The menu also serves direct conversations: Name a group, and Hide a
+   * one-to-one or Leave a group, each asking first. `titleOf` names the
+   * conversation in the question; `onLeft` runs once it has left the list.
+   */
+  conversations?: {
+    titleOf: (channel: MenuChannel) => string;
+    onLeft?: (channelId: string) => void;
+  };
+  /** Rows this surface already shows as controls of its own. */
+  omit?: readonly ChannelRowActionKey[];
 }) {
-  const { askDetails } = useOpenChannel();
+  const { askPane } = useOpenChannel();
   const [deleting, setDeleting] = useState<MenuChannel | null>(null);
   const [creatingIn, setCreatingIn] = useState<string | null | undefined>(
     undefined,
   );
+  const [leaving, setLeaving] = useState<MenuChannel | null>(null);
+  const [naming, setNaming] = useState<MenuChannel | null>(null);
+  const [accessOf, setAccessOf] = useState<ChapterCategoryRow | null>(null);
+  const categoryActions = useCategoryActions(categories, (line) =>
+    toast({ line }),
+  );
+  const editing = useCategoryEditing(categoryActions.remove);
+  const leave = useLeaveChannel().mutate;
+  const categoryOf = (id: string) =>
+    categories.find((category) => category.id === id) ?? null;
 
   const model = useChannelRowMenuModel({
     categories,
@@ -109,10 +164,12 @@ export function useChannelRowMenus({
     on: {
       // Its submenu opens itself.
       notifications: () => undefined,
-      details: (channel) => {
-        onOpen(channel.id);
-        askDetails(channel.id);
-      },
+      details:
+        onDetails ??
+        ((channel) => {
+          onOpen(channel.id);
+          askPane(channel.id, "details");
+        }),
       copyLink: (channel) =>
         copyText(
           `${window.location.origin}${chatAddress(channel.id)}`,
@@ -121,39 +178,14 @@ export function useChannelRowMenus({
       newChannel: (categoryId) => setCreatingIn(categoryId),
       delete: setDeleting,
       pinFailed: () => toast({ line: SIDE_PANE_WORDS.pinToTopFailed }),
+      pinnedMessages: onPinnedMessages,
+      name: conversations ? setNaming : undefined,
+      leave: conversations ? setLeaving : undefined,
+      renameCategory: (id) => editing.setRenaming(categoryOf(id)),
+      categoryAccess: (id) => setAccessOf(categoryOf(id)),
+      deleteCategory: (id) => editing.setDeleting(categoryOf(id)),
     },
   });
-
-  function notificationEntries(channelId: string): MenuEntry[] {
-    const notify = model.notificationsOf(channelId);
-    const entries: MenuEntry[] = notify.levels.map((level) => ({
-      label: level.label,
-      detail: level.detail,
-      icon: LEVEL_ICONS[level.value],
-      checked: level.value === notify.picked,
-      onSelect: () => model.writes.pick(channelId, level.value),
-    }));
-    if (notify.mutedUntil) {
-      entries.push("separator", {
-        label: END_MUTE_LABEL,
-        detail: notify.mutedLabel ?? undefined,
-        icon: <Bell />,
-        onSelect: () => model.writes.unmute(channelId),
-      });
-    } else if (notify.muteLengths.length > 0) {
-      entries.push("separator", {
-        label: MUTE_FOR_A_WHILE_LABEL,
-        icon: <Clock />,
-        onSelect: () => undefined,
-        submenu: notify.muteLengths.map((length) => ({
-          label: length.label,
-          icon: <Clock />,
-          onSelect: () => model.writes.muteFor(channelId, length.ms),
-        })),
-      });
-    }
-    return entries;
-  }
 
   const toEntry = (row: ChannelRowMenuRow, channelId?: string): MenuEntry => ({
     label: row.label,
@@ -166,19 +198,37 @@ export function useChannelRowMenus({
     onSelect: row.onSelect,
     submenu:
       row.key === "notifications" && channelId
-        ? notificationEntries(channelId)
+        ? notificationEntries(model.notificationsOf(channelId), {
+            pick: (level) => model.writes.pick(channelId, level),
+            muteFor: (ms) => model.writes.muteFor(channelId, ms),
+            unmute: () => model.writes.unmute(channelId),
+          })
         : undefined,
   });
 
   /** One row's entries, built when its menu opens. */
   const entriesFor = (channel: MenuChannel): MenuEntry[] =>
     model
-      .rowsFor(channel)
+      .rowsFor(channel, { omit })
       .map((row) => (row === "separator" ? row : toEntry(row, channel.id)));
 
-  /** A section heading's entries: New channel there, or none. */
+  /** A section heading's entries, or none. */
   const sectionEntriesFor = (sectionKey: string): MenuEntry[] =>
-    model.sectionRowsFor(sectionKey).map((row) => toEntry(row));
+    model
+      .sectionRowsFor(sectionKey)
+      .map((row) => (row === "separator" ? row : toEntry(row)));
+
+  const leaveNow = (channel: MenuChannel) =>
+    leave(channel.id, {
+      onSuccess: () => conversations?.onLeft?.(channel.id),
+      onError: (error) =>
+        toast({
+          line:
+            channel.type === "GROUP_DM"
+              ? errorCopy(error, CONVERSATION_MENU_WORDS.leaveFailed)
+              : HIDE_CONVERSATION_FAILED_TITLE,
+        }),
+    });
 
   const dialogs = (
     <>
@@ -195,6 +245,35 @@ export function useChannelRowMenus({
         startCategoryId={creatingIn ?? null}
         onCreated={onOpen}
       />
+      <CategoryDialogs
+        renaming={editing.renaming}
+        deleting={editing.deleting}
+        onRename={categoryActions.rename}
+        onCloseRename={() => editing.setRenaming(null)}
+        onCloseDelete={() => editing.setDeleting(null)}
+        onConfirmDelete={editing.confirmDelete}
+      />
+      <CategoryAccessDialog
+        category={accessOf}
+        onClose={() => setAccessOf(null)}
+      />
+      {conversations ? (
+        <>
+          <LeaveConversationDialog
+            open={leaving !== null}
+            group={leaving?.type === "GROUP_DM"}
+            name={leaving ? conversations.titleOf(leaving) : ""}
+            onClose={() => setLeaving(null)}
+            onConfirm={() => leaving && leaveNow(leaving)}
+          />
+          <NameConversationDialog
+            open={naming !== null}
+            channelId={naming?.id ?? ""}
+            name={naming?.name ?? ""}
+            onClose={() => setNaming(null)}
+          />
+        </>
+      ) : null}
     </>
   );
 

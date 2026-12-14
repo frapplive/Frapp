@@ -1,11 +1,13 @@
 import { useMemo, useState } from "react";
 import { isDirectChannel } from "@repo/validation";
+import { selectChannelAccessOptions } from "./channel-access";
 import { groupChannelsByCategory } from "./channel-sections";
 import { compareChannelOrder } from "./channel-sidebar";
 import { isSystemChannel } from "./channel-start";
 import { errorCopy } from "./error-copy";
 import {
   useCategories,
+  useChannelAccessOptions,
   useChannels,
   useCreateCategory,
   useCreateChannel,
@@ -49,11 +51,11 @@ export type ChapterCategoryRow = {
 /** The API's limits (`@MaxLength(100)` on `CreateCategoryDto` and `CreateChannelDto`). */
 export const CATEGORY_NAME_MAX = 100;
 export const CHANNEL_NAME_MAX = 100;
+/** What Details lets a description run to, kept the same at New channel. */
+export const CHANNEL_DESCRIPTION_MAX = 500;
 
 export const CHAPTER_CHANNELS_WORDS = {
   categories: "Categories",
-  categoriesLine:
-    "Channels show under their category in Chat, in this order. Drag to arrange.",
   noCategory: "No category",
   system: "System",
   newCategory: "New category",
@@ -78,8 +80,6 @@ export const CHAPTER_CHANNELS_WORDS = {
   categoriesFailed: "Couldn't load the categories.",
   nameTooLong: (max: number) => `Keep it to ${max} characters.`,
   newChannel: "New channel",
-  newChannelLine:
-    "It copies its category's who can see and who can post. Change them in the channel's own settings.",
   channelName: "Channel name",
   channelNamePlaceholder: "e.g. study-group",
   category: "Category",
@@ -302,17 +302,23 @@ export function useCategoryActions(
 export const IN_NO_CATEGORY = "none";
 
 /**
- * New channel's form, for web's dialog and the phone's sheet: a name, a
- * category, and Private. Who can see and who can post are left out, so the
- * channel copies its category's answer (#3722), and a channel in no category
- * is open to everyone; they are changed after, in the channel's own
- * settings. `onDone` gets the new channel's id.
+ * New channel's form, for web's dialog and the phone's sheet (#7899 row 12,
+ * as today's `create-channel-sheet.tsx` asks): a name, what it's for, a
+ * category, Private, and, for whoever may manage channels, who can see and
+ * who can post. The lists show the category's until they're changed, and
+ * are sent only once they are, so an untouched channel copies its
+ * category's answer on the server (#3722) and follows it; a channel in no
+ * category is open to everyone. Someone who may create channels but not
+ * manage them (`GET /v1/channels/access-options` asks `channels:manage`)
+ * isn't asked: theirs copies its category's. `onDone` gets the new
+ * channel's id.
  */
 export function useNewChannelForm({
   categories,
   tell,
   onDone,
   startCategoryId = null,
+  canSetAccess = false,
 }: {
   categories: readonly ChapterCategoryRow[];
   tell: Told;
@@ -322,48 +328,88 @@ export function useNewChannelForm({
    * click asked from ("New channel in Rush", #7833), else none.
    */
   startCategoryId?: string | null;
+  /** `channels:manage`: ask who can see and who can post. */
+  canSetAccess?: boolean;
 }) {
   const createChannel = useCreateChannel();
+  const optionsQuery = useChannelAccessOptions(canSetAccess);
+  const options = useMemo(
+    () => selectChannelAccessOptions(optionsQuery.data),
+    [optionsQuery.data],
+  );
   const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
   const [categoryId, setCategoryId] = useState<string>(
     startCategoryId ?? IN_NO_CATEGORY,
   );
   const [isPrivate, setPrivate] = useState(false);
+  // Until a list is changed, both show (and the server copies) the
+  // category's; the first change takes both over.
+  const [chosen, setChosen] = useState<{
+    see: string[] | null;
+    post: string[] | null;
+  } | null>(null);
   const trimmed = name.trim();
   const tooLong = trimmed.length > CHANNEL_NAME_MAX;
   const category = categories.find((each) => each.id === categoryId) ?? null;
+  const see = chosen ? chosen.see : (category?.who_can_see ?? null);
+  const post = chosen ? chosen.post : (category?.who_can_post ?? null);
+  const descriptionTooLong =
+    description.trim().length > CHANNEL_DESCRIPTION_MAX;
+  const unmet = !trimmed
+    ? CHAPTER_CHANNELS_WORDS.nameFirst
+    : tooLong
+      ? CHAPTER_CHANNELS_WORDS.nameTooLong(CHANNEL_NAME_MAX)
+      : descriptionTooLong
+        ? CHAPTER_CHANNELS_WORDS.nameTooLong(CHANNEL_DESCRIPTION_MAX)
+        : null;
   return {
     name,
     setName,
+    description,
+    setDescription,
     categoryId,
     setCategoryId,
     isPrivate,
     setPrivate,
+    /**
+     * Who can see and who can post, for whoever may set them on a channel
+     * that isn't private; `null` otherwise. `null` lists are everyone.
+     */
+    access:
+      canSetAccess && !isPrivate
+        ? {
+            see,
+            post,
+            options,
+            known: optionsQuery.data !== undefined,
+            setSee: (next: string[] | null) => setChosen({ see: next, post }),
+            setPost: (next: string[] | null) => setChosen({ see, post: next }),
+          }
+        : null,
     problem: tooLong
       ? CHAPTER_CHANNELS_WORDS.nameTooLong(CHANNEL_NAME_MAX)
       : null,
+    descriptionProblem: descriptionTooLong
+      ? CHAPTER_CHANNELS_WORDS.nameTooLong(CHANNEL_DESCRIPTION_MAX)
+      : null,
     /** Why Create is greyed, or `null` when it may send. */
-    unmet: !trimmed
-      ? CHAPTER_CHANNELS_WORDS.nameFirst
-      : tooLong
-        ? CHAPTER_CHANNELS_WORDS.nameTooLong(CHANNEL_NAME_MAX)
-        : null,
+    unmet,
     sending: createChannel.isPending,
     categoryOptions: [
       { value: IN_NO_CATEGORY, label: CHAPTER_CHANNELS_WORDS.noCategory },
       ...categories.map((each) => ({ value: each.id, label: each.name })),
     ],
     save: () => {
-      if (!trimmed || tooLong || createChannel.isPending) return;
+      if (unmet || createChannel.isPending) return;
+      const lists = !isPrivate && chosen !== null;
       createChannel
         .mutateAsync({
           name: trimmed,
-          type: isPrivate
-            ? "PRIVATE"
-            : (category?.who_can_see ?? null) === null
-              ? "PUBLIC"
-              : "ROLE_GATED",
+          description: description.trim() || undefined,
+          type: isPrivate ? "PRIVATE" : see === null ? "PUBLIC" : "ROLE_GATED",
           category_id: category ? category.id : undefined,
+          ...(lists ? { who_can_see: see, who_can_post: post } : {}),
         })
         .then((created) => {
           tell(CHAPTER_CHANNELS_WORDS.channelCreated(trimmed));
