@@ -1,13 +1,13 @@
 import { spawnSync } from 'node:child_process';
 import {
   cpSync,
+  existsSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
   unlinkSync,
 } from 'node:fs';
-import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { readDeployedCommit } from './deployed-commit';
 
@@ -91,14 +91,16 @@ export const SENTRY_CLI_UPLOAD_TIMEOUT_MS = 10 * 60 * 1000;
  * sibling of it (`/app/apps/api/.sentry-inject-snapshot-XXXXXX` in the image).
  *
  * `sentry-cli sourcemaps inject` rewrites every `*.js` and `*.js.map` in
- * place: strace of 3.8.0 shows `open(O_WRONLY|O_CREAT|O_TRUNC)` and then a
- * write on each one, with no temp file and rename. A step killed at its time
+ * place: strace of 3.8.0 and of 4.8.0 shows `open(O_WRONLY|O_CREAT|O_TRUNC)`
+ * and then a write on each one, with no temp file and rename. A step killed at its time
  * bound or by the OOM killer, or one that hits ENOSPC mid-write, can leave a
  * module empty or cut short, and the best-effort path would ship it. So on
  * any inject failure dist is restored from this snapshot before stripping,
- * and a failed restore fails the build. Upload needs no snapshot: strace
- * shows it opens dist files read-only and writes only a bundle under the
- * system temp dir.
+ * and a failed restore fails the build. Upload needs no snapshot: strace of
+ * 3.8.0 shows it opens dist files read-only and writes only a bundle under
+ * the system temp dir. v4's upload injects any debug ID it finds missing
+ * unless told not to, so it runs with `--no-rewrite` (see
+ * `planSentrySourcemapUpload`); its file access was not traced.
  *
  * A sibling, never inside `distDir`: inject would rewrite a snapshot there,
  * and the runner stage copies `apps/api/dist/` wholesale. From `apps/api/`
@@ -138,6 +140,8 @@ export type SourcemapUploadPlan =
       project: typeof API_SENTRY_PROJECT;
       release: string | undefined;
       distDir: string;
+      /** Added to the CLI's env: v4 takes the org and project from it. */
+      cliEnv: { SENTRY_ORG: string; SENTRY_PROJECT: string };
       injectArgs: string[];
       uploadArgs: string[];
     };
@@ -153,14 +157,17 @@ export function planSentrySourcemapUpload(options: {
   }
   const release = readDeployedCommit(env);
   const injectArgs = ['sourcemaps', 'inject', distDir];
+  // `--no-rewrite`: inject already wrote the debug IDs, and without it v4's
+  // upload injects any it finds missing, so it could write to dist outside
+  // the snapshot that guards inject. `--no-wait`: v4 waits for Sentry to
+  // process the upload when it thinks it runs in CI; the step only needs the
+  // upload accepted, as v3 did, and a fixed answer either way.
   const uploadArgs = [
     'sourcemaps',
     'upload',
     distDir,
-    '--org',
-    API_SENTRY_ORG,
-    '--project',
-    API_SENTRY_PROJECT,
+    '--no-rewrite',
+    '--no-wait',
   ];
   if (release) {
     uploadArgs.push('--release', release);
@@ -171,6 +178,7 @@ export function planSentrySourcemapUpload(options: {
     project: API_SENTRY_PROJECT,
     release,
     distDir,
+    cliEnv: { SENTRY_ORG: API_SENTRY_ORG, SENTRY_PROJECT: API_SENTRY_PROJECT },
     injectArgs,
     uploadArgs,
   };
@@ -182,15 +190,14 @@ export function planSentrySourcemapUpload(options: {
  * from `process.cwd()`.
  *
  * Hoisting decides where the package lands, and it moves between lockfile
- * re-resolutions. It has been nested at `apps/api/node_modules/@sentry/cli`,
- * when Sentry's bundler plugins (via `@sentry/nextjs`, `@sentry/react-native`)
- * claimed the root slot for an older major and the Docker deps stage
- * (`npm ci --workspace=apps/api ...`) did not install that root copy at all.
- * Since #3335 it is hoisted at the root, with React Native's older copy
- * nested under its bundler plugins. Resolving from here finds either layout.
- * The old fixed path `/app/node_modules/.bin/sentry-cli` therefore did not
- * exist in the image, and spawnSync failed with ENOENT, which surfaced as
- * `inject failed (null):` (#2431).
+ * re-resolutions. It is nested at `apps/api/node_modules/@sentry/cli` while
+ * `@sentry/react-native` keeps an older major at the root (the layout since
+ * v4), and the Docker deps stage (`npm ci --workspace=apps/api ...`) may not
+ * install that root copy at all. It was hoisted at the root from #3335 to the
+ * v4 bump. Resolving from here finds either layout. The old fixed path
+ * `/app/node_modules/.bin/sentry-cli` did not exist in the image, and
+ * spawnSync failed with ENOENT, which surfaced as `inject failed (null):`
+ * (#2431).
  */
 export function resolveSentryCliModule(
   resolveFrom: string = __dirname,
@@ -198,42 +205,70 @@ export function resolveSentryCliModule(
   return require.resolve('@sentry/cli', { paths: [resolveFrom] });
 }
 
-type SentryCliModule = { SentryCli?: { getPath?: unknown } };
+/** The nearest directory at or above `entry`'s that holds a package.json. */
+function packageRootOf(entry: string): string {
+  let dir = dirname(entry);
+  while (!existsSync(join(dir, 'package.json'))) {
+    const up = dirname(dir);
+    if (up === dir) throw new Error(`${entry} has no package.json above it`);
+    dir = up;
+  }
+  return dir;
+}
 
 /**
- * The platform's native `sentry-cli` executable, located by the package's own
- * `SentryCli.getPath()` (optional-dependency binary, its download fallback,
- * or `SENTRY_BINARY_PATH`).
+ * The script that is `sentry-cli`: the `bin` entry of the `@sentry/cli` that
+ * `resolveSentryCliModule` finds.
  *
- * Not the package's `bin/sentry-cli`, a Node wrapper that spawns this binary
- * as its own child, for two reasons:
- * - It relays the child's exit with `process.exit(code)`, and `code` is null
- *   when the child dies by a signal, so a native CLI killed by the OOM killer
- *   or a segfault comes back as exit 0 and a failed step reads as success.
- * - spawnSync's timeout or ENOBUFS kill (SIGKILL) would reach only the
- *   wrapper, which dies without passing it on. The step then does report
- *   SIGKILL, but the native process is orphaned and keeps running: an inject
- *   would go on rewriting dist while it is restored from its snapshot, and
- *   could leave the restored dist cut short after all.
- * Spawning the native binary directly puts the kill on the process doing the
- * writing.
+ * From v4, `@sentry/cli` is the CLI itself, written for Node
+ * (`dist/bin.cjs`): there is no native executable and no
+ * `SentryCli.getPath()` to find one. v3 was spawned as its native binary
+ * because its `bin/sentry-cli` was a Node wrapper that ran the binary as a
+ * child: the wrapper turned a child killed by a signal into exit 0, and a
+ * timeout's SIGKILL reached only the wrapper and orphaned the binary, which
+ * went on rewriting dist. v4 has no such split: strace of 4.8.0 running
+ * `sourcemaps inject` shows a single `execve` (its own) and the writes in
+ * that process, so spawning the script under node puts a kill on the process
+ * doing the writing, as before.
  */
-export function sentryCliBin(resolveFrom: string = __dirname): string {
-  const entry = resolveSentryCliModule(resolveFrom);
-  const cli = (createRequire(__filename)(entry) as SentryCliModule | null)
-    ?.SentryCli;
-  const getPath = cli?.getPath;
-  if (typeof getPath !== 'function') {
+export function sentryCliScript(resolveFrom: string = __dirname): string {
+  const root = packageRootOf(resolveSentryCliModule(resolveFrom));
+  const { bin } = JSON.parse(
+    readFileSync(join(root, 'package.json'), 'utf8'),
+  ) as { bin?: unknown };
+  const script =
+    typeof bin === 'string'
+      ? bin
+      : typeof bin === 'object' && bin !== null
+        ? (bin as Record<string, unknown>)['sentry-cli']
+        : undefined;
+  if (typeof script !== 'string' || script === '') {
     throw new Error(
-      `${entry} does not export SentryCli.getPath(); the @sentry/cli API changed`,
+      `${join(root, 'package.json')} names no sentry-cli bin; the @sentry/cli package changed`,
     );
   }
-  const bin: unknown = getPath.call(cli);
-  if (typeof bin !== 'string' || bin === '') {
-    throw new Error(`${entry} SentryCli.getPath() returned no path`);
-  }
-  return bin;
+  return join(root, script);
 }
+
+/** What to spawn for `sentry-cli <args>`: `file`, then `args`, then those. */
+export type SentryCliCommand = { file: string; args: string[] };
+
+/** `sentry-cli` as this node running its script (see `sentryCliScript`). */
+export function sentryCliCommand(
+  resolveFrom: string = __dirname,
+): SentryCliCommand {
+  return { file: process.execPath, args: [sentryCliScript(resolveFrom)] };
+}
+
+/**
+ * Set on every `sentry-cli` run. v4 sends usage and error telemetry about
+ * itself to Sentry's own project, and checks for a newer release, unless told
+ * not to; a build step should do neither.
+ */
+export const SENTRY_CLI_QUIET_ENV = {
+  SENTRY_CLI_NO_TELEMETRY: '1',
+  SENTRY_CLI_NO_UPDATE_CHECK: '1',
+} as const;
 
 export function stripSourceMapFiles(distDir: string): string[] {
   const removed: string[] = [];
@@ -292,19 +327,24 @@ export function defaultRunSentryCli(
     timeoutMs: number;
     cwd?: string;
     env?: NodeJS.Dict<string | undefined>;
+    /** Defaults to `sentryCliCommand()`; tests point it at a fake CLI. */
+    command?: SentryCliCommand;
   },
 ): CliResult {
   // Inject prints a line per modified file; the default 1 MiB buffer would
   // kill the child with ENOBUFS on a large dist. SIGKILL on timeout, because
   // spawnSync waits for the child to exit and a CLI stuck in a network call
   // may not act on SIGTERM. `env` is the one the upload was planned with:
-  // sentry-cli reads SENTRY_AUTH_TOKEN from its own environment, and a token
-  // read from the BuildKit secret file is in that env, not in process.env.
+  // sentry-cli reads SENTRY_AUTH_TOKEN (and, from v4, SENTRY_ORG and
+  // SENTRY_PROJECT) from its own environment, and a token read from the
+  // BuildKit secret file is in that env, not in process.env.
   const env: NodeJS.Dict<string> = {};
   for (const [name, value] of Object.entries(options.env ?? process.env)) {
     if (value !== undefined) env[name] = value;
   }
-  const result = spawnSync(sentryCliBin(), args, {
+  Object.assign(env, SENTRY_CLI_QUIET_ENV);
+  const command = options.command ?? sentryCliCommand();
+  const result = spawnSync(command.file, [...command.args, ...args], {
     encoding: 'utf8',
     cwd: options.cwd ?? process.cwd(),
     env,
@@ -388,6 +428,8 @@ export type SourcemapUploadOptions = {
   distDir: string;
   cwd?: string;
   runCli?: SentryCliRunner;
+  /** What the default runner spawns; tests point it at a fake CLI. */
+  cliCommand?: SentryCliCommand;
   timeoutsMs?: Record<SentryCliStep, number>;
   log?: (message: string) => void;
 };
@@ -415,13 +457,17 @@ export function runSentrySourcemapUpload(
   const runCli: SentryCliRunner =
     options.runCli ??
     ((args, { timeoutMs }) =>
-      defaultRunSentryCli(args, { timeoutMs, cwd: options.cwd, env }));
+      defaultRunSentryCli(args, {
+        timeoutMs,
+        cwd: options.cwd,
+        env: { ...env, ...plan.cliEnv },
+        command: options.cliCommand,
+      }));
   const run = (step: SentryCliStep, args: string[]): CliResult => {
     try {
       return runCli(args, { timeoutMs: timeoutsMs[step] });
     } catch (error) {
-      // e.g. `@sentry/cli` or its platform binary not installed:
-      // sentryCliBin() throws.
+      // e.g. `@sentry/cli` not installed: sentryCliCommand() throws.
       return { status: null, error: toCliError(error), stdout: '', stderr: '' };
     }
   };
