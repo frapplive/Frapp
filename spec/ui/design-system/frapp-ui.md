@@ -10,12 +10,12 @@ The legacy UI's components are in [`components.md`](components.md) and bind lega
 
 ## Where they live
 
-| | |
-| --- | --- |
-| The components | `apps/web/frapp/ui/` and `apps/mobile/frapp/ui/` |
-| The words a component shows | `@repo/validation`, read by both apps, so a word is written once |
+|                                |                                                                                                                                                 |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| The components                 | `apps/web/frapp/ui/` and `apps/mobile/frapp/ui/`                                                                                                |
+| The words a component shows    | `@repo/validation`, read by both apps, so a word is written once                                                                                |
 | Every component in every state | The gallery, at `/x/gallery` on both apps, behind the preview switch ([`../cutover.md` § The preview switch](../cutover.md#the-preview-switch)) |
-| The values | [`tokens.md`](tokens.md) says where |
+| The values                     | [`tokens.md`](tokens.md) says where                                                                                                             |
 
 ## Rules
 
@@ -68,14 +68,15 @@ Where a board draws a heading a few points inside its group, this ruling postdat
   One word names each height: every sized control on both apps takes its `size` from one vocabulary (`ControlSize` in each app's `frapp/ui/control-size.ts`), so the same word is the same height in every component ([#6825](https://github.com/frapplive/Frapp/issues/6825), 2026-12-06).
   Each component takes only the words it draws, and its default (in bold) is the height it drew before the words were one:
 
-  | Word | Token | Height | Web | Phone |
-  | --- | --- | --- | --- | --- |
-  | `chip` | `chip` | 26 | `Picker`, `DateField`, `TimeField` | `Picker`, `DateField`, `TimeField` |
-  | `small` | `controlSmall` | 32 | `Button`, `IconButton`, `MoreMenu`, `ViewSwitch`, **`Choice`**; **`Picker`**, **`DateField`**, **`TimeField`** | **`Picker`**, **`DateField`**, **`TimeField`** |
-  | `base` | `control` | 36 | **`Button`**, **`IconButton`**, **`MoreMenu`**, **`ViewSwitch`**, `Choice`, `Tabs` (always); `TextField`, `SearchField` | `Button`, `IconButton`, `MoreMenu`, **`Choice`**; `TextField`, `SearchField` |
-  | `large` | `controlLarge` | 44 | **`TextField`**, **`SearchField`** | **`Button`**, **`IconButton`**, **`MoreMenu`**, `Choice`, `ViewSwitch` and `Tabs` (always); **`TextField`**, **`SearchField`** |
+  | Word    | Token          | Height | Web                                                                                                                     | Phone                                                                                                                          |
+  | ------- | -------------- | ------ | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+  | `chip`  | `chip`         | 26     | `Picker`, `DateField`, `TimeField`                                                                                      | `Picker`, `DateField`, `TimeField`                                                                                             |
+  | `small` | `controlSmall` | 32     | `Button`, `IconButton`, `MoreMenu`, `ViewSwitch`, **`Choice`**; **`Picker`**, **`DateField`**, **`TimeField`**          | **`Picker`**, **`DateField`**, **`TimeField`**                                                                                 |
+  | `base`  | `control`      | 36     | **`Button`**, **`IconButton`**, **`MoreMenu`**, **`ViewSwitch`**, `Choice`, `Tabs` (always); `TextField`, `SearchField` | `Button`, `IconButton`, `MoreMenu`, **`Choice`**; `TextField`, `SearchField`                                                   |
+  | `large` | `controlLarge` | 44     | **`TextField`**, **`SearchField`**                                                                                      | **`Button`**, **`IconButton`**, **`MoreMenu`**, `Choice`, `ViewSwitch` and `Tabs` (always); **`TextField`**, **`SearchField`** |
 
   A `Chip` has no `size` and is always `chip`. The phone's `IconButton` also takes `bar`, the tab bar's plus, sized by the bar it sits in. Both `alignment.spec.tsx` files pin this table.
+
 - **A control in a row is centred on the row,** and the gap on its right is the row's own `controlInset`.
   What scrolls under the phone's floating bar ends with the bar's room (`Screen` adds it; a screen never does).
 
@@ -117,6 +118,7 @@ Where nothing can blur, or the person asked their device for less transparency, 
 On an iPhone that has the system's own glass, it is that glass.
 On Android it blurs from Android 12, only the target it is handed (`useBlurTarget`, `BlurTarget`), which `Screen` and a conversation give the chrome outside their content; glass with no target, such as the tab bar, or on an older Android, is near solid (#7834).
 The composer box keeps a field's edge over its glass.
+A floating header's buttons each sit in round glass of their own, which clips their press to the circle.
 
 ### Wash
 
@@ -126,7 +128,7 @@ One per window, and no other component draws it.
 ### PaneHeader
 
 A page's header, in one order: back or the title, the views, search, filter, the one main action, the "..." menu, close.
-*Corrected 2026-12-05 ([#6681](https://github.com/frapplive/Frapp/issues/6681)): the "..." menu comes after the main action, as the boards draw it and both apps build it (the [#6445](https://github.com/frapplive/Frapp/issues/6445) contract); this line had them the other way round.*
+_Corrected 2026-12-05 ([#6681](https://github.com/frapplive/Frapp/issues/6681)): the "..." menu comes after the main action, as the boards draw it and both apps build it (the [#6445](https://github.com/frapplive/Frapp/issues/6445) contract); this line had them the other way round._
 A page's actions live here and never on a row of their own under it (P8.1).
 In a narrow pane the title keeps its room and the actions fold first, search and filter to symbols before anything else gives way.
 
@@ -175,6 +177,7 @@ On web it shows under the pointer and on keyboard focus, and a control can also 
 ### Row
 
 `Group` and `Row`: the compact list row, with a lead, a title, one meta line and a trailing slot (principle 16).
+
 - The whole row opens its thing. It keeps at most the one action done most, in the trailing slot (principle 1).
 - Unread is bold and white, read is grey.
 - The title and the meta line each stay on one line and truncate.
@@ -185,6 +188,7 @@ On web it shows under the pointer and on keyboard focus, and a control can also 
 ### Sortable
 
 `Sortable` and `AddLine`: rows a person puts in order (#7283; R15Meetings' agenda), the same component on both apps.
+
 - Each row has a grip. A drag by it lifts the row and the rows it passes slide out of its way; on the phone a finger on the grip does it and the screen holds still meanwhile (`Screen`'s scroll lock).
 - The keyboard and a screen reader never need the drag: on web the focused grip's up and down arrows move the row, and Ctrl or ⌘ with `]` and `[` nest it under the row above and bring it out; on the phone each row offers Move up and Move down. Each move says where the row landed ("Spring housing forms, 2 of 4").
 - A row's title wraps rather than truncating, since what is ordered is read whole, and its one meta line says where it came from. Its menu is its "..." (on web shown under the pointer and on focus) and a right click or a long press, as `Menu` says.
@@ -257,6 +261,7 @@ The chapter's colour marks a chip that is on.
 ### DayList
 
 `DaySection` and `TimeRow`, Calendar's Schedule first (R2Schedule, R2Phones, #7002): things filed by day.
+
 - On web a day's name and date sit in a column before its rows (`dayColumn`), today's name in the chapter's colour; on the phone they share one line over the rows.
 - On web a `TimeRow` is a `Row` whose lead is the time in a column (`timeColumn`), with the event type's colour as a `rail` down its edge; a task leads with its circle instead. The phone draws the same row with its press reaching the trailing edge, as `Row`'s does.
 - What each day lists, and in what order, is `@repo/hooks/calendar-view`, read by both apps.
@@ -297,6 +302,7 @@ It never changes a page's view.
 
 `RadioGroup` and `RadioRow`: one of a few, each with a line under it, as rows in one `Group` (Appearance's corners and spacing; "This event" or "All upcoming events") ([#6987](https://github.com/frapplive/Frapp/issues/6987)).
 A row is a lead, a title and one meta line; the picked one sits on the held grey with a check at its trailing edge, and the whole row takes the press.
+
 - A screen reader hears one named radio group, and each row as a radio, checked or not, with its line; on the phone a press on a row not yet picked gives the selection tick.
 - On web it is one Tab stop: the arrow keys, Home and End move between the rows, and an arrow picks the row it lands on, as a radio group does. Where a pick saves and redraws as it lands (Appearance), the arrows only move and Space or Enter picks (`arrowsPick={false}`).
 - Short answers that fit one line beside each other are a `Choice`; a long list is a `Picker`.
@@ -304,6 +310,7 @@ A row is a lead, a title and one meta line; the picked one sits on the held grey
 ### Menu
 
 `Menu` and `ContextMenu` draw one list of entries, so a right click on web and a long press on the phone open the same menu as the "..." button (P7.4), a row's second list included.
+
 - A row that is a choice or a toggle says whether it is ticked to a screen reader, not only by its check (#6675).
 - Short: common entries first, a symbol on every row, rare ones last (principle 15).
 - A destructive entry is red, last, and under a line.
@@ -340,6 +347,7 @@ Forward to is also the one dialog that holds a list, as Search is: a search line
 
 One thing opened large over the whole window, on a dialog's dim: a message's photo (`chat/photo-viewer.tsx`, R15Messages "A photo opened large", #6770), an album's photo (`photos/album-viewer.tsx`, #7694), and a task's proof photo (`tasks/task-photo-viewer.tsx`, #6770).
 The screen draws what is open and its top bar inside it; the viewer owns the dim, the surface, the focus and closing.
+
 - It takes the focus itself on opening, so the arrow keys work at once and the first Escape closes it, not a hover word.
 - Escape, the close and a press on the dim that starts and ends there close it; on closing the focus goes back to the thing it was showing.
 - Its keys, presses and right clicks stop at its edge: a right click inside gets the browser's own menu, never the menu of the row it was opened from.
@@ -350,6 +358,7 @@ The screen draws what is open and its top bar inside it; the viewer owns the dim
 ### Field
 
 `Field` gives a control its label and its error; `TextField`, `TextArea`, `SearchField`, `DateField` and `TimeField` are the controls.
+
 - An error shows on leaving the field or on submit, never while typing (P4.5).
 - A screen reader hears an error once, when it appears, on web and on both phones, and again with the control when it lands there ([#6682](https://github.com/frapplive/Frapp/issues/6682)). A date and a time take their `Field`'s label and error the same way, on both apps, and their pill wears the error's edge ([#6906](https://github.com/frapplive/Frapp/issues/6906)); on the phone the search field doesn't read its `Field` yet.
 - No helper line under a control whose label already says it (P1.2).
@@ -358,6 +367,7 @@ The screen draws what is open and its top bar inside it; the viewer owns the dim
 ### NumberField
 
 A whole number typed in place, at the end of its row (`apps/web/frapp/ui/number-field.tsx`, `apps/mobile/frapp/ui/number-field.tsx`; [#7573](https://github.com/frapplive/Frapp/issues/7573)): a small right-aligned box at a picker pill's height, `small` (32) or `chip` (26) in a dense row, with its unit after it in muted words. It replaced the full-width text field stacked under a label that every number in Settings was.
+
 - Digits only, up to `max`'s length, on the number pad on the phone. On web ↑ and ↓ step it within `min` and `max` (from empty, either lands on `min`); there is no native spinner.
 - Its name carries its unit ("Needs follow-up after (days)"), since the unit beside it is hidden from a screen reader. Inside a `Field` it takes the field's label and error, as the other controls do.
 - On a settings page it is a `SavedNumberRow` (`frapp/settings/saved-field.tsx` on both apps): the row's title says what the number is, its one line what it does, and it saves on its own as `SavedField` does (Enter or leaving it, a quiet check, Escape puts it back), with what went wrong in place of the line, in the destructive tone. Its title and line may take two lines (`Row`'s `wrap`), so a sentence-length title isn't cut short beside the box.
@@ -367,6 +377,7 @@ A whole number typed in place, at the end of its row (`apps/web/frapp/ui/number-
 ### BulletBox
 
 `BulletBox`, a box of bullets with one line a bullet, first needed by the minutes' In short and Announcements (R15Meetings, "Writing minutes by hand", [#7288](https://github.com/frapplive/Frapp/issues/7288)).
+
 - Enter splits the line at the caret into a new bullet under it; Backspace at the start of a line joins it to the one above. A pasted block of lines becomes a bullet each, its markers taken off.
 - Its value is the section's text, one bullet a line, blank ones dropped; the line rules are `@repo/validation`'s (`bulletSplit`, `bulletJoinUp`, `bulletLinesOf`, `bulletTextOf`), so both apps split and join the same way.
 - A long bullet wraps and its line grows; there is always one line to type in.
@@ -375,6 +386,7 @@ A whole number typed in place, at the end of its row (`apps/web/frapp/ui/number-
 ### Checkbox
 
 `Checkbox`, the boards' `.ck.sq`, first needed by the new tree's Terms page (#6447).
+
 - Its words are its label, and a link among them still opens.
 - Empty is a ring in `control-mark`; ticked is the main button's white with a dark tick, never the chapter's colour.
 - It is the browser's own checkbox drawn by hand, so a keyboard and a screen reader get it for free.
@@ -383,6 +395,7 @@ A whole number typed in place, at the end of its row (`apps/web/frapp/ui/number-
 ### Switch
 
 `Switch`, the boards' `.tg`, first needed by a channel's details (R15Messages, #6450).
+
 - One setting that is on or off, and saves the moment it is pressed: no Save beside it (rulebook § 9).
 - On wears the chapter's colour, since a switch that is on is a thing that is on (principle 25); off is a quiet track.
 - It has no words of its own: the row it sits in names it, and `label` says the same to a screen reader.
@@ -392,6 +405,7 @@ A whole number typed in place, at the end of its row (`apps/web/frapp/ui/number-
 ### Locked
 
 `LockMark`, `ViewOnly` and `LockedValue` (`frapp/ui/locked.tsx` on both apps): what the viewer can't change, drawn as a fact (Paul, 2026-12-14).
+
 - `LockMark` is the lock alone, a status-size button whose word (`HoverWord`: hover and focus on web, a tap on the phone) says why. Its default word is "Your role can't change this".
 - `LockedValue` is a value in words with the lock after it, in a row's trailing place or a field's place. `Switch`, `SavedField` and `SavedNumberRow` draw it through their `locked` prop (a string is the reason); a picker draws it with the picked option's label, or "Not set".
 - `ViewOnly` is "View only" with the lock, said once for a part of a page the viewer can only read: a section header's `action`, or the top of the view.
@@ -476,7 +490,8 @@ Every pushed screen draws its way back as well as swiping back (P7.1).
 A title that opens something is a button with a chevron after it, named for where it leads (the chapter's name atop Chat opens the chapter's page); with nothing behind it, it is a plain title.
 A screen that is a search draws its `SearchField` in the title's place, beside the way back.
 A form whose commit sits on top (New event, New task: R15Calendar's "Cancel and the main button on top") leads with a worded Cancel (`lead="cancel"`) and puts its main button in the action slot; Cancel asks first when work would be lost, as the X does.
-A conversation's header (a channel, a direct conversation, a thread, New message) is one glass capsule (`capsule`, R6Phones' `.vtop`): the way back, the title centred in one body line, and the actions, each button inside the glass rather than glass of its own. In a channel, a direct conversation and a thread the messages scroll under it, and under the composer, which floats over their foot the same way; the list keeps the room both take at its ends, and a jump places its message in the part that shows (`ConversationFrame`, `ConversationStage`, #7834). A chat background runs under both, behind the messages wherever they are. New message is a form: it starts under the capsule, with its composer at its foot.
+A conversation's header (a channel, a direct conversation, a thread, New message) floats (`floating`) as three separate pieces of glass, as iOS draws its own bars: the way back in a round glass button on its own, the title centred in a glass pill with the channel's mark or the person's face before it (`TitleMark`, `Face`), and a round glass More that leads with Search. A press lights the whole circle or the whole pill. The channel's next meeting is a small second line in the pill. In a channel, a direct conversation and a thread the messages scroll under it, and under the composer, which floats over their foot the same way; the list keeps the room both take at its ends, and a jump places its message in the part that shows (`ConversationFrame`, `ConversationStage`, #7834). Under the clock and the header the messages blur, then the blur thins out below the header (`EdgeBlur`), so nothing reads sharp behind the clock or through the glass; where nothing blurs it is a near-solid fade of the ground. A chat background runs under both, behind the messages wherever they are. New message is a form: it starts under the header, with its composer at its foot.
+_Changed 2026-12-14 (Paul's device test of #7834 and his pick "one round ··· on the right"): until then the header was one glass capsule holding every button (R6Phones' `.vtop`), with no blur under it, and Search was its own button._
 
 ### GlassTabBar
 
