@@ -15,9 +15,14 @@ drop schema if exists console_reader cascade;
 do $$
 begin
   if exists (select 1 from pg_roles where rolname = 'console_reader') then
-    -- Revokes every privilege granted to the role (its column grants and
-    -- schema usage) and drops anything it owns, which is nothing.
-    execute 'drop owned by console_reader';
+    -- Revokes every privilege granted to the role, so nothing depends on it.
+    -- Not DROP OWNED: that needs the role's own privileges, which `postgres`
+    -- on hosted Supabase does not hold over a role it created ("permission
+    -- denied to drop objects"). A table-level REVOKE also revokes the column
+    -- grants on that table; the role owns nothing, and its schema and
+    -- functions went with the schema above.
+    execute 'revoke all on all tables in schema public from console_reader';
+    execute 'revoke all on schema public from console_reader';
     execute 'drop role console_reader';
   end if;
 end
