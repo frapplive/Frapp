@@ -182,8 +182,8 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
  * #7900): the same section, reading the module itself.
  */
 export function ModuleSwitchSection({ settings }: { settings: ModuleSettings }) {
-  const module = useFeatureModule(settings);
-  return <SwitchSection settings={settings} module={module} />;
+  const switched = useFeatureModule(settings);
+  return <SwitchSection settings={settings} module={switched} />;
 }
 
 function SwitchSection({

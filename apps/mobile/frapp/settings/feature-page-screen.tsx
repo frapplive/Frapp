@@ -161,8 +161,8 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
  * data, #7900): web's `ModuleSwitchSection`, reading the module itself.
  */
 export function ModuleSwitchGroup({ settings }: { settings: ModuleSettings }) {
-  const module = useFeatureModule(settings);
-  return <SwitchGroup settings={settings} module={module} />;
+  const switched = useFeatureModule(settings);
+  return <SwitchGroup settings={settings} module={switched} />;
 }
 
 /** The module's switch: "On" beside it, or a lock and "Always on". */
