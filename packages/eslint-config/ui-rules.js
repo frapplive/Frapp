@@ -689,7 +689,24 @@ const PHONE_BOX_SIDE = "Property[key.name=/^(width|height)$/]";
 const PHONE_SIZE_STEP_MESSAGE = `No spacing step as a size in the new tree ${FENCE}: space is for padding, margins and gaps. Read the size token for the job (size.iconSmall, size.icon, size.dot, size.controlSmall), or add one to packages/theme/src/tokens.ts.`;
 
 /** The new tree's phone rules, by name, as `newTreeWebRules`. */
+/**
+ * Frapp's own dialog, never the phone's system alert (Paul, 2026-12-14,
+ * #7947). Binds the new tree and `lib/`, which both trees share;
+ * `lib/ask.ts` is the one place that may still call it, as the fallback
+ * where no dialog host is mounted.
+ */
+export const SYSTEM_ALERT_MESSAGE =
+  "Ask in Frapp's own dialog, never the phone's system alert (owner ruling 2026-12-14, #7947): appAlert or ask from @/lib/ask take what Alert.alert takes.";
+export const systemAlert = [
+  {
+    selector:
+      "CallExpression[callee.object.name='Alert'][callee.property.name=/^(alert|prompt)$/]",
+    message: SYSTEM_ALERT_MESSAGE,
+  },
+];
+
 const newTreeMobileRules = {
+  systemAlert,
   numberProp,
   numberConstant,
   sizeStep: [

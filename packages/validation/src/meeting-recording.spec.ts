@@ -26,6 +26,7 @@ import {
   recordingLengthInWords,
   recordingSpeakersLabel,
   transcriptTurns,
+  recordingSentLabel,
 } from "./meeting-recording";
 import { MEETING_NOTES_MAX_LENGTH } from "./meeting-draft";
 
@@ -275,5 +276,17 @@ describe("a recording's length and speakers, inside a sentence", () => {
     expect(recordingSpeakersLabel(0)).toBe("");
     expect(recordingSpeakersLabel(1)).toBe(", one speaker");
     expect(recordingSpeakersLabel(4)).toBe(", 4 speakers");
+  });
+});
+
+describe("recordingSentLabel (#7947)", () => {
+  const MB = 1024 * 1024;
+  it("counts what is sent in the whole file's unit", () => {
+    expect(recordingSentLabel(18 * MB, 36 * MB)).toBe("18 of 36 MB");
+    expect(recordingSentLabel(18.9 * MB, 36 * MB)).toBe("18 of 36 MB");
+    expect(recordingSentLabel(0, 36 * MB)).toBe("0 of 36 MB");
+  });
+  it("uses KB for a file under a megabyte", () => {
+    expect(recordingSentLabel(320 * 1024, 640 * 1024)).toBe("320 of 640 KB");
   });
 });

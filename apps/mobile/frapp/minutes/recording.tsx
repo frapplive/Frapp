@@ -1,7 +1,13 @@
-import { useEffect, useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Animated, StyleSheet, Text, View } from "react-native";
+import Svg, { Circle } from "react-native-svg";
 import { useRouter } from "expo-router";
-import { useMeeting, useMeetingRecording, useMyPermissions } from "@repo/hooks";
+import {
+  useMeeting,
+  useMeetingDraft,
+  useMeetingRecording,
+  useMyPermissions,
+} from "@repo/hooks";
 import {
   RECORDING_SCREEN_WORDS,
   useRecordingScreen,
@@ -10,9 +16,15 @@ import {
   can,
   EVENT_AGENDA_ITEM_MAX,
   MEETING_RECORDER_NOTICE,
+  meetingRecorderClock,
+  recordingSentLabel,
 } from "@repo/validation";
 import { useAiSurfaces } from "@/lib/ai/availability";
-import { writeOutSettled } from "@/lib/minutes/recorder/row-view";
+import {
+  type PipelineStep,
+  recordingPipeline,
+  writeOutSettled,
+} from "@/lib/minutes/recorder/row-view";
 import { recorderMeetingId } from "@/lib/minutes/recorder/machine";
 import { useMeetingRecorder } from "@/lib/minutes/recorder/session";
 import {
@@ -20,28 +32,34 @@ import {
   useRecorderLevels,
   useRecorderRow,
 } from "@/lib/minutes/recorder/use-recorder-row";
-import { color, radius, size, space, text } from "../theme";
+import { color, motion, opacity, radius, size, space, text } from "../theme";
 import { eventPath, recordingPath } from "../shell/places";
 import { useMeetGate } from "../ask/meet-sheet";
 import { ActionBar } from "../ui/action-bar";
 import { AudioRow } from "../ui/audio-row";
-import { Button } from "../ui/button";
+import { Button, IconButton } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
-import { Chip } from "../ui/chip";
 import { Header } from "../ui/header";
+import { useUi } from "../ui/provider";
 import { Screen } from "../ui/screen";
-import { SectionHeader } from "../ui/section-header";
+import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
 import { AddLine, Sortable } from "../ui/sortable";
 import { EmptyLine, Skeleton, SkeletonLine } from "../ui/states";
+import { Symbol } from "../ui/symbol";
 
 /**
  * Recording a meeting on the phone (cutover 3B8, #7282; R7Phones 6): a
  * timer, a line that shows sound is coming in, the meeting and who is
  * shown it is being recorded, and the note-taker's own notes, each stamped
  * with its time, for what the recording will miss ("Kitchen crews vote: 31
- * to 5"). Pause and Finish sit in the bar at its foot; Finish asks first,
- * then the recording uploads and the screen goes back to the meeting.
+ * to 5"). Pause and Finish sit together in the middle of the bar at its foot
+ * (Paul, 2026-12-14, #7947): Pause a round icon, Finish the pill. A red dot
+ * by the clock says it is live, with no word repeating the title. Finish
+ * asks first, in the app's own dialog, then the screen stays to show the
+ * four steps to a draft (recorded, uploaded, transcribed, drafted), the
+ * upload as a ring that fills; Done goes back to the meeting whenever the
+ * member likes, since the upload carries on without the screen (#7946).
  *
  * Pushed at `/x/recording?meeting=<minutes>` (`recordingPath`), from the
  * Minutes bar's Record (`&record=1`, which asks the recording notice at
@@ -105,20 +123,32 @@ export function RecordingScreen({
   const paused = live?.paused != null;
   const levels = useRecorderLevels(!!live && !paused);
 
-  // Finish: once the recording has stopped, back to the meeting, where its
-  // upload and the drafting steps show (3B5).
-  const finishing = useRef(false);
+  // Finish: the screen stays, and draws the steps from the end of the
+  // recording to its draft (#7947); Done goes back to the meeting: the page
+  // this was pushed from, or, from the pill, the meeting's own page.
   const [finished, setFinished] = useState(false);
   const eventId = meeting.data?.event_id ?? null;
-  useEffect(() => {
-    if (finished && finishing.current && !live) {
-      finishing.current = false;
-      // Back to the meeting, where its upload and drafting show: the page
-      // this was pushed from, or, from the pill, the meeting's own page.
-      if (fromEvent || !eventId) router.back();
-      else router.replace(eventPath(eventId));
-    }
-  }, [finished, live, router, fromEvent, eventId]);
+  const done = () => {
+    if (fromEvent || !eventId) router.back();
+    else router.replace(eventPath(eventId));
+  };
+  const draftRead = useMeetingDraft(meetingId, {
+    enabled: finished && !!draft && ai.meetingNotes,
+  });
+  const drafting = draftRead.data?.status === "drafting";
+  const pipeline = recordingPipeline(meetingId, state, server, { drafting });
+  // Once the draft is in, the steps have nothing left to run: after a
+  // Finish here they stay, all ticked, until Done.
+  const steps =
+    pipeline ??
+    (finished && !live && server?.status === "ready" ? ALL_DONE : null);
+  const uploading = ours?.phase === "uploading" ? ours : null;
+  const seconds =
+    ours && "seconds" in ours ? ours.seconds : (server?.duration_seconds ?? null);
+
+  // The rare steps in quiet words (Delete, Write it out, Stop
+  // transcribing); stopping an upload is the bar's round cross.
+  const quiet = row.actions.filter((action) => action.does !== "cancel_upload");
 
   if (meeting.isPending && !heldHere) {
     return (
@@ -136,7 +166,10 @@ export function RecordingScreen({
   const bar = live ? (
     <ActionBar
       options={
-        <Button
+        // One spot that turns from Pause to Resume, as old Frapp's did.
+        <IconButton
+          surface="inGlass"
+          symbol={paused ? "play" : "pause"}
           label={
             paused
               ? RECORDING_SCREEN_WORDS.resume
@@ -150,11 +183,24 @@ export function RecordingScreen({
         onPress: () => {
           void row.finish().then((stopped) => {
             // Cancel on the question leaves it recording, and here.
-            if (stopped) finishing.current = true;
             setFinished(stopped);
           });
         },
       }}
+    />
+  ) : steps ? (
+    <ActionBar
+      options={
+        uploading ? (
+          <IconButton
+            surface="inGlass"
+            symbol="close"
+            label={RECORDING_SCREEN_WORDS.stopSending}
+            onPress={() => void row.run("cancel_upload")}
+          />
+        ) : undefined
+      }
+      main={{ label: RECORDING_SCREEN_WORDS.done, onPress: done }}
     />
   ) : row.primary ? (
     <ActionBar
@@ -173,22 +219,23 @@ export function RecordingScreen({
     >
       <View style={styles.body}>
         <View style={styles.stage}>
-          {live ? (
-            <Chip
-              label={
-                paused
-                  ? RECORDING_SCREEN_WORDS.paused
-                  : RECORDING_SCREEN_WORDS.recording
-              }
-              tone={paused ? "plain" : "on"}
-            />
-          ) : null}
           {row.view.clock ? (
-            <Text accessibilityRole="timer" style={styles.timer}>
-              {row.view.clock}
-            </Text>
+            <View style={styles.clockLine}>
+              {live ? <LiveDot paused={paused} /> : null}
+              <Text accessibilityRole="timer" style={styles.timer}>
+                {row.view.clock}
+              </Text>
+            </View>
           ) : null}
           {live ? <Level samples={levels} /> : null}
+          {uploading ? (
+            <Ring
+              progress={
+                uploading.total > 0 ? uploading.sent / uploading.total : 0
+              }
+              line={recordingSentLabel(uploading.sent, uploading.total)}
+            />
+          ) : null}
           {screen.subject ? (
             <Text style={styles.subject}>{screen.subject}</Text>
           ) : null}
@@ -201,7 +248,10 @@ export function RecordingScreen({
               durationSeconds={row.keptFile.seconds}
             />
           ) : null}
-          {!live && row.view.text ? (
+          {steps ? <Steps steps={steps} seconds={seconds} /> : null}
+          {/* One line, only where no picture says it: a kept recording, a
+              refusal, the offer to record. Never a narration of the steps. */}
+          {!live && !steps && row.view.text ? (
             <Text
               accessibilityLiveRegion="polite"
               style={[
@@ -209,16 +259,16 @@ export function RecordingScreen({
                 row.view.tone === "problem" && styles.problem,
               ]}
             >
-              {[row.view.title, row.view.text].filter(Boolean).join(". ")}
+              {row.view.text}
             </Text>
           ) : null}
-          {!live && row.actions.length > 0 ? (
+          {!live && quiet.length > 0 ? (
             <View style={styles.actions}>
-              {row.actions.map((action) => (
-                <Button
+              {quiet.map((action) => (
+                <LinkButton
                   key={action.does}
                   label={action.label}
-                  pending={row.busy}
+                  disabled={row.busy}
                   onPress={() => void row.run(action.does)}
                 />
               ))}
@@ -328,6 +378,147 @@ function NoticeSheet({ notice }: { notice: RecorderNotice | null }) {
   );
 }
 
+/** The four steps, all ticked: the draft is in. */
+const ALL_DONE: PipelineStep[] = recordingPipeline(
+  "",
+  { phase: "idle", refusal: null },
+  { status: "ready" },
+  { drafting: true },
+)!.map((step) => ({ ...step, state: "done", progress: null }));
+
+/**
+ * Live, by the clock: a red dot that breathes while it records and holds
+ * still, grey, while paused. It stands in for the word, so a screen reader
+ * hears "Recording" or "Paused" from it.
+ */
+const full = opacity.shown;
+const dim = opacity.disabled;
+
+function LiveDot({ paused }: { paused: boolean }) {
+  const { reduceMotion } = useUi();
+  const [fade] = useState(() => new Animated.Value(full));
+  useEffect(() => {
+    if (paused || reduceMotion) {
+      fade.setValue(full);
+      return;
+    }
+    // A slow breath, the signature class's pace each way.
+    const breathe = Animated.loop(
+      Animated.sequence([
+        Animated.timing(fade, {
+          toValue: dim,
+          duration: motion.signature.duration,
+          useNativeDriver: true,
+        }),
+        Animated.timing(fade, {
+          toValue: full,
+          duration: motion.signature.duration,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    breathe.start();
+    return () => breathe.stop();
+  }, [fade, paused, reduceMotion]);
+  return (
+    <Animated.View
+      accessible
+      accessibilityLabel={
+        paused ? RECORDING_SCREEN_WORDS.paused : RECORDING_SCREEN_WORDS.recording
+      }
+      style={[styles.liveDot, paused && styles.liveDotPaused, { opacity: fade }]}
+    />
+  );
+}
+
+/** The upload, as a ring that fills, its share inside and its size under. */
+function Ring({ progress, line }: { progress: number; line: string }) {
+  const share = Math.max(0, Math.min(1, progress));
+  const percent = Math.floor(share * 100);
+  const across = RING;
+  const middle = across / 2;
+  const r = middle - RING_STROKE / 2;
+  const round = 2 * Math.PI * r;
+  return (
+    <View
+      style={styles.ring}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityValue={{ min: 0, max: 100, now: percent }}
+    >
+      <View>
+        <Svg width={across} height={across}>
+          <Circle
+            cx={middle}
+            cy={middle}
+            r={r}
+            stroke={color.fillActive}
+            strokeWidth={RING_STROKE}
+            fill="none"
+          />
+          <Circle
+            cx={middle}
+            cy={middle}
+            r={r}
+            stroke={color.text}
+            strokeWidth={RING_STROKE}
+            strokeLinecap="round"
+            strokeDasharray={`${round} ${round}`}
+            strokeDashoffset={round * (1 - share)}
+            fill="none"
+            transform={`rotate(-90 ${middle} ${middle})`}
+          />
+        </Svg>
+        <View style={styles.ringMiddle}>
+          <Text style={styles.ringPercent}>{`${percent}%`}</Text>
+        </View>
+      </View>
+      <Text style={styles.subject}>{line}</Text>
+    </View>
+  );
+}
+
+/**
+ * The steps from the end of a recording to its draft, ticked off as they
+ * finish (Paul, 2026-11-17: "Show me, not tell me"): a check for a step
+ * done, a moving sign on the one running, a hollow ring for one to come.
+ */
+function Steps({
+  steps,
+  seconds,
+}: {
+  steps: readonly PipelineStep[];
+  seconds: number | null;
+}) {
+  return (
+    <View style={styles.steps} accessibilityLiveRegion="polite">
+      {steps.map((step) => (
+        <View key={step.key} style={styles.step}>
+          <View style={styles.stepMark}>
+            {step.state === "done" ? (
+              <Symbol name="check" tint={color.text} />
+            ) : step.state === "active" ? (
+              <ActivityIndicator size="small" color={color.text} />
+            ) : (
+              <View style={styles.stepWaiting} />
+            )}
+          </View>
+          <Text
+            style={[
+              styles.stepLabel,
+              step.state === "waiting" && styles.stepLabelWaiting,
+            ]}
+          >
+            {step.key === "recorded" && step.state === "done" && seconds
+              ? `${step.label} · ${meetingRecorderClock(seconds)}`
+              : step.label}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 /**
  * The line that shows sound is coming in (R7Phones 6): the last two
  * seconds' loudness as bars that rise with a voice. Where the recorder
@@ -353,6 +544,9 @@ function Level({ samples }: { samples: readonly number[] | null }) {
   );
 }
 
+const RING = size.uploadRing;
+const RING_STROKE = size.uploadRingStroke;
+
 const styles = StyleSheet.create({
   body: { gap: space[6] },
   stage: {
@@ -361,11 +555,47 @@ const styles = StyleSheet.create({
     paddingHorizontal: size.screenInset,
     paddingTop: space[4],
   },
+  clockLine: { flexDirection: "row", alignItems: "center", gap: space[2.5] },
+  liveDot: {
+    width: size.liveDot,
+    height: size.liveDot,
+    borderRadius: radius.full,
+    backgroundColor: color.bad,
+  },
+  liveDotPaused: { backgroundColor: color.textMuted },
   timer: {
     ...text("timer"),
     color: color.text,
     fontVariant: ["tabular-nums"],
   },
+  ring: { alignItems: "center", gap: space[2], paddingVertical: space[2] },
+  ringMiddle: {
+    ...StyleSheet.absoluteFill,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  ringPercent: {
+    ...text("heading"),
+    color: color.text,
+    fontVariant: ["tabular-nums"],
+  },
+  steps: { alignSelf: "stretch", gap: space[3], paddingTop: space[2] },
+  step: { flexDirection: "row", alignItems: "center", gap: space[3] },
+  stepMark: {
+    width: size.icon,
+    height: size.icon,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stepWaiting: {
+    width: size.liveDot,
+    height: size.liveDot,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: color.textFaint,
+  },
+  stepLabel: { ...text("body"), color: color.text },
+  stepLabelWaiting: { color: color.textMuted },
   level: {
     flexDirection: "row",
     alignItems: "center",
@@ -378,7 +608,12 @@ const styles = StyleSheet.create({
     backgroundColor: color.text,
   },
   subject: { ...text("meta"), color: color.textMuted, textAlign: "center" },
-  actions: { flexDirection: "row", flexWrap: "wrap", gap: space[2], justifyContent: "center" },
+  actions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: space[5],
+    justifyContent: "center",
+  },
   line: { ...text("body"), color: color.textMuted, textAlign: "center" },
   problem: { color: color.bad },
   time: {

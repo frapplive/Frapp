@@ -375,6 +375,17 @@ function sizeLabel(bytes: number): string {
 }
 
 /**
+ * "18 of 36 MB", under the upload's ring (#7947): what is sent, in the
+ * whole file's unit.
+ */
+export function recordingSentLabel(sentBytes: number, totalBytes: number): string {
+  if (totalBytes < MEGABYTE) {
+    return `${Math.round(sentBytes / 1024)} of ${sizeLabel(totalBytes)}`;
+  }
+  return `${Math.floor(sentBytes / MEGABYTE)} of ${sizeLabel(totalBytes)}`;
+}
+
+/**
  * Every line the phone's recorder says. One row on the minutes screen holds
  * them, so each fits in three lines of caption.
  */

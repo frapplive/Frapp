@@ -1,4 +1,4 @@
-import { Alert } from "react-native";
+import { appAlert } from "@/lib/ask";
 
 /**
  * The one account-deletion prompt, shared by every surface that offers it.
@@ -14,8 +14,9 @@ import { Alert } from "react-native";
  * (3F3, #7445) asks with `DELETE_ACCOUNT_WORDS` instead, as the new tree's
  * web pages do; this prompt goes with today's screens at the flip.
  *
- * `Alert.alert` with a destructive button is required by the native-feel table
- * in `spec/ui/mobile/README.md`; `window.confirm` is banned everywhere.
+ * A destructive answer in Frapp's own dialog (`appAlert`, #7947; the system
+ * alert until then), as the native-feel table in `spec/ui/mobile/README.md`
+ * says; `window.confirm` is banned everywhere.
  */
 
 export const DELETE_ACCOUNT_CONFIRM_TITLE = "Delete account?";
@@ -64,7 +65,7 @@ export function confirmDeleteAccount({
   deleteAccount,
   onDeleted,
 }: ConfirmDeleteAccountOptions): void {
-  Alert.alert(DELETE_ACCOUNT_CONFIRM_TITLE, DELETE_ACCOUNT_CONFIRM_BODY, [
+  appAlert(DELETE_ACCOUNT_CONFIRM_TITLE, DELETE_ACCOUNT_CONFIRM_BODY, [
     { text: "Cancel", style: "cancel" },
     {
       text: "Delete",
@@ -90,7 +91,7 @@ export function confirmDeleteAccount({
             // cleared on every keystroke, so the retry instruction vanished on
             // the one flow whose entire contract is retry. The alert also
             // announces itself and survives navigation.
-            Alert.alert(
+            appAlert(
               DELETE_ACCOUNT_FAILURE_TITLE,
               DELETE_ACCOUNT_FAILURE_BODY,
             );

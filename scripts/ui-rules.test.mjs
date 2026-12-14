@@ -203,6 +203,24 @@ test("mobile: a screen's views are never a boxed switch in its header", async ()
   );
 });
 
+test("mobile: the new tree and lib ask in Frapp's own dialog, never the system alert (#7947)", async () => {
+  const code =
+    'import { Alert } from "react-native";\nexport const f = () => Alert.alert("Delete?", "", [{ text: "Cancel" }, { text: "Delete" }]);';
+  for (const file of ["frapp/zz-ui-rules-probe.tsx", "lib/zz-ui-rules-probe.ts"]) {
+    assert.ok(
+      has(await uiHits("mobile", file, code), "Frapp's own dialog"),
+      file,
+    );
+  }
+  // The fallback where no dialog host is mounted, and today's frozen screens.
+  for (const file of ["lib/ask.ts", MOBILE_FILE]) {
+    assert.ok(
+      !has(await uiHits("mobile", file, code), "Frapp's own dialog"),
+      file,
+    );
+  }
+});
+
 test("mobile: one action menu, never the system's", async () => {
   const cases = [
     'import { ActionSheetIOS } from "react-native";\nexport const a = ActionSheetIOS;',

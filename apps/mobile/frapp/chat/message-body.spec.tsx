@@ -6,6 +6,8 @@ vi.mock("react-native", async () => {
   return { ...actual };
 });
 vi.mock("./open-link", () => ({ openBodyLink: vi.fn() }));
+// The provider mounts the app's dialog host, whose icons need the native stub.
+vi.mock("../ui/ask-host", () => ({ AskHost: () => null }));
 
 import { recordMentionToken } from "@repo/validation";
 import { parseMessageBody } from "./message-body";

@@ -1,4 +1,3 @@
-import { Alert } from "react-native";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import { router } from "expo-router";
@@ -6,6 +5,7 @@ import { isOpenableHref } from "@repo/chat-core/links";
 import { currentReplaceablePathname } from "@/lib/current-pathname";
 import { webLinkTarget } from "@/lib/links/web-address-link";
 import { openNotificationTarget } from "@/lib/notifications/targets";
+import { appAlert } from "@/lib/ask";
 
 /** The alert a link that would not open shows. */
 export const LINK_OPEN_FAILED_TITLE = "Couldn't open that link";
@@ -50,6 +50,6 @@ export async function openMessageLink(
       await WebBrowser.openBrowserAsync(href);
     }
   } catch {
-    Alert.alert(LINK_OPEN_FAILED_TITLE, LINK_OPEN_FAILED_BODY);
+    appAlert(LINK_OPEN_FAILED_TITLE, LINK_OPEN_FAILED_BODY);
   }
 }

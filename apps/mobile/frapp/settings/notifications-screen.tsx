@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Alert, Linking, Platform, StyleSheet, Text, View } from "react-native";
+import { Linking, Platform, StyleSheet, Text, View } from "react-native";
 import {
   NOTIFICATION_PAGE_WORDS,
   conversationsChangedSummary,
@@ -61,6 +61,7 @@ import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
+import { appAlert } from "@/lib/ask";
 
 /**
  * Settings › Notifications on the phone (3F2, #7444; R12Phones): the same
@@ -469,7 +470,7 @@ function QuietWindowRows({
           onOpen={
             editable
               ? () =>
-                  Alert.alert(
+                  appAlert(
                     "Use this phone's time zone?",
                     `Quiet hours will follow ${phoneCity} time on every device.`,
                     [

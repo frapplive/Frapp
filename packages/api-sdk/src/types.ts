@@ -11489,7 +11489,7 @@ export interface components {
             /** @description Play GIFs automatically. `true` until the member turns it off; off, GIFs hold their first frame until hovered, focused or tapped. */
             autoplay_gifs: boolean;
             /**
-             * @description The member's corners-and-spacing set in the new look (#6720). `soft` until the member picks another.
+             * @description The member's density in the new look (#7947). `soft` (Comfortable) until the member picks another.
              * @enum {string}
              */
             shape: "soft" | "balanced" | "crisp";
@@ -11532,7 +11532,7 @@ export interface components {
             /** @description Play GIFs automatically. On, GIFs loop in chat and the GIF picker whatever the device's reduced-motion setting; off, each holds its first frame until hovered, focused or tapped. Null or absent leaves it as it is. */
             autoplay_gifs?: boolean;
             /**
-             * @description The member's corners-and-spacing set in the new look (#6720): each is a step tighter than the last, and `soft` is the look as drawn. Kept on the account, so it follows the member to every device. Null or absent leaves it as it is.
+             * @description The member's density in the new look (#7947): how much room panes, rows and the screen's edge get, each a step tighter than the last (shown as Comfortable, Standard and Compact); `soft` is the look as drawn. Kept on the account, so it follows the member to every device. Null or absent leaves it as it is.
              * @enum {string}
              */
             shape?: "soft" | "balanced" | "crisp";

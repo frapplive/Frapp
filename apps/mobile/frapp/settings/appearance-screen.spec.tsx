@@ -48,15 +48,15 @@ vi.mock("@/frapp/shape", () => ({
   },
 }));
 
-import { shapeSets } from "@repo/theme/tokens";
+import { radius, shapeSets } from "@repo/theme/tokens";
 import { SHAPE_WORDS } from "@repo/validation";
 import { AppearanceScreen } from "@/frapp/settings/appearance-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 
 const NAMES = {
-  soft: "Soft, Round and roomy",
-  balanced: "Balanced, A little tighter",
-  crisp: "Crisp, Squared and compact",
+  soft: "Comfortable, The most room",
+  balanced: "Standard, A little tighter",
+  crisp: "Compact, The most on screen",
 } as const;
 
 // Appearance on the phone: a member's own corners and spacing (#6720).
@@ -146,7 +146,7 @@ describe("the phone's Appearance screen", () => {
     expect(words).toContain(SHAPE_WORDS.restarts);
   });
 
-  it("draws each set in its own corners and spacing, whatever set is in force", async () => {
+  it("draws each set in its own spacing and everyone's corners, whatever set is in force", async () => {
     state.account = "crisp";
     state.inForce = "crisp";
     await draw();
@@ -157,11 +157,12 @@ describe("the phone's Appearance screen", () => {
           typeof node.type === "string" &&
           node.props.testID === `shape-preview-${set}`,
       );
-      const { radius, size } = shapeSets[set];
+      const { size } = shapeSets[set];
       const style = StyleSheet.flatten(preview.props.style);
       expect(style).toMatchObject({
         borderRadius: radius.pane,
         padding: size.screenInset,
+        gap: size.paneGap,
       });
       widths.add(style.width);
       const [button, field] = preview.children as ReactTestInstance[];
@@ -178,7 +179,7 @@ describe("the phone's Appearance screen", () => {
 
   it("saves a picked set to the account and starts the app again", async () => {
     await draw();
-    await press(row("Balanced"));
+    await press(row("Standard"));
     expect(state.choose).toHaveBeenCalledWith("balanced");
     expect(state.save).toHaveBeenCalledWith({ shape: "balanced" });
     expect(state.toast).not.toHaveBeenCalled();
@@ -186,7 +187,7 @@ describe("the phone's Appearance screen", () => {
 
   it("does nothing for the set already the account's and drawn", async () => {
     await draw();
-    await press(row("Soft"));
+    await press(row("Comfortable"));
     expect(state.choose).not.toHaveBeenCalled();
   });
 
@@ -196,13 +197,13 @@ describe("the phone's Appearance screen", () => {
       release = resolve;
     });
     await draw();
-    await press(row("Balanced"));
-    await press(row("Crisp"));
+    await press(row("Standard"));
+    await press(row("Compact"));
     expect(state.choose.mock.calls).toEqual([["balanced"]]);
     await act(async () => release());
     // Once it has ended, a pick is taken again.
     state.hold = null;
-    await press(row("Crisp"));
+    await press(row("Compact"));
     expect(state.choose.mock.calls).toEqual([["balanced"], ["crisp"]]);
   });
 
@@ -248,7 +249,7 @@ describe("the phone's Appearance screen", () => {
     // The account has Crisp; this run was built in Soft.
     state.account = "crisp";
     await draw();
-    await press(row("Crisp"));
+    await press(row("Compact"));
     expect(state.choose).toHaveBeenCalledWith("crisp");
   });
 
@@ -257,7 +258,7 @@ describe("the phone's Appearance screen", () => {
     // Soft here is a real pick, not the one already made.
     state.account = "crisp";
     await draw();
-    await press(row("Soft"));
+    await press(row("Comfortable"));
     expect(state.choose).toHaveBeenCalledWith("soft");
     expect(state.save).toHaveBeenCalledWith({ shape: "soft" });
   });
@@ -265,7 +266,7 @@ describe("the phone's Appearance screen", () => {
   it("saves a pick made before the settings read answers, even this phone's own set", async () => {
     state.account = undefined;
     await draw();
-    await press(row("Soft"));
+    await press(row("Comfortable"));
     expect(state.choose).toHaveBeenCalledWith("soft");
   });
 
@@ -278,7 +279,7 @@ describe("the phone's Appearance screen", () => {
   it("says to reopen Frapp when it couldn't start itself again", async () => {
     state.outcome = "saved";
     await draw();
-    await press(row("Crisp"));
+    await press(row("Compact"));
     expect(state.toast).toHaveBeenCalledWith({
       line: SHAPE_WORDS.restartYourself,
     });
@@ -287,7 +288,7 @@ describe("the phone's Appearance screen", () => {
   it("says when a pick didn't save, and leaves the account's marked", async () => {
     state.outcome = "notSaved";
     await draw();
-    await press(row("Crisp"));
+    await press(row("Compact"));
     expect(state.save).not.toHaveBeenCalled();
     expect(state.toast).toHaveBeenCalledWith({ line: SHAPE_WORDS.notSaved });
     expect(picked()).toEqual([NAMES.soft]);

@@ -65,7 +65,8 @@ export const THEMES = ['light', 'dark', 'system'] as const;
 export type Theme = (typeof THEMES)[number];
 
 /**
- * Every corners-and-spacing set a member can pick (#6720), as
+ * Every density a member can pick (#7947; corners and spacing until then,
+ * #6720; the names stayed, so a pick carries over), as
  * `user_settings.shape`'s check constraint lists them. `soft` is the default
  * and the new look as it is drawn. The settings DTOs take their published
  * enum and their validation from this one list. The constraint is a second
@@ -128,7 +129,7 @@ export interface UserSettings {
    */
   autoplay_gifs?: boolean;
   /**
-   * The member's corners-and-spacing set in the new look (#6720). Optional so
+   * The member's density in the new look (#7947; #6720). Optional so
    * fixtures that predate it still type-check; the column defaults to `soft`.
    */
   shape?: Shape;

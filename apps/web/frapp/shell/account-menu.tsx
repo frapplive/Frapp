@@ -122,7 +122,7 @@ export function AccountMenu({
       icon: <SlidersHorizontal aria-hidden="true" />,
       onSelect: () => onOpen(PAGE_PATHS.settings),
     },
-    // Your corners and spacing (#6720). A row of its own until Settings'
+    // Your density (#7947; #6720). A row of its own until Settings'
     // window is built and holds the page (#6456).
     {
       label: SHELL_WORDS.appearance,

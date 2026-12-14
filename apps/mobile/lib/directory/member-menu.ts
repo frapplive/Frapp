@@ -10,7 +10,6 @@
  * they're muted in where it says `viewer_can_mute` (#6334). Never on your own profile: the sheet offers none
  * of them there, so the `⋯` isn't drawn.
  */
-import { Alert } from "react-native";
 import { blockActionLabel } from "@repo/chat-core/block-copy";
 import { CHAT_TIMEOUT_COPY } from "@repo/chat-core/chat-timeout";
 import { CHAT_MUTE_COPY, type NamedChatMute } from "@repo/chat-core/chat-mute";
@@ -22,6 +21,7 @@ import {
 } from "@repo/hooks/member-removal-copy";
 import { openItemMenu } from "@/components/item-actions-menu";
 import type { FocusReturn } from "@/lib/overlay";
+import { appAlert } from "@/lib/ask";
 
 export type MemberMenuAction =
   | "edit"
@@ -169,7 +169,7 @@ export function confirmRemoveMember({
   name: string;
   run: () => void;
 }): void {
-  Alert.alert(removeConfirmTitle(name), REMOVE_CONFIRM_BODY, [
+  appAlert(removeConfirmTitle(name), REMOVE_CONFIRM_BODY, [
     { text: "Cancel", style: "cancel" },
     { text: REMOVE_FROM_CHAPTER_LABEL, style: "destructive", onPress: run },
   ]);
@@ -186,7 +186,7 @@ export function confirmLiftTimeout({
   name: string;
   run: () => void;
 }): void {
-  Alert.alert(
+  appAlert(
     CHAT_TIMEOUT_COPY.liftConfirmTitle(name),
     CHAT_TIMEOUT_COPY.liftConfirmBody,
     [
@@ -210,7 +210,7 @@ export function confirmUnmute({
   channelName: string | null;
   run: () => void;
 }): void {
-  Alert.alert(
+  appAlert(
     CHAT_MUTE_COPY.unmuteConfirmTitle(name, channelName),
     CHAT_MUTE_COPY.unmuteConfirmBody,
     [

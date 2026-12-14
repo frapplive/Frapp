@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useRouter } from "expo-router";
 
 const state = vi.hoisted(() => ({
-  /** The corners-and-spacing set the account holds (#6720). */
+  /** The density the account holds (#6720). */
   shape: "soft",
   chapterId: "c1" as string | null,
   signOut: vi.fn(async () => undefined),
@@ -269,7 +269,7 @@ describe("the phone shell's table of where things open", () => {
 
 // A pick made on another device reaches this phone because the shell
 // itself follows the account (#6720): no screen has to be open for it.
-describe("the phone's shell and the member's corners-and-spacing set", () => {
+describe("the phone's shell and the member's density", () => {
   let tree: ReactTestRenderer | undefined;
   afterEach(() => {
     act(() => tree?.unmount());

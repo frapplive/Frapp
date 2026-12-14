@@ -149,6 +149,9 @@
   --spacing-count: 22px;
   --spacing-count-small: 20px;
   --spacing-dot: 8px;
+  --spacing-live-dot: 12px;
+  --spacing-upload-ring: 144px;
+  --spacing-upload-ring-stroke: 8px;
   --spacing-notifications: 400px;
   --spacing-notifications-tall: 560px;
   --spacing-search: 640px;
@@ -239,8 +242,8 @@
   --radius-sheet: 30px;
   --radius-bubble: 18px;
   --radius-bubble-tucked: 6px;
-  --radius-button: 12px;
-  --radius-field: 12px;
+  --radius-button: 9999px;
+  --radius-field: 9999px;
   --radius-composer: 25px;
   --radius-send: 19px;
   --radius-full: 9999px;

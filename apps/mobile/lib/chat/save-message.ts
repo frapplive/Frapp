@@ -1,5 +1,4 @@
 import { useCallback } from "react";
-import { Alert } from "react-native";
 import {
   useBookmarkMessage,
   useBookmarkedMessageIds,
@@ -7,6 +6,7 @@ import {
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { selectionHaptic } from "@/lib/haptics";
+import { appAlert } from "@/lib/ask";
 
 /**
  * Save message / Remove from Saved (#3723), the viewer's private bookmark,
@@ -27,7 +27,7 @@ export function useSaveMessage() {
       selectionHaptic();
       const write = saved ? bookmarkMessage : unbookmarkMessage;
       write.mutateAsync(messageId).catch((error: unknown) => {
-        Alert.alert(
+        appAlert(
           saved ? "Couldn't save message" : "Couldn't remove from Saved",
           errorCopy(error),
         );

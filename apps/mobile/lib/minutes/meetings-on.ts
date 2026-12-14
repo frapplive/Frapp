@@ -1,6 +1,6 @@
-import { Alert } from "react-native";
 import { useCurrentChapter } from "@repo/hooks";
 import { isModuleEnabled } from "@repo/validation";
+import { appAlert } from "@/lib/ask";
 
 /**
  * What an event's `notes` are called (#4934): Notes while the meetings module
@@ -32,7 +32,7 @@ export function confirmAlert({
   destructive?: boolean;
 }): Promise<boolean> {
   return new Promise((resolve) => {
-    Alert.alert(
+    appAlert(
       title,
       body,
       [

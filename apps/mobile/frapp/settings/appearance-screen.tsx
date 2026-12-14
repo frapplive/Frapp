@@ -9,7 +9,7 @@ import {
 } from "@repo/theme/tokens";
 import { SHAPE_WORDS, SHELL_WORDS } from "@repo/validation";
 import { chooseShape, readShape, SHAPE_IN_FORCE } from "../shape";
-import { color, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "../theme";
 import { Header } from "../ui/header";
 import { RadioGroup, RadioRow } from "../ui/row";
 import { Screen } from "../ui/screen";
@@ -18,14 +18,15 @@ import { toast } from "../ui/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 
 /**
- * A set, drawn: a pane holding a button and a field, in that set's own
- * corners and its own step of spacing, as web's page draws it. It reads the
- * set's numbers, never the theme (which holds only the set this run was
- * built with), so the three drawings differ whichever set is in force. For
- * the eye only: the row's name and line say the same to a screen reader.
+ * A density, drawn: a pane holding a button and a field, with that set's
+ * own room around and between them, as web's page draws it. The corners are
+ * everyone's (#7947). It reads the set's numbers, never the theme (which
+ * holds only the set this run was built with), so the three drawings differ
+ * whichever set is in force. For the eye only: the row's name and line say
+ * the same to a screen reader.
  */
 function ShapePreview({ set }: { set: ShapeSetName }) {
-  const { radius, size: sizes } = shapeSets[set];
+  const { size: sizes } = shapeSets[set];
   return (
     // One height too, the tallest set's, so the three rows are one height.
     <View style={styles.previewRoom}>
@@ -33,18 +34,19 @@ function ShapePreview({ set }: { set: ShapeSetName }) {
         testID={`shape-preview-${set}`}
         style={[
           styles.preview,
-          { borderRadius: radius.pane, padding: sizes.screenInset },
+          { padding: sizes.screenInset, gap: sizes.paneGap },
         ]}
       >
-        <View style={[styles.button, { borderRadius: radius.button }]} />
-        <View style={[styles.field, { borderRadius: radius.field }]} />
+        <View style={styles.button} />
+        <View style={styles.field} />
       </View>
     </View>
   );
 }
 
 /**
- * Appearance on the phone: the member's own corners and spacing (#6720),
+ * Appearance on the phone: the member's own density (#7947; corners and
+ * spacing until then, #6720),
  * the same group, drawings, names and check as web's page. A page of your
  * Settings under User since 3F10 (#7452); Profile's "..." still opens it.
  *
@@ -95,7 +97,7 @@ export function AppearanceScreen() {
     >
       <SectionHeader title={SHAPE_WORDS.title} />
       <RadioGroup
-        setting="corners-and-spacing"
+        setting="density"
         label={SHAPE_WORDS.title}
         value={picked}
         onChange={choose}
@@ -124,7 +126,7 @@ const styles = StyleSheet.create({
     width: space[12] + space[12],
     flexDirection: "row",
     alignItems: "center",
-    gap: space[1.5],
+    borderRadius: radius.pane,
     borderWidth: 1,
     borderColor: color.line,
     backgroundColor: color.raised,
@@ -132,11 +134,13 @@ const styles = StyleSheet.create({
   button: {
     width: space[8],
     height: space[6],
+    borderRadius: radius.button,
     backgroundColor: color.mainButton,
   },
   field: {
     flex: 1,
     height: space[6],
+    borderRadius: radius.field,
     borderWidth: 1,
     borderColor: color.fieldEdge,
     backgroundColor: color.fillField,

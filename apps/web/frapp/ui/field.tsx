@@ -115,8 +115,9 @@ export function Field({
   );
 }
 
+/** The corner is each field's own: round for one line (#7947), a box for several. */
 const FIELD_CLASS =
-  "fr:w-full fr:min-w-0 fr:rounded-control fr:border fr:border-field-edge fr:bg-fill-field fr:font-sans fr:text-text fr:outline-none fr:transition-colors fr:placeholder:text-text-faint fr:hover:border-control-mark fr:focus:border-accent-text fr:focus:ring-3 fr:focus:ring-accent-subtle-bg fr:disabled:cursor-default fr:disabled:opacity-disabled fr:disabled:hover:border-field-edge fr:aria-invalid:border-bad-edge";
+  "fr:w-full fr:min-w-0 fr:border fr:border-field-edge fr:bg-fill-field fr:font-sans fr:text-text fr:outline-none fr:transition-colors fr:placeholder:text-text-faint fr:hover:border-control-mark fr:focus:border-accent-text fr:focus:ring-3 fr:focus:ring-accent-subtle-bg fr:disabled:cursor-default fr:disabled:opacity-disabled fr:disabled:hover:border-field-edge fr:aria-invalid:border-bad-edge";
 
 /**
  * What is typed starts at the one in-control inset at every size (#6706),
@@ -150,7 +151,12 @@ export function TextField({
       id={field?.id}
       aria-describedby={field?.describedBy}
       aria-invalid={field?.invalid ? true : undefined}
-      className={cn(FIELD_CLASS, FIELD_SIZE_CLASSES[size], className)}
+      className={cn(
+        FIELD_CLASS,
+        "fr:rounded-field",
+        FIELD_SIZE_CLASSES[size],
+        className,
+      )}
       {...props}
     />
   );
@@ -172,7 +178,7 @@ export function TextArea({
       aria-invalid={field?.invalid ? true : undefined}
       className={cn(
         FIELD_CLASS,
-        "fr:block fr:min-h-field-area fr:resize-none fr:px-control-inset fr:py-2.5 fr:text-body",
+        "fr:block fr:rounded-control fr:min-h-field-area fr:resize-none fr:px-control-inset fr:py-2.5 fr:text-body",
         className,
       )}
       {...props}
