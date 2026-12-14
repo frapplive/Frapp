@@ -5,11 +5,11 @@ import {
   INVOICE_ACTION_WORDS as ACTIONS,
   MY_INVOICES_WORDS as WORDS,
   canPayInvoice,
-  myInvoiceMeta,
   useMyInvoices,
 } from "@repo/hooks/invoice-settings";
 import {
   formatInvoiceAmount,
+  invoiceMeta,
   invoiceStatusSymbol,
   invoiceStatusWord,
 } from "@repo/hooks/plan-billing-settings";
@@ -71,7 +71,7 @@ export function MyInvoices() {
               />
             }
             title={invoice.title}
-            meta={myInvoiceMeta(invoice) || undefined}
+            meta={invoiceMeta(invoice, null) || undefined}
             trailing={
               <>
                 <RowValue>{formatInvoiceAmount(invoice.amount)}</RowValue>

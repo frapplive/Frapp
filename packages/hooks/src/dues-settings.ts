@@ -14,8 +14,10 @@ import { useSemesterPledgeTerm } from "./semester-draft";
  * Settings › Dues (`apps/web/components/settings/settings-dues-tab.tsx`)
  * drawn in the new Settings on web (`apps/web/frapp/settings/billing-dues.tsx`)
  * and the phone (`apps/mobile/frapp/settings/billing-dues.tsx`). The same
- * fields, words and rules: amounts typed in dollars and stored in cents,
- * grace days and the installment count whole numbers. Each saves on its own,
+ * fields and words: amounts typed in dollars and stored in cents, grace days
+ * and the installment count whole numbers. Unlike today's tab, each box
+ * refuses what the API would (an amount past its column's ceiling), and the
+ * counts are held to a year of grace and 24 installments. Each saves on its own,
  * as every new Settings control does, sending the whole dues object the
  * config PATCH takes.
  *
@@ -88,6 +90,16 @@ export const DUES_DEFAULTS: ChapterDuesConfig = {
 /** The API's ceiling on an amount (`INVOICE_AMOUNT_MAX_CENTS`). */
 export const DUES_AMOUNT_MAX_CENTS = 99_999_999;
 
+/** The scholarship pool's ceiling: the API caps it at `INT4_MAX`, not the invoice ceiling. */
+const SCHOLARSHIP_POOL_MAX_CENTS = 2_147_483_647;
+
+/** The ceiling the config DTO puts on each amount. */
+export function duesAmountMaxCents(key: DuesAmountKey): number {
+  return key === "scholarship_pool_cents"
+    ? SCHOLARSHIP_POOL_MAX_CENTS
+    : DUES_AMOUNT_MAX_CENTS;
+}
+
 /** Bounds of the two counts, as the boxes take them. */
 export const DUES_COUNT_BOUNDS = {
   grace_days: { min: 0, max: 365 },
@@ -95,7 +107,7 @@ export const DUES_COUNT_BOUNDS = {
 } as const;
 
 /** What an amount's box takes while typing: dollars, up to two decimals. */
-const DOLLAR_DRAFT = /^\$?\d*(?:\.\d{0,2})?$/;
+const DOLLAR_DRAFT = /^\$?[\d,]*(?:\.\d{0,2})?$/;
 
 export function acceptsDollars(draft: string): boolean {
   return DOLLAR_DRAFT.test(draft.trim());
@@ -111,14 +123,21 @@ export function dollarsFact(cents: number): string {
   return `$${dollarsDraft(cents)}`;
 }
 
-/** Whole cents for what was typed, or `null` when it isn't an amount. */
-export function parseDollars(draft: string): number | null {
-  const trimmed = draft.trim().replace(/^\$/, "");
+/**
+ * Whole cents for dollars typed ("25", "$42.50", "1,200"), or `null` when it
+ * isn't an amount or passes `maxCents`. The one parser for typed dollars:
+ * dues' amounts and a new invoice's (`invoiceAmountCents`) both read it.
+ */
+export function parseDollars(
+  draft: string,
+  maxCents: number = DUES_AMOUNT_MAX_CENTS,
+): number | null {
+  const trimmed = draft.trim().replace(/^\$/, "").replace(/[,\s]/g, "");
   if (trimmed === "" || trimmed === "." || !DOLLAR_DRAFT.test(trimmed)) {
     return null;
   }
   const cents = Math.round(Number(trimmed) * 100);
-  return cents > DUES_AMOUNT_MAX_CENTS ? null : cents;
+  return cents > maxCents ? null : cents;
 }
 
 /** Who reads and who changes dues, from the config routes' keys. */
@@ -175,7 +194,7 @@ export function useDuesSettings() {
     save,
     /** An amount as typed; the check has already refused what isn't one. */
     saveAmount: (key: DuesAmountKey, typed: string) => {
-      const cents = parseDollars(typed);
+      const cents = parseDollars(typed, duesAmountMaxCents(key));
       return cents === null
         ? Promise.resolve<true | string>(DUES_WORDS.needsAmount)
         : save({ [key]: cents });

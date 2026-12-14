@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { formatDay } from "@repo/formatting";
 import { memberLabel } from "./display-names";
+import { DUES_AMOUNT_MAX_CENTS, parseDollars } from "./dues-settings";
 import { errorCopy } from "./error-copy";
 import {
   formatInvoiceAmount,
@@ -10,7 +10,7 @@ import {
 } from "./plan-billing-settings";
 import { useCreateInvoice, useInvoices } from "./use-invoices";
 import { useMembers } from "./use-members";
-import { useCurrentUser } from "./use-user";
+import { currentUserIdOf, useCurrentUser } from "./use-user";
 
 /**
  * The member invoices' moves in the new Frapp (#7900): what today's
@@ -148,12 +148,13 @@ export function invoiceExportRows(
   }));
 }
 
-/** Dollars typed ("25", "25.50", "$1,200") to cents, or `null`. */
+/**
+ * Dollars typed ("25", "25.50", "$1,200") to cents, or `null`: more than
+ * nothing, and within the API's ceiling (`@Max(INVOICE_AMOUNT_MAX_CENTS)`).
+ */
 export function invoiceAmountCents(typed: string): number | null {
-  const cleaned = typed.replace(/[$,\s]/g, "");
-  if (!/^\d+(\.\d{0,2})?$/.test(cleaned)) return null;
-  const cents = Math.round(Number(cleaned) * 100);
-  return cents > 0 ? cents : null;
+  const cents = parseDollars(typed, DUES_AMOUNT_MAX_CENTS);
+  return cents !== null && cents > 0 ? cents : null;
 }
 
 export type InvoiceDraft = {
@@ -241,7 +242,7 @@ export function useCreateInvoiceForm({
  */
 export function useMyInvoices() {
   const me = useCurrentUser();
-  const userId = (me.data as { id?: string } | undefined)?.id ?? null;
+  const userId = currentUserIdOf(me.data);
   const read = useInvoices(userId ?? undefined, { enabled: Boolean(userId) });
   const invoices = (
     Array.isArray(read.data) ? (read.data as BillingInvoice[]) : []
@@ -274,12 +275,4 @@ export function useMyInvoices() {
     invoices,
     owed,
   };
-}
-
-/** A My invoices row's meta line: the due day and the description. */
-export function myInvoiceMeta(invoice: BillingInvoice): string {
-  const due = formatDay(invoice.due_date);
-  return [due ? `Due ${due}` : null, invoice.description || null]
-    .filter(Boolean)
-    .join(" · ");
 }

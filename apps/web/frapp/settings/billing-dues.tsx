@@ -8,6 +8,7 @@ import {
   dollarsDraft,
   dollarsFact,
   duesAmountFields,
+  duesAmountMaxCents,
   parseDollars,
   useDuesSettings,
   type DuesCadence,
@@ -153,7 +154,7 @@ function DuesBody({ dues, isOffline }: { dues: Dues; isOffline: boolean }) {
               disabled={disabled}
               accept={acceptsDollars}
               check={(next) =>
-                parseDollars(next) === null ? WORDS.needsAmount : null
+                parseDollars(next, duesAmountMaxCents(field.key)) === null ? WORDS.needsAmount : null
               }
               onSave={(next) => dues.saveAmount(field.key, next)}
             />

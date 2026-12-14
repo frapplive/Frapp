@@ -578,6 +578,15 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
       "nphc",
     ],
     requires: CONFIG,
+    // The affiliations read takes `chapter-config:view`
+    // (`affiliation.controller.ts`), so a config reader sees the steps as facts.
+    views: ["chapter-config:view"],
+    web: { page: "org", params: { page: "type" } },
+    phone: {
+      screen: "/chapter-settings",
+      anchor: "organization-type",
+      chapterOnly: true,
+    },
   },
   {
     id: "vocabulary",

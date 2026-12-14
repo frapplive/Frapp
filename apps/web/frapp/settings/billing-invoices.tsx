@@ -35,7 +35,7 @@ import { Chip } from "../ui/chip";
 import { DateField } from "../ui/date-field";
 import { Dialog } from "../ui/dialog";
 import { Field, SearchField, TextArea, TextField } from "../ui/field";
-import { ContextMenu, Menu, MoreMenu, type MenuEntry } from "../ui/menu";
+import { Menu, MoreMenu, type MenuEntry } from "../ui/menu";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -159,8 +159,11 @@ export function BillingInvoices() {
         {shown.map((invoice) => {
           const overdue = list.overdueIds.has(invoice.id);
           const entries = entriesFor(invoice);
-          const row = (
+          return (
             <Row
+              key={invoice.id}
+              menu={entries}
+              menuLabel={moreLabel(invoice.title)}
               lead={
                 overdue ? (
                   <StatusSymbol
@@ -211,17 +214,6 @@ export function BillingInvoices() {
                 </>
               }
             />
-          );
-          return entries.length > 0 ? (
-            <ContextMenu
-              key={invoice.id}
-              entries={entries}
-              label={moreLabel(invoice.title)}
-            >
-              <div>{row}</div>
-            </ContextMenu>
-          ) : (
-            <div key={invoice.id}>{row}</div>
           );
         })}
       </Group>

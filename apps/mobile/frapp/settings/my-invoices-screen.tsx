@@ -2,11 +2,11 @@ import { View } from "react-native";
 import { settingsPageById } from "@repo/hooks";
 import {
   MY_INVOICES_WORDS as WORDS,
-  myInvoiceMeta,
   useMyInvoices,
 } from "@repo/hooks/invoice-settings";
 import {
   formatInvoiceAmount,
+  invoiceMeta,
   invoiceStatusSymbol,
   invoiceStatusWord,
 } from "@repo/hooks/plan-billing-settings";
@@ -76,7 +76,7 @@ export function MyInvoicesScreen() {
                 meta={[
                   formatInvoiceAmount(invoice.amount),
                   invoiceStatusWord(invoice.status),
-                  myInvoiceMeta(invoice),
+                  invoiceMeta(invoice, null),
                 ]
                   .filter(Boolean)
                   .join(" · ")}

@@ -27,7 +27,11 @@ import {
   useTransitionInvoiceStatus,
 } from "./use-invoices";
 import { useMembers } from "./use-members";
-import { useCurrentUser, useMyPermissions } from "./use-user";
+import {
+  currentUserIdOf,
+  useCurrentUser,
+  useMyPermissions,
+} from "./use-user";
 
 /**
  * Settings › Chapter › Plan and billing in the new Frapp (3F10, #7452), the
@@ -639,9 +643,13 @@ export function useBillingInvoices() {
   return {
     canManage,
     /** The viewer, whose own open invoices they can pay. */
-    viewerId: (me.data as { id?: string } | undefined)?.id ?? null,
-    status: invoicesRead.isSuccess
-      ? ("ready" as const)
+    viewerId: currentUserIdOf(me.data),
+    // Rows wait for the viewer too, so their own open invoice never draws
+    // without Pay and then gains it (today's list waited the same way). A
+    // failed read of the viewer still draws the list, without Pay.
+    status:
+      invoicesRead.isSuccess && !me.isPending
+        ? ("ready" as const)
       : invoicesRead.isError
         ? ("error" as const)
         : ("loading" as const),
