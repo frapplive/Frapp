@@ -98,6 +98,12 @@ export const MESSAGE_WORDS = {
   /** A reaction's chip, for a screen reader: "2 reacted with" and the emoji. */
   reactedWith: (count: number, emoji: string) =>
     `${count} reacted with ${emoji}`,
+  /**
+   * A reaction carried over from an imported archive (Discord, #7870): its
+   * total only, since who reacted wasn't imported, so it can't be pressed.
+   */
+  importedReaction: (count: number, emoji: string) =>
+    `${count} reacted with ${emoji} in the imported archive`,
   /** After a message's words, where it is pinned (#2872). */
   pinned: "Pinned",
   /** A reply's quote, for a screen reader: "Replying to Sam: see you at 7". */

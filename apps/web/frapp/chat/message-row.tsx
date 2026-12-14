@@ -41,6 +41,10 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { HoverWord } from "../ui/hover-word";
 import { IconButton } from "../ui/icon-button";
 import { ContextMenu, MoreMenu } from "../ui/menu";
+import {
+  importedReactionGlyph,
+  selectImportedReactions,
+} from "@repo/chat-core/imported-reactions";
 import { ChatHintLine } from "./chat-hint-line";
 import { mayShowAgendaOffer, MessageAgendaOffer } from "./agenda-offer";
 import { AlbumOfferLine, type AlbumOfferKit } from "./album-offer";
@@ -897,9 +901,29 @@ function Reactions({
       return emoji && users.length > 0 ? [[emoji, users] as const] : [];
     },
   );
-  if (entries.length === 0) return null;
+  // An imported message's reactions (Discord, #7870): totals only, as
+  // today's chat draws them, since who reacted came over as a count.
+  const imported = selectImportedReactions(message.kind, message.payload);
+  if (entries.length === 0 && imported.length === 0) return null;
   return (
     <div className="fr:mt-1.5 fr:flex fr:flex-wrap fr:items-center fr:gap-1.5">
+      {imported.map((reaction) => {
+        const glyph = importedReactionGlyph(reaction);
+        return (
+          <span
+            key={`imported:${reaction.emoji}:${reaction.name ?? ""}`}
+            role="img"
+            aria-label={MESSAGE_WORDS.importedReaction(reaction.count, glyph)}
+            data-slot="imported-reaction"
+            className={cn(CHIP_CLASS, CHIP_OFF_CLASS, "fr:pointer-events-none")}
+          >
+            <span aria-hidden="true">
+              {glyph === reaction.emoji ? <Emoji emoji={glyph} /> : glyph}
+            </span>
+            <span aria-hidden="true">{reaction.count}</span>
+          </span>
+        );
+      })}
       {entries.map(([emoji, users]) => {
         const mine = !!kit.viewerId && users.includes(kit.viewerId);
         return (

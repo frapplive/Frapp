@@ -184,6 +184,38 @@ describe("the hint under the viewer's own message (#7870)", () => {
   });
 });
 
+describe("an imported message's reactions (#7870)", () => {
+  it("draws the archive's totals as chips nobody can press", () => {
+    draw(
+      message({
+        kind: "imported",
+        payload: {
+          source: "discord",
+          reactions: [
+            { emoji: PARTY, name: null, count: 4 },
+            { emoji: "pepe_laugh", name: "pepe_laugh", count: 2 },
+          ],
+        },
+      }),
+    );
+    const chips = document.querySelectorAll("[data-slot=imported-reaction]");
+    expect(chips).toHaveLength(2);
+    expect(chips[0]).toHaveAttribute(
+      "aria-label",
+      MESSAGE_WORDS.importedReaction(4, PARTY),
+    );
+    expect(chips[1]).toHaveTextContent(":pepe_laugh:2");
+    expect(chips[0]!.closest("button")).toBeNull();
+  });
+
+  it("draws none for a message that wasn't imported", () => {
+    draw(message({ payload: { reactions: [{ emoji: PARTY, count: 3 }] } }));
+    expect(
+      document.querySelectorAll("[data-slot=imported-reaction]"),
+    ).toHaveLength(0);
+  });
+});
+
 describe("the toolbar's quick reactions", () => {
   it("are the four defaults for a new member", () => {
     draw(message());
