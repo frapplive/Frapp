@@ -16,6 +16,10 @@ import {
   directoryRowMarks,
   directoryViews,
 } from "@repo/hooks/directory-views";
+import {
+  directoryHeader,
+  type DirectoryHeaderItem,
+} from "@repo/hooks/directory-page";
 import { filterValueLabel, filtersOn } from "@repo/hooks/filter-rows";
 import {
   CONTROL_WORDS,
@@ -31,6 +35,7 @@ import { Chip } from "../ui/chip";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
 import { Header } from "../ui/header";
+import { type MenuEntry } from "../ui/menu";
 import { PickerList, PickerPill } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
@@ -51,6 +56,7 @@ import { InvitedList } from "./invited-list";
 import { OfficeList } from "./office-list";
 import { DIRECTORY_SORT_PARAM, ORDER_SORT } from "./order-path";
 import { AddClassDialog, ORDER_WORDS, OrderEditor } from "./order-view";
+import { useDirectoryRowActions } from "./row-actions";
 
 /**
  * The Directory on the phone (#6454, 3D2 to 3D4; boards R8Phones and
@@ -58,10 +64,12 @@ import { AddClassDialog, ORDER_WORDS, OrderEditor } from "./order-view";
  * pushed screen from the chapter's page. Reached from the chapter's name
  * (Paul, 2026-11-30, 11:50 AM).
  *
- * One list of the chapter. The header holds the way back, "..." (Invite and,
- * for an officer who gives roles, "Give a role to several"), and under the
- * title the lists: Actives, Alumni, and Invited for someone who can invite,
- * where the header's plus invites. Under them, as the boards draw it, the
+ * One list of the chapter. The header holds the way back and, by one rule
+ * with web's (`directoryHeader`, #7898 row 13), Invite as its button on
+ * Actives for someone who can invite, and "..." for the rest (My link, Give
+ * a role to several, Invite off Actives), a "..." of one being that one's
+ * icon button. Under the title the lists: Actives, Alumni, and Invited for
+ * someone who can invite. Under them, as the boards draw it, the
  * always-on search, then the one sort picker that also groups (name,
  * office, pledge class, most points, most service hours; class year for
  * alumni) and the one Filter button, whose sheet lists Sorted by above the
@@ -70,7 +78,8 @@ import { AddClassDialog, ORDER_WORDS, OrderEditor } from "./order-view";
  * how many are left.
  *
  * A row opens the member's page (`personPath`: yours is your Profile tab), a screen of its own (R8Phones:
- * no small card first).
+ * no small card first). A long press on it opens Message, Roles and Block
+ * (`row-actions.tsx`, #7898 row 7).
  *
  * Sorted in the chapter's fraternal order, Actives are grouped by class with
  * each row led by its place; an officer who orders it (`members:order`) gets
@@ -124,26 +133,32 @@ export function DirectoryScreen({
   const views = directoryViews(dir);
 
   const myLink = useMyLinkItem(dir.can.invite);
-  const more = [
-    ...(myLink ? [myLink] : []),
-    ...(dir.can.invite && list !== "invited"
-      ? [
-          {
-            label: WORDS.invite,
-            icon: "invite" as const,
-            onSelect: () => setInviting(true),
-          },
-        ]
-      : []),
-    ...(dir.can.giveRole && list !== "invited"
-      ? [
-          {
-            label: WORDS.giveRoleToSeveral,
-            icon: "people" as const,
-            onSelect: mode.enter,
-          },
-        ]
-      : []),
+  const rowActions = useDirectoryRowActions(dir);
+  const header = directoryHeader({
+    list,
+    canInvite: dir.can.invite,
+    canGiveRole: dir.can.giveRole,
+    hasMyLink: myLink !== null,
+  });
+  const headerEntries: Record<DirectoryHeaderItem, MenuAction | null> = {
+    myLink,
+    invite: {
+      label: WORDS.invite,
+      icon: "invite",
+      onSelect: () => setInviting(true),
+    },
+    giveRoleToSeveral: {
+      label: WORDS.giveRoleToSeveral,
+      icon: "people",
+      onSelect: mode.enter,
+    },
+  };
+  // The phone's own extra: a chapter with no class yet adds one from here.
+  const items: MenuAction[] = [
+    ...(header.lone ? [header.lone] : header.more).flatMap((item) => {
+      const entry = headerEntries[item];
+      return entry ? [entry] : [];
+    }),
     ...(noClasses && list === "actives"
       ? [
           {
@@ -154,6 +169,10 @@ export function DirectoryScreen({
         ]
       : []),
   ];
+  // A "..." of one is that one's own button (#7898 row 13).
+  const lone = items.length === 1 ? items[0]! : null;
+  const more = lone ? [] : items;
+  const resting = !mode.on && !ordering;
 
   return (
     <Screen
@@ -195,16 +214,28 @@ export function DirectoryScreen({
                 label={ORDER_WORDS.done}
                 onPress={() => setEditing(false)}
               />
-            ) : !mode.on && dir.can.invite && list === "invited" ? (
-              <IconButton
-                surface="glass"
-                symbol="plus"
-                label={WORDS.invite}
-                onPress={() => setInviting(true)}
-              />
+            ) : resting && (header.button || lone) ? (
+              <>
+                {header.button === "invite" ? (
+                  <Button
+                    variant="main"
+                    size="base"
+                    label={WORDS.invite}
+                    onPress={() => setInviting(true)}
+                  />
+                ) : null}
+                {lone ? (
+                  <IconButton
+                    surface="glass"
+                    symbol={lone.icon}
+                    label={lone.label}
+                    onPress={lone.onSelect}
+                  />
+                ) : null}
+              </>
             ) : undefined
           }
-          more={mode.on || ordering ? undefined : more}
+          more={resting && more.length > 0 ? more : undefined}
         />
       }
       bar={mode.on ? <GiveRoleBar mode={mode} dir={dir} /> : undefined}
@@ -222,9 +253,11 @@ export function DirectoryScreen({
             onOpen={openMember}
             onSort={(next) => setSort(next === "name:asc" ? null : next)}
             onInvite={dir.can.invite ? () => setInviting(true) : undefined}
+            menuFor={rowActions.menuFor}
           />
         )}
       </View>
+      {rowActions.node}
       {dir.can.invite ? (
         <InviteSheet
           open={inviting}
@@ -257,6 +290,7 @@ function ListBody({
   onOpen,
   onSort,
   onInvite,
+  menuFor,
 }: {
   dir: Directory;
   list: Exclude<DirectoryList, "invited">;
@@ -267,6 +301,7 @@ function ListBody({
   onOpen: (userId: string) => void;
   onSort: (sort: string) => void;
   onInvite?: () => void;
+  menuFor?: (row: DirectoryRow) => MenuEntry[];
 }) {
   const count = list === "alumni" ? dir.counts.alumni : dir.counts.actives;
   const on = filtersOn(dir.filters);
@@ -338,7 +373,14 @@ function ListBody({
   } else if (dir.status === "loading") {
     body = <ListSkeleton />;
   } else if (dir.search.on) {
-    body = <SearchResults dir={dir} onOpen={onOpen} onInvite={onInvite} />;
+    body = (
+      <SearchResults
+        dir={dir}
+        onOpen={onOpen}
+        onInvite={onInvite}
+        menuFor={menuFor}
+      />
+    );
   } else if (dir.total === 0) {
     body = (
       <EmptyLine
@@ -388,6 +430,7 @@ function ListBody({
           rows={section.rows}
           onOpen={onOpen}
           ranked={list === "actives"}
+          menuFor={menuFor}
         />
       </View>
     ));
@@ -397,6 +440,7 @@ function ListBody({
         rows={dir.rows}
         onOpen={onOpen}
         ranked={dir.standing !== null}
+        menuFor={menuFor}
       />
     );
   }
@@ -575,10 +619,12 @@ function SearchResults({
   dir,
   onOpen,
   onInvite,
+  menuFor,
 }: {
   dir: Directory;
   onOpen: (userId: string) => void;
   onInvite?: () => void;
+  menuFor?: (row: DirectoryRow) => MenuEntry[];
 }) {
   const { search } = dir;
   if (search.isError) {
@@ -621,6 +667,7 @@ function SearchResults({
             rows={search.actives}
             onOpen={onOpen}
             words={search.words}
+            menuFor={menuFor}
           />
         </View>
       ) : null}
@@ -631,6 +678,7 @@ function SearchResults({
             rows={search.alumni}
             onOpen={onOpen}
             words={search.words}
+            menuFor={menuFor}
           />
         </View>
       ) : null}
@@ -644,7 +692,8 @@ function SearchResults({
  * its word on a press. Under a ranking the place leads, drawn once for a
  * shared place, and the total ends the row; the viewer's own row is marked.
  * In the give-a-role mode each row has its box, and the answer for that
- * member once a role was given.
+ * member once a role was given; out of it a long press opens the row's
+ * menu (`menuFor`).
  *
  * A line waits for the roles and the tiers (note 275); until then the row
  * draws the name alone, at the row's own height, rather than an office that
@@ -656,12 +705,15 @@ export function MemberRows({
   ranked = false,
   words = [],
   mode,
+  menuFor,
 }: {
   rows: readonly DirectoryRow[];
   onOpen: (userId: string) => void;
   ranked?: boolean;
   words?: readonly string[];
   mode?: GiveRoleMode;
+  /** A row's long-press menu (`useDirectoryRowActions`). */
+  menuFor?: (row: DirectoryRow) => MenuEntry[];
 }) {
   const faces = useMemberDisplayNames();
   return (
@@ -725,6 +777,7 @@ export function MemberRows({
               ) : undefined
             }
             onOpen={mode ? () => mode.toggle(row) : () => onOpen(userId)}
+            menu={mode ? undefined : menuFor?.(row)}
           />
         );
       })}
@@ -742,6 +795,8 @@ function ListSkeleton() {
     </Skeleton>
   );
 }
+
+type MenuAction = Exclude<MenuEntry, "separator">;
 
 const styles = StyleSheet.create({
   body: { gap: space[4] },

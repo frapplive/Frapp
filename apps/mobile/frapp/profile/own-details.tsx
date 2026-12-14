@@ -1,0 +1,266 @@
+import { useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { formatCustomFieldValue } from "@repo/formatting";
+import { usePermissionList } from "@repo/hooks";
+import { errorCopy } from "@repo/hooks/error-copy";
+import {
+  ownCustomFieldFormChanges,
+  ownCustomFieldOffersNotSet,
+  ownCustomFieldShownValue,
+  ownCustomFieldTidied,
+  useOwnCustomFields,
+  useUpdateOwnCustomFields,
+  type OwnCustomField,
+} from "@repo/hooks/own-custom-fields";
+import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
+import {
+  can,
+  customFieldTextMaxLength,
+  OWN_CUSTOM_FIELDS_COPY,
+  ownCustomFieldRule,
+  PHONE_MAX_LENGTH,
+} from "@repo/validation";
+import { color, size, space, text } from "../theme";
+import { Button } from "../ui/button";
+import { Dialog } from "../ui/dialog";
+import { Field, TextField } from "../ui/field";
+import { PickerList } from "../ui/picker";
+import { Group } from "../ui/row";
+import { Sheet } from "../ui/sheet";
+import { Switch } from "../ui/switch";
+import { toast, toastLine } from "../ui/toast";
+import { OwnFactRow } from "./fact-row";
+
+/**
+ * Your More details on About (#7898 row 3): the chapter's own fields
+ * (T-shirt size, allergies, an emergency contact) as facts, each a row
+ * that opens its editor, as your other facts do, and one with nothing set
+ * reading Add. A pick opens its choices and saves on the pick; yes or no is
+ * a switch in its row, saved on the flip; anything typed opens a short
+ * dialog with its keyboard, checked on Save. Saved through
+ * `PATCH /v1/members/me/custom-fields`. Nothing draws for a chapter with no
+ * fields, or for a viewer the read refuses (`members:view`).
+ */
+export function OwnDetails() {
+  const canView = can("members:view", usePermissionList());
+  const read = useOwnCustomFields({ enabled: canView });
+  const update = useUpdateOwnCustomFields();
+  const [editing, setEditing] = useState<OwnCustomField | null>(null);
+  const fields = read.data;
+  if (!canView || !fields || fields.length === 0) return null;
+
+  const save = (fieldId: string, value: string | null) =>
+    update.mutate([{ field_id: fieldId, value }], {
+      onSuccess: () => toast({ line: OWN_CUSTOM_FIELDS_COPY.saved }),
+      onError: (error) =>
+        toast({
+          line: toastLine(OWN_CUSTOM_FIELDS_COPY.saveFailed, errorCopy(error)),
+        }),
+    });
+
+  return (
+    <View style={styles.section}>
+      <Text style={styles.title} accessibilityRole="header">
+        {WORDS.moreDetails}
+      </Text>
+      <Group>
+        {fields.map((field) =>
+          field.type === "boolean" ? (
+            <View key={field.field_id} style={styles.switchRow}>
+              <Text style={styles.label} numberOfLines={2}>
+                {field.label}
+              </Text>
+              <Switch
+                label={field.label}
+                checked={field.value === "true"}
+                disabled={update.isPending}
+                onCheckedChange={(on) =>
+                  save(field.field_id, on ? "true" : "false")
+                }
+              />
+            </View>
+          ) : (
+            <OwnFactRow
+              key={field.field_id}
+              label={field.label}
+              value={formatCustomFieldValue(field.type, field.value) ?? null}
+              onEdit={() => setEditing(field)}
+            />
+          ),
+        )}
+      </Group>
+      <PickSheet
+        field={editing?.type === "select" ? editing : null}
+        onClose={() => setEditing(null)}
+        onPick={(value) => {
+          const field = editing;
+          setEditing(null);
+          if (field && value !== (field.value ?? "")) {
+            save(field.field_id, value === "" ? null : value);
+          }
+        }}
+      />
+      <TypeDialog
+        field={
+          editing && editing.type !== "select" && editing.type !== "boolean"
+            ? editing
+            : null
+        }
+        onClose={() => setEditing(null)}
+      />
+    </View>
+  );
+}
+
+/** A select field's choices, "Not set" first where it may go back to empty. */
+function PickSheet({
+  field,
+  onClose,
+  onPick,
+}: {
+  field: OwnCustomField | null;
+  onClose: () => void;
+  onPick: (value: string) => void;
+}) {
+  const options = field
+    ? [
+        ...(ownCustomFieldOffersNotSet(field)
+          ? [{ value: "", label: OWN_CUSTOM_FIELDS_COPY.notSet }]
+          : []),
+        ...(field.choices ?? []).map((choice) => ({
+          value: choice,
+          label: choice,
+        })),
+      ]
+    : [];
+  return (
+    <Sheet open={field !== null} onClose={onClose} title={field?.label}>
+      <PickerList
+        value={field ? (field.value ?? "") : null}
+        options={options}
+        onPick={onPick}
+      />
+    </Sheet>
+  );
+}
+
+/** The keyboard a typed field opens with. */
+function keyboardOf(
+  type: OwnCustomField["type"],
+): "default" | "number-pad" | "decimal-pad" | "phone-pad" {
+  if (type === "number") return "number-pad";
+  if (type === "decimal") return "decimal-pad";
+  if (type === "phone") return "phone-pad";
+  return "default";
+}
+
+/**
+ * One typed field (text, a number, a decimal, a phone) in a short dialog,
+ * starting from what is saved, checked on Save, never per key; a refused
+ * value stays typed with the reason under it.
+ */
+function TypeDialog({
+  field,
+  onClose,
+}: {
+  field: OwnCustomField | null;
+  onClose: () => void;
+}) {
+  const update = useUpdateOwnCustomFields();
+  const [draft, setDraft] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  const [shownFor, setShownFor] = useState<string | null>(null);
+  // Opened on another field (or again): start from what is saved.
+  const id = field?.field_id ?? null;
+  if (id !== shownFor) {
+    setShownFor(id);
+    setDraft(field ? ownCustomFieldShownValue(field) : "");
+    setProblem(null);
+  }
+  const commit = () => {
+    if (!field) return;
+    const { values, problems } = ownCustomFieldFormChanges([field], {
+      [field.field_id]: draft,
+    });
+    const refused = problems[field.field_id];
+    if (refused) {
+      setProblem(refused);
+      return;
+    }
+    if (values.length === 0) {
+      onClose();
+      return;
+    }
+    update.mutate(values, {
+      onSuccess: () => {
+        toast({ line: OWN_CUSTOM_FIELDS_COPY.saved });
+        onClose();
+      },
+      onError: (error) => setProblem(errorCopy(error)),
+    });
+  };
+  return (
+    <Dialog
+      open={field !== null}
+      onClose={onClose}
+      title={field?.label ?? WORDS.moreDetails}
+      actions={
+        <>
+          <Button
+            size="base"
+            variant="quiet"
+            label={WORDS.cancel}
+            onPress={onClose}
+          />
+          <Button
+            variant="main"
+            size="base"
+            label={WORDS.save}
+            pending={update.isPending}
+            onPress={commit}
+          />
+        </>
+      }
+    >
+      {field ? (
+        <Field label={field.label} error={problem}>
+          <TextField
+            size="base"
+            autoFocus
+            value={draft}
+            placeholder={OWN_CUSTOM_FIELDS_COPY.notSet}
+            keyboardType={keyboardOf(field.type)}
+            maxLength={
+              field.type === "phone"
+                ? PHONE_MAX_LENGTH
+                : customFieldTextMaxLength(ownCustomFieldRule(field))
+            }
+            onChangeText={(next) => {
+              setProblem(null);
+              setDraft(next);
+            }}
+            onBlur={() => setDraft(ownCustomFieldTidied(field, draft))}
+            onSubmitEditing={commit}
+          />
+        </Field>
+      ) : null}
+    </Dialog>
+  );
+}
+
+const styles = StyleSheet.create({
+  section: { gap: space[2] },
+  title: {
+    ...text("label"),
+    color: color.textMuted,
+    paddingHorizontal: size.screenInset,
+  },
+  switchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[3],
+    minHeight: size.row,
+    paddingHorizontal: size.controlInset,
+  },
+  label: { ...text("label"), flex: 1, color: color.text },
+});

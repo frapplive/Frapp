@@ -16,6 +16,9 @@ import {
   useChapterRoleColors,
   useIsPermissionHidden,
 } from "@repo/hooks";
+import { memberLabel } from "@repo/hooks/display-names";
+import { useUpdateMemberRoles } from "@repo/hooks/use-members";
+import { MEMBER_ROLES_WORDS } from "@repo/hooks/member-roles";
 import {
   ROLES_PAGE_WORDS,
   roleHoldersValue,
@@ -43,11 +46,13 @@ import {
   isActiveRole,
   roleColorLabel,
   roleColorOrNull,
+  rolesAfterSave,
 } from "@repo/validation";
 import { rolePreviewStore } from "@/lib/role-preview-store";
 import { HOME_PATH, settingsPageRoute } from "../shell/places";
 import { color, radius, scrollbar, size, space, text } from "../theme";
 import { Field, TextField } from "../ui/field";
+import { IconButton } from "../ui/button";
 import { Header } from "../ui/header";
 import { MenuSheet } from "../ui/menu";
 import { Picker, PickerPill } from "../ui/picker";
@@ -58,6 +63,7 @@ import { SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
+import { toast } from "../ui/toast";
 import {
   ColorDot,
   ConfirmDelete,
@@ -185,11 +191,14 @@ function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
               </>
             }
           />
-          {membersOpen
-            ? names.map((name, index) => (
-                <Row key={`${name}-${index}`} size="compact" title={name} />
-              ))
-            : null}
+          {membersOpen ? (
+            <Holders
+              data={data}
+              role={role}
+              names={names}
+              canRemove={writable && !everyone && !view.wildcard}
+            />
+          ) : null}
           <Row
             size="compact"
             title={view.mentionWords}
@@ -249,6 +258,82 @@ function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
       />
     </Screen>
   );
+}
+
+/** Taking this role from one member (#7898 row 1); its words are the phone's until a shared home holds them. */
+const HOLDER_WORDS = {
+  remove: (name: string, role: string) => `Remove ${name} from ${role}`,
+  removed: (name: string, role: string) => `${name} no longer holds ${role}`,
+} as const;
+
+/**
+ * Who holds the role, A to Z, under its Members row. Someone who may change
+ * the role gets a Remove on each row that takes it from that member at once
+ * (`PATCH /v1/members/{id}/roles`, which checks their rank again and says
+ * why it refuses); giving it back undoes it, so nothing asks first.
+ */
+function Holders({
+  data,
+  role,
+  names,
+  canRemove,
+}: {
+  data: RolesPageData;
+  role: TieredRole;
+  names: readonly string[];
+  canRemove: boolean;
+}) {
+  const update = useUpdateMemberRoles();
+  const [pending, setPending] = useState<string | null>(null);
+  const holders = (data.membersQuery.data ?? [])
+    .filter((member) => member.role_ids?.includes(role.id))
+    .map((member) => ({
+      member,
+      name: memberLabel(member.display_name, member.user_id),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  if (holders.length === 0) {
+    return names.map((name, index) => (
+      <Row key={`${name}-${index}`} size="compact" title={name} />
+    ));
+  }
+  const take = (member: (typeof holders)[number]["member"], name: string) => {
+    if (pending) return;
+    setPending(member.id);
+    update
+      .mutateAsync({
+        id: member.id,
+        // Settled as the API settles it, as the member page's Roles list does
+        // (`memberRolesAfterTick`): the Everyone role stays.
+        role_ids: rolesAfterSave(
+          (member.role_ids ?? []).filter((id) => id !== role.id),
+          member.role_ids ?? [],
+          data.roles,
+        ),
+      })
+      .then(
+        () => toast({ line: HOLDER_WORDS.removed(name, role.name) }),
+        (error: unknown) => failed(MEMBER_ROLES_WORDS.failed, error),
+      )
+      .finally(() => setPending(null));
+  };
+  return holders.map(({ member, name }) => (
+    <Row
+      key={member.id}
+      size="compact"
+      title={name}
+      trailing={
+        canRemove ? (
+          <IconButton
+            size="base"
+            symbol="close"
+            label={HOLDER_WORDS.remove(name, role.name)}
+            onPress={() => take(member, name)}
+          />
+        ) : undefined
+      }
+    />
+  ));
 }
 
 /** The role's tier, as web's `TierPicker` (`roleTierChoices`). */

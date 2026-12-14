@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Share, StyleSheet, Text, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import {
   chapterLinkExpiryLabel,
@@ -19,7 +19,7 @@ import {
 } from "@repo/validation";
 import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { color, size, space, text } from "../theme";
-import { Button } from "../ui/button";
+import { Button, IconButton } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { TextField } from "../ui/field";
 import { PickerList, PickerPill } from "../ui/picker";
@@ -131,6 +131,13 @@ export function InviteSheet({
       },
     );
   };
+  // The phone's own share sheet for the link, beside Copy (#7898 row 12).
+  const shareLink = () => {
+    if (!link) return;
+    void Share.share({ message: webJoinUrl(link.token) }).catch(
+      () => undefined,
+    );
+  };
   const copyLink = () => {
     if (!link) return;
     Clipboard.setStringAsync(webJoinUrl(link.token)).then(
@@ -239,12 +246,20 @@ export function InviteSheet({
               ) : null}
             </View>
             {link ? (
-              <Button
-                size="base"
-                variant="quiet"
-                label={WORDS.copyLink}
-                onPress={copyLink}
-              />
+              <>
+                <Button
+                  size="base"
+                  variant="quiet"
+                  label={WORDS.copyLink}
+                  onPress={copyLink}
+                />
+                <IconButton
+                  size="base"
+                  symbol="share"
+                  label={SHARE_WORD}
+                  onPress={shareLink}
+                />
+              </>
             ) : (
               <Button
                 size="base"
@@ -268,6 +283,9 @@ export function InviteSheet({
     </Sheet>
   );
 }
+
+/** The share button's name: an icon says Share (rulebook § 4). */
+const SHARE_WORD = "Share";
 
 const styles = StyleSheet.create({
   inset: { paddingHorizontal: size.screenInset, paddingBottom: space[2] },

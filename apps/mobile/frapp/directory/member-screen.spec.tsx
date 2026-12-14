@@ -23,6 +23,13 @@ const state = vi.hoisted(() => ({
   toast: vi.fn(),
   permissions: [] as string[],
   memberPoints: undefined as unknown,
+  updateRoles: vi.fn(),
+  restore: vi.fn(),
+  blockedExt: [] as { user_id: string }[],
+  presence: { status: null, line: null } as {
+    status: string | null;
+    line: string | null;
+  },
 }));
 
 vi.mock("react-native", async () => {
@@ -44,6 +51,7 @@ vi.mock("@/frapp/chat/chapter-modules", () => ({
     isEnabled: () => true,
     retry: vi.fn(),
   }),
+  usePaidWriteHold: () => ({ hold: null, loading: false }),
 }));
 vi.mock("@repo/hooks/gone-after-recheck", () => ({
   useGoneAfterRecheck: () => false,
@@ -116,6 +124,22 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   useCorrectMemberProfile: () => ({ mutate: vi.fn(), isPending: false }),
   useGiveRole: () => ({ mutate: vi.fn(), isPending: false }),
   useRemoveMember: () => ({ mutate: state.remove, isPending: false }),
+  useUpdateMemberRoles: () => ({
+    mutateAsync: state.updateRoles,
+    isPending: false,
+  }),
+}));
+// Restore extension requests (#7898 row 5), run from "...".
+vi.mock("@repo/hooks/use-task-extensions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-task-extensions")>()),
+  useBlockedFromExtensions: ({ enabled }: { enabled: boolean }) => ({
+    data: enabled ? state.blockedExt : undefined,
+  }),
+  useRestoreTaskExtensions: () => ({ mutate: state.restore, isPending: false }),
+}));
+// Their presence and custom status (#7898 row 4).
+vi.mock("@/lib/presence/presence-store", () => ({
+  usePresenceOf: () => state.presence,
 }));
 vi.mock("@repo/hooks/standings", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/standings")>()),
@@ -138,7 +162,12 @@ import { FrappClientProvider } from "@repo/hooks";
 import { useRouter } from "expo-router";
 import { DIRECTORY_WORDS as WORDS } from "@repo/hooks";
 import { REMOVE_CONFIRM_BODY } from "@repo/hooks/member-removal-copy";
-import { DEFAULT_POINT_WORDS, MEMBER_CONTACT_COPY } from "@repo/validation";
+import { MEMBER_ROLES_WORDS } from "@repo/hooks/member-roles";
+import {
+  DEFAULT_POINT_WORDS,
+  MEMBER_CONTACT_COPY,
+  TASK_EXTENSION_COPY,
+} from "@repo/validation";
 import { MemberScreen } from "@/frapp/directory/member-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -154,6 +183,8 @@ function directory(overrides: Record<string, unknown> = {}) {
     read: { data: [] },
     chapterName: "Northfield",
     classWord: "Pledge class",
+    orderWord: "Bond number",
+    pointWords: DEFAULT_POINT_WORDS,
     classNameOf: (id: string | null) => (id ? "Fall 2024" : null),
     placeOf: () => 7,
     viewerId: "me",
@@ -213,6 +244,27 @@ const labels = () =>
         typeof node.props.accessibilityLabel === "string",
     )
     .map((node) => node.props.accessibilityLabel as string);
+const menuRows = () =>
+  tree!.root
+    .findAll((node) => node.props.accessibilityRole === "menuitem")
+    .filter((node) => typeof node.props.onPress === "function")
+    .map((node) => node.props.accessibilityLabel as string);
+const pressMenu = async (label: string) => {
+  const node = tree!.root.find(
+    (each) =>
+      each.props.accessibilityRole === "menuitem" &&
+      each.props.accessibilityLabel === label &&
+      typeof each.props.onPress === "function",
+  );
+  await act(async () => node.props.onPress());
+};
+const checkbox = (label: string) =>
+  tree!.root.find(
+    (node) =>
+      node.props.accessibilityRole === "checkbox" &&
+      node.props.accessibilityLabel === label &&
+      typeof node.props.onPress === "function",
+  );
 const press = async (label: string | RegExp) => {
   const node = tree!.root.find(
     (each) =>
@@ -234,6 +286,8 @@ beforeEach(() => {
   state.blockIds = new Set();
   state.permissions = [];
   state.memberPoints = undefined;
+  state.blockedExt = [];
+  state.presence = { status: null, line: null };
 });
 afterEach(() => {
   act(() => tree?.unmount());
@@ -249,11 +303,42 @@ describe("a member's page on the phone", () => {
     expect(labels()).toEqual(
       expect.arrayContaining([WORDS.message, WORDS.call, WORDS.text]),
     );
-    expect(shown).toContain("Fall 2024, number 7");
+    // The class and the place are two short facts, never "Fall 2024, number 7".
+    expect(shown).toContain("Fall 2024");
+    expect(shown).not.toContain("number 7");
+    expect(shown).toContain("Bond number");
     expect(shown).toContain("(518) 555-0142");
     expect(shown).toContain("Role 3");
     expect(shown).not.toContain("Role 4");
-    expect(shown).toContain(WORDS.pointsLine("212", WORDS.placeOf(3, 47)));
+    // Points: the total, its place as the word a tap shows.
+    expect(shown).toContain("212");
+    expect(shown).not.toContain(WORDS.placeOf(3, 47));
+    expect(labels()).toContain(WORDS.placeOf(3, 47));
+  });
+
+  it("shows their bio, pronouns and since when, their custom status and More details (#7898 rows 3, 4)", async () => {
+    state.profile = {
+      ...COLE,
+      bio: "Runs the grill at every tailgate.",
+      pronouns: "he/him",
+      custom_fields: [
+        { field_id: "f1", label: "T-shirt size", type: "text", value: "L" },
+        { field_id: "f2", label: "Allergies", type: "text", value: "  " },
+      ],
+    };
+    state.presence = { status: "away", line: "At practice till 6" };
+    await draw();
+    const shown = text();
+    expect(shown).toContain("Runs the grill at every tailgate.");
+    expect(shown).toContain(WORDS.pronouns);
+    expect(shown).toContain("he/him");
+    expect(shown).toContain(WORDS.memberSince);
+    expect(shown).toContain("September 2026");
+    expect(shown).toContain("At practice till 6");
+    expect(shown).toContain(WORDS.moreDetails);
+    expect(shown).toContain("T-shirt size");
+    // An empty answer is left out.
+    expect(shown).not.toContain("Allergies");
   });
 
   it("calls and texts the number, and copies the email and the number", async () => {
@@ -320,12 +405,17 @@ describe("a member's page on the phone", () => {
     expect(text()).not.toContain(WORDS.points(DEFAULT_POINT_WORDS));
   });
 
-  it("gives a member who may do nothing rare only Block behind ...", async () => {
+  it("gives a member who may do nothing rare Message and Copy, then Block (#7898 row 6)", async () => {
     await draw();
     await press(/^More for/);
-    expect(labels()).toContain("Block Cole Hartman");
-    expect(labels()).not.toContain(WORDS.editNameAndYear);
-    expect(labels()).not.toContain("Time out");
+    expect(menuRows()).toEqual([
+      WORDS.message,
+      MEMBER_CONTACT_COPY.copyPhone,
+      "Block Cole Hartman",
+    ]);
+    await pressMenu(MEMBER_CONTACT_COPY.copyPhone);
+    const { setStringAsync } = await import("expo-clipboard");
+    expect(setStringAsync).toHaveBeenCalledWith("+15185550142");
   });
 
   it("goes down to your Profile tab when the page is yours (#7546)", async () => {
@@ -350,13 +440,12 @@ describe("a member's page on the phone", () => {
     };
     await draw();
     await press(/^More for/);
-    const rows = labels();
-    const edit = rows.indexOf(WORDS.editNameAndYear);
-    const give = rows.indexOf(WORDS.giveRole);
-    const remove = rows.indexOf(WORDS.removeFrom("Northfield"));
-    expect(edit).toBeGreaterThan(-1);
-    expect(give).toBeGreaterThan(edit);
-    expect(remove).toBeGreaterThan(give);
+    expect(menuRows()).toEqual([
+      WORDS.roles,
+      WORDS.editNameAndYear,
+      "Block Cole Hartman",
+      WORDS.removeFrom("Northfield"),
+    ]);
     await press(WORDS.removeFrom("Northfield"));
     expect(text()).toContain(WORDS.removeTitle("Cole Hartman", "Northfield"));
     expect(text()).toContain(REMOVE_CONFIRM_BODY);
@@ -373,6 +462,111 @@ describe("a member's page on the phone", () => {
     await draw();
     expect(text()).toContain(WORDS.noBaseRoleYet);
     expect(labels()).toContain(WORDS.addRole);
+    // Add role opens the same Roles list as "...".
+    await press(WORDS.addRole);
+    expect(text()).toContain(MEMBER_ROLES_WORDS.title);
+    expect(checkbox("Role 1").props.accessibilityState.checked).toBe(true);
+  });
+
+  describe("Roles, the list that gives and takes (#7898 row 1)", () => {
+    beforeEach(() => {
+      state.dir = directory({
+        can: { invite: false, giveRole: true, seesPhoneReach: false },
+        roles: [...ROLES, { id: "r6", name: "Role 6" }],
+        givableRolesFor: () => [
+          ...ROLES.slice(1),
+          { id: "r6", name: "Role 6" },
+        ],
+      });
+      state.updateRoles.mockResolvedValue({});
+    });
+
+    it("ticks what they hold, gives a role and takes one", async () => {
+      await draw();
+      await press(/^More for/);
+      await press(WORDS.roles);
+      expect(checkbox("Role 2").props.accessibilityState.checked).toBe(true);
+      expect(checkbox("Role 6").props.accessibilityState.checked).toBe(false);
+      await act(async () => checkbox("Role 6").props.onPress());
+      expect(state.updateRoles).toHaveBeenLastCalledWith({
+        id: "m-u1",
+        role_ids: ["r1", "r2", "r3", "r4", "r5", "r6"],
+      });
+      await act(async () => checkbox("Role 2").props.onPress());
+      expect(state.updateRoles).toHaveBeenLastCalledWith({
+        id: "m-u1",
+        role_ids: ["r1", "r3", "r4", "r5", "r6"],
+      });
+    });
+
+    it("locks a role they hold that the viewer can't change, its word on a tap", async () => {
+      await draw();
+      await press(/^More for/);
+      await press(WORDS.roles);
+      expect(
+        tree!.root.findAll(
+          (node) =>
+            node.props.accessibilityRole === "checkbox" &&
+            node.props.accessibilityLabel === "Role 1",
+        ),
+      ).toHaveLength(0);
+      expect(labels()).toContain(MEMBER_ROLES_WORDS.lockedWord);
+    });
+  });
+
+  describe("who sees what in ... (#7898 row 6)", () => {
+    it("lists an exec's whole menu in Paul's order", async () => {
+      state.dir = directory({
+        can: { invite: false, giveRole: true, seesPhoneReach: false },
+      });
+      state.permissions = ["points:adjust", "tasks:manage"];
+      state.blockedExt = [{ user_id: "u1" }];
+      state.profile = {
+        ...COLE,
+        viewer_can_edit_profile: true,
+        viewer_can_timeout: true,
+        viewer_can_mute: true,
+        viewer_can_remove: true,
+      };
+      await draw();
+      await press(/^More for/);
+      expect(menuRows()).toEqual([
+        WORDS.roles,
+        "Adjust points",
+        WORDS.restoreExtension,
+        WORDS.editNameAndYear,
+        "Time out",
+        "Mute in all channels",
+        "Block Cole Hartman",
+        WORDS.removeFrom("Northfield"),
+      ]);
+    });
+
+    it("gives a committee chair who only sets roles Roles, then Block", async () => {
+      state.dir = directory({
+        can: { invite: false, giveRole: true, seesPhoneReach: false },
+      });
+      await draw();
+      await press(/^More for/);
+      expect(menuRows()).toEqual([WORDS.roles, "Block Cole Hartman"]);
+    });
+
+    it("restores extension requests at once, and says so", async () => {
+      state.permissions = ["tasks:manage"];
+      state.blockedExt = [{ user_id: "u1" }];
+      state.restore.mockImplementation(
+        (_id: string, { onSuccess }: { onSuccess: () => void }) => onSuccess(),
+      );
+      await draw();
+      // Blocked from asking is a mark beside the name.
+      expect(labels()).toContain(TASK_EXTENSION_COPY.blockedBadge);
+      await press(/^More for/);
+      await press(WORDS.restoreExtension);
+      expect(state.restore).toHaveBeenCalledWith("u1", expect.anything());
+      expect(state.toast).toHaveBeenCalledWith({
+        line: TASK_EXTENSION_COPY.restored,
+      });
+    });
   });
 
   describe("moderation (#7529), as web's pane", () => {
@@ -414,9 +608,11 @@ describe("a member's page on the phone", () => {
       });
       state.blockIds = new Set(["u1"]);
       await draw();
-      expect(text()).toMatch(/Timed out until .* · Spam/);
-      expect(text()).toContain("Muted in all channels");
-      expect(text()).toContain("Muted in #general · Off topic");
+      // Marks beside the name, each a symbol with its word on a tap.
+      expect(text()).not.toContain("Muted in all channels");
+      expect(labels().some((label) => /^Timed out until .*\. Spam$/.test(label))).toBe(true);
+      expect(labels()).toContain("Muted in all channels");
+      expect(labels()).toContain("Muted in #general. Off topic");
       await press(/^More for/);
       expect(menuRows()).toEqual([
         "Lift timeout",
@@ -540,14 +736,19 @@ describe("a member's page on the phone", () => {
       ],
     };
 
-    it("shows a ledger reader the lines behind the number, and Adjust to one who may adjust", async () => {
+    it("shows a ledger reader the lines behind the number, and Adjust in ... to one who may adjust (#7898 row 6)", async () => {
       state.permissions = ["points:view_all", "points:adjust"];
       state.memberPoints = LEDGER;
       await draw();
       expect(text()).toContain("History");
       expect(text()).toContain("Ran the philanthropy table");
       expect(text()).toContain("+15");
-      expect(labels().some((label) => label.startsWith("Adjust"))).toBe(true);
+      // No loud button on the page.
+      expect(labels().some((label) => label.startsWith("Adjust"))).toBe(false);
+      await press(/^More for/);
+      expect(menuRows()[0]).toMatch(/^Adjust/);
+      await press(/^Adjust/);
+      expect(text()).toContain("Adjust");
     });
 
     it("shows anyone else no ledger", async () => {

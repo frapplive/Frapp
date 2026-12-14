@@ -30,6 +30,15 @@ vi.mock("@repo/hooks/presidency-claim", () => ({
     claim: vi.fn(),
   }),
 }));
+// Taking a role from one holder (#7898 row 1) writes through this.
+const memberRoles = vi.hoisted(() => ({ update: vi.fn() }));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useUpdateMemberRoles: () => ({
+    mutateAsync: memberRoles.update,
+    isPending: false,
+  }),
+}));
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: state.offline }),
 }));
@@ -401,6 +410,27 @@ describe("the phone's Roles and permissions", () => {
       const said = screenText(tree!);
       expect(said).toContain("Casey Park");
       expect(said).toContain("Jordan Lee");
+    });
+
+    it("takes the role from one holder at once, and says so (#7898)", async () => {
+      memberRoles.update.mockResolvedValue({});
+      await draw(<RolesPageScreen view="role" item="r-rec" />);
+      await press("Members");
+      await press("Remove Jordan Lee from Recruitment Chair");
+      expect(memberRoles.update).toHaveBeenCalledWith({
+        id: "m-u-jordan",
+        role_ids: ["r-vp"],
+      });
+      expect(toast).toHaveBeenCalledWith({
+        line: "Jordan Lee no longer holds Recruitment Chair",
+      });
+    });
+
+    it("offers no Remove to someone who can't change the role", async () => {
+      state.permissions = ["members:view"];
+      await draw(<RolesPageScreen view="role" item="r-rec" />);
+      await press("Members");
+      expect(named("Remove Jordan Lee from Recruitment Chair")).toHaveLength(0);
     });
 
     it("moves up and down with arrows, not the pin glyphs", () => {

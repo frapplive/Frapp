@@ -1,5 +1,6 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Linking, StyleSheet, Text, View } from "react-native";
+import * as Clipboard from "expo-clipboard";
 import { useRouter } from "expo-router";
 import {
   DIRECTORY_WORDS as WORDS,
@@ -15,15 +16,16 @@ import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
 import {
   memberFactCopy,
   useEditMemberName,
-  useGiveMemberRole,
   useMemberBody,
   useMemberMessage,
   useMemberPage,
   useMemberPointsHistory,
   useRemoveMemberAsk,
+  type MemberMark,
   type MemberMenuIcon,
   type MemberPageMember,
   type MemberPageSay,
+  type MemberPlainActions,
 } from "@repo/hooks/member-page";
 import {
   useLiftTimeoutAsk,
@@ -31,13 +33,14 @@ import {
   useUnmuteAsk,
 } from "@repo/hooks/ask-first";
 import { REMOVE_CONFIRM_BODY } from "@repo/hooks/member-removal-copy";
-import {
-  ADJUST_WORDS,
-  POINTS_LEDGER_WORDS,
-} from "@repo/hooks/points-tools";
+import { useMemberByUserId } from "@repo/hooks/use-members";
+import { ADJUST_WORDS } from "@repo/hooks/points-tools";
+import { awayWordFor } from "@repo/hooks/presence-status";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { PROFILE_RECORDS_WORDS } from "@repo/hooks/profile-records";
 import { messageRowDescription } from "@repo/chat-core/message-member";
+import { MEMBER_CONTACT_COPY } from "@repo/validation";
+import { usePresenceOf } from "@/lib/presence/presence-store";
 import { useChapterModules } from "../chat/chapter-modules";
 import {
   AskFirst,
@@ -55,33 +58,41 @@ import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
 import { Field, TextField } from "../ui/field";
 import { Header } from "../ui/header";
+import { HoverWord } from "../ui/hover-word";
 import { type MenuEntry } from "../ui/menu";
-import { PickerList } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { StatusSymbol } from "../ui/status-symbol";
+import type { SymbolName } from "../ui/symbol";
 import { toast, toastLine } from "../ui/toast";
+import { MemberRolesSheet } from "./member-roles-sheet";
 
 /**
  * A member's page on the phone (R8Phones' second and last screens,
- * R15Directory's alumnus on the phone; #6454 step 3D3), web's
+ * R15Directory's alumnus on the phone; #6454 step 3D3, #7898), web's
  * `frapp/directory/member-pane.tsx` as a pushed screen, back to where it
  * was opened from (the Directory, a channel's members, who reacted). It
- * reads like a contact: Message, Call and Text sized to their words, then
- * their facts as plain lines (each email and number with Copy), then their
- * roles as chips, three and "N more", then Points with their place in the
- * chapter. An alumnus leads with where they are now and has Email instead
- * of Call and Text, and no points. An officer on a member who has no base
- * role yet sees it, with Add role beside it.
+ * reads like a contact: their face (faded while away), their name, their
+ * office, their custom status, and beside the name each mark as a symbol
+ * with its word on a tap (a running timeout, a mute, a block on asking for
+ * more time, the phone app's reach); then Message, Call and Text sized to
+ * their words, their bio, their facts as plain lines (each email and number
+ * with Copy), their roles as chips, three and "N more", their More
+ * details, and Points with their place as its word. An alumnus leads with
+ * where they are now and has Email instead of Call and Text, and no points.
+ * An officer on a member who has no base role yet sees it, with Add role
+ * beside it.
  *
- * The rare actions are behind "...", each only for someone who may use it,
- * as the member read says: Edit name and year, Give a role, then Time out
- * or Lift timeout, Mute in all channels and Unmute, Block or Unblock
- * (#7529; `memberMenuActions`), and Remove from the chapter last and red,
- * after asking. A running timeout and each mute show under their name. The
- * forms are chat's own (`chat/moderation-sheets.tsx`).
+ * The rest is behind "...", in Paul's order (`memberMenuActions`, #7898
+ * row 6): Roles (the toggle list that gives and takes,
+ * `member-roles-sheet.tsx`), Adjust points, Restore extension requests,
+ * Edit name and year, the moderation (#7529), then after a line Block or
+ * Unblock and Remove from the chapter last and red, after asking. Someone
+ * with none of those gets Message and Copy first. The moderation forms are
+ * chat's own (`chat/moderation-sheets.tsx`).
  */
 export function MemberScreen({ userId }: { userId: string }) {
   const modules = useChapterModules();
@@ -91,7 +102,29 @@ export function MemberScreen({ userId }: { userId: string }) {
     ...directoryModulesOn(modules),
   });
   const router = useRouter();
-  const page = useMemberPage(userId, dir, MENU_ICONS);
+  const words = usePointWords();
+  const row = dir.rowFor(userId);
+  const own = useMemberByUserId(userId).data;
+  const listedName = row?.name ?? own?.display_name ?? "";
+  // Message is read here, not only in the body, so "..." can offer it to a
+  // viewer with nothing rarer to do (#7898 row 6).
+  const messaging = useMemberMessage({
+    userId,
+    viewerId: dir.viewerId,
+    name: listedName,
+    openChannel: (channelId) => router.push(channelPath(channelId)),
+    say: SAY,
+  });
+  const contact = useContactCopy({ ...row?.member, ...own });
+  const page = useMemberPage(userId, dir, MENU_ICONS, {
+    tasksOn: modules.status === "ready" && modules.isEnabled("tasks"),
+    say: SAY,
+    plain: {
+      message:
+        messaging.state.kind === "ready" ? messaging.message : undefined,
+      copy: contact ?? undefined,
+    },
+  });
   const { read, profile, name, member, givable, asking, setAsking } = page;
   const target = { userId, name };
   const askedFor = (what: typeof asking) => (asking === what ? target : null);
@@ -139,6 +172,7 @@ export function MemberScreen({ userId }: { userId: string }) {
   }
 
   const entries: MenuEntry[] = page.entries;
+  const canSetRoles = dir.can.giveRole && givable.length > 0;
 
   return (
     <Screen
@@ -148,8 +182,9 @@ export function MemberScreen({ userId }: { userId: string }) {
         member={member}
         name={name}
         dir={dir}
-        moderationLines={page.moderationLines}
-        onAddRole={givable.length > 0 ? () => setAsking("role") : undefined}
+        marks={page.marks}
+        messaging={messaging}
+        onAddRole={canSetRoles ? () => setAsking("role") : undefined}
       />
       {profile ? (
         <>
@@ -160,15 +195,24 @@ export function MemberScreen({ userId }: { userId: string }) {
             name={profile.display_name}
             year={profile.graduation_year}
           />
-          <GiveRoleSheet
+          <MemberRolesSheet
             open={asking === "role"}
-            onClose={() => setAsking(null)}
+            onClose={closeAsk}
             memberId={profile.id}
             name={name}
-            dir={dir}
+            roles={dir.roles}
             givable={givable}
-            held={profile.role_ids}
+            held={member.role_ids ?? []}
           />
+          <Sheet
+            open={asking === "adjust"}
+            onClose={closeAsk}
+            title={ADJUST_WORDS.titleFor(name, words)}
+          >
+            {asking === "adjust" ? (
+              <AdjustForm member={userId} onClose={closeAsk} />
+            ) : null}
+          </Sheet>
           <RemoveDialog
             open={asking === "remove"}
             onClose={() => setAsking(null)}
@@ -216,14 +260,18 @@ export function MemberScreen({ userId }: { userId: string }) {
 }
 
 const MENU_ICONS = {
+  role: "people",
+  adjust: "points",
+  restore: "retry",
   edit: "edit",
-  role: "invite",
+  message: "message",
+  copy: "copy",
   remove: "leave",
   // As a message's sheet draws them (`message-sheet.tsx`).
   timeOut: "waiting",
   mute: "hide",
   block: "unavailable",
-} as const satisfies Record<MemberMenuIcon, string>;
+} as const satisfies Record<MemberMenuIcon, SymbolName>;
 
 /** The phone's toasts: the title, then why (`toastLine`). */
 const SAY: MemberPageSay = {
@@ -231,39 +279,59 @@ const SAY: MemberPageSay = {
   failedLine: (title, error) => toastLine(title, errorCopy(error)),
 };
 
+/**
+ * "..."'s Copy for a viewer with nothing rarer to do: the number the page
+ * shows, else the email, onto the clipboard with a toast.
+ */
+function useContactCopy(
+  member: { phone?: string | null; email?: string | null } | undefined,
+): MemberPlainActions["copy"] | null {
+  const phone = member?.phone?.trim() || null;
+  const email = member?.email?.trim() || null;
+  const value = phone ?? email;
+  if (!value) return null;
+  const words = phone
+    ? { label: MEMBER_CONTACT_COPY.copyPhone, failed: MEMBER_CONTACT_COPY.copyPhoneFailed }
+    : { label: MEMBER_CONTACT_COPY.copyEmail, failed: MEMBER_CONTACT_COPY.copyEmailFailed };
+  return {
+    label: words.label,
+    onSelect: () => {
+      Clipboard.setStringAsync(value).then(
+        () => toast({ line: MEMBER_CONTACT_COPY.copied }),
+        () => toast({ line: words.failed }),
+      );
+    },
+  };
+}
+
 function MemberBody({
   member,
   name,
   dir,
-  moderationLines,
+  marks,
+  messaging,
   onAddRole,
 }: {
   member: MemberPageMember;
   name: string;
   dir: Directory;
-  /** A running timeout and each mute (`useMemberPage`). */
-  moderationLines: readonly string[];
-  /** Absent when the viewer may give this member no role. */
+  /** The marks beside their name (`useMemberPage`). */
+  marks: readonly MemberMark[];
+  messaging: ReturnType<typeof useMemberMessage>;
+  /** Absent when the viewer may set none of this member's roles. */
   onAddRole?: () => void;
 }) {
   const words = usePointWords();
-  const router = useRouter();
   const faces = useMemberDisplayNames();
   const userId = member.user_id;
+  const presence = usePresenceOf(userId);
   const body = useMemberBody(member, dir);
   const { alumnus, line, facts, phone, email, held, cut, missingBase } = body;
-
   const {
     state: messageState,
     pending: messagePending,
     message,
-  } = useMemberMessage({
-    userId,
-    viewerId: dir.viewerId,
-    name,
-    openChannel: (channelId) => router.push(channelPath(channelId)),
-    say: SAY,
-  });
+  } = messaging;
   const open = (address: string) =>
     void Linking.openURL(address).catch(() => undefined);
 
@@ -275,21 +343,36 @@ function MemberBody({
           name={name}
           src={faces.avatarFor(userId)}
           tint={faces.avatarTintFor(userId)}
+          away={awayWordFor(presence.status)}
         />
         <View>
-          <Text
-            style={styles.name}
-            numberOfLines={2}
-            accessibilityRole="header"
-          >
-            {name}
-          </Text>
-          {line ? <Text style={styles.line}>{line}</Text> : null}
-          {moderationLines.map((each) => (
-            <Text key={each} style={styles.warn}>
-              {each}
+          <View style={styles.nameLine}>
+            <Text
+              style={styles.name}
+              numberOfLines={2}
+              accessibilityRole="header"
+            >
+              {name}
             </Text>
-          ))}
+            {marks.length > 0 ? (
+              <View style={styles.marks}>
+                {marks.map((mark) => (
+                  <StatusSymbol
+                    key={mark.key}
+                    status={mark.status}
+                    word={mark.word}
+                    detail={mark.detail}
+                  />
+                ))}
+              </View>
+            ) : null}
+          </View>
+          {line ? <Text style={styles.line}>{line}</Text> : null}
+          {presence.line ? (
+            <Text style={styles.line} numberOfLines={2}>
+              {presence.line}
+            </Text>
+          ) : null}
         </View>
         <View style={styles.actions}>
           {messageState.kind !== "hidden" ? (
@@ -335,6 +418,7 @@ function MemberBody({
         {messageState.kind === "retry" || messageState.kind === "checking" ? (
           <Text style={styles.line}>{messageRowDescription(messageState)}</Text>
         ) : null}
+        {body.bio ? <Text style={styles.bio}>{body.bio}</Text> : null}
       </View>
 
       {missingBase ? (
@@ -348,12 +432,11 @@ function MemberBody({
         </Section>
       ) : null}
 
-      {facts.length > 0 || body.reachFact ? (
+      {facts.length > 0 ? (
         <Group>
           {facts.map((fact) => (
             <FactRow key={fact.key} fact={fact} />
           ))}
-          {body.reachFact ? <FactRow fact={body.reachFact} plain /> : null}
         </Group>
       ) : null}
 
@@ -378,17 +461,39 @@ function MemberBody({
         </Section>
       ) : null}
 
+      {body.details.length > 0 ? (
+        <Section title={WORDS.moreDetails}>
+          <Group>
+            {body.details.map((detail) => (
+              <View key={detail.id} style={styles.fact} accessible>
+                <Text style={styles.factLabel} numberOfLines={1}>
+                  {detail.label}
+                </Text>
+                <Text style={styles.factValue} numberOfLines={2} selectable>
+                  {detail.value}
+                </Text>
+              </View>
+            ))}
+          </Group>
+        </Section>
+      ) : null}
+
       {body.points ? (
         <Group>
           <View style={styles.fact}>
             <Text style={styles.pointsLabel}>{WORDS.points(words)}</Text>
-            <Text style={styles.pointsValue}>{body.points}</Text>
+            {body.points.place ? (
+              <HoverWord word={body.points.place}>
+                <Text style={styles.pointsValue}>{body.points.total}</Text>
+              </HoverWord>
+            ) : (
+              <Text style={styles.pointsValue}>{body.points.total}</Text>
+            )}
           </View>
         </Group>
       ) : null}
       <PointsHistory
         userId={userId}
-        name={name}
         shows={dir.modules.points && !alumnus && userId !== dir.viewerId}
       />
     </View>
@@ -398,20 +503,11 @@ function MemberBody({
 /**
  * Another member's points (R15Profile; 3D7, #7439), web's `PointsHistory`
  * in `member-pane.tsx`: for an officer who reads the ledger, every line
- * behind their number this semester, and Adjust opened on them.
+ * behind their number this semester. Adjust is in "..." (#7898 row 6).
  */
-function PointsHistory({
-  userId,
-  name,
-  shows,
-}: {
-  userId: string;
-  name: string;
-  shows: boolean;
-}) {
+function PointsHistory({ userId, shows }: { userId: string; shows: boolean }) {
   const history = useMemberPointsHistory(userId, shows);
   const words = usePointWords();
-  const [adjusting, setAdjusting] = useState(false);
   if (!history.shown) return null;
   const { read, lines } = history;
   return (
@@ -419,15 +515,6 @@ function PointsHistory({
       title={PROFILE_RECORDS_WORDS.history}
       count={lines.length > 0 ? lines.length : undefined}
     >
-      {history.canAdjust ? (
-        <View style={styles.adjust}>
-          <Button
-            size="base"
-            label={POINTS_LEDGER_WORDS.adjust(words)}
-            onPress={() => setAdjusting(true)}
-          />
-        </View>
-      ) : null}
       {read.isError && read.data === undefined ? (
         <ErrorCard
           title={PROFILE_RECORDS_WORDS.theirPointsFailed(words)}
@@ -455,15 +542,6 @@ function PointsHistory({
           ))}
         </Group>
       )}
-      <Sheet
-        open={adjusting}
-        onClose={() => setAdjusting(false)}
-        title={ADJUST_WORDS.titleFor(name, words)}
-      >
-        {adjusting ? (
-          <AdjustForm member={userId} onClose={() => setAdjusting(false)} />
-        ) : null}
-      </Sheet>
     </Section>
   );
 }
@@ -491,14 +569,8 @@ function Section({
 }
 
 /** One fact as a plain line: its label, its value, and Copy for an email or number. */
-function FactRow({
-  fact,
-  plain = false,
-}: {
-  fact: MemberFact;
-  plain?: boolean;
-}) {
-  const copy = memberFactCopy(fact, plain);
+function FactRow({ fact }: { fact: MemberFact }) {
+  const copy = memberFactCopy(fact, false);
   return (
     <View style={styles.fact} accessible={!copy}>
       <Text style={styles.factLabel} numberOfLines={1}>
@@ -584,45 +656,6 @@ function EditNameDialog({
   );
 }
 
-/** Give a role to this one member: the roles the viewer may give that they don't hold. */
-function GiveRoleSheet({
-  open,
-  onClose,
-  memberId,
-  name,
-  dir,
-  givable,
-  held,
-}: {
-  open: boolean;
-  onClose: () => void;
-  memberId: string;
-  name: string;
-  dir: Directory;
-  givable: Directory["givableRoles"];
-  held: readonly string[];
-}) {
-  const role = useGiveMemberRole({
-    memberId,
-    dir,
-    givable,
-    held,
-    close: onClose,
-    say: SAY,
-  });
-  return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      title={WORDS.giveRole}
-      label={`${WORDS.giveRole}: ${name}`}
-      height="tall"
-    >
-      <PickerList value={null} options={role.options} onPick={role.give} />
-    </Sheet>
-  );
-}
-
 /** Removing a member: asked, because it can't be undone from here (R15Directory). */
 function RemoveDialog({
   open,
@@ -678,8 +711,14 @@ const styles = StyleSheet.create({
   who: { gap: space[3], paddingHorizontal: size.screenInset },
   name: { ...text("display", "light"), color: color.text },
   line: { ...text("meta"), color: color.textMuted },
-  warn: { ...text("meta"), color: color.warn },
-  adjust: { alignSelf: "flex-start" },
+  nameLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: space[1],
+  },
+  marks: { flexDirection: "row", alignItems: "center" },
+  bio: { ...text("body"), color: color.text },
   amount: {
     ...text("label", "semibold"),
     color: color.text,
