@@ -14,7 +14,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
-import type { ScreenScroll } from "@/lib/floating-chrome";
+import type { ScreenScroll } from "@/lib/screen-scroll";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { color, scrollbar, size, space } from "../theme";

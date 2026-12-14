@@ -15,7 +15,7 @@ import {
   type RefObject,
 } from "react";
 import type { ScrollView, View } from "react-native";
-import type { ScreenScroll } from "@/lib/floating-chrome";
+import type { ScreenScroll } from "@/lib/screen-scroll";
 import { useReduceMotion } from "@/lib/use-reduce-motion";
 
 /**
