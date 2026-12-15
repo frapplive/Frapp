@@ -82,6 +82,8 @@ export function ScheduleView({
           outlineWord={row.now ? CALENDAR_WORDS.rowNow[row.now] : undefined}
           menu={() => menu.entriesFor(row.event)}
           menuLabel={moreLabel(row.event.name)}
+          outline={row.now}
+          outlineWord={row.now ? CALENDAR_WORDS.rowNow[row.now] : undefined}
           trailing={
             row.mark ? (
               <StatusSymbol status={row.mark.status} word={row.mark.word} />
@@ -199,9 +201,7 @@ function ScheduleTaskRow({
 }) {
   const target = calendarTaskMenuTarget(row.task);
   const taskId =
-    row.task.kind === "mine"
-      ? row.task.taskId
-      : row.task.assignees[0]?.taskId;
+    row.task.kind === "mine" ? row.task.taskId : row.task.assignees[0]?.taskId;
   const menu = useTaskRowMenu({
     taskId: target?.taskId,
     title: row.task.title,
