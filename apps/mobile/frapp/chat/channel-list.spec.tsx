@@ -4,6 +4,7 @@ import {
   type ReactTestInstance,
   type ReactTestRenderer,
 } from "react-test-renderer";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Channel = {
@@ -25,6 +26,7 @@ const state = vi.hoisted(() => ({
   }[],
   levels: [] as { channel_id: string; level: string }[],
   collapsed: new Set<string>(),
+  pinned: new Set<string>(),
   filters: { unreadOnly: false, hideMuted: false },
   setFilter: vi.fn(),
   setCollapsed: vi.fn(),
@@ -73,7 +75,7 @@ vi.mock("@repo/hooks", async () => {
       isError: false,
     }),
     useSidebarPreferences: () => ({
-      pinnedIds: new Set<string>(),
+      pinnedIds: state.pinned,
       collapsed: state.collapsed,
       filters: state.filters,
     }),
@@ -159,6 +161,7 @@ describe("the phone's channel list", () => {
       { id: "k3", name: "Exec" },
     ];
     state.unread = [];
+    state.pinned = new Set();
     state.levels = [];
     state.collapsed = new Set();
     state.filters = { unreadOnly: false, hideMuted: false };
@@ -342,6 +345,83 @@ describe("the phone's channel list", () => {
     expect(onTargets).toHaveBeenLastCalledWith([
       { key: "row:a", addressed: false },
     ]);
+  });
+
+  it("settles when chat home keeps its targets in state, as it does (P0, 2026-12-15)", async () => {
+    // Chat home stores what the list names (`chat-tab.tsx`: `onTargets:
+    // setTargets`, a fresh `unreadJump` object each draw). A list that named a
+    // new array on every draw set that state every draw, and the two drew each
+    // other forever: the phone's JS thread never rested, and a channel opened
+    // over it waited seconds for its first read to leave.
+    state.unread = [
+      { channel_id: "a", unread_count: 3, mention_count: 0 },
+      { channel_id: "b", unread_count: 0, mention_count: 0 },
+    ];
+    let told = 0;
+    function Home() {
+      const [, setTargets] = useState<unknown[]>([]);
+      return (
+        <ChannelList
+          onOpen={onOpen}
+          unreadJump={{
+            onTargets: (targets) => {
+              told += 1;
+              // Past a handful, stop feeding the loop so the spec can end.
+              if (told < 25) setTargets(targets);
+            },
+            refFor: () => () => undefined,
+            litKey: null,
+          }}
+        />
+      );
+    }
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <Home />
+        </FrappUi>,
+      );
+    });
+    expect(told).toBeLessThanOrEqual(2);
+  });
+
+  it("tells chat home again when an unread row moves, so its pills measure again", async () => {
+    state.unread = [{ channel_id: "a", unread_count: 3, mention_count: 0 }];
+    const told: unknown[] = [];
+    const unreadJump = {
+      onTargets: (targets: unknown) => told.push(targets),
+      refFor: () => () => undefined,
+      litKey: null,
+    };
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <ChannelList onOpen={onOpen} unreadJump={unreadJump} />
+        </FrappUi>,
+      );
+    });
+    expect(told).toHaveLength(1);
+    // The same rows drawn again say nothing new.
+    await act(async () => {
+      tree!.update(
+        <FrappUi>
+          <ChannelList onOpen={onOpen} unreadJump={unreadJump} />
+        </FrappUi>,
+      );
+    });
+    expect(told).toHaveLength(1);
+    // The unread row is pinned and moves into Pinned: the same targets,
+    // told again so the pills measure where it went.
+    state.pinned = new Set(["a"]);
+    await act(async () => {
+      tree!.update(
+        <FrappUi>
+          <ChannelList onOpen={onOpen} unreadJump={unreadJump} />
+        </FrappUi>,
+      );
+    });
+    expect(told).toHaveLength(2);
+    expect(told[1]).toEqual(told[0]);
   });
 
   it("draws no unread mark when the counts couldn't be read", async () => {
