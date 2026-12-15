@@ -102,7 +102,10 @@ const COLUMN_CLASS = "fr:mx-auto fr:w-full fr:max-w-ask-column";
 function NewWithoutAssistant() {
   const displayName = useViewerDisplayName();
   return (
-    <div data-scroll-gutter className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:overflow-y-auto fr:px-pane-pad fr:pb-6">
+    <div
+      data-scroll-gutter
+      className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:overflow-y-auto fr:px-pane-pad fr:pb-6"
+    >
       <div className={cn(COLUMN_CLASS, "fr:flex fr:flex-col fr:gap-5")}>
         <AskGreeting displayName={displayName} />
         <NewActions />
@@ -205,7 +208,19 @@ export function AskConversationPane({
   // The page beside the panel rides along with each question until its X
   // takes it off; another page's record brings a chip back.
   const [dropped, setDropped] = useState<string | null>(null);
+  // Opening another record clears the X, so coming back to the first one
+  // brings its chip back (state from the previous render, as React's
+  // "storing information from previous renders" does).
+  const fromKey = panel?.from?.key ?? null;
+  const [seenKey, setSeenKey] = useState(fromKey);
+  if (fromKey !== seenKey) {
+    setSeenKey(fromKey);
+    if (fromKey !== null && fromKey !== dropped) setDropped(null);
+  }
   const chip = panel?.from && panel.from.key !== dropped ? panel.from : null;
+  // Beside the page it is a side pane; over it, in a window too narrow for
+  // both, it takes the page's room as any pane with a back arrow does.
+  const paneWidth = panel && !panel.back ? "side" : "fill";
   const ChipSymbol = chip ? FROM_SYMBOL[chip.kind] : null;
 
   // Whether answers are being saved can change while the app sits open.
@@ -274,7 +289,8 @@ export function AskConversationPane({
           }}
           onCurrentDeleted={reset}
           onClose={onClose}
-          width={panel ? "side" : "fill"}
+          width={paneWidth}
+          compact={!!panel}
         />
         {consentDialog}
       </>
@@ -317,8 +333,10 @@ export function AskConversationPane({
   );
 
   return (
-    <Pane width={panel ? "side" : "fill"}>
+    <Pane width={paneWidth}>
       <PaneHeader
+        // The panel's header is a side pane's, so the name keeps its letters.
+        compact={!!panel}
         title={ASK_COPY.name}
         {...(panel?.back ? { back: panel.back } : {})}
         action={

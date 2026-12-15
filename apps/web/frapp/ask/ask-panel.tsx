@@ -3,7 +3,11 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { useChannels, useEvent, useTask } from "@repo/hooks";
-import { WEB_ADDRESS_PARAMS, type AskFrom } from "@repo/validation";
+import {
+  WEB_ADDRESS_PARAMS,
+  isDirectChannel,
+  type AskFrom,
+} from "@repo/validation";
 import { realPathFor } from "../preview.js";
 import { useOpenChannel } from "../shell/open-channel";
 import { PAGE_PATHS, PLACE_PATHS, shellPageFor } from "../shell/pages";
@@ -63,8 +67,14 @@ export function useAskPageFrom(): AskPageFrom | null {
   }
   if (channelId) {
     const list = channels.data as
-      { id: string; name?: string | null }[] | undefined;
-    const name = list?.find((channel) => channel.id === channelId)?.name;
+      { id: string; name?: string | null; type?: string }[] | undefined;
+    const channel = list?.find((each) => each.id === channelId);
+    // A direct conversation's stored name is its members' ids, and the
+    // server reads none for one, so it has no chip (as on the phone).
+    const name =
+      channel && !isDirectChannel({ type: channel.type ?? "" })
+        ? channel.name
+        : null;
     return name
       ? {
           key: `channel:${channelId}`,

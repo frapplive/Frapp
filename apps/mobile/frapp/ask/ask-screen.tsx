@@ -292,6 +292,11 @@ function AskConversation({
 
   const fieldBlock = (
     <View style={styles.fieldBlock}>
+      {savedUntil ? (
+        <Text style={styles.saved}>
+          {askSavedLine(formatAiAnswerDate(savedUntil))}
+        </Text>
+      ) : null}
       {chip ? (
         <View style={styles.chipRow}>
           <Chip
@@ -307,11 +312,6 @@ function AskConversation({
             removeLabel={ASK_COPY.remove_from(chip.label)}
           />
         </View>
-      ) : null}
-      {savedUntil ? (
-        <Text style={styles.saved}>
-          {askSavedLine(formatAiAnswerDate(savedUntil))}
-        </Text>
       ) : null}
       <AskField
         field={field}

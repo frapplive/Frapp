@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-const { pass, ask, form } = vi.hoisted(() => ({
+const { pass, ask, form, address } = vi.hoisted(() => ({
   pass: ({ children }: { children?: ReactNode }) => children,
   ask: {
     host: null as null | {
@@ -12,10 +12,11 @@ const { pass, ask, form } = vi.hoisted(() => ({
     },
   },
   form: { now: "wide" as "wide" | "narrow" | "rail" },
+  address: { path: "/x/messages" },
 }));
 
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/x/messages",
+  usePathname: () => address.path,
   useRouter: () => ({ push: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
@@ -44,12 +45,27 @@ vi.mock("./sidebar", () => ({
     </nav>
   ),
 }));
-vi.mock("./use-window-form", () => ({ useWindowForm: () => form.now }));
+vi.mock("./use-window-form", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./use-window-form")>()),
+  useWindowForm: () => form.now,
+}));
 vi.mock("./shell-notices", () => ({
   ShellNotices: () => <div role="region" aria-label="Shell notices" />,
 }));
 
+import { useContext } from "react";
 import { FrappShell } from "./frapp-shell";
+import { PanelBesideContext } from "./use-window-form";
+
+/** A page that says whether the shell has told it the panel is beside it. */
+function BesideProbe() {
+  return (
+    <section
+      aria-label="The page"
+      data-beside={String(useContext(PanelBesideContext))}
+    />
+  );
+}
 
 /** The new web shell's frame (3H, #7693): its notices sit over the page. */
 describe("FrappShell", () => {
@@ -106,6 +122,51 @@ describe("FrappShell", () => {
     expect(
       screen.getByRole("region", { name: "Frapp Intelligence" }).dataset.over,
     ).toBe("true");
+    ask.host = null;
+    form.now = "wide";
+  });
+
+  it("tells the page the panel is beside it, so it keeps one column (#7997)", () => {
+    ask.host = { access: "yes", panel: true, setPanel: vi.fn() };
+    const { unmount } = render(
+      <FrappShell>
+        <BesideProbe />
+      </FrappShell>,
+    );
+    expect(
+      screen.getByRole("region", { name: "The page" }).dataset.beside,
+    ).toBe("true");
+    unmount();
+    ask.host = { access: "yes", panel: false, setPanel: vi.fn() };
+    render(
+      <FrappShell>
+        <BesideProbe />
+      </FrappShell>,
+    );
+    expect(
+      screen.getByRole("region", { name: "The page" }).dataset.beside,
+    ).toBe("false");
+    ask.host = null;
+  });
+
+  it("closes the panel over the page when the member moves to another page (#7997)", () => {
+    const setPanel = vi.fn();
+    ask.host = { access: "yes", panel: true, setPanel };
+    form.now = "narrow";
+    const { rerender } = render(
+      <FrappShell>
+        <section aria-label="The page" />
+      </FrappShell>,
+    );
+    expect(setPanel).not.toHaveBeenCalled();
+    address.path = "/x/members";
+    rerender(
+      <FrappShell>
+        <section aria-label="The page" />
+      </FrappShell>,
+    );
+    expect(setPanel).toHaveBeenCalledWith(false);
+    address.path = "/x/messages";
     ask.host = null;
     form.now = "wide";
   });

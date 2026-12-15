@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { createContext, useContext, useSyncExternalStore } from "react";
 import { size } from "@repo/theme/tokens";
 
 /**
@@ -31,9 +31,20 @@ function subscribe(onChange: () => void): () => void {
  * so the widest form stands in.
  */
 export function useWindowForm(): WindowForm {
-  return useSyncExternalStore(
+  const beside = useContext(PanelBesideContext);
+  const form = useSyncExternalStore(
     subscribe,
     () => windowFormFor(window.innerWidth),
-    () => "wide",
+    () => "wide" as const,
   );
+  return beside && form === "wide" ? "narrow" : form;
 }
+
+/**
+ * Whether Frapp Intelligence is docked beside the page (#7997). It is the
+ * third column, so the page beside it keeps one of its own: a page reads its
+ * form as narrow, and what it opens beside takes its room with a back arrow
+ * (Messages shows the list or the conversation, a channel drops its members).
+ * Only the shell sets it, around the page.
+ */
+export const PanelBesideContext = createContext(false);

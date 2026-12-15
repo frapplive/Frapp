@@ -864,6 +864,33 @@ describe("New and Frapp Intelligence (3E4)", () => {
       expect(state.ask.mock.calls[1]?.[1]).not.toHaveProperty("from");
     });
 
+    it("brings a removed chip back once another record was opened", async () => {
+      const { rerender } = render(panel());
+      await userEvent.click(
+        screen.getByRole("button", { name: "Remove Work Week Day 1" }),
+      );
+      const other = {
+        key: "event:e2",
+        from: { event_id: "e2" },
+        label: "Work Week Day 2",
+        kind: "event" as const,
+      };
+      rerender(panel({ from: other }));
+      expect(screen.getByText("Work Week Day 2")).toBeInTheDocument();
+      rerender(panel());
+      expect(screen.getByText("Work Week Day 1")).toBeInTheDocument();
+    });
+
+    it("is a side pane beside the page, and takes the page's room over it", () => {
+      const side = ".fr\\:w-side-pane";
+      const { container, unmount } = render(panel());
+      expect(container.querySelector(side)).not.toBeNull();
+      unmount();
+      const over = render(panel({ back: { to: "Calendar", onBack: vi.fn() } }));
+      expect(over.container.querySelector(side)).toBeNull();
+      expect(screen.getByRole("button", { name: /Calendar/ })).toBeVisible();
+    });
+
     it("opens the same thread as a full page, and closes", async () => {
       render(panel());
       await userEvent.click(screen.getByRole("button", { name: "Full page" }));

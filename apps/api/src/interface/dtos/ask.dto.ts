@@ -194,7 +194,7 @@ export class AskRequestDto {
     type: AskFromDto,
     nullable: true,
     description:
-      'What the member had open when they asked, so "this channel" or "this event" means something. Each id is looked up as the caller, and one they cannot open is dropped. Read by the tool loop: a channel’s `@Frapp` sends its channel, and the web’s Frapp Intelligence beside a page sends the event, task or channel that page has open.',
+      'What the member had open when they asked, so "this channel" or "this event" means something. Each id is looked up as the caller, and one they cannot open is dropped. Read by the tool loop: a channel’s `@Frapp` sends its channel, the web’s Frapp Intelligence beside a page sends the event, task or channel that page has open, and the phone’s sends the event, task or channel whose ⋯ opened it.',
   })
   @IsOptional()
   @IsObject()

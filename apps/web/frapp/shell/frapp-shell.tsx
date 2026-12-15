@@ -1,7 +1,14 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import {
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { useChapterAccent } from "@repo/hooks";
 import { chapterAccentVars } from "@repo/chapter-theme/accent-vars";
 import { AskHost, useAskHost } from "../ask/ask-host";
@@ -23,7 +30,7 @@ import { ShellLive } from "./shell-live";
 import { ShellNotices } from "./shell-notices";
 import { ShellWideProvider, useShellWideState } from "./shell-wide";
 import { Sidebar } from "./sidebar";
-import { useWindowForm } from "./use-window-form";
+import { PanelBesideContext, useWindowForm } from "./use-window-form";
 import { WhatsNewHost } from "./whats-new-host";
 
 /**
@@ -124,8 +131,21 @@ function ShellBody({ children }: { children: ReactNode }) {
         <main className="fr:flex fr:min-h-0 fr:min-w-0 fr:flex-1 fr:gap-pane-gap">
           {/* Always this wrapper, so opening the panel never remounts the page. */}
           <div className={panelOver ? "fr:hidden" : "fr:contents"}>
-            {children}
+            <PanelBesideContext.Provider value={panel && !panelOver}>
+              {children}
+            </PanelBesideContext.Provider>
           </div>
+          {panelOver ? (
+            // Over the page, a move to another page or record (a sidebar
+            // row, a source in an answer, New event) shows it: the panel
+            // closes rather than leave the move behind it.
+            <Suspense fallback={null}>
+              <OnMove
+                onMove={() => ask?.setPanel(false)}
+                channelId={openChannel.channelId}
+              />
+            </Suspense>
+          ) : null}
           {panel ? <AskPanel over={panelOver} /> : null}
         </main>
       </div>
@@ -141,4 +161,24 @@ function ShellBody({ children }: { children: ReactNode }) {
       <WhatsNewHost />
     </>
   );
+}
+
+/** Calls `onMove` when the address, or the open conversation, changes. */
+function OnMove({
+  onMove,
+  channelId,
+}: {
+  onMove: () => void;
+  channelId: string | null;
+}) {
+  const where = `${usePathname()}?${useSearchParams().toString()}#${channelId ?? ""}`;
+  const first = useRef(where);
+  const move = useRef(onMove);
+  useEffect(() => {
+    move.current = onMove;
+  });
+  useEffect(() => {
+    if (where !== first.current) move.current();
+  }, [where]);
+  return null;
 }

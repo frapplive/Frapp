@@ -1,0 +1,27 @@
+import type { ReactNode } from "react";
+import { renderHook } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { PanelBesideContext, useWindowForm } from "./use-window-form";
+
+describe("useWindowForm", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const formAt = (width: number, beside: boolean) => {
+    vi.stubGlobal("innerWidth", width);
+    return renderHook(() => useWindowForm(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <PanelBesideContext.Provider value={beside}>
+          {children}
+        </PanelBesideContext.Provider>
+      ),
+    }).result.current;
+  };
+
+  it("reads a wide window as narrow for the page beside Frapp Intelligence (#7997)", () => {
+    expect(formAt(1400, false)).toBe("wide");
+    expect(formAt(1400, true)).toBe("narrow");
+    // Narrower windows keep their own form: the panel is over the page there.
+    expect(formAt(900, true)).toBe("narrow");
+    expect(formAt(600, true)).toBe("rail");
+  });
+});
