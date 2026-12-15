@@ -45,6 +45,8 @@ export const ACT_ACTIONS = [
   "give_points",
   "create_task",
   "create_event",
+  "add_agenda_items",
+  "edit_event",
 ] as const;
 export type ActAction = (typeof ACT_ACTIONS)[number];
 
@@ -83,6 +85,10 @@ export const ACT_MISSING = [
   "invitees",
   "event_type",
   "audience",
+  "event",
+  "which_event",
+  "no_time",
+  "changes",
   "request",
 ] as const;
 export type ActMissing = (typeof ACT_MISSING)[number];
@@ -192,6 +198,8 @@ export const ACT_COPY = {
    */
   create_event: "Create event",
   create_task: "Create task",
+  add_to_agenda: "Add to agenda",
+  save_change: "Save change",
   /** The ··· menu in a card's corner: Dismiss and Report this (#5148). */
   more: "More",
   dismiss: "Dismiss",
@@ -249,6 +257,8 @@ export const ACT_COPY = {
       "None of these members are in the chapter any more.",
     "ai.suggestion.incomplete":
       "Something on this card is missing. Fill it in, then confirm.",
+    "ai.suggestion.stale":
+      "This event changed after the card was made. Ask again to see it as it is now.",
   },
   no_action: "That isn't something Frapp Intelligence can do for you here.",
   no_action_can: "It can:",
@@ -256,6 +266,8 @@ export const ACT_COPY = {
     give_points: ACT_DEFAULT_POINTS.give_points,
     create_task: "Create a task",
     create_event: "Create an event",
+    add_agenda_items: "Add to an agenda",
+    edit_event: "Change an event",
   } satisfies Record<ActAction, string>,
   missing: {
     amount: ACT_DEFAULT_POINTS.missing_amount,
@@ -271,6 +283,10 @@ export const ACT_COPY = {
     invitees: "Say which roles or tiers are invited.",
     event_type: "Say which event type it is.",
     audience: "Say which role, tier, class or major it is for.",
+    event: "Say which event.",
+    which_event: "Say which event.",
+    no_time: "This event has no time to move. Change its day on the event.",
+    changes: "Say what to change.",
     request:
       "I couldn't work out what to do from that. Try saying it another way.",
   } satisfies Record<ActMissing, string>,
@@ -279,6 +295,23 @@ export const ACT_COPY = {
   card_points_title_take: ACT_DEFAULT_POINTS.card_points_title_take,
   card_task_title: "New task",
   card_event_title: "New event",
+  /** Ask's edits to an event on the calendar (#7997). */
+  card_agenda_title: "Agenda",
+  card_event_change_title: "Event change",
+  field_item: "Item",
+  field_items: "Items",
+  field_event: "Event",
+  field_change: {
+    name: "Name",
+    description: "Details",
+    location: "Place",
+    notes: "Notes",
+    start_time: "Starts",
+    end_time: "Ends",
+  },
+  scope_this: "This event",
+  scope_all: "All events",
+  field_repeats: "Repeats",
   field_reason: "Reason",
   field_members: "Members",
   field_for: "For",
@@ -312,6 +345,8 @@ export const ACT_COPY = {
   self_left_out: ACT_DEFAULT_POINTS.self_left_out,
   done_task: "Task created.",
   done_event: "Event created.",
+  done_agenda: "Added to",
+  done_event_change: "Changed",
   /** A created task's link: Activity, where tasks live since #5948. */
   open_activity: "Open Activity",
   open_events: "Open Calendar",

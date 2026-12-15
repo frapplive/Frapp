@@ -223,6 +223,22 @@ describe('open_event', () => {
     };
   };
 
+  it('reads the agenda in order, so an item can be added to the right event (#7997)', async () => {
+    const withAgenda = event({
+      agenda: [
+        { id: 'a-1', text: 'Paint the hallway', done: true },
+        { id: 'a-2', text: 'Fix the "porch" railing', done: false },
+      ],
+    });
+    const { tool } = services({
+      findByChapter: jest.fn(async () => [withAgenda]),
+    });
+    const result = await tool.run({ event: 'meeting', on: '' }, context);
+    expect(linesOf(result)).toContain(
+      `Agenda: 1. "Paint the hallway" (done) 2. "Fix the 'porch' railing".`,
+    );
+  });
+
   it('opens the next event with that name, with the asker’s own check-in and excuse', async () => {
     const { tool, attendance, excuses } = services();
     excuses.getMine.mockResolvedValueOnce({
@@ -240,6 +256,7 @@ describe('open_event', () => {
       '"Chapter meeting": Sunday, November 15, 2026 at 7:00 PM to 8:00 PM, at "Chapter room".',
       'You are required to attend.',
       'It is worth 10 points.',
+      'Agenda: none yet.',
       'Your attendance: you have not checked in.',
       'Your excuse: sent and waiting for an answer.',
     ]);

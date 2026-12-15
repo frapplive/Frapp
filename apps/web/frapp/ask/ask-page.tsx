@@ -113,7 +113,10 @@ function AskLoading() {
   return (
     <div className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:justify-end fr:px-pane-pad fr:pb-6">
       <Skeleton label="Loading Frapp Intelligence" className={COLUMN_CLASS}>
-        <SkeletonLine width="full" className="fr:h-composer fr:rounded-composer" />
+        <SkeletonLine
+          width="full"
+          className="fr:h-composer fr:rounded-composer"
+        />
       </Skeleton>
     </div>
   );
@@ -198,6 +201,7 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
     // The list of actions only words the opening: a request typed before it
     // arrives, or after it failed to load, must still come back as a card.
     actions: mayAct,
+    cardEdits: true,
     gate: ensureConsent,
     // Ask's own page keeps its conversation in History (#7369).
     save: true,
@@ -217,7 +221,7 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
     void ask(suggestion.text, { ...options(), suggested: !suggestion.request });
   }
 
-  const { attachView, attachThread, attachNewest, room, unpin, scrolled } =
+  const { attachView, attachThread, attachNewest, unpin, scrolled } =
     useFollowNewest(exchanges);
 
   const startNew = () => {
@@ -325,13 +329,6 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
                   key={exchange.id}
                   data-ask-turn={exchange.id}
                   ref={newest ? attachNewest : undefined}
-                  // The newest turn fills the view at least, so its question
-                  // can sit at the top while it is answered.
-                  style={
-                    newest && exchanges.length > 1
-                      ? { minHeight: room }
-                      : undefined
-                  }
                 >
                   <AskTurn
                     exchange={exchange}
@@ -360,11 +357,16 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
 }
 
 /**
- * Where the thread's view sits, as today's Ask page does it: a new question
- * goes to the top of the view, and while the member hasn't scrolled up the
- * view follows the newest words as they grow. Scrolling up (wheel, touch,
- * keys, the scrollbar) lets go, so the line being read never moves; a new
- * question takes hold again.
+ * Where the thread's view sits: a new question is scrolled to only as far
+ * as the thread's own words reach, so while there is room below, nothing
+ * above it moves (Paul, 2026-12-15: "sending a new message ... should not
+ * push everything above it up if there is still space below"). No blank
+ * room is added under the newest turn to lift its question to the top, as
+ * ChatGPT and Claude do and this page did until then. While the member
+ * hasn't scrolled up the view follows the newest words as they grow, until
+ * the question reaches the top. Scrolling up (wheel, touch, keys, the
+ * scrollbar) lets go, so the line being read never moves; a new question
+ * takes hold again.
  */
 function useFollowNewest(exchanges: readonly AskExchange[]) {
   const view = useRef<HTMLDivElement | null>(null);
@@ -373,7 +375,6 @@ function useFollowNewest(exchanges: readonly AskExchange[]) {
   const newest = useRef<HTMLDivElement | null>(null);
   const pinned = useRef(true);
   const lastTop = useRef(0);
-  const [room, setRoom] = useState(0);
 
   const attachView = useCallback((node: HTMLDivElement | null) => {
     view.current = node;
@@ -384,11 +385,11 @@ function useFollowNewest(exchanges: readonly AskExchange[]) {
   }, []);
 
   // The newest turn's top, or its last line at the bottom when it is taller
-  // than the view.
+  // than the view; the browser stops at the end of the words, so a thread
+  // that still fits doesn't move.
   const settle = useCallback(() => {
     const element = view.current;
     if (!element) return;
-    setRoom(Math.max(element.clientHeight - 24, 0));
     const turn = newest.current;
     if (pinned.current && turn) {
       const top = offsetIn(element, turn);
@@ -429,7 +430,6 @@ function useFollowNewest(exchanges: readonly AskExchange[]) {
     attachView,
     attachThread: setThreadNode,
     attachNewest,
-    room,
     unpin,
     scrolled,
   };

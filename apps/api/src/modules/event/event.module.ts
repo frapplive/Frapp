@@ -52,6 +52,6 @@ import { RbacModule } from '../rbac/rbac.module';
     },
   ],
   // EventTypeService: Ask's proposed events copy a matching type (#5148).
-  exports: [EventService, EventTypeService],
+  exports: [EventService, EventTypeService, EventChannelService],
 })
 export class EventModule {}

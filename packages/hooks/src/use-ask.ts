@@ -453,6 +453,11 @@ export interface AskOptions {
    */
   suggested?: boolean;
   /**
+   * This screen draws Ask's edits to an existing event (#7997): the new
+   * app's Ask. The old app's cards can't, so it never asks for them.
+   */
+  cardEdits?: boolean;
+  /**
    * Runs after the question is on screen and before it is sent: the AI
    * sheet's gate. False ends the turn as "answer the AI question first"; a
    * throw ends it as a failure to try again.
@@ -862,7 +867,13 @@ function useAskConversation(): AskConversation {
             // or update ships only after its API has.
             ...(options?.actions && !options.suggested
               ? // Ten cards and the event shapes of #6099 too.
-                { actions: true, answer_cards: true, card_shapes: true }
+                {
+                  actions: true,
+                  answer_cards: true,
+                  card_shapes: true,
+                  // Only a screen that draws an event edit's card (#7997).
+                  ...(options.cardEdits ? { card_edits: true } : {}),
+                }
               : {}),
             ...(options?.savedNoticeShown ? { saved_notice_shown: true } : {}),
             // Only the new door is named: a server from before #4713

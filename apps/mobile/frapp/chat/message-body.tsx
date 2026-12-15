@@ -156,26 +156,6 @@ function rehypeTextFlow({ flow, source }: { flow: Flow; source: string }) {
 }
 
 /**
- * Lays a parsed tree out for one `Text` with the layout web shares
- * (`layOutMessageBody`), for words drawn by {@link WORD_COMPONENTS} that
- * aren't a message (an Ask answer).
- */
-export function rehypeOneText({
-  source,
-  allowed,
-}: {
-  source: string;
-  allowed: ReadonlySet<string>;
-}) {
-  return (root: HastNode): void => {
-    root.children = layOutMessageBody(root.children ?? [], {
-      allowed,
-      source,
-    }).children;
-  };
-}
-
-/**
  * Parses a body. Pure in `content` and `chips`, so a row memoizes it on
  * those alone. `Markdown` is react-markdown's component called as a
  * function: it runs no hooks, and calling it here is what lets the links

@@ -1,5 +1,9 @@
 import type { AiSuggestionChange } from '#domain/entities/ai-suggestion.entity';
 import type { AiSuggestionChangeWords } from '../../ai-suggestion-change-log.service';
+import {
+  AGENDA_ITEMS_CHANGE_FIELDS,
+  EVENT_CHANGE_CHANGE_FIELDS,
+} from '../../ai-suggestion-event-edit-kinds';
 import { NEW_EVENT_CHANGE_FIELDS } from '../../ai-suggestion-new-event-kind';
 import { POINTS_CHANGE_FIELDS } from '../../ai-suggestion-points-kind';
 import { TASK_CHANGE_FIELDS } from '../../ai-suggestion-task-kind';
@@ -90,6 +94,8 @@ describe('askEditsSource (Paul, 2026-12-01: learn per chapter, live)', () => {
       ...Object.keys(NEW_EVENT_CHANGE_FIELDS),
       ...Object.keys(TASK_CHANGE_FIELDS),
       ...Object.keys(POINTS_CHANGE_FIELDS),
+      ...Object.keys(AGENDA_ITEMS_CHANGE_FIELDS),
+      ...Object.keys(EVENT_CHANGE_CHANGE_FIELDS),
     ];
     expect(fields.filter((name) => !FIELD_LABEL[name])).toEqual([]);
   });

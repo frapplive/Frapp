@@ -8,6 +8,8 @@ import {
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { eventFormDraftOfProposal } from "@repo/chat-core/event-form";
 import {
+  askEditedEventDay,
+  askEventChangeLines,
   askCardHeadline,
   askCardNoteLines,
   askCardResolutionLine,
@@ -74,6 +76,7 @@ import { Field, TextField } from "../ui/field";
 import { MoreMenu } from "../ui/menu";
 import { CardShell } from "../ui/message-card";
 import { Picker } from "../ui/picker";
+import { Choice } from "../ui/segments";
 import { useAccent } from "../ui/provider";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { ReportSuggestionSheet } from "../events/report-suggestion-sheet";
@@ -422,6 +425,8 @@ function LiveCard({
   if (suggestion.points) return <PointsCard {...shared} />;
   if (suggestion.task) return <TaskCard {...shared} />;
   if (suggestion.new_event) return <EventCard {...shared} />;
+  if (suggestion.agenda_items) return <AgendaCard {...shared} />;
+  if (suggestion.event_change) return <EventChangeCard {...shared} />;
   return null;
 }
 
@@ -1092,6 +1097,151 @@ function EventCard({ suggestion, card, notes, inChannel }: CardState) {
   );
 }
 
+/** Items for an existing event's agenda, and which event (#7997). */
+function AgendaCard({ suggestion, card, notes, inChannel }: CardState) {
+  const navigate = useShellNav();
+  const agenda = suggestion.agenda_items!;
+  const [eventId, setEventId] = useAskCardKept(
+    suggestion.id,
+    "agendaEvent",
+    agenda.event_id,
+  );
+  const picked =
+    agenda.events.find((event) => event.id === eventId) ?? agenda.events[0];
+  return (
+    <CardFrame
+      kind={ACT_COPY.card_agenda_title}
+      mark={<Symbol name="addToAgenda" size="small" tint={color.textMuted} />}
+      title={ACT_COPY.card_agenda_title}
+      suggestionId={suggestion.id}
+      busy={card.busy}
+      onDismiss={() => void card.dismiss()}
+      inChannel={inChannel}
+    >
+      <NotesStrip lines={notes} />
+      <View>
+        <FactRow
+          symbol="task"
+          label={
+            agenda.items.length === 1
+              ? ACT_COPY.field_item
+              : ACT_COPY.field_items
+          }
+        >
+          {agenda.items.map((item) => (
+            <FactWords key={item}>{item}</FactWords>
+          ))}
+        </FactRow>
+        <FactRow symbol="calendar" label={ACT_COPY.field_event}>
+          {agenda.events.length > 1 ? (
+            <Picker
+              value={picked?.id ?? null}
+              onChange={setEventId}
+              label={ACT_COPY.field_event}
+              disabled={card.busy}
+              options={agenda.events.map((event) => ({
+                value: event.id,
+                label: event.name,
+                detail: askEditedEventDay(event),
+              }))}
+              says={(option) => `${option.label} · ${option.detail ?? ""}`}
+            />
+          ) : picked ? (
+            <FactWords>{`${picked.name} · ${askEditedEventDay(picked)}`}</FactWords>
+          ) : null}
+        </FactRow>
+      </View>
+      <CardFoot
+        push=""
+        problem={card.problem}
+        action={ACT_COPY.add_to_agenda}
+        accepting={card.accepting}
+        busy={card.busy}
+        onConfirm={() =>
+          void card.confirm(
+            picked && picked.id !== agenda.event_id
+              ? { agendaEventId: picked.id }
+              : {},
+          )
+        }
+        onEdit={() => picked && navigate(ROUTES.event(picked.id))}
+      />
+    </CardFrame>
+  );
+}
+
+/** A change to an existing event, old struck, new in green (#7997). */
+function EventChangeCard({ suggestion, card, notes, inChannel }: CardState) {
+  const navigate = useShellNav();
+  const change = suggestion.event_change!;
+  const [scope, setScope] = useAskCardKept<"instance" | "series">(
+    suggestion.id,
+    "changeScope",
+    change.scope,
+  );
+  return (
+    <CardFrame
+      kind={ACT_COPY.card_event_change_title}
+      mark={<Symbol name="edit" size="small" tint={color.textMuted} />}
+      title={ACT_COPY.card_event_change_title}
+      suggestionId={suggestion.id}
+      busy={card.busy}
+      onDismiss={() => void card.dismiss()}
+      inChannel={inChannel}
+    >
+      <NotesStrip lines={notes} />
+      <View>
+        <FactRow symbol="calendar" label={ACT_COPY.field_event}>
+          <FactWords>{`${change.event.name} · ${askEditedEventDay(change.event)}`}</FactWords>
+        </FactRow>
+        {askEventChangeLines(change).map((line) => (
+          <FactRow
+            key={line.field}
+            symbol={line.field === "notes" ? "document" : "edit"}
+            label={line.label}
+          >
+            {line.kept ? (
+              <Text style={[styles.label, styles.muted]}>{line.kept}</Text>
+            ) : null}
+            {line.before ? (
+              <Text style={[styles.label, styles.muted, styles.struck]}>
+                {line.before}
+              </Text>
+            ) : null}
+            {line.after ? (
+              <Text style={[styles.label, styles.added]}>{line.after}</Text>
+            ) : null}
+          </FactRow>
+        ))}
+        {change.repeats ? (
+          <FactRow symbol="repeat" label={ACT_COPY.field_repeats}>
+            <Choice
+              label={ACT_COPY.field_repeats}
+              value={scope}
+              onChange={setScope}
+              options={[
+                { value: "instance", label: ACT_COPY.scope_this },
+                { value: "series", label: ACT_COPY.scope_all },
+              ]}
+            />
+          </FactRow>
+        ) : null}
+      </View>
+      <CardFoot
+        push=""
+        problem={card.problem}
+        action={ACT_COPY.save_change}
+        accepting={card.accepting}
+        busy={card.busy}
+        onConfirm={() =>
+          void card.confirm(change.repeats ? { eventChangeScope: scope } : {})
+        }
+        onEdit={() => navigate(ROUTES.event(change.event.id))}
+      />
+    </CardFrame>
+  );
+}
+
 const styles = StyleSheet.create({
   card: {
     gap: space[3],
@@ -1120,6 +1270,7 @@ const styles = StyleSheet.create({
   meta: { ...text("meta"), color: color.textMuted },
   muted: { color: color.textMuted },
   struck: { textDecorationLine: "line-through" },
+  added: { color: color.ok },
   warn: { ...text("meta"), color: color.warn },
   problem: { ...text("meta"), color: color.bad },
   factRow: {

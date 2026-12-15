@@ -11,13 +11,17 @@
  * an event added to the calendar by its own form, which the accept records
  * (#3930). `points` (a points change for one or many members) and
  * `new_event` (an event the accept creates) are proposed by the acting
- * agent (#718).
+ * agent (#718). `agenda_items` (items added to an event's agenda) and
+ * `event_change` (an existing event's name, time, place, details or notes)
+ * are proposed by Ask (2026-12-15, Paul).
  */
 export const AI_SUGGESTION_KINDS = [
   'task',
   'event',
   'points',
   'new_event',
+  'agenda_items',
+  'event_change',
 ] as const;
 export type AiSuggestionKind = (typeof AI_SUGGESTION_KINDS)[number];
 

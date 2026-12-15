@@ -132,6 +132,12 @@ export const AskRequestSchema = z.object({
    */
   card_shapes: z.boolean().optional(),
   /**
+   * With `card_shapes`: the client draws Ask's edits to an existing event
+   * (#7997: `agenda_items` and `event_change`). Without it Ask is not
+   * offered them, so a build that can't draw one is never sent one.
+   */
+  card_edits: z.boolean().optional(),
+  /**
    * The client showed the "answers are being saved" line before this
    * question was sent. An exchange is kept by the beta diagnostics window
    * only when this is true, so a client that does not know about the window
@@ -729,6 +735,12 @@ export const askSuggestionText = {
     `Make a task for me to get ready for ${eventDay}'s event, due ${dueDay}`,
 } as const;
 
+/**
+ * How many source numbers lead the folded sources button (`sources_count`)
+ * before its count, on web and the phone alike.
+ */
+export const ASK_SOURCE_NUMBERS_SHOWN = 3;
+
 /** The words Ask shows, shared so web and mobile cannot drift. */
 export const ASK_COPY = {
   name: "Frapp Intelligence",
@@ -777,6 +789,12 @@ export const ASK_COPY = {
   unverified:
     "Part of this answer could not be matched to a source. Check the sources before you rely on it.",
   sources: "Sources",
+  /**
+   * The button under an answer its sources fold into (Paul, 2026-12-15),
+   * as ChatGPT's and Perplexity's "10 sources": "1 source", "4 sources".
+   */
+  sources_count: (count: number) =>
+    count === 1 ? "1 source" : `${count} sources`,
   unavailable: {
     consent_required: "Turn on Frapp Intelligence to ask questions.",
     chapter_off:

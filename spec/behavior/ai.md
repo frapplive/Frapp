@@ -364,6 +364,7 @@ It is off unless the server has `AI_ENABLED` on and the chapter's president has 
 
 - **The answer reads as markdown** (#5429; Paul, 2026-11-17: "We should process the raw markdown? Packages exist for this.").
   Bold, italic, code and short lists are drawn as chat draws a message, through the same renderer on web and the phone (`@repo/chat-core/ask-markdown`), with the markers and named people and channels kept where the server put them; a list reads as lines led by a bullet or its number.
+  In the new look an answer is laid out in blocks (Paul, 2026-12-15, after "this is really dense and not well spaced"): paragraphs and lists are spaced apart, each list item is its own row with its bullet or number in a gutter, and a nested list reads as indented lines inside its item; today's screens keep the lines.
   A link is not drawn: it reads as its words and its address is dropped, so text planted in a source can't put a link in Frapp's voice ([`ai-prompt-injection.md`](../../docs/security/ai-prompt-injection.md)).
   The prompts ask for lists as `- ` lines and bold only where it helps the member find something, and still for no headings, tables, links or emojis; a heading that slips through reads as a line of text.
   A streamed answer never shows half of a `**`: an unclosed one waits for the chunk that closes it.
@@ -371,6 +372,7 @@ It is off unless the server has `AI_ENABLED` on and the chapter's president has 
   Until #5429 an answer was plain text and the prompts asked for no markdown, which long answers broke, showing `**` as typed.
 - **Sources open.**
   Each cited sentence carries a numbered marker, and each source is a chip under the answer with the same number and its name;
+  in the new look (Paul's picks, 2026-12-15, after ChatGPT and Perplexity) a paragraph or list item carries its markers at its end, one per source in the order first cited, a marker standing for every citation of its source there, and the chips fold into a count ("4 sources", led by the first three numbers) at the end of the row under the answer that opens them in place; a posted answer, which has no row, shows the count alone;
   its kind, place and full date are the chip's tooltip on web and its spoken name on both (changed in #4699 by pdcarlson, 2026-11-13: they were rows that spelled the kind and date out, which made a thread of several answers long).
   A document opens in the viewer, minutes open the meeting, a channel message opens in its channel, and live data opens its page.
   The asker's own points open their points: the Points panel on their web Profile, the Points screen on the phone (#5950; the Points page on web and the task board on the phone until then).
@@ -663,7 +665,7 @@ Neither says what the wider audience could not open, which is what Paul's rule a
   It offers no action, and the line "This answer read chat messages, so it stays with you." stands where the action would.
   Their authors chose their own channel's audience (Paul's open question above, at its default).
 - **What the channel sees.**
-  One message from the Frapp sender: "Sam Abernathy asked Frapp", the question behind a rule, then the answer with its numbered markers and source chips.
+  One message from the Frapp sender: "Sam Abernathy asked Frapp", the question behind a rule, then the answer with its numbered markers and source chips (folded into a count in the new look).
   A chip opens its source for a reader who can open it, by that source's own rules; posting changes nobody's access.
   The markers carry no quoted passage (the quote stays with the asker), so a reader who can't open a source sees its name and nothing of its text.
   The asker's own records are named as theirs ("Sam Abernathy's tasks") and open nothing, since a reader's Tasks page is their own.
@@ -923,7 +925,7 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
   Edit carries the points typed on the card and the matched type into the event form; a card with no points opens the form on its own visible default, for the officer to change there.
   A member without `events:update` cannot set points or make an event required ([events.md](events.md)), so their card proposes none, optional, and asks nothing.
   _(Changed in #5148 by pdcarlson, 2026-11-16: until then the card said "The chapter's usual amount" and the event was made with 10.)_
-- **What it can do** (three actions; each needs the permission and the module of the route it stands in for, and one the member lacks is not offered):
+- **What it can do** (each action needs the permission and the module of the route it stands in for, and one the member lacks is not offered):
   - **Give or take away points** (`points:adjust`), for members named, for everyone who holds a role, or for everyone who came to an event.
   - **Create a task** (`tasks:manage`) for one member, several members, or a role, tier or group by the chapter's own name for it, where each of them does it (a copy each) or one of them claims it (up for grabs); with what marking it done needs (a photo or a link), its steps and the tier, role or group it is from, when the member or a source said them, and its points only when the member said them (points written in minutes or a document are not an instruction, [meetings.md § Suggested tasks](meetings.md#suggested-tasks)).
     Ask reads the chapter's roles, tiers and groups (`chapter_roles` with `for_card task`) before it names one; a name that is none of them, or could be two, makes no card, and Ask is told to read the list again. A From the member is not in is left off, and a task up for grabs is from nobody.
@@ -961,8 +963,19 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
     An app build from before these shapes draws only an event's times, so a client says it draws them (`card_shapes` on the request, sent by web and phone builds since #6099); for any other client Ask makes only timed event cards and tells the member that updating the app lets it add the rest.
     The card's date tile and line say All day or Time TBD in place of times, name the last day of an all-day run, and say Tentative after them; its people row says On the calendar only. Edit opens the event form on the same shape on web and the phone.
     _(Changed in #6099 by pdcarlson, 2026-12-07: until then every event card was timed, an hour long when no end was given and with nothing saying so, and "(unconfirmed)" could end up in the name; Paul's IFC email came back that way.)_
+  - **Add items to an event's agenda** (#7997, asked by pdcarlson, 2026-12-15: "Can I not just like edit the notes for the event or like look where those exist and then add them?"). It needs what the agenda route needs ([events.md § Agenda and attachments](events.md#agenda-and-attachments)): the member can read the event.
+    The model passes every event the member's words could mean, likeliest first, and the card offers up to four of them to pick from ("the grad work party" can be two days of work), the first picked; Confirm adds each item to the picked one, through the agenda route's own rules.
+    An event that is over is never offered, and neither is one that has started to a member who can't edit events, since the agenda would refuse them; an editor's items added after the start go to New business, as on the agenda.
+    The member can leave items off before Confirm. A Confirm tried again after one failed adds only the items still missing.
+  - **Change an existing event** (`events:update`, #7997): its name, details, place, organizer's notes or time. Nothing else (who is invited, points, the type) and nothing is deleted: those stay in the event form, which Edit opens.
+    The event is the one the member names on their own calendar; when events with different names fit, no card is made and the model asks which.
+    The card shows each change, the old value struck and the new one beside it; notes added to show the notes kept and the words added, and Confirm adds them to the notes as they stand then, so an edit made in between is kept.
+    Any other field someone changed after the card was made refuses the Confirm ("This event changed after the card was made"), rather than overwrite what the member never saw.
+    A new time keeps the event's length unless an end is given. An all-day event, or one whose time is still to be set, is moved in its form: no card is made and the member is told so.
+    For one meeting of a repeating series, the card asks This event or All events (every meeting from this one on) when the change can go to all of them; a new time and notes added to stay with this meeting, as a series is moved from its first meeting in the event form.
+  - These two are offered only through the tool loop, in a client that draws them (`card_edits` on the request, sent by the new look's Ask on web and the phone), never by the older one-shot reading (`POST /v1/act`, whose status lists neither).
 - **Through the tool loop, a card can rest on what Frapp read** (changed in #4899 by pdcarlson, 2026-11-13, approved by Paul the same day; off with the loop, `ASK_AGENT=on`).
-  The model that reads the chapter is also offered the three actions, for a member who holds `ai:act` in a client that draws cards, so "make a task for each action item in last night's minutes" reads the minutes and comes back with a card for each.
+  The model that reads the chapter is also offered these actions, for a member who holds `ai:act` in a client that draws cards, so "make a task for each action item in last night's minutes" reads the minutes and comes back with a card for each.
   The separate reading of the request is not run then.
   A card is still only a card: nothing changes until Confirm, which checks the permission again, and Frapp never says a change was made.
   At most ten cards come with one turn, to a client that sends `card_shapes`; any other gets at most five, which is all a build from before #6099 can read.
@@ -1031,7 +1044,7 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
   Members already changed are not changed twice, and do not count against the limit a second time.
 - **A member who left** between the card and Confirm is left out, and the result says how many were.
 - **When it can't,** it says which: something was left out of the request ("Say how many points."), or Ask is unavailable for the same reasons as a question.
-  A request for something that is not one of the three actions is read as a question and answered from the chapter's sources, which usually reads "I couldn't find that" ([#4706](https://github.com/pdcarlson/Frapp/issues/4706)).
+  A request for something that is not one of these actions is read as a question and answered from the chapter's sources, which usually reads "I couldn't find that" ([#4706](https://github.com/pdcarlson/Frapp/issues/4706)).
 - **Limits.**
   A request is at most 1,000 characters, a points change at most 300 members, and ten turns a minute per member, on top of the spend caps.
   A turn typed by a member who can have Frapp act costs one more small planning call than a question from anyone else.
@@ -1132,10 +1145,12 @@ Where this stands, action by action; the field-by-field record, and the guard th
 | Read tasks | `GET /v1/tasks`, `GET /v1/tasks/:id` | Yes (`chapter_tasks`, `my_tasks`) |
 | Put an event or a weekly, every-other-week or monthly series on the calendar: name, day, times, place, details, who's invited, event type, points | `POST /v1/events` | Yes (`create_event`) |
 | Make an event all-day or multi-day, tentative or calendar-only, invite people by name, with notes, an agenda, links, a check-in zone and opening time, any other repeat, or post it to a chat | `POST /v1/events` | Not yet: #6323 |
-| Edit or delete an event, or the rest of its series | `PATCH /v1/events/:id`, `DELETE /v1/events/:id` | Not yet: #6322 |
-| Add an item to a meeting's agenda, or take one off | `POST /v1/events/:id/agenda-items`, `DELETE /v1/events/:id/agenda-items/:itemId` | Not yet: #6322 |
+| Change an event's name, details, place, organizer's notes (added to or replaced), day or time, for that meeting or the rest of its series | `PATCH /v1/events/:id` | Yes (`edit_event`, #7997): one card shows only what changes, the old value struck and the new in green; Confirm refuses a field someone else changed since |
+| Change who an event invites, its type or points, or delete an event or the rest of its series | `PATCH /v1/events/:id`, `DELETE /v1/events/:id` | Not yet: #6322 |
+| Add items to an event's agenda | `POST /v1/events/:id/agenda-items` | Yes (`add_agenda_items`, #7997): the card offers every event the words could mean, likeliest first, never one that is over, and the member picks |
+| Take an item off an agenda | `DELETE /v1/events/:id/agenda-items/:itemId` | Not yet: #6322 |
 | Check in, set the check-in screen, mark who came, excuses, agenda suggestions | `/v1/events/:eventId/attendance/*`, `.../excuses/*`, `.../agenda-suggestions/*` | Not yet: #6326 |
-| Read events | `GET /v1/events`, `GET /v1/events/:id` | Yes (`events`, `open_event`) |
+| Read events | `GET /v1/events`, `GET /v1/events/:id` | Yes (`events`, `open_event`, which reads the agenda too) |
 
 Left out on purpose: uploading a photo's bytes (a model holds no file; the slices that set photos decide how) and the chat client's idempotency key.
 The guard covers the task, task-up-for-grabs and event create and update bodies, making an action item a task, and those controllers' routes; #6326 extends it to the attendance, excuse and agenda-suggestion controllers as it lands.

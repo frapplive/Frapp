@@ -36,6 +36,8 @@ const KIND_OF_TOOL: Readonly<Record<string, string>> = {
   create_event: 'new_event',
   create_task: 'task',
   give_points: 'points',
+  add_agenda_items: 'agenda_items',
+  edit_event: 'event_change',
 };
 
 /**
@@ -55,6 +57,8 @@ const KIND_LABEL: Readonly<Record<string, string>> = {
   new_event: 'Event cards',
   task: 'Task cards',
   points: 'Points cards',
+  agenda_items: 'Agenda cards',
+  event_change: 'Event change cards',
 };
 
 /**
@@ -103,6 +107,8 @@ export const FIELD_LABEL: Readonly<Record<string, string>> = {
   proof_kind: 'the proof asked for',
   followed_by: 'who it is from',
   reason: 'the reason',
+  item_count: 'the items',
+  all_meetings: 'whether it is every meeting',
 };
 
 const REASON_LABEL: Readonly<Record<string, string>> = {

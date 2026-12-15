@@ -75,7 +75,7 @@ export class ActStatusDto {
   @ApiProperty({
     type: [String],
     description:
-      'The actions the caller could be offered now: `give_points`, `create_task`, `create_event`. Open: a client ignores one it does not know.',
+      'The actions a typed request (`POST /v1/act`) could offer the caller now: `give_points`, `create_task`, `create_event`. Edits to an existing event (`add_agenda_items`, `edit_event`) are offered only inside an Ask answer and are never listed here. Open: a client ignores one it does not know.',
   })
   actions: string[];
 }
