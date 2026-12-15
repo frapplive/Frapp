@@ -32,6 +32,8 @@ const NOT_A_SCREEN: Record<string, string> = {
   "chat/composer.tsx": "the composer's own send in flight",
   "chat/staged-photos.tsx": "a photo uploading in the composer",
   "chat/gif-picker.tsx": "a picker's tiles, inside an open sheet",
+  "chat/album-offer.tsx":
+    "the album offer's Keep in flight and its dialog's photos, after the conversation is there",
 };
 
 describe("click to content covers the new phone (#7604)", () => {

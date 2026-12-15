@@ -68,6 +68,12 @@ import {
 } from "./message-files";
 import { PhotoViewer } from "./photo-viewer";
 import type { RowKit } from "./row-kit";
+import {
+  AlbumOfferLine,
+  albumOfferActions,
+  runAlbumOfferAction,
+  type AlbumOfferKit,
+} from "./album-offer";
 import type { ReplyQuotes } from "./row-kit";
 import {
   MessageBody,
@@ -188,6 +194,11 @@ type MessageRowProps = {
    * the channel's timeline does, a thread's replies don't, as today.
    */
   hints?: boolean;
+  /**
+   * The album offer under a burst of the viewer's own photos (#6892): only
+   * the burst's last row with photos gets it, from the channel's timeline.
+   */
+  albumOffer?: AlbumOfferKit | null;
 };
 
 /**
@@ -281,6 +292,7 @@ const SentRow = memo(function SentRow({
   kit,
   lit = false,
   hints = false,
+  albumOffer = null,
 }: MessageRowProps) {
   const accent = useAccent();
   const failed = message._status === "failed";
@@ -400,6 +412,7 @@ const SentRow = memo(function SentRow({
       ...(reactionsOn ? reactionActions(reactions) : []),
       ...(pickHere ? [PICK_REACTION_ACTION] : []),
       ...(seeReactions && reactions.length > 0 ? [SEE_REACTIONS_ACTION] : []),
+      ...(albumOffer ? albumOfferActions(albumOffer) : []),
     ];
     return all.length ? all : undefined;
   }, [
@@ -414,6 +427,7 @@ const SentRow = memo(function SentRow({
     reactions,
     pickHere,
     seeReactions,
+    albumOffer,
   ]);
   const { density } = kit;
   const bubbles = density === "bubbles";
@@ -584,6 +598,10 @@ const SentRow = memo(function SentRow({
       onControl={setGifControl}
     />
   ) : null;
+  // Under the burst's photos, at the edge its bubble sits on (#6892).
+  const offerLine = albumOffer ? (
+    <AlbumOfferLine offer={albumOffer} end={own} />
+  ) : null;
   const marks: string[] = [];
   if (hidesWords && edited) marks.push(MESSAGE_WORDS.edited);
   if (pinnedHere && (hidesWords || wordless)) marks.push(MESSAGE_WORDS.pinned);
@@ -684,6 +702,7 @@ const SentRow = memo(function SentRow({
           kit.openThread?.(message);
           return;
         }
+        if (albumOffer && runAlbumOfferAction(albumOffer, name)) return;
         if (name === PICK_REACTION_ACTION.name) {
           pickHere?.(message.id);
           return;
@@ -784,6 +803,7 @@ const SentRow = memo(function SentRow({
           {extras}
           {filesNode}
           {gifNode}
+          {offerLine}
           {markLine}
           {reactionRow}
           {summary}
@@ -810,6 +830,7 @@ const SentRow = memo(function SentRow({
           {extras}
           {filesNode}
           {gifNode}
+          {offerLine}
           {markLine}
           {reactionRow}
           {summary}

@@ -58,6 +58,7 @@ import { errorCopy } from "@repo/hooks/error-copy";
 import { useNowDate } from "@repo/hooks/use-now";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
+import { useAlbumOffer } from "@repo/hooks/use-photo-burst-offer";
 import {
   CHANNEL_LIST_WORDS,
   CHANNEL_VIEW_WORDS,
@@ -84,6 +85,7 @@ import { blockListNotice } from "@repo/chat-core/block-copy";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import {
+  albumPath,
   channelPinnedPath,
   channelSearchPath,
   createPath,
@@ -136,6 +138,7 @@ import {
   Waiting,
 } from "./screen-channel";
 import { BlockListLine } from "./block-list-line";
+import { MakeAlbumDialog } from "./album-offer";
 import { ImportantLine } from "./important-line";
 import { JumpLine, Timeline } from "./timeline";
 
@@ -669,6 +672,20 @@ function Conversation({
   const meeting = useChannelMeeting(channel.id, {
     enabled: !direct && !capability.isAuditLog && eventsOn,
   });
+  // The album offer under a burst of the member's own photos (#6462,
+  // #6892): a channel's own conversation only. A thread has its own screen
+  // and never gets it; a direct conversation and the audit log ask nothing.
+  // Shared with web's conversation (`useAlbumOffer`).
+  const album = useAlbumOffer({
+    channelId: channel.id,
+    messages: chat.messages,
+    viewerId,
+    enabled: !direct && !capability.isAuditLog,
+    canKeep: can("channels:manage", permissions),
+    toast,
+    openAlbum: (albumId) => router.push(albumPath(albumId)),
+  });
+
   const messageActions = useMessageActions({
     channelId: channel.id,
     viewerId,
@@ -984,6 +1001,7 @@ function Conversation({
                 blockNotice !== null ||
                 (important.total > 0 && important.next !== null)
               }
+              albumOffer={album.offer}
             />
           </PickReactionContext.Provider>
         </SeeReactionsContext.Provider>
@@ -1074,6 +1092,12 @@ function Conversation({
       </ConversationStage>
       {messageActions.node}
       {reactors.sheet}
+      <MakeAlbumDialog
+        channelId={channel.id}
+        burst={album.making}
+        onClose={album.closeDialog}
+        onMade={album.onMade}
+      />
     </KeyboardAvoidingArea>
   );
 }
