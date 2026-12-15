@@ -123,6 +123,16 @@ export function releaseNoteLineCount(note: ReleaseNote): number {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
   {
+    date: "2026-12-15",
+    title: "New in this update",
+    changes: [
+      "In the new look, ticking a task done offers Undo, and Done keeps your last week of tasks.",
+    ],
+    web: [
+      "In the new look, Ctrl+Z, or Cmd+Z on a Mac, takes back the last change that offered Undo.",
+    ],
+  },
+  {
     date: "2026-12-14",
     title: "New in this update",
     changes: [
