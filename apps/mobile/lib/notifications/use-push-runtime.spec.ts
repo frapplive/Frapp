@@ -52,6 +52,8 @@ const mockState = vi.hoisted(() => ({
     isError?: boolean;
   },
   meetingIds: [] as (string | null)[],
+  /** The fresh read a minutes tap asks for; resolves at once unless a test holds it. */
+  refetchMeeting: vi.fn(() => Promise.resolve()),
   router: {
     push: vi.fn(),
     replace: vi.fn(),
@@ -95,7 +97,9 @@ vi.mock("@repo/hooks", async () => ({
   useNewFrappPreview: () => mockState.preview,
   useMeeting: (id: string | null) => {
     mockState.meetingIds.push(id);
-    return id ? mockState.meeting : { fetchStatus: "idle" };
+    return id
+      ? { ...mockState.meeting, refetch: mockState.refetchMeeting }
+      : { fetchStatus: "idle", refetch: mockState.refetchMeeting };
   },
 }));
 
@@ -204,6 +208,7 @@ beforeEach(() => {
   mockState.remembered = false;
   mockState.meeting = { fetchStatus: "idle" };
   mockState.meetingIds = [];
+  mockState.refetchMeeting = vi.fn(() => Promise.resolve());
   mockState.markRead.mockReset();
   mockState.pathname = "/";
   mockState.searchParams = {};
@@ -1023,9 +1028,13 @@ describe("usePushRuntime opens the new look's screen (#8023)", () => {
    * minutes screen and stayed there. The minutes are read in the runtime,
    * then opened where they stand.
    */
-  it("reads drafted minutes, then opens them in the editor", () => {
+  it("reads drafted minutes, then opens them in the editor", async () => {
     mockState.pathname = "/x/channel";
     mockState.meeting = { fetchStatus: "fetching" };
+    let finishRead = () => {};
+    mockState.refetchMeeting = vi.fn(
+      () => new Promise<void>((resolve) => (finishRead = resolve)),
+    );
     const { rerender } = renderHook(() => usePushRuntime());
     act(() => {
       for (const listener of mockState.responseListeners) {
@@ -1038,11 +1047,42 @@ describe("usePushRuntime opens the new look's screen (#8023)", () => {
       fetchStatus: "idle",
       data: { event_id: "e1", status: "draft" },
     };
+    await act(async () => finishRead());
     rerender();
     expect(mockState.router.push.mock.calls).toEqual([["/x/minutes?id=m1"]]);
   });
 
-  it("opens posted minutes on their meeting's screen", () => {
+  /**
+   * Minutes cached as a draft may have been posted since: a "Minutes posted"
+   * tap waits for a fresh read rather than opening the editor on the cache.
+   */
+  it("reads cached minutes again before deciding where they open", async () => {
+    mockState.meeting = {
+      fetchStatus: "idle",
+      data: { event_id: "e1", status: "draft" },
+    };
+    let finishRead = () => {};
+    mockState.refetchMeeting = vi.fn(
+      () => new Promise<void>((resolve) => (finishRead = resolve)),
+    );
+    mockState.launchResponse = tapOf({
+      screen: "events",
+      eventId: "e1",
+      meetingId: "m1",
+    });
+    const { rerender } = renderHook(() => usePushRuntime());
+    expect(mockState.refetchMeeting).toHaveBeenCalled();
+    expect(mockState.router.push).not.toHaveBeenCalled();
+    mockState.meeting = {
+      fetchStatus: "idle",
+      data: { event_id: "e1", status: "posted" },
+    };
+    await act(async () => finishRead());
+    rerender();
+    expect(mockState.router.push.mock.calls).toEqual([["/x/event?id=e1"]]);
+  });
+
+  it("opens posted minutes on their meeting's screen", async () => {
     mockState.meeting = {
       fetchStatus: "idle",
       data: { event_id: "e1", status: "posted" },
@@ -1053,10 +1093,11 @@ describe("usePushRuntime opens the new look's screen (#8023)", () => {
       meetingId: "m1",
     });
     renderHook(() => usePushRuntime());
+    await act(async () => {});
     expect(mockState.router.push.mock.calls).toEqual([["/x/event?id=e1"]]);
   });
 
-  it("opens today's minutes screen when the minutes don't read", () => {
+  it("opens today's minutes screen when the minutes don't read", async () => {
     mockState.meeting = { fetchStatus: "idle", isError: true };
     mockState.launchResponse = tapOf({
       screen: "events",
@@ -1064,6 +1105,7 @@ describe("usePushRuntime opens the new look's screen (#8023)", () => {
       meetingId: "m1",
     });
     renderHook(() => usePushRuntime());
+    await act(async () => {});
     expect(mockState.router.push).toHaveBeenCalledWith(
       "/minutes-details?id=m1&from=link",
     );

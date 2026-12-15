@@ -285,13 +285,28 @@ export function usePushRuntime(): void {
       ? minutesIdOf(pendingTap.target)
       : null;
   const tapMinutes = useMeeting(tapMinutesId);
-  // Only while the read is out: one that failed, is paused offline, or
-  // can't run (no chapter yet) lets the tap open today's screen, which says
-  // what went wrong.
+  // A fresh read, never a cached one: minutes cached as a draft a minute ago
+  // may be posted by now, and a "Minutes posted" tap belongs on the event.
+  // The tap waits until that read is back. One that fails, is paused
+  // offline, or can't run (no chapter yet) lets the tap go on what is
+  // cached, or open today's screen, which says what went wrong.
+  const [readMinutesId, setReadMinutesId] = useState<string | null>(null);
+  const refetchMinutes = tapMinutes.refetch;
+  useEffect(() => {
+    if (tapMinutesId === null || !activeChapterId) return;
+    let live = true;
+    void refetchMinutes().finally(() => {
+      if (live) setReadMinutesId(tapMinutesId);
+    });
+    return () => {
+      live = false;
+    };
+  }, [tapMinutesId, activeChapterId, refetchMinutes]);
   const tapMinutesWaiting =
     tapMinutesId !== null &&
-    tapMinutes.data === undefined &&
-    tapMinutes.fetchStatus === "fetching";
+    !!activeChapterId &&
+    readMinutesId !== tapMinutesId &&
+    tapMinutes.fetchStatus !== "paused";
   const authRef = useRef({ isAuthenticated, status });
   useLayoutEffect(() => {
     registerRef.current = registerToken;

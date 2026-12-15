@@ -114,4 +114,11 @@ describe("openNewFrappTarget", () => {
     openNewFrappTarget(r, { path: "/x/channel?channel=c2" }, "/x/channel");
     expect(r.replace).toHaveBeenCalledWith("/x/channel?channel=c2");
   });
+
+  it("pushes a record's screen over the same screen, so Back returns to it", () => {
+    const r = router();
+    openNewFrappTarget(r, { path: "/x/task?id=t2" }, "/x/task");
+    expect(r.push).toHaveBeenCalledWith("/x/task?id=t2");
+    expect(r.replace).not.toHaveBeenCalled();
+  });
 });

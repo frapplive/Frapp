@@ -50,7 +50,9 @@ const param = (target: NotificationTarget, name: string): string | null =>
 /**
  * Today's screens that take no parameter the new one needs open where the
  * flip will send today's route (`PHONE_FLIP_MAP`, whose spec holds each
- * target to a screen of the new tree), so the two can't drift apart.
+ * target to a screen of the new tree), so the two can't drift apart. A
+ * parameter the new screen has no use for is dropped (Directory's `sort`:
+ * the new Directory has no sort); one it needs gets its own case below.
  */
 const FLIPPED_ROUTES: readonly string[] = [
   "/points",
@@ -63,7 +65,6 @@ const FLIPPED_ROUTES: readonly string[] = [
   "/photos",
   "/rush",
   "/search",
-  "/tasks",
   "/whats-new",
   "/suggested-tasks",
 ];
@@ -177,7 +178,9 @@ export function newFrappTargetOf(
           taskHandoff(param(target, "id"))
         )?.path,
       );
+    // Today's `/tasks` passes its link on to Activity (`?task=` among it).
     case "/activity":
+    case "/tasks":
       return one(activityHandoff(params).path);
     case "/events":
       return one(eventsHandoff(param(target, "view")).path);
@@ -204,6 +207,8 @@ export function newFrappTargetOf(
   }
 }
 
+const CHANNEL_PATHNAME = "/x/channel";
+
 /** The slice of expo-router's router `openNewFrappTarget` calls. */
 type NewFrappRouter = {
   push: (href: ReturnType<typeof asRoute>) => void;
@@ -213,8 +218,10 @@ type NewFrappRouter = {
 
 /**
  * Opens a new Frapp target the way the shell opens a path (`useShellNav`):
- * from inside the new Frapp, a tab is gone down to and the screen in front
- * replaced when it is the same one; from today's app everything is pushed
+ * from inside the new Frapp, a tab is gone down to and a channel in front
+ * swapped for the tapped one (a record's screen, a task over a task, is
+ * pushed, so Back returns to the one the member was on); from today's app
+ * everything is pushed
  * over today's tabs, as You's row opens the new Frapp, and the new stack
  * keeps its own tabs under it (`unstable_settings` in its layout), so back
  * lands on the new Chat. A thread's channel opens first, then the thread
@@ -230,7 +237,11 @@ export function openNewFrappTarget(
   const open = (path: string) => {
     const href = asRoute(path);
     if (inside && isTabPath(path)) router.dismissTo(href);
-    else if (inside && path.split("?")[0] === currentPathname)
+    else if (
+      inside &&
+      currentPathname === CHANNEL_PATHNAME &&
+      path.split("?")[0] === CHANNEL_PATHNAME
+    )
       router.replace(href);
     else router.push(href);
   };

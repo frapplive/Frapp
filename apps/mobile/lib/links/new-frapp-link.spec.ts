@@ -28,6 +28,8 @@ describe("a link from outside the app on the new look", () => {
     ["frapp://chat?channel=c1&message=m9", "/x/channel?channel=c1&message=m9"],
     ["frapp-staging://event-details?id=e1", "/x/event?id=e1"],
     ["frapp://task-details?id=t1", "/x/task?id=t1"],
+    ["frapp://tasks?task=t1", "/x/task?id=t1"],
+    ["frapp://tasks", "/x/calendar?view=tasks"],
     ["frapp://member?userId=u1", "/x/member?member=u1"],
     ["/rush-prospect?candidateId=p1", "/x/prospect?prospect=p1"],
     ["exp://192.168.1.2:8081/--/photo-album?id=a1", "/x/photo-album?id=a1"],
