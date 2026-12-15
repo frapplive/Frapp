@@ -41,6 +41,7 @@ import { CalendarFilters } from "./calendar-filters";
 import { MonthView } from "./month-view";
 import { ScheduleView } from "./schedule-view";
 import { TasksView } from "./tasks-view";
+import { TASK_LIST_MARK } from "../tasks/task-panel";
 
 const VIEWS = [
   { value: "schedule", label: CALENDAR_WORDS.schedule },
@@ -191,7 +192,7 @@ export function CalendarPage({
   }
 
   return (
-    <Pane hidden={hidden}>
+    <Pane hidden={hidden} {...{ [TASK_LIST_MARK]: "" }}>
       <PaneHeader
         title={page.title}
         views={

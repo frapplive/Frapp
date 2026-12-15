@@ -46,7 +46,7 @@ import { IconButton } from "../ui/icon-button";
 import { FactSymbol } from "../ui/fact-symbol";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
-import { Pane, PaneBody } from "../ui/pane";
+import { Pane, PaneBody, usePaneWidth } from "../ui/pane";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { AddLine, Sortable, type SortableRow } from "../ui/sortable";
@@ -81,7 +81,7 @@ import {
   taskFullPagePath,
   taskPagePath,
 } from "./task-paths";
-import { TASK_PANEL_CLOSED_PATH } from "./task-panel";
+import { TASK_PANEL_MARK, useCloseTaskPanel } from "./task-panel";
 
 type Ready = Extract<TaskPageData, { status: "ready" }>;
 
@@ -129,8 +129,8 @@ export function TaskPage({
   const docked = side && !narrow;
   // Beside the list, leaving closes the panel over the list as it was;
   // the task's own page goes back to Calendar's Tasks.
-  const back = () =>
-    router.push(side ? TASK_PANEL_CLOSED_PATH : CALENDAR_TASKS_PATH);
+  const closePanel = useCloseTaskPanel();
+  const back = () => (side ? closePanel() : router.push(CALENDAR_TASKS_PATH));
   const pathOf = side ? taskPagePath : taskFullPagePath;
   const editOf = side ? taskEditPath : taskFullEditPath;
   const hold = usePaidWriteHold();
@@ -151,11 +151,23 @@ export function TaskPage({
   return (
     <Pane
       width={docked ? "side" : "fill"}
-      aria-label={docked && ready ? ready.task.title : undefined}
+      aria-label={
+        side ? (ready?.task.title ?? TASK_PAGE_WORDS.eyebrow) : undefined
+      }
+      {...(side ? { [TASK_PANEL_MARK]: "" } : {})}
     >
       <PaneHeader
         compact={docked}
-        title={ready ? ready.task.title : calendar.title}
+        // Docked, the head under it says the title large (the side pane's
+        // own way, as a member's pane in Directory); its X names it.
+        titleHidden={docked}
+        title={
+          ready
+            ? ready.task.title
+            : side
+              ? TASK_PAGE_WORDS.eyebrow
+              : calendar.title
+        }
         back={docked ? undefined : { to: TASK_PAGE_WORDS.back, onBack: back }}
         action={
           lone || ready?.controls.edit || docked ? (
@@ -648,6 +660,10 @@ function People({
   const [acting, setActing] = useState<string | null>(null);
   const failed = (error: unknown) =>
     toast({ line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}` });
+  // Beside Calendar's list (#8003) a row keeps its name readable: the one
+  // button waiting on the officer stands for the status, and the proof's
+  // thumbnail is a tap away on that person's own part.
+  const tight = usePaneWidth() === "side";
 
   return (
     <section className="fr:flex fr:flex-col fr:gap-2">
@@ -673,7 +689,7 @@ function People({
             }
             trailing={
               <>
-                {person.review && person.photo ? (
+                {person.review && person.photo && !tight ? (
                   <OpenableTaskPhoto
                     taskId={person.taskId}
                     title={page.task.title}
@@ -681,7 +697,8 @@ function People({
                     size="thumb"
                   />
                 ) : null}
-                {person.mark ? (
+                {person.mark &&
+                !(tight && (person.review || person.extensionId)) ? (
                   <StatusSymbol
                     status={person.mark.status}
                     word={person.mark.word}

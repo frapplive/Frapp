@@ -10,11 +10,12 @@ const state = vi.hoisted(() => ({
   params: new URLSearchParams(),
   permissions: [] as string[],
   push: vi.fn(),
+  replace: vi.fn(),
   form: "wide" as "wide" | "narrow",
 }));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: state.push, replace: vi.fn() }),
+  useRouter: () => ({ push: state.push, replace: state.replace }),
   useSearchParams: () => state.params,
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
@@ -25,16 +26,20 @@ vi.mock("@repo/hooks/use-task-page", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-task-page")>()),
   useTaskPage: () => ({ status: "loading" }),
 }));
-vi.mock("../calendar/calendar-page", async () => {
-  const { useTaskPanel } = await import("../tasks/task-panel");
-  return {
-    // The list registers its tasks, in order, as the real views do.
-    CalendarPage: ({ hidden = false }: { hidden?: boolean }) => {
-      useTaskPanel(["t0", "t1", "t2"]);
-      return hidden ? <p>Calendar (under)</p> : <p>Calendar</p>;
-    },
-  };
-});
+vi.mock("../calendar/calendar-page", () => ({
+  // The list draws its task links, in order, inside the marked list, as
+  // the real views do: Up and Down read them as drawn.
+  CalendarPage: ({ hidden = false }: { hidden?: boolean }) => (
+    <div data-task-list="">
+      <p>{hidden ? "Calendar (under)" : "Calendar"}</p>
+      {["t0", "t1", "t2"].map((id) => (
+        <a key={id} href={`/events?view=tasks&task=${id}`}>
+          {id}
+        </a>
+      ))}
+    </div>
+  ),
+}));
 vi.mock("../shell/use-window-form", () => ({
   useWindowForm: () => state.form,
 }));
@@ -102,16 +107,44 @@ describe("a task beside Calendar's list", () => {
     state.form = "wide";
   });
 
-  it("steps through the list with Up and Down, and closes with Escape", () => {
-    state.params = new URLSearchParams("task=t1");
+  it("steps through the list as drawn with Up and Down, and closes with Escape, keeping the list's view and day", () => {
+    state.params = new URLSearchParams("view=tasks&day=2026-12-15&task=t1");
     state.push.mockClear();
+    state.replace.mockClear();
     render(<EventsPlace />);
     fireEvent.keyDown(window, { key: "ArrowDown" });
-    expect(state.push).toHaveBeenLastCalledWith("/events?task=t2");
+    expect(state.replace).toHaveBeenLastCalledWith(
+      "/events?day=2026-12-15&view=tasks&task=t2",
+    );
     fireEvent.keyDown(window, { key: "ArrowUp" });
-    expect(state.push).toHaveBeenLastCalledWith("/events?task=t0");
+    expect(state.replace).toHaveBeenLastCalledWith(
+      "/events?day=2026-12-15&view=tasks&task=t0",
+    );
     fireEvent.keyDown(window, { key: "Escape" });
-    expect(state.push).toHaveBeenLastCalledWith("/events");
+    expect(state.push).toHaveBeenLastCalledWith(
+      "/events?day=2026-12-15&view=tasks",
+    );
+  });
+
+  it("leaves Up and Down to the panel, and Escape to an open toast", () => {
+    state.params = new URLSearchParams("task=t1");
+    state.push.mockClear();
+    state.replace.mockClear();
+    render(
+      <>
+        <EventsPlace />
+        <div data-task-panel="">
+          <button type="button">In the panel</button>
+        </div>
+        <div role="status" data-state="open">
+          Marked done
+        </div>
+      </>,
+    );
+    fireEvent.keyDown(screen.getByText("In the panel"), { key: "ArrowDown" });
+    expect(state.replace).not.toHaveBeenCalled();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(state.push).not.toHaveBeenCalled();
   });
 
   it("leaves the keys to a field, and to Edit beside the list", () => {
@@ -122,5 +155,6 @@ describe("a task beside Calendar's list", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     fireEvent.keyDown(window, { key: "ArrowDown" });
     expect(state.push).not.toHaveBeenCalled();
+    expect(state.replace).not.toHaveBeenCalled();
   });
 });

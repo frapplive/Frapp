@@ -54,6 +54,7 @@ vi.mock("@repo/hooks/use-point-words", () => ({
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push }),
+  useSearchParams: () => new URLSearchParams("view=tasks&task=t1"),
 }));
 vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: null, loading: false }),
@@ -606,7 +607,7 @@ describe("an officer's task given to many", () => {
     await userEvent.click(screen.getByRole("button", { name: "Full page" }));
     expect(state.push).toHaveBeenLastCalledWith("/events?task=t-1&full=1");
     await userEvent.click(screen.getByRole("button", { name: /^Close/ }));
-    expect(state.push).toHaveBeenLastCalledWith("/events");
+    expect(state.push).toHaveBeenLastCalledWith("/events?view=tasks");
   });
 
   it("puts Duplicate and Copy link first in More, the deletes after (#7897)", async () => {
