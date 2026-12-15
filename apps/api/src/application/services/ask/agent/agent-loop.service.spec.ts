@@ -670,6 +670,27 @@ describe('AgentLoopService', () => {
     // Two searches can reach the same conversation: the larger count, not
     // their sum, and the other tool's on top.
     expect(outcome?.leftOutMessages).toBe(7);
+    expect(outcome?.unlinkedMessages).toBe(0);
+  });
+
+  it('carries the unlinked Discord count of the call it kept the left-out count from (#8000)', async () => {
+    const calls = [
+      { leftOutMessages: 3, unlinkedMessages: 3 },
+      { leftOutMessages: 5, unlinkedMessages: 1 },
+    ];
+    const search = tool('search_messages', () =>
+      Promise.resolve(found({ sources: [], entities: [], ...calls.shift() })),
+    );
+    const { loop } = build([
+      round({ toolCalls: [call('search_messages')] }),
+      round({ toolCalls: [call('search_messages')] }),
+      round({ text: 'done' }),
+    ]);
+
+    const { outcome } = await run(loop, input({ tools: [search] }));
+
+    expect(outcome?.leftOutMessages).toBe(5);
+    expect(outcome?.unlinkedMessages).toBe(1);
   });
 
   it('cuts a first source that is too long on its own to its leading lines, and checks quotes against the cut', async () => {

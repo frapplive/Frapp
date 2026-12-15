@@ -233,11 +233,3 @@ export function buildChatWindowChunks(
     firstAt,
   };
 }
-
-/** The sentence an answer carries when messages were left out. Never whose. */
-export function chatLeftOutNotice(count: number): string | null {
-  if (count <= 0) return null;
-  return count === 1
-    ? "1 message from a member who opted out isn't included."
-    : `${count} messages from members who opted out aren't included.`;
-}

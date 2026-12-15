@@ -315,6 +315,67 @@ beforeEach(() => {
   state.cards = { byId: new Map(), settled: true, failed: false };
 });
 
+describe("Ask's edits to an event on the phone (#7997)", () => {
+  const dayOne = {
+    id: "e-day-1",
+    name: "Work Week Day 1",
+    start_time: "2099-01-09T14:00:00.000Z",
+    end_time: "2099-01-09T22:00:00.000Z",
+    start_date: null,
+    end_date: null,
+  };
+
+  it("adds the item to the one event it fits, and folds to a line naming it", async () => {
+    draw(
+      <Turn
+        proposal={proposed({
+          agenda_items: {
+            items: ["Third floor bathroom fan"],
+            events: [dayOne],
+            event_id: dayOne.id,
+          },
+        })}
+      />,
+    );
+    expect(words()).toContain("Third floor bathroom fan");
+    expect(words()).toContain("Work Week Day 1 · ");
+    await press(ACT_COPY.add_to_agenda);
+    expect(state.accept).toHaveBeenCalledWith({ id: "s-1" });
+    expect(fold()).toHaveLength(1);
+    expect(words()).toContain(ACT_COPY.done_agenda);
+  });
+
+  it("changes every meeting of a series only when All events is held", async () => {
+    draw(
+      <Turn
+        proposal={proposed({
+          event_change: {
+            event: dayOne,
+            repeats: true,
+            scope: "instance",
+            changes: [
+              {
+                field: "location",
+                before: "House",
+                after: "Library",
+                added: null,
+              },
+            ],
+          },
+        })}
+      />,
+    );
+    expect(words()).toContain("House");
+    expect(words()).toContain("Library");
+    await press(ACT_COPY.scope_all);
+    await press(ACT_COPY.save_change);
+    expect(state.accept).toHaveBeenCalledWith({
+      id: "s-1",
+      eventChangeScope: "series",
+    });
+  });
+});
+
 describe("an event card on the phone", () => {
   it("reads as its type, its name, where, and who the role brings in", () => {
     draw(<Turn proposal={proposed({ new_event: EVENT })} />);

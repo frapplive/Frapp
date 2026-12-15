@@ -32,6 +32,22 @@ function task(overrides: Record<string, unknown> = {}) {
 }
 
 describe("selectCalendarTasks", () => {
+  // Paul, 2026-12-15: the server calls a task with only a date overdue once
+  // that date ends in UTC, the evening west of Greenwich.
+  it("reads a task with only a date as overdue by this device's day", () => {
+    const evening = new Date(2026, 10, 12, 21, 30);
+    const [today, late] = selectCalendarTasks(
+      [
+        task({ id: "today", status: "OVERDUE" }),
+        task({ id: "late", status: "OVERDUE", due_date: "2026-11-11" }),
+      ],
+      ME,
+      evening,
+    );
+    expect(today).toMatchObject({ state: "open", label: "To do" });
+    expect(late).toMatchObject({ state: "overdue" });
+  });
+
   it("keeps the viewer's own tasks on their due day with the shared words", () => {
     const items = selectCalendarTasks(
       [

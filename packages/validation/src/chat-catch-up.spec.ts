@@ -119,6 +119,32 @@ describe("catch-up copy", () => {
     expect(notes[0]).toBe("From 40 messages.");
     expect(notes[1]).toBe(CHAT_CATCH_UP_COPY.unverified);
     expect(notes).toHaveLength(3);
+    expect(
+      chatCatchUpNotes({
+        status: "summarized",
+        messages_read: 40,
+        messages_total: 40,
+        left_out_messages: 3,
+        unlinked_messages: 3,
+        unverified_points: 0,
+      }),
+    ).toEqual([
+      "From 40 messages.",
+      "3 messages imported from Discord aren't included because their authors haven't linked Discord.",
+    ]);
+    expect(
+      chatCatchUpNotes({
+        status: "too_little",
+        messages_read: 2,
+        messages_total: 2,
+        left_out_messages: 5,
+        unlinked_messages: 2,
+        unverified_points: 0,
+      }),
+    ).toEqual([
+      "3 messages from members who haven't turned on Frapp Intelligence aren't included.",
+      "2 messages imported from Discord aren't included because their authors haven't linked Discord.",
+    ]);
     // Not summarized: only the left-out line, and only when true.
     expect(
       chatCatchUpNotes({

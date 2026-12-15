@@ -61,6 +61,7 @@ import {
   isOpenTask,
   isSentBack,
   isTaskStatus,
+  localTaskStatus,
   readLiveTaskPhotos,
   readTaskSeries,
   TASK_ACTION_LABELS,
@@ -285,7 +286,18 @@ export function toTaskRow(row: Record<string, unknown>): TaskRowModel | null {
     // every evening west of Greenwich — which is exactly when someone finishes
     // a task due today.
     isDone: !isOpenTask(storedStatus ?? displayStatus),
-    isOverdue: displayStatus === "OVERDUE",
+    // The server's Overdue, read by the member's own day (#5774): it calls a
+    // task with only a date overdue once that date ends in UTC, the evening
+    // here, so a task due today read Overdue on Calendar's Tasks (Paul,
+    // 2026-12-15). It only ever takes Overdue away, never adds it.
+    isOverdue:
+      displayStatus === "OVERDUE" &&
+      localTaskStatus({
+        status: displayStatus,
+        stored_status: isTaskStatus(storedStatus) ? storedStatus : undefined,
+        due_date: str(row, "due_date"),
+        due_at: str(row, "due_at"),
+      }) === "OVERDUE",
     subtasks: toSubtasks(row.subtasks),
     proofKind:
       row.proof_kind === "photo" || row.proof_kind === "link"

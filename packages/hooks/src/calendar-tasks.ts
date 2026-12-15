@@ -4,6 +4,8 @@ import { useMemo } from "react";
 import { formatClockShort, localIsoDate, parseInstant } from "@repo/formatting";
 import { taskNeedsSignOff } from "@repo/validation";
 import {
+  isTaskStatus,
+  localTaskStatus,
   TASK_CONFIRMED_LABEL,
   TASK_DONE_LABEL,
   TASK_NEEDS_CHANGES_LABEL,
@@ -200,11 +202,29 @@ function str(row: Record<string, unknown>, key: string): string | null {
  * status (the server synthesizes `OVERDUE`); a confirm leaves it at
  * `COMPLETED` and sets `points_awarded` / `confirmed_at`.
  */
-function calendarTaskState(row: Record<string, unknown>): {
+function calendarTaskState(
+  row: Record<string, unknown>,
+  now: Date,
+): {
   state: CalendarTaskState;
   label: string;
 } | null {
-  const status = str(row, "status");
+  const served = str(row, "status");
+  const stored = str(row, "stored_status");
+  // Overdue by the member's own day (#5774): the server calls a task with
+  // only a date overdue once that date ends in UTC, the evening here.
+  const status =
+    served === "OVERDUE"
+      ? localTaskStatus(
+          {
+            status: "OVERDUE",
+            stored_status: isTaskStatus(stored) ? stored : undefined,
+            due_date: str(row, "due_date"),
+            due_at: str(row, "due_at"),
+          },
+          now,
+        )
+      : served;
   if (status === "COMPLETED") {
     const confirmed =
       row.points_awarded === true || str(row, "confirmed_at") !== null;
@@ -301,6 +321,7 @@ function dueTimeOf(
 export function selectCalendarTasks(
   body: unknown,
   viewerUserId: string | null,
+  now: Date = new Date(),
 ): CalendarTask[] {
   if (!viewerUserId || !Array.isArray(body)) return [];
   const items: CalendarTask[] = [];
@@ -314,7 +335,7 @@ export function selectCalendarTasks(
     const due = str(row, "due_date");
     const assigneeId = str(row, "assignee_id");
     const createdBy = str(row, "created_by");
-    const status = calendarTaskState(row);
+    const status = calendarTaskState(row, now);
     if (!id || !title || !due || !status || !assigneeId) continue;
     const time = dueTimeOf(str(row, "due_at"));
     const day = time?.day ?? due.slice(0, 10);
@@ -475,7 +496,7 @@ export function openTasksByMeeting(
     const row = value as Record<string, unknown>;
     const meetingId = str(row, "meeting_id");
     if (!meetingId || str(row, "assignee_id") !== viewerUserId) continue;
-    const state = calendarTaskState(row)?.state;
+    const state = calendarTaskState(row, new Date())?.state;
     if (state !== "open" && state !== "overdue") continue;
     counts.set(meetingId, (counts.get(meetingId) ?? 0) + 1);
   }
@@ -486,8 +507,11 @@ export function openTasksByMeeting(
 export function useCalendarTasks(): { items: CalendarTask[] } {
   const tasksQuery = useTasks();
   const viewerUserId = useViewerUserId();
+  // A task with only a date turns overdue when the day changes here.
+  const day = localIsoDate(new Date());
   return useMemo(
     () => ({ items: selectCalendarTasks(tasksQuery.data, viewerUserId) }),
-    [tasksQuery.data, viewerUserId],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [tasksQuery.data, viewerUserId, day],
   );
 }

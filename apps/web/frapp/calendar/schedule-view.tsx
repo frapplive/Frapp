@@ -38,8 +38,9 @@ export function scheduleDayId(day: string): string {
 
 /**
  * Schedule (R2Schedule, R15Required): today first, then each day with
- * something on it, its tasks above its timed events. Overdue tasks are one
- * row under Today, which opens Tasks. With Required on: what is coming, then
+ * something on it, its tasks above its timed events. Tasks due before today
+ * are one row under Today, which opens Tasks; today's own tasks are rows
+ * under Today, their circles brighter until they turn late. With Required on: what is coming, then
  * "Earlier this semester" with how each went, and no count anywhere.
  */
 export function ScheduleView({
@@ -107,7 +108,12 @@ export function ScheduleView({
       return (
         <TimeRow
           key={row.key}
-          lead={<TaskCircle overdue={row.task.state === "overdue"} />}
+          lead={
+            <TaskCircle
+              overdue={row.due === "late"}
+              today={row.due === "today"}
+            />
+          }
           title={row.task.title}
           meta={row.meta}
           href={taskId ? taskPagePath(taskId) : undefined}

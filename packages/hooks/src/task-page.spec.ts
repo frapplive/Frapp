@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LiveTask } from "./task-card";
 import type { TaskExtensionSummary } from "./use-task-extensions";
 import {
@@ -54,6 +54,32 @@ describe("a task row off the wire (toTaskRow)", () => {
       ...overrides,
     };
   }
+
+  // Paul, 2026-12-15: the server calls a task with only a date overdue once
+  // that date ends in UTC, the evening west of Greenwich.
+  describe("toTaskRow — overdue by the member's own day (#5774)", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("isn't overdue on its own day, whatever the server says", () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(2026, 7, 18, 21, 30));
+      expect(toTaskRow(task({ status: "OVERDUE" }))!.isOverdue).toBe(false);
+      expect(
+        toTaskRow(task({ status: "OVERDUE", due_date: "2026-08-17" }))!
+          .isOverdue,
+      ).toBe(true);
+      expect(
+        toTaskRow(
+          task({
+            status: "OVERDUE",
+            due_at: new Date(2026, 7, 18, 17).toISOString(),
+          }),
+        )!.isOverdue,
+      ).toBe(true);
+    });
+  });
 
   describe("toTaskRow — photos, proof and send-back (#4635)", () => {
     it("carries the new fields off the wire", () => {

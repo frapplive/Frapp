@@ -187,6 +187,8 @@ describe("Send later (R15Messages)", () => {
     await user.type(field(), "@maya{Tab}and @cab{Tab}bring chairs");
     const before = Date.now();
     await user.click(clock()!);
+    // The menu reads the clock when it opens, a moment after `before`.
+    const opened = Date.now();
     const items = screen.getAllByRole("menuitem").map((row) => row.textContent);
     expect(items[0]).toBe(SCHEDULE_COPY.inAnHour);
     expect(items[items.length - 1]).toBe(SCHEDULE_COPY.pickDayAndTime);
@@ -210,7 +212,7 @@ describe("Send later (R15Messages)", () => {
     // Whole minutes, an hour on.
     const ahead = sent.at.getTime() - before;
     expect(ahead).toBeGreaterThan(59 * 60_000);
-    expect(ahead).toBeLessThanOrEqual(60 * 60_000);
+    expect(ahead).toBeLessThanOrEqual(60 * 60_000 + (opened - before));
     expect(field()).toHaveValue("");
   });
 

@@ -129,6 +129,12 @@ import {
   passageTarget,
 } from './ask-passage';
 
+/** Ask's cards that change an event already on the calendar (#7997). */
+const EDIT_CARD_TOOLS: ReadonlySet<string> = new Set([
+  'add_agenda_items',
+  'edit_event',
+]);
+
 /** The id of the source that says who is asking. */
 const ASKER_SOURCE_ID = 'asker';
 
@@ -239,6 +245,11 @@ export interface AskInput {
    */
   cardShapes?: boolean;
   /**
+   * With `cardShapes`: the client draws edits to an existing event (#7997).
+   * Without it the tools that propose them are not offered.
+   */
+  cardEdits?: boolean;
+  /**
    * Asked once the search and the planning call are back, and before
    * anything else: no tool has run, nothing has been kept and no word has
    * been written. False ends the turn there with nothing more sent, which is
@@ -302,6 +313,7 @@ function emptyAnswer(
     citations: [],
     sources: [],
     left_out_messages: 0,
+    unlinked_messages: 0,
     unverified_citations: 0,
     truncated: false,
     saved: false,
@@ -846,7 +858,11 @@ export class AskService {
           held.has(SystemPermissions.MEMBERS_VIEW)));
     const proposable = mayAct
       ? toolsMemberMayUse(
-          this.proposeTools.filter((tool) => tool.effect === 'propose'),
+          this.proposeTools.filter(
+            (tool) =>
+              tool.effect === 'propose' &&
+              (input.cardEdits === true || !EDIT_CARD_TOOLS.has(tool.name)),
+          ),
           held,
           input.enabledModules,
         )
@@ -1051,6 +1067,7 @@ export class AskService {
       outcome.result,
       entries,
       outcome.leftOutMessages,
+      outcome.unlinkedMessages,
     );
     // A turn cut off at the length limit before it wrote anything that
     // stands did not look and find nothing. It is not an answer at all.
@@ -1100,6 +1117,7 @@ export class AskService {
       if (answer.status !== 'answered') {
         answer = emptyAnswer('answered', {
           left_out_messages: outcome.leftOutMessages,
+          unlinked_messages: outcome.unlinkedMessages,
           read_chat: entries.some((entry) => entry.chat),
         });
       }
@@ -1130,6 +1148,7 @@ export class AskService {
           text: sentence,
           own_words: true,
           left_out_messages: outcome.leftOutMessages,
+          unlinked_messages: outcome.unlinkedMessages,
           read_chat: entries.some((entry) => entry.chat),
         });
       }
@@ -1152,6 +1171,7 @@ export class AskService {
           text: contactSentence(contacts, outcome.entities),
           own_words: true,
           left_out_messages: outcome.leftOutMessages,
+          unlinked_messages: outcome.unlinkedMessages,
           read_chat: entries.some((entry) => entry.chat),
         });
       }
@@ -1197,6 +1217,7 @@ export class AskService {
     result: AiCitedResult | AiAgentRoundResult | null,
     entries: readonly AskSourceEntry[],
     leftOut: number,
+    unlinked = 0,
   ): AskAnswer {
     if (result === null) return emptyAnswer('not_found');
     if (result.status === 'unavailable') {
@@ -1215,6 +1236,7 @@ export class AskService {
       // server could find in a source backs it.
       return emptyAnswer('not_found', {
         left_out_messages: leftOut,
+        unlinked_messages: unlinked,
         unverified_citations: result.droppedCitations,
       });
     }
@@ -1237,6 +1259,7 @@ export class AskService {
       citations,
       sources,
       left_out_messages: leftOut,
+      unlinked_messages: unlinked,
       unverified_citations: result.droppedCitations,
       truncated: result.truncated,
       // Said whether or not a chat source is cited: a sentence can draw on a
@@ -1560,6 +1583,7 @@ export class AskService {
               ...(source.author ? { author: source.author } : {}),
             })),
             left_out_messages: answer.left_out_messages,
+            unlinked_messages: answer.unlinked_messages ?? 0,
             unverified_citations: answer.unverified_citations,
             truncated: answer.truncated,
           },

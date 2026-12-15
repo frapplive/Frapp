@@ -58,7 +58,7 @@ export interface FoundEvent {
 export async function findEvent(
   events: Pick<EventService, 'findByChapter' | 'findById'>,
   args: { event: string; on: string },
-  context: AgentToolContext,
+  context: Pick<AgentToolContext, 'chapterId' | 'userId' | 'now' | 'timeZone'>,
   prefer: 'upcoming' | 'past',
 ): Promise<FoundEvent> {
   const byId = EVENT_ID.exec(args.event);

@@ -269,6 +269,7 @@ describe('AskService', () => {
           },
         ],
         left_out_messages: 0,
+        unlinked_messages: 0,
         unverified_citations: 0,
         truncated: false,
         saved: false,
@@ -1563,6 +1564,7 @@ describe('AskService', () => {
       entities: [],
       contacts: [],
       leftOutMessages: 0,
+      unlinkedMessages: 0,
       cards: [],
       stop: 'answered',
       rounds: [
