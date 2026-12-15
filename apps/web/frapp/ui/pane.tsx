@@ -79,6 +79,7 @@ export function PaneBody({
 }: ComponentPropsWithRef<"div">) {
   return (
     <div
+      data-scroll-gutter
       className={cn(
         "fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:gap-5 fr:overflow-y-auto fr:px-pane-pad fr:pt-0.5 fr:pb-6",
         className,

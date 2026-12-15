@@ -100,7 +100,7 @@ const COLUMN_CLASS = "fr:mx-auto fr:w-full fr:max-w-ask-column";
 function NewWithoutAssistant() {
   const displayName = useViewerDisplayName();
   return (
-    <div className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:overflow-y-auto fr:px-pane-pad fr:pb-6">
+    <div data-scroll-gutter className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:overflow-y-auto fr:px-pane-pad fr:pb-6">
       <div className={cn(COLUMN_CLASS, "fr:flex fr:flex-col fr:gap-5")}>
         <AskGreeting displayName={displayName} />
         <NewActions />
@@ -296,6 +296,7 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
         }}
         onTouchMove={unpin}
         data-ask-thread-view=""
+        data-scroll-gutter
         className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:overflow-y-auto fr:px-pane-pad fr:pb-4"
       >
         {starting ? (

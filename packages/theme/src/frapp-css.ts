@@ -374,6 +374,11 @@ export function renderFrappBase(): string {
       "*::-webkit-scrollbar-thumb:hover,\n  *::-webkit-scrollbar-thumb:active",
       [`background-color: ${scrollbar.thumbHover}`],
     ),
+    "  /* A region that scrolls a page whose length changes while it is open\n" +
+      "   * (tabs, filters, a list loading) holds its bar's room whether or not\n" +
+      "   * the bar shows, so the page never jumps sideways when it starts or\n" +
+      "   * stops overflowing (Paul, 2026-12-14). */",
+    rule("[data-scroll-gutter]", ["scrollbar-gutter: stable"]),
     "  /* A composer that grows with its words (`data-grows`) holds the focus\n" +
       "   * the whole time it is typed in, so its bar shows only under the\n" +
       "   * pointer, or while its thumb is dragged: typed words never sit beside\n" +

@@ -529,6 +529,7 @@ function ChannelScroller({
           role="group"
           aria-label={label}
           onScroll={measure}
+          data-scroll-gutter
           className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:overflow-y-auto fr:pb-2"
         >
           {children}
