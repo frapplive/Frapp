@@ -164,12 +164,12 @@ Owner direction, 2026-11-05: "Mobile opens up to the last channel you were in. l
 - **Chapter default** (owner decision, 2026-11-06: the chapter picks one, members do not get a pick of their own, because Chat already reopens their last channel).
   A `channels:manage` holder marks one channel as the chapter's default (`chat_channels.is_default`, at most one per chapter; never a DM or group DM).
   Marking another moves it.
-  With no remembered channel, Chat opens the chapter default ahead of `#general`, on web and on the phone.
+  With no remembered channel, web opens the chapter default ahead of `#general`. The phone doesn't use it: with no remembered channel, launch stays on the conversation list and opens nothing, so nothing is marked read that the member didn't pick.
   A member who can't see it falls through to `#general`.
 - **Fallback:** a remembered channel that is deleted, no longer visible to the member, or a DM they hid is skipped.
-  Chat then opens the chapter default, else `#general`, else the first channel the member can post in (2026-11-19), else the first channel.
-  The same applies in the middle of a visit: the open channel disappearing lands there.
-- **Channels and direct messages each remember their own last conversation** ([#3774](https://github.com/pdcarlson/Frapp/issues/3774), Shawn, 2026-11-12).
+  Web then opens the chapter default, else `#general`, else the first channel the member can post in (2026-11-19), else the first channel.
+  The same applies in the middle of a visit: the open channel disappearing lands there. On the phone a skipped remembered channel leaves launch on the conversation list.
+- **On web, channels and direct messages each remember their own last conversation** ([#3774](https://github.com/pdcarlson/Frapp/issues/3774), Shawn, 2026-11-12). The phone keeps one remembered channel.
   Channels land as above.
   Direct messages open only the DM the member last had open there; with none (a first visit, or that DM hidden or gone) they open no conversation and ask the member to pick one, because opening a DM they didn't pick would mark it read and clear its red count unseen.
   So hiding the open DM leaves Direct messages with nothing open.
@@ -405,7 +405,7 @@ The categories themselves stay the chapter's (§ Channels).
   Unpinning needs none, so a member can always clear a pin.
 - **Sort.**
   Every section of the channel list is in the chapter's order (Paul, 2026-11-24, [#5947](https://github.com/frapplive/Frapp/issues/5947): "Channels are in the chapter order. No other sorting needed"); there is no per-member sort.
-  Pinned sorts A–Z by the title the row shows, so a DM sorts under the other member's name.
+  The exceptions: Pinned sorts A–Z by the title the row shows, so a DM sorts under the other member's name.
   The default Channels group and each category sort by the chapter's order (below), and any channel without a place in it after those, A–Z; a chapter nobody has arranged therefore reads A–Z.
   One comparator for both clients: `compareChannelOrder` in `@repo/hooks`.
   The direct messages lists are ordered by recent activity (each conversation's latest message, `GET /v1/channels/latest`), newest conversation first, pinned and other rows alike, a conversation with no message last and then A–Z; an open hidden DM, which has no latest row, leads.
@@ -423,7 +423,7 @@ The categories themselves stay the chapter's (§ Channels).
   The keyboard and screen readers can move a channel or category one place at a time (on web Alt+Up and Alt+Down with a row or heading focused), and every move is announced.
   Only the default group and categories take part: Pinned, Direct messages, System and Hidden conversations neither move nor take a drop.
   While an officer can reorder, a category with no channels still shows, so it can take its first one; members never see an empty category.
-  Arranging is reached from a category or Channels heading's menu and from Settings › Chat › Channels, both only with `channels:manage` (#7696, #7899); Settings is the way in while Unread only is on, since it shows no headings.
+  Arranging takes `channels:manage` on both apps (#7696, #7899), and stays reachable while Unread only is on.
   Nothing can be moved while offline or while a save is out, and a refused save puts the order back and says so.
 - **New channel from the list** (Shawn, 2026-11-11, #3838: "create a new channel and then drag it where I want it to be directly from the channels list").
   Whoever can make a channel (`channels:create` with `channels:manage`, `canCreateChannel` in `@repo/validation`, the rule both clients ask) can start a new channel from the channel list, on both apps (Paul's pick, 2026-12-13: one + at the top of the list).
@@ -467,7 +467,7 @@ The categories themselves stay the chapter's (§ Channels).
   **Fold all and Unfold all** (#6053) fold or unfold every section of the channel list at once, offered with the list's filters (Unread only, Hide muted) in the same entries and words on both apps (`channelListFilterMenu` in `@repo/hooks`), and reachable by keyboard and screen reader; a heading folds only itself. Fold all folds the headings the member sees, never a section a pin or a filter hides, which would otherwise come back folded once unpinned or unfiltered; Unfold all unfolds every folded section, hidden ones included. Both leave Pinned as it is (it holds what the member chose to keep in view), and Direct messages, which are listed apart. One rule for both clients: `foldAllWrites` in `@repo/hooks`.
   Fold all writes only the sections whose state it changes, one `PUT` or `DELETE` each, through the same per-section route, and a batch that fails tells the member once, not once per section. A fold or a filter that didn't save says so on both apps.
   While the list scrolls, the section in view can still be folded without scrolling back to its heading.
-- **Unread jump** (Winston, 2026-11-25, [#6045](https://github.com/frapplive/Frapp/issues/6045); Discord's "NEW UNREADS" bar and Slack's "Unread messages" pill are the comparables).
+- **New unreads** (Winston, 2026-11-25, [#6045](https://github.com/frapplive/Frapp/issues/6045); Discord's "NEW UNREADS" bar and Slack's "Unread messages" pill are the comparables).
   While something unread in the channel list is scrolled out of sight, the list offers a jump toward that edge, one for each edge when there is news both ways, reading `Unread above` or `Unread below` (`UNREAD_JUMP_WORDS` in `@repo/validation`; Paul, 2026-12-14, #7872).
   It counts what the list already shows as unread and nothing else: a row that reads unread (`countsLookUnread`, so a muted channel's plain unread doesn't count and its mention does), and a row whose listed thread has new replies, folded or not, since a folded section keeps those rows in view (§ Folds); the open channel never counts, and a hidden conversation isn't in the list.
   It is marked as addressing the member when anything out of sight that way does (a mention, a reply to them, or a DM), and neutral otherwise.
@@ -508,7 +508,7 @@ The categories themselves stay the chapter's (§ Channels).
   Edit and Delete are never offered on a DM or a group DM, which matches the server, which refuses any edit or delete of a DM or group DM (§ [Direct Messages](#direct-messages)).
   A direct conversation's menu follows the same model: a group's Name the conversation and People first, and Hide (a one-to-one) or Leave (a group) last.
   The same actions serve a row's menu, the open conversation's own menu, and a Messages row.
-  A category heading's menu offers New channel in it and, for `channels:manage`, Rename category, Who can see and post, Arrange channels, and Delete category, last.
+  A category heading's menu offers New channel in it and, for `channels:manage`, Rename category, Who can see and post, and Delete category, last.
   Every action is also reachable without the row menu: from the open channel, its details, or Chat settings.
 - **Channel details edit in place** (Paul, 2026-12-13, #7833).
   A channel's details are where `channels:manage` changes the channel: its name and description (saved on Enter or leaving the field; Escape puts it back), Who can see and Who can post as the roles, tiers and groups each list names, added from every tier, role and group the list doesn't hold (searchable) and removed one by one (the last can't be removed; Open to everyone opens the list again), its category, its default notifications, whether it is the chapter's default channel, whether it is left out of Activity, and its photo album.
@@ -574,14 +574,14 @@ Both renderers apply it, from `packages/chat-core/src/markdown-parse-budget.ts`.
   Each reaction tracks the count and the list of users who reacted.
 - A user can add the same emoji only once per message.
   Adding it again removes the reaction (toggle).
-- **Who reacted** ([#6635](https://github.com/frapplive/Frapp/issues/6635), [#6627](https://github.com/frapplive/Frapp/issues/6627); asked by Winston, 2026-12-02 and 2026-12-07, and Shawn, 2026-12-02; as Slack's, Discord's and iMessage's do): on web and on the phone a member can see who reacted with each emoji.
+- **Who reacted** ([#6635](https://github.com/frapplive/Frapp/issues/6635), [#6627](https://github.com/frapplive/Frapp/issues/6627); asked by Winston, 2026-12-02 and 2026-12-07, and Shawn, 2026-12-02; as Slack's, Discord's and iMessage's do): on web and on the phone a member can see who reacted with each emoji (the full list below is not built yet on web, which shows the one-line summary: [#7992](https://github.com/frapplive/Frapp/issues/7992)).
   The full list has an All view, then one per emoji with its count; each entry is the member's photo and name, the viewer first as "You", and All shows what each member reacted with.
   A one-line summary reads "Reacted with 👍 by You, Alex Brandt and 3 others" (`reactedByLabel` in `@repo/chat-core/reactors`): the viewer is "You" and first, up to `REACTED_BY_NAMED_MAX` names are listed and the rest counted.
   Both name the chips' own set, after the viewer's block list (`visibleReactions`, then `reactorTabs` in `@repo/chat-core/reactors`), so a blocked member is never named and every count matches its chip.
   Seeing who reacted never takes the place of reacting: a tap on a chip still toggles it, and the message's own actions stay separate (Winston dropped a "See reactions" message action, 2026-12-02).
   It opens even where the member can't react (a read-only channel), a screen reader gets "See who reacted" as an action on each chip and on the message, and it closes when the conversation goes out of view.
   While the member roster is still loading it waits rather than show placeholder names.
-  Choosing a member opens their profile, and coming back returns to the list; in the new phone chat that waits for its member profile ([#6454](https://github.com/frapplive/Frapp/issues/6454)).
+  Choosing a member opens their profile, and coming back returns to the list.
 - Reactions are rows in `chat_message_actions` whose `action_type` is `reaction:<emoji>` (`REACTION_ACTION_PREFIX` in `@repo/chat-core`), so the table's unique `(message_id, user_id, action_type)` index is what allows one of each emoji per member.
   Clients read them directly under RLS and receive new ones over Realtime.
   The older `message_reactions` table and its `POST|GET /v1/channels/messages/{messageId}/reactions` routes are still served, but no client reads them; retiring them is #879.
@@ -666,7 +666,7 @@ Both renderers apply it, from `packages/chat-core/src/markdown-parse-budget.ts`.
     Mobile's Share hands a downloaded copy to another app, which types a file by its extension, so the extension comes from the declared type and never from the sender's unvalidated `filename`: HTML bytes typed `image/png` under the name `a.html` leave as `a.png`, never as a page.
     The type list is a rendering choice, not a second defence: the bucket gates the declared type and never the bytes, so a lying `image/png` reaches the viewer and shows as a broken image.
 - **Sending** an attachment works on both clients.
-  A member can attach any `document`-kind file on web and on the phone, from a picker, by pasting into the composer (#2246), or by dropping it on the conversation: a paste that carries files and no text of its own (a screenshot, a copied image, a file copied in the Finder) goes through the picker's path, with its limits and refusals, and any other paste is text, so copying spreadsheet cells pastes the cells, not a picture of them.
+  A member can attach any `document`-kind file on web and on the phone (not built yet on the phone, where chat takes images only: [#7992](https://github.com/frapplive/Frapp/issues/7992)). On web that is by pasting into the composer (#2246) or dropping it on the conversation: a paste that carries files and no text of its own (a screenshot, a copied image, a file copied in the Finder) goes through the upload path, with its limits and refusals, and any other paste is text, so copying spreadsheet cells pastes the cells, not a picture of them.
   A pasted screenshot the browser calls `image.png` is named `Pasted image <date> at <time>.png`.
   The composer offers Photo and GIF, then Poll, Event and Task (#6450, #6851, #6995, #7037, #7090), from one model on both apps (`plusMenuModel`): a reply or a photo waiting greys Poll, Event and Task, a role without the form's permission doesn't see it, and Event and Task, which have no outbox, are greyed offline with "Reconnect first" while a poll still queues; Photo and GIF are greyed offline with "Reconnect first" too. Each is marked "Draft" while its form keeps one. Event and Task open Calendar's New event and New task ([`events.md` § New event and Edit](../events.md#new-event-form)), which post their card here when the thing can carry one. An event or a task is also held by the chapter's subscription (the paid-write hold, #841), and a write whose answer was lost closes the form and says so, so nobody makes it twice. A form reached by a link with nothing under it opens the conversation instead, and one reached otherwise holds its commit by the same rules. A thread's reply can send a GIF.
   Photo picks images only; a file pasted or dropped still takes the `document` path above, so a PDF dragged in is sent as a file.
@@ -815,8 +815,7 @@ The #489 decision above, that a reply lands in the timeline, still holds for Rep
   The list is re-read when it opens, once a minute, and right after the member reads a thread.
 - **Threads in the channel list.**
   Both apps also list a channel's active threads under it ([#5277](https://github.com/frapplive/Frapp/issues/5277), asked by Paul, after Discord's channel list), and under a group DM or a conversation in the direct-messages list, never under a hidden one ([#5300](https://github.com/frapplive/Frapp/issues/5300), asked by Paul, after Discord's desktop sidebar); the full list above still reaches threads past the quiet window.
-  _Web, 2026-11-17 (#5277):_ recommended to match the phone, with each channel's active threads under its row in the rail as Discord's desktop sidebar draws them, keeping the header button for the full list; not built here, pending Paul ([#5300](https://github.com/frapplive/Frapp/issues/5300)).
-  _Built 2026-11-17 ([#5300](https://github.com/frapplive/Frapp/issues/5300)), after Paul said go:_ the header button stays.
+  The full threads list stays reachable beside it (Paul said go, 2026-11-17, [#5300](https://github.com/frapplive/Frapp/issues/5300)).
   A thread row is the parent's words, as the All threads row's title reads them; it reads unread (no number) while it has new replies, muted while muted, and as the current row while open, and opening it opens the thread with its channel under it, as a thread push's tap does, so back returns to the channel and its topic carries the live replies.
   Active is one rule in `sidebarThreadsByChannel` (`@repo/chat-core/threads`), over the newest 50 the list holds: every thread with new replies, uncapped, then read ones with activity in the last three days (Discord's default auto-archive; Frapp archives nothing), newest first, up to five per channel.
   Because a thread reply never counts toward its channel, the channel list on both apps counts a channel with an unread thread as unread for arranging only (`withUnreadThreadChannels`, `@repo/hooks`): Unread only keeps it and a folded section keeps it in view, while the row's own badge stays the server's.
@@ -845,7 +844,7 @@ The #489 decision above, that a reply lands in the timeline, still holds for Rep
 - **An update to a message the loaded window doesn't hold is not merged in.**
   That covers the answer to an edit or delete, and a Realtime UPDATE echo (an edit, pin or soft delete by anyone).
   Spliced in at its `created_at`, an old message would become the cache's oldest row and the older-page read would skip every message between it and the window.
-  Nothing in the timeline shows it, and the pins list reads the server's pins, not the window (§ Pinned messages).
+  Nothing in the timeline shows it, and the new look's pins list reads the server's pins, not the window (§ Pinned messages); legacy web's pinned panel lists only the window's pins, so it can't show one either (#2780).
   The next read of its page brings the change (`mergeHeldServerRow` and `holdsServerRow` in `packages/chat-core/src/cache.ts`, #2871).
   A new message (INSERT) always lands.
 - A sender can delete their own messages, and the member who posted a Frapp Intelligence answer can delete it (`isAskAnswerPostedBy` in `@repo/validation`, read by the API and both clients).
@@ -893,7 +892,7 @@ The #489 decision above, that a reply lands in the timeline, still holds for Rep
     They disappear only with the message itself via `ON DELETE CASCADE`; keeping them is what lets the reference check above stay correct, and the read path already refuses them for a deleted message.
 
 **Message links** (#3723): a message's link is `https://app.frapp.live/chat?channel=<id>&message=<id>` (`packages/validation/src/message-link.ts`, on the build's dashboard origin).
-A member can copy a message's link on web and on the phone, as on Discord; a thread reply's link also names its `thread=`, so it opens in its thread, never on a timeline it isn't in.
+A member can copy a channel message's link on web and on the phone, as on Discord; never a thread reply's, whose link would open on a timeline it isn't in (`canCopyLink` in `packages/chat-core/src/message-menu.ts`). A link that does name a thread reply carries its `thread=`, so it opens in its thread.
 The web opens it on the message (the same `?channel=`/`?message=` link a notification or a search hit uses; [`../notifications.md`](../notifications.md) § Deep Linking).
 The phone opens a link to its own build's dashboard in place when it's tapped inside a message, through the shared address table ([`../../ui/mobile/navigation.md` § Deep links](../../ui/mobile/navigation.md#deep-links), #6050): a `/chat` link or a channel-only link opens its channel, replacing an open channel rather than stacking a second, and a thread link opens the thread over its channel. A proof link on a task keeps opening in the browser.
 The app doesn't claim the https path as a universal or App Link yet, so a link opened from another app goes to the web on every phone (#6185); `frapp://chat?…` opens it in the app.
@@ -903,7 +902,7 @@ Reading the message still needs access to its channel.
 
 - Users with `channels:manage` permission can pin messages in a channel, and pin and unpin from the message on both apps (#3723).
 - Anyone who can see the channel can open its pinned messages, newest pin first.
-  That list reads `GET /v1/channels/{id}/pins`, not the loaded window, so an old pin is listed, on both apps.
+  That list reads `GET /v1/channels/{id}/pins`, not the loaded window, so an old pin is listed, on both apps in the new look (legacy web's panel lists only the loaded pins: #2780).
 - A channel can have up to 50 pinned messages.
   Pinning a 51st requires unpinning an older one.
 - Pinning a message sets `is_pinned = true`, `pinned_at` and, since #6449, `pinned_by` (the member who pinned it) on the message; unpinning clears all three.
@@ -918,7 +917,7 @@ Reading the message still needs access to its channel.
 - Any member can bookmark any message they can see.
   Bookmarks are **private to the bookmarker** — no one else (not even channel admins) can see who bookmarked what.
 - Bookmarked messages appear in a personal list, Saved, scoped per chapter.
-- On both apps a member saves a message or removes it from Saved from the message, in a channel and in a message thread (root and replies), and opens their Saved list from chat (#3723; the phone reaches Saved, Threads and a channel's Links from chat home: Paul, 2026-12-14, #7871).
+- On both apps a member saves a message or removes it from Saved from the message, in a channel and in a message thread (root and replies), and opens their Saved list from chat (#3723); on the phone Saved and Threads are reached from chat's home and a channel's Links from its details (Paul, 2026-12-14, #7871).
   A row opens its message in its channel, or in its thread at the reply when it is a reply (`GET /v1/bookmarks` carries `thread_root_id` for that); a jump that can't reach it says why; a message from a member the viewer blocked reads as the tombstone and still opens; a row whose channel the viewer can no longer read does not open; and a member can remove any row from Saved.
 - A bookmark does not affect the underlying message's lifecycle.
   If the original message is deleted, the bookmark surfaces a "[message deleted]" placeholder.
@@ -1090,7 +1089,7 @@ This keeps ephemerality real — there's no third path that lets a sender unilat
 - Member online status is tracked via Supabase Realtime Presence.
 - No liveness heartbeat: an entry lasts as long as its connection (below).
   Web re-publishes activity at most every ~30 seconds, the phone every 2 minutes while open.
-- Online status shows in the channel member list, the Directory (`/members`), the member profile and DM conversations, on web and the phone (#3917); the DM view doesn't show it yet.
+- Online status shows in the channel member list, the Directory (`/members`) and the member profile, on web and the phone (#3917). It is meant to show in DM conversations too; the DM view doesn't show it yet.
 - Statuses: Online, Idle (app open but inactive for >5 minutes), Offline, plus the two a member can pick (#3845): Do Not Disturb, and Invisible, which everyone else sees as Offline. § Member-set status below.
 
 **Two presence topics, deliberately.**
@@ -1240,7 +1239,7 @@ Stop lands the words in the box after anything already typed, to read, edit and 
 In a channel the words are tidied by Frapp's AI first, with an Original choice that puts back the words as spoken; in a DM or group DM they land as heard.
 When they are tidied, what the cleanup needs, its limits and its notices: [`../ai.md` § Dictation](../ai.md#dictation).
 Web has no dictation in chat (Paul, 2026-11-21: phone only for now), as web's Ask has none.
-Dictation is offered alongside Send in every composer state, which both apps' state tests hold (`composer-states.ts` in `@repo/chat-core`). A forward's or minutes' note takes no dictation.
+At rest and while writing, the plus leads the row its tools sit in and Send ends it, which both apps' state tests hold (`composer-states.ts` in `@repo/chat-core`). Where dictation is offered it sits beside Send; a forward's or minutes' note takes none.
 
 ### Link previews and embeds
 
@@ -1294,8 +1293,7 @@ Tenor, which most apps used, shut its API down on 2026-06-30; Discord moved to K
   A message stores no token, so `POST /v1/gifs/favorites/messages/{messageId}` names the message instead: the API checks the member can read it and reads the GIF from the row, which only the server writes, skipping one whose author they blocked, as a read masks it. A message keeps only the full rendition, so that favorite shows the full rendition. The 200 limit, its wording, and the star turning at once are the picker's. Until the list is read again the new favorite is unsigned, so the Favorites tab shows it only once the refetch signs it.
 - **When it is offered.**
   Only when the server has a provider key (`KLIPY_API_KEY`), which `GET /v1/gifs/availability` reports, so a server without one offers no GIFs rather than a broken picker.
-  A GIF is sent as a reply when one is staged, on both apps.
-  Offline, a channel GIF waits in the queue like any message, on both apps.
+  A GIF is sent as a reply when one is staged, and offline a channel GIF waits in the queue like any message, on both apps (not built yet on the phone, which greys GIF offline and while a reply is staged: [#7992](https://github.com/frapplive/Frapp/issues/7992)).
 - **Search goes through the API.**
   The clients call `GET /v1/gifs/trending` and `/search?q=`; the key never reaches a client.
   The API sends KLIPY `rating=pg-13` and the provider's medium content filter on every call, so the ceiling is the server's, not a client setting.
@@ -1325,14 +1323,13 @@ Tenor, which most apps used, shut its API down on 2026-06-30; Discord moved to K
   A thread reply can be a GIF, on both apps; offline it can't be sent, since a reply has no queue.
   A GIF reply leaves the typed draft in place, and a failed one keeps its token, so Retry sends it again.
 - **Reduced motion** (#4657).
-  For a member whose system asks for reduced motion, a GIF holds its first frame with a "GIF" badge.
+  GIFs play regardless of the OS's reduced-motion setting; a member turns them still with **Play GIFs automatically** (gampheadband, 2026-11-30, #6329).
+  A held GIF holds its first frame with a "GIF" badge.
   On web it plays while hovered or focused; the still is drawn from the same image, so no second rendition is stored.
-  On the phone (iOS Reduce Motion, Android Remove animations) a tap plays it and a second tap pauses it; a long press still opens the message's actions.
-  Turning the setting on stills a playing GIF.
-  The GIF picker's results hold still for these members too: on web each plays while hovered or focused; on the phone a tap sends, so they stay still.
-  Changed in #6329 by gampheadband, 2026-11-30: GIFs play regardless of the OS setting; a member turns them still with Play GIFs automatically.
+  On the phone a tap plays it and a second tap pauses it; a long press still opens the message's actions.
+  The GIF picker's results hold still too: on web each plays while hovered or focused; on the phone a tap sends, so they stay still.
   The switch is on by default and kept on the account (`user_settings.autoplay_gifs`, served by `GET` and `PATCH /v1/settings`), so it follows the member to every device; it is in Chat settings on both apps, kept apart from reduced motion as Discord keeps its "Automatically play GIFs" apart from its Reduced Motion setting.
-  Turned off, every GIF above behaves as this bullet first described, in threads, replies, thread replies, forwards and the picker; turning it off stills a playing GIF.
+  Turned off, every GIF is held as above, in threads, replies, thread replies, forwards and the picker; turning it off stills a playing GIF.
   A held GIF can still be played on demand on both apps, a touch screen included, and the picker fetches a held GIF only once it is near the view (#6817).
   Until the settings read answers, GIFs play, the server's default.
 - **Not yet.**
@@ -1721,6 +1718,12 @@ If the row it replaces was server-_masked_, the merge carries that verdict (`sen
 The echo's body is exactly what the mask withheld, and a list that reads ready may predate a block made on another device.
 Nothing dates the carried verdict against that unblock, so a member unblocked here and blocked again elsewhere shows when their masked row is echoed, until a list read succeeds — for a whole outage if the list is unavailable (#2499).
 
+> **Corrected 2026-09-23 (#2315).**
+> This paragraph used to argue first that REST and Realtime serialize `timestamptz` differently, so string-comparing them misclassifies.
+> `@supabase/realtime-js` does pass `timestamptz` through untouched (`transformers.js`), but the Realtime server already sends ISO.
+> A `postgres_changes` subscription on `chat_messages` against the local stack (Realtime `v2.113.4`, realtime-js `2.116.0`) delivered an inserted row's `created_at` as `"2026-09-23T01:49:55.661142+00:00"`, the same shape as `to_json(created_at)`.
+> The provenance argument never depended on the format.
+
 Three client rules complete the contract, each closing a way the rules above would misfire:
 
 - **An echoed row is never re-evaluated by the server**, because the reconnect backfill and the polling fallback read only rows after the last-seen cursor, which every new-message (INSERT) echo advances; an UPDATE echo leaves it where it is (ADR-05).
@@ -1866,7 +1869,7 @@ A DM the member has hidden has no row in `GET /v1/channels/unread` at all while 
 **Mark unread** (#3723) moves the cursor the other way: `POST /v1/channels/messages/{messageId}/unread` sets it to one millisecond before that message, so the message and everything after it count again, as Discord's and Slack's Mark unread do.
 It needs only read access to the channel, refuses a thread reply (which never counts in its channel) and a deleted message, and clears no notification.
 A member can mark someone else's message unread on web and on the phone (never their own or an imported row, which never count).
-Marking unread leaves the conversation, as Slack's phone app does, and holds the channel unread until it is next opened: no stamp on leaving, and none from the app-wide activity handler, even one it had queued (`holdChannelUnread`).
+On the phone, marking unread leaves the conversation, as Slack's phone app does (web stays on it); either way it holds the channel unread until it is next opened: no stamp on leaving, and none from the app-wide activity handler, even one it had queued (`holdChannelUnread`).
 The unread write is also ordered after any read stamp still pending: Mark as read and Mark unread share one mutation scope, and Mark unread waits for the activity handler's round in flight.
 A failure is an alert.
 
@@ -2027,9 +2030,7 @@ So with three Winstons, `@Winston Hewitt` still reaches Winston Hewitt, and with
 - **Typing a spaced name by hand** resolves on send, but the picker stops suggesting at the first space.
   A pick made with the caret inside a written `@Jane Doe` replaces the whole name, on web and on the phone.
 
-Changed in #4823 by shawnatomklein-eng, 2026-11-13: a picked name also carries the member's id beside the body (below), so a stale name reaches that member or nobody.
-
-**A picked mention carries the member's id** (Shawn, 2026-11-13, [#3835](https://github.com/pdcarlson/Frapp/issues/3835), in #4823).
+**A picked mention carries the member's id**, so a stale name reaches that member or nobody (Shawn, 2026-11-13, [#3835](https://github.com/pdcarlson/Frapp/issues/3835), in #4823).
 A picker resolves its label from the client's cached roster, which can be older than the server's: if "Jane Doe" left or renamed between that load and the send, the server's names no longer hold her, `@Jane Doe` read as `@Jane`, and the first-word tier could hand it to the only Jane left, a push past her mute.
 So a send carries `mention_picks: [{ user_id, label }]` beside the body, one per member the `@` picker (or a message's Mention action) wrote into it, and:
 
@@ -2054,7 +2055,7 @@ So a send carries `mention_picks: [{ user_id, label }]` beside the body, one per
   A channel draft's picks are kept with its words (below), so saving an edit leaves them, a send that couldn't be queued puts them back with the words, and coming back to the channel still has them; a pick made in an open edit is the edit's own; a failed thread reply keeps its picks for Retry; the channel outbox stores them with the queued row.
 - **A draft's picks are stored with its words** (#6844), `@` and `+` alike, on web and on the phone: one record holds the words and the picks they still write (`DraftPicks`, `draftPicksIn` in `@repo/validation`), so the two are saved, restored and cleared together and a pick is per channel.
   A draft that comes back after a reload or an app restart still sends each picked member's id and each picked task's token.
-  A thread reply's draft holds its picks in the same entry as its words.
+  A thread reply's draft holds its picks in the same entry as its words (not built yet on the phone, where a thread reply's picks last as long as the screen: [#7992](https://github.com/frapplive/Frapp/issues/7992)).
   A draft saved by a phone build from before this is read once as words with nothing picked.
 
 **`@Frapp` is reserved for the assistant** (#4713, 2026-11-13; [`ai.md` § Asking from a channel](../ai.md#asking-from-a-channel)).
@@ -2115,12 +2116,7 @@ Which member, if any, is the shared answer in `packages/chat-core/src/profile-ta
 - On web the name and the chip are each reached by Tab and pressed by Enter or Space; the photo is not a second Tab stop.
   What the profile holds is [`members.md` § Profiles](../members.md#profiles).
 
-**A quick look at a member** ([#4593](https://github.com/pdcarlson/Frapp/issues/4593), item 8 there; Discord's user popout and Slack's profile card are the comparables).
-A name, photo, chip, member-list row or Directory row first gives a quick look at the member without leaving where the viewer is, rather than the full profile.
-It shows the photo, the name in its role color, the class-year line, every role ([#5684](https://github.com/frapplive/Frapp/issues/5684)), and a read-only **About** row with the member's pledge class, class year ("Sophomores · Class of 2029") and major, only those they have ([`members.md` § Profiles](../members.md#profiles); Paul via shawnatomklein-eng, 2026-11-30, #6290). A long row folds behind "+N more", opening in place ([#5783](https://github.com/frapplive/Frapp/issues/5783)).
-It offers Message (absent on the viewer's own) and View profile, the full profile.
-A viewer who may change roles takes one away or gives one from it ([`members.md` § Groups](../members.md#groups)).
-Closing it puts focus back on what opened it; one opened from the member list returns to the list.
+**A quick look at a member** ([#4593](https://github.com/pdcarlson/Frapp/issues/4593), item 8 there; Discord's user popout and Slack's profile card are the comparables) is legacy web's only: there a name, photo, chip, member-list row or Directory row first shows a short card (photo, name, roles, the About row of [`members.md` § Profiles](../members.md#profiles), Message and View profile) before the full profile. The new look on both apps opens the profile directly, as above.
 
 **A message that mentions you is highlighted** (2026-11-06).
 The message read carries `mentions` to both apps (`ChatMessage.mentions` in `@repo/chat-core/types`, an empty list when the server sent none or masked it), and a row whose list includes the viewer is highlighted.
@@ -2705,10 +2701,10 @@ A yes to a bid (`bid_accepted`, #6561) shows who said yes, the class and its cou
 The other cards work in the new look too, on web and the phone (#7590 part 3): `signup` (claim and give back a slot, or answer a headcount with its note; its organizer exports the list), `find_time` (answer each time), `form` (its title, question count and whether you answered), `ask_answer` (who asked, and the answer with its numbered markers and sources, as on the Ask screen), `points`, `hours`, `role_picker` (join or leave each role), `rush` (vote and extend a bid, behind the chapter's recruitment module and subscription) and `announcement`. A card keeps its message's Pinned and Important marks. The audit log's entries stay one line each, with the same message actions, on web and the phone.
 The new look also has, on web and the phone (#7590 part 3b):
 
-- **Forms.** A member opens the form from its card (Open while your answers load, then Fill out or Edit your answers, and View or View your answers once it closes). Its poster also gets Responses: a Summary and an Individual view, who hasn't answered yet, and Export as CSV, Excel or Google Sheets. The form keeps today's rules: answers are read again on every open, a note says when they can't be checked, required questions are named before sending, a closed form is read only, a save still in flight holds a reopened form, and a form deleted while open closes. Answers not yet sent are kept as a draft per form for the signed-in member in this chapter (the kept-drafts store), so leaving the form any way keeps them for the next open; they go once sent, when the member chooses Discard on leaving, and at sign-out ("Answers sent", "Answers updated"; `formCardButtons` and `FORM_PAGE_WORDS` in `@repo/chat-core/forms`, `useFormFill` in `@repo/hooks`).
+- **Forms.** A member opens the form from its card (Open while your answers load, then Fill out or Edit your answers, and View or View your answers once it closes). Its poster also gets Responses: a Summary and an Individual view, who hasn't answered yet, and Export as CSV, Excel or Google Sheets (the phone exports CSV only, not built yet: [#7992](https://github.com/frapplive/Frapp/issues/7992)). The form keeps today's rules: answers are read again on every open, a note says when they can't be checked, required questions are named before sending, a closed form is read only, a save still in flight holds a reopened form, and a form deleted while open closes. Answers not yet sent are kept as a draft per form for the signed-in member in this chapter (the kept-drafts store), so leaving the form any way keeps them for the next open; they go once sent, when the member chooses Discard on leaving, and at sign-out ("Answers sent", "Answers updated"; `formCardButtons` and `FORM_PAGE_WORDS` in `@repo/chat-core/forms`, `useFormFill` in `@repo/hooks`).
 - **Closing early.** A card's poster or a `channels:manage` holder can close sign-ups, a form or a Find a time early, on a sent, open card, never in the audit log or an archived conversation, after confirming, with today's words (`closableCardKind` in `@repo/chat-core/message-menu`).
 - **Find a time's Schedule.** Its organizer can schedule any of its times (`canScheduleFindTime`) until a time is scheduled: that starts a new event filled in from that time, posts the event's card in the conversation and links the event to the card (`findTimeSchedule` in `@repo/chat-core/find-time-schedule`).
-- **Sign-up Export**, for the poster or a `channels:manage` holder once anyone has signed up: CSV, Excel or Copy for Google Sheets, from `signupExportRows`.
+- **Sign-up Export**, for the poster or a `channels:manage` holder once anyone has signed up: CSV, Excel or Copy for Google Sheets, from `signupExportRows` (the phone exports CSV only, not built yet: [#7992](https://github.com/frapplive/Frapp/issues/7992)).
 
 `dues` and `loading`, and any card whose payload doesn't read, show as one line (`replyPreviewText`). A deleted card says "Deleted", as any deleted message does, never what it held.
 The pinned list, search, a reply's quote and the reply being written show every card as that one line too.
@@ -2789,7 +2785,7 @@ Chapter presence is shared too since #3917: both run `@repo/hooks/use-chapter-pr
 Reactions round-trip on both, and both have four quick reactions (`QUICK_REACTIONS` in `@repo/chat-core/emoji-recent`) and a full picker over one catalog (`@repo/chat-core/emoji`, emojibase's Emoji 14 and older, bundled rather than fetched), for reacting to a message and for adding an emoji while writing.
 Each opens on the member's recent emoji on that device, most recent first, then every emoji by group (2026-11-12).
 In the new look the quick reactions and the picker's first section are the member's frequently used emoji instead (Paul, 2026-12-03, #6735, direction A): each use counts half as much every 14 days, so this week's emoji overtake last month's; only adding a reaction or writing an emoji counts, never taking one back; a device with recents starts from them; and the quick row is topped up from `QUICK_REACTIONS` until the member has four of their own (`@repo/chat-core/emoji-frequent`). The skin tone is chosen once per device and the picker shows people and hands in it (`@repo/chat-core/emoji-skin`). How the picker looks: [`frapp-ui.md` § Emoji picker](../../ui/design-system/frapp-ui.md#emoji-picker). Both apps have it, under the same keys (#6735, #6978).
-In the new look every emoji is drawn as Google's Noto image, the same on every device, instead of the system's own (Paul, 2026-12-03, #6735; Windows' looked "really old"). The rules are `@repo/chat-core/emoji-image`: which characters are an emoji (`splitEmoji`; `©`, `™` and arrows stay text unless U+FE0F asks for the emoji) and each one's image name. Frapp serves the images itself, never a third party: web copies them at build from `emoji-datasource-google` into `/emoji/<version>/`, with the Apache 2.0 and MIT notices beside them, and the phone fetches them from Frapp's web address and keeps them ([`frapp-ui.md` § Emoji](../../ui/design-system/frapp-ui.md#emoji)). The emoji's characters stay under the image, so copying a message copies the real emoji, and an image that can't load leaves the system's glyph. It covers every emoji a member sees, on web and the phone: the picker and quick reactions, reactions on a message, emoji in a message's words (not in code), a conversation's last line in the list, a quoted reply, chat search's hits (a searched word inside an emoji lights the whole emoji, never half of it), Search's and the bell's rows, the names members give channels, categories, group conversations and the chapter, a channel's description, and people's names wherever they are shown, the member's own included (#6796, #6978, #7028). The legacy app keeps the system's emoji.
+In the new look every emoji is drawn as Google's Noto image, the same on every device, instead of the system's own (Paul, 2026-12-03, #6735; Windows' looked "really old"). The rules are `@repo/chat-core/emoji-image`: which characters are an emoji (`splitEmoji`; `©`, `™` and arrows stay text unless U+FE0F asks for the emoji) and each one's image name. Frapp serves the images itself, never a third party: web copies them at build from `emoji-datasource-google` into `/emoji/<version>/`, with the Apache 2.0 and MIT notices beside them, and the phone fetches them from Frapp's web address and keeps them ([`frapp-ui.md` § Emoji](../../ui/design-system/frapp-ui.md#emoji)). The emoji's characters stay under the image, so copying a message copies the real emoji, and an image that can't load leaves the system's glyph. It covers every emoji a member sees, on web and the phone (not built yet in web's account menu name, which still draws the system's emoji: [#7992](https://github.com/frapplive/Frapp/issues/7992)): the picker and quick reactions, reactions on a message, emoji in a message's words (not in code), a conversation's last line in the list, a quoted reply, chat search's hits (a searched word inside an emoji lights the whole emoji, never half of it), Search's and the bell's rows, the names members give channels, categories, group conversations and the chapter, a channel's description, and people's names wherever they are shown, the member's own included (#6796, #6978, #7028). The legacy app keeps the system's emoji.
 Card messages work on both apps (#3185, #3383). `dues` shows as its `content` text on both (#7928), and so does `loading`, the stand-in for a heavy write in flight (a slash command, or a Task, Service hours or Event created from the composer, "Creating task …"), until the server's card replaces it ([`integrations.md`](integrations.md)).
 Differences that are canonical:
 
