@@ -120,6 +120,7 @@ export function useMinutesMenu({
         <MinutesDetailsDialog
           meeting={menu.details}
           saveType={saveType}
+          eventFields={view !== "event"}
           onClose={menu.closeDetails}
         />
       ) : null}

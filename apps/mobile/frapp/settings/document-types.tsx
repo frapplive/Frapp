@@ -82,20 +82,14 @@ export function DocumentTypesScreen({ backTo }: { backTo: string }) {
   return (
     <Screen header={<Header lead="back" backTo={backTo} title={WORDS.title} />}>
       {body}
-      <Sheet
-        open={editing !== null}
-        onClose={() => setEditing(null)}
-        title={editing === "new" ? WORDS.newType : WORDS.editType}
-      >
-        {editing !== null ? (
-          <DocumentTypeForm
-            key={editing === "new" ? "new" : editing.id}
-            type={editing === "new" ? null : editing}
-            types={types}
-            onClose={() => setEditing(null)}
-          />
-        ) : null}
-      </Sheet>
+      {editing !== null ? (
+        <DocumentTypeForm
+          key={editing === "new" ? "new" : editing.id}
+          type={editing === "new" ? null : editing}
+          types={types}
+          onClose={() => setEditing(null)}
+        />
+      ) : null}
     </Screen>
   );
 }
@@ -123,65 +117,75 @@ function DocumentTypeForm({
       if (done) onClose();
     });
   };
+  // A typed name is never lost to a tap outside or a drag down: the sheet
+  // asks first, and has no Done that would close it unsaved.
+  const changed = form.name !== (type?.name ?? "");
   return (
-    <View style={styles.form}>
-      <Field label={WORDS.name}>
-        <TextField
-          size="base"
-          autoFocus
-          value={form.name}
-          maxLength={form.nameMax}
-          onChangeText={form.setName}
-          returnKeyType="done"
-          onSubmitEditing={save}
-        />
-      </Field>
-      <Button
-        variant="main"
-        label={type ? WORDS.save : WORDS.newType}
-        pending={form.saving}
-        unmet={unmet}
-        onPress={save}
-      />
-      {type ? (
+    <Sheet
+      open
+      onClose={onClose}
+      title={type ? WORDS.editType : WORDS.newType}
+      changed={changed}
+    >
+      <View style={styles.form}>
+        <Field label={WORDS.name}>
+          <TextField
+            size="base"
+            autoFocus
+            value={form.name}
+            maxLength={form.nameMax}
+            onChangeText={form.setName}
+            returnKeyType="done"
+            onSubmitEditing={save}
+          />
+        </Field>
         <Button
-          variant="quietDanger"
-          label={WORDS.delete}
-          onPress={() => setConfirming(true)}
+          variant="main"
+          label={type ? WORDS.save : WORDS.newType}
+          pending={form.saving}
+          unmet={unmet}
+          onPress={save}
         />
-      ) : null}
-      {confirming && type ? (
-        <Dialog
-          open
-          title={WORDS.deleteTitle(type.name)}
-          line={WORDS.deleteLine}
-          onClose={() => setConfirming(false)}
-          actions={
-            <>
-              <Button
-                variant="quiet"
-                size="base"
-                label={CONTROL_WORDS.cancel}
-                onPress={() => setConfirming(false)}
-              />
-              <Button
-                variant="danger"
-                size="base"
-                label={WORDS.deleteConfirm}
-                pending={form.deleting}
-                unmet={isOffline ? OFFLINE_WORD : null}
-                onPress={() =>
-                  void form.remove().then((done) => {
-                    setConfirming(false);
-                    if (done) onClose();
-                  })
-                }
-              />
-            </>
-          }
-        />
-      ) : null}
-    </View>
+        {type ? (
+          <Button
+            variant="quietDanger"
+            label={WORDS.delete}
+            onPress={() => setConfirming(true)}
+          />
+        ) : null}
+        {confirming && type ? (
+          <Dialog
+            open
+            title={WORDS.deleteTitle(type.name)}
+            line={WORDS.deleteLine}
+            onClose={() => setConfirming(false)}
+            actions={
+              <>
+                <Button
+                  variant="quiet"
+                  size="base"
+                  label={CONTROL_WORDS.cancel}
+                  onPress={() => setConfirming(false)}
+                />
+                <Button
+                  variant="danger"
+                  size="base"
+                  label={WORDS.deleteConfirm}
+                  pending={form.deleting}
+                  unmet={isOffline ? OFFLINE_WORD : null}
+                  onPress={() =>
+                    void form.remove().then((done) => {
+                      setConfirming(false);
+                      if (done) onClose();
+                    })
+                  }
+                />
+              </>
+            }
+          />
+        ) : null}
+      </View>
+    </Sheet>
   );
 }
 

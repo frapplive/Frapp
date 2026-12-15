@@ -98,20 +98,14 @@ export function EventTypesScreen({ backTo }: { backTo: string }) {
   return (
     <Screen header={<Header lead="back" backTo={backTo} title={WORDS.title} />}>
       {body}
-      <Sheet
-        open={editing !== null}
-        onClose={() => setEditing(null)}
-        title={editing === "new" ? WORDS.newType : WORDS.editType}
-      >
-        {editing !== null ? (
-          <EventTypeForm
-            key={editing === "new" ? "new" : editing.id}
-            type={editing === "new" ? null : editing}
-            types={types}
-            onClose={() => setEditing(null)}
-          />
-        ) : null}
-      </Sheet>
+      {editing !== null ? (
+        <EventTypeForm
+          key={editing === "new" ? "new" : editing.id}
+          type={editing === "new" ? null : editing}
+          types={types}
+          onClose={() => setEditing(null)}
+        />
+      ) : null}
     </Screen>
   );
 }
@@ -145,77 +139,86 @@ function EventTypeForm({
       if (done) onClose();
     });
   };
+  // The form owns its sheet, so a close asks before throwing typing away,
+  // as Document types' does (sweep 12-14).
   return (
-    <View style={styles.form}>
-      <Field label={WORDS.name}>
-        <TextField
-          size="base"
-          autoFocus
-          value={form.draft.name}
-          maxLength={form.nameMax}
-          onChangeText={(name) => form.set({ name })}
-          returnKeyType="next"
+    <Sheet
+      open
+      onClose={onClose}
+      title={type ? WORDS.editType : WORDS.newType}
+      changed={form.changed}
+    >
+      <View style={styles.form}>
+        <Field label={WORDS.name}>
+          <TextField
+            size="base"
+            autoFocus
+            value={form.draft.name}
+            maxLength={form.nameMax}
+            onChangeText={(name) => form.set({ name })}
+            returnKeyType="next"
+          />
+        </Field>
+        <Field label={WORDS.points(words)}>
+          <NumberField
+            value={form.draft.points}
+            onChange={(points) => form.set({ points })}
+            onSubmit={save}
+          />
+        </Field>
+        <Choice<"optional" | "required">
+          label={WORDS.attendance}
+          value={form.draft.required ? "required" : "optional"}
+          onChange={(next) => form.set({ required: next === "required" })}
+          options={ATTENDANCE}
         />
-      </Field>
-      <Field label={WORDS.points(words)}>
-        <NumberField
-          value={form.draft.points}
-          onChange={(points) => form.set({ points })}
-          onSubmit={save}
-        />
-      </Field>
-      <Choice<"optional" | "required">
-        label={WORDS.attendance}
-        value={form.draft.required ? "required" : "optional"}
-        onChange={(next) => form.set({ required: next === "required" })}
-        options={ATTENDANCE}
-      />
-      <Button
-        variant="main"
-        label={type ? WORDS.save : WORDS.add}
-        pending={form.saving}
-        unmet={unmet}
-        onPress={save}
-      />
-      {type ? (
         <Button
-          variant="quietDanger"
-          label={WORDS.delete}
-          onPress={() => setConfirming(true)}
+          variant="main"
+          label={type ? WORDS.save : WORDS.add}
+          pending={form.saving}
+          unmet={unmet}
+          onPress={save}
         />
-      ) : null}
-      {confirming && type ? (
-        <Dialog
-          open
-          title={WORDS.deleteTitle(type.name)}
-          line={WORDS.deleteLine(words)}
-          onClose={() => setConfirming(false)}
-          actions={
-            <>
-              <Button
-                variant="quiet"
-                size="base"
-                label={CONTROL_WORDS.cancel}
-                onPress={() => setConfirming(false)}
-              />
-              <Button
-                variant="danger"
-                size="base"
-                label={WORDS.deleteConfirm}
-                pending={form.deleting}
-                unmet={isOffline ? OFFLINE_WORD : null}
-                onPress={() =>
-                  void form.remove().then((done) => {
-                    setConfirming(false);
-                    if (done) onClose();
-                  })
-                }
-              />
-            </>
-          }
-        />
-      ) : null}
-    </View>
+        {type ? (
+          <Button
+            variant="quietDanger"
+            label={WORDS.delete}
+            onPress={() => setConfirming(true)}
+          />
+        ) : null}
+        {confirming && type ? (
+          <Dialog
+            open
+            title={WORDS.deleteTitle(type.name)}
+            line={WORDS.deleteLine(words)}
+            onClose={() => setConfirming(false)}
+            actions={
+              <>
+                <Button
+                  variant="quiet"
+                  size="base"
+                  label={CONTROL_WORDS.cancel}
+                  onPress={() => setConfirming(false)}
+                />
+                <Button
+                  variant="danger"
+                  size="base"
+                  label={WORDS.deleteConfirm}
+                  pending={form.deleting}
+                  unmet={isOffline ? OFFLINE_WORD : null}
+                  onPress={() =>
+                    void form.remove().then((done) => {
+                      setConfirming(false);
+                      if (done) onClose();
+                    })
+                  }
+                />
+              </>
+            }
+          />
+        ) : null}
+      </View>
+    </Sheet>
   );
 }
 

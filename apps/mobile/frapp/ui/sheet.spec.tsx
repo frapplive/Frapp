@@ -8,7 +8,7 @@ vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
 
-import { CONTROL_WORDS } from "@repo/validation";
+import { CONTROL_WORDS, UNSAVED_CHANGES_WORDS } from "@repo/validation";
 import { FrappUi } from "@/frapp/ui/provider";
 import { QuickActions, Sheet } from "@/frapp/ui/sheet";
 
@@ -139,5 +139,84 @@ describe("Sheet", () => {
     await draw(false);
     expect(labelled("New")).toHaveLength(0);
     expect(labelled("New event")).toHaveLength(0);
+  });
+});
+
+/**
+ * A titled sheet's body scrolls when it outgrows the sheet (a long role
+ * list stood cut off), and one holding a short form asks before a close
+ * throws the typing away, with no Done to lose it by.
+ */
+describe("Sheet's body and its form", () => {
+  let tree: ReactTestRenderer | undefined;
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+
+  const draw = async (props: {
+    scrolls?: boolean;
+    changed?: boolean;
+    onClose?: () => void;
+  }) => {
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <Sheet
+            open
+            title="Edit"
+            onClose={props.onClose ?? vi.fn()}
+            scrolls={props.scrolls}
+            changed={props.changed}
+          >
+            <Text>Body</Text>
+          </Sheet>
+        </FrappUi>,
+      );
+    });
+  };
+  const labelled = (label: string) =>
+    tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityLabel === label,
+    );
+
+  it("scrolls its body unless the body scrolls itself", async () => {
+    await draw({});
+    expect(
+      tree!.root.findAllByProps({ testID: "sheet-body" }),
+    ).not.toHaveLength(0);
+    // A sheet that is no form keeps its Done.
+    expect(
+      tree!.root.findAll((node) => node.props.label === "Done"),
+    ).not.toHaveLength(0);
+    act(() => tree!.unmount());
+    await draw({ scrolls: false });
+    expect(tree!.root.findAllByProps({ testID: "sheet-body" })).toHaveLength(0);
+  });
+
+  it("asks before a tap outside throws away a changed form, and has no Done", async () => {
+    const onClose = vi.fn();
+    await draw({ changed: true, onClose });
+    expect(
+      tree!.root.findAll((node) => node.props.label === "Done"),
+    ).toHaveLength(0);
+    act(() => labelled(CONTROL_WORDS.close)[0]!.props.onPress());
+    expect(onClose).not.toHaveBeenCalled();
+    const discard = tree!.root.findAll(
+      (node) =>
+        node.props.label === UNSAVED_CHANGES_WORDS.discard &&
+        typeof node.props.onPress === "function",
+    )[0];
+    act(() => discard!.props.onPress());
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes an unchanged form at once", async () => {
+    const onClose = vi.fn();
+    await draw({ changed: false, onClose });
+    act(() => labelled(CONTROL_WORDS.close)[0]!.props.onPress());
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

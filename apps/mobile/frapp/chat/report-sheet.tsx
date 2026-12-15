@@ -66,7 +66,12 @@ export function ReportSheet({
     );
   };
   return (
-    <Sheet open={messageId !== null} onClose={close} title={REPORT_FORM_TITLE}>
+    <Sheet
+      scrolls={false}
+      open={messageId !== null}
+      onClose={close}
+      title={REPORT_FORM_TITLE}
+    >
       <ScrollView
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"

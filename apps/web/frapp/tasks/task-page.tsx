@@ -12,7 +12,7 @@ import {
   useReleaseTask,
   useRemoveFromTaskGroup,
   useAddSubtask,
-  useDeleteSubtask,
+  useRemoveStepWithUndo,
   useSetSubtaskDone,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
@@ -128,6 +128,28 @@ export function TaskPage({ taskId }: { taskId: string }) {
   // the phone's task screen draws too.
   const entryFor = (key: TaskPageMenuKey, task: Ready["task"]): MenuEntry => {
     switch (key) {
+      // An officer's, on someone else's task that owes no proof.
+      case "markDoneForThem":
+        return {
+          label: TASK_PAGE_WORDS.markDoneForThem,
+          icon: <S.check />,
+          disabled: hold.hold !== null,
+          onSelect: () =>
+            void moves
+              .markDone(task, {
+                photoPaths: [],
+                link: undefined,
+                note: undefined,
+              })
+              .then(
+                () => toast({ line: TASK_PAGE_WORDS.markedDoneForThem }),
+              )
+              .catch((error: unknown) =>
+                toast({
+                  line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}`,
+                }),
+              ),
+        };
       case "start":
         return {
           label: TASK_PAGE_WORDS.start,
@@ -407,7 +429,7 @@ function TaskPageBody({
               handedIn={page.handedIn}
             />
           ) : null}
-          {page.mine || page.controls.markDone ? (
+          {page.mine || page.controls.markDoneHere ? (
             <MyMoves
               page={page}
               onAskMore={() => onOpen({ kind: "askMore" })}
@@ -450,7 +472,7 @@ function TaskSteps({
 }) {
   const tick = useSetSubtaskDone();
   const add = useAddSubtask();
-  const remove = useDeleteSubtask();
+  const remove = useRemoveStepWithUndo();
   const hold = usePaidWriteHold();
   const writable = !hold.hold;
   const failed = (error: unknown) =>
@@ -478,7 +500,14 @@ function TaskSteps({
           label={TASK_PAGE_WORDS.removeStep(step.title)}
           word={TASK_PAGE_WORDS.removeStepWord}
           onClick={() =>
-            remove.mutate({ taskId, subtaskId: step.id }, { onError: failed })
+            remove.remove(taskId, step, {
+              failed,
+              removed: (undo) =>
+                toast({
+                  line: TASK_PAGE_WORDS.stepRemoved,
+                  action: { label: TASK_PAGE_WORDS.undo, onAction: undo },
+                }),
+            })
           }
         >
           <S.close aria-hidden="true" />
@@ -641,12 +670,14 @@ function MyMoves({ page, onAskMore }: { page: Ready; onAskMore: () => void }) {
     }
   }
 
-  if (!controls.markDone && !controls.reopen && !controls.askForMoreTime) {
+  // Mark done is the assignee's: an officer looking in has Mark done for
+  // them in the ⋯ instead (`markDoneForThem`).
+  if (!controls.markDoneHere && !controls.reopen && !controls.askForMoreTime) {
     return null;
   }
   return (
     <section className="fr:flex fr:flex-col fr:gap-3">
-      {controls.markDone ? (
+      {controls.markDoneHere ? (
         <ProofFields
           proofKind={task.proofKind}
           sentBack={sentBack}
@@ -660,7 +691,7 @@ function MyMoves({ page, onAskMore }: { page: Ready; onAskMore: () => void }) {
             {TASK_PAGE_WORDS.moreTime}
           </Button>
         ) : null}
-        {controls.markDone ? (
+        {controls.markDoneHere ? (
           <Button
             variant="main"
             pending={sending}

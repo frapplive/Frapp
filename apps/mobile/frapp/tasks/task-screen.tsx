@@ -18,7 +18,7 @@ import {
   useRemoveFromTaskGroup,
   useRequestTaskPhotoUploadUrl,
   useAddSubtask,
-  useDeleteSubtask,
+  useRemoveStepWithUndo,
   useSetSubtaskDone,
   useTaskPhotoUrl,
   type LiveTaskPhoto,
@@ -155,6 +155,24 @@ export function TaskScreen({ taskId }: { taskId: string }) {
   // The ⋯ (#7897), web's: `taskPageMenuKeys`' rows, in its order and words.
   const entryFor = (key: TaskPageMenuKey, task: Ready["task"]): MenuEntry => {
     switch (key) {
+      // An officer's, on someone else's task that owes no proof.
+      case "markDoneForThem":
+        return {
+          label: TASK_PAGE_WORDS.markDoneForThem,
+          icon: MENU_SYMBOLS.markDoneForThem,
+          disabled: hold.hold !== null,
+          onSelect: () =>
+            void moves
+              .markDone(task, {
+                photoPaths: [],
+                link: undefined,
+                note: undefined,
+              })
+              .then(
+                () => toast({ line: TASK_PAGE_WORDS.markedDoneForThem }),
+                failed,
+              ),
+        };
       case "start":
         return {
           label: TASK_PAGE_WORDS.start,
@@ -434,7 +452,7 @@ function TaskScreenBody({
               handedIn={page.handedIn}
             />
           ) : null}
-          {page.controls.markDone ? (
+          {page.controls.markDoneHere ? (
             <ProofFields page={page} draft={draft} onChange={onDraft} />
           ) : null}
           {page.people ? (
@@ -472,6 +490,7 @@ const MENU_SYMBOLS: Record<TaskPageMenuKey, SymbolName> = {
   release: "reply",
   duplicate: "copy",
   copyLink: "link",
+  markDoneForThem: "check",
   delete: "delete",
   deleteForEveryone: "delete",
 };
@@ -568,7 +587,7 @@ function TaskSteps({
 }) {
   const tick = useSetSubtaskDone();
   const add = useAddSubtask();
-  const remove = useDeleteSubtask();
+  const remove = useRemoveStepWithUndo();
   const hold = usePaidWriteHold();
   const writable = !hold.hold;
   const failed = (error: unknown) =>
@@ -603,10 +622,14 @@ function TaskSteps({
                 symbol="close"
                 label={TASK_PAGE_WORDS.removeStep(step.title)}
                 onPress={() =>
-                  remove.mutate(
-                    { taskId, subtaskId: step.id },
-                    { onError: failed },
-                  )
+                  remove.remove(taskId, step, {
+                    failed,
+                    removed: (undo) =>
+                      toast({
+                        line: TASK_PAGE_WORDS.stepRemoved,
+                        action: { label: TASK_PAGE_WORDS.undo, onAction: undo },
+                      }),
+                  })
                 }
               />
             ) : null}
@@ -812,6 +835,9 @@ function TaskBar({
 }) {
   const { task, controls } = page;
   const moves = useTaskStatusMoves();
+  // A chapter on hold greys the bar with the reason, as web's does, rather
+  // than sending and failing.
+  const hold = usePaidWriteHold();
   const confirm = useConfirmTask();
   const approve = useApproveTaskExtension();
   const requestUrl = useRequestTaskPhotoUploadUrl();
@@ -866,7 +892,9 @@ function TaskBar({
   const name = task.assigneeId
     ? (page.people?.rows.find((row) => row.taskId === task.id)?.name ?? "")
     : "";
-  if (controls.markDone && (page.mine || !page.extensionToDecide)) {
+  // Only on their own task: an officer looking in has Mark done for them
+  // in the ⋯ instead (`markDoneForThem`).
+  if (controls.markDoneHere) {
     return (
       <ActionBar
         options={
@@ -880,10 +908,12 @@ function TaskBar({
         }
         main={{
           label: TASK_PAGE_WORDS.markDone,
-          unmet: markDoneProblem(
-            { proofKind: task.proofKind, sentBack },
-            proofDraft,
-          ),
+          unmet:
+            hold.hold ??
+            markDoneProblem(
+              { proofKind: task.proofKind, sentBack },
+              proofDraft,
+            ),
           pending: sending,
           onPress: () => void markDone(),
         }}
@@ -913,6 +943,7 @@ function TaskBar({
         }
         main={{
           label: TASK_PAGE_WORDS.confirm,
+          unmet: hold.hold,
           pending: confirm.isPending,
           onPress: () => confirm.mutate(task.id, { onError: failed }),
         }}
@@ -934,6 +965,7 @@ function TaskBar({
         }
         main={{
           label: TASK_PAGE_WORDS.approve,
+          unmet: hold.hold,
           pending: approve.isPending,
           onPress: () =>
             approve.mutate({ taskId: task.id, requestId }, { onError: failed }),

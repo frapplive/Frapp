@@ -11,7 +11,6 @@ import {
   channelAccessPills,
   channelCategoryPicker,
   channelDefaultLevelPicker,
-  channelMutePicker,
   memberLabel,
   settingsPageById,
   settingsPagePath,
@@ -44,7 +43,6 @@ import { chatToolAccess } from "@repo/hooks/chapter-chat-model";
 import {
   CHANNEL_SETTINGS_COPY,
   MORE_PANE_WORDS,
-  MUTE_FOR_A_WHILE_LABEL,
   SIDE_PANE_WORDS,
   categoryAccessStatus,
   channelAlbumLine,
@@ -65,7 +63,8 @@ import { EmojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { Picker } from "../ui/picker";
+import { Menu } from "../ui/menu";
+import { Picker, PickerPill } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
 import { StatusSymbol } from "../ui/status-symbol";
@@ -75,6 +74,7 @@ import { toast } from "../ui/toast";
 import { useBackgroundPick } from "./background-photo-pick";
 import { RolePills } from "./role-pills";
 import { Fact } from "./fact";
+import { notificationEntries } from "./notification-entries";
 
 /** How many faces stand for the members before "and 41 more". */
 const FACES_SHOWN = 6;
@@ -305,22 +305,22 @@ export function DetailsPane({
               <span className="fr:text-label fr:font-medium">
                 {SIDE_PANE_WORDS.notifications}
               </span>
-              <Picker
-                size="chip"
-                align="end"
+              {/* The sidebar row's own Notifications menu: one control. */}
+              <Menu
                 label={SIDE_PANE_WORDS.notifications}
                 disabled={!notify.known}
-                value={notify.picked}
-                placeholder={
-                  notify.mutedLabel
-                    ? CHANNEL_EDIT_WORDS.muted
-                    : SIDE_PANE_WORDS.notifications
+                entries={notificationEntries(notify, notify)}
+                trigger={
+                  <PickerPill
+                    size="chip"
+                    label={SIDE_PANE_WORDS.notifications}
+                    disabled={!notify.known}
+                    shown={notify.shownLabel}
+                    placeholder={SIDE_PANE_WORDS.notifications}
+                  />
                 }
-                options={notify.levels}
-                onChange={notify.pick}
               />
             </div>
-            <MuteRow notify={notify} />
             <div role="listitem" className={SETTING_ROW_CLASS}>
               <span className="fr:text-label fr:font-medium">
                 {SIDE_PANE_WORDS.pinToTop}
@@ -469,37 +469,6 @@ function Opens() {
       aria-hidden="true"
       className="fr:size-icon-small fr:text-text-faint"
     />
-  );
-}
-
-/**
- * Mute for a while (#7899 row 5), as the sidebar row's menu has it: the
- * lengths, and Unmute now while a mute runs, whose end the pill says.
- */
-function MuteRow({
-  notify,
-}: {
-  notify: ReturnType<typeof useNotificationLevel>;
-}) {
-  const mute = channelMutePicker(notify);
-  if (!mute.shown) return null;
-  return (
-    <SettingRow title={MUTE_FOR_A_WHILE_LABEL}>
-      <Picker<string>
-        size="chip"
-        align="end"
-        label={MUTE_FOR_A_WHILE_LABEL}
-        disabled={!notify.known}
-        value={mute.value}
-        placeholder={mute.placeholder}
-        options={mute.options}
-        onChange={(next) => {
-          const picked = mute.picked(next);
-          if (picked === "end") notify.unmute();
-          else if (picked !== null) notify.muteFor(picked);
-        }}
-      />
-    </SettingRow>
   );
 }
 

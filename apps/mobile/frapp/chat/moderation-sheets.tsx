@@ -99,6 +99,7 @@ export function TimeOutSheet({
 
   return (
     <Sheet
+      scrolls={false}
       open={target !== null}
       onClose={close}
       title={CHAT_TIMEOUT_COPY.title(name)}
@@ -238,6 +239,7 @@ export function MuteSheet({
 
   return (
     <Sheet
+      scrolls={false}
       open={target !== null}
       onClose={close}
       title={CHAT_MUTE_COPY.title(name, whereName)}

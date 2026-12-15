@@ -10,7 +10,6 @@ import {
   channelAccessPills,
   channelCategoryPicker,
   channelDefaultLevelPicker,
-  channelMutePicker,
   useCategories,
   useChannelAccessNames,
   useChannelAlbumRow,
@@ -39,13 +38,11 @@ import { chatToolAccess } from "@repo/hooks/chapter-chat-model";
 import {
   CHANNEL_SETTINGS_COPY,
   MORE_PANE_WORDS,
-  MUTE_FOR_A_WHILE_LABEL,
   OFFLINE_WORD,
   SIDE_PANE_WORDS,
   categoryAccessStatus,
   channelAlbumLine,
   matchCategoryLabel,
-  type ChannelNotificationPick,
 } from "@repo/validation";
 import { setChannelLocked } from "@repo/chat-core/density";
 import { saveChatBackgroundPick } from "@/lib/chat/chat-background-photo";
@@ -73,6 +70,7 @@ import { useShellNav } from "../shell/use-shell-nav";
 import { RolePills } from "./role-pills";
 import type { ScreenChannel } from "./screen-channel";
 import { Fact } from "./fact";
+import { NotificationSheet } from "./notification-sheet";
 
 /**
  * A channel's details on the phone (#7038, the phone's half of web's
@@ -122,6 +120,8 @@ export function ChannelDetails({
   const notify = useNotificationLevel(channelId, () =>
     toast({ line: SIDE_PANE_WORDS.notificationsFailed }),
   );
+  // One control for it, the sheet a row's long press opens (#7833).
+  const [notifying, setNotifying] = useState(false);
 
   // Whether it is pinned to the top of your list.
   const { pinnedIds } = useSidebarPreferences();
@@ -294,23 +294,17 @@ export function ChannelDetails({
         <Row
           size="base"
           title={SIDE_PANE_WORDS.notifications}
-          trailing={
-            <Picker<ChannelNotificationPick>
-              size="chip"
-              label={SIDE_PANE_WORDS.notifications}
-              placeholder={
-                notify.mutedLabel
-                  ? CHANNEL_EDIT_WORDS.muted
-                  : SIDE_PANE_WORDS.notifications
-              }
-              disabled={!notify.known}
-              value={notify.picked}
-              options={notify.levels}
-              onChange={notify.pick}
-            />
-          }
+          meta={notify.shownLabel ?? undefined}
+          onOpen={notify.known ? () => setNotifying(true) : undefined}
         />
-        <MuteRow notify={notify} />
+        <NotificationSheet
+          open={notifying}
+          state={notify}
+          onClose={() => setNotifying(false)}
+          onPick={notify.pick}
+          onMute={notify.muteFor}
+          onUnmute={notify.unmute}
+        />
         <Row
           size="base"
           title={SIDE_PANE_WORDS.pinToTop}
@@ -385,41 +379,6 @@ type CategoryRow = {
   who_can_see?: string[] | null;
   who_can_post?: string[] | null;
 };
-
-/**
- * Mute for a while (#7899 row 5), as the row's long press has it: the
- * lengths, and Unmute now while a mute runs, whose end the pill says.
- * Web's `MuteRow`.
- */
-function MuteRow({
-  notify,
-}: {
-  notify: ReturnType<typeof useNotificationLevel>;
-}) {
-  const mute = channelMutePicker(notify);
-  if (!mute.shown) return null;
-  return (
-    <Row
-      size="base"
-      title={MUTE_FOR_A_WHILE_LABEL}
-      trailing={
-        <Picker<string>
-          size="chip"
-          label={MUTE_FOR_A_WHILE_LABEL}
-          placeholder={mute.placeholder}
-          disabled={!notify.known}
-          value={mute.value}
-          options={mute.options}
-          onChange={(next) => {
-            const picked = mute.picked(next);
-            if (picked === "end") notify.unmute();
-            else if (picked !== null) notify.muteFor(picked);
-          }}
-        />
-      }
-    />
-  );
-}
 
 /**
  * A setting's control with what it means beside it, as a symbol whose

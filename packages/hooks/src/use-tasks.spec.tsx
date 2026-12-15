@@ -13,6 +13,7 @@ import {
   useDeleteSubtask,
   useRejectTask,
   useRemoveFromTaskGroup,
+  useRemoveStepWithUndo,
   useAddToTaskGroup,
   useSetSubtaskDone,
   useTaskPhotoUrl,
@@ -691,6 +692,82 @@ describe("useSetSubtaskDone (#4003)", () => {
       await fail();
     });
     await waitFor(() => expect(ids()).toEqual(["s1", "s2"]));
+  });
+});
+
+describe("useRemoveStepWithUndo (sweep 12-14)", () => {
+  let queryClient: QueryClient;
+  const subtasks = [
+    {
+      id: "s1",
+      title: "Counters",
+      position: 0,
+      done_at: "2026-12-14T10:00:00Z",
+    },
+    { id: "s2", title: "Floor", position: 1, done_at: null },
+  ];
+  beforeEach(() => {
+    queryClient = createTestQueryClient();
+  });
+
+  it("offers each removal its own Undo, though the second came before the first answered", async () => {
+    seedTask(queryClient, { subtasks });
+    const { fn, succeed } = deferredCalls();
+    const { result } = renderHook(() => useRemoveStepWithUndo(), {
+      wrapper: createWrapper({ DELETE: fn }, queryClient),
+    });
+    const removed = vi.fn();
+    act(() => {
+      result.current.remove(
+        TASK,
+        { id: "s1", title: "Counters", done: true },
+        { removed, failed: vi.fn() },
+      );
+      result.current.remove(
+        TASK,
+        { id: "s2", title: "Floor", done: false },
+        { removed, failed: vi.fn() },
+      );
+    });
+    await act(async () => {
+      await succeed(0);
+      await succeed(1);
+    });
+    await waitFor(() => expect(removed).toHaveBeenCalledTimes(2));
+  });
+
+  it("brings a ticked step back ticked, even once the page that removed it is gone", async () => {
+    seedTask(queryClient, { subtasks });
+    const POST = vi.fn(async () => ({
+      data: { id: "s9", title: "Counters" },
+      error: undefined,
+    }));
+    const PATCH = vi.fn(async () => ({ data: { ok: true }, error: undefined }));
+    const DELETE = vi.fn(async () => ({ data: undefined, error: undefined }));
+    const { result, unmount } = renderHook(() => useRemoveStepWithUndo(), {
+      wrapper: createWrapper({ POST, PATCH, DELETE }, queryClient),
+    });
+    let undo: (() => void) | null = null;
+    act(() => {
+      result.current.remove(
+        TASK,
+        { id: "s1", title: "Counters", done: true },
+        {
+          removed: (next) => {
+            undo = next;
+          },
+          failed: vi.fn(),
+        },
+      );
+    });
+    await waitFor(() => expect(undo).not.toBeNull());
+    unmount();
+    act(() => undo!());
+    await waitFor(() => expect(PATCH).toHaveBeenCalledTimes(1));
+    expect(PATCH.mock.calls[0]).toEqual([
+      "/v1/tasks/{id}/subtasks/{subtaskId}",
+      expect.objectContaining({ body: { done: true } }),
+    ]);
   });
 });
 

@@ -1752,6 +1752,72 @@ describe("a dialog's title", () => {
   });
 });
 
+describe("a tap outside a dialog", () => {
+  const close = () => pressable(CONTROL_WORDS.close);
+
+  it("answers a plain question with its safe answer", async () => {
+    const onClose = vi.fn();
+    await draw(
+      <Dialog
+        open
+        title="Discard your changes?"
+        actions={<Button label="Keep editing" onPress={vi.fn()} />}
+        onClose={onClose}
+      />,
+    );
+    act(() => close().props.onPress());
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("never throws away typing: it puts the keyboard away, then stays open", async () => {
+    const onClose = vi.fn();
+    // Catch the dialog's keyboard listener, to raise the keyboard for a field.
+    const listeners: Record<string, () => void> = {};
+    vi.mocked(Keyboard.addListener).mockImplementation(((
+      name: string,
+      listener: () => void,
+    ) => {
+      listeners[name] = listener;
+      return { remove: vi.fn() };
+    }) as unknown as typeof Keyboard.addListener);
+    await draw(
+      <Dialog
+        open
+        title="Edit name and year"
+        actions={<Button label="Save" onPress={vi.fn()} />}
+        onClose={onClose}
+      >
+        <Text>A field</Text>
+      </Dialog>,
+    );
+    act(() => listeners.keyboardDidShow?.());
+    vi.mocked(Keyboard.isVisible).mockReturnValueOnce(true);
+    act(() => close().props.onPress());
+    expect(Keyboard.dismiss).toHaveBeenCalled();
+    act(() => close().props.onPress());
+    expect(onClose).not.toHaveBeenCalled();
+    vi.mocked(Keyboard.addListener).mockImplementation(
+      (() => ({ remove: vi.fn() })) as unknown as typeof Keyboard.addListener,
+    );
+  });
+
+  it("closes a choice that holds no field, its safe answer (the series question)", async () => {
+    const onClose = vi.fn();
+    await draw(
+      <Dialog
+        open
+        title="Change the series?"
+        actions={<Button label="Save" onPress={vi.fn()} />}
+        onClose={onClose}
+      >
+        <Text>This one, or this and upcoming</Text>
+      </Dialog>,
+    );
+    act(() => close().props.onPress());
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("a press that commits or answers", () => {
   it("the danger button's confirming press is a commit, and is felt", async () => {
     const onPress = vi.fn();

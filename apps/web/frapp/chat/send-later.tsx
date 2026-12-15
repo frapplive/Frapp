@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import {
   SCHEDULE_COPY,
-  SCHEDULE_MAX_DAYS,
+  scheduleDayRange,
   scheduleAtParts,
   scheduleParts,
   schedulePresets,
@@ -11,7 +11,6 @@ import {
   scheduleTimeWord,
   sendLaterPresets,
 } from "@repo/hooks";
-import { addIsoDays, localIsoDate } from "@repo/formatting";
 import { Button } from "../ui/button";
 import { DateField } from "../ui/date-field";
 import { Dialog } from "../ui/dialog";
@@ -110,11 +109,10 @@ function PickTime({
   onClose: () => void;
 }) {
   const [initial] = useState(() => {
-    const today = localIsoDate(new Date());
+    const now = new Date();
     return {
-      parts: scheduleParts(schedulePresets(new Date())[0]!.at),
-      first: today,
-      last: addIsoDays(today, SCHEDULE_MAX_DAYS),
+      parts: scheduleParts(schedulePresets(now)[0]!.at),
+      ...scheduleDayRange(now),
     };
   });
   const [date, setDate] = useState(initial.parts.date);

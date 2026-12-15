@@ -12,6 +12,7 @@ import {
   formatScheduledFor,
   SCHEDULE_COPY,
   scheduleAtParts,
+  scheduleDayRange,
   scheduledFailureCopy,
   scheduledLine,
   scheduledMessageExtras,
@@ -155,6 +156,7 @@ export function ScheduledLine({
         </View>
       ) : null}
       <Sheet
+        scrolls={false}
         open={step?.kind === "list"}
         onClose={close}
         title={SCHEDULE_COPY.list}
@@ -196,6 +198,9 @@ export function ScheduledLine({
         label={SCHEDULE_COPY.moreFor}
       />
       <Sheet
+        // As before: the form keeps its own height, so the mention list in
+        // it is the one thing that scrolls (Android passes no nested drag).
+        scrolls={false}
         open={step?.kind === "edit"}
         onClose={() => {
           // The field lets go before the sheet takes it away.
@@ -306,6 +311,7 @@ function EditScheduled({
       parts: failed
         ? { date: "", time: "" }
         : scheduleParts(new Date(row.send_at)),
+      days: scheduleDayRange(new Date()),
     };
   });
   const [value, setValue] = useState(opened.text);
@@ -381,6 +387,8 @@ function EditScheduled({
           <DateField
             label={SCHEDULE_COPY.date}
             value={date || null}
+            min={opened.days.first}
+            max={opened.days.last}
             onChange={setDate}
           />
         </Field>

@@ -23,6 +23,7 @@ import {
   useDocumentAccessOptions,
   useDocumentFolders,
   useDocuments,
+  type DocumentStarIds,
 } from "./use-documents";
 import { useMyPermissions, useViewerUserId } from "./use-user";
 
@@ -65,6 +66,8 @@ export const RESOURCES_WORDS = {
   /** Board R4Folder. */
   searchIn: (place: string) => `Search in ${place}`,
   pinned: "Pinned",
+  /** Your own stars, under Pinned: what the menu's Star keeps for you. */
+  starred: "Starred",
   changedLately: "Changed lately",
   folders: "Folders",
   files: "Files",
@@ -205,11 +208,13 @@ export type ResourcesPinnedRow =
 
 /**
  * What the top of Documents lists (R4Docs): what is pinned, folders first
- * then files, each oldest pin first; what changed lately; the first level's
- * folders; and the files that sit at the top.
+ * then files, each oldest pin first; what you starred, folders first, that
+ * isn't pinned already; what changed lately; the first level's folders; and
+ * the files that sit at the top.
  */
 export type ResourcesTop = {
   pinned: ResourcesPinnedRow[];
+  starred: ResourcesPinnedRow[];
   changed: ResourcesChangedRow[];
   folders: ResourcesPlace[];
   files: ResourceDocumentRow[];
@@ -220,7 +225,11 @@ function pinTime(iso: string | null | undefined): number {
   return Number.isNaN(time) ? Number.POSITIVE_INFINITY : time;
 }
 
-export function resourcesTop(index: ResourcesIndex, now: Date): ResourcesTop {
+export function resourcesTop(
+  index: ResourcesIndex,
+  now: Date,
+  stars?: DocumentStarIds | null,
+): ResourcesTop {
   const pinnedFolders = [...index.byKey.values()]
     .filter((place) => !!place.folder?.pinned_at)
     .sort((a, b) => pinTime(a.folder?.pinned_at) - pinTime(b.folder?.pinned_at))
@@ -235,8 +244,30 @@ export function resourcesTop(index: ResourcesIndex, now: Date): ResourcesTop {
         where: resourceWhere(index, doc),
       }),
     );
+  const starredFolders = new Set(stars?.folder_ids ?? []);
+  const starredFiles = new Set(stars?.document_ids ?? []);
+  const starred = [
+    ...[...index.byKey.values()]
+      .filter(
+        (place) =>
+          !!place.folder &&
+          !place.folder.pinned_at &&
+          starredFolders.has(place.folder.id),
+      )
+      .map((place): ResourcesPinnedRow => ({ type: "folder", place })),
+    ...index.documents
+      .filter((doc) => !doc.pinned_at && starredFiles.has(doc.id))
+      .map(
+        (doc): ResourcesPinnedRow => ({
+          type: "file",
+          doc,
+          where: resourceWhere(index, doc),
+        }),
+      ),
+  ];
   return {
     pinned: [...pinnedFolders, ...pinnedFiles],
+    starred,
     changed: changedLately(index, { now }),
     folders: index.folders,
     files: index.files,

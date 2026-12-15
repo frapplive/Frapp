@@ -232,3 +232,19 @@ now cost more than they save. A session sizes its own fan-outs and sets its own 
   effort an agent actually runs at, and what each launch costs) still stand and are what a session
   weighs.
 
+
+## Amendment 4 (2026-12-14): a UI and UX finder when the diff touches a screen
+
+Paul, 2026-12-14, picked on a card in his project chat: reviews kept returning niche logic paths
+while missing what a member hits on the first tap, such as a composer button that changed sides
+while typing and a menu that dropped the keyboard and floated over the gap.
+
+- **Added:** a `UI and UX` angle in
+  [`angles.md`](../../../.claude/skills/diff-review/angles.md#ui-and-ux), held by its own finder at
+  `high` in every workflow round whose diff touches a screen (`ui: true` from
+  `scripts/diff-review-scope.mjs`), and checked inline in a fix round that does. It judges against
+  the heuristics in the `ui-development` skill rather than a list of its own, and walks state
+  changes (keyboard, typing, long text, empty, many items) and taps, not a still screen.
+- **Verify rule:** unchanged, except that a UI finding the code neither proves nor rules out,
+  because it depends on how a device renders, is `PLAUSIBLE`, not `REFUTED`.
+- **Cost:** one more finder, on UI diffs only. A diff that touches no screen runs as before.

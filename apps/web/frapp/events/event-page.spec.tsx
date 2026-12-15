@@ -458,7 +458,8 @@ describe("Send to a channel on posted minutes (#7285)", () => {
     const rows = screen
       .getAllByRole("menuitem")
       .map((row) => row.textContent?.trim());
-    expect(rows).toContain("Edit details");
+    expect(rows).toContain("Change minutes type");
+    expect(rows).not.toContain("Edit details");
     expect(rows).toContain("Copy minutes link");
     expect(rows).toContain("Transcript");
     expect(rows.at(-1)).toBe("Delete minutes");

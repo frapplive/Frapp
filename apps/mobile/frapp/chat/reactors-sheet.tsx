@@ -64,6 +64,7 @@ export function ReactorsSheet({
   const tab = tabs.find((each) => each.key === tabKey) ?? tabs[0] ?? null;
   return (
     <Sheet
+      scrolls={false}
       open={open && tab !== null}
       onClose={onClose}
       title={REACTORS_WORDS.title}

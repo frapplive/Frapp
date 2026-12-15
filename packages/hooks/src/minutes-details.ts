@@ -48,11 +48,18 @@ export type MinutesDetailsResult =
 export function useMinutesDetails(
   meeting: MeetingMinutes,
   saveType?: (next: MinutesTypeValue) => Promise<boolean>,
+  /**
+   * False on the event page, whose own Edit owns the event's name and time
+   * (with its "this one or the series" choice): the form keeps to the kind.
+   */
+  eventFields = true,
 ) {
   const queryClient = useQueryClient();
   const permissions = usePermissionList();
   const canEditEvent =
-    !!meeting.event_id && canAll(EDIT_EVENT_PERMISSIONS, permissions);
+    eventFields &&
+    !!meeting.event_id &&
+    canAll(EDIT_EVENT_PERMISSIONS, permissions);
   const event = useEvent(meeting.event_id ?? "");
   const updateEvent = useUpdateEvent();
   const updateMeeting = useUpdateMeeting();
@@ -114,7 +121,7 @@ export function useMinutesDetails(
     }
   };
 
-  return { stored, canEditEvent, timesShown, saving, save };
+  return { stored, canEditEvent, eventFields, timesShown, saving, save };
 }
 
 /**
@@ -127,16 +134,19 @@ export function useMinutesDetailsForm(
   meeting: MeetingMinutes,
   {
     saveType,
+    eventFields = true,
     tell,
     onSaved,
   }: {
     saveType?: (next: MinutesTypeValue) => Promise<boolean>;
+    /** False on the event page: the kind alone (`useMinutesDetails`). */
+    eventFields?: boolean;
     /** Says it saved (the app's toast). */
     tell: (line: string) => void;
     onSaved: () => void;
   },
 ) {
-  const details = useMinutesDetails(meeting, saveType);
+  const details = useMinutesDetails(meeting, saveType, eventFields);
   const [draft, setDraft] = useState<MinutesDetailsDraft>(details.stored);
   const [problem, setProblem] = useState<string | null>(null);
   const edit = (next: MinutesDetailsDraft) => {
@@ -156,7 +166,11 @@ export function useMinutesDetailsForm(
     submit: async (): Promise<void> => {
       const result = await details.save(draft);
       if (result.ok) {
-        tell(MINUTES_READ_COPY.details.saved);
+        tell(
+          eventFields
+            ? MINUTES_READ_COPY.details.saved
+            : MINUTES_READ_COPY.details.typeSaved,
+        );
         onSaved();
         return;
       }

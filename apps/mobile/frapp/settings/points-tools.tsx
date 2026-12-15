@@ -255,13 +255,12 @@ export function PointsLedgerScreen() {
   return (
     <ToolScreen title={ledgerTitle(words)}>
       {body}
-      <Sheet
-        open={adjusting}
-        onClose={() => setAdjusting(false)}
-        title={POINTS_LEDGER_WORDS.adjust(words)}
-      >
-        {adjusting ? <AdjustForm onClose={() => setAdjusting(false)} /> : null}
-      </Sheet>
+      {adjusting ? (
+        <AdjustSheet
+          title={POINTS_LEDGER_WORDS.adjust(words)}
+          onClose={() => setAdjusting(false)}
+        />
+      ) : null}
     </ToolScreen>
   );
 }
@@ -272,13 +271,17 @@ const CATEGORIES = [
 ] as const;
 
 /**
- * Adjust points: the ledger's, and a member's own page's, opened on them
- * (3D7, #7439).
+ * Adjust points in its sheet: the ledger's, and a member's own page's,
+ * opened on them (3D7, #7439). Mounted only while open, so each opening
+ * starts clean. What was typed is never lost to a tap outside or a drag
+ * down: the sheet asks first.
  */
-export function AdjustForm({
+export function AdjustSheet({
+  title,
   onClose,
   member,
 }: {
+  title: string;
   onClose: () => void;
   member?: string;
 }) {
@@ -286,51 +289,53 @@ export function AdjustForm({
   const { hold } = usePaidWriteHold();
   const unmet = hold ?? form.unmet;
   return (
-    <View style={styles.form}>
-      {/* From a member's page the title names them: no one to pick. */}
-      {member ? null : (
-        <Picker<string>
-          label={ADJUST_WORDS.member}
-          value={form.draft.member || null}
-          placeholder={ADJUST_WORDS.pickMember}
-          options={form.members}
-          onChange={(next) => form.set({ member: next })}
+    <Sheet open onClose={onClose} title={title} changed={form.changed}>
+      <View style={styles.form}>
+        {/* From a member's page the title names them: no one to pick. */}
+        {member ? null : (
+          <Picker<string>
+            label={ADJUST_WORDS.member}
+            value={form.draft.member || null}
+            placeholder={ADJUST_WORDS.pickMember}
+            options={form.members}
+            onChange={(next) => form.set({ member: next })}
+          />
+        )}
+        <Field label={ADJUST_WORDS.amount}>
+          <TextField
+            size="base"
+            keyboardType="numbers-and-punctuation"
+            value={form.draft.amount}
+            onChangeText={(amount) => form.set({ amount })}
+          />
+        </Field>
+        <Choice<AdjustCategory>
+          label={ADJUST_WORDS.category}
+          value={form.draft.category}
+          onChange={(category) => form.set({ category })}
+          options={CATEGORIES}
         />
-      )}
-      <Field label={ADJUST_WORDS.amount}>
-        <TextField
-          size="base"
-          keyboardType="numbers-and-punctuation"
-          value={form.draft.amount}
-          onChangeText={(amount) => form.set({ amount })}
+        <Field label={ADJUST_WORDS.reason}>
+          <TextArea
+            value={form.draft.reason}
+            maxLength={ADJUST_WORDS.reasonMax}
+            placeholder={ADJUST_WORDS.reasonPlaceholder}
+            onChangeText={(reason) => form.set({ reason })}
+          />
+        </Field>
+        <Button
+          variant="main"
+          label={ADJUST_WORDS.submit}
+          unmet={unmet}
+          pending={form.saving}
+          onPress={() =>
+            void form.save().then((done) => {
+              if (done) onClose();
+            })
+          }
         />
-      </Field>
-      <Choice<AdjustCategory>
-        label={ADJUST_WORDS.category}
-        value={form.draft.category}
-        onChange={(category) => form.set({ category })}
-        options={CATEGORIES}
-      />
-      <Field label={ADJUST_WORDS.reason}>
-        <TextArea
-          value={form.draft.reason}
-          maxLength={ADJUST_WORDS.reasonMax}
-          placeholder={ADJUST_WORDS.reasonPlaceholder}
-          onChangeText={(reason) => form.set({ reason })}
-        />
-      </Field>
-      <Button
-        variant="main"
-        label={ADJUST_WORDS.submit}
-        unmet={unmet}
-        pending={form.saving}
-        onPress={() =>
-          void form.save().then((done) => {
-            if (done) onClose();
-          })
-        }
-      />
-    </View>
+      </View>
+    </Sheet>
   );
 }
 
@@ -665,21 +670,15 @@ export function StudyZonesScreen() {
   return (
     <ToolScreen title={STUDY_ZONES_WORDS.title}>
       {body}
-      <Sheet
-        open={editing !== null}
-        onClose={() => setEditing(null)}
-        title={STUDY_ZONES_WORDS.edit}
-      >
-        {editing ? (
-          <ZoneForm
-            key={editing.id}
-            zone={editing}
-            onClose={() => setEditing(null)}
-            onDelete={zones.remove}
-            deleting={zones.deleting}
-          />
-        ) : null}
-      </Sheet>
+      {editing ? (
+        <ZoneForm
+          key={editing.id}
+          zone={editing}
+          onClose={() => setEditing(null)}
+          onDelete={zones.remove}
+          deleting={zones.deleting}
+        />
+      ) : null}
     </ToolScreen>
   );
 }
@@ -698,84 +697,92 @@ function ZoneForm({
   const form = useStudyZoneForm({ zone, tell });
   const { hold } = usePaidWriteHold();
   const [confirming, setConfirming] = useState(false);
+  // The form owns its sheet, so a close asks before throwing typing away.
   return (
-    <View style={styles.form}>
-      <Field label={STUDY_ZONES_WORDS.name}>
-        <TextField
-          size="base"
-          value={form.draft.name}
-          maxLength={ZONE_NAME_MAX}
-          onChangeText={form.setName}
-        />
-      </Field>
-      <Group>
-        {STUDY_ZONE_RULES.map((rule) => (
-          <Row
-            key={rule.key}
+    <Sheet
+      open
+      onClose={onClose}
+      title={STUDY_ZONES_WORDS.edit}
+      changed={form.changed}
+    >
+      <View style={styles.form}>
+        <Field label={STUDY_ZONES_WORDS.name}>
+          <TextField
             size="base"
-            title={rule.label}
-            trailing={
-              <NumberField
-                label={rule.label}
-                value={form.draft.rules[rule.key]}
-                onChange={(value) => form.setRule(rule.key, value)}
-                unit={studyZoneUnit(
-                  rule.unit,
-                  form.draft.rules[rule.key],
-                  form.words,
-                )}
-              />
-            }
+            value={form.draft.name}
+            maxLength={ZONE_NAME_MAX}
+            onChangeText={form.setName}
           />
-        ))}
-      </Group>
-      <Footnote>{STUDY_ZONES_WORDS.earnsLine}</Footnote>
-      <Button
-        variant="main"
-        label={STUDY_ZONES_WORDS.save}
-        unmet={hold ?? form.unmet}
-        pending={form.saving}
-        onPress={() =>
-          void form.save().then((done) => {
-            if (done) onClose();
-          })
-        }
-      />
-      <Button
-        variant="quietDanger"
-        label={STUDY_ZONES_WORDS.delete}
-        onPress={() => setConfirming(true)}
-      />
-      <Dialog
-        open={confirming}
-        title={STUDY_ZONES_WORDS.deleteTitle(zone.name)}
-        line={STUDY_ZONES_WORDS.deleteLine}
-        onClose={() => setConfirming(false)}
-        actions={
-          <>
-            <Button
-              variant="quiet"
+        </Field>
+        <Group>
+          {STUDY_ZONE_RULES.map((rule) => (
+            <Row
+              key={rule.key}
               size="base"
-              label={CONTROL_WORDS.cancel}
-              onPress={() => setConfirming(false)}
-            />
-            <Button
-              variant="danger"
-              size="base"
-              label={STUDY_ZONES_WORDS.deleteConfirm}
-              pending={deleting}
-              unmet={hold}
-              onPress={() =>
-                void onDelete(zone).then((done) => {
-                  setConfirming(false);
-                  if (done) onClose();
-                })
+              title={rule.label}
+              trailing={
+                <NumberField
+                  label={rule.label}
+                  value={form.draft.rules[rule.key]}
+                  onChange={(value) => form.setRule(rule.key, value)}
+                  unit={studyZoneUnit(
+                    rule.unit,
+                    form.draft.rules[rule.key],
+                    form.words,
+                  )}
+                />
               }
             />
-          </>
-        }
-      />
-    </View>
+          ))}
+        </Group>
+        <Footnote>{STUDY_ZONES_WORDS.earnsLine}</Footnote>
+        <Button
+          variant="main"
+          label={STUDY_ZONES_WORDS.save}
+          unmet={hold ?? form.unmet}
+          pending={form.saving}
+          onPress={() =>
+            void form.save().then((done) => {
+              if (done) onClose();
+            })
+          }
+        />
+        <Button
+          variant="quietDanger"
+          label={STUDY_ZONES_WORDS.delete}
+          onPress={() => setConfirming(true)}
+        />
+        <Dialog
+          open={confirming}
+          title={STUDY_ZONES_WORDS.deleteTitle(zone.name)}
+          line={STUDY_ZONES_WORDS.deleteLine}
+          onClose={() => setConfirming(false)}
+          actions={
+            <>
+              <Button
+                variant="quiet"
+                size="base"
+                label={CONTROL_WORDS.cancel}
+                onPress={() => setConfirming(false)}
+              />
+              <Button
+                variant="danger"
+                size="base"
+                label={STUDY_ZONES_WORDS.deleteConfirm}
+                pending={deleting}
+                unmet={hold}
+                onPress={() =>
+                  void onDelete(zone).then((done) => {
+                    setConfirming(false);
+                    if (done) onClose();
+                  })
+                }
+              />
+            </>
+          }
+        />
+      </View>
+    </Sheet>
   );
 }
 

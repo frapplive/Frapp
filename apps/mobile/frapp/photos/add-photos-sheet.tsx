@@ -260,6 +260,7 @@ export function AddPhotosSheet({
 
   return (
     <Sheet
+      scrolls={false}
       open={open}
       onClose={onClose}
       label={PHOTOS_COPY.addPhotos}

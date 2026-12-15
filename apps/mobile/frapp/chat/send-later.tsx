@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { addIsoDays, localIsoDate } from "@repo/formatting";
 import {
   SCHEDULE_COPY,
-  SCHEDULE_MAX_DAYS,
+  scheduleDayRange,
   scheduleAtParts,
   scheduleParts,
   schedulePresets,
@@ -122,8 +121,7 @@ function PickTime({
     const now = new Date();
     return {
       parts: scheduleParts(schedulePresets(now)[0]!.at),
-      first: localIsoDate(now),
-      last: addIsoDays(localIsoDate(now), SCHEDULE_MAX_DAYS),
+      ...scheduleDayRange(now),
     };
   });
   const [date, setDate] = useState(initial.parts.date);

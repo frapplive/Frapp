@@ -111,7 +111,9 @@ export function minutesMenuLabel(
 ): string {
   switch (key) {
     case "details":
-      return MINUTES_MENU_WORDS.editDetails;
+      return view === "event"
+        ? MINUTES_MENU_WORDS.editType
+        : MINUTES_MENU_WORDS.editDetails;
     case "edit":
       return MINUTES_MENU_WORDS.editMinutes;
     case "attendance":

@@ -420,6 +420,7 @@ function NoteTakerSheet({
   );
   return (
     <Sheet
+      scrolls={false}
       open={open}
       onClose={onClose}
       title={MINUTES_NOT_YET_COPY.addNoteTaker}

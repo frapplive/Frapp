@@ -31,14 +31,18 @@ const WORDS = MINUTES_READ_COPY.details;
 export function MinutesDetailsSheet({
   meeting,
   saveType,
+  eventFields = true,
   onClose,
 }: {
   meeting: MeetingMinutes;
   saveType?: (next: MinutesTypeValue) => Promise<boolean>;
+  /** False on the event page, whose own Edit owns the name and time. */
+  eventFields?: boolean;
   onClose: () => void;
 }) {
   const details = useMinutesDetailsForm(meeting, {
     saveType,
+    eventFields,
     tell: (line) => toast({ line }),
     onSaved: onClose,
   });
@@ -48,14 +52,18 @@ export function MinutesDetailsSheet({
     <Sheet
       open
       onClose={() => (details.saving ? undefined : onClose())}
-      label={WORDS.title}
+      label={details.eventFields ? WORDS.title : WORDS.typeTitle}
     >
       <View style={styles.sheet}>
         <Text accessibilityRole="header" style={styles.title}>
-          {WORDS.title}
+          {details.eventFields ? WORDS.title : WORDS.typeTitle}
         </Text>
         <Text style={styles.label}>
-          {details.canEditEvent ? WORDS.eventNote : WORDS.eventOnly}
+          {!details.eventFields
+            ? WORDS.typeOnly
+            : details.canEditEvent
+              ? WORDS.eventNote
+              : WORDS.eventOnly}
         </Text>
         {details.canEditEvent ? (
           <View style={styles.field}>

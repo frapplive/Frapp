@@ -280,6 +280,7 @@ export function MenuSheet({
 }: MenuSheetProps) {
   return (
     <Sheet
+      scrolls={false}
       open={open}
       onClose={onClose}
       title={title}

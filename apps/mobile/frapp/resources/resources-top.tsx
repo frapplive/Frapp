@@ -9,6 +9,7 @@ import {
   resourceFileMeta,
   resourceFileRowMeta,
   resourcesTop,
+  useDocumentStars,
   useNowDate,
   type ResourcesData,
   type ResourcesIndex,
@@ -28,8 +29,9 @@ import {
 
 /**
  * The top of Documents on the phone (R4Phones): web's
- * `resources/resources-top.tsx`, in its order and words. Pinned, Changed
- * lately with Show all, the first level's folders, and any file at the top.
+ * `resources/resources-top.tsx`, in its order and words. Pinned, your own
+ * Starred, Changed lately with Show all, the first level's folders, and any
+ * file at the top.
  * A row's meta line says its kind and when, as the board draws it; a burst
  * says where, and opens its folder.
  */
@@ -43,7 +45,11 @@ export function ResourcesTopView({
   menu: ReturnType<typeof useResourceMenu>;
 }) {
   const now = useNowDate();
-  const top = useMemo(() => resourcesTop(index, now), [index, now]);
+  const stars = useDocumentStars().data;
+  const top = useMemo(
+    () => resourcesTop(index, now, stars),
+    [index, now, stars],
+  );
   const [allChanged, setAllChanged] = useState(false);
   const changed = allChanged
     ? top.changed
@@ -51,34 +57,38 @@ export function ResourcesTopView({
 
   return (
     <>
-      {top.pinned.length > 0 ? (
-        <View style={styles.section}>
-          <SectionHeader
-            title={RESOURCES_WORDS.pinned}
-            count={top.pinned.length}
-          />
-          <Group>
-            {top.pinned.map((row) =>
-              row.type === "folder" ? (
-                <ResourceFolderRow
-                  key={`folder-${row.place.key}`}
-                  place={row.place}
-                  audience={data.audience}
-                  entries={menu.folderEntries(row.place)}
-                />
-              ) : (
-                <ResourceFileRow
-                  key={`file-${row.doc.id}`}
-                  doc={row.doc}
-                  meta={resourceFileMeta(fileKind(row.doc), row.where)}
-                  entries={menu.fileEntries(index, row.doc)}
-                  onOpen={() => menu.openFile(row.doc)}
-                />
-              ),
-            )}
-          </Group>
-        </View>
-      ) : null}
+      {(
+        [
+          ["pinned", RESOURCES_WORDS.pinned, top.pinned],
+          ["starred", RESOURCES_WORDS.starred, top.starred],
+        ] as const
+      ).map(([key, title, rows]) =>
+        rows.length > 0 ? (
+          <View key={key} style={styles.section}>
+            <SectionHeader title={title} count={rows.length} />
+            <Group>
+              {rows.map((row) =>
+                row.type === "folder" ? (
+                  <ResourceFolderRow
+                    key={`folder-${row.place.key}`}
+                    place={row.place}
+                    audience={data.audience}
+                    entries={menu.folderEntries(row.place)}
+                  />
+                ) : (
+                  <ResourceFileRow
+                    key={`file-${row.doc.id}`}
+                    doc={row.doc}
+                    meta={resourceFileMeta(fileKind(row.doc), row.where)}
+                    entries={menu.fileEntries(index, row.doc)}
+                    onOpen={() => menu.openFile(row.doc)}
+                  />
+                ),
+              )}
+            </Group>
+          </View>
+        ) : null,
+      )}
 
       {top.changed.length > 0 ? (
         <View style={styles.section}>

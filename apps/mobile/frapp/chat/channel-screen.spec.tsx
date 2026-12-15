@@ -282,6 +282,7 @@ vi.mock("@repo/hooks", async () => {
       known: true,
       picked: "all",
       nowLabel: words.CHANNEL_DEFAULT_LEVEL_LABELS.all,
+      shownLabel: words.CHANNEL_DEFAULT_LEVEL_LABELS.all,
       levels: [
         { value: "all", label: words.CHANNEL_DEFAULT_LEVEL_LABELS.all },
         { value: "off", label: words.CHANNEL_DEFAULT_LEVEL_LABELS.off },

@@ -101,6 +101,16 @@ export function channelNotificationState(
     /** "Muted until 3:40 PM" while a mute runs. */
     mutedLabel: mutedUntil ? mutedUntilLabel(mutedUntil, now) : null,
     /**
+     * What a Notifications row says beside its name, the same wherever it is
+     * drawn (a row's menu, a channel's details): the mute while one runs,
+     * else what the channel does now. `null` until it is read.
+     */
+    shownLabel: mutedUntil
+      ? mutedUntilLabel(mutedUntil, now)
+      : preference
+        ? CHANNEL_DEFAULT_LEVEL_LABELS[preference.level]
+        : null,
+    /**
      * The lengths a mute can run, offered only where the server reports
      * mutes: a server from before #7833 sends no `muted_until` field.
      */

@@ -16,8 +16,9 @@ export const meta = {
 // spec/architecture/adr/adr-23.md.
 //
 // args: the JSON line `node scripts/diff-review-scope.mjs` prints
-//         { mode: 'full' | 'delta', base, head, branchBase, root, changedLines, dirty }
-//       or, for an explicit target, { mode: 'full', base, head }
+//         { mode: 'full' | 'delta', base, head, branchBase, root, changedLines, dirty, ui }
+//       or, for an explicit target, { mode: 'full', base, head, ui }
+//       where ui: true (the diff touches a screen) adds the UI and UX finder
 //       plus acceptance: the issue's acceptance criteria, when there is an issue
 //       plus model (optional): a model for every finder and verifier, such as 'opus'. Absent, each
 //         agent runs on the session's model, as before.
@@ -53,6 +54,9 @@ const BUNDLES = SMALL
     ]
 // Every workflow round also checks what the change set out to do, and whether its tests would notice.
 BUNDLES.push({ key: 'acceptance-tests', angles: ['Acceptance criteria', 'Test adequacy'], cap: 6, worktree: true })
+// A diff that touches a screen also gets a finder who uses it as a member would, since the code
+// angles above miss what a person hits on the first tap (Paul, 2026-12-14).
+if (A.ui === true) BUNDLES.push({ key: 'ui-ux', angles: ['UI and UX'], cap: 8 })
 
 const DIRTY = A.dirty ? ', plus the uncommitted changes in `git diff HEAD`' : ''
 const SCOPE = FULL
@@ -203,9 +207,13 @@ async function judge(findings, lens, effort, label) {
       ? `Lens: reproduce. Trace each stated failure scenario through ${CODE_AT} and decide whether it actually happens.`
       : `Lens: material. Looking at ${CODE_AT}, decide whether each finding points at a real defect a reviewer should act on, even if its stated scenario is inexact. ` +
         'Return REFUTED only when nothing there needs changing.'
+  // A screen's outcome can hang on layout no one can run here; unproven is not disproven.
+  const ui = findings.some((f) => f.angle === 'UI and UX')
+    ? ' For a UI and UX finding whose outcome depends on how the screen renders on a device, and the code neither proves nor rules it out, return PLAUSIBLE, not REFUTED.'
+    : ''
   const res = await safeAgent(
     `Try to disprove ${findings.length > 1 ? 'each of these review findings. They share a line, but judge each on its own' : 'this review finding'}; ` +
-      `return one verdict per finding, numbered as below.\n\n${list}\n\nThey come from a review of ${SCOPE}. ${PINNED}\n\n${ask}`,
+      `return one verdict per finding, numbered as below.\n\n${list}\n\nThey come from a review of ${SCOPE}. ${PINNED}\n\n${ask}${ui}`,
     { agentType: 'claim-verifier', effort, schema: VERDICTS, phase: 'Verify', label },
   )
   return findings.map((_, i) => (res ? res.verdicts.find((v) => v.finding === i + 1) : null) || null)

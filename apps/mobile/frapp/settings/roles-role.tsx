@@ -470,6 +470,7 @@ function ColorPicker({
         onPress={() => setOpen(true)}
       />
       <Sheet
+        scrolls={false}
         open={open}
         onClose={() => setOpen(false)}
         title={ROLES_PAGE_WORDS.color}
