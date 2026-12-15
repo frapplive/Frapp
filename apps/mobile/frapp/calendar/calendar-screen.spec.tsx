@@ -365,6 +365,13 @@ describe("the phone's Calendar", () => {
     );
   });
 
+  it("holds the tick while a change can't be saved, as web does", async () => {
+    state.hold = "You're offline";
+    state.tasks = [taskRead("t-late", "Return the cash box")];
+    await openTasks();
+    expect(named("Mark done: Return the cash box")?.props.disabled).toBe(true);
+  });
+
   it("shows a member only Up for grabs under Whole chapter, and claims", async () => {
     state.tasks = [taskRead("t-mine", "Mine to do")];
     state.open = [

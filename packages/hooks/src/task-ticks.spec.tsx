@@ -145,7 +145,33 @@ describe("useTaskTicks", () => {
     await act(async () => said[0]!.action!.onAction());
     expect(moves.reopen).toHaveBeenCalledWith(task);
     expect(result.current.lingering).toEqual({});
-    expect(said.at(-1)).toEqual({ line: "Marked not done" });
+    expect(said.at(-1)).toEqual({
+      line: "Marked not done",
+      action: { label: "Undo", onAction: expect.any(Function) },
+    });
+    // Its own Undo ticks it again, once, and offers no further Undo.
+    await act(async () => said.at(-1)!.action!.onAction());
+    await act(async () => said.at(-2)!.action!.onAction());
+    expect(moves.markDone).toHaveBeenCalledTimes(2);
+    expect(said.at(-1)).toEqual({ line: "Marked done" });
+  });
+
+  it("asks the server once when a done circle is pressed twice", async () => {
+    let land!: () => void;
+    moves.reopen.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        land = resolve;
+      }),
+    );
+    const { result } = renderHook(() => useTaskTicks(notify));
+    const task = { id: "a" } as TaskRowModel;
+    act(() => {
+      result.current.untickRow("task:a", task);
+      result.current.untickRow("task:a", task);
+    });
+    await act(async () => land());
+    expect(moves.reopen).toHaveBeenCalledTimes(1);
+    expect(said).toHaveLength(1);
   });
 
   it("runs a tick's Undo once, whether from its toast or its held circle", async () => {

@@ -8,6 +8,7 @@ import { cn } from "./cn";
 import { FOCUS_CLASS } from "./focus";
 import { IconButton } from "./icon-button";
 import { S } from "./symbol";
+import { isTextEntry } from "./text-entry";
 
 /**
  * A toast: one solid floating line at the bottom of the window, for
@@ -71,6 +72,9 @@ export function toast(message: ToastMessage): void {
     publish({ ...message, id, action: { ...action, onAction: once } });
     return;
   }
+  // A newer toast says something else happened since: Ctrl+Z no longer
+  // reaches back past it to an Undo no longer on screen.
+  lastUndo = null;
   publish({ ...message, id });
 }
 
@@ -98,37 +102,38 @@ export function forgetLastUndo(): void {
   lastUndo = null;
 }
 
-/** A box where Ctrl+Z is the typing's own undo. */
-function takesTyping(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  if (target.isContentEditable) return true;
-  if (target instanceof HTMLTextAreaElement) return true;
-  if (!(target instanceof HTMLInputElement)) return false;
-  return ![
-    "checkbox",
-    "radio",
-    "button",
-    "submit",
-    "reset",
-    "range",
-    "color",
-    "file",
-  ].includes(target.type);
+/**
+ * Screens that keep Ctrl+Z for their own undo (the backwork box editor),
+ * mounted now. While one is, the key is theirs alone.
+ */
+let undoKeyOwners = 0;
+
+/** Keeps Ctrl+Z for this screen's own undo while it is mounted. */
+export function useOwnUndoKey(): void {
+  useEffect(() => {
+    undoKeyOwners += 1;
+    return () => {
+      undoKeyOwners -= 1;
+    };
+  }, []);
 }
 
-/** Ctrl+Z, or ⌘Z on a Mac, with nothing else held. */
+/**
+ * Ctrl+Z, or ⌘Z on a Mac, with nothing else held. Modifiers first: Chrome's
+ * autofill sends a keydown with no `key`. The key's place (`code`) counts
+ * when its letter isn't a Latin one, so a Greek or Russian layout works too.
+ */
 function isUndoKey(event: KeyboardEvent): boolean {
-  return (
-    event.key.toLowerCase() === "z" &&
-    (event.ctrlKey || event.metaKey) &&
-    !event.shiftKey &&
-    !event.altKey
-  );
+  if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) {
+    return false;
+  }
+  const key = event.key?.toLowerCase() ?? "";
+  return key === "z" || (!/^[a-z]$/.test(key) && event.code === "KeyZ");
 }
 
 function onUndoKey(event: KeyboardEvent) {
   if (event.defaultPrevented || !isUndoKey(event)) return;
-  if (takesTyping(event.target)) return;
+  if (undoKeyOwners > 0 || isTextEntry(event.target)) return;
   if (runLastUndo()) event.preventDefault();
 }
 

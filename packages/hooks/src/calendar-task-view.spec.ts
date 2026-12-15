@@ -178,6 +178,18 @@ describe("Calendar's Tasks view (#7004)", () => {
     });
   });
 
+  it("keeps a handed-in proof task's circle still: reopening would drop its proof", () => {
+    const handed = view("mine", [
+      read("photo", {
+        status: "COMPLETED",
+        stored_status: "COMPLETED",
+        proof_kind: "photo",
+        completed_at: new Date(2026, 11, 2).toISOString(),
+      }),
+    ]).find((s) => s.key === "handed-in")!;
+    expect(handed.rows[0]).toMatchObject({ done: true, untick: null });
+  });
+
   it("shows a member nothing but Up for grabs under Whole chapter (Paul, #7004)", () => {
     const sections = view(
       "chapter",

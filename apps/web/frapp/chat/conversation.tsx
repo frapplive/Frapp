@@ -1422,8 +1422,11 @@ export function Conversation({
                 line: SIDE_PANE_WORDS.unpinned,
                 action: {
                   label: TOAST_UNDO_WORD,
+                  // Said when it lands: Ctrl+Z can run it from anywhere.
                   onAction: () =>
-                    void setPinned(messageId, true).catch(() => undefined),
+                    void setPinned(messageId, true)
+                      .then(() => toast({ line: SIDE_PANE_WORDS.repinned }))
+                      .catch(() => undefined),
                 },
               }),
             )

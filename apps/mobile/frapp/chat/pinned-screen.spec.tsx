@@ -269,6 +269,7 @@ describe("a conversation's pinned messages on the phone", () => {
       messageId: "a",
       pinned: true,
     });
+    expect(state.toasts.at(-1)).toBe(SIDE_PANE_WORDS.repinned);
   });
 
   it("offers Unpin in the audit log too, as the shared rule and the server allow", async () => {

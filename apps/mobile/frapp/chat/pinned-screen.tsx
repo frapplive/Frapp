@@ -193,7 +193,10 @@ function useUnpin(channelId: string) {
         line: SIDE_PANE_WORDS.unpinned,
         action: {
           label: TOAST_UNDO_WORD,
-          onAction: () => void write(messageId, true),
+          onAction: () =>
+            void write(messageId, true).then((again) => {
+              if (again !== false) toast({ line: SIDE_PANE_WORDS.repinned });
+            }),
         },
       });
     });

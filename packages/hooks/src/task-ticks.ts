@@ -20,8 +20,11 @@ import { useTaskStatusMoves } from "./use-task-page";
  * left the list at once, with nothing to take it back. So the tick saves at
  * once and says so with Undo, the way channel edits do (#7847), and the
  * row stays where it was, ticked, for `TASK_TICK_LINGER_MS` before it
- * leaves for where it now belongs. Its ticked circle takes it back while it
- * stays, and Mine's Done list (`DONE_LIST_DAYS`) keeps it after that.
+ * leaves for where it now belongs: Handed in when an officer still has to
+ * confirm it, else Mine's Done list (`DONE_LIST_DAYS`). Its ticked circle
+ * takes it back while it stays, and from either list after that, while the
+ * task has no proof to lose (`untickOf` in `calendar-task-view.ts`).
+ * Taking it back says so with Undo too, which ticks it again.
  *
  * Undo is a real write, not a held one: `COMPLETED → IN_PROGRESS`, which the
  * server lets the assignee make on their own completion until an officer
@@ -117,6 +120,8 @@ export function useTaskTicks(notify: (notice: TaskTickNotice) => void) {
   // a task already open, and fail.
   const takenBack = useRef(new Set<number>());
   const nextTick = useRef(0);
+  // Rows whose reopen is on its way: a second press would ask again, fail.
+  const reopening = useRef(new Set<string>());
   useEffect(() => {
     const own = timers.current;
     return () => {
@@ -138,14 +143,37 @@ export function useTaskTicks(notify: (notice: TaskTickNotice) => void) {
   }, []);
 
   const untick = useCallback(
-    async (task: TaskRowModel, key?: string) => {
-      if (key) drop(key);
+    async (task: TaskRowModel, key: string) => {
+      drop(key);
+      if (reopening.current.has(key)) return;
+      reopening.current.add(key);
       try {
         await moves.reopen(task);
-        notify({ line: TASK_VIEW_WORDS.markedNotDone });
       } catch (error) {
         notify({ line: `${TASK_VIEW_WORDS.failed} ${errorCopy(error)}` });
+        return;
+      } finally {
+        reopening.current.delete(key);
       }
+      // Its own Undo ticks it again, once; that one offers no Undo of its own.
+      let redone = false;
+      notify({
+        line: TASK_VIEW_WORDS.markedNotDone,
+        action: {
+          label: TOAST_UNDO_WORD,
+          onAction: () => {
+            if (redone) return;
+            redone = true;
+            moves.markDone(task, { photoPaths: [] }).then(
+              () => notify({ line: TASK_VIEW_WORDS.markedDone }),
+              (error: unknown) =>
+                notify({
+                  line: `${TASK_VIEW_WORDS.failed} ${errorCopy(error)}`,
+                }),
+            );
+          },
+        },
+      });
     },
     [drop, moves, notify],
   );
@@ -221,5 +249,5 @@ export function useTaskTicks(notify: (notice: TaskTickNotice) => void) {
     [lingering, untick],
   );
 
-  return { lingering, tick, untickRow, pending: moves.pending };
+  return { lingering, tick, untickRow };
 }

@@ -59,9 +59,15 @@ import { useMyPermissions, useViewerUserId } from "./use-user";
  * `tasks:manage` holder, so under Whole chapter a member sees Up for grabs
  * alone (Paul, 2026-12-06 on #7004: "Only Up for grabs"; no new endpoint).
  *
+ * Mine ends with Done: one's own tasks signed off in the last
+ * `DONE_LIST_DAYS`, newest first, so a task ticked by mistake can still be
+ * found (Paul, 2026-12-15).
+ *
  * A row keeps at most one action (R3's rule): the tick on one's own task
- * that needs no proof, Claim on Up for grabs. Everything else is on the
- * task's page. A task given to many people is one row with their faces.
+ * that needs no proof, Claim on Up for grabs, or, on one's own done task
+ * with no proof, its ticked circle, which marks it not done (`untickOf`).
+ * The tick saves at once with Undo and holds its row in place for a moment
+ * (`useTaskTicks`, `task-ticks.ts`). Everything else is on the task's page. A task given to many people is one row with their faces.
  * A Suggested row keeps none: it opens the event page, where the minutes'
  * suggestion card has Create task and Dismiss
  * (`spec/behavior/meetings.md` § Suggested tasks).
@@ -277,9 +283,14 @@ function doneLine(row: TaskRowModel, now: Date): string | null {
     : TASK_VIEW_WORDS.doneOn(formatDay(when, now) ?? "");
 }
 
-/** A done row's circle as a press: Mark not done, while the server takes it. */
+/**
+ * A done row's circle as a press: Mark not done, while the server takes it
+ * and the task has no proof. Reopening drops a handed-in photo, link or note
+ * (`reopenCompletion`), which no Undo brings back, so a proof task is taken
+ * back from its own page, never by one press on a list.
+ */
 function untickOf(row: TaskRowModel): TaskRowModel | null {
-  if (!row.isDone) return null;
+  if (!row.isDone || row.proofKind !== "none") return null;
   return checkboxSequence(row)[0] === "IN_PROGRESS" ? row : null;
 }
 

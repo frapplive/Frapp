@@ -16,6 +16,7 @@ import { claimedTaskId, claimLost } from "@repo/hooks/open-task-lines";
 import type { TaskRowModel } from "@repo/hooks/task-page";
 import { lingerInView, useTaskTicks } from "@repo/hooks/task-ticks";
 import { asRoute } from "@/lib/href";
+import { usePaidWriteHold } from "../chat/chapter-modules";
 import { minutesOpeningRoute } from "../resources/open-file";
 import { taskPath } from "../shell/places";
 import { accent, size, space } from "../theme";
@@ -276,6 +277,10 @@ function Tick({
   done?: boolean;
   onPress: (task: TaskRowModel) => void;
 }) {
+  // As on web: no press while a change can't be saved (offline, or the
+  // chapter's plan holds it), so a row never moves for a write that fails.
+  const hold = usePaidWriteHold();
+  const held = hold.hold !== null;
   return (
     <Pressable
       accessibilityRole="button"
@@ -284,6 +289,8 @@ function Tick({
           ? TASK_VIEW_WORDS.untick(task.title)
           : TASK_VIEW_WORDS.tick(task.title)
       }
+      accessibilityState={{ disabled: held }}
+      disabled={held}
       hitSlop={space[2]}
       onPress={() => onPress(task)}
     >

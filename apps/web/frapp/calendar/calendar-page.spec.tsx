@@ -558,7 +558,10 @@ describe("Tasks (#7004)", () => {
     expect(state.reopen).toHaveBeenCalledWith(
       expect.objectContaining({ id: "t-plain" }),
     );
-    expect(state.toasts.at(-1)).toEqual({ line: "Marked not done" });
+    expect(state.toasts.at(-1)).toMatchObject({
+      line: "Marked not done",
+      action: { label: "Undo" },
+    });
   });
 
   it("claims from Up for grabs, and opens what was claimed", async () => {

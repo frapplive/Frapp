@@ -22,6 +22,7 @@ import {
   runLastUndo,
   toast,
   UNDO_KEY_MS,
+  useOwnUndoKey,
 } from "./toast";
 import { useUnsavedGuard } from "./unsaved-guard";
 import { Window } from "./window";
@@ -857,6 +858,60 @@ describe("Ctrl+Z runs the newest Undo (Paul, 2026-12-15)", () => {
     expect(open).not.toHaveBeenCalled();
     act(() => toast({ line: "Deleted", action: { label: "Undo", onAction: undo } }));
     expect(runLastUndo(Date.now() + UNDO_KEY_MS + 1)).toBe(false);
+    expect(undo).toHaveBeenCalledTimes(1);
+  });
+
+  it("forgets an Undo once a newer toast says something else", () => {
+    const undo = vi.fn();
+    render(<Window>{null}</Window>);
+    act(() => toast({ line: "Marked done", action: { label: "Undo", onAction: undo } }));
+    act(() => toast({ line: "Marked not done" }));
+    expect(runLastUndo()).toBe(false);
+    expect(undo).not.toHaveBeenCalled();
+  });
+
+  it("leaves Ctrl+Z to a screen that keeps it for its own undo", async () => {
+    function OwnUndo() {
+      useOwnUndoKey();
+      return null;
+    }
+    const user = userEvent.setup();
+    const undo = vi.fn();
+    const { rerender } = render(
+      <Window>
+        <OwnUndo />
+      </Window>,
+    );
+    act(() => toast({ line: "Marked done", action: { label: "Undo", onAction: undo } }));
+    await user.keyboard("{Control>}z{/Control}");
+    expect(undo).not.toHaveBeenCalled();
+    rerender(<Window>{null}</Window>);
+    await user.keyboard("{Control>}z{/Control}");
+    expect(undo).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes a keydown with no key (Chrome's autofill) in its stride", () => {
+    const errors: unknown[] = [];
+    const heard = (event: ErrorEvent) => {
+      errors.push(event.error);
+      event.preventDefault();
+    };
+    window.addEventListener("error", heard);
+    render(<Window>{null}</Window>);
+    window.dispatchEvent(new Event("keydown"));
+    window.removeEventListener("error", heard);
+    expect(errors).toEqual([]);
+  });
+
+  it("knows Ctrl+Z by its place on a layout whose letter isn't Latin", () => {
+    const undo = vi.fn();
+    render(<Window>{null}</Window>);
+    act(() => toast({ line: "Marked done", action: { label: "Undo", onAction: undo } }));
+    act(() => {
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "я", code: "KeyZ", ctrlKey: true }),
+      );
+    });
     expect(undo).toHaveBeenCalledTimes(1);
   });
 });

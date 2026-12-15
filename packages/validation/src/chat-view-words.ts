@@ -697,6 +697,8 @@ export const SIDE_PANE_WORDS = {
   unpinFailed: "Couldn't unpin the message. Try again.",
   /** The pinned list's toast after Unpin, which offers Undo. */
   unpinned: "Unpinned",
+  /** Unpin's Undo, once it lands (pressed, or Ctrl+Z on another screen). */
+  repinned: "Pinned again",
   /** Its Undo, when the pin couldn't go back. */
   repinFailed: "Couldn't pin the message again. Try again.",
 
