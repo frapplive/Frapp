@@ -70,6 +70,11 @@ export type RecorderProblem =
   | "notifications_denied"
   | "low_storage"
   | "start_failed"
+  /**
+   * The start never finished: the microphone, the audio session or the
+   * recorder never answered (#7990). Record works again at once.
+   */
+  | "start_hung"
   | "too_short"
   | "lost";
 

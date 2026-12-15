@@ -186,6 +186,43 @@ describe("createRecorderDevice", () => {
     expect(fake.calls).toEqual(["mode:true", "prepare:0", "record"]);
   });
 
+  it("tells each native call as it answers", async () => {
+    const fake = fakeModules();
+    const steps: string[] = [];
+    await createRecorderDevice(fake.modules).begin((step) => steps.push(step));
+    expect(steps).toEqual(["mode_set", "prepared", "recording"]);
+  });
+
+  it("never records with a recorder a newer start replaced while it prepared (#7990)", async () => {
+    const fake = fakeModules();
+    let letGo!: () => void;
+    const first = {
+      ...fake.recorder,
+      prepareToRecordAsync: vi.fn(
+        () => new Promise<void>((resolve) => (letGo = resolve)),
+      ),
+      record: vi.fn(),
+      release: vi.fn(),
+    };
+    const second = { ...fake.recorder, record: vi.fn(), release: vi.fn() };
+    vi.mocked(fake.audio.AudioModule.AudioRecorder)
+      .mockImplementationOnce(function () {
+        return first as never;
+      })
+      .mockImplementationOnce(function () {
+        return second as never;
+      });
+    const device = createRecorderDevice(fake.modules);
+    const hung = device.begin();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await device.begin();
+    expect(first.release).toHaveBeenCalled();
+    letGo();
+    await expect(hung).rejects.toThrow();
+    expect(first.record).not.toHaveBeenCalled();
+    expect(second.record).toHaveBeenCalled();
+  });
+
   it("records one channel of speech-quality ADTS AAC into the app's documents", async () => {
     const fake = fakeModules();
     await createRecorderDevice(fake.modules).begin();

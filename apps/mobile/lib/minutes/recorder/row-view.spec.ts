@@ -203,6 +203,7 @@ describe("recordingRowView", () => {
     ["too_short", ["record"]],
     ["lost", ["record"]],
     ["start_failed", ["record"]],
+    ["start_hung", ["record"]],
   ] as const)(
     "a refusal (%s) says why and offers the way on",
     (kind, buttons) => {

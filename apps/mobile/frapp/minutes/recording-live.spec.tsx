@@ -114,17 +114,26 @@ vi.mock("@repo/hooks/start-minutes", async (importOriginal) => ({
 import { RecordingScreen } from "@/frapp/minutes/recording";
 import { AskHost } from "@/frapp/ui/ask-host";
 import { FrappUi } from "@/frapp/ui/provider";
-import type {
-  RecorderDevice,
-  RecorderStore,
+import {
+  START_HUNG_MS,
+  type RecorderDevice,
+  type RecorderStore,
 } from "@/lib/minutes/recorder/controller";
 import { bindMeetingRecorder } from "@/lib/minutes/recorder/session";
 import { screenText } from "@/test/screen-text";
 import { MEETING_RECORDER_COPY } from "@repo/validation";
 
-const phone = { recording: false, seconds: 0 };
+const phone = {
+  recording: false,
+  seconds: 0,
+  /** Set to hold the microphone question unanswered (#7990). */
+  hang: null as Promise<void> | null,
+};
 const device: RecorderDevice = {
-  microphone: async () => "granted",
+  microphone: async () => {
+    if (phone.hang) await phone.hang;
+    return "granted";
+  },
   backgroundAllowed: async () => true,
   freeBytes: () => 4e9,
   begin: async () => {
@@ -176,6 +185,11 @@ async function startRecording() {
       </FrappUi>,
     );
   });
+  await tickAndStart();
+}
+
+/** Tick "the room has been told", then Start recording. */
+async function tickAndStart() {
   const tick = tree!.root.findAll(
     (node) =>
       node.props.accessibilityRole === "checkbox" &&
@@ -206,6 +220,21 @@ describe("the recording screen on the real recorder", () => {
     const words = screenText(tree!);
     expect(words).toContain("0:03");
     expect(words).not.toContain(MEETING_RECORDER_COPY.stalledHint);
+  });
+
+  it("says so when the start never finishes, and Record counts after", async () => {
+    phone.hang = new Promise(() => {});
+    await startRecording();
+    await act(async () => {
+      vi.advanceTimersByTime(START_HUNG_MS);
+    });
+    expect(screenText(tree!)).toContain(MEETING_RECORDER_COPY.startHung);
+    phone.hang = null;
+    await act(async () => pressable("Record")!.props.onPress());
+    await tickAndStart();
+    for (const at of [1, 2]) await second(at);
+    expect(screenText(tree!)).toContain("0:02");
+    expect(screenText(tree!)).not.toContain(MEETING_RECORDER_COPY.startHung);
   });
 
   it("says so when the microphone's clock never moves", async () => {

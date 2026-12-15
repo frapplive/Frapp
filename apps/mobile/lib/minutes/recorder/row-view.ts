@@ -284,6 +284,13 @@ export function recordingRowView(
           text: MEETING_RECORDER_COPY.startFailed,
           primary: RECORD,
         };
+      case "start_hung":
+        return {
+          ...base,
+          tone: "problem",
+          text: MEETING_RECORDER_COPY.startHung,
+          primary: RECORD,
+        };
     }
   }
 

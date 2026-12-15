@@ -113,8 +113,11 @@ export interface RecorderDevice {
   backgroundAllowed: () => Promise<boolean>;
   /** Free space in bytes, or null when the phone won't say. */
   freeBytes: () => number | null;
-  /** Opens the microphone and starts writing a new file. */
-  begin: () => Promise<{ uri: string }>;
+  /**
+   * Opens the microphone and starts writing a new file, telling `onStep`
+   * as each native call answers, so a start that hangs says where (#7990).
+   */
+  begin: (onStep?: (step: BeginStep) => void) => Promise<{ uri: string }>;
   pause: () => void;
   resume: () => void;
   /** What the recorder says now, or null when there is none. */
@@ -205,6 +208,12 @@ const SPACE_EVERY_TICKS = 30;
 const RETRY_RESUME_EVERY_TICKS = 5;
 /** Seconds a fresh recording's clock may sit at zero before it is a stall. */
 const STALL_TICKS = 4;
+/**
+ * How long a start may take, from Record to a recording written down, before
+ * it is given up on (#7990). Long enough for a cold recorder to prepare,
+ * short enough that a meeting loses little. A guess until phones report.
+ */
+export const START_HUNG_MS = 8_000;
 /** A signed upload is good for two hours; one older than this starts over. */
 const UPLOAD_TARGET_LIFE_MS = 90 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -233,9 +242,25 @@ interface HeldUpload {
   handedOff: boolean;
 }
 
+/** What `RecorderDevice.begin` has got through, as it goes. */
+export type BeginStep = "mode_set" | "prepared" | "recording";
+
+/** The last step a start reached, as the hung start's report names it. */
+export type StartStep =
+  | "start_requested"
+  | "mic_asked"
+  | "mic_answered"
+  | "background_answered"
+  | BeginStep
+  | "saved";
+
 /** One step of a recording's start, for the reporter. */
 export type RecorderReport =
-  | { step: "start_requested" | "started" }
+  | { step: "start_requested" | "started" | "mic_asked" | BeginStep | "saved" }
+  | { step: "mic_answered"; granted: boolean }
+  | { step: "background_answered"; allowed: boolean }
+  /** The start never finished (#7990): given up on after `START_HUNG_MS`. */
+  | { step: "start_hung"; lastStep: StartStep }
   | { step: "start_refused"; kind: RecorderProblem }
   | { step: "start_failed"; error: unknown }
   | { step: "stalled"; isRecording: boolean; seconds: number };
@@ -260,6 +285,16 @@ export class MeetingRecorderController {
   private report: RecorderReporter = () => {};
   /** This recording's clock has been seen to move, or its stall was told. */
   private clockChecked = false;
+  /**
+   * Which start is the live one. A start given up on (`start_hung`) is no
+   * longer it, so whatever it was waiting on can settle late and change
+   * nothing (#7990).
+   */
+  private startGeneration = 0;
+  /** The furthest step the live start has reached, for `start_hung`. */
+  private startStep: StartStep = "start_requested";
+  /** Stops the live start's watchdog. */
+  private stopStartWatch: (() => void) | null = null;
 
   constructor(
     private readonly identity: RecorderIdentity,
@@ -441,9 +476,21 @@ export class MeetingRecorderController {
    */
   async start(subject: RecordingSubject, noticeConfirmed: boolean): Promise<void> {
     if (noticeConfirmed !== true || this.state.phase !== "idle") return;
+    const generation = ++this.startGeneration;
+    /** This start is still the live one: not given up on, not replaced. */
+    const live = () => generation === this.startGeneration;
     this.dispatch({ type: "start_requested", subject });
+    this.startStep = "start_requested";
     this.report({ step: "start_requested" });
+    this.watchStart(generation);
+    const step = (report: RecorderReport & { step: StartStep }) => {
+      if (!live()) return;
+      this.startStep = report.step;
+      this.report(report);
+    };
     const refuse = (kind: RecorderProblem, neededBytes?: number) => {
+      if (!live()) return;
+      this.unwatchStart();
       this.report({ step: "start_refused", kind });
       this.dispatch({
         type: "start_refused",
@@ -453,20 +500,32 @@ export class MeetingRecorderController {
     };
     let uri: string | null = null;
     try {
-      if ((await this.device.microphone()) !== "granted") {
-        return refuse("microphone_denied");
-      }
-      if (!(await this.device.backgroundAllowed())) {
-        return refuse("notifications_denied");
-      }
+      step({ step: "mic_asked" });
+      const microphone = await this.device.microphone();
+      if (!live()) return;
+      step({ step: "mic_answered", granted: microphone === "granted" });
+      if (microphone !== "granted") return refuse("microphone_denied");
+      const allowed = await this.device.backgroundAllowed();
+      if (!live()) return;
+      step({ step: "background_answered", allowed });
+      if (!allowed) return refuse("notifications_denied");
       const needed = meetingRecorderSpaceNeeded(subject.maxSeconds);
       const free = this.device.freeBytes();
       if (free !== null && free < needed) return refuse("low_storage", needed);
 
       // The session ended (sign-out, another chapter) while the phone was
       // being asked: don't open a microphone nobody can see or stop.
-      if (this.disposed) return;
-      uri = (await this.device.begin()).uri;
+      if (this.disposed) {
+        this.unwatchStart();
+        return;
+      }
+      uri = (await this.device.begin((at) => step({ step: at }))).uri;
+      if (!live()) {
+        // Given up on while the recorder was opening, and it opened after
+        // all: nobody is watching this one, so close it and drop its file.
+        await this.dropLateStart(uri);
+        return;
+      }
       this.recording = {
         v: 1,
         userId: this.identity.userId,
@@ -481,6 +540,14 @@ export class MeetingRecorderController {
       // Written down before the clock starts: a recording the phone can't
       // find again after a crash is one it must not make.
       await this.store.save(this.recording);
+      if (!live()) {
+        this.recording = null;
+        await this.store.clear(this.identity).catch(ignore);
+        await this.dropLateStart(uri);
+        return;
+      }
+      step({ step: "saved" });
+      this.unwatchStart();
       this.dispatch({ type: "started" });
       this.report({ step: "started" });
       if (this.disposed) {
@@ -491,6 +558,14 @@ export class MeetingRecorderController {
       }
       this.watch();
     } catch (error) {
+      // A start given up on that later failed is nobody's news: its
+      // refusal was already told. It still gives the microphone back unless
+      // a newer start holds the recorder.
+      if (!live()) {
+        await this.dropLateStart(uri);
+        return;
+      }
+      this.unwatchStart();
       this.report({ step: "start_failed", error });
       await this.device.finish().catch(ignore);
       if (uri) this.device.remove(uri);
@@ -498,6 +573,46 @@ export class MeetingRecorderController {
       await this.store.clear(this.identity).catch(ignore);
       refuse("start_failed");
     }
+  }
+
+  /**
+   * Gives up on a start that hasn't finished in `START_HUNG_MS` (#7990). On
+   * 2026-12-15 a start on a real phone sat on "Checking" for good, every
+   * later tap of Record did nothing, and nothing reached Sentry: a hang
+   * before `started` leaves only breadcrumbs, which are never sent alone.
+   */
+  private watchStart(generation: number): void {
+    this.unwatchStart();
+    const stop = this.clock.every(START_HUNG_MS, () => {
+      stop();
+      if (this.stopStartWatch === stop) this.stopStartWatch = null;
+      if (generation !== this.startGeneration) return;
+      if (this.state.phase !== "starting" || this.disposed) return;
+      const lastStep = this.startStep;
+      this.report({ step: "start_hung", lastStep });
+      this.report({ step: "start_refused", kind: "start_hung" });
+      // No longer the live start: whatever it waits on settles harmlessly.
+      this.startGeneration += 1;
+      this.dispatch({ type: "start_refused", kind: "start_hung" });
+    });
+    this.stopStartWatch = stop;
+  }
+
+  private unwatchStart(): void {
+    this.stopStartWatch?.();
+    this.stopStartWatch = null;
+  }
+
+  /**
+   * A start given up on whose recorder opened after all. The microphone is
+   * closed only when nothing newer holds it (a newer start's `begin`
+   * releases this recorder itself), and its file never stays behind.
+   */
+  private async dropLateStart(uri: string | null): Promise<void> {
+    if (this.state.phase === "idle") {
+      await this.device.finish().catch(ignore);
+    }
+    if (uri && this.recording?.uri !== uri) this.device.remove(uri);
   }
 
   private watch(): void {
@@ -976,6 +1091,7 @@ export class MeetingRecorderController {
    */
   dispose(): void {
     this.disposed = true;
+    this.unwatchStart();
     this.cancelSendAgain();
     this.uploadAbort?.abort();
     if (this.state.phase === "recording") void this.finish("outside");

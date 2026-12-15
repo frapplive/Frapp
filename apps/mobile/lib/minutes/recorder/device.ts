@@ -141,16 +141,29 @@ export function createRecorderDevice({
       }
     },
 
-    async begin() {
+    async begin(onStep) {
       release();
       finishing = false;
       await audio.setAudioModeAsync(RECORDING_MODE);
       await audio.setIsAudioActiveAsync(true).catch(() => undefined);
+      onStep?.("mode_set");
       const next = new audio.AudioModule.AudioRecorder(RECORDING_OPTIONS);
       recorder = next;
       // No options here: preparing with options makes iOS open a second file.
       await next.prepareToRecordAsync();
+      if (recorder !== next) {
+        // A newer start replaced this one while it was being prepared (the
+        // controller gave up on it, #7990): it never records.
+        try {
+          next.release();
+        } catch {
+          // Already released by the newer start.
+        }
+        throw new Error("A newer start replaced this recorder.");
+      }
+      onStep?.("prepared");
       next.record();
+      onStep?.("recording");
       const uri = next.uri ?? next.getStatus().url;
       if (!uri) throw new Error("The recorder gave no file.");
       return { uri };

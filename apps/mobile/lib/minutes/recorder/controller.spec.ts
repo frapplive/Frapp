@@ -10,6 +10,7 @@ import {
 } from "@repo/validation";
 import {
   MeetingRecorderController,
+  START_HUNG_MS,
   signedUploadUrl,
   storageAnswer,
   type RecorderApi,
@@ -48,13 +49,21 @@ function harness(
     ended: null as (() => void) | null,
     beginFails: false,
     purged: [] as string[][],
+    /** Set to hold the next answer until the spec lets it go (#7990). */
+    hangMicrophone: null as Promise<void> | null,
+    hangBegin: null as Promise<void> | null,
   };
   const device: RecorderDevice = {
-    microphone: async () => phone.microphone,
+    microphone: async () => {
+      if (phone.hangMicrophone) await phone.hangMicrophone;
+      return phone.microphone;
+    },
     backgroundAllowed: async () => phone.background,
     freeBytes: () => phone.free,
-    begin: async () => {
+    begin: async (onStep) => {
       if (phone.beginFails) throw new Error("no microphone");
+      onStep?.("mode_set");
+      if (phone.hangBegin) await phone.hangBegin;
       phone.recorder = { isRecording: true, seconds: 0 };
       files.set(URI, 0);
       return { uri: URI };
@@ -117,13 +126,19 @@ function harness(
     },
   };
 
-  const time = { now: 1_000_000, tick: null as (() => void) | null };
+  const time = {
+    now: 1_000_000,
+    tick: null as (() => void) | null,
+    /** The start's watchdog (#7990), apart from the recording's clock. */
+    watchdog: null as (() => void) | null,
+  };
   const clock = {
     now: () => time.now,
-    every: (_ms: number, tick: () => void) => {
-      time.tick = tick;
+    every: (ms: number, tick: () => void) => {
+      const slot = ms === START_HUNG_MS ? "watchdog" : "tick";
+      time[slot] = tick;
       return () => {
-        time.tick = null;
+        if (time[slot] === tick) time[slot] = null;
       };
     },
   };
@@ -1279,20 +1294,32 @@ describe("telling how a start went (#7947)", () => {
     h.controller.setReporter(told);
     h.phone.beginFails = true;
     await h.controller.start(subject, true);
-    expect(told.mock.calls.map(([report]) => report.step)).toEqual([
+    const steps = () => told.mock.calls.map(([report]) => report.step);
+    expect(steps()).toEqual([
       "start_requested",
+      "mic_asked",
+      "mic_answered",
+      "background_answered",
       "start_failed",
       "start_refused",
     ]);
-    expect(told.mock.calls[1]![0].error).toBeInstanceOf(Error);
+    expect(told).toHaveBeenCalledWith({ step: "mic_answered", granted: true });
+    expect(told.mock.calls[4]![0].error).toBeInstanceOf(Error);
 
     told.mockClear();
     h.phone.beginFails = false;
     await h.controller.start(subject, true);
-    expect(told.mock.calls.map(([report]) => report.step)).toEqual([
+    expect(steps()).toEqual([
       "start_requested",
+      "mic_asked",
+      "mic_answered",
+      "background_answered",
+      "mode_set",
+      "saved",
       "started",
     ]);
+    // A healthy start leaves no watchdog behind.
+    expect(h.time.watchdog).toBeNull();
   });
 
   it("says a clock that never moved, once, and lets it go when it does", async () => {
@@ -1326,5 +1353,127 @@ describe("telling how a start went (#7947)", () => {
     expect(told.mock.calls.map(([report]) => report.step)).not.toContain(
       "stalled",
     );
+  });
+});
+
+/** A promise the spec lets go of when it chooses. */
+function held() {
+  let release!: () => void;
+  const promise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { promise, release };
+}
+
+describe("a start that never finishes (#7990)", () => {
+  it("gives up when the microphone question never answers, and Record works again", async () => {
+    const h = harness();
+    const told = vi.fn();
+    h.controller.setReporter(told);
+    const microphone = held();
+    h.phone.hangMicrophone = microphone.promise;
+    void h.controller.start(subject, true);
+    await flush();
+    expect(h.controller.getState()).toMatchObject({ phase: "starting" });
+    // Another tap while it hangs does nothing, as on the phone.
+    await h.controller.start(subject, true);
+    expect(h.controller.getState()).toMatchObject({ phase: "starting" });
+
+    h.time.watchdog!();
+    expect(h.controller.getState()).toEqual({
+      phase: "idle",
+      refusal: { kind: "start_hung", meetingId: "meeting-1" },
+    });
+    expect(told).toHaveBeenCalledWith({
+      step: "start_hung",
+      lastStep: "mic_asked",
+    });
+    expect(h.time.watchdog).toBeNull();
+
+    // The question answers late: nothing moves.
+    microphone.release();
+    await flush();
+    expect(h.controller.getState()).toMatchObject({
+      refusal: { kind: "start_hung" },
+    });
+    expect(h.phone.recorder).toBeNull();
+
+    h.phone.hangMicrophone = null;
+    await h.controller.start(subject, true);
+    expect(h.controller.getState()).toMatchObject({ phase: "recording" });
+    h.recordTo(3);
+    expect(h.controller.getState()).toMatchObject({ seconds: 3 });
+  });
+
+  it("gives up when the recorder never opens, and closes it if it opens late", async () => {
+    const h = harness();
+    const told = vi.fn();
+    h.controller.setReporter(told);
+    const begin = held();
+    h.phone.hangBegin = begin.promise;
+    void h.controller.start(subject, true);
+    await flush();
+    h.time.watchdog!();
+    expect(told).toHaveBeenCalledWith({
+      step: "start_hung",
+      lastStep: "mode_set",
+    });
+    expect(h.controller.getState()).toMatchObject({
+      phase: "idle",
+      refusal: { kind: "start_hung" },
+    });
+
+    // It opens after all, with nobody watching: closed, its file gone,
+    // nothing written down, and no second report.
+    told.mockClear();
+    begin.release();
+    await flush();
+    expect(h.device.finish).toHaveBeenCalled();
+    expect(h.phone.recorder).toBeNull();
+    expect(h.files.has(URI)).toBe(false);
+    expect(h.disk.value).toBeNull();
+    expect(told).not.toHaveBeenCalled();
+    expect(h.controller.getState()).toMatchObject({ phase: "idle" });
+  });
+
+  it("leaves a newer recording alone when the hung one settles late", async () => {
+    const h = harness();
+    const begin = held();
+    h.phone.hangBegin = begin.promise;
+    void h.controller.start(subject, true);
+    await flush();
+    h.time.watchdog!();
+
+    // The officer taps Record again and this one opens.
+    h.phone.hangBegin = null;
+    await h.controller.start(subject, true);
+    expect(h.controller.getState()).toMatchObject({ phase: "recording" });
+    vi.mocked(h.device.finish).mockClear();
+
+    begin.release();
+    await flush();
+    expect(h.device.finish).not.toHaveBeenCalled();
+    expect(h.files.has(URI)).toBe(true);
+    expect(h.controller.getState()).toMatchObject({ phase: "recording" });
+  });
+
+  it("never gives up on a start that finished", async () => {
+    const h = harness();
+    const told = vi.fn();
+    h.controller.setReporter(told);
+    await h.controller.start(subject, true);
+    expect(h.time.watchdog).toBeNull();
+    expect(told.mock.calls.map(([report]) => report.step)).not.toContain(
+      "start_hung",
+    );
+  });
+
+  it("stops watching when the session ends mid-start", async () => {
+    const h = harness();
+    h.phone.hangMicrophone = held().promise;
+    void h.controller.start(subject, true);
+    await flush();
+    h.controller.dispose();
+    expect(h.time.watchdog).toBeNull();
   });
 });

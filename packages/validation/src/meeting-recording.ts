@@ -482,6 +482,7 @@ export const MEETING_RECORDER_COPY = {
     `This phone needs about ${sizeLabel(neededBytes)} free to record a meeting. Free some space, then record.`,
   startFailed:
     "The recording couldn't start. Close other apps using the microphone and try again.",
+  startHung: "The microphone didn't open. Tap Record to try again.",
   lost: "The recording could no longer be found on this phone.",
   elsewhere: (eventName: string) =>
     `This phone holds a recording of ${eventName}. Finish that one first.`,
