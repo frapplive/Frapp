@@ -107,8 +107,13 @@ That is the model's judgment, given the context, not a ranking rule.
   A message is indexed, and sent to a model, only when its author accepted the member sheet in [Consent](#consent).
   Everyone else's messages are left out of the index and out of every model input.
 - **Answers say what was left out.**
-  When an answer or summary draws on a channel or thread that holds left-out messages, it says so in plain words, for example "4 messages from members who opted out aren't included".
+  When an answer or summary draws on a channel or thread that holds left-out messages, it says so in plain words, for example "4 messages from members who haven't turned on Frapp Intelligence aren't included" (that covers a member who said no and one who never answered).
+  Messages imported from Discord whose author nobody linked are counted apart, because those authors were never asked: "2 messages imported from Discord aren't included because their authors haven't linked Discord" (#8000; Paul, 2026-12-15, kept the rule and fixed the words).
   It never says who.
+  Each reason is its own note under the answer.
+  Ask's chat tools also tell the model how many messages they could not read, which kind, and on which days, never whose or what they say, so it answers "there are messages that day I can't read" rather than "nothing was posted" (#8000).
+  A search narrowed to one member tells the model nothing of that member's left-out messages, since the reason would be their own choice; the count still reaches the note under the answer.
+  Text a member pastes into their question is their account, never a source: Ask doesn't answer from it or cite it, says plainly when it can't find it in what it may read and why, and never brushes it off as unconfirmed or as the member's own words.
 - **A member's name is not their messages.**
   Name, role and tags are roster data, read through tools.
   A mention of an opted-out member in someone else's message still resolves.
@@ -820,7 +825,7 @@ It is off unless the server has `AI_ENABLED` on and the chapter's president has 
 - **Consent is [Chat as a source](#chat-as-a-source)'s, unchanged.**
   Only messages whose authors said yes are sent.
   Everyone else's are left out and the summary says how many, never whose.
-  An imported message nobody linked to a member is left out the same way.
+  An imported message nobody linked to a member is left out the same way, and counted apart as one whose author hasn't linked Discord.
   A member the reader blocked is left out and not counted, so the count cannot say who.
 - **Too little is not summarized.**
   A stretch with fewer than 5 readable messages is quicker to read than to shorten, so no model is called and the member is told so.
