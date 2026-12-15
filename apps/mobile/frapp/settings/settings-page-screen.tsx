@@ -11,7 +11,7 @@ import {
 import { Header } from "../ui/header";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { AccountScreen } from "./account-screen";
 import { AppearanceScreen } from "./appearance-screen";
 import { ChapterProfilePageScreen } from "./chapter-profile-screen";
@@ -77,13 +77,15 @@ export function SettingsPageScreen({
   /** One permission's Who can on a feature page. */
   can?: string;
 }) {
-  const { ready } = useSettingsPages("phone");
+  const { ready, failed, retry, retrying } = useSettingsPages("phone");
   const page = SETTINGS_PAGES.find((candidate) => candidate.id === id);
   const Built = page ? BUILT_PAGE_SCREENS[page.id] : undefined;
   if (!Built || !page) return <NoPageScreen />;
   const opened = settingsPageView(view);
   // A Chapter page decides what the viewer has from their permissions, so
-  // until they are read it holds its shape (a cold start on a link).
+  // until they are read it holds its shape (a cold start on a link). A read
+  // that failed says so with Try again instead (#7838): the error card holds
+  // no content, so the launch gate and the move timer count it as shown.
   if (page.area === "chapter" && !ready) {
     return (
       <Screen
@@ -97,13 +99,17 @@ export function SettingsPageScreen({
           />
         }
       >
-        <Skeleton label={page.title}>
-          <Group>
-            <SkeletonRow lead="none" size="compact" />
-            <SkeletonRow lead="none" size="compact" />
-            <SkeletonRow lead="none" size="compact" />
-          </Group>
-        </Skeleton>
+        {failed !== undefined ? (
+          <ErrorCard error={failed} onRetry={retry} retrying={retrying} />
+        ) : (
+          <Skeleton label={page.title}>
+            <Group>
+              <SkeletonRow lead="none" size="compact" />
+              <SkeletonRow lead="none" size="compact" />
+              <SkeletonRow lead="none" size="compact" />
+            </Group>
+          </Skeleton>
+        )}
       </Screen>
     );
   }

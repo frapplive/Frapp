@@ -32,7 +32,7 @@ import { MenuSheet } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
-import { EmptyLine } from "../ui/states";
+import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
@@ -116,7 +116,8 @@ export function SettingRow({
 export function SettingsListScreen({ area }: { area: SettingsArea }) {
   const router = useRouter();
   const open = useShellNav();
-  const { pages, context, ready } = useSettingsPages("phone");
+  const { pages, context, ready, failed, retry, retrying } =
+    useSettingsPages("phone");
   const [typed, setTyped] = useState("");
   const [legal, setLegal] = useState(false);
   const inArea =
@@ -172,6 +173,10 @@ export function SettingsListScreen({ area }: { area: SettingsArea }) {
       <View style={styles.groups}>
         {found ? (
           <SearchResults found={found} />
+        ) : area === "chapter" && failed !== undefined ? (
+          // The Chapter pages come from the permissions read; when it failed
+          // the list says so instead of drawing no rows (#7838).
+          <ErrorCard error={failed} onRetry={retry} retrying={retrying} />
         ) : (
           clusters.map((cluster) => (
             <View key={cluster[0]!.id}>
