@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "expo-router";
 import { stageMinutes, stagedMinutesOf } from "@repo/chat-core/staged-minutes";
 import { useViewerUserId } from "@repo/hooks";
-import { StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   useEventMinutes,
   useMinutesPeople,
@@ -26,7 +26,6 @@ import {
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { ForwardPicker } from "../chat/forward-picker";
 import {
-  attendancePath,
   changeSuggestionPath,
   channelPath,
   eventEditPath,
@@ -58,6 +57,7 @@ import { EventAttachments } from "./event-attachments";
 import { AskExcuseSheet, EventExcuses, MyExcuse } from "./event-excuses";
 import { EventMinutes } from "./event-minutes";
 import { EventTabs } from "./event-tabs";
+import { AttendanceMarking } from "./take-attendance";
 import { EventPeople } from "./event-people";
 import { loneEntry, useEventMenu } from "./event-menu";
 import { useMinutesMenu } from "../minutes/minutes-menu";
@@ -79,10 +79,10 @@ type Ready = Extract<EventPageData, { status: "ready" }>;
  * `excuse=1`) opens Ask to be excused once, when it can be asked.
  *
  * Take attendance (3A7, #7006) is the action bar's one white button while
- * it is on, beside who is here (R3Phones, R7Phones), for whoever takes it.
- * Once it is over there is no bar: people open it to read, so Edit
- * attendance is a row in the ⋯ and who came a plain line (#7976). Both
- * push `/x/attendance` (`attendancePath`). While the meeting is on, a note-taker
+ * it is on, beside who is here (R3Phones, R7Phones), for whoever takes it:
+ * it opens People, where they mark it in place (`take-attendance.tsx`; Paul,
+ * 2026-12-14). Once it is over there is no bar: people open it to read, and
+ * People still marks it (#7976). While the meeting is on, a note-taker
  * gets the Minutes bar instead (`minutes-bar.tsx`, #7282; R7Phones: "Minutes
  * have one bar"). Posted minutes add their tabs under the head
  * (`event-minutes.tsx`, #7280), whose People tab then holds who came in
@@ -110,9 +110,12 @@ type Ready = Extract<EventPageData, { status: "ready" }>;
 export function EventScreen({
   eventId,
   askOnOpen = false,
+  openOnPeople = false,
 }: {
   eventId: string;
   askOnOpen?: boolean;
+  /** A link's `tab=people`: open on People, where attendance is marked. */
+  openOnPeople?: boolean;
 }) {
   const router = useRouter();
   const page = useEventPage(eventId);
@@ -124,7 +127,20 @@ export function EventScreen({
       : null,
   );
   const draft = minutes.status === "draft" ? minutes : null;
-  const [tab, setTab] = useState<EventPageTab | null>(null);
+  const [tab, setTab] = useState<EventPageTab | null>(
+    openOnPeople ? "people" : null,
+  );
+  // Take attendance: People, where it is marked, scrolled up to its tabs.
+  const scrollRef = useRef<ScrollView | null>(null);
+  const bodyY = useRef(0);
+  const tabsY = useRef(0);
+  const openPeople = () => {
+    setTab("people");
+    scrollRef.current?.scrollTo({
+      y: Math.max(0, bodyY.current + tabsY.current - space[3]),
+      animated: true,
+    });
+  };
   useMinutesFailureToast(draft?.editor ?? null);
   const [asking, setAsking] = useState(false);
   const [sendingMinutes, setSendingMinutes] = useState(false);
@@ -170,16 +186,6 @@ export function EventScreen({
         })
       : { rows: [], last: [] };
   const minutesMore: MenuEntry[] = [
-    // Edit attendance on a meeting that is over: a row, not the foot's button.
-    ...(page.status === "ready" && page.phase === "past" && page.attendanceAction
-      ? [
-          {
-            label: page.attendanceAction,
-            icon: "attendance" as const,
-            onSelect: () => router.push(attendancePath(eventId)),
-          },
-        ]
-      : []),
     ...(minutes.status === "posted"
       ? [
           {
@@ -229,6 +235,7 @@ export function EventScreen({
 
   return (
     <Screen
+      scrollRef={scrollRef}
       bar={
         // While the meeting is on, its Minutes bar (Write, Record) keeps the
         // foot even once the draft has words: Post waits for the meeting to
@@ -245,10 +252,7 @@ export function EventScreen({
               // Still on (the Minutes bar is not this reader's): Take
               // attendance has no other way in, so it stays beside Post.
               attend && !attend.past ? (
-                <Button
-                  label={attend.label}
-                  onPress={() => router.push(attendancePath(eventId))}
-                />
+                <Button label={attend.label} onPress={openPeople} />
               ) : undefined
             }
             main={{
@@ -272,7 +276,7 @@ export function EventScreen({
             summary={attend.summary}
             main={{
               label: attend.label,
-              onPress: () => router.push(attendancePath(eventId)),
+              onPress: openPeople,
             }}
           />
         ) : undefined)
@@ -309,7 +313,12 @@ export function EventScreen({
         />
       }
     >
-      <View style={styles.body}>
+      <View
+        style={styles.body}
+        onLayout={(event) => {
+          bodyY.current = event.nativeEvent.layout.y;
+        }}
+      >
         <EventScreenBody
           page={page}
           minutes={minutes}
@@ -319,6 +328,9 @@ export function EventScreen({
           onUnsavedNotes={setNotesUnsaved}
           tab={tab}
           onTab={setTab}
+          onTabsAt={(y) => {
+            tabsY.current = y;
+          }}
           onChangeSuggestion={(change) => {
             handSuggestionChange(change);
             router.push(changeSuggestionPath());
@@ -362,6 +374,7 @@ function EventScreenBody({
   onUnsavedNotes,
   tab,
   onTab,
+  onTabsAt,
   onChangeSuggestion,
 }: {
   page: EventPageData;
@@ -372,6 +385,8 @@ function EventScreenBody({
   onUnsavedNotes: (unsaved: boolean) => void;
   tab: EventPageTab | null;
   onTab: (tab: EventPageTab) => void;
+  /** Where the tabs sit in the body, for Take attendance to scroll to. */
+  onTabsAt: (y: number) => void;
   onChangeSuggestion: (change: SuggestionChange) => void;
 }) {
   switch (page.status) {
@@ -410,6 +425,7 @@ function EventScreenBody({
           onUnsavedNotes={onUnsavedNotes}
           tab={tab}
           onTab={onTab}
+          onTabsAt={onTabsAt}
           onChangeSuggestion={onChangeSuggestion}
         />
       );
@@ -425,6 +441,7 @@ function ReadyBody({
   onUnsavedNotes,
   tab,
   onTab,
+  onTabsAt,
   onChangeSuggestion,
 }: {
   page: Ready;
@@ -435,6 +452,8 @@ function ReadyBody({
   onUnsavedNotes: (unsaved: boolean) => void;
   tab: EventPageTab | null;
   onTab: (tab: EventPageTab) => void;
+  /** Where the tabs sit in the body, for Take attendance to scroll to. */
+  onTabsAt: (y: number) => void;
   onChangeSuggestion: (change: SuggestionChange) => void;
 }) {
   const agenda = useEventAgendaHere(page);
@@ -466,16 +485,26 @@ function ReadyBody({
       {/* Posted minutes, and the author's draft, hold who came in their
           People tab (3B3, 3B7); before that, and in a chapter that shows
           readers no attendance, People holds the event's own people. */}
-      <EventTabs
-        eventName={page.event.name}
-        agenda={agenda}
-        minutes={minutes}
-        minutesPeople={minutesPeople}
-        people={<EventPeople page={page} />}
-        tab={tab}
-        onTab={onTab}
-        onOpenPart={onOpenPart}
-      />
+      <View
+        onLayout={(event) => onTabsAt(event.nativeEvent.layout.y)}
+        style={styles.tabs}
+      >
+        <EventTabs
+          eventName={page.event.name}
+          agenda={agenda}
+          minutes={minutes}
+          minutesPeople={minutesPeople}
+          people={<EventPeople page={page} />}
+          marking={
+            page.attendanceAction ? (
+              <AttendanceMarking eventId={page.event.id} />
+            ) : undefined
+          }
+          tab={tab}
+          onTab={onTab}
+          onOpenPart={onOpenPart}
+        />
+      </View>
     </>
   );
 }
@@ -587,6 +616,7 @@ function NotPostedFlag({
 
 const styles = StyleSheet.create({
   body: { gap: space[5] },
+  tabs: { gap: space[5] },
   actions: { flexDirection: "row", alignItems: "center", gap: space[2] },
   inset: { paddingHorizontal: size.screenInset },
   head: { gap: space[1] },

@@ -52,9 +52,9 @@ const tasks = (over: Partial<ReadyTasks> = {}): ReadyTasks => ({
 describe("minutesTabsShown", () => {
   it("drops People only where the chapter shows readers no attendance", () => {
     expect(minutesTabsShown(MINUTES_TABS, null)).not.toContain("people");
-    expect(minutesTabsShown(MINUTES_TABS, { status: "waiting" })).toEqual(
-      MINUTES_TABS,
-    );
+    expect(
+      minutesTabsShown(MINUTES_TABS, { status: "ready", missed: [], came: [] }),
+    ).toEqual(MINUTES_TABS);
   });
 });
 

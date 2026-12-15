@@ -20,7 +20,7 @@ import {
   WEB_ADDRESS_PARAMS,
   minutesTabAddressValue,
 } from "@repo/validation";
-import { pushAddress, replaceAddress } from "@/lib/address/address";
+import { replaceAddress } from "@/lib/address/address";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { Button } from "../ui/button";
@@ -50,11 +50,13 @@ import {
 } from "../tasks/task-form";
 import { toast } from "../ui/toast";
 import { EventMinutes } from "./event-minutes";
-import { EventTabs } from "./event-tabs";
+import { EVENT_TABS_ID, EventTabs } from "./event-tabs";
+import { AttendanceMarking } from "./take-attendance";
 import { openMinutesEditor } from "./minutes-not-yet";
 import { useMinutesMenu } from "../minutes/minutes-menu";
 import { MinutesReadersChip } from "../minutes/minutes-readers";
 import type { MeetingMinutes } from "@repo/hooks/use-meetings";
+import { scrollWithin } from "../ui/scroll-within";
 import { S } from "../ui/symbol";
 import { SendMinutesPicker } from "./send-minutes-picker";
 import { EventPeople } from "./event-people";
@@ -63,25 +65,39 @@ import { IconButton } from "../ui/icon-button";
 
 /** The one-shot mark a link uses to open Ask to be excused (`?excuse=1`). */
 const EXCUSE_PARAM = WEB_ADDRESS_PARAMS.events.excuse;
-/** Take / Edit attendance over the event (`?attend=1`, 3A7, #7006). */
+/**
+ * An older link's Take / Edit attendance (`?attend=1`, 3A7, #7006): it now
+ * opens this page on People, where attendance is marked.
+ */
 const ATTEND_PARAM = WEB_ADDRESS_PARAMS.events.attend;
 /** The minutes' tab (`&tab=tasks`). */
 const TAB_PARAM = WEB_ADDRESS_PARAMS.events.tab;
 
 type Ready = Extract<EventPageData, { status: "ready" }>;
 
+/** Take attendance: People, where it is marked, scrolled into view. */
+function openPeople() {
+  replaceAddress({ [TAB_PARAM]: "people" });
+  requestAnimationFrame(() =>
+    scrollWithin(document.getElementById(EVENT_TABS_ID), {
+      block: "start",
+      behavior: "smooth",
+    }),
+  );
+}
+
 /**
  * An event's page in the new look (cutover 3A6, #7005; R3Event,
  * R3EventPast, R15Calendar's "Ask to be excused"), at `/events?event=<id>`
  * with the preview on. Everything about the event is here: its head, the
- * live card while it is on, the excuses to decide or the member's own, and
+ * who is here while it is on, the excuses to decide or the member's own, and
  * its people. What it says, and for whom, is `useEventPage`
  * (`@repo/hooks/event-page`), which the phone's screen reads too.
  *
- * Take attendance (3A7, #7006) is the live card's one white button, for
- * whoever takes it. Once the event is over the page has no main button:
- * people open it to read, so Edit attendance is a row in its ⋯ (#7976).
- * Both open `?attend=1` over this page (`take-attendance.tsx`). Posted
+ * Take attendance (3A7, #7006) is the head's one white button while it is
+ * on, for whoever takes it: it opens People, where they mark it in place
+ * (`take-attendance.tsx`; Paul, 2026-12-14). Once the event is over the
+ * page has no main button; People still marks it (#7976). Posted
  * minutes add their tabs under the head (`event-minutes.tsx`, #7280), whose
  * People tab then holds who came in place of the past card and the page's
  * own People (3B3, #7286), then the agenda
@@ -146,6 +162,15 @@ export function EventPage({ eventId }: { eventId: string }) {
     }
   }, [wantsAsk, offer, settled]);
 
+  // `?attend=1` (an older link, the minutes editor's Mark who was there)
+  // lands on People, where attendance is marked now.
+  const wantsAttend = params.get(ATTEND_PARAM) !== null;
+  useEffect(() => {
+    if (wantsAttend) {
+      replaceAddress({ [ATTEND_PARAM]: null, [TAB_PARAM]: "people" });
+    }
+  }, [wantsAttend]);
+
   const title = page.status === "ready" ? page.event.name : calendar.title;
   if (changing) {
     return (
@@ -177,20 +202,6 @@ export function EventPage({ eventId }: { eventId: string }) {
       })
     : { rows: [], last: [] };
   const minutesRows: MenuEntry[] = [
-    // Edit attendance on a meeting that is over: a row in ⋯, not a main
-    // button, since people open it to read its minutes (Paul, 2026-12-14,
-    // #7976). The phone's ⋯ holds the same row.
-    ...(page.status === "ready" &&
-    page.phase === "past" &&
-    page.attendanceAction
-      ? [
-          {
-            label: page.attendanceAction,
-            icon: <S.attendance />,
-            onSelect: () => pushAddress({ [ATTEND_PARAM]: "1" }),
-          },
-        ]
-      : []),
     ...(minutes.status === "posted"
       ? [
           {
@@ -285,7 +296,7 @@ export function EventPage({ eventId }: { eventId: string }) {
           minutes={minutes}
           minutesPeople={minutesPeople}
           onAsk={() => setAsking(true)}
-          onAttend={() => pushAddress({ [ATTEND_PARAM]: "1" })}
+          onAttend={openPeople}
           onChangeSuggestion={setChanging}
         />
       </PaneBody>
@@ -429,6 +440,11 @@ function ReadyBody({
         minutes={minutes}
         minutesPeople={minutesPeople}
         people={<EventPeople page={page} />}
+        marking={
+          page.attendanceAction ? (
+            <AttendanceMarking eventId={page.event.id} />
+          ) : undefined
+        }
       />
     </>
   );

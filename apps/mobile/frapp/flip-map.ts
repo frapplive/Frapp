@@ -108,7 +108,7 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
   // Member check-in and its codes are cut: the organizer takes attendance
   // on the event's page (Paul, 2026-11-30).
   "/check-in": opens(SHELL_PATHS.event, "self check-in is cut"),
-  "/host-check-in": opens(SHELL_PATHS.attendance, "Take attendance"),
+  "/host-check-in": opens(SHELL_PATHS.event, "Take attendance is the event's People"),
   "/directory": opens(PLACE_PATHS.directory),
   "/documents": opens(PLACE_PATHS.resources),
   "/event-details": opens(SHELL_PATHS.event),

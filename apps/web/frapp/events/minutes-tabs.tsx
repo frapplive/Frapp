@@ -86,7 +86,6 @@ export type TabbedEventMinutes = Extract<
  * phone's `apps/mobile/frapp/events/minutes-tabs.tsx` draws too.
  *
  * A Notes row opens its part on its own page (3B4, `minutes-part.tsx`).
- * People's Edit attendance opens `?attend=1` over the page (3A7).
  *
  * The reader's own draft is reviewed under the same tabs before it posts
  * (3B7, #7289; R7Draft): Summary and Notes as they will read, Coming up
@@ -96,14 +95,11 @@ export type TabbedEventMinutes = Extract<
 export function minutesTabPanels({
   minutes,
   people,
-  peopleWaiting,
   onOpenPart,
 }: {
   minutes: TabbedEventMinutes;
   /** `null` where the chapter shows readers no attendance: no People tab. */
   people: MinutesPeople | null;
-  /** What People draws while the taker's roster is on its way, or failed. */
-  peopleWaiting: ReactNode;
   onOpenPart: (part: MinutesPart) => void;
 }): {
   tabs: readonly MinutesTab[];
@@ -125,7 +121,7 @@ export function minutesTabPanels({
         <MinutesTasksTab tasks={minutes.tasks} />
       ),
     people: people ? (
-      <MinutesPeopleTab people={people} waiting={peopleWaiting} />
+      <MinutesPeopleTab people={people} />
     ) : null,
   } satisfies Record<MinutesTab, ReactNode>;
   return {
@@ -777,20 +773,11 @@ function TaskRow({ row }: { row: MinutesTaskRow }) {
 
 /**
  * People (R7Phones 4): Didn't come, then Came, each symbol the way they were
- * marked; eight show, then Show all. Whoever takes attendance gets "9 of 11
- * came" and Edit attendance at the foot. While the taker's roster is on its
- * way, or failed, the page's own People list stands in, with its skeleton
- * and its retry.
+ * marked; eight show, then Show all. Whoever takes attendance marks it in
+ * People instead (`take-attendance.tsx`), so never reads this.
  */
-function MinutesPeopleTab({
-  people,
-  waiting,
-}: {
-  people: MinutesPeople;
-  waiting: ReactNode;
-}) {
+function MinutesPeopleTab({ people }: { people: MinutesPeople }) {
   const { avatarTintFor } = useMemberDisplayNames();
-  if (people.status === "waiting") return waiting;
   const copy = MINUTES_PAGE_COPY.people;
   const sections = minutesPeopleSections(people);
   return (
@@ -825,13 +812,6 @@ function MinutesPeopleTab({
           />
         ) : null,
       )}
-      {people.edit?.came ? (
-        // Who came, as a plain line: Edit attendance on a meeting that is
-        // over is a row in the page's ⋯, not a button here (#7976).
-        <p className="fr:m-0 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-3 fr:text-body fr:font-semibold fr:text-text">
-          {people.edit.came}
-        </p>
-      ) : null}
     </>
   );
 }

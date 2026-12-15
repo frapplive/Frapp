@@ -436,83 +436,35 @@ export interface MinutesPerson {
 }
 
 /** The People tab (3B3, #7286; R7Phones 4). */
-export type MinutesPeople =
-  | {
-      /**
-       * The attendance taker's roster is still on its way, or failed: the
-       * tab draws the page's own People list, its skeleton and its retry.
-       */
-      status: "waiting";
-    }
-  | {
-      status: "ready";
-      /** Absent and excused, on the attendance taker's list; excused only, otherwise. */
-      missed: MinutesPerson[];
-      /** Here and Late. */
-      came: MinutesPerson[];
-      /**
-       * For whoever takes attendance: "9 of 11 came" and Edit attendance, at
-       * the tab's foot. `null` for everyone else.
-       */
-      edit: { came: string | null; action: string } | null;
-    };
-
-type ReadyEventPage = Extract<EventPage, { status: "ready" }>;
+export interface MinutesPeople {
+  status: "ready";
+  /** Excused. */
+  missed: MinutesPerson[];
+  /** Here and Late. */
+  came: MinutesPerson[];
+}
 
 /**
- * Who came to the meeting, live: the attendance roster for whoever takes
- * attendance (so Edit attendance changes what the tab shows), and for every
- * other reader the minutes' own check-ins (`MeetingDto.attendees`, the
+ * Who came to the meeting: the minutes' own check-ins (`MeetingDto.attendees`, the
  * event's check-ins as the server reads them), which name who came and who
  * was excused but not who stayed away. `null` when there is no People tab:
  * a chapter whose minutes template leaves Attendees out gets `attendees:
  * null`, having chosen not to show readers who came, and the page keeps its
- * own Who's coming.
+ * own Who's coming. Whoever takes attendance marks it in People instead
+ * (`AttendanceMarking` on both apps; Paul, 2026-12-14), so their tab never
+ * draws this.
  */
 export function minutesPeopleOf(parts: {
-  page: ReadyEventPage;
   attendees: MeetingMinutes["attendees"];
   nameOf: (userId: string) => string;
   avatarOf: (userId: string) => string | null;
   /**
    * The roll call's order (`rollCallComparator`, #6529) for the readers'
-   * lists; by name when left out. The roster's rows already come in it.
+   * lists; by name when left out.
    */
   order?: (a: RollCallPerson, b: RollCallPerson) => number;
 }): MinutesPeople | null {
-  const { page, attendees, nameOf, avatarOf } = parts;
-  // `attendanceAction` is the roster's own gate: whoever takes attendance,
-  // once check-in has opened.
-  if (page.attendanceAction) {
-    if (page.people?.kind !== "roster") return { status: "waiting" };
-    const people = page.people.rows.map(
-      (row): MinutesPerson => ({
-        userId: row.userId,
-        name: row.name,
-        avatarUrl: row.avatarUrl,
-        status: row.late
-          ? "late"
-          : row.came
-            ? "here"
-            : row.excused
-              ? "excused"
-              : "absent",
-      }),
-    );
-    return {
-      status: "ready",
-      missed: people.filter(
-        (person) => person.status === "absent" || person.status === "excused",
-      ),
-      came: people.filter(
-        (person) => person.status === "here" || person.status === "late",
-      ),
-      edit:
-        page.phase === "past"
-          ? { came: page.cameLine, action: page.attendanceAction }
-          : null,
-    };
-  }
+  const { attendees, nameOf, avatarOf } = parts;
   if (!attendees) return null;
   const person = (
     userId: string,
@@ -538,7 +490,6 @@ export function minutesPeopleOf(parts: {
       ...attendees.present.map((id) => person(id, "here")),
       ...attendees.late.map((id) => person(id, "late")),
     ].sort(order),
-    edit: null,
   };
 }
 
@@ -555,9 +506,11 @@ export function useMinutesPeople(
   const membersRead = useMembers({ enabled: !!meeting });
   const classesRead = usePledgeClasses({ enabled: !!meeting });
   // The page is a new answer each render, so there is nothing to keep.
-  if (page.status !== "ready" || !meeting) return null;
+  // Whoever takes attendance marks it in People, so reads none of this.
+  if (page.status !== "ready" || !meeting || page.attendanceAction) {
+    return null;
+  }
   return minutesPeopleOf({
-    page,
     attendees: meeting.attendees,
     nameOf: (userId) => memberLabel(nameFor(userId), userId),
     avatarOf: (userId) => avatarFor(userId) ?? null,

@@ -56,6 +56,9 @@ vi.mock("@repo/hooks/event-minutes", () => ({
   useMinutesPeople: () => null,
 }));
 vi.mock("./event-minutes", () => ({ EventMinutes: () => null }));
+vi.mock("./take-attendance", () => ({
+  AttendanceMarking: () => <p>Marking attendance</p>,
+}));
 // Who can read the minutes (#7891): what the chip says is
 // `event-minutes.spec.tsx`'s; here, which minutes the head names.
 vi.mock("../minutes/minutes-readers", () => ({
@@ -281,7 +284,7 @@ describe("the event page", () => {
     expect(within(dialog).getByRole("button", { name: "Save" })).toBeTruthy();
   });
 
-  it("gives the organizer Now, who is here at the head's right, the excuses and the People switch", async () => {
+  it("gives the organizer Now, who is here at the head's right, the excuses, and People to mark it", async () => {
     state.page = ready({
       phase: "live",
       required: false,
@@ -331,9 +334,10 @@ describe("the event page", () => {
     expect(screen.getByText("Now")).toBeTruthy();
     expect(screen.getByText("2 of 4 here")).toBeTruthy();
     expect(screen.getByText("1 to decide")).toBeTruthy();
-    // Take attendance is the head's one white button (#7006).
+    // Take attendance is the head's one white button (#7006): it opens
+    // People, where attendance is marked (Paul, 2026-12-14).
     await user.click(screen.getByRole("button", { name: "Take attendance" }));
-    expect(state.pushAddress).toHaveBeenCalledWith({ attend: "1" });
+    expect(state.replace).toHaveBeenCalledWith({ tab: "people" });
     expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
     expect(
       screen.queryByRole("button", { name: "Ask to be excused" }),
@@ -347,13 +351,11 @@ describe("the event page", () => {
       expect.anything(),
     );
 
-    expect(screen.getByText("4 required")).toBeTruthy();
-    await user.click(screen.getByRole("radio", { name: /Not here/ }));
-    expect(screen.getByText("Ben Carver")).toBeTruthy();
-    expect(screen.queryByText("Marcus Hale")).toBeNull();
-    await user.click(screen.getByRole("radio", { name: /^Here/ }));
-    expect(screen.getByText("Marcus Hale")).toBeTruthy();
-    expect(screen.queryByText("Ben Carver")).toBeNull();
+    // People is where the organizer marks it, in place of the roster.
+    const people = screen.queryByRole("tab", { name: "People" });
+    if (people) await user.click(people);
+    expect(screen.getByText("Marking attendance")).toBeTruthy();
+    expect(screen.queryByText("4 required")).toBeNull();
   });
 
   it("keeps Take attendance while the organizer's list is still loading", async () => {
@@ -368,7 +370,7 @@ describe("the event page", () => {
     render(<EventPage eventId="e1" />);
     expect(screen.getByText("Now")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Take attendance" }));
-    expect(state.pushAddress).toHaveBeenCalledWith({ attend: "1" });
+    expect(state.replace).toHaveBeenCalledWith({ tab: "people" });
   });
 
   it("gives no attendance button to a member while it is on", () => {
@@ -384,7 +386,7 @@ describe("the event page", () => {
     ).toBeNull();
   });
 
-  it("keeps Edit attendance in ⋯ once the meeting is over, beside who came (#7976)", async () => {
+  it("marks attendance in People once the meeting is over, beside who came (#7976)", async () => {
     state.page = ready({
       phase: "past",
       canTakeAttendance: true,
@@ -396,16 +398,28 @@ describe("the event page", () => {
     render(<EventPage eventId="e1" />);
     expect(screen.getByText("9 of 11 came")).toBeTruthy();
     // People open a meeting that is over to read it (Paul, 2026-12-14): no
-    // main button, and Edit attendance is a row of ⋯ (its own icon button
-    // when it is the only row).
+    // main button and no separate screen; People is where it is marked.
+    expect(
+      screen.queryByRole("button", { name: "Edit attendance" }),
+    ).toBeNull();
     const more = screen.queryByRole("button", { name: /^More/ });
     if (more) {
       await user.click(more);
-      await user.click(screen.getByRole("menuitem", { name: /Edit attendance/ }));
-    } else {
-      await user.click(screen.getByRole("button", { name: "Edit attendance" }));
+      expect(
+        screen.queryByRole("menuitem", { name: /Edit attendance/ }),
+      ).toBeNull();
+      await user.keyboard("{Escape}");
     }
-    expect(state.pushAddress).toHaveBeenCalledWith({ attend: "1" });
+    const people = screen.queryByRole("tab", { name: "People" });
+    if (people) await user.click(people);
+    expect(screen.getByText("Marking attendance")).toBeTruthy();
+  });
+
+  it("takes an older Take attendance link to People", () => {
+    state.params = new URLSearchParams("attend=1");
+    state.page = ready({ phase: "live", attendanceAction: "Take attendance" });
+    render(<EventPage eventId="e1" />);
+    expect(state.replace).toHaveBeenCalledWith({ attend: null, tab: "people" });
   });
 
   it("says when the people couldn't be read, with a retry", async () => {

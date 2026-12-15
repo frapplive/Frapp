@@ -1,4 +1,3 @@
-import { useRouter } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { useMemberDisplayNames } from "@repo/hooks";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
@@ -17,12 +16,9 @@ import {
   useTakeAttendanceFind,
 } from "@repo/hooks/take-attendance-view";
 import { color, size, space, text } from "../theme";
-import { Button } from "../ui/button";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
-import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
-import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
 import {
@@ -37,45 +33,22 @@ import { toast } from "../ui/toast";
 type Ready = Extract<TakeAttendancePage, { status: "ready" }>;
 
 /**
- * Take / Edit attendance on the phone (3A7, #7006; R3Phones' fourth phone,
- * "Taking attendance"), web's `TakeAttendance`
+ * Attendance marking on the phone, inside the event's People tab (3A7,
+ * #7006; merged into People by Paul, 2026-12-14: "merge Take attendance
+ * with People"), web's `AttendanceMarking`
  * (`apps/web/frapp/events/take-attendance.tsx`) with its words in its
- * order: the head and tally, Find a name or number, Everyone | Not marked
- * with Mark all N here, then one list in fraternal order (#6529), each row
- * led by its place. Pushed over the event at `/x/attendance?id=<id>`
- * (`attendancePath`); Done goes back to it. What it says, and in which
- * order (the chapter's fraternal order, #6526), is `useTakeAttendancePage`
+ * order: the tally, Find a name or number, Everyone | Not marked with Mark
+ * all N here, then one list in fraternal order (#6529), each row led by its
+ * place. A tap marks that row in place. What it says, and in which order
+ * (the chapter's fraternal order, #6526), is `useTakeAttendancePage`
  * (`@repo/hooks/take-attendance-page`), which web reads too.
- *
- * Someone who doesn't take the event's attendance, or arrives before
- * check-in opens, is told why, with the way back to the event.
  */
-export function TakeAttendanceScreen({ eventId }: { eventId: string }) {
-  const router = useRouter();
+export function AttendanceMarking({ eventId }: { eventId: string }) {
   const page = useTakeAttendancePage(eventId, (line) => toast({ line }));
-  const ready = page.status === "ready" ? page : null;
   return (
-    <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={ready?.event.name}
-          thing={ready?.title ?? TAKE_ATTENDANCE_WORDS.take}
-          action={
-            <Button
-              variant="main"
-              size="base"
-              label={TAKE_ATTENDANCE_WORDS.done}
-              onPress={() => router.back()}
-            />
-          }
-        />
-      }
-    >
-      <View style={styles.body}>
-        <TakeAttendanceBody page={page} />
-      </View>
-    </Screen>
+    <View style={styles.body}>
+      <TakeAttendanceBody page={page} />
+    </View>
   );
 }
 
@@ -113,7 +86,7 @@ function TakeAttendanceBody({ page }: { page: TakeAttendancePage }) {
 }
 
 /**
- * The head, Find a name or number, then Everyone | Not marked with Mark all
+ * The tally, Find a name or number, then Everyone | Not marked with Mark all
  * N here, and the one list (or what was found). Rows never move on a mark.
  */
 function RollCall({ page }: { page: Ready }) {
@@ -123,12 +96,7 @@ function RollCall({ page }: { page: Ready }) {
   const markAll = takeAttendanceMarkAllLabel(list);
   return (
     <>
-      <View style={[styles.inset, styles.head]}>
-        <Text style={styles.label}>{page.title}</Text>
-        <Text accessibilityRole="header" style={styles.name}>
-          {page.event.name}
-        </Text>
-        {page.when ? <Text style={styles.when}>{page.when}</Text> : null}
+      <View style={styles.inset}>
         <Text accessibilityLiveRegion="polite" style={styles.label}>
           {list.tally}
         </Text>
@@ -275,10 +243,7 @@ function MarkRow({
 const styles = StyleSheet.create({
   body: { gap: space[5] },
   inset: { paddingHorizontal: size.screenInset },
-  head: { gap: space[1] },
   label: { ...text("label"), color: color.textMuted },
-  name: { ...text("display"), color: color.text },
-  when: { ...text("body", "semibold"), color: color.text },
   filters: {
     flexDirection: "row",
     flexWrap: "wrap",

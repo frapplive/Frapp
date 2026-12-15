@@ -32,6 +32,7 @@ export function EventTabs({
   minutes,
   minutesPeople,
   people,
+  marking,
   tab: picked,
   onTab,
   onOpenPart,
@@ -43,6 +44,11 @@ export function EventTabs({
   minutesPeople: MinutesPeople | null;
   /** The event's own people: People before the minutes say who came. */
   people: ReactNode;
+  /**
+   * For whoever takes the attendance, once check-in opens: People is where
+   * they mark it, in place of either list (Paul, 2026-12-14).
+   */
+  marking?: ReactNode;
   /** The tab picked on this screen, or null for where it opens. */
   tab: EventPageTab | null;
   onTab: (tab: EventPageTab) => void;
@@ -53,7 +59,6 @@ export function EventTabs({
       ? minutesTabPanels({
           minutes,
           people: minutesPeople,
-          peopleWaiting: people,
           onOpenPart,
         })
       : null;
@@ -73,6 +78,13 @@ export function EventTabs({
               <AgendaTabPanel agenda={agenda} />
             </View>
           ),
+        };
+      }
+      if (value === "people" && marking) {
+        return {
+          value,
+          label: EVENT_PAGE_TAB_WORDS.people,
+          content: <View style={styles.tab}>{marking}</View>,
         };
       }
       const minutesEntry = panels?.entries.find(

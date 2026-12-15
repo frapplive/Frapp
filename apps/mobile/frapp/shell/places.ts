@@ -145,8 +145,6 @@ export const SHELL_PATHS = {
   resourceFile: "/x/resource-file",
   /** A task's Edit, pushed over its screen (#7008): `taskEditPath`. */
   taskEdit: "/x/task-edit",
-  /** Take / Edit attendance, pushed over its event (#7006): `attendancePath`. */
-  attendance: "/x/attendance",
   /** A plus form (a new poll), pushed over its conversation (#7037). */
   channelCreate: "/x/channel-create",
   /** A new message, pushed from Messages' pencil or the plus's tile (#6989). */
@@ -403,20 +401,25 @@ export function resourceFilePath(id: string): string {
   return `${SHELL_PATHS.resourceFile}?${RESOURCE_FILE_ID_PARAM}=${encodeURIComponent(id)}`;
 }
 
-/** The event screen's names for its event and Ask to be excused. */
+/** The event screen's names for its event, Ask to be excused, and tab. */
 export const EVENT_ID_PARAM = "id";
 export const EVENT_EXCUSE_PARAM = "excuse";
+export const EVENT_TAB_PARAM = "tab";
 
 /**
  * The path of one event's screen, `/x/event?id=<id>` (#7005), with
- * `excuse=1` to open Ask to be excused as it opens (a link's Can't make it).
+ * `excuse=1` to open Ask to be excused as it opens (a link's Can't make it),
+ * or `tab=people` to open on People, where attendance is marked (#7006;
+ * Paul, 2026-12-14).
  */
 export function eventPath(
   eventId: string,
-  options?: { excuse?: boolean },
+  options?: { excuse?: boolean; tab?: "people" },
 ): string {
-  const path = `${SHELL_PATHS.event}?${EVENT_ID_PARAM}=${encodeURIComponent(eventId)}`;
-  return options?.excuse ? `${path}&${EVENT_EXCUSE_PARAM}=1` : path;
+  let path = `${SHELL_PATHS.event}?${EVENT_ID_PARAM}=${encodeURIComponent(eventId)}`;
+  if (options?.excuse) path += `&${EVENT_EXCUSE_PARAM}=1`;
+  if (options?.tab) path += `&${EVENT_TAB_PARAM}=${options.tab}`;
+  return path;
 }
 
 /** The minutes part screen's name for which part, beside the event's `id`. */
@@ -573,15 +576,6 @@ export function changeSuggestionPath(): string {
 /** A task's Edit, `/x/task-edit?id=<id>` (3A9, #7008). */
 export function taskEditPath(taskId: string): string {
   return `${SHELL_PATHS.taskEdit}?${TASK_ID_PARAM}=${encodeURIComponent(taskId)}`;
-}
-
-/**
- * The path of one event's Take / Edit attendance, `/x/attendance?id=<id>`
- * (#7006), pushed over the event's screen: R3Phones' full-height roll call
- * with Done.
- */
-export function attendancePath(eventId: string): string {
-  return `${SHELL_PATHS.attendance}?${EVENT_ID_PARAM}=${encodeURIComponent(eventId)}`;
 }
 
 /** The path of a search inside one conversation (#6993). */

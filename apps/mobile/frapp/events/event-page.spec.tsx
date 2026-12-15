@@ -64,6 +64,11 @@ vi.mock("@/frapp/face-paint", () => ({
 vi.mock("expo-router", () => ({
   useRouter: () => ({ back: vi.fn(), push: state.push }),
 }));
+// Marking is `take-attendance.spec.tsx`'s; here it only stands in People.
+vi.mock("./take-attendance", async () => {
+  const { Text } = await import("react-native");
+  return { AttendanceMarking: () => <Text>Marking attendance</Text> };
+});
 vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
 }));
@@ -503,7 +508,7 @@ describe("an event's screen on the phone", () => {
     vi.clearAllMocks();
     state.page = { status: "loading" };
     state.minutes = { status: "none" };
-    state.people = { status: "ready", missed: [], came: [], edit: null };
+    state.people = { status: "ready", missed: [], came: [] };
     state.canAddEvents = false;
     state.hold = null;
     state.card = null;
@@ -670,7 +675,7 @@ describe("an event's screen on the phone", () => {
     );
   });
 
-  it("gives the organizer Now and who is here in the head, the excuses to decide, and People with its switch", async () => {
+  it("gives the organizer Now and who is here in the head, the excuses to decide, and People to mark it in", async () => {
     state.page = ready({
       phase: "live",
       canTakeAttendance: true,
@@ -701,29 +706,16 @@ describe("an event's screen on the phone", () => {
     expect(text).toContain(`${EVENT_PAGE_WORDS.now} · `);
     expect(text).toContain("1 of 3 here · Until 7:48 PM · 1 excused");
     expect(text).toContain(EVENT_PAGE_WORDS.toDecide(1));
-    // Take attendance is the action bar's one white button (#7006).
+    // Take attendance is the action bar's one white button (#7006): it
+    // opens People, where attendance is marked (Paul, 2026-12-14).
     await press(EVENT_PAGE_WORDS.takeAttendance);
-    expect(state.push).toHaveBeenCalledWith("/x/attendance?id=e1");
+    expect(state.push).not.toHaveBeenCalled();
+    expect(screenText(tree!)).toContain("Marking attendance");
     await press(EVENT_PAGE_WORDS.approve);
     expect(state.decide).toHaveBeenCalledWith(
       { eventId: "e1", userId: "d", decision: "APPROVED" },
       expect.anything(),
     );
-    expect(text).toContain("Name b");
-    expect(text).toContain("Name c");
-    // Not here leaves out who came and who is excused.
-    const notHere = tree!.root.find(
-      (node) =>
-        node.props.accessibilityRole === "radio" &&
-        String(node.props.accessibilityLabel ?? "").startsWith(
-          EVENT_PAGE_WORDS.notHereFilter("live"),
-        ),
-    );
-    await act(async () => notHere.props.onPress());
-    const after = screenText(tree!);
-    expect(after).toContain("Name b");
-    expect(after).not.toContain("Name a");
-    expect(after).not.toContain("Name c");
   });
 
   it("draws no tabs when the meeting has no posted minutes", async () => {
@@ -1007,7 +999,7 @@ describe("an event's screen on the phone", () => {
     expect(labelled(EVENT_PAGE_WORDS.takeAttendance)).toHaveLength(0);
   });
 
-  it("keeps Edit attendance in ⋯ once the meeting is over, with no main button (#7976)", async () => {
+  it("marks attendance in People once the meeting is over, with no main button (#7976)", async () => {
     state.page = ready({
       phase: "past",
       canTakeAttendance: true,
@@ -1020,10 +1012,12 @@ describe("an event's screen on the phone", () => {
     expect(
       tree!.root.findAll((node) => node.props.main !== undefined),
     ).toHaveLength(0);
-    // Who came stays on the page as a plain line.
+    // Who came stays on the page as a plain line, and People marks it:
+    // there is no Edit attendance row or screen.
     expect(screenText(tree!)).toContain("9 of 11 came");
-    await pressInMore(EVENT_PAGE_WORDS.editAttendance);
-    expect(state.push).toHaveBeenCalledWith("/x/attendance?id=e1");
+    expect(labelled(EVENT_PAGE_WORDS.editAttendance)).toHaveLength(0);
+    await pickTabIfAny("People");
+    expect(screenText(tree!)).toContain("Marking attendance");
   });
 
   it("keeps Take attendance as the main button while the meeting is on", async () => {
@@ -1056,19 +1050,15 @@ describe("an event's screen on the phone", () => {
     await draw();
     expect(screenText(tree!)).toContain(EVENT_PAGE_WORDS.gone);
   });
-  /** Presses a row of the header's ⋯, or its own button when it is the only row. */
-  const pressInMore = async (label: string) => {
-    const more = tree!.root.findAll(
+  /** Picks a tab when a row is drawn; with one tab its content is the page. */
+  const pickTabIfAny = async (name: string) => {
+    const tab = tree!.root.findAll(
       (node) =>
+        node.props.accessibilityRole === "tab" &&
         typeof node.props.onPress === "function" &&
-        String(node.props.accessibilityLabel ?? "").startsWith("More"),
-    );
-    if (more[0]) {
-      await act(async () =>
-        more[0]!.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
-      );
-    }
-    await press(label);
+        String(node.props.accessibilityLabel ?? "").startsWith(name),
+    )[0];
+    if (tab) await act(async () => tab.props.onPress());
   };
   const pickTab = async (name: string) => {
     const tab = tree!.root.find(
@@ -1140,7 +1130,6 @@ describe("an event's screen on the phone", () => {
         { userId: "a", name: "Name a", avatarUrl: null, status: "here" },
         { userId: "b", name: "Name b", avatarUrl: null, status: "late" },
       ],
-      edit: null,
     };
     await draw();
     // The screen's own People ("1 required") moved into the tab.
@@ -1424,7 +1413,7 @@ describe("an event's screen on the phone", () => {
     state.minutesBar = null;
   });
 
-  it("gives a draft's bar Post minutes alone, Edit attendance in ⋯ (#7976)", async () => {
+  it("gives a draft's bar Post minutes alone once the meeting is over (#7976)", async () => {
     state.page = ready({
       phase: "past",
       attendanceAction: EVENT_PAGE_WORDS.editAttendance,
@@ -1434,8 +1423,6 @@ describe("an event's screen on the phone", () => {
     const bar = tree!.root.find((node) => node.props.main !== undefined);
     expect(bar.props.main.label).toBe(MINUTES_DRAFT_COPY.post);
     expect(bar.props.options).toBeUndefined();
-    await pressInMore(EVENT_PAGE_WORDS.editAttendance);
-    expect(state.push).toHaveBeenCalledWith("/x/attendance?id=e1");
   });
 
   it("saves the tabs' change before Edit minutes opens the editor (3B7)", async () => {
