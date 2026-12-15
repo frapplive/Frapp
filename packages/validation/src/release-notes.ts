@@ -146,6 +146,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "A past meeting opens straight to its minutes; Edit attendance is in the meeting's ⋯ menu.",
       "Removing a step from a task can be undone right after.",
       "Minutes use plain names: Assigned, Suggested tasks and Draft.",
+      "Frapp Intelligence now says when a Discord message is hidden because its author hasn't linked Discord.",
     ],
     web: [
       "Drag a channel in Chat's list to arrange it, if you manage channels.",
