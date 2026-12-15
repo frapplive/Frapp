@@ -5,6 +5,11 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
  * The phone's memory of the new Frapp's switch, and the join flow's latch
  * (Cutover 4.2, #6560): what `join-preview.ts` decides with. Kept apart from
  * the session so the new Frapp's layout can write it without reading Auth.
+ *
+ * Since the new look became the default (#8023) the launch reads it too, so
+ * a restart opens in the look the member left, before the API answers and
+ * offline. A phone with nothing stored (a fresh install, or one that never
+ * kept an answer) remembers the default: the new look.
  */
 const STORAGE_KEY = "frapp.mobile.new-frapp-on";
 
@@ -31,11 +36,12 @@ export function hydrateRememberedNewFrapp(): Promise<void> {
     try {
       raw = await AsyncStorage.getItem(STORAGE_KEY);
     } catch {
-      // Unreadable: treated as off, today's join.
+      // Unreadable: treated as nothing stored, the default.
     }
     // An answer given in this run is newer than anything stored.
     if (remembered !== null) return;
-    remembered = raw === "1";
+    // Nothing stored is the default, the new look (#8023).
+    remembered = raw !== "0";
     changed();
   })();
   return hydration;
@@ -86,6 +92,20 @@ type PreviewRead = {
   fetchStatus: "fetching" | "paused" | "idle";
   data?: { on?: boolean } | undefined;
 };
+
+/**
+ * The phone's look, as the launch and the new Frapp's layout go by it
+ * (#8023): the account's answer once it has one (the new look unless the
+ * account picked the previous one, `withNewLookDefault`), else what this
+ * phone remembers, so a restart opens in the look the member left, before
+ * the API answers and offline. `null` while neither is known.
+ */
+export function phoneNewFrappOf(
+  answer: { on?: boolean } | undefined,
+  remembered: boolean | null,
+): boolean | null {
+  return typeof answer?.on === "boolean" ? answer.on : remembered;
+}
 
 /** Writes a signed-in read's answer to the phone's memory. */
 export function useRememberPreviewAnswer(read: PreviewRead): void {

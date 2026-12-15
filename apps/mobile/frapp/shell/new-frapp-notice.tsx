@@ -4,10 +4,11 @@ import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 
 /**
- * The new Frapp's first-time notice on the phone (#6484; `spec/ui/cutover.md`
- * § The preview switch), the words and the rule web's shell uses: once per
- * account, on arrival while the switch is on, that the app is still being
- * built and the way back by its own name. Drawn by the new Frapp's layout,
+ * The one-time "new look" notice on the phone (#8023, in place of #6484's
+ * "still being built"; `spec/ui/cutover.md` § The preview switch), the words
+ * and the rule web's shell uses: once per account, on arrival in the new
+ * look, that Frapp's look changed, that feedback is welcome, and the way
+ * back by its own name. Drawn by the new Frapp's layout,
  * so every way in shows it: You's row, the launch hand-off, an old link.
  *
  * Got it, a tap outside, Android's back and a screen reader's escape all

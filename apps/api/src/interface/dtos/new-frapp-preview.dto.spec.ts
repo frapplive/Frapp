@@ -54,4 +54,21 @@ describe('SetNewFrappPreviewDto (#6443, #6484)', () => {
       failingProps({ on: true, notice_seen: null }),
     ).resolves.toContain('notice_seen');
   });
+
+  it('takes announcement_seen alone, or beside on (#8023)', async () => {
+    await expect(failingProps({ announcement_seen: true })).resolves.toEqual(
+      [],
+    );
+    await expect(
+      failingProps({ on: false, announcement_seen: true }),
+    ).resolves.toEqual([]);
+  });
+
+  it('refuses announcement_seen other than a JSON true, null included', async () => {
+    for (const value of [false, 'true', null]) {
+      await expect(
+        failingProps({ announcement_seen: value }),
+      ).resolves.toContain('announcement_seen');
+    }
+  });
 });

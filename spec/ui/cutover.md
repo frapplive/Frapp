@@ -146,23 +146,60 @@ yet keep their "coming soon" placeholders. Until then only accounts added by han
 could, and the API refused everyone else (`403 new_frapp.not_allowed`). The API still answers
 `allowed`, now always true, because shipped phone builds draw the switch only when it is.
 
+**The new look is the default** (Paul, 2026-12-15, [#8023](https://github.com/frapplive/Frapp/issues/8023):
+"Put everybody on the new UI ... Make it the default, and give people the option to go back if they
+need to"), on the phone and on web, ahead of the flip ([#6460](https://github.com/frapplive/Frapp/issues/6460)),
+which it doesn't replace. Every account is on the new look unless it picked the previous one, existing
+accounts included, whatever their switch said before. Fixes go to the new look only.
+
+- **`new_look`** is the account's pick since the default flipped: a nullable column beside
+  `switched_on`, where null (or no row) reads as the new look. The API answers it as `new_look`, and
+  keeps answering `on` from `switched_on` (off until turned on) for the phone builds already
+  installed, so they move only once they take the update. Every press (`PUT` with `on`) writes both
+  columns, so the latest pick holds in every build and on both apps. Both apps read the answer
+  through one place, `withNewLookDefault` in `@repo/hooks`, which sets `on` from `new_look` (an API
+  from before answers no `new_look`, and its `on` stands), so every gate, hand-off and the web cookie
+  sync below follow the new default unchanged. On web, today's app's cookie sync sets `frapp_new`
+  and reloads into the new look on its next page load.
+- **The way back:** **Use the previous look**, at the end of Your settings in the new Settings on
+  both apps (`PREVIEW_WORDS.previousLook`), leaves the way **Back to the current Frapp** does, and so
+  does Settings › Account's switch. Today's **New Frapp** row is the way forward again.
+- **The phone remembers the look** on the device (`frapp/onboarding/join/new-frapp-memory.ts`),
+  written from every answer the API gives. A phone with nothing stored remembers the new look. At
+  launch a phone that remembers the new look opens it at once, without waiting for the API, and
+  `x/_layout.tsx` draws it from the memory until the API answers, offline too; an answer of the
+  previous look sends it back. A phone that remembers the previous look waits for the API, as before,
+  so an account the default moved over still lands in the new look.
+- **Notifications open the new look:** for an account on it, a tapped push, from the background or
+  while the app runs, opens the new Frapp's screen (`newFrappTargetOf` in
+  `apps/mobile/lib/notifications/new-frapp-targets.ts`): a channel at its message, a thread over its
+  channel, points and service hours on Profile, a billing notice on the Profile tab, the Directory, a
+  prospect, and suggested tasks on Calendar's Tasks (the new look has no suggested-tasks list yet,
+  [#7811](https://github.com/frapplive/Frapp/issues/7811)). The routes that already hand an arrival
+  on (an event, a task, minutes, Activity, settings, a new report's list; `HANDED_OFF_PATHNAMES`)
+  keep doing so.
+
 - **The switch** is the table `public.new_frapp_preview`: an account's row holds its `switched_on`.
   RLS is on with no policy, so no client reads or writes it; the API does, through the service role,
-  at `GET` and `PUT /v1/users/me/new-frapp` (`{ allowed, on, notice_seen }`). An account with no row
-  reads as off; its first press adds the row, and turning off an account that never turned it on
-  writes nothing. A deleted account's row goes with it.
+  at `GET` and `PUT /v1/users/me/new-frapp` (`{ allowed, on, notice_seen, new_look,
+announcement_seen }`). An account with no row reads `on` as off and `new_look` as on; its first
+  press adds the row, and a press that changes neither column writes nothing. A deleted account's
+  row goes with it.
 - **The row** reads **New Frapp** with a neutral **Beta** tag after it, the same words on both apps
   (`NEW_FRAPP_ROW_WORDS` in `@repo/validation`; [#6484](https://github.com/frapplive/Frapp/issues/6484)).
-- **The notice:** the first time an account arrives in the new Frapp with the switch on, the new
-  shell shows a short dialog, once per account, not once per device: "The new Frapp is still being
-  built" / "Some pages aren't ready yet. To go back, choose Back to the current Frapp in your menu." /
-  **Got it** (`NEW_FRAPP_NOTICE_WORDS`). Got it, Escape or a click on the dim (web), and a tap
-  outside, Android's back or a screen reader's escape (phone) all close it. Closing it records
-  `notice_seen_at` on the account's row (`PUT` with `notice_seen: true`, which never changes the
-  switch), so seeing it on one app means the other never shows it. A record that fails still closes
-  it, and it shows again the next time the switch is read from the API (a new session, or a write
-  that re-reads it). It is drawn by the new shell, not by the
-  row, so every way in shows it. What's new waits while it is up, so the two never stack.
+- **The notice:** the first time an account arrives in the new look, the new shell shows a short
+  dialog, once per account, not once per device, in the words Paul approved on 2026-12-15 (#8023):
+  "Frapp has a new look" / "We've updated Frapp's design and we'd love your feedback. If you need
+  to, you can switch back in Settings → Use the previous look." / **Got it**
+  (`NEW_FRAPP_NOTICE_WORDS`). In-app only, with no push. It replaced the "still being built" notice
+  (#6484), so an account that closed that one sees this once more. Got it, Escape or a click on the
+  dim (web), and a tap outside, Android's back or a screen reader's escape (phone) all close it.
+  Closing it records `announcement_seen_at` on the account's row (`PUT` with
+  `announcement_seen: true`, which never changes the look), so seeing it on one app means the other
+  never shows it. (`notice_seen_at` was #6484's, kept for builds from before.) A record that fails
+  still closes it, and it shows again the next time the switch is read from the API (a new session,
+  or a write that re-reads it). It is drawn by the new shell, not by the row, so every way in shows
+  it. What's new waits while it is up, so the two never stack.
 - **Turning it on, web:** the account menu (your name at the foot of the sidebar) shows **New Frapp**. Pressing it turns the switch on and opens `/messages` in the new app. The
   new sidebar's **Back to the current Frapp** turns it off.
 - **Turning it on, phone:** You shows **New Frapp** under Settings. Pressing
@@ -190,8 +227,10 @@ could, and the API refused everyone else (`403 new_frapp.not_allowed`). The API 
 ### Seeing who has it on
 
 On staging, in the Supabase SQL editor:
-`select u.email, p.switched_on, p.switched_at, p.notice_seen_at from public.new_frapp_preview p join public.users u on u.id = p.user_id;`
-lists every account that has pressed the switch, where it is now, and when it closed the notice. Nothing needs adding: an account
+`select u.email, p.switched_on, p.new_look, p.new_look_at, p.announcement_seen_at from public.new_frapp_preview p join public.users u on u.id = p.user_id;`
+lists every account that has pressed the switch or closed the notice, its pick (`new_look` null is
+the default, the new look), and when it closed the "new look" notice. An account with no row is on
+the new look. Nothing needs adding: an account
 presses **New Frapp** (the account menu on web, You on the phone) and its row is written then. The
 local stack works the same way, so a seeded demo account turns it on with the same press.
 
@@ -877,10 +916,14 @@ On Paul's go. Everything that decides which app a member gets changes here, and 
    `apps/web/frapp/preview.js` and their use in `next.config.js`, the `frapp_new` cookie, the `x/`
    gates (web's `PreviewGate`, `NewFrappPrefetch`'s preview check, and the phone's `x/_layout.tsx`), the switch rows on both apps, the
    first-time notice on both apps (`NewFrappNotice`, `useNewFrappNotice`, `NEW_FRAPP_ROW_WORDS`,
-   `NEW_FRAPP_NOTICE_WORDS`, and the phone `WhatsNewHost`'s wait behind it), the phone's launch
-   redirect, both apps' read of the switch, and this page's switch section. The notice names the way
+   `NEW_FRAPP_NOTICE_WORDS`, and the phone `WhatsNewHost`'s wait behind it), the way back in
+   Settings (`PREVIEW_WORDS.previousLook`), the phone's launch redirect and its memory of the look,
+   the push runtime's `newFrappTargetOf` (its screens become the targets themselves), both apps'
+   read of the switch (`withNewLookDefault`), and this page's switch section. The notice names the way
    back, which this step removes, so it can't outlive it.
-4. The flip PR writes the What's new line; nothing behind the switch does before it.
+4. The flip PR writes the What's new line; nothing behind the switch does before it. (Changed in
+   #8023, 2026-12-15: the default flip already carries one, since every member sees the new look
+   from then.)
 
 The flip PR leaves the API route and the table alone: phone builds already installed still read
 `GET /v1/users/me/new-frapp` at launch.

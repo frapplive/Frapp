@@ -8028,12 +8028,12 @@ export interface paths {
         };
         /**
          * Get the caller’s new Frapp preview switch
-         * @description Whether the caller sees the preview switch (always true since 2026-12-10: every account may preview), whether their switch is on, and whether they have closed the first-time notice. An account that never pressed it reads `{ allowed: true, on: false, notice_seen: false }`.
+         * @description Whether the caller sees the preview switch (always true since 2026-12-10: every account may preview), whether their switch is on, whether they see the new look (the default since #8023), and whether they have closed the first-time notice and the one-time "new look" notice. An account that never pressed it reads `{ allowed: true, on: false, notice_seen: false, new_look: true, announcement_seen: false }`.
          */
         get: operations["NewFrappPreviewController_get_v1"];
         /**
          * Turn the caller’s new Frapp preview on or off
-         * @description Any signed-in account can turn it on or off; the first press adds its row. `notice_seen: true` records that the caller closed the first-time notice, and never changes `on`. Idempotent: setting either to what it already is writes nothing. The web app mirrors the answer into its `frapp_new` cookie.
+         * @description Any signed-in account can pick either look; the first press adds its row, and `on` sets both `on` and `new_look`. `notice_seen: true` and `announcement_seen: true` record that the caller closed the first-time notice or the "new look" notice, and never change the look. Idempotent: setting any of them to what it already is writes nothing. The web app mirrors `new_look` into its `frapp_new` cookie.
          */
         put: operations["NewFrappPreviewController_set_v1"];
         post?: never;
@@ -18287,19 +18287,28 @@ export interface components {
         NewFrappPreviewDto: {
             /** @description Whether the caller sees the "New Frapp" switch. True for every signed-in account since 2026-12-10. */
             allowed: boolean;
-            /** @description Whether the switch is on, so the caller sees the new app. */
+            /** @description The preview switch as phone builds from before #8023 read it: true only once the caller turned it on. Newer clients read `new_look`. */
             on: boolean;
             /** @description Whether the caller has closed the new Frapp's first-time notice (#6484). The new app shows it once per account, on arrival while `on` is true and this is false. */
             notice_seen: boolean;
+            /** @description Whether the caller sees the new look (#8023): their pick, or true when they haven't picked. Every press of the switch sets it with `on`. */
+            new_look: boolean;
+            /** @description Whether the caller has closed the one-time notice that Frapp has a new look (#8023). The clients show it once per account, while `new_look` is true and this is false. */
+            announcement_seen: boolean;
         };
         SetNewFrappPreviewDto: {
-            /** @description Turn the new app on (true) or off (false). Required unless `notice_seen` is sent. */
+            /** @description Pick the new look (true) or the previous one (false). Sets both `on` and `new_look`. Required unless `notice_seen` or `announcement_seen` is sent. */
             on?: boolean;
             /**
              * @description Record that the caller closed the first-time notice. Only `true`: a seen notice is never unseen. Never changes `on`.
              * @enum {boolean}
              */
             notice_seen?: true;
+            /**
+             * @description Record that the caller closed the one-time "new look" notice (#8023). Only `true`: a seen notice is never unseen. Never changes the look.
+             * @enum {boolean}
+             */
+            announcement_seen?: true;
         };
         AskDiagnosticsDto: {
             /** @description Whether this chapter is the one the beta diagnostics window may be turned on for. */

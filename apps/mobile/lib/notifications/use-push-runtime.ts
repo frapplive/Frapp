@@ -63,6 +63,7 @@ import {
   useActiveChapterId,
   useDecideEventExcuse,
   useMarkNotificationRead,
+  useNewFrappPreview,
   useRegisterPushToken,
   useRemovePushToken,
 } from "@repo/hooks";
@@ -136,6 +137,11 @@ import {
 import type { NotificationTarget } from "./targets";
 import type { PushNotificationResponse } from "./push-types";
 import { markTargetArrival } from "../links/link-arrival";
+import { newFrappTargetOf, openNewFrappTarget } from "./new-frapp-targets";
+import {
+  phoneNewFrappOf,
+  useNewFrappMemory,
+} from "@/frapp/onboarding/join/new-frapp-memory";
 import { appAlert } from "@/lib/ask";
 
 let handlerConfigured = false;
@@ -242,6 +248,12 @@ export function usePushRuntime(): void {
   const selectChapter = useSelectChapter();
   const selectChapterRef = useRef(selectChapter);
   const activeChapterId = useActiveChapterId();
+  // The phone's look (#8023): a tap opens the new Frapp's screen for an
+  // account on the new look. The account's answer, else this phone's
+  // memory, so a tap that launched the app doesn't wait on the API.
+  const preview = useNewFrappPreview({ enabled: isAuthenticated });
+  const { remembered } = useNewFrappMemory();
+  const newLook = phoneNewFrappOf(preview.data, remembered);
   const authRef = useRef({ isAuthenticated, status });
   useLayoutEffect(() => {
     registerRef.current = registerToken;
@@ -355,6 +367,8 @@ export function usePushRuntime(): void {
     // a normal working state, not a reason to swallow a deep link.
     if (status === "hydrating" || isChapterResolving || !isAuthenticated)
       return;
+    // Which look it opens in isn't known until the phone's memory is read.
+    if (newLook === null) return;
 
     const { target, notificationId, decision, chapterSwitch, seq } = pendingTap;
 
@@ -446,6 +460,18 @@ export function usePushRuntime(): void {
     const rootId = target.params?.threadRootId;
     if (rootId && rootId === openRootIdRef.current) return;
     if (switched) router.dismissTo(asRoute("/"));
+    // On the new look, the new Frapp's own screen (#8023). A target it has
+    // none for here keeps today's, which hands an arrival on itself where it
+    // can (`markTargetArrival`).
+    const newTarget = newLook ? newFrappTargetOf(target) : null;
+    if (newTarget) {
+      openNewFrappTarget(
+        router,
+        newTarget,
+        switched ? "/" : pathnameRef.current,
+      );
+      return;
+    }
     if (target.pathname !== NOTIFICATION_FALLBACK_PATHNAME || target.params) {
       openNotificationTarget(
         router,
@@ -460,6 +486,7 @@ export function usePushRuntime(): void {
     isAuthenticated,
     activeChapterId,
     flightAnswers,
+    newLook,
     router,
   ]);
 

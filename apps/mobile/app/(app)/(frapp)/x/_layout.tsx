@@ -3,7 +3,11 @@ import { Stack, useRouter, type ErrorBoundaryProps } from "expo-router";
 import { useNewFrappPreview } from "@repo/hooks";
 import { FrappFonts } from "@/frapp/fonts";
 import { AppGate } from "@/frapp/gate/app-gate";
-import { useRememberPreviewAnswer } from "@/frapp/onboarding/join/new-frapp-memory";
+import {
+  phoneNewFrappOf,
+  useNewFrappMemory,
+  useRememberPreviewAnswer,
+} from "@/frapp/onboarding/join/new-frapp-memory";
 import {
   FrappLayoutError,
   frappStackScreenLayout,
@@ -61,14 +65,21 @@ export default function NewFrappLayout() {
   // Kept on the phone, so joining can open in the new Frapp before sign-in
   // (Cutover 4.2, #6560).
   useRememberPreviewAnswer(preview);
-  const on = preview.data?.on === true;
-  const leaving = !preview.isPending && !on;
+  // The account's answer, else what this phone remembers (#8023), so a
+  // restart that opened here from the memory draws the new Frapp offline
+  // and before the API answers. An answer of the previous look sends the
+  // member back.
+  const { remembered } = useNewFrappMemory();
+  const look = phoneNewFrappOf(preview.data, remembered);
+  const on = look === true;
+  const leaving = look === false && !(preview.isPending && !preview.data);
   useEffect(() => {
     if (leaving) router.dismissTo("/");
   }, [leaving, router]);
-  // The switch not read yet: the still shape of a screen, in the new look
-  // (3H, #7693), never a blank ground.
-  if (preview.isPending) {
+  // Neither known yet: the still shape of a screen, in the new look
+  // (3H, #7693), never a blank ground. A phone remembering the previous
+  // look waits here for the account, which may have moved it over.
+  if (!on && !leaving) {
     return (
       <FrappFonts>
         <FrappUi>

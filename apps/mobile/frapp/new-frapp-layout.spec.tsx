@@ -31,6 +31,17 @@ vi.mock("expo-router", () => ({
 }));
 vi.mock("@/frapp/shell/tab-bar", () => ({ ShellTabBar: "ShellTabBar" }));
 vi.mock("@repo/hooks", () => ({ useNewFrappPreview: () => read.value }));
+/** The phone's memory of the look (#8023). */
+const memory = vi.hoisted(() => ({ remembered: false as boolean | null }));
+vi.mock("@/frapp/onboarding/join/new-frapp-memory", async () => ({
+  phoneNewFrappOf: (
+    await vi.importActual<
+      typeof import("@/frapp/onboarding/join/new-frapp-memory")
+    >("@/frapp/onboarding/join/new-frapp-memory")
+  ).phoneNewFrappOf,
+  useNewFrappMemory: () => ({ remembered: memory.remembered, latched: false }),
+  useRememberPreviewAnswer: () => undefined,
+}));
 vi.mock("@/frapp/shell/frapp-shell", () => ({ FrappShell: "FrappShell" }));
 vi.mock("@/frapp/shell/status-pills", () => ({ StatusPills: "StatusPills" }));
 vi.mock("@/frapp/ui/provider", () => ({ FrappUi: "FrappUi" }));
@@ -73,7 +84,10 @@ import NewFrappLayout, {
  */
 describe("the new Frapp's route guard on the phone", () => {
   let tree: ReactTestRenderer | undefined;
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    memory.remembered = false;
+  });
   afterEach(() => act(() => tree?.unmount()));
   const draw = () => {
     act(() => {
@@ -81,6 +95,27 @@ describe("the new Frapp's route guard on the phone", () => {
     });
     return tree!;
   };
+
+  it("draws the shell from the phone's memory before the switch answers, offline too (#8023)", () => {
+    memory.remembered = true;
+    read.value = { isPending: true };
+    expect(draw().root.findAllByType("FrappShell" as never)).toHaveLength(1);
+    expect(router.dismissTo).not.toHaveBeenCalled();
+  });
+
+  it("stays on a failed read when the phone remembers the new look (#8023)", () => {
+    memory.remembered = true;
+    read.value = { isPending: false, data: undefined };
+    expect(draw().root.findAllByType("FrappShell" as never)).toHaveLength(1);
+    expect(router.dismissTo).not.toHaveBeenCalled();
+  });
+
+  it("the account's answer of the previous look sends it back, whatever the phone remembers (#8023)", () => {
+    memory.remembered = true;
+    read.value = { isPending: false, data: { allowed: true, on: false } };
+    draw();
+    expect(router.dismissTo).toHaveBeenCalledWith("/");
+  });
 
   it("draws the still shape of a screen, and goes nowhere, while the switch is read (3H, #7693)", () => {
     read.value = { isPending: true };

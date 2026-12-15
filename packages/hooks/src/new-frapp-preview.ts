@@ -67,6 +67,21 @@ function failureBody(error: unknown): string {
   return `Something went wrong. ${TRY_AGAIN}`;
 }
 
+/**
+ * The answer as both apps read it since the new look became the default
+ * (#8023; `spec/ui/cutover.md` § The preview switch): `on` is the account's
+ * look, `new_look`, which is on unless the account picked the previous one.
+ * The API keeps answering `on` as phone builds from before #8023 read it
+ * (off until turned on), so every reader here, the gates, the hand-offs, the
+ * cookie sync and the notices, takes the new default from this one place.
+ * An API from before #8023 answers no `new_look`, and its `on` stands.
+ */
+export function withNewLookDefault(answer: NewFrappPreview): NewFrappPreview {
+  // Typed as always there, but an older API answers without it.
+  const look = (answer as Partial<NewFrappPreview>).new_look;
+  return look === undefined ? answer : { ...answer, on: look };
+}
+
 /** Under the viewer's `["user", "me"]`, which profile edits match exactly. */
 export const newFrappPreviewQueryKey = () =>
   ["user", "me", "new-frapp"] as const;
@@ -84,7 +99,7 @@ export function useNewFrappPreview(options?: { enabled?: boolean }) {
         signal,
       });
       if (error) throw error;
-      return data;
+      return withNewLookDefault(data);
     },
     staleTime: Infinity,
     enabled: options?.enabled ?? true,
@@ -129,8 +144,9 @@ export function newFrappHandoff(
 }
 
 /**
- * Turns the viewer's new Frapp preview on or off. Every signed-in account can
- * since 2026-12-10.
+ * Picks the viewer's look: the new one (`true`) or the previous one. Every
+ * signed-in account can since 2026-12-10. The API writes the pick to both
+ * `on` and `new_look` (#8023), so it holds in every build.
  *
  * A write that fails reads the switch again: the cached answer may be what was
  * wrong, and each app's gate acts on the read.
@@ -148,7 +164,10 @@ export function useSetNewFrappPreview() {
       return data;
     },
     onSuccess: (data) => {
-      queryClient.setQueryData(newFrappPreviewQueryKey(), data);
+      queryClient.setQueryData(
+        newFrappPreviewQueryKey(),
+        withNewLookDefault(data),
+      );
     },
     onError: () => {
       void queryClient.invalidateQueries({
@@ -159,36 +178,41 @@ export function useSetNewFrappPreview() {
 }
 
 /**
- * The new Frapp's first-time notice (#6484; `spec/ui/cutover.md` § The
- * preview switch), for both apps' new shells: `due` while the switch is on
- * and the account hasn't closed the notice, on any device.
+ * The one-time notice that Frapp has a new look (#8023; `spec/ui/cutover.md`
+ * § The preview switch), for both apps' new shells: `due` while the account
+ * is on the new look and hasn't closed it, on any device. It replaced the
+ * "still being built" notice (#6484), whose `notice_seen` the API keeps for
+ * builds from before; an account that closed that one still sees this once.
  *
  * `close` hides it at once, by marking the cached answer seen, and records it
  * on the account. A write that fails isn't read again (that would bring the
  * notice straight back); the next read of the switch from the API (a new
  * session, or another write that re-reads it) shows it once more, so nothing
- * is lost. An API from before the mark answers no `notice_seen`,
- * which is never due.
+ * is lost. An API from before #8023 answers no `announcement_seen`, which is
+ * never due.
  */
 export function useNewFrappNotice(): { due: boolean; close: () => void } {
   const client = useFrappClient();
   const queryClient = useQueryClient();
   const preview = useNewFrappPreview();
   const { mutate } = useMutation({
-    mutationKey: ["user", "new-frapp-notice-seen"],
+    mutationKey: ["user", "new-look-announcement-seen"],
     mutationFn: async (): Promise<NewFrappPreview> => {
       const { data, error } = await client.PUT("/v1/users/me/new-frapp", {
-        body: { notice_seen: true },
+        body: { announcement_seen: true },
       });
       if (error !== undefined || data === undefined) throw error;
       return data;
     },
   });
-  const due = preview.data?.on === true && preview.data.notice_seen === false;
+  const due =
+    preview.data?.on === true &&
+    (preview.data as Partial<NewFrappPreview>).announcement_seen === false;
   const close = useCallback(() => {
     queryClient.setQueryData<NewFrappPreview>(
       newFrappPreviewQueryKey(),
-      (current) => (current ? { ...current, notice_seen: true } : current),
+      (current) =>
+        current ? { ...current, announcement_seen: true } : current,
     );
     mutate();
   }, [queryClient, mutate]);

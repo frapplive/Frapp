@@ -37,11 +37,12 @@ import {
   type SettingsPagesContext,
 } from "@repo/hooks";
 import { timing } from "@repo/theme/tokens";
-import { SHELL_WORDS } from "@repo/validation";
+import { PREVIEW_WORDS, SHELL_WORDS } from "@repo/validation";
 import { goWithinPage } from "@/lib/address/address";
 import { realPathFor } from "../preview.js";
 import { CHAT_PATH, shellPageFor } from "../shell/pages";
 import { usePrefetchPages } from "../shell/use-prefetch-pages";
+import { useLeavePreview } from "../shell/use-leave-preview";
 import { cn } from "../ui/cn";
 import { SCRIM_CLASS } from "../ui/dialog";
 import { SearchField } from "../ui/field";
@@ -389,6 +390,11 @@ export function SettingsWindow(props: {
  * colour. The Chapter group's clusters each sit under a small muted name
  * (`SETTINGS_CLUSTER_NAMES`) instead of the bare rules R12You drew, which
  * Paul found hard to scan (#7573; Calendly, Replit and Descript name theirs).
+ *
+ * Your settings ends with Use the previous look (#8023), the way back the
+ * "new look" notice names, as the phone's Settings ends with it. It leaves
+ * the way your menu's "Back to the current Frapp" does, and goes with the
+ * preview switch at the flip.
  */
 function PageList({
   pages,
@@ -407,6 +413,7 @@ function PageList({
   onOpen: (page: SettingsPage) => void;
 }) {
   const resting = usePointerRest(onIntent);
+  const previous = useLeavePreview();
   const groups = [
     {
       area: "personal" as const,
@@ -468,6 +475,20 @@ function PageList({
           </Fragment>
         );
       })}
+      {group.area === "personal" && previous.on ? (
+        <button
+          type="button"
+          disabled={previous.leaving}
+          onClick={previous.leave}
+          className={cn(
+            "fr:flex fr:h-nav-row-dense fr:w-full fr:cursor-pointer fr:items-center fr:rounded-control fr:border-0 fr:px-3 fr:text-left fr:text-body",
+            LIST_ROW_CLASSES.rest,
+            FOCUS_CLASS,
+          )}
+        >
+          <span className="fr:truncate">{PREVIEW_WORDS.previousLook}</span>
+        </button>
+      ) : null}
     </div>
   ));
 }

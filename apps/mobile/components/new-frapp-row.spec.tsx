@@ -58,6 +58,22 @@ vi.mock("@repo/hooks", async () => {
     }),
   };
 });
+/** The phone's memory of the look (#8023): what a past run left. */
+const memory = vi.hoisted(() => ({
+  remembered: false as boolean | null,
+  remember: vi.fn(),
+}));
+vi.mock("@/frapp/onboarding/join/new-frapp-memory", async () => ({
+  phoneNewFrappOf: (
+    await vi.importActual<
+      typeof import("@/frapp/onboarding/join/new-frapp-memory")
+    >("@/frapp/onboarding/join/new-frapp-memory")
+  ).phoneNewFrappOf,
+  useNewFrappMemory: () => ({ remembered: memory.remembered, latched: false }),
+  useRememberPreviewAnswer: (read: { data?: { on?: boolean } }) => {
+    memory.remember(read.data?.on);
+  },
+}));
 vi.mock("@/components/list-section", () => ({ ListRow: "ListRow" }));
 vi.mock("@/lib/notifications/push", () => ({
   hasLaunchNotificationTap: () => false,
@@ -90,6 +106,8 @@ beforeEach(() => {
   preview.read = { isPending: true, data: undefined };
   preview.writing = false;
   preview.copy = null;
+  // The launch as it was before #8023: waiting for the account's answer.
+  memory.remembered = false;
   resetChatLaunchForTests();
 });
 afterEach(() => {
@@ -200,6 +218,66 @@ describe("useNewFrappLaunch (#6443)", () => {
     preview.read = { isPending: false, data: { allowed: true, on: true } };
     rerender();
     expectNoMove();
+  });
+});
+
+describe("the launch by the phone's memory (#8023)", () => {
+  const mount = (ready = true) => {
+    act(() => {
+      tree = create(<Probe ready={ready} />);
+    });
+  };
+  const rerender = (ready = true) => {
+    act(() => {
+      tree?.update(<Probe ready={ready} />);
+    });
+  };
+
+  it("a phone that remembers the new look opens it at once, before the API answers", () => {
+    memory.remembered = true;
+    mount();
+    expect(nav.push).toHaveBeenCalledWith("/x/chat");
+    expect(chatLaunchTaken()).toBe(true);
+  });
+
+  it("waits for the auth gate before it moves", () => {
+    memory.remembered = true;
+    mount(false);
+    expect(nav.push).not.toHaveBeenCalled();
+    rerender(true);
+    expect(nav.push).toHaveBeenCalledWith("/x/chat");
+  });
+
+  it("waits while the memory is unread", () => {
+    memory.remembered = null;
+    mount();
+    expect(nav.push).not.toHaveBeenCalled();
+    memory.remembered = true;
+    rerender();
+    expect(nav.push).toHaveBeenCalledWith("/x/chat");
+  });
+
+  it("a phone that remembers the previous look still moves when the account answers the new one", () => {
+    memory.remembered = false;
+    mount();
+    expect(nav.push).not.toHaveBeenCalled();
+    preview.read = { isPending: false, data: { allowed: true, on: true } };
+    rerender();
+    expect(nav.push).toHaveBeenCalledWith("/x/chat");
+  });
+
+  it("the account's answer wins over the memory", () => {
+    memory.remembered = true;
+    preview.read = { isPending: false, data: { allowed: true, on: false } };
+    mount();
+    expect(nav.push).not.toHaveBeenCalled();
+    expect(chatLaunchTaken()).toBe(false);
+  });
+
+  it("writes every answer to the phone's memory", () => {
+    preview.read = { isPending: false, data: { allowed: true, on: false } };
+    mount();
+    expect(memory.remember).toHaveBeenLastCalledWith(false);
   });
 });
 
