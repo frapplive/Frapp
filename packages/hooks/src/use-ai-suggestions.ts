@@ -173,6 +173,8 @@ export function useAcceptAiSuggestion() {
       eventId,
       newEventId,
       newEventPoints,
+      agendaEventId,
+      eventChangeScope,
     }: {
       id: string;
       task?: TaskSuggestionEdits;
@@ -195,9 +197,16 @@ export function useAcceptAiSuggestion() {
        * into the card's empty field.
        */
       newEventPoints?: number;
+      /** For agenda items Ask proposed (#7997): the event picked on the card. */
+      agendaEventId?: string;
+      /** For a change to a repeating event (#7997): which meetings. */
+      eventChangeScope?: "instance" | "series";
     }): Promise<AiSuggestionDecision> => {
       let body;
-      if (newEventId) body = { new_event: { event_id: newEventId } };
+      if (agendaEventId) body = { agenda_items: { event_id: agendaEventId } };
+      else if (eventChangeScope) {
+        body = { event_change: { scope: eventChangeScope } };
+      } else if (newEventId) body = { new_event: { event_id: newEventId } };
       else if (newEventPoints !== undefined) {
         body = { new_event: { point_value: newEventPoints } };
       } else if (eventId) body = { event: { event_id: eventId } };

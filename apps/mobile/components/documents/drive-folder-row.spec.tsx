@@ -104,7 +104,7 @@ describe("DriveFolderRow", () => {
       drive_folder_id: "drive-top",
     });
     expect(screenText(tree)).toContain(
-      "Not synced yet · 494 files · 753 left out",
+      "Never synced · 494 files · 753 left out",
     );
   });
 

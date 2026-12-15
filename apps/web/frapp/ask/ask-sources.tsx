@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   createContext,
   useContext,
+  useId,
   useState,
   type ComponentPropsWithRef,
   type ReactNode,
@@ -11,6 +12,8 @@ import {
 } from "react";
 import { useFetchBackworkResource, useMinutesMeetings } from "@repo/hooks";
 import {
+  ASK_COPY,
+  ASK_SOURCE_NUMBERS_SHOWN,
   ASK_SOURCE_OPEN_FAILED,
   askSourceBackworkId,
   askSourceChip,
@@ -43,6 +46,14 @@ const MARKER_CLASS =
 /** A source chip's look. */
 const SOURCE_CHIP_CLASS =
   "fr:inline-flex fr:h-chip fr:max-w-full fr:items-center fr:gap-1.5 fr:rounded-chip fr:border fr:border-line-strong fr:bg-transparent fr:pr-2.5 fr:pl-1.5 fr:text-meta fr:text-text fr:no-underline";
+
+/** A source's look as a row of the folded list (`AskSourceList`). */
+const SOURCE_ROW_CLASS =
+  "fr:inline-flex fr:min-h-6 fr:max-w-full fr:items-center fr:gap-2 fr:rounded-mark fr:bg-transparent fr:pr-1.5 fr:text-meta fr:text-text fr:no-underline";
+
+/** A source's number, on its chip, its row and the folded button. */
+const NUMBER_CLASS =
+  "fr:shrink-0 fr:rounded-bar fr:bg-fill-active fr:px-1 fr:text-small fr:font-semibold fr:text-text-muted fr:tabular-nums";
 
 /**
  * How one source opens, the one rule its marker and its chip both follow: a
@@ -133,17 +144,22 @@ function SourceOpener({
 export function CitationMarker({
   number,
   source,
-  quote,
+  quotes,
 }: {
   number: number;
   source: AskSource | undefined;
-  quote: string;
+  /** The words each citation it stands for found, in reading order. */
+  quotes: readonly string[];
 }) {
   if (!source) return null;
   const { name } = askSourceChip(source);
+  const found = quotes.filter(Boolean).map((quote) => `"${quote}"`);
   // The words found in the source, on hover, so the claim can be checked.
   return (
-    <HoverWord word={quote ? `${name}: "${quote}"` : name} verbatim>
+    <HoverWord
+      word={found.length > 0 ? `${name}: ${found.join(" ")}` : name}
+      verbatim
+    >
       <SourceOpener
         source={source}
         label={`Source ${number}: ${name}`}
@@ -164,9 +180,12 @@ export function CitationMarker({
 export function SourceChip({
   number,
   source,
+  row = false,
 }: {
   number: number;
   source: AskSource;
+  /** Drawn as a row of the folded list rather than a chip. */
+  row?: boolean;
 }) {
   const pointWords = usePointWords();
   const { name: words, when, meta } = askSourceChip(source, pointWords);
@@ -176,15 +195,16 @@ export function SourceChip({
       <SourceOpener
         source={source}
         label={[`Source ${number}: ${words}`, meta].filter(Boolean).join(", ")}
-        className={SOURCE_CHIP_CLASS}
-        pressClassName="fr:transition-colors fr:hover:bg-fill-hover"
+        className={row ? SOURCE_ROW_CLASS : SOURCE_CHIP_CLASS}
+        pressClassName={
+          row
+            ? "fr:hover:underline"
+            : "fr:transition-colors fr:hover:bg-fill-hover"
+        }
       >
         {(pending) => (
           <>
-            <span
-              aria-hidden="true"
-              className="fr:shrink-0 fr:rounded-bar fr:bg-fill-active fr:px-1 fr:text-small fr:font-semibold fr:text-text-muted fr:tabular-nums"
-            >
+            <span aria-hidden="true" className={NUMBER_CLASS}>
               {number}
             </span>
             <span className="fr:min-w-0 fr:truncate fr:font-semibold">
@@ -207,5 +227,89 @@ export function SourceChip({
         )}
       </SourceOpener>
     </li>
+  );
+}
+
+/**
+ * The button an answer's sources fold into (Paul, 2026-12-15), at the end
+ * of the row under the answer, as ChatGPT's "Sources" and Perplexity's
+ * "10 sources" sit: the first few numbers, then the count. It opens the
+ * list in place (`AskSourceList`).
+ */
+export function AskSourcesButton({
+  sources,
+  open,
+  onToggle,
+  listId,
+}: {
+  sources: readonly AskSource[];
+  open: boolean;
+  onToggle: () => void;
+  /** The list it opens, for `aria-controls`. */
+  listId: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-controls={listId}
+      onClick={onToggle}
+      className={cn(
+        "fr:inline-flex fr:h-chip fr:cursor-pointer fr:items-center fr:gap-1.5 fr:rounded-full fr:border fr:border-line-strong fr:bg-transparent fr:pr-2.5 fr:pl-1.5 fr:text-meta fr:text-text fr:transition-colors fr:hover:bg-fill-hover",
+        open && "fr:bg-fill-active",
+        FOCUS_CLASS,
+      )}
+    >
+      <span aria-hidden="true" className="fr:inline-flex fr:gap-0.5">
+        {sources.slice(0, ASK_SOURCE_NUMBERS_SHOWN).map((source, index) => (
+          <span key={source.id} className={NUMBER_CLASS}>
+            {index + 1}
+          </span>
+        ))}
+      </span>
+      {ASK_COPY.sources_count(sources.length)}
+    </button>
+  );
+}
+
+/** The folded sources, open: one row each, its number, name and date. */
+export function AskSourceList({
+  sources,
+  id,
+}: {
+  sources: readonly AskSource[];
+  id: string;
+}) {
+  return (
+    <ol
+      id={id}
+      aria-label={ASK_COPY.sources}
+      className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:items-start fr:gap-1 fr:p-0"
+    >
+      {sources.map((source, index) => (
+        <SourceChip key={source.id} number={index + 1} source={source} row />
+      ))}
+    </ol>
+  );
+}
+
+/**
+ * The button and its list together, for an answer drawn without the row of
+ * actions (one posted to a channel).
+ */
+export function AskSourcesFold({ sources }: { sources: readonly AskSource[] }) {
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+  if (sources.length === 0) return null;
+  return (
+    <div className="fr:flex fr:flex-col fr:items-start fr:gap-2">
+      <AskSourcesButton
+        sources={sources}
+        open={open}
+        onToggle={() => setOpen((was) => !was)}
+        listId={listId}
+      />
+      {open ? <AskSourceList sources={sources} id={listId} /> : null}
+    </div>
   );
 }

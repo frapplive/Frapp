@@ -20,7 +20,7 @@ vi.mock("@repo/hooks", async () => ({
 }));
 
 import { Text } from "react-native";
-import { screenText } from "@/test/screen-text";
+import { drawnText, screenText } from "@/test/screen-text";
 import { FrappUi } from "../ui/provider";
 import { CALENDAR_TASKS_PATH, PLACE_PATHS, channelPath } from "../shell/places";
 import { AskMarkdown, AskPreviewMarkdown } from "./ask-markdown";
@@ -67,6 +67,41 @@ describe("AskMarkdown on the phone", () => {
     );
     expect(screenText(tree!)).toContain("April 11");
     expect(tree!.root.findAllByProps({ testID: "marker" })).toHaveLength(1);
+  });
+
+  it("draws a list as rows, each item's markers at its end, one per source (Paul, 2026-12-15)", () => {
+    const first = "- **Roof:** leaks in two rooms. Quote due Friday.";
+    const second = "- **Boiler:** needs a part.";
+    const text = `Open problems:\n\n${first}\n${second}`;
+    const at = (line: string, words: string) =>
+      text.indexOf(line) + line.indexOf(words) + words.length;
+    draw(
+      <AskMarkdown
+        text={text}
+        citations={[
+          { source: 0, at: at(first, "rooms."), quote: "" },
+          { source: 1, at: at(first, "Friday."), quote: "" },
+          { source: 0, at: at(first, "Friday."), quote: "" },
+          { source: 2, at: at(second, "part."), quote: "" },
+        ]}
+        entities={[]}
+        marker={marker}
+      />,
+    );
+    const [list] = tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityRole === "list",
+    );
+    expect(list).toBeDefined();
+    // Each block is its own `Text`: the lead line, then one row per item.
+    const texts = tree!.root
+      .findAllByType(Text)
+      .map((node) => drawnText(node));
+    expect(texts).toContain("Open problems:");
+    expect(texts).toContain("Roof: leaks in two rooms. Quote due Friday.12");
+    expect(texts).toContain("Boiler: needs a part.3");
+    expect(tree!.root.findAllByProps({ testID: "marker" })).toHaveLength(3);
   });
 
   it("links a channel it names only when the reader can open it", () => {

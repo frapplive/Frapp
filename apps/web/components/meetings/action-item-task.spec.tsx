@@ -386,7 +386,7 @@ describe("Create task from an action item's row (#6051)", () => {
     expect(
       within(row).queryByRole("button", { name: /Create task/ }),
     ).toBeNull();
-    // The minutes named nobody; the task's people stand in for "Nobody named yet".
+    // The minutes named nobody; the task's people stand in for "Unassigned".
     expect(within(row).getByText(/Sam Lee and Alex Kim/)).toBeTruthy();
   });
 
@@ -416,7 +416,7 @@ describe("Create task from an action item's row (#6051)", () => {
     expect(screen.queryByRole("link", { name: "Open task" })).toBeNull();
     expect(screen.queryByRole("button", { name: /^More for/ })).toBeNull();
     expect(
-      within(rowOf("Call the DJ")).getByText("Nobody named yet"),
+      within(rowOf("Call the DJ")).getByText("Unassigned"),
     ).toBeTruthy();
   });
 

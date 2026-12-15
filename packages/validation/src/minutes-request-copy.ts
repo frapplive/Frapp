@@ -4,9 +4,9 @@
  */
 export const MINUTES_REQUEST_COPY = {
   /** The row's status while the minutes are an unposted draft. */
-  notPosted: "Not posted yet",
+  notPosted: "Draft",
   /** The same, once the reader has asked. */
-  requestedStatus: "Not posted yet. You asked for them.",
+  requestedStatus: "Draft · Asked",
   request: "Request minutes",
   requested: "Requested",
   /** Named for a screen reader after asking. */

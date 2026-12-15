@@ -404,8 +404,11 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     expect(words()).toContain("what did i miss");
     expect(words()).toMatch(/12 seconds/);
     expect(words()).toContain("Formal moved to April 11.");
-    // The marker in the words, and the chip under them.
+    // The marker in the words; the chip folds into a count at the end of
+    // the row (Paul, 2026-12-15) and opens in place.
     expect(labelled("Source 1: #general")).toHaveLength(1);
+    expect(source("Source 1: #general")).toBeUndefined();
+    await press("1 source");
     expect(source("Source 1: #general")).toBeDefined();
     expect(labelled(ASK_COPY.copy_answer)).toHaveLength(1);
     expect(labelled(ASK_FEEDBACK_COPY.up)).toHaveLength(1);
@@ -415,6 +418,7 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
   it("opens a message source in its conversation, at the message, and counts the open", async () => {
     state.exchanges = [turn()];
     await draw();
+    await press("1 source");
     const chip = source("Source 1: #general")!;
     await act(async () => chip.props.onPress());
     expect(router.push).toHaveBeenCalledWith(channelPath("c-gen", "m-9"));
@@ -439,6 +443,7 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
       }),
     ];
     await draw();
+    await press("1 source");
     const chip = source("Source 1: Exam 2")!;
     await act(async () => chip.props.onPress());
     expect(state.toasts).toContain(ASK_SOURCE_OPEN_FAILED);
@@ -732,12 +737,13 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
       }),
     ];
     await draw();
+    await press("1 source");
     await act(async () => source("Source 1: Events")!.props.onPress());
     expect(router.dismissTo).toHaveBeenCalledWith(TABS.calendar.path);
     expect(router.push).not.toHaveBeenCalled();
   });
 
-  it("puts a new question at the top of the view, and lets go once the member drags", async () => {
+  it("moves the thread only as far as its words reach, follows the newest, and lets go once the member drags (Paul, 2026-12-15)", async () => {
     state.exchanges = [turn()];
     await draw();
     const view = hosts("ScrollView")[0]!;
@@ -745,16 +751,29 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     const [, thread, newest] = hosts("View").filter(
       (node) => typeof node.props.onLayout === "function",
     );
+    const content = (height: number) =>
+      act(() => view.props.onContentSizeChange(390, height));
+    // A thread that still fits never moves: nothing above the new question
+    // is pushed up into blank room under it.
     layout(view, { height: 600 });
     layout(thread!, { y: 8, height: 300 });
+    content(316);
     layout(newest!, { y: 0, height: 300 });
-    expect(scrollTo).toHaveBeenLastCalledWith({ y: 8, animated: false });
+    expect(scrollTo).not.toHaveBeenCalled();
+    // Past the view: the view stops at the end of the words, the turns
+    // before it still showing above.
+    layout(thread!, { y: 8, height: 700 });
+    content(716);
+    layout(newest!, { y: 400, height: 300 });
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 116, animated: false });
     // Taller than the view: its last line sits at the bottom.
-    layout(newest!, { y: 0, height: 900 });
-    expect(scrollTo).toHaveBeenLastCalledWith({ y: 308, animated: false });
+    content(1316);
+    layout(newest!, { y: 400, height: 900 });
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 708, animated: false });
     scrollTo.mockClear();
     act(() => view.props.onScrollBeginDrag());
-    layout(newest!, { y: 0, height: 1200 });
+    content(1616);
+    layout(newest!, { y: 400, height: 1200 });
     expect(scrollTo).not.toHaveBeenCalled();
   });
 

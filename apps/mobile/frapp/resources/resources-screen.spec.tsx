@@ -588,7 +588,7 @@ describe("the phone's Resources", () => {
     it("lists the minutes newest first in web's words, the series folder flattened", async () => {
       await draw("folder-1");
       const text = screenText(tree!);
-      expect(text).toContain("Not posted yet");
+      expect(text).toContain("Drafts");
       expect(text).toContain("Recruitment Committee, Tuesday, December 1");
       expect(text).toContain("Tess Vaughn is drafting");
       expect(text).toContain("Chapter, Sunday, November 29");

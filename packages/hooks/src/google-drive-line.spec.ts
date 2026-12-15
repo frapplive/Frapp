@@ -45,7 +45,7 @@ describe("driveFolderLine", () => {
   it("says before the first pass", () => {
     expect(
       driveFolderLine({ ...base, last_synced_at: null, synced_count: 1 }, NOW),
-    ).toBe("Not synced yet · 1 file");
+    ).toBe("Never synced · 1 file");
   });
 
   it("says first that Frapp lost the folder", () => {

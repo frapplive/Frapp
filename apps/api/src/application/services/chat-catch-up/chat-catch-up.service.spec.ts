@@ -918,7 +918,11 @@ describe('ChatCatchUpService', () => {
       expect(read.leftOut).toBe(1);
       // Which message, and whose: for a caller that counts each once.
       expect(read.withheld).toEqual([
-        { id: expect.any(String), senderId: 'quiet' },
+        {
+          id: expect.any(String),
+          senderId: 'quiet',
+          createdAt: expect.any(String),
+        },
       ]);
       expect(read.chatOff).toBe(false);
     });

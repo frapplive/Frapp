@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { SystemPermissions } from '#domain/constants/permissions';
+import { unlinkedCount } from '#domain/utils/chat-catch-up';
 import {
   ChatCatchUpService,
   type ChatStretchRequest,
@@ -22,6 +23,7 @@ import {
   nothing,
   readDateRange,
   recordId,
+  withheldNote,
 } from './conversation-lines';
 
 const input = z.object({
@@ -159,6 +161,8 @@ export class ReadChannelTool implements AgentReadTool<Args> {
         notes.push(`${unread} more replies in this thread were not read.`);
       }
     }
+    const hidden = withheldNote(stretch.withheld, timeZone);
+    if (hidden) notes.push(hidden);
     return {
       chapterId,
       sources: fitted.sources,
@@ -174,6 +178,7 @@ export class ReadChannelTool implements AgentReadTool<Args> {
       ),
       note: notes.length > 0 ? notes.join(' ') : null,
       leftOutMessages: stretch.leftOut,
+      unlinkedMessages: unlinkedCount(stretch.withheld),
     };
   }
 

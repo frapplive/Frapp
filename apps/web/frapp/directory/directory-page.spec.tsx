@@ -405,7 +405,7 @@ describe("DirectoryPage", () => {
     });
     render(<DirectoryPage />);
     expect(screen.getByText("2 people")).toBeInTheDocument();
-    expect(screen.getByText("Nobody yet")).toBeInTheDocument();
+    expect(screen.getByText("Vacant")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "President" }));
     expect(state.pushAddress).toHaveBeenCalledWith({ member: "u9" });
     await userEvent.click(

@@ -201,7 +201,7 @@ export interface ReadWindow {
  */
 export function readWindow(
   args: { from: string; to: string },
-  context: AgentToolContext,
+  context: Pick<AgentToolContext, 'now' | 'timeZone'>,
   defaults: { backDays: number; aheadDays: number; maxDays: number },
 ): ReadWindow {
   let from = dayStart(args.from, context.timeZone);

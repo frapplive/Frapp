@@ -1504,6 +1504,8 @@ describe("Tasks on the Calendar", () => {
 
   function withTasks() {
     const due = localIsoDate(MOUNTED_AT);
+    // The server already says OVERDUE (it reads a day with no time in UTC),
+    // but on its own day the task reads To do here (#5774, Paul 2026-12-15).
     tasks = [
       {
         id: "t-mine",
@@ -1556,7 +1558,7 @@ describe("Tasks on the Calendar", () => {
 
     const text = screenText(tree);
     expect(text).toContain("Clean the kitchen");
-    expect(text).toContain("Overdue");
+    expect(text).toContain("To do");
     expect(text).toContain("Assigned by you · 1 of 2 done");
     // Each task leads with the event rows' tile, so the day's rows share one
     // text column, and the member's own ends in the chevron of a row that
@@ -1566,7 +1568,7 @@ describe("Tasks on the Calendar", () => {
       .filter((tile) => tile.props.testID === "calendar-task-lead");
     expect(taskTiles).toHaveLength(2);
     expect(
-      pressable(tree, "Clean the kitchen, your task, overdue").findAllByType(
+      pressable(tree, "Clean the kitchen, your task, to do").findAllByType(
         ForwardGlyph,
       ),
     ).toHaveLength(1);
@@ -1578,7 +1580,7 @@ describe("Tasks on the Calendar", () => {
     // Both stand on the event rows' frame, their names in the label role.
     for (const label of [
       "Dues form, assigned by you, 1 of 2 done",
-      "Clean the kitchen, your task, overdue",
+      "Clean the kitchen, your task, to do",
     ]) {
       const host = tree.root.find(
         (node) =>
@@ -1593,16 +1595,16 @@ describe("Tasks on the Calendar", () => {
     expect(styleOf(tree, "Dues form").fontSize).toBe(
       signetDarkTokens.typography.role.label.size,
     );
-    // The day's square says it's overdue under the event's title, in the
-    // destructive text hue, rather than counting the tasks.
+    // Nothing is overdue on its own day, so the day's square counts the
+    // tasks under the event's title, not in the destructive hue.
     const footers = tree.root.findAll(
       (node) =>
         (node.type as unknown) === "Text" &&
         String(node.props.testID).startsWith("cell-footer-"),
     );
     expect(footers).toHaveLength(1);
-    expect(footers[0]!.props.children).toBe("Overdue");
-    expect(StyleSheet.flatten(footers[0]!.props.style).color).toBe(
+    expect(footers[0]!.props.children).toBe("2 tasks");
+    expect(StyleSheet.flatten(footers[0]!.props.style).color).not.toBe(
       signetDarkTokens.color.semantic.destructiveText,
     );
   });

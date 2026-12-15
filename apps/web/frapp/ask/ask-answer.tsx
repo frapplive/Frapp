@@ -2,6 +2,7 @@
 
 import {
   useCallback,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -25,7 +26,7 @@ import {
   ASK_HISTORY_COPY,
   askAnswerEntities,
   askFeedbackReportReason,
-  askLeftOutLine,
+  askLeftOutLines,
   askOffersThinkHarder,
   askQuestionShown,
   askUnavailableLine,
@@ -33,6 +34,7 @@ import {
   moreLabel,
   type AiReportReason,
   type AskAnswer,
+  type AskSource,
 } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
@@ -46,7 +48,16 @@ import { AskAnswerCards, AskCardFold, AskProposalCard } from "./ask-card";
 import { AskMarkdown, AskPreviewMarkdown } from "./ask-markdown";
 import { AskSteps } from "./ask-steps";
 import { ReportAnswerDialog } from "./report-answer-dialog";
-import { CitationMarker, SourceChip, SourceOpened } from "./ask-sources";
+import {
+  AskSourceList,
+  AskSourcesButton,
+  AskSourcesFold,
+  CitationMarker,
+  SourceOpened,
+} from "./ask-sources";
+
+/** An answer with no sources to fold. */
+const NO_SOURCES: readonly AskSource[] = [];
 
 /**
  * What the member asked, in a bubble on the right in the chapter's colour
@@ -308,7 +319,7 @@ function StreamingText({ text }: { text: string }) {
       !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches,
   );
   return (
-    <div className="fr:text-body fr:break-words fr:whitespace-pre-wrap fr:text-text">
+    <div className="fr:text-body fr:break-words fr:text-text">
       <AskPreviewMarkdown text={useSmoothText(text, paced)} />
     </div>
   );
@@ -344,6 +355,7 @@ function AnswerBody({
       />
     );
   }
+  // The sources fold into the row of actions (Paul, 2026-12-15).
   const actions = askId ? (
     <AnswerActions
       key={askId}
@@ -351,6 +363,7 @@ function AnswerBody({
       answer={answer}
       busy={busy}
       onThinkHarder={onThinkHarder}
+      sources={answer.status === "answered" ? answer.sources : NO_SOURCES}
     />
   ) : null;
   if (answer.status === "refused") {
@@ -393,19 +406,9 @@ function AnswerBody({
         </p>
       ) : null}
       <Notes answer={answer} />
-      {answer.sources.length > 0 ? (
-        <ol
-          aria-label={ASK_COPY.sources}
-          className="fr:m-0 fr:flex fr:list-none fr:flex-wrap fr:gap-1.5 fr:p-0"
-        >
-          {answer.sources.map((source, index) => (
-            <SourceChip key={source.id} number={index + 1} source={source} />
-          ))}
-        </ol>
-      ) : null}
       <AskContacts answer={answer} />
       {cards}
-      {actions}
+      {actions ?? <AskSourcesFold sources={answer.sources} />}
     </>
   );
   return answer.ask_id ? (
@@ -420,9 +423,7 @@ function Notes({ answer }: { answer: AskAnswer }) {
   const notes = [
     answer.unverified_citations > 0 ? ASK_COPY.unverified : null,
     answer.truncated ? ASK_COPY.truncated : null,
-    answer.left_out_messages > 0
-      ? askLeftOutLine(answer.left_out_messages)
-      : null,
+    ...askLeftOutLines(answer.left_out_messages, answer.unlinked_messages),
   ].filter((note): note is string => note !== null);
   if (notes.length === 0) return null;
   return (
@@ -467,17 +468,19 @@ function AnswerText({ answer }: { answer: AskAnswer }) {
     [channels],
   );
   const marker = useCallback(
-    (placed: AskMarker) => (
+    (placed: AskMarker, also: readonly AskMarker[]) => (
       <CitationMarker
         number={placed.source + 1}
         source={answer.sources[placed.source]}
-        quote={answer.citations[placed.index]?.quote ?? ""}
+        quotes={[placed, ...also].map(
+          (each) => answer.citations[each.index]?.quote ?? "",
+        )}
       />
     ),
     [answer.sources, answer.citations],
   );
   return (
-    <div className="fr:text-body fr:break-words fr:whitespace-pre-wrap fr:text-text">
+    <div className="fr:text-body fr:break-words fr:text-text">
       <AskMarkdown
         text={answer.text}
         citations={answer.citations}
@@ -579,12 +582,17 @@ function AnswerActions({
   answer,
   busy,
   onThinkHarder,
+  sources = NO_SOURCES,
 }: {
   askId: string;
   answer: AskAnswer;
   busy: boolean;
   onThinkHarder?: () => void;
+  /** Folded into a button at the row's end, opening their list under it. */
+  sources?: readonly AskSource[];
 }) {
+  const [sourcesOpen, setSourcesOpen] = useState(false);
+  const sourceListId = useId();
   const thumbs = useAskThumbs(answer.ask_id);
   // Report this is open, on the reason a thumbs down already gave, if any.
   const [reporting, setReporting] = useState<{
@@ -661,7 +669,20 @@ function AnswerActions({
           </>
         ) : null}
         <MoreMenu label={moreLabel(ANSWER_NAME)} size="small" entries={more} />
+        {sources.length > 0 ? (
+          <span className="fr:ml-1.5">
+            <AskSourcesButton
+              sources={sources}
+              open={sourcesOpen}
+              onToggle={() => setSourcesOpen((was) => !was)}
+              listId={sourceListId}
+            />
+          </span>
+        ) : null}
       </div>
+      {sourcesOpen && sources.length > 0 ? (
+        <AskSourceList sources={sources} id={sourceListId} />
+      ) : null}
       {thumbs.failed ? (
         <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
           {ASK_FEEDBACK_COPY.failed}

@@ -63,7 +63,7 @@ export const MINUTES_READ_COPY = {
   whoseActionItems: "Whose action items",
   done: (count: number) => `${count} done`,
   points: (count: number) => (count === 1 ? "1 point" : `${count} points`),
-  nobodyNamed: "Nobody named yet",
+  nobodyNamed: "Unassigned",
   /**
    * An action item's way to the task it became (#6051); its Create task is
    * the suggested-task card's own (`AI_SUGGESTION_COPY.accept`).
@@ -252,7 +252,7 @@ export function minutesActionStatePrefix(
 ): string {
   if (done) return "Done: ";
   if (!hasTask) return "";
-  return overdue ? "Overdue: " : "Not done yet: ";
+  return overdue ? "Overdue: " : "Open: ";
 }
 
 /**
@@ -510,7 +510,7 @@ export function minutesActionMakeable(
  * Who an action item is for, for its line (#6051): once it is a task, who
  * the task went to ("Jake", "Sam and Alex", "Everyone in Cabinet"), which
  * every minutes reader is told (#6245); before that, whoever the minutes
- * named, else "Nobody named yet". `nameOf` gives a member's name as the app
+ * named, else "Unassigned". `nameOf` gives a member's name as the app
  * writes it.
  */
 export function minutesActionOwner(parts: {

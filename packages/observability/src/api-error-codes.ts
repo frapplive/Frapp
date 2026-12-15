@@ -215,6 +215,8 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   "ai.suggestion.decided",
   "ai.suggestion.accepting",
   "ai.suggestion.incomplete",
+  // Ask's change card met an event someone else changed since (#7997).
+  "ai.suggestion.stale",
   // Make an action item a task (#6062): the minutes were edited since they
   // were read, or another officer made it a task at the same moment.
   "meeting.action_item.changed",

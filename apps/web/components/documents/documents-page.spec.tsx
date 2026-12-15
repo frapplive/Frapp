@@ -3075,7 +3075,7 @@ describe("DocumentsPage wiring across its split components (#3273)", () => {
         await screen.findByRole("menuitem", { name: "Google Drive" }),
       );
       expect(
-        await screen.findByText("Google Drive · Not synced yet · 12 files"),
+        await screen.findByText("Google Drive · Never synced · 12 files"),
       ).toBeInTheDocument();
       expect(
         screen.getByRole("button", { name: "More for Governance" }),
@@ -3089,7 +3089,7 @@ describe("DocumentsPage wiring across its split components (#3273)", () => {
       const user = userEvent.setup();
       render(<DocumentsPage />);
       expect(
-        screen.getByText("Google Drive · Not synced yet · 12 files"),
+        screen.getByText("Google Drive · Never synced · 12 files"),
       ).toBeInTheDocument();
       await user.click(
         screen.getByRole("button", { name: "More for Governance" }),
