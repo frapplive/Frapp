@@ -1,17 +1,43 @@
+import type { MeetingMinutes } from "@repo/hooks";
+import {
+  CHAT_LINK_CHANNEL_PARAM,
+  CHAT_LINK_MESSAGE_PARAM,
+} from "@repo/validation";
+import {
+  OLD_PHONE_SETTINGS_ROUTES,
+  type OldPhoneSettingsRoute,
+} from "@repo/hooks/settings-old-links";
 import { isNewFrappPath } from "@/components/new-frapp-row";
 import { PHONE_FLIP_MAP } from "@/frapp/flip-map";
 import {
+  albumPath,
   channelPath,
   isTabPath,
+  memberPath,
   prospectPath,
   threadPath,
 } from "@/frapp/shell/places";
+import {
+  activityHandoff,
+  calendarDayHandoff,
+  documentsHandoff,
+  eventHandoff,
+  eventsHandoff,
+  postingHandoff,
+  taskHandoff,
+} from "@/lib/links/link-arrival";
+import { minutesHandoff } from "@/lib/links/link-handoff";
+import {
+  notificationsHandoff,
+  settingsHandoff,
+} from "@/lib/links/settings-handoff";
 import { asRoute } from "../href";
 import type { NotificationTarget } from "./targets";
 
 /**
- * Where a tapped push opens in the new Frapp (#8023), for an account on the
- * new look: the new screen's path, and for a thread its channel under it.
+ * Where a tapped push or a link from outside opens in the new Frapp (#8023,
+ * #8046), for an account on the new look: the new screen's path, and for a
+ * thread its channel under it.
  */
 export interface NewFrappTarget {
   path: string;
@@ -22,46 +48,93 @@ const param = (target: NotificationTarget, name: string): string | null =>
   target.params?.[name] || null;
 
 /**
- * The pushes whose screen takes no parameter open where the flip will send
- * today's route (`PHONE_FLIP_MAP`, whose spec holds each target to a screen
- * of the new tree), so the two can't drift apart.
+ * Today's screens that take no parameter the new one needs open where the
+ * flip will send today's route (`PHONE_FLIP_MAP`, whose spec holds each
+ * target to a screen of the new tree), so the two can't drift apart.
  */
-const FLIPPED_PUSH_ROUTES: readonly string[] = [
+const FLIPPED_ROUTES: readonly string[] = [
   "/points",
   "/service-hours",
+  "/study",
   "/you",
   "/directory",
+  "/invite",
+  "/messages",
+  "/photos",
+  "/rush",
+  "/search",
+  "/tasks",
+  "/whats-new",
   "/suggested-tasks",
 ];
 
 function flippedPath(pathname: string): string | null {
-  if (!FLIPPED_PUSH_ROUTES.includes(pathname)) return null;
+  if (!FLIPPED_ROUTES.includes(pathname)) return null;
   const entry = PHONE_FLIP_MAP[pathname];
   return entry?.kind === "opens" ? entry.to : null;
 }
 
+/** Today's two minutes screens, and which part each opens. */
+const MINUTES_SCREENS: Readonly<Record<string, "minutes" | "transcript">> = {
+  "/minutes-details": "minutes",
+  "/minutes-transcript": "transcript",
+};
+
 /**
- * Today's screen a push resolved to (`resolveNotificationTarget`), as the
- * new Frapp's screen that does the same job, or `null` to keep today's.
+ * The minutes a target names, when it opens one of today's minutes screens:
+ * where they open in the new Frapp follows the minutes themselves (a draft
+ * in the editor, posted minutes on their meeting), so they are read first
+ * (`usePushRuntime`). The recorder's own `record=1` stays on today's screen,
+ * which draws the recorder.
+ */
+export function minutesIdOf(target: NotificationTarget): string | null {
+  if (!MINUTES_SCREENS[target.pathname]) return null;
+  if (param(target, "record") === "1") return null;
+  return param(target, "id");
+}
+
+const one = (path: string | null | undefined): NewFrappTarget | null =>
+  path ? { path } : null;
+
+/**
+ * Today's screen a push or a link resolved to (`resolveNotificationTarget`,
+ * `systemPathForWebLink`), as the new Frapp's screen that does the same job,
+ * or `null` to keep today's.
  *
- * `null` is kept for two kinds of target:
- * - the routes that already hand an arrival to the new Frapp themselves
- *   (`HANDED_OFF_PATHNAMES` in `lib/links/link-arrival.ts`: an event, a task
- *   and its review, minutes, Activity, settings, a new report's list), which
- *   the push runtime marks (`markTargetArrival`) so they hand off as before;
- * - the bare notification list, which the runtime never opens from a tap.
- *
- * Every other push the API sends has a new screen: a channel at its message,
- * a thread over its channel, points and service hours on Profile, You's
+ * Every push the API sends has a new screen, opened straight, with no stop
+ * on today's screen first (#8046: a "Minutes drafted" tap landed on today's
+ * minutes screen and stayed there): a channel at its message, a thread over
+ * its channel, an event, a task, its review or its request for more time,
+ * Activity's jobs on Calendar's Tasks, minutes where `minutesHandoff` opens
+ * them (`minutes`, read first: without them this answers `null`), a new
+ * report's queue in Settings, points and service hours on Profile, You's
  * billing notice on the Profile tab, the Directory, a prospect, and the
- * officer's suggested tasks on Calendar's Tasks (the new Frapp has no list of
- * suggested tasks of its own yet, #7811); those without a parameter where
- * the flip map sends them. A target missing what its screen needs keeps
- * today's, which says so.
+ * officer's suggested tasks on Calendar's Tasks (#7811). The rules are the
+ * hand-offs' own (`link-arrival.ts`, `link-handoff.ts`,
+ * `settings-handoff.tsx`), so a route's push and its link open alike.
+ *
+ * `null` is left for a target missing what its screen needs, the bare
+ * notification list (the runtime never opens it from a tap), and today's
+ * check-in screens, whose codes keep their own hand-off.
  */
 export function newFrappTargetOf(
   target: NotificationTarget,
+  minutes?: Pick<MeetingMinutes, "event_id" | "status">,
 ): NewFrappTarget | null {
+  const params = target.params ?? {};
+  const minutesScreen = MINUTES_SCREENS[target.pathname];
+  if (minutesScreen) {
+    const meetingId = minutesIdOf(target);
+    if (!meetingId || !minutes) return null;
+    return one(minutesHandoff(meetingId, minutesScreen, minutes)?.path);
+  }
+  if (
+    (OLD_PHONE_SETTINGS_ROUTES as readonly string[]).includes(target.pathname)
+  ) {
+    return one(
+      settingsHandoff(target.pathname as OldPhoneSettingsRoute, params)?.path,
+    );
+  }
   switch (target.pathname) {
     case "/chat-thread": {
       const channelId = param(target, "channelId");
@@ -80,14 +153,54 @@ export function newFrappTargetOf(
         ),
       };
     }
+    // The app's own chat link (`frapp://chat?channel=…&message=…`).
+    case "/chat": {
+      const channelId = param(target, CHAT_LINK_CHANNEL_PARAM);
+      if (!channelId) return null;
+      return {
+        path: channelPath(
+          channelId,
+          param(target, CHAT_LINK_MESSAGE_PARAM) ?? undefined,
+        ),
+      };
+    }
+    case "/event-details":
+      return one(
+        eventHandoff(param(target, "id"), {
+          excuse: param(target, "excuse") === "1",
+        })?.path,
+      );
+    case "/task-details":
+      return one(
+        (
+          postingHandoff(param(target, "posting")) ??
+          taskHandoff(param(target, "id"))
+        )?.path,
+      );
+    case "/activity":
+      return one(activityHandoff(params).path);
+    case "/events":
+      return one(eventsHandoff(param(target, "view")).path);
+    case "/calendar-day":
+      return one(calendarDayHandoff(param(target, "day")).path);
+    case "/documents":
+      return one(documentsHandoff(param(target, "type")).path);
+    case "/notifications":
+      return one(notificationsHandoff(params)?.path);
     case "/rush-prospect": {
       const candidateId = param(target, "candidateId");
       return candidateId ? { path: prospectPath(candidateId) } : null;
     }
-    default: {
-      const path = flippedPath(target.pathname);
-      return path ? { path } : null;
+    case "/member": {
+      const userId = param(target, "userId");
+      return userId ? { path: memberPath(userId) } : null;
     }
+    case "/photo-album": {
+      const albumId = param(target, "id");
+      return albumId ? { path: albumPath(albumId) } : null;
+    }
+    default:
+      return one(flippedPath(target.pathname));
   }
 }
 

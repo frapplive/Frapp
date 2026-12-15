@@ -6,7 +6,7 @@ vi.mock("@/lib/onboarding/chapter-wizard/invite-link", () => ({
   webAppOrigin: () => "https://app.frapp.live",
 }));
 
-import { redirectSystemPath } from "@/app/+native-intent";
+import { systemLinkPath } from "@/lib/links/new-frapp-link";
 import { isJoinFlowPath } from "../join/join-paths";
 import { todayPathFor } from "../join/join-layout";
 import { bidPathForLink, webBidUrl } from "./bid-link";
@@ -43,12 +43,9 @@ describe("a bid's link on the phone", () => {
   });
 
   it("is what the system's link becomes", () => {
-    expect(
-      redirectSystemPath({
-        path: "https://app.frapp.live/bid#tok-1",
-        initial: true,
-      }),
-    ).toBe("/x/bid?token=tok-1");
+    expect(systemLinkPath("https://app.frapp.live/bid#tok-1", false)).toBe(
+      "/x/bid?token=tok-1",
+    );
   });
 
   it("counts as joining, so the gates let it be; today's phone sends it to the web", () => {

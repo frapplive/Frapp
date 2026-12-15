@@ -47,6 +47,18 @@ export function hydrateRememberedNewFrapp(): Promise<void> {
   return hydration;
 }
 
+/**
+ * The look this phone last knew, read without React, for a link the system
+ * opens the app with (`app/+native-intent.tsx`, #8046): the last answer kept
+ * here, or the default, the new look, when none was. The account's answer
+ * then corrects it, as at launch: one that picked the previous look on
+ * another device is sent back by the new Frapp's layout.
+ */
+export async function readRememberedNewFrapp(): Promise<boolean> {
+  await hydrateRememberedNewFrapp();
+  return remembered !== false;
+}
+
 /** What the switch last answered for an account on this phone. */
 export function rememberNewFrapp(on: boolean): void {
   if (remembered === on) return;

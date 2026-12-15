@@ -45,17 +45,55 @@ describe("newFrappTargetOf", () => {
   });
 
   it.each([
-    [{ screen: "events", eventId: "e1" }],
-    [{ screen: "events", eventId: "e1", meetingId: "m1" }],
-    [{ screen: "tasks", taskId: "t1" }],
-    [{ screen: "tasks", taskId: "t1", view: "review" }],
-    [{ screen: "tasks" }],
-    [{ screen: "activity" }],
-    [{ screen: "chat_reports" }],
-    [{ screen: "something_new" }],
-  ])("leaves %o to today's route, which hands off itself", (target) => {
-    expect(newFrappTargetOf(resolved(target))).toBeNull();
+    [{ screen: "events", eventId: "e1" }, "/x/event?id=e1"],
+    [{ screen: "tasks", taskId: "t1" }, "/x/task?id=t1"],
+    [{ screen: "tasks", taskId: "t1", view: "review" }, "/x/task?id=t1"],
+    [{ screen: "tasks", taskId: "t1", view: "extension" }, "/x/task?id=t1"],
+    [{ screen: "tasks" }, "/x/calendar?view=tasks"],
+    [{ screen: "activity" }, "/x/calendar?view=tasks"],
+  ])("opens %o straight at %s (#8046)", (target, path) => {
+    expect(newFrappTargetOf(resolved(target))).toEqual({ path });
   });
+
+  it("opens a new report's push on Settings' report queue", () => {
+    const opened = newFrappTargetOf(resolved({ screen: "chat_reports" }));
+    expect(opened?.path.startsWith("/x/settings")).toBe(true);
+  });
+
+  it("opens minutes where they stand, once read", () => {
+    const minutes = resolved({
+      screen: "events",
+      eventId: "e1",
+      meetingId: "m1",
+    });
+    expect(newFrappTargetOf(minutes)).toBeNull();
+    expect(
+      newFrappTargetOf(minutes, { event_id: "e1", status: "draft" }),
+    ).toEqual({ path: "/x/minutes?id=m1" });
+    expect(
+      newFrappTargetOf(minutes, { event_id: "e1", status: "posted" }),
+    ).toEqual({ path: "/x/event?id=e1" });
+    // Minutes with no meeting keep today's screen, which can show them.
+    expect(
+      newFrappTargetOf(minutes, { event_id: null, status: "posted" }),
+    ).toBeNull();
+  });
+
+  it("leaves the recorder's own minutes screen to today's", () => {
+    expect(
+      newFrappTargetOf(
+        { pathname: "/minutes-details", params: { id: "m1", record: "1" } },
+        { event_id: "e1", status: "draft" },
+      ),
+    ).toBeNull();
+  });
+
+  it.each([[{ screen: "something_new" }], [{ screen: "discord_import" }]])(
+    "leaves %o on the notification list it falls back to",
+    (target) => {
+      expect(newFrappTargetOf(resolved(target))).toBeNull();
+    },
+  );
 });
 
 describe("openNewFrappTarget", () => {

@@ -45,6 +45,13 @@ const mockState = vi.hoisted(() => ({
     data?: { on: boolean };
   },
   remembered: false as boolean | null,
+  /** The minutes a tap names, as `useMeeting` reads them (#8046). */
+  meeting: { fetchStatus: "idle" } as {
+    fetchStatus: "fetching" | "paused" | "idle";
+    data?: { event_id: string | null; status: "draft" | "posted" };
+    isError?: boolean;
+  },
+  meetingIds: [] as (string | null)[],
   router: {
     push: vi.fn(),
     replace: vi.fn(),
@@ -74,13 +81,22 @@ vi.mock("../use-is-api-authenticated", () => ({
   useIsApiAuthenticated: () => mockState.isAuthenticated,
 }));
 
-vi.mock("@repo/hooks", () => ({
+vi.mock("@repo/hooks", async () => ({
+  minutesOpening: (
+    await vi.importActual<typeof import("@repo/hooks/resources-minutes")>(
+      "@repo/hooks/resources-minutes",
+    )
+  ).minutesOpening,
   useRegisterPushToken: () => ({ mutateAsync: mockState.register }),
   useRemovePushToken: () => ({ mutateAsync: mockState.remove }),
   useMarkNotificationRead: () => ({ mutate: mockState.markRead }),
   useDecideEventExcuse: () => ({ mutateAsync: mockState.decide }),
   useActiveChapterId: () => mockState.activeChapterId,
   useNewFrappPreview: () => mockState.preview,
+  useMeeting: (id: string | null) => {
+    mockState.meetingIds.push(id);
+    return id ? mockState.meeting : { fetchStatus: "idle" };
+  },
 }));
 
 vi.mock("@/frapp/onboarding/join/new-frapp-memory", async () => ({
@@ -186,6 +202,8 @@ beforeEach(() => {
     data: { on: false },
   };
   mockState.remembered = false;
+  mockState.meeting = { fetchStatus: "idle" };
+  mockState.meetingIds = [];
   mockState.markRead.mockReset();
   mockState.pathname = "/";
   mockState.searchParams = {};
@@ -976,12 +994,86 @@ describe("usePushRuntime opens the new look's screen (#8023)", () => {
     expect(mockState.router.push).toHaveBeenCalledWith("/x/directory");
   });
 
-  it("keeps the hand-off of a route that hands off itself (an event)", () => {
-    mockState.launchResponse = tapOf({ screen: "events", eventId: "e1" });
+  it.each([
+    [{ screen: "events", eventId: "e1" }, "/x/event?id=e1"],
+    [{ screen: "tasks", taskId: "t1" }, "/x/task?id=t1"],
+    [{ screen: "tasks", taskId: "t1", view: "review" }, "/x/task?id=t1"],
+    [{ screen: "tasks", taskId: "t1", view: "extension" }, "/x/task?id=t1"],
+  ])(
+    "opens %o straight on the new screen, never today's first (#8046)",
+    (target, path) => {
+      mockState.launchResponse = tapOf(target);
+      renderHook(() => usePushRuntime());
+      expect(mockState.router.push.mock.calls).toEqual([[path]]);
+    },
+  );
+
+  it("goes down to Calendar's Tasks for Activity's pushes from inside the new Frapp", () => {
+    mockState.pathname = "/x/channel";
+    mockState.launchResponse = tapOf({ screen: "activity" });
+    renderHook(() => usePushRuntime());
+    expect(mockState.router.dismissTo).toHaveBeenCalledWith(
+      "/x/calendar?view=tasks",
+    );
+    expect(mockState.router.push).not.toHaveBeenCalled();
+  });
+
+  /**
+   * Paul's "Minutes drafted" tap, 2026-12-15 (#8046): it landed on today's
+   * minutes screen and stayed there. The minutes are read in the runtime,
+   * then opened where they stand.
+   */
+  it("reads drafted minutes, then opens them in the editor", () => {
+    mockState.pathname = "/x/channel";
+    mockState.meeting = { fetchStatus: "fetching" };
+    const { rerender } = renderHook(() => usePushRuntime());
+    act(() => {
+      for (const listener of mockState.responseListeners) {
+        listener(tapOf({ screen: "events", eventId: "e1", meetingId: "m1" }));
+      }
+    });
+    expect(mockState.meetingIds).toContain("m1");
+    expect(mockState.router.push).not.toHaveBeenCalled();
+    mockState.meeting = {
+      fetchStatus: "idle",
+      data: { event_id: "e1", status: "draft" },
+    };
+    rerender();
+    expect(mockState.router.push.mock.calls).toEqual([["/x/minutes?id=m1"]]);
+  });
+
+  it("opens posted minutes on their meeting's screen", () => {
+    mockState.meeting = {
+      fetchStatus: "idle",
+      data: { event_id: "e1", status: "posted" },
+    };
+    mockState.launchResponse = tapOf({
+      screen: "events",
+      eventId: "e1",
+      meetingId: "m1",
+    });
+    renderHook(() => usePushRuntime());
+    expect(mockState.router.push.mock.calls).toEqual([["/x/event?id=e1"]]);
+  });
+
+  it("opens today's minutes screen when the minutes don't read", () => {
+    mockState.meeting = { fetchStatus: "idle", isError: true };
+    mockState.launchResponse = tapOf({
+      screen: "events",
+      eventId: "e1",
+      meetingId: "m1",
+    });
     renderHook(() => usePushRuntime());
     expect(mockState.router.push).toHaveBeenCalledWith(
-      "/event-details?id=e1&from=link",
+      "/minutes-details?id=m1&from=link",
     );
+  });
+
+  it("opens a new report's push on the report queue", () => {
+    mockState.launchResponse = tapOf({ screen: "chat_reports" });
+    renderHook(() => usePushRuntime());
+    const [[path]] = mockState.router.push.mock.calls as [[string]];
+    expect(path.startsWith("/x/settings")).toBe(true);
   });
 
   it("waits for the account's answer rather than a memory another device may have left", () => {

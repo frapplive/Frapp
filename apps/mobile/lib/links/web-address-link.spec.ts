@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { WEB_ADDRESSES } from "@repo/validation";
-import { redirectSystemPath } from "../../app/+native-intent";
+import { systemLinkPath } from "./new-frapp-link";
 import { systemPathForWebLink, webLinkTarget } from "./web-address-link";
 
 const ORIGIN = "https://app.frapp.live";
@@ -51,7 +51,7 @@ describe("a web address opens its phone screen (#6050)", () => {
             "x1",
           );
         }
-        const out = redirectSystemPath({ path: link, initial: true });
+        const out = systemLinkPath(link, false);
         expect(routeExists(out.split("?")[0]!), `${link} → ${out}`).toBe(true);
       }
     }
@@ -190,9 +190,7 @@ describe("a web address opens its phone screen (#6050)", () => {
       "frapp://chat?channelId=c1",
       "not a url",
     ]) {
-      expect(redirectSystemPath({ path: link, initial: false }), link).toBe(
-        link,
-      );
+      expect(systemLinkPath(link, false), link).toBe(link);
     }
   });
 
@@ -208,7 +206,7 @@ describe("a web address opens its phone screen (#6050)", () => {
       ["/event-details?id=e1", "/event-details?id=e1&from=link"],
       [`${ORIGIN}/events?event=e1`, "/event-details?id=e1&from=link"],
     ] as const) {
-      expect(redirectSystemPath({ path: link, initial: true }), link).toBe(out);
+      expect(systemLinkPath(link, false), link).toBe(out);
     }
   });
 });
