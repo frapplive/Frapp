@@ -15,7 +15,7 @@ import {
   AskSuggestionSchema,
   askAnswerSegments,
   askHistory,
-  askLeftOutLine,
+  askLeftOutLines,
   askSourceKindLabel,
   askSourceTarget,
   askSuggestionName,
@@ -304,31 +304,34 @@ describe("the Ask request", () => {
 
 describe("Ask copy", () => {
   it("counts left-out messages without saying whose", () => {
-    expect(askLeftOutLine(1)).toBe(
-      "1 message from a member who opted out isn't included.",
-    );
-    expect(askLeftOutLine(4)).toBe(
-      "4 messages from members who opted out aren't included.",
-    );
+    expect(askLeftOutLines(0)).toEqual([]);
+    expect(askLeftOutLines(1)).toEqual([
+      "1 message from a member who hasn't turned on Frapp Intelligence isn't included.",
+    ]);
+    expect(askLeftOutLines(4)).toEqual([
+      "4 messages from members who haven't turned on Frapp Intelligence aren't included.",
+    ]);
   });
 
   it("does not call an unlinked Discord author someone who opted out (#8000)", () => {
-    expect(askLeftOutLine(3, 3)).toBe(
+    expect(askLeftOutLines(3, 3)).toEqual([
       "3 messages imported from Discord aren't included because their authors haven't linked Discord.",
-    );
-    expect(askLeftOutLine(1, 1)).toBe(
+    ]);
+    expect(askLeftOutLines(1, 1)).toEqual([
       "1 message imported from Discord isn't included because its author hasn't linked Discord.",
-    );
-    expect(askLeftOutLine(5, 2)).toBe(
-      "3 messages from members who opted out aren't included. 2 messages imported from Discord aren't included because their authors haven't linked Discord.",
-    );
+    ]);
+    // One note per reason, each its own row.
+    expect(askLeftOutLines(5, 2)).toEqual([
+      "3 messages from members who haven't turned on Frapp Intelligence aren't included.",
+      "2 messages imported from Discord aren't included because their authors haven't linked Discord.",
+    ]);
     // An answer stored before the split, or a count past the total, still reads.
-    expect(askLeftOutLine(2, undefined)).toBe(
-      "2 messages from members who opted out aren't included.",
-    );
-    expect(askLeftOutLine(1, 9)).toBe(
+    expect(askLeftOutLines(2, undefined)).toEqual([
+      "2 messages from members who haven't turned on Frapp Intelligence aren't included.",
+    ]);
+    expect(askLeftOutLines(1, 9)).toEqual([
       "1 message imported from Discord isn't included because its author hasn't linked Discord.",
-    );
+    ]);
   });
 
   it("has words for every step the server names", () => {

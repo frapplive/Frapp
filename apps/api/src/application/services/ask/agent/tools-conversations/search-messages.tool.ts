@@ -4,13 +4,11 @@ import { SystemPermissions } from '#domain/constants/permissions';
 import type { CatchUpMessageRow } from '#domain/repositories/chat-catch-up.repository.interface';
 import {
   WRITTEN_MESSAGE_KINDS,
-  type CatchUpMessage,
-} from '#domain/utils/chat-catch-up';
-import {
-  ChatCatchUpService,
-  type WithheldMessage,
   unlinkedCount,
-} from '../../../chat-catch-up/chat-catch-up.service';
+  type CatchUpMessage,
+  type WithheldMessage,
+} from '#domain/utils/chat-catch-up';
+import { ChatCatchUpService } from '../../../chat-catch-up/chat-catch-up.service';
 import { CHAT_SOURCE_TYPE } from '../../../corpus/chat-message-corpus-source';
 import { CorpusRetrievalService } from '../../../corpus/corpus-retrieval.service';
 import { SearchService } from '../../../search.service';
@@ -231,7 +229,11 @@ export class SearchMessagesTool implements AgentReadTool<Args> {
         : fitted.cut
           ? `${fitted.dropped} more matching messages are not shown. Narrow the search to see them.`
           : null,
-      withheldNote(withheld, timeZone),
+      // Under `from` every withheld message is that one member's, so a
+      // reason or a day would tell the model their own consent choice: the
+      // count reaches the member's note as before, and the model is told
+      // nothing (#8000).
+      fromUserId ? null : withheldNote(withheld, timeZone),
     ].filter((line): line is string => line !== null);
     return {
       chapterId,

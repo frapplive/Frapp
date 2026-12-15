@@ -25,7 +25,7 @@ import {
   ASK_HISTORY_COPY,
   askAnswerEntities,
   askFeedbackReportReason,
-  askLeftOutLine,
+  askLeftOutLines,
   askOffersThinkHarder,
   askQuestionShown,
   askUnavailableLine,
@@ -420,9 +420,7 @@ function Notes({ answer }: { answer: AskAnswer }) {
   const notes = [
     answer.unverified_citations > 0 ? ASK_COPY.unverified : null,
     answer.truncated ? ASK_COPY.truncated : null,
-    answer.left_out_messages > 0
-      ? askLeftOutLine(answer.left_out_messages, answer.unlinked_messages)
-      : null,
+    ...askLeftOutLines(answer.left_out_messages, answer.unlinked_messages),
   ].filter((note): note is string => note !== null);
   if (notes.length === 0) return null;
   return (

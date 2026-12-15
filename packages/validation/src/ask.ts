@@ -357,8 +357,9 @@ export const AskAnswerSchema = z.object({
   citations: z.array(AskCitationSchema),
   sources: z.array(AskSourceSchema),
   /**
-   * Channel messages left out because their authors chose not to share
-   * them with AI. A count, never whose.
+   * Channel messages left out because their authors have not said yes to
+   * AI reading them, or were imported from Discord and never linked
+   * (`unlinked_messages`). A count, never whose.
    */
   left_out_messages: z.number().int().min(0),
   /**
@@ -1043,31 +1044,32 @@ export function askAnswerSegments(
 }
 
 /**
- * The line under an answer, or a summary, that drew on channels holding
- * left-out messages. `count` is all of them; `unlinked` is how many of those
- * were imported from Discord by an author nobody has linked to a member
- * (#8000). Those authors never saw a choice, so they are not "members who
- * opted out", and the line says which is which. Never whose.
+ * The lines under an answer, or a summary, that drew on channels holding
+ * left-out messages, one note each. `count` is all of them; `unlinked` is how
+ * many of those were imported from Discord by an author nobody has linked to
+ * a member (#8000). Those authors never saw a choice, and a member who never
+ * answered the consent sheet never said no, so neither is called someone who
+ * "opted out". Never whose.
  */
-export function askLeftOutLine(count: number, unlinked = 0): string {
-  const notLinked = Math.min(Math.max(unlinked, 0), count);
-  const optedOut = count - notLinked;
-  const parts: string[] = [];
-  if (optedOut > 0) {
-    parts.push(
-      optedOut === 1
-        ? "1 message from a member who opted out isn't included."
-        : `${optedOut} messages from members who opted out aren't included.`,
+export function askLeftOutLines(count: number, unlinked = 0): string[] {
+  const notLinked = Math.min(Math.max(unlinked, 0), Math.max(count, 0));
+  const notOn = Math.max(count, 0) - notLinked;
+  const lines: string[] = [];
+  if (notOn > 0) {
+    lines.push(
+      notOn === 1
+        ? "1 message from a member who hasn't turned on Frapp Intelligence isn't included."
+        : `${notOn} messages from members who haven't turned on Frapp Intelligence aren't included.`,
     );
   }
   if (notLinked > 0) {
-    parts.push(
+    lines.push(
       notLinked === 1
         ? "1 message imported from Discord isn't included because its author hasn't linked Discord."
         : `${notLinked} messages imported from Discord aren't included because their authors haven't linked Discord.`,
     );
   }
-  return parts.join(" ");
+  return lines;
 }
 
 /** The line Ask shows while the beta diagnostics window is on. */

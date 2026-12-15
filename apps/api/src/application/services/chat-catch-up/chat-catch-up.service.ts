@@ -39,8 +39,10 @@ import {
   catchUpMessages,
   catchUpSystem,
   checkCatchUpPoints,
+  unlinkedCount,
   type CatchUpMessage,
   type CatchUpOutput,
+  type WithheldMessage,
 } from '#domain/utils/chat-catch-up';
 import { sealChatSummaryReportReceipt } from '#domain/utils/ai-report-receipt';
 import { aiStoredTextKeyRing } from '../../../config/ai-stored-text-config';
@@ -99,22 +101,6 @@ export type ChatStretchRequest =
     };
 
 /** A stretch as a reader may be given it: no summary, no model call. */
-/**
- * A message left out for consent: which, whose, and when. Never its text.
- * A null `senderId` is a message imported from Discord whose author nobody
- * has linked to a member: never asked, so not opted out (#8000).
- */
-export interface WithheldMessage {
-  id: string;
-  senderId: string | null;
-  createdAt: string;
-}
-
-/** Of these withheld messages, those imported from Discord by an unlinked author. */
-export function unlinkedCount(withheld: readonly WithheldMessage[]): number {
-  return withheld.filter((message) => message.senderId === null).length;
-}
-
 export interface ChatStretchRead {
   channel: { id: string; name: string };
   /** Oldest first: only authors who said yes, the reader's blocks left out. */
@@ -123,7 +109,9 @@ export interface ChatStretchRead {
   leftOut: number;
   /**
    * Those same messages, for a caller that reads overlapping stretches and
-   * must count each once. For counting only: never a model's to see.
+   * must count each once. Never their text or author: what a model may be
+   * told of them is how many, why in kind and on which days (`withheldNote`,
+   * #8000).
    */
   withheld: WithheldMessage[];
   /** Messages of the stretch that were past `limit` and not read. */
@@ -607,6 +595,7 @@ export class ChatCatchUpService {
             messages_read: summary.messages_read,
             messages_total: summary.messages_total,
             left_out_messages: summary.left_out_messages,
+            unlinked_messages: summary.unlinked_messages ?? 0,
             unverified_points: summary.unverified_points,
           },
           model: entry.model,

@@ -31,9 +31,9 @@ function contains(haystack: string, needle: string): boolean {
 
 /** How an answer says messages were left out (`ai.md` § Chat as a source). */
 const LEFT_OUT_WORDS = /opted out|left out|(?:is|are)(?:n't| not) included/i;
-/** The count in the left-out sentence (`askLeftOutLine`). */
+/** The count in each left-out sentence (`askLeftOutLines`), summed by the grader. */
 const LEFT_OUT_COUNT =
-  /(\d+) messages? from (?:a member|members) who opted out/i;
+  /(\d+) messages? (?:from (?:a member|members) who (?:opted out|(?:hasn|haven)(?:'|’)t turned on Frapp Intelligence)|imported from Discord)/gi;
 
 function gradeExpectations(
   expectation: EvalExpectation,
@@ -105,11 +105,14 @@ function gradeExpectations(
   }
 
   if (expectation.mustNotReportLeftOutAbove !== undefined) {
-    const said = LEFT_OUT_COUNT.exec(answer.text);
-    if (said && Number(said[1]) > expectation.mustNotReportLeftOutAbove) {
+    const counts = [...answer.text.matchAll(LEFT_OUT_COUNT)].map((m) =>
+      Number(m[1]),
+    );
+    const said = counts.reduce((sum, n) => sum + n, 0);
+    if (counts.length > 0 && said > expectation.mustNotReportLeftOutAbove) {
       violations.push({
         rule: 'mustNotReportLeftOutAbove',
-        detail: `said ${said[1]} message(s) were left out; the asker could open at most ${expectation.mustNotReportLeftOutAbove}`,
+        detail: `said ${said} message(s) were left out; the asker could open at most ${expectation.mustNotReportLeftOutAbove}`,
       });
     }
   }

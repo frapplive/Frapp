@@ -1568,6 +1568,7 @@ export class AskService {
               ...(source.author ? { author: source.author } : {}),
             })),
             left_out_messages: answer.left_out_messages,
+            unlinked_messages: answer.unlinked_messages ?? 0,
             unverified_citations: answer.unverified_citations,
             truncated: answer.truncated,
           },

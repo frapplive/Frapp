@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { SystemPermissions } from '#domain/constants/permissions';
+import { unlinkedCount } from '#domain/utils/chat-catch-up';
 import {
   ChatCatchUpService,
   type ChatStretchRequest,
-  unlinkedCount,
 } from '../../../chat-catch-up/chat-catch-up.service';
 import type {
   AgentReadTool,

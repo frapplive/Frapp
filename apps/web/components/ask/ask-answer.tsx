@@ -24,7 +24,7 @@ import {
   ASK_EFFORT_COPY,
   ASK_POST_COPY,
   askAnswerEntities,
-  askLeftOutLine,
+  askLeftOutLines,
   askOffersThinkHarder,
   askPostedSourceTitle,
   askSourceBackworkId,
@@ -644,9 +644,7 @@ function AnswerNotes({ answer }: { answer: AskAnswer }) {
   const notes = [
     answer.unverified_citations > 0 ? ASK_COPY.unverified : null,
     answer.truncated ? ASK_COPY.truncated : null,
-    answer.left_out_messages > 0
-      ? askLeftOutLine(answer.left_out_messages, answer.unlinked_messages)
-      : null,
+    ...askLeftOutLines(answer.left_out_messages, answer.unlinked_messages),
   ].filter((note): note is string => note !== null);
   if (notes.length === 0) return null;
   return (

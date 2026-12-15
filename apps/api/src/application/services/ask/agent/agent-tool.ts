@@ -176,7 +176,10 @@ export interface AgentToolResult {
    * never copied from member text.
    */
   note: string | null;
-  /** Channel messages left out because their authors said no. A count. */
+  /**
+   * Channel messages left out because their authors have not said yes, or
+   * were imported from Discord and never linked. A count.
+   */
   leftOutMessages: number;
   /**
    * Of `leftOutMessages`, those imported from Discord whose author nobody

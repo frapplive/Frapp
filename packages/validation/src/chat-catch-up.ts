@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { askLeftOutLine } from "./ask";
+import { askLeftOutLines } from "./ask";
 
 /**
  * Catch me up (#3946, `spec/behavior/ai.md` § Catch me up): a member asks for
@@ -145,7 +145,10 @@ export const ChatCatchUpSchema = z.object({
    * `messages_read` when the stretch was longer than one summary reads.
    */
   messages_total: z.number(),
-  /** Messages left out because their author has not agreed. Never whose. */
+  /**
+   * Messages left out because their author has not agreed, or was imported
+   * from Discord and never linked (`unlinked_messages`). Never whose.
+   */
   left_out_messages: z.number(),
   /**
    * Of `left_out_messages`, those imported from Discord whose author nobody
@@ -304,11 +307,9 @@ export function chatCatchUpNotes(
       notes.push(CHAT_CATCH_UP_COPY.unverified);
     }
   }
-  if (summary.left_out_messages > 0) {
-    notes.push(
-      askLeftOutLine(summary.left_out_messages, summary.unlinked_messages),
-    );
-  }
+  notes.push(
+    ...askLeftOutLines(summary.left_out_messages, summary.unlinked_messages),
+  );
   return notes;
 }
 

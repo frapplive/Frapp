@@ -647,7 +647,7 @@ describe("AskTurn", () => {
     expect(screen.getByText(ASK_COPY.truncated)).toBeInTheDocument();
     expect(
       screen.getByText(
-        "2 messages from members who opted out aren't included.",
+        "2 messages from members who haven't turned on Frapp Intelligence aren't included.",
       ),
     ).toBeInTheDocument();
   });

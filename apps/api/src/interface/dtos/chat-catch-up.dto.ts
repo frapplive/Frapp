@@ -142,7 +142,7 @@ export class ChatCatchUpDto {
 
   @ApiProperty({
     description:
-      'Messages left out because their author has not agreed to AI reading their messages. A count, never who.',
+      'Messages left out because their author has not agreed to AI reading their messages, or was imported from Discord and never linked (`unlinked_messages`). A count, never who.',
   })
   left_out_messages: number;
 
