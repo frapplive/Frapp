@@ -334,11 +334,14 @@ export function EditTaskPane({
   task,
   onClose,
   openWho = false,
+  width = "fill",
 }: {
   task: TaskRowModel;
   onClose: () => void;
   /** Reassign (#8003): opens with the people picker open. */
   openWho?: boolean;
+  /** Beside Calendar's list (#8003), or the page. */
+  width?: "side" | "fill";
 }) {
   const viewerId = useViewerUserId();
   const update = useUpdateTask();
@@ -415,7 +418,7 @@ export function EditTaskPane({
           kept.drop();
           onClose();
         }}
-        width="fill"
+        width={width}
         restored={kept.restored}
         onDiscard={kept.discard}
         failure={kept.failure}

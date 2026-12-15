@@ -22,6 +22,7 @@ import { lingerInView, useTaskTicks } from "@repo/hooks/task-ticks";
 import { useRouter } from "next/navigation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { TaskMenuHost, useTaskRowMenu } from "../tasks/task-menu";
+import { useTaskPanel, useTaskPanelHref } from "../tasks/task-panel";
 import { taskPagePath } from "../tasks/task-paths";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
@@ -199,6 +200,9 @@ function TaskViewRowView({
   onUntick: (task: TaskRowModel) => void;
 }) {
   const { avatarFor, avatarTintFor, nameFor } = useMemberDisplayNames();
+  // The task open beside the list is held grey (#8003).
+  const openTaskId = useTaskPanel();
+  const hrefOf = useTaskPanelHref();
   const menu = useTaskRowMenu({
     taskId: row.kind === "task" || row.kind === "group" ? row.taskId : undefined,
     title: row.kind === "task" || row.kind === "group" ? row.title : "",
@@ -223,7 +227,8 @@ function TaskViewRowView({
         lead={<TaskCircle overdue={row.overdue} />}
         title={row.title}
         meta={row.meta}
-        href={taskPagePath(row.taskId)}
+        href={hrefOf(row.taskId)}
+        current={row.taskId === openTaskId}
         trailing={
           <FaceStack>
             {row.faces.map((userId) => face(userId, "small"))}
@@ -250,7 +255,8 @@ function TaskViewRowView({
       }
       title={row.title}
       meta={row.meta}
-      href={taskPagePath(row.taskId)}
+      href={hrefOf(row.taskId)}
+      current={row.taskId === openTaskId}
       {...menu}
     />
   );

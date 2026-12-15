@@ -84,6 +84,8 @@ export const TASK_PAGE_WORDS = {
   back: "Calendar",
   eyebrow: "Task",
   edit: "Edit",
+  /** The side panel's expand (#8003): the task on its own page. */
+  fullPage: "Full page",
   loading: "Loading the task",
   cantLoad: "Couldn't load this task",
   gone: "This task isn't available. It may have been deleted, or it isn't for you.",

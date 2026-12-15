@@ -15,7 +15,7 @@ import { eventWebHref, moreLabel } from "@repo/validation";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
 import { useEventMenu } from "../events/event-menu";
 import { TaskMenuHost, useTaskRowMenu } from "../tasks/task-menu";
-import { taskPagePath } from "../tasks/task-paths";
+import { useTaskPanel, useTaskPanelHref } from "../tasks/task-panel";
 import { FactSymbol } from "../ui/fact-symbol";
 import {
   DayGroup,
@@ -198,6 +198,8 @@ function ScheduleTaskRow({
   row: Extract<ScheduleRow, { kind: "task" }>;
 }) {
   const target = calendarTaskMenuTarget(row.task);
+  const openTaskId = useTaskPanel();
+  const hrefOf = useTaskPanelHref();
   const taskId =
     row.task.kind === "mine" ? row.task.taskId : row.task.assignees[0]?.taskId;
   const menu = useTaskRowMenu({
@@ -212,7 +214,8 @@ function ScheduleTaskRow({
       }
       title={row.task.title}
       meta={row.meta}
-      href={taskId ? taskPagePath(taskId) : undefined}
+      href={taskId ? hrefOf(taskId) : undefined}
+      current={taskId !== undefined && taskId === openTaskId}
       {...menu}
     />
   );

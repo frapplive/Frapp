@@ -284,6 +284,8 @@ export const LEARNED_ADDRESS_PARAMS = Object.freeze({
     "duplicate",
     // A task's Reassign (#8003): its Edit with the people picker open.
     "who",
+    // A task's page on its own, not beside Calendar's list (#8003).
+    "full",
   ]),
   // Resources stands in a folder (3C2, #7294): `folder` names it by its
   // place's key, or, on a link from before, by its full name; and opens a

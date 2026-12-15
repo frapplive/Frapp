@@ -24,9 +24,25 @@ export function calendarPostingPath(postingId: string): string {
   return `${CALENDAR_TASKS_PATH}&${P.whose}=chapter&${CALENDAR_POSTING_PARAM}=${encodeURIComponent(postingId)}`;
 }
 
-/** `/events?task=<id>`: a task's page in Calendar (3A8, #7007). */
+/**
+ * `/events?task=<id>`: a task's page in Calendar (3A8, #7007), beside the
+ * list in a wide window (#8003).
+ */
 export function taskPagePath(taskId: string): string {
   return `${PLACE_PATHS.calendar}?${P.task}=${encodeURIComponent(taskId)}`;
+}
+
+/**
+ * `/events?task=<id>&full=1`: a task's page on its own, the panel's expand
+ * (#8003). Plain `taskPagePath` opens it beside Calendar's list.
+ */
+export function taskFullPagePath(taskId: string): string {
+  return `${taskPagePath(taskId)}&${P.full}=1`;
+}
+
+/** `/events?task=<id>&full=1&edit=1`: Edit on the task's own page. */
+export function taskFullEditPath(taskId: string): string {
+  return `${taskFullPagePath(taskId)}&${P.edit}=1`;
 }
 
 /**

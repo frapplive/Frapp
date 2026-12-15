@@ -177,6 +177,7 @@ describe("new-look phone screens (#7609)", () => {
       "view",
       "whose",
       "who",
+      "full",
     ],
     "/activity": ["view"],
     "/members": ["tab", "sort"],

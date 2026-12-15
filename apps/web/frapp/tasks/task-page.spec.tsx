@@ -54,6 +54,7 @@ vi.mock("@repo/hooks/use-point-words", () => ({
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push }),
+  useSearchParams: () => new URLSearchParams("view=tasks&task=t1"),
 }));
 vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: null, loading: false }),
@@ -594,7 +595,19 @@ describe("an officer's task given to many", () => {
   it("opens another person's part from their row", async () => {
     draw();
     await userEvent.click(screen.getByRole("button", { name: "Sam Whitlock" }));
-    expect(state.push).toHaveBeenCalledWith("/events?task=t-2");
+    // On the task's own page, another part opens on its own page too.
+    expect(state.push).toHaveBeenCalledWith("/events?task=t-2&full=1");
+  });
+
+  // Paul, 2026-12-15: a task opens beside Calendar's list (#8003).
+  it("beside the list, opens another part there, expands, and closes with X", async () => {
+    render(<TaskPage taskId="t-1" side />);
+    await userEvent.click(screen.getByRole("button", { name: "Sam Whitlock" }));
+    expect(state.push).toHaveBeenLastCalledWith("/events?task=t-2");
+    await userEvent.click(screen.getByRole("button", { name: "Full page" }));
+    expect(state.push).toHaveBeenLastCalledWith("/events?task=t-1&full=1");
+    await userEvent.click(screen.getByRole("button", { name: /^Close/ }));
+    expect(state.push).toHaveBeenLastCalledWith("/events?view=tasks");
   });
 
   it("puts Duplicate and Copy link first in More, the deletes after (#7897)", async () => {
