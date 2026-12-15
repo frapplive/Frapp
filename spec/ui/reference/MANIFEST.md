@@ -79,6 +79,7 @@ Paul's later decisions, each never to be re-asked. Where one disagrees with a bo
 - Its working steps collapse to one line, "Thought for 12 seconds" with a caret, above the answer (Paul, 2026-11-29).
 - History is a small round button beside the compose icon, no switch; on the phone the page opens with a back arrow (Paul, 2026-11-30, 11:54 AM).
 - Ask history is kept 90 days (Paul, 2026-11-30, 8:26 AM).
+- An answer is laid out in blocks: paragraphs and lists spaced apart, each list item its own row with its bullet or number in a gutter. A paragraph, line or item carries its source numbers at its end, one per source; the sources fold into a count ("4 sources", led by the first three numbers) at the end of the row under the answer and open in place, as ChatGPT and Perplexity do (Paul, 2026-12-15, two decision cards after "this is really dense and not well spaced"; concept https://claude.ai/artifact/4Qv7deYaNT5tGBoT9nYU8d). R11Answer's chips under the words and a marker after each sentence are replaced.
 
 **Onboarding**
 

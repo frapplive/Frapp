@@ -729,6 +729,12 @@ export const askSuggestionText = {
     `Make a task for me to get ready for ${eventDay}'s event, due ${dueDay}`,
 } as const;
 
+/**
+ * How many source numbers lead the folded sources button (`sources_count`)
+ * before its count, on web and the phone alike.
+ */
+export const ASK_SOURCE_NUMBERS_SHOWN = 3;
+
 /** The words Ask shows, shared so web and mobile cannot drift. */
 export const ASK_COPY = {
   name: "Frapp Intelligence",

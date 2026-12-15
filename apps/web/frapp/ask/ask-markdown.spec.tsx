@@ -1,5 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { AskMarker } from "@repo/chat-core/ask-markdown";
 import { AskMarkdown } from "./ask-markdown";
 
@@ -9,7 +9,7 @@ const marker = (placed: AskMarker) => (
 
 /** An answer's words as markdown, with its markers and names (3E4). */
 describe("AskMarkdown", () => {
-  it("draws bold and a marker where the server placed it", () => {
+  it("draws bold, and a marker at the end of the words it backs", () => {
     render(
       <AskMarkdown
         text="Formal is **April 11**."
@@ -54,6 +54,7 @@ describe("AskMarkdown", () => {
     const text = `Open problems:\n\n${first}\n${second}`;
     const at = (line: string, words: string) =>
       text.indexOf(line) + line.indexOf(words) + words.length;
+    const draw = vi.fn(marker);
     render(
       <AskMarkdown
         text={text}
@@ -64,7 +65,7 @@ describe("AskMarkdown", () => {
           { source: 2, at: at(second, "part."), quote: "" },
         ]}
         entities={[]}
-        marker={marker}
+        marker={draw}
       />,
     );
     const items = within(screen.getByRole("list")).getAllByRole("listitem");
@@ -82,5 +83,9 @@ describe("AskMarkdown", () => {
     ).toEqual(["1", "2"]);
     expect(words(items[1]!)).toBe("•Boiler: needs a part.3");
     expect(screen.getByText("Open problems:").tagName).toBe("P");
+    // The one marker kept for source 1 stands for both of its citations.
+    expect(draw).toHaveBeenCalledWith(expect.objectContaining({ source: 0 }), [
+      expect.objectContaining({ source: 0 }),
+    ]);
   });
 });

@@ -336,18 +336,27 @@ function listLines(list: MdastNode, depth: number): MdastNode[] {
     if (out.length > 0) out.push({ type: "break" });
     const lead = list.ordered ? `${first + position}. ` : "• ";
     out.push({ type: "text", value: INDENT.repeat(depth) + lead });
-    let started = false;
-    for (const block of item.children ?? []) {
-      if (block.type === "list") {
-        out.push({ type: "break" }, ...listLines(block, depth + 1));
-        started = true;
-        continue;
-      }
-      if (started) out.push({ type: "break" });
-      out.push(...inlineOf(block));
-      started = true;
-    }
+    // An item that opens with a list starts it on a line of its own.
+    if (item.children?.[0]?.type === "list") out.push({ type: "break" });
+    out.push(...itemLines(item, depth));
   });
+  return out;
+}
+
+/**
+ * One list item's words as lines: its blocks one after another, a list
+ * inside it as indented lines one level deeper (`listLines`).
+ */
+function itemLines(item: MdastNode, depth: number): MdastNode[] {
+  const out: MdastNode[] = [];
+  for (const block of item.children ?? []) {
+    if (out.length > 0) out.push({ type: "break" });
+    out.push(
+      ...(block.type === "list"
+        ? listLines(block, depth + 1)
+        : inlineOf(block)),
+    );
+  }
   return out;
 }
 
@@ -378,22 +387,6 @@ export function remarkAskLists() {
 export const ASK_LIST_LEAD = "data-ask-lead";
 
 /**
- * One list item's content as the inline content of one paragraph: its
- * paragraphs on lines of their own, a nested list's items as indented lines
- * under it (`listLines`).
- */
-function itemInline(item: MdastNode): MdastNode[] {
-  const out: MdastNode[] = [];
-  for (const block of item.children ?? []) {
-    if (out.length > 0) out.push({ type: "break" });
-    out.push(
-      ...(block.type === "list" ? listLines(block, 1) : inlineOf(block)),
-    );
-  }
-  return out;
-}
-
-/**
  * Keeps every list a list, for the new app's block layout (see the header):
  * each item one paragraph of inline content, its lead ("•" or its number)
  * on `ASK_LIST_LEAD`, and the list tight, so an item's paragraph draws as
@@ -411,7 +404,7 @@ export function remarkAskBlocks() {
       child.children = (child.children ?? []).map((item, position) => ({
         ...item,
         spread: false,
-        children: [{ type: "paragraph", children: itemInline(item) }],
+        children: [{ type: "paragraph", children: itemLines(item, 0) }],
         data: {
           ...item.data,
           hProperties: {
@@ -449,11 +442,35 @@ function trimEnd(node: MdastNode): void {
 }
 
 /**
- * Moves every marker in a paragraph (a list item's words are one, see
- * `remarkAskBlocks`) to its end, one per source in the order each was first
- * cited (see the header). The marker kept lists the others it stands for on
- * `data-ask-also`, so its hover can show every quote. Run after
- * `remarkAskAnswer` and `remarkAskBlocks`.
+ * A paragraph's lines: its children split at each line break, a hard one
+ * (`break`) or a soft one (a newline in its text, which `remarkBreaks`
+ * would draw as a break). The soft ones become `break`s here.
+ */
+function linesOf(node: MdastNode): MdastNode[][] {
+  const lines: MdastNode[][] = [[]];
+  for (const child of node.children ?? []) {
+    if (child.type === "break") {
+      lines.push([]);
+      continue;
+    }
+    if (child.type !== "text" || !(child.value ?? "").includes("\n")) {
+      lines[lines.length - 1]!.push(child);
+      continue;
+    }
+    (child.value ?? "").split("\n").forEach((part, index) => {
+      if (index > 0) lines.push([]);
+      if (part) lines[lines.length - 1]!.push({ type: "text", value: part });
+    });
+  }
+  return lines;
+}
+
+/**
+ * Moves every marker in a line of a paragraph or heading (a list item's
+ * words are one paragraph, see `remarkAskBlocks`) to that line's end, one
+ * per source in the order each was first cited (see the header). The marker
+ * kept lists the others it stands for on `data-ask-also`, so its hover can
+ * show every quote. Run after `remarkAskAnswer` and `remarkAskBlocks`.
  */
 export function remarkAskMarkersAtEnd({
   markers,
@@ -466,14 +483,10 @@ export function remarkAskMarkersAtEnd({
         "data-ask-marker"
       ],
     );
-  const visit = (node: MdastNode): void => {
-    if (node.type !== "paragraph") {
-      for (const child of node.children ?? []) visit(child);
-      return;
-    }
-    const taken = takeMarkers(node);
+  const atEnd = (line: MdastNode): void => {
+    const taken = takeMarkers(line);
     if (taken.length === 0) return;
-    trimEnd(node);
+    trimEnd(line);
     const bySource = new Map<number, number[]>();
     for (const marker of taken) {
       const index = indexOf(marker);
@@ -486,10 +499,33 @@ export function remarkAskMarkersAtEnd({
         (kept.data!.hProperties as Record<string, string>)["data-ask-also"] =
           also.join(",");
       }
-      node.children!.push(kept);
+      line.children!.push(kept);
     }
   };
+  const visit = (node: MdastNode): void => {
+    if (node.type !== "paragraph" && node.type !== "heading") {
+      for (const child of node.children ?? []) visit(child);
+      return;
+    }
+    if (!hasMarker(node)) return;
+    const lines = linesOf(node).map((children): MdastNode => ({
+      type: "line",
+      children,
+    }));
+    for (const line of lines) atEnd(line);
+    node.children = lines.flatMap((line, index) => [
+      ...(index > 0 ? [{ type: "break" }] : []),
+      ...(line.children ?? []),
+    ]);
+  };
   return visit;
+}
+
+/** Whether a node holds a marker anywhere inside it. */
+function hasMarker(node: MdastNode): boolean {
+  return (node.children ?? []).some(
+    (child) => child.type === "askMarker" || hasMarker(child),
+  );
 }
 
 /**

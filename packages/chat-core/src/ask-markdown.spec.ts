@@ -320,6 +320,39 @@ describe("remarkAskMarkersAtEnd", () => {
     ]);
   });
 
+  it("keeps each line's markers on that line, soft or hard break, in a heading too", () => {
+    const lines = paragraph(
+      text("Monday: chapter."),
+      marker(0),
+      text("\nTuesday: dues."),
+      marker(2),
+      { type: "break" },
+      text("Wednesday."),
+    );
+    const heading = {
+      type: "heading",
+      children: [text("Big"), marker(0), text(" title")],
+    };
+    remarkAskMarkersAtEnd({ markers })({
+      type: "root",
+      children: [lines, heading],
+    } as never);
+    expect(lines.children!.map((node) => node.value ?? node.type)).toEqual([
+      "Monday: chapter.",
+      "askMarker",
+      "break",
+      "Tuesday: dues.",
+      "askMarker",
+      "break",
+      "Wednesday.",
+    ]);
+    expect(heading.children.map((node) => node.value ?? node.type)).toEqual([
+      "Big",
+      " title",
+      "askMarker",
+    ]);
+  });
+
   it("finds a marker inside bold, and leaves a paragraph with none alone", () => {
     const bold = paragraph({
       type: "strong",

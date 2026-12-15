@@ -32,7 +32,7 @@ import { useAccent } from "../ui/provider";
  * (`frapp/chat/message-body.tsx`), with Ask's numbered markers and the
  * people and channels the server named. Web's `frapp/ask/ask-markdown.tsx`
  * mirrored; `@repo/chat-core/ask-markdown` says how the three are carried
- * through the parse, and both apps read the same passes.
+ * through the parse, and both new apps read the same passes.
  *
  * Unlike a message, an answer is laid out in blocks (Paul, 2026-12-15):
  * each paragraph and list spaced apart, each list item its own row with its
@@ -74,8 +74,7 @@ function Marker({ node }: { node?: unknown }) {
   const context = useContext(AskMarkdownContext);
   if (!context) return null;
   const properties =
-    (node as { properties?: Record<string, unknown> } | null)?.properties ??
-    {};
+    (node as { properties?: Record<string, unknown> } | null)?.properties ?? {};
   const [placed, ...also] = askMarkersOf(context.markers, properties);
   return placed ? <>{context.marker(placed, also)}</> : null;
 }
@@ -104,11 +103,7 @@ function Entity({ node, children }: { node?: unknown; children?: ReactNode }) {
   const open = context?.onOpenChannel;
   if (type === "channel" && id && open && context.canOpenChannel(id)) {
     return (
-      <Text
-        accessibilityRole="link"
-        onPress={() => open(id)}
-        style={mention}
-      >
+      <Text accessibilityRole="link" onPress={() => open(id)} style={mention}>
         {children}
       </Text>
     );
@@ -171,7 +166,7 @@ function parseWords(
 
 const NO_CHANNELS = () => false;
 
-/** A finished answer's words, each cited sentence ending in its marker. */
+/** A finished answer's words, each cited line or item ending in its markers. */
 export function AskMarkdown({
   text: words,
   citations,
@@ -199,8 +194,7 @@ export function AskMarkdown({
     [words, citationsKey],
   );
   const parsed = useMemo(
-    () =>
-      parseWords(words, JSON.parse(entitiesKey) as AskEntity[], markers),
+    () => parseWords(words, JSON.parse(entitiesKey) as AskEntity[], markers),
     [words, entitiesKey, markers],
   );
   const context = useMemo(
@@ -229,7 +223,12 @@ const styles = StyleSheet.create({
   blocks: { gap: space[3.5] },
   list: { gap: space[2] },
   item: { flexDirection: "row" },
-  lead: { width: space[5], color: color.textMuted },
+  // At least 20, wider for "10." and up; the words line up after it.
+  lead: {
+    minWidth: space[5],
+    paddingRight: space[1.5],
+    color: color.textMuted,
+  },
   itemWords: { flex: 1, minWidth: 0 },
   words: { ...text("body"), color: color.text },
   mention: { fontFamily: font.semibold },

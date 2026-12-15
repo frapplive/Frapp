@@ -2,6 +2,7 @@ import { createContext, useContext, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   ASK_COPY,
+  ASK_SOURCE_NUMBERS_SHOWN,
   askSourceBackworkId,
   askSourceChip,
   canOpenAskSource,
@@ -128,9 +129,15 @@ export function CitationMarker({
 export function SourceChip({
   number,
   source,
+  row = false,
 }: {
   number: number;
   source: AskSource;
+  /**
+   * Drawn as a row of the folded list (`AskSourceList`): no edge, and the
+   * name keeps its words, its date moving under it when the line is short.
+   */
+  row?: boolean;
 }) {
   const { opens, pending, open } = useSourceOpener(source);
   const pointWords = usePointWords();
@@ -140,10 +147,19 @@ export function SourceChip({
   const face = (
     <>
       <Text style={styles.chipNumber}>{number}</Text>
-      <Text style={styles.chipName} numberOfLines={1}>
-        {words}
-      </Text>
-      {when ? <Text style={styles.chipWhen}>{when}</Text> : null}
+      {row ? (
+        <View style={styles.rowWords}>
+          <Text style={styles.chipName}>{words}</Text>
+          {when ? <Text style={styles.chipWhen}>{when}</Text> : null}
+        </View>
+      ) : (
+        <>
+          <Text style={styles.chipName} numberOfLines={1}>
+            {words}
+          </Text>
+          {when ? <Text style={styles.chipWhen}>{when}</Text> : null}
+        </>
+      )}
       {backwork ? (
         <Symbol
           name="download"
@@ -155,7 +171,11 @@ export function SourceChip({
   );
   if (!opens) {
     return (
-      <View accessible accessibilityLabel={label} style={styles.chip}>
+      <View
+        accessible
+        accessibilityLabel={label}
+        style={row ? styles.row : styles.chip}
+      >
         {face}
       </View>
     );
@@ -167,15 +187,15 @@ export function SourceChip({
       accessibilityState={{ busy: pending }}
       hitSlop={touchReach(size.chip)}
       onPress={open}
-      style={({ pressed }) => [styles.chip, pressed && styles.chipPressed]}
+      style={({ pressed }) => [
+        row ? styles.row : styles.chip,
+        pressed && styles.chipPressed,
+      ]}
     >
       {face}
     </Pressable>
   );
 }
-
-/** How many source numbers the folded button shows before its count. */
-const BUTTON_NUMBERS = 3;
 
 /**
  * The button an answer's sources fold into (Paul, 2026-12-15), at the end
@@ -202,11 +222,12 @@ export function AskSourcesButton({
       onPress={onToggle}
       style={({ pressed }) => [
         styles.chip,
+        styles.pill,
         (open || pressed) && styles.chipPressed,
       ]}
     >
       <View style={styles.numbers}>
-        {sources.slice(0, BUTTON_NUMBERS).map((source, index) => (
+        {sources.slice(0, ASK_SOURCE_NUMBERS_SHOWN).map((source, index) => (
           <Text key={source.id} style={styles.chipNumber}>
             {index + 1}
           </Text>
@@ -226,7 +247,7 @@ export function AskSourceList({ sources }: { sources: readonly AskSource[] }) {
       style={styles.list}
     >
       {sources.map((source, index) => (
-        <SourceChip key={source.id} number={index + 1} source={source} />
+        <SourceChip key={source.id} number={index + 1} source={source} row />
       ))}
     </View>
   );
@@ -257,8 +278,24 @@ const styles = StyleSheet.create({
     color: color.textMuted,
     backgroundColor: color.fillActive,
   },
-  list: { alignItems: "flex-start", gap: space[1.5] },
+  list: { alignItems: "stretch", gap: space[1] },
+  row: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: space[2],
+    paddingVertical: space[1],
+    paddingRight: space[1.5],
+    borderRadius: radius.mark,
+  },
+  rowWords: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    flexShrink: 1,
+    columnGap: space[1.5],
+  },
   fold: { alignItems: "flex-start", gap: space[2] },
+  /** The folded sources button is a button: round, as web's is. */
+  pill: { borderRadius: radius.button },
   numbers: { flexDirection: "row", gap: space[0.5] },
   count: { ...text("meta"), color: color.text },
   chip: {

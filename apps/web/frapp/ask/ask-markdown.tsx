@@ -29,9 +29,10 @@ import { FOCUS_CLASS } from "../ui/focus";
  * the people and channels the server named. Unlike a message, an answer is
  * laid out in blocks (Paul, 2026-12-15): each paragraph and list spaced
  * apart, each list item its own row with its bullet in a gutter, and each
- * item's markers at its end, one per source.
+ * line's or item's markers at its end, one per source.
  * `@repo/chat-core/ask-markdown` says how the three are carried through the
- * parse; today's web and the phone read the same passes.
+ * parse; the phone's new Ask reads the same passes, and today's screens
+ * read `remarkAskLists` instead.
  *
  * The parse depends only on the text, its markers and the listed names, so
  * those are the memo's key; how a marker draws and which channels open
@@ -87,7 +88,7 @@ function Item({ children, ...props }: { children?: ReactNode } & object) {
     <li className="fr:flex">
       <span
         aria-hidden="true"
-        className="fr:w-5 fr:shrink-0 fr:text-text-muted"
+        className="fr:min-w-5 fr:shrink-0 fr:pr-1.5 fr:text-text-muted"
       >
         {propertyOf(props, ASK_LIST_LEAD) ?? "•"}
       </span>
@@ -168,7 +169,7 @@ function Words({
 
 const NO_CHANNELS = () => false;
 
-/** A finished answer's words, each cited sentence ending in its marker. */
+/** A finished answer's words, each cited line or item ending in its markers. */
 export function AskMarkdown({
   text,
   citations,

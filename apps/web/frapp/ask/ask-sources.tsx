@@ -13,6 +13,7 @@ import {
 import { useFetchBackworkResource, useMinutesMeetings } from "@repo/hooks";
 import {
   ASK_COPY,
+  ASK_SOURCE_NUMBERS_SHOWN,
   ASK_SOURCE_OPEN_FAILED,
   askSourceBackworkId,
   askSourceChip,
@@ -229,9 +230,6 @@ export function SourceChip({
   );
 }
 
-/** How many source numbers the folded button shows before its count. */
-const BUTTON_NUMBERS = 3;
-
 /**
  * The button an answer's sources fold into (Paul, 2026-12-15), at the end
  * of the row under the answer, as ChatGPT's "Sources" and Perplexity's
@@ -263,7 +261,7 @@ export function AskSourcesButton({
       )}
     >
       <span aria-hidden="true" className="fr:inline-flex fr:gap-0.5">
-        {sources.slice(0, BUTTON_NUMBERS).map((source, index) => (
+        {sources.slice(0, ASK_SOURCE_NUMBERS_SHOWN).map((source, index) => (
           <span key={source.id} className={NUMBER_CLASS}>
             {index + 1}
           </span>
