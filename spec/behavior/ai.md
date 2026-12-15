@@ -1153,7 +1153,7 @@ Where this stands, action by action; the field-by-field record, and the guard th
 | Make a task that repeats any other way, has a fixed deadline, carries links or reference photos, or posts to a chat | `POST /v1/tasks` | Not yet: #6321 |
 | Edit a task (reassign, move its due, points, proof, From, links, repeat), add or delete a step, add to or take off a group task | `PATCH /v1/tasks/:id`, `.../subtasks`, `.../group/*` | Not yet: #6319 |
 | Delete a task, or the rest of its series | `DELETE /v1/tasks/:id` | Not yet: #6320 |
-| Mark done, tick a step, sign off, send back, ask for or answer more time, give a claimed task back, share to chat | `PATCH :id/status`, `POST :id/confirm`, `:id/reject`, `:id/extension-requests/*`, `:id/release`, `:id/share` | Not yet: #6324 |
+| Mark done, tick a step, sign off, send back, ask for or answer more time, give a claimed task back, share to chat, nudge | `PATCH :id/status`, `POST :id/confirm`, `:id/reject`, `:id/extension-requests/*`, `:id/release`, `:id/share`, `:id/nudge`, `POST nudges` | Not yet: #6324 |
 | Change, take down, claim or assign a task up for grabs | `PATCH`/`DELETE /v1/open-tasks/:id`, `POST :id/claim`, `:id/assign` | Not yet: #6327 |
 | Read tasks | `GET /v1/tasks`, `GET /v1/tasks/:id` | Yes (`chapter_tasks`, `my_tasks`) |
 | Put an event or a weekly, every-other-week or monthly series on the calendar: name, day, times, place, details, who's invited, event type, points | `POST /v1/events` | Yes (`create_event`) |

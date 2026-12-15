@@ -1638,6 +1638,21 @@ export interface Database {
         Returns: Json;
       };
       /**
+       * `20261215045123` (#8003). Records one nudge (a reminder with no chat
+       * message), or answers false when the task was nudged within the window
+       * already, by anyone.
+       */
+      record_task_nudge: {
+        Args: {
+          p_chapter_id: string;
+          p_task_id: string;
+          p_sender_id: string;
+          p_assignee_id: string;
+          p_window_seconds: number;
+        };
+        Returns: boolean;
+      };
+      /**
        * `20261201185031` (#6485). Records one chat reminder about a task, or
        * answers false when it isn't counted: the sender reminded about it
        * within the window already, or this message already counted.
@@ -1650,21 +1665,6 @@ export interface Database {
           p_sender_id: string;
           p_assignee_id: string;
           p_message_id: string;
-          p_window_seconds: number;
-        };
-        Returns: boolean;
-      };
-      /**
-       * `20261215045123` (#8003). Records one nudge (a reminder with no chat
-       * message), or answers false when the task was nudged within the window
-       * already, by anyone.
-       */
-      record_task_nudge: {
-        Args: {
-          p_chapter_id: string;
-          p_task_id: string;
-          p_sender_id: string;
-          p_assignee_id: string;
           p_window_seconds: number;
         };
         Returns: boolean;
