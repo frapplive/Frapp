@@ -12,7 +12,7 @@ import {
   RECORDING_SCREEN_WORDS,
   useRecordingScreen,
 } from "@repo/hooks/meeting-capture";
-import { can, EVENT_AGENDA_ITEM_MAX } from "@repo/validation";
+import { can } from "@repo/validation";
 import { useAiSurfaces } from "@/lib/ai/availability";
 import { recorderMeetingId } from "@/lib/minutes/recorder/machine";
 import {
@@ -27,10 +27,10 @@ import {
 } from "@/lib/minutes/recorder/use-recorder-row";
 import { color, size, space, text } from "../theme";
 import { useMeetGate } from "../ask/meet-sheet";
+import { RecordingNotes } from "../minutes/notes";
 import { Level, LiveDot, NoticeSheet, Steps } from "../minutes/recorder-parts";
 import { recordingPath } from "../shell/places";
 import { Button, IconButton } from "../ui/button";
-import { AddLine, Sortable } from "../ui/sortable";
 
 export interface EventRecorder {
   /**
@@ -232,32 +232,7 @@ export function useEventRecorder({
 
   const notes =
     live && screen.canNote ? (
-      <View style={styles.notes}>
-        <Sortable
-          label={RECORDING_SCREEN_WORDS.notes}
-          movable={false}
-          onMove={() => {}}
-          rows={screen.notes.map((note, index) => ({
-            key: `${index}-${note.time}`,
-            label: `${note.time} ${note.text}`,
-            title: note.text,
-            lead: <Text style={styles.time}>{note.time}</Text>,
-          }))}
-        >
-          <AddLine
-            label={RECORDING_SCREEN_WORDS.addNoteLabel}
-            placeholder={RECORDING_SCREEN_WORDS.addNote}
-            maxLength={EVENT_AGENDA_ITEM_MAX}
-            ruled={screen.notes.length > 0}
-            onAdd={(line) => screen.add(line)}
-          />
-        </Sortable>
-        {screen.status ? (
-          <Text accessibilityLiveRegion="polite" style={styles.line}>
-            {screen.status}
-          </Text>
-        ) : null}
-      </View>
+      <RecordingNotes screen={screen} />
     ) : undefined;
 
   return {
@@ -300,10 +275,4 @@ const styles = StyleSheet.create({
   problem: { ...text("body"), color: color.bad },
   line: { ...text("meta"), color: color.textMuted },
   actions: { flexDirection: "row" },
-  notes: { gap: space[2] },
-  time: {
-    ...text("label", "semibold"),
-    color: color.text,
-    fontVariant: ["tabular-nums"],
-  },
 });

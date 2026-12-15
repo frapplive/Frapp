@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { NoteRow } from "@repo/hooks/meeting-capture";
 import type { RecorderState } from "@/lib/minutes/recorder/machine";
 
 /**
@@ -21,7 +22,10 @@ const state = vi.hoisted(() => ({
   asked: 0,
   primary: null as { label: string; does: string } | null,
   add: vi.fn(),
-  notes: [] as { time: string; text: string }[],
+  write: vi.fn(),
+  retry: vi.fn(),
+  draft: "",
+  notes: [] as NoteRow[],
   back: vi.fn(),
   push: vi.fn(),
   replace: vi.fn(),
@@ -141,8 +145,10 @@ vi.mock("@repo/hooks/meeting-capture", async (importOriginal) => ({
     shownTo: "Shown as being recorded to all 50 invited",
     notes: state.notes,
     canNote: true,
-    status: null,
+    draft: state.draft,
+    write: state.write,
     add: state.add,
+    retry: state.retry,
   }),
   useMinutesBar: () => state.bar,
 }));
@@ -181,6 +187,7 @@ beforeEach(() => {
   state.asked = 0;
   state.primary = null;
   state.notes = [];
+  state.draft = "";
   state.bar = null;
   state.actions = [];
   state.keptFile = null;
@@ -194,6 +201,8 @@ beforeEach(() => {
     state.finish,
     state.start,
     state.add,
+    state.write,
+    state.retry,
     state.back,
     state.push,
     state.replace,
@@ -403,30 +412,19 @@ describe("the recording screen", () => {
     expect(state.run).toHaveBeenCalledWith("cancel_upload");
   });
 
-  it("lists the timed notes and adds one from the last row", async () => {
+  it("lists the notes and adds one from the box under them", async () => {
     state.recorder = RECORDING;
-    state.notes = [{ time: "7:02 PM", text: "Kitchen crews vote: 31 to 5" }];
+    state.notes = [
+      { time: "7:02 PM", text: "Kitchen crews vote: 31 to 5", state: "saved" },
+    ];
+    state.draft = "Formal moves to February 20";
     await drawScreen();
     const words = screenText(tree!);
     expect(words).toContain("Your notes");
     expect(words).toContain("7:02 PM");
     expect(words).toContain("Kitchen crews vote: 31 to 5");
-    const field = tree!.root.findAll(
-      (node) => node.props.accessibilityLabel === "Add a note to the recording",
-    )[0]!;
-    state.add.mockReturnValue(true);
-    await act(async () =>
-      field.props.onChangeText("Formal moves to February 20"),
-    );
-    await act(async () =>
-      tree!.root
-        .findAll(
-          (node) =>
-            node.props.accessibilityLabel === "Add a note to the recording",
-        )[0]!
-        .props.onSubmitEditing(),
-    );
-    expect(state.add).toHaveBeenCalledWith("Formal moves to February 20");
+    await act(async () => pressable("Save note").props.onPress());
+    expect(state.add).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -634,17 +632,17 @@ describe("the recorder on the meeting's page", () => {
     expect(state.push).toHaveBeenCalledWith("/x/recording?meeting=m1&event=e1");
   });
 
-  it("gives the Notes tab the timed notes and a one-line Add a note while it records", async () => {
+  it("gives the Notes tab the notes and the note box while it records", async () => {
     state.recorder = RECORDING;
-    state.notes = [{ time: "7:02 PM", text: "Kitchen crews vote: 31 to 5" }];
+    state.notes = [
+      { time: "7:02 PM", text: "Kitchen crews vote: 31 to 5", state: "saved" },
+    ];
     await drawPage();
     expect(screenText(tree!)).toContain("Kitchen crews vote: 31 to 5");
     const field = tree!.root.findAll(
       (node) => node.props.accessibilityLabel === "Add a note to the recording",
     )[0]!;
-    state.add.mockReturnValue(true);
     await act(async () => field.props.onChangeText("Retreat moved"));
-    await act(async () => field.props.onSubmitEditing());
-    expect(state.add).toHaveBeenCalledWith("Retreat moved");
+    expect(state.write).toHaveBeenCalledWith("Retreat moved");
   });
 });

@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { NoteRow } from "@repo/hooks/meeting-capture";
 import type { RecorderState } from "@/lib/minutes/recorder/machine";
 
 /** Stand-ins for what the recording screen reads besides the recorder. */
@@ -13,7 +14,10 @@ const state = vi.hoisted(() => ({
   asked: 0,
   primary: null as { label: string; does: string } | null,
   add: vi.fn(),
-  notes: [] as { time: string; text: string }[],
+  write: vi.fn(),
+  retry: vi.fn(),
+  draft: "",
+  notes: [] as NoteRow[],
   back: vi.fn(),
   push: vi.fn(),
   replace: vi.fn(),
@@ -101,8 +105,10 @@ vi.mock("@repo/hooks/meeting-capture", async (importOriginal) => ({
     shownTo: "Shown as being recorded to all 50 invited",
     notes: state.notes,
     canNote: true,
-    status: null,
+    draft: state.draft,
+    write: state.write,
     add: state.add,
+    retry: state.retry,
   }),
   useMinutesBar: () => state.bar,
 }));
