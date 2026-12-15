@@ -135,6 +135,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Draft minutes show how many tasks still need someone, in yellow on the Tasks tab.",
       "In the new look, right-click a task, or press and hold it on your phone, to act on it from its menu.",
       "In the new look, nudge someone about an unfinished task, or everyone with an overdue task at once.",
+      "In a chat, the message box now follows the keyboard down as you scroll, and a channel opens on its chat background.",
     ],
     web: [
       "In the new look, Ctrl+Z, or Cmd+Z on a Mac, takes back the last change that offered Undo.",
@@ -145,6 +146,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Meeting recording stays on the meeting's page, in the top bar, with Pause, then Resume and Save.",
       "Meeting minutes start from one Start minutes button that asks Record or Write by hand.",
       "In the new look, being offline, recording a meeting or having an update ready shows as one small symbol beside the menu, so a chat's title stays clear.",
+      "A meeting recording that can't open the microphone now says so, and Record works again right away.",
     ],
   },
   {
