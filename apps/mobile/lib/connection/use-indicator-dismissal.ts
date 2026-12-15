@@ -10,9 +10,10 @@ import { useCallback, useEffect, useState } from "react";
 export const INDICATOR_REAPPEAR_AFTER_MS = 30_000;
 
 /**
- * The phone's rule for dismissing the connection pill, read by today's pill
- * (`components/network-banner.tsx`) and the new tree's
- * (`frapp/shell/status-pills.tsx`), so the two can't drift.
+ * The phone's rule for dismissing today's connection pill
+ * (`components/network-banner.tsx`). The new tree's status mark
+ * (`frapp/shell/status-marks.tsx`) covers nothing, so it has no dismiss;
+ * this goes with today's pill at the cutover's sweep.
  *
  * `said` is what the pill says now (its whole sentence), or `null` when it
  * has nothing to say. A dismissal is of that sentence: something new to say

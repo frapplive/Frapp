@@ -1,0 +1,63 @@
+import type { Ref } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
+import { opacity, radius, size } from "../theme";
+import { Glass } from "./glass";
+import { Symbol, type SymbolName } from "./symbol";
+
+type StatusMarkProps = {
+  symbol: SymbolName;
+  /** The state's colour: `color.bad`, `color.warn`, the chapter's text colour. */
+  tint: string;
+  /** What a screen reader hears: the whole sentence, never the colour. */
+  label: string;
+  /** What a press does, for a screen reader. */
+  hint?: string;
+  onPress: () => void;
+  /** It has opened its words beside itself. */
+  expanded?: boolean;
+  /** The round's view, so a bubble can open beside it. */
+  ref?: Ref<View>;
+};
+
+/**
+ * Something the app has to say, as a symbol in a round of glass the size of
+ * the header's other buttons (Paul's pick, 2026-12-15: "Symbol beside the
+ * menu"; status as symbols, never a text pill). It is drawn only while
+ * there is something to say, and a press opens what it stands for: its
+ * sentence beside it, or the screen it names. Web's form is the sidebar's
+ * symbol before the bell (`apps/web/frapp/shell/connection-mark.tsx`).
+ */
+export function StatusMark({
+  symbol,
+  tint,
+  label,
+  hint,
+  onPress,
+  expanded,
+  ref,
+}: StatusMarkProps) {
+  return (
+    <View ref={ref} collapsable={false}>
+      {/* The round clips its press to the circle, as the header's own
+          round buttons do. */}
+      <Glass style={styles.round}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          accessibilityHint={hint}
+          accessibilityState={expanded === undefined ? undefined : { expanded }}
+          onPress={onPress}
+          style={({ pressed }) => [styles.face, pressed && styles.pressed]}
+        >
+          <Symbol name={symbol} tint={tint} />
+        </Pressable>
+      </Glass>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  round: { width: size.touch, height: size.touch, borderRadius: radius.full },
+  face: { flex: 1, alignItems: "center", justifyContent: "center" },
+  pressed: { opacity: opacity.pressed },
+});

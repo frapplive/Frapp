@@ -3109,6 +3109,9 @@ describe("a channel on the phone", () => {
             { key: "here", name: "channel" },
           ],
         }),
+        // The screen in front, which the header's status marks ask.
+        isFocused: () => true,
+        addListener: () => () => {},
       });
       for (const [tab, to] of [
         ["chat", CHANNEL_LIST_WORDS.list],

@@ -52,7 +52,7 @@ export function RecordingBar() {
   if (!view || !meetingId) return null;
   const openId = Array.isArray(params.id) ? params.id[0] : params.id;
   if (pathname === "/minutes-details" && openId === meetingId) return null;
-  // The new Frapp draws its own (`frapp/shell/status-pills.tsx`, #6447).
+  // The new Frapp draws its own (`frapp/shell/status-marks.tsx`, #6447).
   if (isNewFrappPath(pathname)) return null;
 
   const dot =

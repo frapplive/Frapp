@@ -760,7 +760,7 @@ next return after ten minutes away runs it.
 **Restart to update** (#7103). Once an update has downloaded, a small pill at the top of the
 window offers to run it now, in the words the desktop app's sidebar uses
 ([`lib/updates/update-ready.ts`](../../../apps/mobile/lib/updates/update-ready.ts); today's app
-draws it in `components/update-ready-pill.tsx`, the new Frapp beside its other status pills). A
+draws it in `components/update-ready-pill.tsx`, the new Frapp as a symbol beside the menu in each screen's header, `frapp/shell/status-marks.tsx`). A
 press reloads behind the same launch screen; Dismiss hides it until a newer update downloads, and
 the update still runs by the two rules above. It is never offered while a meeting recording is
 starting, running, saving or uploading, while a file is uploading or being filed (the upload and

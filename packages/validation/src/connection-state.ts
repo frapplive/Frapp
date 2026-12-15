@@ -112,9 +112,20 @@ export interface ConnectionIndicator {
 }
 
 /**
+ * The symbol each tone is drawn with, on both apps (`packages/theme/src/symbols.ts`
+ * names them): a struck-through cloud for offline, a cloud with a mark for
+ * everything that still works, slowly. Web's connection mark and the phone's
+ * status mark read it here, so the two can't draw different clouds.
+ */
+export const CONNECTION_SYMBOLS = {
+  danger: "cloudOff",
+  warning: "notSynced",
+} as const satisfies Record<ConnectionIndicator["tone"], string>;
+
+/**
  * What dismissing the phone's connection pill does, for a screen reader: the
- * hint on its Dismiss control, in today's pill and the new tree's. Web's pill
- * has no dismiss (`spec/ui/resilience/connection-state.md` § One indicator).
+ * hint on its Dismiss control, in today's pill. The new Frapp's mark and web's
+ * have no dismiss (`spec/ui/resilience/connection-state.md` § One indicator).
  */
 export const CONNECTION_DISMISS_HINT =
   "Hides this message. It returns if the connection has not recovered.";

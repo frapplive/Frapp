@@ -61,7 +61,7 @@ export function NetworkBanner() {
   const styles = createStyles(tokens);
   const { state } = useConnection();
   const transport = useOpenChatTransport();
-  // The new Frapp draws its own (`frapp/shell/status-pills.tsx`, #6447), so
+  // The new Frapp draws its own (`frapp/shell/status-marks.tsx`, #6447), so
   // under its routes this one has nothing to say.
   const inNewFrapp = isNewFrappPath(usePathname());
   const indicator = inNewFrapp ? null : connectionIndicator(state, transport);

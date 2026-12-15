@@ -11,9 +11,9 @@ type PresidencyClaim = ReturnType<typeof usePresidencyClaim>;
 /**
  * Claim presidency's confirm (#7517; spec/behavior/rbac.md § Presidency
  * Transfer "Edge case"), opened by the "This chapter needs a new
- * President" pill over every screen (`StatusPills`), which only the officer
- * the status read says may claim it sees. A pill holds a few words, so the
- * sheet carries what web's shell bar says beside its button
+ * President" status mark beside every header's menu (`status-marks.tsx`),
+ * which only the officer the status read says may claim it sees. A mark
+ * holds no words, so the sheet carries what web's shell bar says beside its button
  * (`apps/web/frapp/shell/shell-notices.tsx`): the title, who can claim it,
  * then web's confirm, Cancel and Claim presidency.
  */

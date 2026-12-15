@@ -29,9 +29,9 @@ export const NEW_FRAPP_HOME = asRoute("/x/chat");
 
 /**
  * Whether a path is one of the new Frapp's (`/x/...`). The new tree draws
- * its own connection and recording pills over its screens
- * (`frapp/shell/status-pills.tsx`), so the current app's two step aside
- * there. Deleted with them at the cutover's sweep.
+ * the connection and the recording as status marks beside its headers'
+ * menus (`frapp/shell/status-marks.tsx`), so the current app's two pills
+ * step aside there. Deleted with them at the cutover's sweep.
  */
 export function isNewFrappPath(pathname: string): boolean {
   return pathname === "/x" || pathname.startsWith("/x/");

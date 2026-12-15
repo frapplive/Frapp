@@ -8,9 +8,10 @@ import { ChannelAskBridge } from "../ask/ask-in-channel";
 
 /**
  * The new Frapp's phone shell: the ground under every new screen, and the
- * one toast over all of them. The connection and recording pills sit higher
- * still, over every open sheet and menu too, so the layout hands them to the
- * provider's `over` (`StatusPills`). The tab bar is the tab navigator's own (`ShellTabBar`), so a
+ * one toast over all of them. The app's status marks (the connection, a
+ * recording) sit in each screen's header beside its menu, and the layout
+ * hands the View as bar to the provider's `over` (`StatusLayer`), which
+ * also floats the marks on a screen with no header. The tab bar is the tab navigator's own (`ShellTabBar`), so a
  * pushed screen covers it and its foot is its own action bar's.
  */
 export function FrappShell({ children }: { children: ReactNode }) {

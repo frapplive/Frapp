@@ -12,7 +12,7 @@ import { LoadingScreen } from "@/frapp/shell/loading-screen";
 import { FrappShell } from "@/frapp/shell/frapp-shell";
 import { NewFrappNotice } from "@/frapp/shell/new-frapp-notice";
 import { RESOURCES_FOLDER_PARAM } from "@/frapp/shell/places";
-import { StatusPills } from "@/frapp/shell/status-pills";
+import { StatusLayer, StatusMarksProvider } from "@/frapp/shell/status-marks";
 import { NEW_FRAPP_SCREEN, channelScreenOptions } from "@/frapp/shell/stack";
 import { WhatsNewHost } from "@/frapp/shell/whats-new-host";
 import { AskHost } from "@/frapp/ui/ask-host";
@@ -32,8 +32,11 @@ export const unstable_settings = { anchor: "(tabs)" };
  *
  * `FrappUi` is the new tree's provider: the chapter's colour, the member's
  * accessibility settings, the new tree's own face paint, and the layer its
- * sheets, menus and dialogs draw in. The status pills go in its `over`, so
- * they stay seen and heard over an open sheet or menu (#6700). `AppGate`
+ * sheets, menus and dialogs draw in. `StatusMarksProvider` hands every
+ * header the app's status marks (the connection, a recording, an update, a
+ * vacant presidency), which each draws beside its menu; `StatusLayer` in
+ * `over` carries the View as bar, and the marks while no header in front
+ * draws them (`frapp/shell/status-marks.tsx`). `AppGate`
  * holds every new screen until the account may see it (`resolveAppGate`, the rule web's gate reads too).
  * What's new opens by itself inside the gate (`WhatsNewHost`, #6697), so it
  * decides nothing while the gate is still deciding, and so does the first-time
@@ -80,23 +83,25 @@ export default function NewFrappLayout() {
   if (!on) return null;
   return (
     <FrappFonts>
-      <FrappUi over={<StatusPills />}>
-        <FrappShell>
-          <AppGate>
-            <Stack
-              screenOptions={NEW_FRAPP_SCREEN}
-              screenLayout={frappStackScreenLayout}
-            >
-              <Stack.Screen name="channel" options={channelScreenOptions} />
-              <Stack.Screen name="resources" getId={resourcesScreenId} />
-            </Stack>
-            <NewFrappNotice />
-            <WhatsNewHost />
-          </AppGate>
-        </FrappShell>
-        {/* Frapp's own dialog for questions (#7947), over every screen. */}
-        <AskHost />
-      </FrappUi>
+      <StatusMarksProvider>
+        <FrappUi over={<StatusLayer />}>
+          <FrappShell>
+            <AppGate>
+              <Stack
+                screenOptions={NEW_FRAPP_SCREEN}
+                screenLayout={frappStackScreenLayout}
+              >
+                <Stack.Screen name="channel" options={channelScreenOptions} />
+                <Stack.Screen name="resources" getId={resourcesScreenId} />
+              </Stack>
+              <NewFrappNotice />
+              <WhatsNewHost />
+            </AppGate>
+          </FrappShell>
+          {/* Frapp's own dialog for questions (#7947), over every screen. */}
+          <AskHost />
+        </FrappUi>
+      </StatusMarksProvider>
     </FrappFonts>
   );
 }

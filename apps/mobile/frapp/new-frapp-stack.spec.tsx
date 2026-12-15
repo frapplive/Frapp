@@ -78,7 +78,7 @@ vi.mock("@/components/list-section", () => ({ ListRow: "ListRow" }));
 // The gate and the shell are drawn only for an account that stays, and each
 // has its own spec; here only which routes the calls leave.
 vi.mock("@/frapp/gate/app-gate", () => ({ AppGate: "AppGate" }));
-// Restart to update reads expo-updates' native module; `status-pills.spec.tsx` covers it.
+// Restart to update reads expo-updates' native module; `status-marks.spec.tsx` covers it.
 vi.mock("@/lib/updates/update-ready", () => ({
   useRestartToUpdate: () => ({ shown: false, restart: () => {}, dismiss: () => {} }),
 }));

@@ -289,15 +289,17 @@ Indicator behavior:
   It used to be a full-width tinted band in flow, which pushed every screen, an open
   sheet included, down by a line. Only the pill takes touches. A tap on its label
   opens the sentence in place, and a tap again closes it.
-- **The new Frapp on the phone** (behind the preview switch, #6447): its own pill at the
-  top of the window, in the new tokens (`apps/mobile/frapp/shell/status-pills.tsx`), beside
-  the recording pill; today's pill steps aside under `/x`. It is drawn in the new tree's
-  layer host's `over` slot (`frapp/ui/layer.tsx`), after every sheet, menu and dialog and
-  never hidden from a screen reader, which is the new tree's form of "mounted after the
-  sheet provider" (#6700). While a sheet, menu or dialog is open it is read but takes no
-  touches, so it can't steal the layer's taps. A press on its label opens the sentence in
-  place, and it has a Dismiss control on the same rule as today's pill, below.
-- 200ms slide-down animation (today's mobile pill; the new Frapp's has none yet).
+- **The new Frapp on the phone** (behind the preview switch, #6447): a round glass symbol
+  in the screen's own header, beside the menu (`apps/mobile/frapp/shell/status-marks.tsx`,
+  drawn by `frapp/ui/header.tsx`), only while there is something to say: the same clouds as
+  web's, from one choice (`CONNECTION_SYMBOLS` in `@repo/validation`), in the bad colour for
+  offline and the warn colour for the rest. A screen with no header floats it in the top
+  corner. Its name is the sentence, a press opens the sentence beside it, and the sentence
+  is announced to a screen reader when it changes. Today's pill steps aside under `/x`.
+  It replaced a pill over the window on 2026-12-15 (Paul), which hid a chat's title. In
+  the header it covers nothing, so it has no dismiss, as web's has none; and an open
+  sheet, menu or dialog now covers it, where the pill stayed over one (#6700).
+- 200ms slide-down animation (today's mobile pill; the new Frapp's mark has none).
   **Mobile ships the 200ms as an opacity transition, not a translate** — the duration is
   the spec's, the motion is not. Opacity alone runs on the native driver (it shared the JS driver with a height collapse until the pill stopped
   taking layout, 2026-11-06). Recorded as drift rather than smuggled: nothing about the
@@ -305,10 +307,9 @@ Indicator behavior:
 - Auto-dismisses when state improves
 - On mobile the member can dismiss it (it reappears if what it says hasn't changed after
   30s, and at once when it says something new, nothing included: a recovery spends the
-  dismissal). Today's pill and the new Frapp's read the rule from one place,
-  `apps/mobile/lib/connection/use-indicator-dismissal.ts`. Today's pill fades out (above)
-  and unmounts; the new Frapp's has no transition yet and unmounts at once. Neither took
-  layout space to begin with. Web dropped its dismiss control with the move into the top
+  dismissal). The rule is `apps/mobile/lib/connection/use-indicator-dismissal.ts`, and only
+  today's pill reads it: it fades out (above) and unmounts, and never took layout space. The
+  new Frapp's mark has no dismiss (above). Web dropped its dismiss control with the move into the top
   bar (2026-11-06).
 - Announced, not merely drawn: `accessibilityRole="alert"` +
   `accessibilityLiveRegion="polite"` on mobile, `role="alert"` + `aria-live="polite"`

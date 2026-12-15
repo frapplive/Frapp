@@ -12,8 +12,8 @@ import { Symbol } from "../ui/symbol";
  * Exit preview, over every new screen, so the way out is never behind a
  * door the role lacks. The phone's form of web's Role preview bar
  * (`apps/web/frapp/shell/shell-notices.tsx`), in the same words
- * (`ROLE_PREVIEW_WORDS`), drawn among the status pills
- * (`./status-pills.tsx`). No dismiss: Exit preview is the one way out, and
+ * (`ROLE_PREVIEW_WORDS`), drawn over every screen by the shell's status
+ * layer (`./status-marks.tsx`). No dismiss: Exit preview is the one way out, and
  * it goes back to the role's screen the preview began on.
  */
 export function RolePreviewBar() {

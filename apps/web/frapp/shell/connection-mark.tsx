@@ -1,6 +1,6 @@
 "use client";
 
-import { connectionIndicator } from "@repo/validation";
+import { CONNECTION_SYMBOLS, connectionIndicator } from "@repo/validation";
 import { useOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { IconButton } from "../ui/icon-button";
@@ -29,14 +29,16 @@ const MARK_TONE_CLASSES = {
  *
  * No board draws a lost connection (R15Shell's list of what it leaves out
  * names it), so this is the system's own icon button and popover, in the
- * place today's app has its pill, beside the bell.
+ * place today's app has its pill, beside the bell. The phone draws the same
+ * cloud, from the same `CONNECTION_SYMBOLS`, as a round glass mark beside
+ * its header's menu (`apps/mobile/frapp/shell/status-marks.tsx`).
  */
 export function ConnectionMark() {
   const { state } = useNetwork();
   const transport = useOpenChatTransport();
   const indicator = connectionIndicator(state, transport);
   if (!indicator) return null;
-  const Icon = indicator.tone === "danger" ? S.cloudOff : S.notSynced;
+  const Icon = S[CONNECTION_SYMBOLS[indicator.tone]];
   const toneClass = MARK_TONE_CLASSES[indicator.tone];
   return (
     <>

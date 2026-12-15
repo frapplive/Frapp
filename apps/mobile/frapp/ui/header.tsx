@@ -12,6 +12,7 @@ import { color, opacity, radius, size, space, text } from "../theme";
 import { Button, IconButton } from "./button";
 import { emojiText } from "./emoji";
 import { Glass } from "./glass";
+import { useHeaderMarks } from "./header-marks";
 import { type MenuEntry, MoreMenu } from "./menu";
 import { Symbol, type SymbolName } from "./symbol";
 import { SMALL_SYMBOL_REACH } from "./touch";
@@ -79,7 +80,8 @@ type HeaderProps = {
   /**
    * A status symbol that opens its own words, before the action:
    * Resources' Google Drive symbol (3C11, #7303), as web's header carries it
-   * among its pane symbols.
+   * among its pane symbols. The app's own marks (the connection, a
+   * recording, an update) come after it by themselves (`useHeaderMarks`).
    */
   status?: ReactNode;
   /** The one worded action: a base (36) main button ("Save", "Done"). */
@@ -143,6 +145,9 @@ export function Header({
   titleIcon,
 }: HeaderProps) {
   const router = useRouter();
+  // The app's status marks, drawn before the menu on every header
+  // (`../shell/status-marks.tsx`).
+  const marks = useHeaderMarks();
   // Inside a screen-wide swipe (the Chat tab's), a slide that starts on the
   // title is the swipe's, never a tap (`lib/swipe-claim.ts`).
   const titlePress = useGuardedBySwipe(onTitle) ?? undefined;
@@ -171,6 +176,7 @@ export function Header({
         titleLine={titleLine}
         onTitleLine={titleLinePress}
         titleLineLabel={titleLineLabel}
+        marks={marks}
         more={more}
         moreLabel={name ? moreLabel(name) : CONTROL_WORDS.more}
       />
@@ -187,7 +193,7 @@ export function Header({
         : "displayLarge";
   const titleStyle = text(titleRole);
   const trails =
-    search || filter || status || (more && more.length > 0) || action;
+    search || filter || status || marks || (more && more.length > 0) || action;
   const row = (
     <View style={styles.row}>
       {lead === "none" ? null : lead === "cancel" ? (
@@ -267,6 +273,7 @@ export function Header({
           {search}
           {filter}
           {status}
+          {marks}
           {action}
           {more ? (
             <MoreMenu
@@ -323,6 +330,7 @@ function FloatingHeader({
   titleLine,
   onTitleLine,
   titleLineLabel,
+  marks,
   more,
   moreLabel: menuLabel,
 }: {
@@ -337,6 +345,7 @@ function FloatingHeader({
   titleLine?: string;
   onTitleLine?: () => void;
   titleLineLabel?: string;
+  marks: ReactNode | null;
   more?: readonly MenuEntry[];
   moreLabel: string;
 }) {
@@ -417,6 +426,7 @@ function FloatingHeader({
         <View style={styles.fill} />
       )}
       <View pointerEvents="box-none" style={[styles.side, styles.sideEnd]}>
+        {marks}
         {more && more.length > 0 ? (
           <Glass style={styles.circle}>
             <MoreMenu surface="inGlass" label={menuLabel} entries={more} />
@@ -468,7 +478,8 @@ const styles = StyleSheet.create({
   },
   // Each side takes half of what the pill leaves, at least its button.
   side: { flex: 1, flexDirection: "row", alignItems: "center" },
-  sideEnd: { justifyContent: "flex-end" },
+  // The marks before the menu stand off it as the header's pieces do.
+  sideEnd: { justifyContent: "flex-end", gap: space[2] },
   circle: {
     width: size.touch,
     height: size.touch,

@@ -698,16 +698,21 @@ opens `/x/task` on it (#7007). A document's link or mention opens `/x/resource-f
 today, a web page to the in-app browser and a `mailto:` to the mail app, until what it names has a
 screen in the new look.
 
-The phone's shell carries the app-wide pieces as pills at the top of the window, in the new tokens
-(`frapp/shell/status-pills.tsx`): the connection, on today's rule (`connectionIndicator`), whose
-whole sentence a press opens; and the recording, on today's rule (`recordingBarView`), for as long
-as the phone records a meeting. Restart to update joins them once an over-the-air update has
-downloaded, on the rule today's pill reads (`lib/updates/update-ready.ts`, #7103), its symbol in
-the chapter's colour like the desktop sidebar's. While an officer views the chapter as a role, the
-Viewing as bar leads them, with Exit preview (`frapp/shell/role-preview-bar.tsx`, #7552); while the
-presidency is vacant and the viewer may claim it, "This chapter needs a new President" joins them and
-opens the claim's confirm sheet (`frapp/shell/presidency-claim.tsx`, #7517). All stay over an open sheet, menu or dialog, and the connection
-pill can be dismissed: [`connection-state.md` § One indicator](resilience/connection-state.md#one-indicator). Today's pills step aside under `/x`. A press on the recording
+The phone's shell carries the app-wide pieces as status marks, round glass symbols in the new tokens
+(`frapp/ui/status-mark.tsx`, gathered by `frapp/shell/status-marks.tsx`; Paul, 2026-12-15, replacing the
+pills that floated over the window and hid a chat's title). The screen in front draws them in its own
+header, beside the menu (`frapp/ui/header.tsx`), and a screen with no header shows them floating in the
+top corner. From the outside in they are: the connection, on today's rule (`connectionIndicator`), a
+cloud whose sentence a press opens beside it; the recording, on today's rule (`recordingBarView`), a mic
+for as long as the phone records a meeting; "This chapter needs a new President" while the presidency is
+vacant and the viewer may claim it, which opens the claim's confirm sheet (`frapp/shell/presidency-claim.tsx`,
+#7517); and Restart to update once an over-the-air update has downloaded, on the rule today's pill reads
+(`lib/updates/update-ready.ts`, #7103), its symbol in the chapter's colour like the desktop sidebar's, which
+opens Restart and Dismiss beside it. Each mark's name is its words, and the connection is also announced
+to a screen reader when it changes. The marks sit in the header, so an open sheet, menu or dialog covers
+them (until 2026-12-15 the pills stayed over one, #6700), and the connection mark has no dismiss, as
+web's has none: it covers nothing. While an officer views the chapter as a role, the Viewing as bar
+stays a bar over the window, with Exit preview (`frapp/shell/role-preview-bar.tsx`, #7552). Today's pills step aside under `/x`. A press on the recording
 opens that meeting's minutes, which is today's screen until meetings are rebuilt in Stage 3. It is the
 one screen of today's app the new tree opens. Counts and the bell's dot read on load and on refetch, as
 web's do, until Stage 2. What's new opens by itself, once, as the system's sheet with web's words
