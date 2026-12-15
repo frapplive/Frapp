@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHANNEL_EDIT_WORDS, CHAPTER_PROFILE_WORDS } from "@repo/hooks";
 import {
   CHANNEL_DEFAULT_LEVEL_LABELS,
-  FOLLOW_MY_SETTING_LABEL,
   SIDE_PANE_WORDS,
 } from "@repo/validation";
 import {
@@ -252,7 +251,7 @@ describe("a channel's details", () => {
     // finding 8).
     await user.click(
       screen.getByRole("button", {
-        name: `${SIDE_PANE_WORDS.notifications}, ${FOLLOW_MY_SETTING_LABEL}`,
+        name: `${SIDE_PANE_WORDS.notifications}, ${CHANNEL_DEFAULT_LEVEL_LABELS.all}`,
       }),
     );
     await user.click(

@@ -141,6 +141,9 @@ export function TaskPage({ taskId }: { taskId: string }) {
                 link: undefined,
                 note: undefined,
               })
+              .then(
+                () => toast({ line: TASK_PAGE_WORDS.markedDoneForThem }),
+              )
               .catch((error: unknown) =>
                 toast({
                   line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}`,

@@ -52,11 +52,11 @@ export function MinutesDetailsSheet({
     <Sheet
       open
       onClose={() => (details.saving ? undefined : onClose())}
-      label={WORDS.title}
+      label={details.eventFields ? WORDS.title : WORDS.typeTitle}
     >
       <View style={styles.sheet}>
         <Text accessibilityRole="header" style={styles.title}>
-          {WORDS.title}
+          {details.eventFields ? WORDS.title : WORDS.typeTitle}
         </Text>
         <Text style={styles.label}>
           {!details.eventFields

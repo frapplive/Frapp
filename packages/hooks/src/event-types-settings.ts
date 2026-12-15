@@ -158,7 +158,8 @@ export function useEventTypeForm({
   types: readonly EventType[];
   tell: (line: string) => void;
 }) {
-  const [draft, setDraft] = useState<EventTypeFormDraft>(() => draftOf(type));
+  const [opened] = useState<EventTypeFormDraft>(() => draftOf(type));
+  const [draft, setDraft] = useState<EventTypeFormDraft>(opened);
   const create = useCreateEventType();
   const update = useUpdateEventType();
   const remove = useDeleteEventType();
@@ -169,6 +170,11 @@ export function useEventTypeForm({
     set: (patch: Partial<EventTypeFormDraft>) =>
       setDraft((current) => ({ ...current, ...patch })),
     unmet,
+    /** Whether leaving now would throw typing away (the unsaved guard). */
+    changed:
+      draft.name.trim() !== opened.name.trim() ||
+      draft.points.trim() !== opened.points ||
+      draft.required !== opened.required,
     nameMax: EVENT_TYPE_NAME_MAX_LENGTH,
     saving: create.isPending || update.isPending,
     deleting: remove.isPending,

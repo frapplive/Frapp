@@ -284,12 +284,7 @@ export function ChannelDetails({
         <Row
           size="base"
           title={SIDE_PANE_WORDS.notifications}
-          meta={
-            notify.mutedLabel ??
-            notify.levels.find((level) => level.value === notify.picked)
-              ?.label ??
-            undefined
-          }
+          meta={notify.shownLabel ?? undefined}
           onOpen={notify.known ? () => setNotifying(true) : undefined}
         />
         <NotificationSheet

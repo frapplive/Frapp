@@ -127,6 +127,9 @@ export const MINUTES_READ_COPY = {
     eventNote:
       "Name, time and who can read belong to the meeting's event, so changing them here changes the event too.",
     /** On the event page, where the event's own Edit is beside it. */
+    /** The form's title and its toast when it holds the kind alone. */
+    typeTitle: "Minutes type",
+    typeSaved: "Type saved",
     typeOnly:
       "The name and time are the event's: change them with the event's Edit.",
     eventOnly:

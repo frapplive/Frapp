@@ -220,9 +220,16 @@ export function Menu({
   open,
   onOpenChange,
   onCloseAutoFocus,
+  disabled,
 }: {
   /** The button that opens it. It must take a ref and spread its props. */
   trigger: ReactNode;
+  /**
+   * Holds the menu shut. Set it here, not only on the trigger's button:
+   * Radix opens on a pointer down, which some browsers still send to a
+   * disabled button.
+   */
+  disabled?: boolean;
   entries: MenuEntries;
   /** What the menu is for, for a screen reader: "More for Calendar". */
   label?: string;
@@ -247,7 +254,9 @@ export function Menu({
   const menuClass = cn(MENU_CLASS, useFloatLayerClass());
   return (
     <RadixDropdown.Root open={open} onOpenChange={onOpenChange}>
-      <RadixDropdown.Trigger asChild>{trigger}</RadixDropdown.Trigger>
+      <RadixDropdown.Trigger asChild disabled={disabled}>
+        {trigger}
+      </RadixDropdown.Trigger>
       <RadixDropdown.Portal container={host}>
         <RadixDropdown.Content
           align={align}

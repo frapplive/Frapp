@@ -190,7 +190,7 @@ export function useChannelRowMenuModel({
       notifications: () => ({
         key: "notifications",
         label: CHANNEL_NOTIFICATIONS_LABEL,
-        detail: notify.mutedLabel ?? notify.nowLabel ?? undefined,
+        detail: notify.shownLabel ?? undefined,
         disabled: !notify.known,
         on: notify.mutedUntil !== null,
         onSelect: () => on.notifications(channel),

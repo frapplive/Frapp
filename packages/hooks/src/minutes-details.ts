@@ -166,7 +166,11 @@ export function useMinutesDetailsForm(
     submit: async (): Promise<void> => {
       const result = await details.save(draft);
       if (result.ok) {
-        tell(MINUTES_READ_COPY.details.saved);
+        tell(
+          eventFields
+            ? MINUTES_READ_COPY.details.saved
+            : MINUTES_READ_COPY.details.typeSaved,
+        );
         onSaved();
         return;
       }

@@ -116,7 +116,6 @@ import {
 import { settingsPageRoute } from "@/frapp/shell/places";
 import {
   CHANNEL_DEFAULT_LEVEL_LABELS,
-  FOLLOW_MY_SETTING_LABEL,
   SIDE_PANE_WORDS,
 } from "@repo/validation";
 import { getLockedChannels, setChannelLocked } from "@repo/chat-core/density";
@@ -336,7 +335,7 @@ describe("a channel's details on the phone", () => {
     // opens, its levels and then the mute lengths (sweep 12-14, finding 8).
     act(() =>
       pressable(
-        `${SIDE_PANE_WORDS.notifications}, ${FOLLOW_MY_SETTING_LABEL}`,
+        `${SIDE_PANE_WORDS.notifications}, ${CHANNEL_DEFAULT_LEVEL_LABELS.all}`,
       ).props.onPress(),
     );
     act(() => pressable("For 1 hour").props.onPress());
@@ -457,7 +456,7 @@ describe("a channel's details on the phone", () => {
     await draw();
     act(() =>
       pressable(
-        `${SIDE_PANE_WORDS.notifications}, ${FOLLOW_MY_SETTING_LABEL}`,
+        `${SIDE_PANE_WORDS.notifications}, ${CHANNEL_DEFAULT_LEVEL_LABELS.all}`,
       ).props.onPress(),
     );
     act(() => pressable(CHANNEL_DEFAULT_LEVEL_LABELS.off).props.onPress());

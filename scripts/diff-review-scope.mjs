@@ -97,7 +97,9 @@ export function resolveScope({ cwd = process.cwd(), full = false, head: headRef 
   const dirty = git(root, "status", "--porcelain", "--untracked-files=no") !== "";
   // First parents only: a marker on another branch merged in reviewed that branch, not this one.
   const reviewed = git(root, "rev-list", "--first-parent", `${branchBase}..${head}`).split("\n").find((sha) => sha && trusted(root, sha)) ?? null;
-  const scope = (mode, review, base, counts = { files: 0, changedLines: 0, ui: false }) => ({ mode, review, base, head, branchBase, reviewed, root, ...counts, dirty });
+  // A dirty tree is reviewed as it stands, so an uncommitted screen change brings the UI angle too.
+  const dirtyUi = dirty && git(root, "diff", "--name-only", "HEAD").split("\n").some((file) => file && touchesUi(file));
+  const scope = (mode, review, base, counts = { files: 0, changedLines: 0, ui: false }) => ({ mode, review, base, head, branchBase, reviewed, root, ...counts, ui: counts.ui || dirtyUi, dirty });
 
   if (head === branchBase) return scope("empty", null, head);
   if (reviewed === head && !full) return scope("none", null, head);

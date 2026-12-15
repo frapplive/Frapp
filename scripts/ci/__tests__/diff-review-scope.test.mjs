@@ -322,6 +322,19 @@ test("ui is true only when the diff touches a screen, not its tests or prose", (
   assert.equal(resolveScope({ cwd: r.dir }).ui, true);
 });
 
+test("an uncommitted screen edit makes ui true while the tree is dirty", (t) => {
+  const r = repo();
+  t.after(r.cleanup);
+  r.mark(r.commit("apps/mobile/frapp/chat/composer.tsx", "x\n"));
+  r.commit("apps/api/src/a.ts", "x\n");
+  assert.equal(resolveScope({ cwd: r.dir }).ui, false); // the delta since the review is API only
+  writeFileSync(path.join(r.dir, "apps/api/src/a.ts"), "y\n");
+  assert.equal(resolveScope({ cwd: r.dir }).dirty, true);
+  assert.equal(resolveScope({ cwd: r.dir }).ui, false);
+  writeFileSync(path.join(r.dir, "apps/mobile/frapp/chat/composer.tsx"), "y\n");
+  assert.equal(resolveScope({ cwd: r.dir }).ui, true);
+});
+
 test("touchesUi covers the apps' screens and the packages that shape them", () => {
   for (const file of [
     "apps/web/frapp/tasks/task-page.tsx",

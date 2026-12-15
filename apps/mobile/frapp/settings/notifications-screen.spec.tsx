@@ -84,6 +84,7 @@ vi.mock("@repo/hooks", async () => {
       known: true,
       picked: "off",
       nowLabel: "Muted",
+      shownLabel: "Muted",
       levels: [
         { value: "follow", label: "Follow my setting" },
         { value: "off", label: "Muted" },

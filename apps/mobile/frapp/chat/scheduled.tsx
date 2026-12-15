@@ -198,6 +198,9 @@ export function ScheduledLine({
         label={SCHEDULE_COPY.moreFor}
       />
       <Sheet
+        // As before: the form keeps its own height, so the mention list in
+        // it is the one thing that scrolls (Android passes no nested drag).
+        scrolls={false}
         open={step?.kind === "edit"}
         onClose={() => {
           // The field lets go before the sheet takes it away.

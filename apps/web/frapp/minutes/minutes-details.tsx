@@ -58,7 +58,7 @@ export function MinutesDetailsDialog({
       onOpenChange={(next) => {
         if (!next && !details.saving) onClose();
       }}
-      title={WORDS.title}
+      title={details.eventFields ? WORDS.title : WORDS.typeTitle}
       line={
         !details.eventFields
           ? WORDS.typeOnly

@@ -168,7 +168,10 @@ export function TaskScreen({ taskId }: { taskId: string }) {
                 link: undefined,
                 note: undefined,
               })
-              .catch(failed),
+              .then(
+                () => toast({ line: TASK_PAGE_WORDS.markedDoneForThem }),
+                failed,
+              ),
         };
       case "start":
         return {

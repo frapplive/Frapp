@@ -16,6 +16,7 @@ import {
   proofLinkOpens,
   TASK_EXTENSION_COPY,
   TASK_SUBTASKS_MAX,
+  TOAST_UNDO_WORD,
   taskFirstDue,
   taskMarkDoneCheck,
   taskSeriesLine,
@@ -131,7 +132,9 @@ export const TASK_PAGE_WORDS = {
   removeStepWord: "Remove step",
   stepFailed: "Couldn't save that step.",
   stepRemoved: "Step removed",
-  undo: "Undo",
+  undo: TOAST_UNDO_WORD,
+  /** Said once an officer marks someone's task done for them. */
+  markedDoneForThem: "Marked done for them",
   markDone: TASK_ACTION_LABELS.complete,
   /** An officer's Mark done on someone else's task, in the page's ⋯. */
   markDoneForThem: "Mark done for them",

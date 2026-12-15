@@ -308,19 +308,14 @@ export function DetailsPane({
               {/* The sidebar row's own Notifications menu: one control. */}
               <Menu
                 label={SIDE_PANE_WORDS.notifications}
+                disabled={!notify.known}
                 entries={notificationEntries(notify, notify)}
                 trigger={
                   <PickerPill
                     size="chip"
                     label={SIDE_PANE_WORDS.notifications}
                     disabled={!notify.known}
-                    shown={
-                      notify.mutedLabel ??
-                      notify.levels.find(
-                        (level) => level.value === notify.picked,
-                      )?.label ??
-                      null
-                    }
+                    shown={notify.shownLabel}
                     placeholder={SIDE_PANE_WORDS.notifications}
                   />
                 }

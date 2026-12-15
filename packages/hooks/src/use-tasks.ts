@@ -1164,11 +1164,19 @@ export function useAddSubtask() {
  * Removes a step and hands back how to put it back, for the Undo on the
  * toast that follows (#4003). There is no way to place a step, so Undo adds
  * it again at the end, ticked again if it was ticked.
+ *
+ * Each removal and each Undo follows its own promise (`mutateAsync`), not
+ * `mutate`'s per-call callbacks: those fire only for an observer's latest
+ * call while it is mounted, so a second × before the first answered lost the
+ * first one's Undo, and an Undo pressed after leaving the task lost its tick.
  */
 export function useRemoveStepWithUndo() {
   const add = useAddSubtask();
   const remove = useDeleteSubtask();
   const tick = useSetSubtaskDone();
+  const { mutateAsync: removeAsync } = remove;
+  const { mutateAsync: addAsync } = add;
+  const { mutateAsync: tickAsync } = tick;
   return {
     pending: remove.isPending,
     remove(
@@ -1179,27 +1187,18 @@ export function useRemoveStepWithUndo() {
         failed: (error: unknown) => void;
       },
     ) {
-      remove.mutate(
-        { taskId, subtaskId: step.id },
-        {
-          onError: on.failed,
-          onSuccess: () =>
-            on.removed(() =>
-              add.mutate(
-                { taskId, title: step.title },
-                {
-                  onError: on.failed,
-                  onSuccess: (created) => {
-                    if (step.done && created)
-                      tick.mutate(
-                        { taskId, subtaskId: created.id, done: true },
-                        { onError: on.failed },
-                      );
-                  },
-                },
-              ),
-            ),
-        },
+      const undo = () => {
+        addAsync({ taskId, title: step.title })
+          .then((created) =>
+            step.done && created
+              ? tickAsync({ taskId, subtaskId: created.id, done: true })
+              : undefined,
+          )
+          .catch(on.failed);
+      };
+      removeAsync({ taskId, subtaskId: step.id }).then(
+        () => on.removed(undo),
+        on.failed,
       );
     },
   };

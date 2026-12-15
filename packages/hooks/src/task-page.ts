@@ -493,7 +493,12 @@ export function taskScreenControls({
   return {
     markDone,
     markDoneHere: markDone && isAssignee,
-    markDoneForThem: markDone && !isAssignee && row.proofKind === "none",
+    // Not before the viewer is known: it may be their own.
+    markDoneForThem:
+      markDone &&
+      viewerId !== null &&
+      !isAssignee &&
+      row.proofKind === "none",
     confirm: awaitsReview,
     confirmInMenu: awaitsReview && row.proofKind === "none",
     // Not before the viewer is known: it may be their own.

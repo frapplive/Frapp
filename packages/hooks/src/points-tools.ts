@@ -514,12 +514,13 @@ export function useAdjustPointsForm({
   const adjust = useAdjustPoints();
   const membersQuery = useMembers();
   const viewerId = useViewerUserId();
-  const [draft, setDraft] = useState<AdjustDraft>({
+  const [opened] = useState<AdjustDraft>(() => ({
     member,
     amount: "10",
     category: "MANUAL",
     reason: "",
-  });
+  }));
+  const [draft, setDraft] = useState<AdjustDraft>(opened);
   const { reset } = adjust;
   useEffect(() => {
     reset();
@@ -540,6 +541,12 @@ export function useAdjustPointsForm({
       setDraft((current) => ({ ...current, ...patch })),
     members,
     unmet,
+    /** Whether leaving now would throw typing away (the unsaved guard). */
+    changed:
+      draft.member !== opened.member ||
+      draft.amount.trim() !== opened.amount ||
+      draft.category !== opened.category ||
+      draft.reason.trim() !== "",
     saving: adjust.isPending,
     save: async (): Promise<boolean> => {
       if (unmet || adjust.isPending) return false;
@@ -1355,6 +1362,8 @@ export function useStudyZoneForm({
         rules: { ...current.rules, [key]: value.replace(/[^\d]/g, "") },
       })),
     unmet: change.ok ? null : change.unmet,
+    /** Whether leaving now would throw typing away (the unsaved guard). */
+    changed: change.ok || change.unmet !== STUDY_ZONES_WORDS.unchanged,
     saving: update.isPending,
     save: async (): Promise<boolean> => {
       if (!change.ok || update.isPending) return false;
