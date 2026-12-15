@@ -109,6 +109,7 @@ export function TimeRow({
   outlineWord,
   menu,
   menuLabel,
+  current = false,
 }: {
   /** "7:00 PM", "All day". Left out for a task, which leads with `lead`. */
   time?: string;
@@ -130,6 +131,8 @@ export function TimeRow({
   /** Its right click, as `Row`'s (#7897, #8003). */
   menu?: MenuEntries;
   menuLabel?: string;
+  /** Its thing is the one open beside the list (#8003). */
+  current?: boolean;
 }) {
   return (
     <Row
@@ -140,6 +143,7 @@ export function TimeRow({
       )}
       menu={menu}
       menuLabel={menuLabel}
+      current={current}
       lead={
         time !== undefined ? (
           <>

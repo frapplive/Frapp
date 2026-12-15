@@ -80,7 +80,15 @@ function dayParam(value: string | null): string | undefined {
  * (`TasksView`); `?view=tasks` opens on it, and `?posting=<id>` opens it on
  * Whole chapter with that posting held in Up for grabs (#7713).
  */
-export function CalendarPage() {
+export function CalendarPage({
+  hidden = false,
+}: {
+  /**
+   * Under a task open in its place, in a narrow window (#8003): kept
+   * mounted, so closing the task finds the list as it was.
+   */
+  hidden?: boolean;
+} = {}) {
   const router = useRouter();
   const params = useSearchParams();
   const page = shellPage(PLACE_PATHS.calendar);
@@ -93,9 +101,12 @@ export function CalendarPage() {
     () => params.get(CALENDAR_POSTING_PARAM)?.trim() || undefined,
   );
   // `?view=tasks` (an old Activity or Tasks link, #7004) opens on Tasks.
+  // A task's address (`?task=`, a link, a push or a chat chip) opens
+  // Tasks with that task beside it (#8003).
   const tasksAsked =
     posting !== undefined ||
-    params.get(WEB_ADDRESS_PARAMS.events.view) === CALENDAR_TASKS_VIEW;
+    params.get(WEB_ADDRESS_PARAMS.events.view) === CALENDAR_TASKS_VIEW ||
+    params.get(WEB_ADDRESS_PARAMS.events.task) !== null;
   const [view, setView] = useState<CalendarViewKey>(
     tasksAsked ? "tasks" : "schedule",
   );
@@ -180,7 +191,7 @@ export function CalendarPage() {
   }
 
   return (
-    <Pane>
+    <Pane hidden={hidden}>
       <PaneHeader
         title={page.title}
         views={

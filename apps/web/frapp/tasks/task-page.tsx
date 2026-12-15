@@ -77,8 +77,11 @@ import {
 import {
   CALENDAR_TASKS_PATH,
   taskEditPath,
+  taskFullEditPath,
+  taskFullPagePath,
   taskPagePath,
 } from "./task-paths";
+import { TASK_PANEL_CLOSED_PATH } from "./task-panel";
 
 type Ready = Extract<TaskPageData, { status: "ready" }>;
 
@@ -103,14 +106,33 @@ type Open =
  * Edit, for whoever may change it, opens the task's form (`&edit=1`, 3A9,
  * #7008).
  */
-export function TaskPage({ taskId }: { taskId: string }) {
+export function TaskPage({
+  taskId,
+  side = false,
+  narrow = false,
+}: {
+  taskId: string;
+  /**
+   * Beside Calendar's list (#8003): the side pane, with X and an expand to
+   * its own page; in a narrow window it takes the list's place, with a back
+   * arrow to it. Without it, the task's own page (`&full=1`).
+   */
+  side?: boolean;
+  narrow?: boolean;
+}) {
   const router = useRouter();
   const page = useTaskPage(taskId);
   const nowMs = useNow();
   const calendar = shellPage(PLACE_PATHS.calendar);
   const [open, setOpen] = useState<Open>(null);
   const remove = useRemoveFromTaskGroup();
-  const back = () => router.push(CALENDAR_TASKS_PATH);
+  const docked = side && !narrow;
+  // Beside the list, leaving closes the panel over the list as it was;
+  // the task's own page goes back to Calendar's Tasks.
+  const back = () =>
+    router.push(side ? TASK_PANEL_CLOSED_PATH : CALENDAR_TASKS_PATH);
+  const pathOf = side ? taskPagePath : taskFullPagePath;
+  const editOf = side ? taskEditPath : taskFullEditPath;
   const hold = usePaidWriteHold();
 
   const ready = page.status === "ready" ? page : null;
@@ -127,13 +149,25 @@ export function TaskPage({ taskId }: { taskId: string }) {
   const lone = loneMenuRow(more);
 
   return (
-    <Pane>
+    <Pane
+      width={docked ? "side" : "fill"}
+      aria-label={docked && ready ? ready.task.title : undefined}
+    >
       <PaneHeader
+        compact={docked}
         title={ready ? ready.task.title : calendar.title}
-        back={{ to: TASK_PAGE_WORDS.back, onBack: back }}
+        back={docked ? undefined : { to: TASK_PAGE_WORDS.back, onBack: back }}
         action={
-          lone || ready?.controls.edit ? (
+          lone || ready?.controls.edit || docked ? (
             <>
+              {docked ? (
+                <IconButton
+                  label={TASK_PAGE_WORDS.fullPage}
+                  onClick={() => router.push(taskFullPagePath(taskId))}
+                >
+                  <S.expandPane />
+                </IconButton>
+              ) : null}
               {lone ? (
                 <IconButton
                   label={lone.label}
@@ -146,7 +180,7 @@ export function TaskPage({ taskId }: { taskId: string }) {
               {ready?.controls.edit ? (
                 <Button
                   unmet={hold.hold}
-                  onClick={() => router.push(taskEditPath(ready.task.id))}
+                  onClick={() => router.push(editOf(ready.task.id))}
                 >
                   {TASK_PAGE_WORDS.edit}
                 </Button>
@@ -155,13 +189,19 @@ export function TaskPage({ taskId }: { taskId: string }) {
           ) : undefined
         }
         more={lone ? undefined : more}
-        onClose={calendar.closes ? () => router.push(CHAT_PATH) : undefined}
+        onClose={
+          docked
+            ? back
+            : !side && calendar.closes
+              ? () => router.push(CHAT_PATH)
+              : undefined
+        }
       />
       <PaneBody>
         <TaskPageBody
           page={page}
           onOpen={setOpen}
-          onPerson={(person) => router.push(taskPagePath(person.taskId))}
+          onPerson={(person) => router.push(pathOf(person.taskId))}
         />
       </PaneBody>
       {menu.dialogs}

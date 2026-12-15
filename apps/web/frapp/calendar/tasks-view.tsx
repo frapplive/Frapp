@@ -22,6 +22,7 @@ import { lingerInView, useTaskTicks } from "@repo/hooks/task-ticks";
 import { useRouter } from "next/navigation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { TaskMenuHost, useTaskRowMenu } from "../tasks/task-menu";
+import { useTaskPanel } from "../tasks/task-panel";
 import { taskPagePath } from "../tasks/task-paths";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
@@ -67,6 +68,14 @@ export function TasksView({
 }) {
   const ticks = useTaskTicks(toast);
   const sections = lingerInView(view.sections, ticks.lingering);
+  // Up and Down beside an open task step through the list as drawn (#8003).
+  useTaskPanel(
+    sections.flatMap((section) =>
+      section.rows.flatMap((row) =>
+        row.kind === "task" || row.kind === "group" ? [row.taskId] : [],
+      ),
+    ),
+  );
   let body;
   if (view.failed) {
     body = (
@@ -199,6 +208,8 @@ function TaskViewRowView({
   onUntick: (task: TaskRowModel) => void;
 }) {
   const { avatarFor, avatarTintFor, nameFor } = useMemberDisplayNames();
+  // The task open beside the list is held grey (#8003).
+  const openTaskId = useTaskPanel();
   const menu = useTaskRowMenu({
     taskId: row.kind === "task" || row.kind === "group" ? row.taskId : undefined,
     title: row.kind === "task" || row.kind === "group" ? row.title : "",
@@ -224,6 +235,7 @@ function TaskViewRowView({
         title={row.title}
         meta={row.meta}
         href={taskPagePath(row.taskId)}
+        current={row.taskId === openTaskId}
         trailing={
           <FaceStack>
             {row.faces.map((userId) => face(userId, "small"))}
@@ -251,6 +263,7 @@ function TaskViewRowView({
       title={row.title}
       meta={row.meta}
       href={taskPagePath(row.taskId)}
+      current={row.taskId === openTaskId}
       {...menu}
     />
   );

@@ -15,6 +15,7 @@ import { eventWebHref, moreLabel } from "@repo/validation";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
 import { useEventMenu } from "../events/event-menu";
 import { TaskMenuHost, useTaskRowMenu } from "../tasks/task-menu";
+import { useTaskPanel } from "../tasks/task-panel";
 import { taskPagePath } from "../tasks/task-paths";
 import { FactSymbol } from "../ui/fact-symbol";
 import {
@@ -57,6 +58,20 @@ export function ScheduleView({
   onOverdue: () => void;
 }) {
   const schedule = useCalendarSchedule(data, now, day);
+  // Up and Down beside an open task step through its tasks as drawn (#8003).
+  useTaskPanel(
+    [...schedule.days, ...schedule.earlier].flatMap((entry) =>
+      entry.rows.flatMap((row) => {
+        if (row.kind !== "task") return [];
+        const target = calendarTaskMenuTarget(row.task);
+        const id =
+          row.task.kind === "mine"
+            ? row.task.taskId
+            : (target?.taskId ?? row.task.assignees[0]?.taskId);
+        return id ? [id] : [];
+      }),
+    ),
+  );
   const names = useMemberDisplayNames();
   // An event row's right click is the event's own ⋯ (#7897).
   const menu = useEventMenu();
@@ -198,6 +213,7 @@ function ScheduleTaskRow({
   row: Extract<ScheduleRow, { kind: "task" }>;
 }) {
   const target = calendarTaskMenuTarget(row.task);
+  const openTaskId = useTaskPanel();
   const taskId =
     row.task.kind === "mine" ? row.task.taskId : row.task.assignees[0]?.taskId;
   const menu = useTaskRowMenu({
@@ -213,6 +229,7 @@ function ScheduleTaskRow({
       title={row.task.title}
       meta={row.meta}
       href={taskId ? taskPagePath(taskId) : undefined}
+      current={taskId !== undefined && taskId === openTaskId}
       {...menu}
     />
   );

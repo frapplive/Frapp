@@ -28,12 +28,15 @@ import {
 import { CalendarPage } from "../calendar/calendar-page";
 import { MinutesEditorPage } from "../minutes/minutes-editor";
 import { PLACE_PATHS } from "../shell/pages";
+import { useWindowForm } from "../shell/use-window-form";
 import { EditTaskPane, NewTaskPane } from "../tasks/task-form";
 import {
   CALENDAR_TASKS_PATH,
   NEW_TASK_INTENT,
+  taskFullPagePath,
   taskPagePath,
 } from "../tasks/task-paths";
+import { TaskPanelHost } from "../tasks/task-panel";
 import { TaskPage } from "../tasks/task-page";
 import { toast } from "../ui/toast";
 import { EditEventPane, NewEventPane } from "./event-form";
@@ -45,7 +48,8 @@ import { MinutesPartPage } from "./minutes-part";
  * (`?minutes=<id>`, #7288), a part of an event's minutes on its own page
  * (`&part=transcript`, #7287), an event's or a task's Edit (`&edit=1`, 3A9
  * #7008), the event its address names (`?event=<id>`), the task it names
- * (`?task=<id>`, 3A8 #7007), New event (`?new=1`, with `&day=` for its
+ * (`?task=<id>`, 3A8 #7007; beside Calendar's list, #8003, or on its own
+ * page with `&full=1`), New event (`?new=1`, with `&day=` for its
  * day) or New task (`?new=task`), or Calendar (Schedule #7002, Month
  * #7003, Tasks #7004).
  */
@@ -62,6 +66,7 @@ export function EventsPlace() {
   const taskId = params.get(WEB_ADDRESS_PARAMS.events.task);
   const editing = params.get(WEB_ADDRESS_PARAMS.events.edit) !== null;
   const intent = params.get(ONE_SHOT_ADDRESS_PARAMS.new);
+  const narrow = useWindowForm() !== "wide";
   if (minutesId) {
     // Other minutes start the page afresh: no typing carries over.
     return <MinutesEditorPage key={minutesId} meetingId={minutesId} />;
@@ -91,14 +96,12 @@ export function EventsPlace() {
     // A new event or task starts its page afresh: no dialog carries over.
     return <EventPage key={eventId} eventId={eventId} />;
   }
-  if (taskId) {
+  const openWho = params.get(WEB_ADDRESS_PARAMS.events.who) !== null;
+  // `&full=1` is the task on its own page (#8003, the panel's expand).
+  if (taskId && params.get(WEB_ADDRESS_PARAMS.events.full) !== null) {
     if (editing) {
       return (
-        <EditTaskPlace
-          key={taskId}
-          taskId={taskId}
-          openWho={params.get(WEB_ADDRESS_PARAMS.events.who) !== null}
-        />
+        <EditTaskPlace key={taskId} taskId={taskId} openWho={openWho} full />
       );
     }
     return <TaskPage key={taskId} taskId={taskId} />;
@@ -160,7 +163,28 @@ export function EventsPlace() {
       />
     );
   }
-  return <CalendarPage />;
+  // A task opens beside the list (#8003), and its Edit there too; in a
+  // narrow window it takes the list's place, which stays as it was under it.
+  // Calendar is drawn in the same place either way, so opening and closing
+  // a task keeps its view, its scope and where it was scrolled.
+  const side = taskId ? (
+    editing ? (
+      <EditTaskPlace
+        key={`${taskId}:edit`}
+        taskId={taskId}
+        openWho={openWho}
+        narrow={narrow}
+      />
+    ) : (
+      <TaskPage key={taskId} taskId={taskId} side narrow={narrow} />
+    )
+  ) : null;
+  return (
+    <TaskPanelHost openTaskId={taskId} keys={!editing}>
+      <CalendarPage hidden={narrow && side !== null} />
+      {side}
+    </TaskPanelHost>
+  );
 }
 
 /**
@@ -217,16 +241,31 @@ function DuplicateTaskPlace({
 function EditTaskPlace({
   taskId,
   openWho,
+  full = false,
+  narrow = false,
 }: {
   taskId: string;
   openWho: boolean;
+  /** On the task's own page (`&full=1`), not beside the list. */
+  full?: boolean;
+  narrow?: boolean;
 }) {
   const router = useRouter();
   const page = useTaskPage(taskId);
-  const back = () => router.push(taskPagePath(taskId));
-  if (page.status !== "ready") return <TaskPage taskId={taskId} />;
-  if (!page.controls.edit) return <TaskPage taskId={taskId} />;
-  return <EditTaskPane task={page.task} onClose={back} openWho={openWho} />;
+  const back = () =>
+    router.push(full ? taskFullPagePath(taskId) : taskPagePath(taskId));
+  const side = !full;
+  if (page.status !== "ready" || !page.controls.edit) {
+    return <TaskPage taskId={taskId} side={side} narrow={narrow} />;
+  }
+  return (
+    <EditTaskPane
+      task={page.task}
+      onClose={back}
+      openWho={openWho}
+      width={side && !narrow ? "side" : "fill"}
+    />
+  );
 }
 
 /**
