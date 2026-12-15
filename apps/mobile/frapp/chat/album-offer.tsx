@@ -1,14 +1,12 @@
-import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { isViewableImage } from "@repo/chat-core/attachments";
 import type { PhotoBurst } from "@repo/chat-core/photo-burst";
-import { useMessagesAttachments, type MessageAttachment } from "@repo/hooks";
+import type { MessageAttachment } from "@repo/hooks";
 import {
-  useMakeAlbumFromBurst,
+  useMakeAlbumForm,
   type AlbumOfferKit,
+  type AlbumTiles,
 } from "@repo/hooks/use-photo-burst-offer";
 import {
-  ALBUM_ADD_MAX,
   ALBUM_OFFER_WORDS,
   ALBUM_TITLE_MAX_LENGTH,
   CONTROL_WORDS,
@@ -35,7 +33,7 @@ import { Field, TextField } from "../ui/field";
  * chat's photos as albums.
  *
  * Which burst is offered, its actions and the dialog's requests are shared
- * with web (`useAlbumOffer`, `useMakeAlbumFromBurst` in `@repo/hooks`).
+ * with web (`useAlbumOffer`, `useMakeAlbumForm` in `@repo/hooks`).
  */
 
 export type { AlbumOfferKit };
@@ -147,12 +145,7 @@ function Action({
  */
 const TILES_SHOWN = 5;
 
-/**
- * Make an album from a burst: the photos, one title, Create album. The
- * burst's photos are already picked, so this asks the API what Photos' New
- * album and Add photos do in one dialog: make the album, then add the chat
- * photos to it by their attachment ids.
- */
+/** Make an album from a burst: web's dialog of that name, on the phone. */
 export function MakeAlbumDialog({
   channelId,
   burst,
@@ -189,37 +182,14 @@ function MakeAlbumForm({
   onClose: () => void;
   onMade: (album: { id: string; title: string }) => void;
 }) {
-  const files = useMessagesAttachments(channelId, burst.messageIds, true);
-  const photos = files.data?.filter((file) =>
-    isViewableImage(file.content_type),
-  );
-  // The album once it is made: a failed add tries again into this one,
-  // never into a second album, even after the dialog closes and reopens.
-  const {
-    made,
-    pending,
-    problem,
-    clearProblem,
-    make: makeAlbum,
-  } = useMakeAlbumFromBurst(burst.key);
-  const [title, setTitle] = useState(made?.title ?? "");
-  const name = title.trim();
-  const sent = photos?.slice(0, ALBUM_ADD_MAX) ?? [];
-
-  const make = async () => {
-    const album = await makeAlbum(
-      title,
-      sent.map((photo) => photo.id),
-    );
-    if (album) onMade(album);
-  };
-
-  const unmet = files.isError
-    ? ALBUM_OFFER_WORDS.photosLoadFailedWord
-    : !made && !name
-      ? ALBUM_OFFER_WORDS.needsTitle
-      : null;
-
+  // Shared with web's dialog: the photos, the title, the two requests, and
+  // the album kept for a retry, even after the dialog closes and reopens.
+  const form = useMakeAlbumForm({
+    channelId,
+    burst,
+    tilesShown: TILES_SHOWN,
+    onMade,
+  });
   return (
     <Dialog
       open
@@ -236,37 +206,34 @@ function MakeAlbumForm({
           <Button
             variant="main"
             size="base"
-            label={made ? ALBUM_OFFER_WORDS.tryAgain : PHOTOS_COPY.createAlbum}
-            unmet={unmet}
-            pending={pending || (!photos && !files.isError)}
-            onPress={() => void make()}
+            label={form.pressWords}
+            unmet={form.unmet}
+            pending={form.pending}
+            onPress={() => void form.submit()}
           />
         </>
       }
     >
       <View style={styles.body}>
-        <Tiles
-          photos={photos}
-          count={burst.photoCount}
-          failed={files.isError && !photos}
-        />
-        {photos && photos.length > ALBUM_ADD_MAX ? (
+        {form.filesFailed ? (
+          <Text style={styles.bad}>{ALBUM_OFFER_WORDS.photosLoadFailed}</Text>
+        ) : (
+          <Tiles tiles={form.tiles} />
+        )}
+        {form.overLimit ? (
           <Text style={styles.muted}>{ALBUM_OFFER_WORDS.firstOnly}</Text>
         ) : null}
-        <Field label={PHOTOS_COPY.albumTitle} error={problem}>
+        <Field label={PHOTOS_COPY.albumTitle} error={form.problem}>
           <TextField
             size="base"
-            autoFocus={!made}
-            value={title}
+            autoFocus={!form.made}
+            value={form.title}
             maxLength={ALBUM_TITLE_MAX_LENGTH}
             placeholder={PHOTOS_COPY.titlePlaceholder}
             // Made: the album has its name, and the press left only adds.
-            disabled={made !== null}
-            onChangeText={(next) => {
-              clearProblem();
-              setTitle(next);
-            }}
-            onSubmitEditing={() => void make()}
+            disabled={form.made}
+            onChangeText={form.setTitle}
+            onSubmitEditing={() => void form.submit()}
             returnKeyType="done"
           />
         </Field>
@@ -275,43 +242,27 @@ function MakeAlbumForm({
   );
 }
 
-/** The burst's photos as small squares, named once by how many there are. */
-function Tiles({
-  photos,
-  count,
-  failed,
-}: {
-  /** `undefined` while they are read. */
-  photos: MessageAttachment[] | undefined;
-  /** How many the messages say they carry, for the shape while reading. */
-  count: number;
-  failed: boolean;
-}) {
-  if (failed) {
-    return <Text style={styles.bad}>{ALBUM_OFFER_WORDS.photosLoadFailed}</Text>;
-  }
-  const total = photos?.length ?? count;
-  // Past the last tile, the rest are counted on it.
-  const drawn = total > TILES_SHOWN ? TILES_SHOWN - 1 : total;
+/** The burst's photos as one row of squares, named once by how many. */
+function Tiles({ tiles }: { tiles: AlbumTiles }) {
   return (
     <View
       testID="album-offer-tiles"
       accessible
-      accessibilityLabel={photoCountLabel(total)}
-      accessibilityState={{ busy: !photos }}
+      accessibilityLabel={photoCountLabel(tiles.total)}
+      accessibilityState={{ busy: !tiles.photos }}
       style={styles.tiles}
     >
-      {Array.from({ length: drawn }, (_, index) => {
-        const photo = photos?.[index];
+      {Array.from({ length: tiles.drawn }, (_, index) => {
+        const photo = tiles.photos?.[index];
         return (
           <View key={photo?.id ?? index} style={styles.tile}>
             {photo ? <Tile photo={photo} /> : null}
           </View>
         );
       })}
-      {total > drawn ? (
+      {tiles.more > 0 ? (
         <View style={[styles.tile, styles.more]}>
-          <Text style={styles.moreWords}>{`+${total - drawn}`}</Text>
+          <Text style={styles.moreWords}>{`+${tiles.more}`}</Text>
         </View>
       ) : null}
     </View>

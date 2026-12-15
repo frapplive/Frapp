@@ -11,14 +11,18 @@ import {
   type PhotoBurst,
   type PhotoBurstMessage,
 } from "@repo/chat-core/photo-burst";
+import { isViewableImage } from "@repo/chat-core/attachments";
 import {
+  ALBUM_ADD_MAX,
   ALBUM_OFFER_WORDS,
+  PHOTOS_COPY,
   PHOTOS_WRITE_FAILED,
   albumMadeLine,
   channelAlbumLine,
   photosFailure,
 } from "@repo/validation";
 import { errorCopy } from "./error-copy";
+import { useMessagesAttachments, type MessageAttachment } from "./use-chat";
 import {
   useAddAlbumPhotos,
   useChannelAlbum,
@@ -268,73 +272,119 @@ export function useAlbumOffer({
   return { offer, making, closeDialog, onMade };
 }
 
+/** The Make an album dialog's squares: which photos, how many drawn, how many counted. */
+export type AlbumTiles = {
+  /** The burst's photos once read; `undefined` while they are read. */
+  photos: MessageAttachment[] | undefined;
+  /** Squares drawn: a photo each, or an empty one while they are read. */
+  drawn: number;
+  /** Counted on one more square after the drawn ones ("+12"); 0 for none. */
+  more: number;
+  /** How many the burst holds, for the tiles' spoken name. */
+  total: number;
+};
+
 /**
- * Make an album from a burst: what the dialog's press does, on web and the
- * phone. It makes the album with the title, then adds the burst's chat
- * photos by their attachment ids. A failed add keeps the album (here and in
- * `albumMadeForBurst`, so a closed and reopened dialog finds it), and the
- * next press only adds. A ref holds a second press in the same frame.
+ * The Make an album dialog's state and its press (#6462, #6892), the same on
+ * web and the phone, which only draw it: the burst's photos (its files left
+ * out), the first `ALBUM_ADD_MAX` of them sent, the title, why Create album
+ * is greyed, and the two requests. It makes the album with the title, then
+ * adds the burst's chat photos by their attachment ids. A failed add keeps
+ * the album (here and in `albumMadeForBurst`, so a closed and reopened
+ * dialog finds it), and the next press only adds. A ref holds a second press
+ * in the same frame.
  */
-export function useMakeAlbumFromBurst(burstKey: string): {
-  /** The album once it is made and its photos haven't joined it yet. */
-  made: { id: string; title: string } | null;
-  pending: boolean;
-  /** What went wrong, in the member's words, until the next try or edit. */
-  problem: string | null;
-  clearProblem: () => void;
-  /** The album, once the photos are in it; `null` when it stopped short. */
-  make: (
-    title: string,
-    attachmentIds: readonly string[],
-  ) => Promise<{ id: string; title: string } | null>;
-} {
-  const create = useCreatePhotoAlbum();
-  const add = useAddAlbumPhotos();
-  const [made, setMade] = useState(() => albumMadeForBurst(burstKey));
-  const [problem, setProblem] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-  const sending = useRef(false);
-  const { mutateAsync: createAlbum } = create;
-  const { mutateAsync: addPhotos } = add;
-  const make = useCallback(
-    async (title: string, attachmentIds: readonly string[]) => {
-      const name = title.trim();
-      if (sending.current || attachmentIds.length === 0) return null;
-      if (!made && !name) return null;
-      sending.current = true;
-      setPending(true);
-      setProblem(null);
-      try {
-        let album = made;
-        if (!album) {
-          try {
-            const created = await createAlbum(name);
-            album = { id: created.id, title: created.title };
-            rememberAlbumForBurst(burstKey, album);
-            setMade(album);
-          } catch (error) {
-            setProblem(failureWords(PHOTOS_WRITE_FAILED.create, error));
-            return null;
-          }
-        }
-        try {
-          await addPhotos({
-            albumId: album.id,
-            chat_attachment_ids: [...attachmentIds],
-          });
-        } catch (error) {
-          setProblem(failureWords(ALBUM_OFFER_WORDS.addFailed, error));
-          return null;
-        }
-        forgetAlbumForBurst(burstKey);
-        return album;
-      } finally {
-        sending.current = false;
-        setPending(false);
-      }
-    },
-    [made, burstKey, createAlbum, addPhotos],
+export function useMakeAlbumForm({
+  channelId,
+  burst,
+  tilesShown,
+  onMade,
+}: {
+  channelId: string;
+  burst: PhotoBurst;
+  /** The most squares the app's dialog draws, the counted one included. */
+  tilesShown: number;
+  onMade: (album: { id: string; title: string }) => void;
+}) {
+  const files = useMessagesAttachments(channelId, burst.messageIds, true);
+  const photos = files.data?.filter((file) =>
+    isViewableImage(file.content_type),
   );
-  const clearProblem = useCallback(() => setProblem(null), []);
-  return { made, pending, problem, clearProblem, make };
+  const { mutateAsync: createAlbum } = useCreatePhotoAlbum();
+  const { mutateAsync: addPhotos } = useAddAlbumPhotos();
+  const [made, setMade] = useState(() => albumMadeForBurst(burst.key));
+  const [title, setTitleState] = useState(made?.title ?? "");
+  const [problem, setProblem] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const busy = useRef(false);
+  const name = title.trim();
+  const sent = photos?.slice(0, ALBUM_ADD_MAX) ?? [];
+  const filesFailed = files.isError && !photos;
+
+  const submit = async () => {
+    if (busy.current || sent.length === 0) return;
+    if (!made && !name) return;
+    busy.current = true;
+    setSending(true);
+    setProblem(null);
+    try {
+      let album = made;
+      if (!album) {
+        try {
+          const created = await createAlbum(name);
+          album = { id: created.id, title: created.title };
+          rememberAlbumForBurst(burst.key, album);
+          setMade(album);
+        } catch (error) {
+          setProblem(failureWords(PHOTOS_WRITE_FAILED.create, error));
+          return;
+        }
+      }
+      try {
+        await addPhotos({
+          albumId: album.id,
+          chat_attachment_ids: sent.map((photo) => photo.id),
+        });
+      } catch (error) {
+        setProblem(failureWords(ALBUM_OFFER_WORDS.addFailed, error));
+        return;
+      }
+      forgetAlbumForBurst(burst.key);
+      onMade(album);
+    } finally {
+      busy.current = false;
+      setSending(false);
+    }
+  };
+
+  const total = photos?.length ?? burst.photoCount;
+  // Past the last square, the rest are counted on it.
+  const drawn = total > tilesShown ? tilesShown - 1 : total;
+  const tiles: AlbumTiles = { photos, drawn, more: total - drawn, total };
+  return {
+    tiles,
+    /** The photos couldn't be read: the dialog says so in their place. */
+    filesFailed,
+    /** More photos than one add takes: the dialog says the first go in. */
+    overLimit: (photos?.length ?? 0) > ALBUM_ADD_MAX,
+    title,
+    setTitle: (next: string) => {
+      setProblem(null);
+      setTitleState(next);
+    },
+    /** Made, and its photos not in it yet: the title is fixed, the press adds. */
+    made: made !== null,
+    /** Create album's words: Try again once the album exists. */
+    pressWords: made ? ALBUM_OFFER_WORDS.tryAgain : PHOTOS_COPY.createAlbum,
+    /** Why Create album is greyed, or `null` when it can be pressed. */
+    unmet: files.isError
+      ? ALBUM_OFFER_WORDS.photosLoadFailedWord
+      : !made && !name
+        ? ALBUM_OFFER_WORDS.needsTitle
+        : null,
+    /** A request is under way, or the photos are still being read. */
+    pending: sending || (!photos && !files.isError),
+    problem,
+    submit,
+  };
 }
