@@ -26,6 +26,7 @@ const state = vi.hoisted(() => ({
   }[],
   levels: [] as { channel_id: string; level: string }[],
   collapsed: new Set<string>(),
+  pinned: new Set<string>(),
   filters: { unreadOnly: false, hideMuted: false },
   setFilter: vi.fn(),
   setCollapsed: vi.fn(),
@@ -74,7 +75,7 @@ vi.mock("@repo/hooks", async () => {
       isError: false,
     }),
     useSidebarPreferences: () => ({
-      pinnedIds: new Set<string>(),
+      pinnedIds: state.pinned,
       collapsed: state.collapsed,
       filters: state.filters,
     }),
@@ -160,6 +161,7 @@ describe("the phone's channel list", () => {
       { id: "k3", name: "Exec" },
     ];
     state.unread = [];
+    state.pinned = new Set();
     state.levels = [];
     state.collapsed = new Set();
     state.filters = { unreadOnly: false, hideMuted: false };
@@ -381,6 +383,45 @@ describe("the phone's channel list", () => {
       );
     });
     expect(told).toBeLessThanOrEqual(2);
+  });
+
+  it("tells chat home again when an unread row moves, so its pills measure again", async () => {
+    state.unread = [{ channel_id: "a", unread_count: 3, mention_count: 0 }];
+    const told: unknown[] = [];
+    const unreadJump = {
+      onTargets: (targets: unknown) => told.push(targets),
+      refFor: () => () => undefined,
+      litKey: null,
+    };
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <ChannelList onOpen={onOpen} unreadJump={unreadJump} />
+        </FrappUi>,
+      );
+    });
+    expect(told).toHaveLength(1);
+    // The same rows drawn again say nothing new.
+    await act(async () => {
+      tree.update(
+        <FrappUi>
+          <ChannelList onOpen={onOpen} unreadJump={unreadJump} />
+        </FrappUi>,
+      );
+    });
+    expect(told).toHaveLength(1);
+    // The unread row is pinned and moves into Pinned: the same targets,
+    // told again so the pills measure where it went.
+    state.pinned = new Set(["a"]);
+    await act(async () => {
+      tree.update(
+        <FrappUi>
+          <ChannelList onOpen={onOpen} unreadJump={unreadJump} />
+        </FrappUi>,
+      );
+    });
+    expect(told).toHaveLength(2);
+    expect(told[1]).toEqual(told[0]);
   });
 
   it("draws no unread mark when the counts couldn't be read", async () => {

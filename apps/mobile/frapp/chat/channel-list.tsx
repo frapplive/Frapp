@@ -164,7 +164,8 @@ export function ChannelList({
   // The same reads web's list makes (#6471): Hide muted reads `muted`,
   // unread styling, Unread only and folds read `quiets`.
   const muted = useMemo(
-    () => sidebarMutedChannelIds({ data: levels.data, isError: levels.isError }),
+    () =>
+      sidebarMutedChannelIds({ data: levels.data, isError: levels.isError }),
     [levels.data, levels.isError],
   );
   const quiets = useMemo(() => {
@@ -254,8 +255,11 @@ export function ChannelList({
   useEffect(() => {
     tellTargets.current = unreadJump?.onTargets;
   });
+  // Where the rows sit is part of what is said: a pin or a reorder moves an
+  // unread row without changing the targets or the content's height, and a
+  // new array is what tells chat home's pills to measure again.
   const told = useRef<string | null>(null);
-  const said = targetsSay(targets);
+  const said = `${targetsSay(targets)}|${rowsSay(arranged)}`;
   useEffect(() => {
     if (told.current === said) return;
     told.current = said;
@@ -457,6 +461,18 @@ export function ChannelList({
       </View>
     </View>
   );
+}
+
+/** Where every drawn row sits, section by section, in order. */
+function rowsSay(arranged: {
+  sections: readonly { key: string; rows: readonly { id: string }[] }[];
+}): string {
+  return arranged.sections
+    .map(
+      (section) =>
+        `${section.key}:${section.rows.map((row) => row.id).join(",")}`,
+    )
+    .join(";");
 }
 
 /** What a list of unread targets says, to tell one list from another. */
