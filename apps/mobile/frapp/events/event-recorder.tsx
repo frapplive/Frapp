@@ -16,6 +16,7 @@ import { can, EVENT_AGENDA_ITEM_MAX } from "@repo/validation";
 import { useAiSurfaces } from "@/lib/ai/availability";
 import { recorderMeetingId } from "@/lib/minutes/recorder/machine";
 import {
+  recorderLine,
   recordingPipeline,
   writeOutSettled,
 } from "@/lib/minutes/recorder/row-view";
@@ -184,15 +185,14 @@ export function useEventRecorder({
     </View>
   ) : undefined;
 
-  const problem =
-    live && row.view.tone === "problem" && row.view.text
-      ? row.view.text
-      : null;
+  const line = recorderLine(state, meetingId, row.view);
+  const problem = line?.problem ? line.text : null;
+  const getting = line && !line.problem ? line.text : null;
   // A recording kept on this phone, or one that didn't go: its line and its
   // way on (Try again, Write it out), as the recording screen gives them.
   const kept = heldHere && ours?.phase === "kept";
   const status =
-    steps || problem || kept ? (
+    steps || problem || getting || kept ? (
       <View style={styles.status}>
         {steps ? (
           <Steps
@@ -207,6 +207,11 @@ export function useEventRecorder({
         {problem ? (
           <Text accessibilityLiveRegion="polite" style={styles.problem}>
             {problem}
+          </Text>
+        ) : null}
+        {getting ? (
+          <Text accessibilityLiveRegion="polite" style={styles.line}>
+            {getting}
           </Text>
         ) : null}
         {kept && row.view.text ? (
@@ -267,6 +272,10 @@ export function useEventRecorder({
       </>
     ),
     record: (id) => {
+      // A start for this meeting is already under way: a second press
+      // would wait unseen and open the notice by itself once that start
+      // ends (#7990).
+      if (state.phase === "starting" && heldId === id) return;
       wanted.current = true;
       setAsked(id);
       setPresses((count) => count + 1);

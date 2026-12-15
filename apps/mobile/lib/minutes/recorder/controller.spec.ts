@@ -10,6 +10,7 @@ import {
 } from "@repo/validation";
 import {
   MeetingRecorderController,
+  PERMISSION_WAIT_MS,
   START_HUNG_MS,
   signedUploadUrl,
   storageAnswer,
@@ -131,12 +132,17 @@ function harness(
     tick: null as (() => void) | null,
     /** The start's watchdog (#7990), apart from the recording's clock. */
     watchdog: null as (() => void) | null,
+    /** How long the watchdog last armed waits. */
+    watchdogMs: 0,
   };
   const clock = {
     now: () => time.now,
     every: (ms: number, tick: () => void) => {
-      const slot = ms === START_HUNG_MS ? "watchdog" : "tick";
+      // Only a start's watchdog is armed while the recorder is starting.
+      const slot =
+        controller.getState().phase === "starting" ? "watchdog" : "tick";
       time[slot] = tick;
+      if (slot === "watchdog") time.watchdogMs = ms;
       return () => {
         if (time[slot] === tick) time[slot] = null;
       };
@@ -180,6 +186,7 @@ function harness(
 
   return {
     controller,
+    store,
     device,
     phone,
     files,
@@ -1378,6 +1385,8 @@ describe("a start that never finishes (#7990)", () => {
     // Another tap while it hangs does nothing, as on the phone.
     await h.controller.start(subject, true);
     expect(h.controller.getState()).toMatchObject({ phase: "starting" });
+    // The phone may be showing the microphone question: it waits longer.
+    expect(h.time.watchdogMs).toBe(PERMISSION_WAIT_MS);
 
     h.time.watchdog!();
     expect(h.controller.getState()).toEqual({
@@ -1413,6 +1422,8 @@ describe("a start that never finishes (#7990)", () => {
     h.phone.hangBegin = begin.promise;
     void h.controller.start(subject, true);
     await flush();
+    // Past the questions, each native step gets the short wait.
+    expect(h.time.watchdogMs).toBe(START_HUNG_MS);
     h.time.watchdog!();
     expect(told).toHaveBeenCalledWith({
       step: "start_hung",
@@ -1455,6 +1466,86 @@ describe("a start that never finishes (#7990)", () => {
     expect(h.device.finish).not.toHaveBeenCalled();
     expect(h.files.has(URI)).toBe(true);
     expect(h.controller.getState()).toMatchObject({ phase: "recording" });
+  });
+
+  it("closes a late recorder while a newer start is still asking, so a refusal leaves none open", async () => {
+    const h = harness();
+    const begin = held();
+    h.phone.hangBegin = begin.promise;
+    void h.controller.start(subject, true);
+    await flush();
+    h.time.watchdog!();
+
+    // A newer start is still on the microphone question when the old
+    // recorder opens; then the question is refused.
+    h.phone.hangBegin = null;
+    const question = held();
+    h.phone.hangMicrophone = question.promise;
+    h.phone.microphone = "denied";
+    void h.controller.start(subject, true);
+    await flush();
+    begin.release();
+    await flush();
+    expect(h.device.finish).toHaveBeenCalled();
+    expect(h.phone.recorder).toBeNull();
+    question.release();
+    await flush();
+    expect(h.controller.getState()).toMatchObject({
+      refusal: { kind: "microphone_denied" },
+    });
+    expect(h.phone.recorder).toBeNull();
+  });
+
+  it("keeps a newer recording's row when a start given up on finishes writing late", async () => {
+    const h = harness();
+    let letGo!: () => void;
+    const save = h.store.save;
+    h.store.save = vi.fn(async (recording) => {
+      await save(recording);
+      await new Promise<void>((resolve) => (letGo = resolve));
+    });
+    void h.controller.start(subject, true);
+    await flush();
+    const late = letGo;
+    h.time.watchdog!();
+    expect(h.controller.getState()).toMatchObject({
+      refusal: { kind: "start_hung" },
+    });
+
+    h.store.save = save;
+    await h.controller.start(subject, true);
+    expect(h.controller.getState()).toMatchObject({ phase: "recording" });
+    late();
+    await flush();
+    expect(h.disk.value).toMatchObject({ stage: "recording" });
+    h.recordTo(20);
+    await h.controller.stop();
+    expect(h.controller.getState()).not.toMatchObject({
+      refusal: { kind: "lost" },
+    });
+  });
+
+  it("never opens a recorder when the microphone answers late under a newer recording", async () => {
+    const h = harness();
+    const microphone = held();
+    h.phone.hangMicrophone = microphone.promise;
+    void h.controller.start(subject, true);
+    await flush();
+    h.time.watchdog!();
+
+    h.phone.hangMicrophone = null;
+    await h.controller.start(subject, true);
+    const recorder = h.phone.recorder;
+    h.recordTo(5);
+    microphone.release();
+    await flush();
+    // The same recorder, still counting: nothing began again over it.
+    expect(h.phone.recorder).toBe(recorder);
+    h.recordTo(6);
+    expect(h.controller.getState()).toMatchObject({
+      phase: "recording",
+      seconds: 6,
+    });
   });
 
   it("never gives up on a start that finished", async () => {

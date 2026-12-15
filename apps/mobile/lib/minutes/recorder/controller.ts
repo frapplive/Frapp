@@ -209,11 +209,19 @@ const RETRY_RESUME_EVERY_TICKS = 5;
 /** Seconds a fresh recording's clock may sit at zero before it is a stall. */
 const STALL_TICKS = 4;
 /**
- * How long a start may take, from Record to a recording written down, before
- * it is given up on (#7990). Long enough for a cold recorder to prepare,
- * short enough that a meeting loses little. A guess until phones report.
+ * How long one step of a start may sit without the next before the start is
+ * given up on (#7990; `spec/behavior/meetings.md` § Recording in the app
+ * states both waits, so change it there too). Long enough for a cold recorder to prepare, short
+ * enough that a meeting loses little. A guess until phones report.
  */
 export const START_HUNG_MS = 8_000;
+/**
+ * The same while the phone may be showing a permission question (the
+ * microphone, Android's notification): someone reading it is not a hang.
+ */
+export const PERMISSION_WAIT_MS = 30_000;
+/** The steps after which the phone may be asking its member something. */
+const ASKING_STEPS: readonly StartStep[] = ["mic_asked", "mic_answered"];
 /** A signed upload is good for two hours; one older than this starts over. */
 const UPLOAD_TARGET_LIFE_MS = 90 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -295,6 +303,8 @@ export class MeetingRecorderController {
   private startStep: StartStep = "start_requested";
   /** Stops the live start's watchdog. */
   private stopStartWatch: (() => void) | null = null;
+  /** The live start is inside `device.begin`, opening its own recorder. */
+  private liveBeginning = false;
 
   constructor(
     private readonly identity: RecorderIdentity,
@@ -477,6 +487,7 @@ export class MeetingRecorderController {
   async start(subject: RecordingSubject, noticeConfirmed: boolean): Promise<void> {
     if (noticeConfirmed !== true || this.state.phase !== "idle") return;
     const generation = ++this.startGeneration;
+    this.liveBeginning = false;
     /** This start is still the live one: not given up on, not replaced. */
     const live = () => generation === this.startGeneration;
     this.dispatch({ type: "start_requested", subject });
@@ -487,6 +498,8 @@ export class MeetingRecorderController {
       if (!live()) return;
       this.startStep = report.step;
       this.report(report);
+      // Each step answered starts the wait for the next one over.
+      if (report.step !== "saved") this.watchStart(generation);
     };
     const refuse = (kind: RecorderProblem, neededBytes?: number) => {
       if (!live()) return;
@@ -519,14 +532,19 @@ export class MeetingRecorderController {
         this.unwatchStart();
         return;
       }
-      uri = (await this.device.begin((at) => step({ step: at }))).uri;
+      this.liveBeginning = true;
+      try {
+        uri = (await this.device.begin((at) => step({ step: at }))).uri;
+      } finally {
+        if (live()) this.liveBeginning = false;
+      }
       if (!live()) {
         // Given up on while the recorder was opening, and it opened after
         // all: nobody is watching this one, so close it and drop its file.
         await this.dropLateStart(uri);
         return;
       }
-      this.recording = {
+      const recording: StoredRecording = {
         v: 1,
         userId: this.identity.userId,
         chapterId: this.identity.chapterId,
@@ -539,13 +557,20 @@ export class MeetingRecorderController {
       };
       // Written down before the clock starts: a recording the phone can't
       // find again after a crash is one it must not make.
-      await this.store.save(this.recording);
+      await this.store.save(recording);
       if (!live()) {
-        this.recording = null;
-        await this.store.clear(this.identity).catch(ignore);
+        // Given up on while it was written down. The row is keyed by the
+        // member, so a newer recording's row may be the one just written
+        // over: put that back, or clear this one when there is none.
+        if (this.recording) {
+          await this.store.save(this.recording).catch(ignore);
+        } else {
+          await this.store.clear(this.identity).catch(ignore);
+        }
         await this.dropLateStart(uri);
         return;
       }
+      this.recording = recording;
       step({ step: "saved" });
       this.unwatchStart();
       this.dispatch({ type: "started" });
@@ -565,7 +590,8 @@ export class MeetingRecorderController {
         await this.dropLateStart(uri);
         return;
       }
-      this.unwatchStart();
+      // The watchdog stays on through the cleanup: these are native calls
+      // too, and one that hangs must not leave the start stuck either.
       this.report({ step: "start_failed", error });
       await this.device.finish().catch(ignore);
       if (uri) this.device.remove(uri);
@@ -576,14 +602,19 @@ export class MeetingRecorderController {
   }
 
   /**
-   * Gives up on a start that hasn't finished in `START_HUNG_MS` (#7990). On
+   * Gives up on a start whose last step has had no next one for
+   * `START_HUNG_MS`, or `PERMISSION_WAIT_MS` while a permission question may
+   * be on the screen (#7990). On
    * 2026-12-15 a start on a real phone sat on "Checking" for good, every
    * later tap of Record did nothing, and nothing reached Sentry: a hang
    * before `started` leaves only breadcrumbs, which are never sent alone.
    */
   private watchStart(generation: number): void {
     this.unwatchStart();
-    const stop = this.clock.every(START_HUNG_MS, () => {
+    const wait = ASKING_STEPS.includes(this.startStep)
+      ? PERMISSION_WAIT_MS
+      : START_HUNG_MS;
+    const stop = this.clock.every(wait, () => {
       stop();
       if (this.stopStartWatch === stop) this.stopStartWatch = null;
       if (generation !== this.startGeneration) return;
@@ -605,13 +636,20 @@ export class MeetingRecorderController {
 
   /**
    * A start given up on whose recorder opened after all. The microphone is
-   * closed only when nothing newer holds it (a newer start's `begin`
-   * releases this recorder itself), and its file never stays behind.
+   * closed unless a newer recording holds the recorder, or a newer start is
+   * opening it (that `begin` replaces this recorder itself), and its file
+   * never stays behind.
    */
   private async dropLateStart(uri: string | null): Promise<void> {
-    if (this.state.phase === "idle") {
-      await this.device.finish().catch(ignore);
-    }
+    // The device is shared by every controller: once this one's session has
+    // ended, the recorder may be a newer session's, whose own start releases
+    // this one.
+    const newerHolds =
+      this.disposed ||
+      this.state.phase === "recording" ||
+      this.state.phase === "saving" ||
+      (this.state.phase === "starting" && this.liveBeginning);
+    if (!newerHolds) await this.device.finish().catch(ignore);
     if (uri && this.recording?.uri !== uri) this.device.remove(uri);
   }
 

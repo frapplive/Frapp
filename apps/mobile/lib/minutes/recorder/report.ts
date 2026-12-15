@@ -51,9 +51,12 @@ export function reportRecorder(report: RecorderReport): void {
         return;
       case "start_hung":
         Sentry.captureMessage("Recorder: the start never finished", {
-          // Still on the microphone question: someone may just be reading
-          // the system's prompt. Anywhere past it, the phone stopped answering.
-          level: report.lastStep === "mic_asked" ? "warning" : "error",
+          // Still on a permission question: someone may have left the
+          // system's prompt open. Anywhere past it, the phone stopped answering.
+          level:
+            report.lastStep === "mic_asked" || report.lastStep === "mic_answered"
+              ? "warning"
+              : "error",
           tags: { ...tags, recorder_last_step: report.lastStep },
           fingerprint: ["recorder", "start_hung", report.lastStep],
         });

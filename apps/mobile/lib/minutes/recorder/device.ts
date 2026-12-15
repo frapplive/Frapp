@@ -101,6 +101,8 @@ export function createRecorderDevice({
 }: RecorderNativeModules): RecorderDevice {
   let recorder: NativeRecorder | null = null;
   let finishing = false;
+  /** Counts each `begin`, so one a newer `begin` replaced knows it (#7990). */
+  let begun = 0;
 
   const fileAt = (uri: string): NativeFile | null => {
     try {
@@ -142,18 +144,21 @@ export function createRecorderDevice({
     },
 
     async begin(onStep) {
+      const mine = ++begun;
+      /** A newer start replaced this one (the controller gave up on it). */
+      const replaced = () => mine !== begun;
       release();
       finishing = false;
       await audio.setAudioModeAsync(RECORDING_MODE);
       await audio.setIsAudioActiveAsync(true).catch(() => undefined);
+      if (replaced()) throw new Error("A newer start replaced this recorder.");
       onStep?.("mode_set");
       const next = new audio.AudioModule.AudioRecorder(RECORDING_OPTIONS);
       recorder = next;
       // No options here: preparing with options makes iOS open a second file.
       await next.prepareToRecordAsync();
-      if (recorder !== next) {
-        // A newer start replaced this one while it was being prepared (the
-        // controller gave up on it, #7990): it never records.
+      if (replaced()) {
+        // It never records, and the newer start's recorder stays as it is.
         try {
           next.release();
         } catch {
@@ -205,13 +210,27 @@ export function createRecorderDevice({
 
     async finish() {
       finishing = true;
+      // The recorder and start this call is closing: a `begin` that runs
+      // while `stop` is slow owns the newer recorder and the session (#7990).
+      const closing = recorder;
+      const started = begun;
       try {
-        await recorder?.stop();
+        await closing?.stop();
       } finally {
-        release();
-        await audio.setAudioModeAsync(RESTING_MODE).catch(() => undefined);
-        // Hands the speaker back, so music the recording paused can resume.
-        await audio.setIsAudioActiveAsync(false).catch(() => undefined);
+        if (recorder === closing) {
+          release();
+        } else {
+          try {
+            closing?.release();
+          } catch {
+            // Already released.
+          }
+        }
+        if (started === begun) {
+          await audio.setAudioModeAsync(RESTING_MODE).catch(() => undefined);
+          // Hands the speaker back, so music the recording paused can resume.
+          await audio.setIsAudioActiveAsync(false).catch(() => undefined);
+        }
       }
     },
 

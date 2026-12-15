@@ -115,7 +115,7 @@ import { RecordingScreen } from "@/frapp/minutes/recording";
 import { AskHost } from "@/frapp/ui/ask-host";
 import { FrappUi } from "@/frapp/ui/provider";
 import {
-  START_HUNG_MS,
+  PERMISSION_WAIT_MS,
   type RecorderDevice,
   type RecorderStore,
 } from "@/lib/minutes/recorder/controller";
@@ -226,7 +226,7 @@ describe("the recording screen on the real recorder", () => {
     phone.hang = new Promise(() => {});
     await startRecording();
     await act(async () => {
-      vi.advanceTimersByTime(START_HUNG_MS);
+      vi.advanceTimersByTime(PERMISSION_WAIT_MS);
     });
     expect(screenText(tree!)).toContain(MEETING_RECORDER_COPY.startHung);
     phone.hang = null;
