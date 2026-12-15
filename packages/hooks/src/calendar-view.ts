@@ -339,9 +339,9 @@ export type ScheduleRow =
       task: CalendarTask;
       meta: string;
       /**
-       * How its circle reads: `late` once its time has passed (red), `today`
-       * for one due today and not yet late (the accent that marks today, so
-       * today's tasks stand out from the days ahead), `ahead` otherwise.
+       * How its circle reads: `late` once it is overdue (red), `today` for
+       * one due today and not yet late (brighter than the days ahead, so
+       * today's tasks stand out), `ahead` otherwise.
        */
       due: ScheduleTaskDue;
     }
@@ -634,25 +634,23 @@ function rowsOfDay(
 /**
  * The overdue row under Today holds only tasks due before today, by this
  * device's date. A task due today stays a row under Today, even once its time
- * has passed or the server, which reads a day without a time in UTC, already
- * says Overdue in the evening west of Greenwich: folding today's tasks away
- * hid the ones a member is finishing that day (Paul, 2026-12-15).
+ * has passed: folding today's tasks away hid the ones a member is finishing
+ * that day (Paul, 2026-12-15).
  */
 function isOverdue(task: CalendarTask, today: string): boolean {
   return task.day < today;
 }
 
 /**
- * A task row's circle, by this device's clock: late when its day is past or
- * its time today has passed; a task due today without a time is due by the
- * end of the day, so it isn't late until tomorrow.
+ * A task row's circle: late when its day is past or the task reads Overdue
+ * (a timed task past its time; a task with only a date is read by this
+ * device's day, so it isn't late until tomorrow), the same word its label
+ * and Calendar's Tasks give it.
  */
 function taskDue(task: CalendarTask, now: Date): ScheduleTaskDue {
   const today = localIsoDate(now);
-  if (task.day < today) return "late";
-  if (task.day > today) return "ahead";
-  const at = task.dueAt ? Date.parse(task.dueAt) : Number.NaN;
-  return Number.isFinite(at) && at <= now.getTime() ? "late" : "today";
+  if (task.day < today || task.state === "overdue") return "late";
+  return task.day === today ? "today" : "ahead";
 }
 
 /**

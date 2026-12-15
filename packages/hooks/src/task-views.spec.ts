@@ -21,13 +21,30 @@ describe("taskDueBucket (#4295 step 5)", () => {
     );
   });
 
-  it("trusts the server's OVERDUE, and calls an open task past its day overdue", () => {
+  it("trusts the server's OVERDUE on a timed task, and calls an open task past its day overdue", () => {
+    const dueAt = new Date(2026, 10, 12, 9).toISOString();
     expect(
-      taskDueBucket({ due_date: "2026-11-12", status: "OVERDUE" }, NOW),
+      taskDueBucket(
+        { due_date: "2026-11-12", due_at: dueAt, status: "OVERDUE" },
+        NOW,
+      ),
+    ).toBe("overdue");
+    expect(
+      taskDueBucket({ due_date: "2026-11-11", status: "OVERDUE" }, NOW),
     ).toBe("overdue");
     expect(
       taskDueBucket({ due_date: "2026-11-10", status: "IN_PROGRESS" }, NOW),
     ).toBe("overdue");
+  });
+
+  // Paul, 2026-12-15: the server calls a task with only a date overdue once
+  // that date ends in UTC, the evening west of Greenwich, so today's tasks sat
+  // under Overdue on Calendar's Tasks.
+  it("keeps a task with only a date under Today when the server already says OVERDUE", () => {
+    const evening = new Date(2026, 10, 12, 21, 30);
+    expect(
+      taskDueBucket({ due_date: "2026-11-12", status: "OVERDUE" }, evening),
+    ).toBe("today");
   });
 
   it("never calls a finished task overdue", () => {

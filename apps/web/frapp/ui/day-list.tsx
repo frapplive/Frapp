@@ -147,8 +147,8 @@ export function TimeRow({
 
 /**
  * A task's circle: empty while it is open (R2Schedule). Red once it is
- * late; in the accent that marks today for one due today, so today's tasks
- * stand out from the days ahead without a word.
+ * late; brighter for one due today, so today's tasks stand out from the
+ * days ahead without a word (a status never takes the chapter accent).
  */
 export function TaskCircle({
   overdue = false,
@@ -165,7 +165,7 @@ export function TaskCircle({
         overdue
           ? "fr:border-bad"
           : today
-            ? "fr:border-accent-text"
+            ? "fr:border-text"
             : "fr:border-control-mark",
       )}
     />

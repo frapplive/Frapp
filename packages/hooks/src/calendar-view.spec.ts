@@ -182,16 +182,15 @@ describe("calendarSchedule", () => {
   });
 
   // Paul, 2026-12-15: today's tasks were folded into "N overdue tasks", so
-  // finishing them meant opening Tasks. The server reads a day with no time in
-  // UTC, so every evening west of Greenwich it already says Overdue.
-  it("keeps today's tasks as rows under Today, even once the server says Overdue", () => {
+  // finishing them meant opening Tasks.
+  it("keeps today's tasks as rows under Today, even once one is late", () => {
     const evening = new Date(2026, 11, 3, 21, 30);
     const schedule = calendarSchedule(
       input({
         now: evening,
         tasks: [
           task("late", -2, { state: "overdue" }),
-          task("tonight", 0, { state: "overdue" }),
+          task("tonight", 0),
           task("passed", 0, {
             state: "overdue",
             dueAt: at(0, 17),

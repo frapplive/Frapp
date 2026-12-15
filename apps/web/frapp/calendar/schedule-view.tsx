@@ -40,7 +40,7 @@ export function scheduleDayId(day: string): string {
  * Schedule (R2Schedule, R15Required): today first, then each day with
  * something on it, its tasks above its timed events. Tasks due before today
  * are one row under Today, which opens Tasks; today's own tasks are rows
- * under Today, their circles in the accent. With Required on: what is coming, then
+ * under Today, their circles brighter until they turn late. With Required on: what is coming, then
  * "Earlier this semester" with how each went, and no count anywhere.
  */
 export function ScheduleView({
