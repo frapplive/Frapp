@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { eventTakesAttendance } from '@repo/validation';
 import { z } from 'zod';
 import { SystemPermissions } from '#domain/constants/permissions';
+import type { EventAgendaItem } from '@repo/validation';
 import { AttendanceService } from '../../../attendance.service';
 import { EventExcuseService } from '../../../event-excuse.service';
 import { EventService } from '../../../event.service';
@@ -32,6 +33,23 @@ import {
   findEvent,
 } from './event-lines';
 
+/** The agenda's items, in order, at most this many. */
+const AGENDA_SHOWN = 30;
+
+/** The event's agenda (#7997), so an item can be added to the right one. */
+function agendaLine(agenda: readonly EventAgendaItem[] | undefined): string {
+  const items = agenda ?? [];
+  if (items.length === 0) return 'Agenda: none yet.';
+  const shown = items
+    .slice(0, AGENDA_SHOWN)
+    .map(
+      (item, index) =>
+        `${index + 1}. ${quoted(item.text)}${item.done ? ' (done)' : ''}`,
+    );
+  const more = items.length - shown.length;
+  return `Agenda: ${shown.join(' ')}${more > 0 ? ` and ${more} more` : ''}.`;
+}
+
 const input = z.object({
   event: wordsArg(
     "The event's name or part of it, for example formal or chapter meeting. Empty to find it by day alone.",
@@ -52,7 +70,7 @@ type Args = z.infer<typeof input>;
 export class OpenEventAgentTool implements AgentReadTool<Args> {
   readonly name = 'open_event';
   readonly description =
-    "One event in full, found by its name, its day or both: when and where it is, what it is about, the organizer's notes, whether the asking member must attend, whether they checked in, and where their excuse stands. Use it after the events tool when a question is about one event.";
+    "One event in full, found by its name, its day or both: when and where it is, what it is about, the organizer's notes, its agenda, whether the asking member must attend, whether they checked in, and where their excuse stands. Use it after the events tool when a question is about one event.";
   readonly permission = SystemPermissions.MEMBERS_VIEW;
   readonly module = 'events';
   readonly effect = 'read' as const;
@@ -113,6 +131,7 @@ export class OpenEventAgentTool implements AgentReadTool<Args> {
         : 'It is worth no points.',
       event.description ? `About: ${quoted(event.description)}.` : null,
       event.notes ? `Organizer's notes: ${quoted(event.notes)}.` : null,
+      agendaLine(event.agenda),
       !eventTakesAttendance(event)
         ? null
         : mine

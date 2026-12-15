@@ -13,7 +13,9 @@
 Signet copy MUST be:
 
 - **Direct, clear, and operational.**
-  Say what happened and what to do, in the fewest words that stay clear.
+  An error or notice says what happened and what to do, in the fewest words that stay clear.
+- **Names, not narration** (Paul, 2026-12-15).
+  A label, heading, chip or status is the short noun or standard word people already use (Suggested tasks, Assigned, Draft), never a phrase about the state ("Nobody named", "Not posted yet"); principle 6 in [`principles.md`](../../../.claude/skills/ui-development/principles.md#2-design-dont-explain).
 - **Confident without marketing fluff.**
   Product surfaces state facts; the landing page persuades, the app does not.
 - **Supportive under failure states.**
@@ -136,7 +138,7 @@ Seven rules, on web and mobile alike:
 7. **Done states, search misses and blocked states are one line.**
    `Nothing waiting for review.`, `Nothing in Rush matches “bylaws”.`, `Pick a chapter to browse alumni.`, `Your role can't send invites. Ask an officer to send each person their own link.` A miss offers the way back as its link: **Clear search**, **Clear filters**, **Search all files**.
 
-The line itself: one sentence, two at most, ending in a period, in muted text.
+The line itself (an empty list's line only, never a heading, label or meta line): one sentence, two at most, ending in a period, in muted text.
 It says the fact and, when there is one, what to do next.
 It never narrates what the screen is for ("Documents the chapter uploads show up here."), because the member is already on the screen (owner review of the Android build, 2026-11-04: "we don't need to narrate stuff").
 A search line may name its query when the field showing it is out of sight; a line under the field offers **Clear search** instead.

@@ -111,7 +111,7 @@ const member = classMemberFixture;
 
 /** The Invited row: its link and the count beside it. */
 const invitedRow = () => {
-  const link = screen.getByRole("link", { name: "Invited, not joined yet" });
+  const link = screen.getByRole("link", { name: "Invited" });
   // The row is the nearest box that also holds its chevron.
   let row: HTMLElement = link;
   while (!row.querySelector("svg") && row.parentElement) {
@@ -163,7 +163,7 @@ describe("Members and invites", () => {
     const text = document.body.textContent ?? "";
     const order = [
       "Invites",
-      "Invited, not joined yet",
+      "Invited",
       "Join link",
       "Role for new invites",
       "Members",
@@ -174,7 +174,7 @@ describe("Members and invites", () => {
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(
-      screen.getByRole("link", { name: "Invited, not joined yet" }),
+      screen.getByRole("link", { name: "Invited" }),
     ).toHaveAttribute("href", "/members?tab=invited");
     expect(screen.getByText("4")).toBeInTheDocument();
     expect(screen.getByText("On")).toBeInTheDocument();
@@ -189,9 +189,9 @@ describe("Members and invites", () => {
   it("says an empty Invited list as 0 waiting", () => {
     state.invitedWaiting = 0;
     render(<MembersPage context={context()} />);
-    expect(invitedRow().textContent).toBe("Invited, not joined yet0");
+    expect(invitedRow().textContent).toBe("Invited0");
     expect(
-      screen.getByRole("link", { name: "Invited, not joined yet" }),
+      screen.getByRole("link", { name: "Invited" }),
     ).toHaveAttribute("href", "/members?tab=invited");
   });
 
@@ -199,9 +199,9 @@ describe("Members and invites", () => {
     state.invitedLoaded = false;
     render(<MembersPage context={context()} />);
     expect(
-      screen.getByRole("link", { name: "Invited, not joined yet" }),
+      screen.getByRole("link", { name: "Invited" }),
     ).toHaveAttribute("href", "/members?tab=invited");
-    expect(invitedRow().textContent).toBe("Invited, not joined yet");
+    expect(invitedRow().textContent).toBe("Invited");
   });
 
   it("draws only the rows the viewer can change", () => {
@@ -210,7 +210,7 @@ describe("Members and invites", () => {
         context={context(["chapter-config:view", "chapter-config:manage"])}
       />,
     );
-    expect(screen.queryByText("Invited, not joined yet")).toBeNull();
+    expect(screen.queryByText("Invited")).toBeNull();
     expect(screen.queryByText("Join link")).toBeNull();
     expect(screen.getByText("Role for new invites")).toBeInTheDocument();
     expect(screen.getByText("Member fields")).toBeInTheDocument();

@@ -39,8 +39,10 @@ import {
   catchUpMessages,
   catchUpSystem,
   checkCatchUpPoints,
+  unlinkedCount,
   type CatchUpMessage,
   type CatchUpOutput,
+  type WithheldMessage,
 } from '#domain/utils/chat-catch-up';
 import { sealChatSummaryReportReceipt } from '#domain/utils/ai-report-receipt';
 import { aiStoredTextKeyRing } from '../../../config/ai-stored-text-config';
@@ -99,12 +101,6 @@ export type ChatStretchRequest =
     };
 
 /** A stretch as a reader may be given it: no summary, no model call. */
-/** A message left out for consent: which, and whose. Never its text. */
-export interface WithheldMessage {
-  id: string;
-  senderId: string | null;
-}
-
 export interface ChatStretchRead {
   channel: { id: string; name: string };
   /** Oldest first: only authors who said yes, the reader's blocks left out. */
@@ -113,7 +109,9 @@ export interface ChatStretchRead {
   leftOut: number;
   /**
    * Those same messages, for a caller that reads overlapping stretches and
-   * must count each once. For counting only: never a model's to see.
+   * must count each once. Never their text or author: what a model may be
+   * told of them is how many, why in kind and on which days (`withheldNote`,
+   * #8000).
    */
   withheld: WithheldMessage[];
   /** Messages of the stretch that were past `limit` and not read. */
@@ -133,6 +131,7 @@ function result(
     messages_read: 0,
     messages_total: 0,
     left_out_messages: 0,
+    unlinked_messages: 0,
     unverified_points: 0,
     covers_from: null,
     covers_to: null,
@@ -284,6 +283,7 @@ export class ChatCatchUpService {
       messages_total:
         lines.length + dropped + (stretch.total - stretch.messages.length),
       left_out_messages: readable.leftOut,
+      unlinked_messages: unlinkedCount(readable.withheld),
       messages_read: lines.length,
       covers_from: lines[0]?.message.createdAt ?? null,
       covers_to: lines.at(-1)?.message.createdAt ?? null,
@@ -595,6 +595,7 @@ export class ChatCatchUpService {
             messages_read: summary.messages_read,
             messages_total: summary.messages_total,
             left_out_messages: summary.left_out_messages,
+            unlinked_messages: summary.unlinked_messages ?? 0,
             unverified_points: summary.unverified_points,
           },
           model: entry.model,
@@ -703,7 +704,11 @@ export class ChatCatchUpService {
         continue;
       }
       if (row.sender_id === null || !yes.has(row.sender_id)) {
-        withheld.push({ id: row.id, senderId: row.sender_id });
+        withheld.push({
+          id: row.id,
+          senderId: row.sender_id,
+          createdAt: row.created_at,
+        });
         continue;
       }
       messages.push({

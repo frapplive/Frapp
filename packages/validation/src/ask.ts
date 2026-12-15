@@ -132,6 +132,12 @@ export const AskRequestSchema = z.object({
    */
   card_shapes: z.boolean().optional(),
   /**
+   * With `card_shapes`: the client draws Ask's edits to an existing event
+   * (#7997: `agenda_items` and `event_change`). Without it Ask is not
+   * offered them, so a build that can't draw one is never sent one.
+   */
+  card_edits: z.boolean().optional(),
+  /**
    * The client showed the "answers are being saved" line before this
    * question was sent. An exchange is kept by the beta diagnostics window
    * only when this is true, so a client that does not know about the window
@@ -357,10 +363,17 @@ export const AskAnswerSchema = z.object({
   citations: z.array(AskCitationSchema),
   sources: z.array(AskSourceSchema),
   /**
-   * Channel messages left out because their authors chose not to share
-   * them with AI. A count, never whose.
+   * Channel messages left out because their authors have not said yes to
+   * AI reading them, or were imported from Discord and never linked
+   * (`unlinked_messages`). A count, never whose.
    */
   left_out_messages: z.number().int().min(0),
+  /**
+   * Of `left_out_messages`, those imported from Discord whose author nobody
+   * has linked to a member (#8000): never asked, so not "opted out".
+   * Missing on an answer stored before it existed, which reads as 0.
+   */
+  unlinked_messages: z.number().int().min(0).optional(),
   /**
    * Quotes the model gave that the server could not find in their source
    * and dropped. Above zero, part of the answer may rest on nothing shown.
@@ -729,6 +742,12 @@ export const askSuggestionText = {
     `Make a task for me to get ready for ${eventDay}'s event, due ${dueDay}`,
 } as const;
 
+/**
+ * How many source numbers lead the folded sources button (`sources_count`)
+ * before its count, on web and the phone alike.
+ */
+export const ASK_SOURCE_NUMBERS_SHOWN = 3;
+
 /** The words Ask shows, shared so web and mobile cannot drift. */
 export const ASK_COPY = {
   name: "Frapp Intelligence",
@@ -777,6 +796,12 @@ export const ASK_COPY = {
   unverified:
     "Part of this answer could not be matched to a source. Check the sources before you rely on it.",
   sources: "Sources",
+  /**
+   * The button under an answer its sources fold into (Paul, 2026-12-15),
+   * as ChatGPT's and Perplexity's "10 sources": "1 source", "4 sources".
+   */
+  sources_count: (count: number) =>
+    count === 1 ? "1 source" : `${count} sources`,
   unavailable: {
     consent_required: "Turn on Frapp Intelligence to ask questions.",
     chapter_off:
@@ -1036,11 +1061,33 @@ export function askAnswerSegments(
   return segments;
 }
 
-/** The line under an answer that drew on channels holding left-out messages. */
-export function askLeftOutLine(count: number): string {
-  return count === 1
-    ? "1 message from a member who opted out isn't included."
-    : `${count} messages from members who opted out aren't included.`;
+/**
+ * The lines under an answer, or a summary, that drew on channels holding
+ * left-out messages, one note each. `count` is all of them; `unlinked` is how
+ * many of those were imported from Discord by an author nobody has linked to
+ * a member (#8000). Those authors never saw a choice, and a member who never
+ * answered the consent sheet never said no, so neither is called someone who
+ * "opted out". Never whose.
+ */
+export function askLeftOutLines(count: number, unlinked = 0): string[] {
+  const notLinked = Math.min(Math.max(unlinked, 0), Math.max(count, 0));
+  const notOn = Math.max(count, 0) - notLinked;
+  const lines: string[] = [];
+  if (notOn > 0) {
+    lines.push(
+      notOn === 1
+        ? "1 message from a member who hasn't turned on Frapp Intelligence isn't included."
+        : `${notOn} messages from members who haven't turned on Frapp Intelligence aren't included.`,
+    );
+  }
+  if (notLinked > 0) {
+    lines.push(
+      notLinked === 1
+        ? "1 message imported from Discord isn't included because its author hasn't linked Discord."
+        : `${notLinked} messages imported from Discord aren't included because their authors haven't linked Discord.`,
+    );
+  }
+  return lines;
 }
 
 /** The line Ask shows while the beta diagnostics window is on. */

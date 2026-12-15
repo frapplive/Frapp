@@ -356,7 +356,7 @@ function postedAnswer(overrides: Partial<PostedMinutes> = {}): EventMinutes {
       overdue: 1,
       done: [task(8, "Book the DJ", "done", "Ada", true, "t8")],
       notTasks: [
-        task(9, "Think about spring", null, "Nobody named yet · Not a task"),
+        task(9, "Think about spring", null, "Unassigned · Suggested"),
       ],
       mine: 2,
     },
@@ -670,7 +670,7 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
     ).toBe("/events?task=t8");
     // A row the marks give no task id doesn't open.
     expect(screen.queryByRole("link", { name: "Send the budget" })).toBeNull();
-    expect(screen.getByText("Nobody named yet · Not a task")).toBeTruthy();
+    expect(screen.getByText("Unassigned · Suggested")).toBeTruthy();
   });
 
   it("filters to Mine from the Filter button, never a switcher over the list", async () => {
@@ -738,7 +738,7 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
     state.params = new URLSearchParams("event=e1&tab=tasks");
     render(<EventPage eventId="e1" />);
     expect(screen.getByLabelText("Loading the tasks")).toBeTruthy();
-    expect(screen.queryByText(/Not a task/)).toBeNull();
+    expect(screen.queryByText(/· Suggested/)).toBeNull();
   });
 
   it("says the tasks couldn't load, with a retry", async () => {
@@ -858,7 +858,7 @@ describe("the reader's own draft under the tabs (3B7)", () => {
     state.page = { ...page, canEdit: true };
     state.permissions = ["*"];
     render(<EventPage eventId="e1" />);
-    expect(screen.getByText("Draft · Not posted yet")).toBeTruthy();
+    expect(screen.getByText("Draft")).toBeTruthy();
     expect(screen.getByText("Saved at 9:41 PM · 43 of 50 came")).toBeTruthy();
     expect(
       within(screen.getByRole("tablist", { name: "Minutes of Chapter" }))
@@ -883,8 +883,8 @@ describe("the reader's own draft under the tabs (3B7)", () => {
     state.minutes = draftMinutes(items);
     state.params = new URLSearchParams("event=e1&tab=tasks");
     render(<EventPage eventId="e1" />);
-    expect(screen.getByText("Has someone")).toBeTruthy();
-    expect(screen.getByText("1 · In the minutes, not yet tasks")).toBeTruthy();
+    expect(screen.getByText("Assigned")).toBeTruthy();
+    expect(screen.getByText("1")).toBeTruthy();
     expect(
       // Named as the roster names them (this spec's roster names each by id).
       screen.getByRole("button", {
@@ -989,15 +989,15 @@ describe("a draft's To tell (#7531)", () => {
     told({ message: "Dues are due Friday.", to_channel_id: "c-general" }),
   ];
 
-  it("lists the messages first, before Has someone, each with who it goes to", () => {
+  it("lists the messages first, before Assigned, each with who it goes to", () => {
     state.minutes = draftMinutes(items);
     state.params = new URLSearchParams("event=e1&tab=tasks");
     render(<EventPage eventId="e1" />);
     const headings = screen
-      .getAllByText(/^(To tell|Has someone)$/)
+      .getAllByText(/^(To tell|Assigned)$/)
       .map((node) => node.textContent);
-    expect(headings).toEqual(["To tell", "Has someone"]);
-    expect(screen.getByText("2 · Sent from you when it posts")).toBeTruthy();
+    expect(headings).toEqual(["To tell", "Assigned"]);
+    expect(screen.getByText("2")).toBeTruthy();
     expect(
       screen.getByRole("button", {
         name: 'Who gets "The retreat moved to Saturday.", Pick who to tell',

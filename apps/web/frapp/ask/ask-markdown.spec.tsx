@@ -1,5 +1,5 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import type { AskMarker } from "@repo/chat-core/ask-markdown";
 import { AskMarkdown } from "./ask-markdown";
 
@@ -9,7 +9,7 @@ const marker = (placed: AskMarker) => (
 
 /** An answer's words as markdown, with its markers and names (3E4). */
 describe("AskMarkdown", () => {
-  it("draws bold and a marker where the server placed it", () => {
+  it("draws bold, and a marker at the end of the words it backs", () => {
     render(
       <AskMarkdown
         text="Formal is **April 11**."
@@ -47,5 +47,45 @@ describe("AskMarkdown", () => {
       <AskMarkdown text={text} citations={[]} entities={[]} marker={marker} />,
     );
     expect(screen.queryByRole("link")).toBeNull();
+  });
+  it("draws a list as rows, each item's markers at its end, one per source (Paul, 2026-12-15)", () => {
+    const first = "- **Roof:** leaks in two rooms. Quote due Friday.";
+    const second = "- **Boiler:** needs a part.";
+    const text = `Open problems:\n\n${first}\n${second}`;
+    const at = (line: string, words: string) =>
+      text.indexOf(line) + line.indexOf(words) + words.length;
+    const draw = vi.fn(marker);
+    render(
+      <AskMarkdown
+        text={text}
+        citations={[
+          { source: 0, at: at(first, "rooms."), quote: "" },
+          { source: 1, at: at(first, "Friday."), quote: "" },
+          { source: 0, at: at(first, "Friday."), quote: "" },
+          { source: 2, at: at(second, "part."), quote: "" },
+        ]}
+        entities={[]}
+        marker={draw}
+      />,
+    );
+    const items = within(screen.getByRole("list")).getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    // A word joiner glues each marker to the word before it.
+    const words = (item: HTMLElement) =>
+      item.textContent?.replaceAll("\u2060", "");
+    expect(words(items[0]!)).toBe(
+      "•Roof: leaks in two rooms. Quote due Friday.12",
+    );
+    expect(
+      within(items[0]!)
+        .getAllByTestId("marker")
+        .map((m) => m.textContent),
+    ).toEqual(["1", "2"]);
+    expect(words(items[1]!)).toBe("•Boiler: needs a part.3");
+    expect(screen.getByText("Open problems:").tagName).toBe("P");
+    // The one marker kept for source 1 stands for both of its citations.
+    expect(draw).toHaveBeenCalledWith(expect.objectContaining({ source: 0 }), [
+      expect.objectContaining({ source: 0 }),
+    ]);
   });
 });

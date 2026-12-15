@@ -37,7 +37,7 @@ export const MINUTES_PAGE_COPY = {
   overdue: MINUTES_READ_COPY.overdue,
   /** The status words on a Yours row's symbol. */
   done: "Done",
-  notDone: "Not done yet",
+  notDone: "Open",
   showAll: MINUTES_READ_COPY.showAll,
   showFewer: MINUTES_READ_COPY.showFewer,
   /** The page's ⋯, for whoever may edit the minutes (R15: never a button once posted). */
@@ -53,7 +53,7 @@ export const MINUTES_PAGE_COPY = {
     done: "Done",
     /** Items the minutes hold that never became a task. */
     notTasks: "Not tasks",
-    notATask: "Not a task",
+    notATask: "Suggested",
     /**
      * Whose tasks the tab lists, under the section's Filter button (Paul,
      * 2026-11-24 and 12-01: no switcher over a list; the board's

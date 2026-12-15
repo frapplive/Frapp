@@ -75,6 +75,11 @@ export interface AskReceiptShown {
     author?: string;
   }>;
   left_out_messages: number;
+  /**
+   * Of `left_out_messages`, those imported from Discord by an author nobody
+   * linked (#8000). Absent on a receipt sealed before it was split.
+   */
+  unlinked_messages?: number;
   unverified_citations: number;
   truncated: boolean;
 }
@@ -236,6 +241,11 @@ export interface ChatSummaryReportReceipt {
     messages_read: number;
     messages_total: number;
     left_out_messages: number;
+    /**
+     * Of `left_out_messages`, those imported from Discord by an author nobody
+     * linked (#8000). Absent on a receipt sealed before it was split.
+     */
+    unlinked_messages?: number;
     unverified_points: number;
   };
   model: string;

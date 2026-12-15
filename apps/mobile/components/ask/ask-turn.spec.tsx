@@ -15,7 +15,7 @@ import {
   ASK_COPY,
   ASK_EFFORT_COPY,
   ASK_FEEDBACK_COPY,
-  askLeftOutLine,
+  askLeftOutLines,
   askStepsOn,
   MEMBER_CONTACT_COPY,
   type AskStreamEvent,
@@ -338,7 +338,7 @@ describe("AskTurn", () => {
     expect(screenText(missed)).toContain(ASK_COPY.not_found);
     expect(screenText(missed)).toContain(ASK_COPY.not_found_hint);
     // What was left out explains a miss, so it is said here too.
-    expect(screenText(missed)).toContain(askLeftOutLine(2));
+    expect(screenText(missed)).toContain(askLeftOutLines(2)[0]);
   });
 
   it("numbers each cited sentence and gives each source a chip", () => {
@@ -432,7 +432,7 @@ describe("AskTurn", () => {
     const text = screenText(tree);
     expect(text).toContain(ASK_COPY.unverified);
     expect(text).toContain(ASK_COPY.truncated);
-    expect(text).toContain(askLeftOutLine(3));
+    expect(text).toContain(askLeftOutLines(3)[0]);
   });
 
   it("draws the member's bubble in the chapter's colour and leaves Frapp's marks gold (#4702)", () => {

@@ -74,7 +74,7 @@ export const MINUTES_LIST_FILTERS: readonly MinutesListFilter[] = [
 
 /** Every word the Minutes list says, on web and on the phone. */
 export const MINUTES_LIST_WORDS = {
-  notPosted: "Not posted yet",
+  notPosted: "Drafts",
   posted: "Posted",
   files: "Files",
   folders: "Folders",

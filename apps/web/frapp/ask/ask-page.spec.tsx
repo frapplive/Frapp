@@ -434,6 +434,19 @@ describe("New and Frapp Intelligence (3E4)", () => {
     expect(screen.queryByRole("list", { name: "Sources" })).toBeNull();
   });
 
+  it("adds no blank room under a new question, so a thread that still fits doesn't move (Paul, 2026-12-15)", () => {
+    state.exchanges = [
+      turn(),
+      turn({ id: "t2", question: "and after that?", askId: "ask-2" }),
+    ];
+    const { container } = render(<AskPage />);
+    const turns = container.querySelectorAll<HTMLElement>("[data-ask-turn]");
+    expect(turns).toHaveLength(2);
+    // Until then the newest turn was held a view tall, which pushed every
+    // turn above it off the top however short the thread was.
+    expect(turns[1]!.style.minHeight).toBe("");
+  });
+
   it("draws an answer: the question, how long it thought, its marker, its source, and the quiet row (R11Answer)", async () => {
     state.exchanges = [turn()];
     render(<AskPage />);
@@ -442,6 +455,12 @@ describe("New and Frapp Intelligence (3E4)", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Thought for 12 seconds")).toBeInTheDocument();
     expect(screen.getByText(/Formal moved to April 11/)).toBeInTheDocument();
+    // Sources fold into a count at the end of the row (Paul, 2026-12-15).
+    expect(screen.queryByRole("list", { name: "Sources" })).toBeNull();
+    const fold = screen.getByRole("button", { name: "1 source" });
+    expect(fold).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(fold);
+    expect(fold).toHaveAttribute("aria-expanded", "true");
     const sources = screen.getByRole("list", { name: "Sources" });
     const chip = within(sources).getByRole("link");
     expect(chip).toHaveAttribute("href", "/meetings/m1");
@@ -563,6 +582,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
       }),
     ];
     render(<AskPage />);
+    await userEvent.click(screen.getByRole("button", { name: /1 source$/ }));
     const sources = screen.getByRole("list", { name: "Sources" });
     await userEvent.click(within(sources).getByRole("button"));
     expect(toast).toHaveBeenCalledWith({

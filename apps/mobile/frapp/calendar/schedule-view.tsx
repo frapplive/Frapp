@@ -72,7 +72,12 @@ export function ScheduleRowView({
         : row.task.assignees[0]?.taskId;
     return (
       <TimeRow
-        lead={<TaskCircle overdue={row.task.state === "overdue"} />}
+        lead={
+          <TaskCircle
+            overdue={row.due === "late"}
+            today={row.due === "today"}
+          />
+        }
         title={row.task.title}
         meta={row.meta}
         label={calendarTaskAccessibleLabel(row.task)}

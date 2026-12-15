@@ -2028,7 +2028,7 @@ describe("Documents with a Google Drive folder (#5583)", () => {
       name: "Rush",
       drive_folder_id: "drive-rush",
     });
-    expect(screenText(tree)).toContain("Not synced yet · 4 files");
+    expect(screenText(tree)).toContain("Never synced · 4 files");
   });
 
   it("keeps the row at the top for an officer who can't open the folder", () => {

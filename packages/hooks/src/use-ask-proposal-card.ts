@@ -10,6 +10,8 @@ import {
   actNoteLine,
   actPointsDoneLine,
   actPointsEdits,
+  actWhenLine,
+  actWhenParts,
   attendanceToWire,
   DEFAULT_POINT_WORDS,
   eventInvitees,
@@ -73,6 +75,13 @@ export function askCardRefusal(
 export function askCardHeadline(suggestion: AiSuggestion): string | null {
   if (suggestion.task) return suggestion.task.title;
   if (suggestion.new_event) return suggestion.new_event.name;
+  if (suggestion.agenda_items) {
+    const { events, event_id } = suggestion.agenda_items;
+    return (
+      (events.find((event) => event.id === event_id) ?? events[0])?.name ?? null
+    );
+  }
+  if (suggestion.event_change) return suggestion.event_change.event.name;
   return suggestion.points?.reason ?? null;
 }
 
@@ -173,6 +182,10 @@ export interface AskCardEdits {
   points?: PointsSuggestionEdits;
   task?: TaskSuggestionEdits;
   newEventPoints?: number;
+  /** An agenda card's picked event (#7997). */
+  agendaEventId?: string;
+  /** A change to a repeating event: which meetings (#7997). */
+  eventChangeScope?: "instance" | "series";
 }
 
 /** A field on a card whose value Confirm can't send, with why. */
@@ -482,8 +495,22 @@ export function useAskProposalCard(
         ...edits,
       });
       const shown = askCardShownAfter(suggestion, edits, targets);
-      const { points, task } = suggestion;
-      if (points) {
+      const { points, task, agenda_items: agenda } = suggestion;
+      if (agenda) {
+        const eventId = edits.agendaEventId ?? agenda.event_id;
+        ends.onDone(ACT_COPY.done_agenda, "events", {
+          id: eventId,
+          shown: {
+            ...shown,
+            agenda_items: { ...agenda, event_id: eventId },
+          },
+        });
+      } else if (suggestion.event_change) {
+        ends.onDone(ACT_COPY.done_event_change, "events", {
+          id: suggestion.event_change.event.id,
+          shown,
+        });
+      } else if (points) {
         const outcome = decision.result?.outcome;
         ends.onDone(
           actPointsDoneLine(
@@ -729,4 +756,65 @@ export function useAskCardKept<T>(
       return now;
     });
   return [value, set];
+}
+
+type EditedEvent = NonNullable<AiSuggestion["agenda_items"]>["events"][number];
+type EventChangeRow = NonNullable<
+  AiSuggestion["event_change"]
+>["changes"][number];
+
+/** An edited event's day, as its card names it: "Saturday, January 9". */
+export function askEditedEventDay(event: EditedEvent): string {
+  const dated = !!event.start_date;
+  return (
+    actWhenParts(event.start_time, event.end_time, undefined, {
+      timing: dated ? "all_day" : "timed",
+      start_date: event.start_date,
+      end_date: event.end_date,
+    })?.date ?? ""
+  );
+}
+
+/** One row of a change card: what it is, what goes, what comes (#7997). */
+export interface AskEventChangeLine {
+  field: EventChangeRow["field"];
+  label: string;
+  /** Struck through; null when nothing goes (notes added to, or empty). */
+  before: string | null;
+  /** In green: the new value, or only what is added to the notes. */
+  after: string | null;
+  /** The notes as they stand, shown above what is added. */
+  kept: string | null;
+}
+
+function changeValue(
+  field: EventChangeRow["field"],
+  value: string | null,
+): string | null {
+  if (value === null) return null;
+  if (field !== "start_time" && field !== "end_time") return value;
+  return actWhenLine(value, "");
+}
+
+/** A change card's rows, in the card's order. */
+export function askEventChangeLines(
+  change: NonNullable<AiSuggestion["event_change"]>,
+): AskEventChangeLine[] {
+  return change.changes.map((row) =>
+    row.field === "notes" && row.added
+      ? {
+          field: row.field,
+          label: ACT_COPY.field_change.notes,
+          before: null,
+          after: row.added,
+          kept: row.before,
+        }
+      : {
+          field: row.field,
+          label: ACT_COPY.field_change[row.field],
+          before: changeValue(row.field, row.before),
+          after: changeValue(row.field, row.after),
+          kept: null,
+        },
+  );
 }

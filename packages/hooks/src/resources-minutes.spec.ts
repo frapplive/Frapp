@@ -230,7 +230,7 @@ describe("minutesList", () => {
     expect(old!.meta).toBe("");
   });
 
-  it("puts drafts and meetings with none under Not posted yet, newest first", () => {
+  it("puts drafts and meetings with none under Drafts, newest first", () => {
     const result = list("Minutes");
     expect(
       result.notPosted.map((row) => [row.kind, row.title, row.meta]),

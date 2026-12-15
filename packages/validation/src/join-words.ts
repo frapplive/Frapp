@@ -150,7 +150,7 @@ export const JOIN_WORDS = {
         : null,
   classLabel: "Class",
   /** An invite carries no class: an officer sets it (`N-WebDesktop` note 2). */
-  noClass: "Not set yet",
+  noClass: "Not set",
   classSetBy: "An officer sets your class.",
   roomPlace: (className: string | null) =>
     className

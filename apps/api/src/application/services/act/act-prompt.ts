@@ -131,7 +131,39 @@ export type ActPlan = z.infer<typeof ActPlanSchema> & {
    * tool loop writes these; a plan without them is a timed event.
    */
   event_shape?: ActEventShapePlan | null;
+  /** An existing event's agenda or fields (#7997). Only the tool loop. */
+  event_edit?: ActEventEditPlan | null;
 };
+
+/**
+ * A change to an event already on the calendar, as the tool loop read it
+ * (#7997). Like `invite`, only the loop writes it, after reading the
+ * calendar; the planning call never does.
+ */
+export interface ActEventEditPlan {
+  /**
+   * The events it could be, each by name and day as a read returned them,
+   * likeliest first. An agenda card offers the ones not over; a change
+   * takes the first.
+   */
+  events: { name: string; on: string }[];
+  /** `add_agenda_items`: the items, in the member's words. */
+  items: string[];
+  /** `edit_event`: each null when unchanged. */
+  name: string | null;
+  details: string | null;
+  location: string | null;
+  /** Text to add at the end of the organizer's notes. */
+  notes_add: string | null;
+  /** The organizer's notes, all of them, replaced. */
+  notes: string | null;
+  /** A new day, YYYY-MM-DD; a new start and end, HH:MM in the member's zone. */
+  date: string | null;
+  start_time: string | null;
+  end_time: string | null;
+  /** For a repeating event: every meeting from this one on. */
+  all_meetings: boolean;
+}
 
 /** How a proposed event happens, as the tool loop read it (#6099). */
 export interface ActEventShapePlan {

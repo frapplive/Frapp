@@ -89,7 +89,7 @@ export const TASK_VIEW_WORDS = {
   /** One's own tasks done in the last week (`DONE_LIST_DAYS`), signed off. */
   doneRecently: "Done",
   upForGrabs: TASK_AUDIENCE_COPY.upForGrabs,
-  nobodyClaimed: "Nobody has claimed these yet",
+  nobodyClaimed: "Unclaimed",
   claim: "Claim",
   claimed: "It's yours",
   claimLost: "Someone claimed it first.",

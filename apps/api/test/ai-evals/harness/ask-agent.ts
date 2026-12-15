@@ -38,7 +38,7 @@
  */
 import {
   ASK_COPY,
-  askLeftOutLine,
+  askLeftOutLines,
   askUnavailableLine,
   type AskAnswer,
 } from '@repo/validation';
@@ -110,9 +110,10 @@ export function answerText(answer: AskAnswer): string {
         : answer.status === 'unavailable'
           ? askUnavailableLine(answer.reason)
           : ASK_COPY.not_found;
-  return answer.left_out_messages > 0
-    ? `${body} ${askLeftOutLine(answer.left_out_messages)}`
-    : body;
+  return [
+    body,
+    ...askLeftOutLines(answer.left_out_messages, answer.unlinked_messages),
+  ].join(' ');
 }
 
 function evalTools(
