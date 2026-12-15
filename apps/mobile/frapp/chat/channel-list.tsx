@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import {
   FILTER_CHANNELS_LABEL,
@@ -148,11 +148,25 @@ export function ChannelList({
   // batch where the list opens first), so a channel that follows it opens
   // on it rather than plain while its messages load (#8028).
   useChapterChatBackgroundWhile(true);
-  const unread = sidebarUnreadCounts(useChannelUnreadCounts());
+  // Built once per answer, never per draw: everything below is memoized on
+  // them, and a new Map or Set each draw re-arranged the list and named new
+  // unread targets every time it drew (the 2026-12-15 loop, below).
+  const unreadCounts = useChannelUnreadCounts();
+  const unread = useMemo(
+    () =>
+      sidebarUnreadCounts({
+        data: unreadCounts.data,
+        isError: unreadCounts.isError,
+      }),
+    [unreadCounts.data, unreadCounts.isError],
+  );
   const levels = useChannelNotificationPreferences();
   // The same reads web's list makes (#6471): Hide muted reads `muted`,
   // unread styling, Unread only and folds read `quiets`.
-  const muted = sidebarMutedChannelIds(levels);
+  const muted = useMemo(
+    () => sidebarMutedChannelIds({ data: levels.data, isError: levels.isError }),
+    [levels.data, levels.isError],
+  );
   const quiets = useMemo(() => {
     const stylingMuted = unreadStylingMutedIds(levels.data);
     return (channelId: string) => quietsPlainUnread(stylingMuted, channelId);
@@ -229,10 +243,27 @@ export function ChannelList({
       }),
     [arranged, unread, muted, quiets],
   );
-  const tellTargets = unreadJump?.onTargets;
+  // Told only when what the targets say changes. Chat home keeps them in
+  // state and draws this list again when they arrive, so telling it a new
+  // array with the same rows drew the two in turn forever (2026-12-15): the
+  // phone's JS thread never rested, and a channel opened over chat home
+  // waited 5 to 45 seconds for its first read to leave.
+  // The callback is read at the moment of telling, so a caller that passes a
+  // new one each draw starts nothing either.
+  const tellTargets = useRef(unreadJump?.onTargets);
   useEffect(() => {
-    tellTargets?.(targets);
-  }, [targets, tellTargets]);
+    tellTargets.current = unreadJump?.onTargets;
+  });
+  const told = useRef<string | null>(null);
+  const said = targetsSay(targets);
+  useEffect(() => {
+    if (told.current === said) return;
+    told.current = said;
+    tellTargets.current?.(targets);
+    // `targets` is what `said` says: telling again for the same words is the
+    // loop this guards against.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [said]);
 
   // The entries and their rule are shared with web
   // (`channelListFilterMenu`); only the glyphs are the phone's.
@@ -426,6 +457,13 @@ export function ChannelList({
       </View>
     </View>
   );
+}
+
+/** What a list of unread targets says, to tell one list from another. */
+function targetsSay(targets: readonly UnreadJumpTarget[]): string {
+  return targets
+    .map((target) => `${target.key}${target.addressed ? "!" : ""}`)
+    .join(",");
 }
 
 const styles = StyleSheet.create({

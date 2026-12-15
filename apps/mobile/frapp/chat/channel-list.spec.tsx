@@ -4,6 +4,7 @@ import {
   type ReactTestInstance,
   type ReactTestRenderer,
 } from "react-test-renderer";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Channel = {
@@ -342,6 +343,44 @@ describe("the phone's channel list", () => {
     expect(onTargets).toHaveBeenLastCalledWith([
       { key: "row:a", addressed: false },
     ]);
+  });
+
+  it("settles when chat home keeps its targets in state, as it does (P0, 2026-12-15)", async () => {
+    // Chat home stores what the list names (`chat-tab.tsx`: `onTargets:
+    // setTargets`, a fresh `unreadJump` object each draw). A list that named a
+    // new array on every draw set that state every draw, and the two drew each
+    // other forever: the phone's JS thread never rested, and a channel opened
+    // over it waited seconds for its first read to leave.
+    state.unread = [
+      { channel_id: "a", unread_count: 3, mention_count: 0 },
+      { channel_id: "b", unread_count: 0, mention_count: 0 },
+    ];
+    let told = 0;
+    function Home() {
+      const [, setTargets] = useState<unknown[]>([]);
+      return (
+        <ChannelList
+          onOpen={onOpen}
+          unreadJump={{
+            onTargets: (targets) => {
+              told += 1;
+              // Past a handful, stop feeding the loop so the spec can end.
+              if (told < 25) setTargets(targets);
+            },
+            refFor: () => () => undefined,
+            litKey: null,
+          }}
+        />
+      );
+    }
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <Home />
+        </FrappUi>,
+      );
+    });
+    expect(told).toBeLessThanOrEqual(2);
   });
 
   it("draws no unread mark when the counts couldn't be read", async () => {
