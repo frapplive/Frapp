@@ -37,7 +37,6 @@ const row = (patch: Partial<MinutesDraftTellRow>): MinutesDraftTellRow => ({
   message: "The retreat moved to Saturday.",
   to: { kind: "open" },
   toLabel: null,
-  note: null,
   ...patch,
 });
 

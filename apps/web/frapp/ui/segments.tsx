@@ -62,6 +62,8 @@ export type SegmentOption<T extends string> = {
   label: string;
   /** How many are in it: "Actives 47". */
   count?: number;
+  /** A count that asks for action, drawn in the warning colour: "Tasks 5". */
+  countTone?: "warn";
   /** A `Choice` only: what holding this answer means. */
   tone?: SegmentTone;
   disabled?: boolean;
@@ -306,6 +308,10 @@ export function Tabs<T extends string>({
             key={tab.value}
             value={tab.value}
             disabled={tab.disabled}
+            // As the phone reads it: "Tasks, 5", never "Tasks5".
+            aria-label={
+              tab.count === undefined ? undefined : `${tab.label}, ${tab.count}`
+            }
             className={cn(
               SEGMENT_CLASS,
               SEGMENT_SIZE_CLASSES.base,
@@ -315,7 +321,14 @@ export function Tabs<T extends string>({
           >
             {tab.label}
             {tab.count !== undefined ? (
-              <span className="fr:tabular-nums">{tab.count}</span>
+              <span
+                className={cn(
+                  "fr:tabular-nums",
+                  tab.countTone === "warn" && "fr:text-warn",
+                )}
+              >
+                {tab.count}
+              </span>
             ) : null}
           </RadixTabs.Trigger>
         ))}

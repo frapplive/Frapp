@@ -6,6 +6,7 @@ import type { EventPage } from "@repo/hooks/event-page";
 import type { MinutesEditor } from "@repo/hooks/minutes-editor";
 import type { MinutesReadersDto } from "@repo/hooks/minutes-readers";
 import type { SuggestedTaskCard } from "@repo/hooks/suggested-task-card";
+import { color } from "../theme";
 
 /**
  * An event's screen on the phone (#7005), web's `EventPage`
@@ -1243,6 +1244,21 @@ describe("an event's screen on the phone", () => {
     const text = screenText(tree!);
     expect(text).toContain(MINUTES_DRAFT_COPY.hasSomeone);
     expect(text).toContain(MINUTES_DRAFT_COPY.nobodyNamed);
+    // Suggested tasks' count, and the tab's, in the warning colour until
+    // each has someone (Paul, 2026-12-14).
+    const tab = tree!.root.find(
+      (node) =>
+        node.props.accessibilityRole === "tab" &&
+        node.props.accessibilityLabel === "Tasks, 1",
+    );
+    expect(tab).toBeTruthy();
+    const warned = tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.children === 1 &&
+        JSON.stringify(node.props.style ?? "").includes(color.warn),
+    );
+    expect(warned.length).toBeGreaterThanOrEqual(2);
     await press(
       `${MINUTES_DRAFT_COPY.who("Ask about a second washer")}, ${MINUTES_DRAFT_COPY.addSomeone}`,
     );

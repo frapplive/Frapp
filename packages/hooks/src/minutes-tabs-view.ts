@@ -35,21 +35,25 @@ export function minutesTabsShown(
 }
 
 /**
- * The tabs drawn, each with its name and, on a draft's Tasks with action
- * items, how many it holds (R7Phones 8: "Tasks 18"), which the phone shows
- * on the tab and web doesn't.
+ * The tabs drawn, each with its name and, on a draft's Tasks, how many of
+ * its action items have nobody yet: Suggested tasks plus To tell rows with
+ * nobody picked, which Post would turn into tasks for nobody. Both apps show
+ * it on the tab in the warning colour until each has someone or is removed
+ * (Paul, 2026-12-14), and show nothing once none is left or it has posted.
  */
 export function minutesTabEntries(
   minutes: TabbedMinutes,
   people: MinutesPeople | null,
-): { value: MinutesTab; label: string; draftCount: number | null }[] {
+): { value: MinutesTab; label: string; unassigned: number | null }[] {
+  const unassigned =
+    "editor" in minutes
+      ? minutes.tasks.nobody.length +
+        minutes.tasks.tell.filter((row) => row.to.kind === "open").length
+      : 0;
   return minutesTabsShown(minutes.tabs, people).map((value) => ({
     value,
     label: MINUTES_TAB_COPY.tabs[value],
-    draftCount:
-      value === "tasks" && "editor" in minutes && minutes.tasks.total > 0
-        ? minutes.tasks.total
-        : null,
+    unassigned: value === "tasks" && unassigned > 0 ? unassigned : null,
   }));
 }
 

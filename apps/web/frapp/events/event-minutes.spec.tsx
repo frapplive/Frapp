@@ -863,8 +863,8 @@ describe("the reader's own draft under the tabs (3B7)", () => {
     expect(
       within(screen.getByRole("tablist", { name: "Minutes of Chapter" }))
         .getAllByRole("tab")
-        .map((tab) => tab.textContent),
-    ).toEqual(["Summary", "Notes", "Tasks", "People"]);
+        .map((tab) => tab.getAttribute("aria-label") ?? tab.textContent),
+    ).toEqual(["Summary", "Notes", "Tasks, 1", "People"]);
     expect(screen.getByRole("button", { name: "Post minutes" })).toBeTruthy();
     // Edit is the minutes'; the event's own moves to the ⋯.
     await userEvent.click(screen.getByRole("button", { name: "Edit" }));
@@ -879,12 +879,16 @@ describe("the reader's own draft under the tabs (3B7)", () => {
     state.page = page;
   });
 
-  it("lists who has someone, then nobody named, with their chips", () => {
+  it("lists Assigned, then Suggested tasks with their count in the warning colour, with their chips", () => {
     state.minutes = draftMinutes(items);
     state.params = new URLSearchParams("event=e1&tab=tasks");
     render(<EventPage eventId="e1" />);
     expect(screen.getByText("Assigned")).toBeTruthy();
-    expect(screen.getByText("1")).toBeTruthy();
+    const suggested = screen.getByText("Suggested tasks");
+    expect(suggested.nextElementSibling?.textContent).toBe("1");
+    expect(suggested.nextElementSibling?.className).toContain("fr:text-warn");
+    // The tab says it too, until each has someone (Paul, 2026-12-14).
+    expect(screen.getByRole("tab", { name: "Tasks, 1" })).toBeTruthy();
     expect(
       // Named as the roster names them (this spec's roster names each by id).
       screen.getByRole("button", {
@@ -997,7 +1001,9 @@ describe("a draft's To tell (#7531)", () => {
       .getAllByText(/^(To tell|Assigned)$/)
       .map((node) => node.textContent);
     expect(headings).toEqual(["To tell", "Assigned"]);
-    expect(screen.getByText("2")).toBeTruthy();
+    expect(screen.getByText("To tell").nextElementSibling?.textContent).toBe(
+      "2",
+    );
     expect(
       screen.getByRole("button", {
         name: 'Who gets "The retreat moved to Saturday.", Pick who to tell',

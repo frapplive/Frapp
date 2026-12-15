@@ -136,11 +136,17 @@ export function MinutesTabs({
       label={MINUTES_PAGE_COPY.tabsLabel(minutes.meeting.event_name)}
       value={tab}
       onChange={onTab}
-      tabs={minutesTabEntries(minutes, people).map(({ value, label }) => ({
-        value,
-        label,
-        content: content[value],
-      }))}
+      tabs={minutesTabEntries(minutes, people).map(
+        ({ value, label, unassigned }) => ({
+          value,
+          label,
+          // A draft's Tasks counts what has nobody yet, in the warning colour.
+          ...(unassigned !== null
+            ? { count: unassigned, countTone: "warn" as const }
+            : {}),
+          content: content[value],
+        }),
+      )}
     />
   );
 }
@@ -479,8 +485,8 @@ function MinutesTasksTab({ tasks }: { tasks: PostedMinutes["tasks"] }) {
 
 /**
  * A draft's Tasks (R7Draft): To tell, the messages Post sends first (#7531),
- * then Has someone, what becomes a task when it posts, then Nobody named,
- * what stays in the minutes; three of each, then Show all. A To tell row's
+ * then Assigned, what becomes a task when it posts, then Suggested tasks,
+ * which have nobody yet (their count in the warning colour); three of each, then Show all. A To tell row's
  * recipient is a chip, and its ⋯ edits the message, makes it a task or
  * removes it; a task row's who and date are chips, and ⋯ removes it. Every
  * change is the draft's own edit, which saves itself as the editor does.
@@ -507,7 +513,7 @@ function DraftTasksTab({ minutes }: { minutes: DraftMinutes }) {
       {tasks.tell.length > 0 ? (
         <CutSection
           title={copy.toTell}
-          count={`${tasks.tell.length}`}
+          count={tasks.tell.length}
           rows={tasks.tell}
           shown={MINUTES_TASKS_SHOWN}
           render={(row) => (
@@ -531,7 +537,8 @@ function DraftTasksTab({ minutes }: { minutes: DraftMinutes }) {
       {tasks.nobody.length > 0 ? (
         <CutSection
           title={copy.nobodyNamed}
-          count={`${tasks.nobody.length}`}
+          count={tasks.nobody.length}
+          countTone="warn"
           rows={tasks.nobody}
           shown={MINUTES_TASKS_SHOWN}
           render={render}
@@ -680,9 +687,6 @@ function DraftTellRow({
           row={row}
           onPick={(to) => onChange((item) => withTellRecipient(item, to))}
         />
-        {row.note ? (
-          <span className="fr:text-meta fr:text-text-muted">{row.note}</span>
-        ) : null}
       </div>
       <MoreMenu size="small" label={moreLabel(row.message)} entries={entries} />
     </div>
@@ -696,6 +700,7 @@ function DraftTellRow({
 function CutSection<T>({
   title,
   count,
+  countTone,
   action,
   rows,
   shown,
@@ -703,6 +708,7 @@ function CutSection<T>({
 }: {
   title: string;
   count: ReactNode;
+  countTone?: "warn";
   action?: ReactNode;
   rows: readonly T[];
   shown: number;
@@ -714,7 +720,12 @@ function CutSection<T>({
   );
   return (
     <section className="fr:flex fr:flex-col fr:gap-2">
-      <SectionHeader title={title} count={count} action={action} />
+      <SectionHeader
+        title={title}
+        count={count}
+        countTone={countTone}
+        action={action}
+      />
       {rows.length > 0 ? (
         <Group>
           {visible.map(render)}

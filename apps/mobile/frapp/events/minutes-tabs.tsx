@@ -131,11 +131,13 @@ export function MinutesTabs({
       value={tab}
       onChange={onTab}
       tabs={minutesTabEntries(minutes, people).map(
-        ({ value, label, draftCount }) => ({
+        ({ value, label, unassigned }) => ({
           value,
           label,
-          // A draft's Tasks counts its action items (R7Phones 8: "Tasks 18").
-          ...(draftCount !== null ? { count: draftCount } : {}),
+          // A draft's Tasks counts what has nobody yet, in the warning colour.
+          ...(unassigned !== null
+            ? { count: unassigned, countTone: "warn" as const }
+            : {}),
           content: <View style={styles.tab}>{content[value]}</View>,
         }),
       )}
@@ -493,8 +495,9 @@ function MinutesTasksTab({ tasks }: { tasks: PostedMinutes["tasks"] }) {
 
 /**
  * A draft's Tasks (R7Phones 8, R7Draft): To tell, the messages Post sends
- * first (#7531), then Has someone, the items that become tasks when it
- * posts, then Nobody named, in the minutes and not yet tasks. Three show in
+ * first (#7531), then Assigned, the items that become tasks when it posts,
+ * then Suggested tasks, which have nobody yet (their count in the warning
+ * colour). Three show in
  * each, then Show all. A To tell row's recipient is set in place, and its ⋯
  * edits the message in a sheet, makes it a task or removes it; a task row's
  * who and date are set in place, and its ⋯ removes it. Every change is the
@@ -525,7 +528,7 @@ function DraftTasksTab({ minutes }: { minutes: DraftMinutes }) {
       {tasks.tell.length > 0 ? (
         <CutSection
           title={MINUTES_DRAFT_COPY.toTell}
-          count={`${tasks.tell.length}`}
+          count={tasks.tell.length}
           rows={tasks.tell}
           shown={MINUTES_TASKS_SHOWN}
           render={(row) => (
@@ -549,7 +552,8 @@ function DraftTasksTab({ minutes }: { minutes: DraftMinutes }) {
       {tasks.nobody.length > 0 ? (
         <CutSection
           title={MINUTES_DRAFT_COPY.nobodyNamed}
-          count={`${tasks.nobody.length}`}
+          count={tasks.nobody.length}
+          countTone="warn"
           rows={tasks.nobody}
           shown={MINUTES_TASKS_SHOWN}
           render={render}
@@ -645,7 +649,6 @@ function DraftTellRow({
             onPick={(to) => onChange((item) => withTellRecipient(item, to))}
           />
         </View>
-        {row.note ? <Text style={styles.draftNote}>{row.note}</Text> : null}
       </View>
       <MoreMenu
         label={MINUTES_DRAFT_COPY.more(row.message)}
@@ -704,6 +707,7 @@ function DraftTellRow({
 function CutSection<T>({
   title,
   count,
+  countTone,
   action,
   rows,
   shown,
@@ -711,6 +715,7 @@ function CutSection<T>({
 }: {
   title: string;
   count: string | number;
+  countTone?: "warn";
   action?: ReactNode;
   rows: readonly T[];
   shown: number;
@@ -722,7 +727,12 @@ function CutSection<T>({
   );
   return (
     <View>
-      <SectionHeader title={title} count={count} action={action} />
+      <SectionHeader
+        title={title}
+        count={count}
+        countTone={countTone}
+        action={action}
+      />
       {rows.length > 0 ? <Group>{visible.map(render)}</Group> : null}
       {cuts ? (
         <View style={styles.more}>
@@ -879,7 +889,6 @@ const styles = StyleSheet.create({
   draftWords: { flex: 1, gap: space[2] },
   draftTitle: { ...text("body", "semibold"), color: color.text },
   draftChips: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
-  draftNote: { ...text("meta"), color: color.textMuted },
   editSheet: {
     gap: space[3],
     paddingHorizontal: size.screenInset,
