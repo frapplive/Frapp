@@ -133,6 +133,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "On Calendar's Schedule, an event that is on now is outlined in green, and one starting within the hour gets an outline too.",
       "Officers can start a meeting early with Start now, in the two hours before it. The calendar keeps its time.",
       "Draft minutes show how many tasks still need someone, in yellow on the Tasks tab.",
+      "In the new look, right-click a task, or press and hold it on your phone, to act on it from its menu.",
     ],
     web: [
       "In the new look, Ctrl+Z, or Cmd+Z on a Mac, takes back the last change that offered Undo.",
