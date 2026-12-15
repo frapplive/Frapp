@@ -55,6 +55,12 @@ vi.mock("@/lib/tasks/task-photos", () => ({
   uploadTaskPhotos: vi.fn(),
   TASK_PHOTO_GATE_COPY: { proof: {} },
 }));
+// Who may ask (#7997): off unless a test turns it on, so each ⋯ reads as
+// it did for a member without Frapp Intelligence.
+const askAccess = vi.hoisted(() => ({ current: "no" as "yes" | "no" }));
+vi.mock("@/frapp/ask/ask-access", () => ({
+  useAskAccess: () => askAccess.current,
+}));
 vi.mock("@repo/hooks/use-task-page", async () => {
   const actual = await vi.importActual<
     typeof import("@repo/hooks/use-task-page")
@@ -111,6 +117,8 @@ vi.mock("@repo/hooks", async () => {
 
 import { taskScreenControls, toTaskRow } from "@repo/hooks/task-page";
 import { TASK_PAGE_WORDS } from "@repo/hooks/use-task-page";
+import { ASK_COPY as ASK_ROW_COPY } from "@repo/validation";
+import { askAboutPath } from "@/frapp/shell/places";
 import { TaskScreen } from "@/frapp/tasks/task-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -420,6 +428,35 @@ describe("a task's screen on the phone", () => {
     expect(labelled(TASK_PAGE_WORDS.copyLink).length).toBeGreaterThan(0);
   });
 
+  it("opens Ask with the task attached, last before the deletes (#7997)", async () => {
+    askAccess.current = "yes";
+    try {
+      state.page = ready({ status: "TODO", stored_status: "TODO" });
+      await draw();
+      const header = tree!.root.find(
+        (node) => Array.isArray(node.props.more) && node.props.lead === "back",
+      );
+      const rows = header.props.more as (
+        string | { label: string; onSelect: () => void }
+      )[];
+      expect(
+        rows.map((entry) => (typeof entry === "string" ? entry : entry.label)),
+      ).toEqual([
+        TASK_PAGE_WORDS.start,
+        TASK_PAGE_WORDS.copyLink,
+        ASK_ROW_COPY.ask_here,
+      ]);
+      const ask = rows.find(
+        (entry) =>
+          typeof entry !== "string" && entry.label === ASK_ROW_COPY.ask_here,
+      ) as { onSelect: () => void };
+      act(() => ask.onSelect());
+      expect(state.pushed).toContain(askAboutPath("task", "t-1"));
+    } finally {
+      askAccess.current = "no";
+    }
+  });
+
   it("gives a member Copy link beside Start, never a one-row menu (#7897)", async () => {
     state.page = ready({ status: "TODO", stored_status: "TODO" });
     await draw();
@@ -545,9 +582,7 @@ describe("a task's screen on the phone", () => {
       { taskId: "t-1", subtaskId: "s-2", done: true },
       expect.anything(),
     );
-    expect(labelled(TASK_PAGE_WORDS.removeStep("Rinse the bins"))).toEqual(
-      [],
-    );
+    expect(labelled(TASK_PAGE_WORDS.removeStep("Rinse the bins"))).toEqual([]);
     expect(
       tree!.root.findAll(
         (node) => node.props.accessibilityLabel === TASK_PAGE_WORDS.addStep,

@@ -60,9 +60,9 @@ vi.mock("@/lib/auth-session", () => ({
 }));
 vi.mock("@repo/hooks", async () => ({
   // How a card that ended reads, the shared rule (`useAskProposalCard`).
-  ...(await vi.importActual<
-    typeof import("@repo/hooks/use-ask-proposal-card")
-  >("@repo/hooks/use-ask-proposal-card")),
+  ...(await vi.importActual<typeof import("@repo/hooks/use-ask-proposal-card")>(
+    "@repo/hooks/use-ask-proposal-card",
+  )),
   ASK_STARTER_KEY_PREFIX: { phone: "phone-prefix" },
   useMinutesMeetings: () => ({ byId: new Map() }),
   minutesOpening: () => ({ kind: "today", meetingId: "" }),
@@ -105,7 +105,14 @@ vi.mock("@repo/hooks", async () => ({
     giveReason: () => undefined,
   }),
   useAskSignal: () => state.signal,
-  useChannels: () => ({ data: [{ id: "c-gen" }] }),
+  useChannels: () => ({ data: [{ id: "c-gen", name: "general" }] }),
+  // The record a screen's ⋯ opened Ask with (#7997), read to name its chip.
+  useEvent: (id: string) => ({
+    data: id ? { id, name: "Work Week Day 1" } : undefined,
+  }),
+  useTask: (id: string) => ({
+    data: id ? { id, title: "Fix the fan" } : undefined,
+  }),
   useDocumentDownloadUrl: () => ({ mutateAsync: async () => null }),
   useFetchBackworkResource: () => async () => {
     throw new Error("gone");
@@ -225,11 +232,13 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
   });
 
   const scrollTo = vi.fn();
-  const draw = async () => {
+  const draw = async (
+    opened: { kind: "event" | "task" | "channel"; id: string } | null = null,
+  ) => {
     await act(async () => {
       tree = create(
         <FrappUi>
-          <AskScreen />
+          <AskScreen opened={opened} />
         </FrappUi>,
         // The thread's view, which follow-newest scrolls.
         {
@@ -366,6 +375,42 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
       }),
     );
     expect(field().props.value).toBe("");
+  });
+
+  describe("opened from a screen's ⋯ (#7997)", () => {
+    it("names the event on a chip and sends it with every question", async () => {
+      await draw({ kind: "event", id: "e1" });
+      expect(words()).toContain("Work Week Day 1");
+      await act(async () => field().props.onChangeText("add the fan"));
+      await press(ASK_COPY.send);
+      expect(state.ask).toHaveBeenCalledWith(
+        "add the fan",
+        expect.objectContaining({ from: { event_id: "e1" }, cardEdits: true }),
+      );
+    });
+
+    it("takes the record off with the chip's X, and sends none after", async () => {
+      await draw({ kind: "channel", id: "c-gen" });
+      expect(words()).toContain("#general");
+      await press(ASK_COPY.remove_from("#general"));
+      expect(words()).not.toContain("#general");
+      await act(async () => field().props.onChangeText("what's new"));
+      await press(ASK_COPY.send);
+      const options = state.ask.mock.calls[0]![1] as { from?: unknown };
+      expect(options.from).toBeUndefined();
+    });
+
+    it("names a task, and sends nothing from the plus's door", async () => {
+      await draw({ kind: "task", id: "t1" });
+      expect(words()).toContain("Fix the fan");
+      act(() => tree!.unmount());
+      await draw();
+      expect(words()).not.toContain("Fix the fan");
+      await act(async () => field().props.onChangeText("hi"));
+      await press(ASK_COPY.send);
+      const options = state.ask.mock.calls[0]![1] as { from?: unknown };
+      expect(options.from).toBeUndefined();
+    });
   });
 
   it("holds Send with its reason while a question is answered", async () => {

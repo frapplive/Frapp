@@ -93,6 +93,7 @@ import { color, size, space, text } from "../theme";
 import { Face } from "../ui/face";
 import { Header, TitleMark } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
+import { useAskAboutRow } from "../ask/ask-from";
 import { useChapterModules } from "./chapter-modules";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { toast } from "../ui/toast";
@@ -237,6 +238,12 @@ export function ChannelScreen({
   const hasMembers = channel !== null && !direct;
   // The menu leads with Search: the header has one button on each side
   // (Paul's pick, 2026-12-14, "one round ··· on the right").
+  // Ask with this channel attached (#7997); a direct conversation has no
+  // name for the server to read, so it has none.
+  const askRow = useAskAboutRow(
+    "channel",
+    channel && !direct ? channelId : null,
+  );
   const more: MenuEntry[] = channel
     ? [
         {
@@ -244,6 +251,7 @@ export function ChannelScreen({
           icon: "search",
           onSelect: () => router.push(channelSearchPath(channelId)),
         },
+        ...(askRow ? [askRow] : []),
         ...menu.entries,
       ]
     : menu.entries;

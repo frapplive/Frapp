@@ -518,6 +518,9 @@ Decided 2026-11-13 by Paul (no Ask and Do tabs, and "all proposed cards show up 
   It sits beside the page at a side pane's width and never over it; in a window too narrow for both it takes the page's room, the page staying open under it, and its back arrow returns to the page.
   The event or task open in Calendar, or the channel open in chat, rides along as a chip over the field, named and with its symbol, and is sent with each question as what the member had open, so "add the fan to this" needs no event name; the chip's X takes it off until another record is opened. A direct conversation has no chip, since the server reads no name for one.
   There is no divider to drag: the panel holds the side pane's width.
+- **From a screen, on the phone (#7997; picked "Page, screen attached", 2026-12-15).**
+  Ask stays a page on the phone. An event's, a task's or a channel's ⋯ has Ask Frapp Intelligence, for a member who has it, which opens Ask with that record on a chip over the field, sent with each question as web's panel sends the page beside it; back returns to the screen. The plus's ask line, which is on the tabs only, still opens Ask with nothing attached, which is why the record's own ⋯ is the way in from a pushed screen.
+  The row sits last before the ⋯'s line and its deletes (after Search in a channel's), and a direct conversation has none.
 - **New conversation** in Ask's header clears the thread.
   Cards still waiting are not cancelled by it; they expire in a day like any other.
   It takes the answers drawn in channels with it, since they are turns of this conversation ([Asking from a channel](#asking-from-a-channel)).

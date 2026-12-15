@@ -47,10 +47,12 @@ import {
 import { useAskSourceOpener } from "@/lib/ask/use-ask-source-opener";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { useClearedOnSend } from "@/lib/use-cleared-on-send";
-import { SHELL_PATHS, channelPath } from "../shell/places";
+import { SHELL_PATHS, channelPath, type AskFromKind } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, scrollbar, size, space, text } from "../theme";
 import { IconButton } from "../ui/button";
+import { Chip } from "../ui/chip";
+import { Symbol } from "../ui/symbol";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
 import { Skeleton, SkeletonLine } from "../ui/states";
@@ -61,6 +63,7 @@ import { AskTurn } from "./ask-answer";
 import { AskOpenersProvider, type AskOpeners } from "./ask-sources";
 import { AskCardFormsProvider } from "./ask-card";
 import { AskField } from "./ask-field";
+import { ASK_FROM_SYMBOL, useAskOpenedFrom } from "./ask-from";
 import { AskGreeting, AskStart } from "./ask-start";
 import { useMeetGate } from "./meet-sheet";
 import { NewActions } from "./new-actions";
@@ -90,9 +93,14 @@ const ASK_STARTER_STORE = askStarterStore({
  *
  * It replaces, for behaviour, today's Ask sheet (`components/ask/`).
  */
-export function AskScreen() {
+export function AskScreen({
+  opened = null,
+}: {
+  /** The record a screen's ⋯ opened Ask with (#7997): its chip. */
+  opened?: { kind: AskFromKind; id: string } | null;
+} = {}) {
   const access = useAskAccess();
-  if (access === "yes") return <AskConversation />;
+  if (access === "yes") return <AskConversation opened={opened} />;
   return (
     <Screen
       header={
@@ -129,7 +137,11 @@ function AskLoading() {
   );
 }
 
-function AskConversation() {
+function AskConversation({
+  opened,
+}: {
+  opened: { kind: AskFromKind; id: string } | null;
+}) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const {
@@ -231,6 +243,12 @@ function AskConversation() {
     [openSource, sources.openingKey, navigate],
   );
 
+  // What the page was opened from rides on every question as `from`, as
+  // web's panel sends the page beside it, until the chip's X takes it off.
+  const openedFrom = useAskOpenedFrom(opened);
+  const [dropped, setDropped] = useState<string | null>(null);
+  const chip = openedFrom && openedFrom.key !== dropped ? openedFrom : null;
+
   const options = (): AskOptions => ({
     // The server keeps nothing from a client that didn't show the line.
     savedNoticeShown: savedUntil !== null,
@@ -238,6 +256,8 @@ function AskConversation() {
     // arrives, or after it failed to load, must still come back as a card.
     actions: mayAct,
     cardEdits: true,
+    // The record this page was opened from, until its chip's X (#7997).
+    ...(chip ? { from: chip.from } : {}),
     gate: ensureConsent,
     // Ask's own page keeps its turns in the member's History (#7369).
     save: true,
@@ -272,6 +292,22 @@ function AskConversation() {
 
   const fieldBlock = (
     <View style={styles.fieldBlock}>
+      {chip ? (
+        <View style={styles.chipRow}>
+          <Chip
+            label={chip.label}
+            lead={
+              <Symbol
+                name={ASK_FROM_SYMBOL[chip.kind]}
+                size="small"
+                tint={color.textMuted}
+              />
+            }
+            onRemove={() => setDropped(chip.key)}
+            removeLabel={ASK_COPY.remove_from(chip.label)}
+          />
+        </View>
+      ) : null}
       {savedUntil ? (
         <Text style={styles.saved}>
           {askSavedLine(formatAiAnswerDate(savedUntil))}
@@ -527,6 +563,8 @@ const styles = StyleSheet.create({
   },
   turns: { gap: space[8] },
   fieldBlock: { gap: space[2] },
+  // The chip sits at the field's start, never stretched across it.
+  chipRow: { flexDirection: "row" },
   saved: { ...text("meta"), color: color.textMuted },
   foot: { paddingHorizontal: size.screenInset, paddingTop: space[2] },
 });

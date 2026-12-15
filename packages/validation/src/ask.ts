@@ -830,6 +830,8 @@ export const ASK_COPY = {
   full_page: "Full page",
   /** The X on the chip naming what the page beside has open. */
   remove_from: (name: string) => `Remove ${name}`,
+  /** An event's, task's or channel's ⋯ on the phone: Ask with it attached. */
+  ask_here: "Ask Frapp Intelligence",
   consent_action: "Turn on Frapp Intelligence",
   /** Under a finished answer: copies its words, without the markers. */
   copy_answer: "Copy answer",
