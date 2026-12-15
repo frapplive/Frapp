@@ -660,13 +660,14 @@ function NudgeMove({ task }: { task: TaskRowModel }) {
   const nudge = useNudgePress(send, toast, (userId) =>
     memberLabel(nameFor(userId) ?? null, userId),
   );
+  const hold = usePaidWriteHold();
   const waits = taskNudgeWaits(task, nowMs);
   return (
     <div className="fr:flex fr:flex-wrap fr:gap-2">
       <Button
         variant="main"
         pending={send.isPending}
-        unmet={waits ? TASK_NUDGE_WORDS.already : null}
+        unmet={hold.hold ?? (waits ? TASK_NUDGE_WORDS.already : null)}
         onClick={() => nudge(task)}
       >
         <S.nudge aria-hidden="true" />
@@ -693,7 +694,7 @@ function People({
   onPerson: (person: TaskPagePerson) => void;
 }) {
   const people = page.people!;
-  const { avatarFor, avatarTintFor } = useMemberDisplayNames();
+  const { avatarFor, avatarTintFor, nameFor } = useMemberDisplayNames();
   const confirm = useConfirmTask();
   const approve = useApproveTaskExtension();
   const hold = usePaidWriteHold();
@@ -704,6 +705,10 @@ function People({
   // button waiting on the officer stands for the status, and the proof's
   // thumbnail is a tap away on that person's own part.
   const tight = usePaneWidth() === "side";
+  // Nudge a person about their part (#8003), from their row's ⋯.
+  const nudge = useNudgePress(useNudgeTask(), toast, (userId) =>
+    memberLabel(nameFor(userId) ?? null, userId),
+  );
 
   return (
     <section className="fr:flex fr:flex-col fr:gap-2">
@@ -786,6 +791,9 @@ function People({
                   disabled={acting !== null}
                   hold={hold.hold}
                   onOpen={onOpen}
+                  onNudge={(them) =>
+                    nudge({ id: them.taskId, assigneeId: them.userId })
+                  }
                 />
               </>
             }
@@ -797,6 +805,7 @@ function People({
 }
 
 const PERSON_ICONS: Record<TaskPersonMenuKey, ReactNode> = {
+  nudge: <S.nudge />,
   sendBack: <S.undo />,
   decline: <S.close />,
   takeOff: <S.removeMember />,
@@ -812,17 +821,30 @@ function PersonMenu({
   disabled,
   hold,
   onOpen,
+  onNudge,
 }: {
   person: TaskPagePerson;
   disabled: boolean;
   hold: string | null;
   onOpen: (open: Open) => void;
+  onNudge: (person: TaskPagePerson) => void;
 }) {
   const keys = taskPersonMenuKeys(person);
   if (keys.length === 0) return null;
   const entries: MenuEntry[] = [];
   for (const key of keys) {
     if (key === "takeOff" && entries.length > 0) entries.push("separator");
+    if (key === "nudge") {
+      entries.push({
+        label: person.nudgeWaits
+          ? TASK_NUDGE_WORDS.nudged
+          : TASK_NUDGE_WORDS.nudge,
+        icon: PERSON_ICONS.nudge,
+        disabled: disabled || person.nudgeWaits || hold !== null,
+        onSelect: () => onNudge(person),
+      });
+      continue;
+    }
     entries.push({
       label:
         key === "sendBack"

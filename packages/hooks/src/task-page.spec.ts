@@ -1187,6 +1187,15 @@ describe("a task page's ⋯ (#7897)", () => {
     expect(
       taskPersonMenuKeys({ review: true, extensionId: "x", removable: true }),
     ).toEqual(["sendBack", "decline", "takeOff"]);
+    // Nudge first, for the giver or an officer on someone's open part (#8003).
+    expect(
+      taskPersonMenuKeys({
+        nudge: true,
+        review: false,
+        extensionId: null,
+        removable: true,
+      }),
+    ).toEqual(["nudge", "takeOff"]);
     expect(
       taskPersonMenuKeys({
         review: false,

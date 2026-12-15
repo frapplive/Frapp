@@ -610,6 +610,15 @@ describe("an officer's task given to many", () => {
     });
   });
 
+  it("nudges one person about their open part from their row's menu (#8003)", async () => {
+    draw();
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Sam Whitlock" }),
+    );
+    await userEvent.click(screen.getByRole("menuitem", { name: "Nudge" }));
+    expect(state.nudge).toHaveBeenCalledWith("t-2", expect.anything());
+  });
+
   it("takes someone off the task from their row's menu, last and in red", async () => {
     draw();
     await userEvent.click(

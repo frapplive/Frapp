@@ -234,23 +234,28 @@ export interface TaskViewSection {
 
 /** What Nudge all on an Overdue heading sends (#8003). */
 export interface TaskNudgeAll {
+  /** The tasks not nudged in the last day, grouped by person. */
   taskIds: string[];
+  /** The same tasks, one list per person, so a send never splits a person. */
+  byPerson: string[][];
   /** Who it reaches, by name, each once. */
   people: string[];
 }
 
 /**
  * Nudge all's tasks among `rows` (#8003): open overdue tasks the viewer may
- * nudge as an officer, not nudged in the last day, and their people.
+ * nudge as an officer, not nudged in the last day, and their people. `null`
+ * when no overdue task here is one the viewer may nudge at all (only their
+ * own, say), so the heading offers nothing; empty lists when every one of
+ * them was nudged in the last day, so it reads All nudged.
  */
 export function taskNudgeAll(
   rows: readonly TaskRowModel[],
   input: { viewerId: string | null; nameOf: (id: string) => string; now: Date },
-): TaskNudgeAll {
+): TaskNudgeAll | null {
   const nowMs = input.now.getTime();
-  const taskIds: string[] = [];
-  const people: string[] = [];
-  const seen = new Set<string>();
+  const byAssignee = new Map<string, string[]>();
+  let eligible = 0;
   for (const row of rows) {
     if (bucketOf(row, input.now) !== "overdue") continue;
     const facts = {
@@ -259,15 +264,52 @@ export function taskNudgeAll(
       done: row.isDone,
       lastNudgedAt: row.lastNudgedAt,
     };
-    if (!mayNudgeTask(facts, input.viewerId, true)) continue;
+    if (!mayNudgeTask(facts, input.viewerId, true) || !row.assigneeId) continue;
+    eligible += 1;
     if (nudgedRecently(row.lastNudgedAt, nowMs)) continue;
-    taskIds.push(row.id);
-    if (row.assigneeId && !seen.has(row.assigneeId)) {
-      seen.add(row.assigneeId);
-      people.push(input.nameOf(row.assigneeId));
+    const theirs = byAssignee.get(row.assigneeId) ?? [];
+    theirs.push(row.id);
+    byAssignee.set(row.assigneeId, theirs);
+  }
+  if (eligible === 0) return null;
+  const byPerson = [...byAssignee.values()];
+  return {
+    taskIds: byPerson.flat(),
+    byPerson,
+    people: [...byAssignee.keys()].map(input.nameOf),
+  };
+}
+
+/**
+ * Nudge all's sends (#8003): the server takes at most `max` tasks a request,
+ * so the people are packed into requests of up to `max`, a person never split
+ * across two (so each still gets one push), unless one person alone has more.
+ */
+export function taskNudgeBatches(
+  byPerson: readonly (readonly string[])[],
+  max: number,
+): string[][] {
+  const batches: string[][] = [];
+  let current: string[] = [];
+  for (const theirs of byPerson) {
+    if (current.length > 0 && current.length + theirs.length > max) {
+      batches.push(current);
+      current = [];
+    }
+    for (const id of theirs) {
+      if (current.length === max) {
+        batches.push(current);
+        current = [];
+      }
+      current.push(id);
     }
   }
-  return { taskIds, people };
+  if (current.length > 0) batches.push(current);
+  return batches;
+}
+
+function nudgeAllOf(nudge: TaskNudgeAll | null): { nudgeAll?: TaskNudgeAll } {
+  return nudge ? { nudgeAll: nudge } : {};
 }
 
 const BUCKET_ORDER: readonly TaskDueBucket[] = [
@@ -449,7 +491,7 @@ function dueSections(
         count: String(inBucket.length),
         rows: inBucket.map(({ item }) => item),
         ...(nudgeOverdue && bucket === "overdue"
-          ? { nudgeAll: taskNudgeAll(rows, input) }
+          ? nudgeAllOf(taskNudgeAll(rows, input))
           : {}),
       },
     ];

@@ -3,11 +3,17 @@
 import { useCallback } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { codeOf } from "@repo/api-sdk";
-import { nudgedRecently, TASK_NUDGE_WORDS } from "@repo/validation";
+import {
+  nudgedRecently,
+  TASK_NUDGE_MAX_TASKS,
+  TASK_NUDGE_WORDS,
+} from "@repo/validation";
+import { taskNudgeBatches } from "./calendar-task-view";
 import { errorCopy } from "./error-copy";
 import type { TaskRowModel } from "./task-page";
 import type { TaskTickNotice } from "./task-ticks";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import { activityKeys } from "./use-activity";
 import { invalidateTask, taskKeys } from "./use-tasks";
 
 /**
@@ -47,15 +53,33 @@ export function useNudgeTasks() {
   return useMutation({
     mutationKey: ["tasks", "nudge-many"],
     retry: false,
-    mutationFn: async (taskIds: string[]) => {
-      const { data, error } = await client.POST("/v1/tasks/nudges", {
-        body: { task_ids: taskIds },
-      });
-      if (error) throw error;
-      return data;
+    mutationFn: async (byPerson: string[][]) => {
+      // In requests of up to the server's limit, a person never split, so a
+      // long Overdue list still goes out and each person gets one push.
+      const nudged: string[] = [];
+      let people = 0;
+      for (const batch of taskNudgeBatches(byPerson, TASK_NUDGE_MAX_TASKS)) {
+        const { data, error } = await client.POST("/v1/tasks/nudges", {
+          body: { task_ids: batch },
+        });
+        if (error) {
+          // A later batch failing keeps what went out before it.
+          if (nudged.length > 0) break;
+          throw error;
+        }
+        nudged.push(...data.nudged_task_ids);
+        people += data.people;
+      }
+      return { nudged_task_ids: nudged, people };
     },
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: taskKeys.lists(chapterId) });
+      // Every task read: lists, an open task's page or panel, chat chips.
+      queryClient.invalidateQueries({ queryKey: [...taskKeys.all, chapterId] });
+      queryClient.invalidateQueries({
+        queryKey: chapterId
+          ? activityKeys.chapter(chapterId)
+          : activityKeys.all,
+      });
     },
   });
 }
@@ -75,7 +99,7 @@ export function useNudgePress(
   nudge: ReturnType<typeof useNudgeTask>,
   notify: (notice: TaskTickNotice) => void,
   nameOf: (userId: string) => string,
-): (task: TaskRowModel) => void {
+): (task: Pick<TaskRowModel, "id" | "assigneeId">) => void {
   return useCallback(
     (task) => {
       nudge.mutate(task.id, {

@@ -19,6 +19,10 @@
 -- nudged at most once a window (a day), by anyone (Paul's pick, 2026-12-15).
 -- The API checks who may nudge before it calls it.
 --
+-- `record_task_reminder` (20261201185031) counts only chat reminders in its
+-- hourly window, so a nudge doesn't swallow the same person's reminder from
+-- chat for the next hour. Otherwise it is unchanged.
+--
 -- The tasks calendar trigger (split in 20261201185031) leaves the two new
 -- columns out too, so a nudge doesn't resync the chapter's Google Calendars.
 --
@@ -145,4 +149,54 @@ begin
     grant execute on function public.record_task_nudge(uuid, uuid, uuid, uuid, integer) to service_role;
   end if;
 end
+$$;
+
+-- The chat reminders' hourly window, as 20261201185031 wrote it, reading only
+-- `kind = 'chat'` rows: a nudge holds back nudges (above), not chat
+-- reminders. `create or replace` keeps the grants it was given there.
+create or replace function public.record_task_reminder(
+  p_chapter_id uuid,
+  p_task_id uuid,
+  p_group_id uuid,
+  p_sender_id uuid,
+  p_assignee_id uuid,
+  p_message_id uuid,
+  p_window_seconds integer
+)
+returns boolean
+language plpgsql
+security invoker
+set search_path = public, pg_temp
+as $$
+declare
+  inserted integer;
+begin
+  perform pg_advisory_xact_lock(
+    hashtextextended(
+      'task_reminder:' || coalesce(p_group_id, p_task_id)::text || ':' || p_sender_id::text,
+      0
+    )
+  );
+  if exists (
+    select 1
+      from public.task_reminders
+     where sender_id = p_sender_id
+       and kind = 'chat'
+       and (
+         task_id = p_task_id
+         or (p_group_id is not null and group_id = p_group_id)
+       )
+       and message_id is distinct from p_message_id
+       and created_at > now() - make_interval(secs => p_window_seconds)
+  ) then
+    return false;
+  end if;
+  insert into public.task_reminders
+    (chapter_id, task_id, group_id, sender_id, assignee_id, message_id)
+  values
+    (p_chapter_id, p_task_id, p_group_id, p_sender_id, p_assignee_id, p_message_id)
+  on conflict on constraint task_reminders_task_message_key do nothing;
+  get diagnostics inserted = row_count;
+  return inserted > 0;
+end;
 $$;

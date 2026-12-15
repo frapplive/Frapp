@@ -178,7 +178,23 @@ describe("a person on a task's page", () => {
       review: false,
       extensionId: null,
       removable: false,
+      nudge: false,
     });
+  });
+
+  it("lets an officer nudge someone's open part, and waits a day after a nudge (#8003)", () => {
+    const open = taskPagePerson(row({ group_id: "g-1" }), {
+      viewerId: "me",
+      canManage: true,
+      nameOf,
+      now: NOW,
+    })!;
+    expect(open).toMatchObject({ nudge: true, nudgeWaits: false });
+    const nudged = taskPagePerson(
+      row({ group_id: "g-1", last_nudged_at: at(0, 0) }),
+      { viewerId: "me", canManage: true, nameOf, now: NOW },
+    )!;
+    expect(nudged).toMatchObject({ nudge: true, nudgeWaits: true });
   });
 });
 

@@ -1,4 +1,8 @@
-import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 import { TASK_NUDGE_WINDOW_SECONDS } from '@repo/validation';
 import { TaskStatus, type Task } from '#domain/entities/task.entity';
 import { TaskNudgeService } from './task-nudge.service';
@@ -45,7 +49,10 @@ const task = (overrides: Partial<Task> = {}): Task => ({
 });
 
 function setup(
-  options: { tasks?: Task[]; counted?: (taskId: string) => boolean } = {},
+  options: {
+    tasks?: Task[];
+    counted?: (taskId: string) => boolean | Promise<boolean>;
+  } = {},
 ) {
   const rows = options.tasks ?? [task()];
   const tasks = {
@@ -116,14 +123,14 @@ describe('TaskNudgeService.nudge (#8003)', () => {
     const { service, tasks } = setup({
       tasks: [task(), task({ id: 'own', assignee_id: OFFICER })],
     });
-    await expect(service.nudge(CHAPTER, BYSTANDER, 'task-1')).rejects.toBeInstanceOf(
-      ForbiddenException,
-    );
+    await expect(
+      service.nudge(CHAPTER, BYSTANDER, 'task-1'),
+    ).rejects.toBeInstanceOf(NotAllowedError);
     await expect(service.nudge(CHAPTER, GIVER, 'gone')).rejects.toBeInstanceOf(
-      NotFoundException,
+      NotFoundError,
     );
     await expect(service.nudge(CHAPTER, OFFICER, 'own')).rejects.toBeInstanceOf(
-      ConflictException,
+      ConflictError,
     );
     expect(tasks.recordNudge).not.toHaveBeenCalled();
   });
@@ -132,9 +139,11 @@ describe('TaskNudgeService.nudge (#8003)', () => {
     const { service } = setup({
       tasks: [task({ status: TaskStatus.COMPLETED })],
     });
-    await expect(service.nudge(CHAPTER, GIVER, 'task-1')).rejects.toMatchObject({
-      response: { code: 'task.not_nudgeable' },
-    });
+    await expect(service.nudge(CHAPTER, GIVER, 'task-1')).rejects.toMatchObject(
+      {
+        body: { code: 'task.not_nudgeable' },
+      },
+    );
   });
 
   it('waits a day after any nudge, read off the task or held by the database', async () => {
@@ -143,13 +152,13 @@ describe('TaskNudgeService.nudge (#8003)', () => {
     });
     await expect(
       recent.service.nudge(CHAPTER, OFFICER, 'task-1'),
-    ).rejects.toMatchObject({ response: { code: 'task.already_nudged' } });
+    ).rejects.toMatchObject({ body: { code: 'task.already_nudged' } });
     expect(recent.tasks.recordNudge).not.toHaveBeenCalled();
 
     const raced = setup({ counted: () => false });
     await expect(
       raced.service.nudge(CHAPTER, GIVER, 'task-1'),
-    ).rejects.toMatchObject({ response: { code: 'task.already_nudged' } });
+    ).rejects.toMatchObject({ body: { code: 'task.already_nudged' } });
     expect(raced.notifications.notifyUser).not.toHaveBeenCalled();
   });
 });
@@ -191,5 +200,44 @@ describe('TaskNudgeService.nudgeMany (#8003)', () => {
       CHAPTER,
       expect.objectContaining({ body: 'Clean up' }),
     );
+  });
+
+  it('still pushes everyone whose nudges were recorded when one fails part way', async () => {
+    const { service, notifications } = setup({
+      tasks: [
+        task({ id: 'a', title: 'Order shirts' }),
+        task({ id: 'b', title: 'Book the DJ' }),
+        task({ id: 'c', assignee_id: OTHER_MEMBER, title: 'Clean up' }),
+      ],
+      counted: async (id) => {
+        if (id === 'b') throw new Error('connection reset');
+        return true;
+      },
+    });
+    const out = await service.nudgeMany(CHAPTER, OFFICER, ['a', 'b', 'c']);
+    // Every recorded nudge has its push; the failed one is neither.
+    expect(out).toEqual({ nudged_task_ids: ['a', 'c'], people: 2 });
+    expect(notifications.notifyUser).toHaveBeenCalledWith(
+      MEMBER,
+      CHAPTER,
+      expect.objectContaining({ body: 'Order shirts' }),
+    );
+    expect(notifications.notifyUser).toHaveBeenCalledWith(
+      OTHER_MEMBER,
+      CHAPTER,
+      expect.objectContaining({ body: 'Clean up' }),
+    );
+  });
+
+  it('answers the failure when nothing went out', async () => {
+    const { service, notifications } = setup({
+      counted: async () => {
+        throw new Error('connection reset');
+      },
+    });
+    await expect(
+      service.nudgeMany(CHAPTER, OFFICER, ['task-1']),
+    ).rejects.toThrow('connection reset');
+    expect(notifications.notifyUser).not.toHaveBeenCalled();
   });
 });

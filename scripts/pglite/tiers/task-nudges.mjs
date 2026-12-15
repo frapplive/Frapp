@@ -1,6 +1,8 @@
 import { db, miss } from "../harness.mjs";
 
-console.log("\n=== Functional: a task is nudged at most once a day, by anyone (#8003) ===");
+console.log(
+  "\n=== Functional: a task is nudged at most once a day, by anyone (#8003) ===",
+);
 {
   // The API refuses a second nudge inside the day, but only `record_task_nudge`
   // holds it when two presses race, and every unit suite mocks the RPC. This
@@ -13,6 +15,8 @@ console.log("\n=== Functional: a task is nudged at most once a day, by anyone (#
   const MEMBER = "a8003000-0000-4000-8000-0000000000a3";
   const TASK = "a8003000-0000-4000-8000-0000000000f1";
   const OTHER = "a8003000-0000-4000-8000-0000000000f2";
+  const CHANNEL = "a8003000-0000-4000-8000-0000000000f3";
+  const MESSAGE = "a8003000-0000-4000-8000-0000000000f4";
 
   const results = [];
   const check = (name, ok, detail) => results.push({ name, ok, detail });
@@ -94,6 +98,26 @@ console.log("\n=== Functional: a task is nudged at most once a day, by anyone (#
         (await taskRow(TASK)).last_nudged_by === OFFICER,
     );
 
+    // The giver nudged OTHER above; their chat reminder about it inside the
+    // hour still counts, because a nudge holds back nudges only.
+    await db.exec(`
+      insert into chat_channels (id, chapter_id, name, type, member_ids) values
+        ('${CHANNEL}', '${CHAPTER}', 'general', 'PUBLIC', '{}'::uuid[]);
+      insert into chat_messages (id, channel_id, sender_id, content) values
+        ('${MESSAGE}', '${CHANNEL}', '${GIVER}', 'see the task');
+    `);
+    const reminded = (
+      await db.query(
+        `select record_task_reminder($1, $2, null, $3, $4, $5, 3600) as counted`,
+        [CHAPTER, OTHER, GIVER, MEMBER, MESSAGE],
+      )
+    ).rows[0].counted;
+    check(
+      "a nudge doesn't use up the sender's chat reminder for the hour",
+      reminded === true,
+      { reminded },
+    );
+
     const grant = (
       await db.query(
         `select has_function_privilege('authenticated', 'public.record_task_nudge(uuid, uuid, uuid, uuid, integer)', 'execute') as ok`,
@@ -103,7 +127,11 @@ console.log("\n=== Functional: a task is nudged at most once a day, by anyone (#
       grant,
     });
   } catch (e) {
-    check("task-nudges scenario ran", false, String(e?.message ?? e).split("\n")[0]);
+    check(
+      "task-nudges scenario ran",
+      false,
+      String(e?.message ?? e).split("\n")[0],
+    );
   } finally {
     await db.exec("rollback;").catch(() => {});
   }
@@ -113,7 +141,9 @@ console.log("\n=== Functional: a task is nudged at most once a day, by anyone (#
       console.log(`OK    ${r.name}`);
     } else {
       miss();
-      console.log(`MISS  ${r.name}\n        ↳ ${JSON.stringify(r.detail ?? null).slice(0, 300)}`);
+      console.log(
+        `MISS  ${r.name}\n        ↳ ${JSON.stringify(r.detail ?? null).slice(0, 300)}`,
+      );
     }
   }
 }

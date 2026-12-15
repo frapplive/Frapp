@@ -580,7 +580,7 @@ export class TaskController {
   @ApiOperation({
     summary: "Nudge a task's assignee",
     description:
-      "One push to its member (#8003): \"{Sender} nudged you\" and the task's title. Whoever gave the task or a `tasks:manage` holder (403 otherwise), about someone else's open task (409 `task.not_nudgeable` for their own, a done or an unassigned one), at most once a day per task by anyone (409 `task.already_nudged`).",
+      'One push to its member (#8003): "{Sender} nudged you" and the task\'s title. Whoever gave the task or a `tasks:manage` holder (403 otherwise), about someone else\'s open task (409 `task.not_nudgeable` for their own, a done or an unassigned one), at most once a day per task by anyone (409 `task.already_nudged`).',
   })
   @ApiCreatedResponse({ type: NudgeTaskResponseDto })
   async nudge(

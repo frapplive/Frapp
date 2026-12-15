@@ -872,4 +872,14 @@ describe('TaskController', () => {
       expect(required('requestExtension')).toBeUndefined();
     });
   });
+
+  describe('nudges (#8003)', () => {
+    it('keeps Nudge all to tasks:manage, and leaves one task to the service so a giver may send it', () => {
+      const required = (name: keyof TaskController) =>
+        Reflect.getMetadata(PERMISSIONS_KEY, TaskController.prototype[name]) as
+          string[] | undefined;
+      expect(required('nudgeMany')).toEqual([SystemPermissions.TASKS_MANAGE]);
+      expect(required('nudge')).toBeUndefined();
+    });
+  });
 });

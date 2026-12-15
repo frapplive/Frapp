@@ -523,10 +523,7 @@ export function taskScreenControls({
     markDoneHere: markDone && isAssignee,
     // Not before the viewer is known: it may be their own.
     markDoneForThem:
-      markDone &&
-      viewerId !== null &&
-      !isAssignee &&
-      row.proofKind === "none",
+      markDone && viewerId !== null && !isAssignee && row.proofKind === "none",
     confirm: awaitsReview,
     confirmInMenu: awaitsReview && row.proofKind === "none",
     // Not before the viewer is known: it may be their own.
@@ -674,19 +671,22 @@ export function taskPageMenuEntries<E>(
 }
 
 /** A person row's answers on a task's People (#7897). */
-export type TaskPersonMenuKey = "sendBack" | "decline" | "takeOff";
+export type TaskPersonMenuKey = "nudge" | "sendBack" | "decline" | "takeOff";
 
 /**
  * A person row's ⋯ (#7897): the rare answers sit here, the main one
- * (Confirm, Approve) stays the row's button. Send back beside a Confirm,
+ * (Confirm, Approve) stays the row's button. Nudge first for the giver or an
+ * officer on someone's open part (#8003), Send back beside a Confirm,
  * Decline beside an Approve, then after a line Take off this task, in red.
  */
 export function taskPersonMenuKeys(person: {
+  nudge?: boolean;
   review: boolean;
   extensionId: string | null;
   removable: boolean;
 }): TaskPersonMenuKey[] {
   const keys: TaskPersonMenuKey[] = [];
+  if (person.nudge) keys.push("nudge");
   if (person.review) keys.push("sendBack");
   if (person.extensionId) keys.push("decline");
   if (person.removable) keys.push("takeOff");

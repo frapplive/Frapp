@@ -165,9 +165,7 @@ function TasksSection({
         action={
           section.nudgeAll || many ? (
             <>
-              {section.nudgeAll ? (
-                <NudgeAll nudge={section.nudgeAll} />
-              ) : null}
+              {section.nudgeAll ? <NudgeAll nudge={section.nudgeAll} /> : null}
               {many ? (
                 <LinkButton onClick={() => setShowAll(!all)}>
                   {all
@@ -206,38 +204,46 @@ function TasksSection({
  */
 function NudgeAll({ nudge }: { nudge: TaskNudgeAll }) {
   const send = useNudgeTasks();
-  const [open, setOpen] = useState(false);
+  const hold = usePaidWriteHold();
+  const held = hold.hold !== null;
+  // What the confirm names is what it sends: kept as it was when it opened,
+  // so a refetch meanwhile can't change the list under the press.
+  const [asked, setAsked] = useState<TaskNudgeAll | null>(null);
   const none = nudge.taskIds.length === 0;
+  const shown = asked ?? nudge;
   return (
     <>
       <LinkButton
-        disabled={none}
+        disabled={none || held}
         className="fr:disabled:cursor-default fr:disabled:text-text-muted fr:disabled:no-underline"
-        onClick={() => setOpen(true)}
+        onClick={() => setAsked(nudge)}
       >
         {none ? TASK_NUDGE_WORDS.noneLeft : TASK_NUDGE_WORDS.nudgeAll}
       </LinkButton>
       <ConfirmDialog
-        open={open}
-        onOpenChange={setOpen}
-        title={TASK_NUDGE_WORDS.confirmTitle(nudge.people.length)}
-        line={`${nudgePeopleLine(nudge.people)} · ${TASK_NUDGE_WORDS.confirmTasks(nudge.taskIds.length)}`}
+        open={asked !== null}
+        onOpenChange={(open) => {
+          if (!open) setAsked(null);
+        }}
+        title={TASK_NUDGE_WORDS.confirmTitle(shown.people.length)}
+        line={`${nudgePeopleLine(shown.people)} · ${TASK_NUDGE_WORDS.confirmTasks(shown.taskIds.length)}`}
         commit={TASK_NUDGE_WORDS.nudge}
         pending={send.isPending}
-        onConfirm={() =>
-          send.mutate(nudge.taskIds, {
+        onConfirm={() => {
+          if (!asked) return;
+          send.mutate(asked.byPerson, {
             onSuccess: (done) => {
-              setOpen(false);
+              setAsked(null);
               toast({ line: TASK_NUDGE_WORDS.sentMany(done.people) });
             },
             onError: (error) => {
-              setOpen(false);
+              setAsked(null);
               toast({
                 line: `${TASK_NUDGE_WORDS.failed} ${errorCopy(error)}`,
               });
             },
-          })
-        }
+          });
+        }}
       />
     </>
   );
@@ -259,7 +265,8 @@ function TaskViewRowView({
   const openTaskId = useTaskPanel();
   const hrefOf = useTaskPanelHref();
   const menu = useTaskRowMenu({
-    taskId: row.kind === "task" || row.kind === "group" ? row.taskId : undefined,
+    taskId:
+      row.kind === "task" || row.kind === "group" ? row.taskId : undefined,
     title: row.kind === "task" || row.kind === "group" ? row.title : "",
     group: row.kind === "group",
     onMarkDone: row.kind === "task" && row.tick ? onTick : undefined,

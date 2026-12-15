@@ -98,11 +98,7 @@ type Open =
  * viewer (deleted, given back).
  */
 export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
-  entryFor: (
-    key: TaskActionKey,
-    task: TaskRowModel,
-    row?: RowOwn,
-  ) => MenuEntry;
+  entryFor: (key: TaskActionKey, task: TaskRowModel, row?: RowOwn) => MenuEntry;
   sheets: ReactNode;
 } {
   const router = useRouter();
@@ -193,7 +189,7 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
         return {
           label: waits ? TASK_NUDGE_WORDS.nudged : TASK_NUDGE_WORDS.nudge,
           icon,
-          disabled: waits,
+          disabled: waits || held,
           onSelect: () => nudge(task),
         };
       }
@@ -277,15 +273,13 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
         entries={
           open?.kind === "due"
             ? [
-                ...taskQuickDues(new Date(nowMs)).map(
-                  (choice): MenuEntry => ({
-                    label: choice.label,
-                    detail: choice.detail,
-                    icon: "calendar",
-                    checked: open.task.dueDay === choice.day,
-                    onSelect: () => moveDue(open.task, choice.day),
-                  }),
-                ),
+                ...taskQuickDues(new Date(nowMs)).map((choice): MenuEntry => ({
+                  label: choice.label,
+                  detail: choice.detail,
+                  icon: "calendar",
+                  checked: open.task.dueDay === choice.day,
+                  onSelect: () => moveDue(open.task, choice.day),
+                })),
                 "separator",
                 {
                   label: TASK_MENU_WORDS.pickDate,

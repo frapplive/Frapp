@@ -375,6 +375,7 @@ const FACT_SYMBOLS: Record<TaskPageFact["kind"], SymbolName> = {
 
 /** A person row's ⋯ symbols, web's `PERSON_ICONS`. */
 const PERSON_SYMBOLS: Record<TaskPersonMenuKey, SymbolName> = {
+  nudge: "nudge",
   sendBack: "reply",
   decline: "close",
   takeOff: "leave",
@@ -869,14 +870,14 @@ function TaskBar({
     );
   }
   // Someone else's open task (#8003): one push, once a day per task. A task
-  // given to many is nudged from the Overdue heading's Nudge all.
+  // given to many is nudged person by person from People's menus.
   if (controls.nudge && task.groupId === null) {
     const waits = taskNudgeWaits(task, nowMs);
     return (
       <ActionBar
         main={{
           label: waits ? TASK_NUDGE_WORDS.nudged : TASK_NUDGE_WORDS.nudge,
-          unmet: waits ? TASK_NUDGE_WORDS.already : null,
+          unmet: hold.hold ?? (waits ? TASK_NUDGE_WORDS.already : null),
           pending: sendNudge.isPending,
           onPress: () => nudge(task),
         }}
@@ -907,6 +908,13 @@ function People({
   const [acting, setActing] = useState<string | null>(null);
   const failed = (error: unknown) =>
     toast({ line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}` });
+  // Nudge a person about their part (#8003), from their row's menu.
+  const { nameFor } = useMemberDisplayNames();
+  const nudge = useNudgePress(useNudgeTask(), toast, (userId) =>
+    memberLabel(nameFor(userId) ?? null, userId),
+  );
+  const onNudge = (them: TaskPagePerson) =>
+    nudge({ id: them.taskId, assigneeId: them.userId });
   return (
     <View>
       <SectionHeader title={TASK_PAGE_WORDS.people} count={people.count} />
@@ -970,7 +978,7 @@ function People({
                 ) : null}
               </View>
             }
-            menu={personMenu(person, onOpen, hold.hold)}
+            menu={personMenu(person, onOpen, hold.hold, onNudge)}
           />
         ))}
       </Group>
@@ -987,12 +995,24 @@ function personMenu(
   person: TaskPagePerson,
   onOpen: (open: Open) => void,
   hold: string | null,
+  onNudge: (person: TaskPagePerson) => void,
 ): MenuEntry[] | undefined {
   const keys = taskPersonMenuKeys(person);
   if (keys.length === 0) return undefined;
   const entries: MenuEntry[] = [];
   for (const key of keys) {
     if (key === "takeOff" && entries.length > 0) entries.push("separator");
+    if (key === "nudge") {
+      entries.push({
+        label: person.nudgeWaits
+          ? TASK_NUDGE_WORDS.nudged
+          : TASK_NUDGE_WORDS.nudge,
+        icon: PERSON_SYMBOLS.nudge,
+        disabled: person.nudgeWaits || hold !== null,
+        onSelect: () => onNudge(person),
+      });
+      continue;
+    }
     entries.push({
       label:
         key === "sendBack"

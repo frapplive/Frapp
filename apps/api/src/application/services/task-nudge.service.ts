@@ -1,11 +1,9 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
-  ConflictException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+  ConflictError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 import {
   mayNudgeTask,
   nudgedRecently,
@@ -81,21 +79,21 @@ export class TaskNudgeService {
     taskId: string,
   ): Promise<{ task_id: string; nudged_at: string }> {
     const task = await this.tasks.findById(taskId, chapterId);
-    if (!task) throw new NotFoundException('Task not found');
+    if (!task) throw new NotFoundError('Task not found');
     const facts = nudgeFacts(task);
     const canManage = await this.managesTasks(chapterId, senderId);
     if (!canManage && facts.createdBy !== senderId) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'Only whoever gave a task, or an officer, may nudge about it',
       );
     }
     if (!mayNudgeTask(facts, senderId, canManage)) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'task.not_nudgeable',
         message: 'This task is done, unassigned, or your own',
       });
     }
-    const already = new ConflictException({
+    const already = new ConflictError({
       code: 'task.already_nudged',
       message: 'This task was nudged in the last day',
     });
@@ -125,29 +123,48 @@ export class TaskNudgeService {
     const unique = [...new Set(taskIds.map((id) => id.toLowerCase()))];
     const found = await this.tasks.findByIds(chapterId, unique);
     const now = Date.now();
-    const byPerson = new Map<string, Task[]>();
-    const nudged: string[] = [];
+    const waiting = new Map<string, Task[]>();
     for (const task of found) {
       const facts = nudgeFacts(task);
       if (!mayNudgeTask(facts, senderId, true)) continue;
       if (nudgedRecently(facts.lastNudgedAt, now)) continue;
-      const counted = await this.tasks.recordNudge({
-        chapter_id: chapterId,
-        task_id: task.id,
-        sender_id: senderId,
-        assignee_id: task.assignee_id,
-        window_seconds: TASK_NUDGE_WINDOW_SECONDS,
-      });
-      if (!counted) continue;
-      nudged.push(task.id);
-      const theirs = byPerson.get(task.assignee_id) ?? [];
+      const theirs = waiting.get(task.assignee_id) ?? [];
       theirs.push(task);
-      byPerson.set(task.assignee_id, theirs);
+      waiting.set(task.assignee_id, theirs);
     }
-    for (const [assigneeId, theirs] of byPerson) {
-      await this.push(chapterId, senderId, assigneeId, theirs);
+    // Person by person: each person's nudges are recorded, then their push
+    // goes out, so a failure part way never leaves a recorded nudge without
+    // its push (it would hold the task for a day with nothing sent).
+    const nudged: string[] = [];
+    let people = 0;
+    let failure: Error | null = null;
+    for (const [assigneeId, theirs] of waiting) {
+      const counted: Task[] = [];
+      for (const task of theirs) {
+        try {
+          const ok = await this.tasks.recordNudge({
+            chapter_id: chapterId,
+            task_id: task.id,
+            sender_id: senderId,
+            assignee_id: assigneeId,
+            window_seconds: TASK_NUDGE_WINDOW_SECONDS,
+          });
+          if (ok) counted.push(task);
+        } catch (error) {
+          failure ??= error instanceof Error ? error : new Error(String(error));
+          this.logger.warn(
+            `Nudge all couldn't record the nudge about task ${task.id}: ${String(error)}`,
+          );
+        }
+      }
+      if (counted.length === 0) continue;
+      await this.push(chapterId, senderId, assigneeId, counted);
+      nudged.push(...counted.map((task) => task.id));
+      people += 1;
     }
-    return { nudged_task_ids: nudged, people: byPerson.size };
+    // Nothing went out and something failed: say so rather than "0 people".
+    if (people === 0 && failure !== null) throw failure;
+    return { nudged_task_ids: nudged, people };
   }
 
   /**

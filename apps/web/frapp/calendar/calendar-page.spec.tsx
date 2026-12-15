@@ -44,8 +44,12 @@ const state = vi.hoisted(() => ({
   claim: vi.fn(),
   markDone: vi.fn(() => Promise.resolve()),
   reopen: vi.fn(() => Promise.resolve()),
-  toasts: [] as { line: string; action?: { label: string; onAction: () => void } }[],
-  updateTask: vi.fn<(vars: unknown, options: { onSuccess: () => void }) => void>(),
+  toasts: [] as {
+    line: string;
+    action?: { label: string; onAction: () => void };
+  }[],
+  updateTask:
+    vi.fn<(vars: unknown, options: { onSuccess: () => void }) => void>(),
 }));
 
 vi.mock("@repo/hooks/use-task-nudges", async (importOriginal) => ({
@@ -109,14 +113,11 @@ vi.mock("@repo/hooks/use-task-page", async (importOriginal) => ({
 }));
 // A task row's right click (#8003): the menu over the same reads.
 vi.mock("@repo/hooks/use-task-row-menu", async (importOriginal) => {
-  const { readTaskRows, taskScreenControls } = await import(
-    "@repo/hooks/task-page"
-  );
+  const { readTaskRows, taskScreenControls } =
+    await import("@repo/hooks/task-page");
   const { taskRowMenuGroups } = await import("@repo/hooks/task-row-menu");
   return {
-    ...(await importOriginal<
-      typeof import("@repo/hooks/use-task-row-menu")
-    >()),
+    ...(await importOriginal<typeof import("@repo/hooks/use-task-row-menu")>()),
     useTaskRowMenuModel:
       () =>
       (taskId: string, { group = false }: { group?: boolean } = {}) => {
@@ -669,9 +670,9 @@ describe("Tasks (#7004)", () => {
       target: screen.getByRole("link", { name: /Order shirts/ }),
     });
     expect(
-      screen.getByRole("menuitem", { name: "Nudged" }).getAttribute(
-        "aria-disabled",
-      ),
+      screen
+        .getByRole("menuitem", { name: "Nudged" })
+        .getAttribute("aria-disabled"),
     ).toBe("true");
   });
 
@@ -693,7 +694,10 @@ describe("Tasks (#7004)", () => {
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Nudge" }),
     );
-    expect(state.nudgeMany).toHaveBeenCalledWith(["t-late"], expect.anything());
+    expect(state.nudgeMany).toHaveBeenCalledWith(
+      [["t-late"]],
+      expect.anything(),
+    );
   });
 
   it("moves a task's due date from an officer's right click (#8003)", async () => {

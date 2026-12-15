@@ -92,11 +92,7 @@ type Open =
  * page goes back to Calendar, a row has nothing to do.
  */
 export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
-  entryFor: (
-    key: TaskActionKey,
-    task: TaskRowModel,
-    row?: RowOwn,
-  ) => MenuEntry;
+  entryFor: (key: TaskActionKey, task: TaskRowModel, row?: RowOwn) => MenuEntry;
   dialogs: ReactNode;
 } {
   const router = useRouter();
@@ -187,7 +183,7 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
         return {
           label: waits ? TASK_NUDGE_WORDS.nudged : TASK_NUDGE_WORDS.nudge,
           icon: <S.nudge />,
-          disabled: waits,
+          disabled: waits || held,
           onSelect: () => nudge(task),
         };
       }
@@ -387,9 +383,7 @@ export function TaskMenuHost({ children }: { children: ReactNode }) {
       entriesFor: (taskId, group, row) => {
         const found = model(taskId, { group });
         return found
-          ? menuWithLines(found.groups, (key) =>
-              entryFor(key, found.task, row),
-            )
+          ? menuWithLines(found.groups, (key) => entryFor(key, found.task, row))
           : [];
       },
     }),
