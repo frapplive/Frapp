@@ -23,8 +23,8 @@ import { TASK_AUDIENCE_COPY } from "./task-audience";
  * The Tasks tab has three groups, in this order: To tell, the messages Post
  * sends from the viewer (#7531, as `MinutesMessagesService` sends them: never
  * to the viewer, at most `MINUTES_MESSAGES_PER_POST_MAX`, and one with nobody
- * picked yet becomes a task instead); Has someone, what becomes a task when
- * it posts; and Nobody named, what stays in the minutes.
+ * picked yet becomes a task instead); Assigned, what becomes a task when
+ * it posts; and Suggested tasks, what stays in the minutes.
  *
  * An action item is for one of: one member (`owner_user_id`), several named
  * members (`assignee_ids`, two to 25), everyone the meeting invites
@@ -45,23 +45,18 @@ export const ACTION_ITEM_INVITED_ID = "invited";
 export const MINUTES_DRAFT_COPY = {
   /** The head's chip (R7Draft), the same words as the event page's row. */
   badge: MINUTES_NOT_YET_COPY.draftRow,
-  /** The phone's bar, over "Not posted yet". */
+  /** The phone's bar. */
   barTitle: MINUTES_PAGE_EDITOR_COPY.draftShort,
-  barLine: MINUTES_NOT_YET_COPY.notPosted,
   edit: "Edit",
   post: MINUTES_PAGE_EDITOR_COPY.post,
   posting: MINUTES_PAGE_EDITOR_COPY.posting,
   postedToast: "Minutes posted",
   /** The Tasks tab's sections (R7Draft). */
   toTell: "To tell",
-  /** After To tell's count. */
-  sentWhenPosts: "Sent from you when it posts",
   /** Under a To tell row with nobody picked yet: what Post does with it. */
   taskUnlessPicked: "A task when it posts, unless you pick someone",
-  hasSomeone: "Has someone",
-  nobodyNamed: "Nobody named",
-  /** After Nobody named's count. */
-  notYetTasks: "In the minutes, not yet tasks",
+  hasSomeone: "Assigned",
+  nobodyNamed: "Suggested tasks",
   addSomeone: "Add someone",
   addDate: "Add a date",
   everyoneInvited: "Everyone invited",

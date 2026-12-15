@@ -331,7 +331,7 @@ describe("an action item's long-press on the phone (#6051)", () => {
       tasks,
     });
     expect(longPressRows(tree)).toHaveLength(0);
-    expect(drawnText(tree.root)).toContain("Nobody named yet");
+    expect(drawnText(tree.root)).toContain("Unassigned");
   });
 
   it("tells a member who has an item's task and that it is overdue, with no menu (#6245)", () => {

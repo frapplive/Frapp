@@ -181,7 +181,7 @@ On web it shows under the pointer and on keyboard focus, and a control can also 
 
 ### Row
 
-`Group` and `Row`: the compact list row, with a lead, a title, one meta line and a trailing slot (principle 16).
+`Group` and `Row`: the compact list row, with a lead, a title, at most one meta line of data (a name, a date, a count; never an explanation) and a trailing slot (principle 16).
 
 - The whole row opens its thing. It keeps at most the one action done most, in the trailing slot (principle 1).
 - Unread is bold and white, read is grey.

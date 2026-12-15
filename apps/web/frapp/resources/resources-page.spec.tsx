@@ -1271,10 +1271,10 @@ describe("Minutes as one dated list (R7Find)", () => {
     ).toHaveAttribute("href", "/events?event=event-m-29");
   });
 
-  it("puts drafts and meetings with none under Not posted yet", async () => {
+  it("puts drafts and meetings with none under Drafts", async () => {
     state.startMinutes.mockResolvedValue({ id: "m-new", eventName: "Recruitment Committee", existing: false });
     render(<ResourcesPage />);
-    const waiting = section("Not posted yet");
+    const waiting = section("Drafts");
     expect(
       within(waiting).getByRole("link", { name: "Cabinet Meeting, Monday, November 30" }),
     ).toHaveAttribute("href", "/events?minutes=m-30");

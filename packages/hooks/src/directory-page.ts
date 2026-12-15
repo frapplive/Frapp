@@ -191,7 +191,7 @@ export type OfficeRole = RankableRole & {
 
 export type OfficeRow<M> = {
   role: OfficeRole;
-  /** Who holds it, by name. Empty: "Nobody yet". */
+  /** Who holds it, by name. Empty: "Vacant". */
   holders: M[];
 };
 
@@ -741,14 +741,14 @@ export const DIRECTORY_WORDS = {
   shownOf: (shown: number, total: number) => `${shown} of ${total}`,
   clear: "Clear",
   otherRoles: "Other roles",
-  nobodyYet: "Nobody yet",
+  nobodyYet: "Vacant",
   people: (count: number) => (count === 1 ? "1 person" : `${count} people`),
   showAll: (count: number) => `Show all ${count}`,
   noPledgeClass: (word: string) => `No ${word.toLowerCase()}`,
   classOf: (year: number) => `Class of ${year}`,
   noClassYear: "No class year",
   pending: "Not finished setting up",
-  noBaseRoleYet: "No base role yet",
+  noBaseRoleYet: "No base role",
   waitingSection: "Waiting",
   recentSection: "In the last 14 days",
   aLink: "A link",

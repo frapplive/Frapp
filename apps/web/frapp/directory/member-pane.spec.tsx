@@ -410,7 +410,7 @@ describe("MemberPane", () => {
       heldRolesOf: (ids: string[]) => roles.filter((r) => ids.includes(r.id)),
       can: { invite: true, giveRole: true, seesPhoneReach: false },
     });
-    expect(screen.getByText("No base role yet")).toBeInTheDocument();
+    expect(screen.getByText("No base role")).toBeInTheDocument();
   });
 
   it("gives a member no officer actions: Message and Copy, then Block (#7898 row 6)", async () => {
@@ -534,7 +534,7 @@ describe("MemberPane", () => {
     expect(screen.queryByRole("dialog", { name: "Roles" })).toBeNull();
   });
 
-  it("opens Roles from Add role beside No base role yet", async () => {
+  it("opens Roles from Add role beside No base role", async () => {
     const roles = [
       { id: "rec", name: "Recruitment Chair" },
       { id: "act", name: "Actives", system_key: "MEMBER" },

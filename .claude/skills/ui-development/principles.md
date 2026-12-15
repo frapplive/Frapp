@@ -16,7 +16,8 @@ This is the one home of Frapp's UI principles. The first part says what good loo
 
 ## 2. Design, don't explain
 
-6. **No walls of text.** Show state instead of narrating directions: "Moiz marked this done · 12:05 AM", never "Tap here to mark it done". No subtitle under a title saying what the page is for. (2026-11-06, 2026-11-20)
+6. **No walls of text, and no narration.** Show state with a symbol and the data (a check and "12:05 AM"), never a sentence about it, and never directions ("Tap here to mark it done"). No subtitle under a title saying what the page is for. (2026-11-06, 2026-11-20)
+   - **Name it the way people already call it** (Paul, 2026-12-15: "we're narrating … please stop"). A label, heading, chip or status is the short noun or standard word members already use: Suggested tasks, Assigned, Unassigned, Draft, Posted, Vacant. Never narrate a state ("Nobody named", "Not posted yet", "Has someone"), and never add a clause after a dot to explain the first one ("7 · In the minutes, not yet tasks"). If a label needs explaining, rename it. Words on a board are drafts: this beats them. A sentence is for an error, a notice or an empty list only.
 7. **Status is a symbol, the word is on tap or hover.** A green check circle, a yellow waiting clock, a grey dash for excused, a red cross for absent. No generic text pills. (2026-11-30) *Added (2026-12-01, audit of Stage 0, #6440): late is the same yellow clock as waiting. R7Phones draws Late on a meeting's People tab with the glyph R9bHours draws for Waiting for approval, so the word on tap or hover is what tells them apart; no board draws a separate late symbol.* *Added (2026-12-14, Paul): the word names the thing in two to four words ("Required event", "Late") and never explains the rule behind it, on a small ink label that never looks like a button (`frapp-ui.md` § HoverWord).*
 8. **Never expose internals.** No raw links, UUIDs, usernames, native selects, fake data, placeholder text that reads as real. (2026-11-06)
 9. **Words are written out.** No abbreviations ("pts", "hrs", "tmrw"). Dates: Today, Tomorrow, a weekday within the week, else the full date. Durations in words. (2026-11-07, 2026-11-20)
@@ -29,14 +30,14 @@ This is the one home of Frapp's UI principles. The first part says what good loo
 13. **One main action, and it is greyed until it can be done.** Mark done is greyed until the proof link is added. Applies to every screen and platform. (2026-11-28)
 14. **Pending is subtle and never moves the layout.** Grey text until sent; no spinner rows. (2026-11-06)
 15. **Menus are short.** Common actions first, a symbol on every row, rare and destructive rows last (Report under a line). Long press on the phone is the right click. (2026-11-29, 2026-11-28)
-16. **Compact lists.** Slack-style rows: a face or symbol, a title, one meta line. Unread is white, read is grey. Channel rows carry no date or preview. (2026-11-07, 2026-11-11)
+16. **Compact lists.** Slack-style rows: a face or symbol, a title, at most one meta line, and that line holds data (a name, a date, a count), never an explanation. Unread is white, read is grey. Channel rows carry no date or preview. (2026-11-07, 2026-11-11)
 
 ## 4. Every control is real
 
 17. **Never a bare, unlabeled control whose result is a guess.** "What does clicking the circle do? Looks nice, is not functional." Attendance has three named choices (Here, Late, Excused). (2026-11-30)
 18. **But known icons need no word.** In a chat, the compose icon (pencil on a square) means a new conversation; a bare pencil means edit; a plus means new. Follow what people already know. (2026-11-30)
 19. **One named button for a section, not a verb on every row.** "Edit attendance" opens an edit state; rows don't each carry "Mark as came". (2026-11-28)
-20. **Every state the app has is reachable on the screen.** If the data can be late, excused, refused, expired or empty, the design shows how. (2026-11-30)
+20. **Every state the app has is reachable on the screen.** If the data can be late, excused, refused, expired or empty, the design shows how: by a symbol or a standard word (principle 6), never a phrase. (2026-11-30)
 21. **Never lose someone's work.** Leaving keeps a draft and marks it; Cancel, the X, or anything that would throw a draft away asks first ("Discard your changes?"). (2026-11-30)
 22. **Standard affordances everywhere:** right click on web, long press on the phone, share sheet, previews, swipe back on every phone screen, mention highlight. (2026-11-06)
 
@@ -78,6 +79,7 @@ A screen shows what it is through its layout. Words that describe the screen, te
 | P1.4 | A feature a member will never use here (no permission, module off, not set up and can't be set up by them) shows a page explaining that instead of being hidden. Recoverable states (a lapsed subscription, a permission check that couldn't run) stay visible, disabled, with their reason. |
 | P1.5 | A dialog or sheet opens with a paragraph before the first thing to do. |
 | P1.6 | A notice or banner stays on screen after the member has acted on it, or after what it reports has cleared. |
+| P1.7 | A label, heading, chip, status or meta line narrates a state ("Nobody named", "Not posted yet", "· In the minutes, not yet tasks") where a short standard name would do (principle 6). |
 
 ### P2. Never expose internals
 

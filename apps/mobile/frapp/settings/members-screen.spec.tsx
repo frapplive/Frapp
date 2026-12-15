@@ -186,7 +186,7 @@ describe("the phone's Members and invites", () => {
     const said = screenText(tree!);
     const order = [
       "Invites",
-      "Invited, not joined yet",
+      "Invited",
       "3",
       "Join link",
       "On",
@@ -207,14 +207,14 @@ describe("the phone's Members and invites", () => {
     state.permissions = ["members:invite"];
     await draw(<MembersPageScreen />);
     const said = screenText(tree!);
-    expect(said).toContain("Invited, not joined yet");
+    expect(said).toContain("Invited");
     expect(said).not.toContain("Member fields");
     expect(said).not.toContain("Role for new invites");
   });
 
   it("opens the Directory on Invited for the Invited row, as web's does", async () => {
     await draw(<MembersPageScreen />);
-    await press("Invited, not joined yet");
+    await press("Invited");
     expect(router.push).toHaveBeenCalledWith("/x/directory?list=invited");
   });
 
@@ -226,7 +226,7 @@ describe("the phone's Members and invites", () => {
         .findAll((each) => (each.type as unknown) === "Pressable")
         .find((each) =>
           String(each.props.accessibilityLabel).startsWith(
-            "Invited, not joined yet",
+            "Invited",
           ),
         )!;
     expect(screenText({ root: invitedRow() } as never)).toContain("0");

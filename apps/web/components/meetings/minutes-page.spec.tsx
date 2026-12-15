@@ -652,7 +652,7 @@ describe("MinutesPage", () => {
     fireEvent.click(screen.getByRole("tab", { name: "All 2" }));
     const theirs = screen.getByText("Send the shirt form").parentElement!;
     expect(theirs.textContent).not.toContain("Yours");
-    expect(screen.getByText("Nobody named yet")).toBeTruthy();
+    expect(screen.getByText("Unassigned")).toBeTruthy();
     const topic = screen.getByText("Rusty Pipes afterparty");
     expect(topic.className).toContain("font-semibold");
     expect(screen.getByText("No topic on this line.")).toBeTruthy();
@@ -1233,9 +1233,9 @@ describe("MinutesPage", () => {
         ":disabled",
       ),
     ).toBe(true);
-    // "Everyone not marked yet" picks only who has no mark, in one request.
+    // "Everyone unmarked" picks only who has no mark, in one request.
     fireEvent.click(
-      screen.getByRole("checkbox", { name: "Everyone not marked yet" }),
+      screen.getByRole("checkbox", { name: "Everyone unmarked" }),
     );
     fireEvent.click(screen.getByRole("button", { name: "Mark 1 present" }));
     await waitFor(() =>

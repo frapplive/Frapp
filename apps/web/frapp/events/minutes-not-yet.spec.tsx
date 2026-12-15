@@ -131,7 +131,7 @@ describe("a meeting with no posted minutes", () => {
     const ask = vi.fn(async () => ({ pinged: true }));
     show({ status: "ask", meetingId: "m1", requested: false, asking: false, ask });
     expect(screen.getByText("Minutes")).toBeTruthy();
-    expect(screen.getByText("Not posted yet")).toBeTruthy();
+    expect(screen.getByText("Draft")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Ask for them" }));
     expect(ask).toHaveBeenCalled();
     const asked = screen.getByRole("button", {
@@ -196,7 +196,7 @@ describe("a meeting with no posted minutes", () => {
 
   it("opens the member's own draft from its row", async () => {
     show({ status: "draft", meetingId: "m1" });
-    expect(screen.getByText("Draft · Not posted yet")).toBeTruthy();
+    expect(screen.getByText("Draft")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Open" }));
     expect(state.pushHref).toHaveBeenCalledWith("/events?minutes=m1");
   });

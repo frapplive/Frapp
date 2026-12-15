@@ -105,7 +105,7 @@ describe("DriveFolderLine", () => {
     renderLine(top);
     expect(
       screen.getByText(
-        "Google Drive · Not synced yet · 494 files · 753 left out · 209 folders not read",
+        "Google Drive · Never synced · 494 files · 753 left out · 209 folders not read",
       ),
     ).toBeInTheDocument();
   });

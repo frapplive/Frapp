@@ -273,7 +273,7 @@ export const MINUTES_EDITOR_COPY = {
     remove: (n: number) => `Remove action item ${n}`,
     add: "Add an action item",
     who: "Who",
-    nobody: "Nobody named",
+    nobody: "Unassigned",
     due: "Due",
     noDue: "No date",
     addDue: "Add a due date",

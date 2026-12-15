@@ -13,8 +13,8 @@ const ONLY_YOU = "Only you";
  * minutes can open it (`meetings.md` § Who can read minutes), so the words say
  * where it stands rather than "Only you can see it", which wasn't true (#7532).
  */
-const NOT_POSTED_YET = "Not posted yet";
-const DRAFT_NOT_POSTED = `Draft · ${NOT_POSTED_YET}`;
+const NOT_POSTED_YET = "Draft";
+const DRAFT_NOT_POSTED = NOT_POSTED_YET;
 
 export const MINUTES_NOT_YET_COPY = {
   heading: "Minutes",
