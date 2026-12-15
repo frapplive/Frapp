@@ -1,7 +1,6 @@
 import {
   CHAT_CONVERSATION_GAP_MS,
   buildChatWindowChunks,
-  chatLeftOutNotice,
   chatPassageHeading,
   type ChatWindowMessage,
 } from './corpus-chat';
@@ -297,17 +296,5 @@ describe('buildChatWindowChunks', () => {
 describe('chatPassageHeading', () => {
   it('writes the day out in full, the same in every time zone', () => {
     expect(chatPassageHeading('2026-11-09')).toBe('November 9, 2026');
-  });
-});
-
-describe('chatLeftOutNotice', () => {
-  it('says how many, never whose, and nothing when none', () => {
-    expect(chatLeftOutNotice(0)).toBeNull();
-    expect(chatLeftOutNotice(1)).toBe(
-      "1 message from a member who opted out isn't included.",
-    );
-    expect(chatLeftOutNotice(4)).toBe(
-      "4 messages from members who opted out aren't included.",
-    );
   });
 });

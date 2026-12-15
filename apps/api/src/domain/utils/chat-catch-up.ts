@@ -22,6 +22,22 @@ import { isQuoteGrounded } from './quote-grounding';
  * Pure, so the service, its tests and the eval cases run the same code.
  */
 
+/**
+ * A message left out for consent: which, whose, and when. Never its text.
+ * A null `senderId` is a message imported from Discord whose author nobody
+ * has linked to a member: never asked, so not opted out (#8000).
+ */
+export interface WithheldMessage {
+  id: string;
+  senderId: string | null;
+  createdAt: string;
+}
+
+/** Of these withheld messages, those imported from Discord by an unlinked author. */
+export function unlinkedCount(withheld: readonly WithheldMessage[]): number {
+  return withheld.filter((message) => message.senderId === null).length;
+}
+
 export const CHAT_CATCH_UP_PROMPT_VERSION = 'chat.catch-up@v2';
 
 /** A message longer than this is cut before it is sent. */

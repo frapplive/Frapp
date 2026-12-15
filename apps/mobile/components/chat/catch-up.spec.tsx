@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AI_REPORT_COPY,
   CHAT_CATCH_UP_COPY,
-  askLeftOutLine,
+  askLeftOutLines,
   chatCatchUpNotes,
   chatCatchUpUnavailableLine,
   type ChatCatchUp,
@@ -272,7 +272,7 @@ describe("Catch me up", () => {
       expect(text).toContain(note);
     }
     // How many messages were left out, never whose.
-    expect(text).toContain(askLeftOutLine(3));
+    expect(text).toContain(askLeftOutLines(3)[0]);
   });
 
   it("opens a line's message and folds, then comes back without asking again", async () => {

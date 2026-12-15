@@ -169,6 +169,8 @@ export interface AgentLoopOutcome {
   /** Contact cards the turn's reads made, one per member. Never sent to the model. */
   contacts: AgentContact[];
   leftOutMessages: number;
+  /** Of `leftOutMessages`, those imported from Discord by an unlinked author (#8000). */
+  unlinkedMessages: number;
   /**
    * What the turn's propose calls came to, in the order they were made: a
    * card waiting for Confirm, a choice of event, or what was left unsaid.
@@ -217,6 +219,7 @@ interface RanCall {
   entities: AgentEntity[];
   contacts?: AgentContact[];
   leftOutMessages: number;
+  unlinkedMessages: number;
   trace: AgentCallTrace;
   /** A propose call's card, when it came to one. */
   card?: AgentCard | null;
@@ -280,8 +283,9 @@ export class AgentLoopService {
     const entities = new Map<string, AgentEntity>();
     const contacts = new Map<string, AgentContact>();
     // Per tool, the most it reported in one call: two calls of one tool can
-    // reach the same conversation, and a count cannot be de-duplicated.
-    const leftOut = new Map<string, number>();
+    // reach the same conversation, and a count cannot be de-duplicated. The
+    // unlinked Discord imports among them (#8000) come from that same call.
+    const leftOut = new Map<string, { count: number; unlinked: number }>();
     const cards: AgentCard[] = [];
     const maxCards = input.maxCards ?? ASK_PROPOSALS_MAX;
     // Cards left waiting so far, counted as each is made.
@@ -305,7 +309,14 @@ export class AgentLoopService {
       sources: [...sources.values()],
       entities: [...entities.values()],
       contacts: [...contacts.values()],
-      leftOutMessages: [...leftOut.values()].reduce((sum, n) => sum + n, 0),
+      leftOutMessages: [...leftOut.values()].reduce(
+        (sum, n) => sum + n.count,
+        0,
+      ),
+      unlinkedMessages: [...leftOut.values()].reduce(
+        (sum, n) => sum + n.unlinked,
+        0,
+      ),
       cards,
       stop,
       rounds: traces,
@@ -525,10 +536,13 @@ export class AgentLoopService {
 
       for (const call of ran) {
         trace.calls.push(call.trace);
-        leftOut.set(
-          call.trace.tool,
-          Math.max(leftOut.get(call.trace.tool) ?? 0, call.leftOutMessages),
-        );
+        const most = leftOut.get(call.trace.tool);
+        if (!most || call.leftOutMessages > most.count) {
+          leftOut.set(call.trace.tool, {
+            count: call.leftOutMessages,
+            unlinked: call.unlinkedMessages,
+          });
+        }
         for (const entity of call.entities) {
           entities.set(`${entity.type}:${entity.id}`, entity);
         }
@@ -641,6 +655,7 @@ export class AgentLoopService {
         // Kept beside the result, never in it: the model does not see them.
         contacts: result.contacts ?? [],
         leftOutMessages: result.leftOutMessages,
+        unlinkedMessages: result.unlinkedMessages ?? 0,
         trace: {
           tool: tool.name,
           outcome: 'ok',
@@ -746,6 +761,7 @@ export class AgentLoopService {
         sources: [],
         entities: [],
         leftOutMessages: 0,
+        unlinkedMessages: 0,
         card: made.card,
         trace: trace('ok', made.card?.status === 'proposed'),
       };
@@ -800,6 +816,7 @@ function notRun(
     sources: [],
     entities: [],
     leftOutMessages: 0,
+    unlinkedMessages: 0,
     trace: {
       tool,
       outcome,
