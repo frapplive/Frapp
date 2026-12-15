@@ -506,7 +506,7 @@ viewer's own chat bubble `bg-primary text-primary-foreground` — the identical 
 your own message to copy it would have changed nothing on screen; the same collision hits every
 default `Button` label and the selected calendar day. _(Corrected 2026-09-29: the compact chat layout,
 [#2873](https://github.com/pdcarlson/Frapp/issues/2873), removed the self bubble, so chat no longer
-paints this pair. The Button and calendar collisions still do, so the decision stands.)_ Stepping the accent does not rescue it: `--accent-text`
+paints this pair. The Button and calendar collisions still do, so the decision stands.)_ _(Corrected 2026-12-15: the Bubbles density ([components.md](components.md) §11 § Bubbles, opt-in since 2026-11-10) brought the self bubble back on both apps, in `bg-primary` / `accent-primary` with its on-primary text, so chat paints this pair again for a member who picks it. That is one more collision of the same kind, and the decision stands. The new look's own selection, `::selection` in `@repo/theme/frapp.css`, is a separate rule: the accent's border step under white text.)_ Stepping the accent does not rescue it: `--accent-text`
 is accent-11 against the fill's accent-9, which on the house seed measures `#E7C86B` on `#DDB844`,
 about 1.18:1 — under the 1.2 §10's fixture treats as imperceptible — while the text would move
 between two near-blacks.

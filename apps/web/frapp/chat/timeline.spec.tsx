@@ -199,6 +199,39 @@ describe("Timeline's New line", () => {
     expect(loadOlder).toHaveBeenCalled();
   });
 
+  it("ends the run above the line, so its bubble rounds and wears the face (Bubbles)", () => {
+    // One sender's run across the line: only its last row ends the run.
+    const run = [
+      message("a", "10:00"),
+      message("b", "10:31"),
+      message("c", "10:32"),
+    ];
+    draw(run, {
+      kit: { ...KIT, density: "bubbles" },
+      rows: run.map((entry, index) => ({
+        row: { message: entry, visibility: "visible" as const },
+        startsDay: index === 0,
+        startsRun: index === 0,
+        endsRun: index === run.length - 1,
+      })),
+    });
+    expect(rowUnderNewLine()).toContain("words of b");
+    const faceIn = (id: string) =>
+      document
+        .querySelector(`[data-message-id="${id}"]`)
+        ?.querySelector('[data-slot="row-face"]') ?? null;
+    // Above the line: the run's end, face and round bottom corner.
+    expect(faceIn("a")).not.toBeNull();
+    expect(
+      document.querySelector(
+        '[data-message-id="a"] [data-slot="bubble-theirs"]',
+      )?.className,
+    ).not.toContain("fr:rounded-bl-bubble-tucked");
+    // Under it a new run starts; its last row wears the face.
+    expect(faceIn("b")).toBeNull();
+    expect(faceIn("c")).not.toBeNull();
+  });
+
   it("puts the line over the first message when nothing older is left to load", () => {
     const { loadOlder } = draw([message("b", "11:30"), message("c", "12:00")]);
     expect(rowUnderNewLine()).toContain("words of b");
@@ -315,6 +348,25 @@ describe("who moved in (#6560)", () => {
     at: "2026-12-03T10:15:00Z",
     photo: null,
   };
+
+  it("breaks a sender's run around the tile (Bubbles, #6960)", () => {
+    const run = [message("a", "10:00"), message("b", "10:30")];
+    draw(run, {
+      mark: null,
+      movedIn: [JORDAN],
+      kit: { ...KIT, density: "bubbles" },
+      rows: run.map((entry, index) => ({
+        row: { message: entry, visibility: "visible" as const },
+        startsDay: index === 0,
+        startsRun: index === 0,
+        endsRun: index === run.length - 1,
+      })),
+    });
+    const row = (id: string) =>
+      document.querySelector<HTMLElement>(`[data-message-id="${id}"]`)!;
+    expect(row("a").querySelector('[data-slot="row-face"]')).not.toBeNull();
+    expect(row("b").textContent).toContain("Jordan Hale");
+  });
 
   it("draws a room tile where the member moved in, between the messages either side", () => {
     draw([message("a", "10:00"), message("b", "10:30")], {
@@ -581,6 +633,42 @@ describe("reply quotes", () => {
 describe("what this member asked Frapp here (#7370)", () => {
   afterEach(() => {
     askTurns.places = [];
+  });
+
+  it("breaks a sender's run around a turn drawn inside it (Bubbles, #6960)", () => {
+    askTurns.places = [
+      {
+        id: "t1",
+        origin: {
+          channelId: "general",
+          at: "2026-12-03T10:01:00Z",
+          after: "client-a",
+        },
+      },
+    ];
+    const run = [message("a", "10:00"), message("b", "10:02")];
+    draw(run, {
+      mark: null,
+      kit: { ...KIT, density: "bubbles" },
+      rows: run.map((entry, index) => ({
+        row: { message: entry, visibility: "visible" as const },
+        startsDay: index === 0,
+        startsRun: index === 0,
+        endsRun: index === run.length - 1,
+      })),
+    });
+    const row = (id: string) =>
+      document.querySelector<HTMLElement>(`[data-message-id="${id}"]`)!;
+    // Above the turn the run ends: a face, a round bottom corner.
+    expect(row("a").querySelector('[data-slot="row-face"]')).not.toBeNull();
+    expect(
+      row("a").querySelector('[data-slot="bubble-theirs"]')!.className,
+    ).not.toContain("fr:rounded-bl-bubble-tucked");
+    // Under it one starts again: the sender's name, a round top corner.
+    expect(row("b").textContent).toContain("Jordan Hale");
+    expect(
+      row("b").querySelector('[data-slot="bubble-theirs"]')!.className,
+    ).not.toContain("fr:rounded-tl-bubble-tucked");
   });
 
   it("draws each turn under the message newest when it was asked, and above them all when older", () => {

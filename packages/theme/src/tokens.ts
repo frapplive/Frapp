@@ -427,6 +427,12 @@ export const size = {
   /** The narrowest a pane beside chat gets. */
   paneNarrow: 576,
   /**
+   * The widest a chat bubble grows on web, in the Bubbles density
+   * (`components.md` §11 § Bubbles: 36rem), so a long message on a wide
+   * window still reads as a bubble, not a slab.
+   */
+  bubble: 576,
+  /**
    * The Settings window (R12You): its list of pages beside the page, and
    * the widest the page grows, so a row's value stays near its label on a
    * wide window. 788 until #7573, when Paul found the page a narrow column
@@ -709,6 +715,12 @@ export const container = {
    * row's title and its value without truncating either.
    */
   twoUp: 760,
+  /**
+   * A chat bubble takes at most 75% of its row from this wide, and 85% in a
+   * narrower one (`components.md` §11 § Bubbles), so a narrow pane's bubble
+   * doesn't wrap after a few words.
+   */
+  bubbleWide: 640,
 } as const;
 
 /**

@@ -21,8 +21,7 @@ export type RowKit = {
   /**
    * How the conversation draws its rows (`useChatDensity`): this browser's
    * pick, or the channel's own, or Cozy in an Always-formal channel. Left
-   * out, Cozy. The new web chat draws Cozy and Compact; Bubbles reads as
-   * Cozy until it is built.
+   * out, Cozy.
    */
   density?: ChatDensity;
   /**

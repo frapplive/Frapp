@@ -1,11 +1,10 @@
 "use client";
 
-import { useContext } from "react";
 import Link from "next/link";
 import { taskMentionShown, useNowDate, useTaskMention } from "@repo/hooks";
 import { taskPagePath } from "../tasks/task-paths";
 import { S } from "../ui/symbol";
-import { OverBackgroundContext } from "./over-background";
+import { useOpaqueFill } from "./on-accent";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
 
@@ -23,7 +22,7 @@ export function TaskPill({ taskId }: { taskId: string }) {
   const read = useTaskMention(taskId);
   // The shared clock, so a due turns overdue while the channel stays open.
   const shown = taskMentionShown(read.data, useNowDate());
-  const overBackground = useContext(OverBackgroundContext);
+  const opaque = useOpaqueFill();
   const body = (
     <>
       <S.done
@@ -49,8 +48,8 @@ export function TaskPill({ taskId }: { taskId: string }) {
   );
   const pillClass = cn(
     "fr:rounded-chip fr:box-decoration-clone fr:px-1.5 fr:py-0.5 fr:font-semibold fr:no-underline",
-    // Opaque over a chat background (`OverBackgroundContext` says why).
-    overBackground ? "fr:bg-raised" : "fr:bg-fill-active",
+    // Opaque over a chat background and on the viewer's own bubble.
+    opaque ? "fr:bg-raised" : "fr:bg-fill-active",
     shown.muted || shown.done ? "fr:text-text-muted" : "fr:text-text",
   );
   if (!shown.opens) {

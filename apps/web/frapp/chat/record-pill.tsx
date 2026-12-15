@@ -11,6 +11,7 @@ import { frappLinkWebHref } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
 import { S } from "../ui/symbol";
+import { useOpaqueFill } from "./on-accent";
 
 /**
  * An event or a document a message links, as a pill in its words (R6Composer,
@@ -33,6 +34,7 @@ export function RecordPill({
   const read = useRecordMention({ kind, id });
   const shown = recordMentionShown(kind, read.data, useNowDate());
   const Symbol = kind === "event" ? S.calendar : S.document;
+  const opaque = useOpaqueFill();
   const body = (
     <>
       <Symbol
@@ -51,7 +53,10 @@ export function RecordPill({
     </>
   );
   const pillClass = cn(
-    "fr:rounded-chip fr:bg-fill-active fr:box-decoration-clone fr:px-1.5 fr:py-0.5 fr:font-semibold fr:no-underline",
+    "fr:rounded-chip fr:box-decoration-clone fr:px-1.5 fr:py-0.5 fr:font-semibold fr:no-underline",
+    // Opaque over a chat background and on the viewer's own bubble, as the
+    // task's pill is (`useOpaqueFill`).
+    opaque ? "fr:bg-raised" : "fr:bg-fill-active",
     shown.muted ? "fr:text-text-muted" : "fr:text-text",
   );
   if (!shown.opens) {
