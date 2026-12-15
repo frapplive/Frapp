@@ -62,7 +62,7 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { FilterButton } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { Choice, Tabs } from "../ui/segments";
+import { Choice, type SegmentOption } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
@@ -93,12 +93,10 @@ export type TabbedEventMinutes = Extract<
  * read only, and Tasks as the action items stand, each with a name and a
  * date to set, saved through the one-page editor's own save.
  */
-export function MinutesTabs({
+export function minutesTabPanels({
   minutes,
   people,
   peopleWaiting,
-  tab,
-  onTab,
   onOpenPart,
 }: {
   minutes: TabbedEventMinutes;
@@ -106,10 +104,12 @@ export function MinutesTabs({
   people: MinutesPeople | null;
   /** What People draws while the taker's roster is on its way, or failed. */
   peopleWaiting: ReactNode;
-  tab: MinutesTab;
-  onTab: (tab: MinutesTab) => void;
   onOpenPart: (part: MinutesPart) => void;
-}) {
+}): {
+  tabs: readonly MinutesTab[];
+  /** Each tab's name, and a draft's Tasks count of what has nobody yet. */
+  entries: (SegmentOption<MinutesTab> & { content: ReactNode })[];
+} {
   const content = {
     summary: (
       <MinutesSummary
@@ -125,30 +125,23 @@ export function MinutesTabs({
         <MinutesTasksTab tasks={minutes.tasks} />
       ),
     people: people ? (
-      <MinutesPeopleTab
-        people={people}
-        waiting={peopleWaiting}
-      />
+      <MinutesPeopleTab people={people} waiting={peopleWaiting} />
     ) : null,
   } satisfies Record<MinutesTab, ReactNode>;
-  return (
-    <Tabs<MinutesTab>
-      label={MINUTES_PAGE_COPY.tabsLabel(minutes.meeting.event_name)}
-      value={tab}
-      onChange={onTab}
-      tabs={minutesTabEntries(minutes, people).map(
-        ({ value, label, unassigned }) => ({
-          value,
-          label,
-          // A draft's Tasks counts what has nobody yet, in the warning colour.
-          ...(unassigned !== null
-            ? { count: unassigned, countTone: "warn" as const }
-            : {}),
-          content: content[value],
-        }),
-      )}
-    />
-  );
+  return {
+    tabs: minutesTabsShown(minutes.tabs, people),
+    entries: minutesTabEntries(minutes, people).map(
+      ({ value, label, unassigned }) => ({
+        value,
+        label,
+        // A draft's Tasks counts what has nobody yet, in the warning colour.
+        ...(unassigned !== null
+          ? { count: unassigned, countTone: "warn" as const }
+          : {}),
+        content: content[value],
+      }),
+    ),
+  };
 }
 
 /** Summary (R7Meeting): yours, In short, Coming up. */

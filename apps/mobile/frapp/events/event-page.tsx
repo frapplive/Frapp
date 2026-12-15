@@ -15,13 +15,13 @@ import {
   type EventPage as EventPageData,
   type EventPageFact,
 } from "@repo/hooks/event-page";
+import type { EventPageTab } from "@repo/hooks/event-page-tabs";
 import type { MeetingMinutes } from "@repo/hooks/use-meetings";
 import {
   MINUTES_CARD_WORDS,
   MINUTES_DRAFT_COPY,
   eventTypeColorKeyOrNull,
   type MinutesPart,
-  type MinutesTab,
 } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { ForwardPicker } from "../chat/forward-picker";
@@ -53,10 +53,11 @@ import {
   SkeletonLine,
   SkeletonRow,
 } from "../ui/states";
-import { EventAgenda } from "./event-agenda";
+import { useEventAgendaHere } from "./event-agenda";
 import { EventAttachments } from "./event-attachments";
 import { AskExcuseSheet, EventExcuses, MyExcuse } from "./event-excuses";
 import { EventMinutes } from "./event-minutes";
+import { EventTabs } from "./event-tabs";
 import { EventPeople } from "./event-people";
 import { loneEntry, useEventMenu } from "./event-menu";
 import { useMinutesMenu } from "../minutes/minutes-menu";
@@ -123,7 +124,7 @@ export function EventScreen({
       : null,
   );
   const draft = minutes.status === "draft" ? minutes : null;
-  const [tab, setTab] = useState<MinutesTab | null>(null);
+  const [tab, setTab] = useState<EventPageTab | null>(null);
   useMinutesFailureToast(draft?.editor ?? null);
   const [asking, setAsking] = useState(false);
   const [sendingMinutes, setSendingMinutes] = useState(false);
@@ -369,8 +370,8 @@ function EventScreenBody({
   onAsk: () => void;
   onOpenPart: (part: MinutesPart) => void;
   onUnsavedNotes: (unsaved: boolean) => void;
-  tab: MinutesTab | null;
-  onTab: (tab: MinutesTab) => void;
+  tab: EventPageTab | null;
+  onTab: (tab: EventPageTab) => void;
   onChangeSuggestion: (change: SuggestionChange) => void;
 }) {
   switch (page.status) {
@@ -398,67 +399,101 @@ function EventScreenBody({
       );
     default:
       return (
-        <>
-          <EventHead
-            page={page}
-            posted={
-              minutes.status === "posted"
-                ? minutes.postedLine
-                : minutes.status === "draft"
-                  ? minutes.savedLine
-                  : null
-            }
-            draft={minutes.status === "draft"}
-            readersMeeting={
-              minutes.status === "posted" || minutes.status === "draft"
-                ? minutes.meeting
-                : null
-            }
-          />
-          <EventAttachments links={page.attachments} />
-          {page.live ? <LiveCard live={page.live} /> : null}
-          {/* Who came, once it is over: a plain line, as web's past card,
-              now the foot has no bar for it (#7976). */}
-          {!page.live && page.phase === "past" && page.cameLine ? (
-            <View style={styles.card}>
-              <Text style={styles.when}>{page.cameLine}</Text>
-            </View>
-          ) : null}
-          <EventMinutes
-            minutes={minutes}
-            event={{
-              id: page.event.id,
-              name: page.event.name,
-              start: page.event.start_time,
-            }}
-            people={minutesPeople}
-            peopleWaiting={<EventPeople page={page} />}
-            onOpenPart={onOpenPart}
-            onUnsavedNotes={onUnsavedNotes}
-            tab={tab}
-            onTab={onTab}
-            onChangeSuggestion={onChangeSuggestion}
-          />
-          {/* Keyed by meeting, as web's: nothing half-typed carries over. */}
-          <EventAgenda key={page.event.id} page={page} />
-          {page.excuses && page.excuses.rows.length > 0 ? (
-            <EventExcuses eventId={page.event.id} excuses={page.excuses} />
-          ) : null}
-          <MyExcuse
-            eventId={page.event.id}
-            mine={page.myExcuse}
-            onAsk={onAsk}
-          />
-          {/* Posted minutes, and the author's draft, hold who came in their
-              People tab (3B3, 3B7); a chapter that shows readers no
-              attendance has none. */}
-          {(minutes.status === "posted" || minutes.status === "draft") &&
-          minutesPeople !== null ? null : (
-            <EventPeople page={page} />
-          )}
-        </>
+        // Keyed by meeting, as web's: nothing half-typed carries over.
+        <ReadyBody
+          key={page.event.id}
+          page={page}
+          minutes={minutes}
+          minutesPeople={minutesPeople}
+          onAsk={onAsk}
+          onOpenPart={onOpenPart}
+          onUnsavedNotes={onUnsavedNotes}
+          tab={tab}
+          onTab={onTab}
+          onChangeSuggestion={onChangeSuggestion}
+        />
       );
   }
+}
+
+function ReadyBody({
+  page,
+  minutes,
+  minutesPeople,
+  onAsk,
+  onOpenPart,
+  onUnsavedNotes,
+  tab,
+  onTab,
+  onChangeSuggestion,
+}: {
+  page: Ready;
+  minutes: EventMinutesData;
+  minutesPeople: MinutesPeople | null;
+  onAsk: () => void;
+  onOpenPart: (part: MinutesPart) => void;
+  onUnsavedNotes: (unsaved: boolean) => void;
+  tab: EventPageTab | null;
+  onTab: (tab: EventPageTab) => void;
+  onChangeSuggestion: (change: SuggestionChange) => void;
+}) {
+  const agenda = useEventAgendaHere(page);
+  return (
+    <>
+      <EventHead
+        page={page}
+        posted={
+          minutes.status === "posted"
+            ? minutes.postedLine
+            : minutes.status === "draft"
+              ? minutes.savedLine
+              : null
+        }
+        draft={minutes.status === "draft"}
+        readersMeeting={
+          minutes.status === "posted" || minutes.status === "draft"
+            ? minutes.meeting
+            : null
+        }
+      />
+      <EventAttachments links={page.attachments} />
+      {page.live ? <LiveCard live={page.live} /> : null}
+      {/* Who came, once it is over: a plain line, as web's past card,
+          now the foot has no bar for it (#7976). */}
+      {!page.live && page.phase === "past" && page.cameLine ? (
+        <View style={styles.card}>
+          <Text style={styles.when}>{page.cameLine}</Text>
+        </View>
+      ) : null}
+      <EventMinutes
+        minutes={minutes}
+        event={{
+          id: page.event.id,
+          name: page.event.name,
+          start: page.event.start_time,
+        }}
+        onUnsavedNotes={onUnsavedNotes}
+        onChangeSuggestion={onChangeSuggestion}
+      />
+      {page.excuses && page.excuses.rows.length > 0 ? (
+        <EventExcuses eventId={page.event.id} excuses={page.excuses} />
+      ) : null}
+      <MyExcuse eventId={page.event.id} mine={page.myExcuse} onAsk={onAsk} />
+      {/* Posted minutes, and the author's draft, hold who came in their
+          People tab (3B3, 3B7); before that, and in a chapter that shows
+          readers no attendance, People holds the event's own people. */}
+      <EventTabs
+        eventName={page.event.name}
+        agenda={agenda}
+        minutes={minutes}
+        minutesPeople={minutesPeople}
+        people={<EventPeople page={page} />}
+        tab={tab}
+        onTab={onTab}
+        onOpenPart={onOpenPart}
+      />
+    </>
+  );
 }
 
 /**

@@ -15,6 +15,7 @@ import { color } from "../theme";
  * draws from it and the writes its buttons make, in web's words.
  */
 const state = vi.hoisted(() => ({
+  agenda: { visible: false } as unknown,
   removeMinutes: vi.fn(),
   permissions: [] as string[],
   minutesBar: null as unknown,
@@ -86,7 +87,7 @@ vi.mock("@repo/hooks/start-minutes", () => ({
 // The agenda is `event-agenda.spec.tsx`'s; these events draw none.
 vi.mock("@repo/hooks/event-agenda", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-agenda")>()),
-  useEventAgenda: () => ({ visible: false }),
+  useEventAgenda: () => state.agenda,
 }));
 vi.mock("@repo/hooks/event-page", async () => {
   const actual = await vi.importActual<typeof import("@repo/hooks/event-page")>(
@@ -1160,7 +1161,40 @@ describe("an event's screen on the phone", () => {
     expect(screenText(tree!)).not.toContain("· Suggested");
   });
 
-  it("keeps the screen's own list, and no People tab, where attendance is hidden (3B3)", async () => {
+  it("opens a meeting with no minutes on Agenda, New business inside it, People beside it", async () => {
+    state.page = ready({ phase: "live" });
+    state.agenda = {
+      visible: true,
+      count: 0,
+      own: [],
+      newBusiness: [],
+      reshape: false,
+      checking: false,
+      adds: false,
+      full: false,
+      waiting: false,
+      canEdit: true,
+      progress: null,
+      suggestions: null,
+      add: vi.fn(),
+    };
+    try {
+      await draw();
+      const tabs = tree!.root
+        .findAll(
+          (node) => node.props.accessibilityRole === "tab",
+        )
+        .map((node) => String(node.props.accessibilityLabel));
+      expect([...new Set(tabs)]).toEqual(["Agenda", "People"]);
+      const text = screenText(tree!);
+      expect(text).toContain("New business");
+      // The tab names it, so the panel doesn't say Agenda again.
+      expect(text.split("\n").filter((line) => line === "Agenda")).toHaveLength(1);
+    } finally {
+      state.agenda = { visible: false };
+    }
+  });
+  it("keeps the screen's own list in People where attendance is hidden (3B3)", async () => {
     state.page = ready({
       phase: "past",
       people: { kind: "invitees", rows: [person("a")], count: "1 people" },
@@ -1168,13 +1202,8 @@ describe("an event's screen on the phone", () => {
     state.minutes = posted({});
     state.people = null;
     await draw();
-    expect(
-      tree!.root.findAll(
-        (node) =>
-          node.props.accessibilityRole === "tab" &&
-          String(node.props.accessibilityLabel ?? "").startsWith("People"),
-      ),
-    ).toHaveLength(0);
+    expect(screenText(tree!)).not.toContain("1 people");
+    await pickTab("People");
     expect(screenText(tree!)).toContain("1 people");
   });
   it("lays the author's draft out under the four tabs, with Draft and when it saved (3B7)", async () => {

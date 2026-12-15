@@ -36,7 +36,7 @@ import {
   SkeletonLine,
   SkeletonRow,
 } from "../ui/states";
-import { EventAgenda } from "./event-agenda";
+import { useEventAgendaHere } from "./event-agenda";
 import { EventAttachments } from "./event-attachments";
 import { AskExcuseDialog, EventExcuses, MyExcuse } from "./event-excuses";
 import {
@@ -50,6 +50,7 @@ import {
 } from "../tasks/task-form";
 import { toast } from "../ui/toast";
 import { EventMinutes } from "./event-minutes";
+import { EventTabs } from "./event-tabs";
 import { openMinutesEditor } from "./minutes-not-yet";
 import { useMinutesMenu } from "../minutes/minutes-menu";
 import { MinutesReadersChip } from "../minutes/minutes-readers";
@@ -338,72 +339,103 @@ function EventPageBody({
           onRetry={page.retry}
         />
       );
-    default: {
-      // Posted minutes hold who came in their People tab, Edit attendance
-      // with it, so the page doesn't say it twice (3B3). A chapter that
-      // shows readers no attendance has no People tab, and keeps the page's.
-      const peopleInTab =
-        (minutes.status === "posted" || minutes.status === "draft") &&
-        minutesPeople !== null;
-      const editInTab = peopleInTab && minutesPeople?.status === "ready";
+    default:
       return (
-        <>
-          <EventHead
-            page={page}
-            posted={
-              minutes.status === "posted"
-                ? minutes.postedLine
-                : minutes.status === "draft"
-                  ? minutes.savedLine
-                  : null
-            }
-            draft={minutes.status === "draft"}
-            readersMeeting={
-              minutes.status === "posted" || minutes.status === "draft"
-                ? minutes.meeting
-                : null
-            }
-          />
-          <EventAttachments links={page.attachments} />
-          {minutes.status === "draft" ? (
-            <MinutesStaleBanner editor={minutes.editor} />
-          ) : null}
-          {page.live || (page.phase === "live" && page.attendanceAction) ? (
-            <LiveCard
-              live={page.live}
-              action={page.attendanceAction}
-              onAttend={onAttend}
-            />
-          ) : page.phase === "past" && page.cameLine && !editInTab ? (
-            <PastCard came={page.cameLine} />
-          ) : null}
-          <EventMinutes
-            minutes={minutes}
-            event={{
-              id: page.event.id,
-              name: page.event.name,
-              start: page.event.start_time,
-            }}
-            people={minutesPeople}
-            peopleWaiting={<EventPeople page={page} />}
-            onChangeSuggestion={onChangeSuggestion}
-          />
-          {/* Keyed by meeting: a half-typed item, or a change still waiting
-              to save, must not carry over to another event. */}
-          <EventAgenda key={page.event.id} page={page} />
-          {page.excuses && page.excuses.rows.length > 0 ? (
-            <EventExcuses eventId={page.event.id} excuses={page.excuses} />
-          ) : null}
-          <MyExcuse
-            eventId={page.event.id}
-            mine={page.myExcuse}
-            onAsk={onAsk}
-          />
-          {peopleInTab ? null : <EventPeople page={page} />}
-        </>
+        // Keyed by meeting: a half-typed agenda item, or a change still
+        // waiting to save, must not carry over to another event.
+        <ReadyBody
+          key={page.event.id}
+          page={page}
+          minutes={minutes}
+          minutesPeople={minutesPeople}
+          onAsk={onAsk}
+          onAttend={onAttend}
+          onChangeSuggestion={onChangeSuggestion}
+        />
       );
-    }
   }
+}
+
+function ReadyBody({
+  page,
+  minutes,
+  minutesPeople,
+  onAsk,
+  onAttend,
+  onChangeSuggestion,
+}: {
+  page: Ready;
+  minutes: EventMinutesData;
+  minutesPeople: MinutesPeople | null;
+  onAsk: () => void;
+  onAttend: () => void;
+  onChangeSuggestion: (seed: SuggestionFormSeed) => void;
+}) {
+  const agenda = useEventAgendaHere(page);
+  // Posted minutes hold who came in their People tab, Edit attendance
+  // with it, so the page doesn't say it twice (3B3). A chapter that shows
+  // readers no attendance keeps the event's own people in that tab.
+  const peopleInTab =
+    (minutes.status === "posted" || minutes.status === "draft") &&
+    minutesPeople !== null;
+  const editInTab = peopleInTab && minutesPeople?.status === "ready";
+  return (
+    <>
+      <EventHead
+        page={page}
+        posted={
+          minutes.status === "posted"
+            ? minutes.postedLine
+            : minutes.status === "draft"
+              ? minutes.savedLine
+              : null
+        }
+        draft={minutes.status === "draft"}
+        readersMeeting={
+          minutes.status === "posted" || minutes.status === "draft"
+            ? minutes.meeting
+            : null
+        }
+      />
+      <EventAttachments links={page.attachments} />
+      {minutes.status === "draft" ? (
+        <MinutesStaleBanner editor={minutes.editor} />
+      ) : null}
+      {page.live || (page.phase === "live" && page.attendanceAction) ? (
+        <LiveCard
+          live={page.live}
+          action={page.attendanceAction}
+          onAttend={onAttend}
+        />
+      ) : page.phase === "past" && page.cameLine && !editInTab ? (
+        <PastCard came={page.cameLine} />
+      ) : null}
+      <EventMinutes
+        minutes={minutes}
+        event={{
+          id: page.event.id,
+          name: page.event.name,
+          start: page.event.start_time,
+        }}
+        onChangeSuggestion={onChangeSuggestion}
+      />
+      {page.excuses && page.excuses.rows.length > 0 ? (
+        <EventExcuses eventId={page.event.id} excuses={page.excuses} />
+      ) : null}
+      <MyExcuse
+        eventId={page.event.id}
+        mine={page.myExcuse}
+        onAsk={onAsk}
+      />
+      <EventTabs
+        eventName={page.event.name}
+        agenda={agenda}
+        minutes={minutes}
+        minutesPeople={minutesPeople}
+        people={<EventPeople page={page} />}
+      />
+    </>
+  );
 }
 
 /**

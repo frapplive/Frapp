@@ -61,7 +61,7 @@ import { MoreMenu } from "../ui/menu";
 import { Sheet } from "../ui/sheet";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { Choice, Tabs } from "../ui/segments";
+import { Choice, type SegmentOption } from "../ui/segments";
 import {
   EmptyLine,
   ErrorCard,
@@ -93,12 +93,10 @@ export { minutesTabsShown };
  * read only, and Tasks as the action items stand, each with its who and its
  * date to set, saved through the draft's editor (`DraftMinutes.editor`).
  */
-export function MinutesTabs({
+export function minutesTabPanels({
   minutes,
   people,
   peopleWaiting,
-  tab,
-  onTab,
   onOpenPart,
 }: {
   minutes: TabbedMinutes;
@@ -106,10 +104,12 @@ export function MinutesTabs({
   people: MinutesPeople | null;
   /** What People draws while the taker's roster is on its way, or failed. */
   peopleWaiting: ReactNode;
-  tab: MinutesTab;
-  onTab: (tab: MinutesTab) => void;
   onOpenPart: (part: MinutesPart) => void;
-}) {
+}): {
+  tabs: readonly MinutesTab[];
+  /** Each tab's name, and a draft's Tasks count of what has nobody yet. */
+  entries: (SegmentOption<MinutesTab> & { content: ReactNode })[];
+} {
   const content = {
     summary: (
       <MinutesSummary summary={minutes.summary} draft={"editor" in minutes} />
@@ -125,24 +125,20 @@ export function MinutesTabs({
       <MinutesPeopleTab people={people} waiting={peopleWaiting} />
     ) : null,
   } satisfies Record<MinutesTab, ReactNode>;
-  return (
-    <Tabs<MinutesTab>
-      label={MINUTES_PAGE_COPY.tabsLabel(minutes.meeting.event_name)}
-      value={tab}
-      onChange={onTab}
-      tabs={minutesTabEntries(minutes, people).map(
-        ({ value, label, unassigned }) => ({
-          value,
-          label,
-          // A draft's Tasks counts what has nobody yet, in the warning colour.
-          ...(unassigned !== null
-            ? { count: unassigned, countTone: "warn" as const }
-            : {}),
-          content: <View style={styles.tab}>{content[value]}</View>,
-        }),
-      )}
-    />
-  );
+  return {
+    tabs: minutesTabsShown(minutes.tabs, people),
+    entries: minutesTabEntries(minutes, people).map(
+      ({ value, label, unassigned }) => ({
+        value,
+        label,
+        // A draft's Tasks counts what has nobody yet, in the warning colour.
+        ...(unassigned !== null
+          ? { count: unassigned, countTone: "warn" as const }
+          : {}),
+        content: <View style={styles.tab}>{content[value]}</View>,
+      }),
+    ),
+  };
 }
 
 /**

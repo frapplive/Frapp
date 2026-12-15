@@ -50,12 +50,40 @@ type Ready = Extract<EventPage, { status: "ready" }>;
  * business stays open.
  */
 export function EventAgenda({ page }: { page: Ready }) {
+  const agenda = useEventAgendaHere(page);
+  if (!agenda.visible) return null;
+  return <AgendaBody agenda={agenda} titled />;
+}
+
+/**
+ * The agenda an event's screen holds, its holds and problems said as the
+ * screen says them: the screen reads it once, for whether its Agenda tab
+ * shows and for the tab itself, as web's `useEventAgendaHere`.
+ */
+export function useEventAgendaHere(page: Ready): EventAgenda {
   const hold = usePaidWriteHold();
-  const agenda = useEventAgendaOnPage(page, hold.hold, (title, detail) =>
+  return useEventAgendaOnPage(page, hold.hold, (title, detail) =>
     toast({ line: detail ? toastLine(title, detail) : title }),
   );
+}
+
+/**
+ * The agenda in its own tab on the event's screen: the tab says Agenda and
+ * its count, so only the progress line leads it once the meeting runs.
+ */
+export function AgendaTabPanel({ agenda }: { agenda: EventAgenda }) {
+  return <AgendaBody agenda={agenda} titled={false} />;
+}
+
+function AgendaBody({
+  agenda,
+  titled,
+}: {
+  agenda: EventAgenda;
+  /** Under its own heading, not in a tab. */
+  titled: boolean;
+}) {
   const [unfolded, setUnfolded] = useState(false);
-  if (!agenda.visible) return null;
 
   // Only a reader's list folds: an editor orders the whole of it.
   const folds =
@@ -68,10 +96,16 @@ export function EventAgenda({ page }: { page: Ready }) {
   return (
     <View style={styles.section}>
       <View>
-        <SectionHeader
-          title={AGENDA_WORDS.heading}
-          count={agendaHeadingCount(agenda)}
-        />
+        {titled ? (
+          <SectionHeader
+            title={AGENDA_WORDS.heading}
+            count={agendaHeadingCount(agenda)}
+          />
+        ) : agenda.progress ? (
+          <Text style={[styles.note, styles.progress]}>
+            {agenda.progress}
+          </Text>
+        ) : null}
         <AgendaPart
           agenda={agenda}
           label={AGENDA_WORDS.heading}
@@ -310,4 +344,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: size.screenInset,
     paddingTop: space[2],
   },
+  /** Above the rows, where a heading's count would sit. */
+  progress: { paddingTop: 0, paddingBottom: space[2] },
 });

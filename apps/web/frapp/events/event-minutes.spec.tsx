@@ -407,7 +407,7 @@ describe("a meeting's minutes on its event page", () => {
         name: "Actives and New members. 44 can read: Actives, President, + New members",
       }),
     ).toBeTruthy();
-    const tabs = screen.getByRole("tablist", { name: "Minutes of Chapter" });
+    const tabs = screen.getByRole("tablist", { name: "Chapter" });
     expect(
       within(tabs)
         .getAllByRole("tab")
@@ -784,12 +784,14 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
     expect(screen.getByLabelText("Who's coming")).toBeTruthy();
   });
 
-  it("has no People tab where the chapter shows readers no attendance", () => {
+  it("keeps the event's own people in People where the chapter shows readers no attendance", () => {
     state.minutes = posted();
     state.people = null;
+    state.params = new URLSearchParams("event=e1&tab=people");
     render(<EventPage eventId="e1" />);
-    expect(screen.queryByRole("tab", { name: "People" })).toBeNull();
-    // The page keeps its own list.
+    expect(
+      screen.getByRole("tab", { name: "People" }).getAttribute("aria-selected"),
+    ).toBe("true");
     expect(screen.getByText("Who's coming")).toBeTruthy();
   });
 });
@@ -861,7 +863,7 @@ describe("the reader's own draft under the tabs (3B7)", () => {
     expect(screen.getByText("Draft")).toBeTruthy();
     expect(screen.getByText("Saved at 9:41 PM · 43 of 50 came")).toBeTruthy();
     expect(
-      within(screen.getByRole("tablist", { name: "Minutes of Chapter" }))
+      within(screen.getByRole("tablist", { name: "Chapter" }))
         .getAllByRole("tab")
         .map((tab) => tab.getAttribute("aria-label") ?? tab.textContent),
     ).toEqual(["Summary", "Notes", "Tasks, 1", "People"]);

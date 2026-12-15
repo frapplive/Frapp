@@ -27,6 +27,7 @@ const state = vi.hoisted(() => ({
   go: vi.fn(),
   resolved: new Map<string, unknown>(),
   linksLoading: false,
+  agenda: { visible: false } as unknown,
 }));
 
 vi.mock("@repo/hooks/use-frapp-links", () => ({
@@ -96,10 +97,11 @@ vi.mock("../chat/forward-picker", () => ({
       </div>
     ) : null,
 }));
-// The agenda is `event-agenda.spec.tsx`'s; these events draw none.
+// The agenda's rows are `event-agenda.spec.tsx`'s; most events here draw
+// none, and the tab test draws one with only New business.
 vi.mock("@repo/hooks/event-agenda", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-agenda")>()),
-  useEventAgenda: () => ({ visible: false }),
+  useEventAgenda: () => state.agenda,
 }));
 vi.mock("@repo/hooks/event-page", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-page")>()),
@@ -718,5 +720,42 @@ describe("the event's ⋯ (#7897)", () => {
     state.page = ready();
     render(<EventPage eventId="e1" />);
     expect(screen.queryByRole("region", { name: "Attachments" })).toBeNull();
+  });
+});
+
+describe("the agenda in its own tab (Paul, 2026-12-14)", () => {
+  afterEach(() => {
+    state.agenda = { visible: false };
+  });
+
+  it("opens a meeting with no minutes on Agenda, New business inside it, People beside it", () => {
+    state.page = ready({ phase: "live" });
+    state.agenda = {
+      visible: true,
+      count: 0,
+      own: [],
+      newBusiness: [],
+      reshape: false,
+      adds: false,
+      full: false,
+      waiting: false,
+      canEdit: true,
+      progress: null,
+      suggestions: null,
+      add: vi.fn(),
+    };
+    render(<EventPage eventId="e1" />);
+    const tabs = within(screen.getByRole("tablist", { name: "Chapter" }))
+      .getAllByRole("tab")
+      .map((tab) => tab.textContent);
+    expect(tabs).toEqual(["Agenda", "People"]);
+    expect(
+      screen.getByRole("tab", { name: "Agenda" }).getAttribute("aria-selected"),
+    ).toBe("true");
+    // New business is in the Agenda tab, never under every tab.
+    const panel = screen.getByRole("tabpanel");
+    expect(within(panel).getByText("New business")).toBeTruthy();
+    // The tab names it, so the panel doesn't say Agenda again.
+    expect(within(panel).queryByRole("heading", { name: "Agenda" })).toBeNull();
   });
 });

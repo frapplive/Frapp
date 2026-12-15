@@ -45,16 +45,19 @@ export function minutesTabEntries(
   minutes: TabbedMinutes,
   people: MinutesPeople | null,
 ): { value: MinutesTab; label: string; unassigned: number | null }[] {
-  const unassigned =
+  const unassigned = () =>
     "editor" in minutes
       ? minutes.tasks.nobody.length +
         minutes.tasks.tell.filter((row) => row.to.kind === "open").length
       : 0;
-  return minutesTabsShown(minutes.tabs, people).map((value) => ({
-    value,
-    label: MINUTES_TAB_COPY.tabs[value],
-    unassigned: value === "tasks" && unassigned > 0 ? unassigned : null,
-  }));
+  return minutesTabsShown(minutes.tabs, people).map((value) => {
+    const count = value === "tasks" ? unassigned() : 0;
+    return {
+      value,
+      label: MINUTES_TAB_COPY.tabs[value],
+      unassigned: count > 0 ? count : null,
+    };
+  });
 }
 
 /** No dates are read for the create check: only who may make an event. */

@@ -1,66 +1,34 @@
-import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
-import type {
-  EventMinutes as EventMinutesData,
-  MinutesPeople,
-} from "@repo/hooks/event-minutes";
-import {
-  MEETING_COPY,
-  MINUTES_PAGE_COPY,
-  minutesTabFromAddress,
-  type MinutesPart,
-  type MinutesTab,
-} from "@repo/validation";
+import type { EventMinutes as EventMinutesData } from "@repo/hooks/event-minutes";
+import { MEETING_COPY, MINUTES_PAGE_COPY } from "@repo/validation";
 import { size } from "../theme";
 import { ErrorCard } from "../ui/states";
 import { MinutesNotYet } from "./minutes-not-yet";
-import { MinutesTabs, minutesTabsShown } from "./minutes-tabs";
 import {
   SuggestedTaskCard,
   type SuggestionChange,
 } from "./suggested-task-card";
 
 /**
- * The minutes' place on an event's screen, web's `EventMinutes`
- * (`apps/web/frapp/events/event-minutes.tsx`): one slot under the live card
- * and above the excuses, so each step of 3B adds its state here (#7280,
- * agreed with #7281).
- *
- * Posted minutes draw their tabs (3B2). The phone holds the tab on the
- * screen itself, not in its route: a pushed screen keeps its state while a
- * part is open over it. A Notes row pushes its part (3B4,
- * `minutes-part.tsx`). The reader's own draft draws the same tabs (3B7,
- * #7289), and posted minutes lead with the suggested-task card for whoever
- * may create them. Every other state of the minutes (none yet, someone
- * else's, being drafted) is `MinutesNotYet`'s (3B5, #7281): the row, the
- * start card or the drafting steps.
- *
- * The tab is the screen's (`tab`, `onTab`), so posting a draft can land on
- * Tasks.
+ * The minutes' place above an event's tabs, web's `EventMinutes`
+ * (`apps/web/frapp/events/event-minutes.tsx`; #7280, agreed with #7281):
+ * every state of the minutes with none to read yet (none, someone else's,
+ * being drafted) is `MinutesNotYet`'s (3B5, #7281), the row, the start card
+ * or the drafting steps; posted minutes lead with the suggested-task card
+ * for whoever may create them; the author's draft says here when someone
+ * else saved it since. The minutes themselves read in the screen's own tabs
+ * (`event-tabs.tsx`), beside the agenda and People.
  */
 export function EventMinutes({
   minutes,
   event,
-  people,
-  peopleWaiting,
-  onOpenPart,
   onUnsavedNotes,
-  tab: picked,
-  onTab,
   onChangeSuggestion,
 }: {
   minutes: EventMinutesData;
-  /** What People draws while the taker's roster is on its way, or failed. */
-  peopleWaiting: ReactNode;
-  /** The People tab's (`useMinutesPeople`), once the minutes are posted. */
-  people: MinutesPeople | null;
   /** The event, for the start card's minutes and their day. */
   event: { id: string; name: string; start: string };
-  onOpenPart: (part: MinutesPart) => void;
   onUnsavedNotes?: (unsaved: boolean) => void;
-  /** The tab picked on this screen, or null for the first. */
-  tab: MinutesTab | null;
-  onTab: (tab: MinutesTab) => void;
   /** A suggested task's Change before creating: the screen opens the form. */
   onChangeSuggestion: (change: SuggestionChange) => void;
 }) {
@@ -86,11 +54,6 @@ export function EventMinutes({
       />
     );
   }
-  const tab = minutesTabFromAddress(
-    picked,
-    minutesTabsShown(minutes.tabs, people),
-  );
-  if (!tab) return null;
   return (
     <>
       {minutes.status === "posted" ? (
@@ -108,14 +71,6 @@ export function EventMinutes({
           />
         </View>
       ) : null}
-      <MinutesTabs
-        minutes={minutes}
-        people={people}
-        peopleWaiting={peopleWaiting}
-        tab={tab}
-        onTab={onTab}
-        onOpenPart={onOpenPart}
-      />
     </>
   );
 }
