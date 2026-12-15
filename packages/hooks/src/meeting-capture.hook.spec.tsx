@@ -171,6 +171,17 @@ describe("the recording screen's notes", () => {
     ]);
   });
 
+  it("takes no note until the saved ones are read, so it can't replace them", async () => {
+    state.notes = null;
+    const { result } = renderHook(() => useRecordingScreen("m1", null));
+    let taken = true;
+    await act(async () => {
+      taken = result.current.add("Formal moves to February 20");
+    });
+    expect(taken).toBe(false);
+    expect(state.saves).toEqual([]);
+  });
+
   it("says a note that didn't save back, so it can be added again", async () => {
     const { result } = renderHook(() => useRecordingScreen("m1", null));
     await act(async () => void result.current.add("Kitchen crews vote: 31 to 5"));

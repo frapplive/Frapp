@@ -210,6 +210,9 @@ export function useRecordingScreen(meetingId: string, eventId: string | null) {
     add: (text: string, at: Date = new Date()): boolean => {
       const clean = text.replace(/\s+/g, " ").trim();
       if (!clean) return false;
+      // Every save sends the whole text, so one built before the saved notes
+      // are read would replace them with this line alone.
+      if (!notesRead.data) return false;
       setFailed(null);
       const next = withTimedNote(latest.current ?? read, timedNoteLine(clean, at));
       latest.current = next;
