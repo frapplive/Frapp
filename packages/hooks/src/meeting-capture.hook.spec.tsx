@@ -1,6 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventPage } from "./event-page";
+import type { MeetingNotesState } from "./use-meetings";
 
 /**
  * The Minutes bar's gate and the recording screen's notes (#7282), with
@@ -28,18 +29,54 @@ vi.mock("./use-events", () => ({ useEvent: () => ({ data: undefined }) }));
 vi.mock("./use-event-invitees", () => ({ useEventInvitees: () => null }));
 vi.mock("./use-meetings", () => ({
   useMeetings: () => ({ data: state.meetings }),
-  useMeetingNotes: () => ({ data: { notes: state.notes } }),
+  // The server's own answer, typed from the SDK, so a read of a field it
+  // doesn't have fails to compile instead of passing against a fake shaped
+  // like the mistake (#8045).
+  useMeetingNotes: (): { data: MeetingNotesState | null } => ({
+    data:
+      state.notes === null
+        ? null
+        : {
+            meeting: {
+              id: "m1",
+              event_id: null,
+              event_name: "Chapter",
+              event_start_time: "2026-11-29T19:00:00.000Z",
+              meeting_type: "chapter",
+              author_name: "Tess Vaughn",
+            },
+            role: "editor",
+            mine: { notes: state.notes, updated_at: null, held: null },
+            takers: [],
+            others_count: 0,
+            can_add: true,
+            joined: true,
+          },
+  }),
   useSaveMeetingNotes: () => ({
     isPending: false,
     isSuccess: false,
     mutateAsync: ({ notes }: { notes: string }) =>
       new Promise<void>((resolve, reject) => {
-        state.saves.push({ notes, resolve, reject: () => reject(new Error("offline")) });
+        state.saves.push({
+          notes,
+          // A save that lands is what the read then holds, as the real
+          // mutation writes its answer into the notes read.
+          resolve: () => {
+            state.notes = notes;
+            resolve();
+          },
+          reject: () => reject(new Error("offline")),
+        });
       }),
   }),
 }));
 
-import { useMinutesBar, useRecordingScreen } from "./meeting-capture";
+import {
+  timedNoteLine,
+  useMinutesBar,
+  useRecordingScreen,
+} from "./meeting-capture";
 
 type Ready = Extract<EventPage, { status: "ready" }>;
 const page = (phase: string) =>
@@ -108,6 +145,30 @@ describe("the recording screen's notes", () => {
     await act(async () => state.saves[0]!.resolve());
     expect(state.saves).toHaveLength(2);
     expect(state.saves[1]!.notes.split("\n")).toHaveLength(2);
+  });
+
+  it("keeps a note on the list once its save has landed", async () => {
+    const { result, rerender } = renderHook(() => useRecordingScreen("m1", null));
+    await act(async () => void result.current.add("Kitchen crews vote: 31 to 5"));
+    await act(async () => state.saves[0]!.resolve());
+    rerender();
+    expect(result.current.notes.map((note) => note.text)).toEqual([
+      "Kitchen crews vote: 31 to 5",
+    ]);
+  });
+
+  it("shows the notes already saved, and sends them with the next one", async () => {
+    const at = new Date(2026, 10, 29, 19, 2);
+    state.notes = timedNoteLine("Kitchen crews vote: 31 to 5", at);
+    const { result } = renderHook(() => useRecordingScreen("m1", null));
+    expect(result.current.notes.map((note) => note.text)).toEqual([
+      "Kitchen crews vote: 31 to 5",
+    ]);
+    await act(async () => void result.current.add("Formal moves to February 20", at));
+    expect(state.saves[0]!.notes.split("\n")).toEqual([
+      timedNoteLine("Kitchen crews vote: 31 to 5", at),
+      timedNoteLine("Formal moves to February 20", at),
+    ]);
   });
 
   it("says a note that didn't save back, so it can be added again", async () => {

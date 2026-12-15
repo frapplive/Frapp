@@ -177,7 +177,11 @@ export function useRecordingScreen(meetingId: string, eventId: string | null) {
   const notesRead = useMeetingNotes(meetingId);
   const save = useSaveMeetingNotes();
   const [failed, setFailed] = useState<string | null>(null);
-  const read = (notesRead.data as { notes?: string | null } | null)?.notes;
+  // The caller's own notes, at `mine.notes` (`MeetingNotesDto`). Read through
+  // the SDK's type, never a cast: a cast to a made-up shape read nothing here,
+  // so a saved note left the list and the next one was sent without it
+  // (#8045).
+  const read = notesRead.data?.mine.notes;
   // Notes added but not yet saved: shown at once, and each save sends the
   // whole text with every one before it, one save at a time, so a note
   // typed while the last is out never overwrites it.
