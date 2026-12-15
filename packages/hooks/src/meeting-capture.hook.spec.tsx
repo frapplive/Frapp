@@ -60,9 +60,9 @@ beforeEach(() => {
 });
 
 describe("the Minutes bar", () => {
-  it("shows only while the meeting is on, minutes are kept, and the viewer may record", () => {
+  it("shows only while the meeting is on, minutes are kept, and the viewer may record, with no line while nobody writes them", () => {
     expect(renderHook(() => useMinutesBar(page("live"))).result.current).toEqual({
-      line: "Nobody yet",
+      line: null,
       draftId: null,
     });
     expect(renderHook(() => useMinutesBar(page("upcoming"))).result.current).toBeNull();

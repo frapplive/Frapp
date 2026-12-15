@@ -24,6 +24,7 @@ export function EventMinutes({
   event,
   onUnsavedNotes,
   onChangeSuggestion,
+  startElsewhere = false,
 }: {
   minutes: EventMinutesData;
   /** The event, for the start card's minutes and their day. */
@@ -31,6 +32,8 @@ export function EventMinutes({
   onUnsavedNotes?: (unsaved: boolean) => void;
   /** A suggested task's Change before creating: the screen opens the form. */
   onChangeSuggestion: (change: SuggestionChange) => void;
+  /** The page's Start minutes, or its recorder, starts them: no start card. */
+  startElsewhere?: boolean;
 }) {
   if (minutes.status === "error") {
     return (
@@ -51,6 +54,7 @@ export function EventMinutes({
         eventName={event.name}
         eventStart={event.start}
         onUnsavedNotes={onUnsavedNotes}
+        startElsewhere={startElsewhere}
       />
     );
   }

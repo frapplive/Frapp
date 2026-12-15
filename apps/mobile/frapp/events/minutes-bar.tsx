@@ -1,33 +1,51 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
+import type { GestureResponderEvent } from "react-native";
 import { useRouter } from "expo-router";
 import { MINUTES_BAR_WORDS, useMinutesBar } from "@repo/hooks/meeting-capture";
 import type { EventPage } from "@repo/hooks/event-page";
 import { MinutesStartError, useStartMinutes } from "@repo/hooks/start-minutes";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { minutesPath, recordingPath } from "../shell/places";
-import { ActionBar } from "../ui/action-bar";
-import { Button } from "../ui/button";
+import { minutesPath } from "../shell/places";
+import { Menu, useMenu } from "../ui/menu";
 import { toast } from "../ui/toast";
 
 type Ready = Extract<EventPage, { status: "ready" }>;
 
+export interface MinutesStart {
+  /** "Start minutes", or "Minutes" on the viewer's own draft. */
+  label: string;
+  /** Who is writing them, when someone is. */
+  line: string | null;
+  pending: boolean;
+  /** Opens Record and Write by hand at the press. */
+  onPress: (event: GestureResponderEvent) => void;
+  /** The menu, drawn beside the button. */
+  menu: ReactNode;
+  /** The viewer's own minutes on this meeting, once there are any. */
+  draftId: string | null;
+}
+
 /**
- * The Minutes bar at the foot of a meeting's screen while it is on
- * (cutover 3B8, #7282; R7Phones 5): "Minutes · Nobody yet", or who is
- * writing them, with Write and Record. `useMinutesBar`
- * (`@repo/hooks/meeting-capture`) says when it shows and what it says.
+ * One way to start a meeting's minutes while it is on (Paul, 2026-12-15:
+ * "one Start that then offers Record or Write by hand"; cutover 3B8, #7282):
+ * a press opens the two at the button, as Granola's and Otter's start
+ * choices do. `useMinutesBar` (`@repo/hooks/meeting-capture`) says when it
+ * shows.
  *
- * Both start the minutes on this meeting, or open the draft already on it
- * that this officer may write in. Write opens them in the one-page editor
- * (3B6, #7288; 3B12, #7290); Record opens the new recording screen and asks
- * the recording notice at once.
+ * Either starts the minutes on this meeting, or opens the draft already on
+ * it that this officer may write in. Write by hand opens the one-page editor
+ * (3B6, #7288; 3B12, #7290); Record records here, on the meeting's page.
  */
-export function useMinutesBarElement(page: Ready | null) {
+export function useMinutesStart(
+  page: Ready | null,
+  { onRecord }: { onRecord: (meetingId: string) => void },
+): MinutesStart | null {
   const router = useRouter();
   const bar = useMinutesBar(page);
   const minutes = useStartMinutes();
-  const [going, setGoing] = useState<"write" | "record" | null>(null);
-  if (!page || !bar) return undefined;
+  const menu = useMenu();
+  const [going, setGoing] = useState(false);
+  if (!page || !bar) return null;
 
   async function minutesId(): Promise<string | null> {
     if (bar?.draftId) return bar.draftId;
@@ -49,32 +67,39 @@ export function useMinutesBarElement(page: Ready | null) {
   }
 
   async function go(how: "write" | "record") {
-    setGoing(how);
+    setGoing(true);
     const id = await minutesId();
-    setGoing(null);
+    setGoing(false);
     if (!id) return;
-    if (how === "record") {
-      router.push(recordingPath(id, page!.event.id, { record: true }));
-    } else {
-      router.push(minutesPath(id));
-    }
+    if (how === "record") onRecord(id);
+    else router.push(minutesPath(id));
   }
 
-  return (
-    <ActionBar
-      summary={{ title: MINUTES_BAR_WORDS.title, meta: bar.line }}
-      options={
-        <Button
-          label={MINUTES_BAR_WORDS.write}
-          pending={going === "write"}
-          onPress={() => void go("write")}
-        />
-      }
-      main={{
-        label: MINUTES_BAR_WORDS.record,
-        pending: going === "record",
-        onPress: () => void go("record"),
-      }}
-    />
-  );
+  return {
+    label: bar.draftId ? MINUTES_BAR_WORDS.open : MINUTES_BAR_WORDS.start,
+    line: bar.line,
+    pending: going,
+    onPress: menu.openAt,
+    draftId: bar.draftId,
+    menu: (
+      <Menu
+        at={menu.at}
+        side="above"
+        label={MINUTES_BAR_WORDS.title}
+        onClose={menu.close}
+        entries={[
+          {
+            label: MINUTES_BAR_WORDS.record,
+            icon: "mic",
+            onSelect: () => void go("record"),
+          },
+          {
+            label: MINUTES_BAR_WORDS.writeByHand,
+            icon: "edit",
+            onSelect: () => void go("write"),
+          },
+        ]}
+      />
+    ),
+  };
 }

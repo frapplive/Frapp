@@ -11,7 +11,7 @@ import {
   eventPageTabs,
   type EventPageTab,
 } from "@repo/hooks/event-page-tabs";
-import type { MinutesPart } from "@repo/validation";
+import { MINUTES_TABS, type MinutesPart } from "@repo/validation";
 import { space } from "../theme";
 import { Tabs, type SegmentOption } from "../ui/segments";
 import { AgendaTabPanel } from "./event-agenda";
@@ -33,6 +33,7 @@ export function EventTabs({
   minutesPeople,
   people,
   marking,
+  recordingNotes,
   tab: picked,
   onTab,
   onOpenPart,
@@ -49,6 +50,11 @@ export function EventTabs({
    * they mark it, in place of either list (Paul, 2026-12-14).
    */
   marking?: ReactNode;
+  /**
+   * Notes taken while this phone records the meeting (`event-recorder.tsx`):
+   * Notes is a tab while it records, with them first (Paul, 2026-12-15).
+   */
+  recordingNotes?: ReactNode;
   /** The tab picked on this screen, or null for where it opens. */
   tab: EventPageTab | null;
   onTab: (tab: EventPageTab) => void;
@@ -62,9 +68,15 @@ export function EventTabs({
           onOpenPart,
         })
       : null;
+  const minutesTabs = panels?.tabs ?? [];
   const tabs = eventPageTabs({
     agenda: agenda.visible,
-    minutes: panels?.tabs ?? [],
+    minutes:
+      recordingNotes && !minutesTabs.includes("notes")
+        ? MINUTES_TABS.filter(
+            (tab) => tab === "notes" || minutesTabs.includes(tab),
+          )
+        : minutesTabs,
   });
   const entries = tabs.map(
     (value): SegmentOption<EventPageTab> & { content: ReactNode } => {
@@ -90,6 +102,18 @@ export function EventTabs({
       const minutesEntry = panels?.entries.find(
         (entry) => entry.value === value,
       );
+      if (value === "notes" && recordingNotes) {
+        return {
+          value,
+          label: EVENT_PAGE_TAB_WORDS.notes,
+          content: (
+            <View style={styles.tab}>
+              {recordingNotes}
+              {minutesEntry?.content}
+            </View>
+          ),
+        };
+      }
       return (
         minutesEntry ?? {
           value,
