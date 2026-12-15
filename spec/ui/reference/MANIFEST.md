@@ -2123,7 +2123,7 @@ _Every board in this row is not exported; see [Not exported](#not-exported-not-p
 >
 > Read from the app's own spec on main today, not from staging.
 >
-> A member who cannot open minutes that are still a draft sees "Not posted yet" and can ask for them once. That pings whoever is writing them. It is built.
+> A member who cannot open minutes that are still a draft sees "Draft" (12-15: was "Not posted yet", renamed by the naming principle) and can ask for them once. That pings whoever is writing them. It is built.
 >
 > Minutes come four ways today: drafted from typed notes, from a recording uploaded on the web, from a recording made on the phone, or written by hand. Posting asks nothing first and tells everyone the meeting invited.
 >

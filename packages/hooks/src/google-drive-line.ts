@@ -21,7 +21,7 @@ export function driveFolderLine(
   if (connection.syncing) return `Syncing · ${files} so far`;
   const parts = [
     formatActedLabel("Synced", connection.last_synced_at, now) ??
-      "Not synced yet",
+      "Never synced",
     files,
   ];
   if (connection.skipped_count > 0) {

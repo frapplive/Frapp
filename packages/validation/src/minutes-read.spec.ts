@@ -277,7 +277,7 @@ describe("the read helpers both apps share (#5562)", () => {
     expect(minutesActionStatePrefix(true, true)).toBe("Done: ");
     expect(minutesActionStatePrefix(false, true, true)).toBe("Overdue: ");
     expect(minutesActionStatePrefix(true, true, true)).toBe("Done: ");
-    expect(minutesActionStatePrefix(false, true)).toBe("Not done yet: ");
+    expect(minutesActionStatePrefix(false, true)).toBe("Open: ");
     expect(minutesActionStatePrefix(false, false)).toBe("");
   });
 });
@@ -358,7 +358,7 @@ describe("an action item's own Create task (#6051)", () => {
   it("says who the task went to once it is one, else who the minutes named", () => {
     expect(
       minutesActionOwner({ ownerId: null, task: null, group: null, nameOf }),
-    ).toBe("Nobody named yet");
+    ).toBe("Unassigned");
     expect(
       minutesActionOwner({ ownerId: "u1", task: null, group: null, nameOf }),
     ).toBe("Jake");

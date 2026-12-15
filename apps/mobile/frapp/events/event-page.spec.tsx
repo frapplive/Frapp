@@ -346,7 +346,7 @@ function postedAnswer(overrides: Partial<Posted>): Posted {
       overdue: 1,
       done: [task(8, "Book the DJ", "done", "Ada", true)],
       notTasks: [
-        task(9, "Think about spring", null, "Nobody named yet · Not a task"),
+        task(9, "Think about spring", null, "Unassigned · Suggested"),
       ],
       mine: 2,
     },
@@ -1086,7 +1086,7 @@ describe("an event's screen on the phone", () => {
     expect(text).toContain("5 · 1 overdue");
     expect(text).toContain("Send the budget");
     expect(text).not.toContain("Print programs");
-    expect(text).toContain("Nobody named yet · Not a task");
+    expect(text).toContain("Unassigned · Suggested");
     await press(MINUTES_PAGE_COPY.showAll(5));
     text = screenText(tree!);
     expect(text).toContain("Print programs");
@@ -1156,7 +1156,7 @@ describe("an event's screen on the phone", () => {
     state.minutes = posted({ tasks: { status: "loading" } });
     await draw();
     await pickTab("Tasks");
-    expect(screenText(tree!)).not.toContain("Not a task");
+    expect(screenText(tree!)).not.toContain("· Suggested");
   });
 
   it("keeps the screen's own list, and no People tab, where attendance is hidden (3B3)", async () => {
@@ -1194,7 +1194,7 @@ describe("an event's screen on the phone", () => {
     const text = screenText(tree!);
     expect(text).toContain(MINUTES_DRAFT_COPY.barTitle);
     expect(text).toContain("Saved at 9:41 PM");
-    expect(text).toContain(MINUTES_DRAFT_COPY.barLine);
+    expect(text).not.toContain("Not posted yet");
     // Read only: a draft offers nothing for the calendar yet.
     expect(text).not.toContain(MINUTES_PAGE_COPY.addToCalendar);
   });
@@ -1242,7 +1242,7 @@ describe("an event's screen on the phone", () => {
     await pickTab("Tasks");
     const text = screenText(tree!);
     expect(text).toContain(MINUTES_DRAFT_COPY.hasSomeone);
-    expect(text).toContain(`1 · ${MINUTES_DRAFT_COPY.notYetTasks}`);
+    expect(text).toContain(MINUTES_DRAFT_COPY.nobodyNamed);
     await press(
       `${MINUTES_DRAFT_COPY.who("Ask about a second washer")}, ${MINUTES_DRAFT_COPY.addSomeone}`,
     );
@@ -1277,7 +1277,7 @@ describe("an event's screen on the phone", () => {
     });
   });
 
-  it("lists To tell before Has someone, and sends each to whoever is picked (#7531)", async () => {
+  it("lists To tell before Assigned, and sends each to whoever is picked (#7531)", async () => {
     state.page = ready({ phase: "past" });
     const told: MeetingActionItem = {
       text: "Tell Sam the retreat moved",

@@ -279,7 +279,7 @@ describe("SchoolAndCouncilPage", () => {
     expect(screen.getByText("Asked to join")).toBeInTheDocument();
     expect(screen.getByText("Invited")).toBeInTheDocument();
     expect(screen.getByText("Member")).toBeInTheDocument();
-    expect(screen.getByText(/Not verified yet/)).toBeInTheDocument();
+    expect(screen.getByText(/Unverified/)).toBeInTheDocument();
 
     await user.click(
       screen.getByRole("button", { name: "Ask to join: RPI IFC" }),

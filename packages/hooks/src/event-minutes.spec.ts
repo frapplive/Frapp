@@ -76,7 +76,7 @@ describe("minutesTasksOf", () => {
     expect(tasks.open[1]!.meta).toMatch(/^Ben · Due /);
     expect(tasks.notTasks[0]).toMatchObject({
       status: null,
-      meta: "Nobody named yet · Not a task",
+      meta: "Unassigned · Suggested",
       faces: [],
     });
   });
@@ -109,9 +109,9 @@ describe("minutesTasksOf", () => {
       nameOf,
       now,
     });
-    expect(loose.notTasks[0]!.meta).toMatch(/^Ben and Cy · Due .* · Not a task$/);
+    expect(loose.notTasks[0]!.meta).toMatch(/^Ben and Cy · Due .* · Suggested$/);
     expect(loose.notTasks[0]!.faces).toEqual([YOU, THEM]);
-    expect(loose.notTasks[1]!.meta).toBe("Everyone · Not a task");
+    expect(loose.notTasks[1]!.meta).toBe("Everyone · Suggested");
     expect(loose.total).toBe(2);
   });
 });

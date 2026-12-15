@@ -46,7 +46,7 @@ export const MEMBERS_PAGE_WORDS = {
   title: "Members and invites",
   invites: "Invites",
   members: "Members",
-  invited: "Invited, not joined yet",
+  invited: "Invited",
   joinLink: "Join link",
   on: "On",
   off: "Off",

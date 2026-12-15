@@ -233,7 +233,7 @@ describe("EventMinutes", () => {
         pinged: true,
       });
       render(<EventMinutes eventId="e-1" eventName="Chapter" />);
-      expect(screen.getByText("Not posted yet")).toBeTruthy();
+      expect(screen.getByText("Draft")).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: "Request minutes" }));
       await waitFor(() => expect(mocks.ask).toHaveBeenCalledWith("m-7"));
       await waitFor(() =>
@@ -266,7 +266,7 @@ describe("EventMinutes", () => {
       mocks.request.current = askable(true);
       render(<EventMinutes eventId="e-1" eventName="Chapter" />);
       expect(
-        screen.getByText("Not posted yet. You asked for them."),
+        screen.getByText("Draft · Asked"),
       ).toBeTruthy();
       const button = screen.getByRole("button", { name: "Minutes requested" });
       expect((button as HTMLButtonElement).disabled).toBe(true);

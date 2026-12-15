@@ -239,10 +239,7 @@ export function EventScreen({
         minutesBar ??
         (draft ? (
           <ActionBar
-            summary={{
-              title: MINUTES_DRAFT_COPY.barTitle,
-              meta: MINUTES_DRAFT_COPY.barLine,
-            }}
+            summary={{ title: MINUTES_DRAFT_COPY.barTitle }}
             options={
               // Still on (the Minutes bar is not this reader's): Take
               // attendance has no other way in, so it stays beside Post.

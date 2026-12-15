@@ -79,7 +79,7 @@ export const TASK_VIEW_WORDS = {
   openTitle: "Open",
   handedIn: TASK_STATUS_LABELS.COMPLETED,
   upForGrabs: TASK_AUDIENCE_COPY.upForGrabs,
-  nobodyClaimed: "Nobody has claimed these yet",
+  nobodyClaimed: "Unclaimed",
   claim: "Claim",
   claimed: "It's yours",
   claimLost: "Someone claimed it first.",

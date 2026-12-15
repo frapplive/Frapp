@@ -268,7 +268,7 @@ describe("writing minutes by hand", () => {
   it("draws the draft top to bottom in the order members read it", () => {
     render(<EventsPlace />);
     expect(screen.getByText("Chapter meeting")).toBeTruthy();
-    expect(screen.getByText("Draft · Not posted yet")).toBeTruthy();
+    expect(screen.getByText("Draft")).toBeTruthy();
     expect(screen.getByText("Written by you")).toBeTruthy();
     expect(screen.getByRole("list", { name: "In short" })).toBeTruthy();
     expect(
@@ -492,7 +492,7 @@ describe("editing a posted set", () => {
 
   it("keeps Cancel and Save, and never saves by itself", async () => {
     render(<EventsPlace />);
-    expect(screen.queryByText("Draft · Not posted yet")).toBeNull();
+    expect(screen.queryByText("Draft")).toBeNull();
     expect(screen.getByText(/^Minutes posted by you at /)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
     await userEvent.type(decisionField(), "!");

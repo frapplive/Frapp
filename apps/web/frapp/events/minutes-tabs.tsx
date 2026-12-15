@@ -507,7 +507,7 @@ function DraftTasksTab({ minutes }: { minutes: DraftMinutes }) {
       {tasks.tell.length > 0 ? (
         <CutSection
           title={copy.toTell}
-          count={`${tasks.tell.length} · ${copy.sentWhenPosts}`}
+          count={`${tasks.tell.length}`}
           rows={tasks.tell}
           shown={MINUTES_TASKS_SHOWN}
           render={(row) => (
@@ -531,7 +531,7 @@ function DraftTasksTab({ minutes }: { minutes: DraftMinutes }) {
       {tasks.nobody.length > 0 ? (
         <CutSection
           title={copy.nobodyNamed}
-          count={`${tasks.nobody.length} · ${copy.notYetTasks}`}
+          count={`${tasks.nobody.length}`}
           rows={tasks.nobody}
           shown={MINUTES_TASKS_SHOWN}
           render={render}

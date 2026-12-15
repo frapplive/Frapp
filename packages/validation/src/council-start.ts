@@ -57,7 +57,7 @@ export const START_COUNCIL_ENTRY = {
 export const COUNCIL_SETUP_TITLE = "Set up your council";
 
 export const COUNCIL_HOME_COPY = {
-  unverified: "Not verified yet",
+  unverified: "Unverified",
   nextLabel: "Next steps",
   invite: "Invite delegates",
   titles: "Edit titles",
@@ -74,7 +74,7 @@ export const COUNCIL_SETTINGS_COPY = {
   school: "School",
   status: "Status",
   verified: "Verified",
-  unverified: "Not verified yet",
+  unverified: "Unverified",
   saved: "Saved",
   saveFailed: "Couldn't save the name. Try again in a moment.",
   nameRequired: "Name the council.",

@@ -458,7 +458,7 @@ export const MEETING_ATTENDANCE_COPY = {
   body: "This fills in the event's attendance for anyone not marked yet. Officer marks don't add points.",
   statusLabel: "Mark them as",
   find: "Find a member",
-  pickEveryone: "Everyone not marked yet",
+  pickEveryone: "Everyone unmarked",
   pickShown: (count: number) => `All ${count} shown`,
   alreadyMarked: "Marked",
   save: (count: number, status: "PRESENT" | "LATE" | "EXCUSED") => {
