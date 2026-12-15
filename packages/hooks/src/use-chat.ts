@@ -37,6 +37,7 @@ import {
 import { useChapterScope } from "./chapter-scope";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import { putSignedUpload } from "./put-signed-upload";
+import { CHANNEL_LIST_KEY } from "./channel-list-key";
 import { chatActivityStampsSettled } from "./read-cursor";
 import {
   invalidateNotificationLists,
@@ -45,7 +46,7 @@ import {
 } from "./use-notifications";
 
 /** The query key `useChannels` caches the channel list under. */
-export const CHANNEL_LIST_KEY = ["channels"] as const;
+export { CHANNEL_LIST_KEY };
 
 /** The read useChannels makes, for prefetching (#7605). */
 export function channelsQuery(client: FrappClient) {

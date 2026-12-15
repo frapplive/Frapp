@@ -16,7 +16,7 @@ import {
   queryOptions,
 } from "@tanstack/react-query";
 import { createChapterQueryKeys } from "./chapter-query-keys";
-import { CHANNEL_LIST_KEY } from "./use-chat";
+import { CHANNEL_LIST_KEY } from "./channel-list-key";
 import { errorCopy } from "./error-copy";
 import { putSignedUpload } from "./put-signed-upload";
 import {
