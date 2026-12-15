@@ -403,7 +403,7 @@ describe("the phone's channel list", () => {
     expect(told).toHaveLength(1);
     // The same rows drawn again say nothing new.
     await act(async () => {
-      tree.update(
+      tree!.update(
         <FrappUi>
           <ChannelList onOpen={onOpen} unreadJump={unreadJump} />
         </FrappUi>,
@@ -414,7 +414,7 @@ describe("the phone's channel list", () => {
     // told again so the pills measure where it went.
     state.pinned = new Set(["a"]);
     await act(async () => {
-      tree.update(
+      tree!.update(
         <FrappUi>
           <ChannelList onOpen={onOpen} unreadJump={unreadJump} />
         </FrappUi>,
