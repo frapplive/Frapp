@@ -1655,6 +1655,21 @@ export interface Database {
         Returns: boolean;
       };
       /**
+       * `20261215045123` (#8003). Records one nudge (a reminder with no chat
+       * message), or answers false when the task was nudged within the window
+       * already, by anyone.
+       */
+      record_task_nudge: {
+        Args: {
+          p_chapter_id: string;
+          p_task_id: string;
+          p_sender_id: string;
+          p_assignee_id: string;
+          p_window_seconds: number;
+        };
+        Returns: boolean;
+      };
+      /**
        * `20261119181810` (#5471). Undoes a minutes reminder the API could not
        * send: takes back the caller's ask, un-counts the asks it spoke for and
        * clears the meeting's cooldown.

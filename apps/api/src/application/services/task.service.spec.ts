@@ -172,6 +172,7 @@ describe('TaskService', () => {
       findById: jest.fn(),
       findByClientMessageId: jest.fn().mockResolvedValue(null),
       recordReminder: jest.fn().mockResolvedValue(false),
+      recordNudge: jest.fn().mockResolvedValue(true),
       findByIds: jest.fn().mockResolvedValue([]),
       findByChapter: jest.fn(),
       findSince: jest.fn(),

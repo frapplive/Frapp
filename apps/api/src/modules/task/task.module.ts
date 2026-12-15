@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TaskService } from '../../application/services/task.service';
 import { TaskSeriesService } from '../../application/services/task-series.service';
+import { TaskNudgeService } from '../../application/services/task-nudge.service';
 import { TaskController } from '../../interface/controllers/task.controller';
 import { OpenTaskController } from '../../interface/controllers/open-task.controller';
 import { OpenTaskService } from '../../application/services/open-task.service';
@@ -50,6 +51,8 @@ import { SupabaseTaskExtensionRequestRepository } from '../../infrastructure/sup
     // for grabs (2026-11-18).
     TaskAudienceService,
     OpenTaskService,
+    // Nudging someone about a task (#8003).
+    TaskNudgeService,
     // Asking for more time on a task (#6096).
     TaskExtensionService,
     TaskExtensionReasonService,

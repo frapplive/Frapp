@@ -9,6 +9,7 @@ import { RbacService } from '../../application/services/rbac.service';
 import { OpenTaskService } from '../../application/services/open-task.service';
 import { TaskExtensionService } from '../../application/services/task-extension/task-extension.service';
 import { TaskMentionService } from '../../application/services/task-mention.service';
+import { TaskNudgeService } from '../../application/services/task-nudge.service';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
@@ -81,6 +82,10 @@ describe('TaskController', () => {
         { provide: OpenTaskService, useValue: openTaskService },
         { provide: TaskExtensionService, useValue: extensionService },
         { provide: TaskMentionService, useValue: { resolve: jest.fn() } },
+        {
+          provide: TaskNudgeService,
+          useValue: { nudge: jest.fn(), nudgeMany: jest.fn() },
+        },
       ],
     }).compile();
 

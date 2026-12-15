@@ -14543,6 +14543,101 @@
         ]
       }
     },
+    "/v1/tasks/nudges": {
+      "post": {
+        "description": "Nudge all on the Overdue heading (#8003), an officer's: each named task that is open, assigned to someone else and wasn't nudged in the last day is nudged, and each person gets one push naming their tasks. The rest are skipped, never an error.",
+        "operationId": "TaskController_nudgeMany_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NudgeTasksDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NudgeTasksResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Nudge everyone about their overdue tasks",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/v1/tasks/{id}/nudge": {
+      "post": {
+        "description": "One push to its member (#8003): \"{Sender} nudged you\" and the task's title. Whoever gave the task or a `tasks:manage` holder (403 otherwise), about someone else's open task (409 `task.not_nudgeable` for their own, a done or an unassigned one), at most once a day per task by anyone (409 `task.already_nudged`).",
+        "operationId": "TaskController_nudge_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NudgeTaskResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Nudge a task's assignee",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
     "/v1/tasks/{id}/release": {
       "post": {
         "description": "Its assignee only (403 otherwise), before it is finished: marked done, paid or carrying proof is a 409. The task is deleted and its posting is open again; answers the posting. 404 for a task not taken from Up for grabs.",
@@ -43010,6 +43105,18 @@
             "type": "number",
             "description": "Counted chat reminders (#6485): each `+` mention of the task that pinged its assignee, at most one per sender per hour. Every task read carries it; shown as \"Reminded N times\", hidden at 0."
           },
+          "last_nudged_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the task was last nudged (#8003): whoever gave it or an officer sent its assignee a push. Nudge waits a day after any nudge. `null` for never."
+          },
+          "last_nudged_by": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Who sent the latest nudge (#8003), with `last_nudged_at`."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -43496,6 +43603,63 @@
         },
         "required": [
           "reason"
+        ]
+      },
+      "NudgeTasksDto": {
+        "type": "object",
+        "properties": {
+          "task_ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "description": "The tasks to nudge about, as the Overdue heading lists them. Each is checked again: a done task, an unassigned one, the caller’s own and one nudged in the last day are skipped.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "task_ids"
+        ]
+      },
+      "NudgeTasksResponseDto": {
+        "type": "object",
+        "properties": {
+          "nudged_task_ids": {
+            "description": "The tasks nudged about; the rest were skipped.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "people": {
+            "type": "number",
+            "description": "How many people were sent a push: one each, however many of their tasks it named."
+          }
+        },
+        "required": [
+          "nudged_task_ids",
+          "people"
+        ]
+      },
+      "NudgeTaskResponseDto": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nudged_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the nudge went out: Nudge waits a day from here."
+          }
+        },
+        "required": [
+          "task_id",
+          "nudged_at"
         ]
       },
       "OpenTaskDto": {

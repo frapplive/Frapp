@@ -412,6 +412,8 @@ export * from "./task-extension";
 export * from "./task-follower";
 // Mentioning a task in chat with `+` (#6485).
 export * from "./task-mention";
+// Nudging someone about a task (#8003).
+export * from "./task-nudge";
 // A task's proof kind, its refusal codes and sign-off rules (#4565, #4635).
 export * from "./task-proof";
 export * from "./task-row-facts";

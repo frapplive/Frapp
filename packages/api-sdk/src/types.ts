@@ -4465,6 +4465,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/tasks/nudges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Nudge everyone about their overdue tasks
+         * @description Nudge all on the Overdue heading (#8003), an officer's: each named task that is open, assigned to someone else and wasn't nudged in the last day is nudged, and each person gets one push naming their tasks. The rest are skipped, never an error.
+         */
+        post: operations["TaskController_nudgeMany_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tasks/{id}/nudge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Nudge a task's assignee
+         * @description One push to its member (#8003): "{Sender} nudged you" and the task's title. Whoever gave the task or a `tasks:manage` holder (403 otherwise), about someone else's open task (409 `task.not_nudgeable` for their own, a done or an unassigned one), at most once a day per task by anyone (409 `task.already_nudged`).
+         */
+        post: operations["TaskController_nudge_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/tasks/{id}/release": {
         parameters: {
             query?: never;
@@ -13885,6 +13925,16 @@ export interface components {
             client_message_id?: string | null;
             /** @description Counted chat reminders (#6485): each `+` mention of the task that pinged its assignee, at most one per sender per hour. Every task read carries it; shown as "Reminded N times", hidden at 0. */
             reminder_count?: number;
+            /**
+             * Format: date-time
+             * @description When the task was last nudged (#8003): whoever gave it or an officer sent its assignee a push. Nudge waits a day after any nudge. `null` for never.
+             */
+            last_nudged_at?: string | null;
+            /**
+             * Format: uuid
+             * @description Who sent the latest nudge (#8003), with `last_nudged_at`.
+             */
+            last_nudged_by?: string | null;
             /** Format: date-time */
             created_at: string;
             /** @description Whether the accompanying chat card was posted. Only an explicit `false` is actionable: the task row committed and the card did not, so no Realtime echo will arrive to reconcile the caller’s optimistic placeholder — drop it and warn, without implying the create failed. Absent means the server reported no outcome (a dashboard create, or a request that did not attempt a card) — leave the placeholder for the echo. Full contract: `spec/behavior/chat/integrations.md` § Slash command dispatch. */
@@ -14053,6 +14103,25 @@ export interface components {
         DeclineTaskExtensionDto: {
             /** @description Why not, shown to the member. */
             reason: string;
+        };
+        NudgeTasksDto: {
+            /** @description The tasks to nudge about, as the Overdue heading lists them. Each is checked again: a done task, an unassigned one, the caller’s own and one nudged in the last day are skipped. */
+            task_ids: string[];
+        };
+        NudgeTasksResponseDto: {
+            /** @description The tasks nudged about; the rest were skipped. */
+            nudged_task_ids: string[];
+            /** @description How many people were sent a push: one each, however many of their tasks it named. */
+            people: number;
+        };
+        NudgeTaskResponseDto: {
+            /** Format: uuid */
+            task_id: string;
+            /**
+             * Format: date-time
+             * @description When the nudge went out: Nudge waits a day from here.
+             */
+            nudged_at: string;
         };
         OpenTaskDto: {
             /** Format: uuid */
@@ -29283,6 +29352,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DecideTaskExtensionResponseDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    TaskController_nudgeMany_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NudgeTasksDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NudgeTasksResponseDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    TaskController_nudge_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NudgeTaskResponseDto"];
                 };
             };
             /** @description Error */

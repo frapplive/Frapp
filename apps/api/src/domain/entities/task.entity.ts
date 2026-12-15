@@ -123,6 +123,12 @@ export interface Task {
    * its insert has none yet.
    */
   reminder_count?: number;
+  /**
+   * The latest nudge (#8003): when, and who sent it. Kept by the database;
+   * `null` for never, absent on a task built in code before its insert.
+   */
+  last_nudged_at?: string | null;
+  last_nudged_by?: string | null;
   created_at: string;
 }
 
