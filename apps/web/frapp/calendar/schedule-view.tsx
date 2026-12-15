@@ -13,6 +13,7 @@ import { localIsoDate } from "@repo/formatting";
 import { eventWebHref, moreLabel } from "@repo/validation";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
 import { useEventMenu } from "../events/event-menu";
+import { TaskMenuHost, TaskRowMenu } from "../tasks/task-menu";
 import { taskPagePath } from "../tasks/task-paths";
 import { FactSymbol } from "../ui/fact-symbol";
 import { ContextMenu } from "../ui/menu";
@@ -99,11 +100,13 @@ export function ScheduleView({
       );
     }
     if (row.kind === "task") {
+      const group =
+        row.task.kind === "assigned" && row.task.assignees.length > 1;
       const taskId =
         row.task.kind === "mine"
           ? row.task.taskId
           : row.task.assignees[0]?.taskId;
-      return (
+      const line = (
         <TimeRow
           key={row.key}
           lead={
@@ -116,6 +119,19 @@ export function ScheduleView({
           meta={row.meta}
           href={taskId ? taskPagePath(taskId) : undefined}
         />
+      );
+      // Right click is the task's menu (#8003), as on Calendar's Tasks.
+      return taskId ? (
+        <TaskRowMenu
+          key={row.key}
+          taskId={taskId}
+          title={row.task.title}
+          group={group}
+        >
+          {line}
+        </TaskRowMenu>
+      ) : (
+        line
       );
     }
     return null;
@@ -187,20 +203,22 @@ export function ScheduleView({
 
   const today = localIsoDate(now);
   return (
-    <DayList label={CALENDAR_WORDS.schedule}>
-      {menu.dialogs}
-      {data.picks.required &&
-      schedule.days.length === 0 &&
-      schedule.earlier.length === 0 ? (
-        <EmptyLine>{CALENDAR_WORDS.nothingRequired}</EmptyLine>
-      ) : null}
-      {schedule.days.map((entry) => section(entry, entry.day === today))}
-      {schedule.earlier.length > 0 ? (
-        <>
-          <SectionHeader title={CALENDAR_WORDS.earlier} />
-          {schedule.earlier.map((entry) => section(entry, false))}
-        </>
-      ) : null}
-    </DayList>
+    <TaskMenuHost>
+      <DayList label={CALENDAR_WORDS.schedule}>
+        {menu.dialogs}
+        {data.picks.required &&
+        schedule.days.length === 0 &&
+        schedule.earlier.length === 0 ? (
+          <EmptyLine>{CALENDAR_WORDS.nothingRequired}</EmptyLine>
+        ) : null}
+        {schedule.days.map((entry) => section(entry, entry.day === today))}
+        {schedule.earlier.length > 0 ? (
+          <>
+            <SectionHeader title={CALENDAR_WORDS.earlier} />
+            {schedule.earlier.map((entry) => section(entry, false))}
+          </>
+        ) : null}
+      </DayList>
+    </TaskMenuHost>
   );
 }

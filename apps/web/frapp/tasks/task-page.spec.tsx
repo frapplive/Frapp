@@ -120,6 +120,11 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useRemoveFromTaskGroup: () => ({ mutate: state.remove, isPending: false }),
   useDeleteTask: () => ({ mutate: state.del, isPending: false }),
   useReleaseTask: () => ({ mutate: state.release, isPending: false }),
+  useUpdateTask: () => ({
+    mutate: vi.fn(),
+    mutateAsync: vi.fn(),
+    isPending: false,
+  }),
   useSetSubtaskDone: () => ({ mutate: state.tick, isPending: false }),
   useAddSubtask: () => ({ mutate: state.addStep, isPending: false }),
   // The × removes at once and offers Undo (`useRemoveStepWithUndo`).

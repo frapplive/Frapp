@@ -282,6 +282,8 @@ export const LEARNED_ADDRESS_PARAMS = Object.freeze({
     "posting",
     // An event's Duplicate (#7897): New event filled in from that event.
     "duplicate",
+    // A task's Reassign (#8003): its Edit with the people picker open.
+    "who",
   ]),
   // Resources stands in a folder (3C2, #7294): `folder` names it by its
   // place's key, or, on a link from before, by its full name; and opens a

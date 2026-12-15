@@ -95,7 +95,11 @@ export function fieldRowStacks(widths: {
 }): boolean {
   if (widths.row <= 0 || widths.value <= 0) return false;
   return (
-    widths.name + FIELD_ROW_GAP + widths.value + FIELD_ROW_GAP + FIELD_ROW_MARK >
+    widths.name +
+      FIELD_ROW_GAP +
+      widths.value +
+      FIELD_ROW_GAP +
+      FIELD_ROW_MARK >
     widths.row
   );
 }

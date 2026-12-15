@@ -18,6 +18,7 @@ import { Group } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
+import { useTaskRowMenu } from "../tasks/task-menu";
 import { Symbol } from "../ui/symbol";
 
 /**
@@ -66,26 +67,35 @@ export function ScheduleRowView({
     );
   }
   if (row.kind === "task") {
-    const taskId =
-      row.task.kind === "mine"
-        ? row.task.taskId
-        : row.task.assignees[0]?.taskId;
-    return (
-      <TimeRow
-        lead={
-          <TaskCircle
-            overdue={row.due === "late"}
-            today={row.due === "today"}
-          />
-        }
-        title={row.task.title}
-        meta={row.meta}
-        label={calendarTaskAccessibleLabel(row.task)}
-        onOpen={taskId ? () => openTask(taskId) : undefined}
-      />
-    );
+    return <ScheduleTaskRow row={row} />;
   }
   return null;
+}
+
+/** A task's row: opens its screen; a long press is its menu (#8003). */
+function ScheduleTaskRow({
+  row,
+}: {
+  row: Extract<ScheduleRow, { kind: "task" }>;
+}) {
+  const taskId =
+    row.task.kind === "mine" ? row.task.taskId : row.task.assignees[0]?.taskId;
+  const menu = useTaskRowMenu(
+    taskId,
+    row.task.kind === "assigned" && row.task.assignees.length > 1,
+  );
+  return (
+    <TimeRow
+      menu={menu}
+      lead={
+        <TaskCircle overdue={row.due === "late"} today={row.due === "today"} />
+      }
+      title={row.task.title}
+      meta={row.meta}
+      label={calendarTaskAccessibleLabel(row.task)}
+      onOpen={taskId ? () => openTask(taskId) : undefined}
+    />
+  );
 }
 
 /**

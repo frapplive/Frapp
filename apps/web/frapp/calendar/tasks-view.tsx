@@ -21,6 +21,7 @@ import type { TaskRowModel } from "@repo/hooks/task-page";
 import { lingerInView, useTaskTicks } from "@repo/hooks/task-ticks";
 import { useRouter } from "next/navigation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
+import { TaskMenuHost, TaskRowMenu } from "../tasks/task-menu";
 import { taskPagePath } from "../tasks/task-paths";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
@@ -103,7 +104,7 @@ export function TasksView({
     ));
   }
   return (
-    <>
+    <TaskMenuHost>
       <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2.5">
         <Choice
           label={TASK_VIEW_WORDS.scope}
@@ -113,7 +114,7 @@ export function TasksView({
         />
       </div>
       {body}
-    </>
+    </TaskMenuHost>
   );
 }
 
@@ -209,40 +210,49 @@ function TaskViewRowView({
       tint={avatarTintFor(userId)}
     />
   );
+  // Right click is the task's menu (#8003); a group's acts on every copy.
   if (row.kind === "group") {
     return (
-      <Row
-        lead={<TaskCircle overdue={row.overdue} />}
-        title={row.title}
-        meta={row.meta}
-        href={taskPagePath(row.taskId)}
-        trailing={
-          <FaceStack>
-            {row.faces.map((userId) => face(userId, "small"))}
-          </FaceStack>
-        }
-      />
+      <TaskRowMenu taskId={row.taskId} title={row.title} group>
+        <Row
+          lead={<TaskCircle overdue={row.overdue} />}
+          title={row.title}
+          meta={row.meta}
+          href={taskPagePath(row.taskId)}
+          trailing={
+            <FaceStack>
+              {row.faces.map((userId) => face(userId, "small"))}
+            </FaceStack>
+          }
+        />
+      </TaskRowMenu>
     );
   }
   return (
-    <Row
-      lead={
-        row.untick ? (
-          <Tick task={row.untick} done onPress={onUntick} />
-        ) : row.done ? (
-          <TaskCircle done />
-        ) : row.tick && onTick ? (
-          <Tick task={row.tick} onPress={onTick} />
-        ) : row.face ? (
-          face(row.face)
-        ) : (
-          <TaskCircle overdue={row.overdue} />
-        )
-      }
+    <TaskRowMenu
+      taskId={row.taskId}
       title={row.title}
-      meta={row.meta}
-      href={taskPagePath(row.taskId)}
-    />
+      onMarkDone={row.tick ? onTick : undefined}
+    >
+      <Row
+        lead={
+          row.untick ? (
+            <Tick task={row.untick} done onPress={onUntick} />
+          ) : row.done ? (
+            <TaskCircle done />
+          ) : row.tick && onTick ? (
+            <Tick task={row.tick} onPress={onTick} />
+          ) : row.face ? (
+            face(row.face)
+          ) : (
+            <TaskCircle overdue={row.overdue} />
+          )
+        }
+        title={row.title}
+        meta={row.meta}
+        href={taskPagePath(row.taskId)}
+      />
+    </TaskRowMenu>
   );
 }
 

@@ -76,6 +76,9 @@ export const WEB_ADDRESS_PARAMS = {
     // An event's Duplicate (#7897): New event filled in from it,
     // `?new=1&duplicate=<id>`.
     duplicate: "duplicate",
+    // A task's Reassign (#8003): its Edit with the people picker open,
+    // `?task=<id>&edit=1&who=1`.
+    who: "who",
   },
   // Tasks folded into Activity with #5948 (`/tasks` only redirects here).
   activity: {

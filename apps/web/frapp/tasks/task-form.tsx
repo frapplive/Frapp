@@ -333,9 +333,12 @@ export function SuggestionTaskPane({
 export function EditTaskPane({
   task,
   onClose,
+  openWho = false,
 }: {
   task: TaskRowModel;
   onClose: () => void;
+  /** Reassign (#8003): opens with the people picker open. */
+  openWho?: boolean;
 }) {
   const viewerId = useViewerUserId();
   const update = useUpdateTask();
@@ -417,6 +420,7 @@ export function EditTaskPane({
         onDiscard={kept.discard}
         failure={kept.failure}
         changed={kept.changed}
+        openWho={openWho}
         mode="edit"
         repeatEditable={stored.recurrence_rule !== null}
       />
@@ -465,6 +469,7 @@ function TaskFormFrame({
   changed,
   fromName = null,
   repeatEditable = true,
+  openWho = false,
 }: {
   mode: TaskFormMode;
   heading: string;
@@ -486,6 +491,8 @@ function TaskFormFrame({
   repeatEditable?: boolean;
   /** The task's From by its read's name, when the viewer isn't in it. */
   fromName?: string | null;
+  /** The people picker starts open: a task's Reassign (#8003). */
+  openWho?: boolean;
 }) {
   const words = usePointWords();
   const guard = useUnsavedGuard({ changed });
@@ -596,6 +603,7 @@ function TaskFormFrame({
           );
         })}
         <WhoFinder
+          defaultOpen={openWho}
           peopleOnly
           label={TASK_FORM_LABELS.people}
           choices={people.choices}

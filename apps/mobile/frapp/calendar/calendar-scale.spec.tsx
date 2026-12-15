@@ -69,9 +69,17 @@ vi.mock("@repo/hooks/use-task-page", async (importOriginal) => ({
 vi.mock("@/frapp/chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: null, loading: false }),
 }));
+// A task row's long press (#8003) needs the tasks read; none here.
+vi.mock("@repo/hooks/use-task-row-menu", () => ({
+  useTaskRowMenuModel: () => () => null,
+  useMarkDoneWithUndo: () => () => undefined,
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useDeleteEvent: () => ({ mutate: vi.fn(), isPending: false }),
+  useConfirmTask: () => ({ mutate: vi.fn(), isPending: false }),
+  useReleaseTask: () => ({ mutate: vi.fn(), isPending: false }),
+  useDeleteTask: () => ({ mutate: vi.fn(), isPending: false }),
   useMyPermissions: () => ({ data: { permissions: [] } }),
   useClaimOpenTask: () => ({ mutate: vi.fn(), isPending: false }),
   useChapterAccent: () => null,

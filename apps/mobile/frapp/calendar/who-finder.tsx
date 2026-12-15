@@ -70,7 +70,9 @@ export function WhoFinder({
         <EmptyLine line={WHO_FINDER_WORDS.loading} />
       ) : found.length === 0 ? (
         <EmptyLine
-          line={peopleOnly ? WHO_FINDER_WORDS.nonePeople : WHO_FINDER_WORDS.none}
+          line={
+            peopleOnly ? WHO_FINDER_WORDS.nonePeople : WHO_FINDER_WORDS.none
+          }
         />
       ) : (
         <ScrollView

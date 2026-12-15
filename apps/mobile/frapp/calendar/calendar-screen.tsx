@@ -37,6 +37,7 @@ import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { MonthView } from "./month-view";
 import { ScheduleView } from "./schedule-view";
+import { TaskMenuHost } from "../tasks/task-menu";
 import { TasksView } from "./tasks-view";
 
 const VIEWS = [
@@ -262,7 +263,8 @@ export function CalendarScreen({
             />
           </View>
         ) : null}
-        {body}
+        {/* A task row's long press is the task's menu (#8003). */}
+        <TaskMenuHost>{body}</TaskMenuHost>
       </View>
     </Screen>
   );
