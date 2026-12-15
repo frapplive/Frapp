@@ -173,7 +173,7 @@ const canonicalName = (what: string) => {
  * (tool-switches.ts): `report_gap` answers it unless that family is switched off for the caller, and the row says it.
  */
 const SERVED_BY: Readonly<Record<string, { family: ReadFamily | null; tools: readonly string[] }>> = {
-  sentry: { family: "sentry", tools: ["sentry_error", "sentry_usage", "list_errors"] },
+  sentry: { family: "sentry", tools: ["sentry_error", "sentry_events", "sentry_event", "sentry_usage", "list_errors"] },
   posthog: { family: "analytics", tools: ["analytics_query"] },
   "console database": { family: "records", tools: ["console_records"] },
 };

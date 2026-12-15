@@ -2,22 +2,24 @@
  * The read tools (#7762): what an agent would otherwise need a connector or a blocked host for, read through the
  * console with the keys it already keeps (connections.ts), so agents read concrete facts instead of guessing.
  *
- * - `sentry_error`: one Sentry issue and the stack of its latest event.
+ * - `sentry_error`: one Sentry issue, and the stack and device of its latest event.
+ * - `sentry_events`: an issue's recent events, newest first.
+ * - `sentry_event`: one event: its stack, device, OS and app, and its breadcrumbs, each rebuilt field by field.
  * - `sentry_usage`: how many errors, spans, transactions or replays Sentry took, per project and day.
  * - `analytics_query`: PostHog event counts by day and one allowed property.
  * - `console_records`: the console's own audit log, meter readings, starts, and its slowest queries.
  *
  * Each only reads, and each is held to tool-kit.ts `BOUNDS` (5 seconds, 200 rows, 20 calls a minute per session).
  * What is copied from an answer is named field by field, never passed through: a Sentry event's user, request,
- * breadcrumbs, contexts, frame variables and source lines, and PostHog's people and distinct ids, never reach an
- * agent. Text a person or a program wrote passes secret-shapes.ts on the way out. A key is used here and never
+ * extra data, frame variables and source lines, a device's name, and PostHog's people and distinct ids, never reach an
+ * agent. Breadcrumbs and contexts pass only the fields `crumbOf` and `CONTEXT_FIELDS` name. Text a person or a program wrote passes secret-shapes.ts on the way out. A key is used here and never
  * answered. The owner can switch a family off for one person (tool-switches.ts).
  */
 
 import { NotValid } from "./github-act.js";
 import type { ReadFamily } from "./tool-switches.js";
 import { withoutSecretShapes } from "./secret-shapes.js";
-import { refusalWords, scrubbed, SENTRY_ORG, SENTRY_PROJECTS, SentryRefused, sentryGet, webUrlOf } from "./sentry.js";
+import { refusalWords, scrubbed, SENTRY_ENVIRONMENTS, SENTRY_ORG, SENTRY_PROJECTS, SentryRefused, sentryGet, webUrlOf } from "./sentry.js";
 import { BOUNDS, boundedQuery, capped, ReadRefused, tool, type Tool, type ToolContext } from "./tool-kit.js";
 import { posthogRequest } from "./posthog-http.js";
 
@@ -117,44 +119,274 @@ export function framesOf(event: unknown): { type: string | null; mechanism: stri
   };
 }
 
-/** The allowed tags of an event, `[{key, value}]` as Sentry lists them. */
-export function tagsOf(event: unknown): Record<string, string> {
+/** The allowed tags of an event, `[{key, value}]` as Sentry lists them: `SENTRY_TAGS`, or the list given. */
+export function tagsOf(event: unknown, allowed: readonly string[] = SENTRY_TAGS): Record<string, string> {
   const tags: Record<string, string> = {};
   for (const tag of list(record(event).tags).map(record)) {
     const key = typeof tag.key === "string" ? tag.key : "";
     const value = said(tag.value, 200);
-    if ((SENTRY_TAGS as readonly string[]).includes(key) && value !== null) tags[key] = value;
+    if (allowed.includes(key) && value !== null) tags[key] = value;
   }
   return tags;
 }
 
 /** A Sentry id as an agent gives it: a short id ("FRAPP-API-3K") or the number. */
 const SENTRY_ID = /^(?:[0-9]{1,20}|[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+){1,4})$/;
+/** One event as an agent names it: Sentry's 32-hex event id, or which one of the issue's. */
+const EVENT_ID = /^(?:[0-9a-fA-F]{32}|latest|oldest|recommended)$/;
+/** A release as Sentry names it ("live.frapp.mobile.staging@0.17.0+34"), for the events filter. */
+const RELEASE = /^[A-Za-z0-9._@+-]{1,120}$/;
+
+const NO_CONNECTOR = "Use it instead of a Sentry connector.";
+const ID_INPUT = { type: "string", description: 'The issue\'s short id ("FRAPP-API-3K") or its number.', max: 60 } as const;
+
+/** The issue an agent named, read now with the console's token; refused when it is not in one of the Frapp projects. */
+async function issueNamed(context: ToolContext, given: string): Promise<{ token: string; issue: Record<string, unknown>; sentryId: string; project: string }> {
+  const id = given.trim();
+  if (!SENTRY_ID.test(id)) throw new NotValid('"id" is not a Sentry short id ("FRAPP-API-3K") or number.');
+  const token = await sentryToken(context);
+  const issue = /^[0-9]+$/.test(id)
+    ? record(await sentry(context, token, `/organizations/${SENTRY_ORG}/issues/${id}/`))
+    : record(record(await sentry(context, token, `/organizations/${SENTRY_ORG}/shortids/${encodeURIComponent(id.toUpperCase())}/`)).group);
+  const sentryId = typeof issue.id === "string" && /^[0-9]{1,20}$/.test(issue.id) ? issue.id : null;
+  const project = said(record(issue.project).slug, 60);
+  if (!sentryId || !project) throw new ReadRefused("Sentry's answer had no issue in it. Nothing was read.", "sentry_unreadable");
+  if (!Object.hasOwn(SENTRY_PROJECTS, project)) throw new NotValid(`${id} is in ${project}, which is not one of ${Object.keys(SENTRY_PROJECTS).join(", ")}.`);
+  return { token, issue, sentryId, project };
+}
+
+// ── What an event says about the phone or browser, and what led up to it ─────
+
+/**
+ * The fields of an event's contexts that are kept, per context: what the phone or browser was, never whose. A
+ * device's `name` ("Sam's iPhone"), its ids, timezone, locale, boot time and battery are left out, as is every
+ * other context (`user`, `trace`, `culture`, custom ones a caller set).
+ */
+export const CONTEXT_FIELDS = {
+  device: ["family", "model", "model_id", "arch", "simulator", "memory_size", "free_memory", "usable_memory", "low_memory", "orientation", "thermal_state", "processor_count"],
+  os: ["name", "version", "build"],
+  app: ["app_name", "app_version", "app_build", "app_identifier", "in_foreground", "app_memory"],
+  runtime: ["name", "version"],
+  browser: ["name", "version"],
+  // Which over-the-air update was running, where Expo's SDK reports it.
+  expo_updates: ["update_id", "channel", "runtime_version", "is_embedded_launch"],
+} as const satisfies Record<string, readonly string[]>;
+
+const plainValue = (value: unknown): string | number | boolean | null =>
+  typeof value === "boolean" ? value : typeof value === "number" ? (Number.isFinite(value) ? value : null) : said(value, 120);
+
+/** The kept fields of an event's contexts (`CONTEXT_FIELDS`), an empty context left out. */
+export function contextsOf(event: unknown): Record<string, Record<string, string | number | boolean>> {
+  const contexts = record(record(event).contexts);
+  const kept: Record<string, Record<string, string | number | boolean>> = {};
+  for (const [name, fields] of Object.entries(CONTEXT_FIELDS)) {
+    const source = record(contexts[name]);
+    const out: Record<string, string | number | boolean> = {};
+    for (const field of fields) {
+      const value = plainValue(source[field]);
+      if (value !== null) out[field] = value;
+    }
+    if (Object.keys(out).length) kept[name] = out;
+  }
+  return kept;
+}
+
+/** The kinds of breadcrumb an agent can ask for, each from Sentry's category or type. */
+export const CRUMB_KINDS = ["navigation", "tap", "screen", "network", "console", "system", "other"] as const;
+export type CrumbKind = (typeof CRUMB_KINDS)[number];
+
+/** One breadcrumb as the console answers it: the kept fields only (`crumbOf`). */
+export interface Crumb {
+  at: string | null;
+  kind: CrumbKind;
+  category: string | null;
+  level: string | null;
+  message?: string | null;
+  from?: string | null;
+  to?: string | null;
+  path?: string[];
+  view?: string | null;
+  screen?: string | null;
+  parent?: string | null;
+  method?: string | null;
+  status?: number | null;
+  url?: string | null;
+  action?: string | null;
+}
+
+/** Which kind a breadcrumb is, by its category first and its type after. */
+export function kindOf(category: string, type: string): CrumbKind {
+  if (category === "ui.lifecycle") return "screen";
+  if (category.startsWith("navigation")) return "navigation";
+  if (category === "touch" || category.startsWith("ui.") || type === "user") return "tap";
+  if (category === "fetch" || category === "xhr" || category === "http" || type === "http") return "network";
+  if (category === "console") return "console";
+  if (category.startsWith("device.") || category.startsWith("app.") || type === "system") return "system";
+  return "other";
+}
+
+/** Percent-encoding undone, so an encoded email ("sam%40example.com") meets `scrubbed` as one. */
+const decoded = (value: string) => {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+};
+
+/** A route or a path: its query and fragment cut, then what could be a member's (an email, an IP, an id, a long number) taken out. */
+const route = (value: unknown) =>
+  // Scrubbed a segment at a time, so an email in one segment takes only that segment, not the whole path.
+  typeof value === "string" ? said(decoded(value.split(/[?#]/)[0] ?? "").split("/").map(scrubbed).join("/"), 200) : null;
+
+/** A URL as host and path: the scheme, the query and the fragment go, then ids, emails and long numbers. A URL that is not http(s) (a `data:` URL holds its payload) is its scheme alone. */
+export function hostAndPath(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    // A relative URL: its path alone.
+    return route(value);
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return said(url.protocol, 20);
+  return route(`${url.host}${url.pathname}`);
+}
+
+/** A code name: a component ("BottomSheetTextInput", "Animated(Anonymous)") or a view controller, never with a space. Anything else is not one. */
+const CODE_NAME = /^[A-Za-z_$][A-Za-z0-9_$.()<>-]{0,99}$/;
+const codeName = (value: unknown): string | null => (typeof value === "string" && CODE_NAME.test(value) ? value : null);
+/** A source file a component names ("sheet.tsx", "components/Row.tsx"). */
+const FILE_NAME = /^[A-Za-z0-9_.@/-]{1,120}$/;
+const fileName = (value: unknown): string | null => (typeof value === "string" && FILE_NAME.test(value) ? value : null);
+/** The class an iOS view names first ("<UIKeyboardDockItemButton: 0x12da5ad80; opaque = false>"), never its address or state. */
+const viewClass = (value: unknown): string | null => (typeof value === "string" ? (/^<([A-Za-z_][A-Za-z0-9_.]{0,99})[:>]/.exec(value)?.[1] ?? null) : null);
+const PATH_MOST = 20;
+
+/** React Native's touch message names the element, by its label or text when it has one, else by its component. */
+const TOUCHED = "Touch event within element: ";
+/**
+ * A tap's message, by what recorded it. React Native's names the element: kept only when it is one of the
+ * component names in the crumb's own path, since a label ("Jordan", "Congrats") looks like a code name too. iOS's
+ * is the gesture's selector ("_handleMultiTapGesture:"). The browser's is a CSS selector, its quoted values and
+ * attributes taken out here as the app's own scrubber already does (packages/observability).
+ */
+export function tapMessage(value: unknown, components: readonly string[] = []): string | null {
+  if (typeof value !== "string") return null;
+  if (value.startsWith(TOUCHED)) {
+    const element = value.slice(TOUCHED.length);
+    return `${TOUCHED}${components.includes(element) ? element : HIDDEN}`;
+  }
+  if (/^[A-Za-z_][A-Za-z0-9_:]{0,99}$/.test(value)) return value;
+  // Quoted values first, so a "]" inside one cannot end the attribute early; then each attribute, then anything left after a "[".
+  return scrubbedText(value.replace(/(["'])(?:(?!\1).)*\1/g, "").replace(/\[[^\]]*\]/g, "").replace(/\[.*$/, ""), 160);
+}
+
+/** A breadcrumb's time, as Sentry gives it (ISO text or seconds), in ISO. */
+const crumbAt = (value: unknown): string | null => {
+  const at = typeof value === "number" ? new Date(value * 1000) : typeof value === "string" ? new Date(value) : null;
+  return at && !Number.isNaN(at.getTime()) ? at.toISOString() : null;
+};
+
+/**
+ * One breadcrumb, rebuilt field by field for its kind; anything not named here is dropped.
+ * - navigation: the message and the from and to routes, scrubbed.
+ * - tap: the message (`tapMessage`), the component path's names and files, and an iOS view's class.
+ *   Never a label, a title or the touched text.
+ * - screen: the screen and its parent controller's class names. Never the title or the window.
+ * - network: method, status, and the URL's host and path. Never the query, a body or headers.
+ * - system: the action, state or position the device reported.
+ * - console and other: the message, scrubbed and cut to 160 characters. Never `data`.
+ */
+export function crumbOf(raw: unknown): Crumb {
+  const crumb = record(raw);
+  const data = record(crumb.data);
+  const category = typeof crumb.category === "string" ? crumb.category : "";
+  const kind = kindOf(category, typeof crumb.type === "string" ? crumb.type : "");
+  const base: Crumb = { at: crumbAt(crumb.timestamp), kind, category: said(category, 60), level: said(crumb.level, 20) };
+  switch (kind) {
+    case "navigation":
+      return { ...base, message: route(crumb.message), from: route(data.from), to: route(data.to) };
+    case "tap": {
+      const steps = list(data.path)
+        .map(record)
+        .slice(0, PATH_MOST)
+        .flatMap((step) => {
+          const name = codeName(step.name);
+          return name ? [{ name, file: fileName(step.file) }] : [];
+        });
+      const path = steps.map((step) => (step.file ? `${step.name} (${step.file})` : step.name));
+      return { ...base, message: tapMessage(crumb.message, steps.map((step) => step.name)), ...(path.length ? { path } : {}), ...(viewClass(data.view) ? { view: viewClass(data.view) } : {}) };
+    }
+    case "screen":
+      return { ...base, screen: codeName(data.screen), parent: codeName(data.parentViewController) };
+    case "network":
+      return { ...base, method: said(data.method, 10), status: whole(data.status_code), url: hostAndPath(data.url) };
+    case "system":
+      return { ...base, action: said(data.action ?? data.state ?? data.position, 80) };
+    default:
+      return { ...base, message: scrubbedText(crumb.message, 160) };
+  }
+}
+
+export const CRUMBS_MOST = 100;
+
+/** An event's breadcrumbs as `crumbOf` keeps them, the newest last: the `most` nearest the error, of the kinds asked. */
+export function crumbsOf(event: unknown, kinds: readonly CrumbKind[] | null, most: number): { crumbs: Crumb[]; total: number } {
+  const entry = list(record(event).entries).map(record).find((one) => one.type === "breadcrumbs");
+  const all = list(record(entry?.data).values).map(crumbOf);
+  const asked = kinds ? all.filter((one) => kinds.includes(one.kind)) : all;
+  // `slice(-0)` would be every one.
+  return { crumbs: most > 0 ? asked.slice(-most) : [], total: asked.length };
+}
+
+/** Comma-separated kinds as an agent gives them, each checked. */
+function kindsOf(given: string | undefined): CrumbKind[] | null {
+  if (given === undefined || given.trim() === "") return null;
+  const kinds = given.split(",").map((one) => one.trim().toLowerCase());
+  const wrong = kinds.filter((one) => !(CRUMB_KINDS as readonly string[]).includes(one));
+  if (wrong.length) throw new NotValid(`"kinds" has ${wrong.join(", ")}, which is not one of: ${CRUMB_KINDS.join(", ")}.`);
+  return kinds as CrumbKind[];
+}
+
+/** An event's release, by its own field or its tag. */
+const releaseOf = (event: unknown, tags: Record<string, string>) => said(record(record(event).release).version, 120) ?? tags.release ?? null;
+
+/** What `sentry_error` and `sentry_event` both answer of one event: when and where, its kept tags and contexts, and its stack. */
+function eventFacts(event: unknown) {
+  const stack = framesOf(event);
+  const tags = tagsOf(event);
+  return {
+    event_id: said(record(event).eventID ?? record(event).id, 40),
+    at: said(record(event).dateCreated, 40),
+    environment: tags.environment ?? null,
+    release: releaseOf(event, tags),
+    tags,
+    contexts: contextsOf(event),
+    exception: stack.type,
+    mechanism: stack.mechanism,
+    handled: stack.handled,
+    frames: stack.frames,
+    ...(stack.total > stack.frames.length ? { frames_left_out: stack.total - stack.frames.length } : {}),
+  };
+}
+
+/** The event-list row's tags: these and no others (never a user's, a URL or a server's name). */
+export const EVENT_ROW_TAGS = ["environment", "release", "dist", "os", "os.name", "device", "device.family", "browser", "level", "handled", "transaction"] as const;
 
 const sentryError = tool({
   name: "sentry_error",
   title: "One Sentry error",
   description:
-    `One Sentry issue in ${Object.keys(SENTRY_PROJECTS).join(", ")}, read now with the console's own key, by its short id ("FRAPP-API-3K") or its number: title, culprit, level, status, project, first and last seen, how many events and people, the release and environment of its latest event, a few of its tags, and the stack of its latest event (file, function, line, in-app), the crash first. ` +
-    "Never the user, the request, breadcrumbs, device details, frame variables or source lines. Use it instead of a Sentry connector; list_errors lists the new ones.",
+    `One Sentry issue in ${Object.keys(SENTRY_PROJECTS).join(", ")}, read now with the console's own key, by its short id ("FRAPP-API-3K") or its number: title, culprit, level, status, project, first and last seen, how many events and people, the release and environment of its latest event, a few of its tags, its device, OS and app version, and the stack of its latest event (file, function, line, in-app), the crash first. ` +
+    `For the breadcrumbs (screens, taps, network calls, console lines before the error) read sentry_event; for its other events, sentry_events. Never the user, the request, frame variables or source lines. ${NO_CONNECTOR} list_errors lists the new ones.`,
   writes: false,
   family: "sentry",
   bounded: true,
-  input: { id: { type: "string", description: 'The issue\'s short id ("FRAPP-API-3K") or its number.', max: 60 } },
+  input: { id: ID_INPUT },
   async run(context, args) {
-    const id = args.id.trim();
-    if (!SENTRY_ID.test(id)) throw new NotValid('"id" is not a Sentry short id ("FRAPP-API-3K") or number.');
-    const token = await sentryToken(context);
-    const issue = /^[0-9]+$/.test(id)
-      ? record(await sentry(context, token, `/organizations/${SENTRY_ORG}/issues/${id}/`))
-      : record(record(await sentry(context, token, `/organizations/${SENTRY_ORG}/shortids/${encodeURIComponent(id.toUpperCase())}/`)).group);
-    const sentryId = typeof issue.id === "string" && /^[0-9]{1,20}$/.test(issue.id) ? issue.id : null;
-    const project = said(record(issue.project).slug, 60);
-    if (!sentryId || !project) throw new ReadRefused("Sentry's answer had no issue in it. Nothing was read.", "sentry_unreadable");
-    if (!Object.hasOwn(SENTRY_PROJECTS, project)) throw new NotValid(`${id} is in ${project}, which is not one of ${Object.keys(SENTRY_PROJECTS).join(", ")}.`);
+    const { token, issue, sentryId, project } = await issueNamed(context, args.id);
     const event = await sentry<unknown>(context, token, `/organizations/${SENTRY_ORG}/issues/${sentryId}/events/latest/`);
-    const stack = framesOf(event);
-    const tags = tagsOf(event);
     return {
       short_id: said(issue.shortId, 60),
       sentry_id: sentryId,
@@ -171,18 +403,84 @@ const sentryError = tool({
       people: whole(issue.userCount),
       first_release: said(record(issue.firstRelease).version, 120),
       last_release: said(record(issue.lastRelease).version, 120),
-      latest_event: {
-        at: said(record(event).dateCreated, 40),
-        environment: tags.environment ?? null,
-        release: said(record(record(event).release).version, 120) ?? tags.release ?? null,
-        tags,
-        exception: stack.type,
-        mechanism: stack.mechanism,
-        handled: stack.handled,
-        frames: stack.frames,
-        ...(stack.total > stack.frames.length ? { frames_left_out: stack.total - stack.frames.length } : {}),
-      },
+      latest_event: eventFacts(event),
       sentry_url: webUrlOf(sentryId),
+    };
+  },
+});
+
+const EVENTS_MOST = 25;
+
+const sentryEvents = tool({
+  name: "sentry_events",
+  title: "A Sentry error's events",
+  description:
+    "The recent events (occurrences) of one Sentry issue, newest first, read now with the console's own key: each event's id, time, environment, release, OS, device model and a few other tags. " +
+    `Give "environment" or "release" to see only those. Read one with sentry_event and its id. Never the user, IPs or the request. ${NO_CONNECTOR}`,
+  writes: false,
+  family: "sentry",
+  bounded: true,
+  input: {
+    id: ID_INPUT,
+    environment: { type: "string", description: "Only this environment's events.", enum: SENTRY_ENVIRONMENTS, optional: true },
+    release: { type: "string", description: 'Only this release\'s events ("live.frapp.mobile.staging@0.17.0+34").', max: 120, optional: true },
+    most: { type: "integer", description: `How many, from 1 to ${EVENTS_MOST}. 10 when left out.`, min: 1, max: EVENTS_MOST, optional: true },
+  },
+  async run(context, args) {
+    if (args.release !== undefined && !RELEASE.test(args.release)) throw new NotValid('"release" is not a release name ("live.frapp.mobile.staging@0.17.0+34").');
+    const { token, issue, sentryId } = await issueNamed(context, args.id);
+    const query = new URLSearchParams();
+    if (args.environment) query.append("environment", args.environment);
+    if (args.release) query.append("query", `release:"${args.release}"`);
+    const listed = list(await sentry(context, token, `/organizations/${SENTRY_ORG}/issues/${sentryId}/events/${query.size ? `?${query.toString()}` : ""}`)).map(record);
+    const most = args.most ?? 10;
+    const rows = listed.slice(0, most).map((event) => {
+      const tags = tagsOf(event, EVENT_ROW_TAGS);
+      return { event_id: said(event.eventID ?? event.id, 40), at: said(event.dateCreated, 40), environment: tags.environment ?? null, release: tags.release ?? null, tags };
+    });
+    return {
+      short_id: said(issue.shortId, 60),
+      sentry_id: sentryId,
+      events: rows,
+      ...(listed.length > most ? { more: true } : {}),
+      sentry_url: webUrlOf(sentryId),
+    };
+  },
+});
+
+const sentryEvent = tool({
+  name: "sentry_event",
+  title: "One Sentry event",
+  description:
+    'One event of a Sentry issue, read now with the console\'s own key: "latest" (the default), "oldest", "recommended", or an event id from sentry_events. ' +
+    "Its time, environment, release, tags, device, OS and app version (and the over-the-air update, where Expo reports it), its stack (the crash first), and its breadcrumbs, the newest last: the screens, taps, network calls, console lines and system events that led up to the error. " +
+    "A phone's native report (an app hang, a crash) carries the most: routes, URL paths and the components a tap went through. A JavaScript error's crumbs mostly carry only their category and message, because the apps drop the rest before sending. " +
+    `Give "kinds" (${CRUMB_KINDS.join(", ")}) to see only those breadcrumbs. Taps name the components touched, never their labels or the text; screens name the view, never its title; network calls show method, status, host and path, never the query or body; console lines are scrubbed and cut short. Never the user, IPs, the request, frame variables or source lines. ${NO_CONNECTOR}`,
+  writes: false,
+  family: "sentry",
+  bounded: true,
+  input: {
+    id: ID_INPUT,
+    event: { type: "string", description: 'An event id from sentry_events, or "latest", "oldest" or "recommended". "latest" when left out.', max: 40, optional: true },
+    kinds: { type: "string", description: `Only these breadcrumb kinds, comma-separated: ${CRUMB_KINDS.join(", ")}.`, max: 80, optional: true },
+    breadcrumbs: { type: "integer", description: `How many breadcrumbs, the nearest the error, from 0 to ${CRUMBS_MOST}. ${CRUMBS_MOST} when left out.`, min: 0, max: CRUMBS_MOST, optional: true },
+  },
+  async run(context, args) {
+    const eventId = (args.event ?? "latest").trim();
+    if (!EVENT_ID.test(eventId)) throw new NotValid('"event" is not an event id (32 hex characters) or "latest", "oldest" or "recommended".');
+    const kinds = kindsOf(args.kinds);
+    const { token, issue, sentryId } = await issueNamed(context, args.id);
+    const event = await sentry<unknown>(context, token, `/organizations/${SENTRY_ORG}/issues/${sentryId}/events/${eventId.toLowerCase()}/`);
+    const { crumbs, total } = crumbsOf(event, kinds, args.breadcrumbs ?? CRUMBS_MOST);
+    const facts = eventFacts(event);
+    const id = facts.event_id;
+    return {
+      short_id: said(issue.shortId, 60),
+      sentry_id: sentryId,
+      ...facts,
+      breadcrumbs: crumbs,
+      ...(total > crumbs.length ? { breadcrumbs_left_out: total - crumbs.length } : {}),
+      sentry_url: id && /^[0-9a-f]{32}$/.test(id) ? `${webUrlOf(sentryId)}events/${id}/` : webUrlOf(sentryId),
     };
   },
 });
@@ -496,7 +794,7 @@ const consoleRecords = tool({
   },
 });
 
-export const READ_TOOLS: Tool[] = [sentryError, sentryUsage, analyticsQuery, consoleRecords];
+export const READ_TOOLS: Tool[] = [sentryError, sentryEvents, sentryEvent, sentryUsage, analyticsQuery, consoleRecords];
 
 /** Each read tool's family, for the call log (tools-calls.ts), which shows no switched-off family's answers. */
 export const READ_FAMILY_OF: ReadonlyMap<string, ReadFamily> = new Map(READ_TOOLS.flatMap((one) => (one.family ? [[one.name, one.family] as [string, ReadFamily]] : [])));
