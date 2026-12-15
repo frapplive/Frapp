@@ -729,6 +729,12 @@ export const askSuggestionText = {
     `Make a task for me to get ready for ${eventDay}'s event, due ${dueDay}`,
 } as const;
 
+/**
+ * How many source numbers lead the folded sources button (`sources_count`)
+ * before its count, on web and the phone alike.
+ */
+export const ASK_SOURCE_NUMBERS_SHOWN = 3;
+
 /** The words Ask shows, shared so web and mobile cannot drift. */
 export const ASK_COPY = {
   name: "Frapp Intelligence",
@@ -777,6 +783,12 @@ export const ASK_COPY = {
   unverified:
     "Part of this answer could not be matched to a source. Check the sources before you rely on it.",
   sources: "Sources",
+  /**
+   * The button under an answer its sources fold into (Paul, 2026-12-15),
+   * as ChatGPT's and Perplexity's "10 sources": "1 source", "4 sources".
+   */
+  sources_count: (count: number) =>
+    count === 1 ? "1 source" : `${count} sources`,
   unavailable: {
     consent_required: "Turn on Frapp Intelligence to ask questions.",
     chapter_off:

@@ -52,20 +52,11 @@ const CODE_CLASS =
 const CODE_BLOCK_CLASS =
   "fr:inline-block fr:w-full fr:overflow-x-auto fr:rounded-tile fr:px-3 fr:py-2 fr:align-top fr:font-mono fr:text-meta fr:whitespace-pre";
 
-/**
- * Lays the parsed body out the way the shared rules say (`layOutMessageBody`).
- * Ask's answer passes its own `allowed` (`frapp/ask/ask-markdown.tsx`).
- */
-export function rehypeMessageFlow({
-  source,
-  allowed = ALLOWED,
-}: {
-  source: string;
-  allowed?: ReadonlySet<string>;
-}) {
+/** Lays the parsed body out the way the shared rules say (`layOutMessageBody`). */
+function rehypeMessageFlow({ source }: { source: string }) {
   return (root: HastNode): void => {
     const { children, endsOnOwnLine } = layOutMessageBody(root.children ?? [], {
-      allowed,
+      allowed: ALLOWED,
       source,
     });
     if (endsOnOwnLine && children.length > 0) {

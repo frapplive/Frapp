@@ -261,8 +261,7 @@ function AskConversation() {
   // it is handed to `ref`.
   const {
     view: threadView,
-    room,
-    settle,
+    contentSized,
     viewLaidOut,
     threadLaidOut,
     newestLaidOut,
@@ -339,7 +338,7 @@ function AskConversation() {
               keyboardDismissMode="on-drag"
               indicatorStyle={scrollbar.indicatorOnPhone}
               onLayout={viewLaidOut}
-              onContentSizeChange={settle}
+              onContentSizeChange={contentSized}
               onScroll={scrolled}
               onScrollBeginDrag={unpin}
               scrollEventThrottle={16}
@@ -363,10 +362,6 @@ function AskConversation() {
                     return (
                       <NewestHolder
                         key={exchange.id}
-                        newest={newest}
-                        // The newest turn fills the view at least, so its
-                        // question can sit at the top while it is answered.
-                        room={newest && exchanges.length > 1 ? room : 0}
                         onLayout={newest ? newestLaidOut : undefined}
                       >
                         <AskTurn
@@ -409,32 +404,22 @@ function AskConversation() {
 }
 
 function NewestHolder({
-  newest,
-  room,
   onLayout,
   children,
 }: {
-  newest: boolean;
-  room: number;
   onLayout?: (event: LayoutChangeEvent) => void;
   children: ReactNode;
 }) {
-  return (
-    <View
-      onLayout={onLayout}
-      style={newest && room > 0 ? { minHeight: room } : undefined}
-    >
-      {children}
-    </View>
-  );
+  return <View onLayout={onLayout}>{children}</View>;
 }
 
 /**
  * Where the thread's view sits, as web's page does it (`useFollowNewest`
- * in `frapp/ask/ask-page.tsx`): a new question goes to the top of the
- * view, and while the member hasn't scrolled up the view follows the
- * newest words as they grow. The member's own drag lets go, so the line
- * being read never moves; a new question takes hold again.
+ * in `frapp/ask/ask-page.tsx`): a new question is scrolled to only as far
+ * as the thread's words reach, so while there is room below nothing above
+ * it moves (Paul, 2026-12-15), and while the member hasn't scrolled up the
+ * view follows the newest words as they grow. The member's own drag lets
+ * go, so the line being read never moves; a new question takes hold again.
  */
 function useFollowNewest(exchanges: readonly AskExchange[]) {
   const view = useRef<ScrollView>(null);
@@ -443,14 +428,22 @@ function useFollowNewest(exchanges: readonly AskExchange[]) {
   const threadTop = useRef(0);
   const newest = useRef({ top: 0, height: 0 });
   const offset = useRef(0);
-  const [room, setRoom] = useState(0);
+  const contentHeight = useRef(0);
 
   // The newest turn's top, or its last line at the bottom when it is taller
   // than the view.
   const settle = useCallback(() => {
     if (!pinned.current || viewHeight.current === 0) return;
     const top = threadTop.current + newest.current.top;
-    const to = Math.max(top, top + newest.current.height - viewHeight.current);
+    const wanted = Math.max(
+      top,
+      top + newest.current.height - viewHeight.current,
+    );
+    // Never past the end of the words: a thread that still fits stays put.
+    const to = Math.min(
+      wanted,
+      Math.max(contentHeight.current - viewHeight.current, 0),
+    );
     if (Math.abs(offset.current - to) > 1) {
       view.current?.scrollTo({ y: to, animated: false });
       offset.current = to;
@@ -460,7 +453,6 @@ function useFollowNewest(exchanges: readonly AskExchange[]) {
   const viewLaidOut = useCallback(
     (event: LayoutChangeEvent) => {
       viewHeight.current = event.nativeEvent.layout.height;
-      setRoom(Math.max(viewHeight.current - space[6], 0));
       settle();
     },
     [settle],
@@ -499,10 +491,17 @@ function useFollowNewest(exchanges: readonly AskExchange[]) {
     [],
   );
 
+  const contentSized = useCallback(
+    (_width: number, height: number) => {
+      contentHeight.current = height;
+      settle();
+    },
+    [settle],
+  );
+
   return {
     view,
-    room,
-    settle,
+    contentSized,
     viewLaidOut,
     threadLaidOut,
     newestLaidOut,

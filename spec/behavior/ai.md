@@ -364,6 +364,7 @@ It is off unless the server has `AI_ENABLED` on and the chapter's president has 
 
 - **The answer reads as markdown** (#5429; Paul, 2026-11-17: "We should process the raw markdown? Packages exist for this.").
   Bold, italic, code and short lists are drawn as chat draws a message, through the same renderer on web and the phone (`@repo/chat-core/ask-markdown`), with the markers and named people and channels kept where the server put them; a list reads as lines led by a bullet or its number.
+  In the new look an answer is laid out in blocks (Paul, 2026-12-15, after "this is really dense and not well spaced"): paragraphs and lists are spaced apart, each list item is its own row with its bullet or number in a gutter, and a nested list reads as indented lines inside its item; today's screens keep the lines.
   A link is not drawn: it reads as its words and its address is dropped, so text planted in a source can't put a link in Frapp's voice ([`ai-prompt-injection.md`](../../docs/security/ai-prompt-injection.md)).
   The prompts ask for lists as `- ` lines and bold only where it helps the member find something, and still for no headings, tables, links or emojis; a heading that slips through reads as a line of text.
   A streamed answer never shows half of a `**`: an unclosed one waits for the chunk that closes it.
@@ -371,6 +372,7 @@ It is off unless the server has `AI_ENABLED` on and the chapter's president has 
   Until #5429 an answer was plain text and the prompts asked for no markdown, which long answers broke, showing `**` as typed.
 - **Sources open.**
   Each cited sentence carries a numbered marker, and each source is a chip under the answer with the same number and its name;
+  in the new look (Paul's picks, 2026-12-15, after ChatGPT and Perplexity) a paragraph or list item carries its markers at its end, one per source in the order first cited, a marker standing for every citation of its source there, and the chips fold into a count ("4 sources", led by the first three numbers) at the end of the row under the answer that opens them in place; a posted answer, which has no row, shows the count alone;
   its kind, place and full date are the chip's tooltip on web and its spoken name on both (changed in #4699 by pdcarlson, 2026-11-13: they were rows that spelled the kind and date out, which made a thread of several answers long).
   A document opens in the viewer, minutes open the meeting, a channel message opens in its channel, and live data opens its page.
   The asker's own points open their points: the Points panel on their web Profile, the Points screen on the phone (#5950; the Points page on web and the task board on the phone until then).
@@ -663,7 +665,7 @@ Neither says what the wider audience could not open, which is what Paul's rule a
   It offers no action, and the line "This answer read chat messages, so it stays with you." stands where the action would.
   Their authors chose their own channel's audience (Paul's open question above, at its default).
 - **What the channel sees.**
-  One message from the Frapp sender: "Sam Abernathy asked Frapp", the question behind a rule, then the answer with its numbered markers and source chips.
+  One message from the Frapp sender: "Sam Abernathy asked Frapp", the question behind a rule, then the answer with its numbered markers and source chips (folded into a count in the new look).
   A chip opens its source for a reader who can open it, by that source's own rules; posting changes nobody's access.
   The markers carry no quoted passage (the quote stays with the asker), so a reader who can't open a source sees its name and nothing of its text.
   The asker's own records are named as theirs ("Sam Abernathy's tasks") and open nothing, since a reader's Tasks page is their own.

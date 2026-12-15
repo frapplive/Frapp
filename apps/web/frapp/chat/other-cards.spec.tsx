@@ -665,7 +665,7 @@ describe("the form card", () => {
 });
 
 describe("a posted answer", () => {
-  it("names who asked, their question, then the answer and its sources", () => {
+  it("names who asked, their question, then the answer and its sources", async () => {
     draw(
       message({
         kind: "ask_answer",
@@ -692,6 +692,8 @@ describe("a posted answer", () => {
     expect(screen.getByText("Person sam asked Frapp")).toBeTruthy();
     expect(screen.getByText("When is chapter meeting?")).toBeTruthy();
     expect(screen.getByText("Chapter meeting is Sunday at 7.")).toBeTruthy();
+    expect(screen.queryByText("Person sam's points")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /1 source$/ }));
     expect(screen.getByText("Person sam's points")).toBeTruthy();
   });
 });
