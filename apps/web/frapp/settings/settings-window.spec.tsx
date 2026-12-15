@@ -12,6 +12,8 @@ const state = vi.hoisted(() => ({
   permissions: undefined as string[] | undefined,
   council: false,
   aiKnown: true,
+  failed: undefined as unknown,
+  retry: vi.fn(),
   push: vi.fn(),
   prefetch: vi.fn(),
   warm: vi.fn(),
@@ -45,6 +47,9 @@ vi.mock("@repo/hooks", async () => {
         pages: actual.settingsPagesFor(context),
         context,
         ready: state.permissions !== undefined && state.aiKnown,
+        failed: state.failed,
+        retry: state.retry,
+        retrying: false,
       };
     },
   };
@@ -126,6 +131,8 @@ describe("the Settings window", () => {
     state.permissions = MEMBER;
     state.council = false;
     state.aiKnown = true;
+    state.failed = undefined;
+    state.retry.mockReset();
     state.push.mockReset();
     state.prefetch.mockReset();
     state.warm.mockReset();
@@ -231,6 +238,28 @@ describe("the Settings window", () => {
     expect(
       screen.getByRole("status", { name: "Loading your settings" }),
     ).toBeInTheDocument();
+  });
+
+  // #7838: a grants read that gave up would otherwise hold the skeleton,
+  // and the move timer with it, for good.
+  it("says a failed grants read with Try again in place of the skeleton", async () => {
+    state.permissions = undefined;
+    state.failed = new TypeError("Failed to fetch");
+    render(<SettingsWindow area="chapter" slug="members" />);
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("status", { name: "Loading your settings" }),
+    ).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(state.retry).toHaveBeenCalledTimes(1);
+  });
+
+  it("still opens a page of Your settings when the grants read failed", () => {
+    state.permissions = undefined;
+    state.failed = new TypeError("Failed to fetch");
+    render(<SettingsWindow area="personal" slug="notifications" />);
+    expect(screen.getByText("notifications page")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("has a view for every page built in the new look, and only those", () => {

@@ -6,6 +6,9 @@ const state = vi.hoisted(() => ({
   permissions: ["members:view"] as string[] | undefined,
   council: false,
   aiKnown: true,
+  failed: undefined as unknown,
+  retrying: false,
+  retry: vi.fn(),
   warm: vi.fn(),
 }));
 
@@ -42,6 +45,9 @@ vi.mock("@repo/hooks", async () => {
         pages: pages.settingsPagesFor(context),
         context,
         ready: state.permissions !== undefined && state.aiKnown,
+        failed: state.failed,
+        retry: state.retry,
+        retrying: state.retrying,
       };
     },
   };
@@ -111,6 +117,8 @@ describe("the phone's Settings lists", () => {
     state.permissions = ["members:view"];
     state.council = false;
     state.aiKnown = true;
+    state.failed = undefined;
+    state.retrying = false;
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -263,6 +271,60 @@ describe("the phone's Settings lists", () => {
           node.props.accessibilityLabel === "Members and invites",
       ).length,
     ).toBeGreaterThan(0);
+  });
+
+  // #7838: a grants read that gave up would otherwise hold the skeleton
+  // (and the launch gate and move timer with it) for good.
+  it("says a failed grants read with Try again in place of a Chapter page's skeleton", async () => {
+    state.permissions = undefined;
+    state.failed = new TypeError("Network request failed");
+    await draw(<SettingsPageScreen id="members" />);
+    expect(
+      tree!.root.findAll((node) => node.props.accessibilityRole === "alert")
+        .length,
+    ).toBeGreaterThan(0);
+    expect(
+      tree!.root.findAll(
+        (node) => node.props.accessibilityRole === "progressbar",
+      ),
+    ).toHaveLength(0);
+    expect(names()).toContain("Back to Chapter settings");
+    await press("Try again");
+    expect(state.retry).toHaveBeenCalledTimes(1);
+  });
+
+  it("says a failed grants read in place of the Chapter list's rows", async () => {
+    state.permissions = undefined;
+    state.failed = new TypeError("Network request failed");
+    await draw(<SettingsListScreen area="chapter" />);
+    expect(
+      tree!.root.findAll((node) => node.props.accessibilityRole === "alert")
+        .length,
+    ).toBeGreaterThan(0);
+    await press("Try again");
+    expect(state.retry).toHaveBeenCalledTimes(1);
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it("dims Try again in place while the grants are read again", async () => {
+    state.permissions = undefined;
+    state.failed = new TypeError("Network request failed");
+    state.retrying = true;
+    await draw(<SettingsPageScreen id="members" />);
+    const button = pressables().find(
+      (each) => each.props.accessibilityLabel === "Try again",
+    );
+    expect(button?.props.accessibilityState?.busy).toBe(true);
+  });
+
+  it("keeps Your settings' rows when the grants read failed", async () => {
+    state.permissions = undefined;
+    state.failed = new TypeError("Network request failed");
+    await draw(<SettingsListScreen area="personal" />);
+    expect(
+      tree!.root.findAll((node) => node.props.accessibilityRole === "alert"),
+    ).toHaveLength(0);
+    expect(screenText(tree!)).toContain("Notifications");
   });
 
   it("keeps a built page opened in its list's place from naming the list", async () => {
