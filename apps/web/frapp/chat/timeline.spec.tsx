@@ -349,6 +349,25 @@ describe("who moved in (#6560)", () => {
     photo: null,
   };
 
+  it("breaks a sender's run around the tile (Bubbles, #6960)", () => {
+    const run = [message("a", "10:00"), message("b", "10:30")];
+    draw(run, {
+      mark: null,
+      movedIn: [JORDAN],
+      kit: { ...KIT, density: "bubbles" },
+      rows: run.map((entry, index) => ({
+        row: { message: entry, visibility: "visible" as const },
+        startsDay: index === 0,
+        startsRun: index === 0,
+        endsRun: index === run.length - 1,
+      })),
+    });
+    const row = (id: string) =>
+      document.querySelector<HTMLElement>(`[data-message-id="${id}"]`)!;
+    expect(row("a").querySelector('[data-slot="row-face"]')).not.toBeNull();
+    expect(row("b").textContent).toContain("Jordan Hale");
+  });
+
   it("draws a room tile where the member moved in, between the messages either side", () => {
     draw([message("a", "10:00"), message("b", "10:30")], {
       mark: null,
@@ -614,6 +633,42 @@ describe("reply quotes", () => {
 describe("what this member asked Frapp here (#7370)", () => {
   afterEach(() => {
     askTurns.places = [];
+  });
+
+  it("breaks a sender's run around a turn drawn inside it (Bubbles, #6960)", () => {
+    askTurns.places = [
+      {
+        id: "t1",
+        origin: {
+          channelId: "general",
+          at: "2026-12-03T10:01:00Z",
+          after: "client-a",
+        },
+      },
+    ];
+    const run = [message("a", "10:00"), message("b", "10:02")];
+    draw(run, {
+      mark: null,
+      kit: { ...KIT, density: "bubbles" },
+      rows: run.map((entry, index) => ({
+        row: { message: entry, visibility: "visible" as const },
+        startsDay: index === 0,
+        startsRun: index === 0,
+        endsRun: index === run.length - 1,
+      })),
+    });
+    const row = (id: string) =>
+      document.querySelector<HTMLElement>(`[data-message-id="${id}"]`)!;
+    // Above the turn the run ends: a face, a round bottom corner.
+    expect(row("a").querySelector('[data-slot="row-face"]')).not.toBeNull();
+    expect(
+      row("a").querySelector('[data-slot="bubble-theirs"]')!.className,
+    ).not.toContain("fr:rounded-bl-bubble-tucked");
+    // Under it one starts again: the sender's name, a round top corner.
+    expect(row("b").textContent).toContain("Jordan Hale");
+    expect(
+      row("b").querySelector('[data-slot="bubble-theirs"]')!.className,
+    ).not.toContain("fr:rounded-tl-bubble-tucked");
   });
 
   it("draws each turn under the message newest when it was asked, and above them all when older", () => {

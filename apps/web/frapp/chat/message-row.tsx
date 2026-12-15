@@ -96,7 +96,9 @@ import type { RowKit } from "./row-kit";
 export type { RowKit } from "./row-kit";
 
 const ROW_CLASS =
-  "fr:group fr:relative fr:-mx-2.5 fr:flex fr:rounded-control fr:px-2.5";
+  "fr:group fr:relative fr:-mx-2.5 fr:flex fr:rounded-control fr:pr-2.5";
+/** A row's left inset; a mention row's bar takes 2 of it (`MENTION_ROW_CLASS`). */
+const ROW_INSET_CLASS = "fr:pl-2.5";
 /**
  * The space between the lead (a face, or Compact's time) and the words:
  * 14 in Cozy, 8 in Compact's (`components.md` §11 § Density).
@@ -139,15 +141,25 @@ const BUBBLE_THEIRS_CLASS =
   "fr:border fr:border-line fr:bg-raised fr:text-text";
 /** Yours: the chapter's colour under its own text (`OnAccentContext`). */
 const BUBBLE_OWN_CLASS = "fr:bg-accent-primary fr:text-accent-on-primary";
-/** A row that pings the viewer (R6Chat): the chapter's colour, and a bar. */
+/**
+ * A row that pings the viewer (R6Chat): the chapter's colour, and a bar. The
+ * bar takes 2 of the row's inset, so nothing in the row moves and a Bubbles
+ * stack stays in line, as the phone's overlay bar does.
+ */
 const MENTION_ROW_CLASS =
-  "fr:border-l-2 fr:border-accent-primary fr:bg-accent-subtle-bg";
+  "fr:border-l-2 fr:border-accent-primary fr:bg-accent-subtle-bg fr:pl-2";
 const PLAIN_ROW_CLASS = "fr:hover:bg-fill-hover";
 const HELD_ROW_CLASS = "fr:bg-fill-hover";
 /** The row a jump landed on, for a moment: a link, a pin, a search hit. */
 const LIT_ROW_CLASS = "fr:bg-fill-active";
+/**
+ * The hover toolbar sits over the row's top corner on the open side: the
+ * right, or the left over the viewer's own bubbles, which take the right in
+ * Bubbles (Messenger and WhatsApp's web apps put a bubble's actions on its
+ * open side too).
+ */
 const TOOLBAR_CLASS =
-  "fr:absolute fr:-top-4 fr:right-2 fr:z-sticky fr:flex fr:items-center fr:gap-0.5 fr:rounded-button fr:border fr:border-line fr:bg-float fr:p-0.5 fr:shadow-bar";
+  "fr:absolute fr:-top-4 fr:z-sticky fr:flex fr:items-center fr:gap-0.5 fr:rounded-button fr:border fr:border-line fr:bg-float fr:p-0.5 fr:shadow-bar";
 /** A message still sending is grey until the server has it. */
 const WORDS_STATE_CLASSES = {
   settled: "fr:text-text",
@@ -205,7 +217,12 @@ export const MessageRow = memo(function MessageRow({
     return (
       <div
         role="listitem"
-        className={cn(ROW_CLASS, LEAD_GAP_CLASS[lead], "fr:py-1")}
+        className={cn(
+          ROW_CLASS,
+          ROW_INSET_CLASS,
+          LEAD_GAP_CLASS[lead],
+          "fr:py-1",
+        )}
       >
         <LeadSpace lead={lead} />
         <p className="fr:m-0 fr:text-meta fr:text-text-faint fr:italic">
@@ -430,14 +447,20 @@ function SentMessageBody({
     </HoverWord>
   );
   // Cozy's name line, and Bubbles' over a run's first bubble: the name, then
-  // the time. The viewer's own bubble is told by its side, so it has the
-  // time alone (§ Bubbles).
+  // the time. The viewer's own bubble is told by its side, so it shows the
+  // time alone (§ Bubbles); a screen reader still hears whose it is, as the
+  // phone's row says. In Bubbles a flag rides this line, never the bubble's
+  // fill (§ A flagged row; a flagged row always starts a run).
   const byline = (
     <div
       data-slot="byline"
       className={cn("fr:flex fr:items-baseline fr:gap-2", own && "fr:self-end")}
     >
-      {own ? null : (
+      {own ? (
+        <span className="fr:sr-only" data-slot="author-name">
+          {author.name}
+        </span>
+      ) : (
         <>
           <ProfileOpener
             userId={author.profileId ?? null}
@@ -459,6 +482,7 @@ function SentMessageBody({
         </>
       )}
       {timeNode}
+      {bubbles && flag ? <FlagCaption flag={flag} under /> : null}
     </div>
   );
   const edited = showsEditedMarker(message) ? (
@@ -469,6 +493,20 @@ function SentMessageBody({
       )}
     >
       {MESSAGE_WORDS.edited}
+    </span>
+  ) : null;
+  // Bubbles: Pinned trails the bubble's words, as Edited does (§ Trailing
+  // markers), and takes the line under a card or files only when there is
+  // no bubble; the flag is on the byline.
+  const pinnedHere = message.is_pinned && !message.is_deleted;
+  const pinnedInBubble = pinnedHere ? (
+    <span
+      className={cn(
+        "fr:ml-1.5 fr:text-small",
+        own ? "fr:text-accent-on-primary" : "fr:text-text-faint",
+      )}
+    >
+      {MESSAGE_WORDS.pinned}
     </span>
   ) : null;
   const marksUnder = hasRowMarks(message, flag) ? (
@@ -493,11 +531,19 @@ function SentMessageBody({
           masked row; the deleted check covers a cached row it hasn't
           reached yet. */}
       {message.link_preview && !message.is_deleted ? (
-        <LinkPreviewCard
-          preview={message.link_preview}
-          channelId={message.channel_id}
-          messageId={message.id}
-        />
+        // In a Bubbles stack the card would shrink to its words; this holds
+        // it at the column's width (to its own cap), as in Cozy, so its
+        // picture's held shape doesn't jump when it loads.
+        <div
+          data-slot="link-preview-width"
+          className={bubbles ? "fr:w-full fr:max-w-side-pane" : undefined}
+        >
+          <LinkPreviewCard
+            preview={message.link_preview}
+            channelId={message.channel_id}
+            messageId={message.id}
+          />
+        </div>
       ) : null}
       {albumOffer ? <AlbumOfferLine offer={albumOffer} /> : null}
       {showAgendaOffer && kit.agenda ? (
@@ -562,11 +608,10 @@ function SentMessageBody({
   );
   const rowFillClass = pinged
     ? MENTION_ROW_CLASS
-    : lit
-      ? LIT_ROW_CLASS
-      : held
-        ? HELD_ROW_CLASS
-        : PLAIN_ROW_CLASS;
+    : cn(
+        ROW_INSET_CLASS,
+        lit ? LIT_ROW_CLASS : held ? HELD_ROW_CLASS : PLAIN_ROW_CLASS,
+      );
 
   let content: ReactNode;
   if (bubbles) {
@@ -598,6 +643,7 @@ function SentMessageBody({
             )}
           </OnAccentContext.Provider>
           {edited}
+          {pinnedInBubble}
         </div>
       </div>
     ) : null;
@@ -647,9 +693,14 @@ function SentMessageBody({
               forward={kit.forwardOf(message)}
             />
           )}
-          {/* Pinned and a flag take a line of their own under the bubble,
-              never the accent's fill (§ Message flags). */}
-          {marksUnder}
+          {pinnedHere && !bubble ? (
+            <div
+              data-slot="card-marks"
+              className="fr:mt-1 fr:text-small fr:text-text-faint"
+            >
+              {MESSAGE_WORDS.pinned}
+            </div>
+          ) : null}
           {sendingSpoken}
           {tail}
         </div>
@@ -781,6 +832,7 @@ function SentMessageBody({
         <div
           className={cn(
             TOOLBAR_CLASS,
+            own ? "fr:left-2" : "fr:right-2",
             held ? TOOLBAR_SHOWN_CLASS : TOOLBAR_HIDDEN_CLASS,
           )}
         >
@@ -1041,7 +1093,12 @@ function AuditLine({ message, kit }: { message: ChatMessage; kit: RowKit }) {
   return (
     <div
       role="listitem"
-      className={cn(ROW_CLASS, LEAD_GAP_CLASS[lead], "fr:py-1")}
+      className={cn(
+        ROW_CLASS,
+        ROW_INSET_CLASS,
+        LEAD_GAP_CLASS[lead],
+        "fr:py-1",
+      )}
     >
       <LeadSpace lead={lead} />
       <p className="fr:m-0 fr:min-w-0 fr:text-meta fr:text-text-muted">
@@ -1301,22 +1358,31 @@ function RowMarks({
           {MESSAGE_WORDS.pinned}
         </span>
       ) : null}
-      {flag ? (
-        <span
-          data-slot="message-flag"
-          className={cn(
-            "fr:text-small",
-            !under && "fr:ml-1.5",
-            // Important reads in red, as today's row does; a lighter flag is
-            // only a caption.
-            flag.important
-              ? "fr:font-semibold fr:text-bad"
-              : "fr:text-text-faint",
-          )}
-        >
-          {messageFlagCaption(flag)}
-        </span>
-      ) : null}
+      {flag ? <FlagCaption flag={flag} under={under} /> : null}
     </>
+  );
+}
+
+/** A flag's caption: "Important · flagged by Sam". */
+function FlagCaption({
+  flag,
+  under = false,
+}: {
+  flag: MessageFlagView;
+  under?: boolean;
+}) {
+  return (
+    <span
+      data-slot="message-flag"
+      className={cn(
+        "fr:text-small",
+        !under && "fr:ml-1.5",
+        // Important reads in red, as today's row does; a lighter flag is
+        // only a caption.
+        flag.important ? "fr:font-semibold fr:text-bad" : "fr:text-text-faint",
+      )}
+    >
+      {messageFlagCaption(flag)}
+    </span>
   );
 }

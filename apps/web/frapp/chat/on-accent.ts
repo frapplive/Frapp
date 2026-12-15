@@ -1,4 +1,5 @@
-import { createContext } from "react";
+import { createContext, useContext } from "react";
+import { OverBackgroundContext } from "./over-background";
 
 /**
  * The words are drawn on the viewer's own bubble (Bubbles density,
@@ -13,3 +14,15 @@ import { createContext } from "react";
  * the words. The row sets it around its own bubble.
  */
 export const OnAccentContext = createContext(false);
+
+/**
+ * Whether a fill in the words must be opaque (`raised`) rather than a
+ * see-through `fillActive`: over a chat background (`OverBackgroundContext`)
+ * or on the viewer's own bubble. Code and the task and record pills read it,
+ * so the rule lives once.
+ */
+export function useOpaqueFill(): boolean {
+  const overBackground = useContext(OverBackgroundContext);
+  const onAccent = useContext(OnAccentContext);
+  return overBackground || onAccent;
+}

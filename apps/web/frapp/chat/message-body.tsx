@@ -19,8 +19,7 @@ import {
   skipsMarkdownParse,
   type HastNode,
 } from "@repo/chat-core/markdown";
-import { OnAccentContext } from "./on-accent";
-import { OverBackgroundContext } from "./over-background";
+import { OnAccentContext, useOpaqueFill } from "./on-accent";
 import { ownOrigins, ownPath } from "./own-link";
 import { cn } from "../ui/cn";
 import { Emoji } from "../ui/emoji";
@@ -91,17 +90,15 @@ function EmojiElement({
  * it takes the page's own text too (`OnAccentContext`).
  */
 function Code({ children }: { children?: ReactNode }) {
-  const overBackground = useContext(OverBackgroundContext);
+  const opaque = useOpaqueFill();
   const onAccent = useContext(OnAccentContext);
   return (
     <code
       className={cn(
         /\n/.test(String(children)) ? CODE_BLOCK_CLASS : CODE_CLASS,
-        onAccent
-          ? "fr:bg-raised fr:text-text"
-          : overBackground
-            ? "fr:bg-raised"
-            : "fr:bg-fill-active",
+        opaque ? "fr:bg-raised" : "fr:bg-fill-active",
+        // On the accent it takes the page's own text, not the bubble's.
+        onAccent && "fr:text-text",
       )}
     >
       {children}
