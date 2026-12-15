@@ -49,6 +49,8 @@ export interface LingeringRow {
   sectionTitle: string;
   sectionAt: number;
   index: number;
+  /** Its tick's one Undo, once the write has landed: what its circle runs. */
+  undo?: () => void;
 }
 
 /** Where a tick was pressed: the row, its section, and their places. */
@@ -108,10 +110,13 @@ export function lingerInView(
  */
 export function useTaskTicks(notify: (notice: TaskTickNotice) => void) {
   const moves = useTaskStatusMoves();
-  const [lingering, setLingering] = useState<Record<string, LingeringRow>>(
-    {},
-  );
+  const [lingering, setLingering] = useState<Record<string, LingeringRow>>({});
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  // Each tick's Undo runs once, whichever of its toast, Ctrl+Z or the held
+  // row's circle gets there first: a second would ask the server to reopen
+  // a task already open, and fail.
+  const takenBack = useRef(new Set<number>());
+  const nextTick = useRef(0);
   useEffect(() => {
     const own = timers.current;
     return () => {
@@ -148,10 +153,22 @@ export function useTaskTicks(notify: (notice: TaskTickNotice) => void) {
   const tick = useCallback(
     async (task: TaskRowModel, place: TickPlace) => {
       const key = place.row.key;
+      const id = nextTick.current++;
+      const undoOnce = () => {
+        if (takenBack.current.has(id)) return;
+        takenBack.current.add(id);
+        void untick(task, key);
+      };
       const held: LingeringRow = {
         // Ticked at once; its circle takes it back only once the write
         // has landed, so Undo never races the Mark done it undoes.
-        row: { ...place.row, done: true, overdue: false, tick: null, untick: null },
+        row: {
+          ...place.row,
+          done: true,
+          overdue: false,
+          tick: null,
+          untick: null,
+        },
         sectionKey: place.section.key,
         sectionTitle: place.section.title,
         sectionAt: place.sectionAt,
@@ -173,19 +190,36 @@ export function useTaskTicks(notify: (notice: TaskTickNotice) => void) {
       }
       setLingering((prev) =>
         prev[key]
-          ? { ...prev, [key]: { ...prev[key], row: { ...prev[key].row, untick: task } } }
+          ? {
+              ...prev,
+              [key]: {
+                ...prev[key],
+                row: { ...prev[key].row, untick: task },
+                undo: undoOnce,
+              },
+            }
           : prev,
       );
       notify({
         line: TASK_VIEW_WORDS.markedDone,
-        action: {
-          label: TOAST_UNDO_WORD,
-          onAction: () => void untick(task, key),
-        },
+        action: { label: TOAST_UNDO_WORD, onAction: undoOnce },
       });
     },
     [drop, moves, notify, untick],
   );
 
-  return { lingering, tick, untick, pending: moves.pending };
+  /**
+   * A done row's circle: on a row just ticked, that tick's one Undo; on any
+   * other done row, Mark not done.
+   */
+  const untickRow = useCallback(
+    (key: string, task: TaskRowModel) => {
+      const held = lingering[key]?.undo;
+      if (held) held();
+      else void untick(task, key);
+    },
+    [lingering, untick],
+  );
+
+  return { lingering, tick, untickRow, pending: moves.pending };
 }

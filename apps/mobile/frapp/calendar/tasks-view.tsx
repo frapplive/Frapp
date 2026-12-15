@@ -170,7 +170,7 @@ function TasksSection({
                     void ticks.tick(task, { row, section, sectionAt, index })
                 : undefined
             }
-            onUntick={(task) => void ticks.untick(task, row.key)}
+            onUntick={(task) => ticks.untickRow(row.key, task)}
           />
         ))}
       </Group>

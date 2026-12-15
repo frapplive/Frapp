@@ -562,9 +562,7 @@ export function calendarTaskView(input: {
     }
     const since = now.getTime() - DONE_LIST_DAYS * 24 * 60 * 60 * 1000;
     const doneRecently = mine
-      .filter(
-        (row) => row.isDone && row.pointsAwarded && doneAt(row) >= since,
-      )
+      .filter((row) => row.isDone && row.pointsAwarded && doneAt(row) >= since)
       .sort((a, b) => doneAt(b) - doneAt(a));
     if (doneRecently.length > 0) {
       sections.push({

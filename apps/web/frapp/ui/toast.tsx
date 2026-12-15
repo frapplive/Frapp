@@ -104,9 +104,16 @@ function takesTyping(target: EventTarget | null): boolean {
   if (target.isContentEditable) return true;
   if (target instanceof HTMLTextAreaElement) return true;
   if (!(target instanceof HTMLInputElement)) return false;
-  return !["checkbox", "radio", "button", "submit", "reset", "range", "color", "file"].includes(
-    target.type,
-  );
+  return ![
+    "checkbox",
+    "radio",
+    "button",
+    "submit",
+    "reset",
+    "range",
+    "color",
+    "file",
+  ].includes(target.type);
 }
 
 /** Ctrl+Z, or ⌘Z on a Mac, with nothing else held. */

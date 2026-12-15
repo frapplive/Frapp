@@ -148,10 +148,22 @@ describe("useTaskTicks", () => {
     expect(said.at(-1)).toEqual({ line: "Marked not done" });
   });
 
+  it("runs a tick's Undo once, whether from its toast or its held circle", async () => {
+    const { result } = renderHook(() => useTaskTicks(notify));
+    const task = { id: "a" } as TaskRowModel;
+    await act(() => result.current.tick(task, place("a")));
+    await act(async () => result.current.untickRow("task:a", task));
+    await act(async () => said[0]!.action!.onAction());
+    expect(moves.reopen).toHaveBeenCalledTimes(1);
+    expect(result.current.lingering).toEqual({});
+  });
+
   it("lets the row go and says why when Mark done fails", async () => {
     moves.markDone.mockRejectedValue(new Error("offline"));
     const { result } = renderHook(() => useTaskTicks(notify));
-    await act(() => result.current.tick({ id: "a" } as TaskRowModel, place("a")));
+    await act(() =>
+      result.current.tick({ id: "a" } as TaskRowModel, place("a")),
+    );
     expect(result.current.lingering).toEqual({});
     expect(said).toHaveLength(1);
     expect(said[0]!.action).toBeUndefined();
