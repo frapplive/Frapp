@@ -29,6 +29,7 @@ import {
 } from "@repo/chat-core/message-actions";
 import { replyPreviewText } from "@repo/chat-core/reply-preview";
 import type { ChatMessage } from "@repo/chat-core/types";
+import type { PhotoBurst } from "@repo/chat-core/photo-burst";
 import {
   conversationTitle,
   movedInArrivals,
@@ -41,6 +42,7 @@ import {
   otherMemberId,
   useMemberDisplayNames,
   useMyPermissions,
+  useSetChannelAlbum,
   useViewerUserId,
   useComposerSendLater,
   useImportantMessages,
@@ -56,6 +58,14 @@ import { useNowDate } from "@repo/hooks/use-now";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import {
+  retirePhotoBurstOffer,
+  usePhotoBurstOffer,
+} from "@repo/hooks/use-photo-burst-offer";
+import {
+  ALBUM_OFFER_WORDS,
+  albumMadeLine,
+  channelAlbumLine,
+  photosFailure,
   CHANNEL_LIST_WORDS,
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
@@ -81,6 +91,7 @@ import { blockListNotice } from "@repo/chat-core/block-copy";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import {
+  albumPath,
   channelPinnedPath,
   channelSearchPath,
   createPath,
@@ -133,6 +144,7 @@ import {
   Waiting,
 } from "./screen-channel";
 import { BlockListLine } from "./block-list-line";
+import { MakeAlbumDialog } from "./album-offer";
 import { ImportantLine } from "./important-line";
 import { JumpLine, Timeline } from "./timeline";
 
@@ -669,6 +681,77 @@ function Conversation({
   const meeting = useChannelMeeting(channel.id, {
     enabled: !direct && !capability.isAuditLog && eventsOn,
   });
+  // The album offer under a burst of the member's own photos (#6462,
+  // #6892): a channel's own conversation only. A thread has its own screen
+  // and never gets it; a direct conversation and the audit log ask nothing.
+  const burst = usePhotoBurstOffer({
+    channelId: channel.id,
+    // Every message, a held one too: someone else's still ends a burst.
+    messages: chat.messages,
+    viewerId,
+    enabled: !direct && !capability.isAuditLog,
+  });
+  const [albumFrom, setAlbumFrom] = useState<PhotoBurst | null>(null);
+  const { mutate: setChannelAlbum, isPending: keepingAlbum } =
+    useSetChannelAlbum();
+  const canKeepAlbum = can("channels:manage", permissions);
+  const albumOffer = useMemo(
+    () =>
+      burst
+        ? {
+            anchorId: burst.anchorId,
+            kit: {
+              onMake: () => setAlbumFrom(burst),
+              onKeep: canKeepAlbum
+                ? () =>
+                    setChannelAlbum(
+                      { channelId: channel.id, following: true },
+                      {
+                        // The offer leaves with the switch: the channel
+                        // keeps an album now.
+                        onSuccess: (kept) => {
+                          retirePhotoBurstOffer(burst);
+                          const line = channelAlbumLine({
+                            following: kept.following,
+                            open: kept.open,
+                            albumTitle: kept.album?.title ?? null,
+                          });
+                          if (line) toast({ line });
+                        },
+                        onError: (error) =>
+                          toast({
+                            line: photosFailure(
+                              ALBUM_OFFER_WORDS.keepFailed,
+                              errorCopy(error, undefined, {
+                                serverWritesForMembers: true,
+                              }),
+                            ),
+                          }),
+                      },
+                    )
+                : null,
+              keeping: keepingAlbum,
+              onDismiss: () => retirePhotoBurstOffer(burst),
+            },
+          }
+        : null,
+    [burst, canKeepAlbum, channel.id, setChannelAlbum, keepingAlbum],
+  );
+  const albumMade = useCallback(
+    (album: { id: string; title: string }) => {
+      if (albumFrom) retirePhotoBurstOffer(albumFrom);
+      setAlbumFrom(null);
+      toast({
+        line: albumMadeLine(album.title),
+        action: {
+          label: ALBUM_OFFER_WORDS.openAlbum,
+          onAction: () => router.push(albumPath(album.id)),
+        },
+      });
+    },
+    [albumFrom, router],
+  );
+
   const messageActions = useMessageActions({
     channelId: channel.id,
     viewerId,
@@ -982,6 +1065,7 @@ function Conversation({
                 blockNotice !== null ||
                 (important.total > 0 && important.next !== null)
               }
+              albumOffer={albumOffer}
             />
           </PickReactionContext.Provider>
         </SeeReactionsContext.Provider>
@@ -1072,6 +1156,12 @@ function Conversation({
       </ConversationStage>
       {messageActions.node}
       {reactors.sheet}
+      <MakeAlbumDialog
+        channelId={channel.id}
+        burst={albumFrom}
+        onClose={() => setAlbumFrom(null)}
+        onMade={albumMade}
+      />
     </KeyboardAvoidingArea>
   );
 }

@@ -9,6 +9,11 @@ import {
   useMessagesAttachments,
   type MessageAttachment,
 } from "@repo/hooks";
+import {
+  albumMadeForBurst,
+  forgetAlbumForBurst,
+  rememberAlbumForBurst,
+} from "@repo/hooks/use-photo-burst-offer";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
   ALBUM_ADD_MAX,
@@ -74,13 +79,6 @@ export function AlbumOfferLine({ offer }: { offer: AlbumOfferKit }) {
   );
 }
 
-/**
- * The album already made for a burst whose photos haven't joined it yet,
- * by the burst's key. Kept outside the dialog, so closing it after a failed
- * add and opening it again adds to that album and never makes a second.
- */
-const madeFor = new Map<string, { id: string; title: string }>();
-
 /** The most photos the dialog draws before it counts the rest. */
 const TILES_SHOWN = 10;
 
@@ -140,7 +138,7 @@ function MakeAlbumForm({
   const add = useAddAlbumPhotos();
   // The album once it is made: a failed add tries again into this one,
   // never into a second album.
-  const [made, setMade] = useState(() => madeFor.get(burst.key) ?? null);
+  const [made, setMade] = useState(() => albumMadeForBurst(burst.key));
   const [title, setTitle] = useState(made?.title ?? "");
   const [problem, setProblem] = useState<string | null>(null);
   const busy = create.isPending || add.isPending;
@@ -156,7 +154,7 @@ function MakeAlbumForm({
       try {
         const created = await create.mutateAsync(name);
         album = { id: created.id, title: created.title };
-        madeFor.set(burst.key, album);
+        rememberAlbumForBurst(burst.key, album);
         setMade(album);
       } catch (error) {
         setProblem(photosFailure(PHOTOS_WRITE_FAILED.create, errorCopy(error)));
@@ -172,7 +170,7 @@ function MakeAlbumForm({
       setProblem(photosFailure(ALBUM_OFFER_WORDS.addFailed, errorCopy(error)));
       return;
     }
-    madeFor.delete(burst.key);
+    forgetAlbumForBurst(burst.key);
     onMade(album);
   };
 

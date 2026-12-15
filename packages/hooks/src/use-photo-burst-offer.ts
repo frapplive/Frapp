@@ -47,6 +47,34 @@ export function retirePhotoBurstOffer(burst: PhotoBurst): void {
   for (const listener of listeners) listener();
 }
 
+/**
+ * The album already made for a burst whose photos haven't joined it yet,
+ * by the burst's key (#6462). Kept outside the Make an album dialog, on web
+ * and the phone alike, so closing it after a failed add and opening it
+ * again adds to that album and never makes a second.
+ */
+const madeFor = new Map<string, { id: string; title: string }>();
+
+/** The album made for this burst whose add hasn't gone through, if any. */
+export function albumMadeForBurst(
+  key: string,
+): { id: string; title: string } | null {
+  return madeFor.get(key) ?? null;
+}
+
+/** Remembers the album made for a burst until its photos have joined it. */
+export function rememberAlbumForBurst(
+  key: string,
+  album: { id: string; title: string },
+): void {
+  madeFor.set(key, album);
+}
+
+/** The burst's photos joined its album: nothing left to retry into. */
+export function forgetAlbumForBurst(key: string): void {
+  madeFor.delete(key);
+}
+
 export function usePhotoBurstOffer({
   channelId,
   messages,
