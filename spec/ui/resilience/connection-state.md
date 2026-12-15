@@ -289,16 +289,19 @@ Indicator behavior:
   It used to be a full-width tinted band in flow, which pushed every screen, an open
   sheet included, down by a line. Only the pill takes touches. A tap on its label
   opens the sentence in place, and a tap again closes it.
-- **The new Frapp on the phone** (behind the preview switch, #6447): a round glass symbol
-  in the screen's own header, beside the menu (`apps/mobile/frapp/shell/status-marks.tsx`,
-  drawn by `frapp/ui/header.tsx`), only while there is something to say: the same clouds as
-  web's, from one choice (`CONNECTION_SYMBOLS` in `@repo/validation`), in the bad colour for
-  offline and the warn colour for the rest. A screen with no header floats it in the top
-  corner. Its name is the sentence, a press opens the sentence beside it, and the sentence
-  is announced to a screen reader when it changes. Today's pill steps aside under `/x`.
-  It replaced a pill over the window on 2026-12-15 (Paul), which hid a chat's title. In
-  the header it covers nothing, so it has no dismiss, as web's has none; and an open
-  sheet, menu or dialog now covers it, where the pill stayed over one (#6700).
+- **The new Frapp on the phone** (behind the preview switch, #6447): the phone's one
+  status mark, a round glass symbol in the header in front, ahead of its buttons
+  (`apps/mobile/frapp/shell/status-marks.tsx`, drawn by `frapp/ui/header.tsx`), wearing the
+  same clouds as web's from one choice (`CONNECTION_SYMBOLS` in `@repo/validation`), in the
+  bad colour for offline and the warn colour for the rest. A recording leads it when the
+  phone records a meeting, and the connection is then a dot on its edge and a line in the
+  list it opens ([`cutover.md`](../cutover.md) has the whole mark). A screen with no header
+  floats it in the top corner. Its name carries the sentence, a press opens the sentence
+  beside it, a change of sentence closes what is open, and the sentence is announced to a
+  screen reader when it changes. Today's pill steps aside under `/x`. It replaced a pill
+  over the window on 2026-12-15 (Paul), which hid a chat's title. In the header it covers
+  nothing, so it has no dismiss, as web's has none; and an open sheet, menu or dialog now
+  covers it, where the pill stayed over one (#6700).
 - 200ms slide-down animation (today's mobile pill; the new Frapp's mark has none).
   **Mobile ships the 200ms as an opacity transition, not a translate** — the duration is
   the spec's, the motion is not. Opacity alone runs on the native driver (it shared the JS driver with a height collapse until the pill stopped

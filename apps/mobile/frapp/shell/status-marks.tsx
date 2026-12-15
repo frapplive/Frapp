@@ -1,5 +1,11 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { AccessibilityInfo, StyleSheet, Text, View } from "react-native";
+import {
+  AccessibilityInfo,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { useGlobalSearchParams, usePathname, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useOpenChatTransport } from "@repo/hooks/open-chat-transport";
@@ -19,12 +25,13 @@ import { recordingBarView } from "@/lib/minutes/recorder/row-view";
 import { useMeetingRecorder } from "@/lib/minutes/recorder/session";
 import { useRolePreview } from "@/lib/role-preview-store";
 import { useRestartToUpdate } from "@/lib/updates/update-ready";
-import { color, layer, size, space, text } from "../theme";
+import { color, layer, opacity, size, space, text } from "../theme";
 import { Beside, type Box, openBeside } from "../ui/beside";
 import { Button } from "../ui/button";
 import { HeaderMarks, useHeaderHostsMarks } from "../ui/header-marks";
 import { useAccent } from "../ui/provider";
 import { StatusMark } from "../ui/status-mark";
+import { Symbol, type SymbolName } from "../ui/symbol";
 import { RECORDING_MEETING_PARAM, recordingPath, SHELL_PATHS } from "./places";
 import { PresidencyClaimSheet } from "./presidency-claim";
 import { RolePreviewBar } from "./role-preview-bar";
@@ -95,135 +102,194 @@ function hasMarks(marks: Marks): boolean {
 }
 
 /**
- * Hands every header the app's status marks (`HeaderMarks`), which each
- * draws before its menu (Paul's pick, 2026-12-15: "Symbol beside the
- * menu", and "Every status pill" moves to it). They replaced the pills
- * that floated over the top of every new screen, which covered a
+ * Hands every header the app's status mark (`HeaderMarks`), which it
+ * draws beside its menu (Paul's pick, 2026-12-15: "Symbol beside the
+ * menu", and "Every status pill" moves to it). It replaced the pills that
+ * floated over the top of every new screen, which covered a
  * conversation's title once its header became glass.
  *
  * The connection's sentence is announced once here as it changes, rather
  * than by each header that draws the mark, so a screen reader hears it
- * once however many screens are mounted.
+ * once however many screens are mounted. While an officer previews a
+ * role, the View as bar would cover a header's mark, so the mark floats
+ * under the bar instead (`StatusLayer`).
  */
 export function StatusMarksProvider({ children }: { children: ReactNode }) {
   const marks = useMarks();
   const any = hasMarks(marks);
+  const previewing = useRolePreview() !== null;
   const said = marks.connection?.description ?? null;
   useEffect(() => {
     if (said) AccessibilityInfo.announceForAccessibility(said);
   }, [said]);
-  // The row reads the marks itself, so a recording's clock or a changed
-  // sentence redraws the row, not every header.
-  const row = useMemo(() => (any ? <StatusMarkRow /> : null), [any]);
-  return <HeaderMarks.Provider value={row}>{children}</HeaderMarks.Provider>;
+  // The mark reads the states itself, so a recording's clock or a changed
+  // sentence redraws the mark, not every header.
+  const mark = useMemo(
+    () => (any && !previewing ? <StatusMarkSlot /> : null),
+    [any, previewing],
+  );
+  return <HeaderMarks.Provider value={mark}>{children}</HeaderMarks.Provider>;
 }
 
+type Item = {
+  key: "recording" | "connection" | "presidency" | "update";
+  symbol: SymbolName;
+  tint: string;
+  /** Its words: the mark's name, and its line in the list. */
+  words: string;
+  hint?: string;
+  /** What a press on it does, when it goes somewhere rather than opening its words. */
+  go?: () => void;
+};
+
 /**
- * The marks in a row, most pressing nearest the menu: an update, the
- * presidency, the recording, then the connection.
+ * One mark, however many states there are, so a header never gives more
+ * than one button's room to them and its title never gives way to a row
+ * of them. It wears the most pressing state's symbol: a recording (the
+ * microphone is on), then the connection, then a vacant presidency, then
+ * an update. A second state shows as a dot in its colour on the round's
+ * edge. A press on a lone recording or presidency goes where it lives; any
+ * other press opens the states beside the mark, each on its own line with
+ * what it offers.
  */
-export function StatusMarkRow() {
+export function StatusMarkSlot() {
   const marks = useMarks();
   const router = useRouter();
   const accent = useAccent();
   const [claiming, setClaiming] = useState(false);
-  const update = useRef<View>(null);
-  const connection = useRef<View>(null);
-  const [updateAt, setUpdateAt] = useState<Box | null>(null);
-  const [sentenceAt, setSentenceAt] = useState<Box | null>(null);
-  const { presidency, recording } = marks;
-  // A bubble open on something that has gone, or changed, closes.
-  const said = marks.connection?.description ?? null;
-  const [openFor, setOpenFor] = useState<string | null>(null);
-  const sentenceOpen = sentenceAt !== null && said !== null && openFor === said;
+  const mark = useRef<View>(null);
+  const [at, setAt] = useState<Box | null>(null);
+  const { connection, presidency, recording, update } = marks;
+  const items: Item[] = [];
+  if (recording)
+    items.push({
+      key: "recording",
+      symbol: "mic",
+      tint: recording.live ? color.bad : color.warn,
+      words: recording.description,
+      hint: MEETING_RECORDER_COPY.barHint,
+      go: () => {
+        setAt(null);
+        router.push(recordingPath(recording.meetingId, null));
+      },
+    });
+  if (connection)
+    items.push({
+      key: "connection",
+      symbol: CONNECTION_SYMBOLS[connection.tone],
+      tint: connection.tone === "danger" ? color.bad : color.warn,
+      words: connection.description,
+    });
+  if (presidency.eligible)
+    items.push({
+      key: "presidency",
+      symbol: "problem",
+      tint: color.warn,
+      words: PRESIDENCY_CLAIM_WORDS.title,
+      hint: PRESIDENCY_CLAIM_WORDS.claim,
+      go: () => {
+        setAt(null);
+        setClaiming(true);
+      },
+    });
+  if (update.shown)
+    items.push({
+      key: "update",
+      symbol: "restart",
+      tint: accent.text,
+      words: RESTART_TO_UPDATE_WORDS.restart,
+    });
+  // What is open is what was pressed: a change to any state (a sentence
+  // that flapped, an update that went quiet) closes it, so it never comes
+  // back by itself over whatever the member has moved on to.
+  const said = items.map((item) => `${item.key}:${item.words}`).join("|");
+  const [openOn, setOpenOn] = useState(said);
+  if (openOn !== said) {
+    setOpenOn(said);
+    setAt(null);
+  }
+  const lead = items[0];
+  if (!lead) return null;
+  const lone = items.length === 1;
+  const sheet = claiming ? (
+    <PresidencyClaimSheet
+      open
+      onClose={() => setClaiming(false)}
+      presidency={presidency}
+    />
+  ) : null;
   return (
-    <View style={styles.row}>
-      {marks.update.shown ? (
-        <>
-          <StatusMark
-            ref={update}
-            symbol="restart"
-            tint={accent.text}
-            label={RESTART_TO_UPDATE_WORDS.restart}
-            expanded={updateAt !== null}
-            onPress={() => openBeside(update.current, setUpdateAt)}
-          />
-          <Beside
-            at={updateAt}
-            label={RESTART_TO_UPDATE_WORDS.restart}
-            onClose={() => setUpdateAt(null)}
-          >
-            <View style={styles.choices}>
-              <Button
-                size="base"
-                label={CONTROL_WORDS.dismiss}
-                accessibilityLabel={`${CONTROL_WORDS.dismiss}. ${RESTART_TO_UPDATE_WORDS.dismissHint}`}
-                onPress={() => {
-                  setUpdateAt(null);
-                  marks.update.dismiss();
-                }}
-              />
-              <Button
-                size="base"
-                variant="main"
-                symbol="restart"
-                label={RESTART_TO_UPDATE_WORDS.restart}
-                onPress={marks.update.restart}
-              />
+    <>
+      <StatusMark
+        ref={mark}
+        symbol={lead.symbol}
+        tint={lead.tint}
+        also={lone ? undefined : items[1]?.tint}
+        label={items.map((item) => item.words).join(". ")}
+        hint={lone ? lead.hint : undefined}
+        expanded={lone && lead.go ? undefined : at !== null}
+        onPress={
+          lone && lead.go ? lead.go : () => openBeside(mark.current, setAt)
+        }
+      />
+      <Beside
+        at={at}
+        label={lone ? lead.words : undefined}
+        onClose={() => setAt(null)}
+      >
+        <View style={styles.list}>
+          {items.map((item) => (
+            <View key={item.key} style={styles.item}>
+              <StatusLine item={item} />
+              {item.key === "update" ? (
+                <View style={styles.choices}>
+                  <Button
+                    size="base"
+                    label={CONTROL_WORDS.dismiss}
+                    accessibilityLabel={`${CONTROL_WORDS.dismiss}. ${RESTART_TO_UPDATE_WORDS.dismissHint}`}
+                    onPress={() => {
+                      setAt(null);
+                      update.dismiss();
+                    }}
+                  />
+                  <Button
+                    size="base"
+                    variant="main"
+                    symbol="restart"
+                    label={RESTART_TO_UPDATE_WORDS.restart}
+                    accessibilityLabel={`${RESTART_TO_UPDATE_WORDS.restart}. ${RESTART_TO_UPDATE_WORDS.restartHint}`}
+                    onPress={update.restart}
+                  />
+                </View>
+              ) : null}
             </View>
-          </Beside>
-        </>
-      ) : null}
-      {presidency.eligible ? (
-        <>
-          <StatusMark
-            symbol="problem"
-            tint={color.warn}
-            label={PRESIDENCY_CLAIM_WORDS.title}
-            hint={PRESIDENCY_CLAIM_WORDS.claim}
-            onPress={() => setClaiming(true)}
-          />
-          {claiming ? (
-            <PresidencyClaimSheet
-              open
-              onClose={() => setClaiming(false)}
-              presidency={presidency}
-            />
-          ) : null}
-        </>
-      ) : null}
-      {recording ? (
-        <StatusMark
-          symbol="mic"
-          tint={recording.live ? color.bad : color.warn}
-          label={recording.description}
-          hint={MEETING_RECORDER_COPY.barHint}
-          onPress={() => router.push(recordingPath(recording.meetingId, null))}
-        />
-      ) : null}
-      {marks.connection ? (
-        <>
-          <StatusMark
-            ref={connection}
-            symbol={CONNECTION_SYMBOLS[marks.connection.tone]}
-            tint={marks.connection.tone === "danger" ? color.bad : color.warn}
-            label={marks.connection.description}
-            expanded={sentenceOpen}
-            onPress={() => {
-              setOpenFor(said);
-              openBeside(connection.current, setSentenceAt);
-            }}
-          />
-          <Beside
-            at={sentenceOpen ? sentenceAt : null}
-            label={marks.connection.label}
-            onClose={() => setSentenceAt(null)}
-          >
-            <Text style={styles.sentence}>{marks.connection.description}</Text>
-          </Beside>
-        </>
-      ) : null}
-    </View>
+          ))}
+        </View>
+      </Beside>
+      {sheet}
+    </>
+  );
+}
+
+/** One state in the open list: its symbol and its words, a button when it goes somewhere. */
+function StatusLine({ item }: { item: Item }) {
+  const words = (
+    <>
+      <Symbol name={item.symbol} size="small" tint={item.tint} />
+      <Text style={styles.words}>{item.words}</Text>
+    </>
+  );
+  if (!item.go) return <View style={styles.line}>{words}</View>;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={item.words}
+      accessibilityHint={item.hint}
+      onPress={item.go}
+      style={({ pressed }) => [styles.line, pressed && styles.pressed]}
+    >
+      {words}
+    </Pressable>
   );
 }
 
@@ -239,7 +305,8 @@ export function StatusLayer() {
   const previewing = useRolePreview() !== null;
   const hosted = useHeaderHostsMarks();
   const any = hasMarks(useMarks());
-  const floats = any && !hosted;
+  // Under the View as bar, which would cover a header's mark, it floats.
+  const floats = any && (previewing || !hosted);
   if (!previewing && !floats) return null;
   return (
     <View
@@ -249,7 +316,7 @@ export function StatusLayer() {
       {previewing ? <RolePreviewBar /> : null}
       {floats ? (
         <View pointerEvents="box-none" style={styles.corner}>
-          <StatusMarkRow />
+          <StatusMarkSlot />
         </View>
       ) : null}
     </View>
@@ -257,14 +324,17 @@ export function StatusLayer() {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: space[2] },
-  choices: { flexDirection: "row", alignItems: "center", gap: space[2] },
-  sentence: {
-    ...text("small"),
-    color: color.text,
-    maxWidth: size.hoverWord,
-    padding: space[1.5],
+  list: { gap: space[2], padding: space[1.5], maxWidth: size.hoverWord },
+  item: { gap: space[2] },
+  line: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[2],
+    minHeight: size.touch,
   },
+  pressed: { opacity: opacity.pressed },
+  words: { ...text("small"), color: color.text, flexShrink: 1 },
+  choices: { flexDirection: "row", alignItems: "center", gap: space[2] },
   layer: {
     position: "absolute",
     left: 0,

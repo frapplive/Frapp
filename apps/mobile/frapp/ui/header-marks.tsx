@@ -66,9 +66,9 @@ function useInFront(): boolean {
 }
 
 /**
- * The marks a header draws, and the header's word that it is in front, for
+ * The mark a header draws, and the header's word that it is in front, for
  * as long as it is: a header on a screen behind another (a pushed chat's
- * list) doesn't count.
+ * list) doesn't count and draws none.
  */
 export function useHeaderMarks(): ReactNode | null {
   const marks = useContext(HeaderMarks);
@@ -78,5 +78,7 @@ export function useHeaderMarks(): ReactNode | null {
     hostStore.change(1);
     return () => hostStore.change(-1);
   }, [focused]);
-  return marks;
+  // Only the header in front draws them, so a screen behind (a tab's
+  // list under a pushed chat) runs none of their reads.
+  return focused ? marks : null;
 }

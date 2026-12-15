@@ -698,21 +698,26 @@ opens `/x/task` on it (#7007). A document's link or mention opens `/x/resource-f
 today, a web page to the in-app browser and a `mailto:` to the mail app, until what it names has a
 screen in the new look.
 
-The phone's shell carries the app-wide pieces as status marks, round glass symbols in the new tokens
-(`frapp/ui/status-mark.tsx`, gathered by `frapp/shell/status-marks.tsx`; Paul, 2026-12-15, replacing the
-pills that floated over the window and hid a chat's title). The screen in front draws them in its own
-header, beside the menu (`frapp/ui/header.tsx`), and a screen with no header shows them floating in the
-top corner. From the outside in they are: the connection, on today's rule (`connectionIndicator`), a
-cloud whose sentence a press opens beside it; the recording, on today's rule (`recordingBarView`), a mic
-for as long as the phone records a meeting; "This chapter needs a new President" while the presidency is
-vacant and the viewer may claim it, which opens the claim's confirm sheet (`frapp/shell/presidency-claim.tsx`,
-#7517); and Restart to update once an over-the-air update has downloaded, on the rule today's pill reads
-(`lib/updates/update-ready.ts`, #7103), its symbol in the chapter's colour like the desktop sidebar's, which
-opens Restart and Dismiss beside it. Each mark's name is its words, and the connection is also announced
-to a screen reader when it changes. The marks sit in the header, so an open sheet, menu or dialog covers
-them (until 2026-12-15 the pills stayed over one, #6700), and the connection mark has no dismiss, as
-web's has none: it covers nothing. While an officer views the chapter as a role, the Viewing as bar
-stays a bar over the window, with Exit preview (`frapp/shell/role-preview-bar.tsx`, #7552). Today's pills step aside under `/x`. A press on the recording
+The phone's shell carries the app-wide pieces as one status mark, a round glass symbol in the new
+tokens (`frapp/ui/status-mark.tsx`, gathered by `frapp/shell/status-marks.tsx`; Paul, 2026-12-15,
+replacing the pills that floated over the window and hid a chat's title). The header in front draws it
+with its buttons, ahead of them so none moves when it comes or goes (`frapp/ui/header.tsx`); the floating
+header keeps room for it on both sides of the title pill, so the pill gives way and stays centred. A
+screen with no header shows it floating in the top corner. It stands for every state there is, and wears
+the most pressing one's symbol: the recording, on today's rule (`recordingBarView`), a mic for as long as
+the phone records a meeting; the connection, on today's rule (`connectionIndicator`), a cloud; "This
+chapter needs a new President" while the presidency is vacant and the viewer may claim it
+(`frapp/shell/presidency-claim.tsx`, #7517); and Restart to update once an over-the-air update has
+downloaded, on the rule today's pill reads (`lib/updates/update-ready.ts`, #7103), in the chapter's colour
+like the desktop sidebar's. A second state shows as a dot in its colour on the round's edge. A press on
+a lone recording opens its screen and on a lone presidency opens the claim's confirm sheet; any other
+press opens the states beside the mark, each on its line, the recording's and the presidency's pressable,
+the update's with Dismiss and Restart. The mark's name is every state's words, and the connection is also
+announced to a screen reader when it changes. In a header, an open sheet, menu or dialog covers the mark
+(until 2026-12-15 the pills stayed over one, #6700); floating, it stays over them. The connection has no
+dismiss, as web's has none: it covers nothing. While an officer views the chapter as a role, the Viewing
+as bar stays a bar over the window, with Exit preview (`frapp/shell/role-preview-bar.tsx`, #7552), and the
+mark floats under it, since the bar would cover a header's. Today's pills step aside under `/x`. A press on the recording
 opens that meeting's minutes, which is today's screen until meetings are rebuilt in Stage 3. It is the
 one screen of today's app the new tree opens. Counts and the bell's dot read on load and on refetch, as
 web's do, until Stage 2. What's new opens by itself, once, as the system's sheet with web's words

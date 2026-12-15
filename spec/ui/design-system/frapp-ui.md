@@ -223,9 +223,10 @@ Never a text pill for a status, and the same status is the same symbol on both a
 
 ### StatusMark
 
-An app-wide state, as a round glass symbol beside the menu in the phone's header: the connection, a recording, a vacant presidency the viewer may claim, Restart to update (Paul, 2026-12-15, replacing the pills that floated over the window).
-Its name is its words, and a press opens them beside it (`openBeside`) or goes where the state lives (a recording's screen).
-The phone's is `apps/mobile/frapp/ui/status-mark.tsx`, gathered by `apps/mobile/frapp/shell/status-marks.tsx`; a screen with no header floats them in the top corner. Web draws the connection the same way in its sidebar's head (`apps/web/frapp/shell/connection-mark.tsx`), from the same symbol choice (`CONNECTION_SYMBOLS`).
+The app's own states, as one round glass symbol with the phone header's buttons: the connection, a recording, a vacant presidency the viewer may claim, Restart to update (Paul, 2026-12-15, replacing the pills that floated over the window).
+One mark however many states, so a header never gives a row of them its room; it wears the most pressing one's symbol, and a second shows as a dot in its colour on the edge (`also`).
+Its name is the states' words. A press on a lone state that lives somewhere goes there (a recording's screen, the presidency's confirm sheet); any other press opens the states beside it (`openBeside`).
+The phone's is `apps/mobile/frapp/ui/status-mark.tsx`, gathered by `apps/mobile/frapp/shell/status-marks.tsx`; a screen with no header floats it in the top corner. Web draws the connection the same way in its sidebar's head (`apps/web/frapp/shell/connection-mark.tsx`), from the same symbol choice (`CONNECTION_SYMBOLS`).
 
 ### AboutMark
 

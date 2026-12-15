@@ -80,8 +80,8 @@ type HeaderProps = {
   /**
    * A status symbol that opens its own words, before the action:
    * Resources' Google Drive symbol (3C11, #7303), as web's header carries it
-   * among its pane symbols. The app's own marks (the connection, a
-   * recording, an update) come after it by themselves (`useHeaderMarks`).
+   * among its pane symbols. The app's own status mark (the connection, a
+   * recording, an update) leads the buttons by itself (`useHeaderMarks`).
    */
   status?: ReactNode;
   /** The one worded action: a base (36) main button ("Save", "Done"). */
@@ -145,8 +145,8 @@ export function Header({
   titleIcon,
 }: HeaderProps) {
   const router = useRouter();
-  // The app's status marks, drawn before the menu on every header
-  // (`../shell/status-marks.tsx`).
+  // The app's one status mark, drawn with the buttons on the header in
+  // front (`../shell/status-marks.tsx`).
   const marks = useHeaderMarks();
   // Inside a screen-wide swipe (the Chat tab's), a slide that starts on the
   // title is the swipe's, never a tap (`lib/swipe-claim.ts`).
@@ -270,10 +270,13 @@ export function Header({
       )}
       {trails ? (
         <View style={styles.actions}>
+          {/* The status mark leads the header's buttons, so the ones a
+              member reaches for never move when it comes or goes; only
+              the title gives up its room. */}
+          {marks}
           {search}
           {filter}
           {status}
-          {marks}
           {action}
           {more ? (
             <MoreMenu
@@ -351,7 +354,10 @@ function FloatingHeader({
 }) {
   return (
     <View pointerEvents="box-none" style={styles.floating}>
-      <View pointerEvents="box-none" style={styles.side}>
+      <View
+        pointerEvents="box-none"
+        style={[styles.side, marks ? styles.sideMarked : null]}
+      >
         {lead === "none" ? null : (
           // The button fills its round glass, which clips its press to the
           // circle: a press lights the whole circle, never a square in it.
@@ -425,7 +431,10 @@ function FloatingHeader({
       ) : (
         <View style={styles.fill} />
       )}
-      <View pointerEvents="box-none" style={[styles.side, styles.sideEnd]}>
+      <View
+        pointerEvents="box-none"
+        style={[styles.side, styles.sideEnd, marks ? styles.sideMarked : null]}
+      >
         {marks}
         {more && more.length > 0 ? (
           <Glass style={styles.circle}>
@@ -478,8 +487,11 @@ const styles = StyleSheet.create({
   },
   // Each side takes half of what the pill leaves, at least its button.
   side: { flex: 1, flexDirection: "row", alignItems: "center" },
-  // The marks before the menu stand off it as the header's pieces do.
+  // The mark before the menu stands off it as the header's pieces do.
   sideEnd: { justifyContent: "flex-end", gap: space[2] },
+  // With the mark up, both sides keep room for two rounds, so the title
+  // pill gives way and stays centred rather than the mark covering it.
+  sideMarked: { minWidth: size.touch + space[2] + size.touch },
   circle: {
     width: size.touch,
     height: size.touch,

@@ -757,11 +757,11 @@ mounted in `AppRuntime`):
 So a fix reaches most members within a day: the first return after the publish downloads it, the
 next return after ten minutes away runs it.
 
-**Restart to update** (#7103). Once an update has downloaded, a small pill at the top of the
-window offers to run it now, in the words the desktop app's sidebar uses
+**Restart to update** (#7103). Once an update has downloaded, the app offers to run it now, in the words the desktop app's sidebar uses
 ([`lib/updates/update-ready.ts`](../../../apps/mobile/lib/updates/update-ready.ts); today's app
-draws it in `components/update-ready-pill.tsx`, the new Frapp as a symbol beside the menu in each screen's header, `frapp/shell/status-marks.tsx`). A
-press reloads behind the same launch screen; Dismiss hides it until a newer update downloads, and
+draws a small pill at the top of the window, `components/update-ready-pill.tsx`; the new Frapp a
+symbol in the header's status mark, `frapp/shell/status-marks.tsx`, whose press opens Restart and
+Dismiss). Restart reloads behind the same launch screen; Dismiss hides it until a newer update downloads, and
 the update still runs by the two rules above. It is never offered while a meeting recording is
 starting, running, saving or uploading, while a file is uploading or being filed (the upload and
 the write that files it count themselves, `lib/uploads-in-flight.ts`), or while the keyboard is

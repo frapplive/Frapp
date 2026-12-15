@@ -19,10 +19,27 @@ const session = vi.hoisted(() => ({
 vi.mock("@/lib/minutes/recorder/session", () => ({
   useMeetingRecorder: () => ({ state: session.state, recorder: null }),
 }));
-const connection = vi.hoisted(() => ({ state: "ONLINE" }));
-vi.mock("@/lib/connection/use-connection", () => ({
-  useConnection: () => ({ state: connection.state }),
+// A store, as the real one is, so a change redraws whatever reads it.
+const connection = vi.hoisted(() => ({
+  state: "ONLINE",
+  listeners: new Set<() => void>(),
+  set(state: string) {
+    connection.state = state;
+    connection.listeners.forEach((listener) => listener());
+  },
 }));
+vi.mock("@/lib/connection/use-connection", async () => {
+  const { useSyncExternalStore } = await import("react");
+  const subscribe = (listener: () => void) => {
+    connection.listeners.add(listener);
+    return () => connection.listeners.delete(listener);
+  };
+  return {
+    useConnection: () => ({
+      state: useSyncExternalStore(subscribe, () => connection.state),
+    }),
+  };
+});
 const transport = vi.hoisted(() => ({ now: null as string | null }));
 vi.mock("@repo/hooks/open-chat-transport", () => ({
   useOpenChatTransport: () => transport.now,
@@ -47,6 +64,15 @@ const presidency = vi.hoisted(() => ({
 }));
 vi.mock("@repo/hooks/presidency-claim", () => ({
   usePresidencyClaim: () => presidency,
+}));
+// The bar's own words and Exit are `role-preview-bar.spec.tsx`'s; here only
+// that a preview moves the mark from the header to under the bar.
+const preview = vi.hoisted(() => ({ now: null as unknown }));
+vi.mock("@/lib/role-preview-store", () => ({
+  useRolePreview: () => preview.now,
+}));
+vi.mock("@/frapp/shell/role-preview-bar", () => ({
+  RolePreviewBar: () => null,
 }));
 const toast = vi.hoisted(() => vi.fn());
 vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
@@ -111,6 +137,7 @@ describe("the new Frapp's status marks", () => {
     presidency.needsPresident = false;
     presidency.eligible = false;
     presidency.line = null;
+    preview.now = null;
     vi.mocked(usePathname).mockReturnValue("/x/channel");
     vi.mocked(useGlobalSearchParams).mockReturnValue({});
   });
@@ -129,13 +156,14 @@ describe("the new Frapp's status marks", () => {
       more={[{ label: "Search", icon: "search", onSelect: vi.fn() }]}
     />
   );
+  const app = (screen: React.ReactNode) => (
+    <StatusMarksProvider>
+      <FrappUi over={<StatusLayer />}>{screen}</FrappUi>
+    </StatusMarksProvider>
+  );
   const draw = (screen: React.ReactNode = chatHeader) => {
     act(() => {
-      tree = create(
-        <StatusMarksProvider>
-          <FrappUi over={<StatusLayer />}>{screen}</FrappUi>
-        </StatusMarksProvider>,
-      );
+      tree = create(app(screen));
     });
     return tree!;
   };
@@ -257,7 +285,9 @@ describe("the new Frapp's status marks", () => {
     // A press opens the choice; it never restarts by itself.
     act(() => mark!.props.onPress());
     expect(update.restart).not.toHaveBeenCalled();
-    press(RESTART_TO_UPDATE_WORDS.restart);
+    press(
+      `${RESTART_TO_UPDATE_WORDS.restart}. ${RESTART_TO_UPDATE_WORDS.restartHint}`,
+    );
     expect(update.restart).toHaveBeenCalledTimes(1);
     press(`${CONTROL_WORDS.dismiss}. ${RESTART_TO_UPDATE_WORDS.dismissHint}`);
     expect(update.dismiss).toHaveBeenCalledTimes(1);
@@ -303,21 +333,52 @@ describe("the new Frapp's status marks", () => {
     expect(marks()).toHaveLength(0);
   });
 
-  it("puts the most pressing nearest the menu: update, presidency, recording, connection", () => {
+  it("is one mark however many states, wearing the most pressing, and lists them all on a press", () => {
     update.shown = true;
     presidency.eligible = true;
     session.state = RECORDING;
     connection.state = "OFFLINE";
     draw();
-    expect(marks().map((mark) => mark.props.symbol)).toEqual([
-      "restart",
-      "problem",
-      "mic",
-      "cloudOff",
-    ]);
+    // One round, so the header never gives a row of them its room.
+    const [mark, ...rest] = marks();
+    expect(rest).toHaveLength(0);
+    expect(mark!.props.symbol).toBe("mic");
+    // The next state shows as a dot in its colour.
+    expect(mark!.props.also).toBe(color.bad);
+    // A screen reader hears every state in its name.
+    expect(mark!.props.label).toContain(OFFLINE_SENTENCE);
+    expect(mark!.props.label).toContain(PRESIDENCY_CLAIM_WORDS.title);
+    // A press opens the list rather than going to the recording.
+    act(() => mark!.props.onPress());
+    expect(router.push).not.toHaveBeenCalled();
+    const text = screenText(tree!);
+    expect(text).toContain(OFFLINE_SENTENCE);
+    expect(text).toContain(PRESIDENCY_CLAIM_WORDS.title);
+    // The recording's line goes to its screen.
+    press(marks()[0]!.props.label.split(". ")[0]!);
+    expect(router.push).toHaveBeenCalledWith("/x/recording?meeting=m1");
   });
 
-  it("joins a plain header's trailing controls, before the menu", () => {
+  it("closes an open sentence when it changes, and never brings it back by itself", () => {
+    connection.state = "OFFLINE";
+    draw();
+    press(OFFLINE_SENTENCE);
+    expect(marks()[0]!.props.expanded).toBe(true);
+    act(() => connection.set("DEGRADED"));
+    expect(marks()[0]!.props.expanded).toBe(false);
+    act(() => connection.set("OFFLINE"));
+    expect(marks()[0]!.props.expanded).toBe(false);
+  });
+
+  it("floats under the View as bar while an officer previews a role, which would cover the header's", () => {
+    connection.state = "OFFLINE";
+    preview.now = { roleId: "r1" };
+    draw();
+    expect(marks()).toHaveLength(1);
+    expect(over().findAllByType(StatusMark)).toHaveLength(1);
+  });
+
+  it("leads a plain header's buttons, so they never move when it comes or goes", () => {
     connection.state = "OFFLINE";
     draw(
       <Header

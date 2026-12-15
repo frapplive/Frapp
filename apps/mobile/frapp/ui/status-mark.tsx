@@ -1,6 +1,7 @@
 import type { Ref } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { opacity, radius, size } from "../theme";
+import { useGuardedBySwipe } from "@/lib/swipe-claim";
+import { color, opacity, radius, size } from "../theme";
 import { Glass } from "./glass";
 import { Symbol, type SymbolName } from "./symbol";
 
@@ -8,6 +9,8 @@ type StatusMarkProps = {
   symbol: SymbolName;
   /** The state's colour: `color.bad`, `color.warn`, the chapter's text colour. */
   tint: string;
+  /** Another state's colour, as a dot on the round's edge: there is more to read. */
+  also?: string;
   /** What a screen reader hears: the whole sentence, never the colour. */
   label: string;
   /** What a press does, for a screen reader. */
@@ -30,12 +33,16 @@ type StatusMarkProps = {
 export function StatusMark({
   symbol,
   tint,
+  also,
   label,
   hint,
   onPress,
   expanded,
   ref,
 }: StatusMarkProps) {
+  // A flick that starts on the mark is a swipe, not a press, as on the
+  // header's other buttons (`lib/swipe-claim.ts`).
+  const press = useGuardedBySwipe(onPress) ?? undefined;
   return (
     <View ref={ref} collapsable={false}>
       {/* The round clips its press to the circle, as the header's own
@@ -46,12 +53,18 @@ export function StatusMark({
           accessibilityLabel={label}
           accessibilityHint={hint}
           accessibilityState={expanded === undefined ? undefined : { expanded }}
-          onPress={onPress}
+          onPress={press}
           style={({ pressed }) => [styles.face, pressed && styles.pressed]}
         >
           <Symbol name={symbol} tint={tint} />
         </Pressable>
       </Glass>
+      {also ? (
+        <View
+          pointerEvents="none"
+          style={[styles.also, { backgroundColor: also }]}
+        />
+      ) : null}
     </View>
   );
 }
@@ -60,4 +73,15 @@ const styles = StyleSheet.create({
   round: { width: size.touch, height: size.touch, borderRadius: radius.full },
   face: { flex: 1, alignItems: "center", justifyContent: "center" },
   pressed: { opacity: opacity.pressed },
+  // On the round's upper end, ringed in the ground so it reads on glass.
+  also: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    width: size.dot,
+    height: size.dot,
+    borderRadius: radius.full,
+    borderWidth: 2,
+    borderColor: color.ground,
+  },
 });
