@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { localIsoDate } from "@repo/formatting";
@@ -41,6 +41,8 @@ const state = vi.hoisted(() => ({
   meetings: [] as Record<string, unknown>[],
   claim: vi.fn(),
   markDone: vi.fn(() => Promise.resolve()),
+  reopen: vi.fn(() => Promise.resolve()),
+  toasts: [] as { line: string; action?: { label: string; onAction: () => void } }[],
 }));
 
 vi.mock("next/navigation", () => ({
@@ -49,6 +51,9 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
+}));
+vi.mock("../ui/toast", () => ({
+  toast: (message: (typeof state.toasts)[number]) => state.toasts.push(message),
 }));
 vi.mock("../ui/scroll-within", () => ({
   scrollWithin: (node: Element | null) =>
@@ -87,7 +92,11 @@ vi.mock("@repo/hooks/calendar-task-view", async (importOriginal) => {
 });
 vi.mock("@repo/hooks/use-task-page", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-task-page")>()),
-  useTaskStatusMoves: () => ({ markDone: state.markDone, pending: false }),
+  useTaskStatusMoves: () => ({
+    markDone: state.markDone,
+    reopen: state.reopen,
+    pending: false,
+  }),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -523,6 +532,36 @@ describe("Tasks (#7004)", () => {
     expect(
       screen.queryByRole("button", { name: "Mark done: Wash the rags" }),
     ).toBeNull();
+  });
+
+  it("keeps a ticked row in place, ticked, and takes it back with the toast's Undo (Paul, 2026-12-15)", async () => {
+    state.tasks = [taskRead("t-plain", "Wipe the counters")];
+    state.toasts = [];
+    await openTasks();
+    const tick = screen.getByRole("button", {
+      name: "Mark done: Wipe the counters",
+    });
+    await userEvent.hover(tick);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Mark done");
+    await userEvent.click(tick);
+    // The read still says open here; the held row is drawn done over it.
+    expect(
+      await screen.findByRole("button", {
+        name: "Mark not done: Wipe the counters",
+      }),
+    ).toBeInTheDocument();
+    expect(state.toasts.at(-1)).toMatchObject({
+      line: "Marked done",
+      action: { label: "Undo" },
+    });
+    await act(async () => state.toasts.at(-1)!.action!.onAction());
+    expect(state.reopen).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "t-plain" }),
+    );
+    expect(state.toasts.at(-1)).toMatchObject({
+      line: "Marked not done",
+      action: { label: "Undo" },
+    });
   });
 
   it("claims from Up for grabs, and opens what was claimed", async () => {

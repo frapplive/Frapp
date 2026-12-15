@@ -25,6 +25,8 @@ const state = vi.hoisted(() => ({
   meetings: [] as Record<string, unknown>[],
   claim: vi.fn(),
   markDone: vi.fn(() => Promise.resolve()),
+  reopen: vi.fn(() => Promise.resolve()),
+  toasts: [] as { line: string; action?: { label: string; onAction: () => void } }[],
   permissions: [] as string[],
   hold: null as string | null,
   scrolledTo: [] as unknown[],
@@ -35,6 +37,10 @@ vi.mock("@/frapp/face-paint", () => ({
 }));
 vi.mock("@/frapp/chat/open-link", () => ({
   openBodyLink: (href: string) => state.opened.push(href),
+}));
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/frapp/ui/toast")>()),
+  toast: (message: (typeof state.toasts)[number]) => state.toasts.push(message),
 }));
 vi.mock("expo-router", () => ({
   router: { push: (path: string) => state.pushed.push(path) },
@@ -79,7 +85,11 @@ vi.mock("@/frapp/chat/chapter-modules", () => ({
 }));
 vi.mock("@repo/hooks/use-task-page", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-task-page")>()),
-  useTaskStatusMoves: () => ({ markDone: state.markDone, pending: false }),
+  useTaskStatusMoves: () => ({
+    markDone: state.markDone,
+    reopen: state.reopen,
+    pending: false,
+  }),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -337,11 +347,29 @@ describe("the phone's Calendar", () => {
     await press("Wash the rags");
     expect(state.pushed).toEqual(["/x/task?id=t-photo"]);
     expect(named("Mark done: Wash the rags")).toBeUndefined();
+    state.toasts = [];
     await press("Mark done: Return the cash box");
     expect(state.markDone).toHaveBeenCalledWith(
       expect.objectContaining({ id: "t-late" }),
       { photoPaths: [] },
     );
+    // It stays where it was, ticked, and the toast offers Undo (Paul, 2026-12-15).
+    expect(named("Mark not done: Return the cash box")).toBeDefined();
+    expect(state.toasts.at(-1)).toMatchObject({
+      line: "Marked done",
+      action: { label: "Undo" },
+    });
+    await act(async () => state.toasts.at(-1)!.action!.onAction());
+    expect(state.reopen).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "t-late" }),
+    );
+  });
+
+  it("holds the tick while a change can't be saved, as web does", async () => {
+    state.hold = "You're offline";
+    state.tasks = [taskRead("t-late", "Return the cash box")];
+    await openTasks();
+    expect(named("Mark done: Return the cash box")?.props.disabled).toBe(true);
   });
 
   it("shows a member only Up for grabs under Whole chapter, and claims", async () => {

@@ -10,6 +10,7 @@ import { Button } from "../../ui/button";
 import { cn } from "../../ui/cn";
 import { IconButton } from "../../ui/icon-button";
 import { S } from "../../ui/symbol";
+import { useOwnUndoKey } from "../../ui/toast";
 
 /** Where each corner's handle sits on a selected box, and its cursor. */
 const CORNER_CLASSES = {
@@ -24,7 +25,8 @@ const CORNER_CLASSES = {
  * § PDF Redaction), in the new look (3C13, #7305). Its behaviour is today's
  * (`useBoxEditor`): drag over the page to draw a box, select one to move it,
  * resize it from a corner or delete it, Undo, copy one page's boxes to every
- * page, and the arrows and Page Up and Down to turn pages.
+ * page, and the arrows and Page Up and Down to turn pages. Ctrl+Z is its
+ * own Undo while it shows, never a toast's from another screen.
  *
  * The page sits on the pane as the file viewer's do (3C7), with the page
  * control and the box tools in one quiet row above it; a box is drawn in the
@@ -33,6 +35,7 @@ const CORNER_CLASSES = {
  */
 export function BoxEditor(props: BoxEditorProps) {
   const { pageCount } = props;
+  useOwnUndoKey();
   const {
     page,
     goTo,

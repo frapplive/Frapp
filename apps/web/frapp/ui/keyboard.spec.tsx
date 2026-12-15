@@ -16,7 +16,14 @@ import { Choice, Tabs, ViewSwitch } from "./segments";
 import { ErrorCard } from "./states";
 import { StatusSymbol } from "./status-symbol";
 import { S } from "./symbol";
-import { dismissToast, toast } from "./toast";
+import {
+  dismissToast,
+  forgetLastUndo,
+  runLastUndo,
+  toast,
+  UNDO_KEY_MS,
+  useOwnUndoKey,
+} from "./toast";
 import { useUnsavedGuard } from "./unsaved-guard";
 import { Window } from "./window";
 
@@ -801,6 +808,111 @@ describe("floating layers mount inside the Window, where the chapter's colour is
     expect(screen.queryByText("Link copied")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Undo" }));
     expect(onAction).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Ctrl+Z runs the newest Undo (Paul, 2026-12-15)", () => {
+  afterEach(() => {
+    forgetLastUndo();
+    act(() => dismissToast());
+  });
+
+  it("runs it once, from anywhere but a box, and takes its toast down", async () => {
+    const user = userEvent.setup();
+    const onAction = vi.fn();
+    render(<Window>{null}</Window>);
+    act(() => toast({ line: "Marked done", action: { label: "Undo", onAction } }));
+    expect(await screen.findByText("Marked done")).toBeInTheDocument();
+    await user.keyboard("{Control>}z{/Control}");
+    expect(onAction).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.queryByText("Marked done")).toBeNull());
+    await user.keyboard("{Meta>}z{/Meta}");
+    expect(onAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves Ctrl+Z to a box being typed in", async () => {
+    const user = userEvent.setup();
+    const onAction = vi.fn();
+    render(
+      <Window>
+        <input aria-label="Name" />
+      </Window>,
+    );
+    act(() => toast({ line: "Marked done", action: { label: "Undo", onAction } }));
+    await user.click(screen.getByRole("textbox", { name: "Name" }));
+    await user.keyboard("{Control>}z{/Control}");
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
+  it("doesn't run an Undo already pressed, a toast's other action, or one past its minute", async () => {
+    const user = userEvent.setup();
+    const undo = vi.fn();
+    const open = vi.fn();
+    render(<Window>{null}</Window>);
+    act(() => toast({ line: "Deleted", action: { label: "Undo", onAction: undo } }));
+    await user.click(await screen.findByRole("button", { name: "Undo" }));
+    expect(undo).toHaveBeenCalledTimes(1);
+    expect(runLastUndo()).toBe(false);
+    act(() => toast({ line: "Album made", action: { label: "Open", onAction: open } }));
+    expect(runLastUndo()).toBe(false);
+    expect(open).not.toHaveBeenCalled();
+    act(() => toast({ line: "Deleted", action: { label: "Undo", onAction: undo } }));
+    expect(runLastUndo(Date.now() + UNDO_KEY_MS + 1)).toBe(false);
+    expect(undo).toHaveBeenCalledTimes(1);
+  });
+
+  it("forgets an Undo once a newer toast says something else", () => {
+    const undo = vi.fn();
+    render(<Window>{null}</Window>);
+    act(() => toast({ line: "Marked done", action: { label: "Undo", onAction: undo } }));
+    act(() => toast({ line: "Marked not done" }));
+    expect(runLastUndo()).toBe(false);
+    expect(undo).not.toHaveBeenCalled();
+  });
+
+  it("leaves Ctrl+Z to a screen that keeps it for its own undo", async () => {
+    function OwnUndo() {
+      useOwnUndoKey();
+      return null;
+    }
+    const user = userEvent.setup();
+    const undo = vi.fn();
+    const { rerender } = render(
+      <Window>
+        <OwnUndo />
+      </Window>,
+    );
+    act(() => toast({ line: "Marked done", action: { label: "Undo", onAction: undo } }));
+    await user.keyboard("{Control>}z{/Control}");
+    expect(undo).not.toHaveBeenCalled();
+    rerender(<Window>{null}</Window>);
+    await user.keyboard("{Control>}z{/Control}");
+    expect(undo).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes a keydown with no key (Chrome's autofill) in its stride", () => {
+    const errors: unknown[] = [];
+    const heard = (event: ErrorEvent) => {
+      errors.push(event.error);
+      event.preventDefault();
+    };
+    window.addEventListener("error", heard);
+    render(<Window>{null}</Window>);
+    window.dispatchEvent(new Event("keydown"));
+    window.removeEventListener("error", heard);
+    expect(errors).toEqual([]);
+  });
+
+  it("knows Ctrl+Z by its place on a layout whose letter isn't Latin", () => {
+    const undo = vi.fn();
+    render(<Window>{null}</Window>);
+    act(() => toast({ line: "Marked done", action: { label: "Undo", onAction: undo } }));
+    act(() => {
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "я", code: "KeyZ", ctrlKey: true }),
+      );
+    });
+    expect(undo).toHaveBeenCalledTimes(1);
   });
 });
 

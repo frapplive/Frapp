@@ -1,3 +1,4 @@
+import { TOAST_UNDO_WORD } from "./component-words";
 import {
   MEETING_SECTIONS,
   type MeetingSectionKey,
@@ -371,7 +372,7 @@ export const MEETING_LIST_COPY = {
   markNoMinutes: "No minutes for this meeting",
   markedNoMinutes: (name: string) => `${name} marked as no minutes`,
   noMinutesFailed: "Couldn't save that",
-  undo: "Undo",
+  undo: TOAST_UNDO_WORD,
   loadFailedTitle: "Couldn't load the minutes",
   loadFailedBody: "Check your connection and try again.",
   /** Minutes started with no meeting, until they are linked to one. */

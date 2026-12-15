@@ -121,6 +121,7 @@ import {
   SIDE_PANE_WORDS,
   withMentionPick,
   moreLabel,
+  TOAST_UNDO_WORD,
 } from "@repo/validation";
 import {
   PLUS_MENU_CREATE_ROWS,
@@ -1414,7 +1415,22 @@ export function Conversation({
         canUnpin={canManage && !isAuditLog}
         onGo={goTo}
         onUnpin={(messageId) =>
-          void setPinned(messageId, false).catch(() => undefined)
+          void setPinned(messageId, false)
+            .then(() =>
+              // The row leaves the list: say so, with the way back.
+              toast({
+                line: SIDE_PANE_WORDS.unpinned,
+                action: {
+                  label: TOAST_UNDO_WORD,
+                  // Said when it lands: Ctrl+Z can run it from anywhere.
+                  onAction: () =>
+                    void setPinned(messageId, true)
+                      .then(() => toast({ line: SIDE_PANE_WORDS.repinned }))
+                      .catch(() => undefined),
+                },
+              }),
+            )
+            .catch(() => undefined)
         }
         onClose={() => setAsked(null)}
         back={backToConversation}
