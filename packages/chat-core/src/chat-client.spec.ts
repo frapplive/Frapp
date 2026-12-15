@@ -2071,14 +2071,44 @@ describe("sendMessage — outbox faults (#1718)", () => {
       outbox,
     });
 
+    const onQueued = vi.fn();
     await expect(
-      sendMessage(ctx, { channelId: "chan-1", content: "hi" }),
+      sendMessage(ctx, { channelId: "chan-1", content: "hi", onQueued }),
     ).rejects.toThrow(/QuotaExceededError/);
 
     expect(apiClient.POST).not.toHaveBeenCalled();
+    // Nothing was queued, so nobody is told it was (#7064).
+    expect(onQueued).not.toHaveBeenCalled();
     expect(
       selectMessages(ctx.queryClient.getQueryData(chatMessagesKey("chan-1"))),
     ).toHaveLength(0);
+  });
+
+  it("says the message is queued once the outbox holds it, before the POST answers (#7064)", async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    const apiClient = {
+      POST: vi.fn(() => new Promise((resolve) => (answer = resolve))),
+    };
+    const ctx = buildCtx({
+      apiClient: apiClient as unknown as ChatActionContext["apiClient"],
+      outbox: stubOutbox(),
+    });
+    const onQueued = vi.fn();
+    const sending = sendMessage(ctx, {
+      channelId: "chan-1",
+      content: "hi",
+      keepDraft: true,
+      onQueued,
+    });
+    await vi.waitFor(() => expect(apiClient.POST).toHaveBeenCalled());
+    expect(onQueued).toHaveBeenCalledTimes(1);
+    answer({
+      data: null,
+      error: { message: "nope" },
+      response: { status: 500 },
+    });
+    await sending;
+    expect(onQueued).toHaveBeenCalledTimes(1);
   });
 
   it("still posts when clearDraft rejects", async () => {

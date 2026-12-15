@@ -536,6 +536,13 @@ export interface SendMessageArgs {
    */
   keepDraft?: boolean;
   /**
+   * Told the moment the outbox holds the message, before any POST: from
+   * then on it waits, fails and retries as every queued message does. New
+   * message's first words let their kept draft go here (#7064), not when
+   * the send resolves, which online is a whole round trip later.
+   */
+  onQueued?: () => void;
+  /**
    * How many prior attempts have already failed for this message — for
    * analytics only. `ctx.outbox.enqueue`'s return value always reports
    * `attempts: 0` (every enqueue is a fresh `put`, including a retry's
@@ -700,6 +707,7 @@ export async function sendMessage(
     );
     throw err;
   }
+  args.onQueued?.();
   const attempts = args.priorAttempts ?? 0;
   emitOutboxEvent(ctx, OUTBOX_ANALYTICS_EVENTS.queued, {
     channel_id: args.channelId,
@@ -1123,55 +1131,52 @@ export async function hydrateOutboxIntoCache(
   if (rows.length === 0 && notices.length === 0) return;
   const key = chatMessagesKey(channelId);
   let made = false;
-  ctx.queryClient.setQueryData<ChannelCache>(
-    key,
-    (prev) => {
-      let next = prev ?? emptyCache();
-      for (const row of rows) {
-        if (locateRow(next, row.clientId) === "confirmed") {
-          continue;
-        }
-        const optimistic = optimisticMessage({
-          clientMessageId: row.clientId,
-          channelId: row.channelId,
-          senderId: ctx.userId!,
-          content: row.body,
-          kind: coerceKind(row.kind),
-          payload: row.payload ?? null,
-          replyToId: row.replyToId ?? null,
-          // So a queued photo or GIF redraws as itself after a reload, not as
-          // an empty bubble.
-          attachmentCount: row.attachments?.length ?? 0,
-          gif: row.gif ?? null,
-          rolePicks: row.rolePicks ?? null,
-        });
-        next = upsertOptimistic(next, optimistic);
-        if (row.status === "failed") {
-          // Through the same mapping as a live refusal: a row persisted before
-          // the mapping existed still carries the guard's sentence to an officer.
-          next = markFailed(
-            next,
-            row.clientId,
-            memberFacingRefusal(row.lastError ?? "Send failed"),
-            { final: isFinalOutboxRow(row) },
-          );
-        }
+  ctx.queryClient.setQueryData<ChannelCache>(key, (prev) => {
+    let next = prev ?? emptyCache();
+    for (const row of rows) {
+      if (locateRow(next, row.clientId) === "confirmed") {
+        continue;
       }
-      next = mergePersistedNotices(next, {
-        channelId,
-        viewerId: ctx.userId,
-        kv: ctx.kv,
+      const optimistic = optimisticMessage({
+        clientMessageId: row.clientId,
+        channelId: row.channelId,
+        senderId: ctx.userId!,
+        content: row.body,
+        kind: coerceKind(row.kind),
+        payload: row.payload ?? null,
+        replyToId: row.replyToId ?? null,
+        // So a queued photo or GIF redraws as itself after a reload, not as
+        // an empty bubble.
+        attachmentCount: row.attachments?.length ?? 0,
+        gif: row.gif ?? null,
+        rolePicks: row.rolePicks ?? null,
       });
-      // Every notice expired and no row was queued: nothing to show, so no cache
-      // is made. An empty one would end the channel query's pending state while
-      // its first page is in flight, and the timeline would draw the channel's
-      // start over a channel with history (#6019).
-      if (prev !== undefined) return next;
-      if (next.order.length === 0) return prev;
-      made = true;
-      return next;
-    },
-  );
+      next = upsertOptimistic(next, optimistic);
+      if (row.status === "failed") {
+        // Through the same mapping as a live refusal: a row persisted before
+        // the mapping existed still carries the guard's sentence to an officer.
+        next = markFailed(
+          next,
+          row.clientId,
+          memberFacingRefusal(row.lastError ?? "Send failed"),
+          { final: isFinalOutboxRow(row) },
+        );
+      }
+    }
+    next = mergePersistedNotices(next, {
+      channelId,
+      viewerId: ctx.userId,
+      kv: ctx.kv,
+    });
+    // Every notice expired and no row was queued: nothing to show, so no cache
+    // is made. An empty one would end the channel query's pending state while
+    // its first page is in flight, and the timeline would draw the channel's
+    // start over a channel with history (#6019).
+    if (prev !== undefined) return next;
+    if (next.order.length === 0) return prev;
+    made = true;
+    return next;
+  });
   // A cache made here holds only the member's own unsent rows, so the
   // channel's newest page is read over it (`writeConversationCache`).
   if (made) readOverMadeCache(ctx.queryClient, key);

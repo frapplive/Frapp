@@ -15,7 +15,10 @@ import {
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
 import { loadedReachesCursor } from "@repo/chat-core/deleted";
 import { FORMAL_CHAT_DENSITY } from "@repo/chat-core/density";
-import { takeFirstMessage } from "@repo/chat-core/first-message";
+import {
+  sendFirstMessage,
+  takeFirstMessage,
+} from "@repo/chat-core/first-message";
 import { decorateThread } from "@repo/chat-core/grouping";
 import {
   CHANNEL_UNAVAILABLE_BODY,
@@ -135,9 +138,6 @@ import {
 import { BlockListLine } from "./block-list-line";
 import { ImportantLine } from "./important-line";
 import { JumpLine, Timeline } from "./timeline";
-
-/** A new message's words that the outbox refused (as `send`'s own line). */
-const FIRST_MESSAGE_NOT_QUEUED = "Couldn't queue that message. Try again.";
 
 /**
  * What this screen stages itself: a reply or an edit. A forward and minutes
@@ -881,9 +881,9 @@ function Conversation({
   // or its next, through the same outbox as any other. They weren't written
   // in this composer, so a draft waiting in it is left alone. Taken once
   // chat can send on this phone (the viewer resolved), and only by the
-  // member who wrote them. If they can't be queued they go into this
-  // composer when it is empty, so they are still on the screen to send
-  // again; over words already waiting there, the line alone says so.
+  // member who wrote them. If they can't be queued they stay New message's
+  // kept draft, and go into this composer too when it is empty
+  // (`sendFirstMessage`, #7064).
   const canSend = chat.canSend;
   const { draft, setDraft } = chat;
   const draftNow = useRef(draft);
@@ -894,9 +894,11 @@ function Conversation({
     if (!canSend) return;
     const first = takeFirstMessage(channelId, viewerId);
     if (!first) return;
-    void send(first, { keepDraft: true }).catch((error: unknown) => {
-      if (!draftNow.current.trim()) setDraft(first);
-      toast({ line: errorCopy(error, FIRST_MESSAGE_NOT_QUEUED) });
+    void sendFirstMessage(first, {
+      send,
+      composerEmpty: () => !draftNow.current.trim(),
+      putInComposer: setDraft,
+      toast: (line) => toast({ line }),
     });
   }, [channelId, canSend, viewerId, send, setDraft]);
   const composerMentions = useComposerMentions(channel.id);
