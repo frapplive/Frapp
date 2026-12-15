@@ -524,7 +524,7 @@ export function briefOf(error: SentryError): { title: string; text: string } {
     "",
     "## Agent brief",
     "",
-    `1. **Read it in Sentry first** (the Sentry tools, issue short id \`${error.shortId}\`): the stack trace, breadcrumbs, release and build, platform, environment, how many events and how many people. If the session has no Sentry tools, say so in the plan and stop; do not guess from the title.`,
+    `1. **Read it in Sentry first**, through the Frapp console's tools with issue short id \`${error.shortId}\` (no Sentry connector needed): \`sentry_error\` for the stack, release, environment and counts, \`sentry_event\` for the breadcrumbs (screens, taps, network calls) and the device, OS and app version, \`sentry_events\` for its other events. If the session has no console tools, say so in the plan and stop; do not guess from the title.`,
     "2. **Find the cause** in the code the top in-app frame points to. Search the tracker for the same symptom before assuming it is new.",
     "3. **The plan says:** the cause with the lines of code, who it stops and on which platform, the fix, and how it will be proven. If the real fix is a provider setting or a credential, that is the owner's by hand: say exactly which, never a value.",
     "4. Re-rate the priority in the plan from what Sentry shows.",

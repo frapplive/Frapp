@@ -9,7 +9,7 @@ import { connectionKey, createConnections } from "./connections.js";
 import type { Db } from "./db.js";
 import { canonicalOf, gapGroupKey, gapGroups, servedBy, type Gap } from "./gaps.js";
 import { BOUNDS, boundedQuery, countRead, ReadRefused, tool, type ToolContext } from "./tool-kit.js";
-import { analyticsHogql, framesOf, tagsOf, usageRows } from "./tools-reads.js";
+import { analyticsHogql, contextsOf, crumbOf, crumbsOf, framesOf, hostAndPath, tagsOf, tapMessage, usageRows } from "./tools-reads.js";
 import { OWNER, start, testDatabase, type Running } from "./testing/harness.js";
 import { READS_SETTINGS_PATH, type SettingsData } from "../web/routes.js";
 
@@ -65,7 +65,7 @@ const EVENT = {
     { key: "handled", value: "no" },
     { key: "url", value: "https://api.example.com/x?token=abc" },
   ],
-  contexts: { device: { model: "iPhone" } },
+  contexts: { device: { model: "iPhone", name: "Sam's iPhone", timezone: "America/New_York" }, user: { email: "member@example.com" } },
   entries: [
     { type: "request", data: { url: "https://api.example.com/chat", headers: [["Authorization", "Bearer x"]] } },
     { type: "breadcrumbs", data: { values: [{ message: "member typed a secret" }] } },
@@ -90,6 +90,67 @@ const EVENT = {
   ],
 };
 
+/** A phone's hang, with breadcrumbs of every kind, each carrying what must never reach an agent. All made up. */
+const PHONE_ISSUE = { ...ISSUE, id: "8001", shortId: "FRAPP-MOBILE-9Z", title: "App Hang Fully Blocked", culprit: "-[RCTTextInputComponentView _setAttributedString:]", project: { slug: "frapp-mobile", id: "13" } };
+const PHONE_EVENT = {
+  eventID: "4c872d4f70714596a8175ad1b920155a",
+  dateCreated: "2026-12-11T16:00:00Z",
+  release: { version: "live.frapp.mobile.staging@0.17.0+34" },
+  user: { email: "member@example.com", ip_address: "10.0.0.1" },
+  tags: [
+    { key: "environment", value: "staging" },
+    { key: "os.name", value: "iOS" },
+  ],
+  contexts: {
+    device: { family: "iOS", model: "iPhone15,2", name: "Sam's iPhone", memory_size: 6_000_000_000, simulator: false, timezone: "America/New_York", locale: "en_US", boot_time: "2026-12-01T00:00:00Z" },
+    os: { name: "iOS", version: "18.1", build: "22B83", kernel_version: "Darwin Kernel Version 24" },
+    app: { app_version: "0.17.0", app_build: "34", app_identifier: "live.frapp.mobile.staging", in_foreground: true, device_app_hash: "abc123" },
+    expo_updates: { update_id: "update-1", channel: "staging", runtime_version: "0.17.0" },
+    culture: { timezone: "America/New_York" },
+    trace: { trace_id: "a".repeat(32) },
+  },
+  entries: [
+    { type: "request", data: { url: "https://api.example.com/x?q=private" } },
+    {
+      type: "breadcrumbs",
+      data: {
+        values: [
+          { timestamp: "2026-12-11T15:59:50.000Z", type: "navigation", category: "navigation", level: "info", message: "Navigation to /chat-thread", data: { from: "/", to: "/chat-thread" } },
+          { timestamp: "2026-12-11T15:59:51.000Z", type: "http", category: "fetch", level: "info", data: { method: "GET", status_code: 200, url: "https://api-staging.frapp.live/v1/search?q=Sam%20Smith&token=abc" } },
+          { timestamp: "2026-12-11T15:59:52.000Z", type: "navigation", category: "ui.lifecycle", level: "info", data: { screen: "RNSScreen", parentViewController: "RNSNavigationController", title: "Sam Smith", window: "<UIWindow: 0x0000000105066080; opaque = true>" } },
+          {
+            timestamp: "2026-12-11T15:59:53.000Z",
+            type: "user",
+            category: "touch",
+            level: "info",
+            message: "Touch event within element: TextInput",
+            data: { path: [{ name: "TextInput", label: "Message Sam Smith" }, { name: "BottomSheetTextInput", file: "sheet.tsx" }, { name: "BottomSheetView" }, { name: "Hello Sam, see you at 5" }] },
+          },
+          { timestamp: "2026-12-11T15:59:53.500Z", type: "user", category: "touch", level: "info", message: "Touch event within element: Sam Smith" },
+          { timestamp: "2026-12-11T15:59:54.000Z", type: "user", category: "touch", level: "info", message: "_dockItemButtonWasTapped:withEvent:", data: { view: "<UIKeyboardDockItemButton: 0x000000012da5ad80; opaque = false>" } },
+          { timestamp: 1797004795, type: "system", category: "device.event", level: "info", data: { action: "UIKeyboardDidShowNotification" } },
+          { timestamp: "2026-12-11T15:59:56.000Z", type: "debug", category: "console", level: "warning", message: "send failed for member@example.com user 12345678", data: { arguments: ["Hello Sam, see you at 5"] } },
+          { timestamp: "2026-12-11T15:59:57.000Z", type: "default", category: "chat.draft", level: "info", message: "draft kept", data: { text: "Hello Sam, see you at 5" } },
+        ],
+      },
+    },
+    { type: "exception", data: { values: [{ type: "App Hang Fully Blocked", mechanism: { type: "AppHang" }, stacktrace: { frames: [{ function: "-[RCTTextInputComponentView _setAttributedString:]", inApp: true }] } }] } },
+  ],
+};
+const PHONE_EVENTS = Array.from({ length: 12 }, (_, at) => ({
+  eventID: at.toString(16).padStart(32, "0"),
+  dateCreated: `2026-12-11T${String(15 - (at % 10)).padStart(2, "0")}:00:00Z`,
+  user: { email: "member@example.com", ip_address: "10.0.0.1" },
+  tags: [
+    { key: "environment", value: "staging" },
+    { key: "release", value: "live.frapp.mobile.staging@0.17.0+34" },
+    { key: "device", value: "iPhone15,2" },
+    { key: "os", value: "iOS 18.1" },
+    { key: "user", value: "email:member@example.com" },
+    { key: "server_name", value: "Sams-iPhone" },
+  ],
+}));
+
 interface Asked {
   url: URL;
   init: RequestInit | undefined;
@@ -107,6 +168,10 @@ function providers(override: (url: URL) => Response | null = () => null) {
     if (path === "/api/0/organizations/frapp-live/shortids/FRAPP-API-3K/") return json({ group: ISSUE, groupId: "6001" });
     if (path === "/api/0/organizations/frapp-live/issues/6001/") return json(ISSUE);
     if (path === "/api/0/organizations/frapp-live/issues/6001/events/latest/") return json(EVENT);
+    if (path === "/api/0/organizations/frapp-live/shortids/FRAPP-MOBILE-9Z/") return json({ group: PHONE_ISSUE, groupId: "8001" });
+    if (path === "/api/0/organizations/frapp-live/issues/8001/") return json(PHONE_ISSUE);
+    if (path === "/api/0/organizations/frapp-live/issues/8001/events/latest/" || path === `/api/0/organizations/frapp-live/issues/8001/events/${PHONE_EVENT.eventID}/`) return json(PHONE_EVENT);
+    if (path === "/api/0/organizations/frapp-live/issues/8001/events/") return json(PHONE_EVENTS);
     if (path === "/api/0/organizations/frapp-live/projects/") return json([{ id: "11", slug: "frapp-api" }, { id: "12", slug: "frapp-web" }, { id: "13", slug: "frapp-mobile" }]);
     if (path === "/api/0/organizations/frapp-live/stats_v2/")
       return json({
@@ -175,7 +240,7 @@ async function console_({ sentry = true, posthog = true, override }: { sentry?: 
 }
 
 describe("sentry_error", () => {
-  it("answers the issue and its latest event's stack, and never the user, request, breadcrumbs, variables or source lines", async () => {
+  it("answers the issue and its latest event's stack and device, and never the user, request, breadcrumbs, variables or source lines", async () => {
     const { db, stand } = await console_();
     const agent = await session(await account(db, "Account A"));
     const said = await call(agent, "sentry_error", { id: "frapp-api-3k" });
@@ -192,6 +257,7 @@ describe("sentry_error", () => {
         environment: "staging",
         release: "api@1.2.3",
         tags: { environment: "staging", handled: "no" },
+        contexts: { device: { model: "iPhone" } },
         exception: "TypeError",
         mechanism: "onunhandledrejection",
         handled: false,
@@ -202,7 +268,7 @@ describe("sentry_error", () => {
       },
       sentry_url: "https://frapp-live.sentry.io/issues/6001/",
     });
-    for (const never of ["member@example.com", "10.0.0.1", "hunter2", "Bearer", "breadcrumb", "iPhone", "const id = user.id", "/srv/app", "token=abc"]) expect(said.text).not.toContain(never);
+    for (const never of ["member@example.com", "10.0.0.1", "hunter2", "Bearer", "member typed", "Sam's", "America/", "const id = user.id", "/srv/app", "token=abc"]) expect(said.text).not.toContain(never);
     // The token went to Sentry alone, and is not in the answer or the log.
     expect(stand.asked.every((one) => one.url.hostname === "sentry.io" && new Headers(one.init?.headers).get("Authorization") === `Bearer ${SENTRY_TOKEN}`)).toBe(true);
     expect(stand.asked.every((one) => one.init?.redirect === "error")).toBe(true);
@@ -232,6 +298,93 @@ describe("sentry_error", () => {
     expect(said.text).toContain("Sentry is not connected to the console");
     const [row] = (await db.query<{ outcome: string; reason: string }>("select outcome, reason from console.agent_calls where tool = 'sentry_error'")).rows;
     expect(row).toEqual({ outcome: "refused", reason: "not_connected" });
+  });
+});
+
+describe("sentry_event", () => {
+  /** What no answer about the phone's event may carry: who, where, what was typed or titled, and the iOS window's address. */
+  const NEVER = ["member@example.com", "10.0.0.1", "Sam", "Hello", "America/", "en_US", "0x0000", "q=", "token=abc", "private", "abc123", "12345678", "kernel"];
+
+  it("answers the latest event's breadcrumbs, device, OS and app, each kept field by field", async () => {
+    const { db } = await console_();
+    const agent = await session(await account(db, "Account A"));
+    const said = await call(agent, "sentry_event", { id: "FRAPP-MOBILE-9Z" });
+    expect(said.isError).toBe(false);
+    expect(said.value).toMatchObject({
+      short_id: "FRAPP-MOBILE-9Z",
+      event_id: PHONE_EVENT.eventID,
+      environment: "staging",
+      release: "live.frapp.mobile.staging@0.17.0+34",
+      contexts: {
+        device: { family: "iOS", model: "iPhone15,2", memory_size: 6_000_000_000, simulator: false },
+        os: { name: "iOS", version: "18.1", build: "22B83" },
+        app: { app_version: "0.17.0", app_build: "34", app_identifier: "live.frapp.mobile.staging", in_foreground: true },
+        expo_updates: { update_id: "update-1", channel: "staging", runtime_version: "0.17.0" },
+      },
+      exception: "App Hang Fully Blocked",
+      breadcrumbs: [
+        { kind: "navigation", category: "navigation", message: "Navigation to /chat-thread", from: "/", to: "/chat-thread", at: "2026-12-11T15:59:50.000Z" },
+        { kind: "network", method: "GET", status: 200, url: "api-staging.frapp.live/v1/search" },
+        { kind: "screen", screen: "RNSScreen", parent: "RNSNavigationController" },
+        { kind: "tap", message: "Touch event within element: TextInput", path: ["TextInput", "BottomSheetTextInput (sheet.tsx)", "BottomSheetView"] },
+        { kind: "tap", message: "Touch event within element: [hidden]" },
+        { kind: "tap", message: "_dockItemButtonWasTapped:withEvent:", view: "UIKeyboardDockItemButton" },
+        { kind: "system", action: "UIKeyboardDidShowNotification", at: "2026-12-11T15:59:55.000Z" },
+        { kind: "console", level: "warning", message: "send failed for [email] user [number]" },
+        { kind: "other", category: "chat.draft", message: "draft kept" },
+      ],
+      sentry_url: `https://frapp-live.sentry.io/issues/8001/events/${PHONE_EVENT.eventID}/`,
+    });
+    expect(Object.keys((said.value as { contexts: object }).contexts).sort()).toEqual(["app", "device", "expo_updates", "os"]);
+    for (const never of NEVER) expect(said.text).not.toContain(never);
+  });
+
+  it("reads one event by id, only the kinds asked, and the ones nearest the error", async () => {
+    const { db, stand } = await console_();
+    const agent = await session(await account(db, "Account A"));
+    const said = await call(agent, "sentry_event", { id: "8001", event: PHONE_EVENT.eventID.toUpperCase(), kinds: "tap, navigation", breadcrumbs: 2 });
+    expect(said.value).toMatchObject({ breadcrumbs: [{ kind: "tap", message: "Touch event within element: [hidden]" }, { kind: "tap", view: "UIKeyboardDockItemButton" }], breadcrumbs_left_out: 2 });
+    expect(stand.asked.some((one) => one.url.pathname.endsWith(`/events/${PHONE_EVENT.eventID}/`))).toBe(true);
+    expect((await call(agent, "sentry_event", { id: "8001", kinds: "taps" })).text).toContain('"kinds" has taps');
+    expect((await call(agent, "sentry_event", { id: "8001", event: "../../users" })).text).toContain('"event" is not an event id');
+    expect((await call(agent, "sentry_event", { id: "8001", breadcrumbs: 0 })).value).toMatchObject({ breadcrumbs: [], breadcrumbs_left_out: 9 });
+  });
+});
+
+describe("sentry_events", () => {
+  it("lists an issue's events newest first with the allowed tags, and never the user or a server's name", async () => {
+    const { db, stand } = await console_();
+    const agent = await session(await account(db, "Account A"));
+    const said = await call(agent, "sentry_events", { id: "FRAPP-MOBILE-9Z", environment: "staging", release: "live.frapp.mobile.staging@0.17.0+34", most: 3 });
+    expect(said.isError).toBe(false);
+    expect(said.value).toMatchObject({
+      short_id: "FRAPP-MOBILE-9Z",
+      more: true,
+      events: [{ event_id: PHONE_EVENTS[0]?.eventID, environment: "staging", release: "live.frapp.mobile.staging@0.17.0+34", tags: { device: "iPhone15,2", os: "iOS 18.1" } }, {}, {}],
+    });
+    expect((said.value as { events: unknown[] }).events).toHaveLength(3);
+    for (const never of ["member@example.com", "10.0.0.1", "Sams-iPhone", "email:"]) expect(said.text).not.toContain(never);
+    const asked = stand.asked.find((one) => one.url.pathname.endsWith("/issues/8001/events/"));
+    expect(asked?.url.searchParams.get("environment")).toBe("staging");
+    expect(asked?.url.searchParams.get("query")).toBe('release:"live.frapp.mobile.staging@0.17.0+34"');
+    expect((await call(agent, "sentry_events", { id: "8001" })).value).toMatchObject({ more: true });
+    expect(((await call(agent, "sentry_events", { id: "8001" })).value as { events: unknown[] }).events).toHaveLength(10);
+    expect((await call(agent, "sentry_events", { id: "8001", release: 'x" OR user:*' })).text).toContain('"release" is not a release name');
+  });
+});
+
+describe("what a Sentry event keeps", () => {
+  it("keeps a URL's host and path alone, a code name's tap, and only the named contexts", () => {
+    expect(hostAndPath("https://api.example.com/v1/members/3f2a9c1e-1111-4222-8333-444455556666/notes?q=Sam#top")).toBe("api.example.com/v1/members/[id]/notes");
+    expect(hostAndPath("/v1/search?q=Sam")).toBe("/v1/search");
+    expect(hostAndPath(42)).toBeNull();
+    expect(tapMessage("Touch event within element: Animated(Anonymous)")).toBe("Touch event within element: Animated(Anonymous)");
+    expect(tapMessage("Touch event within element: Sam's row: 5 unread")).toBe("Touch event within element: [hidden]");
+    expect(tapMessage('div.row > button[aria-label="Message Sam"]')).toBe("div.row > button");
+    expect(contextsOf({ contexts: { device: { name: "Sam's iPhone" }, user: { id: "1" }, os: { name: "Android", version: 15 } } })).toEqual({ os: { name: "Android", version: 15 } });
+    expect(crumbOf({ category: "ui.lifecycle", type: "navigation", data: { screen: "Sam's chat", title: "Sam" } })).toMatchObject({ kind: "screen", screen: null });
+    expect(crumbOf({ category: "navigation", data: { to: "/members/123456789" } })).toMatchObject({ to: "/members/[number]" });
+    expect(crumbsOf({ entries: [] }, null, 10)).toEqual({ crumbs: [], total: 0 });
   });
 });
 
@@ -512,7 +665,7 @@ describe("one row per missing thing", () => {
   });
 
   it("names the console's tools for what they serve, in report_gap's answer and on the Access row", async () => {
-    expect(servedBy("sentry.io")).toEqual(["sentry_error", "sentry_usage", "list_errors"]);
+    expect(servedBy("sentry.io")).toEqual(["sentry_error", "sentry_events", "sentry_event", "sentry_usage", "list_errors"]);
     expect(servedBy("us.posthog.com")).toEqual(["analytics_query"]);
     expect(servedBy("console production database (audit_log, account_meter_readings)")).toEqual(["console_records"]);
     expect(servedBy("sentry.io", new Set(["sentry"]))).toBeNull();
@@ -521,7 +674,7 @@ describe("one row per missing thing", () => {
     const { db } = await console_({ sentry: false, posthog: false });
     const agent = await session(await account(db, "Account A"));
     const said = await call(agent, "report_gap", { kind: "host", what: "sentry.io", needed_for: "Read FRAPP-API-3K's stack.", could_go_on: true });
-    expect(said.value).toMatchObject({ reported: true, use_instead: ["sentry_error", "sentry_usage", "list_errors"], served: "The console serves this: sentry_error, sentry_usage and list_errors." });
+    expect(said.value).toMatchObject({ reported: true, use_instead: ["sentry_error", "sentry_events", "sentry_event", "sentry_usage", "list_errors"], served: "The console serves this: sentry_error, sentry_events, sentry_event, sentry_usage and list_errors." });
     const browser = (running as Running).browser();
     await browser.signIn(OWNER);
     const access = (await (await browser.get("/health/access.json")).json()) as { rows: { key: string; title: string; place: string }[] };
