@@ -724,9 +724,10 @@ function Conversation({
   });
   const { openActions, heldId } = messageActions;
 
-  // What sits behind the messages. A task's pill and code paint an opaque
-  // fill over it (`OverBackgroundContext` says why).
-  const background = useConversationBackground(channel.id);
+  // What sits behind the messages, from the first frame the skeleton shows
+  // (#8028). A task's pill and code paint an opaque fill over it
+  // (`OverBackgroundContext` says why).
+  const background = useConversationBackground(channel);
   // A reply's quote (#7590), each row reading its own parent.
   const quotes = useReplyQuotes({
     messages: chat.messages,

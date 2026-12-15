@@ -14,6 +14,7 @@ import {
   chatBackgroundErrorCopy,
   chatBackgroundKeys,
   useChapterChatBackground,
+  useChapterChatBackgroundWhile,
   useChatBackground,
   useHanukkahCandles,
   useRequestChatBackgroundPhotoUrl,
@@ -85,6 +86,26 @@ describe("chat background hooks", () => {
         body: { background: "photo", storage_path: "chapter-1/bg.jpg" },
       },
     );
+  });
+
+  it("marks the channel list stale after a channel's set, whose rows a loading conversation reads (#8028)", async () => {
+    const client = {
+      POST: vi.fn(),
+      PUT: vi.fn().mockResolvedValue(ok({ background: "midnight" })),
+    };
+    const queryClient = createTestQueryClient();
+    queryClient.setQueryData(["channels"], [{ id: "c-1", background: null }]);
+    queryClient.setQueryData(["channels", "unread"], []);
+    const { result } = renderHook(() => useSetChannelBackground(), {
+      wrapper: createHookWrapper({ client, queryClient, chapterId: "chapter-1" }),
+    });
+    await act(() =>
+      result.current.mutateAsync({ channelId: "c-1", background: "midnight" }),
+    );
+    expect(queryClient.getQueryState(["channels"])?.isInvalidated).toBe(true);
+    expect(
+      queryClient.getQueryState(["channels", "unread"])?.isInvalidated,
+    ).toBe(false);
   });
 
   it("still uploads the bytes it is handed (web), on the default's own route", async () => {
@@ -343,6 +364,34 @@ describe("the Holiday season", () => {
   it("draws evergreen Holiday after Hanukkah (Dec 13 to 26)", async () => {
     const { result } = readOn("2026-12-20T12:00:00", plainDefault);
     await waitFor(() => expect(result.current.data?.paint).toBe("holiday"));
+  });
+
+  /**
+   * A loading conversation draws the chapter default before its channel's
+   * read answers (#8028): the same season, read only while it is needed.
+   */
+  it("reads the chapter default for a loading conversation only while needed, in season", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-20T12:00:00"));
+    const client = {
+      GET: vi.fn().mockResolvedValue(
+        ok({ background: "plain", photo_url: null, holiday_season: true }),
+      ),
+    };
+    const idle = renderHook(() => useChapterChatBackgroundWhile(false), {
+      wrapper: wrapper(client),
+    });
+    expect(idle.result.current.data).toBeUndefined();
+    expect(client.GET).not.toHaveBeenCalled();
+
+    const { result } = renderHook(() => useChapterChatBackgroundWhile(true), {
+      wrapper: wrapper(client),
+    });
+    await waitFor(() => expect(result.current.data?.paint).toBe("holiday"));
+    expect(client.GET).toHaveBeenCalledWith(
+      "/v1/chat-backgrounds/default",
+      expect.anything(),
+    );
   });
 
   function candlesOn(date: string, holidaySeason: boolean) {

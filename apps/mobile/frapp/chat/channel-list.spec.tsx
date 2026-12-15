@@ -57,6 +57,8 @@ vi.mock("@repo/hooks", async () => {
     CHAPTER_CHANNELS_WORDS: { newChannel: "New channel" },
     usePermissionList: () => state.permissions,
     useChapterAccent: () => null,
+    // The chapter's chat background, warmed with the list (#8028).
+    useChapterChatBackgroundWhile: () => ({ data: undefined }),
     useChannels: () => ({
       data: state.channels,
       isError: state.channelsError,

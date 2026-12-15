@@ -13,6 +13,8 @@ const state = vi.hoisted(() => ({
   data: undefined as Stored | undefined,
   chapter: undefined as Record<string, unknown> | undefined,
   asked: [] as (string | null)[],
+  /** The chapter default's read, as its `select` hands it on. */
+  chapterDefault: null as Record<string, unknown> | null,
 }));
 
 // The reads `useConversationBackground` and the Letters paint make
@@ -22,6 +24,10 @@ vi.mock("@repo/hooks/use-chat-background", () => ({
     state.asked.push(channelId);
     return { data: state.data };
   },
+  // The chapter default as `select` hands it on, read only while needed.
+  useChapterChatBackgroundWhile: (needed: boolean) => ({
+    data: needed ? (state.chapterDefault ?? undefined) : undefined,
+  }),
 }));
 vi.mock("@repo/hooks/use-chapters", () => ({
   useCurrentChapter: () => ({ data: state.chapter }),
@@ -31,7 +37,10 @@ import {
   CHAT_BACKGROUND_PHOTO_BLUR_PX,
   CHAT_BACKGROUND_PHOTO_SCRIM_ALPHA,
 } from "@repo/chat-core/chat-backgrounds";
-import { useConversationBackground } from "@repo/hooks/conversation-background";
+import {
+  useConversationBackground,
+  type BackgroundChannel,
+} from "@repo/hooks/conversation-background";
 import { ChatBackground } from "./chat-background";
 
 /**
@@ -39,8 +48,8 @@ import { ChatBackground } from "./chat-background";
  * else the chapter default, drawn behind the messages from the shared paints,
  * as the phone's new chat draws it.
  */
-function Behind({ channelId }: { channelId: string }) {
-  return <ChatBackground background={useConversationBackground(channelId)} />;
+function Behind({ channel }: { channel: BackgroundChannel }) {
+  return <ChatBackground background={useConversationBackground(channel)} />;
 }
 
 const stored = (paint: string, over: Partial<Stored> = {}): Stored => ({
@@ -51,9 +60,15 @@ const stored = (paint: string, over: Partial<Stored> = {}): Stored => ({
   ...over,
 });
 
-function draw(data: Stored | undefined) {
+/** The open channel, following the chapter's default. */
+const OPEN: BackgroundChannel = { id: "ch-1", type: "PUBLIC" };
+
+function draw(
+  data: Stored | undefined,
+  channel: BackgroundChannel = OPEN,
+) {
   state.data = data;
-  return render(<Behind channelId="ch-1" />).container;
+  return render(<Behind channel={channel} />).container;
 }
 
 /** jsdom has no matchMedia; a test says what the device asked for. */
@@ -73,6 +88,7 @@ const animate = vi.fn(() => ({ cancel: vi.fn() }));
 beforeEach(() => {
   state.data = undefined;
   state.chapter = undefined;
+  state.chapterDefault = null;
   state.asked = [];
   animate.mockClear();
   prefersReducedMotion(false);
@@ -90,12 +106,69 @@ describe("ChatBackground on web", () => {
     expect(state.asked).toContain("ch-1");
   });
 
-  it("draws nothing while the read is out, for plain, and for an unknown key", () => {
+  it("draws nothing while nothing is known yet, for plain, and for an unknown key", () => {
     expect(draw(undefined).firstChild).toBeNull();
     cleanup();
     expect(draw(stored("plain")).firstChild).toBeNull();
     cleanup();
     expect(draw(stored("aurora")).firstChild).toBeNull();
+  });
+
+  /**
+   * The channel's read comes with its messages, so the loading conversation
+   * used to sit on plain until the chapter's pick arrived with them (#8028).
+   */
+  it("draws what the channel's read will say before it answers", () => {
+    const painted = (container: HTMLElement) =>
+      container.querySelector<HTMLElement>("[data-chat-background]")?.dataset
+        .chatBackground ?? null;
+    state.chapterDefault = { paint: "letters", photo_url: null };
+    // The chapter's default, for a channel that follows it.
+    expect(painted(draw(undefined))).toBe("letters");
+    cleanup();
+    // The channel's own pick, from its row in the list.
+    expect(
+      painted(
+        draw(undefined, { id: "ch-1", type: "PUBLIC", background: "midnight" }),
+      ),
+    ).toBe("midnight");
+    cleanup();
+    // An own photo waits for its address; a direct conversation is plain.
+    expect(
+      draw(undefined, { id: "ch-1", type: "PUBLIC", background: "photo" })
+        .firstChild,
+    ).toBeNull();
+    cleanup();
+    expect(draw(undefined, { id: "dm-1", type: "DM" }).firstChild).toBeNull();
+    cleanup();
+    // The channel's read wins once it lands.
+    expect(painted(draw(stored("game-day", { source: "channel" })))).toBe(
+      "game-day",
+    );
+  });
+
+  it("keeps the chapter photo's first address when the channel's read signs the same file again (#8028)", () => {
+    const photoOf = (container: HTMLElement) =>
+      container.querySelector<HTMLElement>('[data-slot="chat-background-image"]')
+        ?.style.backgroundImage ?? "";
+    state.chapterDefault = {
+      paint: "photo",
+      photo_url: "https://files.test/bg/chapter.jpg?token=first",
+    };
+    state.data = undefined;
+    const { container, rerender } = render(<Behind channel={OPEN} />);
+    expect(photoOf(container)).toContain("token=first");
+    state.data = stored("photo", {
+      photo_url: "https://files.test/bg/chapter.jpg?token=second",
+    });
+    rerender(<Behind channel={OPEN} />);
+    expect(photoOf(container)).toContain("token=first");
+    // A different file is drawn at its own address.
+    state.data = stored("photo", {
+      photo_url: "https://files.test/bg/other.jpg?token=third",
+    });
+    rerender(<Behind channel={OPEN} />);
+    expect(photoOf(container)).toContain("other.jpg?token=third");
   });
 
   it("paints a picked built-in behind the messages, taking no pointer", () => {
@@ -153,11 +226,11 @@ describe("ChatBackground on web", () => {
   it("stops the snow when the background goes", () => {
     const cancel = vi.fn();
     animate.mockReturnValueOnce({ cancel });
-    const view = render(<Behind channelId="ch-1" />);
+    const view = render(<Behind channel={OPEN} />);
     state.data = stored("holiday");
-    view.rerender(<Behind channelId="ch-1" />);
+    view.rerender(<Behind channel={OPEN} />);
     state.data = stored("plain");
-    act(() => view.rerender(<Behind channelId="ch-1" />));
+    act(() => view.rerender(<Behind channel={OPEN} />));
     expect(cancel).toHaveBeenCalled();
   });
 

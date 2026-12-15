@@ -16,6 +16,8 @@ const state = vi.hoisted(() => ({
   chapter: undefined as Record<string, unknown> | undefined,
   reduceMotion: false,
   asked: [] as (string | null)[],
+  /** The chapter default's read, as its `select` hands it on. */
+  chapterDefault: null as Record<string, unknown> | null,
 }));
 
 // The reads `useConversationBackground` and the Letters paint make
@@ -25,6 +27,10 @@ vi.mock("@repo/hooks/use-chat-background", () => ({
     state.asked.push(channelId);
     return { data: state.data };
   },
+  // The chapter default as `select` hands it on, read only while needed.
+  useChapterChatBackgroundWhile: (needed: boolean) => ({
+    data: needed ? (state.chapterDefault ?? undefined) : undefined,
+  }),
 }));
 vi.mock("@repo/hooks/use-chapters", () => ({
   useCurrentChapter: () => ({ data: state.chapter }),
@@ -38,18 +44,24 @@ import {
   CHAT_BACKGROUND_PHOTO_SCRIM_ALPHA,
 } from "@repo/chat-core/chat-backgrounds";
 import { color } from "@/frapp/theme";
-import { useConversationBackground } from "@repo/hooks/conversation-background";
+import {
+  useConversationBackground,
+  type BackgroundChannel,
+} from "@repo/hooks/conversation-background";
 import { ChatBackground } from "./chat-background";
 
-function Behind({ channelId }: { channelId: string }) {
-  return <ChatBackground background={useConversationBackground(channelId)} />;
+function Behind({ channel }: { channel: BackgroundChannel }) {
+  return <ChatBackground background={useConversationBackground(channel)} />;
 }
 
-function draw(data: Stored | undefined): ReactTestRenderer {
+function draw(
+  data: Stored | undefined,
+  channel: BackgroundChannel = { id: "ch-1", type: "PUBLIC" },
+): ReactTestRenderer {
   state.data = data;
   let tree!: ReactTestRenderer;
   act(() => {
-    tree = create(<Behind channelId="ch-1" />);
+    tree = create(<Behind channel={channel} />);
   });
   return tree;
 }
@@ -79,6 +91,7 @@ describe("ChatBackground in the new chat", () => {
     state.chapter = { name: "Alpha Beta", branding: {} };
     state.reduceMotion = false;
     state.asked = [];
+    state.chapterDefault = null;
     vi.mocked(withRepeat).mockClear();
   });
 
@@ -86,9 +99,51 @@ describe("ChatBackground in the new chat", () => {
     expect(draw(stored("plain")).toJSON()).toBeNull();
   });
 
-  it("draws nothing until the read resolves", () => {
-    expect(draw(undefined).toJSON()).toBeNull();
-    expect(state.asked).toContain("ch-1");
+  /**
+   * The channel's read comes with its messages, so the skeleton used to sit
+   * on plain until the chapter's pick arrived with them (#8028).
+   */
+  describe("before the channel's read answers", () => {
+    it("draws the chapter's default for a channel that follows it", () => {
+      state.chapterDefault = { paint: "letters", photo_url: null };
+      const tree = draw(undefined);
+      expect(byId(tree, "chat-background-letters")).toHaveLength(1);
+      expect(state.asked).toContain("ch-1");
+    });
+
+    it("draws the channel's own pick from its list row", () => {
+      state.chapterDefault = { paint: "letters", photo_url: null };
+      const tree = draw(undefined, {
+        id: "ch-1",
+        type: "PUBLIC",
+        background: "midnight",
+      });
+      expect(byId(tree, "chat-background-midnight")).toHaveLength(1);
+      expect(byId(tree, "chat-background-letters")).toHaveLength(0);
+    });
+
+    it("waits for an own photo's address, and draws a direct conversation plain", () => {
+      state.chapterDefault = { paint: "letters", photo_url: null };
+      expect(
+        draw(undefined, {
+          id: "ch-1",
+          type: "PUBLIC",
+          background: "photo",
+        }).toJSON(),
+      ).toBeNull();
+      expect(draw(undefined, { id: "dm-1", type: "DM" }).toJSON()).toBeNull();
+    });
+
+    it("draws nothing while the chapter's default isn't known either", () => {
+      expect(draw(undefined).toJSON()).toBeNull();
+    });
+
+    it("gives way to the channel's read once it lands", () => {
+      state.chapterDefault = { paint: "letters", photo_url: null };
+      const tree = draw(stored("game-day", { source: "channel" }));
+      expect(byId(tree, "chat-background-game-day")).toHaveLength(1);
+      expect(byId(tree, "chat-background-letters")).toHaveLength(0);
+    });
   });
 
   it("draws plain for a key this build doesn't know", () => {

@@ -32,6 +32,7 @@ import {
   useChannelNotificationPreferences,
   useChannelUnreadCounts,
   useChannels,
+  useChapterChatBackgroundWhile,
   useSetSidebarFilter,
   useSetSidebarSectionCollapsed,
   useSidebarPreferences,
@@ -154,6 +155,10 @@ export function ChannelList({
 }) {
   const channelsQuery = useChannels();
   const categoriesQuery = useCategories();
+  // The chapter's chat background, read with the list (in the app's first
+  // batch where the list opens first), so a channel that follows it opens
+  // on it rather than plain while its messages load (#8028).
+  useChapterChatBackgroundWhile(true);
   const unread = sidebarUnreadCounts(useChannelUnreadCounts());
   const levels = useChannelNotificationPreferences();
   // Hide muted reads `muted` (nothing hidden on missing levels); unread

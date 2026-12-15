@@ -1,11 +1,15 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, type ReactNode } from "react";
 import {
   KeyboardAvoidingView as NativeKeyboardAvoidingView,
   Platform,
   View,
   type ViewProps,
 } from "react-native";
-import Animated, { useAnimatedStyle } from "react-native-reanimated";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  type SharedValue,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { isExpoGo } from "./expo-go";
 import { useKeyboardUp } from "./use-keyboard-up";
@@ -93,9 +97,9 @@ export function KeyboardProviderGuarded({ children }: { children: ReactNode }) {
  * one that tracks the keyboard under its provider, so Android uses it, with
  * `padding`.
  *
- * **iOS, and the fallback path** (Expo Go, web, tests). Unchanged: React
- * Native's view, `padding` on iOS and no behaviour elsewhere, which is what
- * each screen passed before this wrapper existed.
+ * **iOS without `atScreenBottom`, and the fallback path** (Expo Go, web,
+ * tests). Unchanged: React Native's view, `padding` on iOS and no behaviour
+ * elsewhere, which is what each screen passed before this wrapper existed.
  *
  * **`iosInsetFromScrollView`.** A screen whose `ScrollView` sets
  * `automaticallyAdjustKeyboardInsets` already gets the keyboard inset, and
@@ -117,7 +121,22 @@ export function KeyboardProviderGuarded({ children }: { children: ReactNode }) {
  * (1.21.9) and two testers' screenshots, not reproduced on a device: the
  * keyboard grows while it is still opening (Gboard's suggestion strip), the
  * library skips the resize mid-animation, and the library's view stays short
- * by the growth. iOS and Expo Go are unchanged.
+ * by the growth.
+ *
+ * The new look's conversations (#7834) pass it too, with no `SafeAreaView`
+ * under them: the composer pads its own bottom edge (`ScreenBottomEdge`), and
+ * its pad makes up the inset this lift leaves out.
+ *
+ * **iOS, `atScreenBottom`, store builds** (#8028). The same frame-by-frame
+ * lift. React Native's view moves only on the keyboard's events, and a drag
+ * that pulls the keyboard down (the timeline's `interactive` dismissal) sends
+ * none until the finger lifts: the keyboard went down and the composer stayed
+ * where it was, floating over nothing, until the member let go. The library
+ * reports the keyboard's top on every frame of its animation and of the drag
+ * (`useFollowedKeyboardHeight`), so the area follows both. Equal to what
+ * React Native's view gave a screen in a bottom-padded `SafeAreaView` (its
+ * overlap with the keyboard was the keyboard less that inset). Expo Go is
+ * unchanged.
  */
 export function KeyboardAvoidingArea({
   children,
@@ -133,19 +152,22 @@ export function KeyboardAvoidingArea({
     return <View {...viewProps}>{children}</View>;
   }
 
+  if (atScreenBottom) {
+    const keyboardController = loadKeyboardController();
+    if (keyboardController) {
+      return (
+        <ScreenBottomKeyboardArea
+          {...viewProps}
+          keyboardController={keyboardController}
+        >
+          {children}
+        </ScreenBottomKeyboardArea>
+      );
+    }
+  }
+
   const keyboardController =
     Platform.OS === "android" ? loadKeyboardController() : null;
-
-  if (keyboardController && atScreenBottom) {
-    return (
-      <ScreenBottomKeyboardArea
-        {...viewProps}
-        keyboardController={keyboardController}
-      >
-        {children}
-      </ScreenBottomKeyboardArea>
-    );
-  }
 
   if (keyboardController) {
     const { KeyboardAvoidingView } = keyboardController;
@@ -192,10 +214,55 @@ export function keyboardLift(keyboardHeight: number, bottomInset: number) {
 }
 
 /**
- * `KeyboardAvoidingArea`'s Android `atScreenBottom` view. The module comes in
- * as a prop because the package may only be reached through the loader above;
- * this component renders only when the loader returned it, and the loader
- * caches its answer, so the hook below runs on every render.
+ * The keyboard's height on screen, frame by frame: through its open and close
+ * animations, an interactive drag (iOS's `keyboardDismissMode="interactive"`)
+ * and a resize alike. 0 while it is down.
+ *
+ * The library's own `useReanimatedKeyboardAnimation` is not enough on iOS:
+ * there it jumps to the end value as an animation starts and leaves the
+ * movement to the system's animation of a transform, which a padding (a
+ * layout change) doesn't get. These are the events the library's own
+ * avoiding view follows (`onMove` is every frame on both platforms, from a
+ * display link on iOS), and its starting value is the context's, so an area
+ * that mounts with the keyboard already up starts there.
+ */
+function useFollowedKeyboardHeight(
+  keyboardController: KeyboardControllerModule,
+): SharedValue<number> {
+  const { height: opened } =
+    keyboardController.useReanimatedKeyboardAnimation();
+  const height = useSharedValue(0);
+  // Seeded once, outside render: reading a shared value while rendering
+  // warns and can block on the UI thread. The library's own avoiding view
+  // seeds the same way.
+  useLayoutEffect(() => {
+    height.set(Math.max(0, -opened.get()));
+  }, [height, opened]);
+  keyboardController.useKeyboardHandler(
+    {
+      onMove: (event) => {
+        "worklet";
+        height.set(event.height);
+      },
+      onInteractive: (event) => {
+        "worklet";
+        height.set(event.height);
+      },
+      onEnd: (event) => {
+        "worklet";
+        height.set(event.height);
+      },
+    },
+    [],
+  );
+  return height;
+}
+
+/**
+ * `KeyboardAvoidingArea`'s `atScreenBottom` view on a store build. The
+ * module comes in as a prop because the package may only be reached through
+ * the loader above; this component renders only when the loader returned it,
+ * and the loader caches its answer, so the hooks below run on every render.
  */
 function ScreenBottomKeyboardArea({
   children,
@@ -206,13 +273,10 @@ function ScreenBottomKeyboardArea({
   children: ReactNode;
   keyboardController: KeyboardControllerModule;
 }) {
-  // `height` runs from 0 to minus the keyboard's height as it opens, frame by
-  // frame, so the composer tracks the keyboard's top through the animation,
-  // an interactive drag and a resize alike.
-  const { height } = keyboardController.useReanimatedKeyboardAnimation();
+  const keyboard = useFollowedKeyboardHeight(keyboardController);
   const { bottom } = useSafeAreaInsets();
   const lift = useAnimatedStyle(() => ({
-    paddingBottom: keyboardLift(-height.get(), bottom),
+    paddingBottom: keyboardLift(keyboard.get(), bottom),
   }));
   return (
     <Animated.View {...viewProps} style={[style, lift]}>
@@ -222,18 +286,41 @@ function ScreenBottomKeyboardArea({
 }
 
 /**
- * The space under a field that sits at the bottom of an `atScreenBottom`
- * area (the chat composer, #7626), so it rests `gap` above the keyboard
- * while it is up and above the home bar while it is down.
+ * The space under a field that sits at the foot of an `atScreenBottom` area
+ * with no `SafeAreaView` under it (the chat composer, #7626; Ask's field), on
+ * a store build, where the area rises by `keyboardLift`: so the field rests
+ * `gap` over the keyboard while it is up and clear of the home bar while it is
+ * down, and moves smoothly between the two, a drag included (#8028).
  *
  * Down, the larger of the bottom inset and `gap`: a phone with a home bar
- * keeps clear of it, one without still keeps `gap` off the edge. Up, it
- * depends on how far the area rose. iOS's area rises by the keyboard's
- * whole height, which already covers the home bar, so only `gap` is left;
- * keeping the inset there is what put 42 points between the composer and
- * the keyboard. Android's rises by the keyboard less the inset
- * (`keyboardLift`), and Expo Go's window resizes over the inset, so there
- * the inset stays under it and `gap` goes on top.
+ * keeps clear of it, one without still keeps `gap` off the edge. Up past the
+ * inset, the inset plus `gap`: the area rose by the keyboard less the inset,
+ * so the field sits `gap` over the keyboard. While the keyboard is lower than
+ * the inset (the last of a close, or a drag that has nearly taken it down)
+ * the field rides `gap` over it until it reaches its resting place, so the
+ * field's foot, from the screen's bottom, is the larger of its resting pad
+ * and the keyboard plus `gap`, with no step anywhere.
+ */
+export function followedBottomPad(
+  keyboardHeight: number,
+  bottomInset: number,
+  gap: number,
+): number {
+  "worklet";
+  return Math.max(
+    Math.max(bottomInset, gap),
+    Math.min(Math.max(0, keyboardHeight), bottomInset) + gap,
+  );
+}
+
+/**
+ * `followedBottomPad`'s rule on the fallback path (Expo Go, web, tests),
+ * where only the keyboard's events are known, not its height frame by frame.
+ * Up, it depends on how far the area rose: iOS's React Native view rises by
+ * the keyboard's whole height, which already covers the home bar, so only
+ * `gap` is left (keeping the inset there is what put 42 points between the
+ * composer and the keyboard); Android's window resizes over the inset, so
+ * there the inset stays under it and `gap` goes on top.
  */
 export function screenBottomPad({
   keyboardUp,
@@ -250,14 +337,78 @@ export function screenBottomPad({
   return os === "ios" ? gap : bottomInset + gap;
 }
 
-/** `screenBottomPad` for this device, as the keyboard comes and goes. */
-export function useScreenBottomPad(gap: number): number {
+/**
+ * The foot of an `atScreenBottom` area that has no `SafeAreaView` under it:
+ * a view that pads its own bottom edge as the keyboard comes and goes
+ * (`followedBottomPad` on a store build, frame by frame; `screenBottomPad` on
+ * the fallback path). The composer draws inside it, and so does Ask's field.
+ */
+export function ScreenBottomEdge({
+  gap,
+  style,
+  children,
+  ...viewProps
+}: ViewProps & { gap: number; children: ReactNode }) {
+  const keyboardController = loadKeyboardController();
+  if (keyboardController) {
+    return (
+      <FollowedBottomEdge
+        {...viewProps}
+        gap={gap}
+        style={style}
+        keyboardController={keyboardController}
+      >
+        {children}
+      </FollowedBottomEdge>
+    );
+  }
+  return (
+    <FallbackBottomEdge {...viewProps} gap={gap} style={style}>
+      {children}
+    </FallbackBottomEdge>
+  );
+}
+
+function FollowedBottomEdge({
+  gap,
+  style,
+  keyboardController,
+  children,
+  ...viewProps
+}: ViewProps & {
+  gap: number;
+  keyboardController: KeyboardControllerModule;
+  children: ReactNode;
+}) {
+  const keyboard = useFollowedKeyboardHeight(keyboardController);
+  const { bottom } = useSafeAreaInsets();
+  const pad = useAnimatedStyle(() => ({
+    paddingBottom: followedBottomPad(keyboard.get(), bottom, gap),
+  }));
+  return (
+    <Animated.View {...viewProps} style={[style, pad]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+function FallbackBottomEdge({
+  gap,
+  style,
+  children,
+  ...viewProps
+}: ViewProps & { gap: number; children: ReactNode }) {
   const keyboardUp = useKeyboardUp();
   const { bottom } = useSafeAreaInsets();
-  return screenBottomPad({
+  const paddingBottom = screenBottomPad({
     keyboardUp,
     bottomInset: bottom,
     gap,
     os: Platform.OS,
   });
+  return (
+    <View {...viewProps} style={[style, { paddingBottom }]}>
+      {children}
+    </View>
+  );
 }

@@ -338,6 +338,8 @@ const askWire = vi.hoisted(() => ({
 // `chat-background.spec.tsx` draws it.
 vi.mock("@repo/hooks/use-chat-background", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat-background")>()),
+  // A loading conversation's chapter default: not read here.
+  useChapterChatBackgroundWhile: () => ({ data: undefined }),
   useChatBackground: () => ({ data: page.background }),
 }));
 vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({

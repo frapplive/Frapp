@@ -116,9 +116,35 @@ describe("keyboard isolation module", () => {
  * under the box on each platform with the keyboard up and down, at an
  * iPhone's 34-point home bar and at none.
  */
+/**
+ * The composer's foot on a store build (#8028): the area's lift plus this
+ * pad, from the screen's bottom, is the larger of the resting pad and the
+ * keyboard plus the gap, frame by frame, so it never steps.
+ */
+describe("followedBottomPad", () => {
+  const gap = 8;
+  it("rests clear of the home bar, and a gap off a bare edge", async () => {
+    const { followedBottomPad } = await import("./keyboard");
+    expect(followedBottomPad(0, 34, gap)).toBe(34);
+    expect(followedBottomPad(0, 0, gap)).toBe(gap);
+  });
+
+  it("puts the box a gap over the keyboard at every height, on both platforms' lift", async () => {
+    const { followedBottomPad, keyboardLift } = await import("./keyboard");
+    for (const inset of [0, 24, 34, 48]) {
+      for (let keyboard = 0; keyboard <= 400; keyboard += 2) {
+        const foot =
+          keyboardLift(keyboard, inset) +
+          followedBottomPad(keyboard, inset, gap);
+        expect(foot).toBe(Math.max(Math.max(inset, gap), keyboard + gap));
+      }
+    }
+  });
+});
+
 describe("screenBottomPad", () => {
   const gap = 8;
-  it("rests the box one gap over an iPhone's keyboard, the home bar's inset dropped", async () => {
+  it("rests the box one gap over an iPhone's keyboard on the fallback path, the home bar's inset dropped", async () => {
     const { screenBottomPad } = await import("./keyboard");
     // The area rose by the keyboard's whole height: 34 + 8 under the box
     // was the gap testers saw.

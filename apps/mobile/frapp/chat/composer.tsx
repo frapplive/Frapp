@@ -74,7 +74,7 @@ import { Symbol, type SymbolName } from "../ui/symbol";
 import { touchReach } from "../ui/touch";
 import { toast } from "../ui/toast";
 import { useUi } from "../ui/provider";
-import { useScreenBottomPad } from "@/lib/keyboard";
+import { ScreenBottomEdge } from "@/lib/keyboard";
 import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
 import {
   dictationCleanup,
@@ -203,7 +203,7 @@ export type ComposerSend = {
  * size and colour is the composer's anatomy (`composerAnatomy`): this file
  * draws them and keeps its own state. A grey Send takes a press and says
  * why over the box (nothing written, a photo still going up), as web's
- * does. The composer owns its bottom edge (`useScreenBottomPad`): the
+ * does. The composer owns its bottom edge (`ScreenBottomEdge`): the
  * screens it sits in add no inset under it.
  *
  * One row at rest, two while writing (#7627, Paul's shape C of
@@ -919,9 +919,6 @@ export function Composer({
     );
     return () => subscription.remove();
   }, []);
-  // The composer owns its bottom edge: a gap over the keyboard, or clear of
-  // the home bar (#7626). The screens it sits in add nothing under it.
-  const bottom = useScreenBottomPad(anatomy.edge);
   const takePhoto = attach?.takePhoto ?? null;
   const cameraOff = attach?.cameraOff ?? null;
   const boxParts = {
@@ -1282,9 +1279,13 @@ export function Composer({
   };
   return (
     // Its margins pass touches through to the messages under them (#7834).
-    <View
+    // It owns its bottom edge: a gap over the keyboard, following it frame
+    // by frame, a drag included, or clear of the home bar (#7626, #8028).
+    // The screens it sits in add nothing under it.
+    <ScreenBottomEdge
+      gap={anatomy.edge}
       pointerEvents="box-none"
-      style={[styles.wrap, { paddingBottom: bottom }]}
+      style={styles.wrap}
       testID="composer"
     >
       {over.length > 0 ? (
@@ -1319,7 +1320,7 @@ export function Composer({
           }}
         />
       ) : null}
-    </View>
+    </ScreenBottomEdge>
   );
 }
 
@@ -1330,16 +1331,16 @@ export function Composer({
  * clear of the home bar as the composer is (#7626, #7834).
  */
 export function ComposerRefusal({ line }: { line: string }) {
-  const bottom = useScreenBottomPad(anatomy.edge);
   return (
-    <View
+    <ScreenBottomEdge
+      gap={anatomy.edge}
       pointerEvents="box-none"
-      style={[styles.wrap, { paddingBottom: bottom }]}
+      style={styles.wrap}
     >
       <Glass style={styles.refusal}>
         <Text style={styles.refusalWords}>{line}</Text>
       </Glass>
-    </View>
+    </ScreenBottomEdge>
   );
 }
 
