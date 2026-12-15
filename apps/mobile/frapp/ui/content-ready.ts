@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/react-native";
+import { onlineManager } from "@tanstack/react-query";
 import { NavigationContext } from "expo-router/react-navigation";
 import {
   useCallback,
@@ -12,7 +13,9 @@ import {
   createContentGate,
   createMoveTimer,
   moveSpanAttributes,
+  stallReport,
   type MoveRecord,
+  type StallRecord,
 } from "@repo/observability";
 
 /**
@@ -20,7 +23,9 @@ import {
  * § Speed budget), the web's twin (`apps/web/frapp/ui/content-ready.ts`): a
  * touch starts the timer (`shell/move-timer.tsx`), the route's marker and
  * the shared skeleton (`useHoldContent`, in `Skeleton`) end it, and each
- * finished move goes to Sentry as one `ui.move` span.
+ * finished move goes to Sentry as one `ui.move` span. A screen still
+ * loading 5 s after its touch goes as one "Screen stalled on loading" event
+ * (#8053), which is what an alert can read.
  *
  * Beside the screen's own `ScreenReady` (time to full display and the launch
  * logo), which it doesn't replace: that one times a route's first frame to
@@ -65,7 +70,33 @@ export function nextFrame(run: () => void): void {
   else requestAnimationFrame(() => run());
 }
 
-const gate = createContentGate(phoneMoveTimer, nextFrame);
+/**
+ * A stalled screen, told to Sentry (#8053). A phone with no connection waits
+ * on every screen, and that wait is not ours to report.
+ */
+function stalled(stall: StallRecord): void {
+  if (!onlineManager.isOnline()) return;
+  try {
+    const { message, ...context } = stallReport(stall);
+    Sentry.captureMessage(message, { level: "error", ...context });
+  } catch {
+    // Reporting a slow screen never breaks it.
+  }
+}
+
+const gate = createContentGate(phoneMoveTimer, nextFrame, {
+  now,
+  later: (run, ms) => {
+    const id = setTimeout(run, ms);
+    return () => clearTimeout(id);
+  },
+  onStall: stalled,
+});
+
+/** The app went to the background: nobody is waiting on a screen now. */
+export function contentAway(): void {
+  gate.away();
+}
 
 /**
  * The route's marker, mounted once over every new-look screen

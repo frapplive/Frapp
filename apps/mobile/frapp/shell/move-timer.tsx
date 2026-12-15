@@ -1,8 +1,9 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { BackHandler, StyleSheet, View } from "react-native";
+import { AppState, BackHandler, StyleSheet, View } from "react-native";
 import { useGlobalSearchParams, usePathname, useSegments } from "expo-router";
 import { setApiReadListener } from "@repo/api-sdk";
 import {
+  contentAway,
   nextFrame,
   phoneMoveTimer,
   useContentReady,
@@ -15,7 +16,9 @@ import { moveScreenFor } from "./move-screen";
  * every press still reaches its control), the route's change is the frame
  * that answered it, and the route's marker, keyed on the route alone
  * (`moveScreenFor`), ends it once no skeleton shows on the focused screen
- * (`ui/content-ready.ts`). API reads are counted into the open move.
+ * (`ui/content-ready.ts`). API reads are counted into the open move. When
+ * the app goes to the background the open move ends there: a screen nobody
+ * is looking at is not a wait (#8053).
  */
 export function MoveTiming({ children }: { children: ReactNode }) {
   const segments = useSegments();
@@ -30,6 +33,12 @@ export function MoveTiming({ children }: { children: ReactNode }) {
     nextFrame(() => phoneMoveTimer.responded());
   }, [of]);
   useEffect(() => setApiReadListener(() => phoneMoveTimer.apiRead()), []);
+  useEffect(() => {
+    const state = AppState.addEventListener("change", (next) => {
+      if (next === "background") contentAway();
+    });
+    return () => state.remove();
+  }, []);
   // Android's Back key moves too, with no touch to see it by.
   useEffect(() => {
     const back = BackHandler.addEventListener("hardwareBackPress", () => {

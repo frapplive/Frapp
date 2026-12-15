@@ -8,7 +8,9 @@ import {
   createMoveTimer,
   isMoveScreenName,
   moveSpanAttributes,
+  stallReport,
   type MoveRecord,
+  type StallRecord,
 } from "@repo/observability";
 
 /**
@@ -18,7 +20,9 @@ import {
  * shared skeleton (`useHoldContent`, in `Skeleton`) end it. Each finished
  * move goes to Sentry as one `ui.move` span, and to `window.__frappMoves`
  * for the request-budget walk (`tests/visual/request-budget.spec.ts`), so CI and
- * staging count the same thing.
+ * staging count the same thing. A screen still loading 5 s after its press
+ * goes as one "Screen stalled on loading" event (#8053), which is what an
+ * alert can read.
  */
 
 /** The last moves kept for the budget walk, newest last. Names only. */
@@ -99,19 +103,43 @@ export const webMoveTimer = createMoveTimer({
   pageRequestsDuring,
 });
 
+/**
+ * A stalled screen, told to Sentry (#8053). A browser with no connection
+ * waits on every screen, and that wait is not ours to report. A no-op where
+ * Sentry was never set up (tests, CI).
+ */
+function stalled(stall: StallRecord): void {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+  const { message, ...context } = stallReport(stall);
+  Sentry.captureMessage(message, { level: "error", ...context });
+}
+
 const gate = createContentGate(
   {
+    ...webMoveTimer,
     content(screen, options) {
       webMoveTimer.content(screen, options);
       if (typeof window !== "undefined") window.__frappScreen = screen;
     },
-    responded: () => webMoveTimer.responded(),
   },
   (run) =>
-  typeof requestAnimationFrame === "undefined"
-    ? setTimeout(run, 0)
-    : requestAnimationFrame(() => run()),
+    typeof requestAnimationFrame === "undefined"
+      ? setTimeout(run, 0)
+      : requestAnimationFrame(() => run()),
+  {
+    now,
+    later: (run, ms) => {
+      const id = setTimeout(run, ms);
+      return () => clearTimeout(id);
+    },
+    onStall: stalled,
+  },
 );
+
+/** The tab was hidden: nobody is waiting on a screen now. */
+export function contentAway(): void {
+  gate.away();
+}
 
 /**
  * The marker every new-look screen carries (#7604): `screen` is its name, a
