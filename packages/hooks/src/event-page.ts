@@ -22,6 +22,7 @@ import {
   eventTakesAttendance,
   eventPagePhase,
   eventTiming,
+  startNowOpensMinutes,
   type EventAttendanceFields,
   type EventPagePhase,
   type EventTimingFields,
@@ -55,7 +56,7 @@ import {
 } from "./use-event-excuses";
 import { useEventInvitees } from "./use-event-invitees";
 import { useEventTypes } from "./use-event-types";
-import { useEvent, useEvents } from "./use-events";
+import { useEvent, useEvents, useUpdateEvent } from "./use-events";
 import { useMemberDisplayNames, useMembers } from "./use-members";
 import { useNow } from "./use-now";
 import { usePledgeClasses } from "./use-pledge-classes";
@@ -95,6 +96,16 @@ export const EVENT_PAGE_WORDS = {
   came: EVENT_PAGE_COPY.came,
   until: (end: string) => `Until ${end}`,
   excused: (count: number) => `${count} excused`,
+  /**
+   * Start now, for whoever may edit the event, in the two hours before it
+   * (Paul, 2026-12-15): one question, then the page is the live one.
+   */
+  startNow: "Start now",
+  startNowQuestion: (name: string, at: string) => `Start ${name} at ${at}?`,
+  startNowEarly: (minutes: number) =>
+    minutes === 1 ? "1 minute early" : `${minutes} minutes early`,
+  startNowConfirm: "Start",
+  startNowCancel: "Not yet",
   /**
    * The member's own mark while the event is on: the mark's own word, never
    * a sentence about it (Paul, 2026-12-14: no narrating labels).
@@ -394,6 +405,11 @@ export type EventPage =
       attendanceAction: string | null;
       /** After it, for whoever takes it: "9 of 11 came", beside Edit attendance. */
       cameLine: string | null;
+      /**
+       * Start now's question, for whoever may edit an event that takes
+       * attendance, in the two hours before check-in opens; else `null`.
+       */
+      startNow: { question: string; detail: string } | null;
       /** The phase card: live for everyone; `null` before and after. */
       live: {
         /** "38 of 50 here" (organizer), or the member's own line. */
@@ -822,6 +838,7 @@ export function useEventPage(eventId: string): EventPage {
         : EVENT_PAGE_WORDS.takeAttendance
       : null,
     cameLine: came,
+    startNow: eventStartNow(event, phase, canUpdateEvents, now),
     live,
     excuses: excuseRows
       ? {
@@ -837,5 +854,73 @@ export function useEventPage(eventId: string): EventPage {
           retrying: failed.isFetching,
         }
       : null,
+  };
+}
+
+type StartNowEvent = Pick<
+  EventDetail,
+  "name" | "start_time" | "end_time" | "check_in_opens_minutes"
+>;
+
+function startNowLead(event: StartNowEvent, now: number): number | null {
+  if (typeof event.start_time !== "string") return null;
+  if (typeof event.end_time !== "string") return null;
+  return startNowOpensMinutes(
+    new Date(event.start_time),
+    new Date(event.end_time),
+    event.check_in_opens_minutes,
+    now,
+  );
+}
+
+/** Start now's question, or `null` when it isn't offered (see `startNowOpensMinutes`). */
+export function eventStartNow(
+  event: EventDetail,
+  phase: EventPagePhase,
+  canEdit: boolean,
+  now: Date,
+): { question: string; detail: string } | null {
+  if (!canEdit || phase !== "upcoming") return null;
+  const timing = event as unknown as EventTimingFields;
+  // A meeting with a start to bring forward: not an all-day one.
+  if (!eventTakesAttendance(timing) || eventTiming(timing) !== "timed") {
+    return null;
+  }
+  if (startNowLead(event, now.getTime()) === null) return null;
+  const early = Math.ceil(
+    (new Date(event.start_time as string).getTime() - now.getTime()) / 60_000,
+  );
+  return {
+    question: EVENT_PAGE_WORDS.startNowQuestion(
+      event.name,
+      formatClockShort(now),
+    ),
+    detail: EVENT_PAGE_WORDS.startNowEarly(early),
+  };
+}
+
+/**
+ * Start now's save: opens check-in at this moment, read when it is pressed
+ * rather than when the question was drawn, and leaves the start where it
+ * is (`startNowOpensMinutes`). Only this meeting, never its series.
+ */
+export function useStartNow(
+  event: (StartNowEvent & { id: string }) | null,
+): {
+  start: () => Promise<boolean>;
+  pending: boolean;
+} {
+  const update = useUpdateEvent();
+  return {
+    pending: update.isPending,
+    start: async () => {
+      const lead = event ? startNowLead(event, Date.now()) : null;
+      if (!event || lead === null) return false;
+      await update.mutateAsync({
+        id: event.id,
+        body: { check_in_opens_minutes: lead },
+      });
+      return true;
+    },
   };
 }

@@ -27,6 +27,8 @@ const state = vi.hoisted(() => ({
   resolved: new Map<string, unknown>(),
   linksLoading: false,
   agenda: { visible: false } as unknown,
+  startNow: vi.fn(),
+  startNowPending: false,
 }));
 
 // Start minutes is `minutes-start.spec.tsx`'s; it doesn't show here.
@@ -112,6 +114,10 @@ vi.mock("@repo/hooks/event-agenda", async (importOriginal) => ({
 vi.mock("@repo/hooks/event-page", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-page")>()),
   useEventPage: () => state.page,
+  useStartNow: () => ({
+    start: state.startNow,
+    pending: state.startNowPending,
+  }),
 }));
 const eventMenuState = vi.hoisted(() => ({ permissions: [] as string[] }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
@@ -167,6 +173,7 @@ function ready(overrides: Partial<Ready> = {}): Ready {
     canTakeAttendance: false,
     attendanceAction: null,
     cameLine: null,
+    startNow: null,
     live: null,
     excuses: null,
     myExcuse: { kind: "offer" },
@@ -388,6 +395,37 @@ describe("the event page", () => {
     expect(
       screen.queryByRole("button", { name: "Take attendance" }),
     ).toBeNull();
+  });
+
+  it("offers Start now before it starts, asking once, then starts it", async () => {
+    state.startNow.mockReset().mockResolvedValue(true);
+    state.page = ready({
+      canEdit: true,
+      startNow: {
+        question: "Start Chapter at 6:29 PM?",
+        detail: "19 minutes early",
+      },
+    });
+    render(<EventPage eventId="e1" />);
+    await userEvent.click(screen.getByRole("button", { name: "Start now" }));
+    const dialog = screen.getByRole("dialog", {
+      name: "Start Chapter at 6:29 PM?",
+    });
+    expect(within(dialog).getByText("19 minutes early")).toBeTruthy();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Not yet" }));
+    expect(state.startNow).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Start now" }));
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Start" }),
+    );
+    expect(state.startNow).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("offers no Start now when the page has none", () => {
+    state.page = ready({ canEdit: true });
+    render(<EventPage eventId="e1" />);
+    expect(screen.queryByRole("button", { name: "Start now" })).toBeNull();
   });
 
   it("marks attendance in People once the meeting is over, beside who came (#7976)", async () => {

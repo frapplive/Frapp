@@ -31,6 +31,8 @@ const state = vi.hoisted(() => ({
     record: vi.fn(),
   },
   toast: vi.fn(),
+  startNow: vi.fn(),
+  ask: vi.fn(),
   page: { status: "loading" } as EventPage,
   minutes: { status: "none" } as EventMinutes,
   people: null as MinutesPeople | null,
@@ -108,11 +110,19 @@ vi.mock("@repo/hooks/event-agenda", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-agenda")>()),
   useEventAgenda: () => state.agenda,
 }));
+vi.mock("@/lib/ask", async () => ({
+  ...(await vi.importActual<typeof import("@/lib/ask")>("@/lib/ask")),
+  ask: (question: unknown) => state.ask(question),
+}));
 vi.mock("@repo/hooks/event-page", async () => {
   const actual = await vi.importActual<typeof import("@repo/hooks/event-page")>(
     "@repo/hooks/event-page",
   );
-  return { ...actual, useEventPage: () => state.page };
+  return {
+    ...actual,
+    useEventPage: () => state.page,
+    useStartNow: () => ({ start: state.startNow, pending: false }),
+  };
 });
 vi.mock("@repo/hooks/event-minutes", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-minutes")>()),
@@ -272,6 +282,7 @@ function ready(overrides: Partial<Ready>): Ready {
     canTakeAttendance: false,
     attendanceAction: null,
     cameLine: null,
+    startNow: null,
     live: null,
     excuses: null,
     myExcuse: { kind: "none" },
@@ -832,6 +843,36 @@ describe("an event's screen on the phone", () => {
     await draw();
     await press(EVENT_PAGE_WORDS.edit);
     expect(state.push).toHaveBeenCalledWith("/x/event-edit?id=e1");
+  });
+
+  it("offers Start now in the bar before it starts, asks once, then starts it", async () => {
+    state.startNow.mockReset().mockResolvedValue(true);
+    state.ask.mockReset().mockResolvedValue(false);
+    state.page = ready({
+      canEdit: true,
+      startNow: {
+        question: "Start Chapter at 6:29 PM?",
+        detail: "19 minutes early",
+      },
+    });
+    await draw();
+    await press(EVENT_PAGE_WORDS.startNow);
+    expect(state.ask).toHaveBeenCalledWith({
+      title: "Start Chapter at 6:29 PM?",
+      body: "19 minutes early",
+      confirmLabel: EVENT_PAGE_WORDS.startNowConfirm,
+      cancelLabel: EVENT_PAGE_WORDS.startNowCancel,
+    });
+    expect(state.startNow).not.toHaveBeenCalled();
+    state.ask.mockResolvedValue(true);
+    await press(EVENT_PAGE_WORDS.startNow);
+    expect(state.startNow).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers no Start now when the page has none", async () => {
+    state.page = ready({ canEdit: true });
+    await draw();
+    expect(labelled(EVENT_PAGE_WORDS.startNow)).toEqual([]);
   });
 
   it("opens Notes: the first decision open, three shown, then Show all", async () => {

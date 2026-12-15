@@ -64,6 +64,7 @@ import { loneEntry, useEventMenu } from "./event-menu";
 import { useMinutesMenu } from "../minutes/minutes-menu";
 import { useEventRecorder } from "./event-recorder";
 import { useMinutesStart } from "./minutes-bar";
+import { useStartNowButton } from "./start-now";
 import type { SuggestionChange } from "./suggested-task-card";
 import { handSuggestionChange } from "./suggestion-change";
 
@@ -222,6 +223,10 @@ export function EventScreen({
     onRecord: recorder.record,
   });
 
+  // Before it starts, in the two hours ahead: Start now, for whoever may
+  // edit it.
+  const startNow = useStartNowButton(page.status === "ready" ? page : null);
+
   const attend =
     page.status === "ready" && page.attendanceAction
       ? {
@@ -266,7 +271,8 @@ export function EventScreen({
         // while the meeting is still on). A meeting that is over has no bar
         // at all: people open it to read its minutes, so Edit attendance,
         // rarely needed by then, is a row in its ⋯ (Paul, 2026-12-14,
-        // #7976). Take attendance keeps the foot while it is on.
+        // #7976). Take attendance keeps the foot while it is on. In the two
+        // hours before, whoever may edit it gets Start now.
         recorder.holding ? (
           attendLabel ? (
             <ActionBar main={{ label: attendLabel, onPress: openPeople }} />
@@ -302,6 +308,8 @@ export function EventScreen({
             />
             {minutesStart.menu}
           </>
+        ) : startNow ? (
+          <ActionBar main={startNow} />
         ) : (
           (draft ? (
             <ActionBar

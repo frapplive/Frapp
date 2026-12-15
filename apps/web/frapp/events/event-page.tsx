@@ -54,6 +54,7 @@ import { EVENT_TABS_ID, EventTabs } from "./event-tabs";
 import { AttendanceMarking } from "./take-attendance";
 import { openMinutesEditor } from "./minutes-not-yet";
 import { useMinutesStartButton } from "./minutes-start";
+import { StartNow } from "./start-now";
 import { useMinutesMenu } from "../minutes/minutes-menu";
 import { MinutesReadersChip } from "../minutes/minutes-readers";
 import type { MeetingMinutes } from "@repo/hooks/use-meetings";
@@ -410,6 +411,8 @@ function ReadyBody({
               onAttend={onAttend}
               start={start.node}
             />
+          ) : page.startNow ? (
+            <StartNow page={page} />
           ) : page.phase === "past" && page.cameLine && !editInTab ? (
             <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
               {page.cameLine}

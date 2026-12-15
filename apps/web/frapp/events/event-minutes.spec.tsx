@@ -246,6 +246,7 @@ const page: Ready = {
   canTakeAttendance: false,
   attendanceAction: null,
   cameLine: null,
+  startNow: null,
   live: null,
   excuses: null,
   myExcuse: { kind: "none" },
