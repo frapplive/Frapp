@@ -151,10 +151,10 @@ export function TimeRow({
 }
 
 /**
- * A task's circle: empty while it is open (R2Phones), ticked once it is
- * done, in a checkbox's ticked look (`ui/checkbox.tsx`). Red once it is
+ * A task's circle: empty while it is open (R2Phones). Red once it is
  * late; brighter for one due today, so today's tasks stand out from the
  * days ahead without a word (a status never takes the chapter accent).
+ * Ticked once it is done, in a checkbox's ticked look (`ui/checkbox.tsx`).
  */
 export function TaskCircle({
   overdue = false,
