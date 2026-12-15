@@ -670,7 +670,7 @@ describe("an event's screen on the phone", () => {
     );
   });
 
-  it("gives the organizer the live card, the excuses to decide, and People with its switch", async () => {
+  it("gives the organizer Now and who is here in the head, the excuses to decide, and People with its switch", async () => {
     state.page = ready({
       phase: "live",
       canTakeAttendance: true,
@@ -698,8 +698,8 @@ describe("an event's screen on the phone", () => {
     });
     await draw();
     const text = screenText(tree!);
-    expect(text).toContain(EVENT_PAGE_WORDS.happeningNow);
-    expect(text).toContain("1 of 3 here");
+    expect(text).toContain(`${EVENT_PAGE_WORDS.now} · `);
+    expect(text).toContain("1 of 3 here · Until 7:48 PM · 1 excused");
     expect(text).toContain(EVENT_PAGE_WORDS.toDecide(1));
     // Take attendance is the action bar's one white button (#7006).
     await press(EVENT_PAGE_WORDS.takeAttendance);
@@ -1001,7 +1001,7 @@ describe("an event's screen on the phone", () => {
   it("gives a member no attendance button while it is on", async () => {
     state.page = ready({
       phase: "live",
-      live: { title: "You are not marked here yet", detail: "Until 7:48 PM" },
+      live: { title: "Not marked", detail: "Until 7:48 PM" },
     });
     await draw();
     expect(labelled(EVENT_PAGE_WORDS.takeAttendance)).toHaveLength(0);
@@ -1229,7 +1229,7 @@ describe("an event's screen on the phone", () => {
     expect(text).not.toContain(MINUTES_PAGE_COPY.addToCalendar);
   });
 
-  it("names who will read the author's draft beside its Draft chip, before Post (#7891)", async () => {
+  it("flags the author's draft Not posted, naming who will read it, before Post (#7891)", async () => {
     state.page = ready({ phase: "past" });
     state.minutes = draftMinutes();
     state.readers = {
@@ -1255,9 +1255,13 @@ describe("an event's screen on the phone", () => {
     await draw();
     expect(state.readersFor).toContain("m1");
     const lines = screenText(tree!).split("\n");
-    const draftAt = lines.indexOf(MINUTES_DRAFT_COPY.barTitle);
-    expect(draftAt).toBeGreaterThan(-1);
-    expect(lines[draftAt + 1]).toBe("Actives");
+    const flagAt = lines.indexOf(EVENT_PAGE_WORDS.notPosted);
+    expect(flagAt).toBeGreaterThan(-1);
+    expect(lines.slice(flagAt + 1, flagAt + 3)).toContain("Actives");
+    const flag = tree!.root.find(
+      (node) => node.props.accessibilityLabel === EVENT_PAGE_WORDS.notPosted,
+    );
+    expect(JSON.stringify(flag.props.style)).toContain(color.warnWash);
     const glyphs = drawnSymbols(tree!.root).map((symbol) => symbol.name);
     expect(glyphs).toContain("lock");
     await press("Actives");

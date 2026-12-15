@@ -855,13 +855,14 @@ describe("the reader's own draft under the tabs (3B7)", () => {
     item({ text: "Ask the university about a washer" }),
   ];
 
-  it("opens in four tabs with its chip, its save line, Edit and Post minutes", async () => {
+  it("opens in four tabs, flagged Not posted with its save line, Edit and Post minutes", async () => {
     state.minutes = draftMinutes(items);
     state.page = { ...page, canEdit: true };
     state.permissions = ["*"];
     render(<EventPage eventId="e1" />);
-    expect(screen.getByText("Draft")).toBeTruthy();
-    expect(screen.getByText("Saved at 9:41 PM · 43 of 50 came")).toBeTruthy();
+    expect(screen.getByText("Not posted")).toBeTruthy();
+    expect(screen.getByText("Saved at 9:41 PM")).toBeTruthy();
+    expect(screen.getByText("43 of 50 came")).toBeTruthy();
     expect(
       within(screen.getByRole("tablist", { name: "Chapter" }))
         .getAllByRole("tab")

@@ -24,7 +24,7 @@ import { pushAddress, replaceAddress } from "@/lib/address/address";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { Button } from "../ui/button";
-import { Chip, EventDot, eventColorOf } from "../ui/chip";
+import { EventDot, eventColorOf } from "../ui/chip";
 import { FactSymbol } from "../ui/fact-symbol";
 import type { MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
@@ -383,32 +383,28 @@ function ReadyBody({
     <>
       <EventHead
         page={page}
-        posted={
-          minutes.status === "posted"
-            ? minutes.postedLine
-            : minutes.status === "draft"
-              ? minutes.savedLine
-              : null
-        }
-        draft={minutes.status === "draft"}
-        readersMeeting={
-          minutes.status === "posted" || minutes.status === "draft"
-            ? minutes.meeting
-            : null
+        posted={minutes.status === "posted" ? minutes.postedLine : null}
+        readersMeeting={minutes.status === "posted" ? minutes.meeting : null}
+        side={
+          page.live || (page.phase === "live" && page.attendanceAction) ? (
+            <LiveSide
+              live={page.live}
+              action={page.attendanceAction}
+              onAttend={onAttend}
+            />
+          ) : page.phase === "past" && page.cameLine && !editInTab ? (
+            <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
+              {page.cameLine}
+            </p>
+          ) : null
         }
       />
+      {minutes.status === "draft" ? (
+        <NotPostedFlag saved={minutes.savedLine} meeting={minutes.meeting} />
+      ) : null}
       <EventAttachments links={page.attachments} />
       {minutes.status === "draft" ? (
         <MinutesStaleBanner editor={minutes.editor} />
-      ) : null}
-      {page.live || (page.phase === "live" && page.attendanceAction) ? (
-        <LiveCard
-          live={page.live}
-          action={page.attendanceAction}
-          onAttend={onAttend}
-        />
-      ) : page.phase === "past" && page.cameLine && !editInTab ? (
-        <PastCard came={page.cameLine} />
       ) : null}
       <EventMinutes
         minutes={minutes}
@@ -441,70 +437,79 @@ function ReadyBody({
 /**
  * The type and Required, the name, when, and the quiet line (R3Event), led
  * by who posted the minutes once they are (R7Meeting). The name is the
- * header's `h1` too, read aloud there, so here it is drawn only.
+ * header's `h1` too, read aloud there, so here it is drawn only. While it
+ * is on, "Now" leads the time and who is here sits at the right with Take
+ * attendance; once it is over, how many came sits there (Paul, 2026-12-14).
  */
 function EventHead({
   page,
   posted,
-  draft,
   readersMeeting,
+  side,
 }: {
   page: Ready;
   posted: string | null;
-  /** The reader's own draft: its chip by the type (R7Draft). */
-  draft: boolean;
-  /**
-   * Posted minutes, or the reader's own draft: the lock chip naming who
-   * can (and will) read them (#7891), so Post in the header is never a
-   * blind one.
-   */
+  /** Posted minutes: the lock chip naming who can read them (#7891). */
   readersMeeting: Pick<MeetingMinutes, "id"> | null;
+  side: ReactNode;
 }) {
   const color = eventColorOf(page.type?.color ?? null);
   const meta = [posted, page.meta].filter(Boolean).join(" · ");
   return (
-    <div className="fr:flex fr:flex-col fr:gap-1">
-      {page.type || page.facts.length > 0 || draft || readersMeeting ? (
-        <div className="fr:flex fr:items-center fr:gap-2 fr:text-label fr:text-text-muted">
-          {page.type ? (
-            <span className="fr:flex fr:items-center fr:gap-2">
-              {color ? <EventDot type={color} /> : null}
-              {page.type.name}
-            </span>
-          ) : null}
-          {page.facts.length > 0 ? (
-            <span className="fr:flex fr:items-center">
-              {page.facts.map((fact) => (
-                <FactSymbol
-                  key={fact.kind}
-                  icon={FACT_ICONS[fact.kind]}
-                  word={fact.word}
-                  label={fact.label}
-                />
-              ))}
-            </span>
-          ) : null}
-          {draft ? <Chip>{MINUTES_DRAFT_COPY.badge}</Chip> : null}
-          {readersMeeting ? (
-            <MinutesReadersChip meeting={readersMeeting} />
-          ) : null}
+    <div className="fr:flex fr:flex-wrap fr:items-start fr:justify-between fr:gap-x-6 fr:gap-y-3">
+      <div className="fr:flex fr:min-w-0 fr:flex-1 fr:basis-1/2 fr:flex-col fr:gap-1">
+        {page.type || page.facts.length > 0 || readersMeeting ? (
+          <div className="fr:flex fr:items-center fr:gap-2 fr:text-label fr:text-text-muted">
+            {page.type ? (
+              <span className="fr:flex fr:items-center fr:gap-2">
+                {color ? <EventDot type={color} /> : null}
+                {page.type.name}
+              </span>
+            ) : null}
+            {page.facts.length > 0 ? (
+              <span className="fr:flex fr:items-center">
+                {page.facts.map((fact) => (
+                  <FactSymbol
+                    key={fact.kind}
+                    icon={FACT_ICONS[fact.kind]}
+                    word={fact.word}
+                    label={fact.label}
+                  />
+                ))}
+              </span>
+            ) : null}
+            {readersMeeting ? (
+              <MinutesReadersChip meeting={readersMeeting} />
+            ) : null}
+          </div>
+        ) : null}
+        <p aria-hidden="true" className="fr:m-0 fr:text-display fr:text-text">
+          {page.event.name}
+        </p>
+        {page.when ? (
+          <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
+            {page.phase === "live" ? (
+              <>
+                <span className="fr:text-ok">{EVENT_PAGE_WORDS.now}</span>
+                {" · "}
+              </>
+            ) : null}
+            {page.when}
+          </p>
+        ) : null}
+        {meta ? (
+          <p className="fr:m-0 fr:text-label fr:text-text-muted">{meta}</p>
+        ) : null}
+        {page.description ? (
+          <p className="fr:m-0 fr:mt-2 fr:whitespace-pre-wrap fr:text-body fr:text-text">
+            {page.description}
+          </p>
+        ) : null}
+      </div>
+      {side ? (
+        <div className="fr:flex fr:shrink-0 fr:flex-col fr:items-end fr:gap-2 fr:text-right">
+          {side}
         </div>
-      ) : null}
-      <p aria-hidden="true" className="fr:m-0 fr:text-display fr:text-text">
-        {page.event.name}
-      </p>
-      {page.when ? (
-        <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
-          {page.when}
-        </p>
-      ) : null}
-      {meta ? (
-        <p className="fr:m-0 fr:text-label fr:text-text-muted">{meta}</p>
-      ) : null}
-      {page.description ? (
-        <p className="fr:m-0 fr:mt-2 fr:whitespace-pre-wrap fr:text-body fr:text-text">
-          {page.description}
-        </p>
       ) : null}
     </div>
   );
@@ -520,10 +525,10 @@ const FACT_ICONS: Record<EventPageFact["kind"], ReactNode> = {
 };
 
 /**
- * While it is on: Happening now, who is here, until when (R3Event), and for
- * whoever takes attendance its one white button (R3Phones).
+ * While it is on, at the head's right: who is here, until when, and for
+ * whoever takes attendance its one white button (R3Event, round 3).
  */
-function LiveCard({
+function LiveSide({
   live,
   action,
   onAttend,
@@ -534,41 +539,54 @@ function LiveCard({
   onAttend: () => void;
 }) {
   return (
-    <section
-      aria-label={EVENT_PAGE_WORDS.happeningNow}
-      className="fr:flex fr:items-center fr:gap-4 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-3"
-    >
-      <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:items-start fr:gap-1.5">
-        <Chip tone="ok">{EVENT_PAGE_WORDS.happeningNow}</Chip>
-        {live ? (
+    <>
+      {live ? (
+        <div className="fr:flex fr:flex-col fr:items-end">
           <p className="fr:m-0 fr:text-title fr:text-text">{live.title}</p>
-        ) : null}
-        {live?.detail ? (
-          <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-            {live.detail}
-          </p>
-        ) : null}
-      </div>
+          {live.detail ? (
+            <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+              {live.detail}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       {action ? (
         <Button variant="main" onClick={onAttend}>
           {action}
         </Button>
       ) : null}
-    </section>
+    </>
   );
 }
 
 /**
- * After it, for whoever takes attendance: how many came. Edit attendance is
- * a row in the event's ⋯, not a button here: people open a meeting that is
- * over to read it (Paul, 2026-12-14, #7976).
+ * The author's own draft, flagged in the warning colour until it posts
+ * (Paul, 2026-12-14: unposted minutes must be clearly flagged), with when it
+ * last saved and who will read it once posted (#7891).
  */
-function PastCard({ came }: { came: string }) {
+function NotPostedFlag({
+  saved,
+  meeting,
+}: {
+  saved: string | null;
+  meeting: Pick<MeetingMinutes, "id">;
+}) {
   return (
-    <section className="fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-3">
-      <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
-        {came}
+    <section
+      aria-label={EVENT_PAGE_WORDS.notPosted}
+      className="fr:flex fr:flex-wrap fr:items-center fr:gap-x-3 fr:gap-y-1 fr:rounded-group fr:border fr:border-warn-edge fr:bg-warn-wash fr:px-control-inset fr:py-2.5"
+    >
+      <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-warn">
+        {EVENT_PAGE_WORDS.notPosted}
       </p>
+      {saved ? (
+        <p className="fr:m-0 fr:flex-1 fr:text-label fr:text-text-muted">
+          {saved}
+        </p>
+      ) : (
+        <span className="fr:flex-1" />
+      )}
+      <MinutesReadersChip meeting={meeting} />
     </section>
   );
 }

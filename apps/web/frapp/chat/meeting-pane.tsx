@@ -11,7 +11,6 @@ import { useNowDate } from "@repo/hooks/use-now";
 import { EVENT_PAGE_WORDS, useEventPage } from "@repo/hooks/event-page";
 import { eventWebHref } from "@repo/validation";
 import { EventAgenda } from "../events/event-agenda";
-import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
 import { usePaneHeaderNarrow } from "../ui/narrow";
@@ -93,16 +92,17 @@ export function MeetingPane({
         ) : (
           <>
             <div className="fr:flex fr:flex-col fr:gap-1">
-              {page.phase === "live" ? (
-                <div>
-                  <Chip tone="ok">{EVENT_PAGE_WORDS.happeningNow}</Chip>
-                </div>
-              ) : null}
               <p className="fr:m-0 fr:text-title fr:text-text">
                 {page.event.name}
               </p>
               {page.when ? (
                 <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
+                  {page.phase === "live" ? (
+                    <>
+                      <span className="fr:text-ok">{EVENT_PAGE_WORDS.now}</span>
+                      {" · "}
+                    </>
+                  ) : null}
                   {page.when}
                 </p>
               ) : null}

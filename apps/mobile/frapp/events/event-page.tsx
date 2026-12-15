@@ -36,7 +36,7 @@ import {
 import { color, radius, size, space, text } from "../theme";
 import { ActionBar } from "../ui/action-bar";
 import { Button, IconButton } from "../ui/button";
-import { Chip, EventDot } from "../ui/chip";
+import { EventDot } from "../ui/chip";
 import { FactSymbol } from "../ui/fact-symbol";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
@@ -442,29 +442,13 @@ function ReadyBody({
     <>
       <EventHead
         page={page}
-        posted={
-          minutes.status === "posted"
-            ? minutes.postedLine
-            : minutes.status === "draft"
-              ? minutes.savedLine
-              : null
-        }
-        draft={minutes.status === "draft"}
-        readersMeeting={
-          minutes.status === "posted" || minutes.status === "draft"
-            ? minutes.meeting
-            : null
-        }
+        posted={minutes.status === "posted" ? minutes.postedLine : null}
+        readersMeeting={minutes.status === "posted" ? minutes.meeting : null}
       />
-      <EventAttachments links={page.attachments} />
-      {page.live ? <LiveCard live={page.live} /> : null}
-      {/* Who came, once it is over: a plain line, as web's past card,
-          now the foot has no bar for it (#7976). */}
-      {!page.live && page.phase === "past" && page.cameLine ? (
-        <View style={styles.card}>
-          <Text style={styles.when}>{page.cameLine}</Text>
-        </View>
+      {minutes.status === "draft" ? (
+        <NotPostedFlag saved={minutes.savedLine} meeting={minutes.meeting} />
       ) : null}
+      <EventAttachments links={page.attachments} />
       <EventMinutes
         minutes={minutes}
         event={{
@@ -498,29 +482,28 @@ function ReadyBody({
 
 /**
  * The type and Required, the name, when, and the quiet line (R3Phones), led
- * by who posted the minutes once they are (R7Phones 2). The author's draft
- * adds Draft by the type, and leads the line with when it last saved
- * (R7Phones 8). Posted minutes and the draft both carry the lock chip
- * naming who can (and will) read them (#7891), as web's head does, so Post
- * from the bar is never a blind one.
+ * by who posted the minutes once they are (R7Phones 2), with the lock chip
+ * naming who can read them (#7891). While it is on, "Now" leads the time and
+ * who is here follows it; once it is over, how many came (Paul, 2026-12-14:
+ * no Happening now card). Take attendance stays on the bar.
  */
 function EventHead({
   page,
   posted,
-  draft = false,
   readersMeeting,
 }: {
   page: Ready;
   posted: string | null;
-  draft?: boolean;
-  /** Posted minutes, or the reader's own draft: whose readers to name. */
+  /** Posted minutes: whose readers to name. */
   readersMeeting: Pick<MeetingMinutes, "id"> | null;
 }) {
   const dot = eventTypeColorKeyOrNull(page.type?.color ?? null);
   const meta = [posted, page.meta].filter(Boolean).join(" · ");
+  const live = page.phase === "live" ? page.live : null;
+  const came = page.phase === "past" ? page.cameLine : null;
   return (
     <View style={[styles.inset, styles.head]}>
-      {page.type || page.facts.length > 0 || draft || readersMeeting ? (
+      {page.type || page.facts.length > 0 || readersMeeting ? (
         <View style={styles.typeLine}>
           {page.type ? (
             <View style={styles.type}>
@@ -536,7 +519,6 @@ function EventHead({
               label={fact.label}
             />
           ))}
-          {draft ? <Chip label={MINUTES_DRAFT_COPY.barTitle} /> : null}
           {readersMeeting ? (
             <MinutesReadersChip meeting={readersMeeting} />
           ) : null}
@@ -545,7 +527,21 @@ function EventHead({
       <Text accessibilityRole="header" style={styles.name}>
         {page.event.name}
       </Text>
-      {page.when ? <Text style={styles.when}>{page.when}</Text> : null}
+      {page.when ? (
+        <Text style={styles.when}>
+          {page.phase === "live" ? (
+            <Text style={styles.now}>{`${EVENT_PAGE_WORDS.now} · `}</Text>
+          ) : null}
+          {page.when}
+        </Text>
+      ) : null}
+      {live ? (
+        <Text style={styles.when}>
+          {[live.title, live.detail].filter(Boolean).join(" · ")}
+        </Text>
+      ) : came ? (
+        <Text style={styles.when}>{came}</Text>
+      ) : null}
       {meta ? <Text style={styles.meta}>{meta}</Text> : null}
       {page.description ? (
         <Text style={styles.description}>{page.description}</Text>
@@ -563,16 +559,28 @@ const FACT_SYMBOLS: Record<EventPageFact["kind"], SymbolName> = {
   calendarOnly: "calendar",
 };
 
-/** While it is on: Happening now, who is here, until when (R3Phones). */
-function LiveCard({ live }: { live: NonNullable<Ready["live"]> }) {
+/**
+ * The author's own draft, flagged in the warning colour until it posts
+ * (Paul, 2026-12-14), with when it last saved and who will read it (#7891).
+ * Post stays on the bar. Web's `NotPostedFlag`.
+ */
+function NotPostedFlag({
+  saved,
+  meeting,
+}: {
+  saved: string | null;
+  meeting: Pick<MeetingMinutes, "id">;
+}) {
   return (
     <View
-      accessibilityLabel={EVENT_PAGE_WORDS.happeningNow}
-      style={[styles.card, styles.live]}
+      accessibilityLabel={EVENT_PAGE_WORDS.notPosted}
+      style={styles.flag}
     >
-      <Chip tone="ok" label={EVENT_PAGE_WORDS.happeningNow} />
-      <Text style={styles.liveTitle}>{live.title}</Text>
-      {live.detail ? <Text style={styles.meta}>{live.detail}</Text> : null}
+      <Text style={styles.flagWord}>{EVENT_PAGE_WORDS.notPosted}</Text>
+      <Text numberOfLines={1} style={[styles.meta, styles.grow]}>
+        {saved ?? ""}
+      </Text>
+      <MinutesReadersChip meeting={meeting} />
     </View>
   );
 }
@@ -594,14 +602,19 @@ const styles = StyleSheet.create({
   when: { ...text("body", "semibold"), color: color.text },
   meta: { ...text("meta"), color: color.textMuted },
   description: { ...text("body"), color: color.text, marginTop: space[2] },
-  card: {
+  now: { color: color.ok },
+  flag: {
     marginHorizontal: size.screenInset,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[3],
     borderRadius: radius.pane,
     borderWidth: 1,
-    borderColor: color.line,
-    backgroundColor: color.pane,
-    padding: space[3],
+    borderColor: color.warnEdge,
+    backgroundColor: color.warnWash,
+    paddingHorizontal: space[3],
+    paddingVertical: space[2.5],
   },
-  live: { alignItems: "flex-start", gap: space[1.5] },
-  liveTitle: { ...text("title"), color: color.text },
+  flagWord: { ...text("body", "semibold"), color: color.warn },
+  grow: { flex: 1 },
 });

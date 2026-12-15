@@ -155,7 +155,7 @@ describe("useEventPage", () => {
     expect(page.people).toMatchObject({ kind: "invitees", count: "2 people" });
     expect(page.excuses).toBeNull();
     expect(page.canEdit).toBe(false);
-    expect(page.live?.title).toBe("You are not marked here yet");
+    expect(page.live?.title).toBe("Not marked");
     // No attendance button for anyone who doesn't take it (#7006).
     expect(page.attendanceAction).toBeNull();
   });

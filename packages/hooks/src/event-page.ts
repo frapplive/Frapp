@@ -84,7 +84,10 @@ export const EVENT_PAGE_WORDS = {
   loading: "Loading the event",
   cantLoad: "Couldn't load this event",
   gone: "This event isn't available. It may have been deleted, or it isn't for you.",
-  happeningNow: "Happening now",
+  /** Before the time while it is on, in the "here" colour (Paul, 2026-12-14). */
+  now: "Now",
+  /** The author's own draft, flagged in the warning colour until it posts. */
+  notPosted: "Not posted",
   /** The one white button for whoever takes attendance (R3Phones, R7Phones). */
   takeAttendance: "Take attendance",
   editAttendance: "Edit attendance",
@@ -92,13 +95,16 @@ export const EVENT_PAGE_WORDS = {
   came: EVENT_PAGE_COPY.came,
   until: (end: string) => `Until ${end}`,
   excused: (count: number) => `${count} excused`,
-  /** The member's own line while the event is on. */
+  /**
+   * The member's own mark while the event is on: the mark's own word, never
+   * a sentence about it (Paul, 2026-12-14: no narrating labels).
+   */
   ownMark: {
-    none: "You are not marked here yet",
-    PRESENT: "You're marked here",
-    LATE: "You're marked late",
-    EXCUSED: "You're excused",
-    ABSENT: "You're marked absent",
+    none: "Not marked",
+    PRESENT: "Here",
+    LATE: "Late",
+    EXCUSED: "Excused",
+    ABSENT: "Absent",
   },
   excuses: "Excuses",
   toDecide: (count: number) => `${count} to decide`,

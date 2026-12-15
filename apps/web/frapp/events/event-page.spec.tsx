@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { takeStagedMinutes } from "@repo/chat-core/staged-minutes";
 import type { EventPage as EventPageData } from "@repo/hooks/event-page";
-import { MINUTES_DRAFT_COPY } from "@repo/validation";
 import { EventPage } from "./event-page";
 
 /**
@@ -282,7 +281,7 @@ describe("the event page", () => {
     expect(within(dialog).getByRole("button", { name: "Save" })).toBeTruthy();
   });
 
-  it("gives the organizer the live card, the excuses and the People switch", async () => {
+  it("gives the organizer Now, who is here at the head's right, the excuses and the People switch", async () => {
     state.page = ready({
       phase: "live",
       required: false,
@@ -329,10 +328,10 @@ describe("the event page", () => {
     });
     const user = userEvent.setup();
     render(<EventPage eventId="e1" />);
-    expect(screen.getByText("Happening now")).toBeTruthy();
+    expect(screen.getByText("Now")).toBeTruthy();
     expect(screen.getByText("2 of 4 here")).toBeTruthy();
     expect(screen.getByText("1 to decide")).toBeTruthy();
-    // Take attendance is the live card's one white button (#7006).
+    // Take attendance is the head's one white button (#7006).
     await user.click(screen.getByRole("button", { name: "Take attendance" }));
     expect(state.pushAddress).toHaveBeenCalledWith({ attend: "1" });
     expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
@@ -367,7 +366,7 @@ describe("the event page", () => {
     });
     const user = userEvent.setup();
     render(<EventPage eventId="e1" />);
-    expect(screen.getByText("Happening now")).toBeTruthy();
+    expect(screen.getByText("Now")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Take attendance" }));
     expect(state.pushAddress).toHaveBeenCalledWith({ attend: "1" });
   });
@@ -375,10 +374,11 @@ describe("the event page", () => {
   it("gives no attendance button to a member while it is on", () => {
     state.page = ready({
       phase: "live",
-      live: { title: "You are not marked here yet", detail: "Until 7:48 PM" },
+      live: { title: "Not marked", detail: "Until 7:48 PM" },
     });
     render(<EventPage eventId="e1" />);
-    expect(screen.getByText("Happening now")).toBeTruthy();
+    expect(screen.getByText("Now")).toBeTruthy();
+    expect(screen.getByText("Not marked")).toBeTruthy();
     expect(
       screen.queryByRole("button", { name: "Take attendance" }),
     ).toBeNull();
@@ -530,7 +530,7 @@ describe("Send to a channel on posted minutes (#7285)", () => {
 describe("who reads the minutes, in the head (#7891)", () => {
   const meeting = { id: "meeting-1", event_name: "Chapter" };
 
-  it("names who will read the reader's own draft beside its Draft chip, before Post", () => {
+  it("flags the reader's own draft Not posted, naming who will read it, before Post", () => {
     state.page = ready({ phase: "past" });
     state.minutes = {
       status: "draft",
@@ -548,10 +548,13 @@ describe("who reads the minutes, in the head (#7891)", () => {
     render(<EventPage eventId="e1" />);
     const chip = screen.getByTestId("readers-chip");
     expect(chip.textContent).toBe("meeting-1");
-    // Beside Draft, in the head's type line.
-    expect(chip.previousElementSibling?.textContent).toBe(
-      MINUTES_DRAFT_COPY.badge,
-    );
+    // In the yellow Not posted flag, after when it last saved.
+    const flag = screen.getByRole("region", {
+      name: "Not posted",
+    });
+    expect(flag.className).toContain("fr:bg-warn-wash");
+    expect(flag.contains(chip)).toBe(true);
+    expect(within(flag).getByText("Saved at 9:41 PM")).toBeTruthy();
   });
 
   it("names nobody while the meeting has no minutes", () => {
