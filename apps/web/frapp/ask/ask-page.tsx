@@ -29,6 +29,7 @@ import {
   askSavedLine,
   can,
   formatAiAnswerDate,
+  type AskFrom,
   type AskSuggestion,
 } from "@repo/validation";
 import { CHAT_PATH, PAGE_PATHS, shellPage } from "../shell/pages";
@@ -44,7 +45,6 @@ import { AskTurn } from "./ask-answer";
 import { AskHistoryPane } from "./ask-history";
 import { AskField } from "./ask-field";
 import { useAskHost } from "./ask-host";
-import type { AskPageFrom } from "./ask-panel";
 import { AskGreeting, AskStart } from "./ask-start";
 import { useMeetGate } from "./meet-dialog";
 import { NewActions } from "./new-actions";
@@ -125,6 +125,16 @@ function AskLoading() {
       </Skeleton>
     </div>
   );
+}
+
+/** The page open beside the panel, as its chip names it and the server reads it. */
+export interface AskPageFrom {
+  /** Which record: a new one brings the chip back after its X. */
+  key: string;
+  from: AskFrom;
+  /** The record's name, once read. */
+  label: string;
+  kind: "event" | "task" | "channel";
 }
 
 /** The conversation docked beside a page (`./ask-panel.tsx`). */

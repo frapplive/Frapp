@@ -3,26 +3,12 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { useChannels, useEvent, useTask } from "@repo/hooks";
-import {
-  WEB_ADDRESS_PARAMS,
-  isDirectChannel,
-  type AskFrom,
-} from "@repo/validation";
+import { WEB_ADDRESS_PARAMS, isDirectChannel } from "@repo/validation";
 import { realPathFor } from "../preview.js";
 import { useOpenChannel } from "../shell/open-channel";
 import { PAGE_PATHS, PLACE_PATHS, shellPageFor } from "../shell/pages";
 import { useAskHost } from "./ask-host";
-import { AskConversationPane } from "./ask-page";
-
-/** The page open beside the panel, as its chip names it and the server reads it. */
-export interface AskPageFrom {
-  /** Which record: a new one brings the chip back after its X. */
-  key: string;
-  from: AskFrom;
-  /** The record's name, once read. */
-  label: string;
-  kind: "event" | "task" | "channel";
-}
+import { AskConversationPane, type AskPageFrom } from "./ask-page";
 
 const EVENTS = WEB_ADDRESS_PARAMS.events;
 
