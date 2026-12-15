@@ -203,3 +203,14 @@ In each case the whole message box, its rounded border and what you typed sit **
 | Any of the above | Drag the thread down: the keyboard goes away and the box returns to the bottom, above the navigation bar |
 | Any of the above | Repeat once with three-button navigation (Settings → System → Navigation mode) |
 | Sign-in (Continue with email), welcome's name step, join, and each create-chapter step | Tap the lowest field: it, and the pinned Continue or Sign in, sit above the keyboard. These screens rise the same way as the composer (#4080), so run them on the same build |
+
+**The new look on an iOS store build** (TestFlight, #8028). Since #8028 the same frame-by-frame lift runs on iOS for every `atScreenBottom` screen, derived from the library's source and not yet watched on an iPhone, so run these on the first TestFlight build after a change to `lib/keyboard.tsx`. In the new look the composer floats a small gap above the keyboard rather than touching it:
+
+| Where | Check |
+| --- | --- |
+| A channel, in the new look | Tap the box: the keyboard and the box arrive together, with no moment of keyboard and no box |
+| The same | Drag the messages down slowly with the keyboard up: the box follows the keyboard down under your thumb, before you let go, and settles above the home bar |
+| The same | Drag partway and back up: the box follows both ways and ends just above the keyboard |
+| A DM and a message thread | The same three |
+| Ask (new look), fresh and mid-conversation | Tap the field: it and the actions under it sit fully above the keyboard |
+| Sign-in, welcome's name step, join, and each create-chapter step | The same check as the Android row above |

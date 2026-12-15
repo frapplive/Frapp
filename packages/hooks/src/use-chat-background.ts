@@ -16,6 +16,7 @@ import {
   queryOptions,
 } from "@tanstack/react-query";
 import { createChapterQueryKeys } from "./chapter-query-keys";
+import { CHANNEL_LIST_KEY } from "./use-chat";
 import { errorCopy } from "./error-copy";
 import { putSignedUpload } from "./put-signed-upload";
 import {
@@ -198,6 +199,19 @@ async function resolvePhotoPath(
 }
 
 /**
+ * A background read as the viewer sees it today: the Holiday season applied
+ * by their own local date (`withHolidaySeason`), and `paint`, the key the
+ * thread draws, with Holiday drawn as Hanukkah's blue and silver on its dates
+ * (#6521). `useChatBackground` and `useChapterChatBackgroundWhile` both apply
+ * it, so a loading conversation draws what its read will say (#8028).
+ */
+function seasoned<T extends Parameters<typeof withHolidaySeason>[0]>(read: T) {
+  const now = new Date();
+  const seasonal = withHolidaySeason(read, now);
+  return { ...seasonal, paint: withHanukkah(seasonal, now) };
+}
+
+/**
  * The resolved background for one channel (the channel's own, else the
  * chapter default), with the Holiday season applied by the viewer's own local
  * date (#6149): from Dec 1 to 26, and during Hanukkah (#6521), a Plain
@@ -218,13 +232,7 @@ export function useChatBackground(channelId: string | null | undefined) {
       throwUnlessOk(result);
       return result.data!;
     },
-    select: (data) => {
-      const now = new Date();
-      const seasonal = withHolidaySeason(data, now);
-      // `paint` is what the thread draws: `background`, with Holiday drawn
-      // as Hanukkah's blue and silver on its dates (#6521).
-      return { ...seasonal, paint: withHanukkah(seasonal, now) };
-    },
+    select: seasoned,
     // A background is decoration: it changes rarely, and a stale one for a
     // few minutes costs nothing. The signed photo URL lives for hours.
     staleTime: 5 * 60_000,
@@ -263,9 +271,10 @@ export function useChapterChatBackground() {
  * The chapter's default, read only while `needed`, as a loading conversation
  * draws it before its channel's own read answers (`useConversationBackground`,
  * #8028): the season and Hanukkah applied as `useChatBackground` applies
- * them to a chapter-default answer, `paint` the key to draw. The cached
- * answer whatever its age (the channel's read lands moments later and wins),
- * else a fetch.
+ * them to a chapter-default answer (`seasoned`, the one rule both use),
+ * `paint` the key to draw. It keeps the read's five minutes: the channel
+ * lists observe it all session, so a longer life would keep an officer's
+ * change, or an expired photo address, from ever being read again.
  */
 export function useChapterChatBackgroundWhile(needed: boolean) {
   const client = useFrappClient();
@@ -273,15 +282,7 @@ export function useChapterChatBackgroundWhile(needed: boolean) {
   return useQuery({
     ...chapterChatBackgroundQuery(client, chapterId),
     enabled: needed && !!chapterId,
-    staleTime: Infinity,
-    select: (read) => {
-      const now = new Date();
-      const seasonal = withHolidaySeason(
-        { ...read, source: "chapter" as const },
-        now,
-      );
-      return { ...seasonal, paint: withHanukkah(seasonal, now) };
-    },
+    select: (read) => seasoned({ ...read, source: "chapter" as const }),
   });
 }
 
@@ -325,6 +326,12 @@ export function useSetChannelBackground() {
           queryKey: chatBackgroundKeys.chapter(chapterId),
         });
       }
+      // The list row carries the channel's own key, which a loading
+      // conversation draws before its read answers (#8028).
+      void queryClient.invalidateQueries({
+        queryKey: CHANNEL_LIST_KEY,
+        exact: true,
+      });
     },
   });
 }

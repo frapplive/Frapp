@@ -147,6 +147,30 @@ describe("ChatBackground on web", () => {
     );
   });
 
+  it("keeps the chapter photo's first address when the channel's read signs the same file again (#8028)", () => {
+    const photoOf = (container: HTMLElement) =>
+      container.querySelector<HTMLElement>('[data-slot="chat-background-image"]')
+        ?.style.backgroundImage ?? "";
+    state.chapterDefault = {
+      paint: "photo",
+      photo_url: "https://files.test/bg/chapter.jpg?token=first",
+    };
+    state.data = undefined;
+    const { container, rerender } = render(<Behind channel={OPEN} />);
+    expect(photoOf(container)).toContain("token=first");
+    state.data = stored("photo", {
+      photo_url: "https://files.test/bg/chapter.jpg?token=second",
+    });
+    rerender(<Behind channel={OPEN} />);
+    expect(photoOf(container)).toContain("token=first");
+    // A different file is drawn at its own address.
+    state.data = stored("photo", {
+      photo_url: "https://files.test/bg/other.jpg?token=third",
+    });
+    rerender(<Behind channel={OPEN} />);
+    expect(photoOf(container)).toContain("other.jpg?token=third");
+  });
+
   it("paints a picked built-in behind the messages, taking no pointer", () => {
     const layer = draw(stored("gold-glow")).querySelector<HTMLElement>(
       '[data-chat-background="gold-glow"]',

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   conversationBackgroundOf,
   type ConversationBackground,
@@ -40,8 +40,14 @@ export interface BackgroundChannel {
  * channel's own key from its list row (all but a photo, whose signed address
  * only the read has); else the chapter's default, from the chapter's own read
  * (in the app's first batch, and cached), with the same season and Hanukkah
- * rules. A withdrawn own photo is the one case it can't foresee: that read
- * says the chapter default, and the screen changes to it when it lands.
+ * rules. A guess can still be wrong where the cached list row or chapter
+ * read is older than a change another officer made (a withdrawn own photo
+ * too); the screen then changes to the read's answer when it lands.
+ *
+ * A photo is signed afresh on every read, so the chapter's photo and the
+ * channel's read name the same file at two addresses: the address first
+ * drawn is kept while the file is the same (`useSamePhotoAddress`), so the
+ * photo isn't fetched and faded in twice.
  */
 export function useConversationBackground(
   channel: BackgroundChannel | null,
@@ -56,7 +62,9 @@ export function useConversationBackground(
   const { data: chapterRead } = useChapterChatBackgroundWhile(followsChapter);
   const chapter = followsChapter ? (chapterRead ?? null) : null;
   const stored = data?.paint;
-  const url = data?.photo_url;
+  const url = useSamePhotoAddress(
+    stored !== undefined ? data?.photo_url : chapter?.photo_url,
+  );
   return useMemo(() => {
     if (stored !== undefined) {
       return conversationBackgroundOf({ paint: stored, photo_url: url });
@@ -69,12 +77,30 @@ export function useConversationBackground(
         : conversationBackgroundOf({ paint: own });
     }
     return chapter
-      ? conversationBackgroundOf({
-          paint: chapter.paint,
-          photo_url: chapter.photo_url,
-        })
+      ? conversationBackgroundOf({ paint: chapter.paint, photo_url: url })
       : null;
   }, [stored, url, channelId, direct, own, chapter]);
+}
+
+/** A signed photo address without its signature: the file it names. */
+function photoFile(address: string): string {
+  const query = address.indexOf("?");
+  return query === -1 ? address : address.slice(0, query);
+}
+
+/**
+ * The photo address to draw: the one drawn before while it names the same
+ * file, else the new one. Kept in state, set while rendering as React allows
+ * for a value derived from the last render.
+ */
+function useSamePhotoAddress(
+  address: string | null | undefined,
+): string | null | undefined {
+  const [kept, setKept] = useState(address);
+  const same =
+    !!address && !!kept && photoFile(address) === photoFile(kept);
+  if (!same && address !== kept) setKept(address);
+  return same ? kept : address;
 }
 
 /**

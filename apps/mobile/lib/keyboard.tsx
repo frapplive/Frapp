@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, type ReactNode } from "react";
 import {
   KeyboardAvoidingView as NativeKeyboardAvoidingView,
   Platform,
@@ -97,9 +97,9 @@ export function KeyboardProviderGuarded({ children }: { children: ReactNode }) {
  * one that tracks the keyboard under its provider, so Android uses it, with
  * `padding`.
  *
- * **iOS, and the fallback path** (Expo Go, web, tests). Unchanged: React
- * Native's view, `padding` on iOS and no behaviour elsewhere, which is what
- * each screen passed before this wrapper existed.
+ * **iOS without `atScreenBottom`, and the fallback path** (Expo Go, web,
+ * tests). Unchanged: React Native's view, `padding` on iOS and no behaviour
+ * elsewhere, which is what each screen passed before this wrapper existed.
  *
  * **`iosInsetFromScrollView`.** A screen whose `ScrollView` sets
  * `automaticallyAdjustKeyboardInsets` already gets the keyboard inset, and
@@ -231,7 +231,13 @@ function useFollowedKeyboardHeight(
 ): SharedValue<number> {
   const { height: opened } =
     keyboardController.useReanimatedKeyboardAnimation();
-  const height = useSharedValue(Math.max(0, -opened.get()));
+  const height = useSharedValue(0);
+  // Seeded once, outside render: reading a shared value while rendering
+  // warns and can block on the UI thread. The library's own avoiding view
+  // seeds the same way.
+  useLayoutEffect(() => {
+    height.set(Math.max(0, -opened.get()));
+  }, [height, opened]);
   keyboardController.useKeyboardHandler(
     {
       onMove: (event) => {

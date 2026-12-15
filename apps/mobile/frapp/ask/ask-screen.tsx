@@ -422,7 +422,12 @@ function AskConversation({
                 </View>
               )}
             </ScrollView>
-            {starting ? null : (
+            {starting ? (
+              // The area lifts by the keyboard less the home bar, so the
+              // start's field and actions keep the home bar's room under
+              // them, keyboard up or down (#8028).
+              <ScreenBottomEdge gap={0}>{null}</ScreenBottomEdge>
+            ) : (
               // Clear of the home bar, or a gap over the keyboard, following
               // it frame by frame as the composer does (#8028).
               <ScreenBottomEdge gap={space[3]} style={styles.foot}>

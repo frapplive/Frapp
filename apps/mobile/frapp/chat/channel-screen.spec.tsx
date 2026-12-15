@@ -590,6 +590,7 @@ import {
   NavigationContext,
   NavigationRouteContext,
 } from "expo-router/react-navigation";
+import { Platform } from "react-native";
 import * as expoRouter from "expo-router";
 import {
   CHANNEL_UNAVAILABLE_BODY,
@@ -3608,6 +3609,25 @@ describe("a channel on the phone", () => {
       await draw();
       expect(litRows()).toEqual(["m3"]);
     });
+  });
+
+  it("hands the messages the platform's way of putting the keyboard away (#8028)", async () => {
+    const dismissModes = () =>
+      tree!.root
+        .findAll((node) => node.props.keyboardDismissMode !== undefined)
+        .map((node) => node.props.keyboardDismissMode as string);
+    await draw();
+    expect(dismissModes()).toContain("interactive");
+    act(() => tree?.unmount());
+    const platform = Platform as { OS: string };
+    platform.OS = "android";
+    try {
+      await draw();
+      expect(dismissModes()).toContain("on-drag");
+      expect(dismissModes()).not.toContain("interactive");
+    } finally {
+      platform.OS = "ios";
+    }
   });
 });
 

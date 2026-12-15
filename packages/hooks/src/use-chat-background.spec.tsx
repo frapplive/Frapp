@@ -88,6 +88,26 @@ describe("chat background hooks", () => {
     );
   });
 
+  it("marks the channel list stale after a channel's set, whose rows a loading conversation reads (#8028)", async () => {
+    const client = {
+      POST: vi.fn(),
+      PUT: vi.fn().mockResolvedValue(ok({ background: "midnight" })),
+    };
+    const queryClient = createTestQueryClient();
+    queryClient.setQueryData(["channels"], [{ id: "c-1", background: null }]);
+    queryClient.setQueryData(["channels", "unread"], []);
+    const { result } = renderHook(() => useSetChannelBackground(), {
+      wrapper: createHookWrapper({ client, queryClient, chapterId: "chapter-1" }),
+    });
+    await act(() =>
+      result.current.mutateAsync({ channelId: "c-1", background: "midnight" }),
+    );
+    expect(queryClient.getQueryState(["channels"])?.isInvalidated).toBe(true);
+    expect(
+      queryClient.getQueryState(["channels", "unread"])?.isInvalidated,
+    ).toBe(false);
+  });
+
   it("still uploads the bytes it is handed (web), on the default's own route", async () => {
     const client = {
       POST: vi
