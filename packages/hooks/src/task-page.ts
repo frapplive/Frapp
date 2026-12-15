@@ -41,10 +41,12 @@ import {
 import type { TaskFormSeed } from "@repo/chat-core/task-form";
 import {
   cantAskForMoreTime,
+  mayNudgeTask,
   readFrappLinks,
   TASK_EXTENSION_NEEDS_OFFICER,
   TASK_EXTENSION_STATUSES,
   TASK_FOLLOWER_COPY,
+  TASK_NUDGE_WORDS,
   taskGroupLabel,
   taskNeedsSignOff,
   taskSeriesLive,
@@ -161,6 +163,12 @@ export interface TaskRowModel {
    * at most one per sender an hour. 0 from an older API.
    */
   reminderCount: number;
+  /**
+   * The latest nudge (#8003): when, and who sent it. `null` for never, and
+   * from an older API.
+   */
+  lastNudgedAt: string | null;
+  lastNudgedBy: string | null;
   /**
    * On the assignee's own task (#6096): they used 3 extensions in 30 days and
    * can't ask again until an officer restores it.
@@ -323,6 +331,8 @@ export function toTaskRow(row: Record<string, unknown>): TaskRowModel | null {
       typeof row.reminder_count === "number" && row.reminder_count > 0
         ? row.reminder_count
         : 0,
+    lastNudgedAt: str(row, "last_nudged_at"),
+    lastNudgedBy: str(row, "last_nudged_by"),
     extensionRequestsBlocked: row.extension_requests_blocked === true,
   };
 }
@@ -460,6 +470,12 @@ export interface TaskScreenControls {
    * (`cantAskForMoreTime`). A round on the bar, or in More when it is full.
    */
   askForMoreTime: boolean;
+  /**
+   * Nudge (#8003): someone else's open task the viewer gave, or any member's
+   * for an officer (`mayNudgeTask`). Shown even inside the day after a
+   * nudge, as Nudged and greyed (`nudgedRecently`).
+   */
+  nudge: boolean;
 }
 
 export function taskScreenControls({
@@ -507,10 +523,7 @@ export function taskScreenControls({
     markDoneHere: markDone && isAssignee,
     // Not before the viewer is known: it may be their own.
     markDoneForThem:
-      markDone &&
-      viewerId !== null &&
-      !isAssignee &&
-      row.proofKind === "none",
+      markDone && viewerId !== null && !isAssignee && row.proofKind === "none",
     confirm: awaitsReview,
     confirmInMenu: awaitsReview && row.proofKind === "none",
     // Not before the viewer is known: it may be their own.
@@ -544,6 +557,16 @@ export function taskScreenControls({
     // An officer who can edit the task moves its due themselves, as on web.
     askForMoreTime:
       !edit && !toggleRefused && rowCantAskForMoreTime(row, viewerId) === null,
+    nudge: mayNudgeTask(
+      {
+        assigneeId: row.assigneeId,
+        createdBy: row.createdBy,
+        done: row.isDone,
+        lastNudgedAt: row.lastNudgedAt,
+      },
+      viewerId,
+      canManage,
+    ),
   };
 }
 
@@ -648,19 +671,22 @@ export function taskPageMenuEntries<E>(
 }
 
 /** A person row's answers on a task's People (#7897). */
-export type TaskPersonMenuKey = "sendBack" | "decline" | "takeOff";
+export type TaskPersonMenuKey = "nudge" | "sendBack" | "decline" | "takeOff";
 
 /**
  * A person row's ⋯ (#7897): the rare answers sit here, the main one
- * (Confirm, Approve) stays the row's button. Send back beside a Confirm,
+ * (Confirm, Approve) stays the row's button. Nudge first for the giver or an
+ * officer on someone's open part (#8003), Send back beside a Confirm,
  * Decline beside an Approve, then after a line Take off this task, in red.
  */
 export function taskPersonMenuKeys(person: {
+  nudge?: boolean;
   review: boolean;
   extensionId: string | null;
   removable: boolean;
 }): TaskPersonMenuKey[] {
   const keys: TaskPersonMenuKey[] = [];
+  if (person.nudge) keys.push("nudge");
   if (person.review) keys.push("sendBack");
   if (person.extensionId) keys.push("decline");
   if (person.removable) keys.push("takeOff");
@@ -787,7 +813,7 @@ export function markDoneLabel(base: string, proofKind: TaskProofKind): string {
 
 /** One History line: what happened, then when (and why, for a send-back). */
 export interface TaskHistoryLine {
-  key: "assigned" | "done" | "sent-back" | "confirmed";
+  key: "assigned" | "done" | "sent-back" | "nudged" | "confirmed";
   title: string;
   meta: string;
   at: number;
@@ -847,6 +873,14 @@ export function taskHistory(
     );
   }
   add("sent-back", "Sent back", row.sentBackAt, row.sentBackReason);
+  // The latest nudge (#8003), whoever sent it.
+  add(
+    "nudged",
+    row.lastNudgedBy
+      ? TASK_NUDGE_WORDS.nudgedBy(nameOf(row.lastNudgedBy))
+      : TASK_NUDGE_WORDS.nudged,
+    row.lastNudgedAt,
+  );
   // A completion that needed no sign-off is confirmed as it is marked done:
   // its one line is Marked done.
   if (row.pointsAwarded && !rowSignedOffAutomatically(row)) {

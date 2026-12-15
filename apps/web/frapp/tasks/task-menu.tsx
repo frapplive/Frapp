@@ -11,6 +11,7 @@ import {
 import {
   useConfirmTask,
   useDeleteTask,
+  useMemberDisplayNames,
   useNow,
   useReleaseTask,
   useUpdateTask,
@@ -38,10 +39,17 @@ import {
   useQuickDueMove,
   useTaskRowMenuModel,
 } from "@repo/hooks/use-task-row-menu";
+import {
+  taskNudgeWaits,
+  useNudgePress,
+  useNudgeTask,
+} from "@repo/hooks/use-task-nudges";
 import { TASK_PAGE_WORDS, useTaskStatusMoves } from "@repo/hooks/use-task-page";
 import {
+  memberLabel,
   moreLabel,
   recordMentionAddress,
+  TASK_NUDGE_WORDS,
   TASK_SERIES_SCOPE_COPY,
 } from "@repo/validation";
 import { SeriesQuestion } from "../calendar/series-question";
@@ -84,11 +92,7 @@ type Open =
  * page goes back to Calendar, a row has nothing to do.
  */
 export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
-  entryFor: (
-    key: TaskActionKey,
-    task: TaskRowModel,
-    row?: RowOwn,
-  ) => MenuEntry;
+  entryFor: (key: TaskActionKey, task: TaskRowModel, row?: RowOwn) => MenuEntry;
   dialogs: ReactNode;
 } {
   const router = useRouter();
@@ -103,6 +107,11 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
   const failed = (error: unknown) =>
     toast({ line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}` });
   const held = hold.hold !== null;
+
+  const { nameFor } = useMemberDisplayNames();
+  const nudge = useNudgePress(useNudgeTask(), toast, (userId) =>
+    memberLabel(nameFor(userId) ?? null, userId),
+  );
 
   const quickDue = useQuickDueMove(toast, useUpdateTask());
   const moveDue = (task: TaskRowModel, day: string) => {
@@ -167,6 +176,17 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
           disabled: held,
           onSelect: () => setOpen({ kind: "askMore", task }),
         };
+      // Someone else's open task (#8003): one push, once a day per task,
+      // so inside the day it reads Nudged and waits.
+      case "nudge": {
+        const waits = taskNudgeWaits(task, nowMs);
+        return {
+          label: waits ? TASK_NUDGE_WORDS.nudged : TASK_NUDGE_WORDS.nudge,
+          icon: <S.nudge />,
+          disabled: waits || held,
+          onSelect: () => nudge(task),
+        };
+      }
       // Today, Tomorrow, Next week beside it, then Edit's day field.
       case "dueDate":
         return {
@@ -363,9 +383,7 @@ export function TaskMenuHost({ children }: { children: ReactNode }) {
       entriesFor: (taskId, group, row) => {
         const found = model(taskId, { group });
         return found
-          ? menuWithLines(found.groups, (key) =>
-              entryFor(key, found.task, row),
-            )
+          ? menuWithLines(found.groups, (key) => entryFor(key, found.task, row))
           : [];
       },
     }),

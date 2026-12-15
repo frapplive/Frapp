@@ -205,6 +205,11 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   "task.proof_required",
   // A sent-back task marked done again with nothing new (#4635).
   "task.resubmit_needs_change",
+  // A nudge (#8003) on a task finished, unassigned or handed to the caller
+  // since the list loaded, or one someone else nudged in the last day: the
+  // button greys out once the list catches up.
+  "task.not_nudgeable",
+  "task.already_nudged",
   // AI suggestions (#4309): one another officer decided first, one that
   // expired or whose source went away, a caller whose permission or access
   // changed since the list loaded, and a task accepted before its owner or

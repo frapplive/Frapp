@@ -13,6 +13,7 @@ import type {
   ReopenCompletionOptions,
   TaskListFilter,
   TaskListQuery,
+  TaskNudgeInput,
   TaskReminderInput,
 } from '#domain/repositories/task.repository.interface';
 import {
@@ -299,6 +300,18 @@ export class SupabaseTaskRepository implements ITaskRepository {
       p_sender_id: input.sender_id,
       p_assignee_id: input.assignee_id,
       p_message_id: input.message_id,
+      p_window_seconds: input.window_seconds,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data === true;
+  }
+
+  async recordNudge(input: TaskNudgeInput): Promise<boolean> {
+    const { data, error } = await this.supabase.rpc('record_task_nudge', {
+      p_chapter_id: input.chapter_id,
+      p_task_id: input.task_id,
+      p_sender_id: input.sender_id,
+      p_assignee_id: input.assignee_id,
       p_window_seconds: input.window_seconds,
     });
     if (error) throw new SupabaseQueryError(error);

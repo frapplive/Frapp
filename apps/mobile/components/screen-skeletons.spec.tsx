@@ -506,6 +506,8 @@ describe("Placeholder rows sit on their real row's frame", () => {
           reminderCount: 0,
           extension: null,
           extensionRequestsBlocked: false,
+          lastNudgedAt: null,
+          lastNudgedBy: null,
         }}
         now={new Date("2026-11-05T12:00:00Z")}
       />,

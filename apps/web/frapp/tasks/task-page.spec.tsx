@@ -19,6 +19,8 @@ const at = (offset: number, hour: number) =>
   new Date(2026, 11, 3 + offset, hour, 0).toISOString();
 
 const state = vi.hoisted(() => ({
+  nudge: vi.fn(),
+  nudgeMany: vi.fn(),
   task: undefined as unknown,
   taskError: null as unknown,
   tasks: [] as unknown[],
@@ -46,6 +48,11 @@ const state = vi.hoisted(() => ({
 // The chapter's word for points (#7551): "points" unless a test sets its own.
 const pointWords = vi.hoisted(() => ({
   current: { point: "point", points: "points" },
+}));
+vi.mock("@repo/hooks/use-task-nudges", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-task-nudges")>()),
+  useNudgeTask: () => ({ mutate: state.nudge, isPending: false }),
+  useNudgeTasks: () => ({ mutate: state.nudgeMany, isPending: false }),
 }));
 vi.mock("@repo/hooks/use-point-words", () => ({
   usePointWords: () => pointWords.current,
@@ -157,6 +164,7 @@ beforeEach(() => {
   state.permissions = [];
   state.photoLinks = false;
   for (const mock of [
+    state.nudge,
     state.push,
     state.update,
     state.confirm,
@@ -181,6 +189,36 @@ afterEach(cleanup);
 function draw() {
   return render(<TaskPage taskId="t-1" />);
 }
+
+describe("Nudge (#8003)", () => {
+  it("gives whoever gave someone's open task Nudge, and holds it a day after", async () => {
+    state.viewer = "officer";
+    state.task = taskRead({ assignee_id: "jordan", created_by: "officer" });
+    const { unmount } = draw();
+    await userEvent.click(screen.getByRole("button", { name: "Nudge" }));
+    expect(state.nudge).toHaveBeenCalledWith("t-1", expect.anything());
+    unmount();
+    state.task = taskRead({
+      assignee_id: "jordan",
+      created_by: "officer",
+      last_nudged_at: new Date().toISOString(),
+      last_nudged_by: "officer",
+    });
+    draw();
+    expect(screen.getByRole("button", { name: /Nudged/ })).toBeTruthy();
+    expect(screen.getByText(/^Nudged by you ·/)).toBeTruthy();
+  });
+
+  it("gives no Nudge on one's own task, or to a member who didn't give it", () => {
+    draw();
+    expect(screen.queryByRole("button", { name: /Nudge/ })).toBeNull();
+    cleanup();
+    state.viewer = "sam";
+    state.task = taskRead({ assignee_id: "jordan", created_by: "officer" });
+    draw();
+    expect(screen.queryByRole("button", { name: /Nudge/ })).toBeNull();
+  });
+});
 
 describe("a member's task", () => {
   it("draws a lone Copy link as its own button, never a ⋯ of one (#7897)", () => {
@@ -570,6 +608,15 @@ describe("an officer's task given to many", () => {
       requestId: "x-1",
       reason: "It's Friday",
     });
+  });
+
+  it("nudges one person about their open part from their row's menu (#8003)", async () => {
+    draw();
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Sam Whitlock" }),
+    );
+    await userEvent.click(screen.getByRole("menuitem", { name: "Nudge" }));
+    expect(state.nudge).toHaveBeenCalledWith("t-2", expect.anything());
   });
 
   it("takes someone off the task from their row's menu, last and in red", async () => {

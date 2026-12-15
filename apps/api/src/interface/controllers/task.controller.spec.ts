@@ -9,6 +9,7 @@ import { RbacService } from '../../application/services/rbac.service';
 import { OpenTaskService } from '../../application/services/open-task.service';
 import { TaskExtensionService } from '../../application/services/task-extension/task-extension.service';
 import { TaskMentionService } from '../../application/services/task-mention.service';
+import { TaskNudgeService } from '../../application/services/task-nudge.service';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
@@ -81,6 +82,10 @@ describe('TaskController', () => {
         { provide: OpenTaskService, useValue: openTaskService },
         { provide: TaskExtensionService, useValue: extensionService },
         { provide: TaskMentionService, useValue: { resolve: jest.fn() } },
+        {
+          provide: TaskNudgeService,
+          useValue: { nudge: jest.fn(), nudgeMany: jest.fn() },
+        },
       ],
     }).compile();
 
@@ -865,6 +870,16 @@ describe('TaskController', () => {
         SystemPermissions.TASKS_MANAGE,
       ]);
       expect(required('requestExtension')).toBeUndefined();
+    });
+  });
+
+  describe('nudges (#8003)', () => {
+    it('keeps Nudge all to tasks:manage, and leaves one task to the service so a giver may send it', () => {
+      const required = (name: keyof TaskController) =>
+        Reflect.getMetadata(PERMISSIONS_KEY, TaskController.prototype[name]) as
+          string[] | undefined;
+      expect(required('nudgeMany')).toEqual([SystemPermissions.TASKS_MANAGE]);
+      expect(required('nudge')).toBeUndefined();
     });
   });
 });

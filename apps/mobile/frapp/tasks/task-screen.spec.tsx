@@ -9,6 +9,8 @@ import type { TaskPage } from "@repo/hooks/use-task-page";
  * draws from it and the writes its bar makes (R3Phones).
  */
 const state = vi.hoisted(() => ({
+  nudge: vi.fn(),
+  nudgeMany: vi.fn(),
   page: { status: "loading" } as TaskPage,
   markDone: vi.fn(() => Promise.resolve()),
   reopen: vi.fn(() => Promise.resolve()),
@@ -23,6 +25,11 @@ const state = vi.hoisted(() => ({
   removeStep: vi.fn(),
 }));
 
+vi.mock("@repo/hooks/use-task-nudges", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-task-nudges")>()),
+  useNudgeTask: () => ({ mutate: state.nudge, isPending: false }),
+  useNudgeTasks: () => ({ mutate: state.nudgeMany, isPending: false }),
+}));
 vi.mock("react-native", async () => {
   const { reactNativeStub } = await import("@/test/react-native-stub");
   return reactNativeStub;
@@ -118,7 +125,7 @@ vi.mock("@repo/hooks", async () => {
 
 import { taskScreenControls, toTaskRow } from "@repo/hooks/task-page";
 import { TASK_PAGE_WORDS } from "@repo/hooks/use-task-page";
-import { ASK_COPY as ASK_ROW_COPY } from "@repo/validation";
+import { ASK_COPY as ASK_ROW_COPY, TASK_NUDGE_WORDS } from "@repo/validation";
 import { askAboutPath } from "@/frapp/shell/places";
 import { TaskScreen } from "@/frapp/tasks/task-screen";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -315,6 +322,8 @@ describe("a task's screen on the phone", () => {
       review: false,
       extensionId: null,
       removable,
+      nudge: false,
+      nudgeWaits: false,
       photo: null,
     });
     state.page = ready(
@@ -340,6 +349,54 @@ describe("a task's screen on the phone", () => {
     expect(state.pushed).toEqual(["/x/task?id=t-2"]);
   });
 
+  it("nudges one person of a task given to many from their row's menu (#8003)", async () => {
+    const base = {
+      userId: "sam",
+      name: "Sam",
+      mark: null,
+      line: "To do",
+      tone: "outline" as const,
+      isViewer: false,
+      review: false,
+      extensionId: null,
+      removable: true,
+      photo: null,
+    };
+    state.page = ready(
+      { assignee_id: "jordan", group_id: "g-1" },
+      {
+        people: {
+          rows: [
+            { ...base, taskId: "t-2", nudge: true, nudgeWaits: false },
+            {
+              ...base,
+              taskId: "t-3",
+              userId: "lee",
+              name: "Lee",
+              nudge: true,
+              nudgeWaits: true,
+            },
+          ],
+          count: "2 people",
+        },
+      },
+      { viewerId: "me", canManage: true },
+    );
+    await draw();
+    const menuOf = (title: string) =>
+      tree!.root.find(
+        (node) => Array.isArray(node.props.menu) && node.props.title === title,
+      ).props.menu;
+    const sam = menuOf("Sam");
+    expect(sam[0]).toMatchObject({ label: TASK_NUDGE_WORDS.nudge });
+    await act(async () => sam[0].onSelect());
+    expect(state.nudge).toHaveBeenCalledWith("t-2", expect.anything());
+    expect(menuOf("Lee")[0]).toMatchObject({
+      label: TASK_NUDGE_WORDS.nudged,
+      disabled: true,
+    });
+  });
+
   it("draws a person's state as a symbol, Confirm on the row and Send back in its menu (#7897)", async () => {
     state.page = ready(
       { assignee_id: "jordan", group_id: "g-1" },
@@ -357,6 +414,8 @@ describe("a task's screen on the phone", () => {
               review: true,
               extensionId: null,
               removable: true,
+              nudge: false,
+              nudgeWaits: false,
               photo: null,
             },
           ],
@@ -377,6 +436,25 @@ describe("a task's screen on the phone", () => {
     expect(screenText(tree!)).toContain("Today at 9:00 AM");
     await press(TASK_PAGE_WORDS.confirm);
     expect(state.confirm).toHaveBeenCalledWith("t-2", expect.anything());
+  });
+
+  it("gives an officer Nudge on a member's open task, held a day after (#8003)", async () => {
+    state.page = ready(
+      { assignee_id: "sam" },
+      {},
+      { viewerId: "me", canManage: true },
+    );
+    await draw();
+    await press("Nudge");
+    expect(state.nudge).toHaveBeenCalledWith("t-1", expect.anything());
+    act(() => tree?.unmount());
+    state.page = ready(
+      { assignee_id: "sam", last_nudged_at: new Date().toISOString() },
+      {},
+      { viewerId: "me", canManage: true },
+    );
+    await draw();
+    expect(screenText(tree!)).toContain("Nudged");
   });
 
   it("lets an officer mark a member's open task done, and delete it for everyone", async () => {

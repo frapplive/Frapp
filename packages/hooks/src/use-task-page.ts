@@ -12,6 +12,7 @@ import {
 import {
   can,
   memberLabel,
+  nudgedRecently,
   proofLinkDomain,
   proofLinkOpens,
   TASK_EXTENSION_COPY,
@@ -231,6 +232,13 @@ export interface TaskPagePerson {
   extensionId: string | null;
   /** The viewer may take this person off the task (a group's copy). */
   removable: boolean;
+  /**
+   * The viewer may nudge this person about their part (#8003): the giver's or
+   * an officer's, on someone else's open part.
+   */
+  nudge: boolean;
+  /** Their part was nudged in the last day, so Nudge waits. */
+  nudgeWaits: boolean;
   /** The first proof photo, drawn small beside a review. */
   photo: LiveTaskPhoto | null;
 }
@@ -434,6 +442,8 @@ export function taskPagePerson(
         ? extension.id
         : null,
     removable: canManage && copy.groupId !== null && copyRemovable(copy),
+    nudge: controls.nudge,
+    nudgeWaits: nudgedRecently(copy.lastNudgedAt, now.getTime()),
     photo: copy.photos.find((photo) => photo.kind === "proof") ?? null,
   };
 }

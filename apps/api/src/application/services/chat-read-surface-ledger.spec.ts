@@ -1015,6 +1015,13 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
     calls: 2,
     entries: [MEMBER_TEXT],
   },
+  // A nudge (#8003): "<name> nudged you" over the task's title, to its
+  // assignee only, through `notifyQuietly`. It quotes no chat; the task is
+  // named as an officer titled it.
+  'application/services/task-nudge.service.ts': {
+    calls: 1,
+    entries: [MEMBER_TEXT],
+  },
   // The one `notifyUser` behind TaskService's and OpenTaskService's pushes
   // (`notifyQuietly`, 2026-11-18); its callers above say what each push
   // names: the task as an officer titled it, and a member's name.

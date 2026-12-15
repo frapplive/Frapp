@@ -213,6 +213,18 @@ describe("the task page", () => {
       ]);
     });
 
+    it("names who sent the latest nudge (#8003)", () => {
+      const lines = taskHistory(
+        row({
+          last_nudged_at: new Date(2026, 10, 18, 9, 0).toISOString(),
+          last_nudged_by: "officer",
+        }),
+        nameOf,
+        NOW,
+      );
+      expect(lines.at(-1)!.title).toBe("Nudged by Name officer");
+    });
+
     it("names who marked it done, an officer doing it for them too (#5732)", () => {
       const done = taskHistory(
         row({
@@ -342,6 +354,7 @@ describe("the task page", () => {
         duplicate: false,
         // Their own open, dated task (#6096).
         askForMoreTime: true,
+        nudge: false,
       });
     });
 
@@ -1130,6 +1143,7 @@ describe("a task page's ⋯ (#7897)", () => {
     reassign: false,
     duplicate: false,
     askForMoreTime: false,
+    nudge: false,
   };
 
   it("puts an officer's Mark done for them first, and never on their own task", () => {
@@ -1173,6 +1187,15 @@ describe("a task page's ⋯ (#7897)", () => {
     expect(
       taskPersonMenuKeys({ review: true, extensionId: "x", removable: true }),
     ).toEqual(["sendBack", "decline", "takeOff"]);
+    // Nudge first, for the giver or an officer on someone's open part (#8003).
+    expect(
+      taskPersonMenuKeys({
+        nudge: true,
+        review: false,
+        extensionId: null,
+        removable: true,
+      }),
+    ).toEqual(["nudge", "takeOff"]);
     expect(
       taskPersonMenuKeys({
         review: false,

@@ -64,6 +64,9 @@ import {
   TaskPhotoUrlResponseDto,
   ShareTaskToChatDto,
   ShareTaskToChatResponseDto,
+  NudgeTaskResponseDto,
+  NudgeTasksDto,
+  NudgeTasksResponseDto,
 } from '../dtos/task.dto';
 import { OpenTaskDto } from '../dtos/open-task.dto';
 import {
@@ -87,6 +90,7 @@ import {
 const EXTENSION_LIMIT = `${TASK_EXTENSION_BLOCK_COUNT} extensions in ${TASK_EXTENSION_BLOCK_DAYS} days`;
 import { VerifySessionLocally } from '../decorators/session-check.decorator';
 import { TaskMentionService } from '../../application/services/task-mention.service';
+import { TaskNudgeService } from '../../application/services/task-nudge.service';
 import { TaskMentionDto, TaskMentionsQueryDto } from '../dtos/task-mention.dto';
 
 @ApiTags('Tasks')
@@ -106,6 +110,7 @@ export class TaskController {
     private readonly openTaskService: OpenTaskService,
     private readonly extensionService: TaskExtensionService,
     private readonly taskMentions: TaskMentionService,
+    private readonly taskNudges: TaskNudgeService,
   ) {}
 
   @Get()
@@ -551,6 +556,39 @@ export class TaskController {
         dto.reason,
       ),
     };
+  }
+
+  @Post('nudges')
+  @RequirePermissions(SystemPermissions.TASKS_MANAGE)
+  @ThrottleFanOutWrite()
+  @ApiOperation({
+    summary: 'Nudge everyone about their overdue tasks',
+    description:
+      "Nudge all on the Overdue heading (#8003), an officer's: each named task that is open, assigned to someone else and wasn't nudged in the last day is nudged, and each person gets one push naming their tasks. The rest are skipped, never an error.",
+  })
+  @ApiCreatedResponse({ type: NudgeTasksResponseDto })
+  async nudgeMany(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: NudgeTasksDto,
+  ): Promise<NudgeTasksResponseDto> {
+    return this.taskNudges.nudgeMany(chapterId, userId, dto.task_ids);
+  }
+
+  @Post(':id/nudge')
+  @ThrottleFanOutWrite()
+  @ApiOperation({
+    summary: "Nudge a task's assignee",
+    description:
+      'One push to its member (#8003): "{Sender} nudged you" and the task\'s title. Whoever gave the task or a `tasks:manage` holder (403 otherwise), about someone else\'s open task (409 `task.not_nudgeable` for their own, a done or an unassigned one), at most once a day per task by anyone (409 `task.already_nudged`).',
+  })
+  @ApiCreatedResponse({ type: NudgeTaskResponseDto })
+  async nudge(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<NudgeTaskResponseDto> {
+    return this.taskNudges.nudge(chapterId, userId, id);
   }
 
   @Post(':id/release')

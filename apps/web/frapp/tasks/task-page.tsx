@@ -31,10 +31,18 @@ import {
   taskPageMenuKeys,
   taskPersonMenuKeys,
   type TaskPersonMenuKey,
+  type TaskRowModel,
 } from "@repo/hooks/task-page";
 import {
+  taskNudgeWaits,
+  useNudgePress,
+  useNudgeTask,
+} from "@repo/hooks/use-task-nudges";
+import {
+  memberLabel,
   moreLabel,
   taskMarkDoneCheck,
+  TASK_NUDGE_WORDS,
   TASK_SUBTASK_TITLE_MAX_LENGTH,
 } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
@@ -349,6 +357,9 @@ function TaskPageBody({
               onAskMore={() => onOpen({ kind: "askMore" })}
             />
           ) : null}
+          {page.controls.nudge && page.task.groupId === null ? (
+            <NudgeMove task={page.task} />
+          ) : null}
           {page.people ? (
             <People page={page} onOpen={onOpen} onPerson={onPerson} />
           ) : null}
@@ -637,6 +648,36 @@ function MyMoves({ page, onAskMore }: { page: Ready; onAskMore: () => void }) {
 }
 
 /**
+ * Nudge (#8003), the main press for whoever gave someone else's open task
+ * or an officer looking in, where its member has Mark done: one push to
+ * them, once a day per task, so inside the day it reads Nudged and waits.
+ * A task given to many is nudged from the Overdue heading's Nudge all.
+ */
+function NudgeMove({ task }: { task: TaskRowModel }) {
+  const nowMs = useNow();
+  const send = useNudgeTask();
+  const { nameFor } = useMemberDisplayNames();
+  const nudge = useNudgePress(send, toast, (userId) =>
+    memberLabel(nameFor(userId) ?? null, userId),
+  );
+  const hold = usePaidWriteHold();
+  const waits = taskNudgeWaits(task, nowMs);
+  return (
+    <div className="fr:flex fr:flex-wrap fr:gap-2">
+      <Button
+        variant="main"
+        pending={send.isPending}
+        unmet={hold.hold ?? (waits ? TASK_NUDGE_WORDS.already : null)}
+        onClick={() => nudge(task)}
+      >
+        <S.nudge aria-hidden="true" />
+        {waits ? TASK_NUDGE_WORDS.nudged : TASK_NUDGE_WORDS.nudge}
+      </Button>
+    </div>
+  );
+}
+
+/**
  * People (R3Task): everyone the task went to, each with where their part
  * stands, and the one choice waiting on the viewer beside it: Send back and
  * Confirm, or Decline and Approve, both answers together. Take off this
@@ -653,7 +694,7 @@ function People({
   onPerson: (person: TaskPagePerson) => void;
 }) {
   const people = page.people!;
-  const { avatarFor, avatarTintFor } = useMemberDisplayNames();
+  const { avatarFor, avatarTintFor, nameFor } = useMemberDisplayNames();
   const confirm = useConfirmTask();
   const approve = useApproveTaskExtension();
   const hold = usePaidWriteHold();
@@ -664,6 +705,10 @@ function People({
   // button waiting on the officer stands for the status, and the proof's
   // thumbnail is a tap away on that person's own part.
   const tight = usePaneWidth() === "side";
+  // Nudge a person about their part (#8003), from their row's ⋯.
+  const nudge = useNudgePress(useNudgeTask(), toast, (userId) =>
+    memberLabel(nameFor(userId) ?? null, userId),
+  );
 
   return (
     <section className="fr:flex fr:flex-col fr:gap-2">
@@ -746,6 +791,9 @@ function People({
                   disabled={acting !== null}
                   hold={hold.hold}
                   onOpen={onOpen}
+                  onNudge={(them) =>
+                    nudge({ id: them.taskId, assigneeId: them.userId })
+                  }
                 />
               </>
             }
@@ -757,6 +805,7 @@ function People({
 }
 
 const PERSON_ICONS: Record<TaskPersonMenuKey, ReactNode> = {
+  nudge: <S.nudge />,
   sendBack: <S.undo />,
   decline: <S.close />,
   takeOff: <S.removeMember />,
@@ -772,17 +821,30 @@ function PersonMenu({
   disabled,
   hold,
   onOpen,
+  onNudge,
 }: {
   person: TaskPagePerson;
   disabled: boolean;
   hold: string | null;
   onOpen: (open: Open) => void;
+  onNudge: (person: TaskPagePerson) => void;
 }) {
   const keys = taskPersonMenuKeys(person);
   if (keys.length === 0) return null;
   const entries: MenuEntry[] = [];
   for (const key of keys) {
     if (key === "takeOff" && entries.length > 0) entries.push("separator");
+    if (key === "nudge") {
+      entries.push({
+        label: person.nudgeWaits
+          ? TASK_NUDGE_WORDS.nudged
+          : TASK_NUDGE_WORDS.nudge,
+        icon: PERSON_ICONS.nudge,
+        disabled: disabled || person.nudgeWaits || hold !== null,
+        onSelect: () => onNudge(person),
+      });
+      continue;
+    }
     entries.push({
       label:
         key === "sendBack"

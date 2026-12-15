@@ -77,6 +77,16 @@ export interface TaskReminderInput {
   window_seconds: number;
 }
 
+/** One nudge about a task, as `recordNudge` writes it (#8003). */
+export interface TaskNudgeInput {
+  chapter_id: string;
+  task_id: string;
+  sender_id: string;
+  assignee_id: string;
+  /** The limit's window: one nudge per task inside it, by anyone. */
+  window_seconds: number;
+}
+
 export interface ITaskRepository {
   findById(id: string, chapterId: string): Promise<Task | null>;
   /**
@@ -86,6 +96,12 @@ export interface ITaskRepository {
    * once can't both count.
    */
   recordReminder(input: TaskReminderInput): Promise<boolean>;
+  /**
+   * Record a nudge (#8003), or answer false when the task was nudged inside
+   * the window already, by anyone. The database holds the limit, so two
+   * presses at once can't both count.
+   */
+  recordNudge(input: TaskNudgeInput): Promise<boolean>;
   /** The chapter's tasks among `ids`, in no particular order; missing ids are left out. */
   findByIds(chapterId: string, ids: string[]): Promise<Task[]>;
   /** The chapter's tasks that match `query`, newest first. */

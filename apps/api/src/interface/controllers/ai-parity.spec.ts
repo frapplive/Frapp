@@ -244,6 +244,8 @@ const TASK_ROUTES: Record<string, Coverage> = {
     gap: TASK_FOLLOW_THROUGH,
   },
   'POST :id/release': { gap: TASK_FOLLOW_THROUGH },
+  'POST :id/nudge': { gap: TASK_FOLLOW_THROUGH },
+  'POST nudges': { gap: TASK_FOLLOW_THROUGH },
   'POST :id/subtasks': { gap: EDIT_TASK },
   'PATCH :id/subtasks/:subtaskId': { gap: TASK_FOLLOW_THROUGH },
   'DELETE :id/subtasks/:subtaskId': { gap: EDIT_TASK },

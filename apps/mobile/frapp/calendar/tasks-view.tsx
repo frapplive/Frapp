@@ -7,6 +7,7 @@ import {
   isHeldPosting,
   shownTaskViewRows,
   type CalendarTaskViewData,
+  type TaskNudgeAll,
   type TaskViewRow,
   type TaskViewScope,
   type TaskViewSection,
@@ -15,11 +16,14 @@ import { errorCopy } from "@repo/hooks/error-copy";
 import { claimedTaskId, claimLost } from "@repo/hooks/open-task-lines";
 import type { TaskRowModel } from "@repo/hooks/task-page";
 import { lingerInView, useTaskTicks } from "@repo/hooks/task-ticks";
+import { useNudgeTasks } from "@repo/hooks/use-task-nudges";
+import { nudgePeopleLine, TASK_NUDGE_WORDS } from "@repo/validation";
 import { asRoute } from "@/lib/href";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { minutesOpeningRoute } from "../resources/open-file";
 import { taskPath } from "../shell/places";
 import { useTaskRowMenu } from "../tasks/task-menu";
+import { ConfirmStep } from "../tasks/task-sheets";
 import { accent, size, space } from "../theme";
 import { Button } from "../ui/button";
 import { TaskCircle } from "../ui/day-list";
@@ -124,6 +128,54 @@ export function TasksView({
 
 type Ticks = ReturnType<typeof useTaskTicks>;
 
+/**
+ * Nudge all on Whole chapter's Overdue heading (#8003), web's: a confirm
+ * naming who it reaches, then one push a person. Tasks nudged today are
+ * left out; once every one was, it reads All nudged and waits.
+ */
+function NudgeAll({ nudge }: { nudge: TaskNudgeAll }) {
+  const send = useNudgeTasks();
+  const hold = usePaidWriteHold();
+  const held = hold.hold !== null;
+  // What the confirm names is what it sends: kept as it was when it opened,
+  // so a refetch meanwhile can't change the list under the press.
+  const [asked, setAsked] = useState<TaskNudgeAll | null>(null);
+  const none = nudge.taskIds.length === 0;
+  const shown = asked ?? nudge;
+  return (
+    <>
+      <LinkButton
+        label={none ? TASK_NUDGE_WORDS.noneLeft : TASK_NUDGE_WORDS.nudgeAll}
+        disabled={none || held}
+        onPress={() => setAsked(nudge)}
+      />
+      <ConfirmStep
+        open={asked !== null}
+        onClose={() => setAsked(null)}
+        title={TASK_NUDGE_WORDS.confirmTitle(shown.people.length)}
+        line={`${nudgePeopleLine(shown.people)} · ${TASK_NUDGE_WORDS.confirmTasks(shown.taskIds.length)}`}
+        commit={TASK_NUDGE_WORDS.nudge}
+        pending={send.isPending}
+        onConfirm={() => {
+          if (!asked) return;
+          send.mutate(asked.byPerson, {
+            onSuccess: (done) => {
+              setAsked(null);
+              toast({ line: TASK_NUDGE_WORDS.sentMany(done.people) });
+            },
+            onError: (error) => {
+              setAsked(null);
+              toast({
+                line: `${TASK_NUDGE_WORDS.failed} ${errorCopy(error)}`,
+              });
+            },
+          });
+        }}
+      />
+    </>
+  );
+}
+
 function TasksSection({
   section,
   sectionAt,
@@ -148,15 +200,20 @@ function TasksSection({
         title={section.title}
         count={section.count ?? undefined}
         action={
-          many ? (
-            <LinkButton
-              label={
-                all
-                  ? TASK_VIEW_WORDS.showFewer
-                  : TASK_VIEW_WORDS.showAll(section.rows.length)
-              }
-              onPress={() => setShowAll(!all)}
-            />
+          section.nudgeAll || many ? (
+            <View style={styles.headerActions}>
+              {section.nudgeAll ? <NudgeAll nudge={section.nudgeAll} /> : null}
+              {many ? (
+                <LinkButton
+                  label={
+                    all
+                      ? TASK_VIEW_WORDS.showFewer
+                      : TASK_VIEW_WORDS.showAll(section.rows.length)
+                  }
+                  onPress={() => setShowAll(!all)}
+                />
+              ) : null}
+            </View>
           ) : undefined
         }
       />
@@ -373,4 +430,5 @@ function OpenRow({ row, held = false }: { row: OpenTaskRow; held?: boolean }) {
 
 const styles = StyleSheet.create({
   inset: { paddingHorizontal: size.screenInset },
+  headerActions: { flexDirection: "row", alignItems: "center", gap: space[4] },
 });

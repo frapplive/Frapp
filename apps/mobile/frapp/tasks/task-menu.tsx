@@ -3,6 +3,7 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 import {
   useConfirmTask,
   useDeleteTask,
+  useMemberDisplayNames,
   useNow,
   useReleaseTask,
   useUpdateTask,
@@ -25,7 +26,16 @@ import {
   useTaskRowMenuModel,
 } from "@repo/hooks/use-task-row-menu";
 import { TASK_PAGE_WORDS, useTaskStatusMoves } from "@repo/hooks/use-task-page";
-import { recordMentionAddress } from "@repo/validation";
+import {
+  taskNudgeWaits,
+  useNudgePress,
+  useNudgeTask,
+} from "@repo/hooks/use-task-nudges";
+import {
+  memberLabel,
+  recordMentionAddress,
+  TASK_NUDGE_WORDS,
+} from "@repo/validation";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { asRoute } from "@/lib/href";
 import { usePaidWriteHold } from "../chat/chapter-modules";
@@ -43,6 +53,7 @@ const SYMBOLS: Record<TaskActionKey, SymbolName> = {
   confirm: "check",
   start: "task",
   askForMoreTime: "remind",
+  nudge: "nudge",
   dueDate: "calendar",
   reassign: "profile",
   edit: "edit",
@@ -87,11 +98,7 @@ type Open =
  * viewer (deleted, given back).
  */
 export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
-  entryFor: (
-    key: TaskActionKey,
-    task: TaskRowModel,
-    row?: RowOwn,
-  ) => MenuEntry;
+  entryFor: (key: TaskActionKey, task: TaskRowModel, row?: RowOwn) => MenuEntry;
   sheets: ReactNode;
 } {
   const router = useRouter();
@@ -107,6 +114,10 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
   const held = hold.hold !== null;
   const failed = (error: unknown) =>
     toast({ line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}` });
+  const { nameFor } = useMemberDisplayNames();
+  const nudge = useNudgePress(useNudgeTask(), toast, (userId) =>
+    memberLabel(nameFor(userId) ?? null, userId),
+  );
   const quickDue = useQuickDueMove(toast, useUpdateTask());
   // A repeating copy asks This task or All upcoming, which Edit does.
   const moveDue = (task: TaskRowModel, day: string) => {
@@ -171,6 +182,17 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
           disabled: held,
           onSelect: () => setOpen({ kind: "askMore", task }),
         };
+      // Someone else's open task (#8003): one push, once a day per task,
+      // so inside the day it reads Nudged and waits.
+      case "nudge": {
+        const waits = taskNudgeWaits(task, nowMs);
+        return {
+          label: waits ? TASK_NUDGE_WORDS.nudged : TASK_NUDGE_WORDS.nudge,
+          icon,
+          disabled: waits || held,
+          onSelect: () => nudge(task),
+        };
+      }
       case "dueDate":
         return {
           label: TASK_MENU_WORDS.dueDate,
@@ -251,15 +273,13 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
         entries={
           open?.kind === "due"
             ? [
-                ...taskQuickDues(new Date(nowMs)).map(
-                  (choice): MenuEntry => ({
-                    label: choice.label,
-                    detail: choice.detail,
-                    icon: "calendar",
-                    checked: open.task.dueDay === choice.day,
-                    onSelect: () => moveDue(open.task, choice.day),
-                  }),
-                ),
+                ...taskQuickDues(new Date(nowMs)).map((choice): MenuEntry => ({
+                  label: choice.label,
+                  detail: choice.detail,
+                  icon: "calendar",
+                  checked: open.task.dueDay === choice.day,
+                  onSelect: () => moveDue(open.task, choice.day),
+                })),
                 "separator",
                 {
                   label: TASK_MENU_WORDS.pickDate,

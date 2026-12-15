@@ -11,6 +11,7 @@ import {
   isHeldPosting,
   shownTaskViewRows,
   type CalendarTaskViewData,
+  type TaskNudgeAll,
   type TaskViewRow,
   type TaskViewScope,
   type TaskViewSection,
@@ -19,8 +20,11 @@ import { errorCopy } from "@repo/hooks/error-copy";
 import { claimedTaskId, claimLost } from "@repo/hooks/open-task-lines";
 import type { TaskRowModel } from "@repo/hooks/task-page";
 import { lingerInView, useTaskTicks } from "@repo/hooks/task-ticks";
+import { useNudgeTasks } from "@repo/hooks/use-task-nudges";
+import { nudgePeopleLine, TASK_NUDGE_WORDS } from "@repo/validation";
 import { useRouter } from "next/navigation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
+import { ConfirmDialog } from "../tasks/task-dialogs";
 import { TaskMenuHost, useTaskRowMenu } from "../tasks/task-menu";
 import { useTaskPanel, useTaskPanelHref } from "../tasks/task-panel";
 import { taskPagePath } from "../tasks/task-paths";
@@ -159,12 +163,17 @@ function TasksSection({
         title={section.title}
         count={section.count}
         action={
-          many ? (
-            <LinkButton onClick={() => setShowAll(!all)}>
-              {all
-                ? TASK_VIEW_WORDS.showFewer
-                : TASK_VIEW_WORDS.showAll(section.rows.length)}
-            </LinkButton>
+          section.nudgeAll || many ? (
+            <>
+              {section.nudgeAll ? <NudgeAll nudge={section.nudgeAll} /> : null}
+              {many ? (
+                <LinkButton onClick={() => setShowAll(!all)}>
+                  {all
+                    ? TASK_VIEW_WORDS.showFewer
+                    : TASK_VIEW_WORDS.showAll(section.rows.length)}
+                </LinkButton>
+              ) : null}
+            </>
           ) : undefined
         }
       />
@@ -188,6 +197,58 @@ function TasksSection({
   );
 }
 
+/**
+ * Nudge all on Whole chapter's Overdue heading (#8003; Paul's pick,
+ * 2026-12-15), an officer's: a confirm naming who it reaches, then one push
+ * a person. Tasks nudged today are left out; once every one was, it waits.
+ */
+function NudgeAll({ nudge }: { nudge: TaskNudgeAll }) {
+  const send = useNudgeTasks();
+  const hold = usePaidWriteHold();
+  const held = hold.hold !== null;
+  // What the confirm names is what it sends: kept as it was when it opened,
+  // so a refetch meanwhile can't change the list under the press.
+  const [asked, setAsked] = useState<TaskNudgeAll | null>(null);
+  const none = nudge.taskIds.length === 0;
+  const shown = asked ?? nudge;
+  return (
+    <>
+      <LinkButton
+        disabled={none || held}
+        className="fr:disabled:cursor-default fr:disabled:text-text-muted fr:disabled:no-underline"
+        onClick={() => setAsked(nudge)}
+      >
+        {none ? TASK_NUDGE_WORDS.noneLeft : TASK_NUDGE_WORDS.nudgeAll}
+      </LinkButton>
+      <ConfirmDialog
+        open={asked !== null}
+        onOpenChange={(open) => {
+          if (!open) setAsked(null);
+        }}
+        title={TASK_NUDGE_WORDS.confirmTitle(shown.people.length)}
+        line={`${nudgePeopleLine(shown.people)} · ${TASK_NUDGE_WORDS.confirmTasks(shown.taskIds.length)}`}
+        commit={TASK_NUDGE_WORDS.nudge}
+        pending={send.isPending}
+        onConfirm={() => {
+          if (!asked) return;
+          send.mutate(asked.byPerson, {
+            onSuccess: (done) => {
+              setAsked(null);
+              toast({ line: TASK_NUDGE_WORDS.sentMany(done.people) });
+            },
+            onError: (error) => {
+              setAsked(null);
+              toast({
+                line: `${TASK_NUDGE_WORDS.failed} ${errorCopy(error)}`,
+              });
+            },
+          });
+        }}
+      />
+    </>
+  );
+}
+
 function TaskViewRowView({
   row,
   held = false,
@@ -204,7 +265,8 @@ function TaskViewRowView({
   const openTaskId = useTaskPanel();
   const hrefOf = useTaskPanelHref();
   const menu = useTaskRowMenu({
-    taskId: row.kind === "task" || row.kind === "group" ? row.taskId : undefined,
+    taskId:
+      row.kind === "task" || row.kind === "group" ? row.taskId : undefined,
     title: row.kind === "task" || row.kind === "group" ? row.title : "",
     group: row.kind === "group",
     onMarkDone: row.kind === "task" && row.tick ? onTick : undefined,

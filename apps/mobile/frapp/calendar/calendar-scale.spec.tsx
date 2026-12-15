@@ -24,10 +24,17 @@ const localDay = (d: Date) =>
 const day = (offset: number) => localDay(new Date(2026, 11, 3 + offset, 12, 0));
 
 const state = vi.hoisted(() => ({
+  nudge: vi.fn(),
+  nudgeMany: vi.fn(),
   data: null as unknown,
   tasks: [] as Record<string, unknown>[],
 }));
 
+vi.mock("@repo/hooks/use-task-nudges", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-task-nudges")>()),
+  useNudgeTask: () => ({ mutate: state.nudge, isPending: false }),
+  useNudgeTasks: () => ({ mutate: state.nudgeMany, isPending: false }),
+}));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));

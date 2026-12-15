@@ -27,6 +27,7 @@ import {
   TASK_PHOTOS_MAX,
   TASK_AUDIENCES,
   TASK_GROUP_AUDIENCES,
+  TASK_NUDGE_MAX_TASKS,
   TASK_PEOPLE_MAX,
   TASK_PROOF_KINDS,
   TASK_PROOF_LINK_MAX,
@@ -535,6 +536,23 @@ export class CreateTaskResponseDto implements Task {
   })
   reminder_count?: number;
 
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'When the task was last nudged (#8003): whoever gave it or an officer sent its assignee a push. Nudge waits a day after any nudge. `null` for never.',
+  })
+  last_nudged_at?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'Who sent the latest nudge (#8003), with `last_nudged_at`.',
+  })
+  last_nudged_by?: string | null;
+
   @ApiProperty({ format: 'date-time' })
   created_at: string;
 
@@ -1038,4 +1056,49 @@ export class ShareTaskToChatResponseDto {
       'True once the card is in the channel. The route answers 4xx instead of `false` when it could not post.',
   })
   card_posted: boolean;
+}
+
+/** `POST /v1/tasks/:id/nudge`'s answer (#8003). */
+export class NudgeTaskResponseDto {
+  @ApiProperty({ format: 'uuid' })
+  task_id: string;
+
+  @ApiProperty({
+    format: 'date-time',
+    description: 'When the nudge went out: Nudge waits a day from here.',
+  })
+  nudged_at: string;
+}
+
+/** `POST /v1/tasks/nudges`: Nudge all on the Overdue heading (#8003). */
+export class NudgeTasksDto {
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    minItems: 1,
+    maxItems: TASK_NUDGE_MAX_TASKS,
+    description:
+      'The tasks to nudge about, as the Overdue heading lists them. Each is checked again: a done task, an unassigned one, the caller’s own and one nudged in the last day are skipped.',
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(TASK_NUDGE_MAX_TASKS)
+  @IsUUID('all', { each: true })
+  task_ids: string[];
+}
+
+/** `POST /v1/tasks/nudges`' answer (#8003). */
+export class NudgeTasksResponseDto {
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    description: 'The tasks nudged about; the rest were skipped.',
+  })
+  nudged_task_ids: string[];
+
+  @ApiProperty({
+    description:
+      'How many people were sent a push: one each, however many of their tasks it named.',
+  })
+  people: number;
 }

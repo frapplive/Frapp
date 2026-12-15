@@ -15,6 +15,8 @@ const day = (offset: number) => {
 };
 
 const state = vi.hoisted(() => ({
+  nudge: vi.fn(),
+  nudgeMany: vi.fn(),
   data: null as unknown,
   opened: [] as string[],
   pushed: [] as string[],
@@ -33,6 +35,11 @@ const state = vi.hoisted(() => ({
   scrolledTo: [] as unknown[],
 }));
 
+vi.mock("@repo/hooks/use-task-nudges", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-task-nudges")>()),
+  useNudgeTask: () => ({ mutate: state.nudge, isPending: false }),
+  useNudgeTasks: () => ({ mutate: state.nudgeMany, isPending: false }),
+}));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -452,12 +459,19 @@ describe("the phone's Calendar", () => {
     const actions: { name: string; label: string }[] =
       row?.props.accessibilityActions ?? [];
     const labels = actions.map((a) => a.label);
-    expect(labels.slice(0, 2)).toEqual(["Due date", "Edit"]);
+    expect(labels.slice(0, 3)).toEqual(["Nudge", "Due date", "Edit"]);
     expect(labels).toContain("Mark done for them");
     expect(labels.at(-1)).toBe("Delete task");
     await act(async () =>
       row?.props.onAccessibilityAction({
         nativeEvent: { actionName: actions[0]!.name },
+      }),
+    );
+    // Nudge leads (#8003): one push to the member.
+    expect(state.nudge).toHaveBeenCalledWith("t-given", expect.anything());
+    await act(async () =>
+      row?.props.onAccessibilityAction({
+        nativeEvent: { actionName: actions[1]!.name },
       }),
     );
     await press("Tomorrow");
