@@ -134,6 +134,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Officers can start a meeting early with Start now, in the two hours before it. The calendar keeps its time.",
       "Draft minutes show how many tasks still need someone, in yellow on the Tasks tab.",
       "In the new look, right-click a task, or press and hold it on your phone, to act on it from its menu.",
+      "In the new look, nudge someone about an unfinished task, or everyone with an overdue task at once.",
     ],
     web: [
       "In the new look, Ctrl+Z, or Cmd+Z on a Mac, takes back the last change that offered Undo.",
