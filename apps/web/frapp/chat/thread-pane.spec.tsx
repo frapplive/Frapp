@@ -922,11 +922,13 @@ describe("a link to a reply (#7194)", () => {
     const loadOlder = vi.fn(async () => ({ error: "offline" }));
     thread.current = { ...thread.current, hasOlder: true, loadOlder };
     pane({ seek: "r0", onSought });
-    await waitFor(() =>
-      expect(jumpLine()).toHaveTextContent(UNREACHABLE_COPY.error),
-    );
+    // The line is drawn and the link let go in separate commits, so wait for
+    // both, as the next test does (the second came late on a loaded CI runner).
+    await waitFor(() => {
+      expect(jumpLine()).toHaveTextContent(UNREACHABLE_COPY.error);
+      expect(onSought).toHaveBeenCalledWith("r0");
+    });
     expect(loadOlder).toHaveBeenCalledTimes(1);
-    expect(onSought).toHaveBeenCalledWith("r0");
   });
 
   it("pages back no further than the bound, then says the reply is further back", async () => {
