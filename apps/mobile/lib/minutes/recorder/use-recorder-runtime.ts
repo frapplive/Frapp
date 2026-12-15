@@ -16,6 +16,7 @@ import { useAuthSession } from "@/lib/auth-session";
 import type { RecorderApi } from "./controller";
 import { meetingRecorderDevice } from "./device";
 import { useLiveRecordingBeat } from "./live-beat";
+import { reportRecorder } from "./report";
 import { bindMeetingRecorder } from "./session";
 import { recorderStore } from "./store";
 
@@ -87,6 +88,7 @@ export function useMeetingRecorderRuntime(): void {
       recorderStore,
     );
     recorder?.setApi(api);
+    recorder?.setReporter(reportRecorder);
     // Back from the background: read the recorder at once, so a call that
     // paused it shows as paused before the next second passes, let a
     // recording kept on the phone go once its days have passed (#5289), and

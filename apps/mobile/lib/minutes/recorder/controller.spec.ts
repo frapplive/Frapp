@@ -1271,3 +1271,60 @@ describe("listeners", () => {
     expect(heard).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("telling how a start went (#7947)", () => {
+  it("tells each step, and the error a start threw", async () => {
+    const h = harness();
+    const told = vi.fn();
+    h.controller.setReporter(told);
+    h.phone.beginFails = true;
+    await h.controller.start(subject, true);
+    expect(told.mock.calls.map(([report]) => report.step)).toEqual([
+      "start_requested",
+      "start_failed",
+      "start_refused",
+    ]);
+    expect(told.mock.calls[1]![0].error).toBeInstanceOf(Error);
+
+    told.mockClear();
+    h.phone.beginFails = false;
+    await h.controller.start(subject, true);
+    expect(told.mock.calls.map(([report]) => report.step)).toEqual([
+      "start_requested",
+      "started",
+    ]);
+  });
+
+  it("says a clock that never moved, once, and lets it go when it does", async () => {
+    const h = harness();
+    const told = vi.fn();
+    h.controller.setReporter(told);
+    await h.controller.start(subject, true);
+    told.mockClear();
+    for (let i = 0; i < 3; i += 1) h.recordTo(0);
+    expect(h.controller.getState()).not.toHaveProperty("stalled");
+    h.recordTo(0);
+    expect(h.controller.getState()).toMatchObject({ stalled: true });
+    expect(told).toHaveBeenCalledWith({
+      step: "stalled",
+      isRecording: true,
+      seconds: 0,
+    });
+    h.recordTo(0);
+    expect(told).toHaveBeenCalledTimes(1);
+    h.recordTo(6);
+    expect(h.controller.getState()).not.toHaveProperty("stalled");
+    expect(h.controller.getState()).toMatchObject({ seconds: 6 });
+  });
+
+  it("never calls a clock that moved a stall", async () => {
+    const h = harness();
+    const told = vi.fn();
+    h.controller.setReporter(told);
+    await h.controller.start(subject, true);
+    for (let i = 1; i <= 6; i += 1) h.recordTo(i);
+    expect(told.mock.calls.map(([report]) => report.step)).not.toContain(
+      "stalled",
+    );
+  });
+});

@@ -270,8 +270,10 @@ export function RecordingScreen({
           ) : null}
           {steps ? <Steps steps={steps} seconds={seconds} /> : null}
           {/* One line, only where no picture says it: a kept recording, a
-              refusal, the offer to record. Never a narration of the steps. */}
-          {!live && !steps && row.view.text ? (
+              refusal, the offer to record, or, while live, a problem (a
+              call took the microphone, or it never opened). Never a
+              narration of the steps. */}
+          {row.view.text && (live ? row.view.tone === "problem" : !steps) ? (
             <Text
               accessibilityLiveRegion="polite"
               style={[

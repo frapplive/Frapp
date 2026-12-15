@@ -203,6 +203,8 @@ const REMEMBER_EVERY_TICKS = 15;
 const SPACE_EVERY_TICKS = 30;
 /** How often a recorder a call paused is asked to carry on. */
 const RETRY_RESUME_EVERY_TICKS = 5;
+/** Seconds a fresh recording's clock may sit at zero before it is a stall. */
+const STALL_TICKS = 4;
 /** A signed upload is good for two hours; one older than this starts over. */
 const UPLOAD_TARGET_LIFE_MS = 90 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -231,6 +233,14 @@ interface HeldUpload {
   handedOff: boolean;
 }
 
+/** One step of a recording's start, for the reporter. */
+export type RecorderReport =
+  | { step: "start_requested" | "started" }
+  | { step: "start_refused"; kind: RecorderProblem }
+  | { step: "start_failed"; error: unknown }
+  | { step: "stalled"; isRecording: boolean; seconds: number };
+export type RecorderReporter = (report: RecorderReport) => void;
+
 export class MeetingRecorderController {
   private state: RecorderState = IDLE;
   private readonly listeners = new Set<() => void>();
@@ -246,6 +256,10 @@ export class MeetingRecorderController {
   private sendAgain: (() => void) | null = null;
   /** Dropped sends in a row, for how long the next try waits. */
   private dropped = 0;
+  /** Where each step of a start is told (Sentry in the app). */
+  private report: RecorderReporter = () => {};
+  /** This recording's clock has been seen to move, or its stall was told. */
+  private clockChecked = false;
 
   constructor(
     private readonly identity: RecorderIdentity,
@@ -263,6 +277,14 @@ export class MeetingRecorderController {
       this.listeners.delete(listener);
     };
   };
+
+  /**
+   * Where the recorder tells what happened as a recording starts (#7947: a
+   * start that never counted on a real phone left no trace to read).
+   */
+  setReporter(report: RecorderReporter): void {
+    this.report = report;
+  }
 
   /** The server calls, which come from hooks and so arrive after construction. */
   setApi(api: RecorderApi | null): void {
@@ -420,12 +442,15 @@ export class MeetingRecorderController {
   async start(subject: RecordingSubject, noticeConfirmed: boolean): Promise<void> {
     if (noticeConfirmed !== true || this.state.phase !== "idle") return;
     this.dispatch({ type: "start_requested", subject });
-    const refuse = (kind: RecorderProblem, neededBytes?: number) =>
+    this.report({ step: "start_requested" });
+    const refuse = (kind: RecorderProblem, neededBytes?: number) => {
+      this.report({ step: "start_refused", kind });
       this.dispatch({
         type: "start_refused",
         kind,
         ...(neededBytes === undefined ? {} : { neededBytes }),
       });
+    };
     let uri: string | null = null;
     try {
       if ((await this.device.microphone()) !== "granted") {
@@ -457,6 +482,7 @@ export class MeetingRecorderController {
       // find again after a crash is one it must not make.
       await this.store.save(this.recording);
       this.dispatch({ type: "started" });
+      this.report({ step: "started" });
       if (this.disposed) {
         // Ended in the moment the microphone opened: close it and keep
         // whatever there is, as `dispose` does for a recording under way.
@@ -464,7 +490,8 @@ export class MeetingRecorderController {
         return;
       }
       this.watch();
-    } catch {
+    } catch (error) {
+      this.report({ step: "start_failed", error });
       await this.device.finish().catch(ignore);
       if (uri) this.device.remove(uri);
       this.recording = null;
@@ -475,6 +502,7 @@ export class MeetingRecorderController {
 
   private watch(): void {
     this.ticks = 0;
+    this.clockChecked = false;
     const stopEnded = this.device.onEnded(() => void this.endedOutside());
     const stopClock = this.clock.every(TICK_MS, () => this.tick());
     this.stopWatching = () => {
@@ -496,6 +524,7 @@ export class MeetingRecorderController {
     this.dispatch({ type: "tick", ...status });
     if (this.state.phase !== "recording") return;
     this.ticks += 1;
+    this.checkClock(status);
     if (this.state.paused === "user" && status.isRecording) {
       // iOS restarts every recorder when a call ends, one the officer
       // paused included. Their pause stands: what they stopped the
@@ -533,6 +562,27 @@ export class MeetingRecorderController {
         void this.finish("storage");
       }
     }
+  }
+
+  /**
+   * A recording whose clock hasn't moved after its first seconds, with
+   * nobody's pause to explain it: the microphone never really opened. Said
+   * on the screen (`stalled`) and told once, with what the recorder reads.
+   */
+  private checkClock(status: { isRecording: boolean; seconds: number }): void {
+    if (this.clockChecked || this.state.phase !== "recording") return;
+    if (this.state.seconds > 0) {
+      this.clockChecked = true;
+      return;
+    }
+    if (this.state.paused === "user" || this.ticks < STALL_TICKS) return;
+    this.clockChecked = true;
+    this.dispatch({ type: "stalled" });
+    this.report({
+      step: "stalled",
+      isRecording: status.isRecording,
+      seconds: status.seconds,
+    });
   }
 
   pause(): void {

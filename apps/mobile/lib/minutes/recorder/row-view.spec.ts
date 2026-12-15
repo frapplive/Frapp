@@ -84,6 +84,19 @@ describe("recordingRowView", () => {
     expect(row.actions).toEqual([]);
   });
 
+  it("says a microphone that never opened, as a problem (#7947)", () => {
+    const row = view({
+      phase: "recording",
+      subject,
+      seconds: 0,
+      paused: null,
+      stalled: true,
+    });
+    expect(row.text).toBe(MEETING_RECORDER_COPY.stalledHint);
+    expect(row.tone).toBe("problem");
+    expect(row.clock).toBe("0:00");
+  });
+
   it("says a call took the microphone, as a problem", () => {
     const row = view({
       phase: "recording",
