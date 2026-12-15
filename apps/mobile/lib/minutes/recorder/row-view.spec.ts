@@ -5,6 +5,7 @@ import {
   recorderBusy,
   recordingBarView,
   recordingPipeline,
+  recorderLine,
   recordingRowView,
   type ServerRecording,
 } from "./row-view";
@@ -203,6 +204,7 @@ describe("recordingRowView", () => {
     ["too_short", ["record"]],
     ["lost", ["record"]],
     ["start_failed", ["record"]],
+    ["start_hung", ["record"]],
   ] as const)(
     "a refusal (%s) says why and offers the way on",
     (kind, buttons) => {
@@ -470,5 +472,55 @@ describe("kept on the phone where it can't be written out (#5289)", () => {
         { drafting: false },
       ),
     ).not.toBeNull();
+  });
+});
+
+describe("recorderLine, the event page's line (#7990)", () => {
+  const view = (text: string, tone: "quiet" | "problem" = "quiet") => ({
+    text,
+    tone,
+  });
+
+  it("says the microphone is being got ready while this meeting's start runs", () => {
+    expect(
+      recorderLine(
+        { phase: "starting", subject },
+        "meeting-1",
+        view(MEETING_RECORDER_COPY.checking),
+      ),
+    ).toEqual({ text: MEETING_RECORDER_COPY.checking, problem: false });
+  });
+
+  it("shows a refused start as a problem, on its own meeting only", () => {
+    const state: RecorderState = {
+      phase: "idle",
+      refusal: { kind: "start_hung", meetingId: "meeting-1" },
+    };
+    const line = view(MEETING_RECORDER_COPY.startHung, "problem");
+    expect(recorderLine(state, "meeting-1", line)).toEqual({
+      text: MEETING_RECORDER_COPY.startHung,
+      problem: true,
+    });
+    expect(recorderLine(state, "meeting-2", line)).toBeNull();
+  });
+
+  it("shows a recording's problem, and nothing for a quiet one or another meeting's", () => {
+    const recording: RecorderState = {
+      phase: "recording",
+      subject,
+      seconds: 0,
+      paused: null,
+      stalled: true,
+    };
+    const stalled = view(MEETING_RECORDER_COPY.stalledHint, "problem");
+    expect(recorderLine(recording, "meeting-1", stalled)).toEqual({
+      text: MEETING_RECORDER_COPY.stalledHint,
+      problem: true,
+    });
+    expect(recorderLine(recording, "meeting-1", view("Recording"))).toBeNull();
+    expect(recorderLine(recording, "meeting-2", stalled)).toBeNull();
+    expect(
+      recorderLine({ phase: "idle", refusal: null }, "meeting-1", view("Offer")),
+    ).toBeNull();
   });
 });

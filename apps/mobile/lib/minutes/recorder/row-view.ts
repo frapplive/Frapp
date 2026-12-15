@@ -284,6 +284,13 @@ export function recordingRowView(
           text: MEETING_RECORDER_COPY.startFailed,
           primary: RECORD,
         };
+      case "start_hung":
+        return {
+          ...base,
+          tone: "problem",
+          text: MEETING_RECORDER_COPY.startHung,
+          primary: RECORD,
+        };
     }
   }
 
@@ -537,4 +544,31 @@ export function recordingPipeline(
     state: index < at ? "done" : index === at ? "active" : "waiting",
     progress: index === at && key === "uploaded" ? uploadProgress : null,
   }));
+}
+
+/**
+ * The recorder's line for this meeting above the event page's tabs
+ * (`frapp/events/event-recorder.tsx`), besides its steps
+ * and a kept recording (#7990): "Getting the microphone ready" while a start
+ * is under way, and a problem while recording (the clock never moved, a call
+ * took the microphone) or once a start was refused (the microphone didn't
+ * open, no permission, no room), so a refusal is never silent on this page.
+ */
+export function recorderLine(
+  state: RecorderState,
+  meetingId: string | null,
+  view: Pick<RecordingRowView, "text" | "tone">,
+): { text: string; problem: boolean } | null {
+  if (!meetingId || !view.text) return null;
+  if (state.phase === "idle") {
+    return state.refusal?.meetingId === meetingId && view.tone === "problem"
+      ? { text: view.text, problem: true }
+      : null;
+  }
+  if (state.subject.meetingId !== meetingId) return null;
+  if (state.phase === "starting") return { text: view.text, problem: false };
+  if (state.phase === "recording" && view.tone === "problem") {
+    return { text: view.text, problem: true };
+  }
+  return null;
 }
