@@ -149,7 +149,7 @@ export const CLASSES_HEADING = "Classes and majors";
 /** The row at the top of the tree. */
 export const EVERYONE_IN_CHAPTER = TASK_AUDIENCE_COPY.everyoneIn("the chapter");
 /** A role nobody active holds, greyed. */
-export const NOBODY_YET = "Unassigned";
+export const NOBODY_YET = "Nobody yet";
 
 /** The words on the picker's controls, beside `TASK_AUDIENCE_COPY`'s. */
 export const WHO_PICKER_COPY = {
