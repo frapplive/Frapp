@@ -1,18 +1,11 @@
-import { useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { isViewableImage } from "@repo/chat-core/attachments";
 import type { PhotoBurst } from "@repo/chat-core/photo-burst";
+import { useMessagesAttachments, type MessageAttachment } from "@repo/hooks";
 import {
-  useAddAlbumPhotos,
-  useCreatePhotoAlbum,
-  useMessagesAttachments,
-  type MessageAttachment,
-} from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
-import {
-  albumMadeForBurst,
-  forgetAlbumForBurst,
-  rememberAlbumForBurst,
+  useMakeAlbumFromBurst,
+  type AlbumOfferKit,
 } from "@repo/hooks/use-photo-burst-offer";
 import {
   ALBUM_ADD_MAX,
@@ -20,11 +13,10 @@ import {
   ALBUM_TITLE_MAX_LENGTH,
   CONTROL_WORDS,
   PHOTOS_COPY,
-  PHOTOS_WRITE_FAILED,
   photoCountLabel,
-  photosFailure,
 } from "@repo/validation";
-import { PhotoSquare } from "../photos/photo-square";
+import { chatPhotoCacheKey } from "@/lib/chat/photo-cache";
+import { PhotoImage } from "@/lib/photo-image";
 import { color, radius, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
 import { Dialog } from "../ui/dialog";
@@ -33,28 +25,24 @@ import { Field, TextField } from "../ui/field";
 /**
  * The album offer under a burst of your own photos (#6462, #6892;
  * `spec/behavior/photos.md` § The offer after a burst), web's
- * `apps/web/frapp/chat/album-offer.tsx` on the phone. No board draws it:
- * one quiet line under the message, built like the hint under your own
- * message (`chat-hint-line.tsx`): two quiet buttons and a close. It is never
- * automatic and never comes back once dismissed. Google Photos offers an
- * album the same way after a share, and GroupMe keeps a chat's photos as
- * albums.
+ * `apps/web/frapp/chat/album-offer.tsx` on the phone, with the same words in
+ * the same order. No board draws it: one quiet line under the message, drawn
+ * as the phone's hint under your own message is (`chat-hint-line.tsx`),
+ * bold word actions and a close, so the two offers a message can carry look
+ * alike and a long action wraps rather than being cut short at a large text
+ * size. It is never automatic and never comes back once dismissed. Google
+ * Photos offers an album the same way after a share, and GroupMe keeps a
+ * chat's photos as albums.
+ *
+ * Which burst is offered, its actions and the dialog's requests are shared
+ * with web (`useAlbumOffer`, `useMakeAlbumFromBurst` in `@repo/hooks`).
  */
 
-/** What a row needs to draw the offer under its message. */
-export type AlbumOfferKit = {
-  /** Opens the dialog below with the burst's photos. */
-  onMake: () => void;
-  /** Turns the channel's own album on; `null` without `channels:manage`. */
-  onKeep: (() => void) | null;
-  /** The channel's album is being turned on. */
-  keeping: boolean;
-  onDismiss: () => void;
-};
+export type { AlbumOfferKit };
 
 /**
  * The offer's actions, for a screen reader on the row: the row is one
- * element, so the buttons drawn inside it are reached as its actions.
+ * element, so the words drawn inside it are reached as its actions.
  */
 export const ALBUM_OFFER_ACTIONS = {
   make: { name: "album-offer-make", label: ALBUM_OFFER_WORDS.make },
@@ -65,13 +53,17 @@ export const ALBUM_OFFER_ACTIONS = {
   },
 } as const;
 
-/** The offer's actions a row lists, in the line's order. */
+/**
+ * The offer's actions a row lists, in the line's order. Keep leaves the
+ * list while the channel's album is being turned on, as the drawn word
+ * greys: offered again, it would do nothing and say nothing.
+ */
 export function albumOfferActions(
   offer: AlbumOfferKit,
 ): { name: string; label: string }[] {
   return [
     ALBUM_OFFER_ACTIONS.make,
-    ...(offer.onKeep ? [ALBUM_OFFER_ACTIONS.keep] : []),
+    ...(offer.onKeep && !offer.keeping ? [ALBUM_OFFER_ACTIONS.keep] : []),
     ALBUM_OFFER_ACTIONS.dismiss,
   ];
 }
@@ -99,16 +91,9 @@ export function AlbumOfferLine({
 }) {
   return (
     <View testID="album-offer" style={[styles.line, end && styles.lineEnd]}>
-      <Button
-        variant="quiet"
-        size="base"
-        label={ALBUM_OFFER_WORDS.make}
-        onPress={offer.onMake}
-      />
+      <Action label={ALBUM_OFFER_WORDS.make} onPress={offer.onMake} />
       {offer.onKeep ? (
-        <Button
-          variant="quiet"
-          size="base"
+        <Action
           label={ALBUM_OFFER_WORDS.keep}
           pending={offer.keeping}
           onPress={offer.onKeep}
@@ -124,8 +109,43 @@ export function AlbumOfferLine({
   );
 }
 
-/** The most photos the dialog draws before it counts the rest. */
-const TILES_SHOWN = 10;
+/** A word action on the line: the text's own colour, bold, and it wraps. */
+function Action({
+  label,
+  onPress,
+  pending = false,
+}: {
+  label: string;
+  onPress: () => void;
+  /** Its request is under way: greyed, and a press does nothing. */
+  pending?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: pending, busy: pending }}
+      hitSlop={{
+        top: space[3],
+        bottom: space[3],
+        left: space[2],
+        right: space[2],
+      }}
+      style={styles.actionBox}
+      onPress={pending ? undefined : onPress}
+    >
+      <Text style={[styles.action, pending && styles.actionPending]}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/**
+ * The most photos the dialog draws before it counts the rest: one row in the
+ * phone's dialog, so the box stays short enough to sit above the keyboard.
+ */
+const TILES_SHOWN = 5;
 
 /**
  * Make an album from a burst: the photos, one title, Create album. The
@@ -173,64 +193,26 @@ function MakeAlbumForm({
   const photos = files.data?.filter((file) =>
     isViewableImage(file.content_type),
   );
-  const create = useCreatePhotoAlbum();
-  const add = useAddAlbumPhotos();
   // The album once it is made: a failed add tries again into this one,
   // never into a second album, even after the dialog closes and reopens.
-  const [made, setMade] = useState(() => albumMadeForBurst(burst.key));
+  const {
+    made,
+    pending,
+    problem,
+    clearProblem,
+    make: makeAlbum,
+  } = useMakeAlbumFromBurst(burst.key);
   const [title, setTitle] = useState(made?.title ?? "");
-  const [problem, setProblem] = useState<string | null>(null);
-  // A ref, so a second press in the same frame doesn't send twice.
-  const sending = useRef(false);
-  const [pending, setPending] = useState(false);
   const name = title.trim();
   const sent = photos?.slice(0, ALBUM_ADD_MAX) ?? [];
 
-  async function make() {
-    if (sending.current || sent.length === 0) return;
-    if (!made && !name) return;
-    sending.current = true;
-    setPending(true);
-    setProblem(null);
-    try {
-      let album = made;
-      if (!album) {
-        try {
-          const created = await create.mutateAsync(name);
-          album = { id: created.id, title: created.title };
-          rememberAlbumForBurst(burst.key, album);
-          setMade(album);
-        } catch (error) {
-          setProblem(
-            photosFailure(
-              PHOTOS_WRITE_FAILED.create,
-              errorCopy(error, undefined, { serverWritesForMembers: true }),
-            ),
-          );
-          return;
-        }
-      }
-      try {
-        await add.mutateAsync({
-          albumId: album.id,
-          chat_attachment_ids: sent.map((photo) => photo.id),
-        });
-      } catch (error) {
-        setProblem(
-          photosFailure(
-            ALBUM_OFFER_WORDS.addFailed,
-            errorCopy(error, undefined, { serverWritesForMembers: true }),
-          ),
-        );
-        return;
-      }
-      forgetAlbumForBurst(burst.key);
-      onMade(album);
-    } finally {
-      sending.current = false;
-      setPending(false);
-    }
-  }
+  const make = async () => {
+    const album = await makeAlbum(
+      title,
+      sent.map((photo) => photo.id),
+    );
+    if (album) onMade(album);
+  };
 
   const unmet = files.isError
     ? ALBUM_OFFER_WORDS.photosLoadFailedWord
@@ -281,7 +263,7 @@ function MakeAlbumForm({
             // Made: the album has its name, and the press left only adds.
             disabled={made !== null}
             onChangeText={(next) => {
-              setProblem(null);
+              clearProblem();
               setTitle(next);
             }}
             onSubmitEditing={() => void make()}
@@ -323,18 +305,7 @@ function Tiles({
         const photo = photos?.[index];
         return (
           <View key={photo?.id ?? index} style={styles.tile}>
-            {photo ? (
-              <PhotoSquare
-                cacheId={`chat:${photo.id}`}
-                image={{
-                  url: photo.download_url,
-                  preview_url: photo.preview_url ?? null,
-                  width: photo.width,
-                  height: photo.height,
-                  thumbhash: photo.thumbhash ?? null,
-                }}
-              />
-            ) : null}
+            {photo ? <Tile photo={photo} /> : null}
           </View>
         );
       })}
@@ -347,17 +318,47 @@ function Tiles({
   );
 }
 
+/**
+ * One photo, drawn from the same disk copies the timeline drew it from
+ * (`chatPhotoCacheKey`), so opening the dialog downloads nothing again.
+ */
+function Tile({ photo }: { photo: MessageAttachment }) {
+  const original = {
+    uri: photo.download_url,
+    cacheKey: chatPhotoCacheKey(photo.id, "original"),
+  };
+  const preview = photo.preview_url
+    ? {
+        uri: photo.preview_url,
+        cacheKey: chatPhotoCacheKey(photo.id, "preview"),
+      }
+    : null;
+  return (
+    <PhotoImage
+      source={preview ?? original}
+      fallback={preview ? original : undefined}
+      thumbhash={photo.thumbhash ?? null}
+      recyclingKey={photo.id}
+      contentFit="cover"
+      style={StyleSheet.absoluteFill}
+    />
+  );
+}
+
 const styles = StyleSheet.create({
   line: {
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
-    gap: space[2],
-    marginTop: space[1.5],
+    columnGap: space[3],
+    marginTop: space[1],
   },
   lineEnd: { justifyContent: "flex-end" },
+  actionBox: { flexShrink: 1 },
+  action: { ...text("meta", "semibold"), color: color.text },
+  actionPending: { color: color.textFaint },
   body: { gap: space[3] },
-  tiles: { flexDirection: "row", flexWrap: "wrap", gap: space[1.5] },
+  tiles: { flexDirection: "row", gap: space[1.5] },
   tile: {
     width: space[12],
     height: space[12],

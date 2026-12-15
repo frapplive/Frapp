@@ -1,10 +1,30 @@
-import { useMemo, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   findPhotoBursts,
   type PhotoBurst,
   type PhotoBurstMessage,
 } from "@repo/chat-core/photo-burst";
-import { useChannelAlbum } from "./use-photo-albums";
+import {
+  ALBUM_OFFER_WORDS,
+  PHOTOS_WRITE_FAILED,
+  albumMadeLine,
+  channelAlbumLine,
+  photosFailure,
+} from "@repo/validation";
+import { errorCopy } from "./error-copy";
+import {
+  useAddAlbumPhotos,
+  useChannelAlbum,
+  useCreatePhotoAlbum,
+  useSetChannelAlbum,
+} from "./use-photo-albums";
 
 /**
  * Which burst of the viewer's own photos gets the album offer (#6462,
@@ -120,4 +140,201 @@ export function usePhotoBurstOffer({
     // The row kept from another channel while this one's is read.
     album.data.channel_id === channelId;
   return offered ? burst : null;
+}
+
+/** A refusal in the words of the server, where it wrote them for members. */
+function failureWords(what: string, error: unknown): string {
+  return photosFailure(
+    what,
+    errorCopy(error, undefined, { serverWritesForMembers: true }),
+  );
+}
+
+/** One line a screen shows for a moment, with at most one action. */
+export type AlbumOfferToast = {
+  line: string;
+  action?: { label: string; onAction: () => void };
+};
+
+/** What a row needs to draw the offer under its message. */
+export type AlbumOfferKit = {
+  /** Opens the Make an album dialog with the burst's photos. */
+  onMake: () => void;
+  /** Turns the channel's own album on; `null` without `channels:manage`. */
+  onKeep: (() => void) | null;
+  /** The channel's album is being turned on. */
+  keeping: boolean;
+  onDismiss: () => void;
+};
+
+/**
+ * The album offer as a conversation hosts it (#6462, #6892), the same on web
+ * and the phone: which row draws it (`anchorId`) and its actions, and the
+ * Make an album dialog's burst and what happens once the album is made. The
+ * app says how a toast is shown and where an album opens.
+ */
+export function useAlbumOffer({
+  channelId,
+  messages,
+  viewerId,
+  enabled,
+  canKeep,
+  toast,
+  openAlbum,
+}: {
+  channelId: string;
+  /** Every message, a held one too: someone else's still ends a burst. */
+  messages: readonly PhotoBurstMessage[];
+  viewerId: string | null;
+  /** False in a direct conversation and the audit log. */
+  enabled: boolean;
+  /** `channels:manage`: Keep an album of this channel is offered. */
+  canKeep: boolean;
+  toast: (message: AlbumOfferToast) => void;
+  openAlbum: (albumId: string) => void;
+}): {
+  offer: { anchorId: string; kit: AlbumOfferKit } | null;
+  /** The burst the dialog is making an album from; `null` keeps it shut. */
+  making: PhotoBurst | null;
+  closeDialog: () => void;
+  onMade: (album: { id: string; title: string }) => void;
+} {
+  const burst = usePhotoBurstOffer({ channelId, messages, viewerId, enabled });
+  const [making, setMaking] = useState<PhotoBurst | null>(null);
+  const { mutate: setChannelAlbum, isPending: keeping } = useSetChannelAlbum();
+  // The app's own toast and router, read when used, so a new one each
+  // render doesn't rebuild the kit every row is drawn with.
+  const say = useRef(toast);
+  const open = useRef(openAlbum);
+  useEffect(() => {
+    say.current = toast;
+    open.current = openAlbum;
+  });
+  const offer = useMemo(
+    () =>
+      burst
+        ? {
+            anchorId: burst.anchorId,
+            kit: {
+              onMake: () => setMaking(burst),
+              onKeep: canKeep
+                ? () =>
+                    setChannelAlbum(
+                      { channelId, following: true },
+                      {
+                        // The offer leaves with the switch: the channel
+                        // keeps an album now.
+                        onSuccess: (kept) => {
+                          retirePhotoBurstOffer(burst);
+                          const line = channelAlbumLine({
+                            following: kept.following,
+                            open: kept.open,
+                            albumTitle: kept.album?.title ?? null,
+                          });
+                          if (line) say.current({ line });
+                        },
+                        onError: (error) =>
+                          say.current({
+                            line: failureWords(
+                              ALBUM_OFFER_WORDS.keepFailed,
+                              error,
+                            ),
+                          }),
+                      },
+                    )
+                : null,
+              keeping,
+              onDismiss: () => retirePhotoBurstOffer(burst),
+            },
+          }
+        : null,
+    [burst, canKeep, channelId, setChannelAlbum, keeping],
+  );
+  const closeDialog = useCallback(() => setMaking(null), []);
+  const onMade = useCallback(
+    (album: { id: string; title: string }) => {
+      if (making) retirePhotoBurstOffer(making);
+      setMaking(null);
+      say.current({
+        line: albumMadeLine(album.title),
+        action: {
+          label: ALBUM_OFFER_WORDS.openAlbum,
+          onAction: () => open.current(album.id),
+        },
+      });
+    },
+    [making],
+  );
+  return { offer, making, closeDialog, onMade };
+}
+
+/**
+ * Make an album from a burst: what the dialog's press does, on web and the
+ * phone. It makes the album with the title, then adds the burst's chat
+ * photos by their attachment ids. A failed add keeps the album (here and in
+ * `albumMadeForBurst`, so a closed and reopened dialog finds it), and the
+ * next press only adds. A ref holds a second press in the same frame.
+ */
+export function useMakeAlbumFromBurst(burstKey: string): {
+  /** The album once it is made and its photos haven't joined it yet. */
+  made: { id: string; title: string } | null;
+  pending: boolean;
+  /** What went wrong, in the member's words, until the next try or edit. */
+  problem: string | null;
+  clearProblem: () => void;
+  /** The album, once the photos are in it; `null` when it stopped short. */
+  make: (
+    title: string,
+    attachmentIds: readonly string[],
+  ) => Promise<{ id: string; title: string } | null>;
+} {
+  const create = useCreatePhotoAlbum();
+  const add = useAddAlbumPhotos();
+  const [made, setMade] = useState(() => albumMadeForBurst(burstKey));
+  const [problem, setProblem] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const sending = useRef(false);
+  const { mutateAsync: createAlbum } = create;
+  const { mutateAsync: addPhotos } = add;
+  const make = useCallback(
+    async (title: string, attachmentIds: readonly string[]) => {
+      const name = title.trim();
+      if (sending.current || attachmentIds.length === 0) return null;
+      if (!made && !name) return null;
+      sending.current = true;
+      setPending(true);
+      setProblem(null);
+      try {
+        let album = made;
+        if (!album) {
+          try {
+            const created = await createAlbum(name);
+            album = { id: created.id, title: created.title };
+            rememberAlbumForBurst(burstKey, album);
+            setMade(album);
+          } catch (error) {
+            setProblem(failureWords(PHOTOS_WRITE_FAILED.create, error));
+            return null;
+          }
+        }
+        try {
+          await addPhotos({
+            albumId: album.id,
+            chat_attachment_ids: [...attachmentIds],
+          });
+        } catch (error) {
+          setProblem(failureWords(ALBUM_OFFER_WORDS.addFailed, error));
+          return null;
+        }
+        forgetAlbumForBurst(burstKey);
+        return album;
+      } finally {
+        sending.current = false;
+        setPending(false);
+      }
+    },
+    [made, burstKey, createAlbum, addPhotos],
+  );
+  const clearProblem = useCallback(() => setProblem(null), []);
+  return { made, pending, problem, clearProblem, make };
 }

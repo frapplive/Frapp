@@ -31,6 +31,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     api.asked = args;
     return api.files;
   },
+}));
+// The dialog's two requests, made by the shared `useMakeAlbumFromBurst`.
+vi.mock("@repo/hooks/use-photo-albums", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-photo-albums")>()),
   useCreatePhotoAlbum: () => ({ mutateAsync: api.create, isPending: false }),
   useAddAlbumPhotos: () => ({ mutateAsync: api.add, isPending: false }),
 }));
@@ -171,6 +175,22 @@ describe("the offer's line", () => {
     expect(find(ALBUM_OFFER_WORDS.make)).toHaveLength(1);
   });
 
+  it("greys Keep while the channel's album is being turned on, and ignores a press", async () => {
+    const offer = { ...kit(), keeping: true };
+    draw(<AlbumOfferLine offer={offer} />);
+    const [keep] = tree!.root.findAll(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        node.props.accessibilityLabel === ALBUM_OFFER_WORDS.keep,
+    );
+    expect(keep!.props.accessibilityState).toMatchObject({
+      disabled: true,
+      busy: true,
+    });
+    expect(keep!.props.onPress).toBeUndefined();
+    expect(offer.onKeep).not.toHaveBeenCalled();
+  });
+
   it("gives the row the same actions for a screen reader", () => {
     const offer = kit();
     expect(albumOfferActions(offer).map((action) => action.name)).toEqual([
@@ -199,11 +219,14 @@ describe("the offer's line", () => {
     expect(offer.onMake).toHaveBeenCalledOnce();
     expect(offer.onKeep).toHaveBeenCalledOnce();
     expect(offer.onDismiss).toHaveBeenCalledOnce();
-    // Not twice while the channel's album is being turned on.
-    runAlbumOfferAction(
-      { ...offer, keeping: true },
-      ALBUM_OFFER_ACTIONS.keep.name,
-    );
+    // While the channel's album is being turned on, Keep leaves the row's
+    // actions, as the drawn word greys, and a stale one does nothing.
+    const keeping = { ...offer, keeping: true };
+    expect(albumOfferActions(keeping).map((action) => action.name)).toEqual([
+      ALBUM_OFFER_ACTIONS.make.name,
+      ALBUM_OFFER_ACTIONS.dismiss.name,
+    ]);
+    runAlbumOfferAction(keeping, ALBUM_OFFER_ACTIONS.keep.name);
     expect(offer.onKeep).toHaveBeenCalledOnce();
   });
 });
@@ -323,9 +346,10 @@ describe("Make an album from these", () => {
     };
     open();
     expect(screenText(tree!)).toContain(ALBUM_OFFER_WORDS.firstOnly);
-    // Ten tiles at most: nine photos, and the rest counted on the last.
-    expect(tileCount()).toBe(10);
-    expect(screenText(tree!)).toContain(`+${ALBUM_ADD_MAX + 3 - 9}`);
+    // One row of five at most: four photos, and the rest counted on the
+    // last, so the dialog stays short enough to sit above the keyboard.
+    expect(tileCount()).toBe(5);
+    expect(screenText(tree!)).toContain(`+${ALBUM_ADD_MAX + 3 - 4}`);
     await type("Rush");
     await press(PHOTOS_COPY.createAlbum);
     await settle();

@@ -3,27 +3,18 @@
 import { useState } from "react";
 import { isViewableImage } from "@repo/chat-core/attachments";
 import type { PhotoBurst } from "@repo/chat-core/photo-burst";
+import { useMessagesAttachments, type MessageAttachment } from "@repo/hooks";
 import {
-  useAddAlbumPhotos,
-  useCreatePhotoAlbum,
-  useMessagesAttachments,
-  type MessageAttachment,
-} from "@repo/hooks";
-import {
-  albumMadeForBurst,
-  forgetAlbumForBurst,
-  rememberAlbumForBurst,
+  useMakeAlbumFromBurst,
+  type AlbumOfferKit,
 } from "@repo/hooks/use-photo-burst-offer";
-import { errorCopy } from "@repo/hooks/error-copy";
 import {
   ALBUM_ADD_MAX,
   ALBUM_OFFER_WORDS,
   ALBUM_TITLE_MAX_LENGTH,
   CONTROL_WORDS,
   PHOTOS_COPY,
-  PHOTOS_WRITE_FAILED,
   photoCountLabel,
-  photosFailure,
 } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
@@ -41,16 +32,7 @@ import { S } from "../ui/symbol";
  * albums.
  */
 
-/** What a row needs to draw the offer under its message. */
-export type AlbumOfferKit = {
-  /** Opens the dialog below with the burst's photos. */
-  onMake: () => void;
-  /** Turns the channel's own album on; `null` without `channels:manage`. */
-  onKeep: (() => void) | null;
-  /** The channel's album is being turned on. */
-  keeping: boolean;
-  onDismiss: () => void;
-};
+export type { AlbumOfferKit };
 
 export function AlbumOfferLine({ offer }: { offer: AlbumOfferKit }) {
   return (
@@ -134,44 +116,25 @@ function MakeAlbumForm({
   const photos = files.data?.filter((file) =>
     isViewableImage(file.content_type),
   );
-  const create = useCreatePhotoAlbum();
-  const add = useAddAlbumPhotos();
   // The album once it is made: a failed add tries again into this one,
-  // never into a second album.
-  const [made, setMade] = useState(() => albumMadeForBurst(burst.key));
+  // never into a second album (`useMakeAlbumFromBurst`, shared with the
+  // phone).
+  const {
+    made,
+    pending,
+    problem,
+    make: makeAlbum,
+  } = useMakeAlbumFromBurst(burst.key);
   const [title, setTitle] = useState(made?.title ?? "");
-  const [problem, setProblem] = useState<string | null>(null);
-  const busy = create.isPending || add.isPending;
   const name = title.trim();
   const sent = photos?.slice(0, ALBUM_ADD_MAX) ?? [];
 
   const make = async () => {
-    if (busy || sent.length === 0) return;
-    setProblem(null);
-    let album = made;
-    if (!album) {
-      if (!name) return;
-      try {
-        const created = await create.mutateAsync(name);
-        album = { id: created.id, title: created.title };
-        rememberAlbumForBurst(burst.key, album);
-        setMade(album);
-      } catch (error) {
-        setProblem(photosFailure(PHOTOS_WRITE_FAILED.create, errorCopy(error)));
-        return;
-      }
-    }
-    try {
-      await add.mutateAsync({
-        albumId: album.id,
-        chat_attachment_ids: sent.map((photo) => photo.id),
-      });
-    } catch (error) {
-      setProblem(photosFailure(ALBUM_OFFER_WORDS.addFailed, errorCopy(error)));
-      return;
-    }
-    forgetAlbumForBurst(burst.key);
-    onMade(album);
+    const album = await makeAlbum(
+      title,
+      sent.map((photo) => photo.id),
+    );
+    if (album) onMade(album);
   };
 
   const unmet = files.isError
@@ -223,7 +186,7 @@ function MakeAlbumForm({
           type="submit"
           variant="main"
           unmet={unmet}
-          pending={busy || (!photos && !files.isError)}
+          pending={pending || (!photos && !files.isError)}
         >
           {made ? ALBUM_OFFER_WORDS.tryAgain : PHOTOS_COPY.createAlbum}
         </Button>

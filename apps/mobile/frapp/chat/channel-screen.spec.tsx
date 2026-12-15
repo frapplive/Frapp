@@ -325,7 +325,6 @@ vi.mock("@repo/hooks", async () => {
     useUnmuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
     useBlockMember: () => ({ isPending: false, mutate: vi.fn() }),
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),
-    useSetChannelAlbum: () => ({ mutate: albumState.keep, isPending: false }),
     // The plus's Poll row (4g2) reads the chapter's modules.
     useChapterModulesRead: () => ({
       status: "ready",
@@ -483,15 +482,8 @@ vi.mock("@/frapp/ui/toast", async () => ({
 }));
 /** The album offer under a burst of the viewer's photos (#6892). */
 const albumState = vi.hoisted(() => ({
-  burst: null as null | {
-    key: string;
-    messageIds: string[];
-    anchorId: string;
-    photoCount: number;
-    lastAt: number;
-  },
-  asked: [] as Array<{ channelId: string; enabled: boolean }>,
-  retire: vi.fn(),
+  /** The channel's album switch as `useChannelAlbum` reads it. */
+  album: null as null | Record<string, unknown>,
   keep: vi.fn<
     (
       input: { channelId: string; following: boolean },
@@ -503,21 +495,20 @@ const albumState = vi.hoisted(() => ({
   >(),
   dialog: null as null | {
     channelId: string;
-    burst: unknown;
+    burst: { key: string; messageIds: readonly string[] } | null;
     onClose: () => void;
     onMade: (album: { id: string; title: string }) => void;
   },
   toastAction: null as null | { label: string; onAction: () => void },
 }));
-vi.mock("@repo/hooks/use-photo-burst-offer", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("@repo/hooks/use-photo-burst-offer")
-  >()),
-  usePhotoBurstOffer: (input: { channelId: string; enabled: boolean }) => {
-    albumState.asked.push(input);
-    return input.enabled ? albumState.burst : null;
-  },
-  retirePhotoBurstOffer: (burst: unknown) => albumState.retire(burst),
+// The rule and the offer's wiring are the shared hooks', run for real; the
+// channel's album read and its switch are stood in for.
+vi.mock("@repo/hooks/use-photo-albums", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-photo-albums")>()),
+  useChannelAlbum: (_channelId: string, options?: { enabled?: boolean }) => ({
+    data: options?.enabled === false ? undefined : albumState.album,
+  }),
+  useSetChannelAlbum: () => ({ mutate: albumState.keep, isPending: false }),
 }));
 // The dialog has its own spec (`album-offer.spec.tsx`): here, what it is
 // handed and what the screen does once the album is made.
@@ -3667,54 +3658,112 @@ describe("a channel on the phone", () => {
     });
   });
   describe("the album offer after a burst (#6892)", () => {
-    const BURST = {
-      key: "m1",
-      messageIds: ["m1", "m2"],
-      anchorId: "m2",
-      photoCount: 4,
-      lastAt: 0,
+    // Sent after the app opened: an older burst is never offered.
+    const soon = (minutes: number) =>
+      new Date(Date.now() + minutes * 60_000).toISOString();
+    // Ids no other test uses: a dismissed burst stays dismissed while the
+    // app is open, so each test sends its own.
+    let burstSeq = 0;
+    /** One of the viewer's (u2) messages carrying `count` photos. */
+    const photos = (count: number, words: string, minutes: number) => {
+      burstSeq += 1;
+      return message("u2", words, soon(minutes), {
+        id: `burst-${burstSeq}`,
+        client_message_id: `burst-c${burstSeq}`,
+        attachment_count: count,
+        attachment_photos: Array.from({ length: count }, () => ({
+          width: 800,
+          height: 600,
+          thumbhash: null,
+        })),
+      });
     };
+    const OPEN = {
+      channel_id: "ch1",
+      open: true,
+      can_keep: true,
+      following: false,
+      album: null,
+    };
+    let first: ChatMessage;
+    let last: ChatMessage;
     beforeEach(() => {
-      albumState.burst = BURST;
-      albumState.asked = [];
-      albumState.retire.mockReset();
+      albumState.album = OPEN;
       albumState.keep.mockReset();
       albumState.dialog = null;
       albumState.toastAction = null;
+      first = photos(2, "first of the burst", 1);
+      last = photos(2, "last of the burst", 2);
+      state.chat = {
+        ...state.chat,
+        messages: [
+          message("u1", "Who's driving Friday?", "2026-12-04T18:00:00Z"),
+          first,
+          last,
+          // Someone answers after it: the newest row isn't the burst's.
+          message("u1", "Great shots", soon(3)),
+        ],
+      };
     });
     afterEach(() => {
-      albumState.burst = null;
+      albumState.album = null;
     });
-    const offerRows = () =>
-      tree!.root
-        .findAll(
-          (node) =>
-            typeof node.type === "string" &&
-            node.props.testID === "album-offer",
-        )
-        .map((node) => node);
-
-    it("draws the offer under the burst's last photo row and no other", async () => {
-      await draw();
-      expect(offerRows()).toHaveLength(1);
-      // The anchor's row says its actions to a screen reader too.
-      const anchorRow = pressables().find((node) =>
-        (node.props.accessibilityActions ?? []).some(
-          (action: { label: string }) =>
-            action.label === ALBUM_OFFER_WORDS.make,
-        ),
+    const offerLines = () =>
+      tree!.root.findAll(
+        (node) =>
+          typeof node.type === "string" && node.props.testID === "album-offer",
       );
-      expect(anchorRow).toBeDefined();
-      expect(screenText(tree!)).toContain(ALBUM_OFFER_WORDS.make);
+    /** The row (a Pressable with a label) each drawn offer sits in. */
+    const rowsWithOffer = () =>
+      offerLines().map((line) => {
+        let node = line.parent;
+        while (
+          node &&
+          !(
+            (node.type as unknown) === "Pressable" &&
+            typeof node.props.accessibilityLabel === "string" &&
+            node.props.onLongPress
+          )
+        ) {
+          node = node.parent;
+        }
+        return node;
+      });
+    const rowOf = (words: string) =>
+      pressables().find(
+        (node) =>
+          typeof node.props.accessibilityLabel === "string" &&
+          node.props.accessibilityLabel.includes(words) &&
+          node.props.onLongPress,
+      );
+
+    it("draws the offer under the burst's last row with photos, and no other", async () => {
+      await draw();
+      expect(offerLines()).toHaveLength(1);
+      const [row] = rowsWithOffer();
+      expect(row?.props.accessibilityLabel).toContain("last of the burst");
+      // The row says the line's actions to a screen reader; the first of
+      // the burst carries none.
+      const named = (node: typeof row | undefined) =>
+        (node?.props.accessibilityActions ?? []).map(
+          (action: { label: string }) => action.label,
+        );
+      expect(named(rowOf("last of the burst"))).toContain(
+        ALBUM_OFFER_WORDS.make,
+      );
+      expect(named(rowOf("first of the burst"))).not.toContain(
+        ALBUM_OFFER_WORDS.make,
+      );
       // Keep is only for someone with channels:manage.
       expect(screenText(tree!)).not.toContain(ALBUM_OFFER_WORDS.keep);
-      expect(albumState.asked.at(-1)).toMatchObject({
-        channelId: "ch1",
-        enabled: true,
-      });
     });
 
-    it("asks nothing in a direct conversation or the audit log", async () => {
+    it("offers nothing in a channel that keeps an album, a direct conversation or the audit log", async () => {
+      albumState.album = { ...OPEN, following: true };
+      await draw();
+      expect(offerLines()).toHaveLength(0);
+      act(() => tree?.unmount());
+      albumState.album = OPEN;
       state.channels = [
         {
           id: "ch1",
@@ -3725,8 +3774,7 @@ describe("a channel on the phone", () => {
         },
       ];
       await draw();
-      expect(albumState.asked.at(-1)?.enabled).toBe(false);
-      expect(offerRows()).toHaveLength(0);
+      expect(offerLines()).toHaveLength(0);
       act(() => tree?.unmount());
       state.channels = [
         {
@@ -3738,27 +3786,49 @@ describe("a channel on the phone", () => {
         },
       ];
       await draw();
-      expect(albumState.asked.at(-1)?.enabled).toBe(false);
-      expect(offerRows()).toHaveLength(0);
+      expect(offerLines()).toHaveLength(0);
     });
 
-    it("dismissing retires the burst", async () => {
+    it("dismissing takes it down for good", async () => {
       await draw();
       await press(ALBUM_OFFER_WORDS.dismiss);
-      expect(albumState.retire).toHaveBeenCalledWith(BURST);
+      expect(offerLines()).toHaveLength(0);
+      act(() => tree?.unmount());
+      await draw();
+      expect(offerLines()).toHaveLength(0);
+    });
+
+    it("a screen reader's row action does what the line's word does", async () => {
+      await draw();
+      const row = rowOf("last of the burst")!;
+      await act(async () =>
+        row.props.onAccessibilityAction({
+          nativeEvent: { actionName: "album-offer-make" },
+        }),
+      );
+      expect(albumState.dialog?.burst?.messageIds).toEqual([first.id, last.id]);
+      await act(async () =>
+        rowOf("last of the burst")!.props.onAccessibilityAction({
+          nativeEvent: { actionName: "album-offer-dismiss" },
+        }),
+      );
+      expect(offerLines()).toHaveLength(0);
     });
 
     it("making the album opens the dialog, and once made retires it and offers the album", async () => {
       await draw();
       expect(albumState.dialog?.burst).toBeNull();
       await press(ALBUM_OFFER_WORDS.make);
-      expect(albumState.dialog?.burst).toEqual(BURST);
+      expect(albumState.dialog?.burst).toMatchObject({
+        key: first.id,
+        messageIds: [first.id, last.id],
+      });
       expect(albumState.dialog?.channelId).toBe("ch1");
       await act(async () =>
         albumState.dialog?.onMade({ id: "album-1", title: "Spring formal" }),
       );
-      expect(albumState.retire).toHaveBeenCalledWith(BURST);
       expect(albumState.dialog?.burst).toBeNull();
+      expect(offerLines()).toHaveLength(0);
       expect(state.toasts.at(-1)).toBe(albumMadeLine("Spring formal"));
       expect(albumState.toastAction?.label).toBe(ALBUM_OFFER_WORDS.openAlbum);
       const push = vi.mocked(expoRouter.useRouter)().push;
@@ -3766,14 +3836,17 @@ describe("a channel on the phone", () => {
       expect(push).toHaveBeenCalledWith(albumPath("album-1"));
     });
 
-    it("keeping the channel's album turns it on, then retires the offer", async () => {
+    it("keeping the channel's album turns it on, then retires the offer; a refusal leaves it", async () => {
       state.permissions = ["channels:manage"];
       await draw();
       await press(ALBUM_OFFER_WORDS.keep);
       expect(albumState.keep).toHaveBeenCalledOnce();
       const [input, handlers] = albumState.keep.mock.calls[0]!;
       expect(input).toEqual({ channelId: "ch1", following: true });
-      expect(albumState.retire).not.toHaveBeenCalled();
+      // A refusal is said, and the offer stays.
+      await act(async () => handlers.onError(new Error("nope")));
+      expect(state.toasts.at(-1)).toContain(ALBUM_OFFER_WORDS.keepFailed);
+      expect(offerLines()).toHaveLength(1);
       await act(async () =>
         handlers.onSuccess({
           following: true,
@@ -3781,7 +3854,7 @@ describe("a channel on the phone", () => {
           album: { title: "general" },
         }),
       );
-      expect(albumState.retire).toHaveBeenCalledWith(BURST);
+      expect(offerLines()).toHaveLength(0);
       expect(state.toasts.at(-1)).toBe(
         channelAlbumLine({
           following: true,
@@ -3789,9 +3862,6 @@ describe("a channel on the phone", () => {
           albumTitle: "general",
         }),
       );
-      // A refusal is said, and the offer stays.
-      await act(async () => handlers.onError(new Error("nope")));
-      expect(state.toasts.at(-1)).toContain(ALBUM_OFFER_WORDS.keepFailed);
     });
   });
 });

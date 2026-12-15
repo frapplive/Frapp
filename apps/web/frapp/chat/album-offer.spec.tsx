@@ -30,6 +30,10 @@ vi.mock("@repo/hooks", () => ({
     api.asked = args;
     return api.files;
   },
+}));
+// The dialog's two requests, made by the shared `useMakeAlbumFromBurst`.
+vi.mock("@repo/hooks/use-photo-albums", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-photo-albums")>()),
   useCreatePhotoAlbum: () => ({ mutateAsync: api.create, isPending: false }),
   useAddAlbumPhotos: () => ({ mutateAsync: api.add, isPending: false }),
 }));

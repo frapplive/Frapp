@@ -29,7 +29,6 @@ import {
 } from "@repo/chat-core/message-actions";
 import { replyPreviewText } from "@repo/chat-core/reply-preview";
 import type { ChatMessage } from "@repo/chat-core/types";
-import type { PhotoBurst } from "@repo/chat-core/photo-burst";
 import {
   conversationTitle,
   movedInArrivals,
@@ -42,7 +41,6 @@ import {
   otherMemberId,
   useMemberDisplayNames,
   useMyPermissions,
-  useSetChannelAlbum,
   useViewerUserId,
   useComposerSendLater,
   useImportantMessages,
@@ -57,15 +55,8 @@ import { errorCopy } from "@repo/hooks/error-copy";
 import { useNowDate } from "@repo/hooks/use-now";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
+import { useAlbumOffer } from "@repo/hooks/use-photo-burst-offer";
 import {
-  retirePhotoBurstOffer,
-  usePhotoBurstOffer,
-} from "@repo/hooks/use-photo-burst-offer";
-import {
-  ALBUM_OFFER_WORDS,
-  albumMadeLine,
-  channelAlbumLine,
-  photosFailure,
   CHANNEL_LIST_WORDS,
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
@@ -684,73 +675,16 @@ function Conversation({
   // The album offer under a burst of the member's own photos (#6462,
   // #6892): a channel's own conversation only. A thread has its own screen
   // and never gets it; a direct conversation and the audit log ask nothing.
-  const burst = usePhotoBurstOffer({
+  // Shared with web's conversation (`useAlbumOffer`).
+  const album = useAlbumOffer({
     channelId: channel.id,
-    // Every message, a held one too: someone else's still ends a burst.
     messages: chat.messages,
     viewerId,
     enabled: !direct && !capability.isAuditLog,
+    canKeep: can("channels:manage", permissions),
+    toast,
+    openAlbum: (albumId) => router.push(albumPath(albumId)),
   });
-  const [albumFrom, setAlbumFrom] = useState<PhotoBurst | null>(null);
-  const { mutate: setChannelAlbum, isPending: keepingAlbum } =
-    useSetChannelAlbum();
-  const canKeepAlbum = can("channels:manage", permissions);
-  const albumOffer = useMemo(
-    () =>
-      burst
-        ? {
-            anchorId: burst.anchorId,
-            kit: {
-              onMake: () => setAlbumFrom(burst),
-              onKeep: canKeepAlbum
-                ? () =>
-                    setChannelAlbum(
-                      { channelId: channel.id, following: true },
-                      {
-                        // The offer leaves with the switch: the channel
-                        // keeps an album now.
-                        onSuccess: (kept) => {
-                          retirePhotoBurstOffer(burst);
-                          const line = channelAlbumLine({
-                            following: kept.following,
-                            open: kept.open,
-                            albumTitle: kept.album?.title ?? null,
-                          });
-                          if (line) toast({ line });
-                        },
-                        onError: (error) =>
-                          toast({
-                            line: photosFailure(
-                              ALBUM_OFFER_WORDS.keepFailed,
-                              errorCopy(error, undefined, {
-                                serverWritesForMembers: true,
-                              }),
-                            ),
-                          }),
-                      },
-                    )
-                : null,
-              keeping: keepingAlbum,
-              onDismiss: () => retirePhotoBurstOffer(burst),
-            },
-          }
-        : null,
-    [burst, canKeepAlbum, channel.id, setChannelAlbum, keepingAlbum],
-  );
-  const albumMade = useCallback(
-    (album: { id: string; title: string }) => {
-      if (albumFrom) retirePhotoBurstOffer(albumFrom);
-      setAlbumFrom(null);
-      toast({
-        line: albumMadeLine(album.title),
-        action: {
-          label: ALBUM_OFFER_WORDS.openAlbum,
-          onAction: () => router.push(albumPath(album.id)),
-        },
-      });
-    },
-    [albumFrom, router],
-  );
 
   const messageActions = useMessageActions({
     channelId: channel.id,
@@ -1065,7 +999,7 @@ function Conversation({
                 blockNotice !== null ||
                 (important.total > 0 && important.next !== null)
               }
-              albumOffer={albumOffer}
+              albumOffer={album.offer}
             />
           </PickReactionContext.Provider>
         </SeeReactionsContext.Provider>
@@ -1158,9 +1092,9 @@ function Conversation({
       {reactors.sheet}
       <MakeAlbumDialog
         channelId={channel.id}
-        burst={albumFrom}
-        onClose={() => setAlbumFrom(null)}
-        onMade={albumMade}
+        burst={album.making}
+        onClose={album.closeDialog}
+        onMade={album.onMade}
       />
     </KeyboardAvoidingArea>
   );
