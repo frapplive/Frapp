@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, TextInput, View } from "react-native";
 import * as Sentry from "@sentry/react-native";
 import { postFromForm } from "@repo/chat-core/create-form";
 import type { DispatchResult, TaskInput } from "@repo/chat-core/dispatch";
@@ -19,6 +19,9 @@ import {
   withoutTaskFormPerson,
   withTaskFormDue,
   withTaskFormPerson,
+  withTaskFormAudience,
+  taskFormRows,
+  type TaskFormMode,
   type TaskFormDraft,
   type TaskFormEdit,
   type TaskFormField,
@@ -65,27 +68,24 @@ import {
   type TaskProofKind,
 } from "@repo/validation";
 import {
-  ControlRow,
+  ChoiceRow,
   FormTitle,
+  PickRow,
   ProblemLine,
   SwitchRow,
-  TypedRow,
-  ValueRow,
+  TypeRow,
 } from "../calendar/form-rows";
-import { RepeatSheet } from "../calendar/repeat-sheet";
+import { RepeatRow } from "../calendar/repeat-row";
 import { SeriesQuestion } from "../calendar/series-question";
-import { WhoSheet } from "../calendar/who-sheet";
-import { Chip } from "../ui/chip";
+import { WhenRow } from "../calendar/when-row";
+import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { calendarFormKey } from "@repo/chat-core/event-form";
 import { color, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
-import { DateField, TimeField } from "../ui/date-field";
-import { TextField } from "../ui/field";
 import { Header } from "../ui/header";
-import { Picker } from "../ui/picker";
+import { useAccent } from "../ui/provider";
 import { Group, Row } from "../ui/row";
-import { Sheet } from "../ui/sheet";
 import { Screen } from "../ui/screen";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
@@ -151,9 +151,9 @@ export function NewTaskScreen({
   const draft = withTaskFormDefaults(kept.draft);
   const [problem, setProblem] = useState<Problem>(null);
 
-  const submit = () => {
+  const submit = (sent: TaskFormDraft = draft) => {
     const checked = taskFormCreate(
-      chat ? { ...draft, upForGrabs: false } : draft,
+      chat ? { ...sent, upForGrabs: false } : sent,
       new Date(),
     );
     if (!checked.ok) {
@@ -213,10 +213,9 @@ export function NewTaskScreen({
       heading={TASK_FORM_LABELS.newTitle}
       actionLabel={TASK_FORM_LABELS.give}
       draft={draft}
-      creating
       // A task up for grabs posts no card, so a conversation's New task
       // gives to people only.
-      offersGrabs={!chat}
+      mode={chat ? "chat" : "new"}
       update={(next) => {
         setProblem(null);
         kept.update(next);
@@ -266,8 +265,8 @@ export function SuggestionTaskScreen({
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
-  const submit = async () => {
-    const checked = checkTaskForm(draft, new Date());
+  const submit = async (sent: TaskFormDraft = draft) => {
+    const checked = checkTaskForm(sent, new Date());
     if (!checked.ok) {
       setProblem({ field: checked.field, text: checked.problem });
       return;
@@ -277,7 +276,7 @@ export function SuggestionTaskScreen({
     setPending(true);
     const body = checked.value;
     try {
-      await onCreate(suggestionEditsFromForm(body, draft));
+      await onCreate(suggestionEditsFromForm(body, sent));
       toast({ line: AI_SUGGESTION_COPY.created });
       onClose();
     } catch (error) {
@@ -292,7 +291,7 @@ export function SuggestionTaskScreen({
       heading={AI_SUGGESTION_COPY.change}
       actionLabel={AI_SUGGESTION_COPY.accept}
       draft={draft}
-      suggested
+      mode="suggestion"
       update={(next) => {
         setProblem(null);
         setDraft(next);
@@ -300,7 +299,7 @@ export function SuggestionTaskScreen({
       problem={problem}
       hold={paid.hold}
       pending={pending || paid.loading}
-      onAction={() => void submit()}
+      onAction={(sent) => void submit(sent)}
       onClose={onClose}
       restored={false}
       onDiscard={() => setDraft(start)}
@@ -403,10 +402,10 @@ export function EditTaskScreen({
     });
   };
 
-  const submit = () => {
+  const submit = (sent: TaskFormDraft = draft) => {
     const saved = taskFormSave(
       stored,
-      draft,
+      sent,
       { status: task.displayStatus ?? "TODO", series: task.series },
       new Date(),
     );
@@ -449,7 +448,7 @@ export function EditTaskScreen({
       onDiscard={kept.discard}
       failure={kept.failure}
       changed={kept.changed}
-      editing
+      mode="edit"
       repeatEditable={stored.recurrence_rule !== null}
       question={
         <SeriesQuestion
@@ -474,8 +473,15 @@ export function EditTaskScreen({
   );
 }
 
-/** The rows of New task and Edit, in R15Calendar's order. */
+/**
+ * The one task form (#7976), for every job it does (`mode`): New task,
+ * a conversation's New task, Edit and Change before creating. Which rows
+ * show is `taskFormRows`, which web's form reads too, so no job quietly
+ * loses a row on one app. Every row is a pick row that opens its picker
+ * under itself, or a type row typed in place (`../calendar/form-rows`).
+ */
 function TaskFormFrame({
+  mode,
   heading,
   actionLabel,
   draft,
@@ -489,14 +495,11 @@ function TaskFormFrame({
   onDiscard,
   failure,
   changed,
-  editing = false,
-  creating = false,
-  offersGrabs = false,
-  suggested = false,
   fromName = null,
   repeatEditable = true,
   question,
 }: {
+  mode: TaskFormMode;
   heading: string;
   actionLabel: string;
   draft: TaskFormDraft;
@@ -504,24 +507,20 @@ function TaskFormFrame({
   problem: Problem;
   hold: string | null;
   pending: boolean;
-  onAction: () => void;
+  /**
+   * The header's action, given the form as sent when the press itself
+   * changed it (a step still being typed is kept, not dropped).
+   */
+  onAction: (sent?: TaskFormDraft) => void;
   onClose: () => void;
   restored: boolean;
   onDiscard: () => void;
   failure: string | null;
   changed: boolean;
-  /** Edit gives the task to one person: People picks one. */
-  editing?: boolean;
   /** A one-off task starts no series on an edit. */
   repeatEditable?: boolean;
   /** Edit's series question, drawn over the form. */
   question?: ReactNode;
-  /** New task: Steps and Up for grabs are a new task's only. */
-  creating?: boolean;
-  /** New task's Up for grabs, where nothing needs its card posted. */
-  offersGrabs?: boolean;
-  /** A suggestion's accept takes no From or fixed deadline: neither row. */
-  suggested?: boolean;
   /** The task's From by its read's name, when the viewer isn't in it. */
   fromName?: string | null;
 }) {
@@ -530,7 +529,6 @@ function TaskFormFrame({
   const permissions = useMyPermissions().data?.permissions;
   const people = useWhoChoices({ roles: false });
   const followers = useWhoDirectory().followers;
-  const [finding, setFinding] = useState(false);
   const unmet = hold ?? taskFormUnmet(draft);
   // A refused points field says so in the chapter's word (#7551).
   const problemOf = (...fields: TaskFormField[]) =>
@@ -544,12 +542,34 @@ function TaskFormFrame({
           draft.repeat.timeZone,
         )
       : null) ?? new Date();
-  // Points are a manager's to give (`tasks:manage`), as the API holds;
-  // so is putting a task up for grabs (`POST /v1/open-tasks`).
-  const givesPoints = can("tasks:manage", permissions);
-  const grabs = creating && offersGrabs && draft.upForGrabs;
+  const rows = taskFormRows(mode, draft, {
+    managesTasks: can("tasks:manage", permissions),
+    repeatEditable,
+  });
+  const invited = draft.audience === "invited";
   const names = draft.assigneeIds.map((id) => people.nameOf("person", id));
-  const who = names.length > 0 ? names.join(", ") : null;
+  const who = invited
+    ? TASK_FORM_LABELS.everyoneInvited
+    : names.length > 0
+      ? names.join(", ")
+      : null;
+  // The cursor starts in the name only on a blank new task: a form opened
+  // on something already written is opened to change one thing in it.
+  const blank = (mode === "new" || mode === "chat") && !draft.title.trim();
+  // A step being typed is the form's own: pressing the header's action
+  // without Return keeps it rather than dropping it (#7976 review).
+  const [stepTyped, setStepTyped] = useState("");
+  const act = () => {
+    const step = stepTyped.trim();
+    if (!rows.steps || !step || draft.steps.length >= TASK_SUBTASKS_MAX) {
+      onAction();
+      return;
+    }
+    const sent = { ...draft, steps: [...draft.steps, step] };
+    update(sent);
+    setStepTyped("");
+    onAction(sent);
+  };
 
   return (
     <Screen
@@ -565,7 +585,7 @@ function TaskFormFrame({
               label={actionLabel}
               unmet={unmet}
               pending={pending}
-              onPress={onAction}
+              onPress={act}
             />
           }
         />
@@ -576,6 +596,7 @@ function TaskFormFrame({
           {restored ? <DraftRestored onDiscard={onDiscard} /> : null}
           <FormTitle
             display
+            autoFocus={blank}
             value={draft.title}
             onChange={(title) => update({ ...draft, title })}
             label={TASK_FORM_LABELS.name}
@@ -593,69 +614,66 @@ function TaskFormFrame({
           ) : null}
         </View>
         <Group>
-          {draft.audience === "invited" ? (
-            // A suggested task's meeting invitees, kept until a pick
-            // replaces them or its × takes them off (#7533), as web's chip.
-            <ControlRow title={TASK_FORM_LABELS.people}>
-              <Chip
-                label={TASK_FORM_LABELS.everyoneInvited}
-                onRemove={() => update(withoutTaskFormAudience(draft))}
-                removeLabel={TASK_FORM_LABELS.removePerson(
-                  TASK_FORM_LABELS.everyoneInvited,
-                )}
-              />
-              {/* Picking anyone replaces everyone invited. */}
-              <Chip
-                label={TASK_FORM_LABELS.addPeople}
-                onPress={() => setFinding(true)}
-              />
-            </ControlRow>
-          ) : (
-            <ValueRow
-              title={TASK_FORM_LABELS.people}
-              value={who}
-              placeholder={TASK_FORM_LABELS.addPeople}
-              onOpen={() => setFinding(true)}
+          <PickRow
+            title={TASK_FORM_LABELS.people}
+            value={who}
+            placeholder={TASK_FORM_LABELS.addPeople}
+          >
+            <WhoFinder
+              peopleOnly
+              label={TASK_FORM_LABELS.people}
+              choices={people.choices}
+              loading={people.loading}
+              // A suggested task's meeting invitees (#7533) are a line of
+              // their own, kept until a pick replaces them.
+              everyone={
+                mode === "suggestion"
+                  ? {
+                      label: TASK_FORM_LABELS.everyoneInvited,
+                      on: invited,
+                      onToggle: (on) =>
+                        update(
+                          on
+                            ? withTaskFormAudience(draft)
+                            : withoutTaskFormAudience(draft),
+                        ),
+                    }
+                  : undefined
+              }
+              picked={(choice) => draft.assigneeIds.includes(choice.id)}
+              onToggle={(choice, on) => {
+                if (!on) return update(withoutTaskFormPerson(draft, choice.id));
+                // An edit gives the task to one person: a new pick replaces them.
+                update(
+                  mode === "edit"
+                    ? { ...draft, assigneeIds: [choice.id] }
+                    : withTaskFormPerson(draft, choice.id),
+                );
+              }}
             />
-          )}
-          <ControlRow title={TASK_FORM_LABELS.due}>
-            <DateField
-              size="chip"
-              label={TASK_FORM_LABELS.due}
-              placeholder={TASK_FORM_LABELS.addDue}
-              value={draft.due}
-              onChange={(due) => update(withTaskFormDue(draft, due))}
-            />
-            {draft.due ? (
-              <>
-                <TimeField
-                  size="chip"
-                  label={TASK_FORM_LABELS.addTime}
-                  placeholder={TASK_FORM_LABELS.addTime}
-                  value={draft.dueTime}
-                  onChange={(dueTime) => update({ ...draft, dueTime })}
-                />
-                <IconButton
-                  symbol="close"
-                  size="base"
-                  label={
-                    draft.dueTime
-                      ? TASK_FORM_LABELS.clearTime
-                      : TASK_FORM_LABELS.clearDue
+          </PickRow>
+          <WhenRow
+            title={TASK_FORM_LABELS.due}
+            placeholder={TASK_FORM_LABELS.addDue}
+            day={draft.due}
+            time={draft.dueTime}
+            onDay={(due) => update(withTaskFormDue(draft, due))}
+            onTime={(dueTime) => update({ ...draft, dueTime })}
+            clearTime={{
+              label: TASK_FORM_LABELS.clearTime,
+              onPress: () => update({ ...draft, dueTime: null }),
+            }}
+            clear={
+              draft.due
+                ? {
+                    label: TASK_FORM_LABELS.clearDue,
+                    onPress: () => update(withTaskFormDue(draft, null)),
                   }
-                  onPress={() =>
-                    update(
-                      draft.dueTime
-                        ? { ...draft, dueTime: null }
-                        : withTaskFormDue(draft, null),
-                    )
-                  }
-                />
-              </>
-            ) : null}
-          </ControlRow>
-          {repeatEditable && !grabs ? (
-            <RepeatSheet
+                : undefined
+            }
+          />
+          {rows.repeat ? (
+            <RepeatRow
               owner="task"
               label={TASK_FORM_LABELS.repeats}
               draft={draft.repeat}
@@ -666,17 +684,14 @@ function TaskFormFrame({
         </Group>
         <ProblemLine problem={problemOf("people", "due", "repeat")} />
         <Group>
-          <ControlRow title={TASK_FORM_LABELS.proof}>
-            <Picker<TaskProofKind>
-              size="chip"
-              label={TASK_FORM_LABELS.proof}
-              value={draft.proof}
-              options={TASK_FORM_PROOF_CHOICES}
-              onChange={(proof) => update({ ...draft, proof })}
-            />
-          </ControlRow>
-          {givesPoints ? (
-            <TypedRow
+          <ChoiceRow<TaskProofKind>
+            title={TASK_FORM_LABELS.proof}
+            value={draft.proof}
+            options={TASK_FORM_PROOF_CHOICES}
+            onChange={(proof) => update({ ...draft, proof })}
+          />
+          {rows.points ? (
+            <TypeRow
               numeric
               title={TASK_FORM_LABELS.points(words)}
               placeholder="0"
@@ -684,27 +699,28 @@ function TaskFormFrame({
               onChange={(pointsInput) => update({ ...draft, pointsInput })}
             />
           ) : null}
-          <TypedRow
+          <TypeRow
             long
             title={TASK_FORM_LABELS.details}
-            placeholder={TASK_FORM_LABELS.none}
+            placeholder={TASK_FORM_LABELS.detailsPlaceholder}
             value={draft.description}
             onChange={(description) => update({ ...draft, description })}
           />
         </Group>
         <ProblemLine problem={problemOf("points")} />
-        <Group>
-          {creating ? (
-            <StepsRow
-              steps={draft.steps}
-              onChange={(steps) => update({ ...draft, steps })}
-            />
-          ) : null}
-          {grabs || suggested ? null : (
-            <ControlRow title={TASK_FORM_LABELS.from}>
-              <Picker
-                size="chip"
-                label={TASK_FORM_LABELS.from}
+        {rows.steps || rows.from || rows.fixedDeadline || rows.upForGrabs ? (
+          <Group>
+            {rows.steps ? (
+              <StepsRows
+                steps={draft.steps}
+                typed={stepTyped}
+                onType={setStepTyped}
+                onChange={(steps) => update({ ...draft, steps })}
+              />
+            ) : null}
+            {rows.from ? (
+              <ChoiceRow
+                title={TASK_FORM_LABELS.from}
                 value={draft.followedBy ?? FROM_JUST_YOU}
                 options={fromPickerOptions(
                   followers,
@@ -718,48 +734,32 @@ function TaskFormFrame({
                   })
                 }
               />
-            </ControlRow>
-          )}
-          {draft.due && !grabs && !suggested ? (
-            <SwitchRow
-              title={TASK_FORM_LABELS.fixedDeadline}
-              checked={draft.fixedDeadline}
-              onChange={(fixedDeadline) => update({ ...draft, fixedDeadline })}
-            />
-          ) : null}
-          {creating && offersGrabs && givesPoints ? (
-            <SwitchRow
-              title={TASK_FORM_LABELS.upForGrabs}
-              checked={draft.upForGrabs}
-              onChange={(upForGrabs) => update({ ...draft, upForGrabs })}
-            />
-          ) : null}
-        </Group>
-        {grabs ? (
+            ) : null}
+            {rows.fixedDeadline ? (
+              <SwitchRow
+                title={TASK_FORM_LABELS.fixedDeadline}
+                checked={draft.fixedDeadline}
+                onChange={(fixedDeadline) =>
+                  update({ ...draft, fixedDeadline })
+                }
+              />
+            ) : null}
+            {rows.upForGrabs ? (
+              <SwitchRow
+                title={TASK_FORM_LABELS.upForGrabs}
+                checked={draft.upForGrabs}
+                onChange={(upForGrabs) => update({ ...draft, upForGrabs })}
+              />
+            ) : null}
+          </Group>
+        ) : null}
+        {rows.grabs ? (
           <Text style={styles.hint}>
             {TASK_FORM_LABELS.upForGrabsHint(draft.assigneeIds.length)}
           </Text>
         ) : null}
         <ProblemLine problem={problemOf("steps")} />
       </View>
-      <WhoSheet
-        peopleOnly
-        open={finding}
-        onClose={() => setFinding(false)}
-        label={TASK_FORM_LABELS.people}
-        choices={people.choices}
-        loading={people.loading}
-        picked={(choice) => draft.assigneeIds.includes(choice.id)}
-        onToggle={(choice, on) => {
-          if (!on) return update(withoutTaskFormPerson(draft, choice.id));
-          // An edit gives the task to one person: a new pick replaces them.
-          update(
-            editing
-              ? { ...draft, assigneeIds: [choice.id] }
-              : withTaskFormPerson(draft, choice.id),
-          );
-        }}
-      />
       {question}
       {guard.dialog}
     </Screen>
@@ -775,87 +775,91 @@ const styles = StyleSheet.create({
     color: color.textMuted,
     paddingHorizontal: size.screenInset,
   },
-  steps: { gap: space[2], paddingHorizontal: size.screenInset },
+  // As a type row's name (`calendar/form-rows.tsx`): it never gives way.
+  stepName: { flexShrink: 0, ...text("bodyLarge", "semibold"), color: color.text },
+  step: {
+    ...text("label"),
+    color: color.text,
+    padding: 0,
+    flex: 1,
+    textAlign: "right",
+  },
+  stepRow: {
+    minHeight: size.row,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[3],
+    paddingHorizontal: size.controlInset,
+    paddingVertical: space[1.5],
+  },
 });
 
 /**
- * A new task's steps (#4003), web's `StepsField` as a row: Steps and how
- * many, opening a sheet with each step and its ×, and a field where Return
- * adds the next and keeps the keyboard up.
+ * A new task's steps (#4003), web's `StepsField`, in place (#7976): each
+ * step a row with its ×, and a last row to type the next one, where Return
+ * adds it and keeps the keyboard up. No sheet.
  */
-function StepsRow({
+function StepsRows({
   steps,
+  typed,
+  onType: setTyped,
   onChange,
 }: {
   steps: string[];
+  /** The step being typed, held by the form so its action keeps it. */
+  typed: string;
+  onType: (typed: string) => void;
   onChange: (next: string[]) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const [text, setText] = useState("");
+  const accent = useAccent();
   const full = steps.length >= TASK_SUBTASKS_MAX;
   const commit = () => {
-    const step = text.trim();
+    const step = typed.trim();
     if (!step || full) return;
     onChange([...steps, step]);
-    setText("");
+    setTyped("");
   };
   return (
     <>
-      <ValueRow
-        title={TASK_FORM_LABELS.steps}
-        value={steps.length > 0 ? String(steps.length) : null}
-        placeholder={TASK_FORM_LABELS.addStep}
-        onOpen={() => setOpen(true)}
-      />
-      <Sheet
-        open={open}
-        onClose={() => {
-          commit();
-          setOpen(false);
-        }}
-        title={TASK_FORM_LABELS.steps}
-      >
-        <View style={styles.steps}>
-          {steps.length > 0 ? (
-            <Group>
-              {steps.map((step, index) => (
-                <Row
-                  key={`${index}-${step}`}
-                  size="base"
-                  title={step}
-                  trailing={
-                    <IconButton
-                      symbol="close"
-                      size="base"
-                      label={TASK_FORM_LABELS.removeStep(step)}
-                      onPress={() =>
-                        onChange(steps.filter((_, at) => at !== index))
-                      }
-                    />
-                  }
-                />
-              ))}
-            </Group>
-          ) : null}
-          {full ? null : (
-            <TextField
-              accessibilityLabel={TASK_FORM_LABELS.addStep}
-              placeholder={
-                steps.length > 0
-                  ? TASK_FORM_LABELS.stepPlaceholder
-                  : TASK_FORM_LABELS.addStep
-              }
-              maxLength={TASK_SUBTASK_TITLE_MAX_LENGTH}
-              value={text}
-              autoFocus
-              onChangeText={setText}
-              returnKeyType="next"
-              submitBehavior="submit"
-              onSubmitEditing={commit}
+      {steps.map((step, index) => (
+        <Row
+          key={`${index}-${step}`}
+          size="base"
+          title={step}
+          trailing={
+            <IconButton
+              symbol="close"
+              size="base"
+              label={TASK_FORM_LABELS.removeStep(step)}
+              onPress={() => onChange(steps.filter((_, at) => at !== index))}
             />
-          )}
+          }
+        />
+      ))}
+      {full ? null : (
+        <View style={styles.stepRow}>
+          <Text style={styles.stepName}>{TASK_FORM_LABELS.steps}</Text>
+          <TextInput
+            accessibilityLabel={TASK_FORM_LABELS.addStep}
+            placeholder={
+              steps.length > 0
+                ? TASK_FORM_LABELS.stepPlaceholder
+                : TASK_FORM_LABELS.addStep
+            }
+            placeholderTextColor={color.textFaint}
+            selectionColor={accent.text}
+            keyboardAppearance="dark"
+            maxLength={TASK_SUBTASK_TITLE_MAX_LENGTH}
+            value={typed}
+            onChangeText={setTyped}
+            onBlur={commit}
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={commit}
+            style={styles.step}
+          />
         </View>
-      </Sheet>
+      )}
     </>
   );
 }

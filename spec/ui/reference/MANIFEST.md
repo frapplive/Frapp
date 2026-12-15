@@ -57,7 +57,7 @@ Paul's later decisions, each never to be re-asked. Where one disagrees with a bo
 
 **Calendar, events and tasks**
 
-- One Calendar with tasks inside it; views Schedule, Month and Tasks; an event's colour comes from its type; one page per event or task; one "Edit attendance" button; no RSVP; no study approval (Paul, 2026-11-28).
+- One Calendar with tasks inside it; views Schedule, Month and Tasks; an event's colour comes from its type; one page per event or task; one "Edit attendance" button (in the page's ⋯ menu once the event is over, #7976, 2026-12-14); no RSVP; no study approval (Paul, 2026-11-28).
 - The organizer takes attendance. No member check-in and no code (Paul, 2026-11-30).
 - Required events are a Calendar filter (Paul, 2026-11-30, 2:39 PM), with no count on Profile.
 
@@ -2019,6 +2019,8 @@ _Every board in this row is not exported; see [Not exported](#not-exported-not-p
 > 2. Days written out make the repeat panel three rows of chips. Short day names would fit one row and break your no-abbreviations rule.
 >
 > 3. On the phone each row opens its own picker, and those pickers are not drawn.
+>
+> Answered in #7976 by pdcarlson, 2026-12-14: every row is either a pick row, whose value opens a bubble right under it (people search, day and time, a short menu, Repeats' menu growing into Custom), or a type row typed in place. The row's name never shrinks; a value that does not fit moves under the name.
 >
 > 4. Taking someone off a task does not ask first. It is undone by adding them back, so I left out the question. Their proof, if they sent one, would go with it.
 >

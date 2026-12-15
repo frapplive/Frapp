@@ -100,7 +100,6 @@ export function MinutesTabs({
   tab,
   onTab,
   onOpenPart,
-  onAttend,
 }: {
   minutes: TabbedEventMinutes;
   /** `null` where the chapter shows readers no attendance: no People tab. */
@@ -110,7 +109,6 @@ export function MinutesTabs({
   tab: MinutesTab;
   onTab: (tab: MinutesTab) => void;
   onOpenPart: (part: MinutesPart) => void;
-  onAttend: () => void;
 }) {
   const content = {
     summary: (
@@ -130,7 +128,6 @@ export function MinutesTabs({
       <MinutesPeopleTab
         people={people}
         waiting={peopleWaiting}
-        onAttend={onAttend}
       />
     ) : null,
   } satisfies Record<MinutesTab, ReactNode>;
@@ -784,11 +781,9 @@ function TaskRow({ row }: { row: MinutesTaskRow }) {
 function MinutesPeopleTab({
   people,
   waiting,
-  onAttend,
 }: {
   people: MinutesPeople;
   waiting: ReactNode;
-  onAttend: () => void;
 }) {
   const { avatarTintFor } = useMemberDisplayNames();
   if (people.status === "waiting") return waiting;
@@ -826,18 +821,12 @@ function MinutesPeopleTab({
           />
         ) : null,
       )}
-      {people.edit ? (
-        <section
-          aria-label={people.edit.action}
-          className="fr:flex fr:items-center fr:gap-4 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-3"
-        >
-          <p className="fr:m-0 fr:min-w-0 fr:flex-1 fr:text-body fr:font-semibold fr:text-text">
-            {people.edit.came}
-          </p>
-          <Button variant="main" onClick={onAttend}>
-            {people.edit.action}
-          </Button>
-        </section>
+      {people.edit?.came ? (
+        // Who came, as a plain line: Edit attendance on a meeting that is
+        // over is a row in the page's ⋯, not a button here (#7976).
+        <p className="fr:m-0 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-3 fr:text-body fr:font-semibold fr:text-text">
+          {people.edit.came}
+        </p>
       ) : null}
     </>
   );

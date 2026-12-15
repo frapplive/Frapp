@@ -236,6 +236,7 @@ function PollScreen({ channelId }: { channelId: string }) {
           label={CREATE_CARD_WORDS.question}
           maxLength={POLL_QUESTION_MAX_LENGTH}
           multiline
+          autoFocus={!draft.question.trim()}
         />
       }
     >

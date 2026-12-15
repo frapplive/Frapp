@@ -21,7 +21,7 @@ import {
   type FindTimePayload,
 } from "@repo/chat-core/find-times";
 import { useCreateDraft } from "@repo/hooks/create-drafts";
-import { FormTitle, ProblemLine, TypedRow } from "../calendar/form-rows";
+import { FormTitle, ProblemLine, TypeRow } from "../calendar/form-rows";
 import { color, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
 import { DateField, TimeField } from "../ui/date-field";
@@ -270,7 +270,7 @@ export function FindTimeScreen({
               />
             }
           />
-          <TypedRow
+          <TypeRow
             title={FIND_TIME_FORM_WORDS.details}
             placeholder={FIND_TIME_FORM_WORDS.detailsPlaceholder}
             value={draft.note}

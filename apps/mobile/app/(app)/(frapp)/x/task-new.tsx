@@ -1,13 +1,20 @@
+import { useEffect, useState } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { canAll, TASK_CREATE_PERMISSIONS } from "@repo/validation";
 import { FormGate } from "@/frapp/calendar/form-gate";
 import {
+  handedSuggestionChange,
+  handSuggestionChange,
+} from "@/frapp/events/suggestion-change";
+import {
   DuplicateTaskScreen,
   NewTaskScreen,
+  SuggestionTaskScreen,
 } from "@/frapp/tasks/task-form-screen";
 import {
   CALENDAR_TASKS_PATH,
   EVENT_DUPLICATE_PARAM,
+  TASK_SUGGESTION_PARAM,
 } from "@/frapp/shell/places";
 import { asRoute } from "@/lib/href";
 import { firstParam } from "@/lib/route-params";
@@ -16,18 +23,48 @@ import { firstParam } from "@/lib/route-params";
  * New task (3A9, #7008): `/x/task-new`, pushed over Calendar's Tasks, as
  * web's `/events?new=task`. Or `?duplicate=<id>`, a task's Duplicate
  * (#7897): filled in from that task once it is read, as web's
- * `?new=task&duplicate=`.
+ * `?new=task&duplicate=`. Or `?suggestion=1`, a suggested task's Change
+ * before creating (#7976), pushed over its meeting so Back returns there:
+ * opened on what the card handed, and gone back from when nothing was
+ * handed (the app reopened on this address).
  */
 export default function NewFrappTaskNew() {
   const router = useRouter();
   const params = useLocalSearchParams<{
     [EVENT_DUPLICATE_PARAM]?: string | string[];
+    [TASK_SUGGESTION_PARAM]?: string | string[];
   }>();
   const duplicateOf = firstParam(params[EVENT_DUPLICATE_PARAM]) ?? null;
+  const suggesting = !!firstParam(params[TASK_SUGGESTION_PARAM]);
+  // Taken once as the screen opens, and let go of when it goes, however
+  // it goes (a swipe too), so no later visit opens on a suggestion already
+  // dealt with.
+  const [suggestion] = useState(() =>
+    suggesting ? handedSuggestionChange() : null,
+  );
+  useEffect(
+    () => () => {
+      if (suggesting) handSuggestionChange(null);
+    },
+    [suggesting],
+  );
   const close = () => {
     if (router.canGoBack()) router.back();
     else router.replace(asRoute(CALENDAR_TASKS_PATH));
   };
+  if (suggesting) {
+    // The suggestion's card decides who may accept it (only someone who
+    // could create its task is shown one), so no gate of New task's own.
+    return suggestion ? (
+      <SuggestionTaskScreen
+        seed={suggestion.seed}
+        onCreate={suggestion.create}
+        onClose={close}
+      />
+    ) : (
+      <GoBack onBack={close} />
+    );
+  }
   return (
     <FormGate
       allowed={(granted) => canAll(TASK_CREATE_PERMISSIONS, granted)}
@@ -44,4 +81,14 @@ export default function NewFrappTaskNew() {
       )}
     </FormGate>
   );
+}
+
+/** Nothing to open: goes back once, drawing nothing. */
+function GoBack({ onBack }: { onBack: () => void }) {
+  useEffect(() => {
+    onBack();
+    // Once, on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return null;
 }

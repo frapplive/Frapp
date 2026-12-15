@@ -1,28 +1,45 @@
-import { useState, type ReactNode } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { type ReactNode, useRef, useState } from "react";
+import {
+  type LayoutChangeEvent,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { color, size, space, text } from "../theme";
-import { TextArea, TextField } from "../ui/field";
+import { Beside, type Box, openBeside } from "../ui/beside";
+import { PickerList, type PickerOption } from "../ui/picker";
 import { useAccent } from "../ui/provider";
 import { Row } from "../ui/row";
-import { Sheet } from "../ui/sheet";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
 
 /**
- * The pieces New event and New task share on the phone (R15Calendar's
- * bottom row, cutover 3A9, #7008): "the same fields in the same order, as
- * rows", where "a row opens its own picker". Each row is its name on the
- * left and its value on the right with the arrow that says it opens, as
- * web's `PropertyRow` is its name and its control. What is wrong with a row
- * is said under its group (`ProblemLine`).
+ * The rows every form on the phone is made of (New task, Edit task, Change
+ * before creating, New event), and there are only two kinds (#7976):
+ *
+ * - A pick row (`PickRow`) is its name, its value and the ⌄ that says it
+ *   opens. A tap opens the picker right under the row, in a bubble over the
+ *   form, never a sheet (Paul, 2026-12-11 and 2026-12-14): people search,
+ *   a day and a time, a short list, Repeats. Every change in it is the
+ *   form's at once, and a tap outside puts it away.
+ * - A type row (`TypeRow`) is typed right where it is: Points, Where,
+ *   Details.
+ *
+ * Plus a switch row, and the line that says what is wrong under a group.
+ * When a value is too long to sit beside its name, the name never gives
+ * way (the "D" Paul saw for Due on 2026-12-14): the value moves under the
+ * name (`fieldRowStacks`). Web's forms hold the same two kinds.
  */
 
 /**
- * The borderless title a form opens on, with the cursor in it. A poll's
- * question wraps over lines; an event's or a task's name is one line, as
- * web's is, so Return closes the keyboard rather than writing a line break
- * into the name. `display` sets it large and light, as R15Calendar draws
- * New event's and New task's name on the phone.
+ * The borderless title a form opens on. A poll's question wraps over
+ * lines; an event's or a task's name is one line, as web's is, so Return
+ * closes the keyboard rather than writing a line break into the name.
+ * `display` sets it large and light, as R15Calendar draws New event's and
+ * New task's name on the phone. The cursor starts here only on a blank new
+ * form (`autoFocus`): a form opened to change one thing opens on that thing.
  */
 export function FormTitle({
   value,
@@ -31,6 +48,7 @@ export function FormTitle({
   maxLength,
   multiline = false,
   display = false,
+  autoFocus = false,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -38,6 +56,7 @@ export function FormTitle({
   maxLength: number;
   multiline?: boolean;
   display?: boolean;
+  autoFocus?: boolean;
 }) {
   const accent = useAccent();
   return (
@@ -50,7 +69,7 @@ export function FormTitle({
       placeholderTextColor={color.textFaint}
       selectionColor={accent.text}
       keyboardAppearance="dark"
-      autoFocus
+      autoFocus={autoFocus}
       multiline={multiline}
       returnKeyType={multiline ? "default" : "done"}
       style={[styles.title, display && styles.titleDisplay]}
@@ -58,49 +77,257 @@ export function FormTitle({
   );
 }
 
+/** The gap between a row's name and its value, and before the ⌄. */
+const FIELD_ROW_GAP = space[3];
+/** How wide the ⌄ stands. */
+const FIELD_ROW_MARK = space[4];
+
 /**
- * One row of a form: its name, its value, and the arrow, opening its own
- * picker or sheet. A value not set yet reads muted ("Add a place").
+ * Whether a row's value goes under its name: when the value, at its own
+ * width, would not fit beside the name and the ⌄. The name keeps its whole
+ * width either way. `row` is the room inside the row's padding; nothing is
+ * stacked before the row has been measured.
  */
-export function ValueRow({
+export function fieldRowStacks(widths: {
+  row: number;
+  name: number;
+  value: number;
+}): boolean {
+  if (widths.row <= 0 || widths.value <= 0) return false;
+  return (
+    widths.name + FIELD_ROW_GAP + widths.value + FIELD_ROW_GAP + FIELD_ROW_MARK >
+    widths.row
+  );
+}
+
+/**
+ * Measures a row's room, its name and its value at their own width, and
+ * says whether the value stacks under the name (`fieldRowStacks`).
+ */
+function useStacks(): {
+  stacks: boolean;
+  onRow: (event: LayoutChangeEvent) => void;
+  onName: (event: LayoutChangeEvent) => void;
+  onValue: (event: LayoutChangeEvent) => void;
+} {
+  const [widths, setWidths] = useState({ row: 0, name: 0, value: 0 });
+  const take =
+    (key: "row" | "name" | "value") => (event: LayoutChangeEvent) => {
+      const width = Math.ceil(event.nativeEvent.layout.width);
+      setWidths((before) =>
+        before[key] === width ? before : { ...before, [key]: width },
+      );
+    };
+  return {
+    stacks: fieldRowStacks(widths),
+    onRow: take("row"),
+    onName: take("name"),
+    onValue: take("value"),
+  };
+}
+
+/**
+ * A pick row (see the top of this file): its name, its value or what it
+ * says while nothing is picked, and the ⌄. A tap opens `children` in a
+ * bubble right under the row, as wide as the form. `children` may take the
+ * bubble's close, for a list where a pick is the whole job.
+ *
+ * `startOpen` opens it as the form opens: the field a person tapped
+ * somewhere else to get here (Paul, 2026-12-14: "if somebody goes to click
+ * on Who, they want to edit Who, not edit the whole task").
+ */
+export function PickRow({
   title,
   value,
   placeholder,
-  onOpen,
   accent = false,
+  startOpen = false,
+  onClose,
+  children,
 }: {
   title: string;
   value: string | null;
-  /** What it says while nothing is set. */
+  /** What it says while nothing is set: "Add", "Add a day". */
   placeholder?: string;
-  onOpen: () => void;
   /** The value wears the chapter's colour: a repeat that is on. */
   accent?: boolean;
+  startOpen?: boolean;
+  /** The bubble was put away. */
+  onClose?: () => void;
+  children: ReactNode | ((close: () => void) => ReactNode);
 }) {
   const tint = useAccent();
+  const anchor = useRef<View>(null);
+  const [at, setAt] = useState<Box | null>(null);
+  const [opened, setOpened] = useState(false);
+  const { stacks, onRow, onName, onValue } = useStacks();
   const shown = value || placeholder || "";
+  const open = () => {
+    setOpened(true);
+    openBeside(anchor.current, setAt);
+  };
+  const close = () => {
+    setAt(null);
+    onClose?.();
+  };
+  const valueStyle = [
+    styles.value,
+    !value && styles.valueEmpty,
+    accent && value ? { color: tint.text } : null,
+  ];
   return (
-    <Row
-      size="base"
-      title={title}
-      label={shown ? `${title}, ${shown}` : title}
-      onOpen={onOpen}
-      trailing={
-        <>
-          <Text
-            numberOfLines={1}
-            style={[
-              styles.value,
-              !value && styles.valueEmpty,
-              accent && value ? { color: tint.text } : null,
-            ]}
-          >
+    <View
+      ref={anchor}
+      collapsable={false}
+      onLayout={() => {
+        if (startOpen && !opened) open();
+      }}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={shown ? `${title}, ${shown}` : title}
+        accessibilityState={{ expanded: at !== null }}
+        onPress={open}
+        style={({ pressed }) => [
+          styles.row,
+          (pressed || at !== null) && styles.held,
+        ]}
+      >
+        <View style={styles.line} onLayout={onRow}>
+          <Text numberOfLines={1} style={styles.name} onLayout={onName}>
+            {title}
+          </Text>
+          {stacks ? (
+            <View style={styles.spacer} />
+          ) : (
+            <Text numberOfLines={1} style={[valueStyle, styles.valueBeside]}>
+              {shown}
+            </Text>
+          )}
+          <Symbol name="expand" size="small" tint={color.textFaint} />
+        </View>
+        {stacks ? (
+          <Text numberOfLines={2} style={valueStyle}>
             {shown}
           </Text>
-          <Symbol name="open" size="small" tint={color.textFaint} />
-        </>
-      }
-    />
+        ) : null}
+        {/* The value at its own width, unseen, to tell when it stacks. */}
+        <View
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={styles.measure}
+        >
+          <Text numberOfLines={1} style={styles.value} onLayout={onValue}>
+            {shown}
+          </Text>
+        </View>
+      </Pressable>
+      <Beside wide at={at} label={title} onClose={close}>
+        {typeof children === "function" ? children(close) : children}
+      </Beside>
+    </View>
+  );
+}
+
+/**
+ * A pick row whose picker is a short list (Proof, From, Timing): the list
+ * opens under the row and a pick closes it.
+ */
+export function ChoiceRow<T extends string>({
+  title,
+  value,
+  options,
+  onChange,
+  placeholder,
+  startOpen,
+}: {
+  title: string;
+  value: T | null;
+  options: readonly PickerOption<T>[];
+  onChange: (value: T) => void;
+  placeholder?: string;
+  startOpen?: boolean;
+}) {
+  const picked = options.find((option) => option.value === value);
+  return (
+    <PickRow
+      title={title}
+      value={picked?.label ?? null}
+      placeholder={placeholder}
+      startOpen={startOpen}
+    >
+      {(close) => (
+        <PickerList
+          beside
+          value={value}
+          options={options}
+          onPick={(next) => {
+            close();
+            if (next !== value) onChange(next);
+          }}
+        />
+      )}
+    </PickRow>
+  );
+}
+
+/**
+ * A type row (see the top of this file): typed where it is, never in a
+ * sheet. A short value (Points, Where) is typed at the row's end; a long
+ * one (Details) under its name, growing as it is written.
+ */
+export function TypeRow({
+  title,
+  value,
+  placeholder,
+  onChange,
+  maxLength,
+  numeric = false,
+  long = false,
+  autoFocus = false,
+}: {
+  title: string;
+  value: string;
+  /** What the field says while it is blank. */
+  placeholder?: string;
+  onChange: (value: string) => void;
+  maxLength?: number;
+  numeric?: boolean;
+  /** Several lines: the details. */
+  long?: boolean;
+  autoFocus?: boolean;
+}) {
+  const accent = useAccent();
+  const field = useRef<TextInput>(null);
+  return (
+    <Pressable
+      accessible={false}
+      onPress={() => field.current?.focus()}
+      style={[styles.row, long && styles.rowLong]}
+    >
+      <View style={long ? undefined : styles.line}>
+        <Text numberOfLines={1} style={styles.name}>
+          {title}
+        </Text>
+        <TextInput
+          ref={field}
+          value={value}
+          onChangeText={onChange}
+          maxLength={maxLength}
+          accessibilityLabel={title}
+          placeholder={placeholder}
+          placeholderTextColor={color.textFaint}
+          selectionColor={accent.text}
+          keyboardAppearance="dark"
+          keyboardType={numeric ? "number-pad" : "default"}
+          returnKeyType={long ? "default" : "done"}
+          multiline={long}
+          autoFocus={autoFocus}
+          style={long ? styles.typedLong : styles.typed}
+        />
+      </View>
+    </Pressable>
   );
 }
 
@@ -125,17 +352,6 @@ export function SwitchRow({
   );
 }
 
-/** A row whose value is its own control (a day and a time), set in place. */
-export function ControlRow({
-  title,
-  children,
-}: {
-  title: string;
-  children: ReactNode;
-}) {
-  return <Row size="base" title={title} trailing={children} />;
-}
-
 /** What is wrong with a row, under its group, while it stands. */
 export function ProblemLine({ problem }: { problem: string | null }) {
   if (!problem) return null;
@@ -146,71 +362,6 @@ export function ProblemLine({ problem }: { problem: string | null }) {
   );
 }
 
-/**
- * A row whose value is typed (Where, Points, Details): the row opens a
- * sheet titled with its name, the field in it with the cursor there, and
- * Done closes it. What is typed is the form's at once, as a picker's pick
- * is.
- */
-export function TypedRow({
-  title,
-  value,
-  placeholder,
-  onChange,
-  maxLength,
-  numeric = false,
-  long = false,
-}: {
-  title: string;
-  value: string;
-  /** What the row says while it is blank, and the field's placeholder. */
-  placeholder?: string;
-  onChange: (value: string) => void;
-  maxLength?: number;
-  numeric?: boolean;
-  /** Several lines: the details. */
-  long?: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const shown = long ? (value.trim().split("\n")[0] ?? "") : value.trim();
-  return (
-    <>
-      <ValueRow
-        title={title}
-        value={shown || null}
-        placeholder={placeholder}
-        onOpen={() => setOpen(true)}
-      />
-      <Sheet open={open} onClose={() => setOpen(false)} title={title}>
-        <View style={styles.sheet}>
-          {long ? (
-            <TextArea
-              accessibilityLabel={title}
-              placeholder={placeholder}
-              value={value}
-              maxLength={maxLength}
-              autoFocus
-              onChangeText={onChange}
-            />
-          ) : (
-            <TextField
-              accessibilityLabel={title}
-              placeholder={placeholder}
-              value={value}
-              maxLength={maxLength}
-              autoFocus
-              keyboardType={numeric ? "number-pad" : "default"}
-              returnKeyType="done"
-              onSubmitEditing={() => setOpen(false)}
-              onChangeText={onChange}
-            />
-          )}
-        </View>
-      </Sheet>
-    </>
-  );
-}
-
 const styles = StyleSheet.create({
   title: {
     ...text("title", "semibold"),
@@ -218,17 +369,52 @@ const styles = StyleSheet.create({
     padding: 0,
   },
   titleDisplay: { ...text("displaySmall") },
-  value: {
-    flexShrink: 1,
-    ...text("label"),
-    color: color.textMuted,
+  row: {
+    minHeight: size.row,
+    justifyContent: "center",
+    gap: space[0.5],
+    paddingHorizontal: size.controlInset,
+    paddingVertical: space[1.5],
+    overflow: "hidden",
   },
+  rowLong: { justifyContent: "flex-start", paddingVertical: space[3] },
+  held: { backgroundColor: color.fillHover },
+  line: { flexDirection: "row", alignItems: "center", gap: FIELD_ROW_GAP },
+  // The name keeps its whole width: a long value gives way, never it.
+  name: { flexShrink: 0, ...text("bodyLarge", "semibold"), color: color.text },
+  spacer: { flex: 1 },
+  value: { ...text("label"), color: color.textMuted },
+  valueBeside: { flex: 1, textAlign: "right" },
   valueEmpty: { color: color.textFaint },
+  // Unseen and unconstrained by the row's other parts, so it reports the
+  // value's own width; a value wider than the whole row stops at it, which
+  // stacks it all the same.
+  measure: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    flexDirection: "row",
+    opacity: 0,
+  },
+  typed: {
+    flex: 1,
+    ...text("label"),
+    color: color.text,
+    textAlign: "right",
+    padding: 0,
+  },
+  typedLong: {
+    ...text("label"),
+    color: color.text,
+    padding: 0,
+    marginTop: space[1],
+    minHeight: space[12],
+    textAlignVertical: "top",
+  },
   problem: {
     ...text("meta"),
     color: color.bad,
     paddingHorizontal: size.screenInset,
     marginTop: -space[2],
   },
-  sheet: { paddingHorizontal: size.screenInset, paddingBottom: space[2] },
 });

@@ -559,6 +559,17 @@ export function duplicateTaskPath(taskId: string): string {
   return `${SHELL_PATHS.taskNew}?${EVENT_DUPLICATE_PARAM}=${encodeURIComponent(taskId)}`;
 }
 
+/** New task's address for a suggested task's Change before creating. */
+export const TASK_SUGGESTION_PARAM = "suggestion";
+
+/**
+ * Change before creating (#7976), `/x/task-new?suggestion=1`: New task's
+ * screen, opened on what the card handed (`handSuggestionChange`).
+ */
+export function changeSuggestionPath(): string {
+  return `${SHELL_PATHS.taskNew}?${TASK_SUGGESTION_PARAM}=1`;
+}
+
 /** A task's Edit, `/x/task-edit?id=<id>` (3A9, #7008). */
 export function taskEditPath(taskId: string): string {
   return `${SHELL_PATHS.taskEdit}?${TASK_ID_PARAM}=${encodeURIComponent(taskId)}`;

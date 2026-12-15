@@ -134,3 +134,71 @@ export function repeatPanelCaption(
     ? taskRepeatCaption(draft, start)
     : repeatCaption(draft, start, series);
 }
+
+/** One line of the Repeats menu: a common repeat, or Custom. */
+export interface RepeatMenuChoice {
+  key: RepeatPreset | "CUSTOM";
+  /** "Does not repeat", "Every week on Sunday", "Custom". */
+  label: string;
+  /**
+   * What the form holds after this line is picked: the draft itself for the
+   * line that is on, and for Custom unless it doesn't repeat yet (weekly).
+   */
+  draft: RepeatDraft;
+  /** The line that says what the form holds now. */
+  on: boolean;
+}
+
+/**
+ * The Repeats menu (Paul, 2026-12-14: a small menu, never a sheet holding
+ * another dropdown), as Apple Calendar and Google Calendar open Repeat: the
+ * common repeats written out against the form's own day, then Custom, which
+ * opens the whole panel in the same bubble. Each line's words are the row's
+ * own (`repeatPanelSummary`), so a line picked reads the same on the row.
+ * Custom is on when the form holds anything the common lines don't.
+ */
+export function repeatMenuChoices(
+  owner: RepeatOwner,
+  draft: RepeatDraft,
+  start: Date,
+  series?: RepeatEditSeries,
+): RepeatMenuChoice[] {
+  const now = repeatPanelSummary(owner, draft, start, series);
+  // Each common line starts from a draft that doesn't repeat, so its words
+  // are the plain repeat's, never the form's custom one.
+  const plain = pickRepeatPreset(draft, "NONE");
+  const presets: RepeatPreset[] = ["NONE", "DAILY", "WEEKLY", "MONTHLY"];
+  const common = presets.map((preset) => {
+    const next = pickRepeatPreset(plain, preset);
+    const label = repeatPanelSummary(owner, next, start, series);
+    // The row's words say only the pattern, so a line is the form's own
+    // only when its end is the plain line's too: "every Monday, 5 times"
+    // is Custom, never a tick on "Every Monday" whose pick would quietly
+    // make it 13.
+    const on =
+      label === now &&
+      (preset === "NONE" ||
+        (draft.endKind === next.endKind &&
+          draft.countInput === next.countInput &&
+          draft.until === next.until));
+    // The line that is on keeps the form as it is: picking it again
+    // changes nothing (a stored series stays untouched).
+    return { key: preset, label, draft: on ? draft : next, on };
+  });
+  const custom = !common.some((line) => line.on);
+  return [
+    ...common,
+    {
+      key: "CUSTOM",
+      label: REPEAT_MENU_WORDS.custom,
+      // Custom opens on what the form holds, or on a weekly repeat when it
+      // doesn't repeat yet, so the panel has something to change.
+      draft:
+        draft.preset === "NONE" ? pickRepeatPreset(draft, "WEEKLY") : draft,
+      on: custom,
+    },
+  ];
+}
+
+/** The Repeats menu's own word. */
+export const REPEAT_MENU_WORDS = { custom: "Custom" } as const;

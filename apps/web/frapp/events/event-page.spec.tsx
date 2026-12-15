@@ -382,7 +382,7 @@ describe("the event page", () => {
     ).toBeNull();
   });
 
-  it("gives whoever takes attendance Edit attendance after it, beside who came", async () => {
+  it("keeps Edit attendance in ⋯ once the meeting is over, beside who came (#7976)", async () => {
     state.page = ready({
       phase: "past",
       canTakeAttendance: true,
@@ -393,7 +393,16 @@ describe("the event page", () => {
     const user = userEvent.setup();
     render(<EventPage eventId="e1" />);
     expect(screen.getByText("9 of 11 came")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Edit attendance" }));
+    // People open a meeting that is over to read it (Paul, 2026-12-14): no
+    // main button, and Edit attendance is a row of ⋯ (its own icon button
+    // when it is the only row).
+    const more = screen.queryByRole("button", { name: /^More/ });
+    if (more) {
+      await user.click(more);
+      await user.click(screen.getByRole("menuitem", { name: /Edit attendance/ }));
+    } else {
+      await user.click(screen.getByRole("button", { name: "Edit attendance" }));
+    }
     expect(state.pushAddress).toHaveBeenCalledWith({ attend: "1" });
   });
 

@@ -77,12 +77,13 @@ type Ready = Extract<EventPageData, { status: "ready" }>;
  * its people. What it says, and for whom, is `useEventPage`
  * (`@repo/hooks/event-page`), which the phone's screen reads too.
  *
- * Take attendance (3A7, #7006) is the live card's one white button, and
- * Edit attendance the past card's, for whoever takes it; both open
- * `?attend=1` over this page (`take-attendance.tsx`). Posted minutes add
- * their tabs under the head (`event-minutes.tsx`, #7280), whose People tab
- * then holds who came and Edit attendance in place of the past card and
- * the page's own People (3B3, #7286), then the agenda
+ * Take attendance (3A7, #7006) is the live card's one white button, for
+ * whoever takes it. Once the event is over the page has no main button:
+ * people open it to read, so Edit attendance is a row in its ⋯ (#7976).
+ * Both open `?attend=1` over this page (`take-attendance.tsx`). Posted
+ * minutes add their tabs under the head (`event-minutes.tsx`, #7280), whose
+ * People tab then holds who came in place of the past card and the page's
+ * own People (3B3, #7286), then the agenda
  * (`event-agenda.tsx`, #7283), and "Edit minutes" to the ⋯ for whoever may
  * edit them (R15: the event's Edit stays the event's), which opens the
  * one-page editor (`/events?minutes=<id>`, 3B6, #7288). Edit opens the
@@ -175,6 +176,20 @@ export function EventPage({ eventId }: { eventId: string }) {
       })
     : { rows: [], last: [] };
   const minutesRows: MenuEntry[] = [
+    // Edit attendance on a meeting that is over: a row in ⋯, not a main
+    // button, since people open it to read its minutes (Paul, 2026-12-14,
+    // #7976). The phone's ⋯ holds the same row.
+    ...(page.status === "ready" &&
+    page.phase === "past" &&
+    page.attendanceAction
+      ? [
+          {
+            label: page.attendanceAction,
+            icon: <S.attendance />,
+            onSelect: () => pushAddress({ [ATTEND_PARAM]: "1" }),
+          },
+        ]
+      : []),
     ...(minutes.status === "posted"
       ? [
           {
@@ -359,12 +374,8 @@ function EventPageBody({
               action={page.attendanceAction}
               onAttend={onAttend}
             />
-          ) : page.phase === "past" && page.attendanceAction && !editInTab ? (
-            <PastCard
-              came={page.cameLine}
-              action={page.attendanceAction}
-              onAttend={onAttend}
-            />
+          ) : page.phase === "past" && page.cameLine && !editInTab ? (
+            <PastCard came={page.cameLine} />
           ) : null}
           <EventMinutes
             minutes={minutes}
@@ -375,7 +386,6 @@ function EventPageBody({
             }}
             people={minutesPeople}
             peopleWaiting={<EventPeople page={page} />}
-            onAttend={onAttend}
             onChangeSuggestion={onChangeSuggestion}
           />
           {/* Keyed by meeting: a half-typed item, or a change still waiting
@@ -517,29 +527,16 @@ function LiveCard({
 }
 
 /**
- * After it, for whoever takes attendance: how many came, and Edit
- * attendance as the one button (R7Phones' committee chair).
+ * After it, for whoever takes attendance: how many came. Edit attendance is
+ * a row in the event's ⋯, not a button here: people open a meeting that is
+ * over to read it (Paul, 2026-12-14, #7976).
  */
-function PastCard({
-  came,
-  action,
-  onAttend,
-}: {
-  came: string | null;
-  action: string;
-  onAttend: () => void;
-}) {
+function PastCard({ came }: { came: string }) {
   return (
-    <section
-      aria-label={action}
-      className="fr:flex fr:items-center fr:gap-4 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-3"
-    >
-      <p className="fr:m-0 fr:min-w-0 fr:flex-1 fr:text-body fr:font-semibold fr:text-text">
+    <section className="fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-3">
+      <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
         {came}
       </p>
-      <Button variant="main" onClick={onAttend}>
-        {action}
-      </Button>
     </section>
   );
 }

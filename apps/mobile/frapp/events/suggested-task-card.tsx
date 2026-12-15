@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useMyPermissions } from "@repo/hooks";
-import { formatWeekdayDay } from "@repo/formatting";
 import { existingTaskLine } from "@repo/hooks/similar-tasks";
 import {
   useSuggestedTaskCard,
@@ -11,16 +10,18 @@ import {
 import {
   AI_REPORT_COPY,
   AI_SUGGESTION_COPY,
+  MINUTES_DRAFT_COPY,
   SIMILAR_TASK_COPY,
   can,
 } from "@repo/validation";
 import { color, radius, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
 import { MoreMenu } from "../ui/menu";
-import { PickerPill } from "../ui/picker";
+import { DateField } from "../ui/date-field";
 import { SectionHeader } from "../ui/section-header";
 import { toast, toastLine } from "../ui/toast";
 import type { SuggestionTaskSeed } from "../tasks/task-form-screen";
+import { ActionItemWhoChip } from "./action-item-who";
 import { ReportSuggestionSheet } from "./report-suggestion-sheet";
 import type { TaskSuggestionEdits } from "@repo/hooks/use-ai-suggestions";
 
@@ -47,9 +48,10 @@ function say(outcome: SuggestedTaskOutcome | null) {
  * meeting's agenda and Dismiss. Who and when are `useSuggestedTaskCard`'s
  * (`@repo/hooks/suggested-task-card`): several members by name, "Everyone
  * invited" for an item for everyone the meeting invites, and Frapp's guess
- * dashed only where the minutes named nobody. Either chip opens the task
- * form on the suggestion (`onChange`), as the spec has the phone's do; there
- * is no Create all.
+ * dashed only where the minutes named nobody. Each chip opens its own
+ * picker right under itself, as web's do (#7976); ⋯ Change before creating
+ * opens the task form on the suggestion (`onChange`). There is no Create
+ * all.
  * Report this opens `report-suggestion-sheet.tsx` for a member who may
  * use Frapp Intelligence, and goes from the menu once sent.
  */
@@ -124,31 +126,37 @@ function CardView({ card, onChange }: { card: Card; onChange: () => void }) {
           <Twin card={card} />
         ) : (
           <>
+            {/*
+              Each chip edits only itself, right where it is (#7976; Paul,
+              2026-12-14: "if somebody goes to click on Who, they want to
+              edit Who, not edit the whole task"), as web's card does. Only
+              ⋯ Change before creating opens the whole form.
+            */}
             <View style={styles.chips}>
-              <PickerPill
-                size="chip"
-                shown={card.whoLabel}
-                placeholder={AI_SUGGESTION_COPY.who}
+              <ActionItemWhoChip
                 label={
                   card.whoGuessed
                     ? `${AI_SUGGESTION_COPY.who} ${AI_SUGGESTION_COPY.suggestedWho}`
-                    : AI_SUGGESTION_COPY.who
+                    : MINUTES_DRAFT_COPY.who(card.title)
                 }
+                placeholder={AI_SUGGESTION_COPY.who}
+                who={card.who ?? { kind: "nobody" }}
+                offerInvited={!!card.item.task.meeting_invited}
                 dashed={card.whoGuessed}
                 warn={card.flagged}
-                onPress={onChange}
+                onChange={card.pickWho}
               />
-              <PickerPill
+              <DateField
                 size="chip"
-                shown={card.due ? formatWeekdayDay(card.due, new Date()) : null}
-                placeholder={AI_SUGGESTION_COPY.when}
                 label={
                   card.dueGuessed
                     ? `${AI_SUGGESTION_COPY.when} ${AI_SUGGESTION_COPY.suggestedDue}`
-                    : AI_SUGGESTION_COPY.when
+                    : MINUTES_DRAFT_COPY.due(card.title)
                 }
+                placeholder={AI_SUGGESTION_COPY.when}
+                value={card.due}
                 dashed={card.dueGuessed}
-                onPress={onChange}
+                onChange={card.pickDue}
               />
             </View>
             {card.flagged ? (
