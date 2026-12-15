@@ -29,6 +29,10 @@ const state = vi.hoisted(() => ({
   agenda: { visible: false } as unknown,
 }));
 
+// Start minutes is `minutes-start.spec.tsx`'s; it doesn't show here.
+vi.mock("./minutes-start", () => ({
+  useMinutesStartButton: () => ({ shown: false, node: null }),
+}));
 vi.mock("@repo/hooks/use-frapp-links", () => ({
   useFrappLinks: () => ({
     resolved: state.resolved,

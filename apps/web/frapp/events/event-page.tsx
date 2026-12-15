@@ -53,6 +53,7 @@ import { EventMinutes } from "./event-minutes";
 import { EVENT_TABS_ID, EventTabs } from "./event-tabs";
 import { AttendanceMarking } from "./take-attendance";
 import { openMinutesEditor } from "./minutes-not-yet";
+import { useMinutesStartButton } from "./minutes-start";
 import { useMinutesMenu } from "../minutes/minutes-menu";
 import { MinutesReadersChip } from "../minutes/minutes-readers";
 import type { MeetingMinutes } from "@repo/hooks/use-meetings";
@@ -390,6 +391,9 @@ function ReadyBody({
     (minutes.status === "posted" || minutes.status === "draft") &&
     minutesPeople !== null;
   const editInTab = peopleInTab && minutesPeople?.status === "ready";
+  // While it is on, Start minutes sits beside Take attendance and the start
+  // card waits for the meeting to end (Paul, 2026-12-15: one way to start).
+  const start = useMinutesStartButton(page);
   return (
     <>
       <EventHead
@@ -397,11 +401,14 @@ function ReadyBody({
         posted={minutes.status === "posted" ? minutes.postedLine : null}
         readersMeeting={minutes.status === "posted" ? minutes.meeting : null}
         side={
-          page.live || (page.phase === "live" && page.attendanceAction) ? (
+          page.live ||
+          (page.phase === "live" && page.attendanceAction) ||
+          start.shown ? (
             <LiveSide
               live={page.live}
               action={page.attendanceAction}
               onAttend={onAttend}
+              start={start.node}
             />
           ) : page.phase === "past" && page.cameLine && !editInTab ? (
             <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
@@ -418,6 +425,7 @@ function ReadyBody({
         <MinutesStaleBanner editor={minutes.editor} />
       ) : null}
       <EventMinutes
+        startElsewhere={start.shown}
         minutes={minutes}
         event={{
           id: page.event.id,
@@ -548,11 +556,14 @@ function LiveSide({
   live,
   action,
   onAttend,
+  start,
 }: {
   /** `null` while the organizer's list is still on its way, or failed. */
   live: Ready["live"];
   action: string | null;
   onAttend: () => void;
+  /** Start minutes, for whoever records them (`minutes-start.tsx`). */
+  start: ReactNode;
 }) {
   return (
     <>
@@ -566,10 +577,15 @@ function LiveSide({
           ) : null}
         </div>
       ) : null}
-      {action ? (
-        <Button variant="main" onClick={onAttend}>
-          {action}
-        </Button>
+      {start || action ? (
+        <div className="fr:flex fr:flex-wrap fr:items-center fr:justify-end fr:gap-2">
+          {start}
+          {action ? (
+            <Button variant="main" onClick={onAttend}>
+              {action}
+            </Button>
+          ) : null}
+        </div>
       ) : null}
     </>
   );

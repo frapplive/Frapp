@@ -45,6 +45,8 @@ export type RecordingUpload = {
   offered: boolean;
   /** The Upload a recording button, for the start card's row. */
   button: ReactNode;
+  /** What that button does, for a menu row: start the minutes if needed, then pick the file. */
+  open: () => void;
   /** Where the recording stands, under the row; null with nothing to say. */
   line: ReactNode;
   /** The dialogs, rendered once anywhere in the card. */
@@ -472,5 +474,11 @@ export function useRecordingUpload({
     </>
   );
 
-  return { offered, button, line: lineNode, dialogs };
+  return {
+    offered,
+    button,
+    open: () => void openDialog(),
+    line: lineNode,
+    dialogs,
+  };
 }

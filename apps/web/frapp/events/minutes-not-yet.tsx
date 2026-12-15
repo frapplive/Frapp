@@ -60,7 +60,17 @@ export function openMinutesEditor(meetingId: string): void {
  * - their own minutes being drafted: the steps; written but not posted:
  *   Minutes · Draft · Not posted yet, and Open.
  */
-export function MinutesNotYet({ event }: { event: MinutesEvent }) {
+export function MinutesNotYet({
+  event,
+  startElsewhere = false,
+}: {
+  event: MinutesEvent;
+  /**
+   * The head's Start minutes starts them while the meeting is on (Paul,
+   * 2026-12-15: one way to start, no empty box), so no start card then.
+   */
+  startElsewhere?: boolean;
+}) {
   const state = useMinutesNotYet(event.id);
   // The card that started the minutes stays the same card while the page
   // catches up with them: re-keyed, or dropped for a loading pass, it would
@@ -75,6 +85,13 @@ export function MinutesNotYet({ event }: { event: MinutesEvent }) {
           authorName: null,
         }
       : state;
+  if (
+    startElsewhere &&
+    !startedHere &&
+    (shown.status === "start" || shown.status === "loading")
+  ) {
+    return null;
+  }
   switch (shown.status) {
     case "hidden":
       return null;

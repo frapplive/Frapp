@@ -18,11 +18,14 @@ export function EventMinutes({
   minutes,
   event,
   onChangeSuggestion,
+  startElsewhere = false,
 }: {
   minutes: EventMinutesData;
   event: MinutesEvent;
   /** A suggested task's Change before creating: the page opens the form. */
   onChangeSuggestion: (seed: SuggestionFormSeed) => void;
+  /** The head's Start minutes starts them while it is on: no start card. */
+  startElsewhere?: boolean;
 }) {
   if (minutes.status === "error") {
     return (
@@ -35,7 +38,7 @@ export function EventMinutes({
     );
   }
   if (minutes.status !== "posted" && minutes.status !== "draft") {
-    return <MinutesNotYet event={event} />;
+    return <MinutesNotYet event={event} startElsewhere={startElsewhere} />;
   }
   return minutes.status === "posted" ? (
     <SuggestedTaskCard

@@ -63,6 +63,10 @@ Object.defineProperty(window, "location", {
 const pointWords = vi.hoisted(() => ({
   current: { point: "point", points: "points" },
 }));
+// Start minutes is `minutes-start.spec.tsx`'s; it doesn't show here.
+vi.mock("./minutes-start", () => ({
+  useMinutesStartButton: () => ({ shown: false, node: null }),
+}));
 vi.mock("@repo/hooks/use-point-words", () => ({
   usePointWords: () => pointWords.current,
   pointWordsOf: () => pointWords.current,
