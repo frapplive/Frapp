@@ -393,7 +393,7 @@ export function GroupsScreen() {
 /**
  * While the presidency is vacant (#7517), as web's `PresidencyStatus`: who
  * can claim it, or that nobody can, and a failed read apart from both. The
- * claim is the shell's pill (`frapp/shell/status-pills.tsx`).
+ * claim is the shell's status mark (`frapp/shell/status-marks.tsx`).
  */
 function PresidencyStatus() {
   const { line } = usePresidencyClaim();

@@ -310,7 +310,7 @@ The point is contention: these files are the ones every parallel slice would oth
 
 **`pdfjs-dist` reached the phone on 2026-12-09 (#7300) without touching `package.json`, recorded rather than glossed:** the PDF viewer's page is built at Metro start by `apps/mobile/scripts/build-pdf-viewer.cjs`, called from `metro.config.js`, which resolves web's pinned `pdfjs-dist` through `apps/web/package.json`. It is a build-time input, not a runtime dependency, and one pin keeps the two apps' pdf.js in step. If web drops or moves the package, the script writes the page as `null` and warns, and PDFs go to the share sheet; nothing else breaks.
 
-**`app/_layout.tsx` gained one line on 2026-12-06 (#7103), recorded rather than glossed:** `<UpdateReadyPill />` beside `<RecordingBar />`, the Restart to update pill, in its feature PR rather than a standalone one. Like the other two pills it floats over every screen and every open sheet, which only the root can draw. The new tree draws the same pill in its own status pills, so the line goes with today's app at the flip.
+**`app/_layout.tsx` gained one line on 2026-12-06 (#7103), recorded rather than glossed:** `<UpdateReadyPill />` beside `<RecordingBar />`, the Restart to update pill, in its feature PR rather than a standalone one. Like the other two pills it floats over every screen and every open sheet, which only the root can draw. The new tree draws it as a status mark in each screen's header instead (`frapp/shell/status-marks.tsx`), so the line goes with today's app at the flip.
 
 **Three of the seven were touched by C7/C8 (#998), recorded rather than glossed:**
 `package.json` gained `expo-notifications`, `app.json` gained its config plugin, and

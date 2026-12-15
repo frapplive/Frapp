@@ -29,9 +29,9 @@ import { isNewFrappPath } from "@/components/new-frapp-row";
  * it comes or goes. It waits while either of those has something to say,
  * however that one is drawn (dismissed, opened on its sentence, stepped
  * aside on its own minutes): the update runs on the next launch anyway, and
- * one slot at the top can't overlap or leave a gap. The new Frapp stacks its
- * pills in one column and draws all three (`frapp/shell/status-pills.tsx`),
- * from the same state.
+ * one slot at the top can't overlap or leave a gap. The new Frapp draws all
+ * three as status marks beside its headers' menus
+ * (`frapp/shell/status-marks.tsx`), from the same state.
  */
 const PILL_HEIGHT = 32;
 

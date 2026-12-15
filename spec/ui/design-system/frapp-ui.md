@@ -221,6 +221,13 @@ Status is a symbol, and its word shows under the pointer, on focus or on a tap (
 There are five statuses on four symbols: late and waiting share the yellow clock and are told apart by the word.
 Never a text pill for a status, and the same status is the same symbol on both apps (P6.2).
 
+### StatusMark
+
+The app's own states, as one round glass symbol with the phone header's buttons: the connection, a recording, a vacant presidency the viewer may claim, Restart to update (Paul, 2026-12-15, replacing the pills that floated over the window).
+One mark however many states, so a header never gives a row of them its room; it wears the most pressing one's symbol, and a second shows as a dot in its colour on the edge (`also`).
+Its name is the states' words. A press on a lone state that lives somewhere goes there (a recording's screen, the presidency's confirm sheet); any other press opens the states beside it (`openBeside`).
+The phone's is `apps/mobile/frapp/ui/status-mark.tsx`, gathered by `apps/mobile/frapp/shell/status-marks.tsx`; a screen with no header floats it in the top corner. Web draws the connection the same way in its sidebar's head (`apps/web/frapp/shell/connection-mark.tsx`), from the same symbol choice (`CONNECTION_SYMBOLS`).
+
 ### AboutMark
 
 What a setting means, or why it can't be changed right now, as a small faint symbol beside it whose words show under the pointer, on focus or on a tap, in place of a caption line under the row (#7899; Paul, 2026-12-14: "Maybe it's an icon, that you hover over and you see something").

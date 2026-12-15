@@ -43,7 +43,11 @@ vi.mock("@/frapp/onboarding/join/new-frapp-memory", async () => ({
   useRememberPreviewAnswer: () => undefined,
 }));
 vi.mock("@/frapp/shell/frapp-shell", () => ({ FrappShell: "FrappShell" }));
-vi.mock("@/frapp/shell/status-pills", () => ({ StatusPills: "StatusPills" }));
+vi.mock("@/frapp/shell/status-marks", () => ({
+  StatusLayer: "StatusLayer",
+  StatusMarksProvider: ({ children }: { children?: unknown }) =>
+    children ?? null,
+}));
 vi.mock("@/frapp/ui/provider", () => ({ FrappUi: "FrappUi" }));
 vi.mock("@/frapp/ui/ask-host", () => ({ AskHost: "AskHost" }));
 vi.mock("@/frapp/gate/app-gate", () => ({ AppGate: "AppGate" }));
@@ -135,9 +139,10 @@ describe("the new Frapp's route guard on the phone", () => {
     // colour and the layers draw over it.
     const provider = drawn.root.findByType("FrappUi" as never);
     expect(provider.findAllByType("FrappShell" as never)).toHaveLength(1);
-    // The pills go over every layer, an open sheet's included (#6700).
+    // The View as bar, and the status marks while no header draws them,
+    // go over every layer, an open sheet's included (#6700).
     expect((provider.props.over as ReactElement).type as unknown).toBe(
-      "StatusPills",
+      "StatusLayer",
     );
   });
 
@@ -145,7 +150,7 @@ describe("the new Frapp's route guard on the phone", () => {
     read.value = { isPending: false, data: { allowed: true, on: true } };
     const drawn = draw();
     // The gate is inside the provider and the shell, so its own pages draw
-    // in the chapter's colour under the toast and the pills, and the stack
+    // in the chapter's colour under the toast and the status marks, and the stack
     // is inside the gate, so no screen mounts until it opens.
     const shell = drawn.root.findByType("FrappShell" as never);
     const gate = shell.findByType("AppGate" as never);

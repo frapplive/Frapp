@@ -49,8 +49,8 @@ import { reloadIntoUpdate, updatesEnabled } from "./reload";
  *
  * {@link showsRestartToUpdate} is the rule, pure so it is tested without a
  * phone; {@link useRestartToUpdate} binds it to expo-updates. Today's app
- * draws it in `components/update-ready-pill.tsx`, the new tree in
- * `frapp/shell/status-pills.tsx`; both read this one state, so a dismiss or
+ * draws it in `components/update-ready-pill.tsx`, the new tree as a status
+ * mark (`frapp/shell/status-marks.tsx`); both read this one state, so a dismiss or
  * a restart in one holds in the other.
  */
 
