@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { cn } from "./cn";
+import type { MenuEntries } from "./menu";
 import { EVENT_COLOR_CLASSES, type EventColor } from "./chip";
 import { Group, Row } from "./row";
 import { S } from "./symbol";
@@ -106,6 +107,8 @@ export function TimeRow({
   onOpen,
   outline = null,
   outlineWord,
+  menu,
+  menuLabel,
 }: {
   /** "7:00 PM", "All day". Left out for a task, which leads with `lead`. */
   time?: string;
@@ -124,6 +127,9 @@ export function TimeRow({
   outline?: "live" | "soon" | null;
   /** The outline's meaning, read to a screen reader after the title. */
   outlineWord?: string;
+  /** Its right click, as `Row`'s (#7897, #8003). */
+  menu?: MenuEntries;
+  menuLabel?: string;
 }) {
   return (
     <Row
@@ -132,6 +138,8 @@ export function TimeRow({
           "fr:bg-ok-wash fr:ring-1 fr:ring-inset fr:ring-ok-edge",
         outline === "soon" && "fr:ring-1 fr:ring-inset fr:ring-line-strong",
       )}
+      menu={menu}
+      menuLabel={menuLabel}
       lead={
         time !== undefined ? (
           <>

@@ -82,8 +82,18 @@ vi.mock("@repo/hooks/use-task-page", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-task-page")>()),
   useTaskStatusMoves: () => ({ markDone: vi.fn(), pending: false }),
 }));
+// A task row's right click (#8003) is worked out only when it opens.
+vi.mock("@repo/hooks/use-task-row-menu", () => ({
+  useTaskRowMenuModel: () => () => null,
+  useMarkDoneWithUndo: () => () => undefined,
+  useQuickDueMove: () => () => undefined,
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useConfirmTask: () => ({ mutate: vi.fn(), isPending: false }),
+  useReleaseTask: () => ({ mutate: vi.fn(), isPending: false }),
+  useDeleteTask: () => ({ mutate: vi.fn(), isPending: false }),
+  useUpdateTask: () => ({ mutate: vi.fn(), isPending: false }),
   useClaimOpenTask: () => ({ mutate: vi.fn(), isPending: false }),
   useDeleteEvent: () => ({ mutate: vi.fn(), isPending: false }),
   useNow: () => NOW.getTime(),

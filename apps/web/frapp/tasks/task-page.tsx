@@ -6,10 +6,8 @@ import {
   taskProofRefusal,
   useApproveTaskExtension,
   useConfirmTask,
-  useDeleteTask,
   useMemberDisplayNames,
   useNow,
-  useReleaseTask,
   useRemoveFromTaskGroup,
   useAddSubtask,
   useRemoveStepWithUndo,
@@ -29,24 +27,20 @@ import {
   type TaskPageSteps,
 } from "@repo/hooks/use-task-page";
 import {
-  taskDeleteTarget,
   taskPageMenuEntries,
   taskPageMenuKeys,
   taskPersonMenuKeys,
-  type TaskPageMenuKey,
   type TaskPersonMenuKey,
 } from "@repo/hooks/task-page";
 import {
   moreLabel,
   taskMarkDoneCheck,
-  recordMentionAddress,
   TASK_SUBTASK_TITLE_MAX_LENGTH,
 } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
-import { copyText } from "../ui/copy";
 import { Face } from "../ui/face";
 import { IconButton } from "../ui/icon-button";
 import { FactSymbol } from "../ui/fact-symbol";
@@ -72,6 +66,7 @@ import {
   DeclineDialog,
   SendBackDialog,
 } from "./task-dialogs";
+import { useTaskMenu } from "./task-menu";
 import {
   EMPTY_PROOF,
   HandedIn,
@@ -81,7 +76,6 @@ import {
 } from "./task-proof";
 import {
   CALENDAR_TASKS_PATH,
-  duplicateTaskPath,
   taskEditPath,
   taskPagePath,
 } from "./task-paths";
@@ -93,7 +87,6 @@ type Open =
   | { kind: "sendBack"; taskId: string; name: string }
   | { kind: "decline"; taskId: string; requestId: string; name: string }
   | { kind: "takeOff"; taskId: string; userId: string; name: string }
-  | { kind: "delete"; everyone: boolean }
   | { kind: "askMore" }
   | null;
 
@@ -116,107 +109,18 @@ export function TaskPage({ taskId }: { taskId: string }) {
   const nowMs = useNow();
   const calendar = shellPage(PLACE_PATHS.calendar);
   const [open, setOpen] = useState<Open>(null);
-  const release = useReleaseTask();
   const remove = useRemoveFromTaskGroup();
-  const del = useDeleteTask();
-  const moves = useTaskStatusMoves();
   const back = () => router.push(CALENDAR_TASKS_PATH);
   const hold = usePaidWriteHold();
 
   const ready = page.status === "ready" ? page : null;
   // The ⋯ (#7897): `taskPageMenuKeys`' rows, in its order and words, which
-  // the phone's task screen draws too.
-  const entryFor = (key: TaskPageMenuKey, task: Ready["task"]): MenuEntry => {
-    switch (key) {
-      // An officer's, on someone else's task that owes no proof.
-      case "markDoneForThem":
-        return {
-          label: TASK_PAGE_WORDS.markDoneForThem,
-          icon: <S.check />,
-          disabled: hold.hold !== null,
-          onSelect: () =>
-            void moves
-              .markDone(task, {
-                photoPaths: [],
-                link: undefined,
-                note: undefined,
-              })
-              .then(
-                () => toast({ line: TASK_PAGE_WORDS.markedDoneForThem }),
-              )
-              .catch((error: unknown) =>
-                toast({
-                  line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}`,
-                }),
-              ),
-        };
-      case "start":
-        return {
-          label: TASK_PAGE_WORDS.start,
-          icon: <S.start />,
-          onSelect: () =>
-            void moves.start(task).catch((error: unknown) =>
-              toast({
-                line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}`,
-              }),
-            ),
-        };
-      case "release":
-        return {
-          label: TASK_PAGE_WORDS.giveBack,
-          icon: <S.undo />,
-          onSelect: () =>
-            release.mutate(task.id, {
-              onSuccess: () => {
-                toast({ line: TASK_PAGE_WORDS.givenBack });
-                back();
-              },
-              onError: (error) =>
-                toast({
-                  line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}`,
-                }),
-            }),
-        };
-      case "duplicate":
-        return {
-          label: TASK_PAGE_WORDS.duplicate,
-          icon: <S.duplicate />,
-          disabled: hold.hold !== null,
-          onSelect: () => router.push(duplicateTaskPath(task.id)),
-        };
-      case "copyLink":
-        return {
-          label: TASK_PAGE_WORDS.copyLink,
-          icon: <S.link />,
-          onSelect: () =>
-            copyText(
-              // The task mention's address, which chat turns into its chip and the
-              // new look sends on to the task's page.
-              recordMentionAddress("task", task.id, window.location.origin),
-              TASK_PAGE_WORDS.linkCopied,
-              TASK_PAGE_WORDS.copyFailed,
-            ),
-        };
-      case "delete":
-        return {
-          label: TASK_PAGE_WORDS.delete,
-          icon: <S.delete />,
-          danger: true,
-          onSelect: () => setOpen({ kind: "delete", everyone: false }),
-        };
-      // Every copy of a task given to many, last (`taskDeleteTarget`).
-      case "deleteForEveryone":
-        return {
-          label: TASK_PAGE_WORDS.deleteForEveryone,
-          icon: <S.delete />,
-          danger: true,
-          onSelect: () => setOpen({ kind: "delete", everyone: true }),
-        };
-    }
-  };
+  // the phone's task screen draws too. What each row does is the task's one
+  // menu (#8003), the same a Calendar row's right click runs.
+  const menu = useTaskMenu({ onGone: back });
   const more: MenuEntry[] = ready
     ? taskPageMenuEntries(taskPageMenuKeys(ready.controls), (key) =>
-        entryFor(key, ready.task),
+        menu.entryFor(key, ready.task),
       )
     : [];
   // A ⋯ of one row (a member's Copy link) is that row's own icon button.
@@ -260,6 +164,7 @@ export function TaskPage({ taskId }: { taskId: string }) {
           onPerson={(person) => router.push(taskPagePath(person.taskId))}
         />
       </PaneBody>
+      {menu.dialogs}
       {ready ? (
         <>
           {open?.kind === "sendBack" ? (
@@ -315,49 +220,6 @@ export function TaskPage({ taskId }: { taskId: string }) {
                 },
               );
             }}
-          />
-          <ConfirmDialog
-            open={open?.kind === "delete"}
-            onOpenChange={(next) => (next ? null : setOpen(null))}
-            title={
-              open?.kind === "delete" && open.everyone
-                ? TASK_PAGE_WORDS.deleteForEveryoneTitle
-                : TASK_PAGE_WORDS.deleteTitle
-            }
-            line={
-              open?.kind === "delete" && open.everyone
-                ? TASK_PAGE_WORDS.deleteForEveryoneBody
-                : ready.task.groupId
-                  ? TASK_PAGE_WORDS.deleteOneBody
-                  : TASK_PAGE_WORDS.deleteBody
-            }
-            commit={
-              open?.kind === "delete" && open.everyone
-                ? TASK_PAGE_WORDS.deleteForEveryone
-                : TASK_PAGE_WORDS.delete
-            }
-            pending={del.isPending}
-            onConfirm={() =>
-              del.mutate(
-                taskDeleteTarget(
-                  ready.task.id,
-                  open?.kind === "delete" && open.everyone
-                    ? "group"
-                    : "instance",
-                ),
-                {
-                  onSuccess: () => {
-                    setOpen(null);
-                    toast({ line: TASK_PAGE_WORDS.deleted });
-                    back();
-                  },
-                  onError: (error) =>
-                    toast({
-                      line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}`,
-                    }),
-                },
-              )
-            }
           />
         </>
       ) : null}

@@ -10,12 +10,13 @@ import {
   type ScheduleRow,
 } from "@repo/hooks";
 import { localIsoDate } from "@repo/formatting";
+import { calendarTaskMenuTarget } from "@repo/hooks/calendar-tasks";
 import { eventWebHref, moreLabel } from "@repo/validation";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
 import { useEventMenu } from "../events/event-menu";
+import { TaskMenuHost, useTaskRowMenu } from "../tasks/task-menu";
 import { taskPagePath } from "../tasks/task-paths";
 import { FactSymbol } from "../ui/fact-symbol";
-import { ContextMenu } from "../ui/menu";
 import {
   DayGroup,
   DayList,
@@ -70,56 +71,32 @@ export function ScheduleView({
   const rowOf = (row: ScheduleRow) => {
     if (row.kind === "event") {
       return (
-        <ContextMenu
-          key={row.key}
-          entries={() => menu.entriesFor(row.event)}
-          label={moreLabel(row.event.name)}
-        >
-          <div>
-            <TimeRow
-              time={row.time}
-              color={row.color}
-              title={row.event.name}
-              meta={row.meta}
-              href={eventWebHref(row.event.id)}
-              outline={row.now}
-              outlineWord={row.now ? CALENDAR_WORDS.rowNow[row.now] : undefined}
-              trailing={
-                row.mark ? (
-                  <StatusSymbol status={row.mark.status} word={row.mark.word} />
-                ) : row.required ? (
-                  // A fact, not a control (#7897): its word on hover.
-                  <FactSymbol
-                    icon={<S.attendance />}
-                    word={EVENT_PAGE_WORDS.facts.required}
-                  />
-                ) : undefined
-              }
-            />
-          </div>
-        </ContextMenu>
-      );
-    }
-    if (row.kind === "task") {
-      const taskId =
-        row.task.kind === "mine"
-          ? row.task.taskId
-          : row.task.assignees[0]?.taskId;
-      return (
         <TimeRow
           key={row.key}
-          lead={
-            <TaskCircle
-              overdue={row.due === "late"}
-              today={row.due === "today"}
-            />
-          }
-          title={row.task.title}
+          time={row.time}
+          color={row.color}
+          title={row.event.name}
           meta={row.meta}
-          href={taskId ? taskPagePath(taskId) : undefined}
+          href={eventWebHref(row.event.id)}
+          menu={() => menu.entriesFor(row.event)}
+          menuLabel={moreLabel(row.event.name)}
+          outline={row.now}
+          outlineWord={row.now ? CALENDAR_WORDS.rowNow[row.now] : undefined}
+          trailing={
+            row.mark ? (
+              <StatusSymbol status={row.mark.status} word={row.mark.word} />
+            ) : row.required ? (
+              // A fact, not a control (#7897): its word on hover.
+              <FactSymbol
+                icon={<S.attendance />}
+                word={EVENT_PAGE_WORDS.facts.required}
+              />
+            ) : undefined
+          }
         />
       );
     }
+    if (row.kind === "task") return <ScheduleTaskRow key={row.key} row={row} />;
     return null;
   };
 
@@ -189,20 +166,54 @@ export function ScheduleView({
 
   const today = localIsoDate(now);
   return (
-    <DayList label={CALENDAR_WORDS.schedule}>
-      {menu.dialogs}
-      {data.picks.required &&
-      schedule.days.length === 0 &&
-      schedule.earlier.length === 0 ? (
-        <EmptyLine>{CALENDAR_WORDS.nothingRequired}</EmptyLine>
-      ) : null}
-      {schedule.days.map((entry) => section(entry, entry.day === today))}
-      {schedule.earlier.length > 0 ? (
-        <>
-          <SectionHeader title={CALENDAR_WORDS.earlier} />
-          {schedule.earlier.map((entry) => section(entry, false))}
-        </>
-      ) : null}
-    </DayList>
+    <TaskMenuHost>
+      <DayList label={CALENDAR_WORDS.schedule}>
+        {menu.dialogs}
+        {data.picks.required &&
+        schedule.days.length === 0 &&
+        schedule.earlier.length === 0 ? (
+          <EmptyLine>{CALENDAR_WORDS.nothingRequired}</EmptyLine>
+        ) : null}
+        {schedule.days.map((entry) => section(entry, entry.day === today))}
+        {schedule.earlier.length > 0 ? (
+          <>
+            <SectionHeader title={CALENDAR_WORDS.earlier} />
+            {schedule.earlier.map((entry) => section(entry, false))}
+          </>
+        ) : null}
+      </DayList>
+    </TaskMenuHost>
+  );
+}
+
+/**
+ * A Schedule task row. Its right click is the task's menu (#8003), as on
+ * Calendar's Tasks; a row of one group's copies acts on every copy, and a
+ * row that merged copies of different tasks has none
+ * (`calendarTaskMenuTarget`).
+ */
+function ScheduleTaskRow({
+  row,
+}: {
+  row: Extract<ScheduleRow, { kind: "task" }>;
+}) {
+  const target = calendarTaskMenuTarget(row.task);
+  const taskId =
+    row.task.kind === "mine" ? row.task.taskId : row.task.assignees[0]?.taskId;
+  const menu = useTaskRowMenu({
+    taskId: target?.taskId,
+    title: row.task.title,
+    group: target?.group ?? false,
+  });
+  return (
+    <TimeRow
+      lead={
+        <TaskCircle overdue={row.due === "late"} today={row.due === "today"} />
+      }
+      title={row.task.title}
+      meta={row.meta}
+      href={taskId ? taskPagePath(taskId) : undefined}
+      {...menu}
+    />
   );
 }

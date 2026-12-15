@@ -12,9 +12,7 @@ import {
   taskProofRefusal,
   useApproveTaskExtension,
   useConfirmTask,
-  useDeleteTask,
   useNow,
-  useReleaseTask,
   useRemoveFromTaskGroup,
   useRequestTaskPhotoUploadUrl,
   useAddSubtask,
@@ -40,9 +38,7 @@ import {
   LINK_NOT_WORKING_CAPTION,
   TASK_SUBTASK_TITLE_MAX_LENGTH,
   taskMarkDoneCheck,
-  recordMentionAddress,
 } from "@repo/validation";
-import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import {
   photoRoom,
   pickTaskPhotos,
@@ -51,25 +47,17 @@ import {
   type PendingTaskPhoto,
 } from "@/lib/tasks/task-photos";
 import {
-  taskDeleteTarget,
   taskPageMenuEntries,
   taskPageMenuKeys,
   taskPersonMenuKeys,
-  type TaskPageMenuKey,
   type TaskPersonMenuKey,
 } from "@repo/hooks/task-page";
 import { asRoute } from "@/lib/href";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import {
-  CALENDAR_TASKS_PATH,
-  duplicateTaskPath,
-  taskEditPath,
-  taskPath,
-} from "../shell/places";
+import { CALENDAR_TASKS_PATH, taskEditPath, taskPath } from "../shell/places";
 import { color, radius, size, space, text } from "../theme";
 import { ActionBar } from "../ui/action-bar";
 import { Button, IconButton } from "../ui/button";
-import { copyText } from "../ui/copy";
 import { Checkbox } from "../ui/checkbox";
 import { Face } from "../ui/face";
 import { FactSymbol } from "../ui/fact-symbol";
@@ -97,6 +85,7 @@ import {
   DeclineSheet,
   SendBackSheet,
 } from "./task-sheets";
+import { useTaskMenu } from "./task-menu";
 import { TaskPhotoViewer } from "./task-photo-viewer";
 
 type Ready = Extract<TaskPageData, { status: "ready" }>;
@@ -105,7 +94,6 @@ type Open =
   | { kind: "sendBack"; taskId: string; name: string }
   | { kind: "decline"; taskId: string; requestId: string; name: string }
   | { kind: "takeOff"; taskId: string; userId: string; name: string }
-  | { kind: "delete"; everyone: boolean }
   | { kind: "askMore" }
   | null;
 
@@ -139,10 +127,7 @@ export function TaskScreen({ taskId }: { taskId: string }) {
   const nowMs = useNow();
   const [open, setOpen] = useState<Open>(null);
   const [draft, setDraft] = useState<ProofDraft>(EMPTY_PROOF);
-  const release = useReleaseTask();
   const remove = useRemoveFromTaskGroup();
-  const del = useDeleteTask();
-  const moves = useTaskStatusMoves();
   const hold = usePaidWriteHold();
   const close = () => setOpen(null);
   const leave = () => {
@@ -154,96 +139,22 @@ export function TaskScreen({ taskId }: { taskId: string }) {
 
   const ready = page.status === "ready" ? page : null;
   // The ⋯ (#7897), web's: `taskPageMenuKeys`' rows, in its order and words.
-  const entryFor = (key: TaskPageMenuKey, task: Ready["task"]): MenuEntry => {
-    switch (key) {
-      // An officer's, on someone else's task that owes no proof.
-      case "markDoneForThem":
-        return {
-          label: TASK_PAGE_WORDS.markDoneForThem,
-          icon: MENU_SYMBOLS.markDoneForThem,
-          disabled: hold.hold !== null,
-          onSelect: () =>
-            void moves
-              .markDone(task, {
-                photoPaths: [],
-                link: undefined,
-                note: undefined,
-              })
-              .then(
-                () => toast({ line: TASK_PAGE_WORDS.markedDoneForThem }),
-                failed,
-              ),
-        };
-      case "start":
-        return {
-          label: TASK_PAGE_WORDS.start,
-          icon: MENU_SYMBOLS.start,
-          onSelect: () => void moves.start(task).catch(failed),
-        };
-      case "release":
-        return {
-          label: TASK_PAGE_WORDS.giveBack,
-          icon: MENU_SYMBOLS.release,
-          onSelect: () =>
-            release.mutate(task.id, {
-              onSuccess: () => {
-                toast({ line: TASK_PAGE_WORDS.givenBack });
-                leave();
-              },
-              onError: failed,
-            }),
-        };
-      case "duplicate":
-        return {
-          label: TASK_PAGE_WORDS.duplicate,
-          icon: MENU_SYMBOLS.duplicate,
-          disabled: hold.hold !== null,
-          onSelect: () => router.push(asRoute(duplicateTaskPath(task.id))),
-        };
-      case "copyLink":
-        return {
-          label: TASK_PAGE_WORDS.copyLink,
-          icon: MENU_SYMBOLS.copyLink,
-          onSelect: () =>
-            copyText(
-              // The task mention's address, which chat turns into its chip and the
-              // new look sends on to the task's page.
-              recordMentionAddress("task", task.id, webAppOrigin()),
-              TASK_PAGE_WORDS.linkCopied,
-              TASK_PAGE_WORDS.copyFailed,
-            ),
-        };
-      case "delete":
-        return {
-          label: TASK_PAGE_WORDS.delete,
-          icon: MENU_SYMBOLS.delete,
-          danger: true,
-          onSelect: () => setOpen({ kind: "delete", everyone: false }),
-        };
-      // Every copy of a task given to many, last (`taskDeleteTarget`).
-      case "deleteForEveryone":
-        return {
-          label: TASK_PAGE_WORDS.deleteForEveryone,
-          icon: MENU_SYMBOLS.deleteForEveryone,
-          danger: true,
-          onSelect: () => setOpen({ kind: "delete", everyone: true }),
-        };
-    }
-  };
+  // What each row does is the task's one menu (#8003), a Calendar row's
+  // long press too.
+  const menu = useTaskMenu({ onGone: leave });
   // Ask with this task attached (#7997): last before the line and the
   // deletes, as the event's ⋯ has it.
   const askRow = useAskAboutRow("task", ready ? ready.task.id : null);
   const more: MenuEntry[] = ready
     ? beforeTheLine(
         taskPageMenuEntries(taskPageMenuKeys(ready.controls), (key) =>
-          entryFor(key, ready.task),
+          menu.entryFor(key, ready.task),
         ),
         askRow,
       )
     : [];
   // A ⋯ of one row (a member's Copy link) is that row's own icon button.
   const lone = loneMenuRow(more);
-  const everyone = open?.kind === "delete" && open.everyone;
 
   return (
     <Screen
@@ -316,6 +227,7 @@ export function TaskScreen({ taskId }: { taskId: string }) {
               onClose={close}
             />
           ) : null}
+          {menu.sheets}
           {open?.kind === "askMore" ? (
             <AskMoreTimeSheet
               task={ready.task}
@@ -348,44 +260,6 @@ export function TaskScreen({ taskId }: { taskId: string }) {
                 },
               );
             }}
-          />
-          <ConfirmStep
-            open={open?.kind === "delete"}
-            onClose={close}
-            title={
-              everyone
-                ? TASK_PAGE_WORDS.deleteForEveryoneTitle
-                : TASK_PAGE_WORDS.deleteTitle
-            }
-            line={
-              everyone
-                ? TASK_PAGE_WORDS.deleteForEveryoneBody
-                : ready.task.groupId
-                  ? TASK_PAGE_WORDS.deleteOneBody
-                  : TASK_PAGE_WORDS.deleteBody
-            }
-            commit={
-              everyone
-                ? TASK_PAGE_WORDS.deleteForEveryone
-                : TASK_PAGE_WORDS.delete
-            }
-            pending={del.isPending}
-            onConfirm={() =>
-              del.mutate(
-                taskDeleteTarget(
-                  ready.task.id,
-                  everyone ? "group" : "instance",
-                ),
-                {
-                  onSuccess: () => {
-                    close();
-                    toast({ line: TASK_PAGE_WORDS.deleted });
-                    leave();
-                  },
-                  onError: failed,
-                },
-              )
-            }
           />
         </>
       ) : null}
@@ -489,17 +363,6 @@ const FACT_SYMBOLS: Record<TaskPageFact["kind"], SymbolName> = {
   link: "link",
   points: "points",
   fixedDeadline: "lock",
-};
-
-/** The ⋯'s symbols, web's in its order. */
-const MENU_SYMBOLS: Record<TaskPageMenuKey, SymbolName> = {
-  start: "task",
-  release: "reply",
-  duplicate: "copy",
-  copyLink: "link",
-  markDoneForThem: "check",
-  delete: "delete",
-  deleteForEveryone: "delete",
 };
 
 /** A person row's ⋯ symbols, web's `PERSON_ICONS`. */

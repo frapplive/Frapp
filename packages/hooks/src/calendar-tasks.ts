@@ -134,9 +134,15 @@ export function serializeHiddenCalendarKinds(
   });
 }
 
-interface CalendarTaskAssignee {
+export interface CalendarTaskAssignee {
   taskId: string;
   userId: string;
+  /**
+   * The group task this copy belongs to (#4295), or `null`. One Schedule
+   * row merges by title and moment, not by group, so two groups (or a
+   * group and a lone copy) can share a row (#8003).
+   */
+  groupId: string | null;
   state: CalendarTaskState;
   /** The shared task word for this assignee's copy ("To do", "Confirmed"). */
   label: string;
@@ -378,6 +384,7 @@ export function selectCalendarTasks(
     group.assignees.push({
       taskId: id,
       userId: assigneeId,
+      groupId: str(row, "group_id"),
       state: status.state,
       label: status.label,
     });
@@ -514,4 +521,25 @@ export function useCalendarTasks(): { items: CalendarTask[] } {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [tasksQuery.data, viewerUserId, day],
   );
+}
+
+/**
+ * What a Schedule task row's menu acts on (#8003): the one task, or the
+ * group every copy on the row belongs to. A row that merged copies from
+ * more than one group, or lone copies, by title and moment has no one thing
+ * to act on, so it has no menu; each copy's is on its page.
+ */
+export function calendarTaskMenuTarget(
+  task: CalendarTask,
+): { taskId: string; group: boolean } | null {
+  if (task.kind === "mine") return { taskId: task.taskId, group: false };
+  const [first] = task.assignees;
+  if (!first) return null;
+  if (task.assignees.length === 1) {
+    return { taskId: first.taskId, group: false };
+  }
+  return first.groupId !== null &&
+    task.assignees.every((one) => one.groupId === first.groupId)
+    ? { taskId: first.taskId, group: true }
+    : null;
 }

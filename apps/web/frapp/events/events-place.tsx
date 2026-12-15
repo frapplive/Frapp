@@ -92,7 +92,15 @@ export function EventsPlace() {
     return <EventPage key={eventId} eventId={eventId} />;
   }
   if (taskId) {
-    if (editing) return <EditTaskPlace key={taskId} taskId={taskId} />;
+    if (editing) {
+      return (
+        <EditTaskPlace
+          key={taskId}
+          taskId={taskId}
+          openWho={params.get(WEB_ADDRESS_PARAMS.events.who) !== null}
+        />
+      );
+    }
     return <TaskPage key={taskId} taskId={taskId} />;
   }
   if (intent === NEW_TASK_INTENT && canAll(TASK_CREATE_PERMISSIONS, granted)) {
@@ -202,14 +210,23 @@ function DuplicateTaskPlace({
   );
 }
 
-/** A task's Edit, once its page has read it; back to the page after. */
-function EditTaskPlace({ taskId }: { taskId: string }) {
+/**
+ * A task's Edit, once its page has read it; back to the page after. A
+ * Reassign (`&who=1`) opens it with the people picker open.
+ */
+function EditTaskPlace({
+  taskId,
+  openWho,
+}: {
+  taskId: string;
+  openWho: boolean;
+}) {
   const router = useRouter();
   const page = useTaskPage(taskId);
   const back = () => router.push(taskPagePath(taskId));
   if (page.status !== "ready") return <TaskPage taskId={taskId} />;
   if (!page.controls.edit) return <TaskPage taskId={taskId} />;
-  return <EditTaskPane task={page.task} onClose={back} />;
+  return <EditTaskPane task={page.task} onClose={back} openWho={openWho} />;
 }
 
 /**

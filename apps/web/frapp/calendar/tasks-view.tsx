@@ -21,6 +21,7 @@ import type { TaskRowModel } from "@repo/hooks/task-page";
 import { lingerInView, useTaskTicks } from "@repo/hooks/task-ticks";
 import { useRouter } from "next/navigation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
+import { TaskMenuHost, useTaskRowMenu } from "../tasks/task-menu";
 import { taskPagePath } from "../tasks/task-paths";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
@@ -103,7 +104,7 @@ export function TasksView({
     ));
   }
   return (
-    <>
+    <TaskMenuHost>
       <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2.5">
         <Choice
           label={TASK_VIEW_WORDS.scope}
@@ -113,7 +114,7 @@ export function TasksView({
         />
       </div>
       {body}
-    </>
+    </TaskMenuHost>
   );
 }
 
@@ -198,6 +199,12 @@ function TaskViewRowView({
   onUntick: (task: TaskRowModel) => void;
 }) {
   const { avatarFor, avatarTintFor, nameFor } = useMemberDisplayNames();
+  const menu = useTaskRowMenu({
+    taskId: row.kind === "task" || row.kind === "group" ? row.taskId : undefined,
+    title: row.kind === "task" || row.kind === "group" ? row.title : "",
+    group: row.kind === "group",
+    onMarkDone: row.kind === "task" && row.tick ? onTick : undefined,
+  });
   if (row.kind === "open") return <OpenRow row={row} held={held} />;
   if (row.kind === "suggested") return <SuggestedRow row={row} />;
   const face = (userId: string, size: "base" | "small" = "base") => (
@@ -209,6 +216,7 @@ function TaskViewRowView({
       tint={avatarTintFor(userId)}
     />
   );
+  // Right click is the task's menu (#8003); a group's acts on every copy.
   if (row.kind === "group") {
     return (
       <Row
@@ -221,6 +229,7 @@ function TaskViewRowView({
             {row.faces.map((userId) => face(userId, "small"))}
           </FaceStack>
         }
+        {...menu}
       />
     );
   }
@@ -242,6 +251,7 @@ function TaskViewRowView({
       title={row.title}
       meta={row.meta}
       href={taskPagePath(row.taskId)}
+      {...menu}
     />
   );
 }

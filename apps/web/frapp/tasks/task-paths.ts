@@ -41,6 +41,14 @@ export function taskEditPath(taskId: string): string {
   return `${taskPagePath(taskId)}&${P.edit}=1`;
 }
 
+/**
+ * `/events?task=<id>&edit=1&who=1`: a task's Reassign (#8003), its Edit with
+ * the people picker open.
+ */
+export function taskReassignPath(taskId: string): string {
+  return `${taskEditPath(taskId)}&${P.who}=1`;
+}
+
 /** `/events?new=1&day=<day>`: New event on that day (3A9, #7008). */
 export function newEventOnPath(day: string): string {
   return `${PLACE_PATHS.calendar}?${ONE_SHOT_ADDRESS_PARAMS.new}=1&${P.day}=${day}`;

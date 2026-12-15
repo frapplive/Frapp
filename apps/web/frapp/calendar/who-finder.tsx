@@ -28,6 +28,7 @@ export function WhoFinder({
   picked,
   onToggle,
   peopleOnly = false,
+  defaultOpen = false,
 }: {
   /** The button that opens it ("Add people or roles"); takes a ref. */
   trigger: ReactNode;
@@ -38,8 +39,10 @@ export function WhoFinder({
   picked: (choice: WhoChoice) => boolean;
   onToggle: (choice: WhoChoice, on: boolean) => void;
   peopleOnly?: boolean;
+  /** Opens with the form, as a task's Reassign does (#8003). */
+  defaultOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [query, setQuery] = useState("");
   const found = whoChoicesMatching(choices, query);
   return (

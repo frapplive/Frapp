@@ -26,6 +26,7 @@ const state = vi.hoisted(() => ({
   claim: vi.fn(),
   markDone: vi.fn(() => Promise.resolve()),
   reopen: vi.fn(() => Promise.resolve()),
+  updateTask: vi.fn(),
   toasts: [] as { line: string; action?: { label: string; onAction: () => void } }[],
   permissions: [] as string[],
   hold: null as string | null,
@@ -91,9 +92,38 @@ vi.mock("@repo/hooks/use-task-page", async (importOriginal) => ({
     pending: false,
   }),
 }));
+// A task row's long press (#8003): the menu over the same reads.
+vi.mock("@repo/hooks/use-task-row-menu", async (importOriginal) => {
+  const { readTaskRows, taskScreenControls } = await import(
+    "@repo/hooks/task-page"
+  );
+  const { taskRowMenuGroups } = await import("@repo/hooks/task-row-menu");
+  return {
+    ...(await importOriginal<
+      typeof import("@repo/hooks/use-task-row-menu")
+    >()),
+    useTaskRowMenuModel:
+      () =>
+      (taskId: string, { group = false }: { group?: boolean } = {}) => {
+        const task = readTaskRows(state.tasks).find((row) => row.id === taskId);
+        if (!task) return null;
+        const controls = taskScreenControls({
+          row: task,
+          viewerId: "me",
+          canManage: state.permissions.includes("tasks:manage"),
+          toggleRefused: false,
+        });
+        return { task, groups: taskRowMenuGroups(controls, { group }) };
+      },
+  };
+});
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useDeleteEvent: () => ({ mutate: vi.fn(), isPending: false }),
+  useConfirmTask: () => ({ mutate: vi.fn(), isPending: false }),
+  useReleaseTask: () => ({ mutate: vi.fn(), isPending: false }),
+  useDeleteTask: () => ({ mutate: vi.fn(), isPending: false }),
+  useUpdateTask: () => ({ mutate: state.updateTask, isPending: false }),
   useClaimOpenTask: () => ({ mutate: state.claim, isPending: false }),
   useChapterAccent: () => null,
   useNow: () => NOW.getTime(),
@@ -370,6 +400,74 @@ describe("the phone's Calendar", () => {
     state.tasks = [taskRead("t-late", "Return the cash box")];
     await openTasks();
     expect(named("Mark done: Return the cash box")?.props.disabled).toBe(true);
+  });
+
+  // Paul, 2026-12-15: right click on web is a long press here (#8003). Its
+  // Mark done is the row's own tick: the row stays, ticked, with Undo.
+  it("opens a member's own task's menu on a long press, and its Mark done is the tick (#8003)", async () => {
+    state.tasks = [taskRead("t-plain", "Wipe the counters")];
+    state.toasts = [];
+    state.markDone.mockClear();
+    await openTasks();
+    const row = named("Wipe the counters");
+    const actions: { name: string; label: string }[] =
+      row?.props.accessibilityActions ?? [];
+    expect(actions.map((a) => a.label)).toEqual([
+      "Mark done",
+      "Start",
+      "More time",
+      "Copy link",
+    ]);
+    await act(async () =>
+      row?.props.onAccessibilityAction({
+        nativeEvent: { actionName: actions[0]!.name },
+      }),
+    );
+    expect(state.markDone).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "t-plain" }),
+      { photoPaths: [] },
+    );
+    expect(named("Mark not done: Wipe the counters")).toBeDefined();
+    expect(state.toasts.at(-1)).toMatchObject({
+      line: "Marked done",
+      action: { label: "Undo" },
+    });
+  });
+
+  // An officer's long press leads with changing the task, and Due date's
+  // days open in their own short sheet, as web's submenu (#8003).
+  it("moves a task's due date from an officer's long press (#8003)", async () => {
+    state.permissions = ["members:view", "tasks:manage"];
+    state.manage = true;
+    state.updateTask.mockClear();
+    state.tasks = [
+      taskRead("t-given", "Stack the chairs", {
+        assignee_id: "jordan",
+        created_by: "me",
+      }),
+    ];
+    await openTasks();
+    await press("Given by you");
+    const row = named("Stack the chairs");
+    const actions: { name: string; label: string }[] =
+      row?.props.accessibilityActions ?? [];
+    const labels = actions.map((a) => a.label);
+    expect(labels.slice(0, 2)).toEqual(["Due date", "Edit"]);
+    expect(labels).toContain("Mark done for them");
+    expect(labels.at(-1)).toBe("Delete task");
+    await act(async () =>
+      row?.props.onAccessibilityAction({
+        nativeEvent: { actionName: actions[0]!.name },
+      }),
+    );
+    await press("Tomorrow");
+    expect(state.updateTask).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: "t-given",
+        body: expect.objectContaining({ due_date: day(1) }),
+      }),
+      expect.anything(),
+    );
   });
 
   it("shows a member only Up for grabs under Whole chapter, and claims", async () => {

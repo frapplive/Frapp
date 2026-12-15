@@ -43,6 +43,7 @@ const state = vi.hoisted(() => ({
   markDone: vi.fn(() => Promise.resolve()),
   reopen: vi.fn(() => Promise.resolve()),
   toasts: [] as { line: string; action?: { label: string; onAction: () => void } }[],
+  updateTask: vi.fn<(vars: unknown, options: { onSuccess: () => void }) => void>(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -95,12 +96,46 @@ vi.mock("@repo/hooks/use-task-page", async (importOriginal) => ({
   useTaskStatusMoves: () => ({
     markDone: state.markDone,
     reopen: state.reopen,
+    start: vi.fn(() => Promise.resolve()),
     pending: false,
   }),
 }));
+// A task row's right click (#8003): the menu over the same reads.
+vi.mock("@repo/hooks/use-task-row-menu", async (importOriginal) => {
+  const { readTaskRows, taskScreenControls } = await import(
+    "@repo/hooks/task-page"
+  );
+  const { taskRowMenuGroups } = await import("@repo/hooks/task-row-menu");
+  return {
+    ...(await importOriginal<
+      typeof import("@repo/hooks/use-task-row-menu")
+    >()),
+    useTaskRowMenuModel:
+      () =>
+      (taskId: string, { group = false }: { group?: boolean } = {}) => {
+        const task = readTaskRows(state.tasks).find((row) => row.id === taskId);
+        if (!task) return null;
+        const controls = taskScreenControls({
+          row: task,
+          viewerId: "me",
+          canManage: state.permissions.includes("tasks:manage"),
+          toggleRefused: false,
+        });
+        return { task, groups: taskRowMenuGroups(controls, { group }) };
+      },
+  };
+});
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useClaimOpenTask: () => ({ mutate: state.claim, isPending: false }),
+  useConfirmTask: () => ({ mutate: vi.fn(), isPending: false }),
+  useReleaseTask: () => ({ mutate: vi.fn(), isPending: false }),
+  useDeleteTask: () => ({ mutate: vi.fn(), isPending: false }),
+  useUpdateTask: () => ({
+    mutate: state.updateTask,
+    mutateAsync: vi.fn(),
+    isPending: false,
+  }),
   useNow: () => NOW.getTime(),
   useCalendarData: () => state.data,
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
@@ -214,6 +249,8 @@ beforeEach(() => {
   state.hold = null;
   state.scrolled = [];
   state.tasks = [];
+  state.updateTask.mockReset();
+  state.markDone.mockClear();
   state.open = [];
   state.suggestions = [];
   state.meetings = [];
@@ -562,6 +599,90 @@ describe("Tasks (#7004)", () => {
       line: "Marked not done",
       action: { label: "Undo" },
     });
+  });
+
+  // Paul, 2026-12-15: "we need right click options for tasks in the
+  // calendar". Right click is the task's own menu, only what one may do.
+  it("opens a member's own task's menu on a right click (#8003)", async () => {
+    state.tasks = [taskRead("t-plain", "Wipe the counters")];
+    await openTasks();
+    // The row itself takes the right click: nothing between it and its
+    // list, so the list's lines between rows stay (review, #8003).
+    const link = screen.getByRole("link", { name: "Wipe the counters" });
+    expect(link.closest('[role="listitem"]')?.parentElement).toHaveAttribute(
+      "role",
+      "list",
+    );
+    await userEvent.pointer({ keys: "[MouseRight]", target: link });
+    expect(
+      screen.getAllByRole("menuitem").map((row) => row.textContent?.trim()),
+    ).toEqual(["Mark done", "Start", "More time", "Copy link"]);
+    state.toasts = [];
+    await userEvent.click(screen.getByRole("menuitem", { name: "Mark done" }));
+    expect(state.markDone).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "t-plain" }),
+      { photoPaths: [] },
+    );
+    // The row's own tick: it stays, ticked, and the toast offers Undo.
+    expect(
+      await screen.findByRole("button", {
+        name: "Mark not done: Wipe the counters",
+      }),
+    ).toBeInTheDocument();
+    expect(state.toasts.at(-1)).toMatchObject({
+      line: "Marked done",
+      action: { label: "Undo" },
+    });
+  });
+
+  it("moves a task's due date from an officer's right click (#8003)", async () => {
+    state.permissions = ["members:view", "tasks:manage"];
+    state.tasks = [
+      taskRead("t-given", "Stack the chairs", {
+        assignee_id: "jordan",
+        created_by: "me",
+      }),
+    ];
+    await openTasks();
+    await userEvent.click(screen.getByRole("radio", { name: "Given by you" }));
+    await userEvent.pointer({
+      keys: "[MouseRight]",
+      target: screen.getByRole("link", { name: /Stack the chairs/ }),
+    });
+    const rows = screen
+      .getAllByRole("menuitem")
+      .map((row) => row.textContent?.trim() ?? "");
+    // Changing it leads; marking it done for them is a rare row.
+    expect(rows.slice(0, 3)).toEqual(["Due date", "Reassign", "Edit"]);
+    expect(rows).toContain("Mark done for them");
+    expect(rows.at(-1)).toBe("Delete task");
+    await userEvent.click(screen.getByRole("menuitem", { name: "Due date" }));
+    await userEvent.click(
+      await screen.findByRole("menuitemcheckbox", { name: /Tomorrow/ }),
+    );
+    expect(state.updateTask).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: "t-given",
+        body: expect.objectContaining({ due_date: day(1) }),
+      }),
+      expect.anything(),
+    );
+    // A stray pick is one press to take back: Undo sends the old day.
+    state.toasts = [];
+    const [, options] = state.updateTask.mock.calls.at(-1)!;
+    act(() => options.onSuccess());
+    expect(state.toasts.at(-1)).toMatchObject({
+      line: "Due date changed",
+      action: { label: "Undo" },
+    });
+    act(() => state.toasts.at(-1)!.action!.onAction());
+    expect(state.updateTask).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        id: "t-given",
+        body: expect.objectContaining({ due_date: day(2) }),
+      }),
+      expect.anything(),
+    );
   });
 
   it("claims from Up for grabs, and opens what was claimed", async () => {

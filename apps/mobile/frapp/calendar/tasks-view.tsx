@@ -19,6 +19,7 @@ import { asRoute } from "@/lib/href";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { minutesOpeningRoute } from "../resources/open-file";
 import { taskPath } from "../shell/places";
+import { useTaskRowMenu } from "../tasks/task-menu";
 import { accent, size, space } from "../theme";
 import { Button } from "../ui/button";
 import { TaskCircle } from "../ui/day-list";
@@ -191,6 +192,14 @@ function TaskViewRowView({
   onUntick: (task: TaskRowModel) => void;
 }) {
   const { avatarFor, avatarTintFor, nameFor } = useMemberDisplayNames();
+  // A long press is the task's menu (#8003); a group's acts on every copy.
+  const taskId =
+    row.kind === "task" || row.kind === "group" ? row.taskId : undefined;
+  const menu = useTaskRowMenu(
+    taskId,
+    row.kind === "group",
+    row.kind === "task" && row.tick ? onTick : undefined,
+  );
   if (row.kind === "open") {
     return held ? <HeldOpenRow row={row} /> : <OpenRow row={row} />;
   }
@@ -207,6 +216,7 @@ function TaskViewRowView({
   if (row.kind === "group") {
     return (
       <Row
+        menu={menu}
         size="base"
         lead={<TaskCircle overdue={row.overdue} />}
         title={row.title}
@@ -222,6 +232,7 @@ function TaskViewRowView({
   }
   return (
     <Row
+      menu={menu}
       size="base"
       lead={
         row.untick ? (
