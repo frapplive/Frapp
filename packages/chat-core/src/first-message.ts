@@ -7,10 +7,14 @@
  * (web's panes, the phone's screens), and taken once. One module for both
  * apps, so the rule is written once (#6989).
  *
- * Until the conversation takes them the words are still New message's kept
- * draft: `onTaken` is what lets that draft go, so a conversation that never
- * opens (its list couldn't be read again) leaves them under the pencil.
+ * Until the conversation has queued them the words are still New message's
+ * kept draft: `onTaken` is what lets that draft go, and it runs only when
+ * the conversation says they are queued (`sent`), so a conversation that
+ * never opens (its list couldn't be read again), or an outbox that refuses
+ * them, leaves them under the pencil (#7064).
  */
+import { FIRST_MESSAGE_WORDS } from "@repo/validation";
+
 const staged = new Map<
   string,
   { text: string; onTaken?: () => void; by?: string | null }
@@ -29,21 +33,71 @@ export function stageFirstMessage(
   staged.set(channelId, { text, onTaken, by });
 }
 
+/** The words handed to a conversation, and how it says they are queued. */
+export type FirstMessage = {
+  text: string;
+  /**
+   * The words are queued (or safe elsewhere): lets New message's kept draft
+   * go. Runs once, however often it is called.
+   */
+  sent: () => void;
+};
+
 /**
  * The words staged for a conversation, handed over once. Words staged by
  * one member are never handed to another (`by`, on both sides): someone
- * else signed in since, so they are dropped, unsent.
+ * else signed in since, so they are dropped, unsent. New message's kept
+ * draft stays until the conversation calls `sent`.
  */
 export function takeFirstMessage(
   channelId: string,
   by?: string | null,
-): string | null {
+): FirstMessage | null {
   const entry = staged.get(channelId);
   if (!entry) return null;
   staged.delete(channelId);
   if (entry.by != null && by != null && entry.by !== by) return null;
-  entry.onTaken?.();
-  return entry.text;
+  let done = false;
+  return {
+    text: entry.text,
+    sent: () => {
+      if (done) return;
+      done = true;
+      entry.onTaken?.();
+    },
+  };
+}
+
+/**
+ * Sends New message's words in the conversation they started, one rule for
+ * both apps. Queued, the kept draft is let go. Refused (the outbox couldn't
+ * hold them: storage full or unavailable), they stay somewhere the member
+ * can send them from: this conversation's composer when it is empty, else
+ * New message's kept draft under the pencil, and the line says which.
+ */
+export async function sendFirstMessage(
+  first: FirstMessage,
+  how: {
+    send: (text: string, opts: { keepDraft: true }) => Promise<unknown>;
+    composerEmpty: () => boolean;
+    putInComposer: (text: string) => void;
+    toast: (error: unknown, line: string) => void;
+  },
+): Promise<void> {
+  try {
+    await how.send(first.text, { keepDraft: true });
+  } catch (error: unknown) {
+    if (how.composerEmpty()) {
+      how.putInComposer(first.text);
+      // In the composer now: the pencil doesn't keep a second copy to send.
+      first.sent();
+      how.toast(error, FIRST_MESSAGE_WORDS.inComposer);
+    } else {
+      how.toast(error, FIRST_MESSAGE_WORDS.inNewMessage);
+    }
+    return;
+  }
+  first.sent();
 }
 
 /**

@@ -197,7 +197,10 @@ import * as Sentry from "@sentry/nextjs";
 import { CreatePane } from "./create-pane";
 import { DeleteMessageDialog } from "./delete-dialog";
 import { DetailsPane } from "./details-pane";
-import { takeFirstMessage } from "@repo/chat-core/first-message";
+import {
+  sendFirstMessage,
+  takeFirstMessage,
+} from "@repo/chat-core/first-message";
 import { S } from "../ui/symbol";
 import { ForwardPicker } from "./forward-picker";
 import { BlockListLine } from "./block-list-line";
@@ -672,19 +675,6 @@ export function Conversation({
     [setReminder],
   );
 
-  // The words New message was sent with: this conversation's first send,
-  // or its next, through the same outbox as any other. They weren't written
-  // in this composer, so a draft waiting in it is left alone.
-  const { send } = chat;
-  useEffect(() => {
-    const first = takeFirstMessage(channelId);
-    if (first) {
-      void send(first, { keepDraft: true }).catch((error: unknown) =>
-        toast({ line: errorCopy(error) }),
-      );
-    }
-  }, [channelId, send]);
-
   // The header's ⋯ (#7899): the same rows, order and questions as the
   // conversation's own right click in the sidebar and on Messages
   // (`useChannelRowMenus`), less what the header shows as symbols of its
@@ -727,6 +717,26 @@ export function Conversation({
   useEffect(() => {
     draftNow.current = { draft, draftPicks };
   }, [draft, draftPicks]);
+
+  // The words New message was sent with: this conversation's first send,
+  // or its next, through the same outbox as any other. They weren't written
+  // in this composer, so a draft waiting in it is left alone. Taken once
+  // the viewer is known, since a send without one queues nothing. If they
+  // can't be queued they go into this composer when it is empty, else stay
+  // New message's kept draft (`sendFirstMessage`, #7064).
+  const { send } = chat;
+  useEffect(() => {
+    if (!viewerId) return;
+    const first = takeFirstMessage(channelId, viewerId);
+    if (!first) return;
+    void sendFirstMessage(first, {
+      send,
+      composerEmpty: () => !draftNow.current.draft.trim(),
+      putInComposer: setDraft,
+      toast: (error, line) => toast({ line: errorCopy(error, line) }),
+    });
+  }, [channelId, viewerId, send, setDraft]);
+
   const mentionSender = useCallback(
     (message: ChatMessage, name: string) => {
       const held = draftNow.current;

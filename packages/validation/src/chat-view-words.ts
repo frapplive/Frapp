@@ -524,6 +524,18 @@ export const NEW_MESSAGE_WORDS = {
 } as const;
 
 /**
+ * New message's words when the conversation they started couldn't queue
+ * them (the outbox refused: storage full or unavailable), saying where they
+ * are now (#7064). A specific reason from the error wins over these.
+ */
+export const FIRST_MESSAGE_WORDS = {
+  /** Put in the conversation's empty composer. */
+  inComposer: "Couldn't queue that message. It's in the box below.",
+  /** The composer held words already: still New message's kept draft. */
+  inNewMessage: "Couldn't queue that message. It's still in New message.",
+} as const;
+
+/**
  * A direct conversation's own three dots (R15Messages, "A group
  * conversation"; R6DMs draws them on a one-to-one): its people, its pinned
  * messages, how it notifies you and whether it is pinned to the top of your

@@ -86,7 +86,7 @@ const NEW_MESSAGE_DICTATION = { key: "new-message", tidy: false } as const;
  * pencil; whichever tab the plus sheet's Message tile was pressed on); the
  * words go with it and are sent there,
  * through the outbox every send goes through (`stageFirstMessage`). Until
- * the conversation has them the box keeps them, dimmed while it starts, and
+ * the conversation has queued them the box keeps them, dimmed while it starts, and
  * they stay the kept draft. Leaving keeps the people and the words for the
  * pencil to bring back (principle 21), and a start that answers after the
  * screen closed sends nothing. Starting a conversation needs the

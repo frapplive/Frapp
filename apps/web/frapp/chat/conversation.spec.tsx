@@ -61,6 +61,7 @@ import {
   COMPOSER_WORDS,
   CONVERSATION_MENU_WORDS,
   CREATE_CARD_WORDS,
+  FIRST_MESSAGE_WORDS,
   SLASH_WORDS,
   MESSAGE_MENU_WORDS,
   MINUTES_CARD_WORDS,
@@ -84,7 +85,12 @@ import { getSlashCommand } from "@repo/chat-core/integrations";
 import { emptyPollDraft } from "@repo/chat-core/poll-draft";
 import { Conversation } from "./conversation";
 import { OpenChannelProvider, useOpenChannel } from "../shell/open-channel";
-import { stageFirstMessage } from "@repo/chat-core/first-message";
+import {
+  hasNewMessageDraft,
+  keepNewMessageDraft,
+  readNewMessageDraft,
+  stageFirstMessage,
+} from "@repo/chat-core/first-message";
 import type { RowKit } from "./message-row";
 import type { ThreadTools } from "./thread-pane";
 import { emojiSources, notoPath } from "@/tests/emoji";
@@ -112,6 +118,8 @@ const page = vi.hoisted(() => ({
     async () => undefined,
   ),
   composer: null as Record<string, unknown> | null,
+  /** The conversation's composer, as `useChatChannel` holds it. */
+  draft: "hi",
   toast: vi.fn(),
   /** Close sign-ups, form and Find a time (#7590). */
   closeCard: vi.fn<(...args: unknown[]) => Promise<void>>(
@@ -479,7 +487,7 @@ vi.mock("@/lib/chat/use-chat-channel", () => ({
     loadOlder: page.loadOlder,
     loadNewer: vi.fn(async () => 0),
     connection: "connected",
-    draft: "hi",
+    draft: page.draft,
     setDraft: page.setDraft,
     draftPicks: page.draftPicks,
     setDraftPicks: page.setDraftPicks,
@@ -772,6 +780,7 @@ beforeEach(() => {
   page.flag.mockClear();
   page.removePreview.mockClear();
   page.setDraft.mockClear();
+  page.draft = "hi";
   page.toggleGif.mockClear();
   page.typingUsers = [];
   page.meeting = null;
@@ -1347,6 +1356,57 @@ describe("a conversation New message started", () => {
     cleanup();
     render(<Conversation channel={DIRECT} />);
     expect(page.send).toHaveBeenCalledTimes(1);
+  });
+
+  // New message's kept draft, let go only once the words are queued (#7064).
+  const stageKept = () => {
+    keepNewMessageDraft("u1", null, { to: ["u2"], text: "see you at six" });
+    stageFirstMessage("d1", "see you at six", () =>
+      keepNewMessageDraft("u1", null, { to: [], text: "" }),
+    );
+  };
+  const refuse = () => {
+    page.send = vi.fn(async () => {
+      throw new Error("storage full");
+    });
+  };
+
+  it("lets New message's draft go once the words are queued", async () => {
+    stageKept();
+    render(<Conversation channel={DIRECT} />);
+    await waitFor(() => expect(hasNewMessageDraft("u1", null)).toBe(false));
+    expect(page.setDraft).not.toHaveBeenCalled();
+    expect(page.toast).not.toHaveBeenCalled();
+  });
+
+  it("puts words that couldn't be queued in an empty composer, and says so", async () => {
+    stageKept();
+    refuse();
+    page.draft = "";
+    render(<Conversation channel={DIRECT} />);
+    await waitFor(() =>
+      expect(page.setDraft).toHaveBeenCalledWith("see you at six"),
+    );
+    expect(page.toast).toHaveBeenCalledTimes(1);
+    expect(page.toast).toHaveBeenCalledWith({
+      line: FIRST_MESSAGE_WORDS.inComposer,
+    });
+    // In the box now: the pencil doesn't keep a second copy to send.
+    expect(hasNewMessageDraft("u1", null)).toBe(false);
+  });
+
+  it("keeps words that couldn't be queued in New message over a composer that holds words", async () => {
+    stageKept();
+    refuse();
+    render(<Conversation channel={DIRECT} />);
+    await waitFor(() =>
+      expect(page.toast).toHaveBeenCalledWith({
+        line: FIRST_MESSAGE_WORDS.inNewMessage,
+      }),
+    );
+    expect(page.setDraft).not.toHaveBeenCalled();
+    expect(readNewMessageDraft("u1", null).text).toBe("see you at six");
+    keepNewMessageDraft("u1", null, { to: [], text: "" });
   });
 });
 

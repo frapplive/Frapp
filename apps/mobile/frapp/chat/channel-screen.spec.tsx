@@ -530,7 +530,11 @@ vi.mock("@/lib/chat/use-thread-block-list", () => ({
 }));
 
 import { BLOCK_LIST_WAITING_FOR_NETWORK } from "@repo/chat-core/block-copy";
-import { stageFirstMessage } from "@repo/chat-core/first-message";
+import {
+  keepNewMessageDraft,
+  readNewMessageDraft,
+  stageFirstMessage,
+} from "@repo/chat-core/first-message";
 import {
   backLabel,
   CHANNEL_DEFAULT_LEVEL_LABELS,
@@ -545,6 +549,7 @@ import {
   MESSAGE_MENU_WORDS,
   MESSAGE_WORDS,
   MUTE_FOR_A_WHILE_LABEL,
+  FIRST_MESSAGE_WORDS,
   MESSAGES_PAGE_WORDS,
   MINUTES_CARD_WORDS,
   moreLabel,
@@ -1131,6 +1136,24 @@ describe("a channel on the phone", () => {
     expect(state.toasts).toHaveLength(1);
     // Still on the screen to send again: in the composer, which was empty.
     expect(state.chat.setDraft).toHaveBeenCalledWith("Rides at six?");
+    expect(state.toasts).toEqual([FIRST_MESSAGE_WORDS.inComposer]);
+  });
+
+  it("keeps New message's words under its pencil when they can't be queued over words already in the composer (#7064)", async () => {
+    keepNewMessageDraft("me", null, { to: ["u2"], text: "Rides at six?" });
+    stageFirstMessage("ch1", "Rides at six?", () =>
+      keepNewMessageDraft("me", null, { to: [], text: "" }),
+    );
+    const send = vi.fn(async () => {
+      throw new Error("full");
+    });
+    state.chat = { ...state.chat, draft: "Half a thought", send };
+    await draw();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(state.chat.setDraft).not.toHaveBeenCalled();
+    expect(state.toasts).toEqual([FIRST_MESSAGE_WORDS.inNewMessage]);
+    expect(readNewMessageDraft("me", null).text).toBe("Rides at six?");
+    keepNewMessageDraft("me", null, { to: [], text: "" });
   });
 
   it("never sends New message's words as another member (#6989)", async () => {
