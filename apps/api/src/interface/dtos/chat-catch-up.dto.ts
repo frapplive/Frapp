@@ -146,6 +146,12 @@ export class ChatCatchUpDto {
   })
   left_out_messages: number;
 
+  @ApiPropertyOptional({
+    description:
+      'Of `left_out_messages`, those imported from Discord whose author nobody has linked to a member: never asked, so not opted out. A count, never who. Missing reads as 0.',
+  })
+  unlinked_messages?: number;
+
   @ApiProperty({
     description:
       'Points dropped because their quote was not in the message they named.',

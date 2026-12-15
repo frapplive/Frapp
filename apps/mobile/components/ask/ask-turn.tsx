@@ -817,7 +817,7 @@ function AnswerNotes({ answer }: { answer: AskAnswer }) {
     answer.unverified_citations > 0 ? ASK_COPY.unverified : null,
     answer.truncated ? ASK_COPY.truncated : null,
     answer.left_out_messages > 0
-      ? askLeftOutLine(answer.left_out_messages)
+      ? askLeftOutLine(answer.left_out_messages, answer.unlinked_messages)
       : null,
   ].filter((note): note is string => note !== null);
   if (notes.length === 0) return null;

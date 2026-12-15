@@ -99,10 +99,20 @@ export type ChatStretchRequest =
     };
 
 /** A stretch as a reader may be given it: no summary, no model call. */
-/** A message left out for consent: which, and whose. Never its text. */
+/**
+ * A message left out for consent: which, whose, and when. Never its text.
+ * A null `senderId` is a message imported from Discord whose author nobody
+ * has linked to a member: never asked, so not opted out (#8000).
+ */
 export interface WithheldMessage {
   id: string;
   senderId: string | null;
+  createdAt: string;
+}
+
+/** Of these withheld messages, those imported from Discord by an unlinked author. */
+export function unlinkedCount(withheld: readonly WithheldMessage[]): number {
+  return withheld.filter((message) => message.senderId === null).length;
 }
 
 export interface ChatStretchRead {
@@ -133,6 +143,7 @@ function result(
     messages_read: 0,
     messages_total: 0,
     left_out_messages: 0,
+    unlinked_messages: 0,
     unverified_points: 0,
     covers_from: null,
     covers_to: null,
@@ -284,6 +295,7 @@ export class ChatCatchUpService {
       messages_total:
         lines.length + dropped + (stretch.total - stretch.messages.length),
       left_out_messages: readable.leftOut,
+      unlinked_messages: unlinkedCount(readable.withheld),
       messages_read: lines.length,
       covers_from: lines[0]?.message.createdAt ?? null,
       covers_to: lines.at(-1)?.message.createdAt ?? null,
@@ -703,7 +715,11 @@ export class ChatCatchUpService {
         continue;
       }
       if (row.sender_id === null || !yes.has(row.sender_id)) {
-        withheld.push({ id: row.id, senderId: row.sender_id });
+        withheld.push({
+          id: row.id,
+          senderId: row.sender_id,
+          createdAt: row.created_at,
+        });
         continue;
       }
       messages.push({

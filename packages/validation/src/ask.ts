@@ -362,6 +362,12 @@ export const AskAnswerSchema = z.object({
    */
   left_out_messages: z.number().int().min(0),
   /**
+   * Of `left_out_messages`, those imported from Discord whose author nobody
+   * has linked to a member (#8000): never asked, so not "opted out".
+   * Missing on an answer stored before it existed, which reads as 0.
+   */
+  unlinked_messages: z.number().int().min(0).optional(),
+  /**
    * Quotes the model gave that the server could not find in their source
    * and dropped. Above zero, part of the answer may rest on nothing shown.
    */
@@ -1036,11 +1042,32 @@ export function askAnswerSegments(
   return segments;
 }
 
-/** The line under an answer that drew on channels holding left-out messages. */
-export function askLeftOutLine(count: number): string {
-  return count === 1
-    ? "1 message from a member who opted out isn't included."
-    : `${count} messages from members who opted out aren't included.`;
+/**
+ * The line under an answer, or a summary, that drew on channels holding
+ * left-out messages. `count` is all of them; `unlinked` is how many of those
+ * were imported from Discord by an author nobody has linked to a member
+ * (#8000). Those authors never saw a choice, so they are not "members who
+ * opted out", and the line says which is which. Never whose.
+ */
+export function askLeftOutLine(count: number, unlinked = 0): string {
+  const notLinked = Math.min(Math.max(unlinked, 0), count);
+  const optedOut = count - notLinked;
+  const parts: string[] = [];
+  if (optedOut > 0) {
+    parts.push(
+      optedOut === 1
+        ? "1 message from a member who opted out isn't included."
+        : `${optedOut} messages from members who opted out aren't included.`,
+    );
+  }
+  if (notLinked > 0) {
+    parts.push(
+      notLinked === 1
+        ? "1 message imported from Discord isn't included because its author hasn't linked Discord."
+        : `${notLinked} messages imported from Discord aren't included because their authors haven't linked Discord.`,
+    );
+  }
+  return parts.join(" ");
 }
 
 /** The line Ask shows while the beta diagnostics window is on. */

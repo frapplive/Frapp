@@ -178,6 +178,11 @@ export interface AgentToolResult {
   note: string | null;
   /** Channel messages left out because their authors said no. A count. */
   leftOutMessages: number;
+  /**
+   * Of `leftOutMessages`, those imported from Discord whose author nobody
+   * has linked to a member (#8000). Missing reads as 0.
+   */
+  unlinkedMessages?: number;
 }
 
 /** A read the model can call with arguments. It changes nothing. */

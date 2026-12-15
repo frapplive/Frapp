@@ -316,3 +316,61 @@ export function messageSources(
 /** What a result says when the chapter keeps chat away from AI. */
 export const CHAT_OFF_NOTE =
   'This chapter has channel messages turned off for Frapp Intelligence, so no messages can be read.';
+
+/** The most days a withheld-messages note names; the rest are counted. */
+const WITHHELD_DAYS_NAMED = 5;
+
+/**
+ * The note that tells the model messages exist that it may not read (#8000):
+ * how many, why in kind, and on which days, never whose and never their
+ * text. Without it the model sees only what it may read, and told a member
+ * an imported announcement "was never posted" when its Discord author had
+ * simply not linked an account. Null when nothing was withheld.
+ *
+ * A message imported from Discord whose author nobody linked to a member has
+ * a null sender (`spec/behavior/ai.md` § Chat as a source); everyone else
+ * withheld has not turned Frapp Intelligence on.
+ */
+export function withheldNote(
+  withheld: readonly { senderId: string | null; createdAt: string }[],
+  timeZone: string,
+): string | null {
+  if (withheld.length === 0) return null;
+  const unlinked = withheld.filter((m) => m.senderId === null).length;
+  const optedOut = withheld.length - unlinked;
+  const why = [
+    unlinked > 0
+      ? `${unlinked} imported from Discord by ${unlinked === 1 ? 'an author who has' : 'authors who have'} not linked Discord to Frapp`
+      : null,
+    optedOut > 0
+      ? `${optedOut} from ${optedOut === 1 ? 'a member who has' : 'members who have'} not turned Frapp Intelligence on`
+      : null,
+  ].filter((part): part is string => part !== null);
+
+  const perDay = new Map<string, { label: string; count: number }>();
+  for (const message of [...withheld].sort((a, b) =>
+    a.createdAt.localeCompare(b.createdAt),
+  )) {
+    const key = new Intl.DateTimeFormat('en-CA', { timeZone }).format(
+      new Date(message.createdAt),
+    );
+    const day = perDay.get(key);
+    if (day) day.count += 1;
+    else
+      perDay.set(key, {
+        label: longDay(message.createdAt, timeZone),
+        count: 1,
+      });
+  }
+  const days = [...perDay.values()];
+  const named = days
+    .slice(0, WITHHELD_DAYS_NAMED)
+    .map((day) => `${day.label} (${day.count})`)
+    .join('; ');
+  const more =
+    days.length > WITHHELD_DAYS_NAMED
+      ? ` and ${days.length - WITHHELD_DAYS_NAMED} more days`
+      : '';
+  const total = withheld.length;
+  return `${total} ${total === 1 ? 'message' : 'messages'} here cannot be read: ${why.join(', ')}. Posted on ${named}${more}. They exist, so never say nothing was posted then or that a message is not there: say there are messages on that day you cannot read, and why.`;
+}

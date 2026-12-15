@@ -312,6 +312,25 @@ describe("Ask copy", () => {
     );
   });
 
+  it("does not call an unlinked Discord author someone who opted out (#8000)", () => {
+    expect(askLeftOutLine(3, 3)).toBe(
+      "3 messages imported from Discord aren't included because their authors haven't linked Discord.",
+    );
+    expect(askLeftOutLine(1, 1)).toBe(
+      "1 message imported from Discord isn't included because its author hasn't linked Discord.",
+    );
+    expect(askLeftOutLine(5, 2)).toBe(
+      "3 messages from members who opted out aren't included. 2 messages imported from Discord aren't included because their authors haven't linked Discord.",
+    );
+    // An answer stored before the split, or a count past the total, still reads.
+    expect(askLeftOutLine(2, undefined)).toBe(
+      "2 messages from members who opted out aren't included.",
+    );
+    expect(askLeftOutLine(1, 9)).toBe(
+      "1 message imported from Discord isn't included because its author hasn't linked Discord.",
+    );
+  });
+
   it("has words for every step the server names", () => {
     for (const step of ASK_STEPS) {
       expect(ASK_COPY.steps[step]).toMatch(/\S/);

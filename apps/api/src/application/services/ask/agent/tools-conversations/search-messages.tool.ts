@@ -9,6 +9,7 @@ import {
 import {
   ChatCatchUpService,
   type WithheldMessage,
+  unlinkedCount,
 } from '../../../chat-catch-up/chat-catch-up.service';
 import { CHAT_SOURCE_TYPE } from '../../../corpus/chat-message-corpus-source';
 import { CorpusRetrievalService } from '../../../corpus/corpus-retrieval.service';
@@ -35,6 +36,7 @@ import {
   messageSource,
   nothing,
   readDateRange,
+  withheldNote,
 } from './conversation-lines';
 
 /**
@@ -213,6 +215,24 @@ export class SearchMessagesTool implements AgentReadTool<Args> {
         source.target?.type === 'message' ? [source.target.channel_id] : [],
       ),
     );
+    // Each message once, however many of the two searches and their
+    // stretches met it; and under `from`, only that member's, since no one
+    // else's message would have been shown.
+    const withheld = [
+      ...new Map(
+        [...byWords.withheld, ...byMeaning.withheld]
+          .filter((message) => !fromUserId || message.senderId === fromUserId)
+          .map((message) => [message.id, message] as const),
+      ).values(),
+    ];
+    const notes = [
+      fitted.sources.length === 0
+        ? 'No messages matched.'
+        : fitted.cut
+          ? `${fitted.dropped} more matching messages are not shown. Narrow the search to see them.`
+          : null,
+      withheldNote(withheld, timeZone),
+    ].filter((line): line is string => line !== null);
     return {
       chapterId,
       sources: fitted.sources,
@@ -223,20 +243,9 @@ export class SearchMessagesTool implements AgentReadTool<Args> {
             : shownChannels.has(entity.id),
         ),
       ),
-      note:
-        fitted.sources.length === 0
-          ? 'No messages matched.'
-          : fitted.cut
-            ? `${fitted.dropped} more matching messages are not shown. Narrow the search to see them.`
-            : null,
-      // Each message once, however many of the two searches and their
-      // stretches met it; and under `from`, only that member's, since no one
-      // else's message would have been shown.
-      leftOutMessages: new Set(
-        [...byWords.withheld, ...byMeaning.withheld]
-          .filter((message) => !fromUserId || message.senderId === fromUserId)
-          .map((message) => message.id),
-      ).size,
+      note: notes.length > 0 ? notes.join(' ') : null,
+      leftOutMessages: withheld.length,
+      unlinkedMessages: unlinkedCount(withheld),
     };
   }
 

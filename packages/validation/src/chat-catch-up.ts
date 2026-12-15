@@ -147,6 +147,11 @@ export const ChatCatchUpSchema = z.object({
   messages_total: z.number(),
   /** Messages left out because their author has not agreed. Never whose. */
   left_out_messages: z.number(),
+  /**
+   * Of `left_out_messages`, those imported from Discord whose author nobody
+   * has linked to a member (#8000). Missing from an older server: 0.
+   */
+  unlinked_messages: z.number().optional(),
   /** Points dropped because their quote was not in the message they named. */
   unverified_points: z.number(),
   /** When the oldest and newest message read were sent, or null with none. */
@@ -284,6 +289,7 @@ export function chatCatchUpNotes(
     | "messages_read"
     | "messages_total"
     | "left_out_messages"
+    | "unlinked_messages"
     | "unverified_points"
   >,
 ): string[] {
@@ -299,7 +305,9 @@ export function chatCatchUpNotes(
     }
   }
   if (summary.left_out_messages > 0) {
-    notes.push(askLeftOutLine(summary.left_out_messages));
+    notes.push(
+      askLeftOutLine(summary.left_out_messages, summary.unlinked_messages),
+    );
   }
   return notes;
 }
