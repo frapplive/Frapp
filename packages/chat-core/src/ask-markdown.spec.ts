@@ -5,7 +5,12 @@ import {
   askPlainWords,
   askPreviewMarkdown,
   remarkAskAnswer,
+  ASK_LIST_LEAD,
+  askMarkersOf,
+  remarkAskBlocks,
   remarkAskLists,
+  remarkAskMarkersAtEnd,
+  rehypeAskBlocks,
 } from "./ask-markdown";
 
 /** The Ask answer's markdown (#5429): markers, names, lists, previews, copy. */
@@ -211,5 +216,182 @@ describe("ASK_RENDER_ELEMENTS", () => {
     }
     expect(ASK_RENDER_ELEMENTS).not.toContain("a");
     expect(ASK_RENDER_ELEMENTS).toContain("strong");
+  });
+});
+
+const paragraph = (...children: Node[]): Node => ({
+  type: "paragraph",
+  children,
+});
+const marker = (index: number): Node => ({
+  type: "askMarker",
+  children: [text(String(index + 1))],
+  data: { hName: "sup", hProperties: { "data-ask-marker": String(index) } },
+});
+const markersIn = (node: Node) =>
+  (node.children ?? [])
+    .filter((child) => child.type === "askMarker")
+    .map((child) => child.data!.hProperties!);
+
+describe("remarkAskBlocks", () => {
+  it("keeps a list a list: each item one tight paragraph, led by its bullet or number", () => {
+    const tree: Node = {
+      type: "root",
+      children: [
+        {
+          type: "list",
+          ordered: true,
+          start: 3,
+          children: [
+            {
+              type: "listItem",
+              children: [
+                paragraph(text("Tickets")),
+                paragraph(text("Then photos")),
+              ],
+            },
+            {
+              type: "listItem",
+              children: [
+                paragraph(text("Camera")),
+                {
+                  type: "list",
+                  ordered: false,
+                  children: [
+                    { type: "listItem", children: [paragraph(text("Lens"))] },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    remarkAskBlocks()(tree as never);
+    const list = tree.children![0]! as Node & { spread?: boolean };
+    expect(list.type).toBe("list");
+    expect(list.spread).toBe(false);
+    const [first, second] = list.children!;
+    expect(first!.data!.hProperties).toEqual({ [ASK_LIST_LEAD]: "3." });
+    expect(second!.data!.hProperties).toEqual({ [ASK_LIST_LEAD]: "4." });
+    const words = (item: Node) =>
+      item
+        .children![0]!.children!.map((node) =>
+          node.type === "break" ? "\n" : node.value,
+        )
+        .join("");
+    expect(words(first!)).toBe("Tickets\nThen photos");
+    expect(words(second!)).toBe("Camera\n\u00a0\u00a0• Lens");
+  });
+});
+
+describe("remarkAskMarkersAtEnd", () => {
+  const markers = [
+    { at: 5, source: 0, index: 0 },
+    { at: 9, source: 0, index: 1 },
+    { at: 14, source: 1, index: 2 },
+  ];
+
+  it("moves a paragraph's markers to its end, one per source, in first-cited order", () => {
+    const words = paragraph(
+      text("Soaked."),
+      marker(0),
+      text(" Mold "),
+      { type: "strong", children: [text("now.")] },
+      marker(2),
+      text(" Again. "),
+      marker(1),
+    );
+    remarkAskMarkersAtEnd({ markers })({
+      type: "root",
+      children: [words],
+    } as never);
+    expect(words.children!.map((node) => node.value ?? node.type)).toEqual([
+      "Soaked.",
+      " Mold ",
+      "strong",
+      " Again.",
+      "askMarker",
+      "askMarker",
+    ]);
+    expect(markersIn(words)).toEqual([
+      { "data-ask-marker": "0", "data-ask-also": "1" },
+      { "data-ask-marker": "2" },
+    ]);
+  });
+
+  it("finds a marker inside bold, and leaves a paragraph with none alone", () => {
+    const bold = paragraph({
+      type: "strong",
+      children: [text("Soon"), marker(2)],
+    });
+    const plain = paragraph(text("Nothing cited."));
+    remarkAskMarkersAtEnd({ markers })({
+      type: "root",
+      children: [bold, plain],
+    } as never);
+    expect(bold.children![0]!.children).toEqual([text("Soon")]);
+    expect(markersIn(bold)).toEqual([{ "data-ask-marker": "2" }]);
+    expect(plain.children).toEqual([text("Nothing cited.")]);
+  });
+});
+
+describe("askMarkersOf", () => {
+  it("lists a marker and the ones it stands for, skipping any it can't find", () => {
+    const markers = [
+      { at: 1, source: 0, index: 0 },
+      { at: 2, source: 0, index: 1 },
+    ];
+    expect(
+      askMarkersOf(markers, { "data-ask-marker": "0", "data-ask-also": "1,7" }),
+    ).toEqual(markers);
+    expect(askMarkersOf(markers, null)).toEqual([]);
+  });
+});
+
+describe("rehypeAskBlocks", () => {
+  const el = (tagName: string, ...children: HastLike[]): HastLike => ({
+    type: "element",
+    tagName,
+    properties: {},
+    children,
+  });
+  type HastLike = {
+    type: string;
+    tagName?: string;
+    value?: string;
+    properties?: object;
+    children?: HastLike[];
+  };
+  const t = (value: string): HastLike => ({ type: "text", value });
+
+  it("keeps blocks, wraps a stray line in a paragraph and drops the separators", () => {
+    const root: HastLike = {
+      type: "root",
+      children: [
+        el("h2", t("Housing")),
+        t("\n"),
+        el("p", t("Raise these:")),
+        t("\n"),
+        el(
+          "ul",
+          t("\n"),
+          el("li", t("Fan")),
+          t("\n"),
+          el("li", t("Door")),
+          t("\n"),
+        ),
+        t("\n"),
+        el("hr"),
+      ],
+    };
+    rehypeAskBlocks({ allowed: new Set(["p", "ul", "li", "strong"]) })(
+      root as never,
+    );
+    expect(root.children).toEqual([
+      el("p", t("Housing")),
+      el("p", t("Raise these:")),
+      el("ul", el("li", t("Fan")), el("li", t("Door"))),
+    ]);
   });
 });

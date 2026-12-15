@@ -777,6 +777,12 @@ export const ASK_COPY = {
   unverified:
     "Part of this answer could not be matched to a source. Check the sources before you rely on it.",
   sources: "Sources",
+  /**
+   * The button under an answer its sources fold into (Paul, 2026-12-15),
+   * as ChatGPT's and Perplexity's "10 sources": "1 source", "4 sources".
+   */
+  sources_count: (count: number) =>
+    count === 1 ? "1 source" : `${count} sources`,
   unavailable: {
     consent_required: "Turn on Frapp Intelligence to ask questions.",
     chapter_off:

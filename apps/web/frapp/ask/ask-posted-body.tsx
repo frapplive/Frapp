@@ -2,13 +2,9 @@
 
 import { useCallback, useMemo } from "react";
 import type { AskMarker } from "@repo/chat-core/ask-markdown";
-import {
-  ASK_COPY,
-  askPostedView,
-  type AskPostedAnswer,
-} from "@repo/validation";
+import { askPostedView, type AskPostedAnswer } from "@repo/validation";
 import { AskMarkdown } from "./ask-markdown";
-import { CitationMarker, SourceChip } from "./ask-sources";
+import { AskSourcesFold, CitationMarker } from "./ask-sources";
 
 /** A posted answer carries no names to draw. */
 const NO_ENTITIES: [] = [];
@@ -16,9 +12,10 @@ const NO_ENTITIES: [] = [];
 /**
  * A Frapp Intelligence answer as it reads once posted to a channel (#4713,
  * `spec/behavior/ai.md` § Posting an answer to the channel): its words with
- * a marker at each cited sentence, its sources as chips, and what a reader
+ * one marker per source at the end of each item or paragraph, what a reader
  * should know (cut short, or a source not everyone here can open). The
- * asker's own records are named as theirs (`askPostedSourceTitle`). The
+ * asker's own records are named as theirs (`askPostedSourceTitle`), and its
+ * sources folded into a count that opens them (Paul, 2026-12-15). The
  * words are the row's `content`, which the markers count into.
  */
 export function AskPostedBody({
@@ -45,14 +42,14 @@ export function AskPostedBody({
       <CitationMarker
         number={placed.source + 1}
         source={sources[placed.source]}
-        quote=""
+        quotes={[]}
       />
     ),
     [sources],
   );
   return (
     <div className="fr:flex fr:flex-col fr:gap-2">
-      <div className="fr:text-body fr:break-words fr:whitespace-pre-wrap fr:text-text">
+      <div className="fr:text-body fr:break-words fr:text-text">
         <AskMarkdown
           text={text}
           citations={citations}
@@ -60,16 +57,6 @@ export function AskPostedBody({
           marker={marker}
         />
       </div>
-      {sources.length > 0 ? (
-        <ol
-          aria-label={ASK_COPY.sources}
-          className="fr:m-0 fr:flex fr:list-none fr:flex-wrap fr:gap-1.5 fr:p-0"
-        >
-          {sources.map((source, index) => (
-            <SourceChip key={source.id} number={index + 1} source={source} />
-          ))}
-        </ol>
-      ) : null}
       {notes.length > 0 ? (
         <ul className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-1 fr:p-0 fr:text-meta fr:text-text-muted">
           {notes.map((note) => (
@@ -77,6 +64,7 @@ export function AskPostedBody({
           ))}
         </ul>
       ) : null}
+      <AskSourcesFold sources={sources} />
     </div>
   );
 }

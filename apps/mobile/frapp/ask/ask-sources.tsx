@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react";
+import { createContext, useContext, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   ASK_COPY,
@@ -14,9 +14,9 @@ import { touchReach } from "../ui/touch";
 import { usePointWords } from "@repo/hooks/use-point-words";
 
 /**
- * An answer's sources (R11Answer): the numbered marker after each cited
- * sentence and the chip under the words, each opening its source the one
- * way (`useSourceOpener`). Shared by an answer on the Ask page
+ * An answer's sources (R11Answer): the numbered marker at the end of each
+ * cited item and the sources folded into a count under the words (Paul,
+ * 2026-12-15), each opening its source the one way (`useSourceOpener`). Shared by an answer on the Ask page
  * (`./ask-answer`) and an answer posted to a channel
  * (`../chat/ask-answer-card`), as web's `ask-sources.tsx` is.
  */
@@ -87,7 +87,10 @@ function useSourceOpener(source: AskSource | undefined): {
   };
 }
 
-/** A small squared number after the sentence it backs. */
+/**
+ * A small squared number at the end of the item it backs, one per source
+ * (`remarkAskMarkersAtEnd`). Drawn inside the answer's `Text`.
+ */
 export function CitationMarker({
   number,
   source,
@@ -98,17 +101,21 @@ export function CitationMarker({
   const { opens, open } = useSourceOpener(source);
   if (!source) return null;
   const { name } = askSourceChip(source);
+  // No-break spaces, one before the marker and one each side of its number:
+  // it wraps whole, with the word it follows, and two markers stay apart.
   return (
-    <Text
-      accessibilityRole={opens ? "link" : undefined}
-      accessibilityLabel={`Source ${number}: ${name}`}
-      onPress={opens ? open : undefined}
-      suppressHighlighting
-      style={styles.marker}
-    >
-      {/* No-break spaces: the marker wraps whole, with the sentence it ends. */}
-      {`\u00A0${number}\u00A0`}
-    </Text>
+    <>
+      {"\u00A0"}
+      <Text
+        accessibilityRole={opens ? "link" : undefined}
+        accessibilityLabel={`Source ${number}: ${name}`}
+        onPress={opens ? open : undefined}
+        suppressHighlighting
+        style={styles.marker}
+      >
+        {`\u00A0${number}\u00A0`}
+      </Text>
+    </>
   );
 }
 
@@ -167,18 +174,79 @@ export function SourceChip({
   );
 }
 
-/** An answer's sources under its words, one chip each, as one list. */
-export function SourceChips({ sources }: { sources: readonly AskSource[] }) {
-  if (sources.length === 0) return null;
+/** How many source numbers the folded button shows before its count. */
+const BUTTON_NUMBERS = 3;
+
+/**
+ * The button an answer's sources fold into (Paul, 2026-12-15), at the end
+ * of the row under the answer, as ChatGPT's "Sources" and Perplexity's
+ * "10 sources" sit: the first few numbers, then the count. It opens the
+ * list in place (`AskSourceList`). Web's `AskSourcesButton` mirrored.
+ */
+export function AskSourcesButton({
+  sources,
+  open,
+  onToggle,
+}: {
+  sources: readonly AskSource[];
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const count = ASK_COPY.sources_count(sources.length);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={count}
+      accessibilityState={{ expanded: open }}
+      hitSlop={touchReach(size.chip)}
+      onPress={onToggle}
+      style={({ pressed }) => [
+        styles.chip,
+        (open || pressed) && styles.chipPressed,
+      ]}
+    >
+      <View style={styles.numbers}>
+        {sources.slice(0, BUTTON_NUMBERS).map((source, index) => (
+          <Text key={source.id} style={styles.chipNumber}>
+            {index + 1}
+          </Text>
+        ))}
+      </View>
+      <Text style={styles.count}>{count}</Text>
+    </Pressable>
+  );
+}
+
+/** The folded sources, open: one chip each, its number, name and date. */
+export function AskSourceList({ sources }: { sources: readonly AskSource[] }) {
   return (
     <View
       accessibilityRole="list"
       accessibilityLabel={ASK_COPY.sources}
-      style={styles.chips}
+      style={styles.list}
     >
       {sources.map((source, index) => (
         <SourceChip key={source.id} number={index + 1} source={source} />
       ))}
+    </View>
+  );
+}
+
+/**
+ * The button and its list together, for an answer drawn without the row of
+ * actions (one posted to a channel).
+ */
+export function AskSourcesFold({ sources }: { sources: readonly AskSource[] }) {
+  const [open, setOpen] = useState(false);
+  if (sources.length === 0) return null;
+  return (
+    <View style={styles.fold}>
+      <AskSourcesButton
+        sources={sources}
+        open={open}
+        onToggle={() => setOpen((was) => !was)}
+      />
+      {open ? <AskSourceList sources={sources} /> : null}
     </View>
   );
 }
@@ -189,7 +257,10 @@ const styles = StyleSheet.create({
     color: color.textMuted,
     backgroundColor: color.fillActive,
   },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: space[1.5] },
+  list: { alignItems: "flex-start", gap: space[1.5] },
+  fold: { alignItems: "flex-start", gap: space[2] },
+  numbers: { flexDirection: "row", gap: space[0.5] },
+  count: { ...text("meta"), color: color.text },
   chip: {
     flexDirection: "row",
     alignItems: "center",

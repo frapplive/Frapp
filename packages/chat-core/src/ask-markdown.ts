@@ -5,6 +5,7 @@ import {
   type AskEntity,
 } from "@repo/validation";
 import { MESSAGE_RENDER_ELEMENTS, MESSAGE_TITLE_ELEMENTS } from "./markdown";
+import { layOutAnswerBlocks, type HastNode } from "./markdown-flow";
 import { flattenMessageMarkdown } from "./reply-preview";
 
 /**
@@ -30,9 +31,17 @@ import { flattenMessageMarkdown } from "./reply-preview";
  *   become a `span` the client draws as chat draws a mention, in the same
  *   pass, which never looks inside code or a link's label.
  * - **Lists.** Chat's set has no lists: a message that starts with `- ` stays
- *   a line of text. An answer that lists things should read as a list, so
- *   `remarkAskLists` turns each list into lines led by a bullet or its
- *   number, one line an item, which the layout draws like any other lines.
+ *   a line of text. An answer that lists things should read as a list. The
+ *   new app's answer is laid out in blocks (`remarkAskBlocks`,
+ *   `rehypeAskBlocks`): each paragraph and list its own block and each item
+ *   its own row, led by its bullet or number, which the clients space apart
+ *   (Paul, 2026-12-15). Today's app still turns each list into lines led by
+ *   a bullet (`remarkAskLists`), one line an item.
+ * - **Markers at the end.** In the new app a paragraph's or a list item's
+ *   markers all go at its end, one per source (`remarkAskMarkersAtEnd`;
+ *   Paul picked it 2026-12-15, as ChatGPT and Perplexity cite): a number
+ *   after every sentence read as clutter. The one marker kept stands for
+ *   every citation of its source there, and its hover shows them all.
  *
  * Headings stay out of the set, as in chat: the prompts ask for none, and one
  * that slips through reads as a line of text.
@@ -84,6 +93,7 @@ interface MdastNode {
   value?: string;
   ordered?: boolean | null;
   start?: number | null;
+  spread?: boolean | null;
   children?: MdastNode[];
   position?: {
     start?: { offset?: number };
@@ -104,6 +114,14 @@ export const ASK_RENDER_ELEMENTS: readonly string[] = [
   ),
   "sup",
   "span",
+];
+
+/** The elements the new app's answer renders: the set above, and lists. */
+export const ASK_BLOCK_ELEMENTS: readonly string[] = [
+  ...ASK_RENDER_ELEMENTS,
+  "ul",
+  "ol",
+  "li",
 ];
 
 /** A marker element: `data-ask-marker` is its index in `askMarkers`. */
@@ -354,6 +372,153 @@ export function remarkAskLists() {
     });
   };
   return visit;
+}
+
+/** The property a list item's lead ("•" or its number) rides on. */
+export const ASK_LIST_LEAD = "data-ask-lead";
+
+/**
+ * One list item's content as the inline content of one paragraph: its
+ * paragraphs on lines of their own, a nested list's items as indented lines
+ * under it (`listLines`).
+ */
+function itemInline(item: MdastNode): MdastNode[] {
+  const out: MdastNode[] = [];
+  for (const block of item.children ?? []) {
+    if (out.length > 0) out.push({ type: "break" });
+    out.push(
+      ...(block.type === "list" ? listLines(block, 1) : inlineOf(block)),
+    );
+  }
+  return out;
+}
+
+/**
+ * Keeps every list a list, for the new app's block layout (see the header):
+ * each item one paragraph of inline content, its lead ("•" or its number)
+ * on `ASK_LIST_LEAD`, and the list tight, so an item's paragraph draws as
+ * the item's own words. Run where `remarkAskLists` ran.
+ */
+export function remarkAskBlocks() {
+  const visit = (node: MdastNode): void => {
+    for (const child of node.children ?? []) {
+      if (child.type !== "list") {
+        visit(child);
+        continue;
+      }
+      const first = child.start ?? 1;
+      child.spread = false;
+      child.children = (child.children ?? []).map((item, position) => ({
+        ...item,
+        spread: false,
+        children: [{ type: "paragraph", children: itemInline(item) }],
+        data: {
+          ...item.data,
+          hProperties: {
+            [ASK_LIST_LEAD]: child.ordered ? `${first + position}.` : "•",
+          },
+        },
+      }));
+    }
+  };
+  return visit;
+}
+
+/** Every marker in a paragraph, taken out of where it sat, in reading order. */
+function takeMarkers(node: MdastNode): MdastNode[] {
+  const taken: MdastNode[] = [];
+  const kept: MdastNode[] = [];
+  for (const child of node.children ?? []) {
+    if (child.type === "askMarker") taken.push(child);
+    else {
+      if (child.type !== "text" && child.children)
+        taken.push(...takeMarkers(child));
+      kept.push(child);
+    }
+  }
+  node.children = kept;
+  return taken;
+}
+
+/** The trailing spaces a taken marker can leave at the end of the words. */
+function trimEnd(node: MdastNode): void {
+  const last = node.children?.[node.children.length - 1];
+  if (!last) return;
+  if (last.type === "text") last.value = (last.value ?? "").trimEnd();
+  else trimEnd(last);
+}
+
+/**
+ * Moves every marker in a paragraph (a list item's words are one, see
+ * `remarkAskBlocks`) to its end, one per source in the order each was first
+ * cited (see the header). The marker kept lists the others it stands for on
+ * `data-ask-also`, so its hover can show every quote. Run after
+ * `remarkAskAnswer` and `remarkAskBlocks`.
+ */
+export function remarkAskMarkersAtEnd({
+  markers,
+}: {
+  markers: readonly AskMarker[];
+}) {
+  const indexOf = (node: MdastNode) =>
+    Number(
+      (node.data?.hProperties as Record<string, string> | undefined)?.[
+        "data-ask-marker"
+      ],
+    );
+  const visit = (node: MdastNode): void => {
+    if (node.type !== "paragraph") {
+      for (const child of node.children ?? []) visit(child);
+      return;
+    }
+    const taken = takeMarkers(node);
+    if (taken.length === 0) return;
+    trimEnd(node);
+    const bySource = new Map<number, number[]>();
+    for (const marker of taken) {
+      const index = indexOf(marker);
+      const source = markers[index]?.source ?? -1 - index;
+      bySource.set(source, [...(bySource.get(source) ?? []), index]);
+    }
+    for (const [first, ...also] of bySource.values()) {
+      const kept = markerNode(first!);
+      if (also.length > 0) {
+        (kept.data!.hProperties as Record<string, string>)["data-ask-also"] =
+          also.join(",");
+      }
+      node.children!.push(kept);
+    }
+  };
+  return visit;
+}
+
+/**
+ * The markers a marker element stands for: its own, then any it took in
+ * (`data-ask-also`). Empty when its index names none.
+ */
+export function askMarkersOf(
+  markers: readonly AskMarker[],
+  properties: Record<string, unknown> | null | undefined,
+): AskMarker[] {
+  const own = properties?.["data-ask-marker"];
+  const also = properties?.["data-ask-also"];
+  const indexes = [
+    own,
+    ...(typeof also === "string" ? also.split(",") : []),
+  ].map(Number);
+  return indexes
+    .map((index) => markers[index])
+    .filter((marker): marker is AskMarker => marker !== undefined);
+}
+
+/**
+ * The answer's hast as blocks (`layOutAnswerBlocks`): each client's last
+ * rehype pass in the new app, in place of the message's line flow.
+ */
+export function rehypeAskBlocks({ allowed }: { allowed: ReadonlySet<string> }) {
+  return (root: HastNode): void => {
+    root.children = layOutAnswerBlocks(root.children ?? [], { allowed });
+  };
 }
 
 /**

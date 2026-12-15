@@ -404,8 +404,11 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     expect(words()).toContain("what did i miss");
     expect(words()).toMatch(/12 seconds/);
     expect(words()).toContain("Formal moved to April 11.");
-    // The marker in the words, and the chip under them.
+    // The marker in the words; the chip folds into a count at the end of
+    // the row (Paul, 2026-12-15) and opens in place.
     expect(labelled("Source 1: #general")).toHaveLength(1);
+    expect(source("Source 1: #general")).toBeUndefined();
+    await press("1 source");
     expect(source("Source 1: #general")).toBeDefined();
     expect(labelled(ASK_COPY.copy_answer)).toHaveLength(1);
     expect(labelled(ASK_FEEDBACK_COPY.up)).toHaveLength(1);
@@ -415,6 +418,7 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
   it("opens a message source in its conversation, at the message, and counts the open", async () => {
     state.exchanges = [turn()];
     await draw();
+    await press("1 source");
     const chip = source("Source 1: #general")!;
     await act(async () => chip.props.onPress());
     expect(router.push).toHaveBeenCalledWith(channelPath("c-gen", "m-9"));
@@ -439,6 +443,7 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
       }),
     ];
     await draw();
+    await press("1 source");
     const chip = source("Source 1: Exam 2")!;
     await act(async () => chip.props.onPress());
     expect(state.toasts).toContain(ASK_SOURCE_OPEN_FAILED);
@@ -732,6 +737,7 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
       }),
     ];
     await draw();
+    await press("1 source");
     await act(async () => source("Source 1: Events")!.props.onPress());
     expect(router.dismissTo).toHaveBeenCalledWith(TABS.calendar.path);
     expect(router.push).not.toHaveBeenCalled();

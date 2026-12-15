@@ -1,19 +1,29 @@
-import { createContext, useContext, useMemo, type ReactNode } from "react";
-import { StyleSheet, Text } from "react-native";
+import {
+  createContext,
+  useContext,
+  useMemo,
+  type ComponentType,
+  type ReactNode,
+} from "react";
+import { StyleSheet, Text, View } from "react-native";
 import Markdown, { type Components } from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import {
-  ASK_RENDER_ELEMENTS,
+  ASK_BLOCK_ELEMENTS,
+  ASK_LIST_LEAD,
   askMarkers,
+  askMarkersOf,
   askPreviewMarkdown,
+  rehypeAskBlocks,
   remarkAskAnswer,
-  remarkAskLists,
+  remarkAskBlocks,
+  remarkAskMarkersAtEnd,
   type AskMarker,
 } from "@repo/chat-core/ask-markdown";
 import { remarkDepthCap, skipsMarkdownParse } from "@repo/chat-core/markdown";
 import type { AskCitation, AskEntity } from "@repo/validation";
-import { WORD_COMPONENTS, rehypeOneText } from "../chat/message-body";
-import { color, font, text } from "../theme";
+import { WORD_COMPONENTS } from "../chat/message-body";
+import { color, font, space, text } from "../theme";
 import { useAccent } from "../ui/provider";
 
 /**
@@ -24,21 +34,33 @@ import { useAccent } from "../ui/provider";
  * mirrored; `@repo/chat-core/ask-markdown` says how the three are carried
  * through the parse, and both apps read the same passes.
  *
- * The whole answer is one `Text`, as a message is, so a marker wraps with
- * the sentence it ends. The parse depends only on the text, its markers and
- * the listed names, so those are the memo's key; how a marker draws and
- * which channels open reach the elements through context.
+ * Unlike a message, an answer is laid out in blocks (Paul, 2026-12-15):
+ * each paragraph and list spaced apart, each list item its own row with its
+ * bullet in a gutter, and each item's markers at its end, one per source.
+ * Each block is one `Text`, so a marker wraps with the words it ends. The
+ * parse depends only on the text, its markers and the listed names, so
+ * those are the memo's key; how a marker draws and which channels open
+ * reach the elements through context.
  */
 interface AskMarkdownContextValue {
   markers: readonly AskMarker[];
-  marker: (marker: AskMarker) => ReactNode;
+  marker: AskMarkerDraw;
   canOpenChannel: (channelId: string) => boolean;
   onOpenChannel?: (channelId: string) => void;
 }
 
 const AskMarkdownContext = createContext<AskMarkdownContextValue | null>(null);
 
-const ALLOWED = new Set(ASK_RENDER_ELEMENTS);
+/**
+ * Draws one marker: the number for its source. `also` are the other
+ * citations of that source it stands for (`remarkAskMarkersAtEnd`).
+ */
+export type AskMarkerDraw = (
+  marker: AskMarker,
+  also: readonly AskMarker[],
+) => ReactNode;
+
+const ALLOWED = new Set(ASK_BLOCK_ELEMENTS);
 
 /** A property the parse set, as react-markdown hands the node over. */
 function propertyOf(node: unknown, name: string): string | null {
@@ -50,9 +72,25 @@ function propertyOf(node: unknown, name: string): string | null {
 
 function Marker({ node }: { node?: unknown }) {
   const context = useContext(AskMarkdownContext);
-  const placed =
-    context?.markers[Number(propertyOf(node, "data-ask-marker"))];
-  return context && placed ? <>{context.marker(placed)}</> : null;
+  if (!context) return null;
+  const properties =
+    (node as { properties?: Record<string, unknown> } | null)?.properties ??
+    {};
+  const [placed, ...also] = askMarkersOf(context.markers, properties);
+  return placed ? <>{context.marker(placed, also)}</> : null;
+}
+
+/** A list item: its bullet or number in a gutter, its words beside it. */
+function Item({ node, children }: { node?: unknown; children?: ReactNode }) {
+  return (
+    <View style={styles.item}>
+      <Text style={[styles.words, styles.lead]}>
+        {propertyOf(node, ASK_LIST_LEAD) ?? "\u2022"}
+      </Text>
+      {/* A tight item's words come bare, not in a paragraph. */}
+      <Text style={[styles.words, styles.itemWords]}>{children}</Text>
+    </View>
+  );
 }
 
 /** A person or channel the server named: chat's mention look. */
@@ -78,8 +116,29 @@ function Entity({ node, children }: { node?: unknown; children?: ReactNode }) {
   return <>{children}</>;
 }
 
+/** Chat's code block, which draws its text as a `Text` inside the block's. */
+const WordPre = WORD_COMPONENTS.pre as ComponentType<object>;
+
 const COMPONENTS: Components = {
   ...WORD_COMPONENTS,
+  // Each block is its own `Text`: a bare string outside one throws.
+  p: ({ children }) => <Text style={styles.words}>{children}</Text>,
+  pre: (props) => (
+    <Text style={styles.words}>
+      <WordPre {...props} />
+    </Text>
+  ),
+  ul: ({ children }) => (
+    <View accessibilityRole="list" style={styles.list}>
+      {children}
+    </View>
+  ),
+  ol: ({ children }) => (
+    <View accessibilityRole="list" style={styles.list}>
+      {children}
+    </View>
+  ),
+  li: ({ node, children }) => <Item node={node}>{children}</Item>,
   sup: ({ node }) => <Marker node={node} />,
   span: ({ node, children }) => <Entity node={node}>{children}</Entity>,
 };
@@ -99,13 +158,12 @@ function parseWords(
     remarkPlugins: [
       [remarkDepthCap, { content: words, flatten }],
       [remarkAskAnswer, { entities, markers, source: words }],
-      remarkAskLists,
+      remarkAskBlocks,
+      [remarkAskMarkersAtEnd, { markers }],
       remarkBreaks,
     ],
-    rehypePlugins: [
-      [rehypeOneText, { source: flatten ? "" : words, allowed: ALLOWED }],
-    ],
-    allowedElements: ASK_RENDER_ELEMENTS,
+    rehypePlugins: [[rehypeAskBlocks, { allowed: ALLOWED }]],
+    allowedElements: ASK_BLOCK_ELEMENTS,
     unwrapDisallowed: true,
     components: COMPONENTS,
   });
@@ -125,8 +183,7 @@ export function AskMarkdown({
   text: string;
   citations: readonly AskCitation[];
   entities: readonly AskEntity[];
-  /** Draws one marker: the number for its source. */
-  marker: (marker: AskMarker) => ReactNode;
+  marker: AskMarkerDraw;
   canOpenChannel?: (channelId: string) => boolean;
   onOpenChannel?: (channelId: string) => void;
 }) {
@@ -152,7 +209,7 @@ export function AskMarkdown({
   );
   return (
     <AskMarkdownContext.Provider value={context}>
-      <Text style={styles.words}>{parsed}</Text>
+      <View style={styles.blocks}>{parsed}</View>
     </AskMarkdownContext.Provider>
   );
 }
@@ -163,10 +220,17 @@ export function AskPreviewMarkdown({ text: words }: { text: string }) {
     const shown = askPreviewMarkdown(words);
     return parseWords(shown, [], []);
   }, [words]);
-  return <Text style={styles.words}>{parsed}</Text>;
+  return <View style={styles.blocks}>{parsed}</View>;
 }
 
 const styles = StyleSheet.create({
+  // The answer's blocks, spaced apart: 14 px, as ChatGPT and Perplexity set
+  // them; 8 px between a list's items. Web's `ask-markdown.tsx` mirrored.
+  blocks: { gap: space[3.5] },
+  list: { gap: space[2] },
+  item: { flexDirection: "row" },
+  lead: { width: space[5], color: color.textMuted },
+  itemWords: { flex: 1, minWidth: 0 },
   words: { ...text("body"), color: color.text },
   mention: { fontFamily: font.semibold },
 });

@@ -442,6 +442,12 @@ describe("New and Frapp Intelligence (3E4)", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Thought for 12 seconds")).toBeInTheDocument();
     expect(screen.getByText(/Formal moved to April 11/)).toBeInTheDocument();
+    // Sources fold into a count at the end of the row (Paul, 2026-12-15).
+    expect(screen.queryByRole("list", { name: "Sources" })).toBeNull();
+    const fold = screen.getByRole("button", { name: "1 source" });
+    expect(fold).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(fold);
+    expect(fold).toHaveAttribute("aria-expanded", "true");
     const sources = screen.getByRole("list", { name: "Sources" });
     const chip = within(sources).getByRole("link");
     expect(chip).toHaveAttribute("href", "/meetings/m1");
@@ -563,6 +569,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
       }),
     ];
     render(<AskPage />);
+    await userEvent.click(screen.getByRole("button", { name: /1 source$/ }));
     const sources = screen.getByRole("list", { name: "Sources" });
     await userEvent.click(within(sources).getByRole("button"));
     expect(toast).toHaveBeenCalledWith({

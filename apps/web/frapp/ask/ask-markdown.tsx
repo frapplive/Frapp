@@ -5,28 +5,31 @@ import { createContext, useContext, useMemo, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import {
-  ASK_RENDER_ELEMENTS,
+  ASK_BLOCK_ELEMENTS,
+  ASK_LIST_LEAD,
   askMarkers,
+  askMarkersOf,
   askPreviewMarkdown,
+  rehypeAskBlocks,
   remarkAskAnswer,
-  remarkAskLists,
+  remarkAskBlocks,
+  remarkAskMarkersAtEnd,
   type AskMarker,
 } from "@repo/chat-core/ask-markdown";
 import { remarkDepthCap, skipsMarkdownParse } from "@repo/chat-core/markdown";
 import type { AskCitation, AskEntity } from "@repo/validation";
-import {
-  MENTION_CLASS,
-  WORD_ELEMENTS,
-  rehypeMessageFlow,
-} from "../chat/message-body";
+import { MENTION_CLASS, WORD_ELEMENTS } from "../chat/message-body";
 import { chatAddress } from "../shell/open-channel";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
 
 /**
- * An answer's words as markdown in the new app: bold, italic, code and lists
- * as chat draws a message (`chat/message-body.tsx`), with Ask's numbered
- * markers and the people and channels the server named.
+ * An answer's words as markdown in the new app: bold, italic and code as chat
+ * draws a message (`chat/message-body.tsx`), with Ask's numbered markers and
+ * the people and channels the server named. Unlike a message, an answer is
+ * laid out in blocks (Paul, 2026-12-15): each paragraph and list spaced
+ * apart, each list item its own row with its bullet in a gutter, and each
+ * item's markers at its end, one per source.
  * `@repo/chat-core/ask-markdown` says how the three are carried through the
  * parse; today's web and the phone read the same passes.
  *
@@ -36,13 +39,22 @@ import { FOCUS_CLASS } from "../ui/focus";
  */
 interface AskMarkdownContextValue {
   markers: readonly AskMarker[];
-  marker: (marker: AskMarker) => ReactNode;
+  marker: AskMarkerDraw;
   canOpenChannel: (channelId: string) => boolean;
 }
 
 const AskMarkdownContext = createContext<AskMarkdownContextValue | null>(null);
 
-const ALLOWED = new Set(ASK_RENDER_ELEMENTS);
+/**
+ * Draws one marker: the number for its source. `also` are the other
+ * citations of that source it stands for (`remarkAskMarkersAtEnd`).
+ */
+export type AskMarkerDraw = (
+  marker: AskMarker,
+  also: readonly AskMarker[],
+) => ReactNode;
+
+const ALLOWED = new Set(ASK_BLOCK_ELEMENTS);
 
 /** A property the parse set, as react-markdown hands it over. */
 function propertyOf(props: object, name: string): string | null {
@@ -52,9 +64,39 @@ function propertyOf(props: object, name: string): string | null {
 
 function Marker(props: object) {
   const context = useContext(AskMarkdownContext);
-  const placed = context?.markers[Number(propertyOf(props, "data-ask-marker"))];
-  return context && placed ? <>{context.marker(placed)}</> : null;
+  if (!context) return null;
+  const [placed, ...also] = askMarkersOf(
+    context.markers,
+    props as Record<string, unknown>,
+  );
+  // A marker is an inline box, and a line may break before one; the word
+  // joiner keeps it on the line of the word it follows.
+  return placed ? (
+    <>
+      {WORD_JOINER}
+      {context.marker(placed, also)}
+    </>
+  ) : null;
 }
+
+const WORD_JOINER = "\u2060";
+
+/** A list item: its bullet or number in a gutter, its words beside it. */
+function Item({ children, ...props }: { children?: ReactNode } & object) {
+  return (
+    <li className="fr:flex">
+      <span
+        aria-hidden="true"
+        className="fr:w-5 fr:shrink-0 fr:text-text-muted"
+      >
+        {propertyOf(props, ASK_LIST_LEAD) ?? "•"}
+      </span>
+      <div className="fr:min-w-0 fr:flex-1">{children}</div>
+    </li>
+  );
+}
+
+const LIST_CLASS = "fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-2 fr:p-0";
 
 function Entity({ children, ...props }: { children?: ReactNode } & object) {
   const context = useContext(AskMarkdownContext);
@@ -77,6 +119,20 @@ function Entity({ children, ...props }: { children?: ReactNode } & object) {
 
 const COMPONENTS: Components = {
   ...WORD_ELEMENTS,
+  p: ({ children }) => <p className="fr:m-0">{children}</p>,
+  // `list-none` drops the list from VoiceOver's reading in Safari; the role
+  // puts it back.
+  ul: ({ children }) => (
+    <ul role="list" className={LIST_CLASS}>
+      {children}
+    </ul>
+  ),
+  ol: ({ children }) => (
+    <ol role="list" className={LIST_CLASS}>
+      {children}
+    </ol>
+  ),
+  li: (props) => <Item {...props} />,
   sup: (props) => <Marker {...props} />,
   span: (props) => <Entity {...props} />,
 };
@@ -96,13 +152,12 @@ function Words({
       remarkPlugins={[
         [remarkDepthCap, { content: text, flatten }],
         [remarkAskAnswer, { entities, markers, source: text }],
-        remarkAskLists,
+        remarkAskBlocks,
+        [remarkAskMarkersAtEnd, { markers }],
         remarkBreaks,
       ]}
-      rehypePlugins={[
-        [rehypeMessageFlow, { source: flatten ? "" : text, allowed: ALLOWED }],
-      ]}
-      allowedElements={ASK_RENDER_ELEMENTS}
+      rehypePlugins={[[rehypeAskBlocks, { allowed: ALLOWED }]]}
+      allowedElements={ASK_BLOCK_ELEMENTS}
       unwrapDisallowed
       components={COMPONENTS}
     >
@@ -124,8 +179,7 @@ export function AskMarkdown({
   text: string;
   citations: readonly AskCitation[];
   entities: readonly AskEntity[];
-  /** Draws one marker: the number for its source. */
-  marker: (marker: AskMarker) => ReactNode;
+  marker: AskMarkerDraw;
   canOpenChannel?: (channelId: string) => boolean;
 }) {
   // By value: a caller's list is a new array on every render.
@@ -153,10 +207,21 @@ export function AskMarkdown({
     () => ({ markers, marker, canOpenChannel }),
     [markers, marker, canOpenChannel],
   );
-  return <AskMarkdownContext value={context}>{words}</AskMarkdownContext>;
+  return (
+    <AskMarkdownContext value={context}>
+      <div className={WORDS_CLASS}>{words}</div>
+    </AskMarkdownContext>
+  );
 }
 
 /** A streaming preview: the same look; an unclosed `**` waits for its close. */
 export function AskPreviewMarkdown({ text }: { text: string }) {
-  return <Words text={askPreviewMarkdown(text)} entities={[]} markers={[]} />;
+  return (
+    <div className={WORDS_CLASS}>
+      <Words text={askPreviewMarkdown(text)} entities={[]} markers={[]} />
+    </div>
+  );
 }
+
+/** The answer's blocks, spaced apart: 14 px, as ChatGPT and Perplexity set them. */
+const WORDS_CLASS = "fr:flex fr:flex-col fr:gap-3.5";
