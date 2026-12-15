@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { isModuleEnabled } from "@repo/validation";
 import { aiAvailableFrom, useAiConsent } from "./use-ai";
 import { useCurrentChapter } from "./use-chapters";
@@ -21,8 +21,10 @@ import {
  *
  * `failed` is the permissions read's error once it has given up with nothing
  * cached (#7838): `ready` can't turn true then, so a screen draws the shared
- * error card with `retry` in place of its skeleton. A background refetch that
- * fails over cached permissions stays quiet.
+ * error card with `retry` in place of its skeleton. It stays set through the
+ * retry, with `retrying` true, so the card's button dims in place: a query
+ * with no data clears its error the moment it fetches again. A background
+ * refetch that fails over cached permissions stays quiet.
  */
 export function useSettingsPages(platform: "web" | "phone"): {
   pages: SettingsPage[];
@@ -45,16 +47,28 @@ export function useSettingsPages(platform: "web" | "phone"): {
     | undefined;
   const modules = chapter?.enabled_modules;
   const council = chapter?.kind === "council";
+  // Fetch status is read only while nothing is cached: a property read
+  // subscribes the caller to it, and the shell's callers of this hook needn't
+  // re-render on every background refetch.
+  const [lastError, setLastError] = useState<unknown>(undefined);
+  const waiting = permissions === undefined;
+  if (waiting && grants.isError && grants.error !== lastError) {
+    setLastError(grants.error);
+  }
   const failed =
-    permissions === undefined && grants.isError ? grants.error : undefined;
-  const retrying = grants.isFetching;
+    waiting && grants.errorUpdateCount > 0
+      ? grants.isError
+        ? grants.error
+        : lastError
+      : undefined;
+  const retrying = failed !== undefined && grants.isFetching;
   const { refetch: refetchGrants } = grants;
   const { refetch: refetchConsent, isError: consentFailed } = consent;
   const retry = useCallback(() => {
     void refetchGrants();
     if (consentFailed) void refetchConsent();
   }, [refetchGrants, refetchConsent, consentFailed]);
-  return useMemo(() => {
+  const decided = useMemo(() => {
     const context: SettingsPagesContext = {
       permissions,
       platform,
@@ -69,19 +83,7 @@ export function useSettingsPages(platform: "web" | "phone"): {
       pages: settingsPagesFor(context),
       context,
       ready: permissions !== undefined && aiKnown,
-      failed,
-      retry,
-      retrying,
     };
-  }, [
-    permissions,
-    platform,
-    aiAvailable,
-    aiKnown,
-    council,
-    modules,
-    failed,
-    retry,
-    retrying,
-  ]);
+  }, [permissions, platform, aiAvailable, aiKnown, council, modules]);
+  return { ...decided, failed, retry, retrying };
 }

@@ -45,6 +45,54 @@ describe("useSettingsPages when the grants read fails", () => {
     ).toBeGreaterThan(1);
   });
 
+  // A query with no data clears its error as it fetches again, so the hook
+  // keeps it: the card stays up with its button dimmed, not a skeleton.
+  it("keeps the failure through the retry, saying it is retrying", async () => {
+    let answer: ((value: { data: unknown; error: unknown }) => void) | null =
+      null;
+    let fail = true;
+    const { result } = draw(() =>
+      fail
+        ? { data: undefined, error: { status: 503 } }
+        : (new Promise((resolve) => {
+            answer = resolve;
+          }) as never),
+    );
+    await waitFor(() => expect(result.current.failed).toBeDefined());
+    expect(result.current.retrying).toBe(false);
+
+    fail = false;
+    await act(async () => result.current.retry());
+    await waitFor(() => expect(result.current.retrying).toBe(true));
+    expect(result.current.failed).toBeDefined();
+
+    await act(async () =>
+      answer!({ data: { permissions: ["members:view"] }, error: undefined }),
+    );
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    expect(result.current.failed).toBeUndefined();
+    expect(result.current.retrying).toBe(false);
+  });
+
+  it("stays quiet when a refetch fails over cached grants", async () => {
+    let fail = false;
+    const { result, GET } = draw(() =>
+      fail
+        ? { data: undefined, error: { status: 503 } }
+        : { data: { permissions: ["members:view"] }, error: undefined },
+    );
+    const reads = () =>
+      GET.mock.calls.filter(([path]) => path === "/v1/users/me/permissions")
+        .length;
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    fail = true;
+    await act(async () => result.current.retry());
+    await waitFor(() => expect(reads()).toBe(2));
+    await act(async () => new Promise((done) => setTimeout(done, 20)));
+    expect(result.current.failed).toBeUndefined();
+    expect(result.current.ready).toBe(true);
+  });
+
   it("says nothing failed while the grants are read", async () => {
     const { result } = draw(() => ({
       data: { permissions: ["members:view"] },

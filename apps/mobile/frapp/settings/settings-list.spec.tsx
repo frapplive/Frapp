@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
   council: false,
   aiKnown: true,
   failed: undefined as unknown,
+  retrying: false,
   retry: vi.fn(),
   warm: vi.fn(),
 }));
@@ -46,7 +47,7 @@ vi.mock("@repo/hooks", async () => {
         ready: state.permissions !== undefined && state.aiKnown,
         failed: state.failed,
         retry: state.retry,
-        retrying: false,
+        retrying: state.retrying,
       };
     },
   };
@@ -117,6 +118,7 @@ describe("the phone's Settings lists", () => {
     state.council = false;
     state.aiKnown = true;
     state.failed = undefined;
+    state.retrying = false;
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -302,6 +304,27 @@ describe("the phone's Settings lists", () => {
     await press("Try again");
     expect(state.retry).toHaveBeenCalledTimes(1);
     expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it("dims Try again in place while the grants are read again", async () => {
+    state.permissions = undefined;
+    state.failed = new TypeError("Network request failed");
+    state.retrying = true;
+    await draw(<SettingsPageScreen id="members" />);
+    const button = pressables().find(
+      (each) => each.props.accessibilityLabel === "Try again",
+    );
+    expect(button?.props.accessibilityState?.busy).toBe(true);
+  });
+
+  it("keeps Your settings' rows when the grants read failed", async () => {
+    state.permissions = undefined;
+    state.failed = new TypeError("Network request failed");
+    await draw(<SettingsListScreen area="personal" />);
+    expect(
+      tree!.root.findAll((node) => node.props.accessibilityRole === "alert"),
+    ).toHaveLength(0);
+    expect(screenText(tree!)).toContain("Notifications");
   });
 
   it("keeps a built page opened in its list's place from naming the list", async () => {

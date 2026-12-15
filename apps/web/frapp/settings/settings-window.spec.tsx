@@ -254,6 +254,14 @@ describe("the Settings window", () => {
     expect(state.retry).toHaveBeenCalledTimes(1);
   });
 
+  it("still opens a page of Your settings when the grants read failed", () => {
+    state.permissions = undefined;
+    state.failed = new TypeError("Failed to fetch");
+    render(<SettingsWindow area="personal" slug="notifications" />);
+    expect(screen.getByText("notifications page")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("has a view for every page built in the new look, and only those", () => {
     expect(Object.keys(BUILT_PAGE_VIEWS).sort()).toEqual(
       [...BUILT_SETTINGS_PAGES].sort(),

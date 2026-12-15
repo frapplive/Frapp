@@ -240,8 +240,10 @@ export function SettingsWindow(props: {
     (useCurrentChapter().data as { name?: string | null } | undefined)?.name ??
     "";
 
-  // Until the grants and the AI read answer, the list isn't known yet.
-  const loading = !ready;
+  // Until the grants and the AI read answer, the list isn't known yet. When
+  // the grants read gave up, a page of Your settings, which no grant decides,
+  // still opens, as on the phone (#7838); a Chapter page says it failed.
+  const loading = !ready && !(failed !== undefined && area === "personal");
   const page = loading ? undefined : openedPage(pages, area, slug);
   // An address of a page this viewer has no setting on.
   const notYours = !loading && !page && !!settingsPageBySlug(area, slug);
