@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   mayNudgeTask,
   nudgedRecently,
+  nudgePeopleLine,
   TASK_NUDGE_WINDOW_SECONDS,
   taskNudgeBody,
   taskNudgeTitle,
@@ -53,6 +54,17 @@ describe("the nudge push (#8003)", () => {
     expect(taskNudgeBody(["Clean the kitchen"])).toBe("Clean the kitchen");
     expect(taskNudgeBody(["Clean the kitchen", "Order shirts", "Book DJ"])).toBe(
       "Clean the kitchen and 2 more",
+    );
+  });
+});
+
+describe("nudgePeopleLine (#8003)", () => {
+  it("names up to three people, then how many more", () => {
+    expect(nudgePeopleLine(["Sam"])).toBe("Sam");
+    expect(nudgePeopleLine(["Sam", "Lee"])).toBe("Sam and Lee");
+    expect(nudgePeopleLine(["Sam", "Lee", "Kim"])).toBe("Sam, Lee and Kim");
+    expect(nudgePeopleLine(["Sam", "Lee", "Kim", "Ash", "Jo"])).toBe(
+      "Sam, Lee, Kim and 2 more",
     );
   });
 });

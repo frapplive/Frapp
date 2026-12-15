@@ -11,6 +11,7 @@ import {
   isHeldPosting,
   shownTaskViewRows,
   type CalendarTaskViewData,
+  type TaskNudgeAll,
   type TaskViewRow,
   type TaskViewScope,
   type TaskViewSection,
@@ -19,8 +20,11 @@ import { errorCopy } from "@repo/hooks/error-copy";
 import { claimedTaskId, claimLost } from "@repo/hooks/open-task-lines";
 import type { TaskRowModel } from "@repo/hooks/task-page";
 import { lingerInView, useTaskTicks } from "@repo/hooks/task-ticks";
+import { useNudgeTasks } from "@repo/hooks/use-task-nudges";
+import { nudgePeopleLine, TASK_NUDGE_WORDS } from "@repo/validation";
 import { useRouter } from "next/navigation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
+import { ConfirmDialog } from "../tasks/task-dialogs";
 import { TaskMenuHost, useTaskRowMenu } from "../tasks/task-menu";
 import { useTaskPanel, useTaskPanelHref } from "../tasks/task-panel";
 import { taskPagePath } from "../tasks/task-paths";
@@ -159,12 +163,19 @@ function TasksSection({
         title={section.title}
         count={section.count}
         action={
-          many ? (
-            <LinkButton onClick={() => setShowAll(!all)}>
-              {all
-                ? TASK_VIEW_WORDS.showFewer
-                : TASK_VIEW_WORDS.showAll(section.rows.length)}
-            </LinkButton>
+          section.nudgeAll || many ? (
+            <>
+              {section.nudgeAll ? (
+                <NudgeAll nudge={section.nudgeAll} />
+              ) : null}
+              {many ? (
+                <LinkButton onClick={() => setShowAll(!all)}>
+                  {all
+                    ? TASK_VIEW_WORDS.showFewer
+                    : TASK_VIEW_WORDS.showAll(section.rows.length)}
+                </LinkButton>
+              ) : null}
+            </>
           ) : undefined
         }
       />
@@ -185,6 +196,50 @@ function TasksSection({
         ))}
       </Group>
     </section>
+  );
+}
+
+/**
+ * Nudge all on Whole chapter's Overdue heading (#8003; Paul's pick,
+ * 2026-12-15), an officer's: a confirm naming who it reaches, then one push
+ * a person. Tasks nudged today are left out; once every one was, it waits.
+ */
+function NudgeAll({ nudge }: { nudge: TaskNudgeAll }) {
+  const send = useNudgeTasks();
+  const [open, setOpen] = useState(false);
+  const none = nudge.taskIds.length === 0;
+  return (
+    <>
+      <LinkButton
+        disabled={none}
+        className="fr:disabled:cursor-default fr:disabled:text-text-muted fr:disabled:no-underline"
+        onClick={() => setOpen(true)}
+      >
+        {none ? TASK_NUDGE_WORDS.noneLeft : TASK_NUDGE_WORDS.nudgeAll}
+      </LinkButton>
+      <ConfirmDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={TASK_NUDGE_WORDS.confirmTitle(nudge.people.length)}
+        line={`${nudgePeopleLine(nudge.people)} · ${TASK_NUDGE_WORDS.confirmTasks(nudge.taskIds.length)}`}
+        commit={TASK_NUDGE_WORDS.nudge}
+        pending={send.isPending}
+        onConfirm={() =>
+          send.mutate(nudge.taskIds, {
+            onSuccess: (done) => {
+              setOpen(false);
+              toast({ line: TASK_NUDGE_WORDS.sentMany(done.people) });
+            },
+            onError: (error) => {
+              setOpen(false);
+              toast({
+                line: `${TASK_NUDGE_WORDS.failed} ${errorCopy(error)}`,
+              });
+            },
+          })
+        }
+      />
+    </>
   );
 }
 

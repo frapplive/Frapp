@@ -472,3 +472,38 @@ describe("Calendar's Tasks view (#7004)", () => {
     expect(taskViewScopeOf(null)).toBe("mine");
   });
 });
+
+describe("Nudge all on Whole chapter's Overdue heading (#8003)", () => {
+  it("names every open overdue task of someone else's not nudged today, and its people once each", () => {
+    const sections = view(
+      "chapter",
+      [
+        read("late-a", { assignee_id: "sam", due_date: day(-2) }),
+        read("late-b", { assignee_id: "sam", due_date: day(-1) }),
+        read("late-c", { assignee_id: "lee", due_date: day(-3) }),
+        read("mine", { due_date: day(-2) }),
+        read("nudged", {
+          assignee_id: "kim",
+          due_date: day(-2),
+          last_nudged_at: new Date(2026, 11, 3, 8, 0).toISOString(),
+        }),
+        read("later", { assignee_id: "kim", due_date: day(4) }),
+      ],
+      [],
+      true,
+    );
+    const overdue = sections.find((s) => s.key === "chapter:overdue");
+    expect(overdue?.nudgeAll).toEqual({
+      taskIds: ["late-a", "late-b", "late-c"],
+      people: ["sam", "lee"],
+    });
+    expect(
+      sections.filter((s) => s.nudgeAll !== undefined).map((s) => s.key),
+    ).toEqual(["chapter:overdue"]);
+  });
+
+  it("puts no Nudge all on the viewer's own Overdue", () => {
+    const sections = view("mine", [read("late", { due_date: day(-2) })]);
+    expect(sections.some((s) => s.nudgeAll !== undefined)).toBe(false);
+  });
+});

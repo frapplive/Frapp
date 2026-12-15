@@ -12,6 +12,7 @@ import {
   taskProofRefusal,
   useApproveTaskExtension,
   useConfirmTask,
+  useMemberDisplayNames,
   useNow,
   useRemoveFromTaskGroup,
   useRequestTaskPhotoUploadUrl,
@@ -35,7 +36,14 @@ import {
   type TaskPageSteps,
 } from "@repo/hooks/use-task-page";
 import {
+  taskNudgeWaits,
+  useNudgePress,
+  useNudgeTask,
+} from "@repo/hooks/use-task-nudges";
+import {
   LINK_NOT_WORKING_CAPTION,
+  memberLabel,
+  TASK_NUDGE_WORDS,
   TASK_SUBTASK_TITLE_MAX_LENGTH,
   taskMarkDoneCheck,
 } from "@repo/validation";
@@ -690,7 +698,8 @@ function ProofFields({
 /**
  * The floating bar's one choice (R3Phones): More time and Mark done, Mark
  * done greyed until its proof is there; Mark not done; Send back and
- * Confirm; or Decline and Approve. Nothing when there is nothing to choose.
+ * Confirm; Decline and Approve; or Nudge, for whoever gave someone's open
+ * task or an officer (#8003). Nothing when there is nothing to choose.
  */
 function TaskBar({
   page,
@@ -711,6 +720,12 @@ function TaskBar({
   const confirm = useConfirmTask();
   const approve = useApproveTaskExtension();
   const requestUrl = useRequestTaskPhotoUploadUrl();
+  const sendNudge = useNudgeTask();
+  const { nameFor } = useMemberDisplayNames();
+  const nudge = useNudgePress(sendNudge, toast, (userId) =>
+    memberLabel(nameFor(userId) ?? null, userId),
+  );
+  const nowMs = useNow();
   const [sending, setSending] = useState(false);
   const failed = (error: unknown) =>
     toast({
@@ -849,6 +864,21 @@ function TaskBar({
         main={{
           label: TASK_PAGE_WORDS.moreTime,
           onPress: () => onOpen({ kind: "askMore" }),
+        }}
+      />
+    );
+  }
+  // Someone else's open task (#8003): one push, once a day per task. A task
+  // given to many is nudged from the Overdue heading's Nudge all.
+  if (controls.nudge && task.groupId === null) {
+    const waits = taskNudgeWaits(task, nowMs);
+    return (
+      <ActionBar
+        main={{
+          label: waits ? TASK_NUDGE_WORDS.nudged : TASK_NUDGE_WORDS.nudge,
+          unmet: waits ? TASK_NUDGE_WORDS.already : null,
+          pending: sendNudge.isPending,
+          onPress: () => nudge(task),
         }}
       />
     );

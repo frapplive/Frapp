@@ -9,6 +9,7 @@ import {
   Award,
   Ban,
   Bell,
+  BellDot,
   BellOff,
   BellRing,
   BookOpen,
@@ -266,6 +267,8 @@ export const S: Record<SymbolName, LucideIcon> = {
   hide: EyeOff,
   viewAs: Eye,
   follow: BellRing,
+  /** Nudge someone about their task (#8003). */
+  nudge: BellDot,
   unfollow: BellOff,
   remind: Clock,
   remindAt: CalendarClock,

@@ -109,6 +109,8 @@ export const SYMBOLS = {
   hide: "eye-off",
   viewAs: "eye",
   follow: "bell-ring",
+  // Nudge someone about their task (#8003).
+  nudge: "bell-dot",
   unfollow: "bell-off",
   remind: "clock",
   remindAt: "calendar-clock",

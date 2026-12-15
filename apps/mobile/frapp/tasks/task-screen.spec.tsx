@@ -9,6 +9,8 @@ import type { TaskPage } from "@repo/hooks/use-task-page";
  * draws from it and the writes its bar makes (R3Phones).
  */
 const state = vi.hoisted(() => ({
+  nudge: vi.fn(),
+  nudgeMany: vi.fn(),
   page: { status: "loading" } as TaskPage,
   markDone: vi.fn(() => Promise.resolve()),
   reopen: vi.fn(() => Promise.resolve()),
@@ -23,6 +25,11 @@ const state = vi.hoisted(() => ({
   removeStep: vi.fn(),
 }));
 
+vi.mock("@repo/hooks/use-task-nudges", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-task-nudges")>()),
+  useNudgeTask: () => ({ mutate: state.nudge, isPending: false }),
+  useNudgeTasks: () => ({ mutate: state.nudgeMany, isPending: false }),
+}));
 vi.mock("react-native", async () => {
   const { reactNativeStub } = await import("@/test/react-native-stub");
   return reactNativeStub;
@@ -377,6 +384,25 @@ describe("a task's screen on the phone", () => {
     expect(screenText(tree!)).toContain("Today at 9:00 AM");
     await press(TASK_PAGE_WORDS.confirm);
     expect(state.confirm).toHaveBeenCalledWith("t-2", expect.anything());
+  });
+
+  it("gives an officer Nudge on a member's open task, held a day after (#8003)", async () => {
+    state.page = ready(
+      { assignee_id: "sam" },
+      {},
+      { viewerId: "me", canManage: true },
+    );
+    await draw();
+    await press("Nudge");
+    expect(state.nudge).toHaveBeenCalledWith("t-1", expect.anything());
+    act(() => tree?.unmount());
+    state.page = ready(
+      { assignee_id: "sam", last_nudged_at: new Date().toISOString() },
+      {},
+      { viewerId: "me", canManage: true },
+    );
+    await draw();
+    expect(screenText(tree!)).toContain("Nudged");
   });
 
   it("lets an officer mark a member's open task done, and delete it for everyone", async () => {

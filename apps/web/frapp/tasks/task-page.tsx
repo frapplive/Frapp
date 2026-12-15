@@ -31,10 +31,18 @@ import {
   taskPageMenuKeys,
   taskPersonMenuKeys,
   type TaskPersonMenuKey,
+  type TaskRowModel,
 } from "@repo/hooks/task-page";
 import {
+  taskNudgeWaits,
+  useNudgePress,
+  useNudgeTask,
+} from "@repo/hooks/use-task-nudges";
+import {
+  memberLabel,
   moreLabel,
   taskMarkDoneCheck,
+  TASK_NUDGE_WORDS,
   TASK_SUBTASK_TITLE_MAX_LENGTH,
 } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
@@ -349,6 +357,9 @@ function TaskPageBody({
               onAskMore={() => onOpen({ kind: "askMore" })}
             />
           ) : null}
+          {page.controls.nudge && page.task.groupId === null ? (
+            <NudgeMove task={page.task} />
+          ) : null}
           {page.people ? (
             <People page={page} onOpen={onOpen} onPerson={onPerson} />
           ) : null}
@@ -633,6 +644,35 @@ function MyMoves({ page, onAskMore }: { page: Ready; onAskMore: () => void }) {
         ) : null}
       </div>
     </section>
+  );
+}
+
+/**
+ * Nudge (#8003), the main press for whoever gave someone else's open task
+ * or an officer looking in, where its member has Mark done: one push to
+ * them, once a day per task, so inside the day it reads Nudged and waits.
+ * A task given to many is nudged from the Overdue heading's Nudge all.
+ */
+function NudgeMove({ task }: { task: TaskRowModel }) {
+  const nowMs = useNow();
+  const send = useNudgeTask();
+  const { nameFor } = useMemberDisplayNames();
+  const nudge = useNudgePress(send, toast, (userId) =>
+    memberLabel(nameFor(userId) ?? null, userId),
+  );
+  const waits = taskNudgeWaits(task, nowMs);
+  return (
+    <div className="fr:flex fr:flex-wrap fr:gap-2">
+      <Button
+        variant="main"
+        pending={send.isPending}
+        unmet={waits ? TASK_NUDGE_WORDS.already : null}
+        onClick={() => nudge(task)}
+      >
+        <S.nudge aria-hidden="true" />
+        {waits ? TASK_NUDGE_WORDS.nudged : TASK_NUDGE_WORDS.nudge}
+      </Button>
+    </div>
   );
 }
 

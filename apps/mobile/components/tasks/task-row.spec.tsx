@@ -72,6 +72,8 @@ function row(overrides: Partial<TaskRowModel> = {}): TaskRowModel {
     reminderCount: 0,
     extension: null,
     extensionRequestsBlocked: false,
+    lastNudgedAt: null,
+    lastNudgedBy: null,
     ...overrides,
   };
 }

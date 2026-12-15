@@ -29,6 +29,8 @@ const day = (offset: number) =>
   localIsoDate(new Date(2026, 11, 3 + offset, 12, 0));
 
 const state = vi.hoisted(() => ({
+  nudge: vi.fn(),
+  nudgeMany: vi.fn(),
   data: null as unknown,
   params: new URLSearchParams(),
   push: vi.fn(),
@@ -46,6 +48,11 @@ const state = vi.hoisted(() => ({
   updateTask: vi.fn<(vars: unknown, options: { onSuccess: () => void }) => void>(),
 }));
 
+vi.mock("@repo/hooks/use-task-nudges", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-task-nudges")>()),
+  useNudgeTask: () => ({ mutate: state.nudge, isPending: false }),
+  useNudgeTasks: () => ({ mutate: state.nudgeMany, isPending: false }),
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push }),
   useSearchParams: () => state.params,
@@ -635,6 +642,60 @@ describe("Tasks (#7004)", () => {
     });
   });
 
+  it("nudges from an officer's right click, and waits a day after (#8003)", async () => {
+    state.permissions = ["members:view", "tasks:manage"];
+    state.tasks = [
+      taskRead("t-given", "Stack the chairs", {
+        assignee_id: "jordan",
+        created_by: "me",
+      }),
+      taskRead("t-nudged", "Order shirts", {
+        assignee_id: "jordan",
+        created_by: "me",
+        last_nudged_at: new Date().toISOString(),
+      }),
+    ];
+    await openTasks();
+    await userEvent.click(screen.getByRole("radio", { name: "Given by you" }));
+    await userEvent.pointer({
+      keys: "[MouseRight]",
+      target: screen.getByRole("link", { name: /Stack the chairs/ }),
+    });
+    await userEvent.click(screen.getByRole("menuitem", { name: "Nudge" }));
+    expect(state.nudge).toHaveBeenCalledWith("t-given", expect.anything());
+    await userEvent.keyboard("{Escape}");
+    await userEvent.pointer({
+      keys: "[MouseRight]",
+      target: screen.getByRole("link", { name: /Order shirts/ }),
+    });
+    expect(
+      screen.getByRole("menuitem", { name: "Nudged" }).getAttribute(
+        "aria-disabled",
+      ),
+    ).toBe("true");
+  });
+
+  it("nudges everyone about their overdue tasks from Whole chapter's Overdue heading, after a confirm naming them (#8003)", async () => {
+    state.permissions = ["members:view", "tasks:manage"];
+    state.tasks = [
+      taskRead("t-late", "Stack the chairs", {
+        assignee_id: "jordan",
+        created_by: "officer",
+        due_date: day(-2),
+      }),
+    ];
+    await openTasks();
+    await userEvent.click(screen.getByRole("radio", { name: "Whole chapter" }));
+    await userEvent.click(screen.getByRole("button", { name: "Nudge all" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain("Nudge 1 person?");
+    expect(dialog.textContent).toContain("About 1 overdue task");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Nudge" }),
+    );
+    expect(state.nudgeMany).toHaveBeenCalledWith(["t-late"], expect.anything());
+  });
+
   it("moves a task's due date from an officer's right click (#8003)", async () => {
     state.permissions = ["members:view", "tasks:manage"];
     state.tasks = [
@@ -652,8 +713,9 @@ describe("Tasks (#7004)", () => {
     const rows = screen
       .getAllByRole("menuitem")
       .map((row) => row.textContent?.trim() ?? "");
-    // Changing it leads; marking it done for them is a rare row.
-    expect(rows.slice(0, 3)).toEqual(["Due date", "Reassign", "Edit"]);
+    // Nudge leads (#8003), then changing it; marking it done for them is a
+    // rare row.
+    expect(rows.slice(0, 4)).toEqual(["Nudge", "Due date", "Reassign", "Edit"]);
     expect(rows).toContain("Mark done for them");
     expect(rows.at(-1)).toBe("Delete task");
     await userEvent.click(screen.getByRole("menuitem", { name: "Due date" }));

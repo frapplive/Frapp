@@ -12,6 +12,7 @@ import Award from "lucide-react-native/icons/award";
 import Ban from "lucide-react-native/icons/ban";
 import Bell from "lucide-react-native/icons/bell";
 import BellOff from "lucide-react-native/icons/bell-off";
+import BellDot from "lucide-react-native/icons/bell-dot";
 import BellRing from "lucide-react-native/icons/bell-ring";
 import BookOpen from "lucide-react-native/icons/book-open";
 import Bookmark from "lucide-react-native/icons/bookmark";
@@ -275,6 +276,8 @@ const ICON: Record<IconName, LucideIcon> = {
   hide: EyeOff,
   viewAs: Eye,
   follow: BellRing,
+  /** Nudge someone about their task (#8003). */
+  nudge: BellDot,
   unfollow: BellOff,
   remind: Clock,
   remindAt: CalendarClock,

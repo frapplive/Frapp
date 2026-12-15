@@ -27,6 +27,40 @@ function row(extra: Record<string, unknown> = {}) {
 }
 
 describe("taskRowMenuGroups (#8003)", () => {
+  it("gives whoever gave a task Nudge on it, and nobody else who isn't an officer", () => {
+    const giver = taskScreenControls({
+      row: row({ created_by: "me" }),
+      viewerId: "me",
+      canManage: false,
+      toggleRefused: false,
+    });
+    expect(taskRowMenuGroups(giver)).toEqual([["nudge"], ["copyLink"]]);
+    const someone = taskScreenControls({
+      row: row({ created_by: "officer" }),
+      viewerId: "me",
+      canManage: false,
+      toggleRefused: false,
+    });
+    expect(taskRowMenuGroups(someone).flat()).not.toContain("nudge");
+  });
+
+  it("never offers Nudge on a done task or the viewer's own", () => {
+    const done = taskScreenControls({
+      row: row({ status: "COMPLETED", stored_status: "COMPLETED" }),
+      viewerId: "me",
+      canManage: true,
+      toggleRefused: false,
+    });
+    expect(done.nudge).toBe(false);
+    const own = taskScreenControls({
+      row: row({ assignee_id: "me" }),
+      viewerId: "me",
+      canManage: true,
+      toggleRefused: false,
+    });
+    expect(own.nudge).toBe(false);
+  });
+
   it("gives a member their own task's actions and Copy link", () => {
     const task = row({ assignee_id: "me", created_by: "officer" });
     const controls = taskScreenControls({
@@ -48,11 +82,11 @@ describe("taskRowMenuGroups (#8003)", () => {
       canManage: true,
       toggleRefused: false,
     });
-    // Changing it leads; Mark done for them waits with the rare rows, and
-    // never more than three groups (R4Menus).
+    // Nudge leads (#8003); Mark done for them waits with the rare rows,
+    // and never more than three groups (R4Menus).
     expect(taskRowMenuGroups(controls)).toEqual([
-      ["dueDate", "reassign", "edit"],
-      ["markDoneForThem", "duplicate", "copyLink"],
+      ["nudge"],
+      ["dueDate", "reassign", "edit", "markDoneForThem", "duplicate", "copyLink"],
       ["delete"],
     ]);
   });

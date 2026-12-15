@@ -70,6 +70,8 @@ export const TASK_NUDGE_WORDS = {
   /** Nudge all's toast. */
   sentMany: (people: number) =>
     people === 1 ? "Nudged 1 person" : `Nudged ${people} people`,
+  /** What a failed nudge says before its reason. */
+  failed: "Couldn't nudge.",
   /** A nudge someone else sent first, inside the window. */
   already: "Already nudged today",
   /** Nudge all's confirm. */
@@ -77,9 +79,22 @@ export const TASK_NUDGE_WORDS = {
     people === 1 ? "Nudge 1 person?" : `Nudge ${people} people?`,
   confirmTasks: (tasks: number) =>
     tasks === 1 ? "About 1 overdue task" : `About ${tasks} overdue tasks`,
-  /** Nudge all when every overdue task was nudged today. */
-  noneLeft: "Everyone was nudged today",
+  /** Nudge all, waiting, once every overdue task was nudged today. */
+  noneLeft: "All nudged",
 } as const;
+
+/**
+ * Who Nudge all reaches, for its confirm: "Sam", "Sam and Lee",
+ * "Sam, Lee and Kim", "Sam, Lee, Kim and 4 more".
+ */
+export function nudgePeopleLine(names: readonly string[]): string {
+  const shown = 3;
+  if (names.length <= 1) return names[0] ?? "";
+  if (names.length <= shown) {
+    return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  }
+  return `${names.slice(0, shown).join(", ")} and ${names.length - shown} more`;
+}
 
 /** The push's title: "{Sender} nudged you". */
 export function taskNudgeTitle(senderName: string | null): string {

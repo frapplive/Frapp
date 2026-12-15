@@ -38,12 +38,19 @@ const day = (offset: number) =>
   localIsoDate(new Date(2026, 11, 3 + offset, 12, 0));
 
 const state = vi.hoisted(() => ({
+  nudge: vi.fn(),
+  nudgeMany: vi.fn(),
   data: null as unknown,
   params: new URLSearchParams(),
   tasks: [] as Record<string, unknown>[],
   open: [] as Record<string, unknown>[],
 }));
 
+vi.mock("@repo/hooks/use-task-nudges", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-task-nudges")>()),
+  useNudgeTask: () => ({ mutate: state.nudge, isPending: false }),
+  useNudgeTasks: () => ({ mutate: state.nudgeMany, isPending: false }),
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
   useSearchParams: () => state.params,

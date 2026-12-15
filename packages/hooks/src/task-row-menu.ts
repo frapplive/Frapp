@@ -25,13 +25,13 @@ import {
  * Only what the viewer may do is listed (R4Menus).
  *
  * At most three groups, a line between each (R4Menus): what you do with a
- * task (Mark done, Confirm, Start, More time); then the rest, changing it
- * (Due date, Reassign, Edit) before the rare rows (Give it back,
- * Duplicate, Copy link); then the deletes, red and last. Where the viewer
- * does none of the first (an officer on someone else's task), changing it
- * leads, and Mark done for them waits in the rare rows: an officer's main
- * action on a member's task is not marking it done for them, and that one
- * can't be taken back (only Send back, which tells the member).
+ * task (Mark done, Confirm, Start, More time, Nudge); then the rest,
+ * changing it (Due date, Reassign, Edit) before the rare rows (Give it
+ * back, Duplicate, Copy link); then the deletes, red and last. On someone
+ * else's open task, Nudge leads for an officer or whoever gave it (#8003),
+ * and Mark done for them waits in the rare rows: an officer's main action
+ * on a member's task is not marking it done for them, and that one can't
+ * be taken back (only Send back, which tells the member).
  */
 export type TaskActionKey =
   | "markDone"
@@ -39,6 +39,7 @@ export type TaskActionKey =
   | "confirm"
   | "start"
   | "askForMoreTime"
+  | "nudge"
   | "dueDate"
   | "reassign"
   | "edit"
@@ -76,6 +77,7 @@ export function taskRowMenuGroups(
   if (one && controls.confirmInMenu) act.push("confirm");
   if (one && controls.start) act.push("start");
   if (one && controls.askForMoreTime) act.push("askForMoreTime");
+  if (one && controls.nudge) act.push("nudge");
   const change: TaskActionKey[] = [];
   if (one && controls.edit) change.push("dueDate");
   if (one && controls.reassign) change.push("reassign");

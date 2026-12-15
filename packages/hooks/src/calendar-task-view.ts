@@ -6,7 +6,9 @@ import {
   AI_SUGGESTION_COPY,
   can,
   DEFAULT_POINT_WORDS,
+  mayNudgeTask,
   memberLabel,
+  nudgedRecently,
   TASK_AUDIENCE_COPY,
   type PointWords,
 } from "@repo/validation";
@@ -221,6 +223,51 @@ export interface TaskViewSection {
   /** "4", "9 open · 3 overdue". */
   count: string | null;
   rows: TaskViewRow[];
+  /**
+   * Nudge all (#8003), on Whole chapter's Overdue heading for an officer:
+   * every open overdue task of someone else's not nudged today, and the
+   * people it reaches, by name, for the confirm. Empty once all were
+   * nudged today, when the heading's Nudge all waits.
+   */
+  nudgeAll?: TaskNudgeAll;
+}
+
+/** What Nudge all on an Overdue heading sends (#8003). */
+export interface TaskNudgeAll {
+  taskIds: string[];
+  /** Who it reaches, by name, each once. */
+  people: string[];
+}
+
+/**
+ * Nudge all's tasks among `rows` (#8003): open overdue tasks the viewer may
+ * nudge as an officer, not nudged in the last day, and their people.
+ */
+export function taskNudgeAll(
+  rows: readonly TaskRowModel[],
+  input: { viewerId: string | null; nameOf: (id: string) => string; now: Date },
+): TaskNudgeAll {
+  const nowMs = input.now.getTime();
+  const taskIds: string[] = [];
+  const people: string[] = [];
+  const seen = new Set<string>();
+  for (const row of rows) {
+    if (bucketOf(row, input.now) !== "overdue") continue;
+    const facts = {
+      assigneeId: row.assigneeId,
+      createdBy: row.createdBy,
+      done: row.isDone,
+      lastNudgedAt: row.lastNudgedAt,
+    };
+    if (!mayNudgeTask(facts, input.viewerId, true)) continue;
+    if (nudgedRecently(row.lastNudgedAt, nowMs)) continue;
+    taskIds.push(row.id);
+    if (row.assigneeId && !seen.has(row.assigneeId)) {
+      seen.add(row.assigneeId);
+      people.push(input.nameOf(row.assigneeId));
+    }
+  }
+  return { taskIds, people };
 }
 
 const BUCKET_ORDER: readonly TaskDueBucket[] = [
@@ -387,6 +434,7 @@ function dueSections(
   rows: readonly TaskRowModel[],
   input: { viewerId: string | null; nameOf: (id: string) => string; now: Date },
   keyPrefix: string,
+  { nudgeOverdue = false }: { nudgeOverdue?: boolean } = {},
 ): TaskViewSection[] {
   const folded = foldGroups([...rows].sort(byDue), input);
   return BUCKET_ORDER.flatMap((bucket) => {
@@ -400,6 +448,9 @@ function dueSections(
         title: TASK_DUE_BUCKET_LABELS[bucket],
         count: String(inBucket.length),
         rows: inBucket.map(({ item }) => item),
+        ...(nudgeOverdue && bucket === "overdue"
+          ? { nudgeAll: taskNudgeAll(rows, input) }
+          : {}),
       },
     ];
   });
@@ -630,6 +681,7 @@ export function calendarTaskView(input: {
       tasks.filter((row) => !row.isDone),
       lines,
       "chapter",
+      { nudgeOverdue: true },
     ),
   );
   sections.push(...upForGrabsSection(open, now, words));
