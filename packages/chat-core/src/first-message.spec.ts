@@ -1,28 +1,33 @@
 import { describe, expect, it, vi } from "vitest";
+import { FIRST_MESSAGE_WORDS } from "@repo/validation";
 import {
   hasNewMessageDraft,
   keepNewMessageDraft,
   readNewMessageDraft,
+  sendFirstMessage,
   stageFirstMessage,
   subscribeNewMessageDrafts,
   takeFirstMessage,
 } from "./first-message";
 
 describe("a new message's first words", () => {
-  it("are handed to the conversation once, and say when they were taken", () => {
+  it("are handed to the conversation once, and let the draft go only once queued (#7064)", () => {
     const onTaken = vi.fn();
     stageFirstMessage("c1", "Rides at six?", onTaken);
+    const first = takeFirstMessage("c1");
+    expect(first?.text).toBe("Rides at six?");
+    // Taken is not queued: the kept draft stays until `sent`.
     expect(onTaken).not.toHaveBeenCalled();
-    expect(takeFirstMessage("c1")).toBe("Rides at six?");
-    expect(onTaken).toHaveBeenCalledTimes(1);
     expect(takeFirstMessage("c1")).toBeNull();
+    first?.sent();
+    first?.sent();
     expect(onTaken).toHaveBeenCalledTimes(1);
   });
 
   it("are only the conversation's they were staged for", () => {
     stageFirstMessage("c2", "Hello");
     expect(takeFirstMessage("other")).toBeNull();
-    expect(takeFirstMessage("c2")).toBe("Hello");
+    expect(takeFirstMessage("c2")?.text).toBe("Hello");
   });
 });
 
@@ -38,9 +43,84 @@ describe("a new message's first words, and who wrote them", () => {
 
   it("are handed to their writer, and to a caller that names nobody", () => {
     stageFirstMessage("c4", "Mine", undefined, "me");
-    expect(takeFirstMessage("c4", "me")).toBe("Mine");
+    expect(takeFirstMessage("c4", "me")?.text).toBe("Mine");
     stageFirstMessage("c4", "Mine", undefined, "me");
-    expect(takeFirstMessage("c4")).toBe("Mine");
+    expect(takeFirstMessage("c4")?.text).toBe("Mine");
+  });
+});
+
+describe("sending a new message's first words (#7064)", () => {
+  const take = (onTaken: () => void) => {
+    stageFirstMessage("c5", "Rides at six?", onTaken);
+    return takeFirstMessage("c5")!;
+  };
+  type Send = (
+    text: string,
+    opts: { keepDraft: true; onQueued: () => void },
+  ) => Promise<unknown>;
+  const how = (send: Send, composerEmpty: boolean) => ({
+    send: vi.fn(send),
+    composerEmpty: () => composerEmpty,
+    putInComposer: vi.fn(),
+    toast: vi.fn(),
+  });
+
+  it("lets the kept draft go the moment the outbox holds the words, before the send resolves", async () => {
+    const onTaken = vi.fn();
+    let posted: (value: unknown) => void = () => undefined;
+    const ways = how(
+      (_text, opts) =>
+        new Promise((resolve) => {
+          opts.onQueued();
+          posted = resolve;
+        }),
+      true,
+    );
+    const sending = sendFirstMessage(take(onTaken), ways);
+    expect(ways.send).toHaveBeenCalledWith("Rides at six?", {
+      keepDraft: true,
+      onQueued: expect.any(Function),
+    });
+    // Queued, the POST still out: the pencil no longer holds the words.
+    expect(onTaken).toHaveBeenCalledTimes(1);
+    posted(undefined);
+    await sending;
+    expect(onTaken).toHaveBeenCalledTimes(1);
+    expect(ways.putInComposer).not.toHaveBeenCalled();
+    expect(ways.toast).not.toHaveBeenCalled();
+  });
+
+  it("keeps the kept draft when the send resolves without queueing anything", async () => {
+    const onTaken = vi.fn();
+    const ways = how(async () => false, true);
+    await sendFirstMessage(take(onTaken), ways);
+    expect(onTaken).not.toHaveBeenCalled();
+  });
+
+  it("puts refused words in an empty composer, and keeps them under the pencil too", async () => {
+    const onTaken = vi.fn();
+    const ways = how(async () => {
+      throw new Error("full");
+    }, true);
+    await sendFirstMessage(take(onTaken), ways);
+    expect(ways.putInComposer).toHaveBeenCalledWith("Rides at six?");
+    // The composer's own save uses the storage that just failed.
+    expect(onTaken).not.toHaveBeenCalled();
+    expect(ways.toast).toHaveBeenCalledWith(FIRST_MESSAGE_WORDS.inComposer);
+  });
+
+  it("keeps refused words as New message's draft over a composer that holds words", async () => {
+    const onTaken = vi.fn();
+    // Dexie's quota failure is an AbortError, which reads as "offline"
+    // elsewhere: the line says where the words are regardless.
+    const abort = Object.assign(new Error("quota"), { name: "AbortError" });
+    const ways = how(async () => {
+      throw abort;
+    }, false);
+    await sendFirstMessage(take(onTaken), ways);
+    expect(ways.putInComposer).not.toHaveBeenCalled();
+    expect(onTaken).not.toHaveBeenCalled();
+    expect(ways.toast).toHaveBeenCalledWith(FIRST_MESSAGE_WORDS.inNewMessage);
   });
 });
 

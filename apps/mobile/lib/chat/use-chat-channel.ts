@@ -241,6 +241,8 @@ export interface SendOptions {
    * the caller says so.
    */
   keepDraft?: boolean;
+  /** Told once the outbox holds the message (`sendMessage`'s). */
+  onQueued?: () => void;
 }
 
 /**
@@ -1188,6 +1190,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
           mentionPicks: options.mentionPicks ?? null,
           rolePicks: options.rolePicks ?? null,
           keepDraft: true,
+          onQueued: options.onQueued,
         });
         // A send confirmed live may have a hint for its sender (#6299).
         if (result.sent) void askChatHint(apiClient, result.sent);

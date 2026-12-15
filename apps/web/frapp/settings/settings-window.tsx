@@ -50,7 +50,7 @@ import { IconButton } from "../ui/icon-button";
 import { LayerHost, useLayerHost } from "../ui/layer-host";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
-import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
 import { AccountPage } from "./account-page";
 import { AppearanceSettings } from "./appearance";
@@ -226,7 +226,8 @@ export function SettingsWindow(props: {
   const { area, slug, view, item } =
     settingsAddress(pathname, useSearchParams() ?? "") ?? props;
   useTitleFollowsAddress(pathname);
-  const { pages, context, ready } = useSettingsPages("web");
+  const { pages, context, ready, failed, retry, retrying } =
+    useSettingsPages("web");
   const [typed, setTyped] = useState("");
   // Bumped each time the list opens a page: pressing the page that's open
   // goes back to its top even while one of its own pages shows, where the
@@ -239,8 +240,10 @@ export function SettingsWindow(props: {
     (useCurrentChapter().data as { name?: string | null } | undefined)?.name ??
     "";
 
-  // Until the grants and the AI read answer, the list isn't known yet.
-  const loading = !ready;
+  // Until the grants and the AI read answer, the list isn't known yet. When
+  // the grants read gave up, a page of Your settings, which no grant decides,
+  // still opens, as on the phone (#7838); a Chapter page says it failed.
+  const loading = !ready && !(failed !== undefined && area === "personal");
   const page = loading ? undefined : openedPage(pages, area, slug);
   // An address of a page this viewer has no setting on.
   const notYours = !loading && !page && !!settingsPageBySlug(area, slug);
@@ -354,6 +357,14 @@ export function SettingsWindow(props: {
                       setTyped("");
                       open(href);
                     }}
+                  />
+                ) : loading && failed !== undefined ? (
+                  // The grants read gave up: say so with Try again, not a
+                  // skeleton that never ends (#7838).
+                  <ErrorCard
+                    error={failed}
+                    onRetry={retry}
+                    retrying={retrying}
                   />
                 ) : loading ? (
                   <Skeleton label={SETTINGS_WINDOW_WORDS.loading}>

@@ -383,7 +383,9 @@ describe("a new message on the phone", () => {
   describe("sending it", () => {
     it("holds Send until someone is picked, and says so on a press", async () => {
       await draw();
-      expect(box().props.accessibilityLabel).toBe(NEW_MESSAGE_WORDS.placeholder);
+      expect(box().props.accessibilityLabel).toBe(
+        NEW_MESSAGE_WORDS.placeholder,
+      );
       await write("Rides at six?");
       expect(sendButton().props.accessibilityState.disabled).toBe(true);
       // Grey, but it still takes the press that says why.
@@ -408,9 +410,12 @@ describe("a new message on the phone", () => {
       expect(state.startDm).toHaveBeenCalledWith({ member_id: "u2" });
       expect(state.startGroup).not.toHaveBeenCalled();
       expect(router.replace).toHaveBeenCalledWith(channelPath("made-dm"));
-      // Still the kept draft until the conversation takes the words.
+      // Still the kept draft until the conversation has queued the words.
       expect(hasNewMessageDraft("me", "chapter")).toBe(true);
-      expect(takeFirstMessage("made-dm")).toBe("Rides at six?");
+      const first = takeFirstMessage("made-dm");
+      expect(first?.text).toBe("Rides at six?");
+      expect(hasNewMessageDraft("me", "chapter")).toBe(true);
+      first?.sent();
       expect(hasNewMessageDraft("me", "chapter")).toBe(false);
     });
 
@@ -425,7 +430,7 @@ describe("a new message on the phone", () => {
       });
       expect(state.startDm).not.toHaveBeenCalled();
       expect(router.replace).toHaveBeenCalledWith(channelPath("made-group"));
-      expect(takeFirstMessage("made-group")).toBe("Dinner?");
+      expect(takeFirstMessage("made-group")?.text).toBe("Dinner?");
     });
 
     it("writes into the conversation these people already have, never a second one", async () => {
@@ -438,7 +443,7 @@ describe("a new message on the phone", () => {
       expect(state.startGroup).not.toHaveBeenCalled();
       expect(state.startDm).not.toHaveBeenCalled();
       expect(router.replace).toHaveBeenCalledWith(channelPath("group"));
-      expect(takeFirstMessage("group")).toBe("Same group");
+      expect(takeFirstMessage("group")?.text).toBe("Same group");
     });
 
     it("holds the box, words and all, while the conversation starts", async () => {

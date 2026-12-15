@@ -227,6 +227,20 @@ export function Timeline({
       ),
     [rows, askTurns],
   );
+  // A row with the "New" line, a moved-in tile or one of this member's Ask
+  // turns drawn above it starts a run, so the row above ends one: Bubbles
+  // rounds that bubble and draws its face, and the row under names its
+  // sender again (§11 § Bubbles).
+  const breaksAbove = (index: number) => {
+    const row = rows[index];
+    if (!row || index === 0) return false;
+    const above = rows[index - 1]!.row.message.client_message_id;
+    return (
+      unread.dividerKey === row.row.message.client_message_id ||
+      !!tiles?.get(index) ||
+      (askTurnsByRow.get(above)?.length ?? 0) > 0
+    );
+  };
   const turnsUnder = (key: string) =>
     askTurnsByRow
       .get(key)
@@ -503,7 +517,12 @@ export function Timeline({
                 <div data-row-index={index}>
                   <MessageRow
                     message={row.message}
-                    startsRun={decorated.startsRun || unread.dividerKey === key}
+                    startsRun={
+                      decorated.startsRun ||
+                      unread.dividerKey === key ||
+                      breaksAbove(index)
+                    }
+                    endsRun={decorated.endsRun || breaksAbove(index + 1)}
                     tombstone={row.visibility === "tombstone"}
                     lit={row.message.id === landingId}
                     replyParent={replyParent}

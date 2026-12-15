@@ -86,7 +86,7 @@ type Option =
  *
  * Send makes the conversation and opens it; the words go with it and are
  * sent there, through the outbox every send goes through
- * (`stageFirstMessage`). Until the conversation has them the box keeps
+ * (`stageFirstMessage`). Until the conversation has queued them the box keeps
  * them, dimmed while it starts, and they stay the kept draft. Closing keeps
  * the people and the words for the pencil to bring back (principle 21), and
  * a start that answers after the pane closed sends nothing.

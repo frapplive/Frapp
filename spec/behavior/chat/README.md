@@ -183,7 +183,6 @@ Owner request, 2026-11-06 ([#2252](https://github.com/pdcarlson/Frapp/issues/225
 - **A member picks cozy (the default), compact or bubbles**, on web and on the phone.
   What each draws is [`components.md` §11 § Density](../../ui/design-system/components.md#density).
   A thread follows its channel's density, and a channel's own display and Always formal apply there too (#7590).
-  Not built yet in the new look: Bubbles, which draws as Cozy there until it is.
 - **It is device state, not a server preference**, like the last channel above: kept per browser or phone (`localStorage`, AsyncStorage, key in `@repo/chat-core/density`), so a phone can stay cozy while a laptop is compact.
   It is not keyed by member, so a shared device keeps one density across sign-ins, and sign-out leaves it.
   Syncing it to the account would need a stored setting and an endpoint; revisit if members ask for it to follow them.

@@ -19,7 +19,7 @@ import {
   skipsMarkdownParse,
   type HastNode,
 } from "@repo/chat-core/markdown";
-import { OverBackgroundContext } from "./over-background";
+import { OnAccentContext, useOpaqueFill } from "./on-accent";
 import { ownOrigins, ownPath } from "./own-link";
 import { cn } from "../ui/cn";
 import { Emoji } from "../ui/emoji";
@@ -47,6 +47,12 @@ const RENDERED = [...MESSAGE_RENDER_ELEMENTS, MESSAGE_EMOJI_ELEMENT];
 const TITLE_CLASS = "fr:m-0 fr:inline-block fr:w-full fr:align-top";
 export const MENTION_CLASS =
   "fr:rounded-bar fr:bg-transparent fr:font-semibold fr:text-accent-text";
+/**
+ * A mention on the viewer's own bubble: an opaque pair of its own, never the
+ * accent's text on the accent (`OnAccentContext`).
+ */
+const MENTION_ON_ACCENT_CLASS =
+  "fr:rounded-bar fr:bg-raised fr:px-0.5 fr:font-semibold fr:text-accent-text";
 const CODE_CLASS =
   "fr:rounded-mark fr:px-1 fr:py-0.5 fr:font-mono fr:text-meta";
 const CODE_BLOCK_CLASS =
@@ -80,15 +86,19 @@ function EmojiElement({
 
 /**
  * Code, on its own fill: an opaque one over a chat background
- * (`OverBackgroundContext` says why).
+ * (`OverBackgroundContext` says why) and on the viewer's own bubble, where
+ * it takes the page's own text too (`OnAccentContext`).
  */
 function Code({ children }: { children?: ReactNode }) {
-  const overBackground = useContext(OverBackgroundContext);
+  const opaque = useOpaqueFill();
+  const onAccent = useContext(OnAccentContext);
   return (
     <code
       className={cn(
         /\n/.test(String(children)) ? CODE_BLOCK_CLASS : CODE_CLASS,
-        overBackground ? "fr:bg-raised" : "fr:bg-fill-active",
+        opaque ? "fr:bg-raised" : "fr:bg-fill-active",
+        // On the accent it takes the page's own text, not the bubble's.
+        onAccent && "fr:text-text",
       )}
     >
       {children}
@@ -110,6 +120,9 @@ export const WORD_ELEMENTS: Components = {
 
 const LINK_CLASS =
   "fr:break-words fr:text-accent-text fr:underline fr:underline-offset-2";
+/** A link on the viewer's own bubble keeps the words' colour and its underline. */
+const LINK_ON_ACCENT_CLASS =
+  "fr:break-words fr:text-inherit fr:underline fr:underline-offset-2";
 
 /** The words a chip draws, for `onChip`: its text, through any emoji. */
 function textOf(node: ReactNode): string {
@@ -138,6 +151,8 @@ export const MessageBody = memo(function MessageBody({
   onChip?: (handle: string) => (() => void) | null;
 }) {
   const flatten = skipsMarkdownParse(content);
+  const onAccent = useContext(OnAccentContext);
+  const linkClass = onAccent ? LINK_ON_ACCENT_CLASS : LINK_CLASS;
   return (
     <ReactMarkdown
       remarkPlugins={[
@@ -185,7 +200,7 @@ export const MessageBody = memo(function MessageBody({
           if (!href || !isSafeHref(href)) return <>{children}</>;
           const inPlace = ownPath(href);
           return inPlace ? (
-            <Link href={inPlace} prefetch={false} className={LINK_CLASS}>
+            <Link href={inPlace} prefetch={false} className={linkClass}>
               {children}
             </Link>
           ) : (
@@ -193,14 +208,17 @@ export const MessageBody = memo(function MessageBody({
               href={href}
               target="_blank"
               rel="noopener noreferrer"
-              className={LINK_CLASS}
+              className={linkClass}
             >
               {children}
             </a>
           );
         },
-        mark: ({ className, children, ...rest }) => {
+        mark: ({ className: given, children, ...rest }) => {
           const attributes = rest as Record<string, unknown>;
+          const isChip = given === MENTION_CLASS;
+          const className =
+            onAccent && isChip ? MENTION_ON_ACCENT_CLASS : given;
           // A saved role pick's chip (#7614): its role's colour when it
           // paints one, and never a press, since a role isn't a person.
           if (attributes["data-role"] !== undefined) {
@@ -215,10 +233,7 @@ export const MessageBody = memo(function MessageBody({
               </mark>
             );
           }
-          const open =
-            onChip && className === MENTION_CLASS
-              ? onChip(textOf(children))
-              : null;
+          const open = onChip && isChip ? onChip(textOf(children)) : null;
           return open ? (
             <button
               type="button"

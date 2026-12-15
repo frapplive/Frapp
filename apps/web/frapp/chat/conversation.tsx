@@ -35,7 +35,6 @@ import {
   type FindTimeSchedule,
   type FindTimeScheduleLink,
 } from "@repo/chat-core/find-time-schedule";
-import type { PhotoBurst } from "@repo/chat-core/photo-burst";
 import { replyPreviewText } from "@repo/chat-core/reply-preview";
 import {
   stageForward,
@@ -68,7 +67,6 @@ import {
   useChapterRoster,
   useMemberDisplayNames,
   useMyPermissions,
-  useSetChannelAlbum,
   useSetMessageReminder,
   useUnbookmarkMessage,
   useViewerUserId,
@@ -96,17 +94,11 @@ import {
 import { useChannelPass } from "@repo/hooks/channel-pass";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
+import { useAlbumOffer } from "@repo/hooks/use-photo-burst-offer";
 import {
-  retirePhotoBurstOffer,
-  usePhotoBurstOffer,
-} from "@repo/hooks/use-photo-burst-offer";
-import {
-  ALBUM_OFFER_WORDS,
   CONTROL_WORDS,
-  albumMadeLine,
   backLabel,
   can,
-  channelAlbumLine,
   channelTakesCardAnswers,
   isDirectChannel,
   CHANNEL_VIEW_WORDS,
@@ -117,7 +109,6 @@ import {
   mentionPickLabel,
   MINUTES_CARD_WORDS,
   NO_DRAFT_PICKS,
-  photosFailure,
   SIDE_PANE_WORDS,
   withMentionPick,
   moreLabel,
@@ -197,7 +188,10 @@ import * as Sentry from "@sentry/nextjs";
 import { CreatePane } from "./create-pane";
 import { DeleteMessageDialog } from "./delete-dialog";
 import { DetailsPane } from "./details-pane";
-import { takeFirstMessage } from "@repo/chat-core/first-message";
+import {
+  sendFirstMessage,
+  takeFirstMessage,
+} from "@repo/chat-core/first-message";
 import { S } from "../ui/symbol";
 import { ForwardPicker } from "./forward-picker";
 import { BlockListLine } from "./block-list-line";
@@ -672,19 +666,6 @@ export function Conversation({
     [setReminder],
   );
 
-  // The words New message was sent with: this conversation's first send,
-  // or its next, through the same outbox as any other. They weren't written
-  // in this composer, so a draft waiting in it is left alone.
-  const { send } = chat;
-  useEffect(() => {
-    const first = takeFirstMessage(channelId);
-    if (first) {
-      void send(first, { keepDraft: true }).catch((error: unknown) =>
-        toast({ line: errorCopy(error) }),
-      );
-    }
-  }, [channelId, send]);
-
   // The header's ⋯ (#7899): the same rows, order and questions as the
   // conversation's own right click in the sidebar and on Messages
   // (`useChannelRowMenus`), less what the header shows as symbols of its
@@ -727,6 +708,26 @@ export function Conversation({
   useEffect(() => {
     draftNow.current = { draft, draftPicks };
   }, [draft, draftPicks]);
+
+  // The words New message was sent with: this conversation's first send,
+  // or its next, through the same outbox as any other. They weren't written
+  // in this composer, so a draft waiting in it is left alone. Taken once
+  // the viewer is known, since a send without one queues nothing. If they
+  // can't be queued they stay New message's kept draft, and go into this
+  // composer too when it is empty (`sendFirstMessage`, #7064).
+  const { send } = chat;
+  useEffect(() => {
+    if (!viewerId) return;
+    const first = takeFirstMessage(channelId, viewerId);
+    if (!first) return;
+    void sendFirstMessage(first, {
+      send,
+      composerEmpty: () => !draftNow.current.draft.trim(),
+      putInComposer: setDraft,
+      toast: (line) => toast({ line }),
+    });
+  }, [channelId, viewerId, send, setDraft]);
+
   const mentionSender = useCallback(
     (message: ChatMessage, name: string) => {
       const held = draftNow.current;
@@ -1055,56 +1056,18 @@ export function Conversation({
 
   // The album offer under a burst of the member's own photos (#6462): a
   // channel's own conversation only, never a thread, a pin or a search hit.
-  const burst = usePhotoBurstOffer({
+  // Shared with the phone's channel (`useAlbumOffer`).
+  const album = useAlbumOffer({
     channelId,
-    // Every message, a held one too: someone else's still ends a burst.
     messages: chat.messages,
     viewerId,
     enabled: !direct && !isAuditLog,
+    canKeep: canManage,
+    toast,
+    // Photos' own address, which the new Photos serves (#7694).
+    openAlbum: (albumId) => router.push(albumAddress(albumId)),
   });
-  const [albumFrom, setAlbumFrom] = useState<PhotoBurst | null>(null);
-  const keepAlbum = useSetChannelAlbum();
-  const { mutate: setChannelAlbum, isPending: keepingAlbum } = keepAlbum;
-  const albumOffer = useMemo(
-    () =>
-      burst
-        ? {
-            anchorId: burst.anchorId,
-            kit: {
-              onMake: () => setAlbumFrom(burst),
-              onKeep: canManage
-                ? () =>
-                    setChannelAlbum(
-                      { channelId, following: true },
-                      {
-                        // The offer leaves with the switch: the channel
-                        // keeps an album now.
-                        onSuccess: (kept) => {
-                          retirePhotoBurstOffer(burst);
-                          const line = channelAlbumLine({
-                            following: kept.following,
-                            open: kept.open,
-                            albumTitle: kept.album?.title ?? null,
-                          });
-                          if (line) toast({ line });
-                        },
-                        onError: (error) =>
-                          toast({
-                            line: photosFailure(
-                              ALBUM_OFFER_WORDS.keepFailed,
-                              errorCopy(error),
-                            ),
-                          }),
-                      },
-                    )
-                : null,
-              keeping: keepingAlbum,
-              onDismiss: () => retirePhotoBurstOffer(burst),
-            },
-          }
-        : null,
-    [burst, canManage, channelId, setChannelAlbum, keepingAlbum],
-  );
+  const albumOffer = album.offer;
 
   const memberCount = members.data ? (members.data as unknown[]).length : null;
   // Who can read it, for a poll's "24 of 47 voted": a channel's readers, a
@@ -1539,20 +1502,9 @@ export function Conversation({
       {headerMenu.dialogs}
       <MakeAlbumDialog
         channelId={channelId}
-        burst={albumFrom}
-        onClose={() => setAlbumFrom(null)}
-        onMade={(album) => {
-          if (albumFrom) retirePhotoBurstOffer(albumFrom);
-          setAlbumFrom(null);
-          toast({
-            line: albumMadeLine(album.title),
-            action: {
-              label: ALBUM_OFFER_WORDS.openAlbum,
-              // Photos' own address, which the new Photos serves (#7694).
-              onAction: () => router.push(albumAddress(album.id)),
-            },
-          });
-        }}
+        burst={album.making}
+        onClose={album.closeDialog}
+        onMade={album.onMade}
       />
       <RemindDialog
         open={reminding !== null}

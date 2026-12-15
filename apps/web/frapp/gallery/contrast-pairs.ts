@@ -118,6 +118,11 @@ add("A filled button that is greyed or whose work is in flight", "on-main-button
 // The chapter's colour.
 add("A chip or a filter that is on", "accent-text", accent.text, "the chapter's tint", [accent.subtleBg]);
 add("Today, in the date picker", "accent-on-primary", accent.onPrimary, "the chapter's colour", [accent.primary]);
+// Bubbles (`components.md` §11 § Bubbles): the viewer's own bubble, and the
+// opaque pairs a mention and code paint on it (`chat/on-accent.ts`).
+add("Your own chat bubble's words", "accent-on-primary", accent.onPrimary, "the chapter's colour", [accent.primary]);
+add("A mention on your own chat bubble", "accent-text", accent.text, "raised, on the chapter's colour", SOLID.raised);
+add("Code on your own chat bubble", "text", color.text, "raised, on the chapter's colour", SOLID.raised);
 
 // Frapp speaking before it knows the chapter (#6560): the join page's gold
 // eyebrow, on the window's ground and on a pane.
@@ -181,6 +186,8 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = pairs;
 export const CONTRAST_EXEMPT: Readonly<Record<string, string>> = {
   "text-off":
     "Only on something that can't be used: a disabled control, a quiet button that is held back, a day the date picker won't take (before its min or after its max).",
+  inherit:
+    "Takes the colour of the words around it, never a colour of its own: a link on the viewer's own chat bubble (`chat/message-body.tsx`), whose words are measured as \"Your own chat bubble's words\".",
   transparent:
     "Never read as text: an emoji's own characters under its Noto image (`ui/emoji.tsx`), kept for copying and screen readers, with the image drawn over them.",
 };

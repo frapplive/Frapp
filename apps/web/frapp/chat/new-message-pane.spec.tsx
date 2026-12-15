@@ -315,13 +315,16 @@ describe("sending a new message", () => {
     await userEvent.type(box(), "are you around{Enter}");
     await vi.waitFor(() => expect(onOpen).toHaveBeenCalledWith("dm-new"));
     expect(page.startDm).toHaveBeenCalledWith({ member_id: "ravi" });
-    // Still the kept draft until the conversation has taken the words, so a
-    // conversation that never opens loses nothing.
+    // Still the kept draft until the conversation has queued the words, so
+    // a conversation that never opens, or can't queue them, loses nothing.
     expect(readNewMessageDraft("me", "chapter")).toEqual({
       to: ["ravi"],
       text: "are you around",
     });
-    expect(takeFirstMessage("dm-new")).toBe("are you around");
+    const first = takeFirstMessage("dm-new");
+    expect(first?.text).toBe("are you around");
+    expect(readNewMessageDraft("me", "chapter").text).toBe("are you around");
+    first?.sent();
     expect(readNewMessageDraft("me", "chapter")).toEqual({ to: [], text: "" });
   });
 
@@ -334,7 +337,7 @@ describe("sending a new message", () => {
     expect(page.startGroup).toHaveBeenCalledWith({
       member_ids: ["ravi", "brandon"],
     });
-    expect(takeFirstMessage("group-new")).toBe("who can drive");
+    expect(takeFirstMessage("group-new")?.text).toBe("who can drive");
   });
 
   it("writes into the conversation these people already have, never a second one", async () => {
@@ -352,7 +355,7 @@ describe("sending a new message", () => {
     await userEvent.type(box(), "leaving at six{Enter}");
     await vi.waitFor(() => expect(onOpen).toHaveBeenCalledWith("group"));
     expect(page.startGroup).not.toHaveBeenCalled();
-    expect(takeFirstMessage("group")).toBe("leaving at six");
+    expect(takeFirstMessage("group")?.text).toBe("leaving at six");
   });
 
   it("holds the box, words and all, while the conversation starts", async () => {
@@ -371,7 +374,7 @@ describe("sending a new message", () => {
     expect(page.startDm).toHaveBeenCalledOnce();
     answer({ id: "dm-new" });
     await vi.waitFor(() => expect(onOpen).toHaveBeenCalledWith("dm-new"));
-    expect(takeFirstMessage("dm-new")).toBe("first");
+    expect(takeFirstMessage("dm-new")?.text).toBe("first");
   });
 
   it("sends nothing and moves nobody when it was closed while starting", async () => {

@@ -638,7 +638,13 @@ export function ThreadPane({
         data-scroll-gutter
         className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:overflow-y-auto fr:px-4 fr:pt-1.5 fr:pb-2"
       >
-        <MessageRow message={root} startsRun tombstone={false} kit={kit} />
+        <MessageRow
+          message={root}
+          startsRun
+          endsRun
+          tombstone={false}
+          kit={kit}
+        />
         <ReplyLine count={shown} />
         {thread.hasOlder ? (
           <div className="fr:flex fr:flex-col fr:items-center fr:gap-1 fr:py-1">
@@ -679,11 +685,12 @@ export function ThreadPane({
             {MESSAGE_WORDS.hiddenCount(blocked.heldCount)}
           </p>
         ) : null}
-        {rows.map(({ row, startsRun }) => (
+        {rows.map(({ row, startsRun, endsRun }) => (
           <MessageRow
             key={row.message.client_message_id}
             message={row.message}
             startsRun={startsRun}
+            endsRun={endsRun}
             tombstone={row.visibility === "tombstone"}
             lit={row.message.id === litId}
             kit={kit}

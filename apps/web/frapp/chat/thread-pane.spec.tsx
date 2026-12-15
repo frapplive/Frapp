@@ -287,6 +287,29 @@ describe("the thread pane", () => {
     ).toBeInTheDocument();
   });
 
+  it("stacks a run of replies in Bubbles, the face beside its last (#6960)", () => {
+    thread.current = {
+      ...thread.current,
+      messages: [
+        message("r1", "u3", "in the chapter room?"),
+        message("r3", "u3", "or upstairs"),
+      ],
+    };
+    pane({ tools: tools({ density: "bubbles" }) });
+    const row = (id: string) =>
+      document.querySelector<HTMLElement>(`[data-message-id="${id}"]`)!;
+    const bubble = (id: string) =>
+      row(id).querySelector<HTMLElement>('[data-slot="bubble-theirs"]')!;
+    // The first message stands alone: its own face, round corners.
+    expect(row("root").querySelector('[data-slot="row-face"]')).not.toBeNull();
+    // The run's first reply has no face yet and tucks its bottom corner.
+    expect(row("r1").querySelector('[data-slot="row-face"]')).toBeNull();
+    expect(bubble("r1").className).toContain("fr:rounded-bl-bubble-tucked");
+    // Its last wears the face, rounded at the bottom.
+    expect(row("r3").querySelector('[data-slot="row-face"]')).not.toBeNull();
+    expect(bubble("r3").className).not.toContain("fr:rounded-bl-bubble-tucked");
+  });
+
   it("prefers the channel's copy of the first message, which its realtime keeps current", () => {
     pane({ heldRoot: { ...ROOT, content: "chapter moved to 7" } });
     // In the title and in the row.

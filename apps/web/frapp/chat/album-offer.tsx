@@ -1,24 +1,17 @@
 "use client";
 
-import { useState } from "react";
-import { isViewableImage } from "@repo/chat-core/attachments";
 import type { PhotoBurst } from "@repo/chat-core/photo-burst";
 import {
-  useAddAlbumPhotos,
-  useCreatePhotoAlbum,
-  useMessagesAttachments,
-  type MessageAttachment,
-} from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+  useMakeAlbumForm,
+  type AlbumOfferKit,
+  type AlbumTiles,
+} from "@repo/hooks/use-photo-burst-offer";
 import {
-  ALBUM_ADD_MAX,
   ALBUM_OFFER_WORDS,
   ALBUM_TITLE_MAX_LENGTH,
   CONTROL_WORDS,
   PHOTOS_COPY,
-  PHOTOS_WRITE_FAILED,
   photoCountLabel,
-  photosFailure,
 } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
@@ -36,16 +29,7 @@ import { S } from "../ui/symbol";
  * albums.
  */
 
-/** What a row needs to draw the offer under its message. */
-export type AlbumOfferKit = {
-  /** Opens the dialog below with the burst's photos. */
-  onMake: () => void;
-  /** Turns the channel's own album on; `null` without `channels:manage`. */
-  onKeep: (() => void) | null;
-  /** The channel's album is being turned on. */
-  keeping: boolean;
-  onDismiss: () => void;
-};
+export type { AlbumOfferKit };
 
 export function AlbumOfferLine({ offer }: { offer: AlbumOfferKit }) {
   return (
@@ -73,13 +57,6 @@ export function AlbumOfferLine({ offer }: { offer: AlbumOfferKit }) {
     </div>
   );
 }
-
-/**
- * The album already made for a burst whose photos haven't joined it yet,
- * by the burst's key. Kept outside the dialog, so closing it after a failed
- * add and opening it again adds to that album and never makes a second.
- */
-const madeFor = new Map<string, { id: string; title: string }>();
 
 /** The most photos the dialog draws before it counts the rest. */
 const TILES_SHOWN = 10;
@@ -132,70 +109,25 @@ function MakeAlbumForm({
   onClose: () => void;
   onMade: (album: { id: string; title: string }) => void;
 }) {
-  const files = useMessagesAttachments(channelId, burst.messageIds, true);
-  const photos = files.data?.filter((file) =>
-    isViewableImage(file.content_type),
-  );
-  const create = useCreatePhotoAlbum();
-  const add = useAddAlbumPhotos();
-  // The album once it is made: a failed add tries again into this one,
-  // never into a second album.
-  const [made, setMade] = useState(() => madeFor.get(burst.key) ?? null);
-  const [title, setTitle] = useState(made?.title ?? "");
-  const [problem, setProblem] = useState<string | null>(null);
-  const busy = create.isPending || add.isPending;
-  const name = title.trim();
-  const sent = photos?.slice(0, ALBUM_ADD_MAX) ?? [];
-
-  const make = async () => {
-    if (busy || sent.length === 0) return;
-    setProblem(null);
-    let album = made;
-    if (!album) {
-      if (!name) return;
-      try {
-        const created = await create.mutateAsync(name);
-        album = { id: created.id, title: created.title };
-        madeFor.set(burst.key, album);
-        setMade(album);
-      } catch (error) {
-        setProblem(photosFailure(PHOTOS_WRITE_FAILED.create, errorCopy(error)));
-        return;
-      }
-    }
-    try {
-      await add.mutateAsync({
-        albumId: album.id,
-        chat_attachment_ids: sent.map((photo) => photo.id),
-      });
-    } catch (error) {
-      setProblem(photosFailure(ALBUM_OFFER_WORDS.addFailed, errorCopy(error)));
-      return;
-    }
-    madeFor.delete(burst.key);
-    onMade(album);
-  };
-
-  const unmet = files.isError
-    ? ALBUM_OFFER_WORDS.photosLoadFailedWord
-    : !made && !name
-      ? ALBUM_OFFER_WORDS.needsTitle
-      : null;
+  // Shared with the phone's dialog: the photos, the title, the two
+  // requests, and the album kept for a retry (`useMakeAlbumForm`).
+  const form = useMakeAlbumForm({
+    channelId,
+    burst,
+    tilesShown: TILES_SHOWN,
+    onMade,
+  });
 
   return (
     <form
       className="fr:flex fr:flex-col fr:gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        void make();
+        void form.submit();
       }}
     >
-      <Tiles
-        photos={photos}
-        count={burst.photoCount}
-        failed={files.isError && !photos}
-      />
-      {photos && photos.length > ALBUM_ADD_MAX ? (
+      <Tiles tiles={form.tiles} failed={form.filesFailed} />
+      {form.overLimit ? (
         <p className="fr:m-0 fr:text-meta fr:text-text-muted">
           {ALBUM_OFFER_WORDS.firstOnly}
         </p>
@@ -203,18 +135,18 @@ function MakeAlbumForm({
       <Field label={PHOTOS_COPY.albumTitle}>
         <TextField
           size="base"
-          value={title}
+          value={form.title}
           maxLength={ALBUM_TITLE_MAX_LENGTH}
           placeholder={PHOTOS_COPY.titlePlaceholder}
           // Made: the album has its name, and the press left only adds.
-          disabled={made !== null}
+          disabled={form.made}
           autoFocus
-          onChange={(event) => setTitle(event.target.value)}
+          onChange={(event) => form.setTitle(event.target.value)}
         />
       </Field>
-      {problem ? (
+      {form.problem ? (
         <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-          {problem}
+          {form.problem}
         </p>
       ) : null}
       <div className="fr:flex fr:justify-end fr:gap-2">
@@ -224,10 +156,10 @@ function MakeAlbumForm({
         <Button
           type="submit"
           variant="main"
-          unmet={unmet}
-          pending={busy || (!photos && !files.isError)}
+          unmet={form.unmet}
+          pending={form.pending}
         >
-          {made ? ALBUM_OFFER_WORDS.tryAgain : PHOTOS_COPY.createAlbum}
+          {form.pressWords}
         </Button>
       </div>
     </form>
@@ -238,17 +170,7 @@ const TILE_CLASS =
   "fr:size-16 fr:shrink-0 fr:overflow-hidden fr:rounded-tile fr:border fr:border-line fr:bg-fill-active";
 
 /** The burst's photos as small squares, named once by how many there are. */
-function Tiles({
-  photos,
-  count,
-  failed,
-}: {
-  /** `undefined` while they are read. */
-  photos: MessageAttachment[] | undefined;
-  /** How many the messages say they carry, for the shape while reading. */
-  count: number;
-  failed: boolean;
-}) {
+function Tiles({ tiles, failed }: { tiles: AlbumTiles; failed: boolean }) {
   if (failed) {
     return (
       <p className="fr:m-0 fr:text-meta fr:text-bad">
@@ -256,17 +178,14 @@ function Tiles({
       </p>
     );
   }
-  const total = photos?.length ?? count;
-  // Past the last tile, the rest are counted on it.
-  const drawn = total > TILES_SHOWN ? TILES_SHOWN - 1 : total;
   return (
     <ul
-      aria-label={photoCountLabel(total)}
-      aria-busy={photos ? undefined : true}
+      aria-label={photoCountLabel(tiles.total)}
+      aria-busy={tiles.photos ? undefined : true}
       className="fr:m-0 fr:flex fr:list-none fr:flex-wrap fr:gap-1.5 fr:p-0"
     >
-      {Array.from({ length: drawn }, (_, index) => {
-        const photo = photos?.[index];
+      {Array.from({ length: tiles.drawn }, (_, index) => {
+        const photo = tiles.photos?.[index];
         return (
           <li key={photo?.id ?? index} className={TILE_CLASS}>
             {photo ? (
@@ -280,11 +199,11 @@ function Tiles({
           </li>
         );
       })}
-      {total > drawn ? (
+      {tiles.more > 0 ? (
         <li
           className={`${TILE_CLASS} fr:flex fr:items-center fr:justify-center fr:text-label fr:font-semibold fr:text-text-muted`}
         >
-          +{total - drawn}
+          +{tiles.more}
         </li>
       ) : null}
     </ul>

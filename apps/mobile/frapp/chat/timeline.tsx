@@ -56,6 +56,7 @@ import { Button, IconButton } from "../ui/button";
 import { Symbol } from "../ui/symbol";
 import { placeInSeen, useHeldInView } from "./held-in-view";
 import type { JumpLanding, JumpNotice } from "./message-jump";
+import type { AlbumOfferKit } from "./album-offer";
 import { MessageRow, type RowKit } from "./message-row";
 import { MovedInTile } from "./moved-in-tile";
 import { useConversationRoom } from "./screen-channel";
@@ -126,6 +127,7 @@ export function Timeline({
   movedIn,
   onVisibleMessages,
   dayHidden = false,
+  albumOffer = null,
 }: {
   channelId: string;
   /** The conversation's name, for a screen reader: "Brothers". */
@@ -183,6 +185,11 @@ export function Timeline({
    * line, the block list's): the floating day gives way to it.
    */
   dayHidden?: boolean;
+  /**
+   * The album offer under a burst of the viewer's own photos (#6892): drawn
+   * under the row whose message id is `anchorId`, and no other.
+   */
+  albumOffer?: { anchorId: string; kit: AlbumOfferKit } | null;
 }) {
   // Newest first: the inverted list's order.
   const items = useMemo(() => [...rows].reverse(), [rows]);
@@ -453,6 +460,11 @@ export function Timeline({
             kit={kit}
             lit={item.row.message.id === landingId}
             hints
+            albumOffer={
+              albumOffer && item.row.message.id === albumOffer.anchorId
+                ? albumOffer.kit
+                : null
+            }
           />
           {/* What this member asked Frapp here, under the message newest
               when it was asked (#7370): in this row's cell, so it stays
@@ -461,7 +473,16 @@ export function Timeline({
         </View>
       );
     },
-    [dividerKey, items, kit, landingId, heldId, heldRow, movedInBefore],
+    [
+      dividerKey,
+      items,
+      kit,
+      landingId,
+      heldId,
+      heldRow,
+      movedInBefore,
+      albumOffer,
+    ],
   );
 
   // The member sent: back to the newest, at once, before their message

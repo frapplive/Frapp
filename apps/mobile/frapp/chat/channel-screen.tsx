@@ -15,7 +15,10 @@ import {
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
 import { loadedReachesCursor } from "@repo/chat-core/deleted";
 import { FORMAL_CHAT_DENSITY } from "@repo/chat-core/density";
-import { takeFirstMessage } from "@repo/chat-core/first-message";
+import {
+  sendFirstMessage,
+  takeFirstMessage,
+} from "@repo/chat-core/first-message";
 import { decorateThread } from "@repo/chat-core/grouping";
 import {
   CHANNEL_UNAVAILABLE_BODY,
@@ -55,6 +58,7 @@ import { errorCopy } from "@repo/hooks/error-copy";
 import { useNowDate } from "@repo/hooks/use-now";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
+import { useAlbumOffer } from "@repo/hooks/use-photo-burst-offer";
 import {
   CHANNEL_LIST_WORDS,
   CHANNEL_VIEW_WORDS,
@@ -81,6 +85,7 @@ import { blockListNotice } from "@repo/chat-core/block-copy";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import {
+  albumPath,
   channelPinnedPath,
   channelSearchPath,
   createPath,
@@ -133,11 +138,9 @@ import {
   Waiting,
 } from "./screen-channel";
 import { BlockListLine } from "./block-list-line";
+import { MakeAlbumDialog } from "./album-offer";
 import { ImportantLine } from "./important-line";
 import { JumpLine, Timeline } from "./timeline";
-
-/** A new message's words that the outbox refused (as `send`'s own line). */
-const FIRST_MESSAGE_NOT_QUEUED = "Couldn't queue that message. Try again.";
 
 /**
  * What this screen stages itself: a reply or an edit. A forward and minutes
@@ -669,6 +672,20 @@ function Conversation({
   const meeting = useChannelMeeting(channel.id, {
     enabled: !direct && !capability.isAuditLog && eventsOn,
   });
+  // The album offer under a burst of the member's own photos (#6462,
+  // #6892): a channel's own conversation only. A thread has its own screen
+  // and never gets it; a direct conversation and the audit log ask nothing.
+  // Shared with web's conversation (`useAlbumOffer`).
+  const album = useAlbumOffer({
+    channelId: channel.id,
+    messages: chat.messages,
+    viewerId,
+    enabled: !direct && !capability.isAuditLog,
+    canKeep: can("channels:manage", permissions),
+    toast,
+    openAlbum: (albumId) => router.push(albumPath(albumId)),
+  });
+
   const messageActions = useMessageActions({
     channelId: channel.id,
     viewerId,
@@ -882,9 +899,9 @@ function Conversation({
   // or its next, through the same outbox as any other. They weren't written
   // in this composer, so a draft waiting in it is left alone. Taken once
   // chat can send on this phone (the viewer resolved), and only by the
-  // member who wrote them. If they can't be queued they go into this
-  // composer when it is empty, so they are still on the screen to send
-  // again; over words already waiting there, the line alone says so.
+  // member who wrote them. If they can't be queued they stay New message's
+  // kept draft, and go into this composer too when it is empty
+  // (`sendFirstMessage`, #7064).
   const canSend = chat.canSend;
   const { draft, setDraft } = chat;
   const draftNow = useRef(draft);
@@ -895,9 +912,11 @@ function Conversation({
     if (!canSend) return;
     const first = takeFirstMessage(channelId, viewerId);
     if (!first) return;
-    void send(first, { keepDraft: true }).catch((error: unknown) => {
-      if (!draftNow.current.trim()) setDraft(first);
-      toast({ line: errorCopy(error, FIRST_MESSAGE_NOT_QUEUED) });
+    void sendFirstMessage(first, {
+      send,
+      composerEmpty: () => !draftNow.current.trim(),
+      putInComposer: setDraft,
+      toast: (line) => toast({ line }),
     });
   }, [channelId, canSend, viewerId, send, setDraft]);
   const composerMentions = useComposerMentions(channel.id);
@@ -983,6 +1002,7 @@ function Conversation({
                 blockNotice !== null ||
                 (important.total > 0 && important.next !== null)
               }
+              albumOffer={album.offer}
             />
           </PickReactionContext.Provider>
         </SeeReactionsContext.Provider>
@@ -1073,6 +1093,12 @@ function Conversation({
       </ConversationStage>
       {messageActions.node}
       {reactors.sheet}
+      <MakeAlbumDialog
+        channelId={channel.id}
+        burst={album.making}
+        onClose={album.closeDialog}
+        onMade={album.onMade}
+      />
     </KeyboardAvoidingArea>
   );
 }
