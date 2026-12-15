@@ -401,6 +401,7 @@ export const MEETING_RECORDER_COPY = {
   pausedHint: "Nothing is being recorded until you carry on.",
   interruptedHint:
     "A call or another app took the microphone, so nothing is being recorded until you carry on.",
+  stalledHint: "The microphone hasn't started. Stop, then record again.",
   stop: "Stop",
   /** The round controls' names, said by a screen reader. */
   pauseControl: "Pause recording",

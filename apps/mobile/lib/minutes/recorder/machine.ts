@@ -88,6 +88,8 @@ export type RecorderState =
       subject: RecordingSubject;
       seconds: number;
       paused: PauseReason | null;
+      /** The clock hasn't moved since it began: the microphone never opened. */
+      stalled?: true;
     }
   | { phase: "saving"; subject: RecordingSubject; seconds: number }
   | {
@@ -113,6 +115,7 @@ export type RecorderEvent =
   | { type: "started" }
   /** The clock: what the phone's recorder says right now. */
   | { type: "tick"; seconds: number; isRecording: boolean }
+  | { type: "stalled" }
   | { type: "paused" }
   | { type: "resumed" }
   | { type: "stop_requested" }
@@ -190,10 +193,17 @@ export function recorderReducer(
       // system handed it back.
       if (!event.isRecording && paused === null) paused = "interrupted";
       else if (event.isRecording && paused === "interrupted") paused = null;
-      return seconds === state.seconds && paused === state.paused
-        ? state
-        : { ...state, seconds, paused };
+      if (seconds === state.seconds && paused === state.paused) return state;
+      const next = { ...state, seconds, paused };
+      // The clock moved: whatever held it up has let go.
+      if (seconds > 0) delete next.stalled;
+      return next;
     }
+
+    case "stalled":
+      return state.phase === "recording" && state.seconds === 0
+        ? { ...state, stalled: true }
+        : state;
 
     case "paused":
       return state.phase === "recording" && state.paused === null

@@ -155,6 +155,17 @@ export function recordingRowView(
 
     case "recording": {
       const clock = meetingRecorderClock(local.seconds);
+      if (local.stalled && local.paused !== "user") {
+        return {
+          ...base,
+          title: MEETING_RECORDER_COPY.recording,
+          dot: "live",
+          clock,
+          live: "recording",
+          text: MEETING_RECORDER_COPY.stalledHint,
+          tone: "problem",
+        };
+      }
       if (local.paused === null) {
         return {
           ...base,

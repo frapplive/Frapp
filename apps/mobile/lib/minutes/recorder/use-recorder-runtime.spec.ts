@@ -25,7 +25,7 @@ const device = vi.hoisted(() => ({ load: vi.fn(() => ({ fake: "device" })) }));
 vi.mock("./device", () => ({ meetingRecorderDevice: device.load }));
 const session = vi.hoisted(() => ({
   bind: vi.fn(),
-  recorder: { setApi: vi.fn(), tick: vi.fn() },
+  recorder: { setApi: vi.fn(), setReporter: vi.fn(), tick: vi.fn() },
 }));
 vi.mock("./session", () => ({ bindMeetingRecorder: session.bind }));
 // The beat has its own spec (`live-beat.spec.ts`).
@@ -61,6 +61,8 @@ describe("useMeetingRecorderRuntime", () => {
       expect.anything(),
     );
     expect(session.recorder.setApi).toHaveBeenCalledTimes(1);
+    // Each step of a start reaches Sentry (#7947).
+    expect(session.recorder.setReporter).toHaveBeenCalledTimes(1);
   });
 
   it("binds none, and loads no audio module, when nobody is signed in to a chapter", () => {
