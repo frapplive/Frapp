@@ -109,3 +109,30 @@ export function checkInOpenAt(
   const { opensAt, closesAt } = checkInWindowBounds(start, end, opensMinutes);
   return now >= opensAt.getTime() && now <= closesAt.getTime();
 }
+
+/**
+ * Start now (Paul, 2026-12-15): the check-in lead that opens an event at
+ * `now` without moving its start, so the calendar keeps its time. Saved as
+ * the event's `check_in_opens_minutes`, it is the one number every phase
+ * check reads, on both apps and in the API. A minute more than the gap
+ * covers a server clock a little behind this one.
+ *
+ * `null` when check-in is already open, the start has passed, or the start
+ * is more than {@link MAX_CHECK_IN_OPENS_MINUTES} away: Start now is only
+ * offered close to the start, never a day early.
+ */
+export function startNowOpensMinutes(
+  start: Date,
+  end: Date,
+  opensMinutes: unknown,
+  now: number,
+): number | null {
+  const ahead = start.getTime() - now;
+  if (Number.isNaN(ahead) || ahead <= 0) return null;
+  if (ahead > MAX_CHECK_IN_OPENS_MINUTES * MS_PER_MINUTE) return null;
+  if (checkInOpenAt(start, end, opensMinutes, now)) return null;
+  return Math.min(
+    MAX_CHECK_IN_OPENS_MINUTES,
+    Math.ceil(ahead / MS_PER_MINUTE) + 1,
+  );
+}

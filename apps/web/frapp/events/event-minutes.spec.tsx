@@ -63,6 +63,10 @@ Object.defineProperty(window, "location", {
 const pointWords = vi.hoisted(() => ({
   current: { point: "point", points: "points" },
 }));
+// Start minutes is `minutes-start.spec.tsx`'s; it doesn't show here.
+vi.mock("./minutes-start", () => ({
+  useMinutesStartButton: () => ({ shown: false, node: null }),
+}));
 vi.mock("@repo/hooks/use-point-words", () => ({
   usePointWords: () => pointWords.current,
   pointWordsOf: () => pointWords.current,
@@ -214,6 +218,9 @@ vi.mock("@repo/hooks/minutes-readers", async (importOriginal) => {
   };
 });
 vi.mock("../ui/toast", () => ({ toast: state.toast, Toaster: () => null }));
+vi.mock("./take-attendance", () => ({
+  AttendanceMarking: () => <p>Marking attendance</p>,
+}));
 vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: null, loading: false }),
 }));
@@ -239,6 +246,7 @@ const page: Ready = {
   canTakeAttendance: false,
   attendanceAction: null,
   cameLine: null,
+  startNow: null,
   live: null,
   excuses: null,
   myExcuse: { kind: "none" },
@@ -370,7 +378,7 @@ beforeEach(() => {
   state.toast.mockReset();
   state.page = page;
   state.minutes = { status: "none" };
-  state.people = { status: "ready", missed: [], came: [], edit: null };
+  state.people = { status: "ready", missed: [], came: [] };
   state.part = { status: "loading" };
   state.params = new URLSearchParams("event=e1");
   for (const fn of [
@@ -407,7 +415,7 @@ describe("a meeting's minutes on its event page", () => {
         name: "Actives and New members. 44 can read: Actives, President, + New members",
       }),
     ).toBeTruthy();
-    const tabs = screen.getByRole("tablist", { name: "Minutes of Chapter" });
+    const tabs = screen.getByRole("tablist", { name: "Chapter" });
     expect(
       within(tabs)
         .getAllByRole("tab")
@@ -688,13 +696,8 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
     expect(screen.getByText("Book the hall")).toBeTruthy();
   });
 
-  it("shows who came and who didn't, with Edit attendance in the taker's ⋯", async () => {
+  it("shows a reader who came and who didn't", () => {
     state.minutes = posted();
-    state.page = {
-      ...page,
-      attendanceAction: "Edit attendance",
-      cameLine: "2 of 4 came",
-    };
     state.people = {
       status: "ready",
       missed: [
@@ -704,13 +707,11 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
           avatarUrl: null,
           status: "excused",
         },
-        { userId: "u4", name: "Ben Carver", avatarUrl: null, status: "absent" },
       ],
       came: [
         { userId: "u1", name: "Marcus Hale", avatarUrl: null, status: "here" },
         { userId: "u2", name: "Jordan Ellis", avatarUrl: null, status: "late" },
       ],
-      edit: { came: "2 of 4 came", action: "Edit attendance" },
     };
     state.params = new URLSearchParams("event=e1&tab=people");
     render(<EventPage eventId="e1" />);
@@ -718,19 +719,8 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
     expect(screen.getByText("Came")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Late" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Excused" })).toBeTruthy();
-    // The past card and the page's own People moved into the tab: who came
-    // is a plain line there, and Edit attendance is only the ⋯'s row on a
-    // meeting that is over (#7976), never a main button in the tab.
-    expect(screen.getAllByText("2 of 4 came")).toHaveLength(1);
     expect(screen.queryByText("Who's coming")).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: "Edit attendance" }),
-    ).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: /^More/ }));
-    await userEvent.click(
-      screen.getByRole("menuitem", { name: /Edit attendance/ }),
-    );
-    expect(state.push).toHaveBeenCalledWith({ attend: "1" });
+    expect(screen.queryByText("Marking attendance")).toBeNull();
   });
 
   it("says nothing about tasks until their marks are read", () => {
@@ -764,7 +754,6 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
         avatarUrl: null,
         status: "here",
       })),
-      edit: null,
     };
     state.params = new URLSearchParams("event=e1&tab=people");
     render(<EventPage eventId="e1" />);
@@ -774,22 +763,38 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
     expect(screen.getByText("Member 9")).toBeTruthy();
   });
 
-  it("shows the page's own list in People while the taker's roster is on its way", () => {
+  it("gives the taker People to mark attendance in, with no Edit attendance row (Paul, 2026-12-14)", async () => {
     state.minutes = posted();
-    state.page = { ...page, attendanceAction: "Edit attendance", people: null };
-    state.people = { status: "waiting" };
+    state.page = {
+      ...page,
+      phase: "past",
+      attendanceAction: "Edit attendance",
+      cameLine: "2 of 4 came",
+    };
+    // `useMinutesPeople` reads nothing for the taker.
+    state.people = null;
     state.params = new URLSearchParams("event=e1&tab=people");
     render(<EventPage eventId="e1" />);
-    // EventPeople's skeleton, in the tab; Edit attendance is ⋯'s (#7976).
-    expect(screen.getByLabelText("Who's coming")).toBeTruthy();
+    expect(screen.getByText("Marking attendance")).toBeTruthy();
+    expect(screen.queryByText("Didn't come")).toBeNull();
+    expect(screen.getAllByText("2 of 4 came")).toHaveLength(1);
+    const more = screen.queryByRole("button", { name: /^More/ });
+    if (more) {
+      await userEvent.click(more);
+      expect(
+        screen.queryByRole("menuitem", { name: /Edit attendance/ }),
+      ).toBeNull();
+    }
   });
 
-  it("has no People tab where the chapter shows readers no attendance", () => {
+  it("keeps the event's own people in People where the chapter shows readers no attendance", () => {
     state.minutes = posted();
     state.people = null;
+    state.params = new URLSearchParams("event=e1&tab=people");
     render(<EventPage eventId="e1" />);
-    expect(screen.queryByRole("tab", { name: "People" })).toBeNull();
-    // The page keeps its own list.
+    expect(
+      screen.getByRole("tab", { name: "People" }).getAttribute("aria-selected"),
+    ).toBe("true");
     expect(screen.getByText("Who's coming")).toBeTruthy();
   });
 });
@@ -853,18 +858,19 @@ describe("the reader's own draft under the tabs (3B7)", () => {
     item({ text: "Ask the university about a washer" }),
   ];
 
-  it("opens in four tabs with its chip, its save line, Edit and Post minutes", async () => {
+  it("opens in four tabs, flagged Not posted with its save line, Edit and Post minutes", async () => {
     state.minutes = draftMinutes(items);
     state.page = { ...page, canEdit: true };
     state.permissions = ["*"];
     render(<EventPage eventId="e1" />);
-    expect(screen.getByText("Draft")).toBeTruthy();
-    expect(screen.getByText("Saved at 9:41 PM · 43 of 50 came")).toBeTruthy();
+    expect(screen.getByText("Not posted")).toBeTruthy();
+    expect(screen.getByText("Saved at 9:41 PM")).toBeTruthy();
+    expect(screen.getByText("43 of 50 came")).toBeTruthy();
     expect(
-      within(screen.getByRole("tablist", { name: "Minutes of Chapter" }))
+      within(screen.getByRole("tablist", { name: "Chapter" }))
         .getAllByRole("tab")
-        .map((tab) => tab.textContent),
-    ).toEqual(["Summary", "Notes", "Tasks", "People"]);
+        .map((tab) => tab.getAttribute("aria-label") ?? tab.textContent),
+    ).toEqual(["Summary", "Notes", "Tasks, 1", "People"]);
     expect(screen.getByRole("button", { name: "Post minutes" })).toBeTruthy();
     // Edit is the minutes'; the event's own moves to the ⋯.
     await userEvent.click(screen.getByRole("button", { name: "Edit" }));
@@ -879,12 +885,16 @@ describe("the reader's own draft under the tabs (3B7)", () => {
     state.page = page;
   });
 
-  it("lists who has someone, then nobody named, with their chips", () => {
+  it("lists Assigned, then Suggested tasks with their count in the warning colour, with their chips", () => {
     state.minutes = draftMinutes(items);
     state.params = new URLSearchParams("event=e1&tab=tasks");
     render(<EventPage eventId="e1" />);
     expect(screen.getByText("Assigned")).toBeTruthy();
-    expect(screen.getByText("1")).toBeTruthy();
+    const suggested = screen.getByText("Suggested tasks");
+    expect(suggested.nextElementSibling?.textContent).toBe("1");
+    expect(suggested.nextElementSibling?.className).toContain("fr:text-warn");
+    // The tab says it too, until each has someone (Paul, 2026-12-14).
+    expect(screen.getByRole("tab", { name: "Tasks, 1" })).toBeTruthy();
     expect(
       // Named as the roster names them (this spec's roster names each by id).
       screen.getByRole("button", {
@@ -997,7 +1007,9 @@ describe("a draft's To tell (#7531)", () => {
       .getAllByText(/^(To tell|Assigned)$/)
       .map((node) => node.textContent);
     expect(headings).toEqual(["To tell", "Assigned"]);
-    expect(screen.getByText("2")).toBeTruthy();
+    expect(screen.getByText("To tell").nextElementSibling?.textContent).toBe(
+      "2",
+    );
     expect(
       screen.getByRole("button", {
         name: 'Who gets "The retreat moved to Saturday.", Pick who to tell',

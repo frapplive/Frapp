@@ -37,6 +37,8 @@ type SectionHeaderProps = {
   title: string;
   /** "4 people · 1 done", or a number, in the fainter grey after the title. */
   count?: string | number;
+  /** A count that asks for action, in the warning colour: "Suggested tasks 5". */
+  countTone?: "warn";
   /** One quiet action at the trailing edge: a `LinkButton` ("Add people"). */
   action?: ReactNode;
   /** With `onFoldedChange`: whether the section is folded away. */
@@ -73,6 +75,7 @@ type SectionHeaderProps = {
 export function SectionHeader({
   title,
   count,
+  countTone,
   action,
   folded = false,
   onFoldedChange,
@@ -136,7 +139,10 @@ export function SectionHeader({
         </View>
       )}
       {count === undefined ? null : (
-        <Text style={styles.count} numberOfLines={1}>
+        <Text
+          style={[styles.count, countTone === "warn" && styles.countWarn]}
+          numberOfLines={1}
+        >
           {count}
         </Text>
       )}
@@ -215,6 +221,7 @@ const styles = StyleSheet.create({
   },
   title: { ...TITLE, color: SECTION_HEADER_INK.title },
   count: { ...text("label"), color: SECTION_HEADER_INK.count, flexShrink: 1 },
+  countWarn: { color: color.warn },
   action: { marginLeft: "auto" },
   link: LINK.label,
   linkMeta: LINK.meta,

@@ -62,7 +62,7 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { FilterButton } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { Choice, Tabs } from "../ui/segments";
+import { Choice, type SegmentOption } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
@@ -86,30 +86,26 @@ export type TabbedEventMinutes = Extract<
  * phone's `apps/mobile/frapp/events/minutes-tabs.tsx` draws too.
  *
  * A Notes row opens its part on its own page (3B4, `minutes-part.tsx`).
- * People's Edit attendance opens `?attend=1` over the page (3A7).
  *
  * The reader's own draft is reviewed under the same tabs before it posts
  * (3B7, #7289; R7Draft): Summary and Notes as they will read, Coming up
  * read only, and Tasks as the action items stand, each with a name and a
  * date to set, saved through the one-page editor's own save.
  */
-export function MinutesTabs({
+export function minutesTabPanels({
   minutes,
   people,
-  peopleWaiting,
-  tab,
-  onTab,
   onOpenPart,
 }: {
   minutes: TabbedEventMinutes;
   /** `null` where the chapter shows readers no attendance: no People tab. */
   people: MinutesPeople | null;
-  /** What People draws while the taker's roster is on its way, or failed. */
-  peopleWaiting: ReactNode;
-  tab: MinutesTab;
-  onTab: (tab: MinutesTab) => void;
   onOpenPart: (part: MinutesPart) => void;
-}) {
+}): {
+  tabs: readonly MinutesTab[];
+  /** Each tab's name, and a draft's Tasks count of what has nobody yet. */
+  entries: (SegmentOption<MinutesTab> & { content: ReactNode })[];
+} {
   const content = {
     summary: (
       <MinutesSummary
@@ -125,24 +121,23 @@ export function MinutesTabs({
         <MinutesTasksTab tasks={minutes.tasks} />
       ),
     people: people ? (
-      <MinutesPeopleTab
-        people={people}
-        waiting={peopleWaiting}
-      />
+      <MinutesPeopleTab people={people} />
     ) : null,
   } satisfies Record<MinutesTab, ReactNode>;
-  return (
-    <Tabs<MinutesTab>
-      label={MINUTES_PAGE_COPY.tabsLabel(minutes.meeting.event_name)}
-      value={tab}
-      onChange={onTab}
-      tabs={minutesTabEntries(minutes, people).map(({ value, label }) => ({
+  return {
+    tabs: minutesTabsShown(minutes.tabs, people),
+    entries: minutesTabEntries(minutes, people).map(
+      ({ value, label, unassigned }) => ({
         value,
         label,
+        // A draft's Tasks counts what has nobody yet, in the warning colour.
+        ...(unassigned !== null
+          ? { count: unassigned, countTone: "warn" as const }
+          : {}),
         content: content[value],
-      }))}
-    />
-  );
+      }),
+    ),
+  };
 }
 
 /** Summary (R7Meeting): yours, In short, Coming up. */
@@ -479,8 +474,8 @@ function MinutesTasksTab({ tasks }: { tasks: PostedMinutes["tasks"] }) {
 
 /**
  * A draft's Tasks (R7Draft): To tell, the messages Post sends first (#7531),
- * then Has someone, what becomes a task when it posts, then Nobody named,
- * what stays in the minutes; three of each, then Show all. A To tell row's
+ * then Assigned, what becomes a task when it posts, then Suggested tasks,
+ * which have nobody yet (their count in the warning colour); three of each, then Show all. A To tell row's
  * recipient is a chip, and its ⋯ edits the message, makes it a task or
  * removes it; a task row's who and date are chips, and ⋯ removes it. Every
  * change is the draft's own edit, which saves itself as the editor does.
@@ -507,7 +502,7 @@ function DraftTasksTab({ minutes }: { minutes: DraftMinutes }) {
       {tasks.tell.length > 0 ? (
         <CutSection
           title={copy.toTell}
-          count={`${tasks.tell.length}`}
+          count={tasks.tell.length}
           rows={tasks.tell}
           shown={MINUTES_TASKS_SHOWN}
           render={(row) => (
@@ -531,7 +526,8 @@ function DraftTasksTab({ minutes }: { minutes: DraftMinutes }) {
       {tasks.nobody.length > 0 ? (
         <CutSection
           title={copy.nobodyNamed}
-          count={`${tasks.nobody.length}`}
+          count={tasks.nobody.length}
+          countTone="warn"
           rows={tasks.nobody}
           shown={MINUTES_TASKS_SHOWN}
           render={render}
@@ -680,9 +676,6 @@ function DraftTellRow({
           row={row}
           onPick={(to) => onChange((item) => withTellRecipient(item, to))}
         />
-        {row.note ? (
-          <span className="fr:text-meta fr:text-text-muted">{row.note}</span>
-        ) : null}
       </div>
       <MoreMenu size="small" label={moreLabel(row.message)} entries={entries} />
     </div>
@@ -696,6 +689,7 @@ function DraftTellRow({
 function CutSection<T>({
   title,
   count,
+  countTone,
   action,
   rows,
   shown,
@@ -703,6 +697,7 @@ function CutSection<T>({
 }: {
   title: string;
   count: ReactNode;
+  countTone?: "warn";
   action?: ReactNode;
   rows: readonly T[];
   shown: number;
@@ -714,7 +709,12 @@ function CutSection<T>({
   );
   return (
     <section className="fr:flex fr:flex-col fr:gap-2">
-      <SectionHeader title={title} count={count} action={action} />
+      <SectionHeader
+        title={title}
+        count={count}
+        countTone={countTone}
+        action={action}
+      />
       {rows.length > 0 ? (
         <Group>
           {visible.map(render)}
@@ -773,20 +773,11 @@ function TaskRow({ row }: { row: MinutesTaskRow }) {
 
 /**
  * People (R7Phones 4): Didn't come, then Came, each symbol the way they were
- * marked; eight show, then Show all. Whoever takes attendance gets "9 of 11
- * came" and Edit attendance at the foot. While the taker's roster is on its
- * way, or failed, the page's own People list stands in, with its skeleton
- * and its retry.
+ * marked; eight show, then Show all. Whoever takes attendance marks it in
+ * People instead (`take-attendance.tsx`), so never reads this.
  */
-function MinutesPeopleTab({
-  people,
-  waiting,
-}: {
-  people: MinutesPeople;
-  waiting: ReactNode;
-}) {
+function MinutesPeopleTab({ people }: { people: MinutesPeople }) {
   const { avatarTintFor } = useMemberDisplayNames();
-  if (people.status === "waiting") return waiting;
   const copy = MINUTES_PAGE_COPY.people;
   const sections = minutesPeopleSections(people);
   return (
@@ -821,13 +812,6 @@ function MinutesPeopleTab({
           />
         ) : null,
       )}
-      {people.edit?.came ? (
-        // Who came, as a plain line: Edit attendance on a meeting that is
-        // over is a row in the page's ⋯, not a button here (#7976).
-        <p className="fr:m-0 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-3 fr:text-body fr:font-semibold fr:text-text">
-          {people.edit.came}
-        </p>
-      ) : null}
     </>
   );
 }

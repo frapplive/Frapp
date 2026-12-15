@@ -26,6 +26,8 @@ export type SegmentOption<T extends string> = {
   label: string;
   /** How many are in it: "Actives 47". */
   count?: number;
+  /** A count that asks for action, drawn in the warning colour: "Tasks 5". */
+  countTone?: "warn";
   /** A `Choice` only: what holding this answer means. */
   tone?: SegmentTone;
   disabled?: boolean;
@@ -134,7 +136,12 @@ function Segments<T extends string>({
                 style={[
                   step === "base" ? styles.labelBase : styles.label,
                   styles.count,
-                  { color: ink },
+                  {
+                    color:
+                      option.countTone === "warn" && !option.disabled
+                        ? color.warn
+                        : ink,
+                  },
                 ]}
               >
                 {option.count}

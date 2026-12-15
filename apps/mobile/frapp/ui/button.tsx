@@ -21,7 +21,8 @@ type ButtonVariant = "main" | "quiet" | "danger" | "quietOn" | "quietDanger";
 export type ButtonProps = {
   /** The words: a verb and its thing ("Mark done", "New event"). */
   label: string;
-  onPress: () => void;
+  /** The press, where it landed: a button that opens a menu opens it there. */
+  onPress: (event: GestureResponderEvent) => void;
   /**
    * The same five as web's button:
    *
@@ -115,7 +116,7 @@ export function Button({
             ? color.onBad
             : color.onMainButton;
 
-  const press = () => {
+  const press = (event: GestureResponderEvent) => {
     if (pending) return;
     if (unmet !== null) {
       say(unmet);
@@ -124,7 +125,7 @@ export function Button({
     // A commit is felt: the main action, and the press that confirms
     // something destructive.
     if (variant === "main" || variant === "danger") commitHaptic();
-    onPress();
+    onPress(event);
   };
   // A slide that starts on the button, inside a screen-wide swipe (the Chat
   // list's), is the swipe's, never a tap (`lib/swipe-claim.ts`).

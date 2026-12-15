@@ -53,6 +53,8 @@ export function ScheduleRowView({
         title={row.event.name}
         meta={row.meta}
         onOpen={() => openEvent(row.event.id)}
+        outline={row.now}
+        outlineWord={row.now ? CALENDAR_WORDS.rowNow[row.now] : undefined}
         trailing={
           row.mark ? (
             <StatusSymbol status={row.mark.status} word={row.mark.word} />

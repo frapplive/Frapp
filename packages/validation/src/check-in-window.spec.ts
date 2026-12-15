@@ -8,6 +8,7 @@ import {
   checkInOpensMinutes,
   checkInWindowBounds,
   parseCheckInOpens,
+  startNowOpensMinutes,
 } from "./check-in-window";
 
 describe("checkInOpensMinutes", () => {
@@ -92,5 +93,39 @@ describe("checkInOpenAt", () => {
     expect(
       checkInOpenAt(start, end, undefined, at("2026-11-19T18:50:00.000Z")),
     ).toBe(true);
+  });
+});
+
+describe("startNowOpensMinutes", () => {
+  const start = new Date("2026-12-15T23:00:00Z");
+  const end = new Date("2026-12-16T00:00:00Z");
+  const minutesBefore = (minutes: number) =>
+    start.getTime() - minutes * 60_000;
+
+  it("opens check-in now, a minute to spare, without moving the start", () => {
+    const opens = startNowOpensMinutes(start, end, 10, minutesBefore(19));
+    expect(opens).toBe(20);
+    expect(checkInOpenAt(start, end, opens, minutesBefore(19))).toBe(true);
+  });
+
+  it("rounds a part minute up", () => {
+    expect(startNowOpensMinutes(start, end, 10, minutesBefore(18.5))).toBe(20);
+  });
+
+  it("holds to the two-hour lead at the edge of the window", () => {
+    const at = minutesBefore(119.5);
+    const opens = startNowOpensMinutes(start, end, 10, at);
+    expect(opens).toBe(120);
+    expect(checkInOpenAt(start, end, opens, at)).toBe(true);
+  });
+
+  it("isn't offered more than two hours ahead", () => {
+    expect(startNowOpensMinutes(start, end, 10, minutesBefore(121))).toBeNull();
+  });
+
+  it("isn't offered once check-in is open or the start has passed", () => {
+    expect(startNowOpensMinutes(start, end, 10, minutesBefore(5))).toBeNull();
+    expect(startNowOpensMinutes(start, end, 0, start.getTime())).toBeNull();
+    expect(startNowOpensMinutes(start, end, 0, minutesBefore(-5))).toBeNull();
   });
 });

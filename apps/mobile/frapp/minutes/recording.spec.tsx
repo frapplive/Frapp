@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RecorderState } from "@/lib/minutes/recorder/machine";
@@ -24,13 +25,14 @@ const state = vi.hoisted(() => ({
   back: vi.fn(),
   push: vi.fn(),
   replace: vi.fn(),
-  bar: null as { line: string; draftId: string | null } | null,
+  bar: null as { line: string | null; draftId: string | null } | null,
   startMinutes: vi.fn(),
   actions: [] as { label: string; does: string }[],
   keptFile: null as { uri: string; seconds: number } | null,
   meetingPending: false,
   rowArgs: null as { ensureConsent: () => Promise<boolean> } | null,
   ensureConsent: vi.fn(),
+  ownMeetings: [] as { id: string; status: string }[],
 }));
 
 vi.mock("react-native", async () => {
@@ -51,6 +53,7 @@ vi.mock("@repo/hooks", () => ({
   useChapterAccent: () => null,
   useMeeting: () => ({
     isPending: state.meetingPending,
+    isSuccess: !state.meetingPending,
     data: state.meetingPending
       ? undefined
       : {
@@ -67,6 +70,7 @@ vi.mock("@repo/hooks", () => ({
     refetch: state.refetch,
   }),
   useMeetingDraft: () => ({ data: null }),
+  useMeetings: () => ({ data: state.ownMeetings }),
   useMyPermissions: () => ({ data: { permissions: ["meetings:record"] } }),
 }));
 vi.mock("@/lib/ai/availability", () => ({
@@ -148,7 +152,9 @@ vi.mock("@repo/hooks/start-minutes", async (importOriginal) => ({
 }));
 
 import type { EventPage } from "@repo/hooks/event-page";
-import { useMinutesBarElement } from "@/frapp/events/minutes-bar";
+import { useEventRecorder } from "@/frapp/events/event-recorder";
+import { useMinutesStart } from "@/frapp/events/minutes-bar";
+import { Button } from "@/frapp/ui/button";
 import { RecordingScreen } from "@/frapp/minutes/recording";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -431,8 +437,21 @@ const PAGE = {
   event: { id: "e1", name: "Chapter" },
 } as unknown as Ready;
 
+const recordHere = vi.fn();
+
 function Bar({ page }: { page: Ready | null }) {
-  return useMinutesBarElement(page) ?? null;
+  const start = useMinutesStart(page, { onRecord: recordHere });
+  if (!start) return null;
+  return (
+    <>
+      <Button
+        label={start.label}
+        pending={start.pending}
+        onPress={start.onPress}
+      />
+      {start.menu}
+    </>
+  );
 }
 
 async function drawBar() {
@@ -446,41 +465,186 @@ async function drawBar() {
   return tree!;
 }
 
-describe("the Minutes bar", () => {
+const AT = { nativeEvent: { pageX: 100, pageY: 600 } };
+
+/** Presses the button, which opens its menu where it was pressed. */
+async function pick(label: string) {
+  await act(async () => pressable(label).props.onPress(AT));
+}
+
+function menuRow(label: string) {
+  const menu = tree!.root.find(
+    (node) => Array.isArray(node.props.entries) && node.props.at !== undefined,
+  );
+  const row = (menu.props.entries as { label: string; onSelect: () => void }[])
+    .find((entry) => entry.label === label);
+  if (!row) throw new Error(`no ${label} row`);
+  return row;
+}
+
+describe("Start minutes", () => {
+  beforeEach(() => recordHere.mockReset());
+
   it("draws nothing when it doesn't show", async () => {
     await drawBar();
-    expect(screenText(tree!)).not.toContain("Minutes");
-    expect(
-      tree!.root.findAll((node) => node.props.accessibilityLabel === "Record"),
-    ).toHaveLength(0);
+    expect(screenText(tree!)).not.toContain("Start minutes");
   });
 
-  it("starts the minutes and opens the recording screen on Record", async () => {
-    state.bar = { line: "Nobody yet", draftId: null };
+  it("is one button that asks Record or Write by hand, with no Nobody yet", async () => {
+    state.bar = { line: null, draftId: null };
+    await drawBar();
+    const words = screenText(tree!);
+    expect(words).toContain("Start minutes");
+    expect(words).not.toContain("Nobody yet");
+    await pick("Start minutes");
+    expect(menuRow("Record")).toBeTruthy();
+    expect(menuRow("Write by hand")).toBeTruthy();
+  });
+
+  it("starts the minutes and records them on the page on Record", async () => {
+    state.bar = { line: null, draftId: null };
     state.startMinutes.mockResolvedValue({
       id: "m9",
       eventName: "Chapter",
       existing: false,
     });
     await drawBar();
-    const words = screenText(tree!);
-    expect(words).toContain("Minutes");
-    expect(words).toContain("Nobody yet");
-    await act(async () => pressable("Record").props.onPress());
+    await pick("Start minutes");
+    await act(async () => menuRow("Record").onSelect());
     expect(state.startMinutes).toHaveBeenCalledWith({
       kind: "event",
       event: { id: "e1", name: "Chapter" },
     });
-    expect(state.push).toHaveBeenCalledWith(
-      "/x/recording?meeting=m9&event=e1&record=1",
-    );
+    expect(recordHere).toHaveBeenCalledWith("m9");
+    expect(state.push).not.toHaveBeenCalled();
   });
 
-  it("opens the officer's own draft on Write, without starting another", async () => {
+  it("opens the officer's own draft on Write by hand, without starting another", async () => {
     state.bar = { line: "You're writing them", draftId: "m1" };
     await drawBar();
-    await act(async () => pressable("Write").props.onPress());
+    expect(screenText(tree!)).toContain("Minutes");
+    await pick("Minutes");
+    await act(async () => menuRow("Write by hand").onSelect());
     expect(state.startMinutes).not.toHaveBeenCalled();
     expect(state.push).toHaveBeenCalledWith("/x/minutes?id=m1");
+  });
+});
+
+const PAUSED: RecorderState = {
+  ...RECORDING,
+  paused: "user",
+} as RecorderState;
+
+let handed: ReturnType<typeof useEventRecorder> | null = null;
+
+/** The meeting page's share of the recorder: its header, notes and sheets. */
+function PageRecorder({ draftId }: { draftId: string | null }) {
+  const recorder = useEventRecorder({
+    eventId: "e1",
+    eventName: "Chapter",
+    draftId,
+  });
+  useEffect(() => {
+    handed = recorder;
+  });
+  return (
+    <>
+      {recorder.header}
+      {recorder.status}
+      {recorder.notes}
+      {recorder.sheets}
+    </>
+  );
+}
+
+async function drawPage(draftId: string | null = "m1") {
+  await act(async () => {
+    tree = create(
+      <FrappUi>
+        <PageRecorder draftId={draftId} />
+      </FrappUi>,
+    );
+  });
+  return tree!;
+}
+
+describe("the recorder on the meeting's page", () => {
+  beforeEach(() => {
+    handed = null;
+  });
+
+  it("puts the dot, the clock, the level and one Pause in the header while it records", async () => {
+    state.recorder = RECORDING;
+    await drawPage();
+    expect(handed!.holding).toBe(true);
+    expect(screenText(tree!)).toContain("24:18");
+    expect(labelled("Recording")).toBeTruthy();
+    expect(labelled("Save")).toBeUndefined();
+    await act(async () => pressable("Pause").props.onPress());
+    expect(state.run).toHaveBeenCalledWith("pause");
+  });
+
+  it("drops the level once paused, for Resume and Save", async () => {
+    state.recorder = PAUSED;
+    await drawPage();
+    expect(labelled("Paused")).toBeTruthy();
+    await act(async () => pressable("Resume").props.onPress());
+    expect(state.run).toHaveBeenCalledWith("resume");
+    await act(async () => pressable("Save").props.onPress());
+    expect(state.finish).toHaveBeenCalled();
+  });
+
+  it("says how much is sent in the header after Save", async () => {
+    state.recorder = UPLOADING;
+    await drawPage();
+    expect(screenText(tree!)).toContain("Sending 50%");
+    expect(labelled("Pause")).toBeUndefined();
+  });
+
+  it("finds the recording again when the page is opened anew, from the viewer's own draft", async () => {
+    state.recorder = RECORDING;
+    state.ownMeetings = [{ id: "m1", status: "draft" }];
+    await drawPage(null);
+    expect(handed!.holding).toBe(true);
+    expect(screenText(tree!)).toContain("24:18");
+    state.ownMeetings = [];
+  });
+
+  it("draws nothing in the header for a recording of another meeting", async () => {
+    state.recorder = RECORDING;
+    await drawPage("m2");
+    expect(handed!.header).toBeUndefined();
+    expect(handed!.holding).toBe(false);
+  });
+
+  it("asks the notice on Record once the minutes it started are there", async () => {
+    state.primary = { label: "Record", does: "record" };
+    await drawPage(null);
+    expect(handed!.header).toBeUndefined();
+    await act(async () => handed!.record("m1"));
+    expect(state.run).toHaveBeenCalledWith("record");
+    expect(state.push).not.toHaveBeenCalled();
+  });
+
+  it("opens the recording screen where it can't record here, to say why", async () => {
+    state.primary = { label: "Open", does: "open_other" };
+    await drawPage(null);
+    await act(async () => handed!.record("m1"));
+    expect(state.run).not.toHaveBeenCalled();
+    expect(state.push).toHaveBeenCalledWith("/x/recording?meeting=m1&event=e1");
+  });
+
+  it("gives the Notes tab the timed notes and a one-line Add a note while it records", async () => {
+    state.recorder = RECORDING;
+    state.notes = [{ time: "7:02 PM", text: "Kitchen crews vote: 31 to 5" }];
+    await drawPage();
+    expect(screenText(tree!)).toContain("Kitchen crews vote: 31 to 5");
+    const field = tree!.root.findAll(
+      (node) => node.props.accessibilityLabel === "Add a note to the recording",
+    )[0]!;
+    state.add.mockReturnValue(true);
+    await act(async () => field.props.onChangeText("Retreat moved"));
+    await act(async () => field.props.onSubmitEditing());
+    expect(state.add).toHaveBeenCalledWith("Retreat moved");
   });
 });

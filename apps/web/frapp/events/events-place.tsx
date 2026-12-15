@@ -39,13 +39,11 @@ import { toast } from "../ui/toast";
 import { EditEventPane, NewEventPane } from "./event-form";
 import { EventPage } from "./event-page";
 import { MinutesPartPage } from "./minutes-part";
-import { TakeAttendance } from "./take-attendance";
 
 /**
  * What `/events` shows in the new look: minutes in the one-page editor
  * (`?minutes=<id>`, #7288), a part of an event's minutes on its own page
- * (`&part=transcript`, #7287), an event's Take / Edit attendance
- * (`&attend=1`, #7006), an event's or a task's Edit (`&edit=1`, 3A9
+ * (`&part=transcript`, #7287), an event's or a task's Edit (`&edit=1`, 3A9
  * #7008), the event its address names (`?event=<id>`), the task it names
  * (`?task=<id>`, 3A8 #7007), New event (`?new=1`, with `&day=` for its
  * day) or New task (`?new=task`), or Calendar (Schedule #7002, Month
@@ -77,10 +75,6 @@ export function EventsPlace() {
           part={part}
         />
       );
-    }
-    // Take / Edit attendance over the event (3A7, #7006): `&attend=1`.
-    if (params.get(WEB_ADDRESS_PARAMS.events.attend) !== null) {
-      return <TakeAttendance key={eventId} eventId={eventId} />;
     }
     if (editing && can("events:update", granted)) {
       const page = eventWebHref(eventId);

@@ -52,27 +52,33 @@ const tasks = (over: Partial<ReadyTasks> = {}): ReadyTasks => ({
 describe("minutesTabsShown", () => {
   it("drops People only where the chapter shows readers no attendance", () => {
     expect(minutesTabsShown(MINUTES_TABS, null)).not.toContain("people");
-    expect(minutesTabsShown(MINUTES_TABS, { status: "waiting" })).toEqual(
-      MINUTES_TABS,
-    );
+    expect(
+      minutesTabsShown(MINUTES_TABS, { status: "ready", missed: [], came: [] }),
+    ).toEqual(MINUTES_TABS);
   });
 });
 
 describe("minutesTabEntries", () => {
-  it("counts a draft's action items on its Tasks tab, and nothing once posted", () => {
-    const draft = {
-      tabs: MINUTES_TABS,
-      editor: {},
-      tasks: { total: 18 },
-    } as unknown as TabbedMinutes;
+  it("counts a draft's action items with nobody on its Tasks tab, and nothing once posted", () => {
+    const draft = (nobody: number, tellTo: string[]) =>
+      ({
+        tabs: MINUTES_TABS,
+        editor: {},
+        tasks: {
+          total: 18,
+          nobody: Array.from({ length: nobody }, () => ({})),
+          tell: tellTo.map((kind) => ({ to: { kind } })),
+        },
+      }) as unknown as TabbedMinutes;
     const posted = {
       tabs: MINUTES_TABS,
       tasks: tasks(),
     } as unknown as TabbedMinutes;
     const count = (minutes: TabbedMinutes) =>
       minutesTabEntries(minutes, null).find((entry) => entry.value === "tasks")
-        ?.draftCount;
-    expect(count(draft)).toBe(18);
+        ?.unassigned;
+    expect(count(draft(5, ["member", "open"]))).toBe(6);
+    expect(count(draft(0, ["member", "channel"]))).toBeNull();
     expect(count(posted)).toBeNull();
   });
 });

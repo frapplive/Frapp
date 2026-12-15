@@ -49,7 +49,7 @@ vi.mock("@repo/hooks", async () => {
 });
 
 import { TAKE_ATTENDANCE_WORDS } from "@repo/hooks/take-attendance-page";
-import { TakeAttendanceScreen } from "@/frapp/events/take-attendance";
+import { AttendanceMarking } from "@/frapp/events/take-attendance";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -98,7 +98,7 @@ describe("Take attendance on the phone", () => {
     await act(async () => {
       tree = create(
         <FrappUi>
-          <TakeAttendanceScreen eventId="e1" />
+          <AttendanceMarking eventId="e1" />
         </FrappUi>,
       );
     });
@@ -130,13 +130,14 @@ describe("Take attendance on the phone", () => {
     );
   };
 
-  it("draws the head, the tally, the filter and one list in order, each row led by its place", async () => {
+  it("draws the tally, the filter and one list in order, each row led by its place", async () => {
     state.page = ready();
     await draw();
     const lines = screenText(tree!).split("\n");
     const at = (line: string) => lines.indexOf(line);
-    expect(at(TAKE_ATTENDANCE_WORDS.take)).toBeLessThan(at("Chapter"));
-    expect(at("Chapter")).toBeLessThan(at("1 here · 1 late · 5 not marked"));
+    // In the event's People tab: no head of its own.
+    expect(at(TAKE_ATTENDANCE_WORDS.take)).toBe(-1);
+    expect(at("1 here · 1 late · 5 not marked")).toBeGreaterThan(-1);
     expect(at("1 here · 1 late · 5 not marked")).toBeLessThan(
       at(TAKE_ATTENDANCE_WORDS.everyone),
     );
@@ -228,13 +229,6 @@ describe("Take attendance on the phone", () => {
     expect(text).toContain("Owen Park");
     expect(text).toContain("Marcus Hale");
     expect(text).not.toContain(TAKE_ATTENDANCE_WORDS.everyone);
-  });
-
-  it("goes back to the event with Done", async () => {
-    state.page = ready();
-    await draw();
-    await press(TAKE_ATTENDANCE_WORDS.done);
-    expect(state.back).toHaveBeenCalled();
   });
 
   it("says why there is no list for someone who doesn't take attendance", async () => {

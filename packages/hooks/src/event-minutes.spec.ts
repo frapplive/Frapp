@@ -5,7 +5,6 @@ import {
   minutesPeopleOf,
   minutesTasksOf,
 } from "./event-minutes";
-import type { EventPage, EventPagePerson } from "./event-page";
 import type { MeetingActionItemTask } from "./use-meetings";
 
 const ME = "11111111-1111-4111-8111-111111111111";
@@ -184,68 +183,9 @@ describe("filterMinutesTasks", () => {
   });
 });
 
-type Ready = Extract<EventPage, { status: "ready" }>;
-
-const person = (
-  userId: string,
-  patch: Partial<EventPagePerson> = {},
-): EventPagePerson => ({
-  userId,
-  name: nameOf(userId),
-  avatarUrl: null,
-  came: false,
-  late: false,
-  excused: false,
-  ...patch,
-});
-
-const page = (patch: Partial<Ready>): Ready =>
-  ({
-    phase: "past",
-    attendanceAction: null,
-    cameLine: null,
-    people: null,
-    ...patch,
-  }) as Ready;
-
 describe("minutesPeopleOf", () => {
-  it("sorts the roster into who came and who didn't, for the taker", () => {
+  it("reads the minutes' check-ins", () => {
     const people = minutesPeopleOf({
-      page: page({
-        attendanceAction: "Edit attendance",
-        cameLine: "2 of 4 came",
-        people: {
-          kind: "roster",
-          count: "4 required",
-          rows: [
-            person(ME, { came: true }),
-            person(YOU, { came: true, late: true }),
-            person(THEM, { excused: true }),
-            person("x", { name: "Dee" }),
-          ],
-        },
-      }),
-      attendees: null,
-      nameOf,
-      avatarOf: () => null,
-    });
-    if (people?.status !== "ready") throw new Error("not ready");
-    expect(people.came.map((p) => [p.name, p.status])).toEqual([
-      ["Ada", "here"],
-      ["Ben", "late"],
-    ]);
-    expect(people.missed.map((p) => [p.name, p.status])).toEqual([
-      ["Cy", "excused"],
-      ["Dee", "absent"],
-    ]);
-    expect(people.edit).toEqual({ came: "2 of 4 came", action: "Edit attendance" });
-  });
-
-  it("reads the minutes' check-ins for everyone else, with no Edit", () => {
-    const people = minutesPeopleOf({
-      page: page({
-        people: { kind: "invitees", count: "3 people", rows: [person(ME)] },
-      }),
       attendees: { present: [YOU], late: [ME], excused: [THEM] },
       nameOf,
       avatarOf: () => null,
@@ -258,16 +198,12 @@ describe("minutesPeopleOf", () => {
     expect(people.missed.map((p) => [p.name, p.status])).toEqual([
       ["Cy", "excused"],
     ]);
-    expect(people.edit).toBeNull();
   });
 
   it("reads the check-ins in the roll call's order when given one (#6529)", () => {
     // Ben holds the oldest place, then Ada.
     const place: Record<string, number> = { [YOU]: 1, [ME]: 2 };
     const people = minutesPeopleOf({
-      page: page({
-        people: { kind: "invitees", count: "3 people", rows: [person(ME)] },
-      }),
       attendees: { present: [YOU], late: [ME], excused: [THEM] },
       nameOf,
       avatarOf: () => null,
@@ -277,21 +213,9 @@ describe("minutesPeopleOf", () => {
     expect(people.came.map((p) => p.name)).toEqual(["Ben", "Ada"]);
   });
 
-  it("waits for the taker's roster rather than show the check-ins", () => {
-    expect(
-      minutesPeopleOf({
-        page: page({ attendanceAction: "Edit attendance", people: null }),
-        attendees: { present: [ME], late: [], excused: [] },
-        nameOf,
-        avatarOf: () => null,
-      }),
-    ).toEqual({ status: "waiting" });
-  });
-
   it("has no People tab where the chapter shows readers no attendance", () => {
     expect(
       minutesPeopleOf({
-        page: page({}),
         attendees: null,
         nameOf,
         avatarOf: () => null,

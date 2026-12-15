@@ -50,13 +50,23 @@ export function MinutesNotYet({
   eventName,
   eventStart,
   onUnsavedNotes,
+  startElsewhere = false,
 }: {
   eventId: string;
   eventName: string;
   eventStart: string;
   onUnsavedNotes?: (unsaved: boolean) => void;
+  /**
+   * The page starts the minutes from its bar while the meeting is on, or
+   * is recording them: no start card beside it (Paul, 2026-12-15: one way
+   * to start, no empty box).
+   */
+  startElsewhere?: boolean;
 }) {
   const state = useMinutesNotYet(eventId);
+  if (startElsewhere && (state.status === "start" || state.status === "loading")) {
+    return null;
+  }
   return (
     <MinutesNotYetSlot
       state={state}

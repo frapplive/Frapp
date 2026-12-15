@@ -48,20 +48,55 @@ type Ready = Extract<EventPage, { status: "ready" }>;
  * off, or marked tabled from the same menu (#6482); New business stays open.
  */
 export function EventAgenda({ page }: { page: Ready }) {
+  const agenda = useEventAgendaHere(page);
+  if (!agenda.visible) return null;
+  return <AgendaBody agenda={agenda} titled />;
+}
+
+/**
+ * The agenda an event's page holds, with its holds and its problems said as
+ * the page says them: the page reads it once, for whether its Agenda tab
+ * shows and for the tab itself.
+ */
+export function useEventAgendaHere(page: Ready): EventAgenda {
   const hold = usePaidWriteHold();
-  const agenda = useEventAgendaOnPage(page, hold.hold, (title, detail) =>
+  return useEventAgendaOnPage(page, hold.hold, (title, detail) =>
     toast({ line: detail ? `${title}. ${detail}` : title }),
   );
-  if (!agenda.visible) return null;
+}
+
+/**
+ * The agenda in its own tab on the event's page: the tab already says
+ * Agenda and its count, so only the progress line leads it once the meeting
+ * runs ("3 of 7 done").
+ */
+export function AgendaTabPanel({ agenda }: { agenda: EventAgenda }) {
+  return <AgendaBody agenda={agenda} titled={false} />;
+}
+
+function AgendaBody({
+  agenda,
+  titled,
+}: {
+  agenda: EventAgenda;
+  /** Under its own heading (a meeting's chat pane), not in a tab. */
+  titled: boolean;
+}) {
   return (
     <section
       aria-label={AGENDA_WORDS.heading}
       className="fr:flex fr:flex-col fr:gap-2"
     >
-      <SectionHeader
-        title={AGENDA_WORDS.heading}
-        count={agendaHeadingCount(agenda)}
-      />
+      {titled ? (
+        <SectionHeader
+          title={AGENDA_WORDS.heading}
+          count={agendaHeadingCount(agenda)}
+        />
+      ) : agenda.progress ? (
+        <p className="fr:m-0 fr:text-label fr:text-text-muted">
+          {agenda.progress}
+        </p>
+      ) : null}
       <AgendaPart
         agenda={agenda}
         label={AGENDA_WORDS.heading}

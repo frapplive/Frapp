@@ -6,8 +6,10 @@ import {
   eventPageMeta,
   eventPersonStatus,
   eventPageWhen,
+  eventStartNow,
   filterEventPeople,
   myExcuseCard,
+  type EventDetail,
   type EventPagePerson,
 } from "./event-page";
 
@@ -239,5 +241,39 @@ describe("myExcuseCard", () => {
       detail: "You're still expected at this event.",
       canEdit: false,
     });
+  });
+});
+
+describe("eventStartNow (Paul, 2026-12-15)", () => {
+  const event = {
+    id: "e1",
+    name: "Cabinet",
+    start_time: "2026-12-15T23:00:00Z",
+    end_time: "2026-12-16T00:00:00Z",
+    check_in_opens_minutes: 10,
+    timing: "timed",
+    calendar_only: false,
+  } as unknown as EventDetail;
+  const before = (minutes: number) =>
+    new Date(Date.parse("2026-12-15T23:00:00Z") - minutes * 60_000);
+
+  it("asks whoever may edit it, with how early, in the two hours before", () => {
+    const view = eventStartNow(event, "upcoming", true, before(19));
+    expect(view?.question).toMatch(/^Start Cabinet at .+\?$/);
+    expect(view?.detail).toBe("19 minutes early");
+    expect(eventStartNow(event, "upcoming", true, before(1))).toBeNull();
+  });
+
+  it("isn't offered a day early, to a member, or once it is on", () => {
+    expect(eventStartNow(event, "upcoming", true, before(180))).toBeNull();
+    expect(eventStartNow(event, "upcoming", false, before(19))).toBeNull();
+    expect(eventStartNow(event, "live", true, before(19))).toBeNull();
+  });
+
+  it("isn't offered on an event that takes no attendance", () => {
+    const calendar = { ...event, calendar_only: true } as EventDetail;
+    expect(eventStartNow(calendar, "upcoming", true, before(19))).toBeNull();
+    const allDay = { ...event, timing: "all_day" } as EventDetail;
+    expect(eventStartNow(allDay, "upcoming", true, before(19))).toBeNull();
   });
 });

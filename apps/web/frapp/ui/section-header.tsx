@@ -16,6 +16,7 @@ import { S } from "./symbol";
 export function SectionHeader({
   title,
   count,
+  countTone,
   action,
   folded,
   onFoldedChange,
@@ -24,6 +25,8 @@ export function SectionHeader({
   title: string;
   /** "4 people · 1 done", or a number. */
   count?: ReactNode;
+  /** A count that asks for action, in the warning colour: "Suggested tasks 5". */
+  countTone?: "warn";
   action?: ReactNode;
   folded?: boolean;
   onFoldedChange?: (folded: boolean) => void;
@@ -56,7 +59,13 @@ export function SectionHeader({
         <h2 className="fr:m-0 fr:text-label fr:font-semibold">{title}</h2>
       )}
       {count !== undefined && count !== null ? (
-        <span className="fr:text-text-faint">{count}</span>
+        <span
+          className={
+            countTone === "warn" ? "fr:text-warn" : "fr:text-text-faint"
+          }
+        >
+          {count}
+        </span>
       ) : null}
       {action ? <div className="fr:ml-auto fr:flex">{action}</div> : null}
     </div>

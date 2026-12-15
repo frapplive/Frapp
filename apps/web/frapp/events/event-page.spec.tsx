@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { takeStagedMinutes } from "@repo/chat-core/staged-minutes";
 import type { EventPage as EventPageData } from "@repo/hooks/event-page";
-import { MINUTES_DRAFT_COPY } from "@repo/validation";
 import { EventPage } from "./event-page";
 
 /**
@@ -27,8 +26,15 @@ const state = vi.hoisted(() => ({
   go: vi.fn(),
   resolved: new Map<string, unknown>(),
   linksLoading: false,
+  agenda: { visible: false } as unknown,
+  startNow: vi.fn(),
+  startNowPending: false,
 }));
 
+// Start minutes is `minutes-start.spec.tsx`'s; it doesn't show here.
+vi.mock("./minutes-start", () => ({
+  useMinutesStartButton: () => ({ shown: false, node: null }),
+}));
 vi.mock("@repo/hooks/use-frapp-links", () => ({
   useFrappLinks: () => ({
     resolved: state.resolved,
@@ -56,6 +62,9 @@ vi.mock("@repo/hooks/event-minutes", () => ({
   useMinutesPeople: () => null,
 }));
 vi.mock("./event-minutes", () => ({ EventMinutes: () => null }));
+vi.mock("./take-attendance", () => ({
+  AttendanceMarking: () => <p>Marking attendance</p>,
+}));
 // Who can read the minutes (#7891): what the chip says is
 // `event-minutes.spec.tsx`'s; here, which minutes the head names.
 vi.mock("../minutes/minutes-readers", () => ({
@@ -96,14 +105,19 @@ vi.mock("../chat/forward-picker", () => ({
       </div>
     ) : null,
 }));
-// The agenda is `event-agenda.spec.tsx`'s; these events draw none.
+// The agenda's rows are `event-agenda.spec.tsx`'s; most events here draw
+// none, and the tab test draws one with only New business.
 vi.mock("@repo/hooks/event-agenda", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-agenda")>()),
-  useEventAgenda: () => ({ visible: false }),
+  useEventAgenda: () => state.agenda,
 }));
 vi.mock("@repo/hooks/event-page", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-page")>()),
   useEventPage: () => state.page,
+  useStartNow: () => ({
+    start: state.startNow,
+    pending: state.startNowPending,
+  }),
 }));
 const eventMenuState = vi.hoisted(() => ({ permissions: [] as string[] }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
@@ -159,6 +173,7 @@ function ready(overrides: Partial<Ready> = {}): Ready {
     canTakeAttendance: false,
     attendanceAction: null,
     cameLine: null,
+    startNow: null,
     live: null,
     excuses: null,
     myExcuse: { kind: "offer" },
@@ -280,7 +295,7 @@ describe("the event page", () => {
     expect(within(dialog).getByRole("button", { name: "Save" })).toBeTruthy();
   });
 
-  it("gives the organizer the live card, the excuses and the People switch", async () => {
+  it("gives the organizer Now, who is here at the head's right, the excuses, and People to mark it", async () => {
     state.page = ready({
       phase: "live",
       required: false,
@@ -327,12 +342,13 @@ describe("the event page", () => {
     });
     const user = userEvent.setup();
     render(<EventPage eventId="e1" />);
-    expect(screen.getByText("Happening now")).toBeTruthy();
+    expect(screen.getByText("Now")).toBeTruthy();
     expect(screen.getByText("2 of 4 here")).toBeTruthy();
     expect(screen.getByText("1 to decide")).toBeTruthy();
-    // Take attendance is the live card's one white button (#7006).
+    // Take attendance is the head's one white button (#7006): it opens
+    // People, where attendance is marked (Paul, 2026-12-14).
     await user.click(screen.getByRole("button", { name: "Take attendance" }));
-    expect(state.pushAddress).toHaveBeenCalledWith({ attend: "1" });
+    expect(state.replace).toHaveBeenCalledWith({ tab: "people" });
     expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
     expect(
       screen.queryByRole("button", { name: "Ask to be excused" }),
@@ -346,13 +362,11 @@ describe("the event page", () => {
       expect.anything(),
     );
 
-    expect(screen.getByText("4 required")).toBeTruthy();
-    await user.click(screen.getByRole("radio", { name: /Not here/ }));
-    expect(screen.getByText("Ben Carver")).toBeTruthy();
-    expect(screen.queryByText("Marcus Hale")).toBeNull();
-    await user.click(screen.getByRole("radio", { name: /^Here/ }));
-    expect(screen.getByText("Marcus Hale")).toBeTruthy();
-    expect(screen.queryByText("Ben Carver")).toBeNull();
+    // People is where the organizer marks it, in place of the roster.
+    const people = screen.queryByRole("tab", { name: "People" });
+    if (people) await user.click(people);
+    expect(screen.getByText("Marking attendance")).toBeTruthy();
+    expect(screen.queryByText("4 required")).toBeNull();
   });
 
   it("keeps Take attendance while the organizer's list is still loading", async () => {
@@ -365,24 +379,56 @@ describe("the event page", () => {
     });
     const user = userEvent.setup();
     render(<EventPage eventId="e1" />);
-    expect(screen.getByText("Happening now")).toBeTruthy();
+    expect(screen.getByText("Now")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Take attendance" }));
-    expect(state.pushAddress).toHaveBeenCalledWith({ attend: "1" });
+    expect(state.replace).toHaveBeenCalledWith({ tab: "people" });
   });
 
   it("gives no attendance button to a member while it is on", () => {
     state.page = ready({
       phase: "live",
-      live: { title: "You are not marked here yet", detail: "Until 7:48 PM" },
+      live: { title: "Not marked", detail: "Until 7:48 PM" },
     });
     render(<EventPage eventId="e1" />);
-    expect(screen.getByText("Happening now")).toBeTruthy();
+    expect(screen.getByText("Now")).toBeTruthy();
+    expect(screen.getByText("Not marked")).toBeTruthy();
     expect(
       screen.queryByRole("button", { name: "Take attendance" }),
     ).toBeNull();
   });
 
-  it("keeps Edit attendance in ⋯ once the meeting is over, beside who came (#7976)", async () => {
+  it("offers Start now before it starts, asking once, then starts it", async () => {
+    state.startNow.mockReset().mockResolvedValue(true);
+    state.page = ready({
+      canEdit: true,
+      startNow: {
+        question: "Start Chapter at 6:29 PM?",
+        detail: "19 minutes early",
+      },
+    });
+    render(<EventPage eventId="e1" />);
+    await userEvent.click(screen.getByRole("button", { name: "Start now" }));
+    const dialog = screen.getByRole("dialog", {
+      name: "Start Chapter at 6:29 PM?",
+    });
+    expect(within(dialog).getByText("19 minutes early")).toBeTruthy();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Not yet" }));
+    expect(state.startNow).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Start now" }));
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Start" }),
+    );
+    expect(state.startNow).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("offers no Start now when the page has none", () => {
+    state.page = ready({ canEdit: true });
+    render(<EventPage eventId="e1" />);
+    expect(screen.queryByRole("button", { name: "Start now" })).toBeNull();
+  });
+
+  it("marks attendance in People once the meeting is over, beside who came (#7976)", async () => {
     state.page = ready({
       phase: "past",
       canTakeAttendance: true,
@@ -394,16 +440,28 @@ describe("the event page", () => {
     render(<EventPage eventId="e1" />);
     expect(screen.getByText("9 of 11 came")).toBeTruthy();
     // People open a meeting that is over to read it (Paul, 2026-12-14): no
-    // main button, and Edit attendance is a row of ⋯ (its own icon button
-    // when it is the only row).
+    // main button and no separate screen; People is where it is marked.
+    expect(
+      screen.queryByRole("button", { name: "Edit attendance" }),
+    ).toBeNull();
     const more = screen.queryByRole("button", { name: /^More/ });
     if (more) {
       await user.click(more);
-      await user.click(screen.getByRole("menuitem", { name: /Edit attendance/ }));
-    } else {
-      await user.click(screen.getByRole("button", { name: "Edit attendance" }));
+      expect(
+        screen.queryByRole("menuitem", { name: /Edit attendance/ }),
+      ).toBeNull();
+      await user.keyboard("{Escape}");
     }
-    expect(state.pushAddress).toHaveBeenCalledWith({ attend: "1" });
+    const people = screen.queryByRole("tab", { name: "People" });
+    if (people) await user.click(people);
+    expect(screen.getByText("Marking attendance")).toBeTruthy();
+  });
+
+  it("takes an older Take attendance link to People", () => {
+    state.params = new URLSearchParams("attend=1");
+    state.page = ready({ phase: "live", attendanceAction: "Take attendance" });
+    render(<EventPage eventId="e1" />);
+    expect(state.replace).toHaveBeenCalledWith({ attend: null, tab: "people" });
   });
 
   it("says when the people couldn't be read, with a retry", async () => {
@@ -528,7 +586,7 @@ describe("Send to a channel on posted minutes (#7285)", () => {
 describe("who reads the minutes, in the head (#7891)", () => {
   const meeting = { id: "meeting-1", event_name: "Chapter" };
 
-  it("names who will read the reader's own draft beside its Draft chip, before Post", () => {
+  it("flags the reader's own draft Not posted, naming who will read it, before Post", () => {
     state.page = ready({ phase: "past" });
     state.minutes = {
       status: "draft",
@@ -546,10 +604,13 @@ describe("who reads the minutes, in the head (#7891)", () => {
     render(<EventPage eventId="e1" />);
     const chip = screen.getByTestId("readers-chip");
     expect(chip.textContent).toBe("meeting-1");
-    // Beside Draft, in the head's type line.
-    expect(chip.previousElementSibling?.textContent).toBe(
-      MINUTES_DRAFT_COPY.badge,
-    );
+    // In the yellow Not posted flag, after when it last saved.
+    const flag = screen.getByRole("region", {
+      name: "Not posted",
+    });
+    expect(flag.className).toContain("fr:bg-warn-wash");
+    expect(flag.contains(chip)).toBe(true);
+    expect(within(flag).getByText("Saved at 9:41 PM")).toBeTruthy();
   });
 
   it("names nobody while the meeting has no minutes", () => {
@@ -718,5 +779,42 @@ describe("the event's ⋯ (#7897)", () => {
     state.page = ready();
     render(<EventPage eventId="e1" />);
     expect(screen.queryByRole("region", { name: "Attachments" })).toBeNull();
+  });
+});
+
+describe("the agenda in its own tab (Paul, 2026-12-14)", () => {
+  afterEach(() => {
+    state.agenda = { visible: false };
+  });
+
+  it("opens a meeting with no minutes on Agenda, New business inside it, People beside it", () => {
+    state.page = ready({ phase: "live" });
+    state.agenda = {
+      visible: true,
+      count: 0,
+      own: [],
+      newBusiness: [],
+      reshape: false,
+      adds: false,
+      full: false,
+      waiting: false,
+      canEdit: true,
+      progress: null,
+      suggestions: null,
+      add: vi.fn(),
+    };
+    render(<EventPage eventId="e1" />);
+    const tabs = within(screen.getByRole("tablist", { name: "Chapter" }))
+      .getAllByRole("tab")
+      .map((tab) => tab.textContent);
+    expect(tabs).toEqual(["Agenda", "People"]);
+    expect(
+      screen.getByRole("tab", { name: "Agenda" }).getAttribute("aria-selected"),
+    ).toBe("true");
+    // New business is in the Agenda tab, never under every tab.
+    const panel = screen.getByRole("tabpanel");
+    expect(within(panel).getByText("New business")).toBeTruthy();
+    // The tab names it, so the panel doesn't say Agenda again.
+    expect(within(panel).queryByRole("heading", { name: "Agenda" })).toBeNull();
   });
 });
