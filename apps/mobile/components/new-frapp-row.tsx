@@ -16,6 +16,7 @@ import { ListRow } from "@/components/list-section";
 import { HairlineChip } from "@/components/status-chip";
 import {
   chatLaunchWindowLeftMs,
+  launchWasTapped,
   takeChatLaunch,
 } from "@/lib/chat/last-channel";
 import { alertFailure } from "@/lib/failure-alert";
@@ -147,7 +148,9 @@ export function useNewFrappLaunch({ ready }: { ready: boolean }) {
     // account's answer; remembering the new look doesn't.
     if (!answered && on !== true && preview.isPending) return;
     decided.current = true;
-    if (chatLaunchWindowLeftMs() === 0) return;
+    // A notification tap decides where the member goes: deciding from the
+    // memory can come before the tapped screen shows in `pathname`.
+    if (chatLaunchWindowLeftMs() === 0 || launchWasTapped()) return;
     const onLanding =
       pathname === "/" || (pathname === "/chat-thread" && landing === "1");
     if (on !== true || !onLanding) return;

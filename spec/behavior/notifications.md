@@ -170,7 +170,9 @@ Tapping the notification opens the app directly to the relevant content. If the 
 
 On mobile both halves of that live in `apps/mobile/lib/notifications/`: `targets.ts`
 resolves a payload to a route — and is the same resolver the in-app history (s14) uses
-for its rows, so an in-app tap and a push tap cannot name different screens — while
+for its rows, so an in-app tap and a push tap cannot name different screens in today's app
+(for an account on the new look, the default since #8023, `new-frapp-targets.ts` then opens
+the new Frapp's screen for the same target) — while
 `use-push-runtime.ts` **holds** a cold-start target until the member is authenticated
 _with a chapter_, and drops it if they sign out first (navigating a signed-out member
 into a chapter-scoped screen only produces a 400).

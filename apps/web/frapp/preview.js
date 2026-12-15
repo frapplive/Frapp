@@ -109,9 +109,9 @@ export const FOUND_TODAY = Object.freeze({
  *
  * They are rewritten the same way, with the cookie on, so before the flip
  * (#6460) only a browser previewing the new app sees them in the new look;
- * every prospect keeps today's pages. Signing out clears the cookie
- * (`lib/auth/session.ts`), so a tester sees them in the new look while
- * signed in, or after a session lapses without a sign-out.
+ * every prospect keeps today's pages. A member's browser keeps the cookie
+ * across a sign-out since the new look became the default (#8023,
+ * `lib/auth/session.ts`), so it shows them in the new look signed in or not.
  * `tests/proxy.spec.ts` holds each one ungated, and
  * `every-page-has-an-address.spec.ts` holds each to a page of the new tree.
  * The flip moves them with the rest (`spec/ui/cutover.md` § The flip PR).

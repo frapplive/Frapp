@@ -90,6 +90,7 @@ import {
   chatLaunchTaken,
   claimChatLaunch,
   resetChatLaunchForTests,
+  standAsideForTap,
 } from "@/lib/chat/last-channel";
 
 type WriteHandlers = {
@@ -272,6 +273,14 @@ describe("the launch by the phone's memory (#8023)", () => {
     mount();
     expect(nav.push).not.toHaveBeenCalled();
     expect(chatLaunchTaken()).toBe(false);
+  });
+
+  it("stands aside for a notification tap, which decides where the launch goes", () => {
+    memory.remembered = true;
+    standAsideForTap();
+    mount();
+    expect(nav.push).not.toHaveBeenCalled();
+    expect(nav.dismissTo).not.toHaveBeenCalled();
   });
 
   it("writes every answer to the phone's memory", () => {

@@ -8,9 +8,10 @@
 --
 -- `new_look` is the account's pick since the default flipped: null means it
 -- hasn't picked, which reads as the new look, so every existing account and
--- every account with no row moves over with nothing written. The API writes
--- `switched_on` and `new_look` together on every press, so a pick made in an
--- older build is a pick here too.
+-- every account with no row moves over with nothing written. The API sets
+-- `switched_on` and `new_look` to the same pick on every press (a column
+-- already reading it isn't written), so a pick made in an older build is a
+-- pick here too.
 --
 -- `announcement_seen_at` is when the account closed the one-time notice that
 -- Frapp has a new look. It shows once per account, not per device, so it

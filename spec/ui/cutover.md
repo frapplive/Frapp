@@ -155,8 +155,9 @@ accounts included, whatever their switch said before. Fixes go to the new look o
 - **`new_look`** is the account's pick since the default flipped: a nullable column beside
   `switched_on`, where null (or no row) reads as the new look. The API answers it as `new_look`, and
   keeps answering `on` from `switched_on` (off until turned on) for the phone builds already
-  installed, so they move only once they take the update. Every press (`PUT` with `on`) writes both
-  columns, so the latest pick holds in every build and on both apps. Both apps read the answer
+  installed, so they move only once they take the update. Every press (`PUT` with `on`) sets both to
+  the pick (a column already reading it isn't written), so the latest pick holds in every build and
+  on both apps. Both apps read the answer
   through one place, `withNewLookDefault` in `@repo/hooks`, which sets `on` from `new_look` (an API
   from before answers no `new_look`, and its `on` stands), so every gate, hand-off and the web cookie
   sync below follow the new default unchanged. On web, today's app's cookie sync sets `frapp_new`
@@ -205,7 +206,7 @@ announcement_seen }`). An account with no row reads `on` as off and `new_look` a
 - **Turning it on, phone:** You shows **New Frapp** under Settings. Pressing
   it turns the switch on and opens the new Frapp on its Chat tab. **Back to the current Frapp**, in
   the Profile tab's gear menu, turns it off. While it is on, the app opens in the new Frapp when it would have opened on Chat home,
-  if the switch is read within the launch window (10 seconds from app start, the same window as the
+  from the phone's memory of the look or, when it remembers the previous one, if the switch is read within the launch window (10 seconds from app start, the same window as the
   jump to the last channel); a notification or a link still opens the screen it names. The new Frapp
   opens over today's tabs, so back from the new Frapp's tabs lands on them. The jump to the last
   channel moves with the launch: the new Frapp's Chat tab opens it, landing with no slide, and both
@@ -221,8 +222,10 @@ announcement_seen }`). An account with no row reads `on` as off and `new_look` a
   whatever the cookie says (`CURRENT_APP_PARAM` in `apps/web/frapp/preview.js`). A switch write that
   fails says so in plain words, the same on both apps (`newFrappFailureCopy` in `@repo/hooks`), and
   the app reads the switch again. Only a write the network or the server may have lost says to check
-  the connection; an account the API refuses is told it can't preview the new Frapp. Signing out clears
-  the cookie too. The phone reads the API at launch.
+  the connection; an account the API refuses is told it can't preview the new Frapp. Signing out keeps
+  the cookie since #8023, so the next account on the browser opens in the new look without first
+  drawing today's app; the gate sends one on the previous look back. (It cleared it before.) The phone
+  launches from its memory of the look and the API's answer corrects it (above).
 
 ### Seeing who has it on
 
@@ -921,9 +924,8 @@ On Paul's go. Everything that decides which app a member gets changes here, and 
    the push runtime's `newFrappTargetOf` (its screens become the targets themselves), both apps'
    read of the switch (`withNewLookDefault`), and this page's switch section. The notice names the way
    back, which this step removes, so it can't outlive it.
-4. The flip PR writes the What's new line; nothing behind the switch does before it. (Changed in
-   #8023, 2026-12-15: the default flip already carries one, since every member sees the new look
-   from then.)
+4. The flip PR writes the What's new line; nothing behind the switch does before it. The default flip
+   (#8023) adds none either: its one announcement is the one-time notice, in the words Paul approved.
 
 The flip PR leaves the API route and the table alone: phone builds already installed still read
 `GET /v1/users/me/new-frapp` at launch.

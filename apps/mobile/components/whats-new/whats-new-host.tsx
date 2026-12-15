@@ -74,7 +74,8 @@ export function WhatsNewHost() {
   // there this one doesn't check at all. Nor does it while the preview
   // switch is being read or is on: a switched-on account's launch moves into
   // the new Frapp, which shows the entry there (#6697). A failed read
-  // counts as off, as the launch reads it.
+  // counts as off here; the launch then goes by the phone's memory of the
+  // look (#8023), and if that opens the new Frapp, its shell shows the entry.
   const inNewFrapp = isNewFrappPath(usePathname());
   const newFrapp = useNewFrappPreview();
   const previewHolds = newFrapp.isPending || newFrapp.data?.on === true;

@@ -11,9 +11,9 @@ description: >
 # The UI cutover
 
 Since 2026-12-01 the whole app (web, phone, desktop) is being rebuilt in a new look, on `main`, in a
-fenced new tree, and switched over for everyone in one flip PR. Members on staging never see a
-half-old, half-new app: until the flip, only Paul and the testers on the allowlist see the new app,
-through a preview switch. The tracker is the epic
+fenced new tree, and switched over for everyone in one flip PR. Since 2026-12-15 (#8023) the new
+look is every member's default, ahead of the flip, with a way back through the preview switch, so
+whatever the new tree draws, a placeholder included, reaches every member, not only testers. The tracker is the epic
 [#6440](https://github.com/frapplive/Frapp/issues/6440); this skill is deleted with the legacy UI at
 Stage 5.
 

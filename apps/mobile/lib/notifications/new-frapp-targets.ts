@@ -1,11 +1,8 @@
 import { isNewFrappPath } from "@/components/new-frapp-row";
+import { PHONE_FLIP_MAP } from "@/frapp/flip-map";
 import {
-  CALENDAR_TASKS_PATH,
-  PLACE_PATHS,
-  TABS,
   channelPath,
   isTabPath,
-  profilePath,
   prospectPath,
   threadPath,
 } from "@/frapp/shell/places";
@@ -25,6 +22,25 @@ const param = (target: NotificationTarget, name: string): string | null =>
   target.params?.[name] || null;
 
 /**
+ * The pushes whose screen takes no parameter open where the flip will send
+ * today's route (`PHONE_FLIP_MAP`, whose spec holds each target to a screen
+ * of the new tree), so the two can't drift apart.
+ */
+const FLIPPED_PUSH_ROUTES: readonly string[] = [
+  "/points",
+  "/service-hours",
+  "/you",
+  "/directory",
+  "/suggested-tasks",
+];
+
+function flippedPath(pathname: string): string | null {
+  if (!FLIPPED_PUSH_ROUTES.includes(pathname)) return null;
+  const entry = PHONE_FLIP_MAP[pathname];
+  return entry?.kind === "opens" ? entry.to : null;
+}
+
+/**
  * Today's screen a push resolved to (`resolveNotificationTarget`), as the
  * new Frapp's screen that does the same job, or `null` to keep today's.
  *
@@ -39,8 +55,9 @@ const param = (target: NotificationTarget, name: string): string | null =>
  * a thread over its channel, points and service hours on Profile, You's
  * billing notice on the Profile tab, the Directory, a prospect, and the
  * officer's suggested tasks on Calendar's Tasks (the new Frapp has no list of
- * suggested tasks of its own yet, #7811). A target missing what its screen
- * needs keeps today's, which says so.
+ * suggested tasks of its own yet, #7811); those without a parameter where
+ * the flip map sends them. A target missing what its screen needs keeps
+ * today's, which says so.
  */
 export function newFrappTargetOf(
   target: NotificationTarget,
@@ -63,22 +80,14 @@ export function newFrappTargetOf(
         ),
       };
     }
-    case "/points":
-      return { path: profilePath("points") };
-    case "/service-hours":
-      return { path: profilePath("service") };
-    case "/you":
-      return { path: TABS.profile.path };
-    case "/directory":
-      return { path: PLACE_PATHS.directory };
     case "/rush-prospect": {
       const candidateId = param(target, "candidateId");
       return candidateId ? { path: prospectPath(candidateId) } : null;
     }
-    case "/suggested-tasks":
-      return { path: CALENDAR_TASKS_PATH };
-    default:
-      return null;
+    default: {
+      const path = flippedPath(target.pathname);
+      return path ? { path } : null;
+    }
   }
 }
 
