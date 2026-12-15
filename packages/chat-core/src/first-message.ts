@@ -7,11 +7,11 @@
  * (web's panes, the phone's screens), and taken once. One module for both
  * apps, so the rule is written once (#6989).
  *
- * Until the conversation has queued them the words are still New message's
- * kept draft: `onTaken` is what lets that draft go, and it runs only when
- * the conversation says they are queued (`sent`), so a conversation that
- * never opens (its list couldn't be read again), or an outbox that refuses
- * them, leaves them under the pencil (#7064).
+ * Until the outbox holds them the words are still New message's kept
+ * draft: `onTaken` is what lets that draft go, and it runs only when the
+ * conversation says they are queued (`sent`), so a conversation that never
+ * opens (its list couldn't be read again), or an outbox that refuses them,
+ * leaves them under the pencil (#7064).
  */
 import { FIRST_MESSAGE_WORDS } from "@repo/validation";
 
@@ -37,8 +37,8 @@ export function stageFirstMessage(
 export type FirstMessage = {
   text: string;
   /**
-   * The words are queued (or safe elsewhere): lets New message's kept draft
-   * go. Runs once, however often it is called.
+   * The outbox holds the words: lets New message's kept draft go. Runs
+   * once, however often it is called.
    */
   sent: () => void;
 };
@@ -70,34 +70,40 @@ export function takeFirstMessage(
 
 /**
  * Sends New message's words in the conversation they started, one rule for
- * both apps. Queued, the kept draft is let go. Refused (the outbox couldn't
- * hold them: storage full or unavailable), they stay somewhere the member
- * can send them from: this conversation's composer when it is empty, else
- * New message's kept draft under the pencil, and the line says which.
+ * both apps. The kept draft is let go the moment the outbox holds them
+ * (`onQueued`), not when the send resolves: online that is after the POST,
+ * and a send that resolves without queueing anything (no viewer yet) must
+ * not let it go either.
+ *
+ * Refused (the outbox couldn't hold them: storage full or unavailable),
+ * they stay New message's kept draft, which lives in memory and so outlasts
+ * the storage that failed. They are also put in this conversation's
+ * composer when it is empty, to send from where the member is, and the
+ * line says where they are. The line is shown as it is: the refusal is the
+ * device's storage, which no server or connection reason describes.
  */
 export async function sendFirstMessage(
   first: FirstMessage,
   how: {
-    send: (text: string, opts: { keepDraft: true }) => Promise<unknown>;
+    send: (
+      text: string,
+      opts: { keepDraft: true; onQueued: () => void },
+    ) => Promise<unknown>;
     composerEmpty: () => boolean;
     putInComposer: (text: string) => void;
-    toast: (error: unknown, line: string) => void;
+    toast: (line: string) => void;
   },
 ): Promise<void> {
   try {
-    await how.send(first.text, { keepDraft: true });
-  } catch (error: unknown) {
+    await how.send(first.text, { keepDraft: true, onQueued: first.sent });
+  } catch {
     if (how.composerEmpty()) {
       how.putInComposer(first.text);
-      // In the composer now: the pencil doesn't keep a second copy to send.
-      first.sent();
-      how.toast(error, FIRST_MESSAGE_WORDS.inComposer);
+      how.toast(FIRST_MESSAGE_WORDS.inComposer);
     } else {
-      how.toast(error, FIRST_MESSAGE_WORDS.inNewMessage);
+      how.toast(FIRST_MESSAGE_WORDS.inNewMessage);
     }
-    return;
   }
-  first.sent();
 }
 
 /**

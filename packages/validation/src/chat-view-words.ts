@@ -526,10 +526,10 @@ export const NEW_MESSAGE_WORDS = {
 /**
  * New message's words when the conversation they started couldn't queue
  * them (the outbox refused: storage full or unavailable), saying where they
- * are now (#7064). A specific reason from the error wins over these.
+ * are now (#7064). Either way they are still under New message's pencil.
  */
 export const FIRST_MESSAGE_WORDS = {
-  /** Put in the conversation's empty composer. */
+  /** Put in the conversation's empty composer too. */
   inComposer: "Couldn't queue that message. It's in the box below.",
   /** The composer held words already: still New message's kept draft. */
   inNewMessage: "Couldn't queue that message. It's still in New message.",

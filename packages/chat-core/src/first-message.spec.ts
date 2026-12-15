@@ -54,53 +54,73 @@ describe("sending a new message's first words (#7064)", () => {
     stageFirstMessage("c5", "Rides at six?", onTaken);
     return takeFirstMessage("c5")!;
   };
-  const how = (send: () => Promise<unknown>, composerEmpty: boolean) => ({
+  type Send = (
+    text: string,
+    opts: { keepDraft: true; onQueued: () => void },
+  ) => Promise<unknown>;
+  const how = (send: Send, composerEmpty: boolean) => ({
     send: vi.fn(send),
     composerEmpty: () => composerEmpty,
     putInComposer: vi.fn(),
     toast: vi.fn(),
   });
 
-  it("lets the kept draft go once the words are queued", async () => {
+  it("lets the kept draft go the moment the outbox holds the words, before the send resolves", async () => {
     const onTaken = vi.fn();
-    const ways = how(async () => undefined, true);
-    await sendFirstMessage(take(onTaken), ways);
+    let posted: (value: unknown) => void = () => undefined;
+    const ways = how(
+      (_text, opts) =>
+        new Promise((resolve) => {
+          opts.onQueued();
+          posted = resolve;
+        }),
+      true,
+    );
+    const sending = sendFirstMessage(take(onTaken), ways);
     expect(ways.send).toHaveBeenCalledWith("Rides at six?", {
       keepDraft: true,
+      onQueued: expect.any(Function),
     });
+    // Queued, the POST still out: the pencil no longer holds the words.
+    expect(onTaken).toHaveBeenCalledTimes(1);
+    posted(undefined);
+    await sending;
     expect(onTaken).toHaveBeenCalledTimes(1);
     expect(ways.putInComposer).not.toHaveBeenCalled();
     expect(ways.toast).not.toHaveBeenCalled();
   });
 
-  it("puts refused words in an empty composer, and lets the kept draft go", async () => {
+  it("keeps the kept draft when the send resolves without queueing anything", async () => {
     const onTaken = vi.fn();
-    const full = new Error("full");
+    const ways = how(async () => false, true);
+    await sendFirstMessage(take(onTaken), ways);
+    expect(onTaken).not.toHaveBeenCalled();
+  });
+
+  it("puts refused words in an empty composer, and keeps them under the pencil too", async () => {
+    const onTaken = vi.fn();
     const ways = how(async () => {
-      throw full;
+      throw new Error("full");
     }, true);
     await sendFirstMessage(take(onTaken), ways);
     expect(ways.putInComposer).toHaveBeenCalledWith("Rides at six?");
-    expect(onTaken).toHaveBeenCalledTimes(1);
-    expect(ways.toast).toHaveBeenCalledWith(
-      full,
-      FIRST_MESSAGE_WORDS.inComposer,
-    );
+    // The composer's own save uses the storage that just failed.
+    expect(onTaken).not.toHaveBeenCalled();
+    expect(ways.toast).toHaveBeenCalledWith(FIRST_MESSAGE_WORDS.inComposer);
   });
 
   it("keeps refused words as New message's draft over a composer that holds words", async () => {
     const onTaken = vi.fn();
-    const full = new Error("full");
+    // Dexie's quota failure is an AbortError, which reads as "offline"
+    // elsewhere: the line says where the words are regardless.
+    const abort = Object.assign(new Error("quota"), { name: "AbortError" });
     const ways = how(async () => {
-      throw full;
+      throw abort;
     }, false);
     await sendFirstMessage(take(onTaken), ways);
     expect(ways.putInComposer).not.toHaveBeenCalled();
     expect(onTaken).not.toHaveBeenCalled();
-    expect(ways.toast).toHaveBeenCalledWith(
-      full,
-      FIRST_MESSAGE_WORDS.inNewMessage,
-    );
+    expect(ways.toast).toHaveBeenCalledWith(FIRST_MESSAGE_WORDS.inNewMessage);
   });
 });
 

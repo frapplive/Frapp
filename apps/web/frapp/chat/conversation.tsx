@@ -722,8 +722,8 @@ export function Conversation({
   // or its next, through the same outbox as any other. They weren't written
   // in this composer, so a draft waiting in it is left alone. Taken once
   // the viewer is known, since a send without one queues nothing. If they
-  // can't be queued they go into this composer when it is empty, else stay
-  // New message's kept draft (`sendFirstMessage`, #7064).
+  // can't be queued they stay New message's kept draft, and go into this
+  // composer too when it is empty (`sendFirstMessage`, #7064).
   const { send } = chat;
   useEffect(() => {
     if (!viewerId) return;
@@ -733,7 +733,7 @@ export function Conversation({
       send,
       composerEmpty: () => !draftNow.current.draft.trim(),
       putInComposer: setDraft,
-      toast: (error, line) => toast({ line: errorCopy(error, line) }),
+      toast: (line) => toast({ line }),
     });
   }, [channelId, viewerId, send, setDraft]);
 

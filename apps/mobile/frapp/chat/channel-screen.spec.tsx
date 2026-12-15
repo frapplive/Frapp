@@ -1113,6 +1113,7 @@ describe("a channel on the phone", () => {
     expect(state.chat.send).toHaveBeenCalledTimes(1);
     expect(state.chat.send).toHaveBeenCalledWith("Rides at six?", {
       keepDraft: true,
+      onQueued: expect.any(Function),
     });
     expect(state.chat.setDraft).not.toHaveBeenCalled();
     // Drawn again, or opened again: they were handed over once.

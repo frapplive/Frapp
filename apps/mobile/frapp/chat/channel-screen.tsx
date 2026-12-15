@@ -881,10 +881,9 @@ function Conversation({
   // or its next, through the same outbox as any other. They weren't written
   // in this composer, so a draft waiting in it is left alone. Taken once
   // chat can send on this phone (the viewer resolved), and only by the
-  // member who wrote them. If they can't be queued they go into this
-  // composer when it is empty, so they are still on the screen to send
-  // again; over words already waiting there they stay New message's kept
-  // draft (`sendFirstMessage`, #7064).
+  // member who wrote them. If they can't be queued they stay New message's
+  // kept draft, and go into this composer too when it is empty
+  // (`sendFirstMessage`, #7064).
   const canSend = chat.canSend;
   const { draft, setDraft } = chat;
   const draftNow = useRef(draft);
@@ -899,7 +898,7 @@ function Conversation({
       send,
       composerEmpty: () => !draftNow.current.trim(),
       putInComposer: setDraft,
-      toast: (error, line) => toast({ line: errorCopy(error, line) }),
+      toast: (line) => toast({ line }),
     });
   }, [channelId, canSend, viewerId, send, setDraft]);
   const composerMentions = useComposerMentions(channel.id);

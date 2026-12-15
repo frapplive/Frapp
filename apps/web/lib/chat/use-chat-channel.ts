@@ -172,6 +172,8 @@ export interface UseChatChannelResult {
        * written, stays as it is.
        */
       keepDraft?: boolean;
+      /** Told once the outbox holds the message (`sendMessage`'s). */
+      onQueued?: () => void;
     },
   ) => Promise<void>;
   /** A GIF from the picker, as its own message (#4631). */
@@ -693,6 +695,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         mentionPicks?: readonly MentionPick[];
         rolePicks?: readonly MentionRolePick[];
         keepDraft?: boolean;
+        onQueued?: () => void;
       },
     ): Promise<void> => {
       // A message may be nothing but a file. Guarding on empty text alone would
@@ -714,6 +717,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         mentionPicks: opts?.mentionPicks ?? null,
         rolePicks: opts?.rolePicks ?? null,
         keepDraft,
+        onQueued: opts?.onQueued,
       });
       // A send confirmed live may have a hint for its sender (#6299).
       if (result.sent) void askChatHint(apiClient, result.sent);

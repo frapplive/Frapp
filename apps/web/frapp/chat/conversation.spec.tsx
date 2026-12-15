@@ -120,6 +120,8 @@ const page = vi.hoisted(() => ({
   composer: null as Record<string, unknown> | null,
   /** The conversation's composer, as `useChatChannel` holds it. */
   draft: "hi",
+  /** Who is signed in, as `useChatViewerId` answers. */
+  viewer: "u1" as string | null,
   toast: vi.fn(),
   /** Close sign-ups, form and Find a time (#7590). */
   closeCard: vi.fn<(...args: unknown[]) => Promise<void>>(
@@ -475,7 +477,9 @@ vi.mock("@/lib/providers/chapter-presence-provider", () => ({
     lineOf: () => null,
   }),
 }));
-vi.mock("@/lib/chat/viewer-id", () => ({ useChatViewerId: () => "u1" }));
+vi.mock("@/lib/chat/viewer-id", () => ({
+  useChatViewerId: () => page.viewer,
+}));
 vi.mock("@/lib/chat/use-chat-channel", () => ({
   useChatChannel: () => ({
     messages: page.messages,
@@ -781,6 +785,7 @@ beforeEach(() => {
   page.removePreview.mockClear();
   page.setDraft.mockClear();
   page.draft = "hi";
+  page.viewer = "u1";
   page.toggleGif.mockClear();
   page.typingUsers = [];
   page.meeting = null;
@@ -1343,6 +1348,7 @@ describe("a conversation New message started", () => {
     // Not written in this composer: a draft waiting in it is left alone.
     expect(page.send).toHaveBeenCalledWith("see you at six", {
       keepDraft: true,
+      onQueued: expect.any(Function),
     });
     cleanup();
     render(<Conversation channel={DIRECT} />);
@@ -1371,12 +1377,37 @@ describe("a conversation New message started", () => {
     });
   };
 
-  it("lets New message's draft go once the words are queued", async () => {
+  it("lets New message's draft go once the outbox holds the words, before the send resolves", () => {
     stageKept();
+    page.send = vi.fn(
+      (_text: string, opts?: unknown) =>
+        new Promise<void>(() => (opts as { onQueued: () => void }).onQueued()),
+    );
     render(<Conversation channel={DIRECT} />);
-    await waitFor(() => expect(hasNewMessageDraft("u1", null)).toBe(false));
+    expect(hasNewMessageDraft("u1", null)).toBe(false);
     expect(page.setDraft).not.toHaveBeenCalled();
     expect(page.toast).not.toHaveBeenCalled();
+  });
+
+  it("keeps New message's draft when the send queued nothing", async () => {
+    stageKept();
+    render(<Conversation channel={DIRECT} />);
+    await waitFor(() => expect(page.send).toHaveBeenCalledTimes(1));
+    await Promise.resolve();
+    expect(hasNewMessageDraft("u1", null)).toBe(true);
+    keepNewMessageDraft("u1", null, { to: [], text: "" });
+  });
+
+  it("waits for the viewer before taking New message's words", () => {
+    stageKept();
+    page.viewer = null;
+    render(<Conversation channel={DIRECT} />);
+    expect(page.send).not.toHaveBeenCalled();
+    cleanup();
+    page.viewer = "u1";
+    render(<Conversation channel={DIRECT} />);
+    expect(page.send).toHaveBeenCalledTimes(1);
+    keepNewMessageDraft("u1", null, { to: [], text: "" });
   });
 
   it("puts words that couldn't be queued in an empty composer, and says so", async () => {
@@ -1391,8 +1422,10 @@ describe("a conversation New message started", () => {
     expect(page.toast).toHaveBeenCalledWith({
       line: FIRST_MESSAGE_WORDS.inComposer,
     });
-    // In the box now: the pencil doesn't keep a second copy to send.
-    expect(hasNewMessageDraft("u1", null)).toBe(false);
+    // Still under the pencil too: the box's own save uses the storage
+    // that just failed.
+    expect(readNewMessageDraft("u1", null).text).toBe("see you at six");
+    keepNewMessageDraft("u1", null, { to: [], text: "" });
   });
 
   it("keeps words that couldn't be queued in New message over a composer that holds words", async () => {
