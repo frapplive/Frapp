@@ -3,6 +3,7 @@ import {
   MOVE_ABANDON_MS,
   MOVE_SLOW_LIMIT_MS,
   MOVE_STALL_MS,
+  MOVE_STALL_REPORTS_PER_RUN,
   createContentGate,
   createMoveTimer,
   isMoveScreenName,
@@ -11,6 +12,7 @@ import {
   type MoveRecord,
   type StallRecord,
 } from "./move-timer";
+import { createNoPseudonymScrubHooks } from "./sentry-scrub-hooks";
 
 function timer() {
   let clock = 1_000;
@@ -162,15 +164,43 @@ describe("createMoveTimer (#7604)", () => {
     t.press();
     tick(100);
     t.responded();
-    t.movedOn(); // a redirect: no later press, the first one still counts
+    t.movedOn(true); // a redirect: no later press, the first one still counts
     tick(2_900);
     t.press(); // Back, out of a screen still loading
     tick(50);
-    t.movedOn();
+    t.movedOn(true);
     t.responded();
     tick(50);
     t.content("chat", { seenBefore: true, address: "/chat/home" });
     expect(moves[0]).toMatchObject({ to: "chat", responseMs: 50, contentMs: 100 });
+  });
+
+  it("leaves the first press's clock running when a loading screen moves itself on long after a touch", () => {
+    const { t, moves, tick } = timer();
+    t.press();
+    tick(100);
+    t.responded();
+    tick(1_000);
+    t.press(); // a touch on the loading screen that moved nothing
+    tick(1_001);
+    t.movedOn(true); // the screen moved itself on: too late to be that touch
+    tick(99);
+    t.content("join/code", { seenBefore: false, address: "/join/code" });
+    expect(moves[0]).toMatchObject({ to: "join/code", contentMs: 2_200 });
+  });
+
+  it("starts over from any later press once the screen before had shown its content", () => {
+    const { t, moves, tick } = timer();
+    t.press();
+    tick(100);
+    t.responded(); // answered in place: the move stays open
+    tick(3_000);
+    t.press(); // the row that opens the next screen, slow to answer
+    tick(1_500);
+    t.movedOn(false);
+    tick(100);
+    t.content("events", { seenBefore: false, address: "/events" });
+    expect(moves[0]).toMatchObject({ to: "events", contentMs: 1_600 });
   });
 
   it("forgets the open move when the app goes away", () => {
@@ -320,7 +350,7 @@ describe("createContentGate (#7604)", () => {
 
 describe("the stall watch (#8053)", () => {
   /** A real timer under a real gate, on a clock and a timer queue the test drives. */
-  function app(options: { reportsPerRun?: number } = {}) {
+  function app(options: { reportsPerRun?: number; skip?: () => boolean } = {}) {
     let clock = 1_000;
     const moves: MoveRecord[] = [];
     const stalls: StallRecord[] = [];
@@ -447,6 +477,8 @@ describe("the stall watch (#8053)", () => {
     g.arm("chat", "/chat");
     frame();
     const release = open("chat/channel", "/chat/a");
+    t.apiRead();
+    t.apiRead();
     starve(7_000);
     t.press(); // Back
     starve(100);
@@ -454,7 +486,14 @@ describe("the stall watch (#8053)", () => {
     g.arm("chat", "/chat");
     frame();
     expect(stalls).toEqual([
-      expect.objectContaining({ from: "chat", to: "chat/channel", outcome: "left", waitedMs: 7_100 }),
+      {
+        from: "chat",
+        to: "chat/channel",
+        outcome: "left",
+        waitedMs: 7_100,
+        lateMs: 2_100,
+        apiReads: 2, // the reads of the open they left, not of the way back
+      },
     ]);
     // Chat home was already the screen showing, so the way back ends nothing,
     // and above all is not sent as a 7 s move to chat.
@@ -490,17 +529,68 @@ describe("the stall watch (#8053)", () => {
     ]);
   });
 
-  it("does not watch a screen that arms long after the press it would be timed from", () => {
+  // The limit runs from when the screen came up loading, not from the press:
+  // the review of #8053 found both of the next two cases missed or misdated.
+  it("reports a screen the page took over the limit to open, timed from when it came up", () => {
+    const { t, g, stalls, moves, tick, frame } = app();
+    t.press(); // Save: 5.5 s of saving, then the page moves on
+    tick(5_500);
+    const release = g.hold();
+    g.arm("events/event", "/events/a");
+    frame();
+    tick(MOVE_STALL_MS - 1);
+    expect(stalls).toEqual([]);
+    tick(1);
+    expect(stalls).toEqual([
+      expect.objectContaining({
+        to: "events/event",
+        outcome: "loading",
+        waitedMs: 5_500 + MOVE_STALL_MS,
+        lateMs: 0,
+      }),
+    ]);
+    tick(1_000);
+    release();
+    frame();
+    expect(moves[0]).toMatchObject({
+      to: "events/event",
+      responseMs: 5_500,
+      contentMs: 5_500 + MOVE_STALL_MS + 1_000,
+    });
+  });
+
+  it("does not date a screen's wait from an older press it was not opened by", () => {
     const { t, g, stalls, tick, frame } = app();
     g.arm("chat", "/chat");
     frame();
     t.press();
-    t.responded(); // a skeleton in place, no new screen: the move stays open
-    tick(MOVE_STALL_MS + 1_000);
-    g.hold();
+    t.responded(); // answered in place: the move stays open, nothing loading
+    tick(1_000);
+    const release = g.hold();
     g.arm("events", "/events"); // opened by nothing pressed (a link from outside)
+    tick(4_200); // 5.2 s after that press, 4.2 s after the screen came up
+    release();
+    frame();
     tick(MOVE_STALL_MS * 3);
     expect(stalls).toEqual([]);
+  });
+
+  it("keeps one wait through a loading screen that moves itself on after a touch", () => {
+    const { t, g, stalls, open, tick } = app();
+    open("join", "/join");
+    tick(2_000);
+    t.press(); // a touch on the loading screen that moved nothing
+    tick(2_000);
+    g.arm("join/code", "/join/code"); // the page moved itself on, 2 s after that touch
+    tick(1_000);
+    expect(stalls).toEqual([
+      expect.objectContaining({
+        to: "join/code",
+        outcome: "loading",
+        waitedMs: MOVE_STALL_MS,
+        lateMs: 0,
+      }),
+    ]);
   });
 
   it("reports a stalled wait when the app goes away, then forgets it", () => {
@@ -529,6 +619,35 @@ describe("the stall watch (#8053)", () => {
     expect(moves).toEqual([]);
   });
 
+  it("says nothing about a wait that is not the app's to report, and does not count it", () => {
+    let offline = true;
+    const { stalls, open, tick, frame } = app({
+      reportsPerRun: 1,
+      skip: () => offline,
+    });
+    const first = open("chat/channel", "/chat/a");
+    tick(MOVE_STALL_MS);
+    first();
+    frame();
+    expect(stalls).toEqual([]);
+    offline = false;
+    open("chat/channel", "/chat/b");
+    tick(MOVE_STALL_MS);
+    expect(stalls).toEqual([expect.objectContaining({ to: "chat/channel" })]);
+  });
+
+  it("reports five stalls in one run of the app unless told another number", () => {
+    const { stalls, open, tick, frame } = app();
+    for (let n = 0; n < MOVE_STALL_REPORTS_PER_RUN + 2; n += 1) {
+      const release = open("chat/channel", `/chat/${n}`);
+      tick(MOVE_STALL_MS);
+      release();
+      frame();
+    }
+    expect(MOVE_STALL_REPORTS_PER_RUN).toBe(5);
+    expect(stalls).toHaveLength(5);
+  });
+
   it("stops reporting after its allowance for one run of the app", () => {
     const { stalls, open, tick, frame } = app({ reportsPerRun: 2 });
     for (const channel of ["a", "b", "c"]) {
@@ -551,17 +670,49 @@ describe("stallReport", () => {
     apiReads: 2,
   };
 
+  const tags = {
+    stall: "screen",
+    "stall.screen": "chat/channel",
+    "stall.from": "launch",
+    "stall.outcome": "showed",
+    "stall.busy": "yes",
+    "stall.waited_s": "9",
+    "stall.late_s": "4",
+    "stall.api_reads": "2",
+  };
+
   it("is one issue per screen, tagged for the alert rule, with nothing about a member", () => {
     expect(stallReport(stall)).toEqual({
       message: "Screen stalled on loading: chat/channel",
       fingerprint: ["screen-stall", "chat/channel"],
-      tags: {
-        stall: "screen",
-        "stall.screen": "chat/channel",
-        "stall.outcome": "showed",
-        "stall.busy": "yes",
-      },
-      extra: { from: "launch", waited_ms: 9_400, late_ms: 4_400, api_reads: 2 },
+      tags,
+    });
+  });
+
+  // Both apps send every event through this scrubber (`beforeSend`), which
+  // drops `extra` and custom contexts. The first build of #8053 sent its
+  // numbers as `extra`, so none of them would have reached Sentry.
+  it("reaches Sentry whole through the apps' scrubber", () => {
+    const { message, ...context } = stallReport(stall);
+    const sent = createNoPseudonymScrubHooks().scrubError({
+      message,
+      level: "error",
+      ...context,
+    });
+    expect(sent).toEqual({
+      message: "Screen stalled on loading: chat/channel",
+      level: "error",
+      fingerprint: ["screen-stall", "chat/channel"],
+      tags,
+    });
+  });
+
+  it("caps its numbers, so a tag keeps few values", () => {
+    const long = stallReport({ ...stall, waitedMs: 600_000, lateMs: 595_000, apiReads: 900 });
+    expect(long.tags).toMatchObject({
+      "stall.waited_s": "120",
+      "stall.late_s": "120",
+      "stall.api_reads": "50",
     });
   });
 

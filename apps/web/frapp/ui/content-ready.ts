@@ -20,9 +20,9 @@ import {
  * shared skeleton (`useHoldContent`, in `Skeleton`) end it. Each finished
  * move goes to Sentry as one `ui.move` span, and to `window.__frappMoves`
  * for the request-budget walk (`tests/visual/request-budget.spec.ts`), so CI and
- * staging count the same thing. A screen still loading 5 s after its press
- * goes as one "Screen stalled on loading" event (#8053), which is what an
- * alert can read.
+ * staging count the same thing. A screen still loading 5 s after a press
+ * brought it up goes as one "Screen stalled on loading" event (#8053), which
+ * is what an alert can read.
  */
 
 /** The last moves kept for the budget walk, newest last. Names only. */
@@ -104,14 +104,16 @@ export const webMoveTimer = createMoveTimer({
 });
 
 /**
- * A stalled screen, told to Sentry (#8053). A browser with no connection
- * waits on every screen, and that wait is not ours to report. A no-op where
- * Sentry was never set up (tests, CI).
+ * A stalled screen, told to Sentry (#8053). A no-op where Sentry was never
+ * set up (tests, CI).
  */
 function stalled(stall: StallRecord): void {
-  if (typeof navigator !== "undefined" && navigator.onLine === false) return;
-  const { message, ...context } = stallReport(stall);
-  Sentry.captureMessage(message, { level: "error", ...context });
+  try {
+    const { message, ...context } = stallReport(stall);
+    Sentry.captureMessage(message, { level: "error", ...context });
+  } catch {
+    // Reporting a slow screen never breaks it.
+  }
 }
 
 const gate = createContentGate(
@@ -133,6 +135,9 @@ const gate = createContentGate(
       return () => clearTimeout(id);
     },
     onStall: stalled,
+    // A browser with no connection waits on every screen, and that wait is
+    // not ours to report.
+    skip: () => typeof navigator !== "undefined" && navigator.onLine === false,
   },
 );
 

@@ -407,13 +407,13 @@ The fingerprint is fixed per worker, so every outage of one worker lands in one 
 
 ### Stalled screens
 
-Source: the `Screen stalled on loading: <screen>` event web and mobile send when a new-look screen is still on its skeleton 5 s after the press that opened it ([`observability.md` § Click to content](../../spec/behavior/observability.md#click-to-content), [#8053](https://github.com/frapplive/Frapp/issues/8053)). It is `error` level, tagged `stall: screen`, with one issue per screen.
+Source: the `Screen stalled on loading: <screen>` event web and mobile send when a new-look screen a press opened is still on its skeleton 5 s after it came up ([`observability.md` § Click to content](../../spec/behavior/observability.md#click-to-content), [#8053](https://github.com/frapplive/Frapp/issues/8053)). It is `error` level, tagged `stall: screen`, with one issue per screen in each of the two projects.
 
-- **A screen's first stall pages through the new-issue rules**: `6431108` on staging, `6297121` in production. Each screen pages once that way.
-- **A repeat pages through `6519082`** on staging, *Frapp staging alert: screen stalled again* (2026-12-15): an event tagged `stall: screen` in `frapp-web` or `frapp-mobile` on an issue seen more than once in 24 hours emails the owner, at most once per 6 hours per screen. Two members stalling on one screen are two events, so they page too.
+- **A screen's first stall pages through the new-issue rules**: `6431108` on staging, `6297121` in production. That is once per screen per app (the web's and the phone's are separate issues), and again only if the issue is resolved and comes back.
+- **A repeat pages through `6519082`** on staging, *Frapp staging alert: screen stalled again* (2026-12-15): an event tagged `stall: screen` in `frapp-web` or `frapp-mobile` on an issue seen more than once in 24 hours emails the owner, at most once per 6 hours per issue. Two members stalling on one screen are two events, so they page too.
 - Read `stall.busy` first: `yes` means the app's own thread was too busy to run its timers (suspect a draw loop in the screen, or in one left mounted under it), `no` means the screen was waiting on the network or the API.
 
-Replayed against Sentry's real `ui.move` rows for 2026-12-14 and 15, the first page would have been at 7:31 PM ET on the 14th (first sighting, chat, 6.3 s) and the repeat at 2:10 AM ET on the 15th; the owner hit the full hang at 5:54 PM ET. That replay is on paper: the rule's first real firing is still to be recorded here. Production has no copy of `6519082` yet (the owner's pick covered staging).
+Replayed against Sentry's real `ui.move` rows for 2026-12-14 and 15 (`span.op:ui.move span.description:["move to channel","move to chat"] environment:staging` in `frapp-mobile`, read 2026-12-15 23:14Z: 45 rows over 72 hours), the first page would have been at 7:31 PM ET on the 14th (first sighting, `chat`, 6.3 s) and the repeat at 2:10 AM ET on the 15th (`chat`, 8.9 s); the owner hit the full hang at 5:54 PM ET. Two limits on that replay: those rows hold only moves under 10 s, because slower ones were dropped until this change, and they do not say when each screen came up, so a 6.3 s open counts only if its screen was up within 1.3 s of the press. It is on paper: the rule's first real firing is still to be recorded here. Production has no copy of `6519082` yet (the owner's pick covered staging).
 
 ### Client query and mutation failures
 

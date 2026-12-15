@@ -1,9 +1,10 @@
 import * as Sentry from "@sentry/react-native";
+import { onlineManager } from "@tanstack/react-query";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { AppState, Text, View } from "react-native";
 import { usePathname, useGlobalSearchParams, useSegments } from "expo-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { forgetMovesSent, movesSent } from "../ui/content-ready";
+import { contentAway, forgetMovesSent, movesSent } from "../ui/content-ready";
 import { Skeleton } from "../ui/states";
 import { MoveTiming } from "./move-timer";
 
@@ -17,6 +18,13 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => tree?.unmount());
   tree = undefined;
+  // The gate is one per run of the app: let its last frame run and end the
+  // open move, so a test never starts inside the wait the one before left.
+  await act(async () => {
+    vi.advanceTimersByTime(1);
+  });
+  contentAway();
+  onlineManager.setOnline(true);
   vi.useRealTimers();
 });
 
@@ -43,6 +51,27 @@ async function draw(loading: boolean) {
   await act(async () => {
       vi.advanceTimersByTime(1);
     });
+}
+
+/** From Chat home, a touch that opens a channel still on its skeleton. */
+async function openChannelLoading(channel: string) {
+  vi.mocked(useSegments).mockReturnValue(["(app)", "(frapp)", "x", "(tabs)"] as never);
+  vi.mocked(usePathname).mockReturnValue("/x");
+  vi.mocked(useGlobalSearchParams).mockReturnValue({});
+  await draw(false);
+  const root = tree!.root.findAll(
+    (node) => typeof node.props.onStartShouldSetResponderCapture === "function",
+  )[0]!;
+  root.props.onStartShouldSetResponderCapture();
+  vi.mocked(useSegments).mockReturnValue(["(app)", "(frapp)", "x", "channel"] as never);
+  vi.mocked(usePathname).mockReturnValue("/x/channel");
+  vi.mocked(useGlobalSearchParams).mockReturnValue({ channel });
+  await draw(true);
+}
+
+function appStateChanges(to: string) {
+  vi.mocked(AppState.addEventListener)
+    .mock.calls.findLast(([event]) => event === "change")![1](to as never);
 }
 
 describe("click to content on the phone (#7604)", () => {
@@ -79,18 +108,7 @@ describe("click to content on the phone (#7604)", () => {
   // nothing was sent, because a move over the abandon limit was dropped.
   it("tells Sentry once about a route still on its skeleton 5 s after the touch", async () => {
     vi.mocked(Sentry.captureMessage).mockClear();
-    vi.mocked(useSegments).mockReturnValue(["(app)", "(frapp)", "x", "(tabs)"] as never);
-    vi.mocked(usePathname).mockReturnValue("/x");
-    vi.mocked(useGlobalSearchParams).mockReturnValue({});
-    await draw(false);
-    const root = tree!.root.findAll(
-      (node) => typeof node.props.onStartShouldSetResponderCapture === "function",
-    )[0]!;
-    root.props.onStartShouldSetResponderCapture();
-    vi.mocked(useSegments).mockReturnValue(["(app)", "(frapp)", "x", "channel"] as never);
-    vi.mocked(usePathname).mockReturnValue("/x/channel");
-    vi.mocked(useGlobalSearchParams).mockReturnValue({ channel: "9a1d" });
-    await draw(true);
+    await openChannelLoading("9a1d");
     await act(async () => {
       vi.advanceTimersByTime(4_900);
     });
@@ -126,26 +144,12 @@ describe("click to content on the phone (#7604)", () => {
 
   it("says nothing about a skeleton left up while the app is in the background", async () => {
     vi.mocked(Sentry.captureMessage).mockClear();
-    vi.mocked(useSegments).mockReturnValue(["(app)", "(frapp)", "x", "(tabs)"] as never);
-    vi.mocked(usePathname).mockReturnValue("/x");
-    vi.mocked(useGlobalSearchParams).mockReturnValue({});
-    await draw(false);
-    const root = tree!.root.findAll(
-      (node) => typeof node.props.onStartShouldSetResponderCapture === "function",
-    )[0]!;
-    root.props.onStartShouldSetResponderCapture();
-    vi.mocked(useSegments).mockReturnValue(["(app)", "(frapp)", "x", "channel"] as never);
-    vi.mocked(usePathname).mockReturnValue("/x/channel");
-    vi.mocked(useGlobalSearchParams).mockReturnValue({ channel: "9a1d" });
-    await draw(true);
+    await openChannelLoading("9a1d");
     await act(async () => {
       vi.advanceTimersByTime(2_000);
     });
-    const onAppState = vi
-      .mocked(AppState.addEventListener)
-      .mock.calls.findLast(([event]) => event === "change")![1];
-    onAppState("inactive"); // the app switcher: still on screen
-    onAppState("background");
+    appStateChanges("inactive"); // the app switcher: still on screen
+    appStateChanges("background");
     await act(async () => {
       vi.advanceTimersByTime(600_000);
     });
@@ -153,5 +157,34 @@ describe("click to content on the phone (#7604)", () => {
     await draw(false);
     expect(Sentry.captureMessage).not.toHaveBeenCalled();
     expect(movesSent()).toHaveLength(sent);
+  });
+
+  it("keeps watching through the app switcher: only the background ends a wait", async () => {
+    vi.mocked(Sentry.captureMessage).mockClear();
+    await openChannelLoading("77aa");
+    await act(async () => {
+      vi.advanceTimersByTime(2_000);
+    });
+    appStateChanges("inactive");
+    await act(async () => {
+      vi.advanceTimersByTime(3_100);
+    });
+    expect(Sentry.captureMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it("says nothing while the phone is offline, and reports the next stall once it is back", async () => {
+    vi.mocked(Sentry.captureMessage).mockClear();
+    onlineManager.setOnline(false);
+    await openChannelLoading("b1b1");
+    await act(async () => {
+      vi.advanceTimersByTime(6_000);
+    });
+    expect(Sentry.captureMessage).not.toHaveBeenCalled();
+    onlineManager.setOnline(true);
+    await openChannelLoading("c2c2");
+    await act(async () => {
+      vi.advanceTimersByTime(5_100);
+    });
+    expect(Sentry.captureMessage).toHaveBeenCalledTimes(1);
   });
 });

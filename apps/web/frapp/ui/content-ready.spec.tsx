@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MoveTimerHost } from "../shell/move-timer";
-import { useContentReady } from "./content-ready";
+import { contentAway, useContentReady } from "./content-ready";
 import { Skeleton } from "./states";
 
 vi.mock("@sentry/nextjs", () => ({
@@ -11,12 +11,18 @@ vi.mock("@sentry/nextjs", () => ({
   startInactiveSpan: vi.fn(() => ({ end: vi.fn() })),
 }));
 
-afterEach(cleanup);
 beforeEach(() => {
   window.__frappMoves = [];
   vi.useFakeTimers({ toFake: ["requestAnimationFrame", "performance"] });
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  cleanup();
+  // The gate is one per page load: let its last frame run and end the open
+  // move, so a test never starts inside the wait the one before left.
+  vi.advanceTimersToNextFrame();
+  contentAway();
+  vi.useRealTimers();
+});
 
 function Page({ screen, loading }: { screen: string; loading: boolean }) {
   useContentReady(screen, screen);
@@ -142,6 +148,53 @@ describe("click to content on web (#7604)", () => {
     await act(async () => vi.advanceTimersByTime(600_000));
     visibility.mockRestore();
     expect(Sentry.captureMessage).not.toHaveBeenCalled();
+  });
+
+  it("keeps watching when the tab's visibility changes without hiding it", async () => {
+    vi.useFakeTimers({
+      toFake: [
+        "requestAnimationFrame",
+        "performance",
+        "setTimeout",
+        "clearTimeout",
+      ],
+    });
+    vi.mocked(Sentry.captureMessage).mockClear();
+    const view = render(<App />);
+    await act(async () => vi.advanceTimersToNextFrame());
+    const tasks = view.getByText("Tasks");
+    fireEvent.pointerDown(tasks);
+    fireEvent.click(tasks);
+    await act(async () => vi.advanceTimersByTime(2_000));
+    document.dispatchEvent(new Event("visibilitychange"));
+    await act(async () => vi.advanceTimersByTime(3_100));
+    expect(Sentry.captureMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it("says nothing while the browser is offline, and reports the next stall once it is back", async () => {
+    vi.useFakeTimers({
+      toFake: [
+        "requestAnimationFrame",
+        "performance",
+        "setTimeout",
+        "clearTimeout",
+      ],
+    });
+    vi.mocked(Sentry.captureMessage).mockClear();
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    const view = render(<App />);
+    await act(async () => vi.advanceTimersToNextFrame());
+    const points = view.getByText("Points");
+    fireEvent.pointerDown(points);
+    fireEvent.click(points);
+    await act(async () => vi.advanceTimersByTime(6_000));
+    expect(Sentry.captureMessage).not.toHaveBeenCalled();
+    online.mockRestore();
+    const tasks = view.getByText("Tasks");
+    fireEvent.pointerDown(tasks);
+    fireEvent.click(tasks);
+    await act(async () => vi.advanceTimersByTime(5_100));
+    expect(Sentry.captureMessage).toHaveBeenCalledTimes(1);
   });
 
   it("refuses a screen name that could carry an id", () => {

@@ -24,8 +24,8 @@ import {
  * touch starts the timer (`shell/move-timer.tsx`), the route's marker and
  * the shared skeleton (`useHoldContent`, in `Skeleton`) end it, and each
  * finished move goes to Sentry as one `ui.move` span. A screen still
- * loading 5 s after its touch goes as one "Screen stalled on loading" event
- * (#8053), which is what an alert can read.
+ * loading 5 s after a touch brought it up goes as one "Screen stalled on
+ * loading" event (#8053), which is what an alert can read.
  *
  * Beside the screen's own `ScreenReady` (time to full display and the launch
  * logo), which it doesn't replace: that one times a route's first frame to
@@ -70,12 +70,8 @@ export function nextFrame(run: () => void): void {
   else requestAnimationFrame(() => run());
 }
 
-/**
- * A stalled screen, told to Sentry (#8053). A phone with no connection waits
- * on every screen, and that wait is not ours to report.
- */
+/** A stalled screen, told to Sentry (#8053). */
 function stalled(stall: StallRecord): void {
-  if (!onlineManager.isOnline()) return;
   try {
     const { message, ...context } = stallReport(stall);
     Sentry.captureMessage(message, { level: "error", ...context });
@@ -91,6 +87,9 @@ const gate = createContentGate(phoneMoveTimer, nextFrame, {
     return () => clearTimeout(id);
   },
   onStall: stalled,
+  // A phone with no connection waits on every screen, and that wait is not
+  // ours to report.
+  skip: () => !onlineManager.isOnline(),
 });
 
 /** The app went to the background: nobody is waiting on a screen now. */

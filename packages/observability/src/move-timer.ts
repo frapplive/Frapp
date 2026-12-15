@@ -12,7 +12,7 @@
  * press that opened nothing (a button that only toggles) must not read as a
  * slow screen. A move whose screen is up and loading is kept for its content
  * up to {@link MOVE_SLOW_LIMIT_MS}, and a screen still loading
- * {@link MOVE_STALL_MS} after its press is reported as stalled (#8053): on
+ * {@link MOVE_STALL_MS} after it came up is reported as stalled (#8053): on
  * 2026-12-15 channels hung for 5 to 45 s on the phone and nothing was sent,
  * because every open slower than the abandon limit was dropped.
  *
@@ -28,8 +28,8 @@
 export const MOVE_ABANDON_MS = 10_000;
 
 /**
- * A screen still loading this long after the press that opened it is
- * reported as stalled (#8053; Paul picked 5 s on 2026-12-15). In the 28
+ * A screen a press opened that is still loading this long after it came up
+ * is reported as stalled (#8053; Paul picked 5 s on 2026-12-15). In the 28
  * chat and channel opens Sentry held from before that day's hang, none
  * passed 3 s.
  */
@@ -43,6 +43,14 @@ export const MOVE_SLOW_LIMIT_MS = 60_000;
 
 /** At most this many stall reports in one run of the app. */
 export const MOVE_STALL_REPORTS_PER_RUN = 5;
+
+/**
+ * A press this close before the page moves on is the press that moved it
+ * (Back, another row). An older touch on a screen still loading was only a
+ * touch, and a page that then moves itself on (a redirect once its read
+ * lands) is still answering the first press.
+ */
+const SAME_NAVIGATION_MS = 1_000;
 
 /** One finished move, as it is sent. */
 export interface MoveRecord {
@@ -98,9 +106,12 @@ export interface MoveTimer {
    * page had answered the open move (Back out of a screen still loading, a
    * second row), that later press is the one this address answers, so the
    * move starts over from it: the wait on the screen they left is not
-   * counted into the one they went to.
+   * counted into the one they went to. `unfinished` says the screen before
+   * this one never showed its content: then only a press just before this
+   * moment took them away, and an older touch leaves the first press's clock
+   * running (the page moved itself on).
    */
-  movedOn: () => void;
+  movedOn: (unfinished: boolean) => void;
   /**
    * A screen is up and loading for the open move: it is a wait, not a press
    * that opened nothing, so it is kept past the abandon limit, up to
@@ -185,12 +196,15 @@ export function createMoveTimer(options: MoveTimerOptions): MoveTimer {
       const open = live();
       if (open && open.respondedAt === null) open.respondedAt = options.now();
     },
-    movedOn() {
+    movedOn(unfinished) {
       const open = live();
+      // A press nothing answered yet: this address is its answer.
       if (!open || open.respondedAt === null) return;
-      if (lastPressAt !== null && lastPressAt > open.pressedAt) {
-        start(lastPressAt);
+      if (lastPressAt === null || lastPressAt <= open.pressedAt) return;
+      if (unfinished && options.now() - lastPressAt > SAME_NAVIGATION_MS) {
+        return;
       }
+      start(lastPressAt);
     },
     keep() {
       const open = live();
@@ -260,16 +274,22 @@ export function moveSpanAttributes(
 /** A stall report this late was made by a thread too busy for its timers. */
 const STALL_BUSY_MS = 1_000;
 
+/** A count as a tag: whole, and capped so the tag keeps few values. */
+const capped = (count: number, cap: number): string =>
+  String(Math.min(Math.max(Math.round(count), 0), cap));
+
 /**
  * A stall as both apps send it to Sentry (#8053): one issue per screen, so a
  * repeat is a count on that issue and an alert rule can read it
- * (`docs/ops/alert-routing.md`). Screen names only.
+ * (`docs/ops/alert-routing.md`). Screen names only. Everything rides as a
+ * tag: the apps' `beforeSend` scrubber drops an event's `extra` and custom
+ * contexts (`sentry-scrubbing.ts`), so a number sent there never arrives.
+ * The numbers are whole seconds, capped, to keep each tag to few values.
  */
 export function stallReport(stall: StallRecord): {
   message: string;
   fingerprint: string[];
   tags: Record<string, string>;
-  extra: Record<string, string | number>;
 } {
   return {
     message: `Screen stalled on loading: ${stall.to}`,
@@ -277,14 +297,12 @@ export function stallReport(stall: StallRecord): {
     tags: {
       stall: "screen",
       "stall.screen": stall.to,
+      "stall.from": stall.from ?? "launch",
       "stall.outcome": stall.outcome,
       "stall.busy": stall.lateMs >= STALL_BUSY_MS ? "yes" : "no",
-    },
-    extra: {
-      from: stall.from ?? "launch",
-      waited_ms: Math.round(stall.waitedMs),
-      late_ms: Math.round(stall.lateMs),
-      api_reads: stall.apiReads,
+      "stall.waited_s": capped(stall.waitedMs / 1000, 120),
+      "stall.late_s": capped(stall.lateMs / 1000, 120),
+      "stall.api_reads": capped(stall.apiReads, 50),
     },
   };
 }
@@ -323,15 +341,15 @@ export interface ContentGate {
 }
 
 /**
- * A screen that was still loading {@link MOVE_STALL_MS} after the press that
- * opened it (#8053). Screen names only, like a move.
+ * A screen a press opened that was still loading {@link MOVE_STALL_MS} after
+ * it came up (#8053). Screen names only, like a move.
  */
 export interface StallRecord {
   /** The screen the member was on, or `null` at launch. */
   from: string | null;
   /** The screen that was loading. */
   to: string;
-  /** Press to this report. */
+  /** Press to this report: what the member waited in all. */
   waitedMs: number;
   /**
    * How the wait stood when it was reported: `loading` (the check ran with
@@ -340,10 +358,11 @@ export interface StallRecord {
    */
   outcome: "loading" | "showed" | "left";
   /**
-   * How long after the stall limit the report was made. The check is due at
-   * the limit, so more than a moment here means the app's own thread was too
-   * busy to run it (a draw loop, as on 2026-12-15, when 12 ms timers ran 5 to
-   * 45 s late); near zero means the screen was waiting on the network.
+   * How long after the stall limit the report was made. The limit runs from
+   * when the screen came up, and the check is a timer due at it, so more
+   * than a moment here means the app's own thread was too busy to run it (a
+   * draw loop, as on 2026-12-15, when 12 ms timers ran 5 to 45 s late); near
+   * zero means the screen was waiting on the network.
    */
   lateMs: number;
   /** API requests sent while waiting. */
@@ -356,6 +375,11 @@ export interface StallWatch {
   /** Runs `run` after `ms`; what it returns cancels it. */
   later: (run: () => void, ms: number) => () => void;
   onStall: (stall: StallRecord) => void;
+  /**
+   * True while a wait is not the app's to report (the device is offline).
+   * Asked before a report is counted against the run's allowance.
+   */
+  skip?: () => boolean;
   /** Defaults to {@link MOVE_STALL_MS}. */
   afterMs?: number;
   /** Defaults to {@link MOVE_STALL_REPORTS_PER_RUN}. */
@@ -381,10 +405,15 @@ export function createContentGate(
 
   // The stall watch (#8053). One open move is watched at a time, by its
   // press; its numbers are kept here because the timer forgets a move on its
-  // own clock, and the check below can run long after it was due.
+  // own clock, and the check below can run long after it was due. The limit
+  // runs from `since`, when the move's screen came up loading, not from the
+  // press: a press the page took seconds to answer (a save, then the move)
+  // is a slow answer, which the move's own `responseMs` carries, and an
+  // older press this screen was not opened by must not date its wait.
   const stallAfter = stall?.afterMs ?? MOVE_STALL_MS;
   let reportsLeft = stall?.reportsPerRun ?? MOVE_STALL_REPORTS_PER_RUN;
-  let watched: { pressedAt: number; from: string | null } | null = null;
+  let watched: { pressedAt: number; from: string | null; since: number } | null =
+    null;
   let reported = false;
   let cancelCheck: (() => void) | null = null;
   const unwatch = () => {
@@ -393,43 +422,43 @@ export function createContentGate(
     watched = null;
     reported = false;
   };
-  /** Reports the watched wait once, if it has passed the limit. */
-  const report = (outcome: StallRecord["outcome"]) => {
+  /** Reports the watched wait once, if its screen has loaded past the limit. */
+  const report = (
+    outcome: StallRecord["outcome"],
+    apiReads = timer.open()?.apiReads ?? 0,
+  ) => {
     if (!stall || !watched || !pending || reported) return;
-    const waitedMs = stall.now() - watched.pressedAt;
-    if (waitedMs < stallAfter) return;
+    const at = stall.now();
+    const lateMs = at - watched.since - stallAfter;
+    if (lateMs < 0) return;
     reported = true;
-    if (reportsLeft <= 0) return;
+    if (stall.skip?.() || reportsLeft <= 0) return;
     reportsLeft -= 1;
     stall.onStall({
       from: watched.from,
       to: pending.screen,
-      waitedMs,
+      waitedMs: at - watched.pressedAt,
       outcome,
-      lateMs: waitedMs - stallAfter,
-      apiReads: timer.open()?.apiReads ?? 0,
+      lateMs,
+      apiReads,
     });
   };
-  /**
-   * Watches the open move once a screen is armed with a skeleton up. Only a
-   * screen that started loading within the limit of its press is watched: a
-   * move older than that when its screen arms is one left open by an earlier
-   * press (Back to a screen already showing ends nothing), and its age is
-   * not this screen's wait.
-   */
+  /** Watches the open move from when a screen is armed with a skeleton up. */
   const watch = () => {
     if (!stall || !pending || holds === 0) return;
     const open = timer.open();
     if (!open || watched?.pressedAt === open.pressedAt) return;
     unwatch();
-    const due = open.pressedAt + stallAfter - stall.now();
-    if (due <= 0) return;
     timer.keep();
-    watched = { pressedAt: open.pressedAt, from: open.from };
+    watched = {
+      pressedAt: open.pressedAt,
+      from: open.from,
+      since: stall.now(),
+    };
     cancelCheck = stall.later(() => {
       cancelCheck = null;
       if (holds > 0) report("loading");
-    }, due);
+    }, stallAfter);
   };
 
   const settle = () => {
@@ -463,12 +492,16 @@ export function createContentGate(
     },
     arm(screen, address) {
       if (address !== armedAddress) {
-        // The member went elsewhere before the screen they opened showed
-        // its content: that wait is reported if it was a stall, and never
-        // counted into the screen they went to.
-        if (pending) report("left");
-        unwatch();
-        timer.movedOn();
+        const before = timer.open();
+        timer.movedOn(pending !== null);
+        if (timer.open()?.pressedAt !== before?.pressedAt) {
+          // The member went elsewhere before the screen they opened showed
+          // its content: that wait is reported if it was a stall, with the
+          // reads of the move they left, and never counted into the screen
+          // they went to.
+          report("left", before?.apiReads);
+          unwatch();
+        }
         // A new address is the page answering a press; a marker remounting
         // on the same one isn't.
         timer.responded();
