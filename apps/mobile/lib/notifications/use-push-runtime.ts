@@ -63,6 +63,7 @@ import {
   useActiveChapterId,
   useDecideEventExcuse,
   useMarkNotificationRead,
+  useMeeting,
   useNewFrappPreview,
   useRegisterPushToken,
   useRemovePushToken,
@@ -137,7 +138,11 @@ import {
 import type { NotificationTarget } from "./targets";
 import type { PushNotificationResponse } from "./push-types";
 import { markTargetArrival } from "../links/link-arrival";
-import { newFrappTargetOf, openNewFrappTarget } from "./new-frapp-targets";
+import {
+  minutesIdOf,
+  newFrappTargetOf,
+  openNewFrappTarget,
+} from "./new-frapp-targets";
 import { SHELL_PATHS } from "@/frapp/shell/places";
 import {
   phoneNewFrappOf,
@@ -265,6 +270,43 @@ export function usePushRuntime(): void {
   const newLook = accountPending
     ? null
     : phoneNewFrappOf(preview.data, remembered);
+  // Minutes open where they stand (#8046): a draft in the editor, posted
+  // minutes on their meeting's screen. So a tap naming minutes reads them
+  // first, in the chapter the tap opens in: once any switch to the push's
+  // chapter has landed. Read here rather than on today's minutes screen,
+  // whose own hand-off left a "Minutes drafted" tap on today's screen.
+  const tapMinutesId =
+    newLook === true &&
+    pendingTap !== null &&
+    pendingTap.chapterSwitch !== "switching" &&
+    (!pendingTap.chapterId ||
+      !activeChapterId ||
+      pendingTap.chapterId === activeChapterId)
+      ? minutesIdOf(pendingTap.target)
+      : null;
+  const tapMinutes = useMeeting(tapMinutesId);
+  // A fresh read, never a cached one: minutes cached as a draft a minute ago
+  // may be posted by now, and a "Minutes posted" tap belongs on the event.
+  // The tap waits until that read is back. One that fails, is paused
+  // offline, or can't run (no chapter yet) lets the tap go on what is
+  // cached, or open today's screen, which says what went wrong.
+  const [readMinutesId, setReadMinutesId] = useState<string | null>(null);
+  const refetchMinutes = tapMinutes.refetch;
+  useEffect(() => {
+    if (tapMinutesId === null || !activeChapterId) return;
+    let live = true;
+    void refetchMinutes().finally(() => {
+      if (live) setReadMinutesId(tapMinutesId);
+    });
+    return () => {
+      live = false;
+    };
+  }, [tapMinutesId, activeChapterId, refetchMinutes]);
+  const tapMinutesWaiting =
+    tapMinutesId !== null &&
+    !!activeChapterId &&
+    readMinutesId !== tapMinutesId &&
+    tapMinutes.fetchStatus !== "paused";
   const authRef = useRef({ isAuthenticated, status });
   useLayoutEffect(() => {
     registerRef.current = registerToken;
@@ -450,6 +492,9 @@ export function usePushRuntime(): void {
     // under the new one, so the target opens over the tabs, as the chapter
     // page's own switch goes home (`frapp/shell/chapter-page.tsx`).
     const switched = chapterSwitch === "landed";
+    // Minutes are read before they open (`tapMinutes`), the launch logo
+    // still up on a cold start.
+    if (tapMinutesWaiting) return;
 
     setPendingTap(null);
     if (notificationId) markReadRef.current.mutate(notificationId);
@@ -481,10 +526,16 @@ export function usePushRuntime(): void {
     const rootId = target.params?.threadRootId;
     if (rootId && rootId === openRootIdRef.current) return;
     if (switched) router.dismissTo(asRoute("/"));
-    // On the new look, the new Frapp's own screen (#8023). A target it has
-    // none for here keeps today's, which hands an arrival on itself where it
+    // On the new look, the new Frapp's own screen, opened straight (#8023,
+    // #8046). A target it has none for here (minutes that didn't read, a
+    // check-in) keeps today's, which hands an arrival on itself where it
     // can (`markTargetArrival`).
-    const newTarget = newLook ? newFrappTargetOf(target) : null;
+    const newTarget = newLook
+      ? newFrappTargetOf(
+          target,
+          minutesIdOf(target) === tapMinutesId ? tapMinutes.data : undefined,
+        )
+      : null;
     if (newTarget) {
       openNewFrappTarget(
         router,
@@ -508,6 +559,9 @@ export function usePushRuntime(): void {
     activeChapterId,
     flightAnswers,
     newLook,
+    tapMinutesId,
+    tapMinutesWaiting,
+    tapMinutes.data,
     router,
   ]);
 

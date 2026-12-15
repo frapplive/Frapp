@@ -2883,7 +2883,9 @@ describe('TaskService', () => {
         expect(mockNotificationService.notifyUser).toHaveBeenCalledWith(
           'user-1',
           'ch-1',
-          expect.objectContaining({ body: 'From Paul Carlson · 10 points' }),
+          expect.objectContaining({
+            body: 'New task from Paul Carlson · 10 points',
+          }),
         );
       });
     });
@@ -4598,7 +4600,7 @@ describe('TaskService', () => {
         'ch-1',
         expect.objectContaining({
           title: 'Test Task',
-          body: 'From Paul Carlson · due Sunday, March 15, 2099 · 10 points',
+          body: 'New task from Paul Carlson · due Sunday, March 15, 2099 · 10 points',
           priority: 'NORMAL',
           category: 'tasks',
         }),

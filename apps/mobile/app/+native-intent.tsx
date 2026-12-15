@@ -1,6 +1,5 @@
-import { markLinkArrival } from "@/lib/links/link-arrival";
-import { systemPathForWebLink } from "@/lib/links/web-address-link";
-import { bidPathForLink } from "@/frapp/onboarding/bid/bid-link";
+import { systemLinkPath } from "@/lib/links/new-frapp-link";
+import { readRememberedNewFrapp } from "@/frapp/onboarding/join/new-frapp-memory";
 
 /**
  * Rewrites a link the system opened the app with (#6050).
@@ -17,23 +16,26 @@ import { bidPathForLink } from "@/frapp/onboarding/bid/bid-link";
  * token as a param (`bidPathForLink`, Cutover 4.3 #6561): the fragment that
  * carries it on the web is no route param here.
  *
- * An event's or a check-in's route is marked as arriving from outside
- * (`markLinkArrival`), so it opens the new Frapp's event page for an account
- * whose preview switch answers on (#7412), as today's own pushes never do.
+ * On the new look (the phone's memory of it, `readRememberedNewFrapp`), a
+ * link opens the new Frapp's screen straight (#8046): a channel, a thread,
+ * a member, an event, a task, a prospect, an album, Profile's places
+ * (`newFrappPathForSystemPath`). Anything it has no screen for, or a phone
+ * on the previous look, gets today's path, with an event's, a task's, a
+ * check-in's or minutes' route marked as arriving from outside
+ * (`markLinkArrival`), so it hands on to the new Frapp once the account's
+ * switch answers on (#7412), as today's own pushes never do.
  *
- * expo-router calls this for every incoming URL, cold start and warm, and a
- * throw here can crash the app, so it never throws.
+ * expo-router calls this for every incoming URL, cold start and warm, and
+ * awaits it, and a throw here can crash the app, so it never throws.
  */
-export function redirectSystemPath({
+export async function redirectSystemPath({
   path,
 }: {
   path: string;
   initial: boolean;
-}): string {
+}): Promise<string> {
   try {
-    const bid = bidPathForLink(path);
-    if (bid) return bid;
-    return markLinkArrival(systemPathForWebLink(path) ?? path);
+    return systemLinkPath(path, await readRememberedNewFrapp());
   } catch {
     return path;
   }

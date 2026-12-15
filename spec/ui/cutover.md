@@ -176,9 +176,23 @@ accounts included, whatever their switch said before. Fixes go to the new look o
   `apps/mobile/lib/notifications/new-frapp-targets.ts`): a channel at its message, a thread over its
   channel, points and service hours on Profile, a billing notice on the Profile tab, the Directory, a
   prospect, and suggested tasks on Calendar's Tasks (the new look has no suggested-tasks list yet,
-  [#7811](https://github.com/frapplive/Frapp/issues/7811)). The routes that already hand an arrival
-  on (an event, a task, minutes, Activity, settings, a new report's list; `HANDED_OFF_PATHNAMES`)
-  keep doing so.
+  [#7811](https://github.com/frapplive/Frapp/issues/7811)). Since
+  [#8046](https://github.com/frapplive/Frapp/issues/8046) it also opens the new screen straight for
+  the routes that used to hand an arrival on from today's screen (an event, a task, a task posting,
+  Activity, a day, Documents, settings, a new report's list): on device a
+  "Minutes drafted" tap stayed on today's minutes screen. Minutes are read first, so a draft opens
+  in the minutes editor and posted minutes open their event; minutes that don't read, and a target
+  the new look has no screen for (check-in), still go through today's screen with its hand-off mark
+  (`HANDED_OFF_PATHNAMES`).
+- **Links from other apps open the new look:** on a phone that remembers the new look,
+  `app/+native-intent.tsx` opens a link from another app on the new Frapp's screen
+  (`apps/mobile/lib/links/new-frapp-link.ts`, #8046): an https dashboard link by its address row's
+  new-look path (`frapp` in `packages/validation/src/web-addresses.ts`), and a `frapp://` or `exp://`
+  link, or an address with no such row, through the same `newFrappTargetOf` (a member and an album
+  too). The look comes from the phone's memory, not the account's answer, so a link opened on a phone
+  that remembers the new look by an account that picked the previous one elsewhere is sent back by
+  `x/_layout.tsx` once the API answers, to Chat. Check-in and minutes links keep today's screen and
+  its hand-off.
 
 - **The switch** is the table `public.new_frapp_preview`: an account's row holds its `switched_on`.
   RLS is on with no policy, so no client reads or writes it; the API does, through the service role,
