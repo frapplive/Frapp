@@ -142,6 +142,9 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Buttons and fields are round everywhere, and Appearance settings now set density instead of corner shape.",
       "A task's steps now show on its page in the new look, ready to tick off.",
       "Chat in the new look shows Unread above and below, the day as you scroll, and hints on your messages.",
+      "Documents shows your starred files and folders right under Pinned.",
+      "A past meeting opens straight to its minutes; Edit attendance is in the meeting's ⋯ menu.",
+      "Removing a step from a task can be undone right after.",
     ],
     web: [
       "Drag a channel in Chat's list to arrange it, if you manage channels.",
@@ -156,6 +159,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "The meeting recording screen shows progress as a ring with each step, and its buttons sit together at the bottom.",
       "Chat in the new look has Threads, Saved, While you were away, Up next and each channel's Links.",
       "New event from a conversation offers Find a time again, in the new look.",
+      "Long lists in sheets scroll, and closing a form you changed asks before your typing is lost.",
+      "Task and event pickers open right under the row you tapped, and a suggested task's Who chip edits just who.",
     ],
   },
   {
