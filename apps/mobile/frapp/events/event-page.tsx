@@ -58,6 +58,7 @@ import { EventAttachments } from "./event-attachments";
 import { AskExcuseSheet, EventExcuses, MyExcuse } from "./event-excuses";
 import { EventMinutes } from "./event-minutes";
 import { EventPeople } from "./event-people";
+import { useAskAboutRow } from "../ask/ask-from";
 import { loneEntry, useEventMenu } from "./event-menu";
 import { useMinutesMenu } from "../minutes/minutes-menu";
 import { useMinutesBarElement } from "./minutes-bar";
@@ -170,7 +171,9 @@ export function EventScreen({
       : { rows: [], last: [] };
   const minutesMore: MenuEntry[] = [
     // Edit attendance on a meeting that is over: a row, not the foot's button.
-    ...(page.status === "ready" && page.phase === "past" && page.attendanceAction
+    ...(page.status === "ready" &&
+    page.phase === "past" &&
+    page.attendanceAction
       ? [
           {
             label: page.attendanceAction,
@@ -209,6 +212,9 @@ export function EventScreen({
         }
       : null;
 
+  // Ask with this event attached (#7997), before the deletes.
+  const askRow = useAskAboutRow("event", eventId);
+
   // With the reader's draft open, the event's Edit is the ⋯'s first row, as
   // on web (#5564, #7897).
   const editEvent =
@@ -219,7 +225,7 @@ export function EventScreen({
     page.status === "ready"
       ? menu.entriesFor(page.event, {
           withEdit: !!draft,
-          extra: minutesMore,
+          extra: askRow ? [...minutesMore, askRow] : minutesMore,
           last: minutesParts.last,
         })
       : undefined;

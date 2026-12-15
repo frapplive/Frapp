@@ -833,6 +833,12 @@ export const ASK_COPY = {
   try_again: "Try again",
   /** Clears the thread: the next question starts with nothing before it. */
   new_conversation: "New conversation",
+  /** The panel beside a page (#7997): the same thread as its own page. */
+  full_page: "Full page",
+  /** The X on the chip naming what the page beside has open. */
+  remove_from: (name: string) => `Remove ${name}`,
+  /** An event's, task's or channel's ⋯ on the phone: Ask with it attached. */
+  ask_here: "Ask Frapp Intelligence",
   consent_action: "Turn on Frapp Intelligence",
   /** Under a finished answer: copies its words, without the markers. */
   copy_answer: "Copy answer",

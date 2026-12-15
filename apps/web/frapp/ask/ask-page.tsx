@@ -29,9 +29,11 @@ import {
   askSavedLine,
   can,
   formatAiAnswerDate,
+  type AskFrom,
   type AskSuggestion,
 } from "@repo/validation";
 import { CHAT_PATH, PAGE_PATHS, shellPage } from "../shell/pages";
+import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
 import { growField } from "../ui/grow-field";
 import { IconButton } from "../ui/icon-button";
@@ -100,7 +102,10 @@ const COLUMN_CLASS = "fr:mx-auto fr:w-full fr:max-w-ask-column";
 function NewWithoutAssistant() {
   const displayName = useViewerDisplayName();
   return (
-    <div data-scroll-gutter className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:overflow-y-auto fr:px-pane-pad fr:pb-6">
+    <div
+      data-scroll-gutter
+      className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:overflow-y-auto fr:px-pane-pad fr:pb-6"
+    >
       <div className={cn(COLUMN_CLASS, "fr:flex fr:flex-col fr:gap-5")}>
         <AskGreeting displayName={displayName} />
         <NewActions />
@@ -122,7 +127,40 @@ function AskLoading() {
   );
 }
 
-function AskConversationPane({ onClose }: { onClose?: () => void }) {
+/** The page open beside the panel, as its chip names it and the server reads it. */
+export interface AskPageFrom {
+  /** Which record: a new one brings the chip back after its X. */
+  key: string;
+  from: AskFrom;
+  /** The record's name, once read. */
+  label: string;
+  kind: "event" | "task" | "channel";
+}
+
+/** The conversation docked beside a page (`./ask-panel.tsx`). */
+export interface AskPanelProps {
+  /** The record the page beside has open, for the field's chip. */
+  from: AskPageFrom | null;
+  /** Opens the same thread as `/ask`. */
+  onFullPage: () => void;
+  /** In a window too narrow for both: back to the page, in place of close. */
+  back: { to: string; onBack: () => void } | null;
+}
+
+const FROM_SYMBOL = {
+  event: S.calendar,
+  task: S.task,
+  channel: S.channel,
+} as const;
+
+export function AskConversationPane({
+  onClose,
+  panel,
+}: {
+  onClose?: () => void;
+  /** Set when the conversation is docked beside a page, not its own page. */
+  panel?: AskPanelProps;
+}) {
   const host = useAskHost();
   const {
     exchanges,
@@ -177,6 +215,23 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
   }, [handed]);
   const savedUntil = status.data?.saved_until ?? null;
   const starting = exchanges.length === 0;
+  // The page beside the panel rides along with each question until its X
+  // takes it off; another page's record brings a chip back.
+  const [dropped, setDropped] = useState<string | null>(null);
+  // Opening another record clears the X, so coming back to the first one
+  // brings its chip back (state from the previous render, as React's
+  // "storing information from previous renders" does).
+  const fromKey = panel?.from?.key ?? null;
+  const [seenKey, setSeenKey] = useState(fromKey);
+  if (fromKey !== seenKey) {
+    setSeenKey(fromKey);
+    if (fromKey !== null && fromKey !== dropped) setDropped(null);
+  }
+  const chip = panel?.from && panel.from.key !== dropped ? panel.from : null;
+  // Beside the page it is a side pane; over it, in a window too narrow for
+  // both, it takes the page's room as any pane with a back arrow does.
+  const paneWidth = panel && !panel.back ? "side" : "fill";
+  const ChipSymbol = chip ? FROM_SYMBOL[chip.kind] : null;
 
   // Whether answers are being saved can change while the app sits open.
   useEffect(() => {
@@ -202,6 +257,7 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
     // arrives, or after it failed to load, must still come back as a card.
     actions: mayAct,
     cardEdits: true,
+    ...(chip ? { from: chip.from } : {}),
     gate: ensureConsent,
     // Ask's own page keeps its conversation in History (#7369).
     save: true,
@@ -243,6 +299,8 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
           }}
           onCurrentDeleted={reset}
           onClose={onClose}
+          width={paneWidth}
+          compact={!!panel}
         />
         {consentDialog}
       </>
@@ -255,6 +313,20 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
         <p className="fr:m-0 fr:text-meta fr:text-text-muted">
           {askSavedLine(formatAiAnswerDate(savedUntil))}
         </p>
+      ) : null}
+      {chip && ChipSymbol ? (
+        <div className="fr:flex fr:min-w-0">
+          <Chip
+            lead={
+              <ChipSymbol aria-hidden="true" className="fr:size-icon-small" />
+            }
+            onRemove={() => setDropped(chip.key)}
+            removeLabel={ASK_COPY.remove_from(chip.label)}
+            className="fr:max-w-full fr:min-w-0"
+          >
+            <span className="fr:truncate">{chip.label}</span>
+          </Chip>
+        </div>
       ) : null}
       <AskField
         field={field}
@@ -271,9 +343,12 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
   );
 
   return (
-    <Pane>
+    <Pane width={paneWidth}>
       <PaneHeader
+        // The panel's header is a side pane's, so the name keeps its letters.
+        compact={!!panel}
         title={ASK_COPY.name}
+        {...(panel?.back ? { back: panel.back } : {})}
         action={
           <>
             <IconButton
@@ -288,6 +363,11 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
                 <S.compose aria-hidden="true" />
               </IconButton>
             )}
+            {panel ? (
+              <IconButton label={ASK_COPY.full_page} onClick={panel.onFullPage}>
+                <S.expandPane aria-hidden="true" />
+              </IconButton>
+            ) : null}
           </>
         }
         onClose={onClose}

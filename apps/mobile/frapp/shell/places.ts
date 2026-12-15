@@ -502,6 +502,23 @@ export function calendarPostingPath(postingId: string): string {
   return `${CALENDAR_TASKS_PATH}&${CALENDAR_POSTING_PARAM}=${encodeURIComponent(postingId)}`;
 }
 
+/**
+ * Ask's names for the record it opens with attached (#7997): the screen whose
+ * ⋯ pushed it, `/x/ask?event=<id>`, as web's panel attaches the page beside.
+ */
+export const ASK_FROM_PARAMS = {
+  event: "event",
+  task: "task",
+  channel: "channel",
+} as const;
+
+export type AskFromKind = keyof typeof ASK_FROM_PARAMS;
+
+/** Ask with one event, task or channel attached (#7997). */
+export function askAboutPath(kind: AskFromKind, id: string): string {
+  return `${SHELL_PATHS.ask}?${ASK_FROM_PARAMS[kind]}=${encodeURIComponent(id)}`;
+}
+
 /** The address's name for the task a task's screen shows. */
 export const TASK_ID_PARAM = "id";
 

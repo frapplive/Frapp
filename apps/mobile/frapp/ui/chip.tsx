@@ -178,10 +178,14 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     borderColor: color.lineStrong,
     backgroundColor: color.fillField,
+    // A long picked value (a task's whole title) is cut short to its line,
+    // so its X stays in reach (#7997).
+    flexShrink: 1,
+    maxWidth: "100%",
   },
   wrong: { borderColor: color.badEdge },
   down: { backgroundColor: color.fillActive },
-  label: { ...text("meta", "semibold") },
+  label: { ...text("meta", "semibold"), flexShrink: 1 },
   remove: {
     width: size.icon,
     height: size.icon,
