@@ -48,9 +48,29 @@ describe("taskRowMenuGroups (#8003)", () => {
       canManage: true,
       toggleRefused: false,
     });
+    // Changing it leads; Mark done for them waits with the rare rows, and
+    // never more than three groups (R4Menus).
+    expect(taskRowMenuGroups(controls)).toEqual([
+      ["dueDate", "reassign", "edit"],
+      ["markDoneForThem", "duplicate", "copyLink"],
+      ["delete"],
+    ]);
+  });
+
+  it("keeps an officer's own task to three groups", () => {
+    const controls = taskScreenControls({
+      row: row({ assignee_id: "me" }),
+      viewerId: "me",
+      canManage: true,
+      toggleRefused: false,
+    });
     const groups = taskRowMenuGroups(controls);
-    expect(groups[1]).toEqual(["dueDate", "reassign", "edit"]);
-    expect(groups.at(-1)).toEqual(["delete"]);
+    expect(groups).toHaveLength(3);
+    expect(groups[0]?.[0]).toBe("markDone");
+    expect(groups[1]).toEqual(
+      expect.arrayContaining(["dueDate", "reassign", "edit", "copyLink"]),
+    );
+    expect(groups[2]).toEqual(["delete"]);
   });
 
   it("keeps only what acts on every copy for a task given to many", () => {

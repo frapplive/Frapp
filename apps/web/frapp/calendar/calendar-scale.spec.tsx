@@ -86,6 +86,7 @@ vi.mock("@repo/hooks/use-task-page", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-task-row-menu", () => ({
   useTaskRowMenuModel: () => () => null,
   useMarkDoneWithUndo: () => () => undefined,
+  useQuickDueMove: () => () => undefined,
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),

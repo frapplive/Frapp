@@ -99,6 +99,7 @@ vi.mock("@repo/hooks", async () => {
     useReleaseTask: () => write(vi.fn()),
     useRemoveFromTaskGroup: () => write(vi.fn()),
     useDeleteTask: () => write(vi.fn()),
+    useUpdateTask: () => write(vi.fn()),
     useSetSubtaskDone: () => write(state.tick),
     useAddSubtask: () => write(state.addStep),
     // The × removes at once and offers Undo (`useRemoveStepWithUndo`).

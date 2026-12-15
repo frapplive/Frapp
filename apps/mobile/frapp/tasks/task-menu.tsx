@@ -5,6 +5,7 @@ import {
   useDeleteTask,
   useNow,
   useReleaseTask,
+  useUpdateTask,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
@@ -12,9 +13,15 @@ import {
   taskDeleteTarget,
   type TaskRowModel,
 } from "@repo/hooks/task-page";
-import { menuWithLines, type TaskActionKey } from "@repo/hooks/task-row-menu";
+import {
+  menuWithLines,
+  taskQuickDues,
+  TASK_MENU_WORDS,
+  type TaskActionKey,
+} from "@repo/hooks/task-row-menu";
 import {
   useMarkDoneWithUndo,
+  useQuickDueMove,
   useTaskRowMenuModel,
 } from "@repo/hooks/use-task-row-menu";
 import { TASK_PAGE_WORDS, useTaskStatusMoves } from "@repo/hooks/use-task-page";
@@ -24,7 +31,7 @@ import { asRoute } from "@/lib/href";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { duplicateTaskPath, taskEditPath, taskPath } from "../shell/places";
 import { copyText } from "../ui/copy";
-import type { MenuEntry } from "../ui/menu";
+import { MenuSheet, type MenuEntry } from "../ui/menu";
 import type { SymbolName } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { AskMoreTimeSheet, ConfirmStep } from "./task-sheets";
@@ -47,16 +54,15 @@ const SYMBOLS: Record<TaskActionKey, SymbolName> = {
 };
 
 /**
- * The phone's menus hold no second list, so a task's Due date and Reassign
- * are its Edit, which has both (#8003); web opens them beside the row.
+ * Reassign is Edit on the phone, where Edit's who row is a tap away (#8003);
+ * web opens Edit on its who list. Due date opens its own short sheet of
+ * days, web's submenu.
  */
 export function phoneTaskMenuGroups(
   groups: readonly (readonly TaskActionKey[])[],
 ): TaskActionKey[][] {
   return groups
-    .map((keys) =>
-      keys.filter((key) => key !== "dueDate" && key !== "reassign"),
-    )
+    .map((keys) => keys.filter((key) => key !== "reassign"))
     .filter((keys) => keys.length > 0);
 }
 
@@ -71,6 +77,7 @@ export interface RowOwn {
 type Open =
   | { kind: "delete"; task: TaskRowModel; everyone: boolean }
   | { kind: "askMore"; task: TaskRowModel }
+  | { kind: "due"; task: TaskRowModel }
   | null;
 
 /**
@@ -100,6 +107,13 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
   const held = hold.hold !== null;
   const failed = (error: unknown) =>
     toast({ line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}` });
+  const quickDue = useQuickDueMove(toast, useUpdateTask());
+  // A repeating copy asks This task or All upcoming, which Edit does.
+  const moveDue = (task: TaskRowModel, day: string) => {
+    if (quickDue(task, day, new Date(nowMs)) === "ask") {
+      router.push(asRoute(taskEditPath(task.id)));
+    }
+  };
 
   const entryFor = (
     key: TaskActionKey,
@@ -140,21 +154,30 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
         return {
           label: TASK_PAGE_WORDS.confirm,
           icon,
+          disabled: held,
           onSelect: () => confirm.mutate(task.id, { onError: failed }),
         };
       case "start":
         return {
           label: TASK_PAGE_WORDS.start,
           icon,
+          disabled: held,
           onSelect: () => void moves.start(task).catch(failed),
         };
       case "askForMoreTime":
         return {
           label: TASK_PAGE_WORDS.moreTime,
           icon,
+          disabled: held,
           onSelect: () => setOpen({ kind: "askMore", task }),
         };
       case "dueDate":
+        return {
+          label: TASK_MENU_WORDS.dueDate,
+          icon,
+          disabled: held,
+          onSelect: () => setOpen({ kind: "due", task }),
+        };
       case "reassign":
       case "edit":
         return {
@@ -167,6 +190,7 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
         return {
           label: TASK_PAGE_WORDS.giveBack,
           icon,
+          disabled: held,
           onSelect: () =>
             release.mutate(task.id, {
               onSuccess: () => {
@@ -200,6 +224,7 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
         return {
           label: TASK_PAGE_WORDS.delete,
           icon,
+          disabled: held,
           danger: true,
           onSelect: () => setOpen({ kind: "delete", task, everyone: false }),
         };
@@ -208,6 +233,7 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
         return {
           label: TASK_PAGE_WORDS.deleteForEveryone,
           icon,
+          disabled: held,
           danger: true,
           onSelect: () => setOpen({ kind: "delete", task, everyone: true }),
         };
@@ -217,6 +243,34 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
   const deleting = open?.kind === "delete" ? open : null;
   const sheets = (
     <>
+      <MenuSheet
+        open={open?.kind === "due"}
+        onClose={close}
+        title={TASK_MENU_WORDS.dueDate}
+        label={TASK_MENU_WORDS.dueDate}
+        entries={
+          open?.kind === "due"
+            ? [
+                ...taskQuickDues(new Date(nowMs)).map(
+                  (choice): MenuEntry => ({
+                    label: choice.label,
+                    detail: choice.detail,
+                    icon: "calendar",
+                    checked: open.task.dueDay === choice.day,
+                    onSelect: () => moveDue(open.task, choice.day),
+                  }),
+                ),
+                "separator",
+                {
+                  label: TASK_MENU_WORDS.pickDate,
+                  icon: "edit",
+                  onSelect: () =>
+                    router.push(asRoute(taskEditPath(open.task.id))),
+                },
+              ]
+            : []
+        }
+      />
       {open?.kind === "askMore" ? (
         <AskMoreTimeSheet
           task={open.task}

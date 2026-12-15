@@ -30,24 +30,24 @@ import {
 import {
   menuWithLines,
   taskQuickDues,
-  taskQuickDueSave,
   TASK_MENU_WORDS,
   type TaskActionKey,
 } from "@repo/hooks/task-row-menu";
 import {
   useMarkDoneWithUndo,
+  useQuickDueMove,
   useTaskRowMenuModel,
 } from "@repo/hooks/use-task-row-menu";
 import { TASK_PAGE_WORDS, useTaskStatusMoves } from "@repo/hooks/use-task-page";
 import {
+  moreLabel,
   recordMentionAddress,
-  taskSeriesBody,
   TASK_SERIES_SCOPE_COPY,
 } from "@repo/validation";
 import { SeriesQuestion } from "../calendar/series-question";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { copyText } from "../ui/copy";
-import { ContextMenu, type MenuEntry } from "../ui/menu";
+import { type MenuEntry } from "../ui/menu";
 import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { AskMoreTimeDialog, ConfirmDialog } from "./task-dialogs";
@@ -97,7 +97,6 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
   const confirm = useConfirmTask();
   const release = useReleaseTask();
   const del = useDeleteTask();
-  const update = useUpdateTask();
   const hold = usePaidWriteHold();
   const [open, setOpen] = useState<Open>(null);
   const nowMs = useNow();
@@ -105,40 +104,11 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
     toast({ line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}` });
   const held = hold.hold !== null;
 
-  const sendDue = (
-    task: TaskRowModel,
-    body: Parameters<typeof update.mutateAsync>[0]["body"],
-    scope: "instance" | "series",
-  ) =>
-    update.mutate(
-      {
-        id: task.id,
-        body: (scope === "series" ? taskSeriesBody(body) : body) as Parameters<
-          typeof update.mutateAsync
-        >[0]["body"],
-      },
-      {
-        onSuccess: () => toast({ line: TASK_MENU_WORDS.dueMoved }),
-        onError: failed,
-      },
-    );
-
+  const quickDue = useQuickDueMove(toast, useUpdateTask());
   const moveDue = (task: TaskRowModel, day: string) => {
-    const saved = taskQuickDueSave(task, day, new Date(nowMs));
-    if (saved.kind === "unchanged") return;
-    if (saved.kind === "refused") {
-      toast({ line: saved.problem });
-      return;
-    }
-    if (saved.scope === "ask") {
+    if (quickDue(task, day, new Date(nowMs)) === "ask") {
       setOpen({ kind: "series", task, day });
-      return;
     }
-    sendDue(
-      task,
-      saved.body as Parameters<typeof update.mutateAsync>[0]["body"],
-      saved.scope,
-    );
   };
 
   const entryFor = (
@@ -180,18 +150,21 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
         return {
           label: TASK_PAGE_WORDS.confirm,
           icon: <S.done />,
+          disabled: held,
           onSelect: () => confirm.mutate(task.id, { onError: failed }),
         };
       case "start":
         return {
           label: TASK_PAGE_WORDS.start,
           icon: <S.start />,
+          disabled: held,
           onSelect: () => void moves.start(task).catch(failed),
         };
       case "askForMoreTime":
         return {
           label: TASK_PAGE_WORDS.moreTime,
           icon: <S.time />,
+          disabled: held,
           onSelect: () => setOpen({ kind: "askMore", task }),
         };
       // Today, Tomorrow, Next week beside it, then Edit's day field.
@@ -236,6 +209,7 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
         return {
           label: TASK_PAGE_WORDS.giveBack,
           icon: <S.undo />,
+          disabled: held,
           onSelect: () =>
             release.mutate(task.id, {
               onSuccess: () => {
@@ -269,6 +243,7 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
         return {
           label: TASK_PAGE_WORDS.delete,
           icon: <S.delete />,
+          disabled: held,
           danger: true,
           onSelect: () => setOpen({ kind: "delete", task, everyone: false }),
         };
@@ -277,6 +252,7 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
         return {
           label: TASK_PAGE_WORDS.deleteForEveryone,
           icon: <S.delete />,
+          disabled: held,
           danger: true,
           onSelect: () => setOpen({ kind: "delete", task, everyone: true }),
         };
@@ -319,15 +295,8 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
         onCancel={() => setOpen(null)}
         onPick={(scope) => {
           if (open?.kind !== "series") return;
-          const saved = taskQuickDueSave(open.task, open.day, new Date(nowMs));
           setOpen(null);
-          if (saved.kind === "save") {
-            sendDue(
-              open.task,
-              saved.body as Parameters<typeof update.mutateAsync>[0]["body"],
-              scope,
-            );
-          }
+          quickDue(open.task, open.day, new Date(nowMs), scope);
         }}
       />
       <ConfirmDialog
@@ -382,7 +351,7 @@ const RowMenuContext = createContext<TaskRowMenuContext | null>(null);
 
 /**
  * Hosts the task row menus of one list (#8003): the shared actions and their
- * dialogs once, for every `TaskRowMenu` inside, so a list of fifty rows
+ * dialogs once, for every `useTaskRowMenu` row inside, so a list of fifty rows
  * holds one set of dialogs, not fifty.
  */
 export function TaskMenuHost({ children }: { children: ReactNode }) {
@@ -411,34 +380,27 @@ export function TaskMenuHost({ children }: { children: ReactNode }) {
 }
 
 /**
- * A task row's right click (#8003): the task's menu, worked out when it
- * opens. `group` is a row that stands for every copy of a task given to
- * many; `onMarkDone` is the row's own tick, where its list has one.
- * Outside a `TaskMenuHost` the row is drawn as it is.
+ * A task row's right click (#8003), as `Row`'s `menu` and `menuLabel`, so
+ * the row itself takes the right click (no element between it and its
+ * list). The menu is worked out when it opens. `group` is a row that stands
+ * for every copy of a task given to many; `onMarkDone` is the row's own
+ * tick, where its list has one. Outside a `TaskMenuHost`, no menu.
  */
-export function TaskRowMenu({
+export function useTaskRowMenu({
   taskId,
   title,
   group = false,
   onMarkDone,
-  children,
 }: {
-  taskId: string;
+  taskId: string | undefined;
   title: string;
   group?: boolean;
   onMarkDone?: (task: TaskRowModel) => void;
-  children: ReactNode;
-}) {
+}): { menu?: () => MenuEntry[]; menuLabel?: string } {
   const host = useContext(RowMenuContext);
-  if (!host) return <>{children}</>;
-  return (
-    <ContextMenu
-      entries={() =>
-        host.entriesFor(taskId, group, { markDone: onMarkDone })
-      }
-      label={TASK_MENU_WORDS.label(title)}
-    >
-      <div>{children}</div>
-    </ContextMenu>
-  );
+  if (!host || !taskId) return {};
+  return {
+    menu: () => host.entriesFor(taskId, group, { markDone: onMarkDone }),
+    menuLabel: moreLabel(title),
+  };
 }

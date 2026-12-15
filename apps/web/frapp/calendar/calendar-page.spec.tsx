@@ -43,7 +43,7 @@ const state = vi.hoisted(() => ({
   markDone: vi.fn(() => Promise.resolve()),
   reopen: vi.fn(() => Promise.resolve()),
   toasts: [] as { line: string; action?: { label: string; onAction: () => void } }[],
-  updateTask: vi.fn(),
+  updateTask: vi.fn<(vars: unknown, options: { onSuccess: () => void }) => void>(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -606,10 +606,14 @@ describe("Tasks (#7004)", () => {
   it("opens a member's own task's menu on a right click (#8003)", async () => {
     state.tasks = [taskRead("t-plain", "Wipe the counters")];
     await openTasks();
-    await userEvent.pointer({
-      keys: "[MouseRight]",
-      target: screen.getByRole("link", { name: "Wipe the counters" }),
-    });
+    // The row itself takes the right click: nothing between it and its
+    // list, so the list's lines between rows stay (review, #8003).
+    const link = screen.getByRole("link", { name: "Wipe the counters" });
+    expect(link.closest('[role="listitem"]')?.parentElement).toHaveAttribute(
+      "role",
+      "list",
+    );
+    await userEvent.pointer({ keys: "[MouseRight]", target: link });
     expect(
       screen.getAllByRole("menuitem").map((row) => row.textContent?.trim()),
     ).toEqual(["Mark done", "Start", "More time", "Copy link"]);
@@ -648,11 +652,9 @@ describe("Tasks (#7004)", () => {
     const rows = screen
       .getAllByRole("menuitem")
       .map((row) => row.textContent?.trim() ?? "");
-    expect(rows.slice(0, 3)).toEqual([
-      "Mark done for them",
-      "Due date",
-      "Reassign",
-    ]);
+    // Changing it leads; marking it done for them is a rare row.
+    expect(rows.slice(0, 3)).toEqual(["Due date", "Reassign", "Edit"]);
+    expect(rows).toContain("Mark done for them");
     expect(rows.at(-1)).toBe("Delete task");
     await userEvent.click(screen.getByRole("menuitem", { name: "Due date" }));
     await userEvent.click(
@@ -662,6 +664,22 @@ describe("Tasks (#7004)", () => {
       expect.objectContaining({
         id: "t-given",
         body: expect.objectContaining({ due_date: day(1) }),
+      }),
+      expect.anything(),
+    );
+    // A stray pick is one press to take back: Undo sends the old day.
+    state.toasts = [];
+    const [, options] = state.updateTask.mock.calls.at(-1)!;
+    act(() => options.onSuccess());
+    expect(state.toasts.at(-1)).toMatchObject({
+      line: "Due date changed",
+      action: { label: "Undo" },
+    });
+    act(() => state.toasts.at(-1)!.action!.onAction());
+    expect(state.updateTask).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        id: "t-given",
+        body: expect.objectContaining({ due_date: day(2) }),
       }),
       expect.anything(),
     );

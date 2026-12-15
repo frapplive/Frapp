@@ -24,10 +24,14 @@ import {
  * menu and the page can't disagree, and each row does what the page does.
  * Only what the viewer may do is listed (R4Menus).
  *
- * The groups, a line between each: what you do with a task (Mark done,
- * Confirm, Start, More time), then changing it (Due date, Reassign,
- * Edit), then the rare rows (Give it back, Duplicate, Copy link), then the
- * deletes, red and last.
+ * At most three groups, a line between each (R4Menus): what you do with a
+ * task (Mark done, Confirm, Start, More time); then the rest, changing it
+ * (Due date, Reassign, Edit) before the rare rows (Give it back,
+ * Duplicate, Copy link); then the deletes, red and last. Where the viewer
+ * does none of the first (an officer on someone else's task), changing it
+ * leads, and Mark done for them waits in the rare rows: an officer's main
+ * action on a member's task is not marking it done for them, and that one
+ * can't be taken back (only Send back, which tells the member).
  */
 export type TaskActionKey =
   | "markDone"
@@ -45,8 +49,6 @@ export type TaskActionKey =
   | "deleteForEveryone";
 
 export const TASK_MENU_WORDS = {
-  /** The menu's name for a screen reader. */
-  label: (title: string) => `Task: ${title}`,
   dueDate: "Due date",
   today: "Today",
   tomorrow: "Tomorrow",
@@ -71,7 +73,6 @@ export function taskRowMenuGroups(
   const one = !group;
   const act: TaskActionKey[] = [];
   if (one && controls.markDoneHere) act.push("markDone");
-  if (one && controls.markDoneForThem) act.push("markDoneForThem");
   if (one && controls.confirmInMenu) act.push("confirm");
   if (one && controls.start) act.push("start");
   if (one && controls.askForMoreTime) act.push("askForMoreTime");
@@ -80,13 +81,16 @@ export function taskRowMenuGroups(
   if (one && controls.reassign) change.push("reassign");
   if (one && controls.edit) change.push("edit");
   const rare: TaskActionKey[] = [];
+  if (one && controls.markDoneForThem) rare.push("markDoneForThem");
   if (one && controls.release) rare.push("release");
   if (controls.duplicate) rare.push("duplicate");
   rare.push("copyLink");
   const red: TaskActionKey[] = [];
   if (one && controls.delete) red.push("delete");
   if (controls.deleteForEveryone) red.push("deleteForEveryone");
-  return [act, change, rare, red].filter((keys) => keys.length > 0);
+  const groups =
+    act.length > 0 ? [act, [...change, ...rare], red] : [change, rare, red];
+  return groups.filter((keys) => keys.length > 0);
 }
 
 /** Groups as one menu's entries, with a line between each group. */

@@ -12,6 +12,7 @@ import {
   type CalendarAssignedTask,
   type CalendarTask,
   type CalendarKind,
+  calendarTaskMenuTarget,
 } from "./calendar-tasks";
 
 const ME = "user-me";
@@ -368,5 +369,44 @@ describe("openTasksByMeeting (3B12, #7290)", () => {
   it("counts nothing without a viewer or a list", () => {
     expect(openTasksByMeeting([task({ meeting_id: "m1" })], null).size).toBe(0);
     expect(openTasksByMeeting(undefined, ME).size).toBe(0);
+  });
+});
+
+describe("calendarTaskMenuTarget (#8003)", () => {
+  const assigned = (groups: (string | null)[]) => ({
+    kind: "assigned" as const,
+    key: "k",
+    title: "Pay dues",
+    day: "2026-12-15",
+    dueAt: null,
+    dueMinute: null,
+    timeLabel: null,
+    state: "open" as const,
+    doneCount: 0,
+    progress: "",
+    assignees: groups.map((groupId, index) => ({
+      taskId: `t${index}`,
+      userId: `u${index}`,
+      groupId,
+      state: "open" as const,
+      label: "To do",
+    })),
+  });
+
+  it("acts on the one task, or on the group every copy belongs to", () => {
+    expect(calendarTaskMenuTarget(assigned([null]))).toEqual({
+      taskId: "t0",
+      group: false,
+    });
+    expect(calendarTaskMenuTarget(assigned(["g", "g"]))).toEqual({
+      taskId: "t0",
+      group: true,
+    });
+  });
+
+  it("has no menu for a row that merged different tasks by title", () => {
+    expect(calendarTaskMenuTarget(assigned(["g", "g", null]))).toBeNull();
+    expect(calendarTaskMenuTarget(assigned(["g", "h"]))).toBeNull();
+    expect(calendarTaskMenuTarget(assigned([null, null]))).toBeNull();
   });
 });

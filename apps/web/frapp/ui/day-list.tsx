@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { cn } from "./cn";
+import type { MenuEntries } from "./menu";
 import { EVENT_COLOR_CLASSES, type EventColor } from "./chip";
 import { Group, Row } from "./row";
 import { S } from "./symbol";
@@ -104,6 +105,8 @@ export function TimeRow({
   trailing,
   href,
   onOpen,
+  menu,
+  menuLabel,
 }: {
   /** "7:00 PM", "All day". Left out for a task, which leads with `lead`. */
   time?: string;
@@ -115,9 +118,14 @@ export function TimeRow({
   trailing?: ReactNode;
   href?: string;
   onOpen?: () => void;
+  /** Its right click, as `Row`'s (#7897, #8003). */
+  menu?: MenuEntries;
+  menuLabel?: string;
 }) {
   return (
     <Row
+      menu={menu}
+      menuLabel={menuLabel}
       lead={
         time !== undefined ? (
           <>

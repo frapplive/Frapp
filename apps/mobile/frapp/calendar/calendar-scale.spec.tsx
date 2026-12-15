@@ -73,6 +73,7 @@ vi.mock("@/frapp/chat/chapter-modules", () => ({
 vi.mock("@repo/hooks/use-task-row-menu", () => ({
   useTaskRowMenuModel: () => () => null,
   useMarkDoneWithUndo: () => () => undefined,
+  useQuickDueMove: () => () => undefined,
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -80,6 +81,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useConfirmTask: () => ({ mutate: vi.fn(), isPending: false }),
   useReleaseTask: () => ({ mutate: vi.fn(), isPending: false }),
   useDeleteTask: () => ({ mutate: vi.fn(), isPending: false }),
+  useUpdateTask: () => ({ mutate: vi.fn(), isPending: false }),
   useMyPermissions: () => ({ data: { permissions: [] } }),
   useClaimOpenTask: () => ({ mutate: vi.fn(), isPending: false }),
   useChapterAccent: () => null,

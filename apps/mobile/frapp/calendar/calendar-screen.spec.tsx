@@ -26,6 +26,7 @@ const state = vi.hoisted(() => ({
   claim: vi.fn(),
   markDone: vi.fn(() => Promise.resolve()),
   reopen: vi.fn(() => Promise.resolve()),
+  updateTask: vi.fn(),
   toasts: [] as { line: string; action?: { label: string; onAction: () => void } }[],
   permissions: [] as string[],
   hold: null as string | null,
@@ -122,6 +123,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useConfirmTask: () => ({ mutate: vi.fn(), isPending: false }),
   useReleaseTask: () => ({ mutate: vi.fn(), isPending: false }),
   useDeleteTask: () => ({ mutate: vi.fn(), isPending: false }),
+  useUpdateTask: () => ({ mutate: state.updateTask, isPending: false }),
   useClaimOpenTask: () => ({ mutate: state.claim, isPending: false }),
   useChapterAccent: () => null,
   useNow: () => NOW.getTime(),
@@ -430,6 +432,42 @@ describe("the phone's Calendar", () => {
       line: "Marked done",
       action: { label: "Undo" },
     });
+  });
+
+  // An officer's long press leads with changing the task, and Due date's
+  // days open in their own short sheet, as web's submenu (#8003).
+  it("moves a task's due date from an officer's long press (#8003)", async () => {
+    state.permissions = ["members:view", "tasks:manage"];
+    state.manage = true;
+    state.updateTask.mockClear();
+    state.tasks = [
+      taskRead("t-given", "Stack the chairs", {
+        assignee_id: "jordan",
+        created_by: "me",
+      }),
+    ];
+    await openTasks();
+    await press("Given by you");
+    const row = named("Stack the chairs");
+    const actions: { name: string; label: string }[] =
+      row?.props.accessibilityActions ?? [];
+    const labels = actions.map((a) => a.label);
+    expect(labels.slice(0, 2)).toEqual(["Due date", "Edit"]);
+    expect(labels).toContain("Mark done for them");
+    expect(labels.at(-1)).toBe("Delete task");
+    await act(async () =>
+      row?.props.onAccessibilityAction({
+        nativeEvent: { actionName: actions[0]!.name },
+      }),
+    );
+    await press("Tomorrow");
+    expect(state.updateTask).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: "t-given",
+        body: expect.objectContaining({ due_date: day(1) }),
+      }),
+      expect.anything(),
+    );
   });
 
   it("shows a member only Up for grabs under Whole chapter, and claims", async () => {

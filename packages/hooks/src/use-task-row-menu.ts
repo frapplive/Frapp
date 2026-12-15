@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
-import { can, TOAST_UNDO_WORD } from "@repo/validation";
+import { can, taskSeriesBody, TOAST_UNDO_WORD } from "@repo/validation";
 import { TASK_VIEW_WORDS } from "./calendar-task-view";
 import { errorCopy } from "./error-copy";
 import {
@@ -9,10 +9,15 @@ import {
   taskScreenControls,
   type TaskRowModel,
 } from "./task-page";
-import { taskRowMenuGroups, type TaskActionKey } from "./task-row-menu";
+import {
+  taskQuickDueSave,
+  taskRowMenuGroups,
+  TASK_MENU_WORDS,
+  type TaskActionKey,
+} from "./task-row-menu";
 import type { TaskTickNotice } from "./task-ticks";
 import { useTaskStatusMoves } from "./use-task-page";
-import { useTasks } from "./use-tasks";
+import { useTasks, type useUpdateTask } from "./use-tasks";
 import { useMyPermissions, useViewerUserId } from "./use-user";
 
 /** A task row's menu, worked out: the task it acts on and its rows. */
@@ -95,5 +100,73 @@ export function useMarkDoneWithUndo(
       }, failed);
     },
     [moves, notify],
+  );
+}
+
+/**
+ * Due date's quick days (#8003), on web's submenu and the phone's sheet:
+ * the task form's own save (`taskQuickDueSave`), sent at once and said with
+ * one Undo that puts the old due back, so a stray Today is one press to
+ * take back. Returns `"ask"` when a repeating copy needs This task or All
+ * upcoming first; call again with the picked `scope`. Undo is offered on a
+ * one-task move only: putting a whole series back is Edit's. `update` is
+ * the app's `useUpdateTask()`.
+ */
+export function useQuickDueMove(
+  notify: (notice: TaskTickNotice) => void,
+  update: ReturnType<typeof useUpdateTask>,
+): (
+  task: TaskRowModel,
+  day: string,
+  now: Date,
+  scope?: "instance" | "series",
+) => "ask" | undefined {
+  const { mutate } = update;
+  return useCallback(
+    (task, day, now, scope) => {
+      const saved = taskQuickDueSave(task, day, now);
+      if (saved.kind === "unchanged") return undefined;
+      if (saved.kind === "refused") {
+        notify({ line: saved.problem });
+        return undefined;
+      }
+      const chosen = scope ?? saved.scope;
+      if (chosen === "ask") return "ask";
+      type Body = Parameters<typeof update.mutateAsync>[0]["body"];
+      const failed = (error: unknown) =>
+        notify({ line: `${TASK_VIEW_WORDS.failed} ${errorCopy(error)}` });
+      const send = (body: Body, after: () => void) =>
+        mutate(
+          {
+            id: task.id,
+            body: (chosen === "series" ? taskSeriesBody(body) : body) as Body,
+          },
+          { onSuccess: after, onError: failed },
+        );
+      let undone = false;
+      send(saved.body as Body, () =>
+        notify({
+          line: TASK_MENU_WORDS.dueMoved,
+          action:
+            chosen === "instance"
+              ? {
+                  label: TOAST_UNDO_WORD,
+                  onAction: () => {
+                    if (undone) return;
+                    undone = true;
+                    send(
+                      { due_date: task.dueDay, due_at: task.dueAt } as Body,
+                      () => notify({ line: TASK_MENU_WORDS.dueMoved }),
+                    );
+                  },
+                }
+              : undefined,
+        }),
+      );
+      return undefined;
+    },
+    // `update` itself changes every render; its `mutate` is stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [mutate, notify],
   );
 }

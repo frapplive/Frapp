@@ -2,6 +2,7 @@ import { StyleSheet, Text, View } from "react-native";
 import {
   CALENDAR_WORDS,
   calendarTaskAccessibleLabel,
+  calendarTaskMenuTarget,
   useMemberDisplayNames,
   type ScheduleDay,
   type ScheduleRow,
@@ -80,10 +81,10 @@ function ScheduleTaskRow({
 }) {
   const taskId =
     row.task.kind === "mine" ? row.task.taskId : row.task.assignees[0]?.taskId;
-  const menu = useTaskRowMenu(
-    taskId,
-    row.task.kind === "assigned" && row.task.assignees.length > 1,
-  );
+  // A row of one group's copies acts on every copy; one that merged copies
+  // of different tasks by title has no menu (`calendarTaskMenuTarget`).
+  const target = calendarTaskMenuTarget(row.task);
+  const menu = useTaskRowMenu(target?.taskId, target?.group ?? false);
   return (
     <TimeRow
       menu={menu}
