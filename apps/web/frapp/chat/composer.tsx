@@ -12,7 +12,21 @@ import {
   type RefObject,
 } from "react";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
-import { getSlashCommand, parseSlashInput } from "@repo/chat-core/integrations";
+import {
+  titleCommandText,
+  type SlashCommand,
+} from "@repo/chat-core/integrations";
+import {
+  slashBareStep,
+  slashCommandOf,
+  slashElsewhereLine,
+  slashListQuery,
+  slashListRows,
+  slashStep,
+  type SlashGate,
+  type SlashSeed,
+} from "@repo/chat-core/slash-step";
+import type { ResolveMember } from "@repo/chat-core/dispatch";
 import {
   composerModel,
   type ComposerPart,
@@ -84,6 +98,7 @@ import { S } from "../ui/symbol";
 import { useStagedFiles, type StagedFile } from "./staged-files";
 import { ownOrigins } from "./own-link";
 import { SendLater } from "./send-later";
+import { SlashList, slashOptionId } from "./slash-list";
 import { useChannelAskAccess } from "../ask/ask-in-channel";
 
 /**
@@ -137,7 +152,13 @@ import { useChannelAskAccess } from "../ask/ask-in-channel";
  * the first row of the `@` list. While it isn't known yet whether they have
  * Ask the message is held, never posted; without Ask it is ordinary words.
  * Where there is nowhere to draw an answer (a thread's reply, a new
- * message) a question is held with why. A slash command is held too.
+ * message) a question is held with why.
+ *
+ * Typing `/` in a channel's own box (`slash`, #7873) lists its commands over
+ * the field (`slash-list.tsx`); a typed one runs as today's web chat runs it,
+ * or opens the plus's form filled with what was typed (`slash-step` in
+ * `@repo/chat-core`). Elsewhere a command is held with why; `/title` is words
+ * everywhere.
  *
  * Send later (R15Messages, #4956), where `sendLater` is given: a clock
  * beside Send once there is something to send, for a new message or a
@@ -184,7 +205,20 @@ const CREATE_ICONS: Record<CreateKind, ReactNode> = {
 export type ComposerCreate = {
   context: PlusCreateContext;
   drafts: ReadonlySet<CreateKind>;
-  onOpen: (kind: CreateKind) => void;
+  /** Opens a form: on its kept draft, or on `seed` from a typed command. */
+  onOpen: (kind: CreateKind, seed?: SlashSeed) => void;
+};
+
+/**
+ * A channel's slash commands (#7873): what gates them, who `@member` names,
+ * and running one. The run answers with why it didn't go, or `null` once it
+ * ran (a line that stays, for a write that went with something lost, is the
+ * host's to show).
+ */
+export type ComposerSlash = {
+  gate: SlashGate;
+  resolveMember: ResolveMember;
+  run: (command: SlashCommand, args: string) => Promise<string | null>;
 };
 
 export function Composer({
@@ -214,6 +248,7 @@ export function Composer({
   draftPicks,
   onDraftPicksChange,
   sendLater = null,
+  slash = null,
 }: {
   placeholder: string;
   draft: string;
@@ -331,6 +366,11 @@ export function Composer({
   onDraftPicksChange?: (picks: DraftPicks) => void;
   /** Send later, where the member may schedule here. */
   sendLater?: ComposerSendLater | null;
+  /**
+   * Slash commands, in a channel's own box: typing `/` lists them over the
+   * field, and a typed one runs or opens its form. Elsewhere one is held.
+   */
+  slash?: ComposerSlash | null;
 }) {
   const field = useRef<HTMLTextAreaElement | null>(null);
   const root = useRef<HTMLDivElement | null>(null);
@@ -530,6 +570,61 @@ export function Composer({
     onDraftPicksChange,
   });
 
+  // The `/` list (#7873): while the command word is typed in a channel's
+  // own box, until Escape closes it for these words.
+  const slashListId = useId();
+  const [slashClosedFor, setSlashClosedFor] = useState<string | null>(null);
+  const [slashCurrent, setSlashCurrent] = useState(0);
+  const slashQuery =
+    slash && !editing && !carrying && !answer ? slashListQuery(text) : null;
+  const [slashQueryWas, setSlashQueryWas] = useState(slashQuery);
+  if (slashQuery !== slashQueryWas) {
+    setSlashQueryWas(slashQuery);
+    setSlashCurrent(0);
+  }
+  const slashRows =
+    slash && slashQuery !== null && text !== slashClosedFor
+      ? slashListRows(slashQuery, slash.gate)
+      : [];
+  const slashOpen = slashRows.length > 0;
+  const slashAt = Math.min(slashCurrent, slashRows.length - 1);
+  const pickSlash = (command: SlashCommand) => {
+    const next = `/${command.displayName ?? command.name} `;
+    write(next);
+    requestAnimationFrame(() => {
+      field.current?.focus();
+      field.current?.setSelectionRange(next.length, next.length);
+    });
+  };
+
+  // A command on its way: the box cleared as it went, and comes back with
+  // why if it didn't run while the box is still empty.
+  const slashOut = useRef(false);
+  const runSlash = (command: SlashCommand, args: string) => {
+    if (!slash || slashOut.current) return;
+    slashOut.current = true;
+    const words = text;
+    const picks = mention.heldPicks();
+    setHeld(null);
+    setSaid(null);
+    onDraftChange("");
+    mention.clearPicks();
+    draftNow.current = "";
+    void slash
+      .run(command, args)
+      .then((failure) => {
+        if (failure === null) return;
+        if (mounted.current && draftNow.current === "") {
+          onDraftChange(words);
+          mention.restorePicks(picks);
+          setHeld(failure);
+        } else toast({ line: failure });
+      })
+      .finally(() => {
+        slashOut.current = false;
+      });
+  };
+
   const submit = () => {
     // A press with nothing written says why nothing happened (#6678): the
     // word under the pointer alone never shows for a quick click.
@@ -572,8 +667,19 @@ export function Composer({
       return;
     }
     const shown = text.trim();
+    // A lone `/` is no message, and a bare `/title` has nothing to title.
+    const bare = carrying || answer ? null : slashBareStep(shown);
+    if (bare?.kind === "held") {
+      setHeld(bare.line);
+      return;
+    }
+    if (bare?.kind === "drop" && staged.files.length === 0) return;
+    // `/title Rush week` is the message `# Rush week` (#6415): words, which
+    // go as any message does, with their reply, files and mentions.
+    const words =
+      bare?.kind === "drop" ? "" : (titleCommandText(shown) ?? shown);
     // Each task picked from the `+` list goes out as its token.
-    const sent = mention.bodyFor(shown);
+    const sent = mention.bodyFor(words);
     if (answer) {
       // An answer posted for everyone here, with what is written going as
       // a message after it; the field keeps the words until it has posted.
@@ -591,7 +697,7 @@ export function Composer({
         return;
       }
       setHeld(null);
-      askPost.post(sent, mention.picksFor(shown));
+      askPost.post(sent, mention.picksFor(words));
       return;
     }
     if (ask && !carrying) {
@@ -619,6 +725,36 @@ export function Composer({
         onDraftChange("");
         mention.clearPicks();
         return;
+      }
+    }
+    // A channel's own box runs its commands, or opens their forms (#7873).
+    if (slash && !carrying) {
+      const step = slashStep({
+        text: shown,
+        gate: slash.gate,
+        composer: {
+          files: staged.files.length,
+          replying: target?.kind === "reply",
+        },
+        formWhy: (kind) => formRows.find((row) => row.kind === kind)?.why,
+        resolveMember: slash.resolveMember,
+      });
+      switch (step.kind) {
+        case "held":
+          setHeld(step.line);
+          return;
+        case "form":
+          setHeld(null);
+          setSaid(null);
+          onDraftChange("");
+          mention.clearPicks();
+          create?.onOpen(step.form, step.seed ?? undefined);
+          return;
+        case "run":
+          runSlash(step.command, step.args);
+          return;
+        case "words":
+          break;
       }
     }
     const why = heldReason(
@@ -657,7 +793,7 @@ export function Composer({
       const of = targetKey;
       setSaving(true);
       void go
-        .run(go.id, sent, mention.picksFor(shown))
+        .run(go.id, sent, mention.picksFor(words))
         .then(() => {
           // The note went with it. The strip goes only if it still holds
           // what was sent, never one picked while this was on its way, as
@@ -677,8 +813,8 @@ export function Composer({
       onSend(
         sent,
         staged.ready,
-        mention.picksFor(shown),
-        mention.rolePicksFor(shown),
+        mention.picksFor(words),
+        mention.rolePicksFor(words),
       ) !== false
     ) {
       setHeld(null);
@@ -700,8 +836,8 @@ export function Composer({
   const scheduleAt = (at: Date): Promise<void> => {
     if (!sendLater) return Promise.resolve();
     const shown = text.trim();
-    const parsed = parseSlashInput(shown);
-    const sent = mention.bodyFor(shown);
+    const titled = titleCommandText(shown) ?? shown;
+    const sent = mention.bodyFor(titled);
     const replyToId = target?.kind === "reply" ? target.messageId : null;
     const of = targetKey;
     // What the box held, put back whole if it fails: the words, their
@@ -716,11 +852,7 @@ export function Composer({
         text: shown,
         files: staged.files.length,
         uploading: staged.uploading,
-        command: Boolean(
-          parsed.isSlash &&
-          parsed.command &&
-          getSlashCommand(parsed.command)?.implemented,
-        ),
+        command: slashCommandOf(shown) !== null,
         // A question for Frapp is never posted (#4713); while it isn't
         // known whether this member has Ask, it is held the same way.
         asksFrapp:
@@ -730,8 +862,8 @@ export function Composer({
       send: {
         text: sent,
         attachments: staged.ready,
-        mentionPicks: mention.picksFor(shown),
-        rolePicks: mention.rolePicksFor(shown),
+        mentionPicks: mention.picksFor(titled),
+        rolePicks: mention.rolePicksFor(titled),
         replyToId,
       },
       at,
@@ -787,6 +919,36 @@ export function Composer({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    // The `/` list, while open, has the arrows, Enter, Tab and Escape.
+    if (slashOpen && !event.nativeEvent.isComposing) {
+      const step = (by: number) =>
+        setSlashCurrent((slashAt + by + slashRows.length) % slashRows.length);
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        step(event.key === "ArrowDown" ? 1 : -1);
+        return;
+      }
+      const row = slashRows[slashAt];
+      // Enter on a command already typed in full runs it, as Send would.
+      const typedInFull =
+        event.key === "Enter" &&
+        row !== undefined &&
+        (row.displayName ?? row.name) === slashQuery;
+      if (
+        (event.key === "Enter" || event.key === "Tab") &&
+        !event.shiftKey &&
+        !typedInFull
+      ) {
+        event.preventDefault();
+        if (row) pickSlash(row);
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setSlashClosedFor(text);
+        return;
+      }
+    }
     // The `@` or `+` list, while open, has the arrows, Enter, Tab and Escape.
     if (mention.onKeyDown(event)) return;
     if (
@@ -949,6 +1111,14 @@ export function Composer({
         dragging ? "fr:border-control-mark" : "fr:border-field-edge",
       )}
     >
+      {slashOpen ? (
+        <SlashList
+          id={slashListId}
+          rows={slashRows}
+          current={slashAt}
+          onPick={pickSlash}
+        />
+      ) : null}
       {mention.open ? (
         <MentionList
           id={mentionListId}
@@ -990,11 +1160,15 @@ export function Composer({
         }}
         {...mention.fieldProps}
         aria-autocomplete="list"
-        aria-controls={mention.open ? mentionListId : undefined}
+        aria-controls={
+          slashOpen ? slashListId : mention.open ? mentionListId : undefined
+        }
         aria-activedescendant={
-          mention.activeRow
-            ? mentionOptionId(mentionListId, mention.activeRow)
-            : undefined
+          slashOpen && slashRows[slashAt]
+            ? slashOptionId(slashListId, slashRows[slashAt])
+            : mention.activeRow
+              ? mentionOptionId(mentionListId, mention.activeRow)
+              : undefined
         }
         onKeyDown={onKeyDown}
         onPaste={onPaste}
@@ -1187,8 +1361,9 @@ export function Composer({
 const NO_NAMES: readonly string[] = [];
 
 /**
- * Why a send is held: a slash command, which this composer can't run yet,
- * or a question for Frapp where it can't be asked. Never posted as words,
+ * Why a send is held: a slash command where none runs (a thread's reply, a
+ * forward's note, New message), or a question for Frapp where it can't be
+ * asked. Never posted as words,
  * since the channel would see them as a message.
  *
  * `asks` says this composer asks a question itself (a channel's, which reads
@@ -1204,14 +1379,8 @@ export function heldReason(
   asks = false,
   where: "reply" | "note" | "new" = "reply",
 ): string | null {
-  const parsed = parseSlashInput(text);
-  if (
-    parsed.isSlash &&
-    parsed.command &&
-    getSlashCommand(parsed.command)?.implemented
-  ) {
-    return COMPOSER_WORDS.notHereYet;
-  }
+  const command = slashElsewhereLine(text);
+  if (command) return command;
   if (asks) return null;
   return askElsewhereRefusal(text, names, access, where);
 }

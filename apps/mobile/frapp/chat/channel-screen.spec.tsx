@@ -4,6 +4,21 @@ import { CHANNEL_MEETING_WORDS } from "@repo/hooks/channel-meeting";
 import type { ChatMessage } from "@repo/chat-core/types";
 
 const state = vi.hoisted(() => ({
+  /** The Important strip (`useImportantMessages`), #7871. */
+  important: {
+    total: 0,
+    next: null as null | {
+      id: string;
+      created_at: string;
+      flagged_at: string;
+      sender_id: string;
+      author_name: string | null;
+      excerpt: string;
+    },
+    markSeen: vi.fn(),
+    reportVisible: vi.fn(),
+    dismiss: vi.fn(),
+  },
   /** Each refresh of a task's mentions list after a send (#7062). */
   refreshedMentions: [] as string[],
   scrolledTo: [] as string[],
@@ -21,6 +36,12 @@ const state = vi.hoisted(() => ({
   flairOn: false,
   roleColors: {} as Record<string, string>,
   toasts: [] as string[],
+  blockList: {
+    status: "ready" as "ready" | "loading" | "unavailable",
+    retry: vi.fn(),
+    isRetrying: false,
+    isPaused: false,
+  },
   blockState: {
     status: "ready" as const,
     ids: new Set<string>(),
@@ -232,6 +253,7 @@ vi.mock("@repo/hooks", async () => {
     ASK_TURNS_ABOVE_ALL: "",
     // Send later's hook schedules through the API (`scheduled.spec.tsx`).
     useComposerSendLater: () => ({ offline: false, schedule: vi.fn() }),
+    useImportantMessages: () => state.important,
     // Asking Frapp here has its own spec (`ask/ask-in-channel.spec`).
     useAskPostStage: () => ({
       turnId: null,
@@ -496,9 +518,11 @@ vi.mock("@/lib/chat/use-thread-block-list", () => ({
       heldCount: state.held,
     },
     blockState: state.blockState,
+    blockList: state.blockList,
   }),
 }));
 
+import { BLOCK_LIST_WAITING_FOR_NETWORK } from "@repo/chat-core/block-copy";
 import { stageFirstMessage } from "@repo/chat-core/first-message";
 import {
   backLabel,
@@ -660,6 +684,8 @@ describe("a channel on the phone", () => {
   let tree: ReactTestRenderer | undefined;
   beforeEach(() => {
     state.refreshedMentions = [];
+    state.important.total = 0;
+    state.important.next = null;
     vi.clearAllMocks();
     resetChatDensityForTests();
     resetLockedChannelsForTests();
@@ -669,6 +695,12 @@ describe("a channel on the phone", () => {
     ];
     state.refetchChannels = vi.fn();
     state.held = 0;
+    state.blockList = {
+      status: "ready",
+      retry: vi.fn(),
+      isRetrying: false,
+      isPaused: false,
+    };
     state.hideDeleted = false;
     state.mark = null;
     state.reported = [];
@@ -1122,6 +1154,31 @@ describe("a channel on the phone", () => {
     expect(state.chat.retry).toHaveBeenCalledWith(failed.client_message_id);
     await press(MESSAGE_WORDS.discard);
     expect(state.chat.discard).toHaveBeenCalledWith(failed.client_message_id);
+  });
+
+  it("floats the Important line: a tap jumps and marks it seen, the x clears all (#7871)", async () => {
+    state.important.total = 2;
+    state.important.next = {
+      id: "m1",
+      created_at: "2026-12-04T18:00:00Z",
+      flagged_at: "2026-12-04T18:05:00Z",
+      sender_id: "u2",
+      author_name: null,
+      excerpt: "Dues are due Friday",
+    };
+    await draw();
+    const text = screenText(tree!);
+    expect(text).toContain("2 important messages");
+    expect(text).toContain("Sam Rivera: Dues are due Friday");
+    await press("2 important messages. Jump to the oldest");
+    expect(state.important.markSeen).toHaveBeenCalledWith(["m1"]);
+    await press("Dismiss important messages");
+    expect(state.important.dismiss).toHaveBeenCalled();
+  });
+
+  it("draws no Important line when nothing waits", async () => {
+    await draw();
+    expect(screenText(tree!)).not.toContain("important message");
   });
 
   it("draws the New line over the first message the member hadn't read", async () => {
@@ -2555,6 +2612,38 @@ describe("a channel on the phone", () => {
     });
   });
 
+  it("says why new messages are held while the block list can't load, with Retry (#7870)", async () => {
+    state.held = 2;
+    state.blockList = { ...state.blockList, status: "unavailable" };
+    await draw();
+    const said = screenText(tree!);
+    expect(said).toContain("Couldn't load your block list");
+    expect(said).toContain("2 new messages are held until it loads");
+    // The count is said once, by the line, not again over the messages.
+    expect(said).not.toContain(MESSAGE_WORDS.hiddenCount(2));
+    const retry = tree!.root.find(
+      (node) =>
+        node.props.label === CONTROL_WORDS.retry &&
+        typeof node.props.onPress === "function",
+    );
+    act(() => retry.props.onPress());
+    expect(state.blockList.retry).toHaveBeenCalled();
+  });
+
+  it("waits for the network instead of offering Retry while offline (#7870)", async () => {
+    state.blockList = {
+      ...state.blockList,
+      status: "unavailable",
+      isPaused: true,
+    };
+    await draw();
+    const said = screenText(tree!);
+    expect(said).toContain(BLOCK_LIST_WAITING_FOR_NETWORK);
+    expect(
+      tree!.root.findAll((node) => node.props.label === CONTROL_WORDS.retry),
+    ).toHaveLength(0);
+  });
+
   it("ends a Bubbles stack above the New line: the face beside it, its corner round", async () => {
     setChatDensity("bubbles");
     // Read up to Jordan's first message: the line falls inside his run.
@@ -3063,6 +3152,68 @@ describe("a channel on the phone", () => {
     await act(async () => state.rerender());
     expect(screenText(tree!)).toContain("One more seat");
     expect(pairs()).toBe(first);
+  });
+
+  describe("the floating day (#7870)", () => {
+    type DayPair = {
+      onViewableItemsChanged: (info: {
+        viewableItems: { index: number; key: string; item: unknown }[];
+      }) => void;
+    };
+    const shown = (messages: ChatMessage[]) =>
+      messages.map((entry, index) => ({
+        index,
+        key: entry.client_message_id,
+        item: { row: { message: entry, visibility: "visible" } },
+      }));
+    const report = (top: ChatMessage[], whole: ChatMessage[]) => {
+      const pairs = tree!.root.find(
+        (node) =>
+          node.props.inverted === true &&
+          Array.isArray(node.props.viewabilityConfigCallbackPairs),
+      ).props.viewabilityConfigCallbackPairs as DayPair[];
+      act(() => {
+        pairs[1]!.onViewableItemsChanged({ viewableItems: shown(top) });
+        pairs[2]!.onViewableItemsChanged({ viewableItems: shown(whole) });
+      });
+    };
+    const floating = () =>
+      tree!.root.findAll((node) => node.props.testID === "floating-day");
+    const DAY = dayDividerLabel("2026-12-04T18:00:00Z");
+    afterEach(() => {
+      state.important.total = 0;
+    });
+
+    it("floats the top row's day once its own day line has scrolled away", async () => {
+      await draw();
+      const [first] = state.chat.messages as ChatMessage[];
+      report([first!], []);
+      expect(floating()).toHaveLength(1);
+      expect(screenText({ root: floating()[0]! } as never)).toBe(DAY);
+    });
+
+    it("floats nothing while the day's own line is on screen", async () => {
+      await draw();
+      const [first] = state.chat.messages as ChatMessage[];
+      report([first!], [first!]);
+      expect(floating()).toHaveLength(0);
+    });
+
+    it("gives way to the Important line", async () => {
+      state.important.total = 1;
+      state.important.next = {
+        id: "m1",
+        created_at: "2026-12-04T18:00:00Z",
+        flagged_at: "2026-12-04T18:05:00Z",
+        sender_id: "u2",
+        author_name: null,
+        excerpt: "Dues are due Friday",
+      };
+      await draw();
+      const [first] = state.chat.messages as ChatMessage[];
+      report([first!], []);
+      expect(floating()).toHaveLength(0);
+    });
   });
 
   /**

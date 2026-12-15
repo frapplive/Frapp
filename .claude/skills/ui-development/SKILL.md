@@ -12,6 +12,43 @@ description: >
 
 # UI Development
 
+## Heuristics
+
+Paul, 2026-12-14, after finding four kinds of picker on one phone form, a tap on Who that opened the
+whole task editor, two task editors, and a past meeting whose main button was Edit attendance: "you
+can't define rules around how a screen should look necessarily but you can define heuristics that
+are reusable." Heuristics beat rigid rules. A rule pins today's look and goes stale when the look
+moves; a heuristic still decides the next screen nobody has drawn yet. The rulebook below records
+what Paul has ruled, and [`principles.md`](principles.md) the P-checks a screen is reviewed against;
+these are how to decide what neither covers. Where one of these and an older written rule disagree,
+say so in the PR instead of quietly picking one.
+
+1. **Follow what the person meant.** A tap edits the thing tapped, in place: tapping Who edits who,
+   not the whole record, and the cursor goes nowhere the person did not put it.
+2. **Keep people where they are.** A small choice opens next to what was tapped, not as a screen or
+   a sheet over everything. Anything that does open a new place is a real navigation step, so Back
+   returns to where the person was.
+3. **One home for each thing.** One component per job, configured by props (mode, which fields,
+   what is focused), never a second copy of a screen or form. Before building, look for the one that
+   exists; when two exist, merge them, in the same change when it is in reach (`AGENTS.md` § Tech debt
+   protocol says when to file it instead).
+4. **Same job, same behaviour.** Everything that picks one value from a few works one way; everything
+   typed is typed in place. A form that mixes four ways of choosing is four things to learn.
+5. **Decide what gives way.** When space runs out, choose on purpose what shrinks or moves. The name
+   of a thing never shrinks; a value that does not fit moves under it, or is written shorter by a
+   rule (written-out dates stay written out).
+6. **The old app is evidence, not a template.** Legacy screens show what a feature must still do,
+   never how the new look should do it. Copying a legacy pattern into the new tree brings its bugs
+   back with it.
+7. **A fix fixes the cause.** Fix every place the cause lives, not only where it was seen, and leave a
+   test of the behaviour Paul reported, so the fix stays fixed when the screen is rebuilt.
+8. **Use it before calling it done.** Walk the change as a member and as an officer, on web and the
+   phone, tapping every control it touched, before the PR opens. Where a platform can't be run (the
+   phone, from a cloud session), the tests stand in for the walk, and the PR says the walk is owed.
+9. **Build each screen around why people open it.** Not every screen needs a main button. Its main
+   action is what most visits come to do, and that can change with state (a meeting being held wants
+   Take attendance; one from yesterday is opened to read). Rare actions live in ⋯.
+
 ## Read this first: the rulebook and the self-review
 
 Paul, 2026-11-19: "I'M SO SO TIRED OF TELLING YOU THE SAME STUFF EVERY FUCKING TIME AND ITERATING ON

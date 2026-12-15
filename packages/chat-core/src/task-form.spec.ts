@@ -13,6 +13,7 @@ import {
   taskFormEdit,
   taskFormCreate,
   taskFormReady,
+  taskFormRows,
   withTaskFormDefaults,
   withoutTaskFormAudience,
   withoutTaskFormPerson,
@@ -484,5 +485,49 @@ describe("Steps, From, Fixed deadline and Up for grabs (#7897)", () => {
       followedBy: null,
       fixedDeadline: false,
     });
+  });
+});
+
+describe("taskFormRows: one form, every job (#7976)", () => {
+  const manager = { managesTasks: true, repeatEditable: true };
+  it("shows a new task every row a manager may fill", () => {
+    expect(taskFormRows("new", draft({ due: "2026-12-18" }), manager)).toEqual({
+      grabs: false,
+      repeat: true,
+      points: true,
+      steps: true,
+      from: true,
+      fixedDeadline: true,
+      upForGrabs: true,
+    });
+  });
+
+  it("keeps a suggestion's rows to what its accept carries", () => {
+    const rows = taskFormRows("suggestion", draft({ due: "2026-12-18" }), manager);
+    expect(rows).toMatchObject({ from: false, fixedDeadline: false, steps: false });
+    expect(rows).toMatchObject({ repeat: true, points: true });
+  });
+
+  it("drops Repeats, From and Fixed deadline for a task up for grabs", () => {
+    const rows = taskFormRows(
+      "new",
+      draft({ due: "2026-12-18", upForGrabs: true }),
+      manager,
+    );
+    expect(rows).toMatchObject({ grabs: true, repeat: false, from: false, fixedDeadline: false });
+  });
+
+  it("offers Up for grabs only on New task, and Points only to a manager", () => {
+    expect(taskFormRows("chat", draft(), manager).upForGrabs).toBe(false);
+    const member = { managesTasks: false, repeatEditable: true };
+    expect(taskFormRows("new", draft(), member)).toMatchObject({
+      points: false,
+      upForGrabs: false,
+    });
+    // The rows follow what the form will send, not the permission read, so
+    // a kept draft up for grabs never shows rows its create would drop.
+    expect(
+      taskFormRows("new", draft({ upForGrabs: true }), member).grabs,
+    ).toBe(true);
   });
 });

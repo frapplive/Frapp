@@ -37,6 +37,7 @@ import {
 import { chatToolAccess } from "@repo/hooks/chapter-chat-model";
 import {
   CHANNEL_SETTINGS_COPY,
+  MORE_PANE_WORDS,
   OFFLINE_WORD,
   SIDE_PANE_WORDS,
   categoryAccessStatus,
@@ -64,7 +65,7 @@ import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { SavedField } from "../settings/saved-field";
-import { settingsPageRoute } from "../shell/places";
+import { channelLinksPath, settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { RolePills } from "./role-pills";
 import type { ScreenChannel } from "./screen-channel";
@@ -255,6 +256,15 @@ export function ChannelDetails({
           {emojiText(description, "label")}
         </Text>
       ) : null}
+      <Group>
+        <Row
+          size="base"
+          lead={<Symbol name="link" size="small" tint={color.textMuted} />}
+          title={MORE_PANE_WORDS.links}
+          trailing={<Symbol name="open" size="small" tint={color.textFaint} />}
+          onOpen={() => nav(channelLinksPath(channelId))}
+        />
+      </Group>
       {reviews ? (
         <Group>
           <Row

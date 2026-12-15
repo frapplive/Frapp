@@ -181,15 +181,7 @@ function WhoChip({ card }: { card: Card }) {
       placeholder={COPY.who}
       who={card.who ?? { kind: "nobody" }}
       offerInvited={!!card.item.task.meeting_invited}
-      onChange={(next) =>
-        card.pickWho(
-          next.kind === "invited"
-            ? null
-            : next.kind === "people"
-              ? next.userIds
-              : [],
-        )
-      }
+      onChange={card.pickWho}
       className={cn(
         card.whoGuessed && "fr:border-dashed",
         card.flagged && "fr:border-warn-edge",

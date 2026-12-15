@@ -74,26 +74,26 @@ import {
   type RepeatEditSeries,
 } from "@repo/validation";
 import {
-  ControlRow,
+  ChoiceRow,
   FormTitle,
+  PickRow,
   ProblemLine,
   SwitchRow,
-  TypedRow,
-  ValueRow,
+  TypeRow,
 } from "../calendar/form-rows";
-import { RepeatSheet } from "../calendar/repeat-sheet";
+import { RepeatRow } from "../calendar/repeat-row";
 import { SeriesQuestion } from "../calendar/series-question";
-import { WhoSheet } from "../calendar/who-sheet";
+import { WhenRow } from "../calendar/when-row";
+import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
+import { FindTimeScreen, type PostFindTime } from "../chat/find-time-form";
 import { color, eventTypeColor, radius, size, space, text } from "../theme";
 import { SHOWS_IN_AUTO, useShowsInOptions } from "@repo/hooks/channel-meeting";
 import { Button } from "../ui/button";
 import { Chip, EventDot } from "../ui/chip";
-import { DateField, TimeField } from "../ui/date-field";
-import { Group } from "../ui/row";
+import { Checkbox } from "../ui/checkbox";
+import { Group, Row } from "../ui/row";
 import { Header } from "../ui/header";
-import { Picker } from "../ui/picker";
-import { MenuSheet } from "../ui/menu";
 import { Screen } from "../ui/screen";
 import { LinkButton } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
@@ -115,6 +115,11 @@ export type EventFormChat = {
   viewerId: string | null;
   post: (input: EventInput) => Promise<DispatchResult>;
   hold?: { refused: string | null; loading: boolean };
+  /**
+   * Posts a Find a time card into the conversation: with it, New event
+   * offers "Find a time instead" (#7490), as web's does from chat.
+   */
+  findTime?: PostFindTime;
 };
 
 /** What the create starts from: a day, a name. */
@@ -186,6 +191,8 @@ export function NewEventScreen({
   );
   const grants = useEventFormGrants(chat?.hold);
   const [problem, setProblem] = useState<Problem>(null);
+  // Find a time swapped in place of the form (#7490); both drafts are kept.
+  const [findingTime, setFindingTime] = useState(false);
 
   const submit = () => {
     const checked = checkEventForm(kept.draft, {
@@ -240,9 +247,24 @@ export function NewEventScreen({
     });
   };
 
+  if (findingTime && chat?.findTime) {
+    return (
+      <FindTimeScreen
+        channelId={chat.channelId}
+        viewerId={viewerId}
+        post={chat.findTime}
+        onBackToEvent={() => setFindingTime(false)}
+        onClose={onClose}
+      />
+    );
+  }
+
   return (
     <EventFormFrame
       heading={seed ? ACT_COPY.editing : EVENT_FORM_LABELS.newTitle}
+      onFindTime={
+        chat?.findTime && !seed ? () => setFindingTime(true) : undefined
+      }
       actionLabel={seed ? ACT_COPY.create_event : EVENT_FORM_LABELS.create}
       draft={kept.draft}
       update={(next) => {
@@ -513,6 +535,7 @@ function EventFormFrame({
   failure,
   changed,
   question,
+  onFindTime,
 }: {
   heading: string;
   actionLabel: string;
@@ -530,13 +553,14 @@ function EventFormFrame({
   changed: boolean;
   /** Edit's "Change which events?", drawn over the form. */
   question?: ReactNode;
+  /** "Find a time instead", above the times: only from a conversation. */
+  onFindTime?: () => void;
 }) {
   const words = usePointWords();
   const guard = useUnsavedGuard({ changed });
   const showsInOptions = useShowsInOptions();
   const types = useEventTypes().data ?? [];
   const who = useWhoChoices();
-  const [finding, setFinding] = useState(false);
   const unmet = grants.hold ?? eventFormUnmet(draft);
   // A refused points field says so in the chapter's word (#7551).
   const problemOf = (...fields: EventFormField[]) =>
@@ -584,6 +608,8 @@ function EventFormFrame({
           {restored ? <DraftRestored onDiscard={onDiscard} /> : null}
           <FormTitle
             display
+            // The cursor starts in the name only while there is none.
+            autoFocus={!draft.name.trim()}
             value={draft.name}
             onChange={(name) => update({ ...draft, name })}
             label={EVENT_FORM_LABELS.name}
@@ -629,62 +655,52 @@ function EventFormFrame({
               {failure}
             </Text>
           ) : null}
+          {onFindTime ? (
+            <View style={styles.findTime}>
+              <LinkButton
+                label={EVENT_FORM_LABELS.findTime}
+                onPress={onFindTime}
+              />
+            </View>
+          ) : null}
         </View>
         <Group>
-          <ControlRow title={EVENT_FORM_LABELS.starts}>
-            <DateField
-              size="chip"
-              label={EVENT_FORM_LABELS.day}
-              value={draft.date || null}
-              onChange={(date) => update(withEventFormDate(draft, date))}
+          <WhenRow
+            title={EVENT_FORM_LABELS.starts}
+            day={draft.date || null}
+            onDay={(date) => update(withEventFormDate(draft, date))}
+            time={eventFormDated(draft) ? undefined : draft.startTime || null}
+            onTime={(time) => update(withEventFormStart(draft, time))}
+          />
+          {draft.timeTbd ? null : draft.allDay ? (
+            <WhenRow
+              title={EVENT_FORM_LABELS.ends}
+              day={draft.lastDay ?? draft.date ?? null}
+              min={draft.date || undefined}
+              onDay={(lastDay) =>
+                update({
+                  ...draft,
+                  lastDay: lastDay === draft.date ? null : lastDay,
+                })
+              }
             />
-            {eventFormDated(draft) ? null : (
-              <TimeField
-                size="chip"
-                label={EVENT_FORM_LABELS.starts}
-                value={draft.startTime || null}
-                onChange={(time) => update(withEventFormStart(draft, time))}
-              />
-            )}
-          </ControlRow>
-          {draft.timeTbd ? null : (
-            <ControlRow title={EVENT_FORM_LABELS.ends}>
-              {draft.allDay ? (
-                <DateField
-                  size="chip"
-                  label={EVENT_FORM_LABELS.lastDay}
-                  value={draft.lastDay ?? draft.date ?? null}
-                  min={draft.date || undefined}
-                  onChange={(lastDay) =>
-                    update({
-                      ...draft,
-                      lastDay: lastDay === draft.date ? null : lastDay,
-                    })
-                  }
-                />
-              ) : (
-                <TimeField
-                  size="chip"
-                  label={EVENT_FORM_LABELS.ends}
-                  value={draft.endTime || null}
-                  anchor={draft.startTime || undefined}
-                  onChange={(time) => update(withEventFormEnd(draft, time))}
-                />
-              )}
-            </ControlRow>
+          ) : (
+            <WhenRow
+              title={EVENT_FORM_LABELS.ends}
+              time={draft.endTime || null}
+              timeAnchor={draft.startTime || undefined}
+              onTime={(time) => update(withEventFormEnd(draft, time))}
+            />
           )}
           {/* When's three shapes (#7897), as web's When row offers them. */}
-          <View style={styles.showsIn}>
-            <Text style={styles.showsInLabel}>{EVENT_FORM_LABELS.timing}</Text>
-            <Picker<EventTiming>
-              label={EVENT_FORM_LABELS.timing}
-              value={eventFormTiming(draft)}
-              options={TIMING_OPTIONS}
-              onChange={(timing) => update(withEventFormTiming(draft, timing))}
-            />
-          </View>
+          <ChoiceRow<EventTiming>
+            title={EVENT_FORM_LABELS.timing}
+            value={eventFormTiming(draft)}
+            options={TIMING_OPTIONS}
+            onChange={(timing) => update(withEventFormTiming(draft, timing))}
+          />
           {eventFormDated(draft) ? null : (
-            <RepeatSheet
+            <RepeatRow
               owner="event"
               label={EVENT_FORM_LABELS.repeats}
               draft={draft.repeat}
@@ -696,21 +712,54 @@ function EventFormFrame({
         </Group>
         <ProblemLine problem={problemOf("when", "repeat")} />
         <Group>
-          <TypedRow
+          <TypeRow
             title={EVENT_FORM_LABELS.where}
             placeholder={EVENT_FORM_LABELS.wherePlaceholder}
             value={draft.location}
             maxLength={EVENT_LOCATION_MAX_LENGTH}
             onChange={(location) => update({ ...draft, location })}
           />
-          <ValueRow
-            title={EVENT_FORM_LABELS.who}
-            value={whoLine(draft, who)}
-            placeholder={EVENT_FORM_LABELS.addWho}
-            onOpen={() => {
-              if (whoEditable) setFinding(true);
-            }}
-          />
+          {whoEditable ? (
+            <PickRow
+              title={EVENT_FORM_LABELS.who}
+              value={whoLine(draft, who)}
+              placeholder={EVENT_FORM_LABELS.addWho}
+            >
+              <WhoFinder
+                label={EVENT_FORM_LABELS.addWho}
+                choices={who.choices}
+                loading={who.loading}
+                picked={picked}
+                everyone={{
+                  label: EVENT_FORM_LABELS.everyone(who.memberCount),
+                  on: listed.everyone,
+                  onToggle: (on) =>
+                    update(
+                      on
+                        ? withEventFormEveryone(draft)
+                        : withEventFormWhoRemoved(draft, "everyone"),
+                    ),
+                }}
+                onToggle={(choice, on) =>
+                  update(
+                    on
+                      ? withEventFormWhoAdded(draft, choice.kind, choice.id)
+                      : withEventFormWhoRemoved(draft, choice.kind, choice.id),
+                  )
+                }
+              />
+            </PickRow>
+          ) : (
+            <Row
+              size="base"
+              title={EVENT_FORM_LABELS.who}
+              trailing={
+                <Text numberOfLines={1} style={styles.fixed}>
+                  {whoLine(draft, who) ?? EVENT_FORM_LABELS.addWho}
+                </Text>
+              }
+            />
+          )}
         </Group>
         <ProblemLine problem={problemOf("where", "who")} />
         <Group>
@@ -726,7 +775,7 @@ function EventFormFrame({
             />
           ) : null}
           {sets ? (
-            <TypedRow
+            <TypeRow
               numeric
               title={EVENT_FORM_LABELS.points(words)}
               value={draft.pointsInput}
@@ -734,10 +783,10 @@ function EventFormFrame({
               onChange={(pointsInput) => update({ ...draft, pointsInput })}
             />
           ) : null}
-          <TypedRow
+          <TypeRow
             long
             title={EVENT_FORM_LABELS.details}
-            placeholder={EVENT_FORM_LABELS.none}
+            placeholder={EVENT_FORM_LABELS.detailsPlaceholder}
             value={draft.description}
             maxLength={EVENT_DESCRIPTION_MAX_LENGTH}
             onChange={(description) => update({ ...draft, description })}
@@ -768,22 +817,17 @@ function EventFormFrame({
                 onChange={(on) => update(withEventFormCalendarOnly(draft, on))}
               />
               {grants.setsRequirements ? (
-                <View style={styles.showsIn}>
-                  <Text style={styles.showsInLabel}>
-                    {EVENT_FORM_LABELS.showsIn}
-                  </Text>
-                  <Picker
-                    label={EVENT_FORM_LABELS.showsIn}
-                    value={draft.showsIn ?? SHOWS_IN_AUTO}
-                    options={showsInOptions}
-                    onChange={(value) =>
-                      update({
-                        ...draft,
-                        showsIn: value === SHOWS_IN_AUTO ? null : value,
-                      })
-                    }
-                  />
-                </View>
+                <ChoiceRow
+                  title={EVENT_FORM_LABELS.showsIn}
+                  value={draft.showsIn ?? SHOWS_IN_AUTO}
+                  options={showsInOptions}
+                  onChange={(value) =>
+                    update({
+                      ...draft,
+                      showsIn: value === SHOWS_IN_AUTO ? null : value,
+                    })
+                  }
+                />
               ) : null}
             </Group>
             {takes ? <CheckInRows draft={draft} update={update} /> : null}
@@ -791,31 +835,6 @@ function EventFormFrame({
           </>
         ) : null}
       </View>
-      <WhoSheet
-        open={finding}
-        onClose={() => setFinding(false)}
-        label={EVENT_FORM_LABELS.addWho}
-        choices={who.choices}
-        loading={who.loading}
-        picked={picked}
-        everyone={{
-          label: EVENT_FORM_LABELS.everyone(who.memberCount),
-          on: listed.everyone,
-          onToggle: (on) =>
-            update(
-              on
-                ? withEventFormEveryone(draft)
-                : withEventFormWhoRemoved(draft, "everyone"),
-            ),
-        }}
-        onToggle={(choice, on) =>
-          update(
-            on
-              ? withEventFormWhoAdded(draft, choice.kind, choice.id)
-              : withEventFormWhoRemoved(draft, choice.kind, choice.id),
-          )
-        }
-      />
       {question}
       {guard.dialog}
     </Screen>
@@ -843,7 +862,6 @@ function RequiredRows({
   update: (next: EventFormDraft) => void;
   nameOf: (kind: "everyone" | "role" | "person", id?: string) => string;
 }) {
-  const [choosing, setChoosing] = useState(false);
   const entries = eventFormRequiredEntries(draft);
   const mixed = eventFormRequiredMixed(draft);
   const required = entries
@@ -860,7 +878,7 @@ function RequiredRows({
         />
       )}
       {entries.length > 1 ? (
-        <ValueRow
+        <PickRow
           title={
             mixed
               ? EVENT_FORM_LABELS.required
@@ -868,22 +886,22 @@ function RequiredRows({
           }
           value={mixed ? required : null}
           placeholder={mixed ? undefined : EVENT_FORM_LABELS.none}
-          onOpen={() => setChoosing(true)}
-        />
+        >
+          <View style={styles.choose}>
+            {entries.map((entry) => (
+              <Checkbox
+                key={`${entry.kind}:${entry.id ?? ""}`}
+                checked={entry.required}
+                onCheckedChange={(on) =>
+                  update(withEventFormEntryRequired(draft, entry, on))
+                }
+              >
+                {nameOf(entry.kind, entry.id)}
+              </Checkbox>
+            ))}
+          </View>
+        </PickRow>
       ) : null}
-      <MenuSheet
-        open={choosing}
-        title={EVENT_FORM_LABELS.chooseRequired}
-        label={EVENT_FORM_LABELS.chooseRequired}
-        onClose={() => setChoosing(false)}
-        entries={entries.map((entry) => ({
-          label: nameOf(entry.kind, entry.id),
-          icon: entry.kind === "person" ? "person" : "people",
-          checked: entry.required,
-          onSelect: () =>
-            update(withEventFormEntryRequired(draft, entry, !entry.required)),
-        }))}
-      />
     </>
   );
 }
@@ -910,7 +928,7 @@ function CheckInRows({
   return (
     <>
       <Group>
-        <TypedRow
+        <TypeRow
           numeric
           title={EVENT_FORM_LABELS.checkInOpens}
           value={draft.checkInOpens}
@@ -918,11 +936,11 @@ function CheckInRows({
         />
       </Group>
       <View style={styles.zoneHead}>
-        <Text style={styles.showsInLabel}>{EVENT_FORM_LABELS.zone}</Text>
+        <Text style={styles.zoneLabel}>{EVENT_FORM_LABELS.zone}</Text>
         <Text style={styles.zoneNote}>{EVENT_FORM_LABELS.zoneNote}</Text>
       </View>
       <Group>
-        <TypedRow
+        <TypeRow
           title={EVENT_FORM_LABELS.zoneName}
           value={draft.zoneName}
           placeholder={EVENT_FORM_LABELS.none}
@@ -930,13 +948,13 @@ function CheckInRows({
           onChange={(zoneName) => update({ ...draft, zoneName })}
         />
         {draft.zone.flatMap((point, index) => [
-          <TypedRow
+          <TypeRow
             key={`lat-${index}`}
             title={EVENT_FORM_LABELS.zoneLat(index + 1)}
             value={point.lat}
             onChange={(value) => setPoint(index, "lat", value)}
           />,
-          <TypedRow
+          <TypeRow
             key={`lng-${index}`}
             title={EVENT_FORM_LABELS.zoneLng(index + 1)}
             value={point.lng}
@@ -959,6 +977,7 @@ function CheckInRows({
 const styles = StyleSheet.create({
   form: { gap: space[4], paddingTop: space[2], paddingBottom: space[8] },
   inset: { gap: space[3], paddingHorizontal: size.screenInset },
+  findTime: { alignSelf: "flex-start" },
   rule: {
     height: space[0.5],
     borderRadius: radius.bar,
@@ -967,16 +986,9 @@ const styles = StyleSheet.create({
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space[1.5] },
   failure: { ...text("meta"), color: color.bad },
   more: { alignSelf: "flex-start", paddingHorizontal: size.screenInset },
-  // Shows in (#7689): its words, then its pill, as a switch row sets its.
-  showsIn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: space[3],
-    minHeight: size.touch,
-    paddingHorizontal: space[4],
-  },
-  showsInLabel: { ...text("body"), color: color.text, flexShrink: 1 },
+  fixed: { ...text("label"), color: color.textMuted },
+  choose: { gap: space[1], padding: space[1.5] },
+  zoneLabel: { ...text("body"), color: color.text, flexShrink: 1 },
   zoneHead: { gap: space[1], paddingHorizontal: size.screenInset },
   zoneNote: { ...text("meta"), color: color.textMuted },
 });

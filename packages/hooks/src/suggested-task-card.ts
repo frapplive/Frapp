@@ -280,8 +280,12 @@ export interface SuggestedTaskCard {
   canAgenda: boolean;
   previous: (() => void) | null;
   next: (() => void) | null;
-  /** People picked on the card; null puts back who the minutes said. */
-  pickWho: (userIds: string[] | null) => void;
+  /**
+   * Who the card's chip picked: people, nobody, or Everyone invited, which
+   * puts back who the minutes said. Both apps' chips hand theirs straight
+   * here, so the same tap means the same on each.
+   */
+  pickWho: (who: ActionItemWho) => void;
   pickDue: (day: string) => void;
   create: () => Promise<SuggestedTaskOutcome | null>;
   /** What the card guessed, sent with any accept for the change log. */
@@ -382,7 +386,13 @@ export function useSuggestedTaskCard(
       eventsOn && item.source.type === "meeting" && !item.task.last_year_on,
     previous: at > 0 ? () => setIndex(at - 1) : null,
     next: at < items.length - 1 ? () => setIndex(at + 1) : null,
-    pickWho: (userIds) =>
+    pickWho: (who) => {
+      const userIds =
+        who.kind === "invited"
+          ? null
+          : who.kind === "people"
+            ? who.userIds
+            : [];
       setPicks((now) => {
         const rest: SuggestedTaskPick = { ...now[item.id] };
         delete rest.who;
@@ -390,7 +400,8 @@ export function useSuggestedTaskCard(
           ...now,
           [item.id]: userIds === null ? rest : { ...rest, who: userIds },
         };
-      }),
+      });
+    },
     pickDue: (day) =>
       setPicks((now) => ({ ...now, [item.id]: { ...now[item.id], due: day } })),
     create: async () => {

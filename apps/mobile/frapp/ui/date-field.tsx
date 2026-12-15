@@ -55,6 +55,8 @@ type DateFieldProps = {
   max?: string;
   size?: PickerSize;
   disabled?: boolean;
+  /** Frapp's guess, drawn dashed until a person picks (a suggested task's). */
+  dashed?: boolean;
   /** Today, for a test or a gallery that must not move. */
   now?: Date;
 };
@@ -79,6 +81,7 @@ export function DateField({
   max,
   size: step = "small",
   disabled = false,
+  dashed = false,
   now,
 }: DateFieldProps) {
   const accent = useAccent();
@@ -108,6 +111,7 @@ export function DateField({
           size={step}
           held={beside !== null}
           disabled={disabled}
+          dashed={dashed}
           onPress={() => {
             if (Platform.OS === "android") {
               Keyboard.dismiss();

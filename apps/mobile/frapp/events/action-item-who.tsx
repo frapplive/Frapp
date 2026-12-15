@@ -1,94 +1,112 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { StyleSheet, View } from "react-native";
 import { useMemberDisplayNames } from "@repo/hooks";
 import { useWhoChoices } from "@repo/hooks/event-who-choices";
 import {
   MINUTES_DRAFT_COPY,
   actionItemWhoHas,
   actionItemWhoLabel,
-  actionItemWhoOf,
   memberLabel,
   toggleActionItemWho,
-  withActionItemWho,
-  type MeetingActionItem,
+  type ActionItemWho,
 } from "@repo/validation";
-import { WhoSheet } from "../calendar/who-sheet";
+import { WhoFinder } from "../calendar/who-finder";
+import { Beside, type Box, openBeside } from "../ui/beside";
 import { PickerPill, type PickerSize } from "../ui/picker";
 
 /**
- * Who an action item is for, as a chip and the people finder it opens
- * (cutover 3B7, #7289; R7Phones 8): one member, several, or everyone the
- * meeting invites, each ticked in place. Shared by the draft's Tasks tab
- * (`minutes-tabs.tsx`) and the one-page editor (`minutes/minutes-editor.tsx`),
- * so a pick in either keeps an item's several people or everyone invited
- * instead of wiping them. What a tick does is `toggleActionItemWho`
- * (`@repo/validation`), which web's `action-item-who.tsx` reads too.
+ * Who an action item or a suggested task is for, as a chip that opens the
+ * people finder right under itself (cutover 3B7, #7289; #7976): one member,
+ * several, or everyone the meeting invites, each ticked in place, so a pick
+ * never wipes the others. The draft's Tasks tab, the one-page editor and
+ * the suggested-task card all draw it; web's twin is
+ * `apps/web/frapp/events/action-item-who.tsx`, with the same props. What a
+ * tick does is `toggleActionItemWho` (`@repo/validation`), which web reads
+ * too.
  */
 export function ActionItemWhoChip({
-  item,
+  who,
+  onChange,
   label,
   placeholder = MINUTES_DRAFT_COPY.addSomeone,
   size = "chip",
-  onChange,
+  offerInvited = true,
+  dashed = false,
+  warn = false,
 }: {
-  item: MeetingActionItem;
-  /** What the chip picks, for a screen reader and the sheet's title. */
+  who: ActionItemWho;
+  onChange: (who: ActionItemWho) => void;
+  /** What the chip picks, for a screen reader and the finder's list. */
   label: string;
   /** What the dashed chip says while nobody is named. */
   placeholder?: string;
   size?: PickerSize;
-  onChange: (item: MeetingActionItem) => void;
+  /**
+   * Offer Everyone invited as the finder's first line. The suggested-task
+   * card offers it only where the minutes said so (3B7).
+   */
+  offerInvited?: boolean;
+  /** Frapp's guess, drawn dashed until a person picks. */
+  dashed?: boolean;
+  /** The warning edge: a name the minutes said that matched no one. */
+  warn?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const pill = useRef<View>(null);
+  const [at, setAt] = useState<Box | null>(null);
   const { nameFor } = useMemberDisplayNames();
-  const people = useWhoChoices({ roles: false, enabled: open });
-  const who = actionItemWhoOf(item);
+  const people = useWhoChoices({ roles: false, enabled: at !== null });
   const shown = actionItemWhoLabel(who, (userId) =>
     memberLabel(nameFor(userId), userId),
   );
   return (
     <>
-      <PickerPill
-        shown={shown}
-        placeholder={placeholder}
-        label={label}
-        size={size}
-        held={open}
-        onPress={() => setOpen(true)}
-      />
-      <WhoSheet
-        open={open}
-        onClose={() => setOpen(false)}
-        label={label}
-        peopleOnly
-        choices={people.choices}
-        loading={people.loading}
-        everyone={{
-          label: MINUTES_DRAFT_COPY.everyoneInvited,
-          on: who.kind === "invited",
-          onToggle: (on) =>
+      <View ref={pill} collapsable={false} style={styles.anchor}>
+        <PickerPill
+          shown={shown}
+          placeholder={placeholder}
+          label={label}
+          size={size}
+          dashed={dashed}
+          warn={warn}
+          held={at !== null}
+          onPress={() => openBeside(pill.current, setAt)}
+        />
+      </View>
+      <Beside wide at={at} label={label} onClose={() => setAt(null)}>
+        <WhoFinder
+          label={label}
+          peopleOnly
+          choices={people.choices}
+          loading={people.loading}
+          everyone={
+            offerInvited
+              ? {
+                  label: MINUTES_DRAFT_COPY.everyoneInvited,
+                  on: who.kind === "invited",
+                  onToggle: (on) =>
+                    onChange(toggleActionItemWho(who, { kind: "invited" }, on)),
+                }
+              : undefined
+          }
+          picked={(choice) =>
+            actionItemWhoHas(who, { kind: "person", userId: choice.id })
+          }
+          onToggle={(choice, on) =>
             onChange(
-              withActionItemWho(
-                item,
-                toggleActionItemWho(who, { kind: "invited" }, on),
-              ),
-            ),
-        }}
-        picked={(choice) =>
-          actionItemWhoHas(who, { kind: "person", userId: choice.id })
-        }
-        onToggle={(choice, on) =>
-          onChange(
-            withActionItemWho(
-              item,
               toggleActionItemWho(
                 who,
                 { kind: "person", userId: choice.id },
                 on,
               ),
-            ),
-          )
-        }
-      />
+            )
+          }
+        />
+      </Beside>
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  // The pill keeps its own width; the view only gives the bubble a place.
+  anchor: { alignSelf: "flex-start" },
+});

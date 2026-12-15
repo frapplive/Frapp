@@ -29,6 +29,22 @@ vi.mock("@/frapp/ask/ask-in-channel", () => ({
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
+// Chat home's two cards have their own spec (`chat/home-cards`).
+vi.mock("../chat/home-cards", () => ({
+  AwayCard: () => null,
+  UpNext: () => null,
+}));
+// The unread pills' measuring has its own spec (`lib/chat/use-unread-jump`).
+vi.mock("@/lib/chat/use-unread-jump", () => ({
+  useUnreadJump: () => ({
+    state: { above: null, below: null },
+    jump: () => undefined,
+    refFor: () => () => undefined,
+    onScroll: () => undefined,
+    litKey: null,
+  }),
+}));
+
 vi.mock("@repo/hooks", async () => {
   const pages = await vi.importActual<
     typeof import("@repo/hooks/settings-pages")

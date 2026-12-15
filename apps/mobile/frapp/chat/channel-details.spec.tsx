@@ -113,9 +113,10 @@ import {
   CHAPTER_PROFILE_WORDS,
   DELETE_CHANNEL_LABEL,
 } from "@repo/hooks";
-import { settingsPageRoute } from "@/frapp/shell/places";
+import { channelLinksPath, settingsPageRoute } from "@/frapp/shell/places";
 import {
   CHANNEL_DEFAULT_LEVEL_LABELS,
+  MORE_PANE_WORDS,
   SIDE_PANE_WORDS,
 } from "@repo/validation";
 import { getLockedChannels, setChannelLocked } from "@repo/chat-core/density";
@@ -511,9 +512,19 @@ describe("a channel's details on the phone", () => {
 
   it("draws no description line for a channel without one", async () => {
     await draw({ ...CHANNEL, description: null });
-    expect(screenText(tree!).split("\n")[0]).toBe(
-      SIDE_PANE_WORDS.notifications,
+    // Links leads the details, as on web's (#7871).
+    expect(screenText(tree!).split("\n")[0]).toBe(MORE_PANE_WORDS.links);
+  });
+
+  it("opens the channel's Links from its row (#7871)", async () => {
+    await draw();
+    const links = tree!.root.find(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        node.props.accessibilityLabel === MORE_PANE_WORDS.links,
     );
+    act(() => links.props.onPress());
+    expect(state.nav).toHaveBeenCalledWith(channelLinksPath("c1"));
   });
 
   describe("how the channel looks (#7590)", () => {

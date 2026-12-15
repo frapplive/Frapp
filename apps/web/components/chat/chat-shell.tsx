@@ -201,6 +201,7 @@ import {
   withForwardedMasked,
 } from "@repo/chat-core/blocks";
 import type { ResolveMember } from "@repo/chat-core/dispatch";
+import { rosterResolver } from "@repo/chat-core/match-member";
 import type { ChatMessage } from "@repo/chat-core/types";
 import {
   useChannelAsk,
@@ -351,7 +352,10 @@ import {
   eventQuickDraftFrom,
   type EventQuickDraft,
 } from "@repo/chat-core/event-quick-draft";
-import { emptyFindTimeDraft, type FindTimeFormDraft } from "@repo/chat-core/find-time-draft";
+import {
+  emptyFindTimeDraft,
+  type FindTimeFormDraft,
+} from "@repo/chat-core/find-time-draft";
 import {
   FindTimeScheduleContext,
   type ScheduleFindTime,
@@ -408,44 +412,6 @@ const FORM_SUBJECT = {
   points: "Points",
   link: "Task link",
 } as const;
-
-interface DirectoryMember {
-  user_id: string;
-  display_name: string;
-}
-
-/**
- * Resolve a `/points @member` token to a single chapter member. Tiered and
- * fail-closed: exact user id → exact display name → name without spaces →
- * first name → unique prefix. Ambiguity at any tier (or no match) returns
- * `null` so the dispatcher never adjusts the wrong person.
- */
-function matchMember(
-  list: DirectoryMember[],
-  token: string,
-): DirectoryMember | null {
-  const needle = token.trim().toLowerCase();
-  if (needle.length === 0) return null;
-  const lower = (s: string) => s.toLowerCase();
-  const noSpace = (s: string) => s.toLowerCase().replace(/\s+/g, "");
-  const firstWord = (s: string) => s.toLowerCase().split(/\s+/)[0] ?? "";
-
-  const tiers: Array<(m: DirectoryMember) => boolean> = [
-    (m) => m.user_id.toLowerCase() === needle,
-    (m) => lower(m.display_name) === needle,
-    (m) => noSpace(m.display_name) === needle,
-    (m) => firstWord(m.display_name) === needle,
-    (m) => lower(m.display_name).startsWith(needle),
-  ];
-  for (const pred of tiers) {
-    const hits = list.filter(pred);
-    if (hits.length === 1) {
-      return { user_id: hits[0]!.user_id, display_name: hits[0]!.display_name };
-    }
-    if (hits.length > 1) return null;
-  }
-  return null;
-}
 
 /**
  * Below this content width (the header inside its padding) the channel header
@@ -1584,8 +1550,7 @@ export function ChatShell({
     [membersQuery.data, mentionRoles.data],
   );
   const resolveMember = useMemo<ResolveMember>(() => {
-    const list = asArray<DirectoryMember>(membersQuery.data);
-    return (token: string) => matchMember(list, token);
+    return rosterResolver(membersQuery.data);
   }, [membersQuery.data]);
 
   const channel = useChatChannel(activeChannelId);

@@ -317,6 +317,31 @@ describe("the phone's channel list", () => {
     expect(marksOf("rides")).toEqual({ dots: 0, count: "2" });
   });
 
+  it("names its unread rows for the unread pills (#7872)", async () => {
+    state.unread = [
+      { channel_id: "a", unread_count: 3, mention_count: 0 },
+      { channel_id: "b", unread_count: 0, mention_count: 0 },
+    ];
+    const onTargets = vi.fn();
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <ChannelList
+            onOpen={onOpen}
+            unreadJump={{
+              onTargets,
+              refFor: () => () => undefined,
+              litKey: null,
+            }}
+          />
+        </FrappUi>,
+      );
+    });
+    expect(onTargets).toHaveBeenLastCalledWith([
+      { key: "row:a", addressed: false },
+    ]);
+  });
+
   it("draws no unread mark when the counts couldn't be read", async () => {
     state.unread = undefined as never;
     await draw();
