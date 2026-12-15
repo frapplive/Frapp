@@ -39,6 +39,7 @@ import {
   type NextAgendaOutcomeKind,
   type TaskProofKind,
   type TaskSuggestionAudience,
+  EVENT_AGENDA_ITEM_MAX,
   EVENT_ATTENDANCE_STATUSES,
   EVENT_TIMINGS,
   type EventTiming,
@@ -69,6 +70,20 @@ import {
   readPointsPayload,
 } from '../../application/services/ai-suggestion-points-kind';
 import { readNewEventPayload } from '../../application/services/ai-suggestion-new-event-kind';
+import {
+  AGENDA_ITEMS_CARD_MAX,
+  EVENT_CHANGE_FIELDS,
+  readAgendaItemsPayload,
+  readEventChangePayload,
+  type EventChangeField,
+} from '../../application/services/ai-suggestion-event-edit-kinds';
+
+function changeOf(row: AiSuggestion): EventChangeSuggestionDto | null {
+  const change = readEventChangePayload(row.payload);
+  return change
+    ? { event: change.event, repeats: change.repeats, changes: change.changes }
+    : null;
+}
 
 function eventOf(row: AiSuggestion): EventSuggestionDto {
   const { name, last_year_at, last_year_date, times } = readEventPayload(
@@ -350,6 +365,44 @@ export class NewEventSuggestionAcceptDto {
   point_value?: number;
 }
 
+/** How an agenda card is confirmed (#7997): the event picked, the items kept. */
+export class AgendaItemsSuggestionAcceptDto {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'The event to add to: one of the events the card offers. Left out, the first.',
+  })
+  @IsOptional()
+  @IsUUID()
+  event_id?: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    maxItems: AGENDA_ITEMS_CARD_MAX,
+    description:
+      'The items to add, when the member took some off: only items the card holds are kept.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(AGENDA_ITEMS_CARD_MAX)
+  @IsString({ each: true })
+  @MaxLength(EVENT_AGENDA_ITEM_MAX, { each: true })
+  items?: string[];
+}
+
+/** How an event change is confirmed (#7997): for a repeating event, which. */
+export class EventChangeSuggestionAcceptDto {
+  @ApiPropertyOptional({
+    enum: ['instance', 'series'],
+    description:
+      'For a repeating event: this meeting only, or every one from it on. Left out, this one.',
+  })
+  @IsOptional()
+  @IsIn(['instance', 'series'])
+  scope?: 'instance' | 'series';
+}
+
 export type AiSuggestionDismissReason = AiSuggestionDismissReasonCode;
 
 export class DismissAiSuggestionDto {
@@ -434,6 +487,24 @@ export class AcceptAiSuggestionDto {
   @ValidateNested()
   @Type(() => NewEventSuggestionAcceptDto)
   new_event?: NewEventSuggestionAcceptDto;
+
+  @ApiPropertyOptional({
+    type: AgendaItemsSuggestionAcceptDto,
+    description: 'For agenda items: the event picked and the items kept.',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => AgendaItemsSuggestionAcceptDto)
+  agenda_items?: AgendaItemsSuggestionAcceptDto;
+
+  @ApiPropertyOptional({
+    type: EventChangeSuggestionAcceptDto,
+    description: 'For a change to a repeating event: which meetings.',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => EventChangeSuggestionAcceptDto)
+  event_change?: EventChangeSuggestionAcceptDto;
 }
 
 export class AiSuggestionDecideItemDto extends AcceptAiSuggestionDto {
@@ -813,6 +884,90 @@ export class NewEventSuggestionDto {
   time_zone: string | null;
 }
 
+/** An event an edit card names (#7997). */
+export class EditedEventDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty()
+  name: string;
+
+  @ApiProperty({ format: 'date-time' })
+  start_time: string;
+
+  @ApiProperty({ format: 'date-time' })
+  end_time: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'A dated event’s first day (all day, or time to be set), YYYY-MM-DD.',
+  })
+  start_date: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  end_date: string | null;
+}
+
+export class AgendaItemsSuggestionDto {
+  @ApiProperty({ type: [String], description: 'The items to add, in order.' })
+  items: string[];
+
+  @ApiProperty({
+    type: [EditedEventDto],
+    description:
+      'The events the member may have meant, likeliest first. None is over.',
+  })
+  events: EditedEventDto[];
+
+  @ApiProperty({
+    format: 'uuid',
+    description: 'The event the items go to unless the member picks another.',
+  })
+  event_id: string;
+}
+
+export class EventChangeDto {
+  @ApiProperty({ enum: EVENT_CHANGE_FIELDS })
+  field: EventChangeField;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'What the event held when the card was made.',
+  })
+  before: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'What it will hold.',
+  })
+  after: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Notes only: the text added to the end. Null when the notes are replaced.',
+  })
+  added: string | null;
+}
+
+export class EventChangeSuggestionDto {
+  @ApiProperty({ type: EditedEventDto })
+  event: EditedEventDto;
+
+  @ApiProperty({
+    description: 'The event is one meeting of a repeating series.',
+  })
+  repeats: boolean;
+
+  @ApiProperty({ type: [EventChangeDto] })
+  changes: EventChangeDto[];
+}
+
 export class AiSuggestionSourceDto {
   @ApiProperty({ enum: AI_SUGGESTION_SOURCE_TYPES })
   type: AiSuggestionSourceType;
@@ -872,6 +1027,22 @@ export class AiSuggestionDto {
   })
   new_event: NewEventSuggestionDto | null;
 
+  @ApiPropertyOptional({
+    type: AgendaItemsSuggestionDto,
+    nullable: true,
+    description:
+      'Items Ask proposes adding to an event’s agenda, while it waits. Null for another kind, and once decided or expired.',
+  })
+  agenda_items?: AgendaItemsSuggestionDto | null;
+
+  @ApiPropertyOptional({
+    type: EventChangeSuggestionDto,
+    nullable: true,
+    description:
+      'A change Ask proposes to an existing event, while it waits. Null for another kind, and once decided or expired.',
+  })
+  event_change?: EventChangeSuggestionDto | null;
+
   @ApiProperty({
     type: String,
     nullable: true,
@@ -916,6 +1087,12 @@ export class AiSuggestionDto {
         waiting && row.kind === 'new_event'
           ? readNewEventPayload(row.payload)
           : null,
+      agenda_items:
+        waiting && row.kind === 'agenda_items'
+          ? readAgendaItemsPayload(row.payload)
+          : null,
+      event_change:
+        waiting && row.kind === 'event_change' ? changeOf(row) : null,
       quote: waiting ? row.quote : null,
       edited: row.edited,
       result_id: row.result_id,

@@ -73,6 +73,8 @@ export function askHistoryMadeKind(kind: string): AskHistoryMade | null {
   switch (kind) {
     case "event":
     case "new_event":
+    case "agenda_items":
+    case "event_change":
       return "event";
     case "task":
       return "task";

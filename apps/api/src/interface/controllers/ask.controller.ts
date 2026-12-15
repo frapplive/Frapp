@@ -228,6 +228,7 @@ export class AskController {
         actions: dto.actions === true,
         answerCards: dto.answer_cards === true,
         cardShapes: dto.card_shapes === true,
+        cardEdits: dto.card_edits === true,
         ...(dto.from ? { from: dto.from } : {}),
         ...(dto.effort === undefined ? {} : { effort: dto.effort }),
         ...(dto.door === undefined ? {} : { door: dto.door }),

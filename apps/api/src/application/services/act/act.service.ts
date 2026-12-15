@@ -171,7 +171,9 @@ export class ActService {
   }
 
   async act(input: ActInput, now: Date = new Date()): Promise<ActOutcome> {
-    const { offered, held } = await this.offered(input);
+    const { offered: all, held } = await this.offered(input);
+    // A typed request plans from its words alone; an edit needs the loop.
+    const offered = all.filter((tool) => tool.loopOnly !== true);
     const available = offered.map((tool) => tool.name);
     if (offered.length === 0) return { status: 'no_action', available };
 

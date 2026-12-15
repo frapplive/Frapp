@@ -132,6 +132,12 @@ export const AskRequestSchema = z.object({
    */
   card_shapes: z.boolean().optional(),
   /**
+   * With `card_shapes`: the client draws Ask's edits to an existing event
+   * (#7997: `agenda_items` and `event_change`). Without it Ask is not
+   * offered them, so a build that can't draw one is never sent one.
+   */
+  card_edits: z.boolean().optional(),
+  /**
    * The client showed the "answers are being saved" line before this
    * question was sent. An exchange is kept by the beta diagnostics window
    * only when this is true, so a client that does not know about the window

@@ -1132,10 +1132,12 @@ Where this stands, action by action; the field-by-field record, and the guard th
 | Read tasks | `GET /v1/tasks`, `GET /v1/tasks/:id` | Yes (`chapter_tasks`, `my_tasks`) |
 | Put an event or a weekly, every-other-week or monthly series on the calendar: name, day, times, place, details, who's invited, event type, points | `POST /v1/events` | Yes (`create_event`) |
 | Make an event all-day or multi-day, tentative or calendar-only, invite people by name, with notes, an agenda, links, a check-in zone and opening time, any other repeat, or post it to a chat | `POST /v1/events` | Not yet: #6323 |
-| Edit or delete an event, or the rest of its series | `PATCH /v1/events/:id`, `DELETE /v1/events/:id` | Not yet: #6322 |
-| Add an item to a meeting's agenda, or take one off | `POST /v1/events/:id/agenda-items`, `DELETE /v1/events/:id/agenda-items/:itemId` | Not yet: #6322 |
+| Change an event's name, details, place, organizer's notes (added to or replaced), day or time, for that meeting or the rest of its series | `PATCH /v1/events/:id` | Yes (`edit_event`, #7997): one card shows only what changes, the old value struck and the new in green; Confirm refuses a field someone else changed since |
+| Change who an event invites, its type or points, or delete an event or the rest of its series | `PATCH /v1/events/:id`, `DELETE /v1/events/:id` | Not yet: #6322 |
+| Add items to an event's agenda | `POST /v1/events/:id/agenda-items` | Yes (`add_agenda_items`, #7997): the card offers every event the words could mean, likeliest first, never one that is over, and the member picks |
+| Take an item off an agenda | `DELETE /v1/events/:id/agenda-items/:itemId` | Not yet: #6322 |
 | Check in, set the check-in screen, mark who came, excuses, agenda suggestions | `/v1/events/:eventId/attendance/*`, `.../excuses/*`, `.../agenda-suggestions/*` | Not yet: #6326 |
-| Read events | `GET /v1/events`, `GET /v1/events/:id` | Yes (`events`, `open_event`) |
+| Read events | `GET /v1/events`, `GET /v1/events/:id` | Yes (`events`, `open_event`, which reads the agenda too) |
 
 Left out on purpose: uploading a photo's bytes (a model holds no file; the slices that set photos decide how) and the chat client's idempotency key.
 The guard covers the task, task-up-for-grabs and event create and update bodies, making an action item a task, and those controllers' routes; #6326 extends it to the attendance, excuse and agenda-suggestion controllers as it lands.

@@ -1,4 +1,6 @@
 import {
+  EVENT_AGENDA_ITEM_MAX,
+  EVENT_NAME_MAX_LENGTH,
   POINTS_ADJUSTMENT_MAX,
   eventDatesProblem,
   TASK_SUBTASK_TITLE_MAX_LENGTH,
@@ -10,7 +12,12 @@ import type {
   AgentProposeTool,
   AgentToolContext,
 } from '../ask/agent/agent-tool';
-import { ACT_REPEATS, ACT_TASK_WHO_DOES, type ActPlan } from './act-prompt';
+import {
+  ACT_REPEATS,
+  ACT_TASK_WHO_DOES,
+  type ActEventEditPlan,
+  type ActPlan,
+} from './act-prompt';
 import type { ActOutcome, ActTool } from './act-tool';
 import type { ActService } from './act.service';
 import { proposedTaskRepeatRule } from './act-tools';
@@ -336,6 +343,73 @@ function taskRepeatRefusal(args: z.infer<typeof TaskArgs>): string | null {
   return null;
 }
 
+/** An event the model found with a read: its name and day as it read them. */
+const EventRef = z.object({
+  name: words(EVENT_NAME_MAX_LENGTH).describe(
+    'The event name, as events or open_event returned it.',
+  ),
+  on: day.describe('Its day, as events or open_event returned it.'),
+});
+
+const AgendaArgs = z.object({
+  events: z
+    .array(EventRef)
+    .min(1)
+    .max(4)
+    .describe(
+      "Every event the member's words could mean, likeliest first. The member picks one on the card.",
+    ),
+  items: z
+    .array(words(EVENT_AGENDA_ITEM_MAX))
+    .min(1)
+    .max(10)
+    .describe("Each agenda item, in the member's own words."),
+});
+
+const EditArgs = z.object({
+  event: EventRef.describe('The one event to change.'),
+  name: words(EVENT_NAME_MAX_LENGTH).optional().describe('A new name.'),
+  details: words(2000)
+    .optional()
+    .describe('New details (what the event is about), replacing the old.'),
+  location: words(500).optional().describe('A new place.'),
+  notes_add: words(4000)
+    .optional()
+    .describe("Text to add at the end of the organizer's notes."),
+  notes: words(4000)
+    .optional()
+    .describe(
+      "The organizer's notes, all of them, replacing what is there. Only when the member asks to replace them.",
+    ),
+  date: day.optional().describe('A new day for it.'),
+  start_time: time.optional().describe('A new start time.'),
+  end_time: time.optional().describe('A new end time.'),
+  all_meetings: z
+    .boolean()
+    .optional()
+    .describe(
+      'For a repeating event: true to change every meeting from this one on. Leave out for this one only.',
+    ),
+});
+
+function editPlan(
+  fields: Partial<ActEventEditPlan> & Pick<ActEventEditPlan, 'events'>,
+): ActEventEditPlan {
+  return {
+    items: [],
+    name: null,
+    details: null,
+    location: null,
+    notes_add: null,
+    notes: null,
+    date: null,
+    start_time: null,
+    end_time: null,
+    all_meetings: false,
+    ...fields,
+  };
+}
+
 const EMPTY_PLAN: Omit<ActPlan, 'action'> = {
   people: [],
   everyone_who_attended: false,
@@ -455,6 +529,37 @@ const FRONTS: Readonly<Record<string, Front<unknown>>> = {
     refuse: (args, context) =>
       eventShapeRefusal(args, context.cardShapes === true),
   }),
+  add_agenda_items: front<z.infer<typeof AgendaArgs>>({
+    description:
+      "Prepare a card that adds items to an existing event's agenda (the event's list), for the member to confirm. Use it when the member asks to add something to an event's agenda or list. Find the event with events or open_event first, and pass every event the member's words could mean, likeliest first: the card lets the member pick. It changes nothing by itself.",
+    reading: 'Working out the agenda',
+    input: AgendaArgs,
+    plan: (args) => ({
+      ...EMPTY_PLAN,
+      event_edit: editPlan({ events: args.events, items: args.items }),
+    }),
+  }),
+  edit_event: front<z.infer<typeof EditArgs>>({
+    description:
+      "Prepare a card that changes an existing event: its name, details, place, organizer's notes or time, for the member to confirm. Find the event with events or open_event first. Set only what the member asked to change; to add to the notes, use notes_add. It cannot change who is invited, points or the type. It changes nothing by itself.",
+    reading: 'Working out the change',
+    input: EditArgs,
+    plan: (args) => ({
+      ...EMPTY_PLAN,
+      event_edit: editPlan({
+        events: [args.event],
+        name: args.name ?? null,
+        details: args.details ?? null,
+        location: args.location ?? null,
+        notes_add: args.notes_add ?? null,
+        notes: args.notes ?? null,
+        date: args.date ?? null,
+        start_time: args.start_time ?? null,
+        end_time: args.end_time ?? null,
+        all_meetings: args.all_meetings === true,
+      }),
+    }),
+  }),
 };
 
 /** What the model is told a detail is called. Never what was typed. */
@@ -507,6 +612,12 @@ export function proposalNote(outcome: ActOutcome): string {
       }
       if (outcome.missing === 'audience') {
         return "No card was made: for_set is not one of the chapter's roles, tiers or groups, or could be two of them. Call chapter_roles with for_card task and use its names exactly, or name the members in people instead.";
+      }
+      if (outcome.missing === 'event') {
+        return "No card was made: no event fits that name and day on the member's calendar, or every one that fits is over. Read events or open_event and use a name and day it returned, or ask the member in one sentence which event they mean.";
+      }
+      if (outcome.missing === 'changes') {
+        return 'No card was made: what was sent is what the event already has. Ask the member in one sentence what to change.';
       }
       if (outcome.missing === 'event_type') {
         return "No card was made: event_type is not one of the chapter's event types. Use a name chapter_roles lists, or leave event_type out.";

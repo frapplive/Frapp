@@ -237,6 +237,7 @@ function AskConversation() {
     // The list of actions only words the opening: a request typed before it
     // arrives, or after it failed to load, must still come back as a card.
     actions: mayAct,
+    cardEdits: true,
     gate: ensureConsent,
     // Ask's own page keeps its turns in the member's History (#7369).
     save: true,

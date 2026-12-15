@@ -44594,6 +44594,132 @@
           "time_zone"
         ]
       },
+      "EditedEventDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "start_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "start_date": {
+            "type": "string",
+            "nullable": true,
+            "description": "A dated event’s first day (all day, or time to be set), YYYY-MM-DD."
+          },
+          "end_date": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "start_time",
+          "end_time",
+          "start_date",
+          "end_date"
+        ]
+      },
+      "AgendaItemsSuggestionDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "The items to add, in order.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "events": {
+            "description": "The events the member may have meant, likeliest first. None is over.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EditedEventDto"
+            }
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The event the items go to unless the member picks another."
+          }
+        },
+        "required": [
+          "items",
+          "events",
+          "event_id"
+        ]
+      },
+      "EventChangeDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "name",
+              "description",
+              "location",
+              "notes",
+              "start_time",
+              "end_time"
+            ]
+          },
+          "before": {
+            "type": "string",
+            "nullable": true,
+            "description": "What the event held when the card was made."
+          },
+          "after": {
+            "type": "string",
+            "nullable": true,
+            "description": "What it will hold."
+          },
+          "added": {
+            "type": "string",
+            "nullable": true,
+            "description": "Notes only: the text added to the end. Null when the notes are replaced."
+          }
+        },
+        "required": [
+          "field",
+          "before",
+          "after",
+          "added"
+        ]
+      },
+      "EventChangeSuggestionDto": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/EditedEventDto"
+          },
+          "repeats": {
+            "type": "boolean",
+            "description": "The event is one meeting of a repeating series."
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventChangeDto"
+            }
+          }
+        },
+        "required": [
+          "event",
+          "repeats",
+          "changes"
+        ]
+      },
       "AiSuggestionDto": {
         "type": "object",
         "properties": {
@@ -44607,7 +44733,9 @@
               "task",
               "event",
               "points",
-              "new_event"
+              "new_event",
+              "agenda_items",
+              "event_change"
             ]
           },
           "status": {
@@ -44665,6 +44793,26 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/NewEventSuggestionDto"
+              }
+            ]
+          },
+          "agenda_items": {
+            "nullable": true,
+            "description": "Items Ask proposes adding to an event’s agenda, while it waits. Null for another kind, and once decided or expired.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgendaItemsSuggestionDto"
+              }
+            ]
+          },
+          "event_change": {
+            "nullable": true,
+            "description": "A change Ask proposes to an existing event, while it waits. Null for another kind, and once decided or expired.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EventChangeSuggestionDto"
               }
             ]
           },
@@ -44948,6 +45096,37 @@
           }
         }
       },
+      "AgendaItemsSuggestionAcceptDto": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The event to add to: one of the events the card offers. Left out, the first."
+          },
+          "items": {
+            "maxItems": 10,
+            "description": "The items to add, when the member took some off: only items the card holds are kept.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "EventChangeSuggestionAcceptDto": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "instance",
+              "series"
+            ],
+            "description": "For a repeating event: this meeting only, or every one from it on. Left out, this one."
+          }
+        }
+      },
       "AcceptAiSuggestionDto": {
         "type": "object",
         "properties": {
@@ -44990,6 +45169,22 @@
                 "$ref": "#/components/schemas/NewEventSuggestionAcceptDto"
               }
             ]
+          },
+          "agenda_items": {
+            "description": "For agenda items: the event picked and the items kept.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgendaItemsSuggestionAcceptDto"
+              }
+            ]
+          },
+          "event_change": {
+            "description": "For a change to a repeating event: which meetings.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EventChangeSuggestionAcceptDto"
+              }
+            ]
           }
         }
       },
@@ -45015,7 +45210,9 @@
               "task",
               "event",
               "points",
-              "new_event"
+              "new_event",
+              "agenda_items",
+              "event_change"
             ]
           },
           "id": {
@@ -45174,6 +45371,22 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/NewEventSuggestionAcceptDto"
+              }
+            ]
+          },
+          "agenda_items": {
+            "description": "For agenda items: the event picked and the items kept.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgendaItemsSuggestionAcceptDto"
+              }
+            ]
+          },
+          "event_change": {
+            "description": "For a change to a repeating event: which meetings.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EventChangeSuggestionAcceptDto"
               }
             ]
           },
@@ -54860,6 +55073,10 @@
           "card_shapes": {
             "type": "boolean",
             "description": "True when the client, with `answer_cards`, draws up to ten cards and the event shapes of #6099 on an event card (`timing`, `start_date`, `end_date`, `is_tentative`, `calendar_only`, `end_guessed`). Without it a turn comes with at most five cards, which is all a build from before it parses, and every event card is timed."
+          },
+          "card_edits": {
+            "type": "boolean",
+            "description": "True when the client, with `card_shapes`, draws the cards that change an existing event (`agenda_items` and `event_change`, #7997). Without it Ask is not offered them."
           },
           "door": {
             "type": "string",

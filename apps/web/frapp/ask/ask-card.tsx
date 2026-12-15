@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
 import { eventFormDraftOfProposal } from "@repo/chat-core/event-form";
 import { TASK_FORM_WORDS } from "@repo/chat-core/task-form";
@@ -11,6 +12,8 @@ import {
   splitDueEntry,
 } from "@repo/formatting";
 import {
+  askEditedEventDay,
+  askEventChangeLines,
   askCardHeadline,
   askCardNoteLines,
   askCardResolutionLine,
@@ -89,6 +92,7 @@ import { DateField } from "../ui/date-field";
 import { Face, FaceStack } from "../ui/face";
 import { Field, TextArea, TextField } from "../ui/field";
 import { MoreMenu } from "../ui/menu";
+import { Picker } from "../ui/picker";
 import { Choice } from "../ui/segments";
 import { TimeField } from "../ui/time-field";
 import { PointsMembers, TaskFromPicker, TaskWhoPill } from "./ask-card-parts";
@@ -503,6 +507,8 @@ function LiveCard({
   if (suggestion.points) return <PointsCard {...shared} />;
   if (suggestion.task) return <TaskCard {...shared} />;
   if (suggestion.new_event) return <EventCard {...shared} />;
+  if (suggestion.agenda_items) return <AgendaCard {...shared} />;
+  if (suggestion.event_change) return <EventChangeCard {...shared} />;
   return null;
 }
 
@@ -1420,6 +1426,181 @@ function EventCard({
         busy={card.busy}
         onConfirm={() => void confirm()}
         onEdit={() => setFormOpen(true)}
+      />
+    </CardFrame>
+  );
+}
+
+/** An edit card's mark: the event symbol, as the event card's. */
+function EditMark({ icon: Icon }: { icon: SymbolIcon }) {
+  return (
+    <Icon
+      aria-hidden="true"
+      className="fr:size-icon-small fr:text-text-muted"
+    />
+  );
+}
+
+/** Items for an existing event's agenda, and which event (#7997). */
+function AgendaCard({ suggestion, card, notes }: CardState) {
+  const router = useRouter();
+  const agenda = suggestion.agenda_items!;
+  const [eventId, setEventId] = useAskCardKept(
+    suggestion.id,
+    "agendaEvent",
+    agenda.event_id,
+  );
+  const picked =
+    agenda.events.find((event) => event.id === eventId) ?? agenda.events[0];
+  const label = (event: (typeof agenda.events)[number]) =>
+    `${event.name} · ${askEditedEventDay(event)}`;
+  return (
+    <CardFrame
+      kind={ACT_COPY.card_agenda_title}
+      mark={<EditMark icon={S.addToAgenda} />}
+      title={ACT_COPY.card_agenda_title}
+      suggestionId={suggestion.id}
+      busy={card.busy}
+      onDismiss={() => void card.dismiss()}
+    >
+      <NotesStrip lines={notes} />
+      <div className="fr:flex fr:flex-col">
+        <FactRow
+          icon={S.task}
+          label={
+            agenda.items.length === 1
+              ? ACT_COPY.field_item
+              : ACT_COPY.field_items
+          }
+        >
+          {agenda.items.length === 1 ? (
+            <span className="fr:break-words">{agenda.items[0]}</span>
+          ) : (
+            <ul className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-1 fr:p-0">
+              {agenda.items.map((item) => (
+                <li key={item} className="fr:break-words">
+                  {item}
+                </li>
+              ))}
+            </ul>
+          )}
+        </FactRow>
+        <FactRow icon={S.calendar} label={ACT_COPY.field_event}>
+          {agenda.events.length > 1 ? (
+            <Picker
+              value={picked?.id ?? null}
+              onChange={setEventId}
+              label={ACT_COPY.field_event}
+              disabled={card.busy}
+              options={agenda.events.map((event) => ({
+                value: event.id,
+                label: event.name,
+                detail: askEditedEventDay(event),
+              }))}
+              says={(option) => `${option.label} · ${option.detail ?? ""}`}
+            />
+          ) : picked ? (
+            <span>{label(picked)}</span>
+          ) : null}
+        </FactRow>
+      </div>
+      <CardFoot
+        push=""
+        problem={card.problem}
+        action={ACT_COPY.add_to_agenda}
+        accepting={card.accepting}
+        busy={card.busy}
+        onConfirm={() =>
+          void card.confirm(
+            picked && picked.id !== agenda.event_id
+              ? { agendaEventId: picked.id }
+              : {},
+          )
+        }
+        onEdit={() => picked && router.push(ROUTES.event(picked.id))}
+      />
+    </CardFrame>
+  );
+}
+
+/** A change to an existing event, old struck, new in green (#7997). */
+function EventChangeCard({ suggestion, card, notes }: CardState) {
+  const router = useRouter();
+  const change = suggestion.event_change!;
+  const [scope, setScope] = useAskCardKept<"instance" | "series">(
+    suggestion.id,
+    "changeScope",
+    "instance",
+  );
+  return (
+    <CardFrame
+      kind={ACT_COPY.card_event_change_title}
+      mark={<EditMark icon={S.edit} />}
+      title={ACT_COPY.card_event_change_title}
+      suggestionId={suggestion.id}
+      busy={card.busy}
+      onDismiss={() => void card.dismiss()}
+    >
+      <NotesStrip lines={notes} />
+      <div className="fr:flex fr:flex-col">
+        <FactRow icon={S.calendar} label={ACT_COPY.field_event}>
+          <span>
+            {change.event.name} · {askEditedEventDay(change.event)}
+          </span>
+        </FactRow>
+        {askEventChangeLines(change).map((line) => (
+          <FactRow
+            key={line.field}
+            icon={line.field === "notes" ? S.description : S.edit}
+            label={line.label}
+          >
+            <div className="fr:flex fr:min-w-0 fr:flex-col fr:gap-0.5">
+              {line.kept ? (
+                <span className="fr:break-words fr:whitespace-pre-wrap fr:text-text-muted">
+                  {line.kept}
+                </span>
+              ) : null}
+              {line.before ? (
+                <s className="fr:break-words fr:whitespace-pre-wrap fr:text-text-muted">
+                  {line.before}
+                </s>
+              ) : null}
+              {line.after ? (
+                <span className="fr:break-words fr:whitespace-pre-wrap fr:text-ok">
+                  {line.after}
+                </span>
+              ) : null}
+            </div>
+          </FactRow>
+        ))}
+        {change.repeats ? (
+          <FactRow icon={S.repeat} label={ACT_COPY.field_repeats}>
+            <Choice
+              label={ACT_COPY.field_repeats}
+              value={scope}
+              onChange={setScope}
+              options={[
+                { value: "instance", label: ACT_COPY.scope_this },
+                { value: "series", label: ACT_COPY.scope_all },
+              ]}
+            />
+          </FactRow>
+        ) : null}
+      </div>
+      <CardFoot
+        push=""
+        problem={card.problem}
+        action={ACT_COPY.save_change}
+        accepting={card.accepting}
+        busy={card.busy}
+        onConfirm={() =>
+          void card.confirm(
+            change.repeats && scope === "series"
+              ? { eventChangeScope: "series" }
+              : {},
+          )
+        }
+        onEdit={() => router.push(ROUTES.event(change.event.id))}
       />
     </CardFrame>
   );
