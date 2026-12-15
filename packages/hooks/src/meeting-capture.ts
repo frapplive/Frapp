@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import { responseStatusOf, statusOf } from "@repo/api-sdk";
 import {
   can,
   MEETING_RECORDER_COPY,
@@ -9,7 +10,7 @@ import {
 } from "@repo/validation";
 import type { EventPage } from "./event-page";
 import { useMeetingsOn } from "./chapter-gates";
-import { canTryAgain } from "./error-copy";
+import { canTryAgain, errorCopy } from "./error-copy";
 import { useEventInvitees } from "./use-event-invitees";
 import { useEvent } from "./use-events";
 import {
@@ -69,6 +70,12 @@ export const RECORDING_SCREEN_WORDS = {
   noteNotSaved: "Not saved",
   /** The round arrow on that note; it is also tried again by itself. */
   retryNote: "Try again",
+  /** A refused note's menu: its words back, and the row off the list. */
+  copyNote: "Copy",
+  noteCopied: "Copied",
+  removeNote: "Remove",
+  /** Said to a screen reader when a note's save didn't land. */
+  noteNotSavedSaid: (text: string) => `Not saved: ${text}`,
   /** No recorder here for this member: minutes they can't edit, or a build without one. */
   cantRecord: "This meeting can't be recorded from here.",
 } as const;
@@ -126,9 +133,9 @@ export function useMinutesBar(page: Ready | null): {
   };
 }
 
-/** One note taken while recording: when, and what. */
+/** One line of the note-taker's notes: when, if it says, and what. */
 export interface TimedNote {
-  /** `null` for lines written before any timed note. */
+  /** `null` for a line with no time (written by hand elsewhere). */
   time: string | null;
   text: string;
 }
@@ -140,10 +147,16 @@ export interface TimedNote {
  */
 export interface NoteRow extends TimedNote {
   state: "saved" | "waiting" | "failed" | "refused";
+  /** Why the server refused it, in plain words. */
+  why: string | null;
+  /** Names a note the server doesn't hold yet, for `remove`. */
+  key: number | null;
 }
 
-/** How often a note whose save failed is tried again by itself. */
+/** How long before a note whose save failed is first tried again by itself. */
 export const NOTE_RETRY_MS = 10_000;
+/** The longest wait between tries: each failed one doubles it up to here. */
+export const NOTE_RETRY_MAX_MS = 60_000;
 
 /**
  * How a note taken while recording is kept (#7282): one line of the
@@ -160,24 +173,22 @@ export function timedNoteLine(text: string, at: Date): string {
 }
 
 /**
- * A note as it is kept: each line tidied, blank ones dropped. Its own line
- * breaks stay, so a dictated note reads as it was said.
+ * A note as it is kept: one line. The box takes Return as a new line, for
+ * writing; the note's lines are joined by a space when it is saved, because
+ * the drafter quotes the notes a line at a time and a line of a note that
+ * began with a number would read back as a time.
  */
 export function noteText(text: string): string {
-  return text
-    .split("\n")
-    .map((line) => line.replace(/\s+/g, " ").trim())
-    .filter(Boolean)
-    .join("\n");
+  return text.replace(/\s+/g, " ").trim();
 }
 
 /** A line that starts with a clock time: "7:02 PM …", "19:02 …". */
 const TIMED_LINE = /^(\d{1,2}[:.]\d{2}(?:\s?[AaPp]\.?\s?[Mm]\.?)?)\s+(\S.*)$/;
 
 /**
- * The notes as rows, in order, every line of them: a timed line starts a
- * note, and the lines after it are the rest of that note. Lines before the
- * first time (notes written by hand elsewhere) are one row with no time.
+ * The notes as rows, in order, every line of them: one that starts with a
+ * time under that time, and one that doesn't (written by hand elsewhere)
+ * with none.
  */
 export function noteRowsOf(notes: string | null | undefined): TimedNote[] {
   const rows: TimedNote[] = [];
@@ -185,10 +196,9 @@ export function noteRowsOf(notes: string | null | undefined): TimedNote[] {
     const line = raw.trim();
     if (!line) continue;
     const match = TIMED_LINE.exec(line);
-    const last = rows[rows.length - 1];
-    if (match) rows.push({ time: match[1]!, text: match[2]! });
-    else if (last) last.text = `${last.text}\n${line}`;
-    else rows.push({ time: null, text: line });
+    rows.push(
+      match ? { time: match[1]!, text: match[2]! } : { time: null, text: line },
+    );
   }
   return rows;
 }
@@ -204,13 +214,56 @@ export function withTimedNote(
 
 /** A note added here that the server doesn't hold yet. */
 type WaitingNote = {
-  meetingId: string;
+  key: number;
   line: string;
-  /** How its last save ended, if it has had one. */
+  /** How its last save ended; null while it waits or is being sent again. */
   failed: "failed" | "refused" | null;
+  /** Why the server refused it. */
+  why: string | null;
+  /** The whole notes text of the last save that carried it. */
+  sent: string | null;
 };
 /** A save's own answer, and the notes read's stamp when it came. */
-type SavedNotes = { meetingId: string; notes: string; at: number };
+type SavedNotes = { notes: string; at: number };
+
+/**
+ * One meeting's notes not yet on the server, and the box's words. Kept
+ * outside the screen, so a typed note and a note still saving outlive the
+ * page: back to Messages and into the meeting again, they are there
+ * (#8045: "notes went missing").
+ */
+type NoteDesk = {
+  draft: string;
+  waiting: readonly WaitingNote[];
+  saved: SavedNotes | null;
+  /** Failed tries in a row, for how long to wait before the next. */
+  tries: number;
+};
+const EMPTY_DESK: NoteDesk = { draft: "", waiting: [], saved: null, tries: 0 };
+const desks = new Map<string, NoteDesk>();
+const deskWatchers = new Set<() => void>();
+/** Meetings with a save loop running. */
+const sending = new Set<string>();
+let noteKeys = 0;
+
+const deskOf = (meetingId: string): NoteDesk =>
+  desks.get(meetingId) ?? EMPTY_DESK;
+function setDesk(meetingId: string, change: Partial<NoteDesk>) {
+  desks.set(meetingId, { ...deskOf(meetingId), ...change });
+  for (const watcher of deskWatchers) watcher();
+}
+function watchDesks(watcher: () => void) {
+  deskWatchers.add(watcher);
+  return () => {
+    deskWatchers.delete(watcher);
+  };
+}
+/** Forgets every desk: between tests. */
+export function clearNoteDesks() {
+  desks.clear();
+  sending.clear();
+  for (const watcher of deskWatchers) watcher();
+}
 
 /**
  * The newest notes text known for a meeting: a save's own answer until the
@@ -219,19 +272,28 @@ type SavedNotes = { meetingId: string; notes: string; at: number };
  * built on it.
  */
 function newestNotes(
-  meetingId: string,
   read: string | null | undefined,
   readAt: number,
   saved: SavedNotes | null,
 ): string | null | undefined {
-  return saved && saved.meetingId === meetingId && saved.at === readAt
-    ? saved.notes
-    : read;
+  return saved && saved.at === readAt ? saved.notes : read;
 }
 
-/** Whether the notes already hold this note, whole, on its own lines. */
-function holdsNote(notes: string, line: string): boolean {
-  return `\n${notes}\n`.includes(`\n${line}\n`);
+/** Whether the notes are exactly what a save sent: it landed. */
+const sameNotes = (sent: string | null, notes: string | null | undefined) =>
+  sent !== null && sent.trim() === (notes ?? "").trim();
+
+/**
+ * How a note's failed save is taken. `failed` is worth asking again: no
+ * answer, a 5xx (`canTryAgain`), a sign-in token that lapsed while the phone
+ * slept (the phone fetches a new one by itself), or the throttler's 429,
+ * which passes within the minute. Anything else the server decided, and
+ * asking again would get the same answer.
+ */
+function noteSaveEnd(error: unknown): "failed" | "refused" {
+  if (canTryAgain(error)) return "failed";
+  const status = statusOf(error) ?? responseStatusOf(error);
+  return status === 401 || status === 429 ? "failed" : "refused";
 }
 
 /**
@@ -257,67 +319,96 @@ export function useRecordingScreen(meetingId: string, eventId: string | null) {
   // save sends the whole text, so notes go one save at a time, each built on
   // the newest text known. A save that fails leaves its notes on the list,
   // marked, with their own times; they go again with the next note, on Try
-  // again, and by themselves every `NOTE_RETRY_MS`, unless the server
-  // refused them (`canTryAgain`), which asking again would not change.
-  const [waiting, setWaiting] = useState<WaitingNote[]>([]);
-  const [saved, setSaved] = useState<SavedNotes | null>(null);
-  // The note box's words, kept here so they outlive the box (a tab away and
-  // back on the meeting's page).
-  const [draft, setDraft] = useState("");
+  // again, and by themselves after `NOTE_RETRY_MS`, then twice as long each
+  // time up to `NOTE_RETRY_MAX_MS`. A note the server refused (`noteSaveEnd`)
+  // is never sent again, and never holds up the ones after it.
+  // A desk is one member's, so a second member signed in on this phone
+  // never meets the first one's unsent notes.
+  const deskId = `${useViewerUserId() ?? ""} ${meetingId}`;
+  const desk = useSyncExternalStore(
+    watchDesks,
+    () => deskOf(deskId),
+    () => deskOf(deskId),
+  );
   // What the save loop reads between renders.
   const now = useRef({
     meetingId,
+    deskId,
     read,
     readAt,
-    waiting: [] as WaitingNote[],
-    saved: null as SavedNotes | null,
-    saving: false,
-    draft: "",
+    save: save.mutateAsync,
+    reread: notesRead.refetch,
   });
-  const tools = useRef({ save: save.mutateAsync, reread: notesRead.refetch });
   useEffect(() => {
-    now.current.meetingId = meetingId;
-    now.current.read = read;
-    now.current.readAt = readAt;
-    tools.current = { save: save.mutateAsync, reread: notesRead.refetch };
-  }, [meetingId, read, readAt, save.mutateAsync, notesRead.refetch]);
+    now.current = {
+      meetingId,
+      deskId,
+      read,
+      readAt,
+      save: save.mutateAsync,
+      reread: notesRead.refetch,
+    };
+  }, [meetingId, deskId, read, readAt, save.mutateAsync, notesRead.refetch]);
 
   const send = useCallback(async () => {
-    const state = now.current;
-    if (state.saving) return;
-    state.saving = true;
-    const settle = (batch: WaitingNote[], ended: "landed" | "failed" | "refused") => {
-      state.waiting =
-        ended === "landed"
-          ? state.waiting.filter((note) => !batch.includes(note))
-          : state.waiting.map((note) =>
-              batch.includes(note) ? { ...note, failed: ended } : note,
-            );
-      setWaiting(state.waiting);
-    };
+    const id = now.current.meetingId;
+    const at = now.current.deskId;
+    if (sending.has(at)) return;
+    sending.add(at);
+    const settle = (
+      keys: readonly number[],
+      ended: "landed" | "failed" | "refused",
+      why: string | null = null,
+    ) =>
+      setDesk(at, {
+        waiting:
+          ended === "landed"
+            ? deskOf(at).waiting.filter((note) => !keys.includes(note.key))
+            : deskOf(at).waiting.map((note) =>
+                keys.includes(note.key) ? { ...note, failed: ended, why } : note,
+              ),
+      });
     try {
-      // Only this meeting's notes: one for a meeting this screen has left
-      // has no text here to be built on, and goes when the screen is back.
       for (;;) {
-        const id = state.meetingId;
-        let batch = state.waiting.filter((note) => note.meetingId === id);
+        // The screen has moved to another meeting, whose notes read this
+        // loop would build on: this meeting's notes go when it is back.
+        if (now.current.meetingId !== id) return;
+        let batch = deskOf(at).waiting.filter(
+          (note) => note.failed !== "refused",
+        );
         if (batch.length === 0) return;
-        let base = newestNotes(id, state.read, state.readAt, state.saved);
+        let keys = batch.map((note) => note.key);
+        let base = newestNotes(
+          now.current.read,
+          now.current.readAt,
+          deskOf(at).saved,
+        );
         try {
-          if (batch.some((note) => note.failed)) {
+          if (batch.some((note) => note.sent !== null)) {
             // A save that failed here may still have landed there (a lost
-            // answer), so the notes are read again first and a note they
-            // already hold is not written twice.
-            const fresh = await tools.current.reread();
-            if (state.meetingId !== id) continue;
-            if (!fresh.data || fresh.isError) throw fresh.error;
+            // answer), so the notes are read again first: when they are
+            // exactly what that save sent, its notes are saved, and nothing
+            // is written twice.
+            const fresh = await now.current.reread();
+            if (now.current.meetingId !== id) return;
+            if (fresh.isError) throw fresh.error ?? new Error("notes unread");
+            if (!fresh.data) {
+              // No notes to take here any more: the minutes were posted, or
+              // the member's place in them is gone.
+              settle(keys, "refused");
+              return;
+            }
             base = fresh.data.mine.notes;
-            state.read = base;
-            state.readAt = fresh.dataUpdatedAt;
-            const held = batch.filter((note) => holdsNote(base ?? "", note.line));
-            if (held.length > 0) {
-              settle(held, "landed");
-              batch = batch.filter((note) => !held.includes(note));
+            now.current.read = base;
+            now.current.readAt = fresh.dataUpdatedAt;
+            const landed = batch.filter((note) => sameNotes(note.sent, base));
+            if (landed.length > 0) {
+              settle(
+                landed.map((note) => note.key),
+                "landed",
+              );
+              batch = batch.filter((note) => !landed.includes(note));
+              keys = batch.map((note) => note.key);
               if (batch.length === 0) continue;
             }
           }
@@ -325,45 +416,66 @@ export function useRecordingScreen(meetingId: string, eventId: string | null) {
             (notes, note) => withTimedNote(notes, note.line),
             base ?? "",
           );
-          const answer = await tools.current.save({ id, notes: text });
-          state.saved = {
-            meetingId: id,
-            notes: answer?.mine.notes ?? text,
-            at: state.readAt,
-          };
-          setSaved(state.saved);
-          settle(batch, "landed");
+          setDesk(at, {
+            waiting: deskOf(at).waiting.map((note) =>
+              keys.includes(note.key) ? { ...note, sent: text } : note,
+            ),
+          });
+          const answer = await now.current.save({ id, notes: text });
+          setDesk(at, {
+            saved: {
+              notes: answer?.mine.notes ?? text,
+              at: now.current.readAt,
+            },
+            tries: 0,
+          });
+          settle(keys, "landed");
         } catch (error) {
-          settle(batch, canTryAgain(error) ? "failed" : "refused");
-          return;
+          const ended = noteSaveEnd(error);
+          if (ended === "failed") {
+            setDesk(at, { tries: deskOf(at).tries + 1 });
+            settle(keys, "failed");
+            return;
+          }
+          // Refused: these stay marked and are left out from here on, and
+          // whatever was added meanwhile still goes.
+          settle(keys, "refused", errorCopy(error, RECORDING_SCREEN_WORDS.noteNotSaved));
         }
       }
     } finally {
-      state.saving = false;
+      sending.delete(at);
     }
   }, []);
 
-  const here = waiting.filter((note) => note.meetingId === meetingId);
-  const stuck = here.some((note) => note.failed === "failed");
+  // Anything still to send goes by itself: a note whose save failed, and
+  // one left waiting behind it or by a screen that moved away.
+  const owed = desk.waiting.some((note) => note.failed !== "refused");
+  const { waiting, tries } = desk;
   useEffect(() => {
-    if (!stuck) return;
-    const timer = setInterval(() => void send(), NOTE_RETRY_MS);
-    return () => clearInterval(timer);
-  }, [stuck, send]);
+    if (!owed) return;
+    const timer = setTimeout(
+      () => void send(),
+      Math.min(NOTE_RETRY_MS * 2 ** Math.max(0, tries - 1), NOTE_RETRY_MAX_MS),
+    );
+    return () => clearTimeout(timer);
+  }, [owed, tries, waiting, send]);
 
-  const held = newestNotes(meetingId, read, readAt, saved);
+  const held = newestNotes(read, readAt, desk.saved);
   const rows: NoteRow[] = [
-    ...noteRowsOf(held).map((row): NoteRow => ({ ...row, state: "saved" })),
-    ...here
-      // A note the notes already hold (its save landed and the answer was
-      // lost) is on the list once, as saved, while its own row waits to be
-      // settled.
-      .filter((note) => !holdsNote(held ?? "", note.line))
+    ...noteRowsOf(held).map(
+      (row): NoteRow => ({ ...row, state: "saved", why: null, key: null }),
+    ),
+    ...desk.waiting
+      // A note whose save landed (the notes are what it sent) is on the list
+      // once, as saved, in the moment before its own row is settled.
+      .filter((note) => !sameNotes(note.sent, held))
       .flatMap((note) =>
         noteRowsOf(note.line).map(
           (row): NoteRow => ({
             ...row,
             state: note.failed ?? "waiting",
+            why: note.why,
+            key: note.key,
           }),
         ),
       ),
@@ -381,33 +493,57 @@ export function useRecordingScreen(meetingId: string, eventId: string | null) {
     /** The viewer can take notes here (`null` notes means they can't). */
     canNote: notesRead.data !== null && notesRead.data !== undefined,
     /** The note box's words, and typing into it. */
-    draft,
-    write: (text: string) => {
-      now.current.draft = text;
-      setDraft(text);
-    },
+    draft: desk.draft,
+    write: (text: string) => setDesk(deskId, { draft: text }),
+    /**
+     * Words in the box, or a note the server doesn't hold: the notes stay on
+     * the page for these after the recording stops.
+     */
+    unsaved: desk.draft.trim().length > 0 || desk.waiting.length > 0,
     /**
      * Adds the box's words as a note at the time given, and empties the
      * box; false when there was nothing to take.
      */
     add: (at: Date = new Date()): boolean => {
-      const state = now.current;
-      const text = noteText(state.draft);
+      const text = noteText(deskOf(deskId).draft);
       if (!text) return false;
       // Every save sends the whole text, so one built before the saved notes
       // are read would replace them with this line alone.
       if (!notesRead.data) return false;
-      state.waiting = [
-        ...state.waiting,
-        { meetingId, line: timedNoteLine(text, at), failed: null },
-      ];
-      setWaiting(state.waiting);
-      state.draft = "";
-      setDraft("");
+      noteKeys += 1;
+      setDesk(deskId, {
+        draft: "",
+        waiting: [
+          ...deskOf(deskId).waiting,
+          {
+            key: noteKeys,
+            line: timedNoteLine(text, at),
+            failed: null,
+            why: null,
+            sent: null,
+          },
+        ],
+      });
       void send();
       return true;
     },
-    /** Tries the notes that didn't save again, now. */
-    retry: () => void send(),
+    /**
+     * Tries the notes that didn't save again, now. They show as waiting
+     * while it is asked, so the press is seen to have been taken.
+     */
+    retry: () => {
+      setDesk(deskId, {
+        tries: 0,
+        waiting: deskOf(deskId).waiting.map((note) =>
+          note.failed === "failed" ? { ...note, failed: null } : note,
+        ),
+      });
+      void send();
+    },
+    /** Takes a note the server refused off the list. */
+    remove: (key: number) =>
+      setDesk(deskId, {
+        waiting: deskOf(deskId).waiting.filter((note) => note.key !== key),
+      }),
   };
 }

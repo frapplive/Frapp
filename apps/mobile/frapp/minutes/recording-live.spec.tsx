@@ -107,8 +107,10 @@ vi.mock("@repo/hooks/meeting-capture", async (importOriginal) => ({
     canNote: true,
     draft: state.draft,
     write: state.write,
+    unsaved: state.draft.trim().length > 0,
     add: state.add,
     retry: state.retry,
+    remove: vi.fn(),
   }),
   useMinutesBar: () => state.bar,
 }));

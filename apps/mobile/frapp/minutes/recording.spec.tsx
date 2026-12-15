@@ -147,8 +147,10 @@ vi.mock("@repo/hooks/meeting-capture", async (importOriginal) => ({
     canNote: true,
     draft: state.draft,
     write: state.write,
+    unsaved: state.draft.trim().length > 0,
     add: state.add,
     retry: state.retry,
+    remove: vi.fn(),
   }),
   useMinutesBar: () => state.bar,
 }));
@@ -415,7 +417,7 @@ describe("the recording screen", () => {
   it("lists the notes and adds one from the box under them", async () => {
     state.recorder = RECORDING;
     state.notes = [
-      { time: "7:02 PM", text: "Kitchen crews vote: 31 to 5", state: "saved" },
+      { time: "7:02 PM", text: "Kitchen crews vote: 31 to 5", state: "saved", why: null, key: null },
     ];
     state.draft = "Formal moves to February 20";
     await drawScreen();
@@ -635,7 +637,7 @@ describe("the recorder on the meeting's page", () => {
   it("gives the Notes tab the notes and the note box while it records", async () => {
     state.recorder = RECORDING;
     state.notes = [
-      { time: "7:02 PM", text: "Kitchen crews vote: 31 to 5", state: "saved" },
+      { time: "7:02 PM", text: "Kitchen crews vote: 31 to 5", state: "saved", why: null, key: null },
     ];
     await drawPage();
     expect(screenText(tree!)).toContain("Kitchen crews vote: 31 to 5");
@@ -644,5 +646,22 @@ describe("the recorder on the meeting's page", () => {
     )[0]!;
     await act(async () => field.props.onChangeText("Retreat moved"));
     expect(state.write).toHaveBeenCalledWith("Retreat moved");
+  });
+
+  // A note typed and not yet saved when the recording is stopped must not
+  // go with the recorder (#8045 review): the box stays until it is saved.
+  it("keeps the notes on the page after the recording stops while a typed note is unsaved", async () => {
+    const boxes = () =>
+      tree!.root.findAll(
+        (node) => node.props.accessibilityLabel === "Add a note to the recording",
+      );
+    state.recorder = { phase: "idle", refusal: null };
+    state.draft = "Motion carried 22 to 5";
+    await drawPage();
+    expect(boxes().length).toBeGreaterThan(0);
+    act(() => tree!.unmount());
+    state.draft = "";
+    await drawPage();
+    expect(boxes()).toEqual([]);
   });
 });

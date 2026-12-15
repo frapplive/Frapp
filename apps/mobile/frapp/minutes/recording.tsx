@@ -41,8 +41,8 @@ import { EmptyLine, Skeleton, SkeletonLine } from "../ui/states";
 /**
  * Recording a meeting on the phone (cutover 3B8, #7282; R7Phones 6): a
  * timer, a line that shows sound is coming in, the meeting and who is
- * shown it is being recorded, and the note-taker's own notes, each stamped
- * with its time, for what the recording will miss ("Kitchen crews vote: 31
+ * shown it is being recorded, and the note-taker's own notes, one added
+ * here stamped with its time, for what the recording will miss ("Kitchen crews vote: 31
  * to 5"). Pause and Finish sit together in the middle of the bar at its foot
  * (Paul, 2026-12-14, #7947): Pause a round icon, Finish the pill. A red dot
  * by the clock says it is live, with no word repeating the title. Finish
@@ -281,7 +281,7 @@ export function RecordingScreen({
             </View>
           ) : null}
         </View>
-        {screen.canNote ? (
+        {screen.canNote || screen.notes.length > 0 ? (
           <View>
             <SectionHeader
               title={RECORDING_SCREEN_WORDS.notes}

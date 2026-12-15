@@ -1,16 +1,17 @@
 import type { ReactNode, RefObject } from "react";
-import { StyleSheet, TextInput, View } from "react-native";
+import { StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
 import { color, composerAnatomy, radius, size, space, text } from "../theme";
 
 /**
  * A box to write more than a line in and send: Frapp Intelligence's field,
  * and the note box a recording's notes are added with. One shape for both,
  * so the two can't drift (one component per job). It grows with what is
- * typed, up to its tallest, then scrolls. Return is a new line, as in every
- * phone's chat; the `send` control sends.
+ * typed, up to its tallest, then scrolls; its tallest grows with the
+ * phone's text size, so larger type still gets the same number of lines.
+ * Return is a new line, as in every phone's chat; the `send` control sends.
  *
  * `row` is one line with its mark before the words and Send after them,
- * growing upward. `tall` is the start box: the words over a foot row that
+ * Send staying at the foot as the words grow. `tall` is the start box: the words over a foot row that
  * holds the mark and Send.
  */
 export function WriteBox({
@@ -38,6 +39,8 @@ export function WriteBox({
   send: ReactNode;
 }) {
   const tall = layout === "tall";
+  // The tallest it grows is set in points for the app's own type size.
+  const scale = Math.max(1, useWindowDimensions().fontScale);
   const words = (
     <TextInput
       ref={field}
@@ -48,7 +51,11 @@ export function WriteBox({
       placeholderTextColor={color.textFaint}
       accessibilityLabel={label}
       onChangeText={onChange}
-      style={[styles.words, tall ? styles.wordsTall : styles.wordsRow]}
+      style={[
+        styles.words,
+        tall ? styles.wordsTall : styles.wordsRow,
+        { maxHeight: (tall ? size.fieldAreaTall : size.fieldArea) * scale },
+      ]}
     />
   );
   return tall ? (
@@ -107,6 +114,6 @@ const styles = StyleSheet.create({
   },
   // The start box: about two lines tall at least (web's two rows), and the
   // box's whole width.
-  wordsTall: { minHeight: size.composer, maxHeight: size.fieldAreaTall },
-  wordsRow: { flex: 1, maxHeight: size.fieldArea },
+  wordsTall: { minHeight: size.composer },
+  wordsRow: { flex: 1 },
 });

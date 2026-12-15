@@ -44,8 +44,8 @@ const state = vi.hoisted(() => ({
     answer: () => void;
     /** No answer came: the connection dropped. */
     reject: () => void;
-    /** The server said no. */
-    refuse: () => void;
+    /** The server said no, with this status. */
+    refuse: (status?: number) => void;
   }[],
 }));
 
@@ -70,7 +70,7 @@ vi.mock("./use-meetings", () => ({
     data: MeetingNotesState | null | undefined;
     dataUpdatedAt: number;
     refetch: () => Promise<{
-      data: MeetingNotesState | undefined;
+      data: MeetingNotesState | null | undefined;
       isError: boolean;
       error: Error | null;
       dataUpdatedAt: number;
@@ -90,7 +90,7 @@ vi.mock("./use-meetings", () => ({
       }
       state.readAt += 1;
       return {
-        data: notesState(state.notes ?? ""),
+        data: state.notes == null ? null : notesState(state.notes),
         isError: false,
         error: null,
         dataUpdatedAt: state.readAt,
@@ -113,13 +113,16 @@ vi.mock("./use-meetings", () => ({
           },
           answer: () => resolve(notesState(notes)),
           reject: () => reject(new TypeError("Network request failed")),
-          refuse: () => reject({ statusCode: 403, message: "Forbidden" }),
+          refuse: (status = 403) =>
+            reject({ statusCode: status, message: "These minutes are posted." }),
         });
       }),
   }),
 }));
 
 import {
+  clearNoteDesks,
+  NOTE_RETRY_MAX_MS,
   NOTE_RETRY_MS,
   timedNoteLine,
   useMinutesBar,
@@ -145,6 +148,7 @@ beforeEach(() => {
   state.rereads = 0;
   state.rereadFails = false;
   state.saves = [];
+  clearNoteDesks();
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -193,6 +197,10 @@ describe("the recording screen's notes", () => {
     });
   const shown = (result: Screen) =>
     result.current.notes.map((row) => [row.text, row.state]);
+  const wait = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
 
   it("sends a note typed while the last is saving with it, never over it", async () => {
     const { result } = screen();
@@ -221,6 +229,7 @@ describe("the recording screen's notes", () => {
     await act(async () => state.saves[0]!.resolve());
     rerender();
     expect(shown(result)).toEqual([["Kitchen crews vote: 31 to 5", "saved"]]);
+    expect(result.current.unsaved).toBe(false);
   });
 
   it("shows the notes already saved, and sends them with the next one", async () => {
@@ -249,6 +258,7 @@ describe("the recording screen's notes", () => {
     expect(state.saves).toEqual([]);
     // What was typed is still in the box.
     expect(result.current.draft).toBe("Formal moves to February 20");
+    expect(result.current.unsaved).toBe(true);
   });
 
   it("takes nothing from an empty box", async () => {
@@ -263,19 +273,21 @@ describe("the recording screen's notes", () => {
     expect(state.saves).toEqual([]);
   });
 
-  // Paul, 2026-12-15: the box took one line, and Return made the note
-  // vanish. A note is as long as it is said, and Return is a new line.
-  it("keeps a note of several lines as one note, before and after it saves", async () => {
+  // The drafter quotes the notes a line at a time, and a later line that
+  // began "6:30 setup" would read back as a note taken at 6:30.
+  it("saves a note written on several lines as one line", async () => {
     const { result, rerender } = screen();
-    await note(result, "Budget\n\n  passed 12 to 3 ");
-    expect(result.current.notes).toHaveLength(1);
-    expect(result.current.notes[0]!.text).toBe("Budget\npassed 12 to 3");
+    await note(result, "Retreat schedule\n\n  6:30 setup crew arrives ");
     expect(state.saves[0]!.notes).toBe(
-      `${timedNoteLine("Budget", at)}\npassed 12 to 3`,
+      "7:02 PM Retreat schedule 6:30 setup crew arrives",
     );
     await act(async () => state.saves[0]!.resolve());
     rerender();
-    expect(shown(result)).toEqual([["Budget\npassed 12 to 3", "saved"]]);
+    expect(result.current.notes).toHaveLength(1);
+    expect(result.current.notes[0]).toMatchObject({
+      time: "7:02 PM",
+      text: "Retreat schedule 6:30 setup crew arrives",
+    });
   });
 
   it("builds a note added before the screen redraws on the save that just landed", async () => {
@@ -291,11 +303,32 @@ describe("the recording screen's notes", () => {
     ]);
   });
 
+  it("takes the same words twice in one minute as two notes", async () => {
+    const { result, rerender } = screen();
+    await note(result, "Seconded");
+    await act(async () => state.saves[0]!.resolve());
+    rerender();
+    await note(result, "Seconded");
+    // The second shows while it saves, and is sent.
+    expect(shown(result)).toEqual([
+      ["Seconded", "saved"],
+      ["Seconded", "waiting"],
+    ]);
+    // Its save fails; the try after it still writes it, a second time.
+    await act(async () => state.saves[1]!.reject());
+    await act(async () => result.current.retry());
+    expect(state.saves[2]!.notes.split("\n")).toEqual([
+      "7:02 PM Seconded",
+      "7:02 PM Seconded",
+    ]);
+  });
+
   it("leaves a note whose save failed on the list, marked, and sends it with the next one", async () => {
     const { result, rerender } = screen();
     await note(result, "Kitchen crews vote: 31 to 5");
     await act(async () => state.saves[0]!.reject());
     expect(shown(result)).toEqual([["Kitchen crews vote: 31 to 5", "failed"]]);
+    expect(result.current.unsaved).toBe(true);
     // Its own time stays with it.
     expect(result.current.notes[0]!.time).toBe("7:02 PM");
     await note(result, "Formal moves to February 20", new Date(2026, 10, 29, 19, 9));
@@ -330,9 +363,7 @@ describe("the recording screen's notes", () => {
       ["Formal moves to February 20", "waiting"],
     ]);
     expect(state.saves).toHaveLength(1);
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(NOTE_RETRY_MS);
-    });
+    await wait(NOTE_RETRY_MS);
     expect(state.saves[1]!.notes.split("\n")).toEqual([
       timedNoteLine("Kitchen crews vote: 31 to 5", at),
       timedNoteLine("Formal moves to February 20", at),
@@ -351,41 +382,99 @@ describe("the recording screen's notes", () => {
     rerender();
     expect(state.saves).toHaveLength(1);
     expect(shown(result)).toEqual([["Kitchen crews vote: 31 to 5", "saved"]]);
+    expect(result.current.unsaved).toBe(false);
   });
 
-  it("tries a note that didn't save again by itself, and stops once it has", async () => {
+  it("shows a note as waiting again while Try again is asked", async () => {
+    const { result } = screen();
+    await note(result, "Kitchen crews vote: 31 to 5");
+    await act(async () => state.saves[0]!.reject());
+    await act(async () => result.current.retry());
+    expect(state.saves).toHaveLength(2);
+    expect(shown(result)).toEqual([["Kitchen crews vote: 31 to 5", "waiting"]]);
+  });
+
+  it("tries a note that didn't save again by itself, waiting longer each time, and stops once it has", async () => {
     vi.useFakeTimers();
     const { result, rerender } = screen();
     await note(result, "Kitchen crews vote: 31 to 5");
     await act(async () => state.saves[0]!.reject());
+    await wait(NOTE_RETRY_MS - 1);
     expect(state.saves).toHaveLength(1);
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(NOTE_RETRY_MS);
-    });
+    await wait(1);
     expect(state.saves).toHaveLength(2);
-    expect(state.saves[1]!.notes).toBe(
-      timedNoteLine("Kitchen crews vote: 31 to 5", at),
-    );
-    await act(async () => state.saves[1]!.resolve());
+    // It keeps its mark while it is asked by itself: nothing on the row jumps.
+    expect(shown(result)).toEqual([["Kitchen crews vote: 31 to 5", "failed"]]);
+    await act(async () => state.saves[1]!.reject());
+    await wait(NOTE_RETRY_MS * 2 - 1);
+    expect(state.saves).toHaveLength(2);
+    await wait(1);
+    expect(state.saves).toHaveLength(3);
+    await act(async () => state.saves[2]!.resolve());
     rerender();
     expect(shown(result)).toEqual([["Kitchen crews vote: 31 to 5", "saved"]]);
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(NOTE_RETRY_MS * 3);
-    });
-    expect(state.saves).toHaveLength(2);
+    await wait(NOTE_RETRY_MAX_MS * 3);
+    expect(state.saves).toHaveLength(3);
   });
 
-  it("doesn't keep asking for a note the server refused, and says it isn't saved", async () => {
+  it("never waits longer than the longest wait between tries", async () => {
+    vi.useFakeTimers();
+    const { result } = screen();
+    await note(result, "Kitchen crews vote: 31 to 5");
+    state.rereadFails = true;
+    await act(async () => state.saves[0]!.reject());
+    for (let round = 0; round < 6; round += 1) await wait(NOTE_RETRY_MAX_MS);
+    const before = state.rereads;
+    await wait(NOTE_RETRY_MAX_MS);
+    expect(state.rereads).toBe(before + 1);
+  });
+
+  it.each([
+    ["a sign-in token that lapsed", 401],
+    ["the throttler's limit", 429],
+  ])("tries again after %s, which passes by itself", async (_what, status) => {
+    const { result } = screen();
+    await note(result, "Kitchen crews vote: 31 to 5");
+    await act(async () => state.saves[0]!.refuse(status));
+    expect(shown(result)).toEqual([["Kitchen crews vote: 31 to 5", "failed"]]);
+  });
+
+  it("marks a note the server refused with why, and never sends it again", async () => {
     vi.useFakeTimers();
     const { result } = screen();
     await note(result, "Kitchen crews vote: 31 to 5");
     await act(async () => state.saves[0]!.refuse());
-    expect(shown(result)).toEqual([["Kitchen crews vote: 31 to 5", "refused"]]);
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(NOTE_RETRY_MS * 3);
-    });
+    expect(result.current.notes).toMatchObject([
+      { text: "Kitchen crews vote: 31 to 5", state: "refused" },
+    ]);
+    expect(result.current.notes[0]!.why).toBeTruthy();
+    await wait(NOTE_RETRY_MAX_MS * 3);
     expect(state.saves).toHaveLength(1);
     expect(state.rereads).toBe(0);
+    // A later note goes without it, so one refusal doesn't refuse the rest.
+    await note(result, "Formal moves to February 20");
+    expect(state.saves[1]!.notes).toBe(
+      timedNoteLine("Formal moves to February 20", at),
+    );
+    // And it comes off the list when the member removes it.
+    await act(async () => result.current.remove(result.current.notes[0]!.key!));
+    expect(result.current.notes.map((row) => row.text)).toEqual([
+      "Formal moves to February 20",
+    ]);
+  });
+
+  it("still sends a note typed while a save that was refused was out", async () => {
+    const { result } = screen();
+    await act(async () => {
+      result.current.write("Kitchen crews vote: 31 to 5");
+      result.current.add(at);
+      result.current.write("Formal moves to February 20");
+      result.current.add(at);
+    });
+    await act(async () => state.saves[0]!.refuse(400));
+    expect(state.saves[1]!.notes).toBe(
+      timedNoteLine("Formal moves to February 20", at),
+    );
   });
 
   it("sends nothing while the notes can't be read again, and keeps the note", async () => {
@@ -396,5 +485,43 @@ describe("the recording screen's notes", () => {
     await act(async () => result.current.retry());
     expect(state.saves).toHaveLength(1);
     expect(shown(result)).toEqual([["Kitchen crews vote: 31 to 5", "failed"]]);
+  });
+
+  it("marks the notes refused when there are no notes to take here any more", async () => {
+    const { result } = screen();
+    await note(result, "Kitchen crews vote: 31 to 5");
+    await act(async () => state.saves[0]!.reject());
+    // The minutes were posted meanwhile: the notes read answers with none.
+    state.notes = null;
+    await act(async () => result.current.retry());
+    expect(state.saves).toHaveLength(1);
+    expect(shown(result)).toEqual([["Kitchen crews vote: 31 to 5", "refused"]]);
+  });
+
+  // #8045: "notes went missing". Back to Messages and into the meeting
+  // again while it records: what was typed and what hadn't saved are there.
+  it("keeps the box's words and the unsaved notes when the page is left and opened again", async () => {
+    vi.useFakeTimers();
+    const first = screen();
+    await note(first.result, "Kitchen crews vote: 31 to 5");
+    await act(async () => state.saves[0]!.reject());
+    await act(async () => first.result.current.write("Formal moves to"));
+    first.unmount();
+    const again = screen();
+    expect(again.result.current.draft).toBe("Formal moves to");
+    expect(shown(again.result)).toEqual([
+      ["Kitchen crews vote: 31 to 5", "failed"],
+    ]);
+    // And the note is tried again from the page it came back to.
+    await wait(NOTE_RETRY_MS);
+    expect(state.saves).toHaveLength(2);
+  });
+
+  it("keeps one meeting's box and notes apart from another's", async () => {
+    const one = screen();
+    await act(async () => one.result.current.write("For the chapter meeting"));
+    const other = renderHook(() => useRecordingScreen("m2", null));
+    expect(other.result.current.draft).toBe("");
+    expect(other.result.current.notes).toEqual([]);
   });
 });

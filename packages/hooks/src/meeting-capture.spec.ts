@@ -20,33 +20,31 @@ describe("timed notes", () => {
     );
   });
 
-  it("keeps a note's own lines, tidied, and drops the blank ones", () => {
+  it("keeps a note as one line, however it was written", () => {
     expect(noteText("  Budget \n\n   passed 12   to 3\n")).toBe(
-      "Budget\npassed 12 to 3",
+      "Budget passed 12 to 3",
     );
     expect(noteText(" \n ")).toBe("");
-    const line = timedNoteLine("Budget\npassed 12 to 3", at);
-    expect(line).toBe("7:02 PM Budget\npassed 12 to 3");
-    expect(noteRowsOf(line)).toEqual([
-      { time: "7:02 PM", text: "Budget\npassed 12 to 3" },
-    ]);
+    expect(timedNoteLine("Retreat schedule\n6:30 setup crew", at)).toBe(
+      "7:02 PM Retreat schedule 6:30 setup crew",
+    );
   });
 
   // Paul, 2026-12-15: notes he had written were missing from the list. Every
   // line of the notes is on it, timed or not.
-  it("reads every line back, in order: a time starts a note, 12- or 24-hour", () => {
+  it("reads every line back, in order, 12- or 24-hour, a line with no time too", () => {
     const notes = [
       "Opened with the roll call",
-      "Quorum met",
       "7:02 PM Kitchen crews vote: 31 to 5",
       "19:09 Formal moves to February 20",
       "Venue still open",
       "",
     ].join("\n");
     expect(noteRowsOf(notes)).toEqual([
-      { time: null, text: "Opened with the roll call\nQuorum met" },
+      { time: null, text: "Opened with the roll call" },
       { time: "7:02 PM", text: "Kitchen crews vote: 31 to 5" },
-      { time: "19:09", text: "Formal moves to February 20\nVenue still open" },
+      { time: "19:09", text: "Formal moves to February 20" },
+      { time: null, text: "Venue still open" },
     ]);
     expect(noteRowsOf(null)).toEqual([]);
   });

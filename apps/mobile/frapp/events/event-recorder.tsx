@@ -41,7 +41,10 @@ export interface EventRecorder {
   header: ReactNode | undefined;
   /** This phone is recording the meeting, or sending its recording. */
   holding: boolean;
-  /** Recording now: the notes taken with it, for the Notes tab. */
+  /**
+   * The notes taken with the recording, for the Notes tab: while it
+   * records, and after it while something in them isn't saved.
+   */
   notes: ReactNode | undefined;
   /**
    * Above the tabs: the steps from Save to the draft, a problem with the
@@ -60,7 +63,9 @@ export interface EventRecorder {
  * header's title slot (Voice Memos' and Otter's live bar): a breathing dot,
  * the clock, the room's level and one Pause; paused, the level goes and
  * Resume and Save take its room; once saved, how much is sent. Notes taken
- * meanwhile sit in the Notes tab, each a one-line box only once tapped.
+ * meanwhile sit in the Notes tab under a box that grows as it is typed in
+ * and saves with its arrow (`RecordingNotes`, #8045); they stay after the
+ * recording stops while a typed note or one that didn't save is left.
  *
  * The rules are `useRecorderRow`'s, the same the recording screen draws, so
  * both read one recorder: a recording started here and one started
@@ -231,7 +236,8 @@ export function useEventRecorder({
     ) : undefined;
 
   const notes =
-    live && screen.canNote ? (
+    (live && screen.canNote) ||
+    (screen.unsaved && (screen.canNote || screen.notes.length > 0)) ? (
       <RecordingNotes screen={screen} />
     ) : undefined;
 
