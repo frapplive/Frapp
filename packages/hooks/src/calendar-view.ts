@@ -333,8 +333,22 @@ export type ScheduleRow =
       /** Under Required's "Earlier this semester": how it went. */
       mark: RequiredMark | null;
     }
-  | { kind: "task"; key: string; task: CalendarTask; meta: string }
+  | {
+      kind: "task";
+      key: string;
+      task: CalendarTask;
+      meta: string;
+      /**
+       * How its circle reads: `late` once its time has passed (red), `today`
+       * for one due today and not yet late (the accent that marks today, so
+       * today's tasks stand out from the days ahead), `ahead` otherwise.
+       */
+      due: ScheduleTaskDue;
+    }
   | { kind: "birthday"; key: string; birthday: CalendarBirthday };
+
+/** How a Schedule task's circle reads: see the task row's `due`. */
+export type ScheduleTaskDue = "late" | "today" | "ahead";
 
 export interface ScheduleDay {
   /** `YYYY-MM-DD`. */
@@ -609,6 +623,7 @@ function rowsOfDay(
       key: task.key,
       task,
       meta: taskMeta(task, input.now),
+      due: taskDue(task, input.now),
     })),
     ...events
       .filter((event) => !eventIsDated(event))
@@ -616,9 +631,28 @@ function rowsOfDay(
   ];
 }
 
-/** Overdue is by the date: due before today, or earlier today and marked overdue. */
+/**
+ * The overdue row under Today holds only tasks due before today, by this
+ * device's date. A task due today stays a row under Today, even once its time
+ * has passed or the server, which reads a day without a time in UTC, already
+ * says Overdue in the evening west of Greenwich: folding today's tasks away
+ * hid the ones a member is finishing that day (Paul, 2026-12-15).
+ */
 function isOverdue(task: CalendarTask, today: string): boolean {
-  return task.day < today || (task.state === "overdue" && task.day === today);
+  return task.day < today;
+}
+
+/**
+ * A task row's circle, by this device's clock: late when its day is past or
+ * its time today has passed; a task due today without a time is due by the
+ * end of the day, so it isn't late until tomorrow.
+ */
+function taskDue(task: CalendarTask, now: Date): ScheduleTaskDue {
+  const today = localIsoDate(now);
+  if (task.day < today) return "late";
+  if (task.day > today) return "ahead";
+  const at = task.dueAt ? Date.parse(task.dueAt) : Number.NaN;
+  return Number.isFinite(at) && at <= now.getTime() ? "late" : "today";
 }
 
 /**
@@ -643,16 +677,6 @@ export function calendarSchedule(
   const overdueTasks = [...parts.tasks.values()]
     .flat()
     .filter((task) => isOverdue(task, today));
-  // An overdue task leaves today and the days ahead (it is the row under
-  // Today), but keeps its own past day.
-  for (const [day, list] of parts.tasks) {
-    if (day >= today) {
-      parts.tasks.set(
-        day,
-        list.filter((task) => !isOverdue(task, today)),
-      );
-    }
-  }
 
   const listed = new Set<string>([today]);
   // A day an address names is listed, so the link lands somewhere.

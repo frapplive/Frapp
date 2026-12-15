@@ -10,6 +10,7 @@ import {
   text,
 } from "../theme";
 import { type MenuEntry, useThingMenu } from "./menu";
+import { useAccent } from "./provider";
 
 /**
  * A list of days (R2Phones, R15Required), web's `ui/day-list.tsx` on the
@@ -149,13 +150,30 @@ export function TimeRow({
   );
 }
 
-/** A task's circle: empty while it is open (R2Phones). */
-export function TaskCircle({ overdue = false }: { overdue?: boolean }) {
+/**
+ * A task's circle: empty while it is open (R2Phones). Red once it is
+ * late; in the accent that marks today for one due today, so today's tasks
+ * stand out from the days ahead without a word.
+ */
+export function TaskCircle({
+  overdue = false,
+  today = false,
+}: {
+  overdue?: boolean;
+  today?: boolean;
+}) {
+  const accent = useAccent();
   return (
     <View
       style={[
         styles.circle,
-        { borderColor: overdue ? color.bad : color.controlMark },
+        {
+          borderColor: overdue
+            ? color.bad
+            : today
+              ? accent.text
+              : color.controlMark,
+        },
       ]}
       accessibilityElementsHidden
       importantForAccessibility="no"

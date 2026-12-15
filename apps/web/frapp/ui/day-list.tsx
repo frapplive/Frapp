@@ -145,14 +145,28 @@ export function TimeRow({
   );
 }
 
-/** A task's circle: empty while it is open (R2Schedule). */
-export function TaskCircle({ overdue = false }: { overdue?: boolean }) {
+/**
+ * A task's circle: empty while it is open (R2Schedule). Red once it is
+ * late; in the accent that marks today for one due today, so today's tasks
+ * stand out from the days ahead without a word.
+ */
+export function TaskCircle({
+  overdue = false,
+  today = false,
+}: {
+  overdue?: boolean;
+  today?: boolean;
+}) {
   return (
     <i
       aria-hidden="true"
       className={cn(
         "fr:block fr:size-icon fr:rounded-full fr:border-2",
-        overdue ? "fr:border-bad" : "fr:border-control-mark",
+        overdue
+          ? "fr:border-bad"
+          : today
+            ? "fr:border-accent-text"
+            : "fr:border-control-mark",
       )}
     />
   );
