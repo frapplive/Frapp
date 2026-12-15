@@ -61,7 +61,7 @@ import { MoreMenu } from "../ui/menu";
 import { Sheet } from "../ui/sheet";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { Choice, Tabs } from "../ui/segments";
+import { Choice, type SegmentOption } from "../ui/segments";
 import {
   EmptyLine,
   ErrorCard,
@@ -93,23 +93,20 @@ export { minutesTabsShown };
  * read only, and Tasks as the action items stand, each with its who and its
  * date to set, saved through the draft's editor (`DraftMinutes.editor`).
  */
-export function MinutesTabs({
+export function minutesTabPanels({
   minutes,
   people,
-  peopleWaiting,
-  tab,
-  onTab,
   onOpenPart,
 }: {
   minutes: TabbedMinutes;
   /** `null` where the chapter shows readers no attendance: no People tab. */
   people: MinutesPeople | null;
-  /** What People draws while the taker's roster is on its way, or failed. */
-  peopleWaiting: ReactNode;
-  tab: MinutesTab;
-  onTab: (tab: MinutesTab) => void;
   onOpenPart: (part: MinutesPart) => void;
-}) {
+}): {
+  tabs: readonly MinutesTab[];
+  /** Each tab's name, and a draft's Tasks count of what has nobody yet. */
+  entries: (SegmentOption<MinutesTab> & { content: ReactNode })[];
+} {
   const content = {
     summary: (
       <MinutesSummary summary={minutes.summary} draft={"editor" in minutes} />
@@ -122,25 +119,23 @@ export function MinutesTabs({
         <MinutesTasksTab tasks={minutes.tasks} />
       ),
     people: people ? (
-      <MinutesPeopleTab people={people} waiting={peopleWaiting} />
+      <MinutesPeopleTab people={people} />
     ) : null,
   } satisfies Record<MinutesTab, ReactNode>;
-  return (
-    <Tabs<MinutesTab>
-      label={MINUTES_PAGE_COPY.tabsLabel(minutes.meeting.event_name)}
-      value={tab}
-      onChange={onTab}
-      tabs={minutesTabEntries(minutes, people).map(
-        ({ value, label, draftCount }) => ({
-          value,
-          label,
-          // A draft's Tasks counts its action items (R7Phones 8: "Tasks 18").
-          ...(draftCount !== null ? { count: draftCount } : {}),
-          content: <View style={styles.tab}>{content[value]}</View>,
-        }),
-      )}
-    />
-  );
+  return {
+    tabs: minutesTabsShown(minutes.tabs, people),
+    entries: minutesTabEntries(minutes, people).map(
+      ({ value, label, unassigned }) => ({
+        value,
+        label,
+        // A draft's Tasks counts what has nobody yet, in the warning colour.
+        ...(unassigned !== null
+          ? { count: unassigned, countTone: "warn" as const }
+          : {}),
+        content: <View style={styles.tab}>{content[value]}</View>,
+      }),
+    ),
+  };
 }
 
 /**
@@ -493,8 +488,9 @@ function MinutesTasksTab({ tasks }: { tasks: PostedMinutes["tasks"] }) {
 
 /**
  * A draft's Tasks (R7Phones 8, R7Draft): To tell, the messages Post sends
- * first (#7531), then Has someone, the items that become tasks when it
- * posts, then Nobody named, in the minutes and not yet tasks. Three show in
+ * first (#7531), then Assigned, the items that become tasks when it posts,
+ * then Suggested tasks, which have nobody yet (their count in the warning
+ * colour). Three show in
  * each, then Show all. A To tell row's recipient is set in place, and its ⋯
  * edits the message in a sheet, makes it a task or removes it; a task row's
  * who and date are set in place, and its ⋯ removes it. Every change is the
@@ -525,7 +521,7 @@ function DraftTasksTab({ minutes }: { minutes: DraftMinutes }) {
       {tasks.tell.length > 0 ? (
         <CutSection
           title={MINUTES_DRAFT_COPY.toTell}
-          count={`${tasks.tell.length}`}
+          count={tasks.tell.length}
           rows={tasks.tell}
           shown={MINUTES_TASKS_SHOWN}
           render={(row) => (
@@ -549,7 +545,8 @@ function DraftTasksTab({ minutes }: { minutes: DraftMinutes }) {
       {tasks.nobody.length > 0 ? (
         <CutSection
           title={MINUTES_DRAFT_COPY.nobodyNamed}
-          count={`${tasks.nobody.length}`}
+          count={tasks.nobody.length}
+          countTone="warn"
           rows={tasks.nobody}
           shown={MINUTES_TASKS_SHOWN}
           render={render}
@@ -645,7 +642,6 @@ function DraftTellRow({
             onPick={(to) => onChange((item) => withTellRecipient(item, to))}
           />
         </View>
-        {row.note ? <Text style={styles.draftNote}>{row.note}</Text> : null}
       </View>
       <MoreMenu
         label={MINUTES_DRAFT_COPY.more(row.message)}
@@ -704,6 +700,7 @@ function DraftTellRow({
 function CutSection<T>({
   title,
   count,
+  countTone,
   action,
   rows,
   shown,
@@ -711,6 +708,7 @@ function CutSection<T>({
 }: {
   title: string;
   count: string | number;
+  countTone?: "warn";
   action?: ReactNode;
   rows: readonly T[];
   shown: number;
@@ -722,7 +720,12 @@ function CutSection<T>({
   );
   return (
     <View>
-      <SectionHeader title={title} count={count} action={action} />
+      <SectionHeader
+        title={title}
+        count={count}
+        countTone={countTone}
+        action={action}
+      />
       {rows.length > 0 ? <Group>{visible.map(render)}</Group> : null}
       {cuts ? (
         <View style={styles.more}>
@@ -780,19 +783,11 @@ function TaskRow({ row }: { row: MinutesTaskRow }) {
 
 /**
  * People (R7Phones 4): Didn't come, then Came, each symbol the way they were
- * marked; eight show, then Show all. While the taker's roster is on its way,
- * or failed, the screen's own People list stands in, with its skeleton and
- * its retry.
+ * marked; eight show, then Show all. Whoever takes attendance marks it in
+ * People instead (`take-attendance.tsx`), so never reads this.
  */
-function MinutesPeopleTab({
-  people,
-  waiting,
-}: {
-  people: MinutesPeople;
-  waiting: ReactNode;
-}) {
+function MinutesPeopleTab({ people }: { people: MinutesPeople }) {
   const { avatarTintFor } = useMemberDisplayNames();
-  if (people.status === "waiting") return <>{waiting}</>;
   const copy = MINUTES_PAGE_COPY.people;
   const sections = minutesPeopleSections(people);
   return (
@@ -879,7 +874,6 @@ const styles = StyleSheet.create({
   draftWords: { flex: 1, gap: space[2] },
   draftTitle: { ...text("body", "semibold"), color: color.text },
   draftChips: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
-  draftNote: { ...text("meta"), color: color.textMuted },
   editSheet: {
     gap: space[3],
     paddingHorizontal: size.screenInset,

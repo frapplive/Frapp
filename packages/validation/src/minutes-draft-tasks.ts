@@ -24,7 +24,8 @@ import { TASK_AUDIENCE_COPY } from "./task-audience";
  * sends from the viewer (#7531, as `MinutesMessagesService` sends them: never
  * to the viewer, at most `MINUTES_MESSAGES_PER_POST_MAX`, and one with nobody
  * picked yet becomes a task instead); Assigned, what becomes a task when
- * it posts; and Suggested tasks, what stays in the minutes.
+ * it posts; and Suggested tasks, which have nobody yet and stay in the
+ * minutes.
  *
  * An action item is for one of: one member (`owner_user_id`), several named
  * members (`assignee_ids`, two to 25), everyone the meeting invites
@@ -53,8 +54,6 @@ export const MINUTES_DRAFT_COPY = {
   postedToast: "Minutes posted",
   /** The Tasks tab's sections (R7Draft). */
   toTell: "To tell",
-  /** Under a To tell row with nobody picked yet: what Post does with it. */
-  taskUnlessPicked: "A task when it posts, unless you pick someone",
   hasSomeone: "Assigned",
   nobodyNamed: "Suggested tasks",
   addSomeone: "Add someone",
@@ -206,12 +205,6 @@ export interface MinutesDraftTellRow {
    * chat by the screen, and an open one says Pick who to tell.
    */
   toLabel: string | null;
-  /**
-   * The row's line under its message, or null: an open one says it becomes
-   * a task at Post unless someone is picked, since the post sends nothing
-   * without a recipient.
-   */
-  note: string | null;
 }
 
 /**
@@ -226,9 +219,9 @@ export interface MinutesDraftTasks {
    * tell to the viewer, or past the post's cap, is listed as a task.
    */
   tell: MinutesDraftTellRow[];
-  /** Has someone: one member, several, or everyone invited. */
+  /** Assigned: one member, several, or everyone invited. */
   named: MinutesDraftTaskRow[];
-  /** Nobody named: in the minutes, not yet tasks. */
+  /** Suggested tasks: nobody yet, so they stay in the minutes. */
   nobody: MinutesDraftTaskRow[];
   /** Every action item with words, for the tab's count. */
   total: number;
@@ -269,7 +262,6 @@ export function minutesDraftTasksOf(
         message: item.tell.message,
         to,
         toLabel: to.kind === "member" ? nameOf(to.userId) : null,
-        note: open ? MINUTES_DRAFT_COPY.taskUnlessPicked : null,
       });
       return [];
     }

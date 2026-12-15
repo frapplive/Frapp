@@ -1,19 +1,22 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { TakeAttendancePage } from "@repo/hooks/take-attendance-page";
+import {
+  TAKE_ATTENDANCE_WORDS,
+  type TakeAttendancePage,
+} from "@repo/hooks/take-attendance-page";
 import {
   attendancePersonFixture as person,
   takeAttendanceReadyFixture,
 } from "@repo/hooks/take-attendance-fixtures";
-import { TakeAttendance } from "./take-attendance";
+import { AttendanceMarking } from "./take-attendance";
 
 /**
- * Take / Edit attendance on web (3A7, #7006; R3Attend; #6529): the head and
- * tally, Everyone | Not marked with Mark all N here, one list with each row
- * led by its place, a tap per mark (and on the held one to clear), Find a
- * name or number, and the event page for someone
- * who doesn't take its attendance. What it says is `useTakeAttendancePage`,
+ * Attendance marking in the event's People tab on web (3A7, #7006; R3Attend;
+ * #6529; Paul, 2026-12-14): the tally, Everyone | Not marked with Mark all N
+ * here, one list with each row led by its place, a tap per mark (and on the
+ * held one to clear), Find a name or number, and why there is no list for
+ * someone who doesn't take its attendance. What it says is `useTakeAttendancePage`,
  * whose lines and order `take-attendance-page.spec.tsx` in `@repo/hooks`
  * holds.
  */
@@ -40,9 +43,6 @@ vi.mock("@/lib/address/address", () => ({
 vi.mock("@repo/hooks/take-attendance-page", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/take-attendance-page")>()),
   useTakeAttendancePage: () => state.page,
-}));
-vi.mock("./event-page", () => ({
-  EventPage: () => <p>The event page</p>,
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -103,13 +103,11 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("Take attendance on web", () => {
-  it("draws the head, the tally, the filter and one list in order, each row led by its place", () => {
+describe("Attendance marking in People on web", () => {
+  it("draws the tally, the filter and one list in order, each row led by its place", () => {
     state.page = ready();
-    render(<TakeAttendance eventId="e1" />);
-    expect(
-      screen.getByRole("heading", { level: 1, name: "Take attendance" }),
-    ).toBeTruthy();
+    render(<AttendanceMarking eventId="e1" />);
+    expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
     expect(screen.getByText("1 here · 1 late · 5 not marked")).toBeTruthy();
     const filter = screen.getByRole("radiogroup", { name: "Who to show" });
     expect(within(filter).getByRole("radio", { name: /^Everyone\s*7$/ })).toBeTruthy();
@@ -142,7 +140,7 @@ describe("Take attendance on web", () => {
       list: { ...ready().list, people, numbered: false },
       shown: people,
     });
-    render(<TakeAttendance eventId="e1" />);
+    render(<AttendanceMarking eventId="e1" />);
     expect(screen.queryByText("2")).toBeNull();
     expect(screen.queryByText(/number/)).toBeNull();
   });
@@ -151,7 +149,7 @@ describe("Take attendance on web", () => {
     const shown = everyone().filter((entry) => entry.mark === null);
     state.page = ready({ filter: "not_marked", shown });
     const user = userEvent.setup();
-    render(<TakeAttendance eventId="e1" />);
+    render(<AttendanceMarking eventId="e1" />);
     expect(screen.queryByText("Marcus Hale")).toBeNull();
     expect(screen.getByText("Owen Park")).toBeTruthy();
     await user.click(screen.getByRole("radio", { name: /^Everyone\s*7$/ }));
@@ -160,22 +158,14 @@ describe("Take attendance on web", () => {
 
   it("says everyone is marked when Not marked has nobody left", () => {
     state.page = ready({ filter: "not_marked", shown: [] });
-    render(<TakeAttendance eventId="e1" />);
+    render(<AttendanceMarking eventId="e1" />);
     expect(screen.getByText("Everyone is marked.")).toBeTruthy();
-  });
-
-  it("is Edit attendance after the event", () => {
-    state.page = ready({ title: "Edit attendance" });
-    render(<TakeAttendance eventId="e1" />);
-    expect(
-      screen.getByRole("heading", { level: 1, name: "Edit attendance" }),
-    ).toBeTruthy();
   });
 
   it("marks with a tap, and a tap on the held one asks the model to clear it", async () => {
     state.page = ready();
     const user = userEvent.setup();
-    render(<TakeAttendance eventId="e1" />);
+    render(<AttendanceMarking eventId="e1" />);
     const ben = screen.getByRole("radiogroup", {
       name: "Ben Carver's attendance",
     });
@@ -194,7 +184,7 @@ describe("Take attendance on web", () => {
   it("moves along a row's choices with the arrows without writing a mark", async () => {
     state.page = ready();
     const user = userEvent.setup();
-    render(<TakeAttendance eventId="e1" />);
+    render(<AttendanceMarking eventId="e1" />);
     const marcus = screen.getByRole("radiogroup", {
       name: "Marcus Hale's attendance",
     });
@@ -209,7 +199,7 @@ describe("Take attendance on web", () => {
   it("marks everyone unmarked here", async () => {
     state.page = ready();
     const user = userEvent.setup();
-    render(<TakeAttendance eventId="e1" />);
+    render(<AttendanceMarking eventId="e1" />);
     await user.click(screen.getByRole("button", { name: "Mark all 5 here" }));
     expect(state.markAll).toHaveBeenCalled();
   });
@@ -217,7 +207,7 @@ describe("Take attendance on web", () => {
   it("finds a member by their number", async () => {
     state.page = ready();
     const user = userEvent.setup();
-    render(<TakeAttendance eventId="e1" />);
+    render(<AttendanceMarking eventId="e1" />);
     await user.type(
       screen.getByRole("searchbox", { name: "Find a name or number" }),
       "4",
@@ -229,7 +219,7 @@ describe("Take attendance on web", () => {
   it("finds a name across everyone, marked or not", async () => {
     state.page = ready();
     const user = userEvent.setup();
-    render(<TakeAttendance eventId="e1" />);
+    render(<AttendanceMarking eventId="e1" />);
     await user.type(screen.getByRole("searchbox"), "ar");
     expect(screen.getByText("3 names of 7")).toBeTruthy();
     expect(screen.getByText("Ben Carver")).toBeTruthy();
@@ -242,7 +232,7 @@ describe("Take attendance on web", () => {
     state.page = ready({
       shown: [person("Left Member", "PRESENT", { invited: false })],
     });
-    render(<TakeAttendance eventId="e1" />);
+    render(<AttendanceMarking eventId="e1" />);
     const row = screen.getByRole("radiogroup", {
       name: "Left Member's attendance",
     });
@@ -254,18 +244,12 @@ describe("Take attendance on web", () => {
     ).toBe(false);
   });
 
-  it("goes back to the event with Done", async () => {
-    state.page = ready();
-    const user = userEvent.setup();
-    render(<TakeAttendance eventId="e1" />);
-    await user.click(screen.getByRole("button", { name: "Done" }));
-    expect(state.close).toHaveBeenCalledWith(["attend"]);
-  });
-
-  it("shows the event page, and drops the mark, for someone who doesn't take attendance", () => {
+  it("says why there is no list for someone who doesn't take attendance", () => {
     state.page = { status: "closed", event: { id: "e1" }, reason: "not_yours" };
-    render(<TakeAttendance eventId="e1" />);
-    expect(screen.getByText("The event page")).toBeTruthy();
-    expect(state.replace).toHaveBeenCalledWith({ attend: null });
+    render(<AttendanceMarking eventId="e1" />);
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+    expect(
+      screen.getByText(TAKE_ATTENDANCE_WORDS.closed.not_yours),
+    ).toBeTruthy();
   });
 });

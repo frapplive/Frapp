@@ -82,6 +82,8 @@ export function ScheduleView({
               title={row.event.name}
               meta={row.meta}
               href={eventWebHref(row.event.id)}
+              outline={row.now}
+              outlineWord={row.now ? CALENDAR_WORDS.rowNow[row.now] : undefined}
               trailing={
                 row.mark ? (
                   <StatusSymbol status={row.mark.status} word={row.mark.word} />

@@ -188,22 +188,18 @@ describe("a draft's To tell (#7531)", () => {
         message: "The retreat moved to Saturday.",
         to: { kind: "member", userId: TESS },
         toLabel: "Tess Vaughn",
-        note: null,
       },
       {
         index: 2,
         message: "The retreat moved to Saturday.",
         to: { kind: "channel", channelId: CHANNEL },
         toLabel: null,
-        note: null,
       },
       {
         index: 3,
         message: "The retreat moved to Saturday.",
         to: { kind: "open" },
         toLabel: null,
-        // Nobody picked: the post sends nothing, so it says it becomes a task.
-        note: MINUTES_DRAFT_COPY.taskUnlessPicked,
       },
     ]);
   });

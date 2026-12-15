@@ -269,6 +269,7 @@ The chapter's colour marks a chip that is on.
 
 - On web a day's name and date sit in a column before its rows (`dayColumn`), today's name in the chapter's colour; on the phone they share one line over the rows.
 - On web a `TimeRow` is a `Row` whose lead is the time in a column (`timeColumn`), with the event type's colour as a `rail` down its edge; a task leads with its circle instead. The phone draws the same row with its press reaching the trailing edge, as `Row`'s does.
+- An event on now (the event page's own live rule, `eventPagePhase`; a calendar-only event while it runs) is outlined in the "here" green with its wash; one starting within the hour gets a plain `lineStrong` outline. No words are added on screen: a screen reader hears "on now" or "starting soon" after the name (`scheduleNow`, `CALENDAR_WORDS.rowNow`; Paul, 2026-12-14: "indicators over words").
 - What each day lists, and in what order, is `@repo/hooks/calendar-view`, read by both apps.
 
 ### MonthGrid

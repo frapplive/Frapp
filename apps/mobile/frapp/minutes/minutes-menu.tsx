@@ -19,7 +19,6 @@ import {
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { asRoute } from "@/lib/href";
 import {
-  attendancePath,
   eventPath,
   minutesPartPath,
   minutesPath,
@@ -85,7 +84,7 @@ export function useMinutesMenu({
       edit: (meeting) =>
         onEdit ? onEdit(meeting.id) : go(minutesPath(meeting.id)),
       attendance: (meeting) =>
-        meeting.event_id && go(attendancePath(meeting.event_id)),
+        meeting.event_id && go(eventPath(meeting.event_id, { tab: "people" })),
       copyLink: (meeting) =>
         copyText(
           `${webAppOrigin()}${minutesWebHref(meeting.id)}`,

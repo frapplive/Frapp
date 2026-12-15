@@ -1,7 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
 import { useMemberDisplayNames } from "@repo/hooks";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
 import {
@@ -18,15 +16,9 @@ import {
   takeAttendanceMarkOptions,
   useTakeAttendanceFind,
 } from "@repo/hooks/take-attendance-view";
-import { WEB_ADDRESS_PARAMS } from "@repo/validation";
-import { closeAddress, replaceAddress } from "@/lib/address/address";
-import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
-import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
-import { PaneHeader } from "../ui/pane-header";
-import { Pane, PaneBody } from "../ui/pane";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
@@ -38,72 +30,31 @@ import {
   SkeletonRow,
 } from "../ui/states";
 import { toast } from "../ui/toast";
-import { EventPage } from "./event-page";
-
-const ATTEND_PARAM = WEB_ADDRESS_PARAMS.events.attend;
 
 type Ready = Extract<TakeAttendancePage, { status: "ready" }>;
 
 /**
- * Take / Edit attendance in the new look (3A7, #7006; R3Attend,
- * R15Calendar's "finding a name"), at `/events?event=<id>&attend=1`, over
- * the event's page in the same pane. The organizer goes down the list and
- * gives each person Here, Late or Excused; a tap on the held one clears it.
- * One list in the chapter's fraternal order (#6526, #6529), each row led by
- * its place, under Everyone | Not marked and Mark all N here; a mark
- * changes its row in place. Find a name or number searches everyone. What
- * it says, and in which order, is `useTakeAttendancePage`
- * (`@repo/hooks/take-attendance-page`), which the phone reads too.
- *
- * Someone who doesn't take the event's attendance, or arrives before
- * check-in opens, gets the event's page and the mark leaves the address.
+ * Attendance marking in the new look, inside the event's People tab (3A7,
+ * #7006; R3Attend, R15Calendar's "finding a name"; merged into People by
+ * Paul, 2026-12-14: "merge Take attendance with People"). The organizer
+ * goes down the list and gives each person Here, Late or Excused; a tap on
+ * the held one clears it. One list in the chapter's fraternal order (#6526,
+ * #6529), each row led by its place, under Everyone | Not marked and Mark
+ * all N here; a mark changes its row in place. Find a name or number
+ * searches everyone. What it says, and in which order, is
+ * `useTakeAttendancePage` (`@repo/hooks/take-attendance-page`), which the
+ * phone reads too.
  */
-export function TakeAttendance({ eventId }: { eventId: string }) {
+export function AttendanceMarking({ eventId }: { eventId: string }) {
   const page = useTakeAttendancePage(eventId, (line) => toast({ line }));
-  const closed = page.status === "closed";
-  useEffect(() => {
-    if (closed) replaceAddress({ [ATTEND_PARAM]: null });
-  }, [closed]);
-  if (closed) return <EventPage eventId={eventId} />;
-  return <TakeAttendancePane page={page} />;
-}
-
-function TakeAttendancePane({
-  page,
-}: {
-  page: Exclude<TakeAttendancePage, { status: "closed" }>;
-}) {
-  const router = useRouter();
-  const calendar = shellPage(PLACE_PATHS.calendar);
-  const back = () => closeAddress([ATTEND_PARAM]);
-  const ready = page.status === "ready" ? page : null;
   return (
-    <Pane>
-      <PaneHeader
-        title={ready?.title ?? TAKE_ATTENDANCE_WORDS.take}
-        back={{
-          to: ready?.event.name ?? calendar.title,
-          onBack: back,
-        }}
-        action={
-          <Button variant="main" onClick={back}>
-            {TAKE_ATTENDANCE_WORDS.done}
-          </Button>
-        }
-        onClose={calendar.closes ? () => router.push(CHAT_PATH) : undefined}
-      />
-      <PaneBody>
-        <TakeAttendanceBody page={page} />
-      </PaneBody>
-    </Pane>
+    <div className="fr:flex fr:flex-col fr:gap-4">
+      <TakeAttendanceBody page={page} />
+    </div>
   );
 }
 
-function TakeAttendanceBody({
-  page,
-}: {
-  page: Exclude<TakeAttendancePage, { status: "closed" }>;
-}) {
+function TakeAttendanceBody({ page }: { page: TakeAttendancePage }) {
   switch (page.status) {
     case "loading":
       return (
@@ -116,9 +67,9 @@ function TakeAttendanceBody({
         </Skeleton>
       );
     case "gone":
-      return (
-<EmptyLine>{EVENT_PAGE_WORDS.gone}</EmptyLine>
-      );
+      return <EmptyLine>{EVENT_PAGE_WORDS.gone}</EmptyLine>;
+    case "closed":
+      return <EmptyLine>{TAKE_ATTENDANCE_WORDS.closed[page.reason]}</EmptyLine>;
     case "error":
       return (
         <ErrorCard
@@ -134,7 +85,7 @@ function TakeAttendanceBody({
 }
 
 /**
- * The head, Find a name or number, then Everyone | Not marked with Mark all
+ * The tally, Find a name or number, then Everyone | Not marked with Mark all
  * N here, and the one list (or what was found). Rows never move on a mark.
  */
 function RollCall({ page }: { page: Ready }) {
@@ -144,22 +95,9 @@ function RollCall({ page }: { page: Ready }) {
   const markAll = takeAttendanceMarkAllLabel(list);
   return (
     <>
-      <div className="fr:flex fr:flex-col fr:gap-1">
-        <p className="fr:m-0 fr:text-label fr:text-text-muted">
-          {page.title}
-        </p>
-        <p aria-hidden="true" className="fr:m-0 fr:text-display fr:text-text">
-          {page.event.name}
-        </p>
-        {page.when ? (
-          <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
-            {page.when}
-          </p>
-        ) : null}
-        <p className="fr:m-0 fr:text-label fr:text-text-muted" aria-live="polite">
-          {list.tally}
-        </p>
-      </div>
+      <p className="fr:m-0 fr:text-label fr:text-text-muted" aria-live="polite">
+        {list.tally}
+      </p>
       {list.total === 0 ? (
         <EmptyLine>{TAKE_ATTENDANCE_WORDS.nobody}</EmptyLine>
       ) : (
