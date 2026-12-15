@@ -2210,7 +2210,9 @@ export class TaskService {
     // reported a zone reads it in the assigner's, labelled (push-copy.ts).
     const body = (timeZone: string | null, labelZone: boolean) =>
       joinFacts(
-        assigner ? `From ${assigner}` : 'Assigned to you',
+        // "Task" leads, so the line says what the title names (#8048:
+        // members read a task's name alone as a mystery push).
+        assigner ? `New task from ${assigner}` : 'New task',
         // A task with no due date (#5761) names no day.
         task.due_date === null
           ? null
@@ -2222,7 +2224,7 @@ export class TaskService {
       task.chapter_id,
       {
         // Named for the task, like every task push (notifications.md § What
-        // a push says): "Book the venue" / "From Paul · due Friday, November 14".
+        // a push says): "Book the venue" / "New task from Paul · due Friday, November 14".
         title: task.title,
         body: body(creatorZone, true),
         personalize: (recipient) => ({

@@ -1358,12 +1358,12 @@ export class ScheduledJobsService {
    */
   private dueInPhrase(dueAt: Date, now: Date): string {
     const minutes = Math.round((dueAt.getTime() - now.getTime()) / 60_000);
-    if (minutes < 1) return 'Due now';
+    if (minutes < 1) return 'Task due now';
     if (minutes < 60) {
-      return `Due in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
+      return `Task due in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
     }
     const hours = Math.round(minutes / 60);
-    return `Due in ${hours} ${hours === 1 ? 'hour' : 'hours'}`;
+    return `Task due in ${hours} ${hours === 1 ? 'hour' : 'hours'}`;
   }
 
   private notifyTimedTaskDueSoon(task: SweepTaskRow, dueAt: Date, now: Date) {
@@ -1452,8 +1452,8 @@ export class ScheduledJobsService {
       threshold: 'DUE_SOON',
       dueDate: task.due_date,
       recipients: [task.assignee_id],
-      title: `Task due ${when}`,
-      body: `"${task.title}" is due ${when}.`,
+      title: task.title,
+      body: `Task due ${when}`,
       category: 'tasks',
       target: { screen: 'tasks', taskId: task.id },
     });
@@ -1512,7 +1512,7 @@ export class ScheduledJobsService {
       },
       resolveFailureLevel: 'warning',
       title: task.title,
-      body: `Overdue · was due ${formatDueDate(task.due_date)}`,
+      body: `Task overdue · was due ${formatDueDate(task.due_date)}`,
       category: 'tasks',
       target: { screen: 'tasks', taskId: task.id },
     });
@@ -1527,7 +1527,7 @@ export class ScheduledJobsService {
           this.taskService.followerRecipients(task, task.chapter_id),
         resolveFailureLevel: 'warning',
         title: task.title,
-        body: `Overdue · was due ${formatDueDate(task.due_date)}`,
+        body: `Task overdue · was due ${formatDueDate(task.due_date)}`,
         category: 'tasks',
         target: { screen: 'tasks', taskId: task.id },
       });

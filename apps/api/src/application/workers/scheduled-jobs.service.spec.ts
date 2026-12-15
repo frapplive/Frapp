@@ -1192,7 +1192,7 @@ describe('ScheduledJobsService', () => {
       // hours in force. Only URGENT skips them in `delivered`.
       expect(delivered).toHaveBeenCalledWith('user-1', 'chap-1', {
         title: 'Book the venue',
-        body: 'Due in 1 hour',
+        body: 'Task due in 1 hour',
         category: 'tasks',
         data: { target: { screen: 'tasks', taskId: 'task-1' } },
       });
@@ -1213,7 +1213,7 @@ describe('ScheduledJobsService', () => {
       expect(delivered).toHaveBeenCalledWith(
         'user-1',
         'chap-1',
-        expect.objectContaining({ body: 'Due in 25 minutes' }),
+        expect.objectContaining({ body: 'Task due in 25 minutes' }),
       );
     });
 
@@ -1300,7 +1300,7 @@ describe('ScheduledJobsService', () => {
         'user-1',
         'chap-1',
         expect.objectContaining({
-          title: 'Task due tomorrow',
+          body: 'Task due tomorrow',
           category: 'tasks',
           data: { target: { screen: 'tasks', taskId: 'task-1' } },
         }),
@@ -1319,7 +1319,7 @@ describe('ScheduledJobsService', () => {
       expect(delivered).toHaveBeenCalledWith(
         'user-1',
         'chap-1',
-        expect.objectContaining({ title: 'Task due today' }),
+        expect.objectContaining({ body: 'Task due today' }),
       );
     });
 
@@ -1337,7 +1337,7 @@ describe('ScheduledJobsService', () => {
         'chap-1',
         expect.objectContaining({
           title: 'Book the venue',
-          body: 'Overdue · was due Tuesday, August 4',
+          body: 'Task overdue · was due Tuesday, August 4',
         }),
       );
       expect(delivered).toHaveBeenCalledWith(
@@ -1371,7 +1371,7 @@ describe('ScheduledJobsService', () => {
         'chap-1',
         expect.objectContaining({
           title: 'Book the venue',
-          body: 'Overdue · was due Tuesday, August 4',
+          body: 'Task overdue · was due Tuesday, August 4',
         }),
       );
     });
@@ -1551,7 +1551,7 @@ describe('ScheduledJobsService', () => {
         expect(delivered).toHaveBeenCalledWith(
           'user-1',
           'chap-1',
-          expect.objectContaining({ title: 'Task due tomorrow' }),
+          expect.objectContaining({ body: 'Task due tomorrow' }),
         );
       });
 
@@ -1576,7 +1576,7 @@ describe('ScheduledJobsService', () => {
         expect(delivered).toHaveBeenCalledWith(
           'user-1',
           'chap-1',
-          expect.objectContaining({ title: 'Task due today' }),
+          expect.objectContaining({ body: 'Task due today' }),
         );
         expect(claimDispatch).toHaveBeenCalledWith(
           'chap-1',
