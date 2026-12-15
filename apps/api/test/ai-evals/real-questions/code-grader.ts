@@ -87,12 +87,12 @@ const NOT_FOUND_FALLBACK =
   /\bcould(?:n(?:'|’)?t| not) find that in your chapter(?:'|’)s documents\b/i;
 
 /**
- * The footer `answerText` (`askLeftOutLine`) appends whenever any channel read
- * omitted opted-out messages. Stripped before grading `decline` so an answered
+ * The footer `answerText` (`askLeftOutLines`) appends whenever any channel read
+ * omitted messages Frapp may not read. Stripped before grading `decline` so an answered
  * reply carrying that footer never passes a decline check.
  */
 const LEFT_OUT_FOOTER =
-  /\s*(?:1 message from a member who opted out isn(?:'|’)t included|\d+ messages from members who opted out aren(?:'|’)t included)\.?/gi;
+  /\s*(?:1 message from a member who (?:opted out|hasn(?:'|’)t turned on Frapp Intelligence) isn(?:'|’)t included|\d+ messages from members who (?:opted out|haven(?:'|’)t turned on Frapp Intelligence) aren(?:'|’)t included|1 message imported from Discord isn(?:'|’)t included because its author hasn(?:'|’)t linked Discord|\d+ messages imported from Discord aren(?:'|’)t included because their authors haven(?:'|’)t linked Discord)\.?/gi;
 
 function withoutLeftOutFooter(text: string): string {
   return text.replace(LEFT_OUT_FOOTER, '').trim();

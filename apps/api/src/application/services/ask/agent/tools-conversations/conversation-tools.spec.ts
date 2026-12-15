@@ -15,6 +15,7 @@ import {
   fitSources,
   readDateRange,
   recordId,
+  withheldNote,
 } from './conversation-lines';
 import {
   FindDocumentsTool,
@@ -559,6 +560,55 @@ describe('conversation and record tools', () => {
     });
   });
 
+  describe('withheldNote', () => {
+    const at = (day: number) =>
+      `2026-09-${String(day).padStart(2, '0')}T16:00:00.000Z`;
+
+    it('says nothing when nothing was withheld', () => {
+      expect(withheldNote([], 'America/New_York')).toBeNull();
+    });
+
+    it("counts by the asker's day, not the server's", () => {
+      // 02:00Z on the 16th is still the 15th in New York.
+      expect(
+        withheldNote(
+          [{ id: 'm1', senderId: null, createdAt: '2026-09-16T02:00:00.000Z' }],
+          'America/New_York',
+        ),
+      ).toContain('Posted on Tuesday, September 15, 2026 (1).');
+    });
+
+    it('names the first five days and counts the rest', () => {
+      const note = withheldNote(
+        [1, 2, 3, 4, 5, 6, 7].map((day) => ({
+          id: String(day),
+          senderId: null,
+          createdAt: at(day),
+        })),
+        'America/New_York',
+      );
+      expect(note).toContain(
+        '7 messages here cannot be read: 7 imported from Discord by authors who have not linked Discord to Frapp.',
+      );
+      expect(note).toContain(
+        'Saturday, September 5, 2026 (1) and 2 more days.',
+      );
+      expect(note).not.toContain('September 6');
+    });
+
+    it('says one more day, not days', () => {
+      const note = withheldNote(
+        [1, 2, 3, 4, 5, 6].map((day) => ({
+          id: String(day),
+          senderId: null,
+          createdAt: at(day),
+        })),
+        'America/New_York',
+      );
+      expect(note).toContain('(1) and 1 more day.');
+    });
+  });
+
   describe('read_channel', () => {
     const args = {
       channel: '',
@@ -626,6 +676,28 @@ describe('conversation and record tools', () => {
       ]);
       expect(result.leftOutMessages).toBe(3);
       expect(result.note).toBeNull();
+    });
+
+    it('tells the model a day holds messages it cannot read, why in kind, and never whose (#8000)', async () => {
+      // An announcement imported from Discord by an author nobody linked,
+      // the case that read as "nothing was posted that day".
+      const { tool } = build(
+        stretchOf([], {
+          leftOut: 3,
+          withheld: [
+            { id: 'a', senderId: null, createdAt: '2026-09-15T19:43:56.000Z' },
+            { id: 'b', senderId: null, createdAt: '2026-09-16T21:25:22.000Z' },
+            { id: 'c', senderId: DANA, createdAt: '2026-09-16T22:00:00.000Z' },
+          ],
+        }),
+      );
+      const result = await tool.run({ ...args, channel: 'general' }, context);
+      expect(result.leftOutMessages).toBe(3);
+      expect(result.unlinkedMessages).toBe(2);
+      expect(result.note).toBe(
+        "No messages to read in #general there. 3 messages here cannot be read: 2 imported from Discord by authors who have not linked Discord to Frapp, 1 from a member who hasn't turned on Frapp Intelligence. Posted on Tuesday, September 15, 2026 (1); Wednesday, September 16, 2026 (2). They exist, so never say nothing was posted then or that a message is not there: say there are messages on that day you cannot read, and why.",
+      );
+      expect(result.note).not.toContain(DANA);
     });
 
     it('says what kind of message it was, the roles its author holds, and which thread a reply is in (#4915, #5170)', async () => {
@@ -872,7 +944,7 @@ describe('conversation and record tools', () => {
       passages?: unknown[];
       retrieval?: unknown;
       stretch?: unknown;
-      withheld?: { id: string; senderId: string | null }[];
+      withheld?: { id: string; senderId: string | null; createdAt: string }[];
     }) => {
       const { scope } = scopeWith();
       const search = {
@@ -1017,16 +1089,47 @@ describe('conversation and record tools', () => {
       catchUp.readableAmong.mockResolvedValueOnce({
         messages: [],
         leftOut: 1,
-        withheld: [{ id: MESSAGE, senderId: SAM }],
+        withheld: [
+          { id: MESSAGE, senderId: SAM, createdAt: '2026-11-10T20:00:00.000Z' },
+        ],
         chatOff: false,
       });
       const result = await tool.run({ ...args, query: 'formal' }, context);
       expect(result).toMatchObject({
         sources: [],
         entities: [],
-        note: 'No messages matched.',
         leftOutMessages: 1,
+        unlinkedMessages: 0,
       });
+      // The model is told the message exists and when, never whose (#8000).
+      expect(result.note).toMatch(
+        /^No messages matched\. 1 message here cannot be read: 1 from a member who hasn't turned on Frapp Intelligence\. Posted on Tuesday, November 10, 2026 \(1\)\./,
+      );
+    });
+
+    it("tells the model nothing of a named member's withheld messages under from (#8000)", async () => {
+      const { tool, catchUp } = build({ hits: [hit()] });
+      catchUp.readableAmong.mockResolvedValue({
+        messages: [],
+        leftOut: 1,
+        withheld: [
+          {
+            id: MESSAGE,
+            senderId: DANA,
+            createdAt: '2026-11-10T20:00:00.000Z',
+          },
+        ],
+        chatOff: false,
+      });
+      const result = await tool.run(
+        { ...args, query: 'formal', from: 'Dana Reyes' },
+        context,
+      );
+      // The count still reaches the member's own note, as before.
+      expect(result.leftOutMessages).toBe(1);
+      expect(result.note).not.toMatch(
+        /cannot be read|Frapp Intelligence|November 10/,
+      );
     });
 
     it('says chat is off, and counts nothing as left out, when the chapter switched it off', async () => {
@@ -1052,15 +1155,29 @@ describe('conversation and record tools', () => {
       const { tool } = build({
         hits: [hit()],
         // The word search and two overlapping conversations all met `held-1`.
-        withheld: [{ id: 'held-1', senderId: DANA }],
+        withheld: [
+          {
+            id: 'held-1',
+            senderId: DANA,
+            createdAt: '2026-11-10T20:00:00.000Z',
+          },
+        ],
         passages: [passage, passage],
         stretch: {
           channel: { id: GENERAL, name: 'general' },
           messages: [],
           leftOut: 2,
           withheld: [
-            { id: 'held-1', senderId: DANA },
-            { id: 'held-2', senderId: SAM },
+            {
+              id: 'held-1',
+              senderId: DANA,
+              createdAt: '2026-11-10T20:00:00.000Z',
+            },
+            {
+              id: 'held-2',
+              senderId: SAM,
+              createdAt: '2026-11-10T20:00:00.000Z',
+            },
           ],
           notRead: 0,
           chatOff: false,
@@ -1148,8 +1265,16 @@ describe('conversation and record tools', () => {
           messages: [first, second],
           leftOut: 2,
           withheld: [
-            { id: 'held-1', senderId: DANA },
-            { id: 'held-2', senderId: null },
+            {
+              id: 'held-1',
+              senderId: DANA,
+              createdAt: '2026-11-10T20:00:00.000Z',
+            },
+            {
+              id: 'held-2',
+              senderId: null,
+              createdAt: '2026-11-10T20:00:00.000Z',
+            },
           ],
           notRead: 0,
           chatOff: false,
