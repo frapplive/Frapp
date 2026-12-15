@@ -494,12 +494,17 @@ export function createSentry({
 
 /**
  * An error's title with the shapes that could be a member's taken out, for
- * the public repository: an email, a long id, a long number. Sentry's title
- * is an exception's message, and a message can carry what a member typed.
+ * the public repository: an email, an IP address, a long id, a long number.
+ * Sentry's title is an exception's message, and a message can carry what a
+ * member typed.
  */
 export const scrubbed = (title: string) =>
   title
     .replace(/[^\s@<>()[\]"']+@[^\s@<>()[\]"']+\.[A-Za-z]{2,}/g, "[email]")
+    .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, "[ip]")
+    // IPv6, written out whole or with "::" (and at least one group, so a bare "::" stays).
+    .replace(/(?<![0-9A-Za-z:])(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}(?![0-9A-Za-z:])/gi, "[ip]")
+    .replace(/(?<![0-9A-Za-z:])(?=[0-9a-f:]*[0-9a-f])(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,6})?::(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,6})?(?![0-9A-Za-z:])/gi, "[ip]")
     .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, "[id]")
     .replace(/\b[0-9a-f]{24,}\b/gi, "[id]")
     .replace(/\d{6,}/g, "[number]");
@@ -524,7 +529,7 @@ export function briefOf(error: SentryError): { title: string; text: string } {
     "",
     "## Agent brief",
     "",
-    `1. **Read it in Sentry first**, through the Frapp console's tools with issue short id \`${error.shortId}\` (no Sentry connector needed): \`sentry_error\` for the stack, release, environment and counts, \`sentry_event\` for the breadcrumbs (screens, taps, network calls) and the device, OS and app version, \`sentry_events\` for its other events. If the session has no console tools, say so in the plan and stop; do not guess from the title.`,
+    `1. **Read it in Sentry first**, through the Frapp console's tools with issue short id \`${error.shortId}\` (no Sentry connector needed): \`sentry_error\` for the stack, release, environment and counts, \`sentry_event\` for the breadcrumbs (screens, taps, network calls) and the device, OS and app version, \`sentry_events\` for its other events. If the session has no console tools, use a Sentry connector if it has one; with neither, say so in the plan and stop. Do not guess from the title.`,
     "2. **Find the cause** in the code the top in-app frame points to. Search the tracker for the same symptom before assuming it is new.",
     "3. **The plan says:** the cause with the lines of code, who it stops and on which platform, the fix, and how it will be proven. If the real fix is a provider setting or a credential, that is the owner's by hand: say exactly which, never a value.",
     "4. Re-rate the priority in the plan from what Sentry shows.",

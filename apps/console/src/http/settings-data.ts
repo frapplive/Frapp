@@ -61,7 +61,7 @@ const accounts = (n: number, what: string) => `${n} Claude ${n === 1 ? "account"
 
 /** What each read family reads, for its switch's note. */
 const FAMILY_READS = {
-  sentry: "sentry_error and sentry_usage: one Sentry error with its stack, and Sentry's volume.",
+  sentry: "sentry_error, sentry_events, sentry_event and sentry_usage: one Sentry error with its stack, its events, an event's breadcrumbs (screens, taps, network host and path, console lines) and its device, OS and app version, and Sentry's volume.",
   analytics: "analytics_query: PostHog's event counts by day.",
   records: "console_records: the console's audit log, meter readings, starts and slowest queries.",
 } as const;

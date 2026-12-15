@@ -352,6 +352,7 @@ describe("an issue that holds an error", () => {
 describe("what is filed", () => {
   it("scrubs what could be a member's from the title, and carries the brief and Beta Watch's marker", () => {
     expect(scrubbed("Failed for someone@example.com on 0f8fad5b-d9cb-469f-a165-70867728950e after 12345678 tries")).toBe("Failed for [email] on [id] after [number] tries");
+    expect(scrubbed("From 10.0.0.1 and 2001:db8:85a3:0:0:8a2e:370:7334 and fe80::1 at 16:42:31 in Foo::bar, release 0.17.0")).toBe("From [ip] and [ip] and [ip] at 16:42:31 in Foo::bar, release 0.17.0");
     const { title, text } = briefOf({
       sentryId: "7000000001",
       shortId: "FRAPP-API-1A",

@@ -378,9 +378,18 @@ describe("what a Sentry event keeps", () => {
     expect(hostAndPath("https://api.example.com/v1/members/3f2a9c1e-1111-4222-8333-444455556666/notes?q=Sam#top")).toBe("api.example.com/v1/members/[id]/notes");
     expect(hostAndPath("/v1/search?q=Sam")).toBe("/v1/search");
     expect(hostAndPath(42)).toBeNull();
-    expect(tapMessage("Touch event within element: Animated(Anonymous)")).toBe("Touch event within element: Animated(Anonymous)");
+    expect(tapMessage("Touch event within element: Animated(Anonymous)", ["Animated(Anonymous)", "View"])).toBe("Touch event within element: Animated(Anonymous)");
+    // A one-word label looks like a code name; only a name the crumb's own component path holds is kept.
+    expect(tapMessage("Touch event within element: Jordan", ["View", "Pressable"])).toBe("Touch event within element: [hidden]");
     expect(tapMessage("Touch event within element: Sam's row: 5 unread")).toBe("Touch event within element: [hidden]");
     expect(tapMessage('div.row > button[aria-label="Message Sam"]')).toBe("div.row > button");
+    expect(tapMessage('button.reply[title="Reply to [Sam] about rent"]')).toBe("button.reply");
+    expect(tapMessage("button.reply[title=Sam")).toBe("button.reply");
+    expect(hostAndPath("https://api.example.com/v1/invites/sam%40example.com")).toBe("api.example.com/v1/invites/[email]");
+    expect(hostAndPath("data:text/plain,hello sam rent 450")).toBe("data:");
+    expect(hostAndPath("http://73.162.4.19:443/v1/x")).toBe("[ip]:443/v1/x");
+    expect(crumbOf({ category: "navigation", data: { from: "/join?token=abcDEFghiJKLmnop", to: "/auth/callback#access_token=x&refresh_token=abc123" } })).toMatchObject({ from: "/join", to: "/auth/callback" });
+    expect(crumbOf({ category: "console", message: "connect ECONNREFUSED 73.162.4.19:443 from fe80::1ff:fe23:4567:890a" })).toMatchObject({ message: "connect ECONNREFUSED [ip]:443 from [ip]" });
     expect(contextsOf({ contexts: { device: { name: "Sam's iPhone" }, user: { id: "1" }, os: { name: "Android", version: 15 } } })).toEqual({ os: { name: "Android", version: 15 } });
     expect(crumbOf({ category: "ui.lifecycle", type: "navigation", data: { screen: "Sam's chat", title: "Sam" } })).toMatchObject({ kind: "screen", screen: null });
     expect(crumbOf({ category: "navigation", data: { to: "/members/123456789" } })).toMatchObject({ to: "/members/[number]" });
