@@ -127,9 +127,20 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     title: "New in this update",
     changes: [
       "In the new look, ticking a task done offers Undo, and Done keeps your last week of tasks.",
+      "A meeting's agenda and New business sit in their own Agenda tab beside Summary, Notes, Tasks and People.",
+      "Attendance is marked right in a meeting's People tab: Take attendance opens it there instead of a separate screen.",
+      "While a meeting is on, its page shows Now beside the time and who is here at the top, and minutes that aren't posted yet are flagged in yellow.",
+      "On Calendar's Schedule, an event that is on now is outlined in green, and one starting within the hour gets an outline too.",
+      "Officers can start a meeting early with Start now, in the two hours before it. The calendar keeps its time.",
+      "Draft minutes show how many tasks still need someone, in yellow on the Tasks tab.",
     ],
     web: [
       "In the new look, Ctrl+Z, or Cmd+Z on a Mac, takes back the last change that offered Undo.",
+      "Meeting minutes start from one Start minutes button by the meeting's title that asks Write by hand or Upload a recording.",
+    ],
+    phone: [
+      "Meeting recording stays on the meeting's page, in the top bar, with Pause, then Resume and Save.",
+      "Meeting minutes start from one Start minutes button that asks Record or Write by hand.",
     ],
   },
   {
