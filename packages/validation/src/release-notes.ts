@@ -138,6 +138,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     web: [
       "In the new look, Ctrl+Z, or Cmd+Z on a Mac, takes back the last change that offered Undo.",
       "Meeting minutes start from one Start minutes button by the meeting's title that asks Write by hand or Upload a recording.",
+      "In the new look, a task opens beside your Calendar list instead of filling the page.",
     ],
     phone: [
       "Meeting recording stays on the meeting's page, in the top bar, with Pause, then Resume and Save.",
