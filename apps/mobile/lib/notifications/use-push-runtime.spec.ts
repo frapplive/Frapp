@@ -38,6 +38,13 @@ const mockState = vi.hoisted(() => ({
   headerChapterId: null as string | null,
   pathname: "/",
   searchParams: {} as Record<string, string>,
+  /** The account's look (#8023): the previous one unless a test says. */
+  preview: { isPending: false, fetchStatus: "idle", data: { on: false } } as {
+    isPending: boolean;
+    fetchStatus: "fetching" | "paused" | "idle";
+    data?: { on: boolean };
+  },
+  remembered: false as boolean | null,
   router: {
     push: vi.fn(),
     replace: vi.fn(),
@@ -73,6 +80,19 @@ vi.mock("@repo/hooks", () => ({
   useMarkNotificationRead: () => ({ mutate: mockState.markRead }),
   useDecideEventExcuse: () => ({ mutateAsync: mockState.decide }),
   useActiveChapterId: () => mockState.activeChapterId,
+  useNewFrappPreview: () => mockState.preview,
+}));
+
+vi.mock("@/frapp/onboarding/join/new-frapp-memory", async () => ({
+  phoneNewFrappOf: (
+    await vi.importActual<
+      typeof import("@/frapp/onboarding/join/new-frapp-memory")
+    >("@/frapp/onboarding/join/new-frapp-memory")
+  ).phoneNewFrappOf,
+  useNewFrappMemory: () => ({
+    remembered: mockState.remembered,
+    latched: false,
+  }),
 }));
 
 vi.mock("./push", () => ({
@@ -160,6 +180,12 @@ beforeEach(() => {
   mockState.selectChapter.mockReset();
   mockState.selectChapter.mockResolvedValue(true);
   mockState.headerChapterId = null;
+  mockState.preview = {
+    isPending: false,
+    fetchStatus: "idle",
+    data: { on: false },
+  };
+  mockState.remembered = false;
   mockState.markRead.mockReset();
   mockState.pathname = "/";
   mockState.searchParams = {};
@@ -880,5 +906,158 @@ describe("usePushRuntime acts on Approve / Decline on an excuse push (#4686)", (
 
     expect(mockState.decide).not.toHaveBeenCalled();
     expect(mockState.dismissed).toEqual([]);
+  });
+});
+
+/**
+ * The new look by default (#8023): an account on it opens a tapped push in
+ * the new Frapp's screen, from the background or while the app runs.
+ */
+describe("usePushRuntime opens the new look's screen (#8023)", () => {
+  const tapOf = (target: Record<string, string>, extra = {}) => ({
+    notification: {
+      request: {
+        content: { data: { notificationId: "n1", target, ...extra } },
+      },
+    },
+  });
+
+  beforeEach(() => {
+    mockState.isAuthenticated = true;
+    mockState.status = "authenticated";
+    mockState.preview = {
+      isPending: false,
+      fetchStatus: "idle",
+      data: { on: true },
+    };
+  });
+
+  it("opens a chat push at its message in the new channel, pushed over today's tabs", () => {
+    mockState.launchResponse = tapOf(
+      { screen: "chat", channelId: "c1" },
+      { messageId: "m9" },
+    );
+    renderHook(() => usePushRuntime());
+    expect(mockState.router.push.mock.calls).toEqual([
+      ["/x/channel?channel=c1&message=m9"],
+    ]);
+  });
+
+  it("opens a thread reply over its channel", () => {
+    mockState.launchResponse = tapOf({
+      screen: "chat",
+      channelId: "c1",
+      threadRootId: "r1",
+    });
+    renderHook(() => usePushRuntime());
+    expect(mockState.router.push.mock.calls).toEqual([
+      ["/x/channel?channel=c1"],
+      ["/x/thread?channel=c1&thread=r1"],
+    ]);
+  });
+
+  it("goes down to a tab from inside the new Frapp, rather than stacking it", () => {
+    mockState.pathname = "/x/channel";
+    mockState.launchResponse = tapOf({ screen: "points" });
+    renderHook(() => usePushRuntime());
+    expect(mockState.router.dismissTo).toHaveBeenCalledWith(
+      "/x/profile?open=points",
+    );
+    expect(mockState.router.push).not.toHaveBeenCalled();
+  });
+
+  it("a tap while the app runs opens the same way", () => {
+    renderHook(() => usePushRuntime());
+    act(() => {
+      for (const listener of mockState.responseListeners) {
+        listener(tapOf({ screen: "members" }));
+      }
+    });
+    expect(mockState.router.push).toHaveBeenCalledWith("/x/directory");
+  });
+
+  it("keeps the hand-off of a route that hands off itself (an event)", () => {
+    mockState.launchResponse = tapOf({ screen: "events", eventId: "e1" });
+    renderHook(() => usePushRuntime());
+    expect(mockState.router.push).toHaveBeenCalledWith(
+      "/event-details?id=e1&from=link",
+    );
+  });
+
+  it("waits for the account's answer rather than a memory another device may have left", () => {
+    mockState.preview = { isPending: true, fetchStatus: "fetching" };
+    mockState.remembered = true;
+    mockState.launchResponse = tapOf({ screen: "service" });
+    const { rerender } = renderHook(() => usePushRuntime());
+    expect(mockState.router.push).not.toHaveBeenCalled();
+    // The account picked the previous look elsewhere: today's screen.
+    mockState.preview = {
+      isPending: false,
+      fetchStatus: "idle",
+      data: { on: false },
+    };
+    rerender();
+    expect(mockState.router.push).toHaveBeenCalledWith("/service-hours");
+  });
+
+  it("goes by the phone's memory offline", () => {
+    mockState.preview = { isPending: true, fetchStatus: "paused" };
+    mockState.remembered = true;
+    mockState.launchResponse = tapOf({ screen: "service" });
+    renderHook(() => usePushRuntime());
+    expect(mockState.router.push).toHaveBeenCalledWith(
+      "/x/profile?open=service",
+    );
+  });
+
+  it("holds the tap offline while the memory is unread", () => {
+    mockState.preview = { isPending: true, fetchStatus: "paused" };
+    mockState.remembered = null;
+    mockState.launchResponse = tapOf({ screen: "members" });
+    const { rerender } = renderHook(() => usePushRuntime());
+    expect(mockState.router.push).not.toHaveBeenCalled();
+    mockState.remembered = true;
+    rerender();
+    expect(mockState.router.push).toHaveBeenCalledWith("/x/directory");
+  });
+
+  it("stays on the new thread screen when the tap is for the one already open", () => {
+    mockState.pathname = "/x/thread";
+    mockState.searchParams = { channel: "c1", thread: "r1" };
+    mockState.launchResponse = tapOf({
+      screen: "chat",
+      channelId: "c1",
+      threadRootId: "r1",
+    });
+    renderHook(() => usePushRuntime());
+    expect(mockState.router.push).not.toHaveBeenCalled();
+    expect(mockState.router.replace).not.toHaveBeenCalled();
+  });
+
+  it("opens today's screen for an account on the previous look", () => {
+    mockState.preview = {
+      isPending: false,
+      fetchStatus: "idle",
+      data: { on: false },
+    };
+    mockState.launchResponse = tapOf({ screen: "members" });
+    renderHook(() => usePushRuntime());
+    expect(mockState.router.push).toHaveBeenCalledWith("/directory");
+  });
+
+  it("lands on the new notification list when the switch to the push's chapter is refused", async () => {
+    mockState.selectChapter.mockImplementation(async (_id, options) => {
+      options?.onRefused?.();
+      return false;
+    });
+    mockState.launchResponse = tapOf(
+      { screen: "chat", channelId: "c-x" },
+      { chapterId: "chap-x" },
+    );
+    renderHook(() => usePushRuntime());
+    await waitFor(() =>
+      expect(mockState.router.push).toHaveBeenCalledWith("/x/notifications"),
+    );
+    expect(mockState.router.push).not.toHaveBeenCalledWith("/notifications");
   });
 });

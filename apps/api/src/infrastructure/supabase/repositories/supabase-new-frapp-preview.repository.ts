@@ -5,7 +5,8 @@ import { SupabaseQueryError } from '../supabase-query-error';
 import type { NewFrappPreview } from '#domain/entities/new-frapp-preview.entity';
 import type { INewFrappPreviewRepository } from '#domain/repositories/new-frapp-preview.repository.interface';
 
-const SELECT = 'user_id, switched_on, added_at, switched_at, notice_seen_at';
+const SELECT =
+  'user_id, switched_on, added_at, switched_at, notice_seen_at, new_look, new_look_at, announcement_seen_at';
 
 /**
  * `new_frapp_preview` through the service role (#6443,
@@ -29,20 +30,27 @@ export class SupabaseNewFrappPreviewRepository implements INewFrappPreviewReposi
     return data ?? null;
   }
 
-  async setSwitchedOn(
+  async setLook(
     userId: string,
-    switchedOn: boolean,
+    look: { switched_on?: boolean; new_look?: boolean },
   ): Promise<NewFrappPreview> {
     // An upsert since 2026-12-10 (#6443): every signed-in account may preview
     // the new Frapp, so the first press adds the account's row. `added_at`
-    // keeps its default on insert and is never overwritten after.
+    // keeps its default on insert and is never overwritten after. Only the
+    // columns given go in, each with its own time, so the other keeps when
+    // it last changed (#8023).
+    const now = new Date().toISOString();
     const { data, error } = await this.supabase
       .from('new_frapp_preview')
       .upsert(
         {
           user_id: userId,
-          switched_on: switchedOn,
-          switched_at: new Date().toISOString(),
+          ...(look.switched_on === undefined
+            ? {}
+            : { switched_on: look.switched_on, switched_at: now }),
+          ...(look.new_look === undefined
+            ? {}
+            : { new_look: look.new_look, new_look_at: now }),
         },
         { onConflict: 'user_id' },
       )
@@ -61,6 +69,21 @@ export class SupabaseNewFrappPreviewRepository implements INewFrappPreviewReposi
       .from('new_frapp_preview')
       .upsert(
         { user_id: userId, notice_seen_at: new Date().toISOString() },
+        { onConflict: 'user_id' },
+      )
+      .select(SELECT)
+      .single();
+    if (error) throw new SupabaseQueryError(error);
+    return data;
+  }
+
+  async markAnnouncementSeen(userId: string): Promise<NewFrappPreview> {
+    // As `markNoticeSeen`: only the two columns go in, so an existing row
+    // keeps its look, and the service writes only while it is unset.
+    const { data, error } = await this.supabase
+      .from('new_frapp_preview')
+      .upsert(
+        { user_id: userId, announcement_seen_at: new Date().toISOString() },
         { onConflict: 'user_id' },
       )
       .select(SELECT)

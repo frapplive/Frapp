@@ -169,6 +169,16 @@ export function standAsideForTap(): void {
 }
 
 /**
+ * Whether a notification tap decided where this launch goes: one taken by
+ * the push runtime, or one that launched the app and hasn't been taken yet.
+ * The launch's move to the new Frapp stands aside for it (#8023), as both
+ * jumps to the last channel do.
+ */
+export function launchWasTapped(): boolean {
+  return launchTapped || hasLaunchNotificationTap();
+}
+
+/**
  * Launch went to the new Frapp, for an account whose preview switch is on
  * (`components/new-frapp-row.tsx`), so chat home must not open a channel
  * over it. It settles the launch, and it also stops a jump chat home has

@@ -14,7 +14,8 @@ export class NewFrappPreviewDto {
   allowed: boolean;
 
   @ApiProperty({
-    description: 'Whether the switch is on, so the caller sees the new app.',
+    description:
+      'The preview switch as phone builds from before #8023 read it: true only once the caller turned it on. Newer clients read `new_look`.',
   })
   on: boolean;
 
@@ -23,21 +24,35 @@ export class NewFrappPreviewDto {
       "Whether the caller has closed the new Frapp's first-time notice (#6484). The new app shows it once per account, on arrival while `on` is true and this is false.",
   })
   notice_seen: boolean;
+
+  @ApiProperty({
+    description:
+      "Whether the caller sees the new look (#8023): their pick, or true when they haven't picked. Every press of the switch sets it with `on`.",
+  })
+  new_look: boolean;
+
+  @ApiProperty({
+    description:
+      'Whether the caller has closed the one-time notice that Frapp has a new look (#8023). The clients show it once per account, while `new_look` is true and this is false.',
+  })
+  announcement_seen: boolean;
 }
 
 /**
- * A write to the switch: `on`, `notice_seen`, or both. `on` is required
- * unless `notice_seen` is sent, so an empty body is still refused.
+ * A write to the switch: `on`, `notice_seen`, `announcement_seen`, or any of
+ * them together. `on` is required unless one of the other two is sent, so an
+ * empty body is still refused.
  */
 export class SetNewFrappPreviewDto {
   @ApiPropertyOptional({
     description:
-      'Turn the new app on (true) or off (false). Required unless `notice_seen` is sent.',
+      'Pick the new look (true) or the previous one (false). Sets both `on` and `new_look`. Required unless `notice_seen` or `announcement_seen` is sent.',
   })
-  // Checked whenever it is sent, and required when `notice_seen` isn't.
+  // Checked whenever it is sent, and required when neither mark is.
   @ValidateIf(
     (dto: SetNewFrappPreviewDto) =>
-      dto.on !== undefined || dto.notice_seen === undefined,
+      dto.on !== undefined ||
+      (dto.notice_seen === undefined && dto.announcement_seen === undefined),
   )
   @IsStrictBoolean()
   on?: boolean;
@@ -52,4 +67,16 @@ export class SetNewFrappPreviewDto {
   @IsStrictBoolean()
   @Equals(true)
   notice_seen?: true;
+
+  @ApiPropertyOptional({
+    description:
+      'Record that the caller closed the one-time "new look" notice (#8023). Only `true`: a seen notice is never unseen. Never changes the look.',
+    enum: [true],
+  })
+  @ValidateIf(
+    (dto: SetNewFrappPreviewDto) => dto.announcement_seen !== undefined,
+  )
+  @IsStrictBoolean()
+  @Equals(true)
+  announcement_seen?: true;
 }

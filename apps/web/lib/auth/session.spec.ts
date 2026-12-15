@@ -57,16 +57,15 @@ describe("sign-out and the shell cache (#5049)", () => {
 
   it("reopens the store when the sign-out throws and the member stays", async () => {
     const { signOutCurrentSession } = await import("./session");
-    const { shellCacheClosed } = await import(
-      "@/lib/shell-cache/shell-cache-clear"
-    );
+    const { shellCacheClosed } =
+      await import("@/lib/shell-cache/shell-cache-clear");
     signOut.mockRejectedValue(new Error("lock not acquired"));
     await expect(signOutCurrentSession()).rejects.toThrow("lock not acquired");
     expect(shellCacheClosed()).toBe(false);
   });
 });
 
-describe("sign-out and the new Frapp preview cookie (#6443)", () => {
+describe("sign-out and the new Frapp preview cookie (#6443, #8023)", () => {
   beforeEach(() => {
     vi.resetModules();
     signOut.mockReset().mockResolvedValue({ error: null });
@@ -76,13 +75,13 @@ describe("sign-out and the new Frapp preview cookie (#6443)", () => {
     document.cookie = "frapp_new=; path=/; max-age=0";
   });
 
-  // The cookie belongs to the account that set it: left on, the next account
-  // on this browser is sent to the new app before its own switch is read.
-  it("clears the cookie, so the next account starts in today's app", async () => {
+  // The new look is the default (#8023): the next account on this browser
+  // opens in it without a reload, and the new tree's gate sends one on the
+  // previous look back once its own answer is read.
+  it("keeps the cookie, so the next account opens in the new look", async () => {
     const { signOutCurrentSession } = await import("./session");
-    expect(document.cookie).toContain("frapp_new=1");
     await signOutCurrentSession();
-    expect(document.cookie).not.toContain("frapp_new=1");
+    expect(document.cookie).toContain("frapp_new=1");
   });
 
   it("keeps it when the sign-out throws and the member stays", async () => {

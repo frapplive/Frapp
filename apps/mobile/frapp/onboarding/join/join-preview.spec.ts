@@ -5,6 +5,7 @@ vi.mock("@/lib/auth-session", () => ({ useAuthSession: vi.fn() }));
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { joinFlowPath, isJoinFlowPath } from "./join-paths";
+import { phoneNewFrappOf } from "./new-frapp-memory";
 import {
   endJoinFlow,
   hydrateRememberedNewFrapp,
@@ -101,21 +102,34 @@ describe("joinPreviewOf", () => {
 });
 
 describe("the phone's memory of the switch", () => {
-  it("reads off when nothing is stored, and keeps what a read answered", async () => {
+  it("reads the new look when nothing is stored (#8023), and keeps what a read answered", async () => {
     resetJoinPreviewForTests();
+    vi.mocked(AsyncStorage.setItem).mockClear();
     vi.mocked(AsyncStorage.getItem).mockResolvedValueOnce(null);
     await hydrateRememberedNewFrapp();
+    // Already what it remembers: nothing to write.
     rememberNewFrapp(true);
-    expect(AsyncStorage.setItem).toHaveBeenCalledWith(
-      "frapp.mobile.new-frapp-on",
-      "1",
-    );
+    expect(AsyncStorage.setItem).not.toHaveBeenCalled();
     rememberNewFrapp(false);
     expect(AsyncStorage.setItem).toHaveBeenLastCalledWith(
       "frapp.mobile.new-frapp-on",
       "0",
     );
+    rememberNewFrapp(true);
+    expect(AsyncStorage.setItem).toHaveBeenLastCalledWith(
+      "frapp.mobile.new-frapp-on",
+      "1",
+    );
     endJoinFlow();
+  });
+
+  it("keeps a stored pick of the previous look", async () => {
+    resetJoinPreviewForTests();
+    vi.mocked(AsyncStorage.setItem).mockClear();
+    vi.mocked(AsyncStorage.getItem).mockResolvedValueOnce("0");
+    await hydrateRememberedNewFrapp();
+    rememberNewFrapp(false);
+    expect(AsyncStorage.setItem).not.toHaveBeenCalled();
   });
 });
 
@@ -133,5 +147,14 @@ describe("joining's paths", () => {
   it("hands founding and the chapter list back to today's wizard and picker (#6562)", () => {
     expect(todayPathFor("/x/found", null)).toBe("/create-chapter");
     expect(todayPathFor("/x/chapters", null)).toBe("/chapter-picker");
+  });
+});
+
+describe("phoneNewFrappOf (#8023)", () => {
+  it("is the account's answer, else the phone's memory", () => {
+    expect(phoneNewFrappOf({ on: false }, true)).toBe(false);
+    expect(phoneNewFrappOf({ on: true }, false)).toBe(true);
+    expect(phoneNewFrappOf(undefined, true)).toBe(true);
+    expect(phoneNewFrappOf(undefined, null)).toBeNull();
   });
 });

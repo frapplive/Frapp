@@ -29,8 +29,10 @@ export {
  *
  * Once the flow has opened in the new Frapp it stays there for the rest of
  * the run (`latched`), as web's standalone gate decides once per visit: a
- * brand-new account signs in halfway, and its own switch (off, being new)
- * must not throw it back to today's join between two steps. The latch ends
+ * brand-new account signs in halfway, and its own answer (the new look by
+ * default since #8023, but a read that fails, or an account that picked the
+ * previous look, reads off) must not throw it back to today's join between
+ * two steps. The latch ends
  * when the flow does (`endJoinFlow`), at the chapter.
  */
 export type JoinPreview = "hold" | "new" | "today";

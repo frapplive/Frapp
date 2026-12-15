@@ -319,6 +319,8 @@ export function askAboutLabel(query: string): string {
  */
 export const PREVIEW_WORDS = {
   leave: "Back to the current Frapp",
+  /** Settings' way back since the new look became the default (#8023). */
+  previousLook: "Use the previous look",
   gallery: "Gallery",
   glassTest: "Glass test",
 } as const;
@@ -334,14 +336,15 @@ export const NEW_FRAPP_ROW_WORDS = {
 } as const;
 
 /**
- * The notice the new Frapp shows once per account, on arrival after the
- * switch is first turned on (#6484): that it is still being built, and the
- * way back by its own name (`PREVIEW_WORDS.leave`). A fact and the way back,
- * nothing narrated. Goes with the preview switch at the flip.
+ * The notice both apps show once per account since the new look became the
+ * default (#8023): that the look changed, that feedback is welcome, and the
+ * way back by its own name (`PREVIEW_WORDS.previousLook`, in Settings). Paul
+ * approved these words on 2026-12-15. It replaced the "still being built"
+ * notice (#6484). Goes with the preview switch at the flip.
  */
 export const NEW_FRAPP_NOTICE_WORDS = {
-  title: "The new Frapp is still being built",
-  body: `Some pages aren't ready yet. To go back, choose ${PREVIEW_WORDS.leave} in your menu.`,
+  title: "Frapp has a new look",
+  body: `We've updated Frapp's design and we'd love your feedback. If you need to, you can switch back in Settings → ${PREVIEW_WORDS.previousLook}.`,
   done: "Got it",
 } as const;
 

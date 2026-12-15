@@ -21,7 +21,7 @@ import { FrappUi } from "@/frapp/ui/provider";
 import { NewFrappNotice } from "./new-frapp-notice";
 
 /**
- * The new Frapp's first-time notice on the phone (#6484): web's words, drawn
+ * The one-time "new look" notice on the phone (#8023, in place of #6484's): web's words, drawn
  * while it is due, and every way of closing it records it.
  */
 describe("NewFrappNotice on the phone", () => {
@@ -54,12 +54,14 @@ describe("NewFrappNotice on the phone", () => {
     expect(words()).not.toContain(NEW_FRAPP_NOTICE_WORDS.title);
   });
 
-  it("says the app is still being built and names the way back", () => {
+  it("says Frapp has a new look and names the way back (#8023)", () => {
     notice.due = true;
     mount();
     expect(words()).toContain(NEW_FRAPP_NOTICE_WORDS.title);
     expect(words()).toContain(NEW_FRAPP_NOTICE_WORDS.body);
-    expect(NEW_FRAPP_NOTICE_WORDS.body).toContain("Back to the current Frapp");
+    expect(NEW_FRAPP_NOTICE_WORDS.body).toContain(
+      "Settings → Use the previous look",
+    );
   });
 
   it("Got it closes it and records it", () => {

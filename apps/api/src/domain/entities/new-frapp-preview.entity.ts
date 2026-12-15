@@ -11,4 +11,12 @@ export interface NewFrappPreview {
   switched_at: string | null;
   /** When the account closed the new Frapp's first-time notice (#6484), or null. */
   notice_seen_at: string | null;
+  /**
+   * The account's pick of look since the new look became the default
+   * (#8023): null when it hasn't picked, which reads as the new look.
+   */
+  new_look: boolean | null;
+  new_look_at: string | null;
+  /** When the account closed the one-time "new look" notice (#8023), or null. */
+  announcement_seen_at: string | null;
 }

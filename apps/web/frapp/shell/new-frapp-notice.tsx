@@ -6,9 +6,10 @@ import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 
 /**
- * The new Frapp's first-time notice (#6484; `spec/ui/cutover.md` § The
- * preview switch): once per account, on arrival while the switch is on, that
- * the app is still being built and the way back by its own name. It catches
+ * The one-time "new look" notice (#8023, in place of #6484's "still being
+ * built"; `spec/ui/cutover.md` § The preview switch): once per account, on
+ * arrival in the new look, that Frapp's look changed, that feedback is
+ * welcome, and the way back by its own name, in the words Paul approved. It catches
  * every way in (the menu row, the phone, this browser's cookie sync), because
  * it is drawn by the shell, not the row.
  *

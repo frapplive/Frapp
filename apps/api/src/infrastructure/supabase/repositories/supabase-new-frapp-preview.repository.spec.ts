@@ -31,6 +31,9 @@ describe('SupabaseNewFrappPreviewRepository — keyed by the person', () => {
             added_at: ADDED,
             switched_at: null,
             notice_seen_at: null,
+            new_look: null,
+            new_look_at: null,
+            announcement_seen_at: null,
           },
           {
             user_id: USER_SHARED,
@@ -38,6 +41,9 @@ describe('SupabaseNewFrappPreviewRepository — keyed by the person', () => {
             added_at: ADDED,
             switched_at: null,
             notice_seen_at: null,
+            new_look: null,
+            new_look_at: null,
+            announcement_seen_at: null,
           },
         ],
       },
@@ -53,8 +59,8 @@ describe('SupabaseNewFrappPreviewRepository — keyed by the person', () => {
     await expect(repo.findByUser(USER_B)).resolves.toBeNull();
   });
 
-  it('setSwitchedOn changes only that person’s row', async () => {
-    await expect(repo.setSwitchedOn(USER_A, true)).resolves.toEqual(
+  it('setLook changes only that person’s row', async () => {
+    await expect(repo.setLook(USER_A, { switched_on: true })).resolves.toEqual(
       expect.objectContaining({ user_id: USER_A, switched_on: true }),
     );
     const rows = harness.rows('new_frapp_preview');
@@ -63,8 +69,8 @@ describe('SupabaseNewFrappPreviewRepository — keyed by the person', () => {
     );
   });
 
-  it('setSwitchedOn adds the row on a person’s first press, and only theirs', async () => {
-    await expect(repo.setSwitchedOn(USER_B, true)).resolves.toEqual(
+  it('setLook adds the row on a person’s first press, and only theirs', async () => {
+    await expect(repo.setLook(USER_B, { switched_on: true })).resolves.toEqual(
       expect.objectContaining({ user_id: USER_B, switched_on: true }),
     );
     const rows = harness.rows('new_frapp_preview');
@@ -75,7 +81,7 @@ describe('SupabaseNewFrappPreviewRepository — keyed by the person', () => {
   });
 
   it('markNoticeSeen sets only that person’s mark and keeps their switch (#6484)', async () => {
-    await repo.setSwitchedOn(USER_A, true);
+    await repo.setLook(USER_A, { switched_on: true });
     await expect(repo.markNoticeSeen(USER_A)).resolves.toEqual(
       expect.objectContaining({
         user_id: USER_A,
@@ -86,6 +92,33 @@ describe('SupabaseNewFrappPreviewRepository — keyed by the person', () => {
     const rows = harness.rows('new_frapp_preview');
     expect(rows.find((row) => row.user_id === USER_SHARED)).toEqual(
       expect.objectContaining({ notice_seen_at: null }),
+    );
+  });
+
+  it('setLook writes only the columns given, each with its time (#8023)', async () => {
+    await expect(repo.setLook(USER_A, { new_look: false })).resolves.toEqual(
+      expect.objectContaining({
+        user_id: USER_A,
+        new_look: false,
+        new_look_at: expect.any(String),
+        switched_on: false,
+        switched_at: null,
+      }),
+    );
+  });
+
+  it('markAnnouncementSeen sets only that person’s mark and keeps their look (#8023)', async () => {
+    await repo.setLook(USER_A, { new_look: false });
+    await expect(repo.markAnnouncementSeen(USER_A)).resolves.toEqual(
+      expect.objectContaining({
+        user_id: USER_A,
+        new_look: false,
+        announcement_seen_at: expect.any(String),
+      }),
+    );
+    const rows = harness.rows('new_frapp_preview');
+    expect(rows.find((row) => row.user_id === USER_SHARED)).toEqual(
+      expect.objectContaining({ announcement_seen_at: null }),
     );
   });
 });

@@ -63,6 +63,7 @@ import {
   useActiveChapterId,
   useDecideEventExcuse,
   useMarkNotificationRead,
+  useNewFrappPreview,
   useRegisterPushToken,
   useRemovePushToken,
 } from "@repo/hooks";
@@ -136,6 +137,12 @@ import {
 import type { NotificationTarget } from "./targets";
 import type { PushNotificationResponse } from "./push-types";
 import { markTargetArrival } from "../links/link-arrival";
+import { newFrappTargetOf, openNewFrappTarget } from "./new-frapp-targets";
+import { SHELL_PATHS } from "@/frapp/shell/places";
+import {
+  phoneNewFrappOf,
+  useNewFrappMemory,
+} from "@/frapp/onboarding/join/new-frapp-memory";
 import { appAlert } from "@/lib/ask";
 
 let handlerConfigured = false;
@@ -177,16 +184,17 @@ export function usePushRuntime(): void {
   // thread, which shares the channel's path (`replaceablePathname`). A thread
   // reply's tap opens its channel the same way, then the thread over it
   // (`openNotificationTarget`, #4054).
-  const { threadRootId } = useGlobalSearchParams<{
+  const { threadRootId, thread } = useGlobalSearchParams<{
     threadRootId?: string | string[];
+    /** The new Frapp's thread screen names its root `thread` (`threadPath`). */
+    thread?: string | string[];
   }>();
   const pathname = replaceablePathname(usePathname(), threadRootId);
   const pathnameRef = useRef(pathname);
   // The open thread's root, so a tap for a reply in the thread already on
   // screen stays put rather than stacking its channel and itself again.
-  const openRootId = Array.isArray(threadRootId)
-    ? threadRootId[0]
-    : threadRootId;
+  const openRoot = threadRootId ?? thread;
+  const openRootId = Array.isArray(openRoot) ? openRoot[0] : openRoot;
   const openRootIdRef = useRef(openRootId);
   useLayoutEffect(() => {
     pathnameRef.current = pathname;
@@ -242,6 +250,21 @@ export function usePushRuntime(): void {
   const selectChapter = useSelectChapter();
   const selectChapterRef = useRef(selectChapter);
   const activeChapterId = useActiveChapterId();
+  // The phone's look (#8023): a tap opens the new Frapp's screen for an
+  // account on the new look. It waits for the account's answer, which the
+  // launch logo covers, because a memory left by another device's pick or
+  // another account would open a screen the new Frapp's layout then sends
+  // back from, losing the tap. Offline, or a read that failed, goes by the
+  // phone's memory.
+  const preview = useNewFrappPreview({ enabled: isAuthenticated });
+  const { remembered } = useNewFrappMemory();
+  const accountPending =
+    preview.data === undefined &&
+    preview.isPending &&
+    preview.fetchStatus !== "paused";
+  const newLook = accountPending
+    ? null
+    : phoneNewFrappOf(preview.data, remembered);
   const authRef = useRef({ isAuthenticated, status });
   useLayoutEffect(() => {
     registerRef.current = registerToken;
@@ -355,6 +378,9 @@ export function usePushRuntime(): void {
     // a normal working state, not a reason to swallow a deep link.
     if (status === "hydrating" || isChapterResolving || !isAuthenticated)
       return;
+    // Which look it opens in isn't known until the account answers, or,
+    // offline, until the phone's memory is read.
+    if (newLook === null) return;
 
     const { target, notificationId, decision, chapterSwitch, seq } = pendingTap;
 
@@ -378,11 +404,20 @@ export function usePushRuntime(): void {
               : EXCUSE_OTHER_CHAPTER_NOTICE;
           appAlert(notice.title, notice.body);
         }
-        openNotificationTarget(
-          router,
-          { pathname: NOTIFICATION_FALLBACK_PATHNAME },
-          pathnameRef.current,
-        );
+        // The notification list of the look the member is on (#8023).
+        if (newLook) {
+          openNewFrappTarget(
+            router,
+            { path: SHELL_PATHS.notifications },
+            pathnameRef.current,
+          );
+        } else {
+          openNotificationTarget(
+            router,
+            { pathname: NOTIFICATION_FALLBACK_PATHNAME },
+            pathnameRef.current,
+          );
+        }
         return;
       }
     }
@@ -446,6 +481,18 @@ export function usePushRuntime(): void {
     const rootId = target.params?.threadRootId;
     if (rootId && rootId === openRootIdRef.current) return;
     if (switched) router.dismissTo(asRoute("/"));
+    // On the new look, the new Frapp's own screen (#8023). A target it has
+    // none for here keeps today's, which hands an arrival on itself where it
+    // can (`markTargetArrival`).
+    const newTarget = newLook ? newFrappTargetOf(target) : null;
+    if (newTarget) {
+      openNewFrappTarget(
+        router,
+        newTarget,
+        switched ? "/" : pathnameRef.current,
+      );
+      return;
+    }
     if (target.pathname !== NOTIFICATION_FALLBACK_PATHNAME || target.params) {
       openNotificationTarget(
         router,
@@ -460,6 +507,7 @@ export function usePushRuntime(): void {
     isAuthenticated,
     activeChapterId,
     flightAnswers,
+    newLook,
     router,
   ]);
 

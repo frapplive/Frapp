@@ -12,11 +12,54 @@ import {
   useNewFrappNotice,
   useNewFrappPreview,
   useSetNewFrappPreview,
+  withNewLookDefault,
 } from "./new-frapp-preview";
 
 const ON = { allowed: true, on: true };
 const OFF = { allowed: true, on: false };
 const NOT_ALLOWED = { allowed: false, on: false };
+
+/**
+ * The new look by default (#8023): the API's `new_look` is the account's
+ * look, and `on` reads it; an API from before answers no `new_look`.
+ */
+describe("withNewLookDefault", () => {
+  it("reads on from new_look, either way", () => {
+    expect(withNewLookDefault({ ...OFF, new_look: true } as never)).toEqual({
+      ...OFF,
+      on: true,
+      new_look: true,
+    });
+    expect(withNewLookDefault({ ...ON, new_look: false } as never)).toEqual({
+      ...ON,
+      on: false,
+      new_look: false,
+    });
+  });
+
+  it("keeps on as an API from before #8023 answers it", () => {
+    expect(withNewLookDefault(OFF as never)).toEqual(OFF);
+  });
+
+  it("the read and a write's answer both carry the new default", async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client: queryClient }, children);
+    api.GET.mockReset();
+    api.PUT.mockReset();
+    api.GET.mockResolvedValue({ data: { ...OFF, new_look: true } });
+    api.PUT.mockResolvedValue({ data: { ...OFF, new_look: false } });
+    const { result } = renderHook(
+      () => ({ read: useNewFrappPreview(), write: useSetNewFrappPreview() }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.read.data?.on).toBe(true));
+    act(() => result.current.write.mutate(false));
+    await waitFor(() => expect(result.current.read.data?.on).toBe(false));
+  });
+});
 
 /**
  * The preview switch's cache (#6443). The read is kept for the session, so a
@@ -195,10 +238,10 @@ describe("useNewFrappNotice", () => {
   });
 
   it.each([
-    ["on and not yet seen", { ...ON, notice_seen: false }, true],
-    ["on and seen", { ...ON, notice_seen: true }, false],
-    ["off", { ...OFF, notice_seen: false }, false],
-    ["answered by an API from before the mark", ON, false],
+    ["on and not yet seen", { ...ON, announcement_seen: false }, true],
+    ["on and seen", { ...ON, announcement_seen: true }, false],
+    ["off", { ...OFF, announcement_seen: false }, false],
+    ["answered by an API from before #8023", ON, false],
   ])(
     "is due only while the switch is on and unseen: %s",
     async (_, data, due) => {
@@ -213,8 +256,8 @@ describe("useNewFrappNotice", () => {
   );
 
   it("closing hides it at once and records it on the account", async () => {
-    api.GET.mockResolvedValue({ data: { ...ON, notice_seen: false } });
-    api.PUT.mockResolvedValue({ data: { ...ON, notice_seen: true } });
+    api.GET.mockResolvedValue({ data: { ...ON, announcement_seen: false } });
+    api.PUT.mockResolvedValue({ data: { ...ON, announcement_seen: true } });
     const { result } = renderHook(() => useNewFrappNotice(), { wrapper });
     await waitFor(() => expect(result.current.due).toBe(true));
 
@@ -223,13 +266,13 @@ describe("useNewFrappNotice", () => {
     await waitFor(() => expect(result.current.due).toBe(false));
     await waitFor(() =>
       expect(api.PUT).toHaveBeenCalledWith("/v1/users/me/new-frapp", {
-        body: { notice_seen: true },
+        body: { announcement_seen: true },
       }),
     );
   });
 
   it("a failed record still closes it, and doesn't read the switch again", async () => {
-    api.GET.mockResolvedValue({ data: { ...ON, notice_seen: false } });
+    api.GET.mockResolvedValue({ data: { ...ON, announcement_seen: false } });
     api.PUT.mockRejectedValue(new TypeError("Failed to fetch"));
     const { result } = renderHook(() => useNewFrappNotice(), { wrapper });
     await waitFor(() => expect(result.current.due).toBe(true));

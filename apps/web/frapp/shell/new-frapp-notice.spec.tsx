@@ -10,7 +10,7 @@ vi.mock("@repo/hooks", () => ({
 import { NewFrappNotice } from "./new-frapp-notice";
 
 /**
- * The new Frapp's first-time notice on web (#6484): drawn while it is due,
+ * The one-time "new look" notice on web (#8023, in place of #6484's): drawn while it is due,
  * and every way of closing it records it.
  */
 describe("NewFrappNotice", () => {
@@ -24,13 +24,15 @@ describe("NewFrappNotice", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("says the app is still being built and names the way back", () => {
+  it("says Frapp has a new look, asks for feedback and names the way back (#8023)", () => {
     state.due = true;
     render(<NewFrappNotice />);
     const dialog = screen.getByRole("dialog", {
       name: NEW_FRAPP_NOTICE_WORDS.title,
     });
-    expect(dialog).toHaveTextContent("Back to the current Frapp");
+    expect(dialog).toHaveTextContent("Frapp has a new look");
+    expect(dialog).toHaveTextContent("we'd love your feedback");
+    expect(dialog).toHaveTextContent("Settings → Use the previous look");
   });
 
   it("Got it closes it and records it", () => {

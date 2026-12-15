@@ -19,11 +19,16 @@ import {
   type SettingsMatchGroup,
   type SettingsPage,
 } from "@repo/hooks";
-import { SHELL_PLACE_NAMES, SHELL_WORDS } from "@repo/validation";
+import {
+  PREVIEW_WORDS,
+  SHELL_PLACE_NAMES,
+  SHELL_WORDS,
+} from "@repo/validation";
 import { LEGAL_LINKS } from "@/lib/more/legal";
 import { openSetting } from "@/lib/settings/settings-search";
 import { useIsCouncil } from "@/lib/tenant-kind";
 import { SHELL_PATHS, settingsPageRoute } from "../shell/places";
+import { useLeavePreview } from "../shell/use-leave-preview";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, space, text } from "../theme";
 import { SearchField } from "../ui/field";
@@ -112,6 +117,10 @@ export function SettingRow({
  *
  * Search settings sits over the list and lists its matches under Your
  * settings and Chapter settings in place of the pages, each with where it lives, as web's does.
+ *
+ * Profile › Settings ends with Use the previous look (#8023), the way back
+ * the "new look" notice names, as web's window ends Your settings with it.
+ * It goes with the preview switch at the flip.
  */
 export function SettingsListScreen({ area }: { area: SettingsArea }) {
   const router = useRouter();
@@ -120,6 +129,7 @@ export function SettingsListScreen({ area }: { area: SettingsArea }) {
     useSettingsPages("phone");
   const [typed, setTyped] = useState("");
   const [legal, setLegal] = useState(false);
+  const previous = useLeavePreview();
   const inArea =
     area === "chapter"
       ? chapterSettingsPages(pages)
@@ -214,6 +224,15 @@ export function SettingsListScreen({ area }: { area: SettingsArea }) {
               title={SETTINGS_WINDOW_WORDS.legal}
               trailing={opens}
               onOpen={() => setLegal(true)}
+            />
+          </Group>
+        ) : null}
+        {!found && area === "personal" ? (
+          <Group>
+            <Row
+              size="compact"
+              title={PREVIEW_WORDS.previousLook}
+              onOpen={previous.leaving ? undefined : previous.leave}
             />
           </Group>
         ) : null}

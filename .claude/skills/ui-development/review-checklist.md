@@ -113,8 +113,9 @@ took more taps than the comparable app (named in the PR) would.
   screen's click-to-content time stays true, and a move that adds a read or a page request is in
   `scripts/request-budgets.json` (`REQUEST_BUDGET_RECORD=1`, [`quality-gates.md` § Request
   budgets](../../../docs/ci-cd/quality-gates.md#request-budgets)).
-- A What's new line only if members see the change: none while the work is behind the preview switch,
-  because the flip PR writes one (`packages/validation/release-notes/`).
+- A What's new line only if members see the change (`packages/validation/release-notes/`). Since
+  #8023 (2026-12-15) the new look is every member's default, so a new-tree change members see now
+  carries one; the default flip itself announced the new look with its one-time notice instead.
 
 ## What goes in the PR body
 
