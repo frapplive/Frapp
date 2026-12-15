@@ -77,6 +77,7 @@ import { TextArea, TextField } from "../ui/field";
 import { AddLine } from "../ui/sortable";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
+import { useAskAboutRow } from "../ask/ask-from";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -229,9 +230,15 @@ export function TaskScreen({ taskId }: { taskId: string }) {
         };
     }
   };
+  // Ask with this task attached (#7997): last before the line and the
+  // deletes, as the event's ⋯ has it.
+  const askRow = useAskAboutRow("task", ready ? ready.task.id : null);
   const more: MenuEntry[] = ready
-    ? taskPageMenuEntries(taskPageMenuKeys(ready.controls), (key) =>
-        entryFor(key, ready.task),
+    ? beforeTheLine(
+        taskPageMenuEntries(taskPageMenuKeys(ready.controls), (key) =>
+          entryFor(key, ready.task),
+        ),
+        askRow,
       )
     : [];
   // A ⋯ of one row (a member's Copy link) is that row's own icon button.
@@ -1177,3 +1184,15 @@ const styles = StyleSheet.create({
   stepBox: { flex: 1 },
   historyLine: { ...text("label"), color: color.textMuted },
 });
+
+/** A row put last before the ⋯'s first line, or last when it has none. */
+function beforeTheLine(
+  entries: MenuEntry[],
+  row: MenuEntry | null,
+): MenuEntry[] {
+  if (!row) return entries;
+  const line = entries.indexOf("separator");
+  return line < 0
+    ? [...entries, row]
+    : [...entries.slice(0, line), row, ...entries.slice(line)];
+}

@@ -18326,7 +18326,7 @@ export interface components {
              * @description The caller’s chat to add this turn to, from an earlier `conversation` event or `GET /v1/ai/ask/conversations`. Implies `save_history`. A chat that is no longer there (deleted, or past its 90 days) is not an error: the turn starts a new one, and the `conversation` event names it.
              */
             conversation_id?: string;
-            /** @description What the member had open when they asked, so "this channel" or "this event" means something. Each id is looked up as the caller, and one they cannot open is dropped. Accepted from any client; read only by a server that answers through the tool loop, and not yet by that one. */
+            /** @description What the member had open when they asked, so "this channel" or "this event" means something. Each id is looked up as the caller, and one they cannot open is dropped. Read by the tool loop: a channel’s `@Frapp` sends its channel, the web’s Frapp Intelligence beside a page sends the event, task or channel that page has open, and the phone’s sends the event, task or channel whose ⋯ opened it. */
             from?: components["schemas"]["AskFromDto"] | null;
             /**
              * @description How hard to work on the question: `default`, or `more` when the member asked Frapp to think harder. Accepted from any client; not read yet.

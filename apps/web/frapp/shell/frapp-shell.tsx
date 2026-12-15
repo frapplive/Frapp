@@ -1,10 +1,18 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import {
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { useChapterAccent } from "@repo/hooks";
 import { chapterAccentVars } from "@repo/chapter-theme/accent-vars";
-import { AskHost } from "../ask/ask-host";
+import { AskHost, useAskHost } from "../ask/ask-host";
+import { AskPanel } from "../ask/ask-panel";
 import { realPathFor } from "../preview.js";
 import { Window } from "../ui/window";
 import { Bell } from "./bell";
@@ -22,7 +30,7 @@ import { ShellLive } from "./shell-live";
 import { ShellNotices } from "./shell-notices";
 import { ShellWideProvider, useShellWideState } from "./shell-wide";
 import { Sidebar } from "./sidebar";
-import { useWindowForm } from "./use-window-form";
+import { PanelBesideContext, useWindowForm } from "./use-window-form";
 import { WhatsNewHost } from "./whats-new-host";
 
 /**
@@ -77,6 +85,19 @@ function ShellBody({ children }: { children: ReactNode }) {
   const openChannel = useOpenChannel();
   const [finding, setFinding] = useState(false);
   const onChat = page?.path === CHAT_PATH;
+  // Frapp Intelligence beside the page (#7997): New opens and closes it for
+  // a member who has it; anyone else, and `/ask` itself, keep New's page.
+  const ask = useAskHost();
+  const onAsk = page?.path === PAGE_PATHS.ask;
+  const hasAsk = ask?.access === "yes";
+  const panel = !!ask?.panel && hasAsk && !onAsk;
+  // Too narrow for both, the panel takes the page's room; the page stays
+  // mounted under it, as a conversation does under its thread.
+  const panelOver = panel && form !== "wide";
+  const openNew = () => {
+    if (hasAsk && !onAsk) ask?.setPanel(!panel);
+    else router.push(PAGE_PATHS.ask);
+  };
 
   // Control or Command and K opens search from anywhere, as today.
   useEffect(() => {
@@ -95,7 +116,8 @@ function ShellBody({ children }: { children: ReactNode }) {
       <Sidebar
         form={form === "rail" || wide ? "rail" : "full"}
         currentRow={page?.row ?? null}
-        newOpen={page?.path === PAGE_PATHS.ask}
+        newOpen={onAsk || panel}
+        onNew={openNew}
         openChannelId={onChat ? openChannel.channelId : null}
         onOpenChannel={(channelId) => go(chatAddress(channelId))}
         onNavigate={(path) => router.push(path)}
@@ -107,7 +129,24 @@ function ShellBody({ children }: { children: ReactNode }) {
       <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:gap-pane-gap">
         <ShellNotices />
         <main className="fr:flex fr:min-h-0 fr:min-w-0 fr:flex-1 fr:gap-pane-gap">
-          {children}
+          {/* Always this wrapper, so opening the panel never remounts the page. */}
+          <div className={panelOver ? "fr:hidden" : "fr:contents"}>
+            <PanelBesideContext.Provider value={panel && !panelOver}>
+              {children}
+            </PanelBesideContext.Provider>
+          </div>
+          {panelOver ? (
+            // Over the page, a move to another page or record (a sidebar
+            // row, a source in an answer, New event) shows it: the panel
+            // closes rather than leave the move behind it.
+            <Suspense fallback={null}>
+              <OnMove
+                onMove={() => ask?.setPanel(false)}
+                channelId={openChannel.channelId}
+              />
+            </Suspense>
+          ) : null}
+          {panel ? <AskPanel over={panelOver} /> : null}
         </main>
       </div>
       {finding ? (
@@ -122,4 +161,24 @@ function ShellBody({ children }: { children: ReactNode }) {
       <WhatsNewHost />
     </>
   );
+}
+
+/** Calls `onMove` when the address, or the open conversation, changes. */
+function OnMove({
+  onMove,
+  channelId,
+}: {
+  onMove: () => void;
+  channelId: string | null;
+}) {
+  const where = `${usePathname()}?${useSearchParams().toString()}#${channelId ?? ""}`;
+  const first = useRef(where);
+  const move = useRef(onMove);
+  useEffect(() => {
+    move.current = onMove;
+  });
+  useEffect(() => {
+    if (where !== first.current) move.current();
+  }, [where]);
+  return null;
 }

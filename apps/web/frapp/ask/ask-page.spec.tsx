@@ -147,7 +147,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useReportAi: () => ({ mutateAsync: state.report, isPending: false }),
 }));
 
-import { AskPage } from "./ask-page";
+import { AskConversationPane, AskPage } from "./ask-page";
 
 function answer(fields: Partial<AskAnswer> = {}): AskAnswer {
   return {
@@ -827,5 +827,84 @@ describe("New and Frapp Intelligence (3E4)", () => {
       screen.getByRole("button", { name: "Close Frapp Intelligence" }),
     );
     expect(state.push).toHaveBeenCalledWith("/chat");
+  });
+
+  describe("beside a page (#7997)", () => {
+    const fullPage = vi.fn();
+    const close = vi.fn();
+    const from = {
+      key: "event:e1",
+      from: { event_id: "e1" },
+      label: "Work Week Day 1",
+      kind: "event" as const,
+    };
+    const panel = (
+      over: Partial<
+        Parameters<typeof AskConversationPane>[0]["panel"] & object
+      > = {},
+    ) => (
+      <AskConversationPane
+        onClose={close}
+        panel={{ from, onFullPage: fullPage, back: null, ...over }}
+      />
+    );
+
+    it("asks with the open page attached until its X takes it off", async () => {
+      render(panel());
+      expect(screen.getByText("Work Week Day 1")).toBeInTheDocument();
+      await userEvent.type(field(), "add the fan to this{Enter}");
+      expect(state.ask.mock.calls[0]?.[1]).toMatchObject({
+        from: { event_id: "e1" },
+      });
+      await userEvent.click(
+        screen.getByRole("button", { name: "Remove Work Week Day 1" }),
+      );
+      expect(screen.queryByText("Work Week Day 1")).toBeNull();
+      await userEvent.type(field(), "and the lights{Enter}");
+      expect(state.ask.mock.calls[1]?.[1]).not.toHaveProperty("from");
+    });
+
+    it("brings a removed chip back once another record was opened", async () => {
+      const { rerender } = render(panel());
+      await userEvent.click(
+        screen.getByRole("button", { name: "Remove Work Week Day 1" }),
+      );
+      const other = {
+        key: "event:e2",
+        from: { event_id: "e2" },
+        label: "Work Week Day 2",
+        kind: "event" as const,
+      };
+      rerender(panel({ from: other }));
+      expect(screen.getByText("Work Week Day 2")).toBeInTheDocument();
+      rerender(panel());
+      expect(screen.getByText("Work Week Day 1")).toBeInTheDocument();
+    });
+
+    it("is a side pane beside the page, and takes the page's room over it", () => {
+      const side = ".fr\\:w-side-pane";
+      const { container, unmount } = render(panel());
+      expect(container.querySelector(side)).not.toBeNull();
+      unmount();
+      const over = render(panel({ back: { to: "Calendar", onBack: vi.fn() } }));
+      expect(over.container.querySelector(side)).toBeNull();
+      expect(screen.getByRole("button", { name: /Calendar/ })).toBeVisible();
+    });
+
+    it("opens the same thread as a full page, and closes", async () => {
+      render(panel());
+      await userEvent.click(screen.getByRole("button", { name: "Full page" }));
+      expect(fullPage).toHaveBeenCalled();
+      await userEvent.click(
+        screen.getByRole("button", { name: "Close Frapp Intelligence" }),
+      );
+      expect(close).toHaveBeenCalled();
+    });
+
+    it("has no chip and no Full page on its own page", () => {
+      render(<AskPage />);
+      expect(screen.queryByRole("button", { name: "Full page" })).toBeNull();
+      expect(screen.queryByText("Work Week Day 1")).toBeNull();
+    });
   });
 });
