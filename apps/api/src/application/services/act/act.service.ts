@@ -164,16 +164,20 @@ export class ActService {
     if (!decision.allowed) throw aiConsentRefusal(decision.reason);
   }
 
-  /** The actions this member could be offered now, by name. */
+  /**
+   * The actions a typed request could be offered now, by name. An edit to
+   * an event Ask's own loop offers (`loopOnly`) is not one of them: a typed
+   * request can't make it, so it opens no starter on its own.
+   */
   async availableActions(member: ActMember): Promise<string[]> {
     const { offered } = await this.offered(member);
-    return offered.map((tool) => tool.name);
+    return typedOnly(offered).map((tool) => tool.name);
   }
 
   async act(input: ActInput, now: Date = new Date()): Promise<ActOutcome> {
     const { offered: all, held } = await this.offered(input);
     // A typed request plans from its words alone; an edit needs the loop.
-    const offered = all.filter((tool) => tool.loopOnly !== true);
+    const offered = typedOnly(all);
     const available = offered.map((tool) => tool.name);
     if (offered.length === 0) return { status: 'no_action', available };
 
@@ -481,4 +485,9 @@ export class ActService {
       ...(member.signal === undefined ? {} : { signal: member.signal }),
     };
   }
+}
+
+/** The tools a typed request's planning call can use. */
+function typedOnly(tools: readonly ActTool[]): ActTool[] {
+  return tools.filter((tool) => tool.loopOnly !== true);
 }

@@ -10,7 +10,7 @@ Lets `ai_suggestions.kind` hold `agenda_items` and `event_change`, the cards Ask
 ## Promotion
 
 - **Purpose**: the kind check lists the two new kinds; nothing else changes and no data is written.
-- **Checks**: `select pg_get_constraintdef(oid) from pg_constraint where conname = 'ai_suggestions_kind_check';` lists `agenda_items` and `event_change`, and `convalidated` is true.
+- **Checks**: `select pg_get_constraintdef(oid), convalidated from pg_constraint where conname = 'ai_suggestions_kind_check';` lists `agenda_items` and `event_change`, and `convalidated` is true.
 - **Promoter notes**: apply before the API that proposes the new kinds. An older API never writes them, so the order is only that way round.
 
 ## Rollback

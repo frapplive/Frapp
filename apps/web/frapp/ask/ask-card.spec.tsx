@@ -320,13 +320,15 @@ describe("Ask's edits to an event on the calendar (#7997)", () => {
     ).toHaveAttribute("href", expect.stringContaining(dayTwo.id));
   });
 
-  it("shows only the changed rows, the notes kept and what is added, and asks which meetings of a series", async () => {
+  it("shows only the changed rows, the notes kept and what is added", async () => {
     render(
       <Turn
         proposal={proposed({
           event_change: {
             event: dayOne,
-            repeats: true,
+            // Notes added to stay with this meeting: no choice is offered.
+            repeats: false,
+            scope: "instance",
             changes: [
               {
                 field: "notes",
@@ -352,19 +354,52 @@ describe("Ask's edits to an event on the calendar (#7997)", () => {
     expect(within(card).getByText("Bring ladders.")).toBeInTheDocument();
     expect(within(card).getByText("House").tagName).toBe("S");
     expect(within(card).getByText("Library")).toBeInTheDocument();
-    await userEvent.click(
-      within(card).getByRole("radio", { name: ACT_COPY.scope_all }),
-    );
+    expect(
+      within(card).queryByRole("radio", { name: ACT_COPY.scope_all }),
+    ).toBeNull();
     await userEvent.click(named(ACT_COPY.save_change));
-    expect(state.accept).toHaveBeenCalledWith({
-      id: "s-1",
-      eventChangeScope: "series",
-    });
+    expect(state.accept).toHaveBeenCalledWith({ id: "s-1" });
     const fold = screen.getByTestId("ask-card-fold");
     expect(fold).toHaveTextContent(ACT_COPY.done_event_change);
     expect(
       within(fold).getByRole("link", { name: "Work Week Day 1" }),
     ).toBeInTheDocument();
+  });
+
+  it("starts a series card where it was prepared and sends the meetings picked", async () => {
+    render(
+      <Turn
+        proposal={proposed({
+          event_change: {
+            event: dayOne,
+            repeats: true,
+            scope: "series",
+            changes: [
+              {
+                field: "location",
+                before: "House",
+                after: "Library",
+                added: null,
+              },
+            ],
+          },
+        })}
+      />,
+    );
+    const card = screen.getByRole("region", {
+      name: ACT_COPY.card_event_change_title,
+    });
+    expect(
+      within(card).getByRole("radio", { name: ACT_COPY.scope_all }),
+    ).toBeChecked();
+    await userEvent.click(
+      within(card).getByRole("radio", { name: ACT_COPY.scope_this }),
+    );
+    await userEvent.click(named(ACT_COPY.save_change));
+    expect(state.accept).toHaveBeenCalledWith({
+      id: "s-1",
+      eventChangeScope: "instance",
+    });
   });
 
   it("opens the event itself from Edit", async () => {
@@ -374,6 +409,7 @@ describe("Ask's edits to an event on the calendar (#7997)", () => {
           event_change: {
             event: dayOne,
             repeats: false,
+            scope: "instance",
             changes: [
               {
                 field: "name",

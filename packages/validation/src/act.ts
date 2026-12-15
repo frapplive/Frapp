@@ -86,6 +86,8 @@ export const ACT_MISSING = [
   "event_type",
   "audience",
   "event",
+  "which_event",
+  "no_time",
   "changes",
   "request",
 ] as const;
@@ -282,6 +284,8 @@ export const ACT_COPY = {
     event_type: "Say which event type it is.",
     audience: "Say which role, tier, class or major it is for.",
     event: "Say which event.",
+    which_event: "Say which event.",
+    no_time: "This event has no time to move. Change its day on the event.",
     changes: "Say what to change.",
     request:
       "I couldn't work out what to do from that. Try saying it another way.",

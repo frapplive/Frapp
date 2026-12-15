@@ -1,11 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import {
-  EVENT_AGENDA_ITEM_MAX,
+  agendaCheckOffOpen,
   EVENT_DESCRIPTION_MAX_LENGTH,
   EVENT_LOCATION_MAX_LENGTH,
   EVENT_NAME_MAX_LENGTH,
   EVENT_NOTES_MAX_LENGTH,
-  normalizeAgendaText,
 } from '@repo/validation';
 import { SystemPermissions } from '#domain/constants/permissions';
 import type { Event } from '#domain/entities/event.entity';
@@ -18,8 +17,11 @@ import {
 import {
   AGENDA_EVENT_CHOICES_MAX,
   AGENDA_ITEMS_CARD_MAX,
+  agendaItemsOf,
+  canChangeSeries,
   editedEventRef,
   notesWith,
+  text,
   type EventChange,
   type EventChangeSuggestionPayload,
 } from '../ai-suggestion-event-edit-kinds';
@@ -38,21 +40,20 @@ import type { ActDraft, ActTool, ActToolContext } from './act-tool';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function clean(value: string | null | undefined, max: number): string | null {
-  const flat = (value ?? '').replace(/[ \t]+/g, ' ').trim();
-  if (!flat) return null;
-  return flat.length > max ? flat.slice(0, max).trimEnd() : flat;
-}
-
-/** Each event the plan names, found on the member's calendar, once. */
+/**
+ * Each event the plan names, found on the member's calendar, once, and
+ * whether a name fit several events with different names, none of which
+ * `findEvent` takes (#5180).
+ */
 async function eventsNamed(
   events: EventService,
   edit: ActEventEditPlan,
   context: ActToolContext,
-): Promise<Event[]> {
+): Promise<{ found: Event[]; unsure: boolean }> {
   const found: Event[] = [];
-  for (const named of edit.events.slice(0, AGENDA_EVENT_CHOICES_MAX * 2)) {
-    const name = clean(named.name, EVENT_NAME_MAX_LENGTH) ?? '';
+  let unsure = false;
+  for (const named of edit.events.slice(0, AGENDA_EVENT_CHOICES_MAX)) {
+    const name = text(named.name, EVENT_NAME_MAX_LENGTH) ?? '';
     const on = parseLocalDate(named.on) ? named.on : '';
     if (!name && !on) continue;
     const hit = await findEvent(
@@ -62,11 +63,12 @@ async function eventsNamed(
       'upcoming',
     );
     // Several differently named events fit: each is one it could be.
+    if (!hit.event && hit.others.length > 1) unsure = true;
     for (const event of hit.event ? [hit.event] : hit.others) {
       if (!found.some((seen) => seen.id === event.id)) found.push(event);
     }
   }
-  return found;
+  return { found, unsure };
 }
 
 function isOver(event: Event, now: Date): boolean {
@@ -91,19 +93,23 @@ export class AddAgendaItemsActTool implements ActTool {
   async draft(plan: ActPlan, context: ActToolContext): Promise<ActDraft> {
     const edit = plan.event_edit;
     if (!edit) return { status: 'unclear', missing: 'request' };
-    const items: string[] = [];
-    for (const raw of edit.items) {
-      const item = normalizeAgendaText(raw).slice(0, EVENT_AGENDA_ITEM_MAX);
-      if (item && !items.includes(item)) items.push(item);
-    }
+    const items = agendaItemsOf(edit.items, Infinity);
     if (items.length === 0) return { status: 'unclear', missing: 'title' };
     if (items.length > AGENDA_ITEMS_CARD_MAX) {
       return { status: 'unclear', missing: 'request' };
     }
-    // An event that is over takes no more items (`event.agenda_over`), so
-    // it is never offered, even when the model named it first.
-    const events = (await eventsNamed(this.events, edit, context))
-      .filter((event) => !isOver(event, context.now))
+    // An event that is over takes no more items (`event.agenda_over`), and
+    // once one starts only an editor adds, to New business
+    // (`event.agenda_locked`), so neither is offered to someone it would
+    // refuse, even when the model named it first.
+    const editor = context.heldPermissions.has(SystemPermissions.EVENTS_UPDATE);
+    const { found } = await eventsNamed(this.events, edit, context);
+    const events = found
+      .filter(
+        (event) =>
+          !isOver(event, context.now) &&
+          (editor || !agendaCheckOffOpen(event.start_time, context.now)),
+      )
       .slice(0, AGENDA_EVENT_CHOICES_MAX);
     if (events.length === 0) return { status: 'unclear', missing: 'event' };
     const refs = events.map(editedEventRef);
@@ -120,9 +126,11 @@ function movedTimes(
   event: Event,
   edit: ActEventEditPlan,
   timeZone: string,
-): { start: string; end: string } | 'invalid' | null {
+): { start: string; end: string } | 'invalid' | 'no_time' | null {
   if (!edit.date && !edit.start_time && !edit.end_time) return null;
-  if (event.timing !== 'timed') return 'invalid';
+  // An all-day event, or one whose time is still to be set, is moved in
+  // its own form, which sets its days.
+  if (event.timing !== 'timed') return 'no_time';
   const start = new Date(event.start_time);
   const end = new Date(event.end_time);
   const day = edit.date ?? localDateIn(start, timeZone);
@@ -182,11 +190,17 @@ export class EditEventActTool implements ActTool {
   async draft(plan: ActPlan, context: ActToolContext): Promise<ActDraft> {
     const edit = plan.event_edit;
     if (!edit) return { status: 'unclear', missing: 'request' };
-    const [event] = await eventsNamed(
+    const {
+      found: [event],
+      unsure,
+    } = await eventsNamed(
       this.events,
       { ...edit, events: edit.events.slice(0, 1) },
       context,
     );
+    // A change goes to one event, so one is never picked among several
+    // the member could mean: the model reads them and asks.
+    if (unsure) return { status: 'unclear', missing: 'which_event' };
     if (!event) return { status: 'unclear', missing: 'event' };
 
     const changes: EventChange[] = [];
@@ -195,7 +209,7 @@ export class EditEventActTool implements ActTool {
       value: string | null,
       max: number,
     ) => {
-      const after = clean(value, max);
+      const after = text(value, max);
       if (after && after !== event[field]) {
         changes.push({
           field,
@@ -209,8 +223,8 @@ export class EditEventActTool implements ActTool {
     set('description', edit.details, EVENT_DESCRIPTION_MAX_LENGTH);
     set('location', edit.location, EVENT_LOCATION_MAX_LENGTH);
 
-    const added = clean(edit.notes_add, EVENT_NOTES_MAX_LENGTH);
-    const replaced = clean(edit.notes, EVENT_NOTES_MAX_LENGTH);
+    const added = text(edit.notes_add, EVENT_NOTES_MAX_LENGTH);
+    const replaced = text(edit.notes, EVENT_NOTES_MAX_LENGTH);
     if (added) {
       changes.push({
         field: 'notes',
@@ -228,6 +242,7 @@ export class EditEventActTool implements ActTool {
     }
 
     const moved = movedTimes(event, edit, context.timeZone);
+    if (moved === 'no_time') return { status: 'unclear', missing: 'no_time' };
     if (moved === 'invalid') return { status: 'unclear', missing: 'time' };
     if (moved) {
       const was = {
@@ -257,7 +272,10 @@ export class EditEventActTool implements ActTool {
     const payload: EventChangeSuggestionPayload = {
       event: editedEventRef(event),
       repeats,
-      scope: repeats && edit.all_meetings ? 'series' : 'instance',
+      scope:
+        repeats && edit.all_meetings && canChangeSeries(changes)
+          ? 'series'
+          : 'instance',
       changes,
       time_zone: context.timeZone,
     };

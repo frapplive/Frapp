@@ -352,6 +352,7 @@ describe("Ask's edits to an event on the phone (#7997)", () => {
           event_change: {
             event: dayOne,
             repeats: true,
+            scope: "instance",
             changes: [
               {
                 field: "location",

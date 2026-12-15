@@ -616,6 +616,12 @@ export function proposalNote(outcome: ActOutcome): string {
       if (outcome.missing === 'event') {
         return "No card was made: no event fits that name and day on the member's calendar, or every one that fits is over. Read events or open_event and use a name and day it returned, or ask the member in one sentence which event they mean.";
       }
+      if (outcome.missing === 'which_event') {
+        return 'No card was made: events with different names fit, and none is taken for the member. Read events, then call again with the exact name and day of the one the member means, or ask the member in one sentence which one.';
+      }
+      if (outcome.missing === 'no_time') {
+        return 'No card was made: that event is all day or its time is still to be set, so a card cannot move it. Tell the member in one sentence to change its day on the event.';
+      }
       if (outcome.missing === 'changes') {
         return 'No card was made: what was sent is what the event already has. Ask the member in one sentence what to change.';
       }

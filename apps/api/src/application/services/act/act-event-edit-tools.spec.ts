@@ -119,6 +119,30 @@ describe('add_agenda_items (#7997)', () => {
     ).resolves.toEqual({ status: 'unclear', missing: 'event' });
   });
 
+  it('offers a meeting under way only to a member who can edit events', async () => {
+    // Started at NOW (2026-11-12) and not over: only an editor adds now.
+    const live = event({
+      start_time: '2026-11-12T00:00:00.000Z',
+      end_time: '2027-11-12T00:00:00.000Z',
+    });
+    const draft = (held: string[]) =>
+      new AddAgendaItemsActTool(services([live]) as never).draft(
+        editPlan({
+          events: [{ name: 'Work Week Day 1', on: '' }],
+          items: ['Fan'],
+        }),
+        toolContext(held),
+      );
+    await expect(draft([])).resolves.toEqual({
+      status: 'unclear',
+      missing: 'event',
+    });
+    await expect(draft(['events:update'])).resolves.toMatchObject({
+      status: 'draft',
+      payload: { event_id: DAY_ONE },
+    });
+  });
+
   it('needs an item', async () => {
     const tool = new AddAgendaItemsActTool(services() as never);
     await expect(
@@ -203,6 +227,57 @@ describe('edit_event (#7997)', () => {
     expect(draft.status === 'draft' && draft.payload).toMatchObject({
       repeats: true,
       scope: 'series',
+    });
+  });
+
+  it('picks no event when differently named ones fit', async () => {
+    const tool = new EditEventActTool(services() as never);
+    await expect(
+      tool.draft(
+        editPlan({
+          events: [{ name: 'Work', on: '' }],
+          location: 'Chapter room',
+        }),
+        toolContext([]),
+      ),
+    ).resolves.toEqual({ status: 'unclear', missing: 'which_event' });
+  });
+
+  it('moves no all-day event, which its form moves', async () => {
+    const tool = new EditEventActTool(
+      services([
+        event({
+          timing: 'all_day',
+          start_date: '2027-01-09',
+          end_date: '2027-01-09',
+        }),
+      ]) as never,
+    );
+    await expect(
+      tool.draft(
+        editPlan({
+          events: [{ name: 'Work Week Day 1', on: '2027-01-09' }],
+          date: '2027-01-10',
+        }),
+        toolContext([]),
+      ),
+    ).resolves.toEqual({ status: 'unclear', missing: 'no_time' });
+  });
+
+  it('keeps a new time to the one meeting', async () => {
+    const tool = new EditEventActTool(
+      services([event({ recurrence_rule: 'FREQ=WEEKLY' })]) as never,
+    );
+    const draft = await tool.draft(
+      editPlan({
+        events: [{ name: 'Work Week Day 1', on: '2027-01-09' }],
+        start_time: '10:00',
+        all_meetings: true,
+      }),
+      toolContext([]),
+    );
+    expect(draft.status === 'draft' && draft.payload).toMatchObject({
+      scope: 'instance',
     });
   });
 

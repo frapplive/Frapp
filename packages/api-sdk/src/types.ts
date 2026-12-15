@@ -12574,7 +12574,7 @@ export interface components {
         AddEventAgendaItemDto: {
             /**
              * Format: uuid
-             * @description The new item's id, a UUID made by the client, so an Add sent twice adds one item. A UUID only, so a member can never claim an id the server makes for its own agenda writes (`s-…`, `n-…`).
+             * @description The new item's id, a UUID made by the client, so an Add sent twice adds one item. A UUID only, so a member can never claim an id the server makes for its own agenda writes (`s-…`, `n-…`, `a-…`).
              */
             id: string;
             text: string;
@@ -14520,8 +14520,13 @@ export interface components {
         };
         EventChangeSuggestionDto: {
             event: components["schemas"]["EditedEventDto"];
-            /** @description The event is one meeting of a repeating series. */
+            /** @description The event is one meeting of a repeating series and this change can go to every meeting from it on, so the card asks which. False for a new time or notes added to, which stay with this meeting. */
             repeats: boolean;
+            /**
+             * @description Where the change goes as prepared: this meeting, or every meeting from it on. The card starts from it; `series` only when `repeats`.
+             * @enum {string}
+             */
+            scope: "instance" | "series";
             changes: components["schemas"]["EventChangeDto"][];
         };
         AiSuggestionDto: {
@@ -18435,7 +18440,7 @@ export interface components {
             deleted: number;
         };
         ActStatusDto: {
-            /** @description The actions the caller could be offered now: `give_points`, `create_task`, `create_event`. Open: a client ignores one it does not know. */
+            /** @description The actions a typed request (`POST /v1/act`) could offer the caller now: `give_points`, `create_task`, `create_event`. Edits to an existing event (`add_agenda_items`, `edit_event`) are offered only inside an Ask answer and are never listed here. Open: a client ignores one it does not know. */
             actions: string[];
         };
         ActRequestDto: {

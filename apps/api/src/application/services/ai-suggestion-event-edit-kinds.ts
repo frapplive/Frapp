@@ -12,8 +12,10 @@ import { SystemPermissions } from '#domain/constants/permissions';
 import { ConflictError, InvalidInputError } from '#domain/errors/domain-error';
 import type { AiSuggestionPayload } from '#domain/entities/ai-suggestion.entity';
 import type { Event } from '#domain/entities/event.entity';
+import type { ChangeFieldSpec } from '#domain/utils/ai-suggestion-changes';
 import { validTimeZone } from '#domain/utils/zoned-time';
 import type {
+  AiSuggestionChangeLog,
   AiSuggestionCommitResult,
   AiSuggestionKindHandler,
 } from './ai-suggestion-kinds';
@@ -112,7 +114,7 @@ const FIELD_MAX: Record<EventChangeField, number> = {
   end_time: INSTANT_MAX_LENGTH,
 };
 
-function text(value: unknown, max: number): string | null {
+export function text(value: unknown, max: number): string | null {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
   if (!trimmed) return null;
@@ -167,14 +169,18 @@ function eventRefOrNull(value: unknown): EditedEventRef | null {
   };
 }
 
-function agendaItemsOf(value: unknown): string[] {
+/** Agenda items as the agenda keeps them, once each, `max` at most. */
+export function agendaItemsOf(
+  value: unknown,
+  max = AGENDA_ITEMS_CARD_MAX,
+): string[] {
   if (!Array.isArray(value)) return [];
   const items: string[] = [];
   for (const raw of value) {
     if (typeof raw !== 'string') continue;
     const item = normalizeAgendaText(raw).slice(0, EVENT_AGENDA_ITEM_MAX);
     if (item && !items.includes(item)) items.push(item);
-    if (items.length === AGENDA_ITEMS_CARD_MAX) break;
+    if (items.length === max) break;
   }
   return items;
 }
@@ -206,13 +212,41 @@ function changeOrNull(value: unknown): EventChange | null {
     ? (raw.field as EventChangeField)
     : null;
   if (!field) return null;
-  const read = (input: unknown) =>
-    field === 'start_time' || field === 'end_time'
-      ? instantOrNull(input)
-      : text(input, FIELD_MAX[field]);
   const added =
     field === 'notes' ? text(raw.added, EVENT_NOTES_MAX_LENGTH) : null;
-  return { field, before: read(raw.before), after: read(raw.after), added };
+  return {
+    field,
+    before: fieldValue(field, raw.before),
+    after: fieldValue(field, raw.after),
+    added,
+  };
+}
+
+/**
+ * A field's value as a card stores it: a moment as ISO, words trimmed, and
+ * nothing (an empty string, spaces) as null. The stale check reads the
+ * event as it is now the same way, so a place saved as "" or notes with a
+ * trailing newline match the card made from them.
+ */
+function fieldValue(field: EventChangeField, value: unknown): string | null {
+  return field === 'start_time' || field === 'end_time'
+    ? instantOrNull(value)
+    : text(value, FIELD_MAX[field]);
+}
+
+/**
+ * Whether a change can go to every meeting from this one on. A new time is
+ * this meeting's own (a series moves from its first meeting, in the event
+ * form), and notes added to are added to this meeting's notes: copied to
+ * every meeting they would replace each meeting's own notes.
+ */
+export function canChangeSeries(changes: readonly EventChange[]): boolean {
+  return !changes.some(
+    (change) =>
+      change.field === 'start_time' ||
+      change.field === 'end_time' ||
+      (change.field === 'notes' && change.added !== null),
+  );
 }
 
 /** Reads a stored payload back; the shape `normalizeProposal` wrote. */
@@ -238,7 +272,10 @@ export function readEventChangePayload(
   return {
     event,
     repeats,
-    scope: repeats && payload.scope === 'series' ? 'series' : 'instance',
+    scope:
+      repeats && payload.scope === 'series' && canChangeSeries(changes)
+        ? 'series'
+        : 'instance',
     changes,
     time_zone: zone,
   };
@@ -253,20 +290,29 @@ export function notesWith(current: string | null, added: string): string {
   );
 }
 
-/** A stable id for a card's item: the same card and place, the same id. */
-export function agendaItemId(suggestionId: string, index: number): string {
-  const hex = createHash('sha256')
-    .update(`${suggestionId}:agenda:${index}`)
-    .digest('hex');
-  // Shaped as a version 4 UUID, which the agenda's item ids are.
-  return [
-    hex.slice(0, 8),
-    hex.slice(8, 12),
-    `4${hex.slice(13, 16)}`,
-    `${((parseInt(hex[16], 16) & 0x3) | 0x8).toString(16)}${hex.slice(17, 20)}`,
-    hex.slice(20, 32),
-  ].join('-');
+/**
+ * A stable id for a card's item: the same card and words, the same id, so
+ * a Confirm tried again adds what is missing and never a second copy, even
+ * after the member left items off between the tries. A card's items are
+ * unlike one another (`agendaItemsOf`), so no two share an id.
+ */
+export function agendaItemId(suggestionId: string, item: string): string {
+  // Prefixed as the agenda's other made ids are (`s-` from a suggestion,
+  // `n-` from the minutes); the item's words, hashed, keep it short.
+  const words = createHash('sha256').update(item).digest('hex').slice(0, 16);
+  return `a-${suggestionId}-${words}`;
 }
+
+/** What an agenda card's change log compares (Paul, 2026-11-22). */
+export const AGENDA_ITEMS_CHANGE_FIELDS: ChangeFieldSpec = {
+  event_id: 'id',
+  item_count: 'number',
+};
+
+/** What an event change card's change log compares. */
+export const EVENT_CHANGE_CHANGE_FIELDS: ChangeFieldSpec = {
+  all_meetings: 'boolean',
+};
 
 function incomplete(message: string): InvalidInputError {
   return new InvalidInputError({ code: 'ai.suggestion.incomplete', message });
@@ -281,6 +327,15 @@ export class AgendaItemsSuggestionKind implements AiSuggestionKindHandler {
   readonly module = 'events';
   readonly expiresAfterDays = EDIT_SUGGESTION_EXPIRY_DAYS;
   readonly pushCategory = 'events';
+
+  /** The event picked, and how many of the items were kept. */
+  readonly changeLog: AiSuggestionChangeLog = {
+    fields: AGENDA_ITEMS_CHANGE_FIELDS,
+    view: (payload) => {
+      const read = readAgendaItemsPayload(payload);
+      return { event_id: read.event_id || null, item_count: read.items.length };
+    },
+  };
 
   constructor(private readonly agendas: EventChannelService) {}
 
@@ -338,11 +393,11 @@ export class AgendaItemsSuggestionKind implements AiSuggestionKindHandler {
     const { items, event_id: eventId } = readAgendaItemsPayload(input.payload);
     // One at a time, in the card's order, through the agenda route's own
     // rules: the event must still be readable and not over. Each item's id
-    // comes from the card, so a Confirm tried again after one failed adds
-    // what is missing and never a second copy.
-    for (const [index, item] of items.entries()) {
+    // comes from the card and its words, so a Confirm tried again after one
+    // failed adds what is missing and never a second copy.
+    for (const item of items) {
       await this.agendas.addAgendaItem(eventId, input.chapterId, input.userId, {
-        id: agendaItemId(input.suggestionId, index),
+        id: agendaItemId(input.suggestionId, item),
         text: item,
       });
     }
@@ -358,6 +413,17 @@ export class EventChangeSuggestionKind implements AiSuggestionKindHandler {
   readonly module = 'events';
   readonly expiresAfterDays = EDIT_SUGGESTION_EXPIRY_DAYS;
   readonly pushCategory = 'events';
+
+  /**
+   * Whether it went to every meeting. The words a card changes are fixed
+   * on it: the member edits them in the event form instead.
+   */
+  readonly changeLog: AiSuggestionChangeLog = {
+    fields: EVENT_CHANGE_CHANGE_FIELDS,
+    view: (payload) => ({
+      all_meetings: readEventChangePayload(payload)?.scope === 'series',
+    }),
+  };
 
   constructor(private readonly events: EventService) {}
 
@@ -385,7 +451,10 @@ export class EventChangeSuggestionKind implements AiSuggestionKindHandler {
       if (edits.scope !== 'instance' && edits.scope !== 'series') {
         throw incomplete('Say whether it is this event or every one.');
       }
-      next.scope = next.repeats ? edits.scope : 'instance';
+      next.scope =
+        next.repeats && canChangeSeries(next.changes)
+          ? edits.scope
+          : 'instance';
     }
     return { ...next };
   }
@@ -419,12 +488,7 @@ export class EventChangeSuggestionKind implements AiSuggestionKindHandler {
       }
       // Changed by someone else since the card was made: the member reads
       // the event again rather than overwrite what they never saw.
-      const now = current[item.field] ?? null;
-      const was =
-        item.field === 'start_time' || item.field === 'end_time'
-          ? now && new Date(now).toISOString()
-          : now;
-      if (was !== item.before) {
+      if (fieldValue(item.field, current[item.field]) !== item.before) {
         throw new ConflictError({
           code: 'ai.suggestion.stale',
           message: 'The event changed after this card was made.',

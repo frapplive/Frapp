@@ -73,6 +73,7 @@ import { readNewEventPayload } from '../../application/services/ai-suggestion-ne
 import {
   AGENDA_ITEMS_CARD_MAX,
   EVENT_CHANGE_FIELDS,
+  canChangeSeries,
   readAgendaItemsPayload,
   readEventChangePayload,
   type EventChangeField,
@@ -81,7 +82,12 @@ import {
 function changeOf(row: AiSuggestion): EventChangeSuggestionDto | null {
   const change = readEventChangePayload(row.payload);
   return change
-    ? { event: change.event, repeats: change.repeats, changes: change.changes }
+    ? {
+        event: change.event,
+        repeats: change.repeats && canChangeSeries(change.changes),
+        scope: change.scope,
+        changes: change.changes,
+      }
     : null;
 }
 
@@ -960,9 +966,17 @@ export class EventChangeSuggestionDto {
   event: EditedEventDto;
 
   @ApiProperty({
-    description: 'The event is one meeting of a repeating series.',
+    description:
+      'The event is one meeting of a repeating series and this change can go to every meeting from it on, so the card asks which. False for a new time or notes added to, which stay with this meeting.',
   })
   repeats: boolean;
+
+  @ApiProperty({
+    enum: ['instance', 'series'],
+    description:
+      'Where the change goes as prepared: this meeting, or every meeting from it on. The card starts from it; `series` only when `repeats`.',
+  })
+  scope: 'instance' | 'series';
 
   @ApiProperty({ type: [EventChangeDto] })
   changes: EventChangeDto[];

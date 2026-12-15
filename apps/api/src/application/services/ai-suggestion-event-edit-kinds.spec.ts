@@ -72,23 +72,28 @@ describe('AgendaItemsSuggestionKind (#7997)', () => {
         DAY_TWO,
         CHAPTER,
         USER,
-        { id: agendaItemId(SUGGESTION, 0), text: 'Fan' },
+        { id: agendaItemId(SUGGESTION, 'Fan'), text: 'Fan' },
       ],
       [
         DAY_TWO,
         CHAPTER,
         USER,
-        { id: agendaItemId(SUGGESTION, 1), text: 'Lights' },
+        { id: agendaItemId(SUGGESTION, 'Lights'), text: 'Lights' },
       ],
     ]);
   });
 
-  it('gives the same item the same id, shaped as a UUID', () => {
-    expect(agendaItemId(SUGGESTION, 0)).toBe(agendaItemId(SUGGESTION, 0));
-    expect(agendaItemId(SUGGESTION, 0)).not.toBe(agendaItemId(SUGGESTION, 1));
-    expect(agendaItemId(SUGGESTION, 0)).toMatch(
-      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+  it('gives the same words on the same card the same id, whatever their place', () => {
+    expect(agendaItemId(SUGGESTION, 'Fan')).toBe(
+      agendaItemId(SUGGESTION, 'Fan'),
     );
+    expect(agendaItemId(SUGGESTION, 'Fan')).not.toBe(
+      agendaItemId(SUGGESTION, 'Lights'),
+    );
+    // A server-made id, never a UUID a member could send, and within the
+    // route's 64 characters.
+    expect(agendaItemId(SUGGESTION, 'Fan')).toMatch(/^a-/);
+    expect(agendaItemId(SUGGESTION, 'Fan').length).toBeLessThanOrEqual(64);
   });
 });
 
@@ -186,6 +191,56 @@ describe('EventChangeSuggestionKind (#7997)', () => {
       USER,
       'America/New_York',
     );
+  });
+
+  it('reads a field saved empty or with spaces as the card did', async () => {
+    events.findById.mockResolvedValueOnce({
+      ...current,
+      location: '',
+      description: 'House projects\n',
+    });
+    const payload = proposal([
+      { field: 'location', before: null, after: 'Chapter room' },
+      { field: 'description', before: 'House projects', after: 'Fans' },
+    ]);
+    await kind.commit({
+      chapterId: CHAPTER,
+      userId: USER,
+      suggestionId: SUGGESTION,
+      payload,
+    });
+    expect(events.update).toHaveBeenCalledWith(
+      DAY_ONE,
+      CHAPTER,
+      { location: 'Chapter room', description: 'Fans' },
+      'instance',
+      USER,
+      'America/New_York',
+    );
+  });
+
+  it('keeps a new time and added notes to this meeting', () => {
+    for (const change of [
+      {
+        field: 'start_time',
+        before: '2027-01-09T14:00:00.000Z',
+        after: '2027-01-09T15:00:00.000Z',
+      },
+      { field: 'notes', before: null, after: 'Fan', added: 'Fan' },
+    ]) {
+      const stored = proposal([change], { repeats: true, scope: 'series' });
+      expect(stored).toMatchObject({ scope: 'instance' });
+      expect(kind.applyEdits(stored, { scope: 'series' })).toMatchObject({
+        scope: 'instance',
+      });
+    }
+  });
+
+  it('logs whether the change went to every meeting', () => {
+    const change = [{ field: 'location', before: 'House', after: 'Lodge' }];
+    expect(
+      kind.changeLog.view(proposal(change, { repeats: true, scope: 'series' })),
+    ).toEqual({ all_meetings: true });
   });
 
   it('needs the permission the event form needs', () => {

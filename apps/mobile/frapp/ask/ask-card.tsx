@@ -1177,7 +1177,7 @@ function EventChangeCard({ suggestion, card, notes, inChannel }: CardState) {
   const [scope, setScope] = useAskCardKept<"instance" | "series">(
     suggestion.id,
     "changeScope",
-    "instance",
+    change.scope,
   );
   return (
     <CardFrame
@@ -1234,11 +1234,7 @@ function EventChangeCard({ suggestion, card, notes, inChannel }: CardState) {
         accepting={card.accepting}
         busy={card.busy}
         onConfirm={() =>
-          void card.confirm(
-            change.repeats && scope === "series"
-              ? { eventChangeScope: "series" }
-              : {},
-          )
+          void card.confirm(change.repeats ? { eventChangeScope: scope } : {})
         }
         onEdit={() => navigate(ROUTES.event(change.event.id))}
       />
