@@ -1,6 +1,13 @@
 "use client";
 
-import { memo, useCallback, useMemo, useState, type ReactNode } from "react";
+import {
+  memo,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { viewerImages, type ViewerImage } from "@repo/chat-core/attachments";
 import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
 import { mentionsViewer } from "@repo/chat-core/mentions-viewer";
@@ -13,6 +20,7 @@ import {
 import {
   canOpenMessageActions,
   isDrawnCard,
+  isOwnMessage,
   opensThread,
   showsEditedMarker,
 } from "@repo/chat-core/message-actions";
@@ -60,6 +68,7 @@ import { S } from "../ui/symbol";
 import { BidAcceptedCard } from "./bid-accepted-card";
 import { MessageCard } from "./message-card";
 import { MessageFiles } from "./message-files";
+import { OnAccentContext } from "./on-accent";
 import { ReadLine } from "./read-check";
 import type { RowKit } from "./row-kit";
 
@@ -69,6 +78,19 @@ import type { RowKit } from "./row-kit";
  * event, poll or task's card, R6Cards), the files, the reactions and the
  * reply count, and on hover a short toolbar whose
  * "..." opens the same menu a right click does.
+ *
+ * It draws in the member's density (`components.md` §11 § Density, the
+ * rules in `@repo/chat-core/density` and `grouping`), as the phone's row
+ * does (`apps/mobile/frapp/chat/message-row.tsx`):
+ *
+ * - **Cozy**: the face, then the name and time where a run starts, then
+ *   the words.
+ * - **Compact**: the time in a gutter, and the name leading the words.
+ * - **Bubbles**: others' messages on the left in a raised bubble with its
+ *   edge, the viewer's on the right in the chapter's colour. A run stacks
+ *   with its corners tucked on the speaker's side, the name and time once
+ *   above it, the face once beside its last bubble. A card, files, a GIF and
+ *   a forwarded copy draw bare on the speaker's side, never in a bubble.
  */
 
 export type { RowKit } from "./row-kit";
@@ -79,7 +101,11 @@ const ROW_CLASS =
  * The space between the lead (a face, or Compact's time) and the words:
  * 14 in Cozy, 8 in Compact's (`components.md` §11 § Density).
  */
-const LEAD_GAP_CLASS = { cozy: "fr:gap-3.5", compact: "fr:gap-2" } as const;
+const LEAD_GAP_CLASS = {
+  cozy: "fr:gap-3.5",
+  compact: "fr:gap-2",
+  bubbles: "fr:gap-2.5",
+} as const;
 /** Compact's lead: the time, in a 56 gutter, set to the words' edge. */
 const COMPACT_GUTTER_CLASS =
   "fr:flex fr:w-14 fr:shrink-0 fr:justify-end fr:whitespace-nowrap fr:text-caption fr:text-text-faint";
@@ -94,6 +120,25 @@ const COMPACT_NAME_CLASS = "fr:text-title fr:font-bold";
  */
 export const RUN_START_ROW_CLASS = "fr:mt-2 fr:gap-3.5 fr:py-1.5";
 export const RUN_START_FACE_CLASS = "fr:mt-0.5";
+/**
+ * Bubbles' spacing (§ Bubbles): a run starts 16 below the row above, a
+ * stacked bubble 2, and the bubble is its own padding.
+ */
+const BUBBLES_RUN_START_ROW_CLASS = "fr:mt-4 fr:py-0";
+const BUBBLES_STACKED_ROW_CLASS = "fr:mt-0.5 fr:py-0";
+/**
+ * The most of the row a bubble takes: 85%, 75% from 640 wide, and never
+ * past 36rem (§ Bubbles). The stack measures itself (`fr:@container`).
+ */
+const BUBBLE_MEASURE_CLASS =
+  "fr:flex fr:min-w-0 fr:max-w-17/20 fr:@bubble-wide:max-w-3/4";
+const BUBBLE_CLASS =
+  "fr:min-w-0 fr:max-w-bubble fr:rounded-bubble fr:px-3 fr:py-1.5 fr:text-body fr:break-words fr:whitespace-pre-wrap";
+/** Theirs: raised, with its edge (load-bearing, §11 § Surfaces). */
+const BUBBLE_THEIRS_CLASS =
+  "fr:border fr:border-line fr:bg-raised fr:text-text";
+/** Yours: the chapter's colour under its own text (`OnAccentContext`). */
+const BUBBLE_OWN_CLASS = "fr:bg-accent-primary fr:text-accent-on-primary";
 /** A row that pings the viewer (R6Chat): the chapter's colour, and a bar. */
 const MENTION_ROW_CLASS =
   "fr:border-l-2 fr:border-accent-primary fr:bg-accent-subtle-bg";
@@ -115,6 +160,7 @@ const TOOLBAR_HIDDEN_CLASS =
 export const MessageRow = memo(function MessageRow({
   message,
   startsRun,
+  endsRun = true,
   tombstone,
   stale,
   lit = false,
@@ -128,6 +174,11 @@ export const MessageRow = memo(function MessageRow({
   message: ChatMessage;
   /** The first of a run of one sender's messages: face and name. */
   startsRun: boolean;
+  /**
+   * The last of its run (`decorateThread`'s `endsRun`): Bubbles draws the
+   * face beside it and rounds its bubble's bottom corner. A lone row is both.
+   */
+  endsRun?: boolean;
   /** A message from a member the viewer blocked: one quiet line. */
   tombstone: boolean;
   /** Blocked when it was read, and since unblocked. */
@@ -169,6 +220,7 @@ export const MessageRow = memo(function MessageRow({
     <SentMessage
       message={message}
       startsRun={startsRun}
+      endsRun={endsRun}
       lit={lit}
       replyParent={replyParent}
       receipt={receipt}
@@ -183,6 +235,7 @@ export const MessageRow = memo(function MessageRow({
 type SentMessageProps = {
   message: ChatMessage;
   startsRun: boolean;
+  endsRun: boolean;
   lit: boolean;
   replyParent?: ChatMessage | null;
   receipt?: ConversationReadStatus | null;
@@ -224,6 +277,7 @@ function SentMessageWithFiles(props: SentMessageProps) {
 function SentMessageBody({
   message,
   startsRun,
+  endsRun,
   lit,
   replyParent = null,
   receipt = null,
@@ -288,9 +342,13 @@ function SentMessageBody({
   const note =
     card?.kind === "minutes" ? minutesCardNote(message, card.payload) : null;
   // The member's density here (`useChatDensity`): Compact leads with the
-  // time and puts the name before the words (`components.md` §11).
+  // time and puts the name before the words, Bubbles sides the words in a
+  // bubble (`components.md` §11).
   const lead = leadOf(kit);
   const compact = lead === "compact";
+  const bubbles = lead === "bubbles";
+  // Only Bubbles sides a message: the viewer's own sits right, on the accent.
+  const own = bubbles && isOwnMessage(message, kit.viewerId);
   // Words to lead: not a card, and not a message of only files or a GIF.
   const nameLeadsWords =
     compact && startsRun && !card && hasLeadableWords(message);
@@ -314,6 +372,391 @@ function SentMessageBody({
     </>
   ) : null;
 
+  const face = (
+    <ProfileOpener
+      userId={author.profileId ?? null}
+      kit={kit}
+      label={author.name}
+      // Cozy's face tops its run; Bubbles' sits at the foot of its gutter,
+      // as the phone's does.
+      className={cn(
+        !bubbles && "fr:self-start",
+        !bubbles && RUN_START_FACE_CLASS,
+      )}
+      spoken={false}
+    >
+      {/* The face clips its picture, so the season's hat sits on a
+          box around it (#6919). */}
+      <span className="fr:relative fr:inline-grid" data-slot="row-face">
+        <Face
+          name={author.name}
+          src={author.src}
+          tint={author.tint}
+          size="large"
+        />
+        {flair ? <FaceHat /> : null}
+      </span>
+    </ProfileOpener>
+  );
+  const quoteNode = quote ? (
+    <button
+      type="button"
+      onClick={() => message.reply_to_id && kit.jumpTo(message.reply_to_id)}
+      className={cn(
+        "fr:flex fr:max-w-full fr:cursor-pointer fr:items-center fr:gap-2 fr:border-0 fr:border-l-2 fr:border-line-strong fr:bg-transparent fr:py-0 fr:pr-0 fr:pl-2 fr:text-left fr:text-meta fr:text-text-muted",
+        FOCUS_CLASS,
+      )}
+    >
+      <span className="fr:shrink-0 fr:font-semibold fr:text-text">
+        <EmojiText text={quote.name} />
+      </span>
+      <span className="fr:truncate">
+        <EmojiText text={quote.text} />
+      </span>
+    </button>
+  ) : message.reply_to_id ? (
+    <p className="fr:m-0 fr:border-l-2 fr:border-line-strong fr:pl-2 fr:text-meta fr:text-text-faint">
+      {MESSAGE_WORDS.originalNotLoaded}
+    </p>
+  ) : null;
+  const timeNode = (
+    <HoverWord word={fullTime} verbatim>
+      <time
+        dateTime={message.created_at}
+        className="fr:shrink-0 fr:text-small fr:text-text-faint"
+      >
+        {time}
+      </time>
+    </HoverWord>
+  );
+  // Cozy's name line, and Bubbles' over a run's first bubble: the name, then
+  // the time. The viewer's own bubble is told by its side, so it has the
+  // time alone (§ Bubbles).
+  const byline = (
+    <div
+      data-slot="byline"
+      className={cn("fr:flex fr:items-baseline fr:gap-2", own && "fr:self-end")}
+    >
+      {own ? null : (
+        <>
+          <ProfileOpener
+            userId={author.profileId ?? null}
+            kit={kit}
+            label={author.name}
+            className="fr:min-w-0 fr:text-body fr:font-semibold fr:text-text"
+          >
+            {/* A role colour `roleColorOrNull` passed, contrast-checked
+                against the conversation's surfaces (#7189). */}
+            <span
+              data-slot="author-name"
+              className="fr:truncate"
+              style={author.roleColor ? { color: author.roleColor } : undefined}
+            >
+              <EmojiText text={author.name} />
+            </span>
+          </ProfileOpener>
+          {flair ? <NameFlair candles={kit.flair?.candles ?? null} /> : null}
+        </>
+      )}
+      {timeNode}
+    </div>
+  );
+  const edited = showsEditedMarker(message) ? (
+    <span
+      className={cn(
+        "fr:ml-1.5 fr:text-small",
+        own ? "fr:text-accent-on-primary" : "fr:text-text-faint",
+      )}
+    >
+      {MESSAGE_WORDS.edited}
+    </span>
+  ) : null;
+  const marksUnder = hasRowMarks(message, flag) ? (
+    <div
+      data-slot="card-marks"
+      className="fr:mt-1 fr:flex fr:flex-wrap fr:gap-x-1.5"
+    >
+      <RowMarks message={message} flag={flag} under />
+    </div>
+  ) : null;
+  const sendingSpoken =
+    message._status === "pending" ? (
+      <span className="fr:sr-only">{MESSAGE_WORDS.sending}</span>
+    ) : null;
+  // Under the words, in every density: on the speaker's side in Bubbles.
+  const tail = (
+    <>
+      {message.attachment_count > 0 ? (
+        <MessageFiles message={message} confirmed={confirmed} sender={author} />
+      ) : null}
+      {/* The link's card (#4806): the server clears it on a deleted or
+          masked row; the deleted check covers a cached row it hasn't
+          reached yet. */}
+      {message.link_preview && !message.is_deleted ? (
+        <LinkPreviewCard
+          preview={message.link_preview}
+          channelId={message.channel_id}
+          messageId={message.id}
+        />
+      ) : null}
+      {albumOffer ? <AlbumOfferLine offer={albumOffer} /> : null}
+      {showAgendaOffer && kit.agenda ? (
+        <MessageAgendaOffer
+          message={message}
+          viewerId={kit.viewerId}
+          meeting={kit.agenda.meeting}
+          pending={agendaPending}
+          onAdd={kit.agenda.onAdd}
+          onOpen={kit.agenda.onOpen}
+        />
+      ) : null}
+      {message.gif ? <MessageGifImage gif={message.gif} /> : null}
+      <Reactions
+        message={message}
+        kit={kit}
+        own={own}
+        picking={pickingMore}
+        onPickingChange={setPickingMore}
+      />
+      {kit.openThread && message.thread && message.thread.reply_count > 0 ? (
+        <ThreadSummary
+          message={message}
+          kit={kit}
+          onOpen={() => kit.openThread?.(message)}
+        />
+      ) : null}
+      {failed ? (
+        <div className="fr:mt-1 fr:flex fr:items-center fr:gap-2">
+          <span className="fr:text-meta fr:text-bad">
+            {message._final && message._error
+              ? message._error
+              : MESSAGE_WORDS.notSent}
+          </span>
+          {/* Refused because its module is off: only Discard (#5448). */}
+          {message._final ? null : (
+            <Button
+              size="small"
+              variant="quiet"
+              onClick={() => kit.retry(message)}
+            >
+              {MESSAGE_WORDS.retry}
+            </Button>
+          )}
+          <Button
+            size="small"
+            variant="quietDanger"
+            onClick={() => kit.discard(message)}
+          >
+            {MESSAGE_WORDS.discard}
+          </Button>
+        </div>
+      ) : null}
+      {hints && !!kit.viewerId && message.sender_id === kit.viewerId ? (
+        <ChatHintLine
+          messageId={message.id}
+          stale={message.is_deleted || !!message.edited_at}
+        />
+      ) : null}
+      {receipt ? <ReadLine status={receipt} /> : null}
+    </>
+  );
+  const rowFillClass = pinged
+    ? MENTION_ROW_CLASS
+    : lit
+      ? LIT_ROW_CLASS
+      : held
+        ? HELD_ROW_CLASS
+        : PLAIN_ROW_CLASS;
+
+  let content: ReactNode;
+  if (bubbles) {
+    // A bubble holds words: a card, files, a GIF and a forwarded copy draw
+    // bare beside it (§ Bubbles, No bubble). Minutes' note is words.
+    const bubbleWords = card || bidCard ? note : hasBubbleWords(message);
+    const bubble = bubbleWords ? (
+      <div className={BUBBLE_MEASURE_CLASS}>
+        <div
+          data-slot={own ? "bubble-own" : "bubble-theirs"}
+          className={cn(
+            BUBBLE_CLASS,
+            own ? BUBBLE_OWN_CLASS : BUBBLE_THEIRS_CLASS,
+            tuckedClass(own, startsRun, endsRun),
+            // A send in flight dims the bubble, not its words' colour (§11).
+            !confirmed && !failed && "fr:opacity-in-flight",
+          )}
+        >
+          <OnAccentContext.Provider value={own}>
+            {note ? (
+              <MessageBody content={note} chips={chips} />
+            ) : (
+              <Words
+                message={message}
+                chips={chips}
+                onChip={onChip}
+                copy={false}
+              />
+            )}
+          </OnAccentContext.Provider>
+          {edited}
+        </div>
+      </div>
+    ) : null;
+    const drawnCard = bidCard ? (
+      <BidAcceptedCard payload={bidCard} />
+    ) : card ? (
+      <MessageCard message={message} card={card} kit={kit} />
+    ) : null;
+    content = (
+      <>
+        {own ? null : (
+          // The face's gutter is held on every row of theirs, so a stack's
+          // bubbles line up; the face itself sits beside the last.
+          <span
+            data-slot="bubble-gutter"
+            className="fr:flex fr:w-face-large fr:shrink-0 fr:items-end"
+          >
+            {endsRun ? face : null}
+          </span>
+        )}
+        <div
+          data-slot="bubble-stack"
+          className={cn(
+            "fr:@container fr:flex fr:min-w-0 fr:flex-1 fr:flex-col",
+            own ? "fr:items-end" : "fr:items-start",
+          )}
+        >
+          {startsRun ? byline : null}
+          {quoteNode ? <div className="fr:max-w-full">{quoteNode}</div> : null}
+          {bubble}
+          {drawnCard ? (
+            // A card frames itself, on the speaker's side; one still
+            // sending is dimmed in the bubble's place.
+            <div
+              className={cn(
+                "fr:flex fr:w-full fr:flex-col",
+                own ? "fr:items-end" : "fr:items-start",
+                !confirmed && !failed && "fr:opacity-in-flight",
+              )}
+            >
+              {drawnCard}
+            </div>
+          ) : (
+            <ForwardedCopy
+              message={message}
+              chips={chips}
+              forward={kit.forwardOf(message)}
+            />
+          )}
+          {/* Pinned and a flag take a line of their own under the bubble,
+              never the accent's fill (§ Message flags). */}
+          {marksUnder}
+          {sendingSpoken}
+          {tail}
+        </div>
+      </>
+    );
+  } else {
+    content = (
+      <>
+        {compact ? (
+          // Compact's lead is the time: the run's first row always shows it,
+          // a follow-on reveals its own with the row (opacity, so a screen
+          // reader still hears when each was sent).
+          <HoverWord word={fullTime} verbatim>
+            <time
+              dateTime={message.created_at}
+              data-slot={startsRun ? "compact-time" : "gutter-time"}
+              className={cn(
+                COMPACT_GUTTER_CLASS,
+                "fr:h-6 fr:items-center",
+                !startsRun &&
+                  "fr:opacity-hidden fr:group-hover:opacity-shown fr:group-focus-within:opacity-shown fr:pointer-coarse:opacity-shown",
+              )}
+            >
+              {time}
+            </time>
+          </HoverWord>
+        ) : startsRun ? (
+          face
+        ) : (
+          <span className="fr:w-face-large fr:shrink-0" />
+        )}
+        <div className="fr:min-w-0 fr:flex-1">
+          {quoteNode}
+          {startsRun && compact && !nameLeadsWords ? (
+            // A card, or a message of only files or a GIF: the name takes a
+            // line of its own above it (§ Density).
+            <div
+              data-slot="author-line"
+              className="fr:flex fr:items-baseline fr:gap-2"
+            >
+              {compactName}
+            </div>
+          ) : null}
+          {startsRun && !compact ? byline : null}
+          {bidCard ? (
+            <>
+              <BidAcceptedCard payload={bidCard} />
+              {marksUnder}
+            </>
+          ) : card ? (
+            <>
+              {/* Minutes sent to the channel carry the sender's note above
+                  the card, never the fallback line the card already says. */}
+              {note ? (
+                <div
+                  className={cn(
+                    "fr:text-body fr:break-words fr:whitespace-pre-wrap",
+                    WORDS_STATE_CLASSES[wordsState],
+                  )}
+                >
+                  <MessageBody content={note} chips={chips} />
+                  {edited}
+                </div>
+              ) : null}
+              <MessageCard message={message} card={card} kit={kit} />
+              {/* A card has no last line of words to ride, so its marks take
+                  a line of their own under it, as the phone's wordless row
+                  does. */}
+              {marksUnder}
+            </>
+          ) : (
+            <div
+              className={cn(
+                "fr:text-body fr:break-words fr:whitespace-pre-wrap",
+                nameLeadsWords && "fr:flow-root",
+                WORDS_STATE_CLASSES[wordsState],
+              )}
+            >
+              {nameLeadsWords ? (
+                // Compact's name leads the words' first line, floated so the
+                // text flows beside it and wraps back under it (§ Density).
+                <span
+                  data-slot="author-line"
+                  className="fr:float-left fr:mr-2 fr:flex fr:items-baseline fr:gap-1.5"
+                >
+                  {compactName}
+                </span>
+              ) : null}
+              <Words
+                message={message}
+                chips={chips}
+                onChip={onChip}
+                forward={kit.forwardOf(message)}
+              />
+              {edited}
+              {/* After the last line of every row, as today's (#2872). */}
+              <RowMarks message={message} flag={flag} />
+              {sendingSpoken}
+            </div>
+          )}
+          {card ? sendingSpoken : null}
+          {tail}
+        </div>
+      </>
+    );
+  }
+
   const row = (
     <div
       role="listitem"
@@ -321,285 +764,19 @@ function SentMessageBody({
       className={cn(
         ROW_CLASS,
         LEAD_GAP_CLASS[lead],
-        startsRun
-          ? compact
-            ? COMPACT_RUN_START_ROW_CLASS
-            : RUN_START_ROW_CLASS
-          : "fr:py-0.5",
-        pinged
-          ? MENTION_ROW_CLASS
-          : lit
-            ? LIT_ROW_CLASS
-            : held
-              ? HELD_ROW_CLASS
-              : PLAIN_ROW_CLASS,
+        bubbles
+          ? startsRun
+            ? BUBBLES_RUN_START_ROW_CLASS
+            : BUBBLES_STACKED_ROW_CLASS
+          : startsRun
+            ? compact
+              ? COMPACT_RUN_START_ROW_CLASS
+              : RUN_START_ROW_CLASS
+            : "fr:py-0.5",
+        rowFillClass,
       )}
     >
-      {compact ? (
-        // Compact's lead is the time: the run's first row always shows it,
-        // a follow-on reveals its own with the row (opacity, so a screen
-        // reader still hears when each was sent).
-        <HoverWord word={fullTime} verbatim>
-          <time
-            dateTime={message.created_at}
-            data-slot={startsRun ? "compact-time" : "gutter-time"}
-            className={cn(
-              COMPACT_GUTTER_CLASS,
-              "fr:h-6 fr:items-center",
-              !startsRun &&
-                "fr:opacity-hidden fr:group-hover:opacity-shown fr:group-focus-within:opacity-shown fr:pointer-coarse:opacity-shown",
-            )}
-          >
-            {time}
-          </time>
-        </HoverWord>
-      ) : startsRun ? (
-        <ProfileOpener
-          userId={author.profileId ?? null}
-          kit={kit}
-          label={author.name}
-          className={cn("fr:self-start", RUN_START_FACE_CLASS)}
-          spoken={false}
-        >
-          {/* The face clips its picture, so the season's hat sits on a
-              box around it (#6919). */}
-          <span className="fr:relative fr:inline-grid">
-            <Face
-              name={author.name}
-              src={author.src}
-              tint={author.tint}
-              size="large"
-            />
-            {flair ? <FaceHat /> : null}
-          </span>
-        </ProfileOpener>
-      ) : (
-        <span className="fr:w-face-large fr:shrink-0" />
-      )}
-      <div className="fr:min-w-0 fr:flex-1">
-        {quote ? (
-          <button
-            type="button"
-            onClick={() =>
-              message.reply_to_id && kit.jumpTo(message.reply_to_id)
-            }
-            className={cn(
-              "fr:flex fr:max-w-full fr:cursor-pointer fr:items-center fr:gap-2 fr:border-0 fr:border-l-2 fr:border-line-strong fr:bg-transparent fr:py-0 fr:pr-0 fr:pl-2 fr:text-left fr:text-meta fr:text-text-muted",
-              FOCUS_CLASS,
-            )}
-          >
-            <span className="fr:shrink-0 fr:font-semibold fr:text-text">
-              <EmojiText text={quote.name} />
-            </span>
-            <span className="fr:truncate">
-              <EmojiText text={quote.text} />
-            </span>
-          </button>
-        ) : message.reply_to_id ? (
-          <p className="fr:m-0 fr:border-l-2 fr:border-line-strong fr:pl-2 fr:text-meta fr:text-text-faint">
-            {MESSAGE_WORDS.originalNotLoaded}
-          </p>
-        ) : null}
-        {startsRun && compact && !nameLeadsWords ? (
-          // A card, or a message of only files or a GIF: the name takes a
-          // line of its own above it (§ Density).
-          <div
-            data-slot="author-line"
-            className="fr:flex fr:items-baseline fr:gap-2"
-          >
-            {compactName}
-          </div>
-        ) : null}
-        {startsRun && !compact ? (
-          <div className="fr:flex fr:items-baseline fr:gap-2">
-            <ProfileOpener
-              userId={author.profileId ?? null}
-              kit={kit}
-              label={author.name}
-              className="fr:min-w-0 fr:text-body fr:font-semibold fr:text-text"
-            >
-              {/* A role colour `roleColorOrNull` passed, contrast-checked
-                  against the conversation's surfaces (#7189). */}
-              <span
-                data-slot="author-name"
-                className="fr:truncate"
-                style={
-                  author.roleColor ? { color: author.roleColor } : undefined
-                }
-              >
-                <EmojiText text={author.name} />
-              </span>
-            </ProfileOpener>
-            {flair ? <NameFlair candles={kit.flair?.candles ?? null} /> : null}
-            <HoverWord word={fullTime} verbatim>
-              <time
-                dateTime={message.created_at}
-                className="fr:shrink-0 fr:text-small fr:text-text-faint"
-              >
-                {time}
-              </time>
-            </HoverWord>
-          </div>
-        ) : null}
-        {bidCard ? (
-          <>
-            <BidAcceptedCard payload={bidCard} />
-            {hasRowMarks(message, flag) ? (
-              <div
-                data-slot="card-marks"
-                className="fr:mt-1 fr:flex fr:flex-wrap fr:gap-x-1.5"
-              >
-                <RowMarks message={message} flag={flag} under />
-              </div>
-            ) : null}
-          </>
-        ) : card ? (
-          <>
-            {/* Minutes sent to the channel carry the sender's note above
-                the card, never the fallback line the card already says. */}
-            {note ? (
-              <div
-                className={cn(
-                  "fr:text-body fr:break-words fr:whitespace-pre-wrap",
-                  WORDS_STATE_CLASSES[wordsState],
-                )}
-              >
-                <MessageBody content={note} chips={chips} />
-                {showsEditedMarker(message) ? (
-                  <span className="fr:ml-1.5 fr:text-small fr:text-text-faint">
-                    {MESSAGE_WORDS.edited}
-                  </span>
-                ) : null}
-              </div>
-            ) : null}
-            <MessageCard message={message} card={card} kit={kit} />
-            {/* A card has no last line of words to ride, so its marks take
-                a line of their own under it, as the phone's wordless row
-                does. */}
-            {hasRowMarks(message, flag) ? (
-              <div
-                data-slot="card-marks"
-                className="fr:mt-1 fr:flex fr:flex-wrap fr:gap-x-1.5"
-              >
-                <RowMarks message={message} flag={flag} under />
-              </div>
-            ) : null}
-          </>
-        ) : (
-          <div
-            className={cn(
-              "fr:text-body fr:break-words fr:whitespace-pre-wrap",
-              nameLeadsWords && "fr:flow-root",
-              WORDS_STATE_CLASSES[wordsState],
-            )}
-          >
-            {nameLeadsWords ? (
-              // Compact's name leads the words' first line, floated so the
-              // text flows beside it and wraps back under it (§ Density).
-              <span
-                data-slot="author-line"
-                className="fr:float-left fr:mr-2 fr:flex fr:items-baseline fr:gap-1.5"
-              >
-                {compactName}
-              </span>
-            ) : null}
-            <Words
-              message={message}
-              chips={chips}
-              onChip={onChip}
-              forward={kit.forwardOf(message)}
-            />
-            {showsEditedMarker(message) ? (
-              <span className="fr:ml-1.5 fr:text-small fr:text-text-faint">
-                {MESSAGE_WORDS.edited}
-              </span>
-            ) : null}
-            {/* After the last line of every row, as today's (#2872). */}
-            <RowMarks message={message} flag={flag} />
-            {message._status === "pending" ? (
-              <span className="fr:sr-only">{MESSAGE_WORDS.sending}</span>
-            ) : null}
-          </div>
-        )}
-        {card && message._status === "pending" ? (
-          <span className="fr:sr-only">{MESSAGE_WORDS.sending}</span>
-        ) : null}
-        {message.attachment_count > 0 ? (
-          <MessageFiles
-            message={message}
-            confirmed={confirmed}
-            sender={author}
-          />
-        ) : null}
-        {/* The link's card (#4806): the server clears it on a deleted or
-            masked row; the deleted check covers a cached row it hasn't
-            reached yet. */}
-        {message.link_preview && !message.is_deleted ? (
-          <LinkPreviewCard
-            preview={message.link_preview}
-            channelId={message.channel_id}
-            messageId={message.id}
-          />
-        ) : null}
-        {albumOffer ? <AlbumOfferLine offer={albumOffer} /> : null}
-        {showAgendaOffer && kit.agenda ? (
-          <MessageAgendaOffer
-            message={message}
-            viewerId={kit.viewerId}
-            meeting={kit.agenda.meeting}
-            pending={agendaPending}
-            onAdd={kit.agenda.onAdd}
-            onOpen={kit.agenda.onOpen}
-          />
-        ) : null}
-        {message.gif ? <MessageGifImage gif={message.gif} /> : null}
-        <Reactions
-          message={message}
-          kit={kit}
-          picking={pickingMore}
-          onPickingChange={setPickingMore}
-        />
-        {kit.openThread && message.thread && message.thread.reply_count > 0 ? (
-          <ThreadSummary
-            message={message}
-            kit={kit}
-            onOpen={() => kit.openThread?.(message)}
-          />
-        ) : null}
-        {failed ? (
-          <div className="fr:mt-1 fr:flex fr:items-center fr:gap-2">
-            <span className="fr:text-meta fr:text-bad">
-              {message._final && message._error
-                ? message._error
-                : MESSAGE_WORDS.notSent}
-            </span>
-            {/* Refused because its module is off: only Discard (#5448). */}
-            {message._final ? null : (
-              <Button
-                size="small"
-                variant="quiet"
-                onClick={() => kit.retry(message)}
-              >
-                {MESSAGE_WORDS.retry}
-              </Button>
-            )}
-            <Button
-              size="small"
-              variant="quietDanger"
-              onClick={() => kit.discard(message)}
-            >
-              {MESSAGE_WORDS.discard}
-            </Button>
-          </div>
-        ) : null}
-        {hints && !!kit.viewerId && message.sender_id === kit.viewerId ? (
-          <ChatHintLine
-            messageId={message.id}
-            stale={message.is_deleted || !!message.edited_at}
-          />
-        ) : null}
-        {receipt ? <ReadLine status={receipt} /> : null}
-      </div>
+      {content}
       {showToolbar ? (
         <div
           className={cn(
@@ -673,6 +850,7 @@ export function Words({
   chips,
   onChip,
   forward,
+  copy = true,
 }: {
   message: ChatMessage;
   chips: (token: string) => boolean;
@@ -683,38 +861,74 @@ export function Words({
    * them a copy is drawn as its words under "Forwarded" (the pinned list).
    */
   forward?: ForwardedFacts | null;
+  /**
+   * Draws a forwarded copy after the words. Bubbles draws it bare beside the
+   * bubble instead (`ForwardedCopy`), so it passes `false`.
+   */
+  copy?: boolean;
 }) {
+  // On the viewer's own bubble the quiet lines keep the bubble's own text,
+  // since a faint grey on the accent isn't a pair (`OnAccentContext`).
+  const onAccent = useContext(OnAccentContext);
   if (message.is_deleted) {
-    return <span className="fr:text-text-faint">{MESSAGE_WORDS.deleted}</span>;
+    return (
+      <span className={onAccent ? "fr:italic" : "fr:text-text-faint"}>
+        {MESSAGE_WORDS.deleted}
+      </span>
+    );
   }
   if (isDrawnCard(message)) {
     return (
-      <span className="fr:text-text-muted">
+      <span className={onAccent ? undefined : "fr:text-text-muted"}>
         <EmojiText text={replyPreviewText(message)} />
       </span>
     );
   }
-  const copy = message.forwarded_from;
   return (
     <>
       {message.content.trim() ? (
         <MessageBody content={message.content} chips={chips} onChip={onChip} />
       ) : null}
-      {copy && forward ? (
-        <ForwardedCard
-          forwarded={copy}
-          facts={forward}
-          gif={(gif) => <MessageGifImage gif={gif} />}
-        />
-      ) : copy && !copy.deleted && !copy.sender_blocked ? (
-        <span className="fr:mt-1 fr:block fr:border-l-2 fr:border-line-strong fr:pl-3">
-          <span className="fr:block fr:text-small fr:text-text-faint">
-            {FORWARDED_LABEL}
-          </span>
-          <MessageBody content={copy.content} chips={chips} />
-        </span>
+      {copy ? (
+        <ForwardedCopy message={message} chips={chips} forward={forward} />
       ) : null}
     </>
+  );
+}
+
+/**
+ * A forwarded copy (#4864): its whole card from its facts, or without them
+ * its words under "Forwarded" (the pinned list). Nothing for a copy whose
+ * original was deleted or whose sender the viewer blocked.
+ */
+function ForwardedCopy({
+  message,
+  chips,
+  forward,
+}: {
+  message: ChatMessage;
+  chips: (token: string) => boolean;
+  forward?: ForwardedFacts | null;
+}) {
+  const copy = message.forwarded_from;
+  if (!copy || message.is_deleted || isDrawnCard(message)) return null;
+  if (forward) {
+    return (
+      <ForwardedCard
+        forwarded={copy}
+        facts={forward}
+        gif={(gif) => <MessageGifImage gif={gif} />}
+      />
+    );
+  }
+  if (copy.deleted || copy.sender_blocked) return null;
+  return (
+    <span className="fr:mt-1 fr:block fr:border-l-2 fr:border-line-strong fr:pl-3">
+      <span className="fr:block fr:text-small fr:text-text-faint">
+        {FORWARDED_LABEL}
+      </span>
+      <MessageBody content={copy.content} chips={chips} />
+    </span>
   );
 }
 
@@ -760,14 +974,38 @@ function ProfileOpener({
   );
 }
 
+type Lead = "cozy" | "compact" | "bubbles";
+
 /**
- * How a row leads (`components.md` §11 § Density): Cozy's face, or
- * Compact's time in its gutter. Bubbles isn't drawn by the new web chat yet
- * and reads as Cozy.
+ * How a row leads (`components.md` §11 § Density): Cozy's face, Compact's
+ * time in its gutter, or Bubbles' face beside a stack's last bubble. A row
+ * with no density set draws Cozy.
  */
-function leadOf(kit: RowKit): "cozy" | "compact" {
-  return kit.density === "compact" ? "compact" : "cozy";
+function leadOf(kit: RowKit): Lead {
+  return kit.density ?? "cozy";
 }
+
+/**
+ * Whether a message has words for a bubble: its own text, a card's one line,
+ * or the "Deleted" line. One of only files, a GIF or a forwarded copy draws
+ * them bare, with no empty bubble above (§ Bubbles, No bubble).
+ */
+function hasBubbleWords(message: ChatMessage): boolean {
+  return hasLeadableWords(message) || isDrawnCard(message);
+}
+
+/**
+ * A bubble's corners: round, except on the speaker's side toward a bubble
+ * of the same stack, which tucks (top on a follow-on, bottom on all but the
+ * last), as the phone's `tucked` does.
+ */
+const tuckedClass = (own: boolean, startsRun: boolean, endsRun: boolean) =>
+  cn(
+    !startsRun &&
+      (own ? "fr:rounded-tr-bubble-tucked" : "fr:rounded-tl-bubble-tucked"),
+    !endsRun &&
+      (own ? "fr:rounded-br-bubble-tucked" : "fr:rounded-bl-bubble-tucked"),
+  );
 
 /**
  * Whether a message has words for Compact's name to lead: its own text, or
@@ -779,7 +1017,7 @@ function hasLeadableWords(message: ChatMessage): boolean {
 }
 
 /** The lead's room on a row that draws none: a tombstone, an audit line. */
-function LeadSpace({ lead }: { lead: "cozy" | "compact" }) {
+function LeadSpace({ lead }: { lead: Lead }) {
   return (
     <span
       className={
@@ -884,11 +1122,14 @@ function QuickReactions({
 function Reactions({
   message,
   kit,
+  own,
   picking,
   onPickingChange,
 }: {
   message: ChatMessage;
   kit: RowKit;
+  /** Under the viewer's own bubble: a wrapped line of chips sits right too. */
+  own: boolean;
   picking: boolean;
   onPickingChange: (open: boolean) => void;
 }) {
@@ -906,7 +1147,13 @@ function Reactions({
   const imported = selectImportedReactions(message.kind, message.payload);
   if (entries.length === 0 && imported.length === 0) return null;
   return (
-    <div className="fr:mt-1.5 fr:flex fr:flex-wrap fr:items-center fr:gap-1.5">
+    <div
+      data-slot="reactions"
+      className={cn(
+        "fr:mt-1.5 fr:flex fr:flex-wrap fr:items-center fr:gap-1.5",
+        own && "fr:justify-end",
+      )}
+    >
       {imported.map((reaction) => {
         const glyph = importedReactionGlyph(reaction);
         return (

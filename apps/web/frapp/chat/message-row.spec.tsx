@@ -103,7 +103,13 @@ function draw(
   rowProps: Partial<
     Pick<
       ComponentProps<typeof MessageRow>,
-      "replyParent" | "receipt" | "albumOffer" | "agendaPending" | "hints"
+      | "replyParent"
+      | "receipt"
+      | "albumOffer"
+      | "agendaPending"
+      | "hints"
+      | "startsRun"
+      | "endsRun"
     >
   > = {},
 ) {
@@ -639,6 +645,192 @@ describe("what today's chat draws on a row (#7590)", () => {
       expect(screen.getByRole("listitem").firstElementChild?.tagName).not.toBe(
         "TIME",
       );
+    });
+  });
+
+  describe("Bubbles density", () => {
+    const member = () => ({
+      name: "Jordan Hale",
+      src: null,
+      tint: null,
+      roleColor: "rgb(200, 30, 30)",
+    });
+    const bubble = (side: "own" | "theirs") =>
+      document.querySelector<HTMLElement>(`[data-slot="bubble-${side}"]`);
+    const faces = () => document.querySelectorAll('[data-slot="row-face"]');
+
+    it("draws another member's on the left, raised with its edge, the face beside the stack's last", () => {
+      draw(message(), { density: "bubbles", authorOf: member });
+      const theirs = bubble("theirs");
+      expect(theirs?.className).toContain("fr:bg-raised");
+      expect(theirs?.className).toContain("fr:border-line");
+      expect(theirs?.className).not.toContain("tucked");
+      expect(bubble("own")).toBeNull();
+      expect(
+        document.querySelector('[data-slot="bubble-stack"]')?.className,
+      ).toContain("fr:items-start");
+      // The face sits in the gutter beside the bubble, the name above it.
+      expect(
+        document
+          .querySelector('[data-slot="bubble-gutter"]')
+          ?.contains(faces()[0]!),
+      ).toBe(true);
+      expect(document.querySelector('[data-slot="author-name"]')).toHaveStyle({
+        color: "rgb(200, 30, 30)",
+      });
+      // A stack starts 16 below the row above, the bubble its own padding.
+      expect(screen.getByRole("listitem").className).toContain("fr:mt-4");
+      expect(screen.getByRole("listitem").className).toContain("fr:py-0");
+    });
+
+    it("holds the gutter but draws no face on a stack's first, and tucks its bottom", () => {
+      draw(
+        message(),
+        { density: "bubbles", authorOf: member },
+        { endsRun: false },
+      );
+      expect(faces()).toHaveLength(0);
+      expect(
+        document.querySelector('[data-slot="bubble-gutter"]'),
+      ).not.toBeNull();
+      expect(screen.getByText("Jordan Hale")).toBeInTheDocument();
+      const corners = bubble("theirs")!.className;
+      expect(corners).toContain("fr:rounded-bl-bubble-tucked");
+      expect(corners).not.toContain("fr:rounded-tl-bubble-tucked");
+    });
+
+    it("stacks a follow-on 2 under the one above, tucked on the speaker's side, with no name", () => {
+      draw(
+        message(),
+        { density: "bubbles", authorOf: member },
+        { startsRun: false, endsRun: false },
+      );
+      expect(screen.queryByText("Jordan Hale")).toBeNull();
+      const corners = bubble("theirs")!.className;
+      expect(corners).toContain("fr:rounded-tl-bubble-tucked");
+      expect(corners).toContain("fr:rounded-bl-bubble-tucked");
+      expect(screen.getByRole("listitem").className).toContain("fr:mt-0.5");
+    });
+
+    it("tucks the viewer's own stack on the right", () => {
+      draw(
+        message({ sender_id: VIEWER }),
+        { density: "bubbles" },
+        { startsRun: false, endsRun: false },
+      );
+      const corners = bubble("own")!.className;
+      expect(corners).toContain("fr:rounded-tr-bubble-tucked");
+      expect(corners).toContain("fr:rounded-br-bubble-tucked");
+      expect(corners).not.toContain("fr:rounded-tl-bubble-tucked");
+    });
+
+    it("draws the viewer's own on the right in the chapter's colour, with the time alone above and no face", () => {
+      draw(
+        message({
+          sender_id: VIEWER,
+          content: "Driving at [six](https://example.com) `sharp`",
+        }),
+        { density: "bubbles", authorOf: member },
+      );
+      const own = bubble("own");
+      expect(own?.className).toContain("fr:bg-accent-primary");
+      expect(own?.className).toContain("fr:text-accent-on-primary");
+      expect(
+        document.querySelector('[data-slot="bubble-stack"]')?.className,
+      ).toContain("fr:items-end");
+      expect(screen.queryByText("Jordan Hale")).toBeNull();
+      expect(document.querySelector("time")).not.toBeNull();
+      expect(faces()).toHaveLength(0);
+      expect(document.querySelector('[data-slot="bubble-gutter"]')).toBeNull();
+      // A link keeps the words' colour and its underline; code is opaque.
+      const link = screen.getByRole("link", { name: "six" });
+      expect(link.className).toContain("fr:text-inherit");
+      expect(link.className).toContain("fr:underline");
+      expect(link.className).not.toContain("fr:text-accent-text");
+      const code = screen.getByText("sharp");
+      expect(code.className).toContain("fr:bg-raised");
+      expect(code.className).toContain("fr:text-text");
+    });
+
+    it("paints a mention on the viewer's own bubble as an opaque pair", () => {
+      draw(
+        message({
+          sender_id: VIEWER,
+          content: "@Sam can you drive?",
+          mentions: ["member-3"],
+        }),
+        { density: "bubbles" },
+      );
+      const chip = screen.getByText("@Sam");
+      expect(chip.className).toContain("fr:bg-raised");
+      expect(chip.className).not.toContain("fr:bg-transparent");
+    });
+
+    it("keeps a mention see-through on another member's bubble", () => {
+      draw(
+        message({ content: "@Sam can you drive?", mentions: ["member-3"] }),
+        { density: "bubbles" },
+      );
+      expect(screen.getByText("@Sam").className).toContain("fr:bg-transparent");
+    });
+
+    it("dims the viewer's bubble, not its words or row, while it is on its way", () => {
+      draw(message({ sender_id: VIEWER, _status: "pending" }), {
+        density: "bubbles",
+      });
+      expect(bubble("own")?.className).toContain("fr:opacity-in-flight");
+      expect(screen.getByRole("listitem").className).not.toContain("opacity");
+      expect(bubble("own")?.innerHTML).not.toContain("fr:text-text-faint");
+      expect(screen.getByText(MESSAGE_WORDS.sending)).toBeInTheDocument();
+    });
+
+    it("keeps the sender's role colour and the season's flair on a Bubbles name", () => {
+      draw(message(), {
+        density: "bubbles",
+        flair: { on: true, candles: null },
+        authorOf: () => ({ ...member(), flair: true }),
+      });
+      expect(document.querySelector('[data-slot="author-name"]')).toHaveStyle({
+        color: "rgb(200, 30, 30)",
+      });
+      expect(screen.getByTestId("flair-holly")).toBeInTheDocument();
+      expect(screen.getByTestId("flair-hat")).toBeInTheDocument();
+    });
+
+    it("sits the reactions under the viewer's bubble on its side", () => {
+      draw(
+        message({
+          sender_id: VIEWER,
+          reactions: { [`reaction:${THUMBS}`]: ["member-2"] },
+        } as Partial<ChatMessage>),
+        { density: "bubbles" },
+      );
+      const reactions = document.querySelector('[data-slot="reactions"]');
+      expect(reactions?.className).toContain("fr:justify-end");
+      // Under the bubble, not inside it.
+      expect(bubble("own")?.contains(reactions!)).toBe(false);
+    });
+
+    it("draws a card bare on the speaker's side, with no bubble", () => {
+      draw(
+        message({
+          kind: "announcement",
+          content: "Chapter is moved to Monday.",
+          payload: { body: "Chapter is moved to Monday." },
+        } as Partial<ChatMessage>),
+        { density: "bubbles" },
+      );
+      expect(bubble("theirs")).toBeNull();
+      expect(bubble("own")).toBeNull();
+    });
+
+    it("puts Pinned on a line of its own under the bubble", () => {
+      draw(message({ sender_id: VIEWER, is_pinned: true }), {
+        density: "bubbles",
+      });
+      const marks = document.querySelector('[data-slot="card-marks"]');
+      expect(marks?.textContent).toContain(MESSAGE_WORDS.pinned);
+      expect(bubble("own")?.contains(marks!)).toBe(false);
     });
   });
 

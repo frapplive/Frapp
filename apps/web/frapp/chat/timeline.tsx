@@ -504,6 +504,13 @@ export function Timeline({
                   <MessageRow
                     message={row.message}
                     startsRun={decorated.startsRun || unread.dividerKey === key}
+                    // The "New" line starts a run under it, so the row above
+                    // it ends one (Bubbles rounds it and draws its face).
+                    endsRun={
+                      decorated.endsRun ||
+                      rows[index + 1]?.row.message.client_message_id ===
+                        unread.dividerKey
+                    }
                     tombstone={row.visibility === "tombstone"}
                     lit={row.message.id === landingId}
                     replyParent={replyParent}

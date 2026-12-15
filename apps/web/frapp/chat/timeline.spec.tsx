@@ -199,6 +199,39 @@ describe("Timeline's New line", () => {
     expect(loadOlder).toHaveBeenCalled();
   });
 
+  it("ends the run above the line, so its bubble rounds and wears the face (Bubbles)", () => {
+    // One sender's run across the line: only its last row ends the run.
+    const run = [
+      message("a", "10:00"),
+      message("b", "10:31"),
+      message("c", "10:32"),
+    ];
+    draw(run, {
+      kit: { ...KIT, density: "bubbles" },
+      rows: run.map((entry, index) => ({
+        row: { message: entry, visibility: "visible" as const },
+        startsDay: index === 0,
+        startsRun: index === 0,
+        endsRun: index === run.length - 1,
+      })),
+    });
+    expect(rowUnderNewLine()).toContain("words of b");
+    const faceIn = (id: string) =>
+      document
+        .querySelector(`[data-message-id="${id}"]`)
+        ?.querySelector('[data-slot="row-face"]') ?? null;
+    // Above the line: the run's end, face and round bottom corner.
+    expect(faceIn("a")).not.toBeNull();
+    expect(
+      document.querySelector(
+        '[data-message-id="a"] [data-slot="bubble-theirs"]',
+      )?.className,
+    ).not.toContain("fr:rounded-bl-bubble-tucked");
+    // Under it a new run starts; its last row wears the face.
+    expect(faceIn("b")).toBeNull();
+    expect(faceIn("c")).not.toBeNull();
+  });
+
   it("puts the line over the first message when nothing older is left to load", () => {
     const { loadOlder } = draw([message("b", "11:30"), message("c", "12:00")]);
     expect(rowUnderNewLine()).toContain("words of b");
