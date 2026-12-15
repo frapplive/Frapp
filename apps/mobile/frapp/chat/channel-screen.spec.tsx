@@ -187,7 +187,7 @@ vi.mock("./system-avatar", () => ({ systemAvatar: () => 1 }));
 // it did for a member without Frapp Intelligence.
 const askAccess = vi.hoisted(() => ({ current: "no" as "yes" | "no" }));
 vi.mock("@/frapp/ask/ask-access", () => ({
-  useAskAccess: () => askAccess.current,
+  useMayAsk: () => askAccess.current,
 }));
 // Send later's line and hook read the scheduled list (their own spec).
 vi.mock("./scheduled", () => ({

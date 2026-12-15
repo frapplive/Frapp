@@ -5,7 +5,7 @@ import { asRoute } from "@/lib/href";
 import { askAboutPath, type AskFromKind } from "../shell/places";
 import type { MenuEntry } from "../ui/menu";
 import type { SymbolName } from "../ui/symbol";
-import { useAskAccess } from "./ask-access";
+import { useMayAsk } from "./ask-access";
 
 /** The record Ask opened with, as its chip names it and the server reads it. */
 export interface AskOpenedFrom {
@@ -88,7 +88,7 @@ export function useAskAboutRow(
   id: string | null,
 ): MenuEntry | null {
   const router = useRouter();
-  const access = useAskAccess();
+  const access = useMayAsk();
   if (!id || access !== "yes") return null;
   return {
     label: ASK_COPY.ask_here,

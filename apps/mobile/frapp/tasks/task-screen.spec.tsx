@@ -59,7 +59,7 @@ vi.mock("@/lib/tasks/task-photos", () => ({
 // it did for a member without Frapp Intelligence.
 const askAccess = vi.hoisted(() => ({ current: "no" as "yes" | "no" }));
 vi.mock("@/frapp/ask/ask-access", () => ({
-  useAskAccess: () => askAccess.current,
+  useMayAsk: () => askAccess.current,
 }));
 vi.mock("@repo/hooks/use-task-page", async () => {
   const actual = await vi.importActual<
