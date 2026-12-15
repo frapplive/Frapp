@@ -3,6 +3,7 @@ import {
   isDueOverdue,
   parseInstantOrBareLocalNoon,
 } from "@repo/formatting";
+import { localTaskStatus } from "./task-card";
 import type { TaskStatus } from "./use-tasks";
 import { TASK_NO_DUE_DATE_LABEL } from "@repo/validation";
 
@@ -66,7 +67,21 @@ export function taskDueBucket(
   },
   now: Date = new Date(),
 ): TaskDueBucket {
-  if (task.status === "OVERDUE") return "overdue";
+  // The server's Overdue, read by the member's own day (#5774): a task with
+  // only a date isn't overdue until that day ends here.
+  if (
+    task.status === "OVERDUE" &&
+    localTaskStatus(
+      {
+        status: task.status,
+        due_date: task.due_date ?? null,
+        due_at: task.due_at ?? null,
+      },
+      now,
+    ) === "OVERDUE"
+  ) {
+    return "overdue";
+  }
   if (!task.due_date && !task.due_at) return "none";
   // An unreadable time falls back to the day rather than hiding it.
   const timed = task.due_at ? parseInstantOrBareLocalNoon(task.due_at) : null;

@@ -181,6 +181,47 @@ describe("calendarSchedule", () => {
     expect(schedule.days[0]!.rows).toEqual([]);
   });
 
+  // Paul, 2026-12-15: today's tasks were folded into "N overdue tasks", so
+  // finishing them meant opening Tasks.
+  it("keeps today's tasks as rows under Today, even once one is late", () => {
+    const evening = new Date(2026, 11, 3, 21, 30);
+    const schedule = calendarSchedule(
+      input({
+        now: evening,
+        tasks: [
+          task("late", -2, { state: "overdue" }),
+          task("tonight", 0),
+          task("passed", 0, {
+            state: "overdue",
+            dueAt: at(0, 17),
+            dueMinute: 17 * 60,
+            timeLabel: "5 PM",
+          }),
+          task("later", 0, {
+            dueAt: at(0, 23),
+            dueMinute: 23 * 60,
+            timeLabel: "11 PM",
+          }),
+          task("tomorrow", 1),
+        ],
+      }),
+    );
+    expect(schedule.overdue?.count).toBe(1);
+    const today = schedule.days[0]!;
+    expect(today.day).toBe(day(0));
+    expect(
+      today.rows.map((row) => (row.kind === "task" ? [row.key, row.due] : [])),
+    ).toEqual([
+      ["passed", "late"],
+      ["later", "today"],
+      ["tonight", "today"],
+    ]);
+    expect(schedule.days[1]!.rows[0]).toMatchObject({
+      key: "tomorrow",
+      due: "ahead",
+    });
+  });
+
   it("files a task by its date, whatever its status says", () => {
     const schedule = calendarSchedule(
       input({ tasks: [task("ahead", 2, { state: "overdue" })] }),
