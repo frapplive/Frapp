@@ -7,12 +7,40 @@ import type { MeetingNotesState } from "./use-meetings";
  * The Minutes bar's gate and the recording screen's notes (#7282), with
  * their reads stood in for at their own paths.
  */
+const notesState = vi.hoisted(
+  () =>
+    (notes: string): MeetingNotesState => ({
+      meeting: {
+        id: "m1",
+        event_id: null,
+        event_name: "Chapter",
+        event_start_time: "2026-11-29T19:00:00.000Z",
+        meeting_type: "chapter",
+        author_name: "Tess Vaughn",
+      },
+      role: "editor",
+      mine: { notes, updated_at: null, held: null },
+      takers: [],
+      others_count: 0,
+      can_add: true,
+      joined: true,
+    }),
+);
 const state = vi.hoisted(() => ({
   meetingsOn: true,
   permissions: ["meetings:record"] as string[],
   meetings: [] as unknown[],
-  notes: "" as string | null,
-  saves: [] as { notes: string; resolve: () => void; reject: () => void }[],
+  // `undefined` is the read still loading; `null`, a member who can't take notes.
+  notes: "" as string | null | undefined,
+  readAt: 1,
+  saves: [] as {
+    notes: string;
+    /** The save lands and the notes read holds it. */
+    resolve: () => void;
+    /** The save's answer comes back before the screen has drawn the new read. */
+    answer: () => void;
+    reject: () => void;
+  }[],
 }));
 
 vi.mock("./chapter-gates", () => ({ useMeetingsOn: () => state.meetingsOn }));
@@ -32,40 +60,28 @@ vi.mock("./use-meetings", () => ({
   // The server's own answer, typed from the SDK, so a read of a field it
   // doesn't have fails to compile instead of passing against a fake shaped
   // like the mistake (#8045).
-  useMeetingNotes: (): { data: MeetingNotesState | null } => ({
-    data:
-      state.notes === null
-        ? null
-        : {
-            meeting: {
-              id: "m1",
-              event_id: null,
-              event_name: "Chapter",
-              event_start_time: "2026-11-29T19:00:00.000Z",
-              meeting_type: "chapter",
-              author_name: "Tess Vaughn",
-            },
-            role: "editor",
-            mine: { notes: state.notes, updated_at: null, held: null },
-            takers: [],
-            others_count: 0,
-            can_add: true,
-            joined: true,
-          },
+  useMeetingNotes: (): {
+    data: MeetingNotesState | null | undefined;
+    dataUpdatedAt: number;
+  } => ({
+    data: state.notes == null ? state.notes : notesState(state.notes),
+    dataUpdatedAt: state.readAt,
   }),
   useSaveMeetingNotes: () => ({
     isPending: false,
     isSuccess: false,
     mutateAsync: ({ notes }: { notes: string }) =>
-      new Promise<void>((resolve, reject) => {
+      new Promise<MeetingNotesState>((resolve, reject) => {
         state.saves.push({
           notes,
           // A save that lands is what the read then holds, as the real
           // mutation writes its answer into the notes read.
           resolve: () => {
             state.notes = notes;
-            resolve();
+            state.readAt += 1;
+            resolve(notesState(notes));
           },
+          answer: () => resolve(notesState(notes)),
           reject: () => reject(new Error("offline")),
         });
       }),
@@ -93,6 +109,7 @@ beforeEach(() => {
   state.permissions = ["meetings:record"];
   state.meetings = [];
   state.notes = "";
+  state.readAt = 1;
   state.saves = [];
 });
 
@@ -171,8 +188,11 @@ describe("the recording screen's notes", () => {
     ]);
   });
 
-  it("takes no note until the saved ones are read, so it can't replace them", async () => {
-    state.notes = null;
+  it.each([
+    ["while the saved ones are still loading", undefined],
+    ["from a member who can't take notes here", null],
+  ])("takes no note %s, so it can't replace them", async (_when, read) => {
+    state.notes = read;
     const { result } = renderHook(() => useRecordingScreen("m1", null));
     let taken = true;
     await act(async () => {
@@ -180,6 +200,65 @@ describe("the recording screen's notes", () => {
     });
     expect(taken).toBe(false);
     expect(state.saves).toEqual([]);
+  });
+
+  it("builds a note added before the screen redraws on the save that just landed", async () => {
+    const at = new Date(2026, 10, 29, 19, 2);
+    const { result } = renderHook(() => useRecordingScreen("m1", null));
+    await act(async () => void result.current.add("Kitchen crews vote: 31 to 5", at));
+    // The answer is back; the notes read the screen drew is still the old one.
+    await act(async () => state.saves[0]!.answer());
+    expect(result.current.notes.map((note) => note.text)).toEqual([
+      "Kitchen crews vote: 31 to 5",
+    ]);
+    await act(async () => void result.current.add("Formal moves to February 20", at));
+    expect(state.saves[1]!.notes.split("\n")).toEqual([
+      timedNoteLine("Kitchen crews vote: 31 to 5", at),
+      timedNoteLine("Formal moves to February 20", at),
+    ]);
+  });
+
+  it("drops only the note whose save failed, and never sends it with a later one", async () => {
+    const at = new Date(2026, 10, 29, 19, 2);
+    const { result, rerender } = renderHook(() => useRecordingScreen("m1", null));
+    await act(async () => {
+      result.current.add("Kitchen crews vote: 31 to 5", at);
+      result.current.add("Formal moves to February 20", at);
+    });
+    await act(async () => state.saves[0]!.reject());
+    // The later note is still on the list and still goes, without the failed one.
+    expect(result.current.notes.map((note) => note.text)).toEqual([
+      "Formal moves to February 20",
+    ]);
+    expect(state.saves[1]!.notes).toBe(
+      timedNoteLine("Formal moves to February 20", at),
+    );
+    await act(async () => state.saves[1]!.resolve());
+    rerender();
+    expect(result.current.notes.map((note) => note.text)).toEqual([
+      "Formal moves to February 20",
+    ]);
+    // Its line stays until it is added again, which answers it.
+    expect(result.current.status).toBe(
+      'Couldn\'t save "Kitchen crews vote: 31 to 5". Add it again.',
+    );
+    await act(async () => void result.current.add("Kitchen crews vote: 31 to 5", at));
+    expect(result.current.status).toBeNull();
+    expect(state.saves[2]!.notes.split("\n")).toEqual([
+      timedNoteLine("Formal moves to February 20", at),
+      timedNoteLine("Kitchen crews vote: 31 to 5", at),
+    ]);
+  });
+
+  it("names every note that didn't save", async () => {
+    const { result } = renderHook(() => useRecordingScreen("m1", null));
+    await act(async () => void result.current.add("Kitchen crews vote: 31 to 5"));
+    await act(async () => state.saves[0]!.reject());
+    await act(async () => void result.current.add("Formal moves to February 20"));
+    await act(async () => state.saves[1]!.reject());
+    expect(result.current.status).toBe(
+      'Couldn\'t save "Kitchen crews vote: 31 to 5". Add it again. Couldn\'t save "Formal moves to February 20". Add it again.',
+    );
   });
 
   it("says a note that didn't save back, so it can be added again", async () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   can,
   MEETING_RECORDER_COPY,
@@ -168,6 +168,28 @@ export function withTimedNote(
  * November 29", who is shown the recording mark, and the viewer's timed
  * notes with Add a note. `eventId` is the meeting's event.
  */
+/** A note added here and not yet on the server. */
+type WaitingNote = { meetingId: string; line: string; text: string };
+/** A save's own answer, and the notes read's stamp when it came. */
+type SavedNotes = { meetingId: string; notes: string; at: number };
+
+/**
+ * The newest notes text known for a meeting: a save's own answer until the
+ * notes read moves on from what it was when that answer came. The answer
+ * lands before the next render does, so a note added in that gap is still
+ * built on it.
+ */
+function newestNotes(
+  meetingId: string,
+  read: string | undefined,
+  readAt: number,
+  saved: SavedNotes | null,
+): string | undefined {
+  return saved && saved.meetingId === meetingId && saved.at === readAt
+    ? saved.notes
+    : read;
+}
+
 export function useRecordingScreen(meetingId: string, eventId: string | null) {
   const eventRead = useEvent(eventId ?? "");
   const event = eventId ? eventRead.data : undefined;
@@ -176,19 +198,77 @@ export function useRecordingScreen(meetingId: string, eventId: string | null) {
   );
   const notesRead = useMeetingNotes(meetingId);
   const save = useSaveMeetingNotes();
-  const [failed, setFailed] = useState<string | null>(null);
   // The caller's own notes, at `mine.notes` (`MeetingNotesDto`). Read through
   // the SDK's type, never a cast: a cast to a made-up shape read nothing here,
   // so a saved note left the list and the next one was sent without it
   // (#8045).
   const read = notesRead.data?.mine.notes;
-  // Notes added but not yet saved: shown at once, and each save sends the
-  // whole text with every one before it, one save at a time, so a note
-  // typed while the last is out never overwrites it.
-  const [pending, setPending] = useState<string | null>(null);
-  const latest = useRef<string | null>(null);
-  const queue = useRef<Promise<unknown>>(Promise.resolve());
-  const notes = pending ?? read;
+  const readAt = notesRead.dataUpdatedAt;
+  // Notes added but not yet saved are shown at once. Every save sends the
+  // whole text, so they go one save at a time, each built on the newest text
+  // known, and a save that fails takes only its own notes off the list:
+  // the ones typed after it still go, without it.
+  const [waiting, setWaiting] = useState<WaitingNote[]>([]);
+  const [saved, setSaved] = useState<SavedNotes | null>(null);
+  const [failed, setFailed] = useState<string[]>([]);
+  // What the save loop reads between renders.
+  const now = useRef({
+    meetingId,
+    read,
+    readAt,
+    waiting: [] as WaitingNote[],
+    saved: null as SavedNotes | null,
+    saving: false,
+  });
+  useEffect(() => {
+    now.current.meetingId = meetingId;
+    now.current.read = read;
+    now.current.readAt = readAt;
+  }, [meetingId, read, readAt]);
+
+  const send = async () => {
+    const state = now.current;
+    if (state.saving) return;
+    state.saving = true;
+    try {
+      while (state.waiting.length > 0) {
+        const id = state.waiting[0]!.meetingId;
+        const batch = state.waiting.filter((note) => note.meetingId === id);
+        let landed: string | null = null;
+        // A note for a meeting this screen has left has no text to be built
+        // on, so it is said back rather than sent over that meeting's notes.
+        if (state.meetingId === id) {
+          const text = batch.reduce(
+            (notes, note) => withTimedNote(notes, note.line),
+            newestNotes(id, state.read, state.readAt, state.saved) ?? "",
+          );
+          try {
+            const answer = await save.mutateAsync({ id, notes: text });
+            landed = answer?.mine.notes ?? text;
+          } catch {
+            landed = null;
+          }
+        }
+        state.waiting = state.waiting.filter((note) => !batch.includes(note));
+        setWaiting(state.waiting);
+        if (landed === null) {
+          setFailed((lines) => [...lines, ...batch.map((note) => note.text)]);
+        } else {
+          state.saved = { meetingId: id, notes: landed, at: state.readAt };
+          setSaved(state.saved);
+        }
+      }
+    } finally {
+      state.saving = false;
+    }
+  };
+
+  const notes = waiting
+    .filter((note) => note.meetingId === meetingId)
+    .reduce<string | undefined>(
+      (text, note) => withTimedNote(text, note.line),
+      newestNotes(meetingId, read, readAt, saved),
+    );
 
   return {
     subject: event
@@ -201,11 +281,12 @@ export function useRecordingScreen(meetingId: string, eventId: string | null) {
     notes: timedNotesOf(notes),
     /** The viewer can take notes here (`null` notes means they can't). */
     canNote: notesRead.data !== null && notesRead.data !== undefined,
-    status: failed
-      ? RECORDING_SCREEN_WORDS.noteFailed(failed)
-      : notesSaveStatusLine(
-          save.isPending ? "saving" : save.isSuccess ? "saved" : "idle",
-        ),
+    status:
+      failed.length > 0
+        ? failed.map(RECORDING_SCREEN_WORDS.noteFailed).join(" ")
+        : notesSaveStatusLine(
+            save.isPending ? "saving" : save.isSuccess ? "saved" : "idle",
+          ),
     /** Adds a note at the time it was typed; false when it wasn't taken. */
     add: (text: string, at: Date = new Date()): boolean => {
       const clean = text.replace(/\s+/g, " ").trim();
@@ -213,26 +294,14 @@ export function useRecordingScreen(meetingId: string, eventId: string | null) {
       // Every save sends the whole text, so one built before the saved notes
       // are read would replace them with this line alone.
       if (!notesRead.data) return false;
-      setFailed(null);
-      const next = withTimedNote(latest.current ?? read, timedNoteLine(clean, at));
-      latest.current = next;
-      setPending(next);
-      queue.current = queue.current.then(() =>
-        save.mutateAsync({ id: meetingId, notes: next }).then(
-          () => {
-            if (latest.current === next) {
-              latest.current = null;
-              setPending(null);
-            }
-          },
-          () => {
-            // Back to what the server holds; the line is said back to retype.
-            latest.current = null;
-            setPending(null);
-            setFailed(clean);
-          },
-        ),
-      );
+      // Adding a note that didn't save again answers its line.
+      setFailed((lines) => lines.filter((line) => line !== clean));
+      now.current.waiting = [
+        ...now.current.waiting,
+        { meetingId, line: timedNoteLine(clean, at), text: clean },
+      ];
+      setWaiting(now.current.waiting);
+      void send();
       return true;
     },
   };

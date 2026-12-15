@@ -615,8 +615,22 @@ export function useRequestMeetingDraft() {
       if (error) throw error;
       return data;
     },
-    onSuccess: (data, { id }) => {
+    onSuccess: (data, { id, body }) => {
       queryClient.setQueryData(meetingDraftKey(chapterId, id), data);
+      // Notes sent with the ask are saved as the caller's own, the store the
+      // notes read holds: bring it in step, or the next note added from the
+      // recorder is built on the text from before (#8045).
+      if (body.notes !== undefined) {
+        const notes = body.notes;
+        queryClient.setQueryData<MeetingNotesState | null>(
+          meetingNotesKey(chapterId, id),
+          (state) =>
+            state ? { ...state, mine: { ...state.mine, notes } } : state,
+        );
+        void queryClient.invalidateQueries({
+          queryKey: meetingNotesKey(chapterId, id),
+        });
+      }
     },
   });
 }
@@ -675,10 +689,24 @@ export function useDiscardMeetingDraft() {
       if (error) throw error;
       return id;
     },
-    onSuccess: (id) =>
-      queryClient.invalidateQueries({
+    onSuccess: (id, { keepNotes = false }) => {
+      // Clearing erases the caller's own notes, which the notes read holds
+      // too: empty it at once, or the next note added from the recorder
+      // sends the cleared text back with it (#8045).
+      if (!keepNotes) {
+        queryClient.setQueryData<MeetingNotesState | null>(
+          meetingNotesKey(chapterId, id),
+          (state) =>
+            state ? { ...state, mine: { ...state.mine, notes: "" } } : state,
+        );
+        void queryClient.invalidateQueries({
+          queryKey: meetingNotesKey(chapterId, id),
+        });
+      }
+      return queryClient.invalidateQueries({
         queryKey: meetingDraftKey(chapterId, id),
-      }),
+      });
+    },
   });
 }
 
