@@ -743,7 +743,7 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
-  it("puts a new question at the top of the view, and lets go once the member drags", async () => {
+  it("moves the thread only as far as its words reach, follows the newest, and lets go once the member drags (Paul, 2026-12-15)", async () => {
     state.exchanges = [turn()];
     await draw();
     const view = hosts("ScrollView")[0]!;
@@ -751,16 +751,29 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     const [, thread, newest] = hosts("View").filter(
       (node) => typeof node.props.onLayout === "function",
     );
+    const content = (height: number) =>
+      act(() => view.props.onContentSizeChange(390, height));
+    // A thread that still fits never moves: nothing above the new question
+    // is pushed up into blank room under it.
     layout(view, { height: 600 });
     layout(thread!, { y: 8, height: 300 });
+    content(316);
     layout(newest!, { y: 0, height: 300 });
-    expect(scrollTo).toHaveBeenLastCalledWith({ y: 8, animated: false });
+    expect(scrollTo).not.toHaveBeenCalled();
+    // Past the view: the view stops at the end of the words, the turns
+    // before it still showing above.
+    layout(thread!, { y: 8, height: 700 });
+    content(716);
+    layout(newest!, { y: 400, height: 300 });
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 116, animated: false });
     // Taller than the view: its last line sits at the bottom.
-    layout(newest!, { y: 0, height: 900 });
-    expect(scrollTo).toHaveBeenLastCalledWith({ y: 308, animated: false });
+    content(1316);
+    layout(newest!, { y: 400, height: 900 });
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 708, animated: false });
     scrollTo.mockClear();
     act(() => view.props.onScrollBeginDrag());
-    layout(newest!, { y: 0, height: 1200 });
+    content(1616);
+    layout(newest!, { y: 400, height: 1200 });
     expect(scrollTo).not.toHaveBeenCalled();
   });
 
