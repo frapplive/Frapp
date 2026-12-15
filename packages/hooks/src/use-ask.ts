@@ -21,6 +21,7 @@ import {
   createAskStreamReader,
   type AskAnswer,
   type AskEffort,
+  type AskFrom,
   askStepsOn,
   askStepsStopped,
   type AskStreamEvent,
@@ -269,6 +270,11 @@ export interface AskExchange {
   failure: { message: string; retryable: boolean } | null;
   /** Set when the turn was asked from a chat composer. */
   origin?: AskOrigin;
+  /**
+   * What the member had open beside Ask when they asked (#7997): the page
+   * the panel's chip named on web, the screen Ask opened over on the phone.
+   */
+  from?: AskFrom;
   /** `more` when this is the answer to Think harder (#4904). */
   effort?: AskEffort;
   /**
@@ -472,6 +478,14 @@ export interface AskOptions {
   channelId?: string;
   /** With `channelId`: the newest message there now (`AskOrigin.after`). */
   afterMessage?: string | null;
+  /**
+   * What the member has open beside Ask (#7997): the event, task or
+   * channel the web panel's chip names, or the screen the phone opened Ask
+   * over. The server looks each id up as the member (`AskFromService`), so
+   * "this event" means it. Not with `channelId`, which says it itself. A
+   * turn asked again keeps what it was first asked with.
+   */
+  from?: AskFrom;
   /**
    * `more` for Think harder (#4904): passed to `retry`, it asks the turn's
    * question again in its place with more effort, and counts the tap against
@@ -771,6 +785,7 @@ function useAskConversation(): AskConversation {
             }
           : undefined;
       const effort = options?.effort ?? again?.effort;
+      const from = origin ? undefined : again ? again.from : options?.from;
       // Kept only from Ask's own page: a turn from a channel never is. A
       // turn asked again (Try again, Think harder) is answered in its place,
       // but the server only adds turns at the end, so it is kept only when
@@ -813,6 +828,7 @@ function useAskConversation(): AskConversation {
           resolution: null,
           failure: null,
           ...(origin ? { origin } : {}),
+          ...(from ? { from } : {}),
           ...(effort === "more" ? { effort } : {}),
         },
         ...later,
@@ -880,10 +896,15 @@ function useAskConversation(): AskConversation {
             // refuses a field it does not know, and "ask" is its default.
             ...(origin ? { door: "chat_private" as const } : {}),
             // What the member had open, so "this channel" means something
-            // to the tool loop (#4904). Ask's own screen sends none. A server
+            // to the tool loop (#4904); beside a page, what its chip names
+            // (#7997). Ask's own page alone sends none. A server
             // from before #4941 refuses the field; web deploys with the API
             // and a phone build or update ships only after its API has.
-            ...(origin ? { from: { channel_id: origin.channelId } } : {}),
+            ...(origin
+              ? { from: { channel_id: origin.channelId } }
+              : from
+                ? { from }
+                : {}),
             // Only ever sent from an answer the tool loop wrote, so the
             // server that gets it knows the field.
             ...(effort === "more" ? { effort } : {}),

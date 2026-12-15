@@ -60,6 +60,7 @@ import { EventMinutes } from "./event-minutes";
 import { EventTabs } from "./event-tabs";
 import { AttendanceMarking } from "./take-attendance";
 import { EventPeople } from "./event-people";
+import { useAskAboutRow } from "../ask/ask-from";
 import { loneEntry, useEventMenu } from "./event-menu";
 import { useMinutesMenu } from "../minutes/minutes-menu";
 import { useEventRecorder } from "./event-recorder";
@@ -242,6 +243,9 @@ export function EventScreen({
   // Take attendance while it is on: the bar's main button, or beside Post.
   const attendLabel = attend && !attend.past ? attend.label : null;
 
+  // Ask with this event attached (#7997), before the deletes.
+  const askRow = useAskAboutRow("event", eventId);
+
   // With the reader's draft open, the event's Edit is the ⋯'s first row, as
   // on web (#5564, #7897).
   const editEvent =
@@ -252,7 +256,7 @@ export function EventScreen({
     page.status === "ready"
       ? menu.entriesFor(page.event, {
           withEdit: !!draft,
-          extra: minutesMore,
+          extra: askRow ? [...minutesMore, askRow] : minutesMore,
           last: minutesParts.last,
         })
       : undefined;

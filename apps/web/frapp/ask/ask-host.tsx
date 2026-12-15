@@ -54,6 +54,13 @@ export interface AskHostValue {
   handDraft: (text: string) => void;
   /** The latest hand-off, by its count; null before the first. */
   handed: { text: string; count: number } | null;
+  /**
+   * The conversation is docked beside the page (#7997, Paul 2026-12-15:
+   * "ask FRAP in a sidebar instead of going full screen"). New opens and
+   * closes it; the panel's Full page opens `/ask` with the same thread.
+   */
+  panel: boolean;
+  setPanel: (open: boolean) => void;
 }
 
 const AskHostContext = createContext<AskHostValue | null>(null);
@@ -83,9 +90,18 @@ export function AskHost({ children }: { children: ReactNode }) {
     draft.current = text;
     setHanded((last) => ({ text, count: (last?.count ?? 0) + 1 }));
   }, []);
+  const [panel, setPanel] = useState(false);
   const value = useMemo(
-    () => ({ access, keptDraft, keepDraft, handDraft, handed }),
-    [access, keptDraft, keepDraft, handDraft, handed],
+    () => ({
+      access,
+      keptDraft,
+      keepDraft,
+      handDraft,
+      handed,
+      panel,
+      setPanel,
+    }),
+    [access, keptDraft, keepDraft, handDraft, handed, panel],
   );
   return (
     <AskConversationProvider scope={chapterId}>

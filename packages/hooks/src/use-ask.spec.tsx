@@ -770,7 +770,10 @@ describe("the Ask hooks", () => {
         }),
       );
       await act(() => result.current.ask("What is quorum?"));
-      for (const call of POST.mock.calls as unknown as [string, { body: object }][]) {
+      for (const call of POST.mock.calls as unknown as [
+        string,
+        { body: object },
+      ][]) {
         expect(call[1].body).not.toHaveProperty("save_history");
         expect(call[1].body).not.toHaveProperty("conversation_id");
       }
@@ -883,7 +886,9 @@ describe("the Ask hooks", () => {
           keptCard: { suggestionId: "sg-1" },
         }),
       ]);
-      await act(() => result.current.ask("And quorum for bylaws?", { save: true }));
+      await act(() =>
+        result.current.ask("And quorum for bylaws?", { save: true }),
+      );
       const body = POST.mock.calls[0]![1].body;
       expect(body.conversation_id).toBe("chat-9");
       // The earlier turns go as the conversation so far; the one taken out
@@ -990,6 +995,30 @@ describe("the Ask hooks", () => {
       expect(
         POST.mock.calls.filter(([path]) => path !== "/v1/ai/ask"),
       ).toHaveLength(1);
+    });
+  });
+
+  describe("asked beside a page (#7997)", () => {
+    it("sends what the page has open on Ask's own door, and keeps it for Try again", async () => {
+      const POST = vi
+        .fn()
+        .mockImplementation(() =>
+          Promise.resolve(streamed([{ v, type: "done", answer: ANSWER }])),
+        );
+      const { result } = renderHook(() => useAsk(), {
+        wrapper: wrapper({ POST }),
+      });
+      await act(() =>
+        result.current.ask("Add the fan to this", {
+          from: { event_id: "e1" },
+        }),
+      );
+      await act(() => result.current.retry(result.current.exchanges[0]!.id));
+      for (const [, init] of POST.mock.calls) {
+        expect(init.body).toMatchObject({ from: { event_id: "e1" } });
+        expect(init.body).not.toHaveProperty("door");
+      }
+      expect(result.current.exchanges[0]!.from).toEqual({ event_id: "e1" });
     });
   });
 

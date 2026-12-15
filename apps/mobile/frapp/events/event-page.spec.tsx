@@ -195,6 +195,12 @@ vi.mock("@repo/hooks/use-members", () => ({
   useMemberDisplayNames: () => ({ byId: {} }),
 }));
 // The task form's From reads the who directory (#7897).
+// Who may ask (#7997): off unless a test turns it on, so each ⋯ reads as
+// it did for a member without Frapp Intelligence.
+const askAccess = vi.hoisted(() => ({ current: "no" as "yes" | "no" }));
+vi.mock("@/frapp/ask/ask-access", () => ({
+  useMayAsk: () => askAccess.current,
+}));
 vi.mock("@repo/hooks/use-who-directory", () => ({
   useWhoDirectory: () => ({ followers: [] }),
 }));
@@ -252,6 +258,8 @@ import {
   minutesDraftTasksOf,
   type MeetingActionItem,
 } from "@repo/validation";
+import { ASK_COPY as ASK_ROW_COPY } from "@repo/validation";
+import { askAboutPath } from "@/frapp/shell/places";
 import { EventScreen } from "@/frapp/events/event-page";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -965,6 +973,28 @@ describe("an event's screen on the phone", () => {
     await press("Delete minutes");
     expect(screenText(tree!)).toContain("Delete these minutes?");
     expect(state.removeMinutes).not.toHaveBeenCalled();
+  });
+
+  it("opens Ask with the event attached from its ⋯ (#7997)", async () => {
+    askAccess.current = "yes";
+    try {
+      state.permissions = ["members:view"];
+      state.page = ready({
+        event: {
+          ...EVENT,
+          start_time: "2030-12-06T23:48:00Z",
+        } as Ready["event"],
+      });
+      await draw();
+      // With Ask, a member's Copy link is no longer a ⋯ of one.
+      await openMore();
+      expect(labelled("Copy link").length).toBeGreaterThan(0);
+      await press(ASK_ROW_COPY.ask_here);
+      expect(state.push).toHaveBeenCalledWith(askAboutPath("event", "e1"));
+    } finally {
+      askAccess.current = "no";
+      state.permissions = [];
+    }
   });
 
   it("gives a member Copy link as its own button, and an exec Duplicate and Delete after a line (#7897)", async () => {

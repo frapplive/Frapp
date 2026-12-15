@@ -63,6 +63,8 @@ export function AskHistoryPane({
   onOpen,
   onCurrentDeleted,
   onClose,
+  width = "fill",
+  compact = false,
 }: {
   /** The chat on screen now, if it is kept. */
   currentId: string | null;
@@ -73,6 +75,10 @@ export function AskHistoryPane({
   /** The chat on screen was deleted: start a new conversation. */
   onCurrentDeleted: () => void;
   onClose?: () => void;
+  /** `side` in the panel beside a page. */
+  width?: "fill" | "side";
+  /** In the panel beside a page: a side pane's header. */
+  compact?: boolean;
 }) {
   const list = useAskConversations();
   const rename = useRenameAskConversation();
@@ -121,8 +127,9 @@ export function AskHistoryPane({
   }
 
   return (
-    <Pane>
+    <Pane width={width}>
       <PaneHeader
+        compact={compact}
         title={ASK_HISTORY_COPY.title}
         path={{ from: ASK_COPY.name, onBack: back }}
         action={
@@ -138,8 +145,13 @@ export function AskHistoryPane({
         }
         onClose={onClose}
       />
-      <div data-scroll-gutter className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:overflow-y-auto fr:px-pane-pad fr:pb-6">
-        <div className={cn(COLUMN_CLASS, "fr:flex fr:flex-col fr:gap-5 fr:pt-2")}>
+      <div
+        data-scroll-gutter
+        className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:overflow-y-auto fr:px-pane-pad fr:pb-6"
+      >
+        <div
+          className={cn(COLUMN_CLASS, "fr:flex fr:flex-col fr:gap-5 fr:pt-2")}
+        >
           {list.isPending ? (
             <Skeleton label={ASK_HISTORY_COPY.title}>
               <Group>

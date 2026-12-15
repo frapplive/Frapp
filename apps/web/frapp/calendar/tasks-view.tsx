@@ -18,7 +18,7 @@ import {
 import { errorCopy } from "@repo/hooks/error-copy";
 import { claimedTaskId, claimLost } from "@repo/hooks/open-task-lines";
 import type { TaskRowModel } from "@repo/hooks/task-page";
-import { useTaskStatusMoves } from "@repo/hooks/use-task-page";
+import { lingerInView, useTaskTicks } from "@repo/hooks/task-ticks";
 import { useRouter } from "next/navigation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { taskPagePath } from "../tasks/task-paths";
@@ -27,6 +27,7 @@ import { cn } from "../ui/cn";
 import { TaskCircle } from "../ui/day-list";
 import { Face, FaceStack } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
+import { HoverWord } from "../ui/hover-word";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { scrollWithin } from "../ui/scroll-within";
@@ -44,6 +45,10 @@ import { toast } from "../ui/toast";
  * own task or Claim. A Suggested row opens its minutes' event page, where
  * the suggestion card decides each one.
  *
+ * The tick saves at once with Undo, and the row stays, ticked, for a
+ * moment before it leaves (`useTaskTicks`, Paul 2026-12-15); a done row's
+ * ticked circle takes it back.
+ *
  * `posting` (`?posting=<id>`, #7713) is a posting up for grabs to hold: its
  * row is drawn on the held grey and named current, its section opens whole,
  * and the list scrolls it into view once.
@@ -59,6 +64,8 @@ export function TasksView({
   onScope: (scope: TaskViewScope) => void;
   posting?: string;
 }) {
+  const ticks = useTaskTicks(toast);
+  const sections = lingerInView(view.sections, ticks.lingering);
   let body;
   if (view.failed) {
     body = (
@@ -76,7 +83,7 @@ export function TasksView({
         <SkeletonRow />
       </Skeleton>
     );
-  } else if (view.sections.length === 0) {
+  } else if (sections.length === 0) {
     body = (
       <EmptyLine>
         {scope === "chapter" && !view.canManage
@@ -85,8 +92,14 @@ export function TasksView({
       </EmptyLine>
     );
   } else {
-    body = view.sections.map((section) => (
-      <TasksSection key={section.key} section={section} posting={posting} />
+    body = sections.map((section, sectionAt) => (
+      <TasksSection
+        key={section.key}
+        section={section}
+        sectionAt={sectionAt}
+        posting={posting}
+        ticks={ticks}
+      />
     ));
   }
   return (
@@ -110,12 +123,18 @@ export function TasksView({
  * scrolls to it once it is drawn (`scrollWithin`, so only the pane's list
  * moves).
  */
+type Ticks = ReturnType<typeof useTaskTicks>;
+
 function TasksSection({
   section,
+  sectionAt,
   posting,
+  ticks,
 }: {
   section: TaskViewSection;
+  sectionAt: number;
   posting?: string;
+  ticks: Ticks;
 }) {
   const [showAll, setShowAll] = useState(false);
   const shown = shownTaskViewRows(section.rows, { showAll, posting });
@@ -148,11 +167,18 @@ function TasksSection({
         }
       />
       <Group>
-        {rows.map((row) => (
+        {rows.map((row, index) => (
           <TaskViewRowView
             key={row.key}
             row={row}
             held={isHeldPosting(row, posting)}
+            onTick={
+              row.kind === "task"
+                ? (task) =>
+                    void ticks.tick(task, { row, section, sectionAt, index })
+                : undefined
+            }
+            onUntick={(task) => ticks.untickRow(row.key, task)}
           />
         ))}
       </Group>
@@ -163,9 +189,13 @@ function TasksSection({
 function TaskViewRowView({
   row,
   held = false,
+  onTick,
+  onUntick,
 }: {
   row: TaskViewRow;
   held?: boolean;
+  onTick?: (task: TaskRowModel) => void;
+  onUntick: (task: TaskRowModel) => void;
 }) {
   const { avatarFor, avatarTintFor, nameFor } = useMemberDisplayNames();
   if (row.kind === "open") return <OpenRow row={row} held={held} />;
@@ -197,8 +227,12 @@ function TaskViewRowView({
   return (
     <Row
       lead={
-        row.tick ? (
-          <Tick task={row.tick} />
+        row.untick ? (
+          <Tick task={row.untick} done onPress={onUntick} />
+        ) : row.done ? (
+          <TaskCircle done />
+        ) : row.tick && onTick ? (
+          <Tick task={row.tick} onPress={onTick} />
         ) : row.face ? (
           face(row.face)
         ) : (
@@ -245,26 +279,39 @@ const TICK_CLASS = cn(
   FOCUS_CLASS,
 );
 
-/** The tick on one's own task: Mark done, in one press (R2Schedule's circle). */
-function Tick({ task }: { task: TaskRowModel }) {
-  const moves = useTaskStatusMoves();
+/**
+ * The circle on one's own task as a press (R2Schedule's circle): Mark done
+ * on an open one, Mark not done on a done one that can still be taken back.
+ * Its hover word says which.
+ */
+function Tick({
+  task,
+  done = false,
+  onPress,
+}: {
+  task: TaskRowModel;
+  done?: boolean;
+  onPress: (task: TaskRowModel) => void;
+}) {
   const hold = usePaidWriteHold();
   return (
-    <button
-      type="button"
-      aria-label={TASK_VIEW_WORDS.tick(task.title)}
-      disabled={moves.pending || hold.hold !== null}
-      className={TICK_CLASS}
-      onClick={() =>
-        void moves
-          .markDone(task, { photoPaths: [] })
-          .catch((error: unknown) =>
-            toast({ line: `${TASK_VIEW_WORDS.failed} ${errorCopy(error)}` }),
-          )
-      }
+    <HoverWord
+      word={done ? TASK_VIEW_WORDS.untickWord : TASK_VIEW_WORDS.tickWord}
     >
-      <TaskCircle overdue={task.isOverdue} />
-    </button>
+      <button
+        type="button"
+        aria-label={
+          done
+            ? TASK_VIEW_WORDS.untick(task.title)
+            : TASK_VIEW_WORDS.tick(task.title)
+        }
+        disabled={hold.hold !== null}
+        className={TICK_CLASS}
+        onClick={() => onPress(task)}
+      >
+        <TaskCircle overdue={!done && task.isOverdue} done={done} />
+      </button>
+    </HoverWord>
   );
 }
 

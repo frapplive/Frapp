@@ -27,6 +27,7 @@ import {
   MESSAGE_MENU_WORDS,
   moreLabel,
   SIDE_PANE_WORDS,
+  TOAST_UNDO_WORD,
 } from "@repo/validation";
 import { withFailureMessage } from "@/lib/chat/use-chat-channel";
 import { useChatActionContext } from "@/lib/chat/use-chat-runtime";
@@ -162,23 +163,43 @@ export function PinnedScreen({ channelId }: { channelId: string }) {
 function useUnpin(channelId: string) {
   const ctx = useChatActionContext().ctx;
   const queryClient = useQueryClient();
-  return (messageId: string) => {
-    void withFailureMessage(async (onError) => {
+  const write = (messageId: string, pinned: boolean) => {
+    const failed = pinned
+      ? SIDE_PANE_WORDS.repinFailed
+      : SIDE_PANE_WORDS.unpinFailed;
+    return withFailureMessage(async (onError) => {
       if (!ctx) throw new Error("not ready");
       await setMessagePinned(
         { ...ctx, onError },
-        { channelId, messageId, pinned: false },
+        { channelId, messageId, pinned },
       );
-    }, SIDE_PANE_WORDS.unpinFailed)
-      .catch((error: unknown) =>
-        toast({ line: errorCopy(error, SIDE_PANE_WORDS.unpinFailed) }),
-      )
+    }, failed)
+      .catch((error: unknown) => {
+        toast({ line: errorCopy(error, failed) });
+        return false as const;
+      })
       .finally(
         () =>
           void queryClient.invalidateQueries({
             queryKey: ["channels", channelId, "pins"],
           }),
       );
+  };
+  return (messageId: string) => {
+    void write(messageId, false).then((result) => {
+      if (result === false) return;
+      // The row leaves the list: say so, with the way back.
+      toast({
+        line: SIDE_PANE_WORDS.unpinned,
+        action: {
+          label: TOAST_UNDO_WORD,
+          onAction: () =>
+            void write(messageId, true).then((again) => {
+              if (again !== false) toast({ line: SIDE_PANE_WORDS.repinned });
+            }),
+        },
+      });
+    });
   };
 }
 

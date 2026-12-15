@@ -182,6 +182,13 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
 }));
 // The crest is a bundled image, which only Metro reads.
 vi.mock("./system-avatar", () => ({ systemAvatar: () => 1 }));
+
+// Who may ask (#7997): off unless a test turns it on, so each ⋯ reads as
+// it did for a member without Frapp Intelligence.
+const askAccess = vi.hoisted(() => ({ current: "no" as "yes" | "no" }));
+vi.mock("@/frapp/ask/ask-access", () => ({
+  useMayAsk: () => askAccess.current,
+}));
 // Send later's line and hook read the scheduled list (their own spec).
 vi.mock("./scheduled", () => ({
   ScheduledLine: () => null,
@@ -614,6 +621,8 @@ import {
   setChannelDensity,
   setChatDensity,
 } from "@/lib/chat/chat-density";
+import { ASK_COPY as ASK_ROW_COPY } from "@repo/validation";
+import { askAboutPath } from "@/frapp/shell/places";
 import { ChannelScreen } from "@/frapp/chat/channel-screen";
 import { requestJump, resetJumpRequests } from "@/frapp/chat/jump-request";
 import {
@@ -3364,6 +3373,24 @@ describe("a channel on the phone", () => {
             node.props.accessibilityRole === "menuitem",
         )
         .map((node) => node.props.accessibilityLabel as string);
+
+    it("opens Ask with the channel attached from its More, after Search (#7997)", async () => {
+      askAccess.current = "yes";
+      try {
+        await draw();
+        await openChannelMore();
+        expect(channelMenuRows().slice(0, 2)).toEqual([
+          SIDE_PANE_WORDS.search,
+          ASK_ROW_COPY.ask_here,
+        ]);
+        await press(ASK_ROW_COPY.ask_here);
+        expect(expoRouter.useRouter().push).toHaveBeenCalledWith(
+          askAboutPath("channel", "ch1"),
+        );
+      } finally {
+        askAccess.current = "no";
+      }
+    });
 
     it("holds a channel's own menu in its More, the row menu's order (#7899)", async () => {
       await draw();

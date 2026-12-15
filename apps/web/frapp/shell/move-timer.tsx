@@ -8,17 +8,7 @@ import {
   setPageFetchFlush,
   webMoveTimer,
 } from "../ui/content-ready";
-
-/** A field that takes typed text, where Space and Enter don't move. */
-function isTextEntry(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  if (target.isContentEditable) return true;
-  if (target instanceof HTMLTextAreaElement) return true;
-  return (
-    target instanceof HTMLInputElement &&
-    !["button", "checkbox", "radio", "submit", "reset"].includes(target.type)
-  );
-}
+import { isTextEntry } from "../ui/text-entry";
 
 /**
  * Keys that can move: Enter and Space on a control (not typed into a

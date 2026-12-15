@@ -1,3 +1,4 @@
+import { TOAST_UNDO_WORD } from "./component-words";
 import { meetingDayLabel } from "./meeting-copy";
 
 /**
@@ -52,7 +53,7 @@ export const AI_SUGGESTION_COPY = {
     `Will be added to the next ${name} when it's scheduled`,
   toAgendaWaitingBody: "If none is scheduled in 30 days, it's dropped.",
   toAgendaOpen: "Open",
-  undo: "Undo",
+  undo: TOAST_UNDO_WORD,
   undone: "Put back in suggested tasks",
   undoFailed: "Couldn't undo that",
   toAgendaFailed: "Couldn't send that to the next meeting's agenda",

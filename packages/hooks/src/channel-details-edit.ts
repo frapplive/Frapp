@@ -8,6 +8,7 @@ import {
   sameChannelAccessList,
   standardLevelLabel,
   type ChatNotificationLevel,
+  TOAST_UNDO_WORD,
 } from "@repo/validation";
 import {
   compareChannelAccessKinds,
@@ -71,7 +72,7 @@ export interface ChannelEditNotice {
 export const CHANNEL_EDIT_WORDS = {
   /** After a change lands: "Name changed", "Who can see changed". */
   changed: (what: string) => `${what} changed`,
-  undo: "Undo",
+  undo: TOAST_UNDO_WORD,
   undone: "Change undone",
   failed: CHANNEL_SETTINGS_COPY.saveFailed,
   nameRequired: CHANNEL_SETTINGS_COPY.nameRequired,

@@ -64,6 +64,7 @@ function draw(
       form={form}
       currentRow={currentRow}
       newOpen={false}
+      onNew={vi.fn()}
       openChannelId={null}
       onOpenChannel={vi.fn()}
       onNavigate={vi.fn()}
@@ -179,24 +180,25 @@ describe("the sidebar's New", () => {
   });
 
   it.each(["full", "rail"] as const)(
-    "opens /ask from the %s sidebar",
+    "opens New from the %s sidebar",
     async (form) => {
-      const onNavigate = vi.fn();
+      const onNew = vi.fn();
       const user = userEvent.setup();
       render(
         <Sidebar
           form={form}
           currentRow={null}
           newOpen={false}
+          onNew={onNew}
           openChannelId={null}
           onOpenChannel={vi.fn()}
-          onNavigate={onNavigate}
+          onNavigate={vi.fn()}
           onSearch={vi.fn()}
           bell={<button type="button">Notifications</button>}
         />,
       );
       await user.click(screen.getByRole("button", { name: "New" }));
-      expect(onNavigate).toHaveBeenCalledWith("/ask");
+      expect(onNew).toHaveBeenCalledTimes(1);
     },
   );
 });

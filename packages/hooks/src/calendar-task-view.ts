@@ -11,7 +11,9 @@ import {
   type PointWords,
 } from "@repo/validation";
 import {
+  checkboxSequence,
   nextTapSequence,
+  TASK_ACTION_LABELS,
   TASK_NEEDS_CHANGES_LABEL,
   TASK_STATUS_LABELS,
 } from "./task-card";
@@ -57,9 +59,15 @@ import { useMyPermissions, useViewerUserId } from "./use-user";
  * `tasks:manage` holder, so under Whole chapter a member sees Up for grabs
  * alone (Paul, 2026-12-06 on #7004: "Only Up for grabs"; no new endpoint).
  *
+ * Mine ends with Done: one's own tasks signed off in the last
+ * `DONE_LIST_DAYS`, newest first, so a task ticked by mistake can still be
+ * found (Paul, 2026-12-15).
+ *
  * A row keeps at most one action (R3's rule): the tick on one's own task
- * that needs no proof, Claim on Up for grabs. Everything else is on the
- * task's page. A task given to many people is one row with their faces.
+ * that needs no proof, Claim on Up for grabs, or, on one's own done task
+ * with no proof, its ticked circle, which marks it not done (`untickOf`).
+ * The tick saves at once with Undo and holds its row in place for a moment
+ * (`useTaskTicks`, `task-ticks.ts`). Everything else is on the task's page. A task given to many people is one row with their faces.
  * A Suggested row keeps none: it opens the event page, where the minutes'
  * suggestion card has Create task and Dismiss
  * (`spec/behavior/meetings.md` § Suggested tasks).
@@ -78,6 +86,8 @@ export const TASK_VIEW_WORDS = {
   waitingOnYou: "Waiting on you",
   openTitle: "Open",
   handedIn: TASK_STATUS_LABELS.COMPLETED,
+  /** One's own tasks done in the last week (`DONE_LIST_DAYS`), signed off. */
+  doneRecently: "Done",
   upForGrabs: TASK_AUDIENCE_COPY.upForGrabs,
   nobodyClaimed: "Unclaimed",
   claim: "Claim",
@@ -85,7 +95,18 @@ export const TASK_VIEW_WORDS = {
   claimLost: "Someone claimed it first.",
   showAll: (count: number) => `Show all ${count}`,
   showFewer: "Show fewer",
-  tick: (title: string) => `Mark done: ${title}`,
+  tick: (title: string) => `${TASK_ACTION_LABELS.complete}: ${title}`,
+  /** The tick's hover word (`hover-words.ts`). */
+  tickWord: TASK_ACTION_LABELS.complete,
+  /** A done row's circle, which takes the done back. */
+  untick: (title: string) => `${TASK_ACTION_LABELS.reopen}: ${title}`,
+  untickWord: TASK_ACTION_LABELS.reopen,
+  /** The toast after the tick, which offers Undo. */
+  markedDone: "Marked done",
+  /** The toast after Undo or the done circle. */
+  markedNotDone: "Marked not done",
+  doneToday: "Done today",
+  doneOn: (day: string) => `Done ${day}`,
   open: (count: number) => `${count} open`,
   overdue: (count: number) => `${count} overdue`,
   people: (count: number) => (count === 1 ? "1 person" : `${count} people`),
@@ -153,6 +174,13 @@ export type TaskViewRow =
       face: string | null;
       /** The tick: the viewer's own task, done in one press. */
       tick: TaskRowModel | null;
+      /** Done: its circle is drawn ticked. */
+      done: boolean;
+      /**
+       * A done row's circle as a press: the viewer's own completion they may
+       * still take back (`checkboxSequence`), back to In progress.
+       */
+      untick: TaskRowModel | null;
     }
   | {
       kind: "group";
@@ -232,6 +260,40 @@ function bucketOf(row: TaskRowModel, now: Date): TaskDueBucket {
   );
 }
 
+/**
+ * How far back Mine's Done list reaches: a task signed off as it was marked
+ * (no points, no proof) leaves every other list at once, so this is where a
+ * stray tick can be seen and taken back (Paul, 2026-12-15).
+ */
+export const DONE_LIST_DAYS = 7;
+
+/** When it was done: marked, or failing that, signed off. */
+function doneAt(row: TaskRowModel): number {
+  const at = Date.parse(row.completedAt ?? row.confirmedAt ?? "");
+  return Number.isNaN(at) ? 0 : at;
+}
+
+/** "Done today", "Done December 12": a done row's line, not its due date. */
+function doneLine(row: TaskRowModel, now: Date): string | null {
+  const at = doneAt(row);
+  if (at === 0) return null;
+  const when = new Date(at);
+  return when.toDateString() === now.toDateString()
+    ? TASK_VIEW_WORDS.doneToday
+    : TASK_VIEW_WORDS.doneOn(formatDay(when, now) ?? "");
+}
+
+/**
+ * A done row's circle as a press: Mark not done, while the server takes it
+ * and the task has no proof. Reopening drops a handed-in photo, link or note
+ * (`reopenCompletion`), which no Undo brings back, so a proof task is taken
+ * back from its own page, never by one press on a list.
+ */
+function untickOf(row: TaskRowModel): TaskRowModel | null {
+  if (!row.isDone || row.proofKind !== "none") return null;
+  return checkboxSequence(row)[0] === "IN_PROGRESS" ? row : null;
+}
+
 /** The one press a row of one's own keeps: Mark done, when nothing is asked. */
 function tickOf(row: TaskRowModel): TaskRowModel | null {
   if (row.isDone || row.proofKind !== "none" || rowIsSentBack(row)) return null;
@@ -245,7 +307,9 @@ function taskRow(
   input: { viewerId: string | null; nameOf: (id: string) => string; now: Date },
 ): TaskViewRow {
   const mine = row.assigneeId === input.viewerId;
-  const due = formatDueLabel(dueOf(row), input.now);
+  const due = row.isDone
+    ? doneLine(row, input.now)
+    : formatDueLabel(dueOf(row), input.now);
   return {
     kind: "task",
     key: `task:${row.id}`,
@@ -261,6 +325,8 @@ function taskRow(
     overdue: !row.isDone && row.isOverdue,
     face: mine ? null : row.assigneeId,
     tick: mine ? tickOf(row) : null,
+    done: row.isDone,
+    untick: mine ? untickOf(row) : null,
   };
 }
 
@@ -480,6 +546,8 @@ export function calendarTaskView(input: {
           overdue: false,
           face: row.assigneeId,
           tick: null,
+          done: false,
+          untick: null,
         })),
       });
     }
@@ -501,6 +569,18 @@ export function calendarTaskView(input: {
         title: TASK_VIEW_WORDS.handedIn,
         count: String(handedIn.length),
         rows: handedIn.sort(byDue).map((row) => taskRow(row, lines)),
+      });
+    }
+    const since = now.getTime() - DONE_LIST_DAYS * 24 * 60 * 60 * 1000;
+    const doneRecently = mine
+      .filter((row) => row.isDone && row.pointsAwarded && doneAt(row) >= since)
+      .sort((a, b) => doneAt(b) - doneAt(a));
+    if (doneRecently.length > 0) {
+      sections.push({
+        key: "done",
+        title: TASK_VIEW_WORDS.doneRecently,
+        count: String(doneRecently.length),
+        rows: doneRecently.map((row) => taskRow(row, lines)),
       });
     }
     sections.push(
