@@ -635,6 +635,7 @@ export function ThreadPane({
             node.scrollHeight - node.scrollTop - node.clientHeight <
             AT_END_WITHIN;
         }}
+        data-scroll-gutter
         className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:overflow-y-auto fr:px-4 fr:pt-1.5 fr:pb-2"
       >
         <MessageRow message={root} startsRun tombstone={false} kit={kit} />

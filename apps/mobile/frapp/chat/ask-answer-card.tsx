@@ -13,8 +13,8 @@ import { AskMarkdown } from "../ask/ask-markdown";
 import {
   AskOpenersProvider,
   AskSourceOwner,
+  AskSourcesFold,
   CitationMarker,
-  SourceChips,
   type AskOpeners,
 } from "../ask/ask-sources";
 import { color, space, text } from "../theme";
@@ -29,8 +29,9 @@ const NO_ENTITIES = [] as const;
  * (`kind: "ask_answer"`, #4713, `spec/behavior/ai.md` § Posting an answer to
  * the channel), today's phone card in the new look. The row is Frapp's, so
  * the row draws the crest and "Frapp" above it; this draws who asked and
- * what, then the answer as its asker saw it, with a numbered marker at each
- * sentence a source backs and the sources under it.
+ * what, then the answer as its asker saw it, with a numbered marker at the
+ * end of each item a source backs and the sources folded into a count under
+ * it (Paul, 2026-12-15).
  *
  * No frame: an answer is text to read, as it is on the Ask page. The
  * question is the asker's words, behind a rule and never as markdown, so it
@@ -92,12 +93,12 @@ export function AskAnswerCard({
             entities={NO_ENTITIES}
             marker={marker}
           />
-          <SourceChips sources={sources} />
           {shownNotes.map((note) => (
             <Text key={note} style={styles.caption}>
               {note}
             </Text>
           ))}
+          <AskSourcesFold sources={sources} />
         </View>
       </AskSourceOwner>
     </AskOpenersProvider>

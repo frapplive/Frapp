@@ -106,7 +106,7 @@ function drawsNothing(node: HastNode): boolean {
  * Recursive, which is safe because `remarkDepthCap` already ran: the tree is at
  * most `MAX_MESSAGE_MARKDOWN_DEPTH` deep.
  */
-function applyMessageAllowlist(
+export function applyMessageAllowlist(
   nodes: HastNode[],
   allowed: ReadonlySet<string>,
 ): HastNode[] {
@@ -256,4 +256,67 @@ export function layOutMessageBody(
     endsOnOwnLine,
     startsOnOwnLine,
   };
+}
+
+/** The blocks an answer's layout keeps (`layOutAnswerBlocks`). */
+const ANSWER_BLOCKS = new Set(["p", "pre", "ul", "ol"]);
+
+/**
+ * An Ask answer's top level as blocks, for both clients (Paul, 2026-12-15:
+ * "really dense and not well spaced"). A message is one line of flow
+ * (`layOutMessageBody`); an answer reads as a document does: each paragraph,
+ * list and code block its own block, which the renderer spaces apart, and a
+ * list's items each its own row.
+ *
+ * The allowlist is applied first, as for a message. Whatever is left inline
+ * at the top level (a title the allowlist unwrapped) is gathered into a
+ * paragraph of its own, and hast's `"\n"` separators between blocks and
+ * between a list's items are dropped: the layout spaces them, and the phone
+ * can't hold a bare string outside a `Text`.
+ */
+export function layOutAnswerBlocks(
+  nodes: HastNode[],
+  { allowed }: { allowed: ReadonlySet<string> },
+): HastNode[] {
+  const out: HastNode[] = [];
+  let run: HastNode[] = [];
+  const endRun = () => {
+    while (run.length > 0 && isSeparator(run[run.length - 1]!)) run.pop();
+    if (run.length > 0) {
+      out.push({
+        type: "element",
+        tagName: "p",
+        properties: {},
+        children: run,
+      });
+    }
+    run = [];
+  };
+  for (const node of applyMessageAllowlist(nodes, allowed)) {
+    const block =
+      node.type === "element" && ANSWER_BLOCKS.has(node.tagName ?? "");
+    if (block) {
+      endRun();
+      if (drawsNothing(node)) continue;
+      out.push(
+        isElement(node, "ul") || isElement(node, "ol")
+          ? {
+              ...node,
+              children: (node.children ?? []).filter(
+                (child) => !isSeparator(child) && child.type !== "text",
+              ),
+            }
+          : node,
+      );
+      continue;
+    }
+    if (isSeparator(node)) {
+      endRun();
+      continue;
+    }
+    if (run.length === 0 && drawsNothing(node)) continue;
+    run.push(node);
+  }
+  endRun();
+  return out;
 }

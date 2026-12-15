@@ -86,7 +86,7 @@ function ListPane({
           <SkeletonRow lead="none" />
         </Skeleton>
       ) : (
-        <div className="fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:px-3.5 fr:pb-4">
+        <div data-scroll-gutter className="fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:px-3.5 fr:pb-4">
           {isEmpty ? <EmptyLine>{empty}</EmptyLine> : <Group>{children}</Group>}
         </div>
       )}

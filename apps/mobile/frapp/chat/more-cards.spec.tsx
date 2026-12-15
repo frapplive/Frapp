@@ -677,7 +677,10 @@ describe("a posted Frapp answer", () => {
     expect(text()).toContain(ASK_POST_COPY.asked("Person u5"));
     expect(text()).toContain("When is chapter meeting?");
     expect(text()).toContain("Chapter meeting is Sunday at 7:00 PM.");
-    // The Ask page's chip: named "Source 1: …" as it is there.
+    // The marker; the chips fold into a count (Paul, 2026-12-15) that opens
+    // the Ask page's chips, named "Source 1: …" as they are there.
+    expect(controls("link", /^Source 1: Chapter meeting/)).toHaveLength(1);
+    press(only("button", "1 source"));
     expect(controls("link", /^Source 1: Chapter meeting/)).toHaveLength(2);
   });
 
@@ -689,6 +692,7 @@ describe("a posted Frapp answer", () => {
         payload: POSTED,
       } as Partial<ChatMessage>),
     );
+    press(only("button", "1 source"));
     const [marker, chip] = controls("link", /^Source 1: Chapter meeting/);
     expect(marker!.type).toBe("Text");
     press(chip!);
@@ -727,6 +731,7 @@ describe("a posted Frapp answer", () => {
         },
       } as Partial<ChatMessage>),
     );
+    press(only("button", "2 sources"));
     expect(
       only("button", /^Source 1: Study guide.*\. Download$/),
     ).toBeDefined();

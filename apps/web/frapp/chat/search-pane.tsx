@@ -229,7 +229,7 @@ export function SearchPane({
           ? SIDE_PANE_WORDS.resultCount(hits.length)
           : ""}
       </p>
-      <div className="fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:px-3.5 fr:pb-4">
+      <div data-scroll-gutter className="fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:px-3.5 fr:pb-4">
         {!runnable ? (
           <EmptyLine>
             {SIDE_PANE_WORDS.searchHint(SEARCH_MIN_QUERY_LENGTH)}

@@ -26,6 +26,7 @@ import {
   moreLabel,
   type AiReportReason,
   type AskAnswer,
+  type AskSource,
 } from "@repo/validation";
 import { color, radius, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
@@ -38,10 +39,12 @@ import { touchReach } from "../ui/touch";
 import { AskAnswerCards, AskCardFold, AskProposalCard } from "./ask-card";
 import { AskMarkdown, AskPreviewMarkdown } from "./ask-markdown";
 import {
+  AskSourceList,
   AskSourceOpened,
   AskSourceOwner,
+  AskSourcesButton,
+  AskSourcesFold,
   CitationMarker,
-  SourceChips,
   useAskOpeners,
 } from "./ask-sources";
 import { AskSteps } from "./ask-steps";
@@ -326,6 +329,8 @@ export type AskTurnCards = Pick<
 /** A turn none of whose answer's cards has ended yet. */
 const NO_ENDS: NonNullable<AskExchange["cards"]> = {};
 
+const NO_SOURCES: readonly AskSource[] = [];
+
 /** The streamed preview, paced so it flows (`useSmoothText`). */
 function StreamingText({ text: words }: { text: string }) {
   const { reduceMotion } = useUi();
@@ -413,10 +418,11 @@ function AnswerBody({
         <Text style={styles.meta}>{ASK_COPY.own_words}</Text>
       ) : null}
       <Notes answer={answer} />
-      <SourceChips sources={answer.sources} />
       <AskContacts answer={answer} />
       {cards}
-      {actions}
+      {/* The sources fold into a count at the end of the row (Paul,
+          2026-12-15); an answer with no row keeps the count alone. */}
+      {actions ?? <AskSourcesFold sources={answer.sources} />}
     </>
   );
   return answer.ask_id ? (
@@ -597,6 +603,8 @@ function AnswerActions({
   onThinkHarder?: () => void;
 }) {
   const thumbs = useAskThumbs(answer.ask_id);
+  const sources = answer.status === "answered" ? answer.sources : NO_SOURCES;
+  const [sourcesOpen, setSourcesOpen] = useState(false);
   // Report this is open, on the reason a thumbs down already gave, if any.
   const [reporting, setReporting] = useState<{
     reason: AiReportReason | null;
@@ -663,7 +671,19 @@ function AnswerActions({
           </>
         ) : null}
         <MoreMenu label={moreLabel(ANSWER_NAME)} size="base" entries={more} />
+        {sources.length > 0 ? (
+          <View style={styles.sourcesButton}>
+            <AskSourcesButton
+              sources={sources}
+              open={sourcesOpen}
+              onToggle={() => setSourcesOpen((was) => !was)}
+            />
+          </View>
+        ) : null}
       </View>
+      {sourcesOpen && sources.length > 0 ? (
+        <AskSourceList sources={sources} />
+      ) : null}
       {thumbs.failed ? (
         <Text accessibilityRole="alert" style={styles.failed}>
           {ASK_FEEDBACK_COPY.failed}
@@ -792,9 +812,11 @@ const styles = StyleSheet.create({
   actions: { gap: space[2] },
   actionRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     marginLeft: -space[2],
   },
+  sourcesButton: { marginLeft: space[1.5] },
   offer: { gap: space[2] },
   reasons: { flexDirection: "row", flexWrap: "wrap", gap: space[1.5] },
   sendOffer: { gap: space[2] },

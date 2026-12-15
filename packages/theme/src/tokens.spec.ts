@@ -540,10 +540,17 @@ describe("what the browser and the system draw is styled from the tokens", () =>
       "input:-webkit-autofill",
       ":focus-visible",
       "textarea",
+      "[data-scroll-gutter]",
     ]) {
       expect(base, selector).toContain(`${selector}`);
     }
     expect(css).toContain("@supports not selector(::-webkit-scrollbar)");
+  });
+
+  it("holds a page's scroll bar room, so switching tabs never shifts it sideways", () => {
+    expect(baseRule(renderFrappBase(), "[data-scroll-gutter]")).toContain(
+      "scrollbar-gutter: stable",
+    );
   });
 
   it("tells the browser the page is dark, so the controls it draws are dark", () => {
