@@ -8,7 +8,7 @@ import { Keyboard } from "react-native";
  *
  * Read by Ask's opening (`components/ask/ask-opening.tsx`), by Restart to
  * update (`lib/updates/update-ready.ts`), and by the chat composer's bottom
- * edge (`useScreenBottomPad` in `./keyboard.tsx`).
+ * edge on the fallback path (`ScreenBottomEdge` in `./keyboard.tsx`).
  */
 export function useKeyboardUp(): boolean {
   const [up, setUp] = useState(() => Keyboard.isVisible?.() ?? false);

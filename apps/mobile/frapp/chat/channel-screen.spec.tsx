@@ -216,6 +216,8 @@ vi.mock("@repo/hooks/use-chat-background", async () => ({
   ...(await vi.importActual<typeof import("@repo/hooks/use-chat-background")>(
     "@repo/hooks/use-chat-background",
   )),
+  // A loading conversation's chapter default: not read here.
+  useChapterChatBackgroundWhile: () => ({ data: undefined }),
   useChatBackground: (channelId: string | null) => ({
     data: channelId ? state.background[channelId] : undefined,
   }),
@@ -651,7 +653,7 @@ import {
   resetThreadPlacesForTests,
   threadPlaceFor,
 } from "@/lib/chat/swipe-to-last";
-import { Timeline } from "./timeline";
+import { keyboardDismissFor, Timeline } from "./timeline";
 
 const { __blur: blur, __refocus: refocus } = expoRouter as unknown as {
   __blur: () => void;
@@ -3606,5 +3608,17 @@ describe("a channel on the phone", () => {
       await draw();
       expect(litRows()).toEqual(["m3"]);
     });
+  });
+});
+
+/**
+ * #8028: a drag down the messages takes the keyboard away on both phones.
+ * React Native reads `interactive` as `none` on Android, where scrolling a
+ * channel left the keyboard up however far the member went.
+ */
+describe("putting the keyboard away from the messages", () => {
+  it("follows the finger on iOS and goes as the drag starts on Android", () => {
+    expect(keyboardDismissFor("ios")).toBe("interactive");
+    expect(keyboardDismissFor("android")).toBe("on-drag");
   });
 });

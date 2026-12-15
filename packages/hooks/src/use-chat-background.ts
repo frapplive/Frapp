@@ -259,6 +259,32 @@ export function useChapterChatBackground() {
   });
 }
 
+/**
+ * The chapter's default, read only while `needed`, as a loading conversation
+ * draws it before its channel's own read answers (`useConversationBackground`,
+ * #8028): the season and Hanukkah applied as `useChatBackground` applies
+ * them to a chapter-default answer, `paint` the key to draw. The cached
+ * answer whatever its age (the channel's read lands moments later and wins),
+ * else a fetch.
+ */
+export function useChapterChatBackgroundWhile(needed: boolean) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  return useQuery({
+    ...chapterChatBackgroundQuery(client, chapterId),
+    enabled: needed && !!chapterId,
+    staleTime: Infinity,
+    select: (read) => {
+      const now = new Date();
+      const seasonal = withHolidaySeason(
+        { ...read, source: "chapter" as const },
+        now,
+      );
+      return { ...seasonal, paint: withHanukkah(seasonal, now) };
+    },
+  });
+}
+
 /** Set (or, with `background: null`, clear) a channel's own background. */
 export function useSetChannelBackground() {
   const client = useFrappClient();

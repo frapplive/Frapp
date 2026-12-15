@@ -1161,9 +1161,10 @@ export function Conversation({
     setChannelLocked(channelId, displayLocked);
   }, [channelId, displayLocked]);
   const density = useChatDensity(channelId);
-  // What sits behind the messages. A task's pill and code paint an opaque
-  // fill over it (`OverBackgroundContext` says why).
-  const background = useConversationBackground(channelId);
+  // What sits behind the messages, already while they load (#8028). A
+  // task's pill and code paint an opaque fill over it
+  // (`OverBackgroundContext` says why).
+  const background = useConversationBackground(channel);
   // Today's "1 important message" (#4186), over the top of the messages.
   const important = useImportantMessages(channelId, chat.messages);
   const kit = useMemo<RowKit>(

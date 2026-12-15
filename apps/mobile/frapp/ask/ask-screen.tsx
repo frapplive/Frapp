@@ -45,7 +45,7 @@ import {
   type AskSuggestion,
 } from "@repo/validation";
 import { useAskSourceOpener } from "@/lib/ask/use-ask-source-opener";
-import { KeyboardAvoidingArea } from "@/lib/keyboard";
+import { KeyboardAvoidingArea, ScreenBottomEdge } from "@/lib/keyboard";
 import { useClearedOnSend } from "@/lib/use-cleared-on-send";
 import { SHELL_PATHS, channelPath, type AskFromKind } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
@@ -423,14 +423,11 @@ function AskConversation({
               )}
             </ScrollView>
             {starting ? null : (
-              <View
-                style={[
-                  styles.foot,
-                  { paddingBottom: Math.max(insets.bottom, space[3]) },
-                ]}
-              >
+              // Clear of the home bar, or a gap over the keyboard, following
+              // it frame by frame as the composer does (#8028).
+              <ScreenBottomEdge gap={space[3]} style={styles.foot}>
                 {fieldBlock}
-              </View>
+              </ScreenBottomEdge>
             )}
           </KeyboardAvoidingArea>
           {consentSheet}

@@ -17,8 +17,34 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const env = vi.hoisted(() => ({ executionEnvironment: "bare" }));
 
-/** The bottom inset the screen's SafeAreaView pads, and the keyboard's height. */
-const device = vi.hoisted(() => ({ bottomInset: 0, keyboardHeight: 0 }));
+/**
+ * The bottom inset the screen's SafeAreaView pads, the keyboard's height as
+ * the library's context last had it, and the frame-by-frame handlers the
+ * views registered (`useKeyboardHandler`), which a test calls as the
+ * library would.
+ */
+type KeyboardEvent = { height: number; progress: number };
+type Handlers = Partial<
+  Record<
+    "onStart" | "onMove" | "onInteractive" | "onEnd",
+    (event: KeyboardEvent) => void
+  >
+>;
+const device = vi.hoisted(() => ({
+  bottomInset: 0,
+  keyboardHeight: 0,
+  handlers: [] as Handlers[],
+}));
+
+/** The library reports the keyboard's top, as it would on one frame. */
+function keyboardAt(
+  height: number,
+  kind: "onMove" | "onInteractive" | "onEnd" = "onMove",
+) {
+  for (const handler of device.handlers) {
+    handler[kind]?.({ height, progress: height > 0 ? 1 : 0 });
+  }
+}
 
 vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({
@@ -53,6 +79,9 @@ const FAKE_MODULE = {
   useReanimatedKeyboardAnimation: () => ({
     height: { get: () => -device.keyboardHeight },
   }),
+  useKeyboardHandler: (handler: Handlers) => {
+    device.handlers.push(handler);
+  },
 } as unknown as KeyboardControllerModule;
 
 let originalOS: string;
@@ -163,10 +192,11 @@ describe("KeyboardAvoidingArea (#3346)", () => {
  * well as the keyboard's height; a screen-bottom area uses the keyboard's
  * height less the bottom inset alone.
  */
-describe("KeyboardAvoidingArea atScreenBottom (#4010)", () => {
+describe("KeyboardAvoidingArea atScreenBottom (#4010, #8028)", () => {
   afterEach(() => {
     device.bottomInset = 0;
     device.keyboardHeight = 0;
+    device.handlers = [];
   });
 
   function paddingBottom(view: ReturnType<typeof only>[number]) {
@@ -176,7 +206,8 @@ describe("KeyboardAvoidingArea atScreenBottom (#4010)", () => {
 
   it("pads by the keyboard's height less the bottom inset on an Android store build", async () => {
     // Edge to edge with gesture navigation: the keyboard's height counts the
-    // navigation bar, and so does the inset the SafeAreaView pads.
+    // navigation bar, and so does the inset the SafeAreaView pads. The
+    // keyboard is already up as the screen mounts.
     device.bottomInset = 24;
     device.keyboardHeight = 336;
     const { tree } = await renderArea("android", "native", false, true);
@@ -189,31 +220,114 @@ describe("KeyboardAvoidingArea atScreenBottom (#4010)", () => {
     expect((view.props.style as unknown[])[0]).toEqual({ flex: 1 });
   });
 
-  it("follows the keyboard as it resizes (emoji panel, another keyboard)", async () => {
+  it("follows the keyboard frame by frame, and as it resizes (emoji panel, another keyboard)", async () => {
     device.bottomInset = 24;
-    device.keyboardHeight = 336;
     const { tree } = await renderArea("android", "native", false, true);
     const [view] = only(tree, "Animated.View");
+    expect(paddingBottom(view)).toBe(0);
 
-    device.keyboardHeight = 420;
+    keyboardAt(200);
+    expect(paddingBottom(view)).toBe(176);
+    keyboardAt(336, "onEnd");
+    expect(paddingBottom(view)).toBe(312);
+    keyboardAt(420);
     expect(paddingBottom(view)).toBe(396);
-    device.keyboardHeight = 0;
+    keyboardAt(0, "onEnd");
     expect(paddingBottom(view)).toBe(0);
   });
 
-  it("leaves iOS and Expo Go on the views they had", async () => {
-    const ios = await renderArea("ios", "native", false, true);
+  /**
+   * #8028: React Native's view moves only on the keyboard's events, and a
+   * drag that pulls the keyboard down sends none until the finger lifts, so
+   * the composer floated where the keyboard had been.
+   */
+  it("follows a drag that pulls the keyboard down on an iPhone, before any event", async () => {
+    device.bottomInset = 34;
+    device.keyboardHeight = 336;
+    const { tree, loader } = await renderArea("ios", "native", false, true);
+
+    expect(loader).toHaveBeenCalled();
+    expect(only(tree, "KeyboardAvoidingView")).toHaveLength(0);
+    const [view] = only(tree, "Animated.View");
+    // Up: the keyboard less the home bar's inset, as React Native's view
+    // gave a screen in a bottom-padded SafeAreaView.
+    expect(paddingBottom(view)).toBe(302);
+
+    keyboardAt(200, "onInteractive");
+    expect(paddingBottom(view)).toBe(166);
+    keyboardAt(20, "onInteractive");
+    expect(paddingBottom(view)).toBe(0);
+  });
+
+  it("leaves Expo Go on React Native's view", async () => {
+    const ios = await renderArea("ios", "expo-go", false, true);
     expect(only(ios.tree, "KeyboardAvoidingView")[0].props.behavior).toBe(
       "padding",
     );
     expect(only(ios.tree, "Animated.View")).toHaveLength(0);
-    expect(ios.loader).not.toHaveBeenCalled();
 
     const go = await renderArea("android", "expo-go", false, true);
     expect(
       only(go.tree, "KeyboardAvoidingView")[0].props.behavior,
     ).toBeUndefined();
     expect(only(go.tree, "Animated.View")).toHaveLength(0);
+  });
+});
+
+/**
+ * The composer's foot (#7626, #8028): its pad and the area's lift together
+ * put it `gap` over the keyboard or clear of the home bar, with no step
+ * between the two, a drag included.
+ */
+describe("ScreenBottomEdge", () => {
+  afterEach(() => {
+    device.bottomInset = 0;
+    device.keyboardHeight = 0;
+    device.handlers = [];
+  });
+
+  async function renderEdge(os: string, path: "native" | "expo-go") {
+    const { Platform } = await import("react-native");
+    (Platform as { OS: string }).OS = os;
+    env.executionEnvironment = path === "expo-go" ? "storeClient" : "bare";
+    const keyboard = await import("./keyboard");
+    keyboard.setKeyboardControllerLoaderForTests(() => FAKE_MODULE);
+    let tree!: ReactTestRenderer;
+    act(() => {
+      tree = create(
+        <keyboard.ScreenBottomEdge gap={8} style={{ paddingTop: 4 }}>
+          <React.Fragment />
+        </keyboard.ScreenBottomEdge>,
+      );
+    });
+    return { tree };
+  }
+
+  const padOf = (node: ReturnType<typeof only>[number]) =>
+    (node.props.style as [unknown, { paddingBottom: number }])[1].paddingBottom;
+
+  it("rides the keyboard down a drag on a store build, to rest on the home bar", async () => {
+    device.bottomInset = 34;
+    device.keyboardHeight = 336;
+    const { tree } = await renderEdge("ios", "native");
+    const [edge] = only(tree, "Animated.View");
+    // Up: the inset the area's lift leaves out, plus the gap.
+    expect(padOf(edge)).toBe(42);
+
+    keyboardAt(20, "onInteractive");
+    expect(padOf(edge)).toBe(34);
+    keyboardAt(30, "onInteractive");
+    expect(padOf(edge)).toBe(38);
+    keyboardAt(0, "onEnd");
+    expect(padOf(edge)).toBe(34);
+  });
+
+  it("keeps the event-driven pad on the fallback path", async () => {
+    device.bottomInset = 34;
+    const { tree } = await renderEdge("ios", "expo-go");
+    const [edge] = only(tree, "View");
+    expect(padOf(edge)).toBe(34);
+    expect(only(tree, "Animated.View")).toHaveLength(0);
   });
 });
 

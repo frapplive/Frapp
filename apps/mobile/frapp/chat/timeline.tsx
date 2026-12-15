@@ -9,6 +9,7 @@ import {
 import {
   AccessibilityInfo,
   FlatList,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -71,6 +72,18 @@ const MAINTAIN_POSITION = {
   minIndexForVisible: 0,
   autoscrollToTopThreshold: FOLLOW_ARRIVALS_WITHIN,
 } as const;
+
+/**
+ * How a drag down the messages puts the keyboard away: with the finger on
+ * iOS, which the composer follows frame by frame (`KeyboardAvoidingArea`'s
+ * `atScreenBottom`), and as the drag starts on Android, which has no
+ * interactive dismissal (#8028).
+ */
+export function keyboardDismissFor(
+  os: typeof Platform.OS,
+): "interactive" | "on-drag" {
+  return os === "ios" ? "interactive" : "on-drag";
+}
 
 /**
  * A conversation's messages on the phone (#6851, the phone's half of
@@ -535,7 +548,11 @@ export function Timeline({
           maintainVisibleContentPosition={MAINTAIN_POSITION}
           viewabilityConfigCallbackPairs={viewabilityPairs}
           keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="interactive"
+          // A drag down the messages takes the keyboard with it, as in
+          // Messages. Android has no interactive dismissal: React Native
+          // reads `interactive` there as `none`, and the keyboard stayed up
+          // however far the member scrolled (#8028).
+          keyboardDismissMode={keyboardDismissFor(Platform.OS)}
           indicatorStyle={scrollbar.indicatorOnPhone}
           // Flipped, as the list is: its top is the foot, the composer's.
           contentContainerStyle={[

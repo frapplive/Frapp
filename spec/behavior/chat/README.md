@@ -234,6 +234,7 @@ A message thread (#3785) opened from the channel shows the same background behin
   The audit log and an archived channel take none.
   There is no per-member override.
 - **DMs and group DMs** are always plain.
+- **While a conversation loads** (#8028), its placeholder messages already sit on the background it will have: the channel's own pick from the channel list, else the chapter default, plain in a DM. A channel's own photo shows once the conversation's read brings its address.
 - **Choices:** the built-ins Plain, Gold glow, Midnight, Game day, Letters (the chapter's letters, else its initials, as a faint tile) and Holiday (deep evergreen, a soft cranberry glow and light snow, #6149), or an uploaded photo.
   Any of them can be picked by hand at any time of year.
   Their looks live in `@repo/chat-core/chat-backgrounds`, one set of paints for the legacy look and the new one (the legacy look reads them through `@repo/theme/chat-backgrounds`, bound to its own ground); the keys are `CHAT_BACKGROUND_KEYS` in `@repo/validation`.

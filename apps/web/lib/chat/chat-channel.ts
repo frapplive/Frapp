@@ -57,6 +57,12 @@ export interface ChatChannel {
    */
   archived_at?: string | null;
   /**
+   * The channel's own chat background key (#3973), null when it follows the
+   * chapter's default. A loading conversation draws it before the channel's
+   * own background read answers (`useConversationBackground`).
+   */
+  background?: string | null;
+  /**
    * Always formal (#3787): everyone sees the channel in the formal display.
    * The shell copies it into `@repo/chat-core/density` for every row.
    */

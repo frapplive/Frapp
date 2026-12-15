@@ -56,6 +56,11 @@ export type ScreenChannel = {
   is_read_only?: boolean;
   is_audit_log?: boolean;
   archived_at?: string | null;
+  /**
+   * Its own chat background key (#3973), null when it follows the
+   * chapter's default: drawn while it loads (`useConversationBackground`).
+   */
+  background?: string | null;
   /** Always formal (#3787): everyone sees it in Cozy. */
   display_locked?: boolean | null;
   /** A direct conversation's people, which name it. */

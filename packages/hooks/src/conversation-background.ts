@@ -3,9 +3,25 @@ import {
   conversationBackgroundOf,
   type ConversationBackground,
 } from "@repo/chat-core/chat-backgrounds";
+import { CHAT_BACKGROUND_PHOTO, isDirectChannel } from "@repo/validation";
 import { chapterMarkFor } from "./chapter-identity";
-import { useChatBackground } from "./use-chat-background";
+import {
+  useChapterChatBackgroundWhile,
+  useChatBackground,
+} from "./use-chat-background";
 import { useCurrentChapter } from "./use-chapters";
+
+/**
+ * What a conversation's screen knows of its channel from the channel list:
+ * its id, its type, and its own background key (`background`, a
+ * `chat_channels` column the list carries on every row; null when it follows
+ * the chapter's default). A row without the key reads as following it.
+ */
+export interface BackgroundChannel {
+  id: string;
+  type?: string | null;
+  background?: string | null;
+}
 
 /**
  * What the new chat on web and the phone draw behind a conversation's
@@ -14,19 +30,51 @@ import { useCurrentChapter } from "./use-chapters";
  * plain; Holiday in season, and Hanukkah's blue on its dates.
  * `useChatBackground` resolves all of that, and `conversationBackgroundOf`
  * (`@repo/chat-core/chat-backgrounds`) turns it into what to draw. `null` is
- * plain, and also the answer until the read resolves and on any failure: a
- * background is decoration and never holds up the conversation.
+ * plain. A background is decoration and never holds up the conversation.
+ *
+ * **Before the channel's read answers** (#8028). The read comes with the
+ * channel's messages (the channel's open, #7465), so until it lands the
+ * loading conversation used to sit on plain and then change to the chapter's
+ * pick with the messages. It draws what that read will say instead, from what
+ * is already known: plain in a direct conversation (the API's rule); the
+ * channel's own key from its list row (all but a photo, whose signed address
+ * only the read has); else the chapter's default, from the chapter's own read
+ * (in the app's first batch, and cached), with the same season and Hanukkah
+ * rules. A withdrawn own photo is the one case it can't foresee: that read
+ * says the chapter default, and the screen changes to it when it lands.
  */
 export function useConversationBackground(
-  channelId: string | null,
+  channel: BackgroundChannel | null,
 ): ConversationBackground | null {
+  const channelId = channel?.id ?? null;
   const { data } = useChatBackground(channelId);
+  const direct =
+    channel !== null && isDirectChannel({ type: channel.type ?? "" });
+  const own = channel?.background ?? null;
+  const followsChapter =
+    channelId !== null && data === undefined && !direct && !own;
+  const { data: chapterRead } = useChapterChatBackgroundWhile(followsChapter);
+  const chapter = followsChapter ? (chapterRead ?? null) : null;
   const stored = data?.paint;
   const url = data?.photo_url;
-  return useMemo(
-    () => conversationBackgroundOf({ paint: stored, photo_url: url }),
-    [stored, url],
-  );
+  return useMemo(() => {
+    if (stored !== undefined) {
+      return conversationBackgroundOf({ paint: stored, photo_url: url });
+    }
+    if (channelId === null || direct) return null;
+    if (own) {
+      // A channel's own pick is never swapped by the season.
+      return own === CHAT_BACKGROUND_PHOTO
+        ? null
+        : conversationBackgroundOf({ paint: own });
+    }
+    return chapter
+      ? conversationBackgroundOf({
+          paint: chapter.paint,
+          photo_url: chapter.photo_url,
+        })
+      : null;
+  }, [stored, url, channelId, direct, own, chapter]);
 }
 
 /**
