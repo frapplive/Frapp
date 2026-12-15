@@ -113,7 +113,10 @@ function AskLoading() {
   return (
     <div className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:justify-end fr:px-pane-pad fr:pb-6">
       <Skeleton label="Loading Frapp Intelligence" className={COLUMN_CLASS}>
-        <SkeletonLine width="full" className="fr:h-composer fr:rounded-composer" />
+        <SkeletonLine
+          width="full"
+          className="fr:h-composer fr:rounded-composer"
+        />
       </Skeleton>
     </div>
   );
@@ -198,6 +201,7 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
     // The list of actions only words the opening: a request typed before it
     // arrives, or after it failed to load, must still come back as a card.
     actions: mayAct,
+    cardEdits: true,
     gate: ensureConsent,
     // Ask's own page keeps its conversation in History (#7369).
     save: true,

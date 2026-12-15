@@ -46,6 +46,8 @@ import {
   AskCardStatesDto,
   AskCardStatesQueryDto,
   SendToNextAgendaResponseDto,
+  type AgendaItemsSuggestionAcceptDto,
+  type EventChangeSuggestionAcceptDto,
   type EventSuggestionAcceptDto,
   type NewEventSuggestionAcceptDto,
   type PointsSuggestionEditsDto,
@@ -62,7 +64,15 @@ function editsOf(dto: {
   points?: PointsSuggestionEditsDto;
   event?: EventSuggestionAcceptDto;
   new_event?: NewEventSuggestionAcceptDto;
+  agenda_items?: AgendaItemsSuggestionAcceptDto;
+  event_change?: EventChangeSuggestionAcceptDto;
 }): AiSuggestionEdits | undefined {
+  if (dto.agenda_items) {
+    return { kind: 'agenda_items', fields: { ...dto.agenda_items } };
+  }
+  if (dto.event_change) {
+    return { kind: 'event_change', fields: { ...dto.event_change } };
+  }
   if (dto.new_event) return { kind: 'new_event', fields: { ...dto.new_event } };
   if (dto.event) return { kind: 'event', fields: { ...dto.event } };
   if (dto.points) return { kind: 'points', fields: { ...dto.points } };

@@ -12574,7 +12574,7 @@ export interface components {
         AddEventAgendaItemDto: {
             /**
              * Format: uuid
-             * @description The new item's id, a UUID made by the client, so an Add sent twice adds one item. A UUID only, so a member can never claim an id the server makes for its own agenda writes (`s-…`, `n-…`).
+             * @description The new item's id, a UUID made by the client, so an Add sent twice adds one item. A UUID only, so a member can never claim an id the server makes for its own agenda writes (`s-…`, `n-…`, `a-…`).
              */
             id: string;
             text: string;
@@ -14485,11 +14485,55 @@ export interface components {
             /** @description The IANA zone a dated event's days are midnights in: the asking member's. Null on a card made before #6099. */
             time_zone: string | null;
         };
+        EditedEventDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: date-time */
+            start_time: string;
+            /** Format: date-time */
+            end_time: string;
+            /** @description A dated event’s first day (all day, or time to be set), YYYY-MM-DD. */
+            start_date: string | null;
+            end_date: string | null;
+        };
+        AgendaItemsSuggestionDto: {
+            /** @description The items to add, in order. */
+            items: string[];
+            /** @description The events the member may have meant, likeliest first. None is over. */
+            events: components["schemas"]["EditedEventDto"][];
+            /**
+             * Format: uuid
+             * @description The event the items go to unless the member picks another.
+             */
+            event_id: string;
+        };
+        EventChangeDto: {
+            /** @enum {string} */
+            field: "name" | "description" | "location" | "notes" | "start_time" | "end_time";
+            /** @description What the event held when the card was made. */
+            before: string | null;
+            /** @description What it will hold. */
+            after: string | null;
+            /** @description Notes only: the text added to the end. Null when the notes are replaced. */
+            added: string | null;
+        };
+        EventChangeSuggestionDto: {
+            event: components["schemas"]["EditedEventDto"];
+            /** @description The event is one meeting of a repeating series and this change can go to every meeting from it on, so the card asks which. False for a new time or notes added to, which stay with this meeting. */
+            repeats: boolean;
+            /**
+             * @description Where the change goes as prepared: this meeting, or every meeting from it on. The card starts from it; `series` only when `repeats`.
+             * @enum {string}
+             */
+            scope: "instance" | "series";
+            changes: components["schemas"]["EventChangeDto"][];
+        };
         AiSuggestionDto: {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "task" | "event" | "points" | "new_event";
+            kind: "task" | "event" | "points" | "new_event" | "agenda_items" | "event_change";
             /** @enum {string} */
             status: "pending" | "accepting" | "accepted" | "dismissed" | "expired";
             source: components["schemas"]["AiSuggestionSourceDto"];
@@ -14506,6 +14550,10 @@ export interface components {
             points: components["schemas"]["PointsSuggestionDto"] | null;
             /** @description The event the acting agent proposes to create, while it waits. Null for another kind, and once decided or expired. */
             new_event: components["schemas"]["NewEventSuggestionDto"] | null;
+            /** @description Items Ask proposes adding to an event’s agenda, while it waits. Null for another kind, and once decided or expired. */
+            agenda_items?: components["schemas"]["AgendaItemsSuggestionDto"] | null;
+            /** @description A change Ask proposes to an existing event, while it waits. Null for another kind, and once decided or expired. */
+            event_change?: components["schemas"]["EventChangeSuggestionDto"] | null;
             /** @description The words it came from, exactly as they appear in the source. Null when there are none to show. */
             quote: string | null;
             /** @description Accepted with changes. */
@@ -14627,6 +14675,22 @@ export interface components {
             /** @description Points for coming, typed on the card: needed when the proposal has none. */
             point_value?: number;
         };
+        AgendaItemsSuggestionAcceptDto: {
+            /**
+             * Format: uuid
+             * @description The event to add to: one of the events the card offers. Left out, the first.
+             */
+            event_id?: string;
+            /** @description The items to add, when the member took some off: only items the card holds are kept. */
+            items?: string[];
+        };
+        EventChangeSuggestionAcceptDto: {
+            /**
+             * @description For a repeating event: this meeting only, or every one from it on. Left out, this one.
+             * @enum {string}
+             */
+            scope?: "instance" | "series";
+        };
         AcceptAiSuggestionDto: {
             /** @description What the card guessed where the suggestion said nothing, for the change log only (2026-12-01). */
             guessed?: components["schemas"]["AiSuggestionGuessDto"];
@@ -14638,6 +14702,10 @@ export interface components {
             event?: components["schemas"]["EventSuggestionAcceptDto"];
             /** @description For a proposed event the caller already added in the event form: records it instead of making one. */
             new_event?: components["schemas"]["NewEventSuggestionAcceptDto"];
+            /** @description For agenda items: the event picked and the items kept. */
+            agenda_items?: components["schemas"]["AgendaItemsSuggestionAcceptDto"];
+            /** @description For a change to a repeating event: which meetings. */
+            event_change?: components["schemas"]["EventChangeSuggestionAcceptDto"];
         };
         AiSuggestionOutcomeDto: {
             /** @description A points change: how many members’ points were changed. */
@@ -14647,7 +14715,7 @@ export interface components {
         };
         AiSuggestionResultDto: {
             /** @enum {string} */
-            kind: "task" | "event" | "points" | "new_event";
+            kind: "task" | "event" | "points" | "new_event" | "agenda_items" | "event_change";
             /**
              * Format: uuid
              * @description What was made (the first one, when it made several).
@@ -14699,6 +14767,10 @@ export interface components {
             event?: components["schemas"]["EventSuggestionAcceptDto"];
             /** @description For a proposed event the caller already added in the event form: records it instead of making one. */
             new_event?: components["schemas"]["NewEventSuggestionAcceptDto"];
+            /** @description For agenda items: the event picked and the items kept. */
+            agenda_items?: components["schemas"]["AgendaItemsSuggestionAcceptDto"];
+            /** @description For a change to a repeating event: which meetings. */
+            event_change?: components["schemas"]["EventChangeSuggestionAcceptDto"];
             /** Format: uuid */
             id: string;
             /** @enum {string} */
@@ -18240,6 +18312,8 @@ export interface components {
             answer_cards?: boolean;
             /** @description True when the client, with `answer_cards`, draws up to ten cards and the event shapes of #6099 on an event card (`timing`, `start_date`, `end_date`, `is_tentative`, `calendar_only`, `end_guessed`). Without it a turn comes with at most five cards, which is all a build from before it parses, and every event card is timed. */
             card_shapes?: boolean;
+            /** @description True when the client, with `card_shapes`, draws the cards that change an existing event (`agenda_items` and `event_change`, #7997). Without it Ask is not offered them. */
+            card_edits?: boolean;
             /**
              * @description Where the member asked from: Ask’s own screen (`ask`, the default), or `@Frapp` typed in a chat composer and answered to the asker alone (`chat_private`). It is counted and changes nothing about the answer. A question from `chat_private` is never kept in the beta diagnostics window, whatever `saved_notice_shown` says, because a channel shows no notice. No door writes to a channel: this route never posts a message.
              * @enum {string}
@@ -18366,7 +18440,7 @@ export interface components {
             deleted: number;
         };
         ActStatusDto: {
-            /** @description The actions the caller could be offered now: `give_points`, `create_task`, `create_event`. Open: a client ignores one it does not know. */
+            /** @description The actions a typed request (`POST /v1/act`) could offer the caller now: `give_points`, `create_task`, `create_event`. Edits to an existing event (`add_agenda_items`, `edit_event`) are offered only inside an Ask answer and are never listed here. Open: a client ignores one it does not know. */
             actions: string[];
         };
         ActRequestDto: {

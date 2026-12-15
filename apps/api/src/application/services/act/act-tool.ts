@@ -123,6 +123,12 @@ export interface ActTool extends AgentToolSpec {
   /** The suggestion kind whose handler makes the change on confirm. */
   readonly kind: AiSuggestionKind;
   /**
+   * Offered only to Ask's tool loop, never to a typed request's planning
+   * call, whose flat plan cannot carry it (#7997: an edit needs the event
+   * found on the calendar first).
+   */
+  readonly loopOnly?: true;
+  /**
    * Turns what the planning call understood into a proposal, reading what
    * it needs (the roster, an event's attendance) as the member. Writes
    * nothing.

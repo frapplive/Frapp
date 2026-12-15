@@ -129,6 +129,12 @@ import {
   passageTarget,
 } from './ask-passage';
 
+/** Ask's cards that change an event already on the calendar (#7997). */
+const EDIT_CARD_TOOLS: ReadonlySet<string> = new Set([
+  'add_agenda_items',
+  'edit_event',
+]);
+
 /** The id of the source that says who is asking. */
 const ASKER_SOURCE_ID = 'asker';
 
@@ -238,6 +244,11 @@ export interface AskInput {
    * and only timed event cards.
    */
   cardShapes?: boolean;
+  /**
+   * With `cardShapes`: the client draws edits to an existing event (#7997).
+   * Without it the tools that propose them are not offered.
+   */
+  cardEdits?: boolean;
   /**
    * Asked once the search and the planning call are back, and before
    * anything else: no tool has run, nothing has been kept and no word has
@@ -846,7 +857,11 @@ export class AskService {
           held.has(SystemPermissions.MEMBERS_VIEW)));
     const proposable = mayAct
       ? toolsMemberMayUse(
-          this.proposeTools.filter((tool) => tool.effect === 'propose'),
+          this.proposeTools.filter(
+            (tool) =>
+              tool.effect === 'propose' &&
+              (input.cardEdits === true || !EDIT_CARD_TOOLS.has(tool.name)),
+          ),
           held,
           input.enabledModules,
         )

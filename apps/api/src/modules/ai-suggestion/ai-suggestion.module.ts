@@ -5,6 +5,10 @@ import { AiSuggestionConsentListener } from '../../application/services/ai-sugge
 import { AI_SUGGESTION_KIND_HANDLERS } from '../../application/services/ai-suggestion-kinds';
 import { TaskSuggestionKind } from '../../application/services/ai-suggestion-task-kind';
 import { NewEventSuggestionKind } from '../../application/services/ai-suggestion-new-event-kind';
+import {
+  AgendaItemsSuggestionKind,
+  EventChangeSuggestionKind,
+} from '../../application/services/ai-suggestion-event-edit-kinds';
 import { PointsSuggestionKind } from '../../application/services/ai-suggestion-points-kind';
 import { EventSuggestionKind } from '../../application/services/ai-suggestion-event-kind';
 import {
@@ -85,6 +89,8 @@ import { SupabaseMeetingActionItemTaskRepository } from '../../infrastructure/su
     AiEnabledGuard,
     TaskSuggestionKind,
     NewEventSuggestionKind,
+    AgendaItemsSuggestionKind,
+    EventChangeSuggestionKind,
     PointsSuggestionKind,
     EventSuggestionKind,
     EventSuggestionSource,
@@ -104,12 +110,16 @@ import { SupabaseMeetingActionItemTaskRepository } from '../../infrastructure/su
         event: EventSuggestionKind,
         points: PointsSuggestionKind,
         newEvent: NewEventSuggestionKind,
-      ) => [task, event, points, newEvent],
+        agendaItems: AgendaItemsSuggestionKind,
+        eventChange: EventChangeSuggestionKind,
+      ) => [task, event, points, newEvent, agendaItems, eventChange],
       inject: [
         TaskSuggestionKind,
         EventSuggestionKind,
         PointsSuggestionKind,
         NewEventSuggestionKind,
+        AgendaItemsSuggestionKind,
+        EventChangeSuggestionKind,
       ],
     },
     {

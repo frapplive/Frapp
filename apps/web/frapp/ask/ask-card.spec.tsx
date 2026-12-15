@@ -157,6 +157,8 @@ vi.mock("../events/event-form", () => ({
     </section>
   ),
 }));
+const router = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("./report-answer-dialog", () => ({
   ReportAnswerDialog: ({ askId }: { askId: string }) => (
     <div role="dialog">{`Report ${askId}`}</div>
@@ -263,6 +265,168 @@ beforeEach(() => {
   state.audience.mockReset();
   state.permissions = ["ai:use", "ai:act"];
   state.cards = { byId: new Map(), settled: true, failed: false };
+});
+
+describe("Ask's edits to an event on the calendar (#7997)", () => {
+  const dayOne = {
+    id: "e-day-1",
+    name: "Work Week Day 1",
+    start_time: "2099-01-09T14:00:00.000Z",
+    end_time: "2099-01-09T22:00:00.000Z",
+    start_date: null,
+    end_date: null,
+  };
+  const dayTwo = {
+    ...dayOne,
+    id: "e-day-2",
+    name: "Work Week Day 2",
+    start_time: "2099-01-10T14:00:00.000Z",
+    end_time: "2099-01-10T22:00:00.000Z",
+  };
+
+  it("adds the item to the event picked, and folds to a line naming it", async () => {
+    render(
+      <Turn
+        proposal={proposed({
+          agenda_items: {
+            items: ["Third floor bathroom fan"],
+            events: [dayOne, dayTwo],
+            event_id: dayOne.id,
+          },
+        })}
+      />,
+    );
+    const card = screen.getByRole("region", {
+      name: ACT_COPY.card_agenda_title,
+    });
+    expect(
+      within(card).getByText("Third floor bathroom fan"),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      within(card).getByRole("button", { name: /Work Week Day 1/ }),
+    );
+    await userEvent.click(
+      screen.getByRole("option", { name: /Work Week Day 2/ }),
+    );
+    await userEvent.click(named(ACT_COPY.add_to_agenda));
+    expect(state.accept).toHaveBeenCalledWith({
+      id: "s-1",
+      agendaEventId: dayTwo.id,
+    });
+    const fold = screen.getByTestId("ask-card-fold");
+    expect(fold).toHaveTextContent(ACT_COPY.done_agenda);
+    expect(
+      within(fold).getByRole("link", { name: "Work Week Day 2" }),
+    ).toHaveAttribute("href", expect.stringContaining(dayTwo.id));
+  });
+
+  it("shows only the changed rows, the notes kept and what is added", async () => {
+    render(
+      <Turn
+        proposal={proposed({
+          event_change: {
+            event: dayOne,
+            // Notes added to stay with this meeting: no choice is offered.
+            repeats: false,
+            scope: "instance",
+            changes: [
+              {
+                field: "notes",
+                before: "Park on the street.",
+                after: "Park on the street.\nBring ladders.",
+                added: "Bring ladders.",
+              },
+              {
+                field: "location",
+                before: "House",
+                after: "Library",
+                added: null,
+              },
+            ],
+          },
+        })}
+      />,
+    );
+    const card = screen.getByRole("region", {
+      name: ACT_COPY.card_event_change_title,
+    });
+    expect(within(card).getByText("Park on the street.")).toBeInTheDocument();
+    expect(within(card).getByText("Bring ladders.")).toBeInTheDocument();
+    expect(within(card).getByText("House").tagName).toBe("S");
+    expect(within(card).getByText("Library")).toBeInTheDocument();
+    expect(
+      within(card).queryByRole("radio", { name: ACT_COPY.scope_all }),
+    ).toBeNull();
+    await userEvent.click(named(ACT_COPY.save_change));
+    expect(state.accept).toHaveBeenCalledWith({ id: "s-1" });
+    const fold = screen.getByTestId("ask-card-fold");
+    expect(fold).toHaveTextContent(ACT_COPY.done_event_change);
+    expect(
+      within(fold).getByRole("link", { name: "Work Week Day 1" }),
+    ).toBeInTheDocument();
+  });
+
+  it("starts a series card where it was prepared and sends the meetings picked", async () => {
+    render(
+      <Turn
+        proposal={proposed({
+          event_change: {
+            event: dayOne,
+            repeats: true,
+            scope: "series",
+            changes: [
+              {
+                field: "location",
+                before: "House",
+                after: "Library",
+                added: null,
+              },
+            ],
+          },
+        })}
+      />,
+    );
+    const card = screen.getByRole("region", {
+      name: ACT_COPY.card_event_change_title,
+    });
+    expect(
+      within(card).getByRole("radio", { name: ACT_COPY.scope_all }),
+    ).toBeChecked();
+    await userEvent.click(
+      within(card).getByRole("radio", { name: ACT_COPY.scope_this }),
+    );
+    await userEvent.click(named(ACT_COPY.save_change));
+    expect(state.accept).toHaveBeenCalledWith({
+      id: "s-1",
+      eventChangeScope: "instance",
+    });
+  });
+
+  it("opens the event itself from Edit", async () => {
+    render(
+      <Turn
+        proposal={proposed({
+          event_change: {
+            event: dayOne,
+            repeats: false,
+            scope: "instance",
+            changes: [
+              {
+                field: "name",
+                before: "Work Week Day 1",
+                after: "Grad work party",
+                added: null,
+              },
+            ],
+          },
+        })}
+      />,
+    );
+    await userEvent.click(named(ACT_COPY.edit));
+    expect(router.push).toHaveBeenCalledWith(
+      expect.stringContaining(dayOne.id),
+    );
+  });
 });
 
 describe("an event card (R11Card)", () => {

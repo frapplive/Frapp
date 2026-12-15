@@ -59,6 +59,10 @@ import {
   type AudienceMember,
 } from './act-audience';
 import { ActPeopleResolver } from './act-people';
+import {
+  AddAgendaItemsActTool,
+  EditEventActTool,
+} from './act-event-edit-tools';
 import type { ActInvite, ActPlan, ActRepeat } from './act-prompt';
 import type {
   ActDraft,
@@ -1226,4 +1230,6 @@ export const ACT_TOOL_CLASSES = [
   GivePointsActTool,
   CreateTaskActTool,
   CreateEventActTool,
+  AddAgendaItemsActTool,
+  EditEventActTool,
 ] as const;

@@ -28,6 +28,8 @@ export interface AskConversationInput extends AskInput {
    * (`card_shapes`). Read with `answerCards`.
    */
   cardShapes?: boolean;
+  /** The client draws edits to an existing event (`card_edits`, #7997). */
+  cardEdits?: boolean;
   /**
    * Save the turn to the member's History (#7363): `conversationId` is the
    * chat to add it to, or null to start one. Left out, nothing is saved,
@@ -199,6 +201,10 @@ export class AskConversationService {
           ...input,
           cards: input.answerCards === true ? 'many' : 'one',
           cardShapes: input.answerCards === true && input.cardShapes === true,
+          cardEdits:
+            input.answerCards === true &&
+            input.cardShapes === true &&
+            input.cardEdits === true,
         },
         now,
       );
