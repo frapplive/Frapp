@@ -1,11 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Animated,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { useRouter } from "expo-router";
 import {
@@ -21,8 +15,6 @@ import {
 import {
   can,
   EVENT_AGENDA_ITEM_MAX,
-  MEETING_RECORDER_NOTICE,
-  meetingRecorderClock,
   recordingSentLabel,
 } from "@repo/validation";
 import { useAiSurfaces } from "@/lib/ai/availability";
@@ -34,25 +26,21 @@ import {
 import { recorderMeetingId } from "@/lib/minutes/recorder/machine";
 import { useMeetingRecorder } from "@/lib/minutes/recorder/session";
 import {
-  type RecorderNotice,
   useRecorderLevels,
   useRecorderRow,
 } from "@/lib/minutes/recorder/use-recorder-row";
-import { color, motion, opacity, radius, size, space, text } from "../theme";
+import { color, size, space, text } from "../theme";
 import { eventPath, recordingPath } from "../shell/places";
 import { useMeetGate } from "../ask/meet-sheet";
+import { Level, LiveDot, NoticeSheet, Steps } from "./recorder-parts";
 import { ActionBar } from "../ui/action-bar";
 import { AudioRow } from "../ui/audio-row";
-import { Button, IconButton } from "../ui/button";
-import { Checkbox } from "../ui/checkbox";
+import { IconButton } from "../ui/button";
 import { Header } from "../ui/header";
-import { useUi } from "../ui/provider";
 import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { Sheet } from "../ui/sheet";
 import { AddLine, Sortable } from "../ui/sortable";
 import { EmptyLine, Skeleton, SkeletonLine } from "../ui/states";
-import { Symbol } from "../ui/symbol";
 
 /**
  * Recording a meeting on the phone (cutover 3B8, #7282; R7Phones 6): a
@@ -339,67 +327,6 @@ export function RecordingScreen({
   );
 }
 
-/**
- * The recording notice (`spec/behavior/meetings.md` § Recording notice),
- * the new tree's sheet of today's: the rule, the words to read out, what
- * happens to the recording, and the tick that the room was told, before
- * Start recording. Each time Record asks, it opens untold.
- */
-function NoticeSheet({ notice }: { notice: RecorderNotice | null }) {
-  const [open, setOpen] = useState(false);
-  const [told, setTold] = useState(false);
-  // The highest count it has opened for: only a new press opens it, never
-  // Record coming back after a moment unavailable (the count reads 0 then).
-  const [seen, setSeen] = useState(0);
-  if (notice && notice.asked > seen) {
-    setSeen(notice.asked);
-    setOpen(true);
-    setTold(false);
-  }
-  if (!notice) return null;
-  const words = notice.onPhone
-    ? MEETING_RECORDER_NOTICE.onPhone
-    : MEETING_RECORDER_NOTICE;
-  return (
-    <Sheet
-      open={open}
-      onClose={() => setOpen(false)}
-      label={MEETING_RECORDER_NOTICE.heading}
-    >
-      <View style={styles.notice}>
-        <Text accessibilityRole="header" style={styles.noticeTitle}>
-          {MEETING_RECORDER_NOTICE.heading}
-        </Text>
-        <Text style={styles.noticeText}>{MEETING_RECORDER_NOTICE.rule}</Text>
-        <View style={styles.script}>
-          <Text style={styles.status}>
-            {MEETING_RECORDER_NOTICE.scriptLabel}
-          </Text>
-          <Text style={styles.noticeText}>{words.script}</Text>
-        </View>
-        <Text style={styles.status}>
-          {`${words.whatHappens} ${MEETING_RECORDER_NOTICE.standards}`}
-        </Text>
-        <Text style={styles.status}>
-          {MEETING_RECORDER_NOTICE.limit(notice.maxSeconds)}
-        </Text>
-        <Checkbox checked={told} onCheckedChange={setTold}>
-          {MEETING_RECORDER_NOTICE.confirmLabel}
-        </Checkbox>
-        <Button
-          variant="main"
-          label={MEETING_RECORDER_NOTICE.start}
-          unmet={told ? null : MEETING_RECORDER_NOTICE.unconfirmedWord}
-          onPress={() => {
-            setOpen(false);
-            notice.start();
-          }}
-        />
-      </View>
-    </Sheet>
-  );
-}
-
 /** Sent, and the server is writing it out. */
 const TRANSCRIBING: PipelineStep[] = recordingPipeline(
   "",
@@ -421,52 +348,6 @@ const ALL_DONE: PipelineStep[] = recordingPipeline(
  * still, grey, while paused. It stands in for the word, so a screen reader
  * hears "Recording" or "Paused" from it.
  */
-const full = opacity.shown;
-const dim = opacity.disabled;
-
-function LiveDot({ paused }: { paused: boolean }) {
-  const { reduceMotion } = useUi();
-  const [fade] = useState(() => new Animated.Value(full));
-  useEffect(() => {
-    if (paused || reduceMotion) {
-      fade.setValue(full);
-      return;
-    }
-    // A slow breath, the signature class's pace each way.
-    const breathe = Animated.loop(
-      Animated.sequence([
-        Animated.timing(fade, {
-          toValue: dim,
-          duration: motion.signature.duration,
-          useNativeDriver: true,
-        }),
-        Animated.timing(fade, {
-          toValue: full,
-          duration: motion.signature.duration,
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-    breathe.start();
-    return () => breathe.stop();
-  }, [fade, paused, reduceMotion]);
-  return (
-    <Animated.View
-      accessible
-      accessibilityLabel={
-        paused
-          ? RECORDING_SCREEN_WORDS.paused
-          : RECORDING_SCREEN_WORDS.recording
-      }
-      style={[
-        styles.liveDot,
-        paused && styles.liveDotPaused,
-        { opacity: fade },
-      ]}
-    />
-  );
-}
-
 /** The upload, as a ring that fills, its share inside and its size under. */
 function Ring({ progress, line }: { progress: number; line: string }) {
   const share = Math.max(0, Math.min(1, progress));
@@ -514,72 +395,6 @@ function Ring({ progress, line }: { progress: number; line: string }) {
   );
 }
 
-/**
- * The steps from the end of a recording to its draft, ticked off as they
- * finish (Paul, 2026-11-17: "Show me, not tell me"): a check for a step
- * done, a moving sign on the one running, a hollow ring for one to come.
- */
-function Steps({
-  steps,
-  seconds,
-}: {
-  steps: readonly PipelineStep[];
-  seconds: number | null;
-}) {
-  return (
-    <View style={styles.steps} accessibilityLiveRegion="polite">
-      {steps.map((step) => (
-        <View key={step.key} style={styles.step}>
-          <View style={styles.stepMark}>
-            {step.state === "done" ? (
-              <Symbol name="check" tint={color.text} />
-            ) : step.state === "active" ? (
-              <ActivityIndicator size="small" color={color.text} />
-            ) : (
-              <View style={styles.stepWaiting} />
-            )}
-          </View>
-          <Text
-            style={[
-              styles.stepLabel,
-              step.state === "waiting" && styles.stepLabelWaiting,
-            ]}
-          >
-            {step.key === "recorded" && step.state === "done" && seconds
-              ? `${step.label} · ${meetingRecorderClock(seconds)}`
-              : step.label}
-          </Text>
-        </View>
-      ))}
-    </View>
-  );
-}
-
-/**
- * The line that shows sound is coming in (R7Phones 6): the last two
- * seconds' loudness as bars that rise with a voice. Where the recorder
- * gives no reading, a still line, since the clock already moves.
- */
-function Level({ samples }: { samples: readonly number[] | null }) {
-  return (
-    <View
-      style={styles.level}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
-      {(samples ?? []).map((level, index) => (
-        <View
-          key={index}
-          style={[
-            styles.bar,
-            { height: size.dot + level * (size.controlLarge - size.dot) },
-          ]}
-        />
-      ))}
-    </View>
-  );
-}
-
 const RING = size.uploadRing;
 const RING_STROKE = size.uploadRingStroke;
 
@@ -592,13 +407,6 @@ const styles = StyleSheet.create({
     paddingTop: space[4],
   },
   clockLine: { flexDirection: "row", alignItems: "center", gap: space[2.5] },
-  liveDot: {
-    width: size.liveDot,
-    height: size.liveDot,
-    borderRadius: radius.full,
-    backgroundColor: color.bad,
-  },
-  liveDotPaused: { backgroundColor: color.textMuted },
   timer: {
     ...text("timer"),
     color: color.text,
@@ -614,34 +422,6 @@ const styles = StyleSheet.create({
     ...text("heading"),
     color: color.text,
     fontVariant: ["tabular-nums"],
-  },
-  steps: { alignSelf: "stretch", gap: space[3], paddingTop: space[2] },
-  step: { flexDirection: "row", alignItems: "center", gap: space[3] },
-  stepMark: {
-    width: size.icon,
-    height: size.icon,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  stepWaiting: {
-    width: size.liveDot,
-    height: size.liveDot,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: color.textFaint,
-  },
-  stepLabel: { ...text("body"), color: color.text },
-  stepLabelWaiting: { color: color.textMuted },
-  level: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[1],
-    height: size.controlLarge,
-  },
-  bar: {
-    width: size.dot,
-    borderRadius: radius.chip,
-    backgroundColor: color.text,
   },
   subject: { ...text("meta"), color: color.textMuted, textAlign: "center" },
   actions: {
@@ -660,20 +440,5 @@ const styles = StyleSheet.create({
   status: {
     ...text("meta"),
     color: color.textMuted,
-  },
-  notice: {
-    gap: space[3],
-    paddingHorizontal: size.screenInset,
-    paddingBottom: space[4],
-  },
-  noticeTitle: { ...text("heading"), color: color.text },
-  noticeText: { ...text("body"), color: color.text },
-  script: {
-    gap: space[1],
-    borderRadius: radius.group,
-    borderWidth: 1,
-    borderColor: color.line,
-    backgroundColor: color.raised,
-    padding: space[3],
   },
 });

@@ -29,11 +29,14 @@ import { useMyPermissions, useViewerUserId } from "./use-user";
  */
 export const MINUTES_BAR_WORDS = {
   title: "Minutes",
-  nobodyYet: "Nobody yet",
   you: "You're writing them",
   writing: (name: string) => `${name} is writing them`,
-  write: "Write",
+  /** The one way in, before there are minutes: it asks how (Paul, 2026-12-15). */
+  start: "Start minutes",
+  /** The same button on the viewer's own draft. */
+  open: "Minutes",
   record: "Record",
+  writeByHand: "Write by hand",
 } as const;
 
 export const RECORDING_SCREEN_WORDS = {
@@ -51,6 +54,10 @@ export const RECORDING_SCREEN_WORDS = {
   pause: "Pause",
   resume: "Resume",
   finish: "Finish",
+  /** The meeting page's recorder, paused: stop and send it (Paul, 2026-12-15). */
+  save: "Save",
+  /** The meeting page's header while the recording goes up. */
+  sending: (percent: number) => `Sending ${percent}%`,
   /** After Finish: back to the meeting, while the steps carry on (#7947). */
   done: "Done",
   /** The round cross beside Done while the recording is sent. */
@@ -72,7 +79,8 @@ type Ready = Extract<EventPage, { status: "ready" }>;
  * doesn't show, or the page hasn't loaded.
  */
 export function useMinutesBar(page: Ready | null): {
-  line: string;
+  /** Who is writing them; null while nobody is (no "Nobody yet": Paul, 2026-12-15). */
+  line: string | null;
   /**
    * The viewer's own draft on this meeting, to open; Write and Record start
    * new minutes otherwise. `GET /v1/meetings` lists only drafts the viewer
@@ -101,12 +109,12 @@ export function useMinutesBar(page: Ready | null): {
   const own = rows.filter((row) => row.event_id === page.event.id);
   if (own.some((row) => row.status === "posted")) return null;
   const draft = own.find((row) => row.status === "draft") ?? null;
-  let line: string = MINUTES_BAR_WORDS.nobodyYet;
+  let line: string | null = null;
   if (draft?.created_by && draft.created_by === viewerId) {
     line = MINUTES_BAR_WORDS.you;
   } else if (draft?.created_by) {
     const name = nameFor(draft.created_by);
-    line = name ? MINUTES_BAR_WORDS.writing(name) : MINUTES_BAR_WORDS.nobodyYet;
+    line = name ? MINUTES_BAR_WORDS.writing(name) : null;
   }
   return {
     line,

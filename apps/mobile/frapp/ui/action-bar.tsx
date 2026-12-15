@@ -1,5 +1,10 @@
 import type { ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import {
+  type GestureResponderEvent,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { color, radius, size, space, text } from "../theme";
 import { Button } from "./button";
 import { Glass } from "./glass";
@@ -10,7 +15,7 @@ type ActionBarProps = {
   /** The screen's one main action: the commit (principle 13). */
   main: {
     label: string;
-    onPress: () => void;
+    onPress: (event: GestureResponderEvent) => void;
     symbol?: SymbolName;
     /** Why it can't be done yet; the button is greyed and a press says so. */
     unmet?: string | null;

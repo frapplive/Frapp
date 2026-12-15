@@ -78,6 +78,8 @@ export function ScheduleView({
           title={row.event.name}
           meta={row.meta}
           href={eventWebHref(row.event.id)}
+          outline={row.now}
+          outlineWord={row.now ? CALENDAR_WORDS.rowNow[row.now] : undefined}
           menu={() => menu.entriesFor(row.event)}
           menuLabel={moreLabel(row.event.name)}
           trailing={

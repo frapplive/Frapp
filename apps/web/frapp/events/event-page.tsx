@@ -20,11 +20,11 @@ import {
   WEB_ADDRESS_PARAMS,
   minutesTabAddressValue,
 } from "@repo/validation";
-import { pushAddress, replaceAddress } from "@/lib/address/address";
+import { replaceAddress } from "@/lib/address/address";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { Button } from "../ui/button";
-import { Chip, EventDot, eventColorOf } from "../ui/chip";
+import { EventDot, eventColorOf } from "../ui/chip";
 import { FactSymbol } from "../ui/fact-symbol";
 import type { MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
@@ -36,7 +36,7 @@ import {
   SkeletonLine,
   SkeletonRow,
 } from "../ui/states";
-import { EventAgenda } from "./event-agenda";
+import { useEventAgendaHere } from "./event-agenda";
 import { EventAttachments } from "./event-attachments";
 import { AskExcuseDialog, EventExcuses, MyExcuse } from "./event-excuses";
 import {
@@ -50,10 +50,15 @@ import {
 } from "../tasks/task-form";
 import { toast } from "../ui/toast";
 import { EventMinutes } from "./event-minutes";
+import { EVENT_TABS_ID, EventTabs } from "./event-tabs";
+import { AttendanceMarking } from "./take-attendance";
 import { openMinutesEditor } from "./minutes-not-yet";
+import { useMinutesStartButton } from "./minutes-start";
+import { StartNow } from "./start-now";
 import { useMinutesMenu } from "../minutes/minutes-menu";
 import { MinutesReadersChip } from "../minutes/minutes-readers";
 import type { MeetingMinutes } from "@repo/hooks/use-meetings";
+import { scrollWithin } from "../ui/scroll-within";
 import { S } from "../ui/symbol";
 import { SendMinutesPicker } from "./send-minutes-picker";
 import { EventPeople } from "./event-people";
@@ -62,25 +67,39 @@ import { IconButton } from "../ui/icon-button";
 
 /** The one-shot mark a link uses to open Ask to be excused (`?excuse=1`). */
 const EXCUSE_PARAM = WEB_ADDRESS_PARAMS.events.excuse;
-/** Take / Edit attendance over the event (`?attend=1`, 3A7, #7006). */
+/**
+ * An older link's Take / Edit attendance (`?attend=1`, 3A7, #7006): it now
+ * opens this page on People, where attendance is marked.
+ */
 const ATTEND_PARAM = WEB_ADDRESS_PARAMS.events.attend;
 /** The minutes' tab (`&tab=tasks`). */
 const TAB_PARAM = WEB_ADDRESS_PARAMS.events.tab;
 
 type Ready = Extract<EventPageData, { status: "ready" }>;
 
+/** Take attendance: People, where it is marked, scrolled into view. */
+function openPeople() {
+  replaceAddress({ [TAB_PARAM]: "people" });
+  requestAnimationFrame(() =>
+    scrollWithin(document.getElementById(EVENT_TABS_ID), {
+      block: "start",
+      behavior: "smooth",
+    }),
+  );
+}
+
 /**
  * An event's page in the new look (cutover 3A6, #7005; R3Event,
  * R3EventPast, R15Calendar's "Ask to be excused"), at `/events?event=<id>`
  * with the preview on. Everything about the event is here: its head, the
- * live card while it is on, the excuses to decide or the member's own, and
+ * who is here while it is on, the excuses to decide or the member's own, and
  * its people. What it says, and for whom, is `useEventPage`
  * (`@repo/hooks/event-page`), which the phone's screen reads too.
  *
- * Take attendance (3A7, #7006) is the live card's one white button, for
- * whoever takes it. Once the event is over the page has no main button:
- * people open it to read, so Edit attendance is a row in its ⋯ (#7976).
- * Both open `?attend=1` over this page (`take-attendance.tsx`). Posted
+ * Take attendance (3A7, #7006) is the head's one white button while it is
+ * on, for whoever takes it: it opens People, where they mark it in place
+ * (`take-attendance.tsx`; Paul, 2026-12-14). Once the event is over the
+ * page has no main button; People still marks it (#7976). Posted
  * minutes add their tabs under the head (`event-minutes.tsx`, #7280), whose
  * People tab then holds who came in place of the past card and the page's
  * own People (3B3, #7286), then the agenda
@@ -145,6 +164,15 @@ export function EventPage({ eventId }: { eventId: string }) {
     }
   }, [wantsAsk, offer, settled]);
 
+  // `?attend=1` (an older link, the minutes editor's Mark who was there)
+  // lands on People, where attendance is marked now.
+  const wantsAttend = params.get(ATTEND_PARAM) !== null;
+  useEffect(() => {
+    if (wantsAttend) {
+      replaceAddress({ [ATTEND_PARAM]: null, [TAB_PARAM]: "people" });
+    }
+  }, [wantsAttend]);
+
   const title = page.status === "ready" ? page.event.name : calendar.title;
   if (changing) {
     return (
@@ -176,20 +204,6 @@ export function EventPage({ eventId }: { eventId: string }) {
       })
     : { rows: [], last: [] };
   const minutesRows: MenuEntry[] = [
-    // Edit attendance on a meeting that is over: a row in ⋯, not a main
-    // button, since people open it to read its minutes (Paul, 2026-12-14,
-    // #7976). The phone's ⋯ holds the same row.
-    ...(page.status === "ready" &&
-    page.phase === "past" &&
-    page.attendanceAction
-      ? [
-          {
-            label: page.attendanceAction,
-            icon: <S.attendance />,
-            onSelect: () => pushAddress({ [ATTEND_PARAM]: "1" }),
-          },
-        ]
-      : []),
     ...(minutes.status === "posted"
       ? [
           {
@@ -284,7 +298,7 @@ export function EventPage({ eventId }: { eventId: string }) {
           minutes={minutes}
           minutesPeople={minutesPeople}
           onAsk={() => setAsking(true)}
-          onAttend={() => pushAddress({ [ATTEND_PARAM]: "1" })}
+          onAttend={openPeople}
           onChangeSuggestion={setChanging}
         />
       </PaneBody>
@@ -338,141 +352,191 @@ function EventPageBody({
           onRetry={page.retry}
         />
       );
-    default: {
-      // Posted minutes hold who came in their People tab, Edit attendance
-      // with it, so the page doesn't say it twice (3B3). A chapter that
-      // shows readers no attendance has no People tab, and keeps the page's.
-      const peopleInTab =
-        (minutes.status === "posted" || minutes.status === "draft") &&
-        minutesPeople !== null;
-      const editInTab = peopleInTab && minutesPeople?.status === "ready";
+    default:
       return (
-        <>
-          <EventHead
-            page={page}
-            posted={
-              minutes.status === "posted"
-                ? minutes.postedLine
-                : minutes.status === "draft"
-                  ? minutes.savedLine
-                  : null
-            }
-            draft={minutes.status === "draft"}
-            readersMeeting={
-              minutes.status === "posted" || minutes.status === "draft"
-                ? minutes.meeting
-                : null
-            }
-          />
-          <EventAttachments links={page.attachments} />
-          {minutes.status === "draft" ? (
-            <MinutesStaleBanner editor={minutes.editor} />
-          ) : null}
-          {page.live || (page.phase === "live" && page.attendanceAction) ? (
-            <LiveCard
+        // Keyed by meeting: a half-typed agenda item, or a change still
+        // waiting to save, must not carry over to another event.
+        <ReadyBody
+          key={page.event.id}
+          page={page}
+          minutes={minutes}
+          minutesPeople={minutesPeople}
+          onAsk={onAsk}
+          onAttend={onAttend}
+          onChangeSuggestion={onChangeSuggestion}
+        />
+      );
+  }
+}
+
+function ReadyBody({
+  page,
+  minutes,
+  minutesPeople,
+  onAsk,
+  onAttend,
+  onChangeSuggestion,
+}: {
+  page: Ready;
+  minutes: EventMinutesData;
+  minutesPeople: MinutesPeople | null;
+  onAsk: () => void;
+  onAttend: () => void;
+  onChangeSuggestion: (seed: SuggestionFormSeed) => void;
+}) {
+  const agenda = useEventAgendaHere(page);
+  // Posted minutes hold who came in their People tab, Edit attendance
+  // with it, so the page doesn't say it twice (3B3). A chapter that shows
+  // readers no attendance keeps the event's own people in that tab.
+  const peopleInTab =
+    (minutes.status === "posted" || minutes.status === "draft") &&
+    minutesPeople !== null;
+  const editInTab = peopleInTab && minutesPeople?.status === "ready";
+  // While it is on, Start minutes sits beside Take attendance and the start
+  // card waits for the meeting to end (Paul, 2026-12-15: one way to start).
+  const start = useMinutesStartButton(page);
+  return (
+    <>
+      <EventHead
+        page={page}
+        posted={minutes.status === "posted" ? minutes.postedLine : null}
+        readersMeeting={minutes.status === "posted" ? minutes.meeting : null}
+        side={
+          page.live ||
+          (page.phase === "live" && page.attendanceAction) ||
+          start.shown ? (
+            <LiveSide
               live={page.live}
               action={page.attendanceAction}
               onAttend={onAttend}
+              start={start.node}
             />
+          ) : page.startNow ? (
+            <StartNow page={page} />
           ) : page.phase === "past" && page.cameLine && !editInTab ? (
-            <PastCard came={page.cameLine} />
-          ) : null}
-          <EventMinutes
-            minutes={minutes}
-            event={{
-              id: page.event.id,
-              name: page.event.name,
-              start: page.event.start_time,
-            }}
-            people={minutesPeople}
-            peopleWaiting={<EventPeople page={page} />}
-            onChangeSuggestion={onChangeSuggestion}
-          />
-          {/* Keyed by meeting: a half-typed item, or a change still waiting
-              to save, must not carry over to another event. */}
-          <EventAgenda key={page.event.id} page={page} />
-          {page.excuses && page.excuses.rows.length > 0 ? (
-            <EventExcuses eventId={page.event.id} excuses={page.excuses} />
-          ) : null}
-          <MyExcuse
-            eventId={page.event.id}
-            mine={page.myExcuse}
-            onAsk={onAsk}
-          />
-          {peopleInTab ? null : <EventPeople page={page} />}
-        </>
-      );
-    }
-  }
+            <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
+              {page.cameLine}
+            </p>
+          ) : null
+        }
+      />
+      {minutes.status === "draft" ? (
+        <NotPostedFlag saved={minutes.savedLine} meeting={minutes.meeting} />
+      ) : null}
+      <EventAttachments links={page.attachments} />
+      {minutes.status === "draft" ? (
+        <MinutesStaleBanner editor={minutes.editor} />
+      ) : null}
+      <EventMinutes
+        startElsewhere={start.shown}
+        minutes={minutes}
+        event={{
+          id: page.event.id,
+          name: page.event.name,
+          start: page.event.start_time,
+        }}
+        onChangeSuggestion={onChangeSuggestion}
+      />
+      {page.excuses && page.excuses.rows.length > 0 ? (
+        <EventExcuses eventId={page.event.id} excuses={page.excuses} />
+      ) : null}
+      <MyExcuse
+        eventId={page.event.id}
+        mine={page.myExcuse}
+        onAsk={onAsk}
+      />
+      <EventTabs
+        eventName={page.event.name}
+        agenda={agenda}
+        minutes={minutes}
+        minutesPeople={minutesPeople}
+        people={<EventPeople page={page} />}
+        marking={
+          page.attendanceAction ? (
+            <AttendanceMarking eventId={page.event.id} />
+          ) : undefined
+        }
+      />
+    </>
+  );
 }
 
 /**
  * The type and Required, the name, when, and the quiet line (R3Event), led
  * by who posted the minutes once they are (R7Meeting). The name is the
- * header's `h1` too, read aloud there, so here it is drawn only.
+ * header's `h1` too, read aloud there, so here it is drawn only. While it
+ * is on, "Now" leads the time and who is here sits at the right with Take
+ * attendance; once it is over, how many came sits there (Paul, 2026-12-14).
  */
 function EventHead({
   page,
   posted,
-  draft,
   readersMeeting,
+  side,
 }: {
   page: Ready;
   posted: string | null;
-  /** The reader's own draft: its chip by the type (R7Draft). */
-  draft: boolean;
-  /**
-   * Posted minutes, or the reader's own draft: the lock chip naming who
-   * can (and will) read them (#7891), so Post in the header is never a
-   * blind one.
-   */
+  /** Posted minutes: the lock chip naming who can read them (#7891). */
   readersMeeting: Pick<MeetingMinutes, "id"> | null;
+  side: ReactNode;
 }) {
   const color = eventColorOf(page.type?.color ?? null);
   const meta = [posted, page.meta].filter(Boolean).join(" · ");
   return (
-    <div className="fr:flex fr:flex-col fr:gap-1">
-      {page.type || page.facts.length > 0 || draft || readersMeeting ? (
-        <div className="fr:flex fr:items-center fr:gap-2 fr:text-label fr:text-text-muted">
-          {page.type ? (
-            <span className="fr:flex fr:items-center fr:gap-2">
-              {color ? <EventDot type={color} /> : null}
-              {page.type.name}
-            </span>
-          ) : null}
-          {page.facts.length > 0 ? (
-            <span className="fr:flex fr:items-center">
-              {page.facts.map((fact) => (
-                <FactSymbol
-                  key={fact.kind}
-                  icon={FACT_ICONS[fact.kind]}
-                  word={fact.word}
-                  label={fact.label}
-                />
-              ))}
-            </span>
-          ) : null}
-          {draft ? <Chip>{MINUTES_DRAFT_COPY.badge}</Chip> : null}
-          {readersMeeting ? (
-            <MinutesReadersChip meeting={readersMeeting} />
-          ) : null}
+    <div className="fr:flex fr:flex-wrap fr:items-start fr:justify-between fr:gap-x-6 fr:gap-y-3">
+      <div className="fr:flex fr:min-w-0 fr:flex-1 fr:basis-1/2 fr:flex-col fr:gap-1">
+        {page.type || page.facts.length > 0 || readersMeeting ? (
+          <div className="fr:flex fr:items-center fr:gap-2 fr:text-label fr:text-text-muted">
+            {page.type ? (
+              <span className="fr:flex fr:items-center fr:gap-2">
+                {color ? <EventDot type={color} /> : null}
+                {page.type.name}
+              </span>
+            ) : null}
+            {page.facts.length > 0 ? (
+              <span className="fr:flex fr:items-center">
+                {page.facts.map((fact) => (
+                  <FactSymbol
+                    key={fact.kind}
+                    icon={FACT_ICONS[fact.kind]}
+                    word={fact.word}
+                    label={fact.label}
+                  />
+                ))}
+              </span>
+            ) : null}
+            {readersMeeting ? (
+              <MinutesReadersChip meeting={readersMeeting} />
+            ) : null}
+          </div>
+        ) : null}
+        <p aria-hidden="true" className="fr:m-0 fr:text-display fr:text-text">
+          {page.event.name}
+        </p>
+        {page.when ? (
+          <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
+            {page.phase === "live" ? (
+              <>
+                <span className="fr:text-ok">{EVENT_PAGE_WORDS.now}</span>
+                {" · "}
+              </>
+            ) : null}
+            {page.when}
+          </p>
+        ) : null}
+        {meta ? (
+          <p className="fr:m-0 fr:text-label fr:text-text-muted">{meta}</p>
+        ) : null}
+        {page.description ? (
+          <p className="fr:m-0 fr:mt-2 fr:whitespace-pre-wrap fr:text-body fr:text-text">
+            {page.description}
+          </p>
+        ) : null}
+      </div>
+      {side ? (
+        <div className="fr:flex fr:shrink-0 fr:flex-col fr:items-end fr:gap-2 fr:text-right">
+          {side}
         </div>
-      ) : null}
-      <p aria-hidden="true" className="fr:m-0 fr:text-display fr:text-text">
-        {page.event.name}
-      </p>
-      {page.when ? (
-        <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
-          {page.when}
-        </p>
-      ) : null}
-      {meta ? (
-        <p className="fr:m-0 fr:text-label fr:text-text-muted">{meta}</p>
-      ) : null}
-      {page.description ? (
-        <p className="fr:m-0 fr:mt-2 fr:whitespace-pre-wrap fr:text-body fr:text-text">
-          {page.description}
-        </p>
       ) : null}
     </div>
   );
@@ -488,55 +552,76 @@ const FACT_ICONS: Record<EventPageFact["kind"], ReactNode> = {
 };
 
 /**
- * While it is on: Happening now, who is here, until when (R3Event), and for
- * whoever takes attendance its one white button (R3Phones).
+ * While it is on, at the head's right: who is here, until when, and for
+ * whoever takes attendance its one white button (R3Event, round 3).
  */
-function LiveCard({
+function LiveSide({
   live,
   action,
   onAttend,
+  start,
 }: {
   /** `null` while the organizer's list is still on its way, or failed. */
   live: Ready["live"];
   action: string | null;
   onAttend: () => void;
+  /** Start minutes, for whoever records them (`minutes-start.tsx`). */
+  start: ReactNode;
 }) {
   return (
-    <section
-      aria-label={EVENT_PAGE_WORDS.happeningNow}
-      className="fr:flex fr:items-center fr:gap-4 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-3"
-    >
-      <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:items-start fr:gap-1.5">
-        <Chip tone="ok">{EVENT_PAGE_WORDS.happeningNow}</Chip>
-        {live ? (
+    <>
+      {live ? (
+        <div className="fr:flex fr:flex-col fr:items-end">
           <p className="fr:m-0 fr:text-title fr:text-text">{live.title}</p>
-        ) : null}
-        {live?.detail ? (
-          <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-            {live.detail}
-          </p>
-        ) : null}
-      </div>
-      {action ? (
-        <Button variant="main" onClick={onAttend}>
-          {action}
-        </Button>
+          {live.detail ? (
+            <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+              {live.detail}
+            </p>
+          ) : null}
+        </div>
       ) : null}
-    </section>
+      {start || action ? (
+        <div className="fr:flex fr:flex-wrap fr:items-center fr:justify-end fr:gap-2">
+          {start}
+          {action ? (
+            <Button variant="main" onClick={onAttend}>
+              {action}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </>
   );
 }
 
 /**
- * After it, for whoever takes attendance: how many came. Edit attendance is
- * a row in the event's ⋯, not a button here: people open a meeting that is
- * over to read it (Paul, 2026-12-14, #7976).
+ * The author's own draft, flagged in the warning colour until it posts
+ * (Paul, 2026-12-14: unposted minutes must be clearly flagged), with when it
+ * last saved and who will read it once posted (#7891).
  */
-function PastCard({ came }: { came: string }) {
+function NotPostedFlag({
+  saved,
+  meeting,
+}: {
+  saved: string | null;
+  meeting: Pick<MeetingMinutes, "id">;
+}) {
   return (
-    <section className="fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-3">
-      <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
-        {came}
+    <section
+      aria-label={EVENT_PAGE_WORDS.notPosted}
+      className="fr:flex fr:flex-wrap fr:items-center fr:gap-x-3 fr:gap-y-1 fr:rounded-group fr:border fr:border-warn-edge fr:bg-warn-wash fr:px-control-inset fr:py-2.5"
+    >
+      <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-warn">
+        {EVENT_PAGE_WORDS.notPosted}
       </p>
+      {saved ? (
+        <p className="fr:m-0 fr:flex-1 fr:text-label fr:text-text-muted">
+          {saved}
+        </p>
+      ) : (
+        <span className="fr:flex-1" />
+      )}
+      <MinutesReadersChip meeting={meeting} />
     </section>
   );
 }
