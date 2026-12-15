@@ -63,6 +63,7 @@ export function AskHistoryPane({
   onOpen,
   onCurrentDeleted,
   onClose,
+  width = "fill",
 }: {
   /** The chat on screen now, if it is kept. */
   currentId: string | null;
@@ -73,6 +74,8 @@ export function AskHistoryPane({
   /** The chat on screen was deleted: start a new conversation. */
   onCurrentDeleted: () => void;
   onClose?: () => void;
+  /** `side` in the panel beside a page. */
+  width?: "fill" | "side";
 }) {
   const list = useAskConversations();
   const rename = useRenameAskConversation();
@@ -121,7 +124,7 @@ export function AskHistoryPane({
   }
 
   return (
-    <Pane>
+    <Pane width={width}>
       <PaneHeader
         title={ASK_HISTORY_COPY.title}
         path={{ from: ASK_COPY.name, onBack: back }}

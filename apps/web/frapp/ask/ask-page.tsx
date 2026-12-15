@@ -32,6 +32,7 @@ import {
   type AskSuggestion,
 } from "@repo/validation";
 import { CHAT_PATH, PAGE_PATHS, shellPage } from "../shell/pages";
+import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
 import { growField } from "../ui/grow-field";
 import { IconButton } from "../ui/icon-button";
@@ -43,6 +44,7 @@ import { AskTurn } from "./ask-answer";
 import { AskHistoryPane } from "./ask-history";
 import { AskField } from "./ask-field";
 import { useAskHost } from "./ask-host";
+import type { AskPageFrom } from "./ask-panel";
 import { AskGreeting, AskStart } from "./ask-start";
 import { useMeetGate } from "./meet-dialog";
 import { NewActions } from "./new-actions";
@@ -122,7 +124,30 @@ function AskLoading() {
   );
 }
 
-function AskConversationPane({ onClose }: { onClose?: () => void }) {
+/** The conversation docked beside a page (`./ask-panel.tsx`). */
+export interface AskPanelProps {
+  /** The record the page beside has open, for the field's chip. */
+  from: AskPageFrom | null;
+  /** Opens the same thread as `/ask`. */
+  onFullPage: () => void;
+  /** In a window too narrow for both: back to the page, in place of close. */
+  back: { to: string; onBack: () => void } | null;
+}
+
+const FROM_SYMBOL = {
+  event: S.calendar,
+  task: S.task,
+  channel: S.channel,
+} as const;
+
+export function AskConversationPane({
+  onClose,
+  panel,
+}: {
+  onClose?: () => void;
+  /** Set when the conversation is docked beside a page, not its own page. */
+  panel?: AskPanelProps;
+}) {
   const host = useAskHost();
   const {
     exchanges,
@@ -177,6 +202,11 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
   }, [handed]);
   const savedUntil = status.data?.saved_until ?? null;
   const starting = exchanges.length === 0;
+  // The page beside the panel rides along with each question until its X
+  // takes it off; another page's record brings a chip back.
+  const [dropped, setDropped] = useState<string | null>(null);
+  const chip = panel?.from && panel.from.key !== dropped ? panel.from : null;
+  const ChipSymbol = chip ? FROM_SYMBOL[chip.kind] : null;
 
   // Whether answers are being saved can change while the app sits open.
   useEffect(() => {
@@ -202,6 +232,7 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
     // arrives, or after it failed to load, must still come back as a card.
     actions: mayAct,
     cardEdits: true,
+    ...(chip ? { from: chip.from } : {}),
     gate: ensureConsent,
     // Ask's own page keeps its conversation in History (#7369).
     save: true,
@@ -243,6 +274,7 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
           }}
           onCurrentDeleted={reset}
           onClose={onClose}
+          width={panel ? "side" : "fill"}
         />
         {consentDialog}
       </>
@@ -255,6 +287,20 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
         <p className="fr:m-0 fr:text-meta fr:text-text-muted">
           {askSavedLine(formatAiAnswerDate(savedUntil))}
         </p>
+      ) : null}
+      {chip && ChipSymbol ? (
+        <div className="fr:flex fr:min-w-0">
+          <Chip
+            lead={
+              <ChipSymbol aria-hidden="true" className="fr:size-icon-small" />
+            }
+            onRemove={() => setDropped(chip.key)}
+            removeLabel={ASK_COPY.remove_from(chip.label)}
+            className="fr:max-w-full fr:min-w-0"
+          >
+            <span className="fr:truncate">{chip.label}</span>
+          </Chip>
+        </div>
       ) : null}
       <AskField
         field={field}
@@ -271,9 +317,10 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
   );
 
   return (
-    <Pane>
+    <Pane width={panel ? "side" : "fill"}>
       <PaneHeader
         title={ASK_COPY.name}
+        {...(panel?.back ? { back: panel.back } : {})}
         action={
           <>
             <IconButton
@@ -288,6 +335,11 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
                 <S.compose aria-hidden="true" />
               </IconButton>
             )}
+            {panel ? (
+              <IconButton label={ASK_COPY.full_page} onClick={panel.onFullPage}>
+                <S.expandPane aria-hidden="true" />
+              </IconButton>
+            ) : null}
           </>
         }
         onClose={onClose}

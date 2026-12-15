@@ -137,6 +137,7 @@ export function Sidebar({
   form,
   currentRow,
   newOpen,
+  onNew,
   openChannelId,
   onOpenChannel,
   onNavigate,
@@ -146,8 +147,10 @@ export function Sidebar({
   form: "full" | "rail";
   /** The row the open page lights. */
   currentRow: ShellRowId | null;
-  /** New's own page is open: its button is held. */
+  /** New's own page, or Frapp Intelligence beside the page, is open: its button is held. */
   newOpen: boolean;
+  /** New: Frapp Intelligence beside the page, or New's own page. */
+  onNew: () => void;
   openChannelId: string | null;
   onOpenChannel: (channelId: string) => void;
   /** Opens a page by its address. */
@@ -204,7 +207,7 @@ export function Sidebar({
           <IconButton
             label={SHELL_WORDS.new}
             aria-pressed={newOpen}
-            onClick={() => onNavigate(PAGE_PATHS.ask)}
+            onClick={onNew}
           >
             <S.plus aria-hidden="true" />
           </IconButton>
@@ -231,7 +234,7 @@ export function Sidebar({
             <Button
               variant={newOpen ? "quietOn" : "quiet"}
               className="fr:flex-1"
-              onClick={() => onNavigate(PAGE_PATHS.ask)}
+              onClick={onNew}
             >
               <S.plus aria-hidden="true" className="fr:size-icon-small" />
               {SHELL_WORDS.new}
