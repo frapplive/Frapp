@@ -62,6 +62,8 @@ export function TimeRow({
   onOpen,
   label,
   menu,
+  outline = null,
+  outlineWord,
 }: {
   time?: string;
   /** The event type's colour key; `null` draws the rail in the line's grey. */
@@ -74,8 +76,16 @@ export function TimeRow({
   label?: string;
   /** The thing's menu: a long press opens it (an event's ⋯, #7897). */
   menu?: readonly MenuEntry[];
+  /**
+   * On now (green outline and wash) or starting soon (a plain outline): a
+   * sign, not words (Paul, 2026-12-14), web's `TimeRow` `outline`.
+   */
+  outline?: "live" | "soon" | null;
+  /** The outline's meaning, read to a screen reader after the title. */
+  outlineWord?: string;
 }) {
-  const named = label ?? (meta ? `${title}, ${meta}` : title);
+  const said = outline && outlineWord ? `${title}, ${outlineWord}` : title;
+  const named = label ?? (meta ? `${said}, ${meta}` : said);
   const thing = useThingMenu(menu, { label: named });
   const words = (
     <>
@@ -108,7 +118,13 @@ export function TimeRow({
     </>
   );
   return (
-    <View style={styles.row}>
+    <View
+      style={[
+        styles.row,
+        outline === "live" && styles.live,
+        outline === "soon" && styles.soon,
+      ]}
+    >
       {onOpen ? (
         <Pressable
           accessibilityRole="button"
@@ -184,6 +200,12 @@ const styles = StyleSheet.create({
     paddingVertical: space[2],
   },
   pressed: { opacity: opacity.pressed },
+  live: {
+    backgroundColor: color.okWash,
+    borderWidth: 1,
+    borderColor: color.okEdge,
+  },
+  soon: { borderWidth: 1, borderColor: color.lineStrong },
   rail: {
     position: "absolute",
     left: 0,

@@ -103,6 +103,8 @@ export function TimeRow({
   trailing,
   href,
   onOpen,
+  outline = null,
+  outlineWord,
 }: {
   /** "7:00 PM", "All day". Left out for a task, which leads with `lead`. */
   time?: string;
@@ -114,9 +116,21 @@ export function TimeRow({
   trailing?: ReactNode;
   href?: string;
   onOpen?: () => void;
+  /**
+   * On now (green outline and wash) or starting soon (a plain outline): a
+   * sign, not words (Paul, 2026-12-14).
+   */
+  outline?: "live" | "soon" | null;
+  /** The outline's meaning, read to a screen reader after the title. */
+  outlineWord?: string;
 }) {
   return (
     <Row
+      className={cn(
+        outline === "live" &&
+          "fr:bg-ok-wash fr:ring-1 fr:ring-inset fr:ring-ok-edge",
+        outline === "soon" && "fr:ring-1 fr:ring-inset fr:ring-line-strong",
+      )}
       lead={
         time !== undefined ? (
           <>
@@ -136,7 +150,16 @@ export function TimeRow({
           lead
         )
       }
-      title={title}
+      title={
+        outline && outlineWord ? (
+          <>
+            {title}
+            <span className="fr:sr-only">, {outlineWord}</span>
+          </>
+        ) : (
+          title
+        )
+      }
       meta={meta}
       trailing={trailing}
       href={href}

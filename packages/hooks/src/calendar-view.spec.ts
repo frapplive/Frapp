@@ -15,6 +15,7 @@ import {
   readCalendarTypes,
   requiredMark,
   scheduleMinutesLines,
+  scheduleNow,
   shiftMonth,
   type CalendarPicks,
   type CalendarScheduleInput,
@@ -504,5 +505,36 @@ describe("posted minutes on Schedule (3B12, #7290; R7Phones)", () => {
     expect(month.rows[0]).toMatchObject({
       meta: "Minutes posted · 2 tasks for you",
     });
+  });
+});
+
+describe("scheduleNow", () => {
+  const START = new Date("2026-12-14T23:00:00.000Z");
+  const minutes = (count: number) =>
+    new Date(START.getTime() + count * 60_000);
+  const meeting = (extra: Record<string, unknown> = {}) =>
+    readCalendarEvent({
+      id: "m",
+      name: "Cabinet",
+      start_time: START.toISOString(),
+      end_time: minutes(60).toISOString(),
+      check_in_opens_minutes: 0,
+      ...extra,
+    })!;
+
+  it("outlines a meeting that starts within the hour, and not one further off", () => {
+    expect(scheduleNow(meeting(), minutes(-30))).toBe("soon");
+    expect(scheduleNow(meeting(), minutes(-90))).toBeNull();
+  });
+
+  it("says live while its check-in is open, as the event page does", () => {
+    expect(scheduleNow(meeting(), minutes(10))).toBe("live");
+    expect(scheduleNow(meeting(), minutes(90))).toBeNull();
+  });
+
+  it("says live for a calendar-only event while it runs", () => {
+    const event = meeting({ calendar_only: true });
+    expect(scheduleNow(event, minutes(10))).toBe("live");
+    expect(scheduleNow(event, minutes(61))).toBeNull();
   });
 });

@@ -23,6 +23,7 @@ import {
   EVENT_ALL_DAY_LABEL,
   attendanceFieldsOf,
   eventIsDated,
+  eventPagePhase,
   eventTimingFieldsOf,
   eventTypeColorKeyOrNull,
   minutesScheduleLine,
@@ -90,6 +91,11 @@ export type CalendarScope = "mine" | "chapter";
 
 export const CALENDAR_WORDS = {
   title: "Calendar",
+  /**
+   * What an outlined event row says to a screen reader only: the outline is
+   * the sign on screen (Paul, 2026-12-14: "indicators over words").
+   */
+  rowNow: { live: "on now", soon: "starting soon" },
   views: "Calendar views",
   schedule: "Schedule",
   month: "Month",
@@ -155,6 +161,8 @@ export interface CalendarEvent extends EventTimingFields {
   /** Its series, so its menu's Delete asks which events (#7897). */
   parent_event_id?: string | null;
   recurrence_rule?: string | null;
+  /** When check-in opens, so the row can say it is on as the page does. */
+  check_in_opens_minutes?: number | null;
 }
 
 function text(row: Record<string, unknown>, key: string): string | null {
@@ -186,6 +194,10 @@ export function readCalendarEvent(value: unknown): CalendarEvent | null {
     attendance: attendanceFieldsOf(row),
     parent_event_id: text(row, "parent_event_id"),
     recurrence_rule: text(row, "recurrence_rule"),
+    check_in_opens_minutes:
+      typeof row.check_in_opens_minutes === "number"
+        ? row.check_in_opens_minutes
+        : null,
     ...eventTimingFieldsOf(row),
   };
 }
@@ -332,9 +344,47 @@ export type ScheduleRow =
       required: boolean;
       /** Under Required's "Earlier this semester": how it went. */
       mark: RequiredMark | null;
+      /**
+       * On now (the event page's own `live`), or starting within the hour:
+       * the row is outlined, no words added (Paul, 2026-12-14).
+       */
+      now: ScheduleNow;
     }
   | { kind: "task"; key: string; task: CalendarTask; meta: string }
   | { kind: "birthday"; key: string; birthday: CalendarBirthday };
+
+/** An event row's outline: on now, starting soon, or neither. */
+export type ScheduleNow = "live" | "soon" | null;
+
+/** How soon "starting soon" is: within the hour. */
+export const SCHEDULE_SOON_MS = 60 * 60_000;
+
+/**
+ * Whether an event is on now, by the event page's own rule
+ * (`eventPagePhase`: its check-in window, or its days for a dated one), or
+ * starts within {@link SCHEDULE_SOON_MS}.
+ */
+export function scheduleNow(event: CalendarEvent, now: Date): ScheduleNow {
+  const at = now.getTime();
+  const phase = eventPagePhase(
+    event.start_time,
+    event.end_time,
+    event.check_in_opens_minutes ?? null,
+    at,
+    event,
+  );
+  if (phase === "live") return "live";
+  if (phase !== "upcoming" || eventIsDated(event)) return null;
+  const start = parseInstant(event.start_time)?.getTime();
+  if (start === undefined) return null;
+  if (start <= at) {
+    // Started, with no check-in to open (on the calendar only): on now
+    // until it ends.
+    const end = parseInstant(event.end_time)?.getTime();
+    return end !== undefined && at < end ? "live" : null;
+  }
+  return start - at <= SCHEDULE_SOON_MS ? "soon" : null;
+}
 
 export interface ScheduleDay {
   /** `YYYY-MM-DD`. */
@@ -526,6 +576,7 @@ function eventRow(
       : null,
     required: input.required(event.attendance),
     mark,
+    now: mark ? null : scheduleNow(event, input.now),
   };
 }
 
