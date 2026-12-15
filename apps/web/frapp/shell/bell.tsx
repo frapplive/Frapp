@@ -485,7 +485,7 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
             {NOTIFICATIONS_WORDS.markAllRead}
           </LinkButton>
         </header>
-        <div className="fr:min-h-0 fr:flex-1 fr:overflow-y-auto">
+        <div data-scroll-gutter className="fr:min-h-0 fr:flex-1 fr:overflow-y-auto">
           {notifications.data === undefined ? (
             notifications.isError ? (
               <ErrorCard

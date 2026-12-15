@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { emojiSources, notoPath } from "@/tests/emoji";
 import { Button } from "./button";
 import { HoverWords } from "./hover-word";
-import { Pane } from "./pane";
+import { Pane, PaneBody } from "./pane";
 import { NewButton, PaneHeader } from "./pane-header";
 import { ViewSwitch } from "./segments";
 
@@ -192,5 +192,16 @@ describe("a pane header folded tight", () => {
     expect(screen.queryByTestId("glyph")).toBeNull();
     // The quiet line gives way before the title does.
     expect(screen.getByText("64 open")).toHaveClass("fr:truncate");
+  });
+});
+
+describe("a pane's body", () => {
+  // Tabs of different lengths made the page jump sideways as its scroll bar
+  // came and went (Paul, 2026-12-14): the body holds the bar's room.
+  it("holds its scroll bar's room", () => {
+    render(<PaneBody data-testid="body" />);
+    expect(screen.getByTestId("body").hasAttribute("data-scroll-gutter")).toBe(
+      true,
+    );
   });
 });

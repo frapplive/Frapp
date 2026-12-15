@@ -72,7 +72,7 @@ export function MembersPane({
       ) : (
         // A block that scrolls around a column that doesn't: a flex column
         // that scrolled would squeeze its search field and groups to fit.
-        <div className="fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:px-3.5 fr:pb-4">
+        <div data-scroll-gutter className="fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:px-3.5 fr:pb-4">
           <div className="fr:flex fr:flex-col fr:gap-3">
             {searchable ? (
               <SearchField

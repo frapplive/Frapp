@@ -333,6 +333,7 @@ export function SettingsWindow(props: {
             </nav>
             <section
               ref={column}
+              data-scroll-gutter
               className="fr:min-w-0 fr:flex-1 fr:overflow-y-auto fr:px-pane-pad fr:pt-6 fr:pb-pane-pad"
             >
               <div className="fr:flex fr:items-start fr:gap-3">

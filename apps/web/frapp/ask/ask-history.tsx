@@ -138,7 +138,7 @@ export function AskHistoryPane({
         }
         onClose={onClose}
       />
-      <div className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:overflow-y-auto fr:px-pane-pad fr:pb-6">
+      <div data-scroll-gutter className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:overflow-y-auto fr:px-pane-pad fr:pb-6">
         <div className={cn(COLUMN_CLASS, "fr:flex fr:flex-col fr:gap-5 fr:pt-2")}>
           {list.isPending ? (
             <Skeleton label={ASK_HISTORY_COPY.title}>

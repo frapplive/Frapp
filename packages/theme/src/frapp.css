@@ -502,6 +502,14 @@
     background-color: rgba(255, 255, 255, 0.32);
   }
 
+  /* A region that scrolls a page whose length changes while it is open
+   * (tabs, filters, a list loading) holds its bar's room whether or not
+   * the bar shows, so the page never jumps sideways when it starts or
+   * stops overflowing (Paul, 2026-12-14). */
+  [data-scroll-gutter] {
+    scrollbar-gutter: stable;
+  }
+
   /* A composer that grows with its words (`data-grows`) holds the focus
    * the whole time it is typed in, so its bar shows only under the
    * pointer, or while its thumb is dragged: typed words never sit beside
