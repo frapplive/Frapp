@@ -116,6 +116,68 @@ describe("Calendar's Tasks view (#7004)", () => {
     expect(tick("photo")).toMatchObject({ tick: null });
   });
 
+  it("keeps one's own tasks signed off this week in Done, newest first, whose circles take them back (Paul, 2026-12-15)", () => {
+    const signedOff = (id: string, daysAgo: number) => {
+      const at = new Date(2026, 11, 3 - daysAgo, 9, 0).toISOString();
+      return read(id, {
+        status: "COMPLETED",
+        stored_status: "COMPLETED",
+        points_awarded: true,
+        completed_at: at,
+        confirmed_at: at,
+      });
+    };
+    const sections = view("mine", [
+      read("open"),
+      signedOff("old", 8),
+      signedOff("monday", 3),
+      signedOff("now", 0),
+      // Paid by an officer: done and kept, but no longer the member's to take back.
+      read("paid", {
+        status: "COMPLETED",
+        stored_status: "COMPLETED",
+        points_awarded: true,
+        point_reward: 5,
+        completed_at: new Date(2026, 11, 2, 9).toISOString(),
+        confirmed_at: new Date(2026, 11, 2, 18).toISOString(),
+      }),
+    ]);
+    const done = sections.find((s) => s.key === "done")!;
+    expect(done.title).toBe("Done");
+    expect(done.rows.map((r) => r.kind === "task" && r.taskId)).toEqual([
+      "now",
+      "paid",
+      "monday",
+    ]);
+    const [now, paid, monday] = done.rows;
+    expect(now).toMatchObject({
+      done: true,
+      overdue: false,
+      tick: null,
+      untick: expect.objectContaining({ id: "now" }),
+      meta: "Done today",
+    });
+    expect(monday).toMatchObject({ meta: "Done November 30" });
+    expect(paid).toMatchObject({ done: true, untick: null });
+    expect(sections.at(-1)!.key).toBe("done");
+  });
+
+  it("draws a handed-in task ticked, and lets its assignee take it back until an officer confirms it", () => {
+    const handed = view("mine", [
+      read("handed", {
+        status: "COMPLETED",
+        stored_status: "COMPLETED",
+        point_reward: 5,
+        completed_at: new Date(2026, 11, 2).toISOString(),
+      }),
+    ]).find((s) => s.key === "handed-in")!;
+    expect(handed.rows[0]).toMatchObject({
+      done: true,
+      untick: expect.objectContaining({ id: "handed" }),
+      meta: "Done December 2",
+    });
+  });
+
   it("shows a member nothing but Up for grabs under Whole chapter (Paul, #7004)", () => {
     const sections = view(
       "chapter",

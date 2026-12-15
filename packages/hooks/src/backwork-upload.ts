@@ -2,6 +2,7 @@ import {
   backworkCourseCode,
   backworkTerm,
   isUnredactedStudentCopy,
+  TOAST_UNDO_WORD,
 } from "@repo/validation";
 import type { BackworkDraft } from "./use-backwork";
 
@@ -75,7 +76,7 @@ export const BACKWORK_UPLOAD_WORDS = {
   pageOf: (page: number, pages: number) => `Page ${page} of ${pages}`,
   previousPage: "Previous page",
   nextPage: "Next page",
-  undo: "Undo",
+  undo: TOAST_UNDO_WORD,
   deleteBox: "Delete box",
   copyBoxes: "Copy boxes to every page",
   pageImage: (page: number) => `Page ${page}`,

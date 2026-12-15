@@ -1,9 +1,9 @@
 "use client";
 
 import * as RadixToast from "@radix-ui/react-toast";
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { timing } from "@repo/theme/tokens";
-import { CONTROL_WORDS } from "@repo/validation";
+import { CONTROL_WORDS, TOAST_UNDO_WORD } from "@repo/validation";
 import { cn } from "./cn";
 import { FOCUS_CLASS } from "./focus";
 import { IconButton } from "./icon-button";
@@ -19,6 +19,12 @@ import { S } from "./symbol";
  * place), and never a stack: a new one replaces the one showing. It leaves
  * on its own after five seconds and waits while it is hovered or focused;
  * a `lasting` one stays until its X is pressed.
+ *
+ * An Undo (`TOAST_UNDO_WORD`) is also Ctrl+Z, or ⌘Z on a Mac, for
+ * `UNDO_KEY_MS` after it was offered, whether or not its toast still shows
+ * (Paul, 2026-12-15: "CANT control z or undo"). Only the newest Undo is
+ * reachable, it runs once, and a key pressed in a box that takes typing is
+ * the box's own undo.
  */
 export type ToastMessage = {
   /** What happened, in a few words. No full stop needed for one word. */
@@ -40,6 +46,12 @@ let current: Shown | null = null;
 let nextId = 1;
 const listeners = new Set<() => void>();
 
+/** How long Ctrl+Z still reaches the newest Undo. */
+export const UNDO_KEY_MS = timing.undoKey;
+
+/** The newest Undo offered, while Ctrl+Z may still run it. */
+let lastUndo: { id: number; at: number; run: () => void } | null = null;
+
 function publish(next: Shown | null) {
   current = next;
   for (const listener of listeners) listener();
@@ -47,12 +59,70 @@ function publish(next: Shown | null) {
 
 /** Shows a toast from anywhere in the new tree. */
 export function toast(message: ToastMessage): void {
-  publish({ ...message, id: nextId++ });
+  const id = nextId++;
+  const action = message.action;
+  if (action?.label === TOAST_UNDO_WORD) {
+    // Pressed or keyed, an Undo runs once.
+    const once = () => {
+      if (lastUndo?.id === id) lastUndo = null;
+      action.onAction();
+    };
+    lastUndo = { id, at: Date.now(), run: once };
+    publish({ ...message, id, action: { ...action, onAction: once } });
+    return;
+  }
+  publish({ ...message, id });
 }
 
 /** Takes the showing toast down (a test, or the thing it was about is back). */
 export function dismissToast(): void {
   publish(null);
+}
+
+/**
+ * Runs the newest Undo, if one was offered in the last `UNDO_KEY_MS` and
+ * hasn't run. Whether it ran: the key's default is left alone when not.
+ */
+export function runLastUndo(now: number = Date.now()): boolean {
+  const undo = lastUndo;
+  if (!undo || now - undo.at > UNDO_KEY_MS) return false;
+  lastUndo = null;
+  // Its toast, if it still shows, is about something now taken back.
+  if (current?.id === undo.id) publish(null);
+  undo.run();
+  return true;
+}
+
+/** Forgets the Undo Ctrl+Z would run (a test's clean slate). */
+export function forgetLastUndo(): void {
+  lastUndo = null;
+}
+
+/** A box where Ctrl+Z is the typing's own undo. */
+function takesTyping(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  if (target instanceof HTMLTextAreaElement) return true;
+  if (!(target instanceof HTMLInputElement)) return false;
+  return !["checkbox", "radio", "button", "submit", "reset", "range", "color", "file"].includes(
+    target.type,
+  );
+}
+
+/** Ctrl+Z, or ⌘Z on a Mac, with nothing else held. */
+function isUndoKey(event: KeyboardEvent): boolean {
+  return (
+    event.key.toLowerCase() === "z" &&
+    (event.ctrlKey || event.metaKey) &&
+    !event.shiftKey &&
+    !event.altKey
+  );
+}
+
+function onUndoKey(event: KeyboardEvent) {
+  if (event.defaultPrevented || !isUndoKey(event)) return;
+  if (takesTyping(event.target)) return;
+  if (runLastUndo()) event.preventDefault();
 }
 
 function subscribe(listener: () => void) {
@@ -69,6 +139,10 @@ export function Toaster() {
     () => current,
     () => null,
   );
+  useEffect(() => {
+    window.addEventListener("keydown", onUndoKey);
+    return () => window.removeEventListener("keydown", onUndoKey);
+  }, []);
   return (
     <RadixToast.Provider duration={timing.toast} swipeDirection="down">
       {shown ? (

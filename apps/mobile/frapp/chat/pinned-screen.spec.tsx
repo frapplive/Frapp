@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
   setPinned: vi.fn(async () => undefined),
   invalidate: vi.fn(),
   toasts: [] as string[],
+  actions: [] as { label: string; onAction: () => void }[],
   blocks: {
     status: "ready" as string,
     ids: new Set<string>(),
@@ -76,7 +77,13 @@ vi.mock("@/frapp/ui/toast", async () => ({
   ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
     "@/frapp/ui/toast",
   )),
-  toast: (message: { line: string }) => state.toasts.push(message.line),
+  toast: (message: {
+    line: string;
+    action?: { label: string; onAction: () => void };
+  }) => {
+    state.toasts.push(message.line);
+    if (message.action) state.actions.push(message.action);
+  },
 }));
 vi.mock("@repo/hooks/mention-chips", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/mention-chips")>()),
@@ -128,6 +135,7 @@ describe("a conversation's pinned messages on the phone", () => {
     state.permissions = [];
     state.channel = { id: "c1", name: "general", type: "TEXT" };
     state.toasts = [];
+    state.actions = [];
     state.blocks = { status: "ready", ids: new Set(), unblocked: new Set() };
     resetJumpRequests();
   });
@@ -248,6 +256,18 @@ describe("a conversation's pinned messages on the phone", () => {
     });
     expect(state.invalidate).toHaveBeenCalledWith({
       queryKey: ["channels", "c1", "pins"],
+    });
+    // It leaves the list, so the toast says so with Undo, which pins it again.
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(state.toasts.at(-1)).toBe(SIDE_PANE_WORDS.unpinned);
+    expect(state.actions.at(-1)?.label).toBe("Undo");
+    await act(async () => state.actions.at(-1)!.onAction());
+    expect(state.setPinned).toHaveBeenLastCalledWith(expect.anything(), {
+      channelId: "c1",
+      messageId: "a",
+      pinned: true,
     });
   });
 

@@ -14,6 +14,7 @@ import {
   normalizeAgendaText,
   readEventAgenda,
   type EventAgendaItem,
+  TOAST_UNDO_WORD,
 } from "@repo/validation";
 import { EVENT_FORM_LABELS } from "@repo/chat-core/event-form";
 import { useChannels } from "./use-chat";
@@ -52,7 +53,7 @@ export const CHANNEL_MEETING_WORDS = {
     owner ? `On ${owner} agenda` : "On the agenda",
   /** The toast after the menu's Add: "On the agenda for Committee meeting". */
   added: (name: string) => `On the agenda for ${name}`,
-  undo: "Undo",
+  undo: TOAST_UNDO_WORD,
   /** An agenda row's link back to the message it came from. */
   fromChat: "From chat",
   openMessage: (text: string) => `Open the message "${text}" came from`,

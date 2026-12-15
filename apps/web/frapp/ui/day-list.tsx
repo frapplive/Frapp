@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { cn } from "./cn";
 import { EVENT_COLOR_CLASSES, type EventColor } from "./chip";
 import { Group, Row } from "./row";
+import { S } from "./symbol";
 
 /**
  * A list of days (R2Schedule, R15Required): each day's name and date in a
@@ -145,8 +146,30 @@ export function TimeRow({
   );
 }
 
-/** A task's circle: empty while it is open (R2Schedule). */
-export function TaskCircle({ overdue = false }: { overdue?: boolean }) {
+/**
+ * A task's circle: empty while it is open (R2Schedule), ticked once it is
+ * done, in a checkbox's ticked look (`ui/checkbox.tsx`).
+ */
+export function TaskCircle({
+  overdue = false,
+  done = false,
+}: {
+  overdue?: boolean;
+  done?: boolean;
+}) {
+  if (done) {
+    return (
+      <i
+        aria-hidden="true"
+        className="fr:grid fr:size-icon fr:place-items-center fr:rounded-full fr:border-2 fr:border-main-button fr:bg-main-button"
+      >
+        <S.check
+          strokeWidth={3}
+          className="fr:size-icon-small fr:text-on-main-button"
+        />
+      </i>
+    );
+  }
   return (
     <i
       aria-hidden="true"

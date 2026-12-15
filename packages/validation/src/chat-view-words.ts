@@ -695,6 +695,10 @@ export const SIDE_PANE_WORDS = {
       ? "1 pinned message from a member you blocked is hidden."
       : `${count} pinned messages from members you blocked are hidden.`,
   unpinFailed: "Couldn't unpin the message. Try again.",
+  /** The pinned list's toast after Unpin, which offers Undo. */
+  unpinned: "Unpinned",
+  /** Its Undo, when the pin couldn't go back. */
+  repinFailed: "Couldn't pin the message again. Try again.",
 
   /**
    * A channel's details (R15Messages), from the three dots in its header:

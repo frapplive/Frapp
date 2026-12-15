@@ -10,6 +10,7 @@ import {
   text,
 } from "../theme";
 import { type MenuEntry, useThingMenu } from "./menu";
+import { Symbol } from "./symbol";
 
 /**
  * A list of days (R2Phones, R15Required), web's `ui/day-list.tsx` on the
@@ -149,8 +150,28 @@ export function TimeRow({
   );
 }
 
-/** A task's circle: empty while it is open (R2Phones). */
-export function TaskCircle({ overdue = false }: { overdue?: boolean }) {
+/**
+ * A task's circle: empty while it is open (R2Phones), ticked once it is
+ * done, in a checkbox's ticked look (`ui/checkbox.tsx`).
+ */
+export function TaskCircle({
+  overdue = false,
+  done = false,
+}: {
+  overdue?: boolean;
+  done?: boolean;
+}) {
+  if (done) {
+    return (
+      <View
+        style={[styles.circle, styles.circleDone]}
+        accessibilityElementsHidden
+        importantForAccessibility="no"
+      >
+        <Symbol name="check" size="small" tint={color.onMainButton} />
+      </View>
+    );
+  }
   return (
     <View
       style={[
@@ -213,5 +234,11 @@ const styles = StyleSheet.create({
     height: size.icon,
     borderRadius: radius.full,
     borderWidth: 2,
+  },
+  circleDone: {
+    alignItems: "center",
+    justifyContent: "center",
+    borderColor: color.mainButton,
+    backgroundColor: color.mainButton,
   },
 });
