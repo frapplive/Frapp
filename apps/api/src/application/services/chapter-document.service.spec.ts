@@ -1819,10 +1819,13 @@ describe('ChapterDocumentService', () => {
         service.setFolderStarred('user-1', 'ch-1', 'folder-1', true),
       ).rejects.toMatchObject({
         status: 404,
-        response: { message: 'Folder not found' },
+        response: {
+          code: 'document.folder_not_found',
+          message: 'Folder not found',
+        },
       });
 
-      // A file's 404 carries its code here too; a folder's has none (#7165).
+      // A file's 404 carries its code here too (#7165).
       mockDocumentRepo.findById.mockResolvedValue(baseDocument);
       await expect(
         service.setDocumentStarred('user-1', 'ch-1', 'doc-1', true),
@@ -1969,6 +1972,27 @@ describe('ChapterDocumentService', () => {
       await expect(
         service.deleteFolder('folder-exec', 'ch-1', 'user-1'),
       ).rejects.toThrow(NotFoundException);
+      expect(mockFolderRepo.deleteMovingDocuments).not.toHaveBeenCalled();
+    });
+
+    it("answers a missing folder and one the member can't see with the same coded 404 (#7200)", async () => {
+      // One code for both, as with a file, so a hidden folder gives no hint
+      // it exists and the apps' error reporter leaves the refusal out.
+      const coded = {
+        status: 404,
+        response: {
+          code: 'document.folder_not_found',
+          message: 'Folder not found',
+        },
+      };
+      mockFolderRepo.findById.mockResolvedValue(null);
+      await expect(
+        service.deleteFolder('folder-x', 'ch-1', 'user-1'),
+      ).rejects.toMatchObject(coded);
+      mockFolderRepo.findById.mockResolvedValue(execFolder);
+      await expect(
+        service.deleteFolder('folder-exec', 'ch-1', 'user-1'),
+      ).rejects.toMatchObject(coded);
       expect(mockFolderRepo.deleteMovingDocuments).not.toHaveBeenCalled();
     });
 

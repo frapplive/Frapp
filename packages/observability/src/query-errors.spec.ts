@@ -209,6 +209,11 @@ describe("createQueryErrorReporter", () => {
       const h = harness();
       const key = ["documents", "document-download-url"];
       h.mutation(apiBody(404, { code: "document.not_found" }), key);
+      // A folder removed or hidden since the screen drew it (#7200).
+      h.mutation(apiBody(404, { code: "document.folder_not_found" }), [
+        "documents",
+        "folders",
+      ]);
       expect(h.reports).toHaveLength(0);
 
       // The code is what says a member met it, not the status or the root.

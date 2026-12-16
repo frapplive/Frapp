@@ -213,9 +213,20 @@ function documentNotFound(): NotFoundException {
     message: 'Document not found',
   });
 }
+
+/**
+ * A folder that isn't there, or that this member can't see: one answer for
+ * both, as with a document, and coded so the apps leave it out of Sentry
+ * like `document.not_found` (#7200).
+ */
+function folderNotFound(): NotFoundException {
+  return new NotFoundException({
+    code: 'document.folder_not_found',
+    message: 'Folder not found',
+  });
+}
 const MINUTES_ARE_THE_MEETINGS =
   "These are a meeting's minutes. Open them to change or delete them.";
-const NOT_FOUND_FOLDER = 'Folder not found';
 const SYNCED_FOLDER_IS_DRIVES =
   'This folder comes from Google Drive. Rename or delete it in Drive, and Documents follows.';
 const NOT_THIS_FOLDERS_MANAGER =
@@ -498,9 +509,9 @@ export class ChapterDocumentService {
     userId: string,
   ): Promise<ChapterDocumentFolder> {
     const folder = await this.folderRepo.findById(id, chapterId);
-    if (!folder) throw new NotFoundException(NOT_FOUND_FOLDER);
+    if (!folder) throw folderNotFound();
     if (!(await this.seesFolder(folder, chapterId, userId))) {
-      throw new NotFoundException(NOT_FOUND_FOLDER);
+      throw folderNotFound();
     }
     return folder;
   }
@@ -1960,7 +1971,7 @@ export class ChapterDocumentService {
           DOCUMENT_FOLDER_NAME_MAX,
         );
         if (made.status === 'missing') {
-          throw new NotFoundException(NOT_FOUND_FOLDER);
+          throw folderNotFound();
         }
         if (made.status === 'too_long') throw tooLong(made.parent_name);
         return made.folder;
@@ -2107,7 +2118,7 @@ export class ChapterDocumentService {
     if (isRename) {
       try {
         const renamed = await this.folderRepo.rename(id, chapterId, rename);
-        if (!renamed) throw new NotFoundException(NOT_FOUND_FOLDER);
+        if (!renamed) throw folderNotFound();
         current = renamed;
       } catch (error) {
         if (isUniqueViolation(error)) {
@@ -2137,7 +2148,7 @@ export class ChapterDocumentService {
     saved: ChapterDocumentFolderAccessResult,
   ): Extract<ChapterDocumentFolderAccessResult, { status: 'saved' }> {
     if (saved.status === 'missing') {
-      throw new NotFoundException(NOT_FOUND_FOLDER);
+      throw folderNotFound();
     }
     if (saved.status === 'stale') {
       throw new ConflictException(
@@ -2168,7 +2179,7 @@ export class ChapterDocumentService {
     // them (#3642), all in one transaction (`delete_document_folder`), so no
     // failure part-way strands them under a deleted name or opens them.
     if (!(await this.folderRepo.deleteMovingDocuments(id, chapterId))) {
-      throw new NotFoundException(NOT_FOUND_FOLDER);
+      throw folderNotFound();
     }
   }
 
@@ -2203,7 +2214,7 @@ export class ChapterDocumentService {
         pinned ? new Date().toISOString() : null,
       );
       if (!updated) {
-        throw new NotFoundException('Folder not found');
+        throw folderNotFound();
       }
       current = updated;
     }
@@ -2332,7 +2343,7 @@ export class ChapterDocumentService {
       if (isForeignKeyViolation(error)) {
         throw noun === 'Document'
           ? documentNotFound()
-          : new NotFoundException(NOT_FOUND_FOLDER);
+          : folderNotFound();
       }
       throw error;
     }
