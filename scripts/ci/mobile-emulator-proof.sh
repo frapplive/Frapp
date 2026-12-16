@@ -8,18 +8,24 @@
 #
 #   APK=... RESULTS=... REPEATS=4 LIMIT_MS=5000 mobile-emulator-proof.sh
 #
-# The login is the local demo seed's (scripts/demo/setup-demo.sh), which
-# only a loopback stack accepts; nothing here is a secret.
+# The login is the local demo seed's, read from scripts/demo/seed-demo.mjs
+# (LOCAL_DEMO_*), which only a loopback stack accepts; nothing here is a
+# secret.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 root="$PWD"
 
-: "${APK:?the proof APK's path}"
-: "${RESULTS:?where to leave each run}"
+: "${APK:?set APK to the proof APK path}"
+: "${RESULTS:?set RESULTS to where each run is kept}"
 REPEATS="${REPEATS:-4}"
 LIMIT_MS="${LIMIT_MS:-5000}"
 flow="$root/apps/mobile/.maestro/proof/channel-hang.yaml"
 mkdir -p "$RESULTS"
+login="$(node --input-type=module -e '
+import { LOCAL_DEMO_EMAIL, LOCAL_DEMO_PASSWORD } from "./scripts/demo/seed-demo.mjs";
+console.log(LOCAL_DEMO_EMAIL); console.log(LOCAL_DEMO_PASSWORD);')"
+email="$(printf '%s\n' "$login" | sed -n 1p)"
+password="$(printf '%s\n' "$login" | sed -n 2p)"
 
 adb wait-for-device
 # The app reaches the API and Supabase on the emulator's own localhost,
@@ -46,17 +52,19 @@ for i in $(seq 1 "$REPEATS"); do
   mkdir -p "$run"
   started="$(date +%s)"
   set +e
-  # Screenshots land in the working directory, so each run keeps its own.
+  # Flattened, so Maestro's log (which holds the flow's console lines) and
+  # every screenshot land in this run's folder, not a hidden `.maestro/`.
   (cd "$run" && timeout 900 maestro test "$flow" \
-    --debug-output "$run/debug" \
-    -e PROOF_EMAIL=marcus.ellison@example.com \
-    -e 'PROOF_PASSWORD=DemoShowcase!2026' \
+    --debug-output "$run/debug" --flatten-debug-output \
+    --test-output-dir "$run/screens" \
+    -e "PROOF_EMAIL=$email" \
+    -e "PROOF_PASSWORD=$password" \
     >"$run/maestro.out" 2>&1)
   code=$?
   set -e
   echo "$code" >"$run/exit"
   echo "run_${i}_s=$(( $(date +%s) - started )) exit=$code" >>"$RESULTS/timings.txt"
-  grep -h "FRAPP_OPEN_MS" "$run/maestro.out" || true
+  grep -rh "FRAPP_OPEN_MS" "$run" --include='*.out' --include='*.log' | sed 's/.*FRAPP_OPEN_MS/FRAPP_OPEN_MS/' | sort -u || true
   if [ "$code" -ne 0 ]; then
     tail -n 40 "$run/maestro.out" || true
     adb exec-out screencap -p >"$run/after-failure.png" || true

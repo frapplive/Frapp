@@ -177,7 +177,7 @@ maestro test .maestro
 
 ### The emulator proof on GitHub's runners (#8066)
 
-`.github/workflows/mobile-emulator-proof.yml` is a trial, advisory and manual, of running the
+`.github/workflows/mobile-emulator-proof.yml` is an advisory trial, started by hand or by a pull request that changes it, of running the
 app on GitHub's free runners instead of Expo's: it builds a release APK on the runner (`expo
 prebuild`, then Gradle, no Expo account), boots an Android emulator, and runs
 `.maestro/proof/channel-hang.yaml` against a throwaway local stack (`scripts/ci/demo-stack.sh`,

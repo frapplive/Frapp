@@ -18,11 +18,15 @@
 // set from that data (Paul's review note on #8066). The default is the
 // stall alarm's MOVE_STALL_MS (packages/observability/src/move-timer.ts).
 //
+// Writes verdict.json beside the runs: whether they passed, and which runs
+// count as a catch (reached Chat home, then lost an open to the line or to
+// the wait for messages).
+//
 // Fails when a run's Maestro exited non-zero, when a run logged fewer opens
 // than the flow makes (a run that measured nothing proves nothing), or when
 // any open took longer than the line. Writes a Markdown table to
 // $GITHUB_STEP_SUMMARY when set, and to stdout.
-import { appendFileSync, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { appendFileSync, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 
@@ -51,6 +55,21 @@ function filesUnder(dir) {
   return out;
 }
 
+/**
+ * A failed wait for a channel's newest message (open-channel.yaml's NEWEST):
+ * the line Maestro writes when an `extendedWaitUntil: visible` on one of the
+ * seeded messages runs out.
+ */
+const OPEN_WAIT_FAILED = /(trunk already|412 runners|Undefeated season)[^\n]*(is visible|visible)|(is visible|visible)[^\n]*(trunk already|412 runners|Undefeated season)/;
+
+function hasFile(dir, pattern) {
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory() ? hasFile(path, pattern) : pattern.test(name)) return true;
+  }
+  return false;
+}
+
 export function readRuns(resultsDir) {
   return readdirSync(resultsDir)
     .filter((name) => /^run-\d+$/.test(name))
@@ -59,8 +78,14 @@ export function readRuns(resultsDir) {
       const dir = join(resultsDir, name);
       const exitFile = join(dir, "exit");
       const exit = existsSync(exitFile) ? Number(readFileSync(exitFile, "utf8").trim()) : NaN;
-      const opens = opensIn(filesUnder(dir).map((f) => readFileSync(f, "utf8")));
-      return { name, exit, opens };
+      const texts = filesUnder(dir).map((f) => readFileSync(f, "utf8"));
+      return {
+        name,
+        exit,
+        opens: opensIn(texts),
+        reachedChatHome: hasFile(dir, /^proof-02-chat-home.*\.png$/),
+        openTimedOut: texts.some((text) => OPEN_WAIT_FAILED.test(text)),
+      };
     });
 }
 
@@ -72,6 +97,9 @@ function percentile(sorted, p) {
 
 /** The verdict and its table, from runs as readRuns gives them. */
 export function judge(runs, limitMs, opensPerRun) {
+  if (!(Number.isFinite(limitMs) && limitMs > 0) || !(Number.isInteger(opensPerRun) && opensPerRun > 0)) {
+    throw new Error(`the line and opens per run must be positive numbers (got ${limitMs} and ${opensPerRun})`);
+  }
   const problems = [];
   if (runs.length === 0) problems.push("no runs were recorded");
   for (const run of runs) {
@@ -83,6 +111,12 @@ export function judge(runs, limitMs, opensPerRun) {
       if (open.ms > limitMs) problems.push(`${run.name}: open ${i + 1} (${open.channel}) took ${open.ms} ms, over ${limitMs} ms`);
     }
   }
+  // What an expected failure needs to count as a catch: a run that got to
+  // Chat home, so sign-in and the stack worked, and then lost an open to the
+  // line or to the wait for messages. Any other failure caught nothing.
+  const catches = runs
+    .filter((run) => run.reachedChatHome && (run.opens.some((o) => o.ms > limitMs) || (run.exit !== 0 && run.openTimedOut)))
+    .map((run) => run.name);
   const all = runs.flatMap((run) => run.opens.map((o) => o.ms)).sort((a, b) => a - b);
   const stats = {
     opens: all.length,
@@ -100,11 +134,13 @@ export function judge(runs, limitMs, opensPerRun) {
     "",
     `Opens: ${stats.opens}. Min ${stats.min} ms, median ${stats.median} ms, p90 ${stats.p90} ms, max ${stats.max} ms.`,
     "",
+    `Runs that reached Chat home and then lost an open (a catch): ${catches.join(", ") || "none"}.`,
+    "",
     problems.length === 0
       ? `**Pass**: ${runs.length} of ${runs.length} runs passed.`
       : `**Fail**: ${runs.filter((r) => r.exit === 0).length} of ${runs.length} runs passed Maestro.\n\n${problems.map((p) => `- ${p}`).join("\n")}`,
   ];
-  return { ok: problems.length === 0, problems, stats, summary: lines.join("\n") };
+  return { ok: problems.length === 0, problems, catches, stats, summary: lines.join("\n") };
 }
 
 function main([dir, limit = "5000", perRun = "6"]) {
@@ -114,6 +150,9 @@ function main([dir, limit = "5000", perRun = "6"]) {
   }
   const verdict = judge(readRuns(dir), Number(limit), Number(perRun));
   console.log(verdict.summary);
+  // The workflow's Expect step reads this: a leg expected to fail is green
+  // only when a run caught the hang, not when anything at all failed.
+  writeFileSync(join(dir, "verdict.json"), `${JSON.stringify({ ok: verdict.ok, catches: verdict.catches, problems: verdict.problems, stats: verdict.stats }, null, 2)}\n`);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${verdict.summary}\n`);
   if (!verdict.ok) {
     console.error(`::error::emulator proof: ${verdict.problems.length} problem(s); first: ${verdict.problems[0]}`);

@@ -5,8 +5,10 @@ name: Mobile emulator proof
 # and tell the 2026-12-15 channel hang (#8051, fixed by #8052) from a healthy
 # tree? It answers with numbers before anything is built on it.
 #
-# Advisory and manual. It is not in CI_CHECKS (scripts/ci/lib/required-checks.mjs),
-# blocks nothing, runs on no schedule, and holds no secret: the stack is a
+# Advisory. It is not in CI_CHECKS (scripts/ci/lib/required-checks.mjs),
+# blocks nothing, runs on no schedule, and starts only by hand or on a pull
+# request that changes it or what it runs (the paths below, which include the
+# stack script the web walk shares and Dependabot's action bumps of this file), and holds no secret: the stack is a
 # throwaway local Supabase with the demo chapter (scripts/ci/demo-stack.sh,
 # shared with the web walk), never staging or production, and the APK is
 # built on the runner with no Expo account or paid service, then thrown away.
@@ -25,14 +27,22 @@ on:
     paths:
       - ".github/workflows/mobile-emulator-proof.yml"
       - "apps/mobile/.maestro/proof/**"
+      # The subflow it reuses, and the seed whose messages it waits for.
+      - "apps/mobile/.maestro/subflows/dismiss-interstitials.yaml"
+      - "scripts/demo/**"
       - "scripts/ci/demo-stack.sh"
       - "scripts/ci/mobile-emulator-proof.sh"
       - "scripts/ci/android-proof-cleartext.mjs"
       - "scripts/ci/emulator-open-times.mjs"
   workflow_dispatch:
-    # The ref to test is the dispatch's own "Use workflow from" branch or
-    # tag (github.sha), so every local action loads from the tree it tests.
+    # The workflow and its local actions load from the dispatch's "Use
+    # workflow from" branch; `ref` (any branch, tag or commit) is checked out
+    # after them, so the tree tested can be one no branch names.
     inputs:
+      ref:
+        description: Commit, branch or tag to build and walk (empty for the dispatch branch)
+        type: string
+        default: ""
       revert:
         description: A commit to revert in the workspace first (optional), e.g. 37c00e4 for the hang
         type: string
@@ -71,14 +81,15 @@ jobs:
       CI: "1"
       EXPO_NO_TELEMETRY: "1"
       MAESTRO_CLI_NO_ANALYTICS: "1"
+      REF: ${{ inputs.ref }}
       REVERT: ${{ matrix.revert }}
       EXPECT: ${{ matrix.expect }}
       REPEATS: ${{ inputs.repeats || '4' }}
       LIMIT_MS: ${{ inputs.limit_ms || '5000' }}
       RESULTS: ${{ github.workspace }}/proof-results
-      # API 34 x86_64 with Google APIs: the oldest image the app's
-      # minSdk and Google sign-in libraries are both happy on, and the
-      # image the emulator action caches best.
+      # API 34 x86_64 with Google APIs (Play services for Google sign-in):
+      # a recent image, not the floor (the app inherits React Native's
+      # minSdk 24). Chosen, not measured against older ones.
       API_LEVEL: "34"
     steps:
       - name: Checkout
@@ -127,17 +138,32 @@ jobs:
       - name: Setup Supabase CLI
         uses: ./.github/actions/supabase-cli
 
-      # After every local action, so none loads from the reverted tree.
-      - name: Revert a commit in the workspace
-        if: env.REVERT != ''
+      # After every local action, so none loads from the tree tested. The
+      # proof's own scripts then run from that tree, so a revert may not
+      # touch them: the verdict would be decided by the reverted judge.
+      - name: Move to the ref and revert a commit in the workspace
+        if: env.REF != '' || env.REVERT != ''
         run: |
           set -euo pipefail
-          if ! printf '%s' "$REVERT" | grep -Eq '^[0-9a-f]{7,40}$'; then
-            echo "::error::revert must be a commit SHA (got '$REVERT')"
-            exit 1
+          for value in "$REF" "$REVERT"; do
+            if [ -n "$value" ] && ! printf '%s' "$value" | grep -Eq '^[A-Za-z0-9._/-]+$'; then
+              echo "::error::'$value' is not a ref or a commit"
+              exit 1
+            fi
+          done
+          if [ -n "$REF" ]; then
+            git fetch --no-tags origin "$REF" 2>/dev/null || true
+            git checkout --force --detach "$(git rev-parse --verify "${REF}^{commit}" 2>/dev/null || git rev-parse --verify FETCH_HEAD)"
+            git log -1 --oneline
           fi
-          git -c user.name=proof -c user.email=proof@invalid revert --no-commit "$REVERT"
-          git diff --cached --stat
+          if [ -n "$REVERT" ]; then
+            if git diff --name-only "${REVERT}^" "$REVERT" | grep -Eq '^(scripts/ci/|scripts/demo/|apps/mobile/\.maestro/|\.github/)'; then
+              echo "::error::$REVERT touches the proof's own scripts or flow; revert it on a branch instead"
+              exit 1
+            fi
+            git -c user.name=proof -c user.email=proof@invalid revert --no-commit "$REVERT"
+            git diff --cached --stat
+          fi
 
       - name: Bring up the throwaway stack
         run: |
@@ -175,6 +201,10 @@ jobs:
       # key, which only an emulator accepts. One ABI, the emulator's.
       - name: Build the release APK
         working-directory: apps/mobile/android
+        env:
+          # No Sentry token here: the release build would fail on its
+          # source-map upload, as the token-less builds in _mobile-build.yml do.
+          SENTRY_DISABLE_AUTO_UPLOAD: "true"
         run: |
           set -euo pipefail
           started=$(date +%s)
@@ -213,6 +243,8 @@ jobs:
           api-level: ${{ env.API_LEVEL }}
           target: google_apis
           arch: x86_64
+          cores: 3
+          ram-size: 4096M
           force-avd-creation: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: false
@@ -249,12 +281,17 @@ jobs:
           cat "$RUNNER_TEMP/timings.txt" "$RESULTS/timings.txt" 2>/dev/null | tee -a "$GITHUB_STEP_SUMMARY" || true
           if [ "$OUTCOME" = "success" ]; then got=pass; elif [ "$OUTCOME" = "failure" ]; then got=fail; else got="$OUTCOME"; fi
           echo "Verdict: $got, expected: $EXPECT" | tee -a "$GITHUB_STEP_SUMMARY"
-          # A failure before Chat home (the build, the boot, sign-in) has
-          # caught nothing: an expected failure counts only when a run got
-          # as far as the channel list and then failed on the opens.
-          if [ "$got" = fail ] && [ "$EXPECT" = fail ] && [ -z "$(find "$RESULTS" -name 'proof-02-chat-home*.png' -print -quit 2>/dev/null)" ]; then
-            echo "::error::no run reached Chat home, so the failure was not the hang; that is no catch"
-            exit 1
+          # An expected failure counts only as a catch: a run that reached Chat
+          # home and then lost an open to the line or to the wait for messages
+          # (emulator-open-times.mjs writes which runs did). A failure at the
+          # build, the boot, sign-in or the send caught nothing.
+          if [ "$got" = fail ] && [ "$EXPECT" = fail ]; then
+            catches="$(node -e 'try { console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).catches.join(" ")) } catch { console.log("") }' "$RESULTS/verdict.json")"
+            if [ -z "$catches" ]; then
+              echo "::error::the run failed, but no run reached Chat home and then lost an open: that is no catch"
+              exit 1
+            fi
+            echo "Caught by: $catches" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
           [ "$got" = "$EXPECT" ] || { echo "::error::expected $EXPECT, got $got"; exit 1; }
 
@@ -271,4 +308,6 @@ jobs:
             proof-results/
             ${{ runner.temp }}/timings.txt
           if-no-files-found: warn
+          # Maestro's own folders start with a dot.
+          include-hidden-files: true
           retention-days: 14

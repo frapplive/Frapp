@@ -97,7 +97,7 @@ What was checked, on 2026-12-16, against the app running locally on the same kin
 
 What it cannot see, so nobody reads a green run as more than it is:
 
-- **The phone app.** Both hangs of 2026-12-15 were in `apps/mobile`. No CI job runs it yet; #8054's next step is a one-day proof of an Android emulator on GitHub's runners.
+- **The phone app.** Both hangs of 2026-12-15 were in `apps/mobile`. No required job runs it. An advisory proof builds it and opens channels on an Android emulator on GitHub's runners ([`testing.md` § The emulator proof](../mobile/testing.md#the-emulator-proof-on-githubs-runners-8066), #8066); whether it becomes a check waits on its numbers.
 - **A break that needs a sequence it doesn't walk.** It opens each screen once, from one place. The 2026-12-15 channel hang took several opens of a list.
 - **A screen that renders wrong content**, a look, or any screen not in its lists: the rest of Settings' pages, an event, a member, a document, the composer's menus.
 - **A break that only shows sometimes.** Playwright retries a failed test once in CI (`retries: 1`), so a fault that passes on its second try merges, reported as flaky in the job's log.

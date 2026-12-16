@@ -61,6 +61,29 @@ describe("emulator-open-times", () => {
     assert.match(verdict.problems[2], /run-3: logged 0 of 6 opens/);
   });
 
+  it("counts a catch only from a run that reached Chat home and then lost an open", () => {
+    const home = { reachedChatHome: true, openTimedOut: false };
+    const runs = [
+      { name: "run-1", exit: 0, opens: six(900), ...home },
+      // Failed at sign-in: no Chat home, so no catch.
+      { name: "run-2", exit: 1, opens: [], reachedChatHome: false, openTimedOut: false },
+      // Reached Chat home, then failed somewhere other than an open (the send).
+      { name: "run-3", exit: 1, opens: six(900), ...home },
+      // An open over the line.
+      { name: "run-4", exit: 0, opens: [...six(900).slice(0, 5), { channel: "general", ms: 9000 }], ...home },
+      // The wait for a channel's messages ran out.
+      { name: "run-5", exit: 1, opens: six(900).slice(0, 2), reachedChatHome: true, openTimedOut: true },
+    ];
+    assert.deepEqual(judge(runs, 5000, 6).catches, ["run-4", "run-5"]);
+    assert.deepEqual(judge(runs.slice(0, 3), 5000, 6).catches, []);
+  });
+
+  it("refuses a line or count that is not a positive number", () => {
+    for (const [limit, per] of [[Number("5s"), 6], [0, 6], [5000, Number("six")], [5000, 0]]) {
+      assert.throws(() => judge([], limit, per), /must be positive numbers/);
+    }
+  });
+
   it("fails when no run was recorded at all", () => {
     assert.equal(judge([], 5000, 6).ok, false);
   });
@@ -80,9 +103,14 @@ describe("emulator-open-times", () => {
       if (exit !== null) writeFileSync(join(dir, `run-${n}`, "exit"), `${exit}\n`);
       writeFileSync(join(dir, `run-${n}`, "debug", "maestro.log"), `FRAPP_OPEN_MS general ${n * 100}\n`);
     }
+    mkdirSync(join(dir, "run-10", "screens", "flow"), { recursive: true });
+    writeFileSync(join(dir, "run-10", "screens", "flow", "proof-02-chat-home.png"), "");
+    writeFileSync(join(dir, "run-10", "maestro.out"), 'Assertion is false: ".*Undefeated season on the line.*" is visible\n');
     const runs = readRuns(dir);
     assert.deepEqual(runs.map((r) => r.name), ["run-1", "run-2", "run-10"]);
     assert.ok(Number.isNaN(runs[2].exit));
+    assert.deepEqual([runs[0].reachedChatHome, runs[2].reachedChatHome], [false, true]);
+    assert.deepEqual([runs[0].openTimedOut, runs[2].openTimedOut], [false, true]);
     assert.equal(judge(runs, 5000, 1).problems.length, 1);
   });
 });

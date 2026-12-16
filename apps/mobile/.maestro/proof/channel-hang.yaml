@@ -78,7 +78,8 @@ tags:
       CHANNEL: intramurals
       NEWEST: ".*Undefeated season on the line.*"
 # One message, in the last channel opened: it reaches the stack and stays
-# sent (a failed send leaves a retry control on the row).
+# sent. A failed send marks the new look's row "Not sent" with a Retry
+# (frapp/chat/message-row.tsx, MESSAGE_WORDS).
 - tapOn: "intramurals(,.*)?"
 - extendedWaitUntil:
     visible: ".*Undefeated season on the line.*"
@@ -92,6 +93,6 @@ tags:
     visible: ${output.stamp}
     timeout: 15000
 - extendedWaitUntil:
-    notVisible: "Retry sending this message"
+    notVisible: "Not sent"
     timeout: 15000
 - takeScreenshot: proof-04-sent
