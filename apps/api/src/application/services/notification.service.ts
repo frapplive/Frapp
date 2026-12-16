@@ -10,6 +10,8 @@ import { NOTIFICATION_REPOSITORY } from '#domain/repositories/notification.repos
 import type { INotificationRepository } from '#domain/repositories/notification.repository.interface';
 import { PUSH_TOKEN_REPOSITORY } from '#domain/repositories/notification.repository.interface';
 import type { IPushTokenRepository } from '#domain/repositories/notification.repository.interface';
+import { PUSH_RECEIPT_TICKET_REPOSITORY } from '#domain/repositories/notification.repository.interface';
+import type { IPushReceiptTicketRepository } from '#domain/repositories/notification.repository.interface';
 import { NOTIFICATION_PREFERENCE_REPOSITORY } from '#domain/repositories/notification.repository.interface';
 import type { INotificationPreferenceRepository } from '#domain/repositories/notification.repository.interface';
 import { USER_SETTINGS_REPOSITORY } from '#domain/repositories/notification.repository.interface';
@@ -18,6 +20,7 @@ import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interf
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import { NOTIFICATION_PROVIDER } from '#domain/adapters/notification.interface';
 import type {
+  AcceptedPush,
   INotificationProvider,
   PushBatchEntry,
   PushCommunication,
@@ -25,6 +28,7 @@ import type {
 } from '#domain/adapters/notification.interface';
 import type {
   Notification,
+  PushReceiptTicket,
   PushToken,
   NotificationPreference,
   UserSettings,
@@ -41,6 +45,24 @@ import {
   withoutObjectReplacement,
 } from '@repo/validation';
 import { ChatBlockService } from './chat-block.service';
+
+/**
+ * How long after a push its receipt is read: Expo has most within 15 minutes.
+ */
+const PUSH_RECEIPT_DELAY_MS = 15 * 60_000;
+/** How long Expo keeps a receipt: a ticket older than this can't be read. */
+const PUSH_RECEIPT_LIFE_MS = 24 * 60 * 60_000;
+/**
+ * Tickets read per page: PostgREST's `max_rows` (1000, `supabase/config.toml`
+ * and the hosted default) caps a read, so a page asks for no more.
+ */
+const PUSH_RECEIPT_PAGE_SIZE = 1000;
+/**
+ * Pages read per sweep, oldest first: up to 10,000 tickets every 15 minutes.
+ * A backlog past that drains over later sweeps, and what passes a day unread
+ * is reported (`push-receipt-expired-unread`).
+ */
+const PUSH_RECEIPT_SWEEP_PAGES = 10;
 
 /**
  * What a member with no `user_settings` row has, which is every member until
@@ -379,6 +401,8 @@ export class NotificationService {
     private readonly notificationRepo: INotificationRepository,
     @Inject(PUSH_TOKEN_REPOSITORY)
     private readonly pushTokenRepo: IPushTokenRepository,
+    @Inject(PUSH_RECEIPT_TICKET_REPOSITORY)
+    private readonly receiptTicketRepo: IPushReceiptTicketRepository,
     @Inject(NOTIFICATION_PREFERENCE_REPOSITORY)
     private readonly preferenceRepo: INotificationPreferenceRepository,
     @Inject(USER_SETTINGS_REPOSITORY)
@@ -847,9 +871,12 @@ export class NotificationService {
 
     if (batchEntries.length > 0) {
       try {
-        const { invalidTokens } =
+        const { invalidTokens, accepted } =
           await this.pushProvider.sendBatch(batchEntries);
-        await this.pruneInvalidTokens(invalidTokens);
+        await Promise.all([
+          this.pruneInvalidTokens(invalidTokens),
+          this.keepReceiptTickets(accepted, tokens),
+        ]);
       } catch (err) {
         reportCaughtFailure(this.logger, {
           level: 'error',
@@ -938,7 +965,7 @@ export class NotificationService {
   ): Promise<void> {
     if (tokens.length === 0) return;
 
-    const { invalidTokens } = await this.pushProvider.sendToUser(
+    const { invalidTokens, accepted } = await this.pushProvider.sendToUser(
       tokens.map((token) => ({
         token: token.token,
         // A row read before the column existed has no value: a no.
@@ -953,7 +980,135 @@ export class NotificationService {
       ),
     );
 
-    await this.pruneInvalidTokens(invalidTokens);
+    await Promise.all([
+      this.pruneInvalidTokens(invalidTokens),
+      this.keepReceiptTickets(accepted, tokens),
+    ]);
+  }
+
+  /**
+   * Keep each accepted push's ticket so the receipt sweep can read whether
+   * Apple or Google took it (#1517). Best-effort, like the prune: a failed
+   * write loses that push's receipt, never the push, so it never rejects.
+   *
+   * A ticket points at the token's `push_tokens` row, found among the rows
+   * the push was sent to, rather than copying the token: deleting the row
+   * deletes its tickets (#8049).
+   */
+  private async keepReceiptTickets(
+    accepted: readonly AcceptedPush[],
+    sentTo: readonly PushToken[],
+  ): Promise<void> {
+    if (accepted.length === 0) return;
+    const idByToken = new Map(sentTo.map((row) => [row.token, row.id]));
+    const tickets = accepted.flatMap(({ ticketId, token, category }) => {
+      const pushTokenId = idByToken.get(token);
+      return pushTokenId
+        ? [{ ticket_id: ticketId, push_token_id: pushTokenId, category }]
+        : [];
+    });
+    if (tickets.length === 0) return;
+    try {
+      await this.receiptTicketRepo.insertMany(tickets);
+    } catch (err) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'push-receipt-ticket-write',
+        message: `Failed to keep ${accepted.length} push receipt ticket(s); their receipts won't be read`,
+        error: err,
+      });
+    }
+  }
+
+  /**
+   * The receipt sweep (#1517), run every 15 minutes by `ScheduledJobsService`:
+   * read the receipts of pushes sent 15 minutes to a day ago, page by page,
+   * prune each device a receipt says is gone unless the phone registered it
+   * again after the push, and drop every ticket that was read. Tickets past a
+   * day, which Expo no longer keeps receipts for, are dropped unread and
+   * reported, so a sweep that falls behind is heard. The provider reports
+   * any other refusal to Sentry and writes the `push_receipt` record.
+   */
+  async sweepPushReceipts(
+    now: Date,
+  ): Promise<{ read: number; pruned: number; expired: number }> {
+    const readyBefore = new Date(now.getTime() - PUSH_RECEIPT_DELAY_MS);
+    const expiredBefore = new Date(
+      now.getTime() - PUSH_RECEIPT_LIFE_MS,
+    ).toISOString();
+
+    const expired =
+      await this.receiptTicketRepo.deleteSentBefore(expiredBefore);
+    if (expired > 0) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'push-receipt-expired-unread',
+        message: `push_receipt: ${expired} ticket(s) passed a day unread and were dropped; their receipts are lost`,
+      });
+    }
+
+    let read = 0;
+    let pruned = 0;
+    let after: Pick<PushReceiptTicket, 'sent_at' | 'ticket_id'> | null = null;
+    for (let page = 0; page < PUSH_RECEIPT_SWEEP_PAGES; page += 1) {
+      const rows = await this.receiptTicketRepo.findPageSentBefore(
+        expiredBefore,
+        readyBefore.toISOString(),
+        after,
+        PUSH_RECEIPT_PAGE_SIZE,
+      );
+      if (rows.length === 0) break;
+
+      const result = await this.pushProvider.checkReceipts(
+        rows.map((row) => ({
+          ticketId: row.ticket_id,
+          category: row.category,
+        })),
+      );
+      pruned += await this.pruneDeadDevices(rows, result.dead);
+      await this.receiptTicketRepo.deleteByTicketIds(result.read);
+      read += result.read.length;
+
+      if (rows.length < PUSH_RECEIPT_PAGE_SIZE) break;
+      after = rows[rows.length - 1];
+    }
+    return { read, pruned, expired };
+  }
+
+  /**
+   * Prune each device a receipt said is gone, only when its row was last
+   * registered before the push: a phone that registered again since (a
+   * reinstall can bring back the same token) keeps its row. One delete per
+   * device, after its latest dead push; a failure is logged and the rest go
+   * on. Answers how many devices were asked to be pruned.
+   */
+  private async pruneDeadDevices(
+    rows: readonly PushReceiptTicket[],
+    deadTicketIds: readonly string[],
+  ): Promise<number> {
+    if (deadTicketIds.length === 0) return 0;
+    const dead = new Set(deadTicketIds);
+    const lastDeadPush = new Map<string, string>();
+    for (const row of rows) {
+      if (!dead.has(row.ticket_id)) continue;
+      const seen = lastDeadPush.get(row.push_token_id);
+      if (!seen || Date.parse(row.sent_at) > Date.parse(seen)) {
+        lastDeadPush.set(row.push_token_id, row.sent_at);
+      }
+    }
+    for (const [id, sentAt] of lastDeadPush) {
+      await this.pushTokenRepo
+        .deleteIfRegisteredBefore(id, sentAt)
+        .catch((err) => {
+          logThrowable(
+            this.logger,
+            'warn',
+            'Failed to prune a push token a receipt said is gone',
+            err,
+          );
+        });
+    }
+    return lastDeadPush.size;
   }
 
   /**

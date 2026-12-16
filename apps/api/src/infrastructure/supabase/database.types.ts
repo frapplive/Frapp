@@ -151,6 +151,7 @@ import type {
   PredictionMarket,
   PredictionQuestion,
   PredictionStake,
+  PushReceiptTicket,
   PushToken,
   Role,
   RoleTier,
@@ -378,6 +379,8 @@ export interface Database {
       prediction_markets: TableDefinition<PredictionMarket>;
       prediction_questions: TableDefinition<PredictionQuestion>;
       prediction_stakes: TableDefinition<PredictionStake>;
+      /** `20261216064157` (#1517): accepted pushes awaiting their receipt. */
+      push_receipt_tickets: TableDefinition<PushReceiptTicket>;
       push_tokens: TableDefinition<PushToken>;
       role_tiers: TableDefinition<RoleTier>;
       roles: TableDefinition<Role>;

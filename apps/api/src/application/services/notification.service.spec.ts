@@ -16,12 +16,14 @@ import { ChatBlockService } from './chat-block.service';
 import {
   NOTIFICATION_REPOSITORY,
   PUSH_TOKEN_REPOSITORY,
+  PUSH_RECEIPT_TICKET_REPOSITORY,
   NOTIFICATION_PREFERENCE_REPOSITORY,
   USER_SETTINGS_REPOSITORY,
 } from '#domain/repositories/notification.repository.interface';
 import type {
   INotificationRepository,
   IPushTokenRepository,
+  IPushReceiptTicketRepository,
   INotificationPreferenceRepository,
   IUserSettingsRepository,
 } from '#domain/repositories/notification.repository.interface';
@@ -54,6 +56,7 @@ describe('NotificationService', () => {
   let service: NotificationService;
   let mockNotificationRepo: jest.Mocked<INotificationRepository>;
   let mockPushTokenRepo: jest.Mocked<IPushTokenRepository>;
+  let mockReceiptTicketRepo: jest.Mocked<IPushReceiptTicketRepository>;
   let mockPreferenceRepo: jest.Mocked<INotificationPreferenceRepository>;
   let mockSettingsRepo: jest.Mocked<IUserSettingsRepository>;
   let mockMemberRepo: jest.Mocked<IMemberRepository>;
@@ -85,6 +88,7 @@ describe('NotificationService', () => {
       markRegistered: jest.fn(),
       delete: jest.fn(),
       deleteByToken: jest.fn(),
+      deleteIfRegisteredBefore: jest.fn(),
     };
     mockPreferenceRepo = {
       findByUserAndChapter: jest.fn(),
@@ -116,9 +120,20 @@ describe('NotificationService', () => {
       setSelfAssignedRole: jest.fn(),
       countByChapter: jest.fn(),
     };
+    mockReceiptTicketRepo = {
+      insertMany: jest.fn().mockResolvedValue(undefined),
+      findPageSentBefore: jest.fn().mockResolvedValue([]),
+      deleteByTicketIds: jest.fn().mockResolvedValue(undefined),
+      deleteSentBefore: jest.fn().mockResolvedValue(0),
+    };
     mockPushProvider = {
-      sendToUser: jest.fn().mockResolvedValue({ invalidTokens: [] }),
-      sendBatch: jest.fn().mockResolvedValue({ invalidTokens: [] }),
+      sendToUser: jest
+        .fn()
+        .mockResolvedValue({ invalidTokens: [], accepted: [] }),
+      sendBatch: jest
+        .fn()
+        .mockResolvedValue({ invalidTokens: [], accepted: [] }),
+      checkReceipts: jest.fn().mockResolvedValue({ read: [], dead: [] }),
     };
     // Default: the caller has blocked nobody.
     listBlockedUserIds = jest.fn().mockResolvedValue([]);
@@ -128,6 +143,10 @@ describe('NotificationService', () => {
         NotificationService,
         { provide: NOTIFICATION_REPOSITORY, useValue: mockNotificationRepo },
         { provide: PUSH_TOKEN_REPOSITORY, useValue: mockPushTokenRepo },
+        {
+          provide: PUSH_RECEIPT_TICKET_REPOSITORY,
+          useValue: mockReceiptTicketRepo,
+        },
         {
           provide: NOTIFICATION_PREFERENCE_REPOSITORY,
           useValue: mockPreferenceRepo,
@@ -378,7 +397,10 @@ describe('NotificationService', () => {
       mockSettingsRepo.findByUser.mockResolvedValue(null);
       mockNotificationRepo.create.mockResolvedValue(baseNotification);
       mockPushTokenRepo.findByUser.mockResolvedValue([basePushToken]);
-      mockPushProvider.sendToUser.mockResolvedValue({ invalidTokens: [] });
+      mockPushProvider.sendToUser.mockResolvedValue({
+        invalidTokens: [],
+        accepted: [],
+      });
 
       await service.notifyUser('u-1', 'ch-1', {
         title: 'Alex in #general',
@@ -398,7 +420,10 @@ describe('NotificationService', () => {
         mockPreferenceRepo.findByUserChapterCategory.mockResolvedValue(null);
         mockSettingsRepo.findByUser.mockResolvedValue(null);
         mockPushTokenRepo.findByUser.mockResolvedValue([basePushToken]);
-        mockPushProvider.sendToUser.mockResolvedValue({ invalidTokens: [] });
+        mockPushProvider.sendToUser.mockResolvedValue({
+          invalidTokens: [],
+          accepted: [],
+        });
       });
 
       it('stores the message id on the row and sends it in the push', async () => {
@@ -469,7 +494,10 @@ describe('NotificationService', () => {
       mockSettingsRepo.findByUser.mockResolvedValue(null);
       mockNotificationRepo.create.mockResolvedValue(baseNotification);
       mockPushTokenRepo.findByUser.mockResolvedValue([basePushToken]);
-      mockPushProvider.sendToUser.mockResolvedValue({ invalidTokens: [] });
+      mockPushProvider.sendToUser.mockResolvedValue({
+        invalidTokens: [],
+        accepted: [],
+      });
 
       await service.notifyUser('u-1', 'ch-1', {
         title: 'Book the venue \uFFFC',
@@ -843,6 +871,7 @@ describe('NotificationService', () => {
         mockNotificationRepo.create.mockResolvedValue(baseNotification);
         mockPushTokenRepo.findByUser.mockResolvedValue([basePushToken]);
         mockPushProvider.sendToUser.mockResolvedValue({
+          accepted: [],
           invalidTokens: [basePushToken.token],
         });
 
@@ -861,7 +890,10 @@ describe('NotificationService', () => {
         mockSettingsRepo.findByUser.mockResolvedValue(null);
         mockNotificationRepo.create.mockResolvedValue(baseNotification);
         mockPushTokenRepo.findByUser.mockResolvedValue([basePushToken]);
-        mockPushProvider.sendToUser.mockResolvedValue({ invalidTokens: [] });
+        mockPushProvider.sendToUser.mockResolvedValue({
+          invalidTokens: [],
+          accepted: [],
+        });
 
         await service.notifyUser('u-1', 'ch-1', {
           title: 'Test',
@@ -877,6 +909,7 @@ describe('NotificationService', () => {
         mockNotificationRepo.create.mockResolvedValue(baseNotification);
         mockPushTokenRepo.findByUser.mockResolvedValue([basePushToken]);
         mockPushProvider.sendToUser.mockResolvedValue({
+          accepted: [],
           invalidTokens: [basePushToken.token],
         });
         mockPushTokenRepo.deleteByToken.mockRejectedValue(
@@ -1146,7 +1179,10 @@ describe('NotificationService', () => {
         ],
         createManyImpl: echoCreateMany,
       });
-      mockPushProvider.sendBatch.mockResolvedValue({ invalidTokens: [] });
+      mockPushProvider.sendBatch.mockResolvedValue({
+        invalidTokens: [],
+        accepted: [],
+      });
 
       await service.notifyMembers('ch-1', ['u-1', 'u-2'], {
         title: 'fallback',
@@ -1188,7 +1224,10 @@ describe('NotificationService', () => {
 
     it('reads settings for zones even for an URGENT personalized send', async () => {
       stubChapterNotify({ userIds: ['u-1'], createManyImpl: echoCreateMany });
-      mockPushProvider.sendBatch.mockResolvedValue({ invalidTokens: [] });
+      mockPushProvider.sendBatch.mockResolvedValue({
+        invalidTokens: [],
+        accepted: [],
+      });
 
       await service.notifyMembers('ch-1', ['u-1'], {
         title: 'fallback',
@@ -1228,7 +1267,10 @@ describe('NotificationService', () => {
       });
       mockNotificationRepo.create.mockResolvedValue(baseNotification);
       mockPushTokenRepo.findByUser.mockResolvedValue([basePushToken]);
-      mockPushProvider.sendToUser.mockResolvedValue({ invalidTokens: [] });
+      mockPushProvider.sendToUser.mockResolvedValue({
+        invalidTokens: [],
+        accepted: [],
+      });
 
       await service.notifyUser('u-1', 'ch-1', {
         title: 'fallback',
@@ -1706,6 +1748,7 @@ describe('NotificationService', () => {
         tokens: tokensFor(['u-1', 'u-2']),
       });
       mockPushProvider.sendBatch.mockResolvedValue({
+        accepted: [],
         invalidTokens: [
           'ExponentPushToken[dead-1]',
           'ExponentPushToken[dead-1]',
@@ -1837,6 +1880,7 @@ describe('NotificationService', () => {
       const benchService = new NotificationService(
         mockNotificationRepo,
         mockPushTokenRepo,
+        mockReceiptTicketRepo,
         mockPreferenceRepo,
         mockSettingsRepo,
         mockMemberRepo,
@@ -3512,6 +3556,216 @@ describe('NotificationService', () => {
       for (let i = 101; i <= 120; i++) {
         expect(sentNotificationIds.has(`n-u-${i}`)).toBe(false);
       }
+    });
+  });
+  describe('push receipts (#1517, #8049)', () => {
+    const NOW = new Date('2026-12-16T12:00:00.000Z');
+
+    it('keeps the ticket of every accepted push, by its token row', async () => {
+      mockPreferenceRepo.findByUserChapterCategory.mockResolvedValue(null);
+      mockSettingsRepo.findByUser.mockResolvedValue(null);
+      mockNotificationRepo.create.mockResolvedValue(baseNotification);
+      mockPushTokenRepo.findByUser.mockResolvedValue([basePushToken]);
+      mockPushProvider.sendToUser.mockResolvedValue({
+        invalidTokens: [],
+        accepted: [
+          { ticketId: 'r-1', token: basePushToken.token, category: 'tasks' },
+        ],
+      });
+
+      await service.notifyUser('u-1', 'ch-1', {
+        title: 'Task',
+        body: 'Due tomorrow',
+        category: 'tasks',
+      });
+
+      // The row's id, never the token itself (a device credential).
+      expect(mockReceiptTicketRepo.insertMany).toHaveBeenCalledWith([
+        {
+          ticket_id: 'r-1',
+          push_token_id: basePushToken.id,
+          category: 'tasks',
+        },
+      ]);
+    });
+
+    it('keeps the tickets of a chapter-wide send', async () => {
+      const tokens: PushToken[] = [
+        {
+          ...basePushToken,
+          id: 'pt-a',
+          user_id: 'u-1',
+          token: 'ExponentPushToken[a]',
+        },
+        {
+          ...basePushToken,
+          id: 'pt-b',
+          user_id: 'u-2',
+          token: 'ExponentPushToken[b]',
+        },
+      ];
+      stubChapterNotify({ userIds: ['u-1', 'u-2'], tokens });
+      mockPushProvider.sendBatch.mockResolvedValue({
+        invalidTokens: [],
+        accepted: [
+          { ticketId: 'r-a', token: 'ExponentPushToken[a]', category: 'tasks' },
+          { ticketId: 'r-b', token: 'ExponentPushToken[b]', category: 'tasks' },
+        ],
+      });
+
+      await service.notifyChapter('ch-1', {
+        title: 'Task',
+        body: 'Due tomorrow',
+        category: 'tasks',
+      });
+
+      expect(mockReceiptTicketRepo.insertMany).toHaveBeenCalledWith([
+        { ticket_id: 'r-a', push_token_id: 'pt-a', category: 'tasks' },
+        { ticket_id: 'r-b', push_token_id: 'pt-b', category: 'tasks' },
+      ]);
+    });
+
+    it('never fails a send when its ticket cannot be kept', async () => {
+      const reported = jest
+        .spyOn(caughtFailure, 'reportCaughtFailure')
+        .mockImplementation(() => undefined);
+      mockPreferenceRepo.findByUserChapterCategory.mockResolvedValue(null);
+      mockSettingsRepo.findByUser.mockResolvedValue(null);
+      mockNotificationRepo.create.mockResolvedValue(baseNotification);
+      mockPushTokenRepo.findByUser.mockResolvedValue([basePushToken]);
+      mockPushProvider.sendToUser.mockResolvedValue({
+        invalidTokens: [],
+        accepted: [
+          { ticketId: 'r-1', token: basePushToken.token, category: 'tasks' },
+        ],
+      });
+      mockReceiptTicketRepo.insertMany.mockRejectedValue(new Error('down'));
+
+      await expect(
+        service.notifyUser('u-1', 'ch-1', {
+          title: 'Task',
+          body: 'Due tomorrow',
+          category: 'tasks',
+        }),
+      ).resolves.toBe(baseNotification.id);
+      expect(reported).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ site: 'push-receipt-ticket-write' }),
+      );
+    });
+
+    it('reads tickets 15 minutes to a day old, prunes a dead device only if not registered since, and drops what it read', async () => {
+      mockReceiptTicketRepo.findPageSentBefore.mockResolvedValueOnce([
+        {
+          ticket_id: 'r-1',
+          push_token_id: 'pt-a',
+          category: 'tasks',
+          sent_at: '2026-12-16T11:00:00.000Z',
+        },
+        {
+          ticket_id: 'r-1b',
+          push_token_id: 'pt-a',
+          category: 'tasks',
+          sent_at: '2026-12-16T11:05:00.000Z',
+        },
+        {
+          ticket_id: 'r-2',
+          push_token_id: 'pt-b',
+          category: 'tasks',
+          sent_at: '2026-12-16T11:10:00.000Z',
+        },
+      ]);
+      mockPushTokenRepo.deleteIfRegisteredBefore.mockResolvedValue(undefined);
+      mockPushProvider.checkReceipts.mockResolvedValue({
+        read: ['r-1', 'r-1b'],
+        dead: ['r-1', 'r-1b'],
+      });
+
+      await expect(service.sweepPushReceipts(NOW)).resolves.toEqual({
+        read: 2,
+        pruned: 1,
+        expired: 0,
+      });
+
+      expect(mockReceiptTicketRepo.deleteSentBefore).toHaveBeenCalledWith(
+        '2026-12-15T12:00:00.000Z',
+      );
+      expect(mockReceiptTicketRepo.findPageSentBefore).toHaveBeenCalledWith(
+        '2026-12-15T12:00:00.000Z',
+        '2026-12-16T11:45:00.000Z',
+        null,
+        1000,
+      );
+      expect(mockPushProvider.checkReceipts).toHaveBeenCalledWith([
+        { ticketId: 'r-1', category: 'tasks' },
+        { ticketId: 'r-1b', category: 'tasks' },
+        { ticketId: 'r-2', category: 'tasks' },
+      ]);
+      // Once per device, against its latest dead push.
+      expect(mockPushTokenRepo.deleteIfRegisteredBefore).toHaveBeenCalledTimes(
+        1,
+      );
+      expect(mockPushTokenRepo.deleteIfRegisteredBefore).toHaveBeenCalledWith(
+        'pt-a',
+        '2026-12-16T11:05:00.000Z',
+      );
+      expect(mockPushTokenRepo.deleteByToken).not.toHaveBeenCalled();
+      // `r-2` had no receipt yet, so it stays for the next sweep.
+      expect(mockReceiptTicketRepo.deleteByTicketIds).toHaveBeenCalledWith([
+        'r-1',
+        'r-1b',
+      ]);
+    });
+
+    it('pages past a full page from its last row, and stops at a short one', async () => {
+      const page = (n: number, prefix: string) =>
+        Array.from({ length: n }, (_, i) => ({
+          ticket_id: `${prefix}-${String(i).padStart(4, '0')}`,
+          push_token_id: 'pt-a',
+          category: 'chat',
+          sent_at: '2026-12-16T11:00:00.000Z',
+        }));
+      const first = page(1000, 'a');
+      mockReceiptTicketRepo.findPageSentBefore
+        .mockResolvedValueOnce(first)
+        .mockResolvedValueOnce(page(3, 'b'));
+      mockPushProvider.checkReceipts.mockResolvedValue({ read: [], dead: [] });
+
+      await service.sweepPushReceipts(NOW);
+
+      expect(mockReceiptTicketRepo.findPageSentBefore).toHaveBeenCalledTimes(2);
+      expect(mockReceiptTicketRepo.findPageSentBefore).toHaveBeenLastCalledWith(
+        expect.any(String),
+        expect.any(String),
+        first[999],
+        1000,
+      );
+    });
+
+    it('reports tickets that passed a day unread', async () => {
+      const reported = jest
+        .spyOn(caughtFailure, 'reportCaughtFailure')
+        .mockImplementation(() => undefined);
+      mockReceiptTicketRepo.deleteSentBefore.mockResolvedValue(42);
+
+      await expect(service.sweepPushReceipts(NOW)).resolves.toEqual({
+        read: 0,
+        pruned: 0,
+        expired: 42,
+      });
+      expect(reported).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ site: 'push-receipt-expired-unread' }),
+      );
+    });
+
+    it('asks Expo for nothing when no ticket is waiting', async () => {
+      await expect(service.sweepPushReceipts(NOW)).resolves.toEqual({
+        read: 0,
+        pruned: 0,
+        expired: 0,
+      });
+      expect(mockPushProvider.checkReceipts).not.toHaveBeenCalled();
     });
   });
 });

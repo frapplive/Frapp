@@ -182,9 +182,9 @@ const ANDROID_IMPORTANCE_NONE = 2;
 /**
  * Whether the member has switched off `ANDROID_CHANNEL_ID` in the OS settings
  * (the "Chapter notifications" category, or "Turn off" on a delivered push).
- * It is the channel FCM shows a push on when the push names none (`app.json`
- * sets it as the plugin's `defaultChannel`), and the API's pushes name none,
- * so with it off they don't show.
+ * The API's pushes name it (`channelId`, #7228), and it is also the channel
+ * FCM shows a push on when the push names none (`app.json` sets it as the
+ * plugin's `defaultChannel`), so with it off they don't show.
  *
  * `getPushPermission()` can't see it. On Android it reports the
  * POST_NOTIFICATIONS permission and the app-wide switch
