@@ -131,7 +131,7 @@ never finishes is a finding for the owner.
 | Types | `npm run check-types` | clean |
 | Lint | `npm run lint` | clean, plus the `apps/api` warning count: its lint script has no `--max-warnings 0`, so warnings pass silently, and the run must not add one |
 | Layering | `npm run check:dep-cruiser` | violation / baselined / new counts. The baseline is empty, so expect `0 violation(s), 0 baselined, 0 new`; non-zero violations are a regression on `main` to report, and non-zero baselined means someone re-recorded instead of fixing |
-| Duplication | `npm run check:duplication` (a report: no threshold, no CI job since #8123) | the report's clone list (`npx jscpd --config .jscpd.json --reporters consoleFull` shows every clone), above all the web/phone twin pairs |
+| Duplication | `npm run check:duplication` (a report: no threshold, no CI job since #8123) | the percentage and the clone list (`npx jscpd --config .jscpd.json --reporters consoleFull` shows every clone), above all the web/phone twin pairs |
 | Tests | `npm run test -w <workspace>` per workspace in the slice | pass, and the count |
 | Coverage ledgers | the backlog tables in [`tenant-scope-coverage.spec.ts`](../../../apps/api/src/infrastructure/supabase/repositories/tenant-scope-coverage.spec.ts), [`no-as-never.spec.ts`](../../../apps/api/src/infrastructure/supabase/repositories/no-as-never.spec.ts), [`dto-constraint-coverage.spec.ts`](../../../apps/api/src/interface/dtos/dto-constraint-coverage.spec.ts), [`signet.css.spec.ts`](../../../packages/theme/src/signet.css.spec.ts) | each deferred entry is a standing finding with its reason written |
 
