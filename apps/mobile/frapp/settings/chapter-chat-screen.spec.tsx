@@ -219,6 +219,14 @@ describe("the phone's Chapter › Chat", () => {
     expect(state.setTier).toHaveBeenCalled();
   });
 
+  it("shows a config reader the birthday channel as a fact (#2571)", async () => {
+    state.permissions = ["members:view", "chapter-config:view"];
+    await draw(<ChapterChatScreen />);
+    expect(screenText(tree!)).toContain("Birthday posts");
+    expect(screenText(tree!)).toContain("View only");
+    expect(screenText(tree!)).toContain("Off");
+  });
+
   it("gives a viewer without chat admin no tools", async () => {
     state.permissions = ["members:view"];
     await draw(<ChapterChatScreen />);

@@ -44,10 +44,11 @@ export const CHAT_BACKGROUND_LABELS: Record<ChatBackgroundKey, string> = {
 
 /**
  * The line under every background picker, on web and mobile: why a photo is
- * safe to read over, and how it is answerable.
+ * safe to read over, and how it is answerable (the line it posts in chat can
+ * be reported like any other). One line at phone width (#5581).
  */
 export const CHAT_BACKGROUND_PHOTO_NOTE =
-  "Photos are dimmed and blurred so messages stay readable. Setting one posts a line in chat that anyone can report.";
+  "Photos are dimmed and blurred. Setting one posts in chat.";
 
 /** The inherit swatch's label: "(photo)" when the default is a photo it previews as plain. */
 export function chatBackgroundDefaultLabel(
@@ -201,8 +202,8 @@ export function hanukkahFlairCandles(
 /** The officer switch's words, on web and the phone. */
 export const HOLIDAY_SEASON_COPY = {
   label: "Holiday background this season",
-  description:
-    "Dec 1 to 26 and during Hanukkah, channels that follow a Plain chapter default show Holiday.",
+  /** One line (#5581): channels that follow a Plain chapter default show Holiday. */
+  description: "Dec 1–26 and Hanukkah, on Plain channels",
   /** In place of the description when a flip didn't save (it flips back). */
   saveFailed: "Couldn't save. Try again.",
 } as const;

@@ -83,6 +83,9 @@ export const NEW_FRAPP_ROUTES = Object.freeze([
   "/welcome",
   "/bid-night",
   "/found",
+  // No page of its own: sends a viewer to Plan and billing or chat by role
+  // (#7918, `frapp/settings/billing-redirect.tsx`).
+  "/billing",
   "/gallery",
 ]);
 

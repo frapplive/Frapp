@@ -1,11 +1,11 @@
 "use client";
 
+import { TYPES_LIST_WORDS } from "./types-list-words";
 import { useState } from "react";
 import {
   DEFAULT_POINT_WORDS,
   EVENT_TYPE_NAME_MAX_LENGTH,
   EVENT_TYPES_MAX,
-  LOCKED_WORDS,
   TYPE_NAME_NEEDED,
   can,
   describeEventTypeSets,
@@ -40,34 +40,21 @@ import { useMyPermissions } from "./use-user";
  * (`apps/mobile/frapp/settings/event-types.tsx`) both draw this model.
  */
 export const EVENT_TYPES_WORDS = {
+  ...TYPES_LIST_WORDS,
   title: "Event types",
-  count: (count: number) =>
-    count === 1 ? "1 type" : `${count.toLocaleString("en-US")} types`,
   /** Each word that counts points takes the chapter's own (#7551). */
   line: (words: PointWords) =>
     `Picking a type in New event fills in its ${words.points} and attendance. Events already made keep their own.`,
   none: "No event types yet.",
   failed: "Couldn't load the event types.",
-  newType: "New type",
-  editType: "Edit type",
-  name: "Name",
   points: (words: PointWords) => raised(words.points),
   attendance: "Attendance",
   optional: "Optional",
   required: "Required",
-  save: "Save",
   add: "Add type",
   delete: "Delete type",
-  deleteTitle: (name: string) => `Delete ${name}?`,
   deleteLine: eventTypeDeleteConsequence,
-  deleteConfirm: "Delete",
   full: `Limit reached · ${EVENT_TYPES_MAX}`,
-  nameTaken: "Name already used",
-  unchanged: "No changes",
-  saveFailed: "Couldn't save the type.",
-  deleteFailed: "Couldn't delete the type.",
-  /** Under the list for a viewer who can't change it. */
-  cantChange: LOCKED_WORDS.why,
   offline: CHAPTER_CHANNELS_WORDS.offline,
   describe: describeEventTypeSets,
 } as const;

@@ -70,19 +70,23 @@ vi.mock("@/lib/events/google-calendar-connect", () => ({
     disconnecting: false,
   }),
 }));
+const discordReturn = vi.hoisted(() => ({ path: "" }));
 vi.mock("@/lib/settings/discord-link-connect", () => ({
-  useDiscordLinkConnection: () => ({
-    link: {
-      data: state.discord,
-      isError: false,
-      isFetching: false,
-      refetch: vi.fn(),
-    },
-    connect: state.connectDiscord,
-    confirmUnlink: state.unlinkDiscord,
-    linking: false,
-    busy: false,
-  }),
+  useDiscordLinkConnection: ({ returnPath }: { returnPath: string }) => {
+    discordReturn.path = returnPath;
+    return {
+      link: {
+        data: state.discord,
+        isError: false,
+        isFetching: false,
+        refetch: vi.fn(),
+      },
+      connect: state.connectDiscord,
+      confirmUnlink: state.unlinkDiscord,
+      linking: false,
+      busy: false,
+    };
+  },
 }));
 vi.mock("@/frapp/ui/toast", async () => {
   const actual =
@@ -204,6 +208,11 @@ describe("the phone's Linked apps", () => {
     expect(names()).toContain(
       "Try again: Couldn't load your Google Calendar connection",
     );
+  });
+
+  it("has Discord come back to this page, as Google does (#7555)", async () => {
+    await draw();
+    expect(discordReturn.path).toBe("x/settings-page?page=linked-apps");
   });
 
   it("offers Unlink for a linked Discord account", async () => {

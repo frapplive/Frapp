@@ -40,7 +40,11 @@ import {
   type SettingsPageView,
 } from "@repo/hooks";
 import { settingTestId } from "@repo/hooks/settings-search";
-import { CONTROL_WORDS, type PointCategory } from "@repo/validation";
+import {
+  CONTROL_WORDS,
+  LOCKED_WORDS,
+  type PointCategory,
+} from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
@@ -51,6 +55,7 @@ import { Field, TextArea, TextField } from "../ui/field";
 import { NumberField } from "../ui/number-field";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
+import { LockedValue, ViewOnly } from "../ui/locked";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { Choice } from "../ui/segments";
@@ -623,9 +628,16 @@ export function StudyZonesScreen() {
   const [editing, setEditing] = useState<StudyZoneModel | null>(null);
   const { query, words } = zones;
 
+  // A role that can't change the zones reads them as facts (#2571); one
+  // that can't even list them gets the lock alone.
+  const readOnly = zones.canManage ? null : (
+    <View style={styles.viewOnly}>
+      <ViewOnly why={STUDY_ZONES_WORDS.cantChange} />
+    </View>
+  );
   let body: ReactNode;
-  if (!zones.canManage) {
-    body = <Footnote>{STUDY_ZONES_WORDS.cantChange}</Footnote>;
+  if (!zones.canSee) {
+    body = readOnly;
   } else if (query.isError) {
     body = (
       <ErrorCard
@@ -640,6 +652,7 @@ export function StudyZonesScreen() {
   } else {
     body = (
       <View style={styles.stack}>
+        {readOnly}
         {zones.zones.length === 0 ? (
           <EmptyLine line={STUDY_ZONES_WORDS.none} />
         ) : (
@@ -649,20 +662,30 @@ export function StudyZonesScreen() {
                 key={zone.id}
                 title={zone.name}
                 meta={studyZoneLine(zone, words)}
-                onOpen={() => setEditing(zone)}
+                onOpen={zones.canManage ? () => setEditing(zone) : undefined}
                 trailing={
-                  <Switch
-                    label={`${zone.name}: ${STUDY_ZONES_WORDS.on}`}
-                    checked={zone.active}
-                    disabled={Boolean(hold)}
-                    onCheckedChange={(next) => void zones.setActive(zone, next)}
-                  />
+                  zones.canManage ? (
+                    <Switch
+                      label={`${zone.name}: ${STUDY_ZONES_WORDS.on}`}
+                      checked={zone.active}
+                      disabled={Boolean(hold)}
+                      onCheckedChange={(next) =>
+                        void zones.setActive(zone, next)
+                      }
+                    />
+                  ) : (
+                    <LockedValue why={STUDY_ZONES_WORDS.cantChange}>
+                      {zone.active ? LOCKED_WORDS.on : LOCKED_WORDS.off}
+                    </LockedValue>
+                  )
                 }
               />
             ))}
           </Group>
         )}
-        <Footnote>{STUDY_ZONES_WORDS.onWeb}</Footnote>
+        {zones.canManage ? (
+          <Footnote>{STUDY_ZONES_WORDS.onWeb}</Footnote>
+        ) : null}
       </View>
     );
   }
@@ -788,6 +811,7 @@ function ZoneForm({
 
 const styles = StyleSheet.create({
   stack: { gap: space[4] },
+  viewOnly: { flexDirection: "row", justifyContent: "flex-end" },
   filters: {
     flexDirection: "row",
     flexWrap: "wrap",

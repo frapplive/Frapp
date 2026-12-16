@@ -39,7 +39,7 @@ import {
   usePermissionList,
 } from "@repo/hooks";
 import { settingMark } from "@repo/hooks/settings-search";
-import type { PointCategory } from "@repo/validation";
+import { LOCKED_WORDS, type PointCategory } from "@repo/validation";
 import { goWithinPage } from "@/lib/address/address";
 import { downloadBlob } from "../download";
 import { usePaidWriteHold } from "../chat/chapter-modules";
@@ -48,6 +48,7 @@ import { Dialog } from "../ui/dialog";
 import { Field, TextArea, TextField } from "../ui/field";
 import { Picker } from "../ui/picker";
 import { MoreMenu } from "../ui/menu";
+import { LockedValue, ViewOnly } from "../ui/locked";
 import { Group, Row } from "../ui/row";
 import { ReasonDialog } from "../tasks/task-dialogs";
 import { Choice } from "../ui/segments";
@@ -655,7 +656,14 @@ export function StudyZonesView({ item }: { item?: string }) {
     );
   };
 
-  if (!zones.canManage) return <Line>{STUDY_ZONES_WORDS.cantChange}</Line>;
+  // A role that can't change the zones reads them as facts (#2571); one
+  // that can't even list them gets the lock alone.
+  const readOnly = zones.canManage ? null : (
+    <div className="fr:flex fr:justify-end fr:px-1">
+      <ViewOnly why={STUDY_ZONES_WORDS.cantChange} />
+    </div>
+  );
+  if (!zones.canSee) return readOnly;
   if (query.isPending) return <Loading />;
   if (query.isError) {
     return (
@@ -668,7 +676,7 @@ export function StudyZonesView({ item }: { item?: string }) {
     );
   }
 
-  if (drawing !== null) {
+  if (drawing !== null && zones.canManage) {
     const zone =
       drawing === NEW_STUDY_ZONE
         ? null
@@ -701,12 +709,16 @@ export function StudyZonesView({ item }: { item?: string }) {
 
   return (
     <div className="fr:flex fr:flex-col fr:gap-3">
-      <div>
-        <Button unmet={hold ?? null} onClick={() => open(NEW_STUDY_ZONE)}>
-          <S.plus aria-hidden="true" className="fr:size-icon-small" />
-          {STUDY_ZONES_WORDS.newZone}
-        </Button>
-      </div>
+      {zones.canManage ? (
+        <div>
+          <Button unmet={hold ?? null} onClick={() => open(NEW_STUDY_ZONE)}>
+            <S.plus aria-hidden="true" className="fr:size-icon-small" />
+            {STUDY_ZONES_WORDS.newZone}
+          </Button>
+        </div>
+      ) : (
+        readOnly
+      )}
       {zones.zones.length === 0 ? (
         <EmptyLine>{STUDY_ZONES_WORDS.none}</EmptyLine>
       ) : (
@@ -716,15 +728,21 @@ export function StudyZonesView({ item }: { item?: string }) {
               key={zone.id}
               title={zone.name}
               meta={studyZoneLine(zone, words)}
-              onOpen={() => open(zone.id)}
+              onOpen={zones.canManage ? () => open(zone.id) : undefined}
               trailing={
-                <Switch
-                  label={`${zone.name}: ${STUDY_ZONES_WORDS.on}`}
-                  checked={zone.active}
-                  disabled={Boolean(hold)}
-                  title={hold ?? undefined}
-                  onCheckedChange={(next) => void zones.setActive(zone, next)}
-                />
+                zones.canManage ? (
+                  <Switch
+                    label={`${zone.name}: ${STUDY_ZONES_WORDS.on}`}
+                    checked={zone.active}
+                    disabled={Boolean(hold)}
+                    title={hold ?? undefined}
+                    onCheckedChange={(next) => void zones.setActive(zone, next)}
+                  />
+                ) : (
+                  <LockedValue why={STUDY_ZONES_WORDS.cantChange}>
+                    {zone.active ? LOCKED_WORDS.on : LOCKED_WORDS.off}
+                  </LockedValue>
+                )
               }
             />
           ))}

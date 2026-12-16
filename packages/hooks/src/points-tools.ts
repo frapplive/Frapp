@@ -9,6 +9,7 @@ import {
 import {
   ADJUST_POINTS_LABEL,
   CONTROL_WORDS,
+  LOCKED_WORDS,
   POINT_CATEGORIES,
   POINTS_ADJUSTMENT_MAX,
   POINTS_REASON_MAX_LENGTH,
@@ -986,8 +987,11 @@ export const STUDY_ZONES_WORDS = {
   switchFailed: (name: string, on: boolean) =>
     `Couldn't turn ${name} ${on ? "on" : "off"}. Try again in a moment.`,
   deleteFailed: "Couldn't delete the zone.",
-  /** The view's line for a role that can't manage zones: a line, not a hover word. */
-  cantChange: "Your role can't manage study zones.",
+  /**
+   * The lock's word for a role that can see the zones but not change them
+   * (#2571): the shared reason, never a sentence under the list.
+   */
+  cantChange: LOCKED_WORDS.why,
   offline: OFFLINE,
 } as const;
 
@@ -1267,6 +1271,19 @@ export const ZONE_RADIUS_FEET = {
   max: Math.floor(metersToFeet(ZONE_RADIUS_MAX_M)),
 } as const;
 
+/**
+ * Who may see the zones as facts: `GET /v1/geofences`'s `members:view`
+ * (study.controller.ts). A role without `geofences:manage` reads them with
+ * their On or Off, and changes nothing (#2571).
+ */
+export function canSeeStudyZones(
+  permissions: readonly string[] | null | undefined,
+): boolean {
+  return (
+    can("members:view", permissions ?? []) || canManageStudyZones(permissions)
+  );
+}
+
 /** Who may change the zones: the routes' `geofences:manage`. */
 export function canManageStudyZones(
   permissions: readonly string[] | null | undefined,
@@ -1297,8 +1314,10 @@ export function studyZoneOutlineAddress(zoneId: string | null): string {
 /** The zones, who can change them, and the switch and delete on each. */
 export function useStudyZones({ tell }: { tell: (line: string) => void }) {
   const words = usePointWords();
-  const canManage = canManageStudyZones(useMyPermissions().data?.permissions);
-  const query = useGeofences({ enabled: canManage });
+  const permissions = useMyPermissions().data?.permissions;
+  const canManage = canManageStudyZones(permissions);
+  const canSee = canSeeStudyZones(permissions);
+  const query = useGeofences({ enabled: canSee });
   const update = useUpdateGeofence();
   const remove = useDeleteGeofence();
   const zones = useMemo(() => studyZones(query.data), [query.data]);
@@ -1307,6 +1326,7 @@ export function useStudyZones({ tell }: { tell: (line: string) => void }) {
   return {
     words,
     canManage,
+    canSee,
     query,
     zones: zones.map((zone) =>
       zone.id in flipped ? { ...zone, active: flipped[zone.id]! } : zone,

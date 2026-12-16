@@ -72,8 +72,6 @@ export type FlipEntry =
 /** The pages outside `app/(dashboard)` a member reaches from inside the app. */
 export const EXTRA_ROUTES = ["/check-in"] as const;
 
-/** `/billing` landing a member without `billing:view` on chat (#7918). */
-const BILLING_BY_ROLE = 7918;
 /** A posting up for grabs opened to manage it (#7840). */
 const MANAGE_POSTING = 7840;
 /** Messages, chat and a channel's settings (Stage 2, #6450). */
@@ -106,11 +104,6 @@ function home(
   extra: Omit<Extract<FlipEntry, { kind: "home" }>, "kind">,
 ): FlipEntry {
   return { kind: "home", ...extra };
-}
-
-/** `to` with `key=:key` added to its query, the flip's carried value. */
-function carrying(to: string, key: string): string {
-  return `${to}${to.includes("?") ? "&" : "?"}${key}=:${key}`;
 }
 
 function redirect(
@@ -208,19 +201,12 @@ export const WEB_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
   // Today's single-file Upload took any document; the new one does too,
   // saving a file that isn't a PDF as it is (#7835).
   "/backwork/upload": HOME,
-  // Today's sends a member without `billing:view` to chat. One address
-  // can't branch by role, so that landing is owed (#7918); My invoices is
-  // gone from both front ends with dues (Paul, 2026-12-14, #7928). A Stripe
-  // return's `checkout` rides along to its activation wait (#7713).
-  "/billing": redirect(settingsTarget(SETTINGS_REDIRECTS["/billing"]), {
-    lacks: { "a member without billing:view on chat": BILLING_BY_ROLE },
-    by: {
-      checkout: carrying(
-        settingsTarget(SETTINGS_REDIRECTS["/billing"]),
-        "checkout",
-      ),
-    },
-  }),
+  // The new tree serves it (#7918): a viewer with `billing:view` goes to
+  // Plan and billing, carrying a Stripe return's `checkout` to its
+  // activation wait (#7713), and anyone else to chat, as today's does
+  // (`frapp/settings/billing-redirect.tsx`). My invoices is gone from both
+  // front ends with dues (Paul, 2026-12-14, #7928).
+  "/billing": HOME,
   // A council's home (3H step 3, #7695), web only.
   "/chapters": HOME,
   "/chat": home({ owes: { new: CHAT, setup: ONBOARDING } }),

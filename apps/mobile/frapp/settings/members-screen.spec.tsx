@@ -8,6 +8,8 @@ import {
 } from "@repo/hooks/members-settings-fixtures";
 
 const state = vi.hoisted(() => ({
+  /** What the Role for new invites row asked for: may it read who it can invite. */
+  mayInvite: [] as boolean[],
   offline: false,
   permissions: [] as string[],
   config: undefined as Record<string, unknown> | undefined,
@@ -89,13 +91,16 @@ vi.mock("@repo/hooks", async () => {
     useInvitedList: () => ({
       data: state.invited ? { ...state.invited, recent: [] } : undefined,
     }),
-    useDefaultInviteRole: (configuredId: string | null) => ({
-      options: [{ id: "r-new", name: "New Member" }],
-      selectedId: configuredId,
-      dangling: false,
-      loading: false,
-      failed: false,
-    }),
+    useDefaultInviteRole: (configuredId: string | null, mayInvite: boolean) => (
+      state.mayInvite.push(mayInvite),
+      {
+        options: [{ id: "r-new", name: "New Member" }],
+        selectedId: configuredId,
+        dangling: false,
+        loading: false,
+        failed: false,
+      }
+    ),
     useMemberFieldOrder: () => ({
       read: {
         data: state.fields,
@@ -212,6 +217,15 @@ describe("the phone's Members and invites", () => {
     expect(said).not.toContain("Role for new invites");
   });
 
+  it("reads who the default role may be only with members:invite (#7637)", async () => {
+    state.mayInvite = [];
+    state.permissions = ["chapter-config:view", "chapter-config:manage"];
+    await draw(<MembersPageScreen />);
+    expect(screenText(tree!)).toContain("Role for new invites");
+    expect(state.mayInvite.length).toBeGreaterThan(0);
+    expect(state.mayInvite.every((asked) => asked === false)).toBe(true);
+  });
+
   it("opens the Directory on Invited for the Invited row, as web's does", async () => {
     await draw(<MembersPageScreen />);
     await press("Invited");
@@ -225,9 +239,7 @@ describe("the phone's Members and invites", () => {
       tree!.root
         .findAll((each) => (each.type as unknown) === "Pressable")
         .find((each) =>
-          String(each.props.accessibilityLabel).startsWith(
-            "Invited",
-          ),
+          String(each.props.accessibilityLabel).startsWith("Invited"),
         )!;
     expect(screenText({ root: invitedRow() } as never)).toContain("0");
     act(() => tree!.unmount());

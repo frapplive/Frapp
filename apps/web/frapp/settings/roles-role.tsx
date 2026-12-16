@@ -35,6 +35,10 @@ import {
   type TieredRole,
   type TierRow,
 } from "@repo/hooks/role-tiers";
+import {
+  ROLE_CHANNELS_WORDS,
+  useRoleChannels,
+} from "@repo/hooks/role-channels";
 import { rolesViewState } from "@repo/hooks/roles-view-model";
 import {
   roleTierChoices,
@@ -63,10 +67,11 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { IconButton } from "../ui/icon-button";
 import { Picker, PickerPill, type PickerOption } from "../ui/picker";
 import { Field, TextField } from "../ui/field";
-import { LockedValue } from "../ui/locked";
+import { LockMark, LockedValue, ViewOnly } from "../ui/locked";
 import { Popover } from "../ui/popover";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
+import { EmptyLine } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
@@ -87,7 +92,8 @@ import { SavedField, savedOrSaid } from "./saved-field";
 /**
  * A role, opened (R15Settings "A role, opened"; `?view=role&item=<id>`):
  * its name, then Tier, Color, Members and Can be @mentioned, each saved the
- * moment it changes (rulebook § 9), then its permissions. A role in a tier
+ * moment it changes (rulebook § 9), then the channels it sees (#5764),
+ * then its permissions. A role in a tier
  * lists each permission with what it ends up with, On or Off, and a menu of
  * three answers: the same as the tier, On, Off (Discord's per-role override:
  * inherit, allow, deny). One set apart from its tier takes the chapter's
@@ -267,6 +273,13 @@ function RoleBody({
           />
         )}
       </Group>
+      {everyone ? null : (
+        <RoleChannels
+          role={role}
+          permissions={reach.held}
+          isOffline={isOffline}
+        />
+      )}
       {view.viewAs ? <ViewAsRow role={role} permissions={view.viewAs} /> : null}
       {view.tier && !view.wildcard ? (
         <OverrideList
@@ -375,6 +388,90 @@ function HolderRows({
       }
     />
   ));
+}
+
+/**
+ * Channels (#5764): the channels whose who can see names this role, each
+ * with Remove, and Add a channel in the header, offering only channels that
+ * already have a list (`useRoleChannels`). Who can see only; who can post
+ * stays on the channel. A channel whose list is this role alone shows the
+ * lock instead of Remove, since the API refuses an empty list. Without
+ * `channels:manage` the rows are facts under View only. The Everyone role
+ * has no section: it sees every channel open to everyone already.
+ */
+function RoleChannels({
+  role,
+  permissions,
+  isOffline,
+}: {
+  role: TieredRole;
+  permissions: Iterable<string>;
+  isOffline: boolean;
+}) {
+  const channels = useRoleChannels(role, {
+    permissions,
+    isOffline,
+    tell: (line) => toast({ line }),
+    failed,
+  });
+  if (!channels.loaded) return null;
+  const { rows, choices, canManage, writable, pending } = channels;
+  return (
+    <section className="fr:flex fr:flex-col fr:gap-1">
+      <SectionHeader
+        title={ROLE_CHANNELS_WORDS.title}
+        action={
+          !canManage ? (
+            <ViewOnly why={ROLE_CHANNELS_WORDS.viewOnly} />
+          ) : choices.length > 0 ? (
+            <Picker<string>
+              value={null}
+              placeholder={ROLE_CHANNELS_WORDS.add}
+              label={ROLE_CHANNELS_WORDS.addLabel(role.name)}
+              align="end"
+              options={choices}
+              disabled={!writable}
+              onChange={(id) => void channels.add(id)}
+            />
+          ) : undefined
+        }
+      />
+      <Group>
+        {rows.length === 0 ? (
+          <EmptyLine>{ROLE_CHANNELS_WORDS.none}</EmptyLine>
+        ) : (
+          rows.map((row) => (
+            <Row
+              key={row.id}
+              size="compact"
+              lead={
+                <S.channel
+                  aria-hidden="true"
+                  className="fr:size-icon-small fr:text-text-faint"
+                />
+              }
+              title={row.name}
+              trailing={
+                !canManage ? undefined : row.onlyOne ? (
+                  <LockMark why={ROLE_CHANNELS_WORDS.onlyOne} />
+                ) : (
+                  <IconButton
+                    size="small"
+                    label={ROLE_CHANNELS_WORDS.remove(row.name, role.name)}
+                    word={CONTROL_WORDS.remove}
+                    disabled={!writable || pending.has(row.id)}
+                    onClick={() => void channels.remove(row.id)}
+                  >
+                    <S.close aria-hidden="true" />
+                  </IconButton>
+                )
+              }
+            />
+          ))
+        )}
+      </Group>
+    </section>
+  );
 }
 
 /** The role's tier, as a picker (`roleTierChoices`). */

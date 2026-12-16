@@ -211,7 +211,6 @@ describe("every legacy web route has a home or a flip redirect", () => {
     for (const [panel, to] of Object.entries(BACKWORK_PANELS)) {
       expect(by("/backwork")[`panel=${panel}`]).toBe(to);
     }
-    expect(by("/billing").checkout).toMatch(/[?&]checkout=:checkout$/);
     expect(by("/geofences").zone).toMatch(/[?&]item=:zone$/);
     // As the window opens today's link to a zone's editor.
     const link = oldSettingsWebLink({

@@ -61,6 +61,7 @@ import { AboutMark } from "../ui/about-mark";
 import { Button } from "../ui/button";
 import { Header } from "../ui/header";
 import { MenuSheet } from "../ui/menu";
+import { LockedValue, ViewOnly } from "../ui/locked";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { Choice } from "../ui/segments";
@@ -412,16 +413,20 @@ function ReportItem({
   );
 }
 
-/** Birthday posts: which channel, or Off, picked from a sheet. */
+/**
+ * Birthday posts: which channel, or Off, picked from a sheet. A viewer
+ * without `chapter-config:manage` sees the pick as a fact (#2571).
+ */
 function BirthdayPosts() {
   const permissions = usePermissionList();
   const manages = can("chapter-config:manage", permissions);
-  const config = useOrgConfig({ enabled: manages });
+  const sees = manages || can("chapter-config:view", permissions);
+  const config = useOrgConfig({ enabled: sees });
   const channelsQuery = useChannels();
   const patch = usePatchOrgConfig();
   const pending = usePendingConfigKeys().has("birthday_channel_id");
   const [picking, setPicking] = useState(false);
-  if (!manages) return null;
+  if (!sees) return null;
   const { channelId, loaded, channels, value, line } = birthdayPostsView(
     config.data,
     channelsQuery,
@@ -432,7 +437,10 @@ function BirthdayPosts() {
       .catch(() => toast({ line: BIRTHDAY_POSTS_COPY.saveFailed }));
   return (
     <View>
-      <SectionHeader title={BIRTHDAY_POSTS_COPY.title} />
+      <SectionHeader
+        title={BIRTHDAY_POSTS_COPY.title}
+        action={manages ? undefined : <ViewOnly />}
+      />
       {config.data === undefined ? (
         config.isError ? (
           <ErrorCard
@@ -446,11 +454,21 @@ function BirthdayPosts() {
             size="base"
             setting="birthday-posts"
             title={BIRTHDAY_POSTS_COPY.label}
-            meta={value ?? undefined}
-            trailing={opens}
-            onOpen={() => {
-              if (loaded && !pending) setPicking(true);
-            }}
+            meta={manages ? (value ?? undefined) : undefined}
+            trailing={
+              manages ? (
+                opens
+              ) : (
+                <LockedValue>{value ?? BIRTHDAY_POSTS_COPY.off}</LockedValue>
+              )
+            }
+            onOpen={
+              manages
+                ? () => {
+                    if (loaded && !pending) setPicking(true);
+                  }
+                : undefined
+            }
           />
         </Group>
       )}

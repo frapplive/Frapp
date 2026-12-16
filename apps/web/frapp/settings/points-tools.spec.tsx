@@ -684,10 +684,28 @@ describe("Study zones", () => {
       screen.getByText("Couldn't load the study zones."),
     ).toBeInTheDocument();
     second.unmount();
+  });
+
+  it("shows a role that can't manage zones the zones as facts (#2571)", () => {
     state.permissions = ["members:view"];
+    const first = render(<StudyZonesView />);
+    expect(
+      screen.getByRole("button", { name: "View only. Locked for your role" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Main library")).toBeInTheDocument();
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /New zone/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Your role can't manage study zones."),
+    ).toBeNull();
+    first.unmount();
+    state.permissions = [];
     render(<StudyZonesView />);
     expect(
-      screen.getByText("Your role can't manage study zones."),
+      screen.getByRole("button", { name: "View only. Locked for your role" }),
     ).toBeInTheDocument();
+    expect(screen.queryByText("Main library")).not.toBeInTheDocument();
   });
 });
