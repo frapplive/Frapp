@@ -42,7 +42,11 @@ export type InviteHouse = components["schemas"]["InviteHouseDto"];
  *   house (`ownHouse`) when the caller has it, so a dead link still shows it.
  */
 export type JoinInviteCase =
-  "live" | "no-sharer" | "months-later" | "expired" | "already-member";
+  | "live"
+  | "no-sharer"
+  | "months-later"
+  | "expired"
+  | "already-member";
 
 /**
  * How long ago the newest class's first member moved in before a joiner
