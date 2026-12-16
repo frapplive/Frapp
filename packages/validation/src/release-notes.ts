@@ -136,6 +136,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "A category's chat settings now name every channel that moves with it, with a count for ones you can't see.",
       "Settings now lists the devices you're signed in on, so you can sign out a lost phone from any other.",
       "Sign in on a new phone or browser and Frapp welcomes you back to your chapter, with what came with you.",
+      "Start minutes now offers Upload a meeting transcript, so a call's exported transcript drafts the minutes.",
     ],
     phone: [
       "On Android, linking Discord in Settings now brings you back to Linked apps.",
