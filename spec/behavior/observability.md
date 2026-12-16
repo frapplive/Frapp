@@ -562,6 +562,35 @@ Mobile asks for notification permission only after the member taps "Turn on", on
 
 Neither property is content. The allow rate is a Trends insight: events with `answer = allowed` over all `push-prompt-answered` events, broken down by `surface`.
 
+## Recorder Telemetry
+
+The phone's meeting recorder ([`meetings.md` § Recording in the app](meetings.md#recording-in-the-app)) runs for an hour or two with nobody looking at it, and until 2026-12-15 it told nothing once it had started: a meeting that recorded 1:38 of its 18 minutes left no trace in Sentry or PostHog ([#8045](https://github.com/frapplive/Frapp/issues/8045)). The controller (`apps/mobile/lib/minutes/recorder/controller.ts`) now reports each thing below as it happens, and `report.ts` beside it sends each report two ways.
+
+**To Sentry**, every report is a breadcrumb under the category `recorder`, so any later event from that phone carries the recording's history. The phone's Sentry hooks drop a breadcrumb's `data` and an event's `extra` ([§ Error Tracking](#error-tracking)), so a report's numbers are written into the breadcrumb's message, as `interrupted seconds=98 wallSeconds=100` or `recording_again by=itself gapSeconds=300 tries=60`, and an event's are tags (`recorder_gap_seconds`, `recorder_tries`, `recorder_seconds`). Four are events of their own, tagged `area:recorder` and `recorder_step`: a start that was refused, threw or never finished (#7947, #7990), a clock that never moved after Start, a microphone still taken a minute after it went (`interruption_long`, a warning), and a recorder that says it is recording while its clock has stood still for ten seconds (`clock_stuck`, an error). A recording Frapp was closed or killed in the middle of is found on the next launch and leaves one breadcrumb then (`found_after_restart`); the breadcrumbs from before the app died went with it.
+
+**To PostHog**, six client events go through `AnalyticsContext` `track` like the outbox events, named once in `RECORDER_EVENTS` (`report.ts`). Each also carries `platform` (`ios` or `android`).
+
+| Event name                 | Recorded when                                                                          | Extra properties                                                                                                    |
+| -------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `recorder-started`         | The clock starts after a tap on Start recording                                        | `total_ms`, and `<step>_ms` for each step the start told (`mic_answered_ms`, `prepared_ms`, `saved_ms` and the rest) |
+| `recorder-start-refused`   | A start ends without recording                                                         | `kind` (`microphone_denied`, `low_storage`, `start_hung`, `start_failed`, ...), `last_step`, `ms`                    |
+| `recorder-interrupted`     | The recorder stops and nobody here paused it: a call, or another app took the microphone | `recorded_seconds`, `wall_seconds`                                                                                  |
+| `recorder-recording-again` | It records again after that                                                            | `by` (`itself` when the phone handed it back, `member` for a tap on Resume), `gap_seconds`, `tries`                 |
+| `recorder-clock-stuck`     | It says it is recording and its clock has not moved for ten seconds                    | `recorded_seconds`                                                                                                  |
+| `recorder-finished`        | The recording ends, or one Frapp died in the middle of is found on the next launch     | `end`, `recorded_seconds`, `wall_seconds`, `interrupted_seconds`, `paused_seconds`, `interruptions`; found after a restart, only `end`, `recorded_seconds` and `after_restart: true` |
+
+Every `_ms` on `recorder-started` is counted from the tap, so the time one step took is its mark less the one before. `tries` counts how often the recorder was asked to carry on during that interruption: the phone asks by itself every five seconds, and each tap on Resume is one more. `end` is why the recording stopped (`stopped`, `on_phone`, `max_reached`, `storage`, `outside`), `recovered` for one found after a restart, or `too_short` or `lost` when nothing was kept. A tap on Resume while the microphone is taken counts as bringing it back only once the next second reads it recording; a tap the phone took while a call still held the microphone leaves the same interruption running, so `interruption_long` still comes and `interruptions` counts the call once.
+
+Each event is sent only while its recording's own chapter is the active one. A recording that a chapter switch or a sign-out ended tells Sentry and sends no `recorder-finished`: `track` sends under whichever chapter is active when it is called, and that chapter's opt-out is not the recording's. Until the chapter's opt-out answer has arrived (just after launch, when a recording is found) events wait, at most twenty, and go once it has.
+
+No property names the meeting, its event or anyone in the room, and none is audio or derived from it: lengths, counts and the step names above only. `report.spec.ts` runs each of the six events through `assertContentFreeProperties`, the API's own gate, and fails when an event in `RECORDER_EVENTS` is left out of that check. Android keeps writing silence through a call instead of stopping, so it sends no `recorder-interrupted` for one.
+
+### Reading a meeting that lost audio
+
+- **How much was lost**: on `recorder-finished`, `interrupted_seconds` against `wall_seconds`. A healthy meeting has `recorded_seconds + paused_seconds` close to `wall_seconds`; the difference that `interrupted_seconds` doesn't explain is audio that went missing some other way and is worth reading the breadcrumbs for. `recorded_seconds` is the recorder's own count of what it wrote, not the app's clock, so Android holding that clock with the screen off does not show here. A recording the app died in has no `wall_seconds` at all: it arrives with `after_restart: true` and what the file holds.
+- **Why**: the Sentry breadcrumbs around `interrupted` show what the app was doing when the microphone went, and `tries` on `recorder-recording-again` shows whether asking for it back ever worked. A meeting with no `recorder-finished` and no `after_restart` one was ended by a chapter switch or sign-out, or its phone has not opened Frapp since.
+- **Slow starts**: a Trends insight on `recorder-started`, median of `total_ms`, then of each `<step>_ms`, broken down by `platform`.
+
 ## AI call telemetry
 
 Every model call goes through the API's AI gateway (`AiGatewayService`, [ADR-28](../architecture/adr/adr-28.md) decisions 1 and 12), and each call that reaches a provider leaves two records. Neither holds any text of the prompt, the sources or the answer.

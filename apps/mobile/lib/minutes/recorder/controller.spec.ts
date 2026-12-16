@@ -506,6 +506,53 @@ describe("the app closed", () => {
     expect(h.files.has(URI)).toBe(false);
   });
 
+
+  it("tells the end of a recording it died in, as far as the file says (#8045 review)", async () => {
+    const found = harness(dead());
+    const told = vi.fn();
+    found.controller.setReporter(told);
+    found.files.set(URI, meetingRecorderBytes(5397));
+    await found.controller.restore();
+    expect(told).toHaveBeenCalledTimes(1);
+    expect(told).toHaveBeenCalledWith({
+      step: "found_after_restart",
+      end: "recovered",
+      seconds: 5397,
+    });
+
+    const short = harness(dead({ seconds: 2 }));
+    const toldShort = vi.fn();
+    short.controller.setReporter(toldShort);
+    short.files.set(URI, meetingRecorderBytes(2));
+    await short.controller.restore();
+    expect(toldShort).toHaveBeenCalledWith({
+      step: "found_after_restart",
+      end: "too_short",
+      seconds: 2,
+    });
+
+    const gone = harness(dead());
+    const toldGone = vi.fn();
+    gone.controller.setReporter(toldGone);
+    await gone.controller.restore();
+    expect(toldGone).toHaveBeenCalledWith({
+      step: "found_after_restart",
+      end: "lost",
+      seconds: 5385,
+    });
+  });
+
+  it("tells nothing again for a recording that had already ended before Frapp closed", async () => {
+    const h = harness(dead({ stage: "kept", reason: "upload_failed" }));
+    const told = vi.fn();
+    h.controller.setReporter(told);
+    h.files.set(URI, meetingRecorderBytes(5385));
+    await h.controller.restore();
+    expect(
+      told.mock.calls.map(([report]) => report.step),
+    ).not.toContain("found_after_restart");
+  });
+
   it("sends a finished recording whose upload never happened, without a tap (#7946)", async () => {
     const h = harness(dead({ stage: "kept", seconds: 3000 }));
     h.files.set(URI, meetingRecorderBytes(3000));
@@ -1566,5 +1613,331 @@ describe("a start that never finishes (#7990)", () => {
     await flush();
     h.controller.dispose();
     expect(h.time.watchdog).toBeNull();
+  });
+});
+
+/**
+ * #8045: on 2026-12-15 a meeting recorded 1:38 of its 18 minutes, the
+ * screen never said why, and nothing had been told to anyone. A recording
+ * under way now tells when the microphone goes and comes back, and how the
+ * whole recording went when it ends.
+ */
+describe("telling how a recording went (#8045)", () => {
+  const recording = async () => {
+    const h = harness();
+    const told = vi.fn();
+    h.controller.setReporter(told);
+    await h.controller.start(subject, true);
+    told.mockClear();
+    const steps = () => told.mock.calls.map(([report]) => report.step);
+    const last = (step: string) =>
+      told.mock.calls.map(([report]) => report).findLast((r) => r.step === step);
+    return { ...h, told, steps, last };
+  };
+  /** A call takes the microphone, and asking for it back does nothing. */
+  const takeMicrophone = (h: Awaited<ReturnType<typeof recording>>) => {
+    h.device.resume = vi.fn();
+    h.phone.recorder!.isRecording = false;
+  };
+
+  it("tells how long the start took and when each step answered", async () => {
+    const h = harness();
+    const told = vi.fn();
+    h.controller.setReporter(told);
+    const begin = held();
+    h.phone.hangBegin = begin.promise;
+    const starting = h.controller.start(subject, true);
+    await flush();
+    h.time.now += 500;
+    begin.release();
+    await starting;
+    expect(told).toHaveBeenLastCalledWith({
+      step: "started",
+      ms: 500,
+      marks: {
+        mic_asked: 0,
+        mic_answered: 0,
+        background_answered: 0,
+        mode_set: 0,
+        saved: 500,
+      },
+    });
+  });
+
+  it("tells a refused start with how far it got", async () => {
+    const h = harness();
+    const told = vi.fn();
+    h.controller.setReporter(told);
+    h.phone.microphone = "denied";
+    await h.controller.start(subject, true);
+    expect(told).toHaveBeenLastCalledWith({
+      step: "start_refused",
+      kind: "microphone_denied",
+      lastStep: "mic_answered",
+      ms: 0,
+    });
+  });
+
+  it("tells the microphone being taken, staying taken, and coming back", async () => {
+    const h = await recording();
+    h.recordTo(98);
+    takeMicrophone(h);
+    h.recordTo(98);
+    expect(h.told).toHaveBeenCalledTimes(1);
+    expect(h.told).toHaveBeenCalledWith({
+      step: "interrupted",
+      seconds: 98,
+      wallSeconds: 2,
+    });
+
+    // A minute on, still taken, after asking for it back every five seconds.
+    for (let i = 0; i < 59; i += 1) h.recordTo(98);
+    expect(h.told).toHaveBeenCalledTimes(1);
+    h.recordTo(98);
+    expect(h.told).toHaveBeenLastCalledWith({
+      step: "interruption_long",
+      gapSeconds: 60,
+      tries: 12,
+    });
+    expect(h.device.resume).toHaveBeenCalledTimes(12);
+    // Told once, however long the call lasts.
+    for (let i = 0; i < 90; i += 1) h.recordTo(98);
+    expect(h.steps()).toEqual(["interrupted", "interruption_long"]);
+
+    // The call ends and iOS hands the microphone back.
+    h.phone.recorder!.isRecording = true;
+    h.recordTo(99);
+    expect(h.told).toHaveBeenLastCalledWith({
+      step: "recording_again",
+      by: "itself",
+      gapSeconds: 151,
+      tries: 30,
+    });
+    expect(h.controller.getState()).toMatchObject({ paused: null });
+  });
+
+  it("tells a second interruption as its own, with its own count of tries", async () => {
+    const h = await recording();
+    h.recordTo(10);
+    takeMicrophone(h);
+    for (let i = 0; i < 8; i += 1) h.recordTo(10);
+    h.phone.recorder!.isRecording = true;
+    h.recordTo(11);
+    h.phone.recorder!.isRecording = false;
+    h.recordTo(11);
+    h.phone.recorder!.isRecording = true;
+    h.recordTo(12);
+    expect(h.steps()).toEqual([
+      "interrupted",
+      "recording_again",
+      "interrupted",
+      "recording_again",
+    ]);
+    expect(h.last("recording_again")).toMatchObject({ gapSeconds: 1, tries: 0 });
+  });
+
+  it("tells the officer's Resume bringing the microphone back", async () => {
+    const h = await recording();
+    h.recordTo(10);
+    h.phone.recorder!.isRecording = false;
+    h.recordTo(10);
+    h.recordTo(10);
+    h.controller.resume();
+    // The tap is told at once; the microphone is told as found only when
+    // the next second reads it recording.
+    expect(h.steps()).toEqual(["interrupted", "resumed"]);
+    expect(h.last("resumed")).toEqual({ step: "resumed", ok: true });
+    h.recordTo(11);
+    expect(h.steps()).toEqual(["interrupted", "resumed", "recording_again"]);
+    expect(h.last("recording_again")).toEqual({
+      step: "recording_again",
+      by: "member",
+      gapSeconds: 2,
+      tries: 1,
+    });
+  });
+
+  it("counts Resume taps through a call as the one interruption it is (#8045 review)", async () => {
+    const h = await recording();
+    h.recordTo(98);
+    // The phone takes each tap, and the call still has the microphone.
+    takeMicrophone(h);
+    h.recordTo(98);
+    for (let second = 1; second <= 150; second += 1) {
+      if (second % 30 === 0) h.controller.resume();
+      h.recordTo(98);
+    }
+    // Still told as taken after its minute: no tap started the count again.
+    expect(h.steps().filter((step) => step !== "resumed")).toEqual([
+      "interrupted",
+      "interruption_long",
+    ]);
+    expect(h.last("interruption_long")).toMatchObject({ gapSeconds: 60 });
+    expect(h.controller.getState()).toMatchObject({ paused: "interrupted" });
+
+    await h.controller.stop();
+    expect(h.last("finished")).toMatchObject({
+      interruptions: 1,
+      interruptedSeconds: 150,
+    });
+  });
+
+  it("counts a Resume the officer followed with a Pause as having taken", async () => {
+    const h = await recording();
+    h.recordTo(10);
+    h.phone.recorder!.isRecording = false;
+    h.recordTo(10);
+    h.controller.resume();
+    h.controller.pause();
+    expect(h.steps()).toEqual([
+      "interrupted",
+      "resumed",
+      "recording_again",
+      "paused",
+    ]);
+    for (let i = 0; i < 20; i += 1) h.recordTo(10);
+    await h.controller.stop();
+    expect(h.last("finished")).toMatchObject({
+      interruptions: 1,
+      interruptedSeconds: 0,
+      pausedSeconds: 20,
+    });
+  });
+
+  it("tells a Pause or a Resume the phone refused, and nothing changes", async () => {
+    const h = await recording();
+    h.recordTo(10);
+    h.device.pause = () => {
+      throw new Error("not now");
+    };
+    h.controller.pause();
+    expect(h.told).toHaveBeenLastCalledWith({ step: "paused", ok: false });
+    expect(h.controller.getState()).toMatchObject({ paused: null });
+
+    takeMicrophone(h);
+    h.recordTo(10);
+    h.device.resume = () => {
+      throw new Error("still on the call");
+    };
+    h.controller.resume();
+    expect(h.told).toHaveBeenLastCalledWith({ step: "resumed", ok: false });
+    expect(h.controller.getState()).toMatchObject({ paused: "interrupted" });
+  });
+
+  it("tells how the recording ended against how long it ran", async () => {
+    const h = await recording();
+    h.recordTo(10);
+    h.controller.pause();
+    for (let i = 0; i < 30; i += 1) h.recordTo(10);
+    h.controller.resume();
+    h.recordTo(20);
+    takeMicrophone(h);
+    for (let i = 0; i < 45; i += 1) h.recordTo(20);
+    h.phone.recorder!.isRecording = true;
+    h.recordTo(21);
+    await h.controller.stop();
+    expect(h.last("finished")).toEqual({
+      step: "finished",
+      end: "stopped",
+      seconds: 21,
+      wallSeconds: 78,
+      interruptedSeconds: 45,
+      pausedSeconds: 30,
+      interruptions: 1,
+    });
+    expect(h.steps().filter((step) => step === "finished")).toHaveLength(1);
+  });
+
+  it("counts an interruption still going when the recording is stopped", async () => {
+    const h = await recording();
+    h.recordTo(98);
+    takeMicrophone(h);
+    // The meeting of 2026-12-15: 1:38 recorded, then the microphone gone.
+    for (let i = 0; i < 16 * 60; i += 1) h.recordTo(98);
+    await h.controller.stop();
+    expect(h.last("finished")).toMatchObject({
+      end: "stopped",
+      seconds: 98,
+      wallSeconds: 961,
+      interruptedSeconds: 959,
+      interruptions: 1,
+    });
+    // Never found again, so never told as found.
+    expect(h.steps()).not.toContain("recording_again");
+  });
+
+  it("tells a recording too short to keep, and one whose file is gone", async () => {
+    const short = await recording();
+    short.recordTo(3);
+    await short.controller.stop();
+    expect(short.last("finished")).toMatchObject({ end: "too_short", seconds: 3 });
+
+    const gone = await recording();
+    gone.recordTo(60);
+    gone.files.delete(URI);
+    await gone.controller.stop();
+    expect(gone.last("finished")).toMatchObject({ end: "lost", seconds: 60 });
+  });
+
+  it("tells a start that ended as it opened by itself, not by the recording before (#8045 review)", async () => {
+    const h = await recording();
+    h.recordTo(60);
+    takeMicrophone(h);
+    for (let i = 0; i < 40; i += 1) h.recordTo(60);
+    // Stopped with the microphone still taken, and sent.
+    await h.controller.stop();
+    expect(h.controller.getState()).toMatchObject({ phase: "idle" });
+    h.told.mockClear();
+
+    // The next one: the member signs out as the microphone opens.
+    const begin = held();
+    h.phone.hangBegin = begin.promise;
+    const starting = h.controller.start(subject, true);
+    await flush();
+    h.time.now += 5 * 60_000;
+    h.controller.dispose();
+    begin.release();
+    await starting;
+    expect(h.last("finished")).toMatchObject({
+      interruptions: 0,
+      interruptedSeconds: 0,
+      pausedSeconds: 0,
+    });
+  });
+
+  it("tells an end nobody here asked for", async () => {
+    const h = await recording();
+    h.recordTo(60);
+    h.phone.ended!();
+    await flush();
+    expect(h.last("finished")).toMatchObject({ end: "outside", seconds: 60 });
+  });
+
+  it("tells a clock that stopped while the recorder says it is recording, once", async () => {
+    const h = await recording();
+    h.recordTo(5);
+    for (let i = 0; i < 9; i += 1) h.recordTo(5);
+    expect(h.told).not.toHaveBeenCalled();
+    h.recordTo(5);
+    expect(h.told).toHaveBeenCalledWith({ step: "clock_stuck", seconds: 5 });
+    for (let i = 0; i < 30; i += 1) h.recordTo(5);
+    expect(h.told).toHaveBeenCalledTimes(1);
+
+    // It moves, then stops again: a second one, told again.
+    h.recordTo(6);
+    for (let i = 0; i < 10; i += 1) h.recordTo(6);
+    expect(h.steps()).toEqual(["clock_stuck", "clock_stuck"]);
+  });
+
+  it("never calls a pause, a call or a healthy recording a stuck clock", async () => {
+    const h = await recording();
+    for (let i = 1; i <= 30; i += 1) h.recordTo(i);
+    h.controller.pause();
+    for (let i = 0; i < 30; i += 1) h.recordTo(30);
+    h.controller.resume();
+    h.recordTo(31);
+    takeMicrophone(h);
+    for (let i = 0; i < 30; i += 1) h.recordTo(31);
+    expect(h.steps()).not.toContain("clock_stuck");
   });
 });

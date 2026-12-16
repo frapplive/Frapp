@@ -209,6 +209,22 @@ const RETRY_RESUME_EVERY_TICKS = 5;
 /** Seconds a fresh recording's clock may sit at zero before it is a stall. */
 const STALL_TICKS = 4;
 /**
+ * Seconds a recorder that says it is recording may go without its clock
+ * moving before that is told (`clock_stuck`). Past a stall's four, because
+ * iOS holds the clock for a moment after a call hands the microphone back.
+ * `spec/behavior/observability.md` § Recorder Telemetry and
+ * `spec/behavior/meetings.md` § Recording in the app state it as ten
+ * seconds, so change it there too.
+ */
+export const CLOCK_STUCK_TICKS = 10;
+/**
+ * How long the microphone may stay taken before it is told as its own event
+ * (`interruption_long`): on 2026-12-15 a meeting recorded 1:38 of its 18
+ * minutes and nothing said so (#8045). The same two specs state it as a
+ * minute, so change it there too.
+ */
+export const LONG_INTERRUPTION_MS = 60_000;
+/**
  * How long one step of a start may sit without the next before the start is
  * given up on (#7990; `spec/behavior/meetings.md` § Recording in the app
  * states both waits, so change it there too). Long enough for a cold recorder to prepare, short
@@ -236,6 +252,33 @@ const SENDS_BY_ITSELF: readonly KeptReason[] = ["stopped", "upload_failed"];
 
 const ignore = () => undefined;
 
+/** One recording's tally of the time it wasn't recording. */
+function newRun() {
+  return {
+    interruptedAt: null as number | null,
+    interruptedMs: 0,
+    interruptions: 0,
+    /** Times the recorder was asked to carry on since the microphone went. */
+    tries: 0,
+    /** This interruption's `interruption_long` has been told. */
+    longTold: false,
+    /**
+     * The officer tapped Resume while the microphone was taken, and the
+     * phone took the tap: the next second says whether the microphone came
+     * back with it.
+     */
+    resumeUnproven: false,
+    pausedAt: null as number | null,
+    pausedMs: 0,
+    /** The length when the clock last moved, and the ticks since. */
+    lastSeconds: 0,
+    stillTicks: 0,
+    stuckTold: false,
+  };
+}
+
+const wholeSeconds = (ms: number) => Math.max(0, Math.round(ms / 1000));
+
 /** The upload begun for the kept file, as the controller holds it. */
 interface HeldUpload {
   meetingId: string;
@@ -262,16 +305,66 @@ export type StartStep =
   | BeginStep
   | "saved";
 
-/** One step of a recording's start, for the reporter. */
+/**
+ * How long after the tap on Record each step of the start answered, in
+ * milliseconds. A step the phone never told is absent.
+ */
+export type StartMarks = Partial<Record<Exclude<StartStep, "start_requested">, number>>;
+
+/** How a recording ended, as its last report names it. */
+export type RecorderEnd = KeptReason | "too_short" | "lost";
+
+/**
+ * What the recorder tells as it goes (#7947, #8045): each step of a start,
+ * then every time the microphone is lost and found again, and how the whole
+ * recording went once it ends. Lengths are seconds of audio (`seconds`) or
+ * of the wall clock (`wallSeconds`, `gapSeconds`); nothing names the meeting.
+ */
 export type RecorderReport =
-  | { step: "start_requested" | "started" | "mic_asked" | BeginStep | "saved" }
+  | { step: "start_requested" | "mic_asked" | BeginStep | "saved" }
   | { step: "mic_answered"; granted: boolean }
   | { step: "background_answered"; allowed: boolean }
+  /** Recording: `ms` from the tap to the clock starting, and each step's mark. */
+  | { step: "started"; ms: number; marks: StartMarks }
   /** The start never finished (#7990): given up on after `START_HUNG_MS`. */
   | { step: "start_hung"; lastStep: StartStep }
-  | { step: "start_refused"; kind: RecorderProblem }
+  | { step: "start_refused"; kind: RecorderProblem; lastStep: StartStep; ms: number }
   | { step: "start_failed"; error: unknown }
-  | { step: "stalled"; isRecording: boolean; seconds: number };
+  | { step: "stalled"; isRecording: boolean; seconds: number }
+  /** The officer's Pause and Resume. `ok` is false when the phone refused. */
+  | { step: "paused" | "resumed"; ok: boolean }
+  /** The microphone stopped and nobody here paused it: a call, another app. */
+  | { step: "interrupted"; seconds: number; wallSeconds: number }
+  /** Still taken after `LONG_INTERRUPTION_MS`. `tries`: times it was asked back. */
+  | { step: "interruption_long"; gapSeconds: number; tries: number }
+  /** Recording again: handed back (`itself`), or the officer's Resume. */
+  | {
+      step: "recording_again";
+      by: "itself" | "member";
+      gapSeconds: number;
+      tries: number;
+    }
+  /** It says it is recording and its clock has stopped moving. */
+  | { step: "clock_stuck"; seconds: number }
+  /** The recording is over: what it holds against how long it ran. */
+  | {
+      step: "finished";
+      end: RecorderEnd;
+      seconds: number;
+      wallSeconds: number;
+      interruptedSeconds: number;
+      pausedSeconds: number;
+      interruptions: number;
+    }
+  /**
+   * Found on the next launch: Frapp was closed or killed while it recorded,
+   * so only what the file holds is known, not how the recording went.
+   */
+  | {
+      step: "found_after_restart";
+      end: "recovered" | "too_short" | "lost";
+      seconds: number;
+    };
 export type RecorderReporter = (report: RecorderReport) => void;
 
 export class MeetingRecorderController {
@@ -305,6 +398,15 @@ export class MeetingRecorderController {
   private stopStartWatch: (() => void) | null = null;
   /** The live start is inside `device.begin`, opening its own recorder. */
   private liveBeginning = false;
+  /** When the live start was asked for, and when each of its steps answered. */
+  private startAt = 0;
+  private startMarks: StartMarks = {};
+  /**
+   * The recording under way, as its last report tells it (#8045): when the
+   * microphone was last lost or paused, how long both have added up to, and
+   * how often it was asked back.
+   */
+  private run = newRun();
 
   constructor(
     private readonly identity: RecorderIdentity,
@@ -427,16 +529,32 @@ export class MeetingRecorderController {
     }
     const { stored, uri } = mine;
     const bytes = uri ? this.device.fileSize(uri) : null;
+    // Frapp was closed or killed while it recorded, so that recording's end
+    // was never told: tell it now, as far as the file says.
+    const died = stored.stage === "recording";
     if (!uri || !bytes) {
+      if (died) {
+        this.report({
+          step: "found_after_restart",
+          end: "lost",
+          seconds: stored.seconds,
+        });
+      }
       await this.store.clear(this.identity).catch(ignore);
       this.dispatch({ type: "lost", meetingId: stored.subject.meetingId });
       this.device.purge(keep);
       return;
     }
-    const died = stored.stage === "recording";
     // An ADTS file states no length, so a recording cut short is measured
     // by its size, and never taken as shorter than what was written down.
     const seconds = died ? this.measured(stored.seconds, bytes) : stored.seconds;
+    if (died) {
+      this.report({
+        step: "found_after_restart",
+        end: seconds < MIN_MEETING_RECORDING_SECONDS ? "too_short" : "recovered",
+        seconds,
+      });
+    }
     if (seconds < MIN_MEETING_RECORDING_SECONDS) {
       this.device.remove(uri);
       await this.store.clear(this.identity).catch(ignore);
@@ -492,11 +610,16 @@ export class MeetingRecorderController {
     const live = () => generation === this.startGeneration;
     this.dispatch({ type: "start_requested", subject });
     this.startStep = "start_requested";
+    this.startAt = this.clock.now();
+    this.startMarks = {};
     this.report({ step: "start_requested" });
     this.watchStart(generation);
     const step = (report: RecorderReport & { step: StartStep }) => {
       if (!live()) return;
       this.startStep = report.step;
+      if (report.step !== "start_requested") {
+        this.startMarks[report.step] = this.clock.now() - this.startAt;
+      }
       this.report(report);
       // Each step answered starts the wait for the next one over.
       if (report.step !== "saved") this.watchStart(generation);
@@ -504,7 +627,7 @@ export class MeetingRecorderController {
     const refuse = (kind: RecorderProblem, neededBytes?: number) => {
       if (!live()) return;
       this.unwatchStart();
-      this.report({ step: "start_refused", kind });
+      this.report(this.refusal(kind));
       this.dispatch({
         type: "start_refused",
         kind,
@@ -573,8 +696,15 @@ export class MeetingRecorderController {
       this.recording = recording;
       step({ step: "saved" });
       this.unwatchStart();
+      // Here, not in `watch`: a start that ends in the same moment (below)
+      // reports how it went too, and must not read the recording before.
+      this.run = newRun();
       this.dispatch({ type: "started" });
-      this.report({ step: "started" });
+      this.report({
+        step: "started",
+        ms: this.clock.now() - this.startAt,
+        marks: { ...this.startMarks },
+      });
       if (this.disposed) {
         // Ended in the moment the microphone opened: close it and keep
         // whatever there is, as `dispose` does for a recording under way.
@@ -621,7 +751,7 @@ export class MeetingRecorderController {
       if (this.state.phase !== "starting" || this.disposed) return;
       const lastStep = this.startStep;
       this.report({ step: "start_hung", lastStep });
-      this.report({ step: "start_refused", kind: "start_hung" });
+      this.report(this.refusal("start_hung"));
       // No longer the live start: whatever it waits on settles harmlessly.
       this.startGeneration += 1;
       this.dispatch({ type: "start_refused", kind: "start_hung" });
@@ -632,6 +762,16 @@ export class MeetingRecorderController {
   private unwatchStart(): void {
     this.stopStartWatch?.();
     this.stopStartWatch = null;
+  }
+
+  /** A start's refusal, with how far it got and how long that took. */
+  private refusal(kind: RecorderProblem): RecorderReport {
+    return {
+      step: "start_refused",
+      kind,
+      lastStep: this.startStep,
+      ms: this.clock.now() - this.startAt,
+    };
   }
 
   /**
@@ -674,10 +814,22 @@ export class MeetingRecorderController {
     if (this.state.phase !== "recording") return;
     const status = this.device.status();
     if (!status) return;
+    const before = this.state.paused;
     this.dispatch({ type: "tick", ...status });
     if (this.state.phase !== "recording") return;
     this.ticks += 1;
+    const unproven = this.run.resumeUnproven;
+    this.run.resumeUnproven = false;
+    if (!unproven) {
+      this.pausedChanged(before, "itself");
+    } else if (this.state.paused !== "interrupted") {
+      // The officer's Resume took: the microphone is back.
+      this.pausedChanged("interrupted", "member");
+    }
+    // Otherwise the phone took the tap and the microphone is still gone: the
+    // same interruption goes on, with its own start and its count of tries.
     this.checkClock(status);
+    this.checkProgress(status);
     if (this.state.paused === "user" && status.isRecording) {
       // iOS restarts every recorder when a call ends, one the officer
       // paused included. Their pause stands: what they stopped the
@@ -695,6 +847,7 @@ export class MeetingRecorderController {
       // phone lying on a table has nobody to tap Resume. Asking is
       // harmless while the call is still on; the next tick reads whether
       // it took.
+      this.run.tries += 1;
       try {
         this.device.resume();
       } catch {
@@ -738,23 +891,143 @@ export class MeetingRecorderController {
     });
   }
 
+  /**
+   * What a recording under way has to tell beyond its first seconds (#8045):
+   * a microphone that has stayed taken for `LONG_INTERRUPTION_MS`, and a
+   * recorder that says it is recording while its clock stands still. Each
+   * is told once, until the recording gets going again.
+   */
+  private checkProgress(status: { isRecording: boolean }): void {
+    if (this.state.phase !== "recording") return;
+    const run = this.run;
+    if (
+      run.interruptedAt !== null &&
+      !run.longTold &&
+      this.clock.now() - run.interruptedAt >= LONG_INTERRUPTION_MS
+    ) {
+      run.longTold = true;
+      this.report({
+        step: "interruption_long",
+        gapSeconds: wholeSeconds(this.clock.now() - run.interruptedAt),
+        tries: run.tries,
+      });
+    }
+    const { seconds } = this.state;
+    if (seconds > run.lastSeconds || !status.isRecording || this.state.paused) {
+      run.lastSeconds = seconds;
+      run.stillTicks = 0;
+      run.stuckTold = false;
+      return;
+    }
+    // A clock that never moved at all is the stall above, told its own way.
+    if (seconds === 0) return;
+    run.stillTicks += 1;
+    if (run.stuckTold || run.stillTicks < CLOCK_STUCK_TICKS) return;
+    run.stuckTold = true;
+    this.report({ step: "clock_stuck", seconds });
+  }
+
+  /**
+   * Keeps the recording's tally as it stops and starts again, and tells the
+   * microphone being lost and found. `by`: who brought it back. A Resume the
+   * phone took while the microphone was taken is not told as found until
+   * the next second reads it recording (`resumeUnproven`): told at the tap,
+   * a Resume every half minute through a call split one long interruption
+   * into many short ones, and `interruption_long` never came.
+   */
+  private pausedChanged(
+    before: "user" | "interrupted" | null,
+    by: "itself" | "member",
+  ): void {
+    if (this.state.phase !== "recording") return;
+    const after = this.state.paused;
+    if (before === after) return;
+    const run = this.run;
+    const now = this.clock.now();
+    if (before === "interrupted") {
+      const gap = now - (run.interruptedAt ?? now);
+      run.interruptedMs += gap;
+      run.interruptedAt = null;
+      this.report({
+        step: "recording_again",
+        by,
+        gapSeconds: wholeSeconds(gap),
+        tries: run.tries,
+      });
+    } else if (before === "user") {
+      run.pausedMs += now - (run.pausedAt ?? now);
+      run.pausedAt = null;
+    }
+    if (after === "interrupted") {
+      run.interruptedAt = now;
+      run.interruptions += 1;
+      run.tries = 0;
+      run.longTold = false;
+      this.report({
+        step: "interrupted",
+        seconds: this.state.seconds,
+        wallSeconds: this.wallSeconds(now),
+      });
+    } else if (after === "user") {
+      run.pausedAt = now;
+    }
+  }
+
+  /** How long ago this recording started, by the wall clock. */
+  private wallSeconds(now: number): number {
+    return wholeSeconds(now - (this.recording?.startedAt ?? now));
+  }
+
+  /** The recording is over: tell how it went, once. */
+  private reportFinished(end: RecorderEnd, seconds: number): void {
+    const run = this.run;
+    const now = this.clock.now();
+    this.report({
+      step: "finished",
+      end,
+      seconds,
+      wallSeconds: this.wallSeconds(now),
+      interruptedSeconds: wholeSeconds(
+        run.interruptedMs +
+          (run.interruptedAt === null ? 0 : now - run.interruptedAt),
+      ),
+      pausedSeconds: wholeSeconds(
+        run.pausedMs + (run.pausedAt === null ? 0 : now - run.pausedAt),
+      ),
+      interruptions: run.interruptions,
+    });
+  }
+
   pause(): void {
     if (this.state.phase !== "recording" || this.state.paused !== null) return;
     try {
       this.device.pause();
       this.dispatch({ type: "paused" });
+      // A Resume a moment ago that the next second hadn't yet confirmed:
+      // the officer has moved on, so it counts as having taken.
+      const before = this.run.resumeUnproven ? "interrupted" : null;
+      this.run.resumeUnproven = false;
+      this.pausedChanged(before, "member");
+      this.report({ step: "paused", ok: true });
     } catch {
       // Still recording; the next tick says so.
+      this.report({ step: "paused", ok: false });
     }
   }
 
   resume(): void {
     if (this.state.phase !== "recording" || this.state.paused === null) return;
+    const before = this.state.paused;
+    if (before === "interrupted") this.run.tries += 1;
     try {
       this.device.resume();
       this.dispatch({ type: "resumed" });
+      if (before === "interrupted") this.run.resumeUnproven = true;
+      else this.pausedChanged(before, "member");
+      this.report({ step: "resumed", ok: true });
     } catch {
       // The microphone is still taken (the call hasn't ended): stay paused.
+      this.report({ step: "resumed", ok: false });
     }
   }
 
@@ -814,18 +1087,21 @@ export class MeetingRecorderController {
     if (!recording || !bytes) {
       const meetingId =
         this.state.phase === "idle" ? "" : this.state.subject.meetingId;
+      this.reportFinished("lost", seconds);
       this.recording = null;
       await this.store.clear(this.identity).catch(ignore);
       this.dispatch({ type: "lost", meetingId });
       return;
     }
     if (seconds < MIN_MEETING_RECORDING_SECONDS) {
+      this.reportFinished("too_short", seconds);
       this.device.remove(recording.uri);
       this.recording = null;
       await this.store.clear(this.identity).catch(ignore);
       this.dispatch({ type: "too_short" });
       return;
     }
+    this.reportFinished(reason, seconds);
     this.recording = { ...recording, seconds, stage: "kept", reason };
     await this.store.save(this.recording).catch(ignore);
     this.dispatch({ type: "saved", seconds, bytes, reason });
