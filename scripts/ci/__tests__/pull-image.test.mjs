@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 // without a daemon or a network.
 const SCRIPT = fileURLToPath(new URL("../pull-image.sh", import.meta.url));
 
-function run(args, { failRefs = [] } = {}) {
+function run(args, { failRefs = [], missingRefs = [], defaultDelays = false } = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), "pull-image-"));
   const log = path.join(dir, "calls.log");
   const fake = path.join(dir, "docker");
@@ -21,12 +21,21 @@ function run(args, { failRefs = [] } = {}) {
 echo "$*" >> '${log}'
 ref="\${@: -1}"
 for f in $FAIL_REFS; do
-  if [ "$1" = pull ] && [ "$ref" = "$f" ]; then echo "toomanyrequests" >&2; exit 1; fi
+  if [ "$1" = pull ] && [ "$ref" = "$f" ]; then echo "toomanyrequests: rate limited" >&2; exit 1; fi
+done
+for f in $MISSING_REFS; do
+  if [ "$1" = pull ] && [ "$ref" = "$f" ]; then echo "manifest unknown" >&2; exit 1; fi
 done
 exit 0
 `,
   );
   chmodSync(fake, 0o755);
+  // A fake sleep records each wait, so the defaults are checked without waiting them out.
+  writeFileSync(path.join(dir, "sleep"), `#!/usr/bin/env bash\necho "sleep $1" >> '${log}'\n`);
+  chmodSync(path.join(dir, "sleep"), 0o755);
+  const delays = defaultDelays
+    ? { PULL_IMAGE_MIRROR_DELAYS: "", PULL_IMAGE_HUB_DELAYS: "" }
+    : { PULL_IMAGE_MIRROR_DELAYS: "0 0 0 0", PULL_IMAGE_HUB_DELAYS: "0 0" };
   try {
     const res = spawnSync("bash", [SCRIPT, ...args], {
       encoding: "utf8",
@@ -34,8 +43,8 @@ exit 0
         ...process.env,
         PATH: `${dir}:${process.env.PATH}`,
         FAIL_REFS: failRefs.join(" "),
-        PULL_IMAGE_MIRROR_DELAYS: "0 0 0 0",
-        PULL_IMAGE_HUB_DELAYS: "0 0",
+        MISSING_REFS: missingRefs.join(" "),
+        ...delays,
       },
     });
     let calls = [];
@@ -44,7 +53,9 @@ exit 0
     } catch {
       // No docker call at all.
     }
-    return { status: res.status, out: res.stdout + res.stderr, calls };
+    const sleeps = calls.filter((c) => c.startsWith("sleep ")).map((c) => Number(c.slice(6)));
+    calls = calls.filter((c) => !c.startsWith("sleep "));
+    return { status: res.status, out: res.stdout + res.stderr, calls, sleeps };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -87,9 +98,34 @@ test("both sources refusing fails the step after two Docker Hub tries", () => {
 });
 
 test("an image from another registry, or no image, is refused before any pull", () => {
-  for (const args of [["ghcr.io/foo/bar:1"], ["localhost:5000/x"], []]) {
+  for (const args of [["ghcr.io/foo/bar:1"], ["localhost:5000/x"], ["pgvector/pgvector@sha256:abc"], []]) {
     const r = run(args);
     assert.equal(r.status, 2, `${args}: ${r.out}`);
     assert.deepEqual(r.calls, []);
   }
+});
+
+test("by default the mirror gets four tries 0/20/40/60s apart, then Docker Hub two tries 0/20s apart", () => {
+  const r = run(["pgvector/pgvector:pg17"], {
+    failRefs: ["mirror.gcr.io/pgvector/pgvector:pg17", "pgvector/pgvector:pg17"],
+    defaultDelays: true,
+  });
+  assert.equal(r.status, 1, r.out);
+  assert.deepEqual(r.sleeps, [0, 20, 40, 60, 0, 20]);
+});
+
+test("an image the mirror doesn't hold goes straight to Docker Hub", () => {
+  const r = run(["someone/rare:1"], { missingRefs: ["mirror.gcr.io/someone/rare:1"], defaultDelays: true });
+  assert.equal(r.status, 0, r.out);
+  assert.deepEqual(r.sleeps, [0, 0]);
+  assert.deepEqual(r.calls, ["pull --quiet mirror.gcr.io/someone/rare:1", "pull --quiet someone/rare:1"]);
+});
+
+test("a fully qualified Docker Hub name is pulled as the short name", () => {
+  const r = run(["docker.io/library/node:24-alpine"]);
+  assert.equal(r.status, 0, r.out);
+  assert.deepEqual(r.calls, [
+    "pull --quiet mirror.gcr.io/library/node:24-alpine",
+    "tag mirror.gcr.io/library/node:24-alpine library/node:24-alpine",
+  ]);
 });

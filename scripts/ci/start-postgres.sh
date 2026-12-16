@@ -3,9 +3,9 @@
 # on localhost:5432 with user and password `postgres`, and wait until it accepts connections.
 #
 # These jobs used a `services:` container until #8127. A service container's image is pulled
-# before any step, with no retry and no second source, so Docker Hub's refusals on 2026-12-16
-# failed both required jobs and dropped every PR from the merge queue. This pulls the image
-# through pull-image.sh (mirror.gcr.io first, Docker Hub second), then runs it.
+# before any step from one source, with only a few seconds of retry, so Docker Hub's refusals
+# on 2026-12-16 failed both jobs (pglite-migrations is required in the merge queue). This
+# pulls the image through pull-image.sh (mirror.gcr.io first, Docker Hub second), then runs it.
 set -euo pipefail
 
 IMAGE="pgvector/pgvector:pg17"
