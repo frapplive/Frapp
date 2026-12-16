@@ -20,6 +20,7 @@ import {
   minutesTabEntries,
   minutesTabsShown,
   minutesTasksView,
+  useMinutesItemTask,
   useMinutesCanAddEvents,
   useMinutesDecisionsOpened,
   useMinutesShownRows,
@@ -39,6 +40,7 @@ import {
   withTellMessage,
   withTellRecipient,
   withoutTell,
+  type ActionItemWho,
   type MeetingActionItem,
   type MinutesDraftTaskRow,
   type MinutesDraftTellRow,
@@ -49,9 +51,14 @@ import {
 } from "@repo/validation";
 import { handEventFormPrefill } from "@repo/chat-core/event-form";
 import { asRoute } from "@/lib/href";
-import { eventPath, newEventPath, taskPath } from "../shell/places";
+import {
+  eventPath,
+  makeTaskOfItemPath,
+  newEventPath,
+  taskPath,
+} from "../shell/places";
 import { color, radius, size, space, text } from "../theme";
-import { Button } from "../ui/button";
+import { Button, IconButton } from "../ui/button";
 import { DateField } from "../ui/date-field";
 import { TaskCircle } from "../ui/day-list";
 import { Face, FaceStack } from "../ui/face";
@@ -70,7 +77,9 @@ import {
 } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
+import { toast, toastLine } from "../ui/toast";
 import { ActionItemWhoChip } from "./action-item-who";
+import { handActionItemTask } from "./suggestion-change";
 import { TellRecipientChip } from "./tell-recipient";
 
 export { minutesTabsShown };
@@ -116,7 +125,7 @@ export function minutesTabPanels({
       "editor" in minutes ? (
         <DraftTasksTab minutes={minutes} />
       ) : (
-        <MinutesTasksTab tasks={minutes.tasks} />
+        <MinutesTasksTab meetingId={minutes.meeting.id} tasks={minutes.tasks} />
       ),
     people: people ? (
       <MinutesPeopleTab people={people} />
@@ -422,8 +431,21 @@ function DecisionRow({
  * over the list says so with its Show all. Until the marks are read none of
  * it shows: any item may already be a task. As web's `MinutesTasksTab`.
  */
-function MinutesTasksTab({ tasks }: { tasks: PostedMinutes["tasks"] }) {
+function MinutesTasksTab({
+  meetingId,
+  tasks,
+}: {
+  meetingId: string;
+  tasks: PostedMinutes["tasks"];
+}) {
+  const router = useRouter();
   const [filter, setFilter] = useState<MinutesTasksFilter>("all");
+  // Make a task opens New task's own screen over the meeting, so Back
+  // comes here again (`suggestion-change.ts`).
+  const onMakeTask = (row: MinutesTaskRow) => {
+    handActionItemTask({ meetingId, row });
+    router.push(asRoute(makeTaskOfItemPath()));
+  };
   const copy = MINUTES_PAGE_COPY.tasks;
   if (tasks.status === "loading") {
     return (
@@ -478,7 +500,18 @@ function MinutesTasksTab({ tasks }: { tasks: PostedMinutes["tasks"] }) {
             action={section.filterable ? filterButton : undefined}
             rows={section.rows}
             shown={MINUTES_TASKS_SHOWN}
-            render={(row) => <TaskRow key={row.index} row={row} />}
+            render={(row) =>
+              row.makeable ? (
+                <MakeableTaskRow
+                  key={row.index}
+                  meetingId={meetingId}
+                  row={row}
+                  onMakeTask={() => onMakeTask(row)}
+                />
+              ) : (
+                <TaskRow key={row.index} row={row} />
+              )
+            }
           />
         ) : null,
       )}
@@ -742,8 +775,8 @@ const FACES_SHOWN = 3;
 /**
  * One action item, as web's `TaskRow`: its task's state as its symbol (the
  * task circle for one never made a task), who and when, the faces of whoever
- * has it. It opens its task only when the marks give the reader its id
- * (`tasks:manage`): a member's own row can't open its task yet (#6449).
+ * has it. It opens its task when the marks give the reader its id: one with
+ * `tasks:manage`, or the member it went to (#6062).
  */
 function TaskRow({ row }: { row: MinutesTaskRow }) {
   const router = useRouter();
@@ -776,6 +809,63 @@ function TaskRow({ row }: { row: MinutesTaskRow }) {
             ))}
           </FaceStack>
         ) : undefined
+      }
+    />
+  );
+}
+
+/**
+ * A Not tasks row, for a reader who may give tasks (#6062), as web's
+ * `MakeableTaskRow`: Assign, a people chip whose picks make the task theirs
+ * once the finder closes, and ⋯ (a long press too) with Make a task, New
+ * task's own screen opened on the item. The row turns into an Open task.
+ */
+function MakeableTaskRow({
+  meetingId,
+  row,
+  onMakeTask,
+}: {
+  meetingId: string;
+  row: MinutesTaskRow;
+  onMakeTask: () => void;
+}) {
+  const copy = MINUTES_PAGE_COPY.tasks;
+  const make = useMinutesItemTask(meetingId);
+  const [who, setWho] = useState<ActionItemWho>({ kind: "nobody" });
+  const send = async () => {
+    const outcome = await make.assign(row, who);
+    if (!outcome) return;
+    // A refusal keeps the picks, so trying again needs no picking again.
+    if (outcome.ok) setWho({ kind: "nobody" });
+    toast({
+      line: outcome.ok ? outcome.line : toastLine(outcome.line, outcome.detail),
+    });
+  };
+  return (
+    <Row
+      size="base"
+      lead={<TaskCircle overdue={false} />}
+      title={row.title}
+      meta={row.meta}
+      trailing={
+        <View style={styles.makeable}>
+          <ActionItemWhoChip
+            label={copy.assignLabel(row.title)}
+            placeholder={copy.assign}
+            offerInvited={false}
+            who={who}
+            onChange={setWho}
+            onDone={() => void send()}
+            // A tap away or Back is a change of mind: nothing is made.
+            onDismiss={() => setWho({ kind: "nobody" })}
+          />
+          <IconButton
+            symbol="task"
+            size="base"
+            label={copy.makeTaskOf(row.title)}
+            onPress={onMakeTask}
+          />
+        </View>
       }
     />
   );
@@ -829,6 +919,7 @@ function MinutesPeopleTab({ people }: { people: MinutesPeople }) {
 
 const styles = StyleSheet.create({
   tab: { gap: space[5] },
+  makeable: { flexDirection: "row", alignItems: "center", gap: space[2] },
   block: {
     marginHorizontal: size.screenInset,
     borderRadius: radius.pane,

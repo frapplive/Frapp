@@ -10,6 +10,7 @@ import type {
   TabbedMinutes,
 } from "./event-minutes";
 import {
+  actionItemFormSeed,
   minutesComingUpMeta,
   minutesTabEntries,
   minutesTabsShown,
@@ -33,6 +34,8 @@ const row = (
   faces: [],
   mine: false,
   taskId: null,
+  item: { text: `Item ${index}`, owner_user_id: null, due_date: null },
+  makeable: false,
   ...over,
 });
 
@@ -140,5 +143,38 @@ describe("withDraftActionItem", () => {
     expect(
       withDraftActionItem(items, 0, () => null).map((item) => item.text),
     ).toEqual(["b", "c"]);
+  });
+});
+
+describe("actionItemFormSeed (#6062)", () => {
+  it("opens Make a task on the item's name, the people the minutes named and their day", () => {
+    expect(
+      actionItemFormSeed({
+        text: "Book the bus for the retreat",
+        owner_user_id: null,
+        assignee_ids: ["u-1", "u-2"],
+        due_date: "2026-12-18",
+      }),
+    ).toEqual({
+      title: "Book the bus for the retreat",
+      description: null,
+      assigneeIds: ["u-1", "u-2"],
+      due: "2026-12-18",
+    });
+  });
+
+  it("opens on the one owner, and on nobody for an item for everyone invited", () => {
+    expect(
+      actionItemFormSeed({ text: "Call", owner_user_id: "u-3", due_date: null })
+        .assigneeIds,
+    ).toEqual(["u-3"]);
+    expect(
+      actionItemFormSeed({
+        text: "Bring a dish",
+        owner_user_id: null,
+        audience: "invited",
+        due_date: null,
+      }).assigneeIds,
+    ).toEqual([]);
   });
 });

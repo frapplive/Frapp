@@ -26,6 +26,26 @@
 /** One of the chapter's classes, oldest first, as `GET /v1/house` lists them. */
 export type HouseClass = { id: string; name: string };
 
+/**
+ * One room of the house with the names taken off, as the API sends it to
+ * someone outside the chapter (`InviteHouseRoomDto`): the invite card's, the
+ * bid page's, and the bid email's picture.
+ */
+export type AnonymousHouseRoom = {
+  id: string;
+  initials: string;
+  avatar_url: string | null;
+  pledge_class_id: string | null;
+  joined_at: string;
+};
+
+/** The house with the names taken off (`InviteHouseDto`). */
+export type AnonymousHouse = {
+  classes: HouseClass[];
+  members: AnonymousHouseRoom[];
+  invited_pending: number;
+};
+
 /** A member who lives in the house. */
 export type HouseResident = {
   /** The membership's id. */
@@ -527,4 +547,19 @@ export function houseFarthestReach(
     (most, room) => Math.max(most, houseReach(room, mine, step)),
     0,
   );
+}
+
+/**
+ * A room from the card's house. The card sends initials, not names, so the
+ * resident's `name` is the initials spaced out, which the face draws back
+ * as the same letters (`faceInitials`: the first letter of each word).
+ */
+export function inviteResidentOf(room: AnonymousHouseRoom): HouseResident {
+  return {
+    id: room.id,
+    name: room.initials ? Array.from(room.initials).join(" ") : null,
+    photo: room.avatar_url,
+    classId: room.pledge_class_id,
+    joinedAt: room.joined_at,
+  };
 }

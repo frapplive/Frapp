@@ -18,10 +18,12 @@ import {
   recorderBarLive,
   recorderBarView,
 } from "@/lib/minutes/recorder/bar-view";
+import type { MeetingRecorderController } from "@/lib/minutes/recorder/controller";
 import { recorderMeetingId } from "@/lib/minutes/recorder/machine";
+import { useConnection } from "@/lib/connection/use-connection";
 import {
   recorderLine,
-  recordingPipeline,
+  recordingStatus,
   writeOutSettled,
 } from "@/lib/minutes/recorder/row-view";
 import { useMeetingRecorder } from "@/lib/minutes/recorder/session";
@@ -33,12 +35,13 @@ import { color, size, space, text } from "../theme";
 import { useMeetGate } from "../ask/meet-sheet";
 import { RecordingNotes } from "../minutes/notes";
 import { NoteComposer, RecorderBar } from "../minutes/recorder-bar";
-import { RecordAsk, Steps } from "../minutes/recorder-parts";
+import { RecordAsk, StatusRow } from "../minutes/recorder-parts";
 import { eventPath, minutesPath } from "../shell/places";
 import { AudioRow } from "../ui/audio-row";
 import { Button } from "../ui/button";
 import { LinkButton } from "../ui/section-header";
-import { toast } from "../ui/toast";
+import { useUi } from "../ui/provider";
+import { actionToastMillis, dismissToast, toast } from "../ui/toast";
 
 export interface EventRecorder {
   /**
@@ -60,9 +63,9 @@ export interface EventRecorder {
    */
   notes: ReactNode | undefined;
   /**
-   * Above the tabs, once the recording has stopped: the steps from there to
-   * the draft, a recording kept on the phone with its way on, or why a
-   * start was refused.
+   * Above the tabs, once the recording has stopped: one row for where it
+   * stands on its way to the draft, a recording kept on the phone with its
+   * way on, or why a start was refused.
    */
   status: ReactNode | undefined;
   /** The notice and the AI question Record asks, drawn on the page. */
@@ -84,8 +87,8 @@ export interface EventRecorder {
  * are typed in a box that takes the bar's place over the keyboard
  * (`NoteComposer`) and land in the Notes tab; they stay there after the
  * recording stops while a typed note or one that didn't save is left. Once
- * it has stopped the bar is the page's again, and the steps to the draft
- * show above the tabs.
+ * it has stopped the bar is the page's again, and one status row above the
+ * tabs says where it stands on its way to the draft.
  *
  * Record never waits unseen. The notice opens at the press; its Record is
  * grey until the minutes exist and the meeting's reads say whether the
@@ -117,6 +120,7 @@ export function useEventRecorder({
 }): EventRecorder {
   const router = useRouter();
   const { state, recorder } = useMeetingRecorder();
+  const { screenReader } = useUi();
   const [asked, setAsked] = useState<string | null>(null);
   // The viewer's own draft on this meeting, even an empty one, so the
   // recorder is back on the page when it is opened again.
@@ -174,9 +178,11 @@ export function useEventRecorder({
   const draftRead = useMeetingDraft(meetingId ?? "", {
     enabled: reads && server?.status === "ready",
   });
+  const { isOffline } = useConnection();
   const steps = meetingId
-    ? recordingPipeline(meetingId, state, server, {
+    ? recordingStatus(meetingId, state, server, {
         drafting: draftRead.data?.status === "drafting",
+        offline: isOffline,
       })
     : null;
 
@@ -315,12 +321,15 @@ export function useEventRecorder({
         onNote={compose}
         onPause={() => void row.run("pause")}
         onResume={() => void row.run("resume")}
-        onEnd={() =>
-          void row.finish({
-            title: RECORDING_SCREEN_WORDS.endTitle,
-            confirmLabel: RECORDING_SCREEN_WORDS.endMeeting,
-          })
-        }
+        onEnd={() => {
+          if (screenReader) {
+            // Five seconds is too short to reach an Undo by screen reader.
+            void row.finish({
+              title: RECORDING_SCREEN_WORDS.endTitle,
+              confirmLabel: RECORDING_SCREEN_WORDS.endMeeting,
+            });
+          } else if (recorder) void endMeeting(recorder);
+        }}
         onDismiss={() => recorder?.clearRefusal()}
         onSettings={() => {
           // Back from Settings the bar is Start minutes again, and Record
@@ -341,35 +350,35 @@ export function useEventRecorder({
   const kept = heldHere && ours?.phase === "kept";
   // Record is Start minutes' own; another meeting's recording is said when
   // Record is pressed.
+  // Waiting for a connection: it goes by itself once there is one, so no
+  // Upload or Try again that could only fail meanwhile.
+  const waiting = steps?.kind === "offline";
   const button =
-    (kept || problem) && row.primary && row.primary.does !== "record"
+    (kept || problem) &&
+    row.primary &&
+    row.primary.does !== "record" &&
+    !(waiting && row.primary.does === "upload")
       ? row.primary
       : null;
   const quiet =
     !view && (heldHere || steps)
       ? row.actions.filter(
-          (action) => action.does !== "record" && action.does !== "open_other",
+          (action) =>
+            action.does !== "record" &&
+            action.does !== "open_other" &&
+            !(waiting && action.does === "upload"),
         )
       : [];
   const status =
     steps || problem || kept || quiet.length > 0 ? (
       <View style={styles.status}>
-        {steps ? (
-          <Steps
-            steps={steps}
-            seconds={
-              ours && "seconds" in ours
-                ? ours.seconds
-                : (server?.duration_seconds ?? null)
-            }
-          />
-        ) : null}
+        {steps ? <StatusRow status={steps} /> : null}
         {problem ? (
           <Text accessibilityLiveRegion="polite" style={styles.problem}>
             {problem}
           </Text>
         ) : null}
-        {kept && row.view.text ? (
+        {kept && row.view.text && !waiting ? (
           <Text style={styles.line}>{row.view.text}</Text>
         ) : null}
         {kept && row.keptFile ? (
@@ -443,6 +452,35 @@ export function useEventRecorder({
       void record(minutes);
     },
   };
+}
+
+/**
+ * End meeting (#8045): no question. The recording pauses at once, the bar
+ * leaves, and "Meeting ended" drops from the top with Undo for the five
+ * seconds the controller waits before it stops and sends
+ * (`MeetingRecorderController.end`). The toast goes when the recording
+ * stops, wherever the officer is by then, so its Undo is never offered for
+ * a recording already sent.
+ */
+async function endMeeting(recorder: MeetingRecorderController): Promise<void> {
+  // As long as the toast stays: longer where Android's "Time to take
+  // action" asks.
+  await recorder.end(await actionToastMillis());
+  const now = recorder.getState();
+  if (now.phase !== "recording" || now.paused !== "ending") return;
+  const id = toast({
+    line: RECORDING_SCREEN_WORDS.meetingEnded,
+    action: {
+      label: RECORDING_SCREEN_WORDS.undo,
+      onAction: () => void recorder.undoEnd(),
+    },
+  });
+  const off = recorder.subscribe(() => {
+    const next = recorder.getState();
+    if (next.phase === "recording" && next.paused === "ending") return;
+    off();
+    dismissToast(id);
+  });
 }
 
 const styles = StyleSheet.create({

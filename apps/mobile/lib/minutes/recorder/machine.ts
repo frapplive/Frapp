@@ -44,11 +44,16 @@ export interface RecordingSubject {
   keepOnPhone?: true;
 }
 
-type PauseReason =
+export type PauseReason =
   /** The officer tapped Pause. */
   | "user"
   /** Something took the microphone: a call, another app. */
-  | "interrupted";
+  | "interrupted"
+  /**
+   * End meeting was pressed, and its Undo is still on screen (#8045): the
+   * recording is paused and stops by itself once the Undo lapses.
+   */
+  | "ending";
 
 /** Why a finished recording is sitting on the phone. */
 export type KeptReason =
@@ -130,6 +135,10 @@ export type RecorderEvent =
   | { type: "stalled" }
   | { type: "paused" }
   | { type: "resumed" }
+  /** End meeting: paused until its Undo lapses or is pressed. */
+  | { type: "ending" }
+  /** Its Undo: back to how it stood before End meeting. */
+  | { type: "end_undone"; paused: Exclude<PauseReason, "ending"> | null }
   | { type: "stop_requested" }
   | { type: "saved"; seconds: number; bytes: number; reason: KeptReason }
   | { type: "too_short" }
@@ -223,8 +232,20 @@ export function recorderReducer(
         : state;
 
     case "resumed":
-      return state.phase === "recording" && state.paused !== null
+      return state.phase === "recording" &&
+        state.paused !== null &&
+        state.paused !== "ending"
         ? { ...state, paused: null }
+        : state;
+
+    case "ending":
+      return state.phase === "recording" && state.paused !== "ending"
+        ? { ...state, paused: "ending" }
+        : state;
+
+    case "end_undone":
+      return state.phase === "recording" && state.paused === "ending"
+        ? { ...state, paused: event.paused }
         : state;
 
     case "stop_requested":

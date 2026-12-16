@@ -23,6 +23,7 @@ import type { Task, TaskSeries } from '#domain/entities';
 import type {
   IScheduledJobsRepository,
   MaterializeTaskSeriesCopyInput,
+  SilentLiveRecordingRow,
   StalePaletteRow,
   SweepEventRow,
   SweepInvoiceRow,
@@ -621,6 +622,66 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
     // `SupabaseQueryError` carries its `code` into that line.
     if (error) throw new SupabaseQueryError(error);
     return (data?.length ?? 0) > 0;
+  }
+
+  async findSilentLiveRecordings(
+    seenBefore: string,
+    seenAfter: string,
+    limit: number,
+  ): Promise<SilentLiveRecordingRow[]> {
+    const { data: rows, error } = await this.supabase
+      .from('meeting_live_recordings')
+      .select('meeting_id, chapter_id, user_id, seen_at')
+      .lt('seen_at', seenBefore)
+      .gt('seen_at', seenAfter)
+      .eq('watched', true)
+      .is('told_paused_at', null)
+      .order('seen_at', { ascending: true })
+      .limit(limit);
+    if (error) throw new SupabaseQueryError(error);
+    if (!rows || rows.length === 0) return [];
+    const { data: meetings, error: meetingError } = await this.supabase
+      .from('meetings')
+      .select('id, event_id, event_name, status')
+      .in(
+        'id',
+        rows.map((row) => row.meeting_id),
+      );
+    if (meetingError) throw new SupabaseQueryError(meetingError);
+    // Posted minutes take no recording: a row left on them is nobody's news.
+    const drafts = new Map(
+      (meetings ?? [])
+        .filter((meeting) => meeting.status === 'draft')
+        .map((meeting) => [meeting.id, meeting]),
+    );
+    return rows.flatMap((row) => {
+      const meeting = drafts.get(row.meeting_id);
+      return meeting
+        ? [
+            {
+              ...row,
+              event_id: meeting.event_id,
+              event_name: meeting.event_name,
+            },
+          ]
+        : [];
+    });
+  }
+
+  async claimSilentLiveRecording(
+    row: Pick<SilentLiveRecordingRow, 'meeting_id' | 'user_id' | 'seen_at'>,
+    now: string,
+  ): Promise<boolean> {
+    const { data, error } = await this.supabase
+      .from('meeting_live_recordings')
+      .update({ told_paused_at: now })
+      .eq('meeting_id', row.meeting_id)
+      .eq('user_id', row.user_id)
+      .eq('seen_at', row.seen_at)
+      .is('told_paused_at', null)
+      .select('meeting_id');
+    if (error) throw new SupabaseQueryError(error);
+    return (data ?? []).length > 0;
   }
 
   /**

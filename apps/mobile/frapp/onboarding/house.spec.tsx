@@ -9,7 +9,7 @@ import {
 
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
-import { HOUSE_STATES, type HouseInput } from "@repo/hooks/house-layout";
+import { HOUSE_STATES, type HouseInput } from "@repo/validation/house-layout";
 import { House } from "@/frapp/onboarding/house";
 import { color } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";

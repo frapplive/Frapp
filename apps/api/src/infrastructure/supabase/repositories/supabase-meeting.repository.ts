@@ -214,6 +214,7 @@ export class SupabaseMeetingRepository implements IMeetingRepository {
     meetingId: string,
     userId: string,
     now: string,
+    watched = false,
   ): Promise<void> {
     const { error } = await this.supabase
       .from('meeting_live_recordings')
@@ -224,6 +225,7 @@ export class SupabaseMeetingRepository implements IMeetingRepository {
           user_id: userId,
           started_at: now,
           seen_at: now,
+          watched,
         },
         { onConflict: 'meeting_id', ignoreDuplicates: true },
       );
@@ -236,14 +238,22 @@ export class SupabaseMeetingRepository implements IMeetingRepository {
     ).toISOString();
     const { error: restartError } = await this.supabase
       .from('meeting_live_recordings')
-      .update({ user_id: userId, started_at: now, seen_at: now })
+      .update({
+        user_id: userId,
+        started_at: now,
+        seen_at: now,
+        told_paused_at: null,
+        watched,
+      })
       .eq('chapter_id', chapterId)
       .eq('meeting_id', meetingId)
       .or(`seen_at.lt.${cutoff},user_id.neq.${userId}`);
     if (restartError) throw new SupabaseQueryError(restartError);
     const { error: refreshError } = await this.supabase
       .from('meeting_live_recordings')
-      .update({ seen_at: now })
+      // A beat after a lapse: the phone is back, and the next lapse is told
+      // again (#8045).
+      .update({ seen_at: now, told_paused_at: null, watched })
       .eq('chapter_id', chapterId)
       .eq('meeting_id', meetingId)
       .eq('user_id', userId);

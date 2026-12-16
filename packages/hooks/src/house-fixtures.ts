@@ -1,4 +1,4 @@
-import type { HouseInput, HouseResident } from "./house-layout";
+import type { HouseInput, HouseResident } from "@repo/validation/house-layout";
 
 /**
  * The boards' made-up chapter for the house of rooms (#6559): Northfield, at

@@ -3,7 +3,7 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import { fraternalOrderComparator } from "./fraternal-order";
-import type { HouseInput, HouseViewer } from "./house-layout";
+import type { HouseInput, HouseViewer } from "@repo/validation/house-layout";
 import {
   useActiveChapterId,
   useFrappClient,

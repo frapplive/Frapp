@@ -429,6 +429,25 @@ export const MEETING_RECORDER_COPY = {
     transcribed: "Transcribing",
     drafted: "Drafting",
   },
+  /**
+   * The new look's one status row after a recording stops (#8045; Paul,
+   * 2026-12-15, "as drawn"): a symbol and one line, in place of the steps
+   * above, with a second line only where the officer would otherwise wait.
+   */
+  status: {
+    sending: (percent: number | null) =>
+      percent === null ? "Sending recording" : `Sending recording ${percent}%`,
+    drafting: "Drafting minutes",
+    draftingNote: "You'll be notified when they're ready",
+    offline: "Waiting for a connection · Saved on this phone",
+  },
+  /**
+   * The phone's own notice when the microphone is taken while Frapp is not
+   * on screen (#8045). Local: it never leaves the phone.
+   */
+  pausedNoticeTitle: "Recording paused",
+  pausedNoticeBody: (eventName: string) =>
+    `Open Frapp to keep recording ${eventName.trim() || "your meeting"}.`,
   transcriptRow: (seconds: number) =>
     `Transcript, ${recordingLengthInWords(seconds)}`,
   stopTitle: "Stop recording?",

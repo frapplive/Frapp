@@ -7,6 +7,7 @@ import {
   recordingPipeline,
   recorderLine,
   recordingRowView,
+  recordingStatus,
   type ServerRecording,
 } from "./row-view";
 
@@ -524,3 +525,81 @@ describe("recorderLine, the event page's line (#7990)", () => {
     ).toBeNull();
   });
 });
+
+describe("recordingStatus (#8045)", () => {
+  const status = (
+    local: RecorderState,
+    server: Pick<ServerRecording, "status"> | null = null,
+    options: { drafting?: boolean; offline?: boolean } = {},
+  ) =>
+    recordingStatus("meeting-1", local, server, {
+      drafting: options.drafting ?? false,
+      offline: options.offline ?? false,
+    });
+  const kept = (
+    reason: Extract<RecorderState, { phase: "kept" }>["reason"],
+    more: Partial<RecordingSubject> = {},
+  ): RecorderState => ({
+    phase: "kept",
+    subject: { ...subject, ...more },
+    seconds: 900,
+    bytes: 1000,
+    reason,
+    message: null,
+  });
+
+  it("says Sending recording while the file closes", () => {
+    expect(status({ phase: "saving", subject, seconds: 900 })).toEqual({
+      kind: "sending",
+      percent: null,
+    });
+  });
+
+  it("says how much is sent, in whole percent", () => {
+    expect(
+      status({ phase: "uploading", subject, seconds: 900, sent: 52.9, total: 100 }),
+    ).toEqual({ kind: "sending", percent: 52 });
+    expect(
+      status({ phase: "uploading", subject, seconds: 900, sent: 0, total: 0 }),
+    ).toEqual({ kind: "sending", percent: 0 });
+  });
+
+  it("says Drafting minutes through the transcript and the draft", () => {
+    expect(status(IDLE, { status: "transcribing" })).toEqual({ kind: "drafting" });
+    expect(status(IDLE, { status: "ready" }, { drafting: true })).toEqual({
+      kind: "drafting",
+    });
+    expect(status(IDLE, { status: "uploading" })).toEqual({
+      kind: "sending",
+      percent: null,
+    });
+  });
+
+  it("waits for a connection, saved on this phone, only while offline", () => {
+    expect(status(kept("upload_failed"), null, { offline: true })).toEqual({
+      kind: "offline",
+    });
+    expect(status(kept("stopped"), null, { offline: true })).toEqual({
+      kind: "offline",
+    });
+    expect(status(kept("upload_failed"))).toBeNull();
+  });
+
+  it("leaves a refused or failed send to its own line and Try again", () => {
+    expect(status(kept("upload_refused"), null, { offline: true })).toBeNull();
+    expect(status(kept("upload_refused"))).toBeNull();
+  });
+
+  it("is nothing once the draft is in, before a recording, or for one kept on the phone", () => {
+    expect(status(IDLE, { status: "ready" })).toBeNull();
+    expect(status(IDLE, { status: "none" })).toBeNull();
+    expect(status(IDLE, null)).toBeNull();
+    expect(
+      status(kept("on_phone", { keepOnPhone: true }), null, { offline: true }),
+    ).toBeNull();
+    expect(
+      status({ phase: "recording", subject, seconds: 10, paused: null }),
+    ).toBeNull();
+  });
+});
+

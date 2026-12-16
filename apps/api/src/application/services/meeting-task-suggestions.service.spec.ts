@@ -280,6 +280,40 @@ describe("actionItemTasks: the minutes' checkboxes", () => {
     expect(tasks.doneMarks).toHaveBeenCalledWith(CHAPTER, ['t-bus']);
   });
 
+  it('tells the one member a task went to which task it is, and nobody else (#6062)', async () => {
+    const { service, repo, tasks } = build();
+    repo.listKeyedForSource.mockResolvedValue([
+      accepted('Book the bus', 't-bus'),
+      accepted('Order shirts', 't-shirts'),
+    ]);
+    const jakes = { audience: null, audience_name: null, assignee_ids: [JAKE] };
+    const several = {
+      audience: null,
+      audience_name: null,
+      assignee_ids: [JAKE, SAM],
+    };
+    tasks.doneMarks.mockResolvedValue(
+      new Map([
+        ['t-bus', { done: false, overdue: false, group: null, who: jakes }],
+        [
+          't-shirts',
+          {
+            done: false,
+            overdue: false,
+            group: { done: 0, total: 2 },
+            who: several,
+          },
+        ],
+      ]),
+    );
+    const read = await service.actionItemTasks(CHAPTER, MEETING, JAKE);
+    // His own task opens; a copy of a task for several names a task that
+    // isn't his to open.
+    expect(read.map((mark) => mark.task?.id ?? null)).toEqual(['t-bus', null]);
+    const sams = await service.actionItemTasks(CHAPTER, MEETING, SAM);
+    expect(sams.map((mark) => mark.task)).toEqual([null, null]);
+  });
+
   it('passes on a task for everyone with its counts', async () => {
     const { service, repo, tasks } = build();
     repo.listKeyedForSource.mockResolvedValue([

@@ -41,7 +41,12 @@ const state = vi.hoisted(() => ({
   draft: "",
   add: vi.fn(() => true),
   push: vi.fn(),
-  toast: vi.fn(),
+  toast: vi.fn(() => 7),
+  dismissToast: vi.fn(),
+  screenReader: false,
+  end: vi.fn(),
+  undoEnd: vi.fn(),
+  listeners: new Set<() => void>(),
 }));
 
 vi.mock("react-native", async () => {
@@ -81,7 +86,21 @@ vi.mock("@/lib/ai/availability", () => ({
 vi.mock("@/lib/minutes/recorder/session", () => ({
   useMeetingRecorder: () => ({
     state: state.recorder,
-    recorder: { clearRefusal: state.clearRefusal },
+    recorder: {
+      clearRefusal: state.clearRefusal,
+      getState: () => state.recorder,
+      // End meeting: paused as ending at once, as the controller does.
+      end: state.end.mockImplementation(async () => {
+        if (state.recorder.phase === "recording") {
+          state.recorder = { ...state.recorder, paused: "ending" };
+        }
+      }),
+      undoEnd: state.undoEnd,
+      subscribe: (listener: () => void) => {
+        state.listeners.add(listener);
+        return () => state.listeners.delete(listener);
+      },
+    },
   }),
 }));
 vi.mock("@/lib/minutes/recorder/use-recorder-row", () => ({
@@ -139,7 +158,20 @@ vi.mock("@repo/hooks/meeting-capture", async (importOriginal) => ({
 vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../ui/toast")>()),
   toast: state.toast,
+  dismissToast: state.dismissToast,
+  actionToastMillis: async () => 5000,
 }));
+const connection = vi.hoisted(() => ({ offline: false }));
+vi.mock("@/lib/connection/use-connection", () => ({
+  useConnection: () => ({ isOffline: connection.offline }),
+}));
+vi.mock("../ui/provider", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../ui/provider")>();
+  return {
+    ...actual,
+    useUi: () => ({ ...actual.useUi(), screenReader: state.screenReader }),
+  };
+});
 
 import { RECORDING_SCREEN_WORDS } from "@repo/hooks/meeting-capture";
 import { screenText } from "@/test/screen-text";
@@ -220,8 +252,11 @@ function later<T>() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  state.listeners.clear();
+  state.toast.mockReturnValue(7);
   Object.assign(state, {
     recorder: { phase: "idle", refusal: null },
+    screenReader: false,
     meetingPending: false,
     permissions: ["meetings:record"],
     server: null,
@@ -425,7 +460,41 @@ describe("the page's bar while this phone records it", () => {
     await press(RECORDING_SCREEN_WORDS.resume);
     expect(state.run).toHaveBeenCalledWith("resume");
     await press(RECORDING_SCREEN_WORDS.endMeeting);
-    expect(state.finish).toHaveBeenCalledTimes(1);
+    // No question (#8045 step 4): ended at once, with Undo in a toast.
+    expect(state.finish).not.toHaveBeenCalled();
+    expect(state.end).toHaveBeenCalledWith(5000);
+    expect(state.toast).toHaveBeenCalledWith({
+      line: RECORDING_SCREEN_WORDS.meetingEnded,
+      action: { label: RECORDING_SCREEN_WORDS.undo, onAction: expect.any(Function) },
+    });
+    const calls = state.toast.mock.calls as unknown as [
+      { action: { onAction: () => void } },
+    ][];
+    calls.at(-1)![0].action.onAction();
+    expect(state.undoEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes End meeting's toast down once the recording has stopped, wherever the page is", async () => {
+    state.recorder = { phase: "recording", subject, seconds: 252, paused: "user" };
+    await draw("m1");
+    await press(RECORDING_SCREEN_WORDS.endMeeting);
+    expect(state.dismissToast).not.toHaveBeenCalled();
+    state.recorder = { phase: "saving", subject, seconds: 252 };
+    for (const listener of [...state.listeners]) listener();
+    expect(state.dismissToast).toHaveBeenCalledWith(7);
+    expect(state.listeners.size).toBe(0);
+  });
+
+  it("asks first with a screen reader on, whose Undo five seconds can't reach", async () => {
+    state.screenReader = true;
+    state.recorder = { phase: "recording", subject, seconds: 252, paused: "user" };
+    await draw("m1");
+    await press(RECORDING_SCREEN_WORDS.endMeeting);
+    expect(state.finish).toHaveBeenCalledWith({
+      title: RECORDING_SCREEN_WORDS.endTitle,
+      confirmLabel: RECORDING_SCREEN_WORDS.endMeeting,
+    });
+    expect(state.end).not.toHaveBeenCalled();
   });
 
   it("is the page's own bar again on another meeting's recording, and once this one has stopped", async () => {
@@ -543,7 +612,11 @@ describe("a note taken while it records", () => {
     state.notes = [note("saved")];
     await redraw("m1");
     expect(state.toast).toHaveBeenCalledTimes(1);
-    const said = state.toast.mock.calls[0]![0];
+    const said = (
+      state.toast.mock.calls as unknown as [
+        { line: string; action: { label: string; onAction: () => void } },
+      ][]
+    )[0]![0];
     expect(said.line).toBe(RECORDING_SCREEN_WORDS.noteSaved);
     expect(said.action.label).toBe(RECORDING_SCREEN_WORDS.viewNote);
     said.action.onAction();
@@ -696,3 +769,29 @@ describe("a recording that has stopped, above the page's tabs", () => {
     expect(button("Open")).toBeUndefined();
   });
 });
+
+describe("one status row once the recording has stopped (#8045 step 4)", () => {
+  it("says how much is sent, then waits for a connection while offline", async () => {
+    connection.offline = false;
+    state.recorder = { phase: "uploading", subject, seconds: 252, sent: 1, total: 4 };
+    await draw("m1");
+    expect(screenText(tree!)).toContain("Sending recording 25%");
+    connection.offline = true;
+    state.recorder = {
+      phase: "kept",
+      subject,
+      seconds: 252,
+      bytes: 4,
+      reason: "upload_failed",
+      message: null,
+    };
+    state.rowText = "The connection dropped and the upload didn't finish.";
+    await redraw("m1");
+    const text = screenText(tree!);
+    expect(text).toContain("Waiting for a connection · Saved on this phone");
+    // The kept line steps aside for it.
+    expect(text).not.toContain("The connection dropped");
+    connection.offline = false;
+  });
+});
+

@@ -410,6 +410,19 @@ const codeOnly = (overrides) =>
     fetchImpl: async () => codeOnlyConfig(overrides),
   });
 
+// The bodies the docs say to paste are the repo's own files (#6566,
+// docs/ops/deployment/supabase.md § Auth email templates): judged here by the
+// same check the daily runs use, so a file that would fail them fails CI first.
+test("the repo's Supabase templates pass the code-only check as pasted", async () => {
+  const file = (name) =>
+    readFileSync(new URL(`../../../supabase/templates/${name}.html`, import.meta.url), "utf8");
+  const result = await codeOnly({
+    mailer_templates_magic_link_content: file("magic-link"),
+    mailer_templates_confirmation_content: file("confirmation"),
+  });
+  assert.equal(result.status, PASS, result.detail);
+});
+
 test("code-only Magic Link and Confirm signup pass without leaking smtp_pass or a body", async () => {
   const result = await codeOnly();
   assert.equal(result.status, PASS);

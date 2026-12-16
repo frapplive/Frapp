@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { Platform } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   liveMeetingRecordingsKey,
@@ -17,6 +18,25 @@ export function liveRecordingMeetingId(state: RecorderState): string | null {
     ? state.subject.meetingId
     : null;
 }
+
+/**
+ * Whether this phone's beats keep coming while it records, so the server
+ * tells the member when they stop (#8045 step 4): an iPhone recording, whose
+ * audio keeps Frapp running in the background. Not while paused or ending,
+ * when nothing keeps it running, and never on Android, which holds the
+ * app's timers with the screen off while its recording carries on.
+ */
+export function beatWatched(state: RecorderState, os: string = Platform.OS): boolean {
+  return (
+    os === "ios" &&
+    state.phase === "recording" &&
+    state.paused !== "user" &&
+    state.paused !== "ending"
+  );
+}
+
+/** How many times a stop the connection dropped is tried again, a minute apart. */
+export const STOP_TRIES = 30;
 
 /**
  * Tells the server who is recording (Paul, 2026-11-20: "Winston Hewitt is
@@ -43,6 +63,16 @@ export function useLiveRecordingBeat(enabled: boolean): void {
   }, [chapterId]);
   const { state } = useMeetingRecorder();
   const meetingId = enabled ? liveRecordingMeetingId(state) : null;
+  const watched = beatWatched(state);
+  const watchedNow = useRef(watched);
+  const beatNow = useRef<(() => void) | null>(null);
+  // A pause, an End or a resume changes what the server may read into a
+  // silence: it hears at once, not at the next minute.
+  useEffect(() => {
+    if (watchedNow.current === watched) return;
+    watchedNow.current = watched;
+    beatNow.current?.();
+  }, [watched]);
   useEffect(() => {
     if (!meetingId) return;
     const path = { params: { path: { id: meetingId } } };
@@ -54,7 +84,13 @@ export function useLiveRecordingBeat(enabled: boolean): void {
       queue = queue.then(call).catch(() => undefined);
     };
     const beat = () =>
-      send(() => client.PUT("/v1/meetings/{id}/live-recording", path));
+      send(() =>
+        client.PUT("/v1/meetings/{id}/live-recording", {
+          ...path,
+          body: { watched: watchedNow.current },
+        }),
+      );
+    beatNow.current = beat;
     const reread = () =>
       send(() =>
         queryClient.invalidateQueries({ queryKey: readKey.current }),
@@ -64,7 +100,25 @@ export function useLiveRecordingBeat(enabled: boolean): void {
     const timer = setInterval(beat, LIVE_BEAT_MS);
     return () => {
       clearInterval(timer);
-      send(() => client.DELETE("/v1/meetings/{id}/live-recording", path));
+      if (beatNow.current === beat) beatNow.current = null;
+      // The stop is tried again a minute apart while the connection is
+      // down (#8045 step 4): a row left behind would read as a recording
+      // that went silent.
+      const stop = (left: number) =>
+        send(async () => {
+          let ok = false;
+          try {
+            const { response } = await client.DELETE(
+              "/v1/meetings/{id}/live-recording",
+              path,
+            );
+            ok = response.status < 500;
+          } catch {
+            ok = false;
+          }
+          if (!ok && left > 1) setTimeout(() => stop(left - 1), LIVE_BEAT_MS);
+        });
+      stop(STOP_TRIES);
       reread();
     };
   }, [client, queryClient, meetingId]);

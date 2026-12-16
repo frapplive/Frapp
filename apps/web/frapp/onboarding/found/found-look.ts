@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { HouseInput } from "@repo/hooks/house-layout";
+import type { HouseInput } from "@repo/validation/house-layout";
 import {
   foundingMarkChapter,
   foundingMarkInk,

@@ -147,3 +147,9 @@ describe("recorderBarLive", () => {
     expect(recorderBarLive(null)).toBe(false);
   });
 });
+
+describe("ending (#8045)", () => {
+  it("is gone while End meeting's Undo is on screen", () => {
+    expect(bar(recording({ paused: "ending" }))).toBeNull();
+  });
+});

@@ -140,6 +140,10 @@ COPY --from=prod-deps --chown=frapp:frapp /app/packages/formatting/node_modules/
 COPY --from=builder --chown=frapp:frapp /app/packages/observability/dist/ ./packages/observability/dist/
 COPY --from=builder --chown=frapp:frapp /app/packages/observability/package.json ./packages/observability/
 COPY --from=prod-deps --chown=frapp:frapp /app/packages/observability/node_modules/ ./packages/observability/node_modules/
+# The bid email draws the letters in its picture of the house as outlines
+# from this font (house-picture.ts, #6566), so the image needs no system
+# font; the module finds it from dist/ at this same place in the repo.
+COPY --chown=frapp:frapp packages/theme/fonts/Figtree-Bold.ttf packages/theme/fonts/OFL-Figtree.txt ./packages/theme/fonts/
 
 # The commit this image was built from, for `/health`'s `commit` and Sentry's
 # `release` (deployed-commit.ts). The deploy job passes it as a build arg

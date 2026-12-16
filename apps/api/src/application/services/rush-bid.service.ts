@@ -17,6 +17,8 @@ import {
   RUSH_BID_RESCIND_REASON_MAX,
   assertHttpsJoinOrigin,
   canExtendRushBid,
+  chapterInitials,
+  chapterTextMark,
   displayNameOrNull,
   firstNameOf,
   maskRushEmail,
@@ -24,6 +26,8 @@ import {
   nameParts,
   preferredFirstName,
 } from '@repo/validation';
+import { bidHouseInput } from '@repo/validation/bid-house';
+import { readChapterAccent } from '@repo/chapter-theme';
 import { RUSH_BID_REPOSITORY } from '#domain/repositories/rush-bid.repository.interface';
 import type {
   BidPnm,
@@ -37,7 +41,11 @@ import type { IUserRepository } from '#domain/repositories/user.repository.inter
 import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.interface';
 import type { IChapterRepository } from '#domain/repositories/chapter.repository.interface';
 import { EMAIL_PROVIDER } from '#domain/adapters/email.interface';
-import type { IEmailProvider } from '#domain/adapters/email.interface';
+import type {
+  BidEmailHouse,
+  IEmailProvider,
+} from '#domain/adapters/email.interface';
+import type { Chapter } from '#domain/entities/chapter.entity';
 import type {
   RushBidAnsweredVia,
   RushBidState,
@@ -798,11 +806,13 @@ export class RushBidService {
       const origin = resolveAppOrigin(this.config);
       const url = assertHttpsJoinOrigin(new URL(BID_PATH, origin));
       url.hash = token;
-      const [chapter, extender] = await Promise.all([
+      const now = new Date();
+      const [chapter, extender, house] = await Promise.all([
         this.chapterRepo.findById(chapterId),
         row.bid_extended_by
           ? this.userRepo.findById(row.bid_extended_by)
           : Promise.resolve(null),
+        this.bidEmailHouse(chapterId, klass, now),
       ]);
       const sent = await this.emailProvider.sendBidEmail({
         to: email,
@@ -812,6 +822,7 @@ export class RushBidService {
         className: klass?.name ?? null,
         expiresAt: row.bid_expires_at,
         extenderFirstName: extender ? nameParts(extender).first || null : null,
+        house: house && chapter ? withChapterMark(house, chapter) : null,
       });
       if (!sent) {
         this.logger.warn(`Bid email was not sent (candidate ${row.id})`);
@@ -823,6 +834,42 @@ export class RushBidService {
         `Bid email was not sent (candidate ${row.id})`,
         error,
       );
+    }
+  }
+
+  /**
+   * The house for the bid email's picture (#6566), read as the bid goes
+   * out so it is the chapter as it stands: the bid page's house (the
+   * invite card's, names taken off) with the class's floor, the yeses lit
+   * and the bids still out dashed, this one the room waiting by the door.
+   * Null when it can't be read; the email then goes without the picture.
+   */
+  private async bidEmailHouse(
+    chapterId: string,
+    klass: PledgeClass | null,
+    now: Date,
+  ): Promise<Omit<BidEmailHouse, 'marks' | 'accent'> | null> {
+    try {
+      const [house, tally] = await Promise.all([
+        this.inviteCard.anonymousHouse(chapterId, now),
+        this.welcome.tally(chapterId, klass?.id ?? null, now),
+      ]);
+      return {
+        input: bidHouseInput({
+          house,
+          class: klass ? { id: klass.id, name: klass.name } : null,
+          class_yes: tally.counts.yes,
+          class_out: tally.counts.out,
+        }),
+      };
+    } catch (error) {
+      logThrowable(
+        this.logger,
+        'warn',
+        `Bid email drawn without its house (chapter ${chapterId})`,
+        error,
+      );
+      return null;
     }
   }
 
@@ -1097,4 +1144,28 @@ function alreadyAnswered(state: RushBidState): string {
     default:
       return 'No bid is out to this prospect';
   }
+}
+
+/**
+ * The bid email's house with the chapter's mark and colour (#6566). The
+ * mark is the chapter's short name, else its initials: never its Greek
+ * letters, which the onboarding emails leave out (#6566's picks). Either
+ * may still be letters the picture's font can't draw (a short name typed
+ * in Greek), so both go, best first, and the picture draws the first it can.
+ */
+function withChapterMark(
+  house: Omit<BidEmailHouse, 'marks' | 'accent'>,
+  chapter: Pick<Chapter, 'name' | 'branding' | 'theme_palette'>,
+): BidEmailHouse {
+  const accent = readChapterAccent(chapter.theme_palette);
+  return {
+    ...house,
+    marks: [
+      chapterTextMark({ short_name: chapter.branding?.short_name })?.text,
+      chapterInitials(chapter.name),
+    ].filter((mark): mark is string => !!mark),
+    accent: accent
+      ? { primary: accent.primary, onPrimary: accent.onPrimary }
+      : null,
+  };
 }

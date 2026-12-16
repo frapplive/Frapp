@@ -252,7 +252,7 @@ export const SITE_ROSTERS = [
     walk: "api",
     is: (source) => /DEFAULT_FROM_ADDRESS/.test(source) || /You're invited to join /.test(source),
     sites: [
-      "apps/api/src/infrastructure/email/resend-email.provider.ts",
+      "apps/api/src/infrastructure/email/templates/invite.email.ts",
       "apps/api/src/modules/email/email.module.ts",
     ],
   },
@@ -526,27 +526,35 @@ export const PINS = [
   // The subject and the line both bodies carry name the product; the
   // chapter's own name fills "a chapter" when it is known.
   {
-    file: "apps/api/src/infrastructure/email/resend-email.provider.ts",
+    file: "apps/api/src/infrastructure/email/templates/invite.email.ts",
     section: (source) => functionBody(source, "inviteSubject"),
     why: "invite email subject",
     has: ["You're invited to join ", "?? 'a chapter'} on Frapp`"],
     lacks: [SIGNET],
   },
   {
-    file: "apps/api/src/infrastructure/email/resend-email.provider.ts",
+    file: "apps/api/src/infrastructure/email/templates/invite.email.ts",
     section: (source) => functionBody(source, "inviteLine"),
     why: "invite email line",
     has: ["`${who} on Frapp as ${role}.`", "`${who} on Frapp.`"],
     lacks: [SIGNET],
   },
-  // HTML and text bodies are pinned apart, so one can't hide a leftover in the other.
-  ...["inviteEmailHtml", "inviteEmailText"].map((name) => ({
-    file: "apps/api/src/infrastructure/email/resend-email.provider.ts",
-    section: (source) => functionBody(source, name),
-    why: `${name} body`,
+  // One description draws both the HTML and the text part (#6566), so the
+  // invite's body and the layout every email shares are pinned.
+  {
+    file: "apps/api/src/infrastructure/email/templates/invite.email.ts",
+    section: (source) => functionBody(source, "inviteEmail"),
+    why: "invite email body",
     has: ["inviteLine(params)"],
     lacks: [SIGNET],
-  })),
+  },
+  {
+    file: "apps/api/src/infrastructure/email/layout/email-layout.ts",
+    section: (source) => functionBody(source, "renderEmail"),
+    why: "the layout every email is drawn in",
+    has: [">Frapp</p>"],
+    lacks: [SIGNET],
+  },
 
   // --- The seeded system actor --------------------------------------------
   // Three migrations as written: a migration that already ran is renamed by a

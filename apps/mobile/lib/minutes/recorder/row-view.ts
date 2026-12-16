@@ -155,7 +155,7 @@ export function recordingRowView(
 
     case "recording": {
       const clock = meetingRecorderClock(local.seconds);
-      if (local.stalled && local.paused !== "user") {
+      if (local.stalled && local.paused !== "user" && local.paused !== "ending") {
         return {
           ...base,
           title: MEETING_RECORDER_COPY.recording,
@@ -544,6 +544,57 @@ export function recordingPipeline(
     state: index < at ? "done" : index === at ? "active" : "waiting",
     progress: index === at && key === "uploaded" ? uploadProgress : null,
   }));
+}
+
+/** Where a stopped recording stands, as the new look's status row says it. */
+export type RecordingStatus =
+  | { kind: "sending"; percent: number | null }
+  | { kind: "drafting" }
+  | { kind: "offline" };
+
+/**
+ * The new look's one status row after a recording stops (#8045), in place
+ * of `recordingPipeline`'s four steps (which today's minutes screen keeps
+ * until it goes): "Sending recording 52%", then "Drafting minutes" through
+ * the transcript and the draft, or "Waiting for a connection · Saved on this
+ * phone" while a recording that sends by itself has no connection to go
+ * on. Null while recording, before, once the draft is in, for a recording
+ * kept on the phone on purpose (#5289), and for a send that failed or was
+ * refused with a connection, whose own line and Try again say it.
+ */
+export function recordingStatus(
+  meetingId: string,
+  local: RecorderState,
+  server: Pick<ServerRecording, "status"> | null,
+  options: { drafting: boolean; offline: boolean },
+): RecordingStatus | null {
+  const mine = local.phase !== "idle" && local.subject.meetingId === meetingId;
+  if (mine) {
+    if (local.subject.keepOnPhone && local.phase !== "uploading") return null;
+    if (local.phase === "saving") return { kind: "sending", percent: null };
+    if (local.phase === "uploading") {
+      return {
+        kind: "sending",
+        percent:
+          local.total > 0
+            ? Math.min(100, Math.floor((local.sent / local.total) * 100))
+            : 0,
+      };
+    }
+    if (
+      local.phase === "kept" &&
+      options.offline &&
+      (local.reason === "stopped" || local.reason === "upload_failed")
+    ) {
+      return { kind: "offline" };
+    }
+    return null;
+  }
+  const status = server?.status ?? "none";
+  if (status === "uploading") return { kind: "sending", percent: null };
+  if (status === "transcribing") return { kind: "drafting" };
+  if (status === "ready" && options.drafting) return { kind: "drafting" };
+  return null;
 }
 
 /**
