@@ -82,15 +82,18 @@ export interface ISchoolRepository {
   /** Deletes the user's open code whose email didn't go out. */
   discardVerification(userId: string, verificationId: string): Promise<void>;
   /**
-   * The schools whose verified domain covers this email domain: the domain
-   * itself, or one it sits under when that domain includes subdomains.
+   * The schools whose verified domain covers this address's domain: the
+   * domain itself, or one it sits under when that domain includes
+   * subdomains (`school_ids_for_email`). Suspended schools included.
    */
-  findSchoolIdsForEmailDomain(domain: string): Promise<string[]>;
+  findSchoolIdsForEmail(email: string): Promise<string[]>;
   /**
    * The live, non-synthetic chapters at these schools (#7767): those with an
    * active `school_chapters` link, and those whose directory row's
-   * `university` is a school's `directory_university`. Most members first,
-   * at most `limit`. No member's name is read.
+   * `university` is a school's `directory_university`, unless an officer
+   * declined or ended that school's link (with none live since) or the
+   * chapter is active at another school. Most members first, at most
+   * `limit`. No member's name is read.
    */
   findChaptersAtSchools(
     schools: Pick<School, 'id' | 'directory_university'>[],

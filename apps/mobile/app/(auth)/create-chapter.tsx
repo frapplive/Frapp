@@ -587,6 +587,7 @@ function CreateChapter() {
                   onQueryChange={setRawQuery}
                   isFetching={searchQuery.isFetching}
                   isPending={searchQuery.isPending}
+                  isPlaceholderData={searchQuery.isPlaceholderData}
                   isError={searchQuery.isError}
                   onRetry={() => {
                     void searchQuery.refetch();
@@ -949,6 +950,7 @@ function FindStep({
   onQueryChange,
   isFetching,
   isPending,
+  isPlaceholderData,
   isError,
   onRetry,
   results,
@@ -963,6 +965,8 @@ function FindStep({
   isFetching: boolean;
   /** No answer yet, for this query or an earlier one. */
   isPending: boolean;
+  /** The rows are an earlier query's, kept while this one is asked. */
+  isPlaceholderData: boolean;
   isError: boolean;
   onRetry: () => void;
   results: ChapterDirectoryResult[];
@@ -974,12 +978,20 @@ function FindStep({
 }) {
   const trimmed = debouncedQuery.trim();
   const hasQuery = trimmed.length >= DIRECTORY_MIN_QUERY_LENGTH;
-  const showEmpty = hasQuery && !isPending && !isError && results.length === 0;
+  // An earlier query's answer says nothing about this one: no "No match"
+  // until this query is answered.
+  const showEmpty =
+    hasQuery &&
+    !isPending &&
+    !isPlaceholderData &&
+    !isError &&
+    results.length === 0;
 
   // No line over the field: its placeholder already says what to type.
   // While a search is out, the last answer stays and a small mark turns at
   // the field's trailing edge, so neither the rows nor "Not in our
-  // directory?" move under the thumb as letters are typed (#3436).
+  // directory?" move under the thumb as letters are typed (#3436). The kept
+  // rows are dimmed and can't be picked: they answer an earlier query.
   return (
     <View style={styles.stack}>
       <View style={styles.searchField}>
@@ -1041,6 +1053,8 @@ function FindStep({
                   .join(" · ") || undefined
               }
               accessibilityHint="Fills in your chapter's details."
+              dimmed={isPlaceholderData}
+              disabled={isPlaceholderData}
               onPress={() => onSelect(row)}
             />
           ))

@@ -241,6 +241,22 @@ describe("Find your chapter", () => {
     ).toBeNull();
   });
 
+  it("states nothing found for a query only once it is answered, not from an earlier empty answer", async () => {
+    state.rows = [];
+    state.searchStale = true;
+    const { rerender } = render(<FoundPage />);
+    await search("Zeta");
+    const line = screen.getByText(FOUND_WORDS.nothingFound("Zeta"));
+    expect(line).toHaveAttribute("aria-hidden", "true");
+    expect(line.className).toContain("fr:invisible");
+
+    state.searchStale = false;
+    rerender(<FoundPage />);
+    const answered = screen.getByText(FOUND_WORDS.nothingFound("Zeta"));
+    expect(answered).not.toHaveAttribute("aria-hidden");
+    expect(answered.className).not.toContain("fr:invisible");
+  });
+
   it("drops the dim once the answer is this query's", async () => {
     render(<FoundPage />);
     await search();

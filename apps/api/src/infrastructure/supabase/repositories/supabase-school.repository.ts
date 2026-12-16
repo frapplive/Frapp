@@ -23,6 +23,17 @@ import type {
 export const SCHOOL_MEMBER_COLUMNS =
   'id, school_id, user_id, status, verified_via, verified_email, verified_at, directory_visibility, left_at, created_at';
 
+/** A `school_chapters` status an officer set against a school. */
+const DECIDED_AGAINST = new Set(['declined', 'ended']);
+
+/** A `chapters` row with its embedded `members(count)`. */
+interface ChapterWithCount {
+  id: string;
+  name: string;
+  directory_id: string | null;
+  members: { count: number }[] | null;
+}
+
 /**
  * The school layer's reads and writes (#5929). Every per-person query filters
  * on the person's user id, and a code on user and school together; the two
@@ -230,26 +241,13 @@ export class SupabaseSchoolRepository implements ISchoolRepository {
     if (error) throw new SupabaseQueryError(error);
   }
 
-  async findSchoolIdsForEmailDomain(domain: string): Promise<string[]> {
-    const host = domain.trim().toLowerCase();
-    if (!host) return [];
-    // The domain and every parent of it with a dot left: `cs.uni.edu`,
-    // `uni.edu`. A parent only counts when it includes subdomains.
-    const labels = host.split('.');
-    const candidates = labels
-      .slice(0, -1)
-      .map((_, index) => labels.slice(index).join('.'));
-    if (!candidates.length) return [];
-    const { data, error } = await this.supabase
-      .from('school_email_domains')
-      .select('school_id, domain, include_subdomains')
-      .in('domain', candidates)
-      .eq('status', 'verified');
+  async findSchoolIdsForEmail(email: string): Promise<string[]> {
+    // `school_accepts_email_domain`'s rule, in SQL only (20261216054843).
+    const { data, error } = await this.supabase.rpc('school_ids_for_email', {
+      p_email: email,
+    });
     if (error) throw new SupabaseQueryError(error);
-    const ids = (data ?? [])
-      .filter((row) => row.domain === host || row.include_subdomains)
-      .map((row) => row.school_id);
-    return [...new Set(ids)];
+    return [...new Set(data ?? [])];
   }
 
   async findChaptersAtSchools(
@@ -258,9 +256,13 @@ export class SupabaseSchoolRepository implements ISchoolRepository {
   ): Promise<SchoolChapterListing[]> {
     if (!schools.length || limit <= 0) return [];
     const schoolIds = schools.map((school) => school.id);
-    const universities = schools
-      .map((school) => school.directory_university)
-      .filter((u): u is string => !!u);
+    const schoolByUniversity = new Map<string, string>();
+    for (const school of schools) {
+      if (school.directory_university) {
+        schoolByUniversity.set(school.directory_university, school.id);
+      }
+    }
+    const universities = [...schoolByUniversity.keys()];
 
     const [links, directoryRows] = await Promise.all([
       this.supabase
@@ -271,31 +273,43 @@ export class SupabaseSchoolRepository implements ISchoolRepository {
       universities.length
         ? this.supabase
             .from('chapter_directory')
-            .select('id')
+            .select('id, university')
             .in('university', universities)
-        : Promise.resolve({ data: [] as { id: string }[], error: null }),
+        : Promise.resolve({
+            data: [] as { id: string; university: string }[],
+            error: null,
+          }),
     ]);
     if (links.error) throw new SupabaseQueryError(links.error);
     if (directoryRows.error) throw new SupabaseQueryError(directoryRows.error);
 
     const linkedIds = [...new Set((links.data ?? []).map((l) => l.chapter_id))];
-    const directoryIds = (directoryRows.data ?? []).map((row) => row.id);
+    // The school each directory row's university is, for the officer's
+    // decisions below.
+    const schoolByDirectoryId = new Map<string, string>();
+    for (const row of directoryRows.data ?? []) {
+      const schoolId = schoolByUniversity.get(row.university);
+      if (schoolId) schoolByDirectoryId.set(row.id, schoolId);
+    }
 
     // Only real chapters: never a council, never the deploy walk's made-up
-    // chapter (#7640).
+    // chapter (#7640). The member count rides the same read, as
+    // `countByChapter` counts it (every `members` row of the chapter); no
+    // member row, and no name, is read.
+    const columns = 'id, name, directory_id, members(count)';
     const reads = [
       ...chunkIds(linkedIds).map((chunk) =>
         this.supabase
           .from('chapters')
-          .select('id, name, directory_id')
+          .select(columns)
           .in('id', chunk)
           .eq('kind', 'chapter')
           .eq('synthetic', false),
       ),
-      ...chunkIds(directoryIds).map((chunk) =>
+      ...chunkIds([...schoolByDirectoryId.keys()]).map((chunk) =>
         this.supabase
           .from('chapters')
-          .select('id, name, directory_id')
+          .select(columns)
           .in('directory_id', chunk)
           .eq('kind', 'chapter')
           .eq('synthetic', false),
@@ -304,17 +318,69 @@ export class SupabaseSchoolRepository implements ISchoolRepository {
     const pages = await Promise.all(reads);
     const chapters = new Map<
       string,
-      { id: string; name: string; directory_id: string | null }
+      {
+        id: string;
+        name: string;
+        directory_id: string | null;
+        member_count: number;
+      }
     >();
     for (const { data, error } of pages) {
       if (error) throw new SupabaseQueryError(error);
-      for (const row of data ?? []) {
+      // The hand-kept `Database` types carry no relationships, so the
+      // embed's shape is named here.
+      for (const row of (data ?? []) as unknown as ChapterWithCount[]) {
         chapters.set(row.id, {
           id: row.id,
           name: row.name,
           directory_id: row.directory_id ?? null,
+          member_count: row.members?.[0]?.count ?? 0,
         });
       }
+    }
+    if (!chapters.size) return [];
+
+    // A chapter found only by its directory row's university yields to an
+    // officer's decision (school-layer.md § 2.4): it is left out when its
+    // link to that school was declined or ended and none is live, or when it
+    // is active at another school.
+    const linked = new Set(linkedIds);
+    const matchedOnly = [...chapters.values()].filter(
+      (chapter) => !linked.has(chapter.id),
+    );
+    const decided = await Promise.all(
+      chunkIds(matchedOnly.map((chapter) => chapter.id)).map((chunk) =>
+        this.supabase
+          .from('school_chapters')
+          .select('chapter_id, school_id, status')
+          .in('chapter_id', chunk),
+      ),
+    );
+    const linksByChapter = new Map<
+      string,
+      { school_id: string; status: string }[]
+    >();
+    for (const { data, error } of decided) {
+      if (error) throw new SupabaseQueryError(error);
+      for (const row of data ?? []) {
+        linksByChapter.set(row.chapter_id, [
+          ...(linksByChapter.get(row.chapter_id) ?? []),
+          row,
+        ]);
+      }
+    }
+    for (const chapter of matchedOnly) {
+      const schoolId = chapter.directory_id
+        ? schoolByDirectoryId.get(chapter.directory_id)
+        : undefined;
+      const rows = linksByChapter.get(chapter.id) ?? [];
+      const here = rows.filter((row) => row.school_id === schoolId);
+      const turnedDown =
+        here.some((row) => DECIDED_AGAINST.has(row.status)) &&
+        !here.some((row) => row.status === 'proposed');
+      // An active link here would have listed it above, so any is elsewhere.
+      const elsewhere = rows.some((row) => row.status === 'active');
+      if (turnedDown || elsewhere) chapters.delete(chapter.id);
     }
     if (!chapters.size) return [];
 
@@ -325,33 +391,19 @@ export class SupabaseSchoolRepository implements ISchoolRepository {
           .filter((id): id is string => !!id),
       ),
     ];
-    const [letterPages, counts] = await Promise.all([
-      Promise.all(
-        chunkIds(letterIds).map((chunk) =>
-          this.supabase
-            .from('chapter_directory')
-            .select('id, org_letters')
-            .in('id', chunk),
-        ),
+    const letterPages = await Promise.all(
+      chunkIds(letterIds).map((chunk) =>
+        this.supabase
+          .from('chapter_directory')
+          .select('id, org_letters')
+          .in('id', chunk),
       ),
-      // A count per chapter, head only: no member row, and no name, is read.
-      Promise.all(
-        [...chapters.keys()].map(async (chapterId) => {
-          const { count, error } = await this.supabase
-            .from('members')
-            .select('id', { count: 'exact', head: true })
-            .eq('chapter_id', chapterId);
-          if (error) throw new SupabaseQueryError(error);
-          return [chapterId, count ?? 0] as const;
-        }),
-      ),
-    ]);
+    );
     const letters = new Map<string, string>();
     for (const { data, error } of letterPages) {
       if (error) throw new SupabaseQueryError(error);
       for (const row of data ?? []) letters.set(row.id, row.org_letters);
     }
-    const memberCounts = new Map(counts);
 
     return [...chapters.values()]
       .map((chapter) => ({
@@ -360,7 +412,7 @@ export class SupabaseSchoolRepository implements ISchoolRepository {
         org_letters: chapter.directory_id
           ? (letters.get(chapter.directory_id) ?? null)
           : null,
-        member_count: memberCounts.get(chapter.id) ?? 0,
+        member_count: chapter.member_count,
       }))
       .sort(
         (a, b) =>

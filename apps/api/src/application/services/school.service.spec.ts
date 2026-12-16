@@ -113,7 +113,7 @@ describe('SchoolService', () => {
       discardVerification: jest.fn().mockResolvedValue(undefined),
       findSchoolIdForDirectoryRow: jest.fn().mockResolvedValue(SCHOOL_ID),
       proposeChapterLink: jest.fn().mockResolvedValue(undefined),
-      findSchoolIdsForEmailDomain: jest.fn().mockResolvedValue([]),
+      findSchoolIdsForEmail: jest.fn().mockResolvedValue([]),
       findChaptersAtSchools: jest.fn().mockResolvedValue([]),
     };
     email = {
@@ -444,7 +444,7 @@ describe('SchoolService', () => {
       await expect(
         service.listMyChapters(USER_ID, 'someone@other.edu'),
       ).resolves.toEqual([WESTBROOK]);
-      expect(repo.findSchoolIdsForEmailDomain).not.toHaveBeenCalled();
+      expect(repo.findSchoolIdsForEmail).not.toHaveBeenCalled();
       expect(repo.findByIds).toHaveBeenCalledWith([SCHOOL_ID]);
       expect(repo.findChaptersAtSchools).toHaveBeenCalledWith(
         [school()],
@@ -453,20 +453,20 @@ describe('SchoolService', () => {
     });
 
     it("falls back to the school whose verified domain covers the caller's email", async () => {
-      repo.findSchoolIdsForEmailDomain.mockResolvedValue([SCHOOL_ID]);
+      repo.findSchoolIdsForEmail.mockResolvedValue([SCHOOL_ID]);
       repo.findChaptersAtSchools.mockResolvedValue([WESTBROOK]);
 
       await expect(
         service.listMyChapters(USER_ID, 'student@cs.rpi.edu'),
       ).resolves.toEqual([WESTBROOK]);
-      expect(repo.findSchoolIdsForEmailDomain).toHaveBeenCalledWith(
-        'cs.rpi.edu',
+      expect(repo.findSchoolIdsForEmail).toHaveBeenCalledWith(
+        'student@cs.rpi.edu',
       );
     });
 
     it('answers nothing, and reads no chapter, with no school and no verified email', async () => {
       await expect(service.listMyChapters(USER_ID, null)).resolves.toEqual([]);
-      expect(repo.findSchoolIdsForEmailDomain).not.toHaveBeenCalled();
+      expect(repo.findSchoolIdsForEmail).not.toHaveBeenCalled();
       expect(repo.findChaptersAtSchools).not.toHaveBeenCalled();
     });
 

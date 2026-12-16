@@ -32,6 +32,7 @@ import {
 import {
   inviteJoinFailureReason,
   JOIN_WORDS,
+  LOADING_WORDS,
   mintJoinUrl,
   openInAppUrl,
 } from "@repo/validation";
@@ -762,7 +763,8 @@ function JoinErrorLine({ error }: { error: string | null }) {
  * The screen while the invite and the session are read: the outline, quiet,
  * and the still shape of the panel at its usual height (a line, the main
  * button, the Terms line), so the panel doesn't pop in beside or under the
- * house when the reads are in (#3436). The phone's `JoinHolding`.
+ * house when the reads are in (#3436). A screen reader hears one
+ * "Loading", as over any page on its way. The phone's `JoinHolding`.
  */
 export function JoinHolding() {
   return (
@@ -772,7 +774,7 @@ export function JoinHolding() {
       house={(width) => <House state="outline" width={width} />}
       panel={
         <Skeleton
-          label={JOIN_WORDS.noChapterEyebrow}
+          label={LOADING_WORDS.label}
           className="fr:flex fr:flex-col fr:items-center fr:gap-3"
         >
           <SkeletonLine width="long" size="meta" />

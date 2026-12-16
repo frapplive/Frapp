@@ -2,7 +2,7 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deadInviteCopy } from "@repo/hooks";
-import { JOIN_WORDS } from "@repo/validation";
+import { JOIN_WORDS, LOADING_WORDS } from "@repo/validation";
 import { timing } from "@repo/theme/tokens";
 import { rememberJoinMark } from "@/lib/auth/join-visit";
 
@@ -423,7 +423,7 @@ describe("the other invite cases (N-InviteStates)", () => {
     };
     render(<InviteFlow token="tok-1" />);
     const holding = screen.getByRole("status", {
-      name: JOIN_WORDS.noChapterEyebrow,
+      name: LOADING_WORDS.label,
     });
     expect(holding).toHaveAttribute("aria-busy", "true");
     expect(screen.getByTestId("join-holding-button").className).toContain(

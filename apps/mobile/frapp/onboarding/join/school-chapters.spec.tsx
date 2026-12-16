@@ -10,7 +10,9 @@ const state = vi.hoisted(() => ({
   schoolChapters: {
     data: [] as unknown[] | undefined,
     isError: false,
+    isPending: false,
   },
+  offers: [] as unknown[],
 }));
 
 vi.mock("@repo/hooks", async () => {
@@ -25,7 +27,11 @@ vi.mock("@repo/hooks", async () => {
       isPending: false,
     }),
     useListChapters: () => ({ data: [], isPending: false, isError: false }),
-    usePendingInvites: () => ({ data: [], isPending: false, isError: false }),
+    usePendingInvites: () => ({
+      data: state.offers,
+      isPending: false,
+      isError: false,
+    }),
     useDeleteAccount: () => ({ mutateAsync: vi.fn(), isPending: false }),
   };
 });
@@ -57,16 +63,26 @@ describe("the phone's school chapters", () => {
   const press = pressByLabel(() => tree!);
 
   beforeEach(() => {
-    state.schoolChapters = { data: [WESTBROOK], isError: false };
+    state.schoolChapters = {
+      data: [WESTBROOK],
+      isError: false,
+      isPending: false,
+    };
+    state.offers = [];
   });
   afterEach(() => {
     act(() => tree?.unmount());
     tree = undefined;
   });
 
+  const focus = vi.fn();
   const draw = (node: React.ReactNode) => {
     act(() => {
-      tree = create(<FrappUi>{node}</FrappUi>);
+      tree = create(<FrappUi>{node}</FrappUi>, {
+        // The paste field's handle, for the row that focuses it again.
+        createNodeMock: (element) =>
+          (element.type as unknown) === "TextInput" ? { focus } : null,
+      });
     });
     return screenText(tree!);
   };
@@ -86,9 +102,9 @@ describe("the phone's school chapters", () => {
   });
 
   it.each([
-    ["finds none", { data: [], isError: false }],
-    ["is still loading", { data: undefined, isError: false }],
-    ["fails", { data: undefined, isError: true }],
+    ["finds none", { data: [], isError: false, isPending: false }],
+    ["is still loading", { data: undefined, isError: false, isPending: true }],
+    ["fails", { data: undefined, isError: true, isPending: false }],
   ])("draws nothing when the read %s", (_, read) => {
     state.schoolChapters = read;
     draw(<SchoolChapters onAsk={vi.fn()} />);
@@ -114,5 +130,68 @@ describe("the phone's school chapters", () => {
     const after = screenText(tree!);
     expect(after).toContain(JOIN_WORDS.pasteOpen);
     expect(after).not.toContain(JOIN_WORDS.pasteLink);
+  });
+
+  it("leaves out a chapter whose invite is already waiting", () => {
+    state.schoolChapters = {
+      data: [WESTBROOK, { ...WESTBROOK, id: "ch-east", name: "Eastgate" }],
+      isError: false,
+      isPending: false,
+    };
+    const words = draw(
+      <SchoolChapters invitedChapterIds={["ch-west"]} onAsk={vi.fn()} />,
+    );
+    expect(words).not.toContain("Westbrook");
+    expect(words).toContain("Eastgate");
+  });
+
+  it("on the no-chapter page, shows a chapter with an invite waiting once, as its Join", () => {
+    state.offers = [
+      {
+        token: "tok-9",
+        chapter_id: "ch-west",
+        chapter_name: "Westbrook",
+        invited_by: "Marcus Hale",
+      },
+    ];
+    const words = draw(<NoChapter />);
+    expect(words).toContain(JOIN_WORDS.joinInvite);
+    expect(words.split("Westbrook")).toHaveLength(2);
+    expect(words).not.toContain(JOIN_WORDS.askForInvite);
+  });
+
+  it("on the no-chapter page, holds until the chapters are in, so the buttons never move down", () => {
+    state.schoolChapters = { data: undefined, isError: false, isPending: true };
+    expect(draw(<NoChapter />)).not.toContain(JOIN_WORDS.pasteLink);
+
+    state.schoolChapters = {
+      data: [WESTBROOK],
+      isError: false,
+      isPending: false,
+    };
+    act(() => {
+      tree!.update(
+        <FrappUi>
+          <NoChapter />
+        </FrappUi>,
+      );
+    });
+    const words = screenText(tree!);
+    expect(words).toContain("Westbrook");
+    expect(words).toContain(JOIN_WORDS.pasteLink);
+  });
+
+  it("on the no-chapter page, a failed read still lets the page draw", () => {
+    state.schoolChapters = { data: undefined, isError: true, isPending: false };
+    expect(draw(<NoChapter />)).toContain(JOIN_WORDS.pasteLink);
+  });
+
+  it("on the no-chapter page, a row focuses the paste field again once it's open", async () => {
+    focus.mockClear();
+    draw(<NoChapter />);
+    await press.press(ROW_LABEL);
+    const opened = focus.mock.calls.length;
+    await press.press(ROW_LABEL);
+    expect(focus.mock.calls.length).toBe(opened + 1);
   });
 });

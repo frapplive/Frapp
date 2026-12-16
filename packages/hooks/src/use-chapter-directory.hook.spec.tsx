@@ -71,4 +71,41 @@ describe("useChapterDirectorySearch", () => {
     expect(result.current.data).toBeUndefined();
     expect(client.GET).toHaveBeenCalledTimes(1);
   });
+
+  it("keeps no answer from before the search switched off", async () => {
+    let answer!: (value: unknown) => void;
+    const client = {
+      GET: vi
+        .fn()
+        .mockResolvedValueOnce({ data: [row("sigma")] })
+        .mockImplementationOnce(
+          () => new Promise((resolve) => (answer = resolve)),
+        )
+        .mockResolvedValue({ data: [row("kappa-2")] }),
+    };
+    const wrapper = createHookWrapper({ client });
+    const { result, rerender } = renderHook(
+      ({ query }) => useChapterDirectorySearch(query),
+      { wrapper, initialProps: { query: "sigma" } },
+    );
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    rerender({ query: "s" });
+    rerender({ query: "kappa" });
+    await waitFor(() => expect(client.GET).toHaveBeenCalledTimes(2));
+    expect(result.current.isPending).toBe(true);
+    expect(result.current.isPlaceholderData).toBe(false);
+    expect(result.current.data).toBeUndefined();
+
+    answer({ data: [row("kappa")] });
+    await waitFor(() =>
+      expect(result.current.data?.map((r) => r.id)).toEqual(["kappa"]),
+    );
+
+    // Searching on from a real answer keeps it again.
+    rerender({ query: "kappas" });
+    await waitFor(() => expect(client.GET).toHaveBeenCalledTimes(3));
+    expect(result.current.isPlaceholderData).toBe(true);
+    expect(result.current.data?.map((r) => r.id)).toEqual(["kappa"]);
+  });
 });

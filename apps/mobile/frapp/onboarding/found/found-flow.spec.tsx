@@ -320,6 +320,33 @@ describe("the phone's founder's path", () => {
     expect(StyleSheet.flatten(results().props.style)?.opacity).toBeUndefined();
   });
 
+  it("states nothing found for a query only once it is answered, not from an earlier empty answer", async () => {
+    state.search = {
+      ...state.search,
+      data: [],
+      isFetching: true,
+      isPlaceholderData: true,
+    };
+    draw();
+    await type(FOUND_WORDS.findLabel, "Zeta");
+    const nothing = () =>
+      tree!.root.find((node) => node.props.testID === "found-nothing");
+    expect(StyleSheet.flatten(nothing().props.style)).toMatchObject({
+      opacity: 0,
+    });
+    expect(nothing().props.accessibilityElementsHidden).toBe(true);
+
+    state.search = {
+      ...state.search,
+      isFetching: false,
+      isPlaceholderData: false,
+    };
+    await type(FOUND_WORDS.findLabel, "Zeta ");
+    expect(StyleSheet.flatten(nothing().props.style)?.opacity).toBeUndefined();
+    expect(nothing().props.accessibilityElementsHidden).toBe(false);
+    expect(words()).toContain(FOUND_WORDS.nothingFound("Zeta"));
+  });
+
   it("leads a row already on Frapp to joining, never founding", async () => {
     state.search.data = [LAKEVIEW];
     draw();

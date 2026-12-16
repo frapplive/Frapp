@@ -83,7 +83,11 @@ vi.mock("@/lib/onboarding/chapter-wizard/chapter-logo", () => ({
 
 let directoryRows: ChapterDirectoryResult[] = [];
 // The directory search's state: settled unless a test says it's out.
-let directorySearch = { isFetching: false, isPending: false };
+let directorySearch = {
+  isFetching: false,
+  isPending: false,
+  isPlaceholderData: false,
+};
 const onboard = vi.fn();
 const createInvite = vi.fn();
 let inviteList: { token: string; used_at: string | null }[] = [];
@@ -335,7 +339,11 @@ beforeEach(() => {
   pushAvailable = false;
   permission = null;
   directoryRows = [FIJI_ROW, SIGEP_ROW];
-  directorySearch = { isFetching: false, isPending: false };
+  directorySearch = {
+    isFetching: false,
+    isPending: false,
+    isPlaceholderData: false,
+  };
   currentChapter = { logo_url: null };
   selectChapter.mockReset().mockResolvedValue(true);
   onboard.mockReset().mockResolvedValue({ id: "chapter-new" });
@@ -773,6 +781,15 @@ describe("chapter setup — archetype", () => {
 });
 
 describe("chapter setup — find, while the directory loads (#3436)", () => {
+  /** A directory row (or "Not in our directory?") by its title. */
+  const choiceRow = (root: Node, title: string) =>
+    root.find(
+      (node) =>
+        typeof node.type === "function" &&
+        node.type.name === "ChoiceRow" &&
+        node.props.title === title,
+    );
+
   /** The mark that turns at the search field's trailing edge. */
   const searchingMark = (root: Node) =>
     root
@@ -788,7 +805,11 @@ describe("chapter setup — find, while the directory loads (#3436)", () => {
   }
 
   it("keeps the last results while the next search is out, with a mark at the field's edge", async () => {
-    directorySearch = { isFetching: true, isPending: false };
+    directorySearch = {
+      isFetching: true,
+      isPending: false,
+      isPlaceholderData: true,
+    };
     const { root } = await render();
     await typeAndSettle(root, "Phi Gam");
 
@@ -798,6 +819,34 @@ describe("chapter setup — find, while the directory loads (#3436)", () => {
     expect(text).toContain("Not in our directory?");
     expect(text).not.toContain("Searching…");
     expect(searchingMark(root)).toHaveLength(1);
+
+    // The kept rows answer an earlier query: dimmed, and not pickable.
+    const kept = choiceRow(root, "Phi Gamma Delta");
+    expect(kept.props.dimmed).toBe(true);
+    expect(kept.props.disabled).toBe(true);
+    expect(choiceRow(root, "Not in our directory?").props.disabled).not.toBe(
+      true,
+    );
+  });
+
+  it("says no match for a new query only once it is answered, not from an earlier empty answer", async () => {
+    directoryRows = [];
+    directorySearch = {
+      isFetching: true,
+      isPending: false,
+      isPlaceholderData: true,
+    };
+    const { root } = await render();
+    await typeAndSettle(root, "Zeta Psi");
+    expect(allText(root)).not.toContain("No match for");
+
+    directorySearch = {
+      isFetching: false,
+      isPending: false,
+      isPlaceholderData: false,
+    };
+    await typeAndSettle(root, "Zeta Psi!");
+    expect(allText(root)).toContain("No match for");
   });
 
   it("drops the mark once the answer is in", async () => {
@@ -809,7 +858,11 @@ describe("chapter setup — find, while the directory loads (#3436)", () => {
 
   it("says no match only once an answer is in, never while the first is out", async () => {
     directoryRows = [];
-    directorySearch = { isFetching: true, isPending: true };
+    directorySearch = {
+      isFetching: true,
+      isPending: true,
+      isPlaceholderData: false,
+    };
     const { root } = await render();
     await typeAndSettle(root, "Zeta");
     expect(allText(root)).not.toContain("No match for");

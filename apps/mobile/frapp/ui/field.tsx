@@ -175,12 +175,15 @@ export function useControl(
   };
 }
 
-/** One line of text. States: rest, focus, filled, error (from its `Field`), disabled. */
+/**
+ * One line of text. States: rest, focus, filled, error (from its `Field`),
+ * disabled. `ref` reaches the field, for a page that focuses it again.
+ */
 export function TextField({
   size: step = "large",
   disabled = false,
   ...props
-}: TextFieldProps) {
+}: TextFieldProps & { ref?: Ref<TextInput> }) {
   const control = useControl(props);
   return (
     <TextInput

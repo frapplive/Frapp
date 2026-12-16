@@ -14,16 +14,47 @@
 -- `chapters` by `directory_id` alone, which this predicate can't serve; the
 -- table has one row per chapter, so that rare lookup is a cheap scan.
 --
+-- Fail-soft: if two real chapters already share a directory row, the build
+-- would fail and take the deploy's `db push` with it. Instead this raises a
+-- warning naming how many rows are shared, leaves `idx_chapters_directory_id`
+-- in place and builds nothing; the API's read-first check still refuses the
+-- second founder, only the race stays open. Resolving the duplicates means
+-- unlinking a live chapter's directory row, which is Paul's decision, and a
+-- later migration builds the index once they are gone. The ledger page's
+-- check says which branch ran.
+--
 -- Not `concurrently`: Supabase runs each migration file in a transaction,
 -- where Postgres forbids it (.squawk.toml). The build takes a share lock on
 -- `chapters` (writes wait, reads don't) for the moment one row per chapter
--- takes to index. It fails, and the migration with it, if two real chapters
--- already share a row: the ledger page has the check to run first.
+-- takes to index.
 
 set local lock_timeout = '5s';
 
-drop index if exists public.idx_chapters_directory_id;
+do $$
+declare
+  v_shared integer;
+begin
+  select count(*) into v_shared
+    from (
+      select directory_id
+        from public.chapters
+       where directory_id is not null
+         and synthetic = false
+       group by directory_id
+      having count(*) > 1
+    ) dupes;
 
-create unique index if not exists chapters_directory_id_unique
-  on public.chapters (directory_id)
-  where directory_id is not null and synthetic = false;
+  if v_shared > 0 then
+    raise warning
+      'chapters_directory_id_unique not built: % directory row(s) are linked by more than one real chapter; idx_chapters_directory_id kept (#7845)',
+      v_shared;
+    return;
+  end if;
+
+  drop index if exists public.idx_chapters_directory_id;
+
+  create unique index if not exists chapters_directory_id_unique
+    on public.chapters (directory_id)
+    where directory_id is not null and synthetic = false;
+end
+$$;

@@ -158,7 +158,18 @@ function Results({
       style={stale && styles.stale}
     >
       {rows.length === 0 ? (
-        <EmptyLine line={FOUND_WORDS.nothingFound(settled.trim())} />
+        // An earlier query's empty answer says nothing about this one: the
+        // line holds its place unseen until this query is answered.
+        <View
+          testID="found-nothing"
+          style={search.isPlaceholderData && styles.unanswered}
+          accessibilityElementsHidden={search.isPlaceholderData}
+          importantForAccessibility={
+            search.isPlaceholderData ? "no-hide-descendants" : "auto"
+          }
+        >
+          <EmptyLine line={FOUND_WORDS.nothingFound(settled.trim())} />
+        </View>
       ) : (
         <Group>
           {rows.map((row) => (
@@ -324,6 +335,7 @@ function ByHand({
 const styles = StyleSheet.create({
   notListed: { alignItems: "flex-start" },
   stale: { opacity: opacity.inFlight },
+  unanswered: { opacity: 0 },
   panel: {
     gap: space[2],
     padding: size.panePad,

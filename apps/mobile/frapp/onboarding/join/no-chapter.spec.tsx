@@ -41,7 +41,10 @@ vi.mock("@/lib/auth-session", () => ({
 }));
 
 // Your school's chapters have their own spec (`school-chapters.spec.tsx`).
-vi.mock("./school-chapters", () => ({ SchoolChapters: () => null }));
+vi.mock("./school-chapters", () => ({
+  SchoolChapters: () => null,
+  useSchoolChaptersPending: () => false,
+}));
 
 import { ACCOUNT_PAGE_WORDS } from "@repo/hooks";
 import {

@@ -154,12 +154,15 @@ function SearchResults({
       </Skeleton>
     );
   } else if (asked && rows.length === 0) {
+    // An earlier query's empty answer says nothing about this one: the line
+    // holds its place unseen until this query is answered.
+    const unanswered = search.isPlaceholderData;
     results = (
       <p
-        aria-busy={stale}
+        aria-hidden={unanswered || undefined}
         className={cn(
           "fr:m-0 fr:text-meta fr:text-text-muted",
-          stale && "fr:opacity-in-flight",
+          unanswered && "fr:invisible",
         )}
       >
         {FOUND_WORDS.nothingFound(trimmed)}

@@ -181,11 +181,7 @@ export class SchoolService {
     const memberships = await this.schools.findLiveMembershipsByUser(userId);
     let schoolIds = [...new Set(memberships.map((m) => m.school_id))];
     if (!schoolIds.length && verifiedEmail) {
-      const at = verifiedEmail.lastIndexOf('@');
-      const domain = at >= 0 ? verifiedEmail.slice(at + 1) : '';
-      if (domain) {
-        schoolIds = await this.schools.findSchoolIdsForEmailDomain(domain);
-      }
+      schoolIds = await this.schools.findSchoolIdsForEmail(verifiedEmail);
     }
     if (!schoolIds.length) return [];
     // A suspended school answers 404 everywhere else, so it lists nothing.
