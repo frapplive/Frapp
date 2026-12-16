@@ -13,7 +13,7 @@ import {
  */
 const MIGRATION = join(
   __dirname,
-  '../../../../../supabase/migrations/20261214050634_minutes_readers_and_closed_folders.sql',
+  '../../../../../supabase/migrations/20261216052332_event_visibility_non_member.sql',
 );
 
 const TABLES = [

@@ -209,6 +209,37 @@ describe('ChapterOnboardingService', () => {
     expect(chapterService.create).not.toHaveBeenCalled();
   });
 
+  it('answers the same 409 when a race past the check trips the unique index (#7845)', async () => {
+    // Both founders read the row as free; the other's chapter landed first.
+    chapterService.create.mockRejectedValueOnce(
+      new SupabaseQueryError({
+        code: '23505',
+        message:
+          'duplicate key value violates unique constraint "chapters_directory_id_unique"',
+      }),
+    );
+
+    await expect(service.onboard('user-1', directoryDto)).rejects.toMatchObject(
+      {
+        status: 409,
+        response: { code: CHAPTER_ALREADY_ON_FRAPP_CODE },
+      },
+    );
+  });
+
+  it('passes through a unique violation of any other index', async () => {
+    // The tenant seed after the insert has unique indexes of its own; one of
+    // those failing says nothing about the directory row.
+    const other = new SupabaseQueryError({
+      code: '23505',
+      message:
+        'duplicate key value violates unique constraint "chat_channels_chapter_id_name_key"',
+    });
+    chapterService.create.mockRejectedValueOnce(other);
+
+    await expect(service.onboard('user-1', directoryDto)).rejects.toBe(other);
+  });
+
   it('asks nothing of the directory for a chapter described by hand', async () => {
     await service.onboard('user-1', {
       ...directoryDto,

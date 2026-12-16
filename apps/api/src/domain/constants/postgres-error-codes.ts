@@ -73,6 +73,23 @@ export function isUniqueViolation(error: unknown): boolean {
 }
 
 /**
+ * Whether an unknown throwable is a unique violation of the index or
+ * constraint named `constraint`. Postgres names it in the message
+ * (`duplicate key value violates unique constraint "<name>"`), which
+ * `SupabaseQueryError` keeps. For a write that can trip more than one unique
+ * index, such as a chapter create and the seed that follows it, where only
+ * one of them means something the caller answers.
+ */
+export function isUniqueViolationOf(
+  error: unknown,
+  constraint: string,
+): boolean {
+  if (!isUniqueViolation(error)) return false;
+  const message = (error as { message?: unknown }).message;
+  return typeof message === 'string' && message.includes(`"${constraint}"`);
+}
+
+/**
  * Whether an unknown throwable is a Postgres foreign-key violation. The same
  * shape and the same guidance as {@link isUniqueViolation}.
  */

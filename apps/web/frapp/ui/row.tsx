@@ -177,6 +177,7 @@ export function Row({
   menu,
   menuLabel,
   setting,
+  label,
   className,
 }: {
   lead?: ReactNode;
@@ -213,6 +214,11 @@ export function Row({
    * every entry to one on its page.
    */
   setting?: string;
+  /**
+   * What a screen reader says for a pressable row, when its title alone
+   * doesn't say what the press does: the phone's `Row` `label`.
+   */
+  label?: string;
   className?: string;
 }) {
   const targetClass = rowTargetClass(emphasis);
@@ -232,11 +238,16 @@ export function Row({
         href ? (
           // A client navigation, as the sidebar's rows are: the window, the
           // cache and a showing toast all stay.
-          <Link href={href} className={targetClass}>
+          <Link href={href} aria-label={label} className={targetClass}>
             {title}
           </Link>
         ) : onOpen ? (
-          <button type="button" onClick={onOpen} className={targetClass}>
+          <button
+            type="button"
+            onClick={onOpen}
+            aria-label={label}
+            className={targetClass}
+          >
             {title}
           </button>
         ) : (
