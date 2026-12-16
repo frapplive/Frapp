@@ -524,11 +524,17 @@ function Conversation({
     () => ({
       access: channelAsk.access,
       busy: channelAsk.busy,
+      // Asking is sending (#8076): the list goes to the newest, as for a
+      // sent message, so the answer lands in view and the list's
+      // `maintainVisibleContentPosition` keeps following it as it streams.
       send: askSend
-        ? (question: string) => askSend(question, newestKey)
+        ? (question: string) => {
+            askSend(question, newestKey);
+            followSend();
+          }
         : undefined,
     }),
-    [channelAsk.access, channelAsk.busy, askSend, newestKey],
+    [channelAsk.access, channelAsk.busy, askSend, newestKey, followSend],
   );
   // "Post for everyone here": checked from the turn, then waiting in the
   // strip (over a reply, an edit or a forward, which it takes the place

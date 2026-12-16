@@ -709,3 +709,79 @@ describe("what this member asked Frapp here (#7370)", () => {
     expect(order()).toHaveLength(5);
   });
 });
+
+describe("an answer to what this member just asked stays in view (#8076)", () => {
+  // jsdom lays nothing out: the list is 400 tall and holds `height`, and
+  // its scroll position clamps the way a browser's does.
+  const spies: Array<{ mockRestore: () => void }> = [];
+  const box = { height: 2000, top: 0 };
+  beforeEach(() => {
+    box.height = 2000;
+    box.top = 0;
+    spies.push(
+      vi
+        .spyOn(HTMLElement.prototype, "clientHeight", "get")
+        .mockReturnValue(400),
+      vi
+        .spyOn(HTMLElement.prototype, "scrollHeight", "get")
+        .mockImplementation(() => box.height),
+      vi
+        .spyOn(HTMLElement.prototype, "scrollTop", "get")
+        .mockImplementation(() => box.top),
+      vi
+        .spyOn(HTMLElement.prototype, "scrollTop", "set")
+        .mockImplementation((value: number) => {
+          box.top = Math.max(0, Math.min(value, box.height - 400));
+        }),
+    );
+  });
+  afterEach(() => {
+    for (const spy of spies.splice(0)) spy.mockRestore();
+    askTurns.places = [];
+  });
+
+  const turn = (id: string) => ({
+    id,
+    origin: { channelId: "general", at: "2026-12-03T10:05:00Z", after: "client-a" },
+  });
+  const scroller = () => screen.getByRole("list").parentElement as HTMLElement;
+  const jumpPill = () => screen.queryByRole("button", { name: /jump to latest/i });
+  const messages = [message("a", "10:00"), message("b", "10:10")];
+
+  it("a turn just asked takes the timeline to the bottom and draws no Jump pill", () => {
+    const { redraw } = draw(messages, { mark: null });
+    expect(box.top).toBe(1600);
+    // The reader scrolls up: the pill offers the way back.
+    box.top = 500;
+    fireEvent.scroll(scroller());
+    expect(jumpPill()).not.toBeNull();
+    // They ask Frapp something: asking is sending.
+    askTurns.places = [turn("t1")];
+    redraw({ rows: rows(messages) });
+    expect(box.top).toBe(1600);
+    expect(jumpPill()).toBeNull();
+  });
+
+  it("keeps following the answer as it grows below, past the at-bottom margin at once", () => {
+    askTurns.places = [];
+    const { redraw } = draw(messages, { mark: null });
+    askTurns.places = [turn("t1")];
+    redraw({ rows: rows(messages) });
+    expect(box.top).toBe(1600);
+    // The answer lands 300 taller before the timeline's own scroll is heard.
+    box.height = 2300;
+    fireEvent.scroll(scroller());
+    expect(box.top).toBe(1900);
+    expect(jumpPill()).toBeNull();
+  });
+
+  it("leaves the reader where they are for turns already there when the channel opened", () => {
+    askTurns.places = [turn("t1")];
+    const { redraw } = draw(messages, { mark: null });
+    box.top = 500;
+    fireEvent.scroll(scroller());
+    redraw({ rows: rows(messages) });
+    expect(box.top).toBe(500);
+    expect(jumpPill()).not.toBeNull();
+  });
+});

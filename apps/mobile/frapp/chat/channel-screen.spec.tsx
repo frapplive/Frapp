@@ -193,10 +193,14 @@ vi.mock("@/frapp/ask/ask-access", () => ({
 vi.mock("./scheduled", () => ({
   ScheduledLine: () => null,
 }));
+// Asking from the composer (#8076): no Ask unless a test hands one.
+const channelAskSend = vi.hoisted(() => ({
+  current: null as ((question: string, after: string | null) => void) | null,
+}));
 vi.mock("../ask/ask-in-channel", () => ({
   useChannelAsk: () => ({
-    access: "no",
-    send: null,
+    access: channelAskSend.current ? "yes" : "no",
+    send: channelAskSend.current,
     busy: false,
     store: null,
     dismiss: () => undefined,
@@ -866,6 +870,28 @@ describe("a channel on the phone", () => {
     screenText(tree!)
       .split("\n")
       .filter((line) => line === words).length;
+
+  it("takes the list to the newest when the member asks Frapp, as a send does (#8076)", async () => {
+    const asked = vi.fn();
+    channelAskSend.current = asked;
+    try {
+      await draw();
+      const timeline = () => tree!.root.findByType(Timeline);
+      const before = timeline().props.follow;
+      const composer = tree!.root.findAll(
+        (node) =>
+          typeof node.props.ask === "object" &&
+          node.props.ask !== null &&
+          typeof node.props.ask.send === "function",
+      )[0]!;
+      await act(async () => composer.props.ask.send("When is the next meeting?"));
+      expect(asked).toHaveBeenCalledTimes(1);
+      expect(asked.mock.calls[0]![0]).toBe("When is the next meeting?");
+      expect(timeline().props.follow).toBe(before + 1);
+    } finally {
+      channelAskSend.current = null;
+    }
+  });
 
   it("floats its glass header and composer over the list, which keeps their room at its ends (#7834)", async () => {
     await draw();
