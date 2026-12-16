@@ -1,11 +1,8 @@
 import { useRouter } from "expo-router";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { useClaimOpenTask, useMemberDisplayNames } from "@repo/hooks";
-import { claimProblem, TASK_VIEW_WORDS } from "@repo/hooks/calendar-task-view";
 import { useWhoChoices } from "@repo/hooks/event-who-choices";
-import { claimedTaskId } from "@repo/hooks/open-task-lines";
-import { useOpenTaskOfficer } from "@repo/hooks/open-task-officer";
+import { usePostingMoves } from "@repo/hooks/posting-moves";
 import {
   POSTING_PAGE_WORDS,
   usePostingPage,
@@ -13,8 +10,7 @@ import {
   usePostingWhoDraft,
   type PostingPage as PostingPageData,
 } from "@repo/hooks/posting-page";
-import type { TaskPageFact } from "@repo/hooks/use-task-page";
-import { memberLabel, openTaskWhoEdit, type TaskWho } from "@repo/validation";
+import type { TaskWho } from "@repo/validation";
 import { asRoute } from "@/lib/href";
 import { PickRow } from "../calendar/form-rows";
 import { WhoFinder } from "../calendar/who-finder";
@@ -26,7 +22,6 @@ import {
 } from "../shell/places";
 import { color, size, space, text } from "../theme";
 import { Button } from "../ui/button";
-import { FactSymbol } from "../ui/fact-symbol";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
@@ -39,20 +34,11 @@ import {
   SkeletonLine,
   SkeletonRow,
 } from "../ui/states";
-import type { SymbolName } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { ConfirmStep } from "./task-sheets";
+import { TaskHeadView } from "./task-head";
 
 type Ready = Extract<PostingPageData, { status: "ready" }>;
-
-/** Each fact's symbol, as a task's screen draws them. */
-const FACT_SYMBOLS: Record<TaskPageFact["kind"], SymbolName> = {
-  repeats: "restart",
-  photo: "camera",
-  link: "link",
-  points: "points",
-  fixedDeadline: "lock",
-};
 
 /**
  * A task up for grabs on its own screen (#7840), `/x/posting?posting=<id>`,
@@ -67,36 +53,19 @@ export function PostingScreen({ postingId }: { postingId: string }) {
   const router = useRouter();
   const page = usePostingPage(postingId);
   const hold = usePaidWriteHold();
-  const claim = useClaimOpenTask();
-  const { nameFor } = useMemberDisplayNames();
-  const [askingTakeDown, setAskingTakeDown] = useState(false);
   const ready = page.status === "ready" ? page : null;
   const leave = () => {
     if (router.canGoBack()) router.back();
     else router.replace(asRoute(CALENDAR_TASKS_PATH));
   };
   // A posting that became a task opens that task in the posting's place.
-  const openTask = (taskId: string | null) => {
-    if (taskId) router.replace(asRoute(taskPath(taskId)));
-    else leave();
-  };
-  const officer = useOpenTaskOfficer({
-    onAssigned: (posting, userId, taskId) => {
-      toast({
-        line: POSTING_PAGE_WORDS.assigned(
-          posting.title,
-          memberLabel(nameFor(userId) ?? null, userId),
-        ),
-      });
-      openTask(taskId);
+  const moves = usePostingMoves({
+    say: (line) => toast({ line }),
+    openTask: (taskId) => {
+      if (taskId) router.replace(asRoute(taskPath(taskId)));
+      else leave();
     },
-    onScopeChanged: () => toast({ line: POSTING_PAGE_WORDS.whoChanged }),
-    onDeleted: (posting) => {
-      setAskingTakeDown(false);
-      toast({ line: POSTING_PAGE_WORDS.takenDown(posting.title) });
-      leave();
-    },
-    onProblem: (line) => toast({ line }),
+    leave,
   });
 
   const more: MenuEntry[] = ready?.canManage
@@ -106,19 +75,10 @@ export function PostingScreen({ postingId }: { postingId: string }) {
           icon: "delete",
           danger: true,
           disabled: hold.hold !== null,
-          onSelect: () => setAskingTakeDown(true),
+          onSelect: moves.askTakeDown,
         },
       ]
     : [];
-
-  const claimIt = (posting: Ready["posting"]) =>
-    claim.mutate(posting.id, {
-      onSuccess: (data) => {
-        toast({ line: TASK_VIEW_WORDS.claimed });
-        openTask(claimedTaskId(data));
-      },
-      onError: (error) => toast({ line: claimProblem(error) }),
-    });
 
   return (
     <Screen
@@ -136,8 +96,8 @@ export function PostingScreen({ postingId }: { postingId: string }) {
                     variant={ready.canManage ? "quiet" : "main"}
                     label={POSTING_PAGE_WORDS.claim}
                     unmet={hold.hold}
-                    pending={claim.isPending}
-                    onPress={() => claimIt(ready.posting)}
+                    pending={moves.claiming}
+                    onPress={() => moves.claim(ready.posting)}
                   />
                 ) : null}
                 {ready.canManage ? (
@@ -161,24 +121,21 @@ export function PostingScreen({ postingId }: { postingId: string }) {
         <PostingScreenBody
           page={page}
           onBack={leave}
-          onWho={(posting, who) => {
-            const edit = openTaskWhoEdit(posting, who);
-            if (edit) officer.changeWho(posting, edit);
-          }}
-          onAssign={(posting, userId) => officer.assign(posting, userId)}
+          onWho={moves.changeWho}
+          onAssign={moves.assign}
           hold={hold.hold}
-          busy={officer.busy}
+          busy={moves.busy}
         />
       </View>
       {ready ? (
         <ConfirmStep
-          open={askingTakeDown}
-          onClose={() => setAskingTakeDown(false)}
+          open={moves.askingTakeDown}
+          onClose={moves.cancelTakeDown}
           title={POSTING_PAGE_WORDS.takeDownTitle(ready.posting.title)}
           line={POSTING_PAGE_WORDS.takeDownBody}
           commit={POSTING_PAGE_WORDS.takeDown}
-          pending={officer.removing}
-          onConfirm={() => officer.remove(ready.posting)}
+          pending={moves.takingDown}
+          onConfirm={() => moves.takeDown(ready.posting)}
         />
       ) : null}
     </Screen>
@@ -261,29 +218,15 @@ function PostingScreenBody({
 /** The head, as a task's screen draws it, with Up for grabs for its eyebrow. */
 function PostingHead({ page }: { page: Ready }) {
   return (
-    <View style={[styles.inset, styles.head]}>
-      <View style={styles.eyebrowLine}>
-        <Text style={styles.eyebrow}>{POSTING_PAGE_WORDS.eyebrow}</Text>
-        {page.facts.map((fact) => (
-          <FactSymbol
-            key={fact.kind}
-            icon={FACT_SYMBOLS[fact.kind]}
-            word={fact.word}
-            label={fact.label}
-          />
-        ))}
-      </View>
-      <Text accessibilityRole="header" style={styles.name}>
-        {page.posting.title}
-      </Text>
-      <Text style={[styles.due, page.dueUrgent && styles.urgent]}>
-        {page.due}
-      </Text>
-      <Text style={styles.meta}>{page.meta}</Text>
-      {page.posting.description ? (
-        <Text style={styles.description}>{page.posting.description}</Text>
-      ) : null}
-    </View>
+    <TaskHeadView
+      eyebrow={POSTING_PAGE_WORDS.eyebrow}
+      facts={page.facts}
+      title={page.posting.title}
+      due={page.due}
+      dueUrgent={page.dueUrgent}
+      meta={page.meta}
+      description={page.posting.description}
+    />
   );
 }
 
@@ -377,15 +320,8 @@ function WhoCanClaim({
 const styles = StyleSheet.create({
   body: { gap: space[5] },
   inset: { paddingHorizontal: size.screenInset },
-  head: { gap: space[1] },
   gone: { gap: space[2], alignItems: "flex-start" },
-  eyebrow: { ...text("label"), color: color.textMuted },
-  eyebrowLine: { flexDirection: "row", alignItems: "center", gap: space[2] },
   actions: { flexDirection: "row", alignItems: "center", gap: space[2] },
-  name: { ...text("display"), color: color.text },
-  due: { ...text("body", "semibold"), color: color.text },
-  urgent: { color: color.bad },
   meta: { ...text("meta"), color: color.textMuted },
   under: { marginTop: space[2] },
-  description: { ...text("body"), color: color.text, marginTop: space[2] },
 });

@@ -96,6 +96,7 @@ vi.mock("@repo/hooks/use-open-tasks", async (importOriginal) => ({
     isFetching: false,
     refetch: state.refetch,
   }),
+  useClaimOpenTask: () => mutation(state.claim),
   useAssignOpenTask: () => mutation(state.assign),
   useUpdateOpenTask: () => mutation(state.update),
   useDeleteOpenTask: () => mutation(state.remove),

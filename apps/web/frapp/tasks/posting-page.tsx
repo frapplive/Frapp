@@ -1,11 +1,9 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useRef, useState, type ReactNode } from "react";
-import { useClaimOpenTask, useMemberDisplayNames } from "@repo/hooks";
+import { useRef, useState } from "react";
 import { useWhoChoices } from "@repo/hooks/event-who-choices";
-import { claimedTaskId } from "@repo/hooks/open-task-lines";
-import { useOpenTaskOfficer } from "@repo/hooks/open-task-officer";
+import { usePostingMoves } from "@repo/hooks/posting-moves";
 import {
   POSTING_PAGE_WORDS,
   usePostingPage,
@@ -13,13 +11,10 @@ import {
   usePostingWhoDraft,
   type PostingPage as PostingPageData,
 } from "@repo/hooks/posting-page";
-import type { TaskPageFact } from "@repo/hooks/use-task-page";
-import { claimProblem, TASK_VIEW_WORDS } from "@repo/hooks/calendar-task-view";
-import { memberLabel, openTaskWhoEdit, type TaskWho } from "@repo/validation";
+import type { TaskWho } from "@repo/validation";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { Button } from "../ui/button";
-import { FactSymbol } from "../ui/fact-symbol";
 import { type MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
@@ -41,28 +36,19 @@ import {
   taskPanelAddress,
   useCloseTaskPanel,
 } from "./task-panel";
+import { TaskHeadView } from "./task-page";
 
 type Ready = Extract<PostingPageData, { status: "ready" }>;
-
-/** Each fact's symbol, as a task's head draws them. */
-const FACT_ICONS: Record<TaskPageFact["kind"], ReactNode> = {
-  repeats: <S.repeat />,
-  photo: <S.camera />,
-  link: <S.link />,
-  points: <S.points />,
-  fixedDeadline: <S.lock />,
-};
 
 /**
  * A task up for grabs opened from Calendar's Tasks (#7840), beside the list
  * (`/events?view=tasks&posting=<id>`) as a task opens there (#8003); in a
  * narrow window it takes the list's place. Its head is a task's head (the
  * eyebrow says Up for grabs). Whoever may claim it gets Claim; a manager
- * (`tasks:manage`) also gets today's panel's jobs: Who can claim, changed
- * in place and saved once the finder closes, Assign beside it, Edit (the one
- * task form, `posting` mode), and Take it down under the ⋯, asked first.
- * What it says is `usePostingPage` (`@repo/hooks/posting-page`), which the
- * phone's screen reads too.
+ * (`tasks:manage`) also gets today's panel's jobs: Who can claim, Assign
+ * beside it, Edit (the one task form, `posting` mode), and Take it down
+ * under the ⋯, asked first. What it says is `usePostingPage` and what it
+ * does `usePostingMoves` (`@repo/hooks`), which the phone's screen reads too.
  */
 export function PostingPage({
   postingId,
@@ -76,35 +62,17 @@ export function PostingPage({
   const page = usePostingPage(postingId);
   const back = useCloseTaskPanel();
   const hold = usePaidWriteHold();
-  const claim = useClaimOpenTask();
-  const { nameFor } = useMemberDisplayNames();
-  const [askingTakeDown, setAskingTakeDown] = useState(false);
   const docked = !narrow;
   const ready = page.status === "ready" ? page : null;
-  const failed = (text: string) => toast({ line: text });
   // A posting that became a task opens that task in the posting's place,
   // beside the same list: Back skips the posting, which is gone.
-  const openTask = (taskId: string | null) => {
-    if (taskId) router.replace(taskPanelAddress(params, taskId));
-    else back();
-  };
-  const officer = useOpenTaskOfficer({
-    onAssigned: (posting, userId, taskId) => {
-      toast({
-        line: POSTING_PAGE_WORDS.assigned(
-          posting.title,
-          memberLabel(nameFor(userId) ?? null, userId),
-        ),
-      });
-      openTask(taskId);
+  const moves = usePostingMoves({
+    say: (line) => toast({ line }),
+    openTask: (taskId) => {
+      if (taskId) router.replace(taskPanelAddress(params, taskId));
+      else back();
     },
-    onScopeChanged: () => toast({ line: POSTING_PAGE_WORDS.whoChanged }),
-    onDeleted: (posting) => {
-      setAskingTakeDown(false);
-      toast({ line: POSTING_PAGE_WORDS.takenDown(posting.title) });
-      back();
-    },
-    onProblem: failed,
+    leave: back,
   });
 
   const more: MenuEntry[] = ready?.canManage
@@ -114,19 +82,10 @@ export function PostingPage({
           icon: <S.delete />,
           danger: true,
           disabled: hold.hold !== null,
-          onSelect: () => setAskingTakeDown(true),
+          onSelect: moves.askTakeDown,
         },
       ]
     : [];
-
-  const claimIt = (posting: Ready["posting"]) =>
-    claim.mutate(posting.id, {
-      onSuccess: (data) => {
-        toast({ line: TASK_VIEW_WORDS.claimed });
-        openTask(claimedTaskId(data));
-      },
-      onError: (error) => toast({ line: claimProblem(error) }),
-    });
 
   return (
     <Pane
@@ -148,8 +107,8 @@ export function PostingPage({
                 <Button
                   variant={ready.canManage ? undefined : "main"}
                   unmet={hold.hold}
-                  pending={claim.isPending}
-                  onClick={() => claimIt(ready.posting)}
+                  pending={moves.claiming}
+                  onClick={() => moves.claim(ready.posting)}
                 >
                   {POSTING_PAGE_WORDS.claim}
                 </Button>
@@ -178,24 +137,21 @@ export function PostingPage({
         <PostingPageBody
           page={page}
           onBack={back}
-          busy={officer.busy}
+          busy={moves.busy}
           hold={hold.hold}
-          onWho={(posting, who) => {
-            const edit = openTaskWhoEdit(posting, who);
-            if (edit) officer.changeWho(posting, edit);
-          }}
-          onAssign={(posting, userId) => officer.assign(posting, userId)}
+          onWho={moves.changeWho}
+          onAssign={moves.assign}
         />
       </PaneBody>
       {ready ? (
         <ConfirmDialog
-          open={askingTakeDown}
-          onOpenChange={(next) => (next ? null : setAskingTakeDown(false))}
+          open={moves.askingTakeDown}
+          onOpenChange={(next) => (next ? null : moves.cancelTakeDown())}
           title={POSTING_PAGE_WORDS.takeDownTitle(ready.posting.title)}
           line={POSTING_PAGE_WORDS.takeDownBody}
           commit={POSTING_PAGE_WORDS.takeDown}
-          pending={officer.removing}
-          onConfirm={() => officer.remove(ready.posting)}
+          pending={moves.takingDown}
+          onConfirm={() => moves.takeDown(ready.posting)}
         />
       ) : null}
     </Pane>
@@ -277,41 +233,15 @@ function PostingPageBody({
 /** The head, as a task's page draws it, with Up for grabs for its eyebrow. */
 function PostingHead({ page }: { page: Ready }) {
   return (
-    <div className="fr:flex fr:flex-col fr:gap-1">
-      <div className="fr:flex fr:items-center fr:gap-2 fr:text-label fr:text-text-muted">
-        {POSTING_PAGE_WORDS.eyebrow}
-        {page.facts.length > 0 ? (
-          <span className="fr:flex fr:items-center">
-            {page.facts.map((fact) => (
-              <FactSymbol
-                key={fact.kind}
-                icon={FACT_ICONS[fact.kind]}
-                word={fact.word}
-                label={fact.label}
-              />
-            ))}
-          </span>
-        ) : null}
-      </div>
-      <p aria-hidden="true" className="fr:m-0 fr:text-display fr:text-text">
-        {page.posting.title}
-      </p>
-      <p
-        className={
-          page.dueUrgent
-            ? "fr:m-0 fr:text-body fr:font-semibold fr:text-bad"
-            : "fr:m-0 fr:text-body fr:font-semibold fr:text-text"
-        }
-      >
-        {page.due}
-      </p>
-      <p className="fr:m-0 fr:text-label fr:text-text-muted">{page.meta}</p>
-      {page.posting.description ? (
-        <p className="fr:m-0 fr:mt-2 fr:text-body fr:whitespace-pre-wrap fr:text-text">
-          {page.posting.description}
-        </p>
-      ) : null}
-    </div>
+    <TaskHeadView
+      eyebrow={POSTING_PAGE_WORDS.eyebrow}
+      facts={page.facts}
+      title={page.posting.title}
+      due={page.due}
+      dueUrgent={page.dueUrgent}
+      meta={page.meta}
+      description={page.posting.description}
+    />
   );
 }
 

@@ -48,6 +48,17 @@ vi.mock("@repo/hooks/posting-page", async () => {
   >("@repo/hooks/posting-page");
   return { ...actual, usePostingPage: () => state.page };
 });
+vi.mock("@repo/hooks/use-open-tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-open-tasks")>()),
+  useClaimOpenTask: () => ({ mutate: state.claim, isPending: false }),
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
+  useMemberDisplayNames: () => ({
+    nameFor: (id: string) => (id === "u1" ? "Sam Lee" : null),
+    avatarTintFor: () => null,
+  }),
+}));
 vi.mock("@repo/hooks/open-task-officer", () => ({
   useOpenTaskOfficer: (sinks: OpenTaskOfficerSinks) => {
     state.sinks = sinks;

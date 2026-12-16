@@ -30,7 +30,6 @@ import {
   useTaskPage,
   useTaskStatusMoves,
   type TaskPage as TaskPageData,
-  type TaskPageFact,
   type TaskPageHandedIn,
   type TaskPagePerson,
   type TaskPageSteps,
@@ -65,10 +64,10 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CALENDAR_TASKS_PATH, taskEditPath, taskPath } from "../shell/places";
 import { color, radius, size, space, text } from "../theme";
 import { ActionBar } from "../ui/action-bar";
+import { TaskHeadView } from "./task-head";
 import { Button, IconButton } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Face } from "../ui/face";
-import { FactSymbol } from "../ui/fact-symbol";
 import { TextArea, TextField } from "../ui/field";
 import { AddLine } from "../ui/sortable";
 import { Header } from "../ui/header";
@@ -364,14 +363,6 @@ function TaskScreenBody({
   }
 }
 
-/** Each fact's symbol (#7897), web's `FACT_ICONS` kinds. */
-const FACT_SYMBOLS: Record<TaskPageFact["kind"], SymbolName> = {
-  repeats: "restart",
-  photo: "camera",
-  link: "link",
-  points: "points",
-  fixedDeadline: "lock",
-};
 
 /** A person row's ⋯ symbols, web's `PERSON_ICONS`. */
 const PERSON_SYMBOLS: Record<TaskPersonMenuKey, SymbolName> = {
@@ -384,28 +375,15 @@ const PERSON_SYMBOLS: Record<TaskPersonMenuKey, SymbolName> = {
 /** "Task", the name, when it is due, and the quiet line (R3Phones). */
 function TaskHead({ page }: { page: Ready }) {
   return (
-    <View style={[styles.inset, styles.head]}>
-      <View style={styles.eyebrowLine}>
-        <Text style={styles.eyebrow}>{TASK_PAGE_WORDS.eyebrow}</Text>
-        {page.facts.map((fact) => (
-          <FactSymbol
-            key={fact.kind}
-            icon={FACT_SYMBOLS[fact.kind]}
-            word={fact.word}
-            label={fact.label}
-          />
-        ))}
-      </View>
-      <Text accessibilityRole="header" style={styles.name}>
-        {page.task.title}
-      </Text>
-      <Text style={[styles.due, page.dueUrgent && styles.urgent]}>
-        {page.due}
-      </Text>
-      {page.meta ? <Text style={styles.meta}>{page.meta}</Text> : null}
-      {page.task.description ? (
-        <Text style={styles.description}>{page.task.description}</Text>
-      ) : null}
+    <TaskHeadView
+      eyebrow={TASK_PAGE_WORDS.eyebrow}
+      facts={page.facts}
+      title={page.task.title}
+      due={page.due}
+      dueUrgent={page.dueUrgent}
+      meta={page.meta}
+      description={page.task.description}
+    >
       {page.moreTimeLines.map((line) => (
         <Text
           key={line.text}
@@ -414,7 +392,7 @@ function TaskHead({ page }: { page: Ready }) {
           {line.text}
         </Text>
       ))}
-    </View>
+    </TaskHeadView>
   );
 }
 
@@ -1050,15 +1028,9 @@ function personMenu(
 const styles = StyleSheet.create({
   body: { gap: space[5] },
   inset: { paddingHorizontal: size.screenInset },
-  head: { gap: space[1] },
-  eyebrow: { ...text("label"), color: color.textMuted },
-  eyebrowLine: { flexDirection: "row", alignItems: "center", gap: space[2] },
   actions: { flexDirection: "row", alignItems: "center", gap: space[2] },
-  name: { ...text("display"), color: color.text },
-  due: { ...text("body", "semibold"), color: color.text },
   urgent: { color: color.bad },
   meta: { ...text("meta"), color: color.textMuted },
-  description: { ...text("body"), color: color.text, marginTop: space[2] },
   card: {
     marginHorizontal: size.screenInset,
     borderRadius: radius.pane,
