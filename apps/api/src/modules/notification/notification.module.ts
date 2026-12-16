@@ -5,11 +5,13 @@ import { NotificationController } from '../../interface/controllers/notification
 import { AuthSyncInterceptor } from '../../interface/interceptors/auth-sync.interceptor';
 import { SupabaseNotificationRepository } from '../../infrastructure/supabase/repositories/supabase-notification.repository';
 import { SupabasePushTokenRepository } from '../../infrastructure/supabase/repositories/supabase-push-token.repository';
+import { SupabasePushReceiptTicketRepository } from '../../infrastructure/supabase/repositories/supabase-push-receipt-ticket.repository';
 import { SupabaseNotificationPreferenceRepository } from '../../infrastructure/supabase/repositories/supabase-notification-preference.repository';
 import { SupabaseUserSettingsRepository } from '../../infrastructure/supabase/repositories/supabase-user-settings.repository';
 import {
   NOTIFICATION_REPOSITORY,
   PUSH_TOKEN_REPOSITORY,
+  PUSH_RECEIPT_TICKET_REPOSITORY,
   NOTIFICATION_PREFERENCE_REPOSITORY,
   USER_SETTINGS_REPOSITORY,
 } from '#domain/repositories/notification.repository.interface';
@@ -38,6 +40,10 @@ import { ChatBlockModule } from '../chat-block/chat-block.module';
       useClass: SupabaseNotificationRepository,
     },
     { provide: PUSH_TOKEN_REPOSITORY, useClass: SupabasePushTokenRepository },
+    {
+      provide: PUSH_RECEIPT_TICKET_REPOSITORY,
+      useClass: SupabasePushReceiptTicketRepository,
+    },
     {
       provide: NOTIFICATION_PREFERENCE_REPOSITORY,
       useClass: SupabaseNotificationPreferenceRepository,

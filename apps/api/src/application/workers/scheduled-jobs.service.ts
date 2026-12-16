@@ -414,6 +414,18 @@ export class ScheduledJobsService {
   }
 
   /**
+   * Every 15 minutes: read the receipts of pushes Expo accepted, so a push
+   * Apple or Google refused afterwards is counted, reported and its dead
+   * token pruned (#1517, #8049). Takes no claim: two replicas reading the
+   * same receipts prune and delete the same rows, which is harmless. Anything
+   * that throws, `@ReportedCron` reports, and the rows wait for the next tick.
+   */
+  @ReportedCron('0 */15 * * * *')
+  async handlePushReceiptSweep(): Promise<void> {
+    await this.notificationService.sweepPushReceipts(new Date());
+  }
+
+  /**
    * Hourly: an engine change reaches every stored chapter within an hour of the
    * deploy that ships it. Nothing else is time-sensitive here, and once every
    * row is current each tick is one query that returns nothing.

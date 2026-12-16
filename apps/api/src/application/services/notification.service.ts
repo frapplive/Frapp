@@ -10,6 +10,8 @@ import { NOTIFICATION_REPOSITORY } from '#domain/repositories/notification.repos
 import type { INotificationRepository } from '#domain/repositories/notification.repository.interface';
 import { PUSH_TOKEN_REPOSITORY } from '#domain/repositories/notification.repository.interface';
 import type { IPushTokenRepository } from '#domain/repositories/notification.repository.interface';
+import { PUSH_RECEIPT_TICKET_REPOSITORY } from '#domain/repositories/notification.repository.interface';
+import type { IPushReceiptTicketRepository } from '#domain/repositories/notification.repository.interface';
 import { NOTIFICATION_PREFERENCE_REPOSITORY } from '#domain/repositories/notification.repository.interface';
 import type { INotificationPreferenceRepository } from '#domain/repositories/notification.repository.interface';
 import { USER_SETTINGS_REPOSITORY } from '#domain/repositories/notification.repository.interface';
@@ -18,6 +20,7 @@ import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interf
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import { NOTIFICATION_PROVIDER } from '#domain/adapters/notification.interface';
 import type {
+  AcceptedPush,
   INotificationProvider,
   PushBatchEntry,
   PushCommunication,
@@ -41,6 +44,15 @@ import {
   withoutObjectReplacement,
 } from '@repo/validation';
 import { ChatBlockService } from './chat-block.service';
+
+/**
+ * How long after a push its receipt is read: Expo has most within 15 minutes.
+ */
+const PUSH_RECEIPT_DELAY_MS = 15 * 60_000;
+/** How long Expo keeps a receipt: a ticket older than this can't be read. */
+const PUSH_RECEIPT_LIFE_MS = 24 * 60 * 60_000;
+/** Tickets read per sweep, oldest first; four sweeps an hour. */
+const PUSH_RECEIPT_SWEEP_LIMIT = 2000;
 
 /**
  * What a member with no `user_settings` row has, which is every member until
@@ -379,6 +391,8 @@ export class NotificationService {
     private readonly notificationRepo: INotificationRepository,
     @Inject(PUSH_TOKEN_REPOSITORY)
     private readonly pushTokenRepo: IPushTokenRepository,
+    @Inject(PUSH_RECEIPT_TICKET_REPOSITORY)
+    private readonly receiptTicketRepo: IPushReceiptTicketRepository,
     @Inject(NOTIFICATION_PREFERENCE_REPOSITORY)
     private readonly preferenceRepo: INotificationPreferenceRepository,
     @Inject(USER_SETTINGS_REPOSITORY)
@@ -847,9 +861,12 @@ export class NotificationService {
 
     if (batchEntries.length > 0) {
       try {
-        const { invalidTokens } =
+        const { invalidTokens, accepted } =
           await this.pushProvider.sendBatch(batchEntries);
-        await this.pruneInvalidTokens(invalidTokens);
+        await Promise.all([
+          this.pruneInvalidTokens(invalidTokens),
+          this.keepReceiptTickets(accepted),
+        ]);
       } catch (err) {
         reportCaughtFailure(this.logger, {
           level: 'error',
@@ -938,7 +955,7 @@ export class NotificationService {
   ): Promise<void> {
     if (tokens.length === 0) return;
 
-    const { invalidTokens } = await this.pushProvider.sendToUser(
+    const { invalidTokens, accepted } = await this.pushProvider.sendToUser(
       tokens.map((token) => ({
         token: token.token,
         // A row read before the column existed has no value: a no.
@@ -953,7 +970,71 @@ export class NotificationService {
       ),
     );
 
+    await Promise.all([
+      this.pruneInvalidTokens(invalidTokens),
+      this.keepReceiptTickets(accepted),
+    ]);
+  }
+
+  /**
+   * Keep each accepted push's ticket so the receipt sweep can read whether
+   * Apple or Google took it (#1517). Best-effort, like the prune: a failed
+   * write loses that push's receipt, never the push, so it never rejects.
+   */
+  private async keepReceiptTickets(
+    accepted: readonly AcceptedPush[],
+  ): Promise<void> {
+    if (accepted.length === 0) return;
+    try {
+      await this.receiptTicketRepo.insertMany(
+        accepted.map(({ ticketId, token, category }) => ({
+          ticket_id: ticketId,
+          token,
+          category,
+        })),
+      );
+    } catch (err) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'push-receipt-ticket-write',
+        message: `Failed to keep ${accepted.length} push receipt ticket(s); their receipts won't be read`,
+        error: err,
+      });
+    }
+  }
+
+  /**
+   * The receipt sweep (#1517), run every 15 minutes by `ScheduledJobsService`:
+   * read the receipts of pushes sent 15 minutes to a day ago, prune the
+   * tokens a receipt says are gone, and drop every ticket that was read.
+   * Tickets past a day, which Expo no longer keeps receipts for, are dropped
+   * unread. The provider reports any other refusal to Sentry and writes the
+   * `push_receipt` record.
+   */
+  async sweepPushReceipts(
+    now: Date,
+  ): Promise<{ read: number; pruned: number }> {
+    const readyBefore = new Date(now.getTime() - PUSH_RECEIPT_DELAY_MS);
+    const expiredBefore = new Date(now.getTime() - PUSH_RECEIPT_LIFE_MS);
+
+    await this.receiptTicketRepo.deleteSentBefore(expiredBefore.toISOString());
+    const rows = await this.receiptTicketRepo.findSentBetween(
+      expiredBefore.toISOString(),
+      readyBefore.toISOString(),
+      PUSH_RECEIPT_SWEEP_LIMIT,
+    );
+    if (rows.length === 0) return { read: 0, pruned: 0 };
+
+    const { read, invalidTokens } = await this.pushProvider.checkReceipts(
+      rows.map((row) => ({
+        ticketId: row.ticket_id,
+        token: row.token,
+        category: row.category,
+      })),
+    );
     await this.pruneInvalidTokens(invalidTokens);
+    await this.receiptTicketRepo.deleteByTicketIds(read);
+    return { read: read.length, pruned: new Set(invalidTokens).size };
   }
 
   /**

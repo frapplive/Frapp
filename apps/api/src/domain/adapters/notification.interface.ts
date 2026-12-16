@@ -78,6 +78,30 @@ export interface SendToUserResult {
    * say nothing about whether the specific token is still valid.
    */
   invalidTokens: string[];
+  /**
+   * Every push Expo accepted (an `ok` ticket), to be checked against its
+   * receipt later (#1517): acceptance only means Expo took it, not that Apple
+   * or Google delivered it.
+   */
+  accepted: AcceptedPush[];
+}
+
+/** A push Expo accepted: its ticket id, the token, and its category. */
+export interface AcceptedPush {
+  ticketId: string;
+  token: string;
+  category: string;
+}
+
+/** What reading a batch of receipts found. */
+export interface PushReceiptCheck {
+  /** Tickets whose receipt was read, ok or not: done with. */
+  read: string[];
+  /**
+   * Tokens a receipt said are gone (`DeviceNotRegistered`), safe to prune.
+   * The same single-code rule as {@link SendToUserResult.invalidTokens}.
+   */
+  invalidTokens: string[];
 }
 
 /** One recipient's devices and payload within a multi-recipient push batch. */
@@ -92,4 +116,9 @@ export interface INotificationProvider {
     payload: PushPayload,
   ): Promise<SendToUserResult>;
   sendBatch(entries: readonly PushBatchEntry[]): Promise<SendToUserResult>;
+  /**
+   * Read the receipts of pushes sent earlier. A ticket whose receipt isn't
+   * ready yet is left out of `read`, so it is asked for again next time.
+   */
+  checkReceipts(tickets: readonly AcceptedPush[]): Promise<PushReceiptCheck>;
 }

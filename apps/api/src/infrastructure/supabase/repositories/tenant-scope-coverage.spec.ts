@@ -41,6 +41,8 @@ import {
 const TENANT_SCOPE_BACKLOG: Record<string, string> = {
   'supabase-user-settings.repository.ts':
     'user_settings is per-user and chapter-independent.',
+  'supabase-push-receipt-ticket.repository.ts':
+    'push_receipt_tickets holds accepted pushes until their receipt is read (#1517); like push_tokens, a token has no chapter.',
   'supabase-push-token.repository.ts':
     'push_tokens is per-user/device; a token has no chapter.',
   'supabase-stripe-webhook-event.repository.ts':

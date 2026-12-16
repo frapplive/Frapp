@@ -1,5 +1,6 @@
 import type {
   Notification,
+  PushReceiptTicket,
   PushToken,
   NotificationPreference,
   UserSettings,
@@ -7,6 +8,7 @@ import type {
 
 export const NOTIFICATION_REPOSITORY = 'NOTIFICATION_REPOSITORY';
 export const PUSH_TOKEN_REPOSITORY = 'PUSH_TOKEN_REPOSITORY';
+export const PUSH_RECEIPT_TICKET_REPOSITORY = 'PUSH_RECEIPT_TICKET_REPOSITORY';
 export const NOTIFICATION_PREFERENCE_REPOSITORY =
   'NOTIFICATION_PREFERENCE_REPOSITORY';
 export const USER_SETTINGS_REPOSITORY = 'USER_SETTINGS_REPOSITORY';
@@ -156,6 +158,28 @@ export interface IPushTokenRepository {
   ): Promise<PushToken | null>;
   delete(id: string, userId: string): Promise<void>;
   deleteByToken(token: string): Promise<void>;
+}
+
+/**
+ * Accepted pushes waiting for their Expo receipt (#1517). The receipt sweep
+ * reads them by age, and deletes each one it has read; rows past Expo's
+ * one-day receipt life are deleted unread.
+ */
+export interface IPushReceiptTicketRepository {
+  insertMany(
+    tickets: readonly Pick<
+      PushReceiptTicket,
+      'ticket_id' | 'token' | 'category'
+    >[],
+  ): Promise<void>;
+  /** Oldest first, sent at or after `from` and before `to`. */
+  findSentBetween(
+    from: string,
+    to: string,
+    limit: number,
+  ): Promise<PushReceiptTicket[]>;
+  deleteByTicketIds(ticketIds: readonly string[]): Promise<void>;
+  deleteSentBefore(cutoff: string): Promise<void>;
 }
 
 export interface INotificationPreferenceRepository {

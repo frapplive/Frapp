@@ -16,6 +16,7 @@ import {
   NOTIFICATION_PREFERENCE_REPOSITORY,
   NOTIFICATION_REPOSITORY,
   PUSH_TOKEN_REPOSITORY,
+  PUSH_RECEIPT_TICKET_REPOSITORY,
   USER_SETTINGS_REPOSITORY,
 } from '#domain/repositories/notification.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
@@ -66,6 +67,7 @@ describe('GET /v1/settings — a member with no settings row (#2885)', () => {
         // The read touches none of these; the service needs them to construct.
         { provide: NOTIFICATION_REPOSITORY, useValue: {} },
         { provide: PUSH_TOKEN_REPOSITORY, useValue: {} },
+        { provide: PUSH_RECEIPT_TICKET_REPOSITORY, useValue: {} },
         { provide: NOTIFICATION_PREFERENCE_REPOSITORY, useValue: {} },
         { provide: MEMBER_REPOSITORY, useValue: {} },
         { provide: NOTIFICATION_PROVIDER, useValue: {} },

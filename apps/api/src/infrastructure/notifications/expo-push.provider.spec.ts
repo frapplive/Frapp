@@ -4,12 +4,16 @@ import * as Sentry from '@sentry/nestjs';
 const mockChunkPushNotifications = jest.fn();
 const mockSendPushNotificationsAsync = jest.fn();
 const mockIsExpoPushToken = jest.fn();
+const mockChunkPushNotificationReceiptIds = jest.fn();
+const mockGetPushNotificationReceiptsAsync = jest.fn();
 
 jest.mock('expo-server-sdk', () => {
   const MockExpo = Object.assign(
     jest.fn().mockImplementation(() => ({
       chunkPushNotifications: mockChunkPushNotifications,
       sendPushNotificationsAsync: mockSendPushNotificationsAsync,
+      chunkPushNotificationReceiptIds: mockChunkPushNotificationReceiptIds,
+      getPushNotificationReceiptsAsync: mockGetPushNotificationReceiptsAsync,
     })),
     { isExpoPushToken: mockIsExpoPushToken },
   );
@@ -27,6 +31,7 @@ const captureMessage = jest.mocked(Sentry.captureMessage);
 // Imported after the mock so the provider's `new Expo()` field picks it up.
 import { ExpoPushProvider, redactPushTokens } from './expo-push.provider';
 import type { PushTarget } from '#domain/adapters/notification.interface';
+import { resetCaughtFailureThrottle } from '../observability/caught-failure-throttle';
 
 const VALID_A = 'ExponentPushToken[aaaaaaaaaaaaaaaaaaaaaa]';
 const VALID_B = 'ExponentPushToken[bbbbbbbbbbbbbbbbbbbbbb]';
@@ -62,6 +67,7 @@ describe('ExpoPushProvider', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    resetCaughtFailureThrottle();
 
     logSpy = jest
       .spyOn(Logger.prototype, 'log')
@@ -85,6 +91,9 @@ describe('ExpoPushProvider', () => {
     );
     mockChunkPushNotifications.mockImplementation((messages: unknown[]) => [
       messages,
+    ]);
+    mockChunkPushNotificationReceiptIds.mockImplementation((ids: unknown[]) => [
+      ids,
     ]);
 
     provider = new ExpoPushProvider();
@@ -611,7 +620,7 @@ describe('ExpoPushProvider', () => {
 
       await expect(
         provider.sendToUser(to(VALID_A), { title: 'Hi', body: 'There' }),
-      ).resolves.toEqual({ invalidTokens: [] });
+      ).resolves.toEqual({ invalidTokens: [], accepted: [] });
 
       expect(errorSpy).not.toHaveBeenCalled();
       expect(captureException).not.toHaveBeenCalled();
@@ -722,6 +731,7 @@ describe('ExpoPushProvider', () => {
     it('returns empty invalidTokens and emits nothing for an empty batch', async () => {
       await expect(provider.sendBatch([])).resolves.toEqual({
         invalidTokens: [],
+        accepted: [],
       });
       expect(mockChunkPushNotifications).not.toHaveBeenCalled();
       expect(mockSendPushNotificationsAsync).not.toHaveBeenCalled();
@@ -1012,6 +1022,207 @@ describe('ExpoPushProvider', () => {
           }),
         ]),
       );
+    });
+  });
+
+  describe('Android channel (#7228)', () => {
+    it('names the Chapter notifications channel on every standard message', async () => {
+      mockSendPushNotificationsAsync.mockResolvedValue([
+        { status: 'ok', id: 'r-1' },
+      ]);
+      await provider.sendToUser(to(VALID_A), {
+        title: 'Task',
+        body: 'Due tomorrow',
+        category: 'tasks',
+      });
+      const [sent] = mockSendPushNotificationsAsync.mock.calls[0][0];
+      expect(sent.channelId).toBe('default');
+    });
+
+    it('leaves a drawn chat message data-only, with no channel', async () => {
+      mockSendPushNotificationsAsync.mockResolvedValue([
+        { status: 'ok', id: 'r-1' },
+      ]);
+      await provider.sendToUser([{ token: VALID_A, drawsChatPushes: true }], {
+        title: 'Sam',
+        body: 'Hey',
+        category: 'chat',
+        communication: { senderId: 's-1', senderName: 'Sam' },
+      });
+      const [sent] = mockSendPushNotificationsAsync.mock.calls[0][0];
+      expect(sent).not.toHaveProperty('channelId');
+      expect(sent).not.toHaveProperty('title');
+    });
+  });
+
+  describe('refusals reach Sentry (#8049)', () => {
+    it('reports a refused ticket once per category and code, without a token', async () => {
+      mockSendPushNotificationsAsync.mockResolvedValue([
+        {
+          status: 'error',
+          message: `${VALID_A} too big`,
+          details: { error: 'MessageTooBig' },
+        },
+        {
+          status: 'error',
+          message: `${VALID_B} too big`,
+          details: { error: 'MessageTooBig' },
+        },
+        {
+          status: 'error',
+          message: `${VALID_C} is not a registered push notification recipient`,
+          details: { error: 'DeviceNotRegistered' },
+        },
+      ]);
+
+      await provider.sendToUser(to(VALID_A, VALID_B, VALID_C), {
+        title: 'Task',
+        body: 'Due',
+        category: 'tasks',
+      });
+
+      expect(captureMessage).toHaveBeenCalledTimes(1);
+      expect(captureMessage).toHaveBeenCalledWith(
+        'caught failure: expo-push-ticket-error:message-too-big',
+        expect.objectContaining({
+          level: 'warning',
+          tags: expect.objectContaining({
+            category: 'tasks',
+            code: 'MessageTooBig',
+            stage: 'ticket',
+          }),
+        }),
+      );
+      const sentToSentry = JSON.stringify(captureMessage.mock.calls);
+      expect(sentToSentry).not.toContain('aaaaaaaaaaaaaaaaaaaaaa');
+      expect(sentToSentry).not.toContain('cccccccccccccccccccccc');
+    });
+
+    it('reports bad app credentials as an error', async () => {
+      mockSendPushNotificationsAsync.mockResolvedValue([
+        {
+          status: 'error',
+          message: 'bad FCM key',
+          details: { error: 'InvalidCredentials' },
+        },
+      ]);
+      await provider.sendToUser(to(VALID_A), {
+        title: 'Task',
+        body: 'Due',
+        category: 'tasks',
+      });
+      expect(captureMessage).toHaveBeenCalledWith(
+        'caught failure: expo-push-ticket-error:invalid-credentials',
+        expect.objectContaining({ level: 'error' }),
+      );
+    });
+
+    it('returns each accepted ticket with its token and category', async () => {
+      mockSendPushNotificationsAsync.mockResolvedValue([
+        { status: 'ok', id: 'r-1' },
+        {
+          status: 'error',
+          message: 'gone',
+          details: { error: 'DeviceNotRegistered' },
+        },
+      ]);
+      const result = await provider.sendBatch([
+        {
+          targets: to(VALID_A, VALID_B),
+          payload: { title: 'Task', body: 'Due', category: 'tasks' },
+        },
+      ]);
+      expect(result.accepted).toEqual([
+        { ticketId: 'r-1', token: VALID_A, category: 'tasks' },
+      ]);
+      expect(result.invalidTokens).toEqual([VALID_B]);
+    });
+  });
+
+  describe('checkReceipts (#1517)', () => {
+    const tickets = [
+      { ticketId: 'r-ok', token: VALID_A, category: 'tasks' },
+      { ticketId: 'r-gone', token: VALID_B, category: 'tasks' },
+      { ticketId: 'r-big', token: VALID_C, category: 'tasks' },
+      { ticketId: 'r-later', token: VALID_A, category: 'chat' },
+    ];
+
+    function receiptRecords(spy: jest.SpyInstance): Record<string, unknown>[] {
+      return spy.mock.calls
+        .map((call) => String(call[0]))
+        .filter((line) => line.startsWith('{"event":"push_receipt"'))
+        .map((line) => JSON.parse(line) as Record<string, unknown>);
+    }
+
+    it('reads ready receipts, prunes only DeviceNotRegistered, and reports the rest', async () => {
+      mockGetPushNotificationReceiptsAsync.mockResolvedValue({
+        'r-ok': { status: 'ok' },
+        'r-gone': {
+          status: 'error',
+          message: 'gone',
+          details: { error: 'DeviceNotRegistered' },
+        },
+        'r-big': {
+          status: 'error',
+          message: 'too big',
+          details: { error: 'MessageTooBig' },
+        },
+      });
+
+      const result = await provider.checkReceipts(tickets);
+
+      // `r-later` had no receipt yet: not read, asked for again next sweep.
+      expect(result.read.sort()).toEqual(['r-big', 'r-gone', 'r-ok']);
+      expect(result.invalidTokens).toEqual([VALID_B]);
+      expect(captureMessage).toHaveBeenCalledTimes(1);
+      expect(captureMessage).toHaveBeenCalledWith(
+        'caught failure: expo-push-receipt-error:message-too-big',
+        expect.objectContaining({
+          level: 'warning',
+          tags: expect.objectContaining({
+            category: 'tasks',
+            stage: 'receipt',
+          }),
+        }),
+      );
+      expect(receiptRecords(warnSpy)).toEqual([
+        expect.objectContaining({
+          event: 'push_receipt',
+          category: 'tasks',
+          checked: 3,
+          ok: 1,
+          errors: 2,
+          errorCodes: { DeviceNotRegistered: 1, MessageTooBig: 1 },
+        }),
+      ]);
+      const logged = JSON.stringify([
+        ...warnSpy.mock.calls,
+        ...logSpy.mock.calls,
+        ...captureMessage.mock.calls,
+      ]);
+      expect(logged).not.toContain('bbbbbbbbbbbbbbbbbbbbbb');
+    });
+
+    it('reads nothing from a chunk whose fetch fails, and reports it', async () => {
+      mockGetPushNotificationReceiptsAsync.mockRejectedValue(
+        new Error('socket hang up'),
+      );
+      await expect(provider.checkReceipts(tickets)).resolves.toEqual({
+        read: [],
+        invalidTokens: [],
+      });
+      expect(captureMessage).toHaveBeenCalledWith(
+        'caught failure: expo-push-receipt-fetch',
+        expect.objectContaining({ level: 'warning' }),
+      );
+    });
+
+    it('asks Expo for nothing when there are no tickets', async () => {
+      await expect(provider.checkReceipts([])).resolves.toEqual({
+        read: [],
+        invalidTokens: [],
+      });
+      expect(mockGetPushNotificationReceiptsAsync).not.toHaveBeenCalled();
     });
   });
 

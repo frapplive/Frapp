@@ -366,6 +366,19 @@ Push delivery success/failure rate is derived from a structured log record emitt
 
 Tickets are **not** receipts: an accepted ticket means the push service took the message, not that the device displayed it. `accepted` is therefore an upper bound on delivery, and a `status: 'error'` ticket is counted as a failure rather than a send.
 
+**Receipts are read (#1517).** Each accepted ticket's id is kept in `push_receipt_tickets` with the token it went to and its category. Every 15 minutes `ScheduledJobsService.handlePushReceiptSweep` reads the receipts of tickets sent 15 minutes to a day ago (Expo keeps a receipt for a day), prunes a token whose receipt says `DeviceNotRegistered`, and deletes each ticket it read; a ticket with no receipt yet waits for the next sweep, and one past a day is deleted unread. Keeping a ticket is best-effort: a failed write reports `push-receipt-ticket-write` and never fails the push. Staging's API sleeps between requests, so there the sweep runs whenever it is next awake. Each sweep emits one `push_receipt` record per category, beside `push_delivery`:
+
+| Field        | Meaning                                                                       |
+| ------------ | ----------------------------------------------------------------------------- |
+| `event`      | Always `push_receipt`.                                                        |
+| `category`   | The push's category.                                                          |
+| `checked`    | Receipts read.                                                                |
+| `ok`         | Receipts that say Apple or Google took the push.                              |
+| `errors`     | Receipts that say it was refused.                                             |
+| `errorCodes` | Count per receipt error code (`DeviceNotRegistered`, `InvalidCredentials`, …). |
+
+**Refusals reach Sentry (#8049).** A refused ticket or receipt is reported once per `(category, code)` per batch, at sites `expo-push-ticket-error:<code>` and `expo-push-receipt-error:<code>` (the code in kebab case, such as `message-too-big`), tagged with `category`, `code` and `stage`. `InvalidCredentials` and `InvalidProviderToken` go at `error`, since every push on that platform fails the same way; other codes at `warning`. `DeviceNotRegistered` is routine and only pruned and counted, never reported. A receipt read that throws reports `expo-push-receipt-fetch` and is retried next sweep. Counts only: no token, title or body is sent.
+
 Records with `failures > 0` are emitted at `warn` and clean ones at `log`, so a log-level filter is a usable coarse signal on top of the field-level rate.
 
 **No token values are ever logged** — counts only. Push tokens are device credentials, and the push service echoes the offending token back in several of its error messages, so a token appearing in a provider error is redacted before the error is logged, consistent with the auth-token rule under Structured Logging. Redaction is by exact match against the tokens the send was given, not by token shape: a valid push token may be a bare UUID with no distinguishing form, and matching every UUID instead would destroy request ids. Provider errors log a length-capped message only — never the error object, whose stack would re-embed the raw message, and whose volume spikes precisely during an outage.

@@ -56,6 +56,7 @@ describe('ScheduledJobsService', () => {
   let notifyMembers: jest.Mock;
   let delivered: jest.Mock;
   let timeZonesFor: jest.Mock;
+  let sweepPushReceipts: jest.Mock;
   let getDuesGraceDays: jest.Mock;
   let claimDispatch: jest.Mock;
   let releaseDispatch: jest.Mock;
@@ -127,6 +128,7 @@ describe('ScheduledJobsService', () => {
       },
     );
     // Default: every member reads their clock in UTC.
+    sweepPushReceipts = jest.fn().mockResolvedValue({ read: 0, pruned: 0 });
     timeZonesFor = jest.fn((ids: string[]) =>
       Promise.resolve(new Map(ids.map((id) => [id, 'UTC']))),
     );
@@ -217,7 +219,12 @@ describe('ScheduledJobsService', () => {
         },
         {
           provide: NotificationService,
-          useValue: { notifyUser, notifyMembers, timeZonesFor },
+          useValue: {
+            notifyUser,
+            notifyMembers,
+            timeZonesFor,
+            sweepPushReceipts,
+          },
         },
         { provide: ChapterWorkflowsService, useValue: { getDuesGraceDays } },
         { provide: ReportRetentionService, useValue: { sweepExpiredReports } },
@@ -1841,6 +1848,19 @@ describe('ScheduledJobsService', () => {
   });
 
   // Resolved chat reports whose evidence release did not finish (#2481).
+  describe('handlePushReceiptSweep (#1517)', () => {
+    it('reads push receipts against the real clock', async () => {
+      await service.handlePushReceiptSweep();
+      expect(sweepPushReceipts).toHaveBeenCalledWith(expect.any(Date));
+    });
+
+    it('does not let a failed receipt read escape the cron handler', async () => {
+      sweepPushReceipts.mockRejectedValue(new Error('boom'));
+      await expect(service.handlePushReceiptSweep()).resolves.toBeUndefined();
+      expect(captureException).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('handleChatReportEvidenceSweep', () => {
     it('passes the real clock to the chat report service', async () => {
       sweepPendingEvidenceReleases.mockResolvedValue(2);

@@ -1,9 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
-import Expo, { ExpoPushMessage, ExpoPushTicket } from 'expo-server-sdk';
+import Expo, {
+  ExpoPushMessage,
+  ExpoPushReceipt,
+  ExpoPushTicket,
+} from 'expo-server-sdk';
 import type {
+  AcceptedPush,
   INotificationProvider,
   PushBatchEntry,
   PushPayload,
+  PushReceiptCheck,
   PushTarget,
   SendToUserResult,
 } from '#domain/adapters/notification.interface';
@@ -21,6 +27,14 @@ interface DeliveryTally {
   accepted: number;
   ticketErrors: number;
   providerErrors: number;
+  errorCodes: Record<string, number>;
+}
+
+/** Counts for one category's `push_receipt` record. */
+interface ReceiptTally {
+  checked: number;
+  ok: number;
+  errors: number;
   errorCodes: Record<string, number>;
 }
 
@@ -76,6 +90,31 @@ const FALLBACK_BODY_BY_CATEGORY: Record<string, string> = {
   members: 'New member',
   admin: 'Chapter update',
 };
+
+/**
+ * The Android channel every standard push names: the one the app creates,
+ * "Chapter notifications" (`apps/mobile/lib/notifications/push.ts`
+ * `ANDROID_CHANNEL_ID`). Without it a push that arrives while Frapp is open
+ * is drawn by expo-notifications on its own fallback channel, which ignores
+ * the member's settings for Chapter notifications (#7228). iOS ignores it.
+ */
+const ANDROID_CHANNEL_ID = 'default';
+
+/**
+ * Codes that say Expo or the platform refused a push for a reason that will
+ * refuse every push on that platform (the app's APNs or FCM credentials), so
+ * they reach Sentry as errors, not warnings.
+ */
+const CREDENTIAL_ERROR_CODES = new Set([
+  'InvalidCredentials',
+  'InvalidProviderToken',
+]);
+
+/**
+ * The one code that says a token is dead and is routine: pruned, counted in
+ * the delivery record, never sent to Sentry.
+ */
+const DEVICE_NOT_REGISTERED = 'DeviceNotRegistered';
 
 const FALLBACK_TITLE = 'Frapp';
 const FALLBACK_BODY = 'Open Frapp to see what happened';
@@ -158,6 +197,7 @@ function standardMessage(
     ...communicationDelivery(payload),
     ...(payload.threadId ? { threadId: payload.threadId } : {}),
     ...(payload.categoryId ? { categoryId: payload.categoryId } : {}),
+    channelId: ANDROID_CHANNEL_ID,
     sound: payload.priority === 'SILENT' ? undefined : 'default',
     priority:
       payload.priority === 'URGENT'
@@ -208,6 +248,27 @@ function drawnChatMessage(
   };
 }
 
+/** An Expo error code as a site segment: `InvalidCredentials` → `invalid-credentials`. */
+function codeSiteSafe(code: string): string {
+  return siteSafe(code.replace(/([a-z0-9])([A-Z])/g, '$1-$2'));
+}
+
+/** Counts of refusal codes by category: `tasks` → `MessageTooBig` → 2. */
+type RefusalCounts = Map<string, Map<string, number>>;
+
+function countRefusal(
+  counts: RefusalCounts,
+  category: string,
+  code: string,
+): void {
+  let byCode = counts.get(category);
+  if (!byCode) {
+    byCode = new Map();
+    counts.set(category, byCode);
+  }
+  byCode.set(code, (byCode.get(code) ?? 0) + 1);
+}
+
 /** A category as a caught-failure site segment (lowercase, hyphenated). */
 function siteSafe(category: string): string {
   return (
@@ -233,7 +294,7 @@ export class ExpoPushProvider implements INotificationProvider {
   async sendBatch(
     entries: readonly PushBatchEntry[],
   ): Promise<SendToUserResult> {
-    if (entries.length === 0) return { invalidTokens: [] };
+    if (entries.length === 0) return { invalidTokens: [], accepted: [] };
 
     const tallies = new Map<
       string,
@@ -269,6 +330,7 @@ export class ExpoPushProvider implements INotificationProvider {
 
     const messages: ExpoPushMessage[] = [];
     const tallyByMessage = new Map<ExpoPushMessage, DeliveryTally>();
+    const categoryByMessage = new Map<ExpoPushMessage, string>();
     const reportedBlanks = new Set<string>();
 
     for (const entry of entries) {
@@ -308,6 +370,7 @@ export class ExpoPushProvider implements INotificationProvider {
             : standardMessage(token, entry.payload, copy);
         messages.push(message);
         tallyByMessage.set(message, tally);
+        categoryByMessage.set(message, category);
       }
     }
 
@@ -316,6 +379,8 @@ export class ExpoPushProvider implements INotificationProvider {
     // preemption mid-synchronous-block, so two chunks' `push` calls can never
     // interleave even though the chunks run concurrently.
     const invalidTokens: string[] = [];
+    const accepted: AcceptedPush[] = [];
+    const refusals: RefusalCounts = new Map();
 
     if (messages.length > 0) {
       const chunks = this.expo.chunkPushNotifications(messages);
@@ -324,7 +389,13 @@ export class ExpoPushProvider implements INotificationProvider {
         chunks.map(async (chunk) => {
           try {
             const tickets = await this.expo.sendPushNotificationsAsync(chunk);
-            this.recordTickets(tickets, chunk, tallyByMessage, invalidTokens);
+            this.recordTickets(tickets, chunk, {
+              tallyByMessage,
+              categoryByMessage,
+              invalidTokens,
+              accepted,
+              refusals,
+            });
           } catch (error) {
             // The whole chunk is unaccounted for: Expo never returned per-message
             // tickets, so every message in it counts as a provider failure. The
@@ -351,7 +422,140 @@ export class ExpoPushProvider implements INotificationProvider {
     for (const { category, priority, tally } of tallies.values()) {
       this.emit(tally, { category, priority });
     }
-    return { invalidTokens };
+    this.reportRefusals('ticket', refusals);
+    return { invalidTokens, accepted };
+  }
+
+  /**
+   * Read the receipts for pushes Expo accepted earlier (#1517). An `ok`
+   * ticket only says Expo took the push; the receipt says whether Apple or
+   * Google did. Expo keeps a receipt for a day and usually has it within 15
+   * minutes. A ticket missing from the answer isn't ready, so it is left out
+   * of `read` and asked for again. A chunk that throws is the same: nothing
+   * in it was read.
+   *
+   * Classified as tickets are: only `DeviceNotRegistered` names a dead
+   * token; every other refusal goes to Sentry by code. One `push_receipt`
+   * record per category carries the counts.
+   */
+  async checkReceipts(
+    tickets: readonly AcceptedPush[],
+  ): Promise<PushReceiptCheck> {
+    const read: string[] = [];
+    const invalidTokens: string[] = [];
+    if (tickets.length === 0) return { read, invalidTokens };
+
+    const byId = new Map(tickets.map((ticket) => [ticket.ticketId, ticket]));
+    const refusals: RefusalCounts = new Map();
+    const tallies = new Map<string, ReceiptTally>();
+    const tallyFor = (category: string): ReceiptTally => {
+      let tally = tallies.get(category);
+      if (!tally) {
+        tally = { checked: 0, ok: 0, errors: 0, errorCodes: {} };
+        tallies.set(category, tally);
+      }
+      return tally;
+    };
+
+    const chunks = this.expo.chunkPushNotificationReceiptIds([...byId.keys()]);
+    await Promise.allSettled(
+      chunks.map(async (chunk) => {
+        let receipts: Record<string, ExpoPushReceipt>;
+        try {
+          receipts = await this.expo.getPushNotificationReceiptsAsync(chunk);
+        } catch (error) {
+          const name = error instanceof Error ? error.name : 'UnknownError';
+          reportCaughtFailure(this.logger, {
+            level: 'warning',
+            site: 'expo-push-receipt-fetch',
+            message: `push_receipt fetch failed (${name}) for ${chunk.length} tickets; retried next sweep: ${toReportableError(
+              error,
+            ).message.slice(0, MAX_ERROR_MESSAGE_LENGTH)}`,
+            tags: { error_name: name },
+          });
+          return;
+        }
+        for (const ticketId of chunk) {
+          const receipt = receipts[ticketId];
+          const ticket = byId.get(ticketId);
+          if (!receipt || !ticket) continue;
+          read.push(ticketId);
+          const tally = tallyFor(ticket.category);
+          tally.checked += 1;
+          if (receipt.status === 'ok') {
+            tally.ok += 1;
+            continue;
+          }
+          const code = receipt.details?.error ?? 'unknown';
+          tally.errors += 1;
+          tally.errorCodes[code] = (tally.errorCodes[code] ?? 0) + 1;
+          countRefusal(refusals, ticket.category, code);
+          if (code === DEVICE_NOT_REGISTERED) invalidTokens.push(ticket.token);
+        }
+      }),
+    );
+
+    for (const [category, tally] of tallies) {
+      this.emitReceipts(category, tally);
+    }
+    this.reportRefusals('receipt', refusals);
+    return { read, invalidTokens };
+  }
+
+  /**
+   * Tell Sentry about pushes Expo or the platform refused, once per
+   * `(category, code)` per batch: counts only, never a token, title or body.
+   * `DeviceNotRegistered` is left out: it is routine, and its token is
+   * pruned. A credential code goes out as an error, since every push on that
+   * platform will fail the same way.
+   */
+  private reportRefusals(
+    stage: 'ticket' | 'receipt',
+    refusals: RefusalCounts,
+  ): void {
+    for (const [category, byCode] of refusals) {
+      for (const [code, count] of byCode) {
+        if (code === DEVICE_NOT_REGISTERED) continue;
+        reportCaughtFailure(this.logger, {
+          level: CREDENTIAL_ERROR_CODES.has(code) ? 'error' : 'warning',
+          site: `expo-push-${stage}-error:${codeSiteSafe(code)}`,
+          message: `push ${stage} refused: ${count} ${category} push(es) with ${code}`,
+          tags: { category, code, stage },
+        });
+      }
+    }
+  }
+
+  /**
+   * One structured `push_receipt` record per category, beside
+   * `push_delivery`. Canonical shape: `spec/behavior/observability.md`
+   * (#push-delivery).
+   */
+  private emitReceipts(category: string, tally: ReceiptTally): void {
+    const line = JSON.stringify({
+      event: 'push_receipt',
+      category,
+      checked: tally.checked,
+      ok: tally.ok,
+      errors: tally.errors,
+      errorCodes: tally.errorCodes,
+      timestamp: new Date().toISOString(),
+    });
+    if (tally.errors > 0) {
+      this.logger.warn(line);
+    } else {
+      this.logger.log(line);
+    }
+    enqueueSanitizedLog({
+      body: 'push_receipt',
+      severity: tally.errors > 0 ? 'WARN' : 'INFO',
+      attributes: {
+        category,
+        checked: tally.checked,
+        ok: tally.ok,
+        errors: tally.errors,
+      },
+    });
   }
 
   /**
@@ -376,14 +580,30 @@ export class ExpoPushProvider implements INotificationProvider {
   private recordTickets(
     tickets: ExpoPushTicket[],
     chunkMessages: readonly ExpoPushMessage[],
-    tallyByMessage: ReadonlyMap<ExpoPushMessage, DeliveryTally>,
-    invalidTokens: string[],
+    into: {
+      tallyByMessage: ReadonlyMap<ExpoPushMessage, DeliveryTally>;
+      categoryByMessage: ReadonlyMap<ExpoPushMessage, string>;
+      invalidTokens: string[];
+      accepted: AcceptedPush[];
+      refusals: RefusalCounts;
+    },
   ): void {
+    const { tallyByMessage, categoryByMessage, invalidTokens } = into;
     tickets.forEach((ticket, index) => {
       const message = chunkMessages[index];
       const tally = message ? tallyByMessage.get(message) : undefined;
+      const category =
+        (message ? categoryByMessage.get(message) : undefined) ?? 'default';
       if (ticket.status === 'ok') {
         if (tally) tally.accepted += 1;
+        // Kept so its receipt can be read later (#1517).
+        if (typeof message?.to === 'string' && ticket.id) {
+          into.accepted.push({
+            ticketId: ticket.id,
+            token: message.to,
+            category,
+          });
+        }
         return;
       }
       const code = ticket.details?.error ?? 'unknown';
@@ -391,7 +611,8 @@ export class ExpoPushProvider implements INotificationProvider {
         tally.ticketErrors += 1;
         this.countCode(tally, code);
       }
-      if (code === 'DeviceNotRegistered') {
+      countRefusal(into.refusals, category, code);
+      if (code === DEVICE_NOT_REGISTERED) {
         const token = message?.to;
         if (typeof token === 'string') {
           invalidTokens.push(token);
