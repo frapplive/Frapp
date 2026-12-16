@@ -456,7 +456,7 @@ export class CategoryFollowersDto {
   @ApiProperty({
     type: [CategoryFollowerDto],
     description:
-      'The following channels the caller can read, by name, in the order the chapter lists them.',
+      'The following channels the caller can read, by name, in the order the channel list draws them: by place in the category (unplaced last), then name.',
   })
   channels: CategoryFollowerDto[];
 

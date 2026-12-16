@@ -97,12 +97,12 @@ describe('ChatCategoryService', () => {
       await expect(
         categories.getFollowers('cat-1', 'ch-1', 'user-1'),
       ).rejects.toBeInstanceOf(NotFoundException);
-      expect(mockChannelRepo.findByChapter).not.toHaveBeenCalled();
+      expect(mockChannelRepo.findInCategoryTakingLists).not.toHaveBeenCalled();
     });
 
     it('keeps only the channels set_chat_category_access would move', async () => {
       mockCategoryRepo.findById.mockResolvedValue(category);
-      mockChannelRepo.findByChapter.mockResolvedValue([
+      mockChannelRepo.findInCategoryTakingLists.mockResolvedValue([
         channel({ id: 'follows', name: 'officers' }),
         channel({ id: 'gated', name: 'board', type: 'ROLE_GATED' }),
         channel({ id: 'elsewhere', name: 'x', category_id: 'cat-2' }),
@@ -126,6 +126,11 @@ describe('ChatCategoryService', () => {
         'user-1',
       );
 
+      expect(mockChannelRepo.findInCategoryTakingLists).toHaveBeenCalledWith(
+        'ch-1',
+        'cat-1',
+      );
+      // In the order the read gave them: the channel list's.
       expect(followers).toEqual({
         channels: [
           { id: 'follows', name: 'officers' },
@@ -140,7 +145,7 @@ describe('ChatCategoryService', () => {
         ...category,
         who_can_post: [ROLE, OTHER_ROLE],
       });
-      mockChannelRepo.findByChapter.mockResolvedValue([
+      mockChannelRepo.findInCategoryTakingLists.mockResolvedValue([
         channel({ id: 'same', name: 'same', who_can_post: [ROLE, OTHER_ROLE] }),
         channel({ id: 'swapped', name: 'x', who_can_post: [OTHER_ROLE, ROLE] }),
         channel({ id: 'empty', name: 'x', who_can_post: [] }),
@@ -158,7 +163,7 @@ describe('ChatCategoryService', () => {
     it('counts the followers the caller cannot read instead of naming them', async () => {
       const gated = { ...category, who_can_see: [ROLE] };
       mockCategoryRepo.findById.mockResolvedValue(gated);
-      mockChannelRepo.findByChapter.mockResolvedValue([
+      mockChannelRepo.findInCategoryTakingLists.mockResolvedValue([
         channel({ id: 'a', name: 'board', who_can_see: [ROLE] }),
         channel({ id: 'b', name: 'exec', who_can_see: [ROLE] }),
       ]);
@@ -179,7 +184,7 @@ describe('ChatCategoryService', () => {
       });
       const gated = { ...category, who_can_see: [ROLE] };
       mockCategoryRepo.findById.mockResolvedValue(gated);
-      mockChannelRepo.findByChapter.mockResolvedValue([
+      mockChannelRepo.findInCategoryTakingLists.mockResolvedValue([
         channel({ id: 'a', name: 'board', who_can_see: [ROLE] }),
       ]);
 
@@ -197,7 +202,7 @@ describe('ChatCategoryService', () => {
 
     it('answers none without a read check when nothing follows', async () => {
       mockCategoryRepo.findById.mockResolvedValue(category);
-      mockChannelRepo.findByChapter.mockResolvedValue([]);
+      mockChannelRepo.findInCategoryTakingLists.mockResolvedValue([]);
 
       await expect(
         categories.getFollowers('cat-1', 'ch-1', 'user-1'),

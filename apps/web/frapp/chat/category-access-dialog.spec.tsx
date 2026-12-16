@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
   categories: [] as unknown[],
   followers: undefined as unknown,
   followersFailed: false,
+  refetchFollowers: vi.fn(),
 }));
 const toast = vi.hoisted(() => vi.fn());
 
@@ -27,6 +28,9 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   useCategoryFollowers: () => ({
     data: state.followers,
     isError: state.followersFailed,
+    error: state.followersFailed ? { status: 503 } : null,
+    isFetching: false,
+    refetch: state.refetchFollowers,
   }),
   useChannelAccessOptions: () => ({
     data: state.options,
@@ -61,6 +65,7 @@ describe("CategoryAccessDialog", () => {
       hidden_count: 0,
     };
     state.followersFailed = false;
+    state.refetchFollowers = vi.fn();
     toast.mockReset();
   });
 
@@ -94,7 +99,7 @@ describe("CategoryAccessDialog", () => {
     };
     render(<CategoryAccessDialog category={RUSH} onClose={vi.fn()} />);
     expect(
-      screen.getByText("#formal, #rush-week, and 1 you can't see"),
+      screen.getByText("#rush-week, #formal, and 1 you can't see"),
     ).toBeInTheDocument();
   });
 
@@ -111,9 +116,24 @@ describe("CategoryAccessDialog", () => {
 
     state.followersFailed = true;
     render(<CategoryAccessDialog category={RUSH} onClose={vi.fn()} />);
+    const card = screen.getByRole("alert");
     expect(
-      screen.getByText(CATEGORY_ACCESS_WORDS.followingFailed),
+      within(card).getByText(CATEGORY_ACCESS_WORDS.followingFailed),
     ).toBeInTheDocument();
+    // The pills stay usable while the followers row failed.
+    expect(screen.getByText("Actives")).toBeInTheDocument();
+  });
+
+  it("tries the followers again from the failed card", async () => {
+    state.followers = undefined;
+    state.followersFailed = true;
+    render(<CategoryAccessDialog category={RUSH} onClose={vi.fn()} />);
+    await userEvent.setup().click(
+      within(screen.getByRole("alert")).getByRole("button", {
+        name: "Try again",
+      }),
+    );
+    expect(state.refetchFollowers).toHaveBeenCalled();
   });
 
   it("saves a list at once, only that list, with no Undo (it would move channels set differently)", async () => {

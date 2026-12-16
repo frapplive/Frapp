@@ -2,6 +2,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { useCategoryAccessEdit } from "./category-access";
+import { useReorderChannels } from "./use-chat";
 import { createHookWrapper } from "./test-utils";
 
 /**
@@ -19,8 +20,11 @@ const RUSH = {
 };
 const FOLLOWERS = "/v1/channels/categories/{id}/followers";
 
-function fakeClient() {
+function fakeClient(followersDown: () => boolean = () => false) {
   const GET = vi.fn(async (path: string) => {
+    if (path === FOLLOWERS && followersDown()) {
+      return { data: undefined, error: { status: 503 } };
+    }
     if (path === FOLLOWERS) {
       return {
         data: { channels: [{ id: "c1", name: "rush-week" }], hidden_count: 2 },
@@ -42,7 +46,8 @@ function fakeClient() {
     return { data: [], error: undefined };
   });
   const PATCH = vi.fn(async () => ({ data: RUSH, error: undefined }));
-  return { GET, PATCH };
+  const PUT = vi.fn(async () => ({ data: {}, error: undefined }));
+  return { GET, PATCH, PUT };
 }
 
 /** Each followers read's arguments: the path and its request options. */
@@ -81,5 +86,60 @@ describe("useCategoryAccessEdit's followers (#7906)", () => {
 
     expect(client.PATCH).toHaveBeenCalled();
     await waitFor(() => expect(followerReads(client)).toHaveLength(2));
+  });
+
+  it("reads them again after a channel is dragged into another section", async () => {
+    const client = fakeClient();
+    const wrapper = createHookWrapper({ client, chapterId: "chapter-1" });
+    const { result } = renderHook(
+      () => ({
+        edit: useCategoryAccessEdit(RUSH, vi.fn()),
+        reorder: useReorderChannels(),
+      }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.edit.following).not.toBeNull());
+    expect(followerReads(client)).toHaveLength(1);
+
+    await act(async () => {
+      await result.current.reorder.mutateAsync({
+        category_id: "k1",
+        channel_ids: ["c9", "c1"],
+      });
+    });
+
+    await waitFor(() => expect(followerReads(client)).toHaveLength(2));
+  });
+
+  it("reads them again every time the editor opens", async () => {
+    const client = fakeClient();
+    const wrapper = createHookWrapper({ client, chapterId: "chapter-1" });
+    const first = renderHook(() => useCategoryAccessEdit(RUSH, vi.fn()), {
+      wrapper,
+    });
+    await waitFor(() => expect(first.result.current.following).not.toBeNull());
+    first.unmount();
+
+    renderHook(() => useCategoryAccessEdit(RUSH, vi.fn()), { wrapper });
+
+    await waitFor(() => expect(followerReads(client)).toHaveLength(2));
+  });
+
+  it("says a failed read failed and tries it again on retry", async () => {
+    let fail = true;
+    const client = fakeClient(() => fail);
+    const { result } = renderHook(() => useCategoryAccessEdit(RUSH, vi.fn()), {
+      wrapper: createHookWrapper({ client, chapterId: "chapter-1" }),
+    });
+    await waitFor(() => expect(result.current.followingFailed).toBe(true));
+    expect(result.current.following).toBeNull();
+
+    fail = false;
+    act(() => result.current.retryFollowing());
+
+    await waitFor(() =>
+      expect(result.current.following).toBe("#rush-week and 2 you can't see"),
+    );
+    expect(result.current.followingFailed).toBe(false);
   });
 });

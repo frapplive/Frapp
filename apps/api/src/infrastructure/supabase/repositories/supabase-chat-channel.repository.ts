@@ -125,6 +125,32 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
     }));
   }
 
+  /**
+   * Paged over a total order, like `findRoleGates`: PostgREST caps a
+   * response at 1000 rows with no error, and a channel dropped here would be
+   * left out of what the category editor says a save moves.
+   */
+  async findInCategoryTakingLists(
+    chapterId: string,
+    categoryId: string,
+  ): Promise<ChatChannel[]> {
+    return fetchAllPages(
+      (from, to, withCount) =>
+        this.supabase
+          .from('chat_channels')
+          .select('*', withCount ? { count: 'exact' } : undefined)
+          .eq('chapter_id', chapterId)
+          .eq('category_id', categoryId)
+          .in('type', ['PUBLIC', 'ROLE_GATED'])
+          .eq('is_audit_log', false)
+          .order('display_order', { ascending: true, nullsFirst: false })
+          .order('name', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to),
+      { pageSize: 1000 },
+    );
+  }
+
   async findByIds(chapterId: string, ids: string[]): Promise<ChatChannel[]> {
     if (!ids.length) return [];
     // Inside a bootstrap that is already reading the chapter's whole list (its

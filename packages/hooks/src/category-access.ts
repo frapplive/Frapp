@@ -47,7 +47,7 @@ export const CATEGORY_ACCESS_WORDS = {
   /** The fact row naming the channels a change also moves. */
   following: "Channels that follow it",
   noneFollowing: "None",
-  followingFailed: "Couldn't load them.",
+  followingFailed: "Couldn't load the channels that follow it.",
   done: "Done",
   loadFailed: "Couldn't load the roles.",
 } as const;
@@ -65,14 +65,12 @@ export type CategoryFollowers = {
 };
 
 /**
- * "#formal, #rush", "#formal, #rush, and 1 you can't see",
- * "2 channels you can't see", or the none word. Names sort, so the line
- * reads the same on both apps whatever order the server sends.
+ * "#rush, #formal", "#rush, #formal, and 1 you can't see",
+ * "2 channels you can't see", or the none word. Names keep the server's
+ * order, which is the channel list's, so the line reads as the rail does.
  */
 export function categoryFollowersLine(followers: CategoryFollowers): string {
-  const names = followers.channels
-    .map((channel) => `#${channel.name}`)
-    .sort((a, b) => a.localeCompare(b));
+  const names = followers.channels.map((channel) => `#${channel.name}`);
   const hidden = followers.hidden_count;
   if (hidden === 0) {
     return names.length === 0
@@ -116,12 +114,11 @@ export function useCategoryAccessEdit(
     () => selectChannelAccessOptions(optionsQuery.data),
     [optionsQuery.data],
   );
-  // `null` while it loads, so the row draws a line's shape, not "None".
+  // `null` until it answers, so the row draws a line's shape (or the error
+  // card), never "None".
   const following = followersQuery.data
     ? categoryFollowersLine(followersQuery.data)
-    : followersQuery.isError
-      ? CATEGORY_ACCESS_WORDS.followingFailed
-      : null;
+    : null;
 
   const see = rows.shown<string[] | null>("who_can_see");
   const post = rows.shown<string[] | null>("who_can_post");
@@ -168,8 +165,16 @@ export function useCategoryAccessEdit(
     known: optionsQuery.data !== undefined,
     failed: optionsQuery.isError && optionsQuery.data === undefined,
     retry: () => void optionsQuery.refetch(),
-    /** The followers line; `null` while it loads. */
+    /** The followers line; `null` until it answers. */
     following,
+    /**
+     * The followers read failed with nothing to show: the row draws the
+     * error card with Try again, as the roles' failure does.
+     */
+    followingFailed: followersQuery.isError && following === null,
+    followingError: followersQuery.error,
+    retryFollowing: () => void followersQuery.refetch(),
+    retryingFollowing: followersQuery.isFetching,
     busy: rows.busy,
     change,
   };

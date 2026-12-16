@@ -10495,7 +10495,7 @@ export interface components {
             name: string;
         };
         CategoryFollowersDto: {
-            /** @description The following channels the caller can read, by name, in the order the chapter lists them. */
+            /** @description The following channels the caller can read, by name, in the order the channel list draws them: by place in the category (unplaced last), then name. */
             channels: components["schemas"]["CategoryFollowerDto"][];
             /** @description How many following channels the caller cannot read. They move with the category too. */
             hidden_count: number;

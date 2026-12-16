@@ -371,7 +371,10 @@ export function useCategories() {
  * lists change: by name where the caller can read them, a count for the
  * rest. Asks `channels:manage`, so only the category's who-can-see-and-post
  * editor reads it. Keyed under `["channels", "categories"]`, so the
- * category saves in `useUpdateCategory` refresh it.
+ * category saves in `useUpdateCategory` and the channel-set writes
+ * (`invalidateChannelSet`) refresh it; a channel drag refreshes it through
+ * {@link invalidateCategoryFollowers}. Never fresh: the editor reads it again
+ * each time it opens, since what follows is what a save is about to move.
  */
 export function useCategoryFollowers(categoryId: string) {
   const client = useFrappClient();
@@ -386,8 +389,21 @@ export function useCategoryFollowers(categoryId: string) {
       if (error) throw error;
       return data;
     },
-    staleTime: 30_000,
+    staleTime: 0,
     enabled: scope === "chapter",
+  });
+}
+
+/**
+ * Re-read every category's followers (`useCategoryFollowers`) and nothing
+ * else under `["channels", "categories"]`: for a write that moves a channel
+ * between categories without touching the rest of the channel set.
+ */
+export function invalidateCategoryFollowers(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({
+    queryKey: ["channels", "categories"],
+    predicate: (query) =>
+      query.queryKey.length === 4 && query.queryKey[3] === "followers",
   });
 }
 
@@ -1983,6 +1999,9 @@ export function useReorderChannels() {
         queryKey: CHANNEL_LIST_KEY,
         exact: true,
       });
+      // A drag into another section changes the channel's category, so
+      // which channels follow a category (#7906).
+      invalidateCategoryFollowers(queryClient);
     },
   });
 }

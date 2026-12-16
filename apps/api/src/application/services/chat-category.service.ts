@@ -64,7 +64,9 @@ function sameAccessList(
  * (supabase/migrations/20261111233000_chat_channel_access_lists.sql): a
  * channel follows its category while it is in it, is a PUBLIC or
  * ROLE_GATED channel other than the audit log, and its lists equal the
- * category's. Change one and the other changes with it.
+ * category's. `findInCategoryTakingLists` already narrows the read to the
+ * first three; they are checked again here so this function is the whole
+ * rule on its own. Change one and the other changes with it.
  */
 function followsCategory(
   channel: ChatChannel,
@@ -194,9 +196,10 @@ export class ChatCategoryService {
    * lists only what the caller reads, and `channels:manage` doesn't widen a
    * who-can-see list, so a client building this from that list shows an
    * officer outside the category's roles fewer channels than the save
-   * moves. Read with the service role and matched by
+   * moves. Read with the service role, narrowed in the query to the
+   * category's channels that take lists and matched on the lists by
    * {@link followsCategory}; the caller's read check then decides which of
-   * them they see by name.
+   * them they see by name. They come back in the channel list's order.
    */
   async getFollowers(
     id: string,
@@ -204,7 +207,10 @@ export class ChatCategoryService {
     userId: string,
   ): Promise<CategoryFollowers> {
     const category = await this.getCategory(id, chapterId);
-    const channels = await this.channelRepo.findByChapter(chapterId);
+    const channels = await this.channelRepo.findInCategoryTakingLists(
+      chapterId,
+      id,
+    );
     const following = channels.filter((channel) =>
       followsCategory(channel, category),
     );

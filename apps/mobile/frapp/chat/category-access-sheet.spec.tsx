@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
   categories: [] as unknown[],
   followers: undefined as unknown,
   followersFailed: false,
+  refetchFollowers: vi.fn(),
 }));
 const toast = vi.hoisted(() => vi.fn());
 
@@ -27,6 +28,9 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   useCategoryFollowers: () => ({
     data: state.followers,
     isError: state.followersFailed,
+    error: state.followersFailed ? { status: 503 } : null,
+    isFetching: false,
+    refetch: state.refetchFollowers,
   }),
   useChannelAccessOptions: () => ({
     data: [
@@ -69,6 +73,7 @@ describe("a category's who can see and post on the phone", () => {
       hidden_count: 0,
     };
     state.followersFailed = false;
+    state.refetchFollowers = vi.fn();
     toast.mockReset();
   });
   afterEach(() => {
@@ -125,6 +130,15 @@ describe("a category's who can see and post on the phone", () => {
     state.followersFailed = true;
     await draw();
     expect(screenText(tree!)).toContain(CATEGORY_ACCESS_WORDS.followingFailed);
+    expect(screenText(tree!)).toContain("Actives");
+  });
+
+  it("tries the followers again from the failed card", async () => {
+    state.followers = undefined;
+    state.followersFailed = true;
+    await draw();
+    await act(async () => pressable("Try again").props.onPress());
+    expect(state.refetchFollowers).toHaveBeenCalled();
   });
 
   it("saves a list at once, only that list, with no Undo (it would move channels set differently)", async () => {

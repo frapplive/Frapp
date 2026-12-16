@@ -9,10 +9,10 @@ describe("a category's who can see and post (#7899 row 11)", () => {
   // the rest; the line says both.
   it.each([
     [[], 0, CATEGORY_ACCESS_WORDS.noneFollowing],
-    [["rush", "formal"], 0, "#formal, #rush"],
+    [["rush", "formal"], 0, "#rush, #formal"],
     [["rush"], 1, "#rush and 1 you can't see"],
-    [["rush", "formal"], 1, "#formal, #rush, and 1 you can't see"],
-    [["rush", "formal"], 3, "#formal, #rush, and 3 you can't see"],
+    [["rush", "formal"], 1, "#rush, #formal, and 1 you can't see"],
+    [["rush", "formal"], 3, "#rush, #formal, and 3 you can't see"],
     [[], 1, "1 channel you can't see"],
     [[], 2, "2 channels you can't see"],
   ])("says %j and %i hidden as %s", (names, hidden, line) => {

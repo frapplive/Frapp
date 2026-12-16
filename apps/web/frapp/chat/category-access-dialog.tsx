@@ -79,20 +79,33 @@ function CategoryAccess({ category }: { category: ChapterCategoryRow }) {
     );
   };
   return (
-    <Group role="group" aria-label={WORDS.title}>
-      <dl className="fr:m-0">
-        <Fact label={WORDS.whoCanSee}>{pills("see")}</Fact>
-        <Fact label={WORDS.whoCanPost}>{pills("post")}</Fact>
-        <Fact label={WORDS.following}>
-          {edit.following === null ? (
-            <Skeleton label={WORDS.following}>
-              <SkeletonLine width="medium" />
-            </Skeleton>
-          ) : (
-            <span className="fr:text-label">{edit.following}</span>
+    <>
+      <Group role="group" aria-label={WORDS.title}>
+        <dl className="fr:m-0">
+          <Fact label={WORDS.whoCanSee}>{pills("see")}</Fact>
+          <Fact label={WORDS.whoCanPost}>{pills("post")}</Fact>
+          {edit.followingFailed ? null : (
+            <Fact label={WORDS.following}>
+              {edit.following === null ? (
+                <Skeleton label={WORDS.following}>
+                  <SkeletonLine width="medium" />
+                </Skeleton>
+              ) : (
+                <span className="fr:text-label">{edit.following}</span>
+              )}
+            </Fact>
           )}
-        </Fact>
-      </dl>
-    </Group>
+        </dl>
+      </Group>
+      {edit.followingFailed ? (
+        <ErrorCard
+          className="fr:mt-3"
+          title={WORDS.followingFailed}
+          error={edit.followingError}
+          onRetry={edit.retryFollowing}
+          retrying={edit.retryingFollowing}
+        />
+      ) : null}
+    </>
   );
 }

@@ -33535,7 +33535,7 @@
         "type": "object",
         "properties": {
           "channels": {
-            "description": "The following channels the caller can read, by name, in the order the chapter lists them.",
+            "description": "The following channels the caller can read, by name, in the order the channel list draws them: by place in the category (unplaced last), then name.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CategoryFollowerDto"
