@@ -130,6 +130,11 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "With no chapter yet, you see your school's chapters already on Frapp, so you can ask for an invite.",
       "Minutes in Resources show their In short line, and minutes with no event open on their own page.",
       "Tasks in Calendar lists last year's events and tasks under This time last year.",
+      "A role page now lists the channels that role can see, and adds or removes them in place.",
+      "Settings pages you can only read now show each value with \"View only\", like study zones and birthday posts.",
+    ],
+    phone: [
+      "On Android, linking Discord in Settings now brings you back to Linked apps.",
     ],
   },
   {
