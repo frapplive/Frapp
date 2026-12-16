@@ -23,7 +23,12 @@
       "import": "./next/index.ts",
       "default": "./next/index.ts"
     },
-    "./next/sentry-build-config.js": "./next/sentry-build-config.mjs"
+    "./next/sentry-build-config.js": "./next/sentry-build-config.mjs",
+    "./testing": {
+      "types": "./testing/message-title-suite.ts",
+      "import": "./testing/message-title-suite.ts",
+      "default": "./testing/message-title-suite.ts"
+    }
   },
   "scripts": {
     "build": "tsc",

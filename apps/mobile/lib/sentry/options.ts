@@ -1,5 +1,6 @@
 import {
   createNoPseudonymScrubHooks,
+  dropMessageStack,
   SENTRY_ERROR_SAMPLE_RATE,
   SENTRY_REPLAY_ENABLED,
 } from "@repo/observability";
@@ -283,8 +284,12 @@ export function buildMobileSentryOptions(
     ...(extras.gitSha
       ? { initialScope: { tags: { git_sha: extras.gitSha } } }
       : {}),
+    // `dropMessageStack` first, so a `captureMessage` event is titled by its
+    // message rather than the top frame's function (#8113).
     beforeSend: (event: ErrorEvent) =>
-      scrubError(classifyRobot(event, extras.testLab === true)),
+      scrubError(
+        classifyRobot(dropMessageStack(event), extras.testLab === true),
+      ),
     beforeSendTransaction: (event: TransactionEvent) => scrubTransaction(event),
     beforeBreadcrumb: (breadcrumb: Breadcrumb) =>
       scrubRecordedBreadcrumb(breadcrumb),
