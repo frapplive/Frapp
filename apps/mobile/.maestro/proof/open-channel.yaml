@@ -3,11 +3,15 @@
 # its name, or "name, N unread ..." while it has unread messages.
 appId: live.frapp.mobile
 ---
+# Centred and wholly on screen before the tap: a row at the bottom sits
+# under the "New unreads" pill and the glass tab bar, which take the tap.
 - scrollUntilVisible:
     element:
       text: "${CHANNEL}(,.*)?"
     direction: DOWN
     timeout: 15000
+    centerElement: true
+    visibilityPercentage: 100
 - evalScript: ${output.openedAt = Date.now()}
 - tapOn: "${CHANNEL}(,.*)?"
 - extendedWaitUntil:

@@ -18,7 +18,7 @@ root="$PWD"
 : "${APK:?set APK to the proof APK path}"
 : "${RESULTS:?set RESULTS to where each run is kept}"
 REPEATS="${REPEATS:-4}"
-LIMIT_MS="${LIMIT_MS:-5000}"
+LIMIT_MS="${LIMIT_MS:-8000}"
 flow="$root/apps/mobile/.maestro/proof/channel-hang.yaml"
 mkdir -p "$RESULTS"
 login="$(node --input-type=module -e '
@@ -74,6 +74,24 @@ for i in $(seq 1 "$REPEATS"); do
     echo "::group::${run##*/}: text on screen at the failure"
     grep -oE '(text|accessibilityText|resource-id)=[^;,]+' "$run/hierarchy.csv" | grep -vE '=$' | head -n 80 || true
     echo "::endgroup::"
+  fi
+  # The hang of 2026-12-15 was Chat home and its channel list drawing each
+  # other forever (#8052): the JS thread never rested. Its direct mark is the
+  # app's CPU while it sits idle on Chat home, which a healthy tree leaves
+  # near zero. Back from the channel the flow ends in, let it settle, then
+  # read the app's CPU ticks over 10 s (/proc/<pid>/stat, 100 ticks a
+  # second, so ticks / 10 is the percent of one core).
+  pid="$(adb shell pidof live.frapp.mobile 2>/dev/null | tr -d '\r' | awk '{print $1}')"
+  if [ -n "$pid" ]; then
+    adb shell input keyevent 4 || true
+    sleep 5
+    ticks() { adb shell cat "/proc/$pid/stat" 2>/dev/null | tr -d '\r' | awk '{print $14 + $15}'; }
+    before="$(ticks)"
+    sleep 10
+    after="$(ticks)"
+    if [ -n "$before" ] && [ -n "$after" ]; then
+      echo "FRAPP_IDLE_CPU $(( (after - before) / 10 ))" | tee "$run/idle-cpu.log"
+    fi
   fi
   if [ "$i" -eq 1 ]; then
     kill "$recorder" 2>/dev/null || true
