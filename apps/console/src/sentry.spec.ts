@@ -258,12 +258,16 @@ describe("reading Sentry", () => {
     sentry.issues.set("7000000041", apiIssue("7000000041", { title: "AuthFailure: auth_callback failed (server_error)", level: "error" }));
     // The same name at another level was not sent by the refusal path, so it shows.
     sentry.issues.set("7000000042", apiIssue("7000000042", { title: "AuthRefusal: auth_callback refused (access_denied)", level: "error" }));
+    // Every other expected refusal still shows: a run of links opened in the wrong browser is how a broken sign-in looks.
+    sentry.issues.set("7000000043", apiIssue("7000000043", { title: "AuthRefusal: auth_callback refused (bad_code_verifier)", level: "info" }));
+    sentry.issues.set("7000000044", apiIssue("7000000044", { title: "AuthRefusal: auth_callback refused (otp_expired)", level: "info" }));
     const { reader: read } = reader(db, sentry);
     await read.refresh();
+    const shown = ["FRAPP-API-41", "FRAPP-API-42", "FRAPP-API-43", "FRAPP-API-44"];
     const fresh = await newErrors(db, NOON);
-    expect(fresh.rows.map((error) => error.shortId).sort()).toEqual(["FRAPP-API-41", "FRAPP-API-42"]);
-    expect(fresh.total).toBe(2);
-    expect((await newTodayUnfiled(db, NOON)).map((error) => error.shortId).sort()).toEqual(["FRAPP-API-41", "FRAPP-API-42"]);
+    expect(fresh.rows.map((error) => error.shortId).sort()).toEqual(shown);
+    expect(fresh.total).toBe(4);
+    expect((await newTodayUnfiled(db, NOON)).map((error) => error.shortId).sort()).toEqual(shown);
     // Kept all the same, so the console can still open it by id.
     expect((await db.query("select 1 from console.sentry_errors where sentry_id = '7000000040'")).rows).toHaveLength(1);
   });

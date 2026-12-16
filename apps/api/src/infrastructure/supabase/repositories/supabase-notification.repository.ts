@@ -8,8 +8,12 @@ import type {
 import type { INotificationRepository } from '#domain/repositories/notification.repository.interface';
 import type { Notification } from '#domain/entities/notification.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
-import { escapeFilterValue } from '../supabase.utils';
-import { IN_FILTER_CHAR_BUDGET, chunkIds } from '#domain/utils/chunk-ids';
+import { inTextList } from '../supabase.utils';
+import {
+  IN_FILTER_CHAR_BUDGET,
+  chunkIds,
+  inListCost,
+} from '#domain/utils/chunk-ids';
 import { clampListLimit } from '#domain/constants/list-query-limits';
 
 function toNotificationInsert(
@@ -325,14 +329,14 @@ function notChatFrom(senderIds: readonly string[]): string {
     'data->target->>screen.is.null',
     'data->target->>screen.neq.chat',
   ];
-  const quoted = senderIds.map(escapeFilterValue).join(',');
+  const list = inTextList(senderIds);
   // One ordered, limited query can't be chunked, and a list past the budget
   // would make the URL too long and fail the whole read (`chunk-ids.ts` has the
   // measurement). That takes a block list of about 80 members, so past it the
   // list withholds every chat row instead: the fail-closed side, and still a
   // history.
-  if (encodeURIComponent(quoted).length > IN_FILTER_CHAR_BUDGET) {
+  if (inListCost(senderIds) > IN_FILTER_CHAR_BUDGET) {
     return keepNonChat.join(',');
   }
-  return [...keepNonChat, `data->>senderId.not.in.(${quoted})`].join(',');
+  return [...keepNonChat, `data->>senderId.not.in.${list}`].join(',');
 }

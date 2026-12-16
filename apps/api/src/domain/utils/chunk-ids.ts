@@ -41,13 +41,24 @@ export const IN_FILTER_CHAR_BUDGET = 3_700;
 /**
  * What one value adds to an encoded `in` list sent through `inTextList`
  * (`infrastructure/supabase/supabase.utils.ts`): the value quoted, its `\`
- * and `"` escaped, and the comma after it, as the request line carries them.
- * The escape is spelled out here because the domain layer can't import the
- * Supabase layer; `supabase.utils.spec.ts` pins it to `inTextList`'s output.
+ * and `"` escaped, and the comma after it, encoded as postgrest-js puts it on
+ * the request line (`URLSearchParams`, which spends three characters on each
+ * of `(`, `)`, `'`, `!` and `~`, and one on a space). For a list sent through
+ * `.in()` instead, which quotes less, it is an upper bound. The escape is
+ * spelled out here because the domain layer can't import the Supabase layer;
+ * `supabase.utils.spec.ts` pins it to the URL a real builder writes.
  */
 export function encodedInListCost(value: string): number {
   const quoted = `"${value.replace(/[\\"]/g, '\\$&')}"`;
-  return encodeURIComponent(`${quoted},`).length;
+  // `v=` is the two characters taken off.
+  return new URLSearchParams({ v: `${quoted},` }).toString().length - 2;
+}
+
+/** What a whole `inTextList` of `values` costs on the request line. */
+export function inListCost(values: readonly string[]): number {
+  let cost = 0;
+  for (const value of new Set(values)) cost += encodedInListCost(value);
+  return cost;
 }
 
 /**

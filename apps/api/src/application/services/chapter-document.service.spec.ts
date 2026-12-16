@@ -47,6 +47,12 @@ jest.mock('@sentry/nestjs', () => ({
 
 const captureException = jest.mocked(Sentry.captureException);
 
+/** A folder's 404, missing or hidden alike, coded so the apps leave it out of Sentry (#7200). */
+const FOLDER_NOT_FOUND = {
+  status: 404,
+  response: { code: 'document.folder_not_found', message: 'Folder not found' },
+};
+
 describe('ChapterDocumentService', () => {
   let service: ChapterDocumentService;
   let mockDocumentRepo: jest.Mocked<IChapterDocumentRepository>;
@@ -1568,7 +1574,7 @@ describe('ChapterDocumentService', () => {
 
       await expect(
         service.updateFolder('folder-1', 'ch-1', 'user-1', { name: 'Bylaws' }),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toMatchObject(FOLDER_NOT_FOUND);
     });
 
     it('should throw NotFoundException for a folder in another chapter', async () => {
@@ -1576,7 +1582,7 @@ describe('ChapterDocumentService', () => {
 
       await expect(
         service.updateFolder('folder-1', 'ch-2', 'user-1', { name: 'Bylaws' }),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toMatchObject(FOLDER_NOT_FOUND);
       expect(mockFolderRepo.rename).not.toHaveBeenCalled();
     });
 
@@ -1635,7 +1641,7 @@ describe('ChapterDocumentService', () => {
 
       await expect(
         service.deleteFolder('folder-1', 'ch-1', 'user-1'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toMatchObject(FOLDER_NOT_FOUND);
     });
 
     it('should throw NotFoundException for a folder in another chapter', async () => {
@@ -1643,7 +1649,7 @@ describe('ChapterDocumentService', () => {
 
       await expect(
         service.deleteFolder('folder-1', 'ch-2', 'user-1'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toMatchObject(FOLDER_NOT_FOUND);
       expect(mockFolderRepo.deleteMovingDocuments).not.toHaveBeenCalled();
     });
   });
@@ -1711,7 +1717,7 @@ describe('ChapterDocumentService', () => {
       mockFolderRepo.setPinnedAt.mockResolvedValue(null);
       await expect(
         service.setFolderPinned('folder-1', 'ch-1', 'user-1', true),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toMatchObject(FOLDER_NOT_FOUND);
     });
 
     it('answers 404 when the document is deleted between the read and the pin', async () => {

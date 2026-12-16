@@ -1,4 +1,4 @@
-import { parsePostgrestInList } from './postgrest-in-list';
+import { parsePostgrestInList, postgrestJsInList } from './postgrest-in-list';
 import type { FrappSupabaseClient } from '../../src/infrastructure/supabase/database.types';
 
 /**
@@ -389,13 +389,24 @@ function applyFilter(row: Row, filter: Filter): boolean {
     case 'is':
       return actual === expected || (expected === null && actual === undefined);
     case 'in': {
-      // `.in(column, values)` hands over an array; `.filter(column, 'in',
-      // inTextList(values))` the list as PostgREST reads it (#7133).
+      // `.filter(column, 'in', inTextList(values))` hands over the list as
+      // PostgREST reads it; `.in(column, values)` an array, read here as
+      // postgrest-js writes it, so a value it mangles misses here too (#7133).
+      // An array of only numbers or booleans is compared as it is.
+      const strings =
+        Array.isArray(expected) &&
+        expected.some((value) => typeof value === 'string');
       const list: unknown[] =
         typeof expected === 'string'
           ? parsePostgrestInList(expected)
-          : (expected as unknown[]);
-      return list.includes(actual);
+          : strings
+            ? parsePostgrestInList(postgrestJsInList(expected as unknown[]))
+            : (expected as unknown[]);
+      return list.includes(
+        strings && typeof actual !== 'string' && actual != null
+          ? String(actual)
+          : actual,
+      );
     }
     case 'gt':
       return actual != null && compare(actual, expected) > 0;

@@ -653,7 +653,7 @@ export class SupabaseDiscordImportRepository implements IDiscordImportRepository
         .from('chat_messages')
         .select('id, external_message_id')
         .eq('channel_id', channelId)
-        .in('external_message_id', slice);
+        .filter('external_message_id', 'in', inTextList(slice));
       if (error) throw new SupabaseQueryError(error);
       for (const row of data ?? []) {
         if (row.external_message_id) found.set(row.external_message_id, row.id);

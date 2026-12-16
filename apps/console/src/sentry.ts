@@ -251,14 +251,16 @@ const rowOf = (row: Row): SentryError => ({
 const COLUMNS = "sentry_id, short_id, title, project, environment, level, status, substatus, first_seen, last_seen, events, users, web_url, seen_new_at, github_issue";
 
 /**
- * Left out of "New errors": a signed-out sign-in the provider or the person
- * refused on purpose (declined consent, a cancelled sheet), which the apps
- * send as an `AuthRefusal` at `info` (`packages/observability/src/auth-failures.ts`)
- * so Sentry counts them. Nothing is broken and nothing is to be filed (#7807);
- * Beta Watch reads them as daily counts and files a spike. An `AuthFailure`,
- * at `error`, still shows.
+ * Left out of "New errors": a sign-in the person declined at Google or Apple.
+ * The provider returns with a bare `error=access_denied` (a spent or expired
+ * link carries its own `error_code`, which wins: `apps/web/app/auth/*`), and
+ * the apps send it on purpose as an `AuthRefusal` at `info` so Sentry counts
+ * it (`packages/observability/src/auth-failures.ts`). Nothing is broken and
+ * nothing is to be filed (#7807). Every other refusal still shows, a
+ * `bad_code_verifier` run of broken links above all, and so does every
+ * `AuthFailure`.
  */
-const NOT_A_REFUSAL = "not (level = 'info' and title like 'AuthRefusal:%')";
+const NOT_A_REFUSAL = "not (level = 'info' and title ~ '^AuthRefusal: [a-z_]+ refused \\(access_denied\\)$')";
 
 /** Unresolved errors that were new or came back in the last `NEW_DAYS`, newest first, refusals left out: Health's "New errors" and `list_errors`. */
 export async function newErrors(db: Db, now: Date, most = 100): Promise<{ total: number; rows: SentryError[] }> {
@@ -413,12 +415,13 @@ export function createSentry({
     for (const one of facts) if (!same.has(keyOf(one))) stored = (await storeFacts(db, one, now())) || stored;
     // A row the list no longer names may have been resolved or ignored; a row with no environment has not been asked yet.
     const since = new Date(now().getTime() - NEW_DAYS * 86_400_000).getTime();
-    const { rows } = await db.query<{ sentry_id: string; environment: string | null; updated_at: Date | string; seen_new_at: Date | string; github_issue: number | null }>(
-      "select sentry_id, environment, updated_at, seen_new_at, github_issue from console.sentry_errors where status = 'unresolved' order by updated_at asc limit 500",
+    const { rows } = await db.query<{ sentry_id: string; environment: string | null; updated_at: Date | string; seen_new_at: Date | string; github_issue: number | null; listed: boolean }>(
+      `select sentry_id, environment, updated_at, seen_new_at, github_issue, ${NOT_A_REFUSAL} as listed from console.sentry_errors where status = 'unresolved' order by updated_at asc limit 500`,
     );
     let asked = 0;
     for (const row of rows) {
-      const shown = new Date(row.seen_new_at).getTime() >= since;
+      // Shown on New errors: new or back this week, and not a declined sign-in it leaves out.
+      const shown = row.listed && new Date(row.seen_new_at).getTime() >= since;
       if (!named.has(row.sentry_id)) {
         if (asked >= ONE_BY_ONE_MOST) continue;
         if (now().getTime() - new Date(row.updated_at).getTime() < (shown ? RECHECK_MS.shown : RECHECK_MS.older)) continue;

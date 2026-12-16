@@ -1,4 +1,4 @@
-import { encodedInListCost } from '#domain/utils/chunk-ids';
+import { inListCost } from '#domain/utils/chunk-ids';
 import { createClient } from '@supabase/supabase-js';
 import { parsePostgrestInList } from '#test/helpers/postgrest-in-list';
 import {
@@ -45,6 +45,7 @@ describe('inTextList (#7133)', () => {
     'ends with \\',
     'Budget (final)',
     'one,two',
+    "it's ~done!",
     '"',
     '\\"',
     'plain',
@@ -68,24 +69,27 @@ describe('inTextList (#7133)', () => {
 
   it('is what `.in()` gets wrong: the same name through it is misread', () => {
     // Against the local stack this `.in()` matched no row, where the helper's
-    // list matched the folder.
+    // list matched the folder: PostgREST reads it unquoted, quotes and all.
     const param = folderParam((query) =>
       query.in('folder', ['Rush, "Fall" 2024']),
     );
-    expect(() => parsePostgrestInList(param)).toThrow('after a quoted value');
+    expect(parsePostgrestInList(param)).toEqual(['"Rush', ' "Fall" 2024"']);
   });
 
-  it('costs what `chunkByEncodedLength` measures it at', () => {
-    // The chunker sizes batches for this list; the comma after the last value
-    // is the only character it counts that the request doesn't carry.
-    const encoded = encodeURIComponent(inTextList(awkward));
-    const measured = awkward.reduce(
-      (sum, value) => sum + encodedInListCost(value),
-      0,
-    );
-    // `encodeURIComponent` leaves `(` and `)` as they are; the last comma
-    // encodes to 3.
-    expect(measured - 3).toBe(encoded.length - 2);
+  it('costs on the request line what `chunkByEncodedLength` measures it at', () => {
+    const query = createClient('http://supabase.test', 'test-key', {
+      auth: { persistSession: false, autoRefreshToken: false },
+    })
+      .from('chapter_documents')
+      .select('*')
+      .filter('folder', 'in', inTextList(awkward));
+    const search = (query as unknown as { url: URL }).url.search;
+    const sent = /(?:^\?|&)(folder=[^&]*)/.exec(search)![1];
+    // `folder=in.` and the brackets (three characters each once encoded) are
+    // the list's frame; the measure counts a comma after the last value that
+    // the request doesn't carry.
+    const frame = 'folder=in.'.length + 3 + 3;
+    expect(inListCost(awkward) - 3).toBe(sent.length - frame);
   });
 
   it('drops repeats and keeps an empty list empty', () => {
