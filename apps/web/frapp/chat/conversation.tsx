@@ -102,6 +102,7 @@ import {
   channelTakesCardAnswers,
   isDirectChannel,
   CHANNEL_VIEW_WORDS,
+  CHAT_DETAILS_PANE,
   COMPOSER_WORDS,
   CONVERSATION_MENU_WORDS,
   draftWithMention,
@@ -109,6 +110,7 @@ import {
   mentionPickLabel,
   MINUTES_CARD_WORDS,
   NO_DRAFT_PICKS,
+  ONE_SHOT_ADDRESS_PARAMS,
   SIDE_PANE_WORDS,
   withMentionPick,
   moreLabel,
@@ -231,6 +233,9 @@ import { Timeline } from "./timeline";
  * it, and end on "can't reach".
  */
 const THREAD_PARAMS = [CHAT_THREAD_PARAM, CHAT_MESSAGE_PARAM] as const;
+
+/** The one-shot mark that opens a pane as the conversation opens (#6450). */
+const PANE_MARK = ONE_SHOT_ADDRESS_PARAMS.pane;
 
 /**
  * One conversation (R6Chat, R6DMs): its header, its messages and the
@@ -432,6 +437,19 @@ export function Conversation({
     if (params.get(CHAT_THREAD_PARAM)) closeAddress(THREAD_PARAMS);
     paneOpened();
   }, [paneHere, paneOpened, params]);
+  // An old link to one channel's settings (`/settings?channel=`, today's
+  // Chat admin; #6450) lands here marked `pane=details`: the details open,
+  // as the sidebar's Channel details opens them, and the one-shot mark
+  // comes off the address, so a reload or Back doesn't open them again.
+  const detailsMarked = !direct && params.get(PANE_MARK) === CHAT_DETAILS_PANE;
+  const [markTaken, setMarkTaken] = useState(false);
+  if (detailsMarked !== markTaken) {
+    setMarkTaken(detailsMarked);
+    if (detailsMarked) setAsked(CHAT_DETAILS_PANE);
+  }
+  useEffect(() => {
+    if (detailsMarked) consumeAddressParam(PANE_MARK, CHAT_DETAILS_PANE);
+  }, [detailsMarked]);
   const showMembers = () => {
     if (side?.kind === "thread") closeThread();
     setAsked(null);

@@ -72,6 +72,19 @@ vi.mock("@/lib/stores/role-preview-store", () => ({
 vi.mock("./terms-page", () => ({
   TermsPage: () => <p>the Terms page</p>,
 }));
+vi.mock("./no-access-page", () => ({
+  NoAccessPage: ({
+    checking,
+    onCheckAgain,
+  }: {
+    checking: boolean;
+    onCheckAgain: () => void;
+  }) => (
+    <button type="button" onClick={onCheckAgain}>
+      {checking ? "checking" : "No access yet"}
+    </button>
+  ),
+}));
 vi.mock("./choose-chapter-page", () => ({
   ChooseChapterPage: ({ memberships }: { memberships: unknown[] }) => (
     <p>{`choose among ${memberships.length}`}</p>
@@ -157,11 +170,24 @@ describe("AppGate", () => {
     expect(pageShows()).toBe(false);
   });
 
-  it("hands a member with no access to the no-access page, and draws no page", () => {
+  // Drawn in place, as the phone's gate draws it (#6459): Check again reads
+  // the permissions again, and the page opens once they grant something.
+  it("puts the no-access page in front of a member with no access, and no page", () => {
     state.permissions = read({ permissions: [] });
-    drawGate();
+    const view = drawGate();
     expect(pageShows()).toBe(false);
-    expect(replace).toHaveBeenCalledWith("/no-access");
+    expect(replace).not.toHaveBeenCalled();
+    screen.getByRole("button", { name: "No access yet" }).click();
+    expect((state.permissions as Read<unknown>).refetch).toHaveBeenCalledTimes(
+      1,
+    );
+    state.permissions = read({ permissions: ["members:view"] });
+    view.rerender(
+      <AppGate>
+        <p>{PAGE}</p>
+      </AppGate>,
+    );
+    expect(pageShows()).toBe(true);
   });
 
   it("does not lock out an officer looking at the app as a role", () => {
@@ -301,7 +327,9 @@ describe("AppGate", () => {
   });
 
   it("sends a member who hasn't finished joining to joining's welcome, not Welcome back (#6564)", () => {
-    state.chapters = read([{ chapter_id: "c1", has_completed_onboarding: false }]);
+    state.chapters = read([
+      { chapter_id: "c1", has_completed_onboarding: false },
+    ]);
     state.welcomeBack = "due";
     drawGate();
     expect(screen.queryByText("Welcome back")).toBeNull();

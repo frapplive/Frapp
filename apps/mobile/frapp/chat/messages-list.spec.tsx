@@ -156,6 +156,7 @@ import {
 } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
+import { expectSettles } from "@/test/settles";
 
 const dm = (id: string, other: string, extra: Partial<Conversation> = {}) => ({
   id,
@@ -547,6 +548,15 @@ describe("the phone's Messages swipes back to the last conversation", () => {
     );
   const resumed = (channelId: string) =>
     channelPath(channelId, undefined, { resume: true, landing: false });
+
+  it("goes quiet once drawn with conversations, one of them unread (#8114)", () => {
+    state.unread = [{ channel_id: "dm-1", unread_count: 2, mention_count: 1 }];
+    return expectSettles(
+      <FrappUi>
+        <MessagesTab />
+      </FrappUi>,
+    );
+  });
 
   it("opens the last conversation at the member's place on a swipe left", async () => {
     await draw();

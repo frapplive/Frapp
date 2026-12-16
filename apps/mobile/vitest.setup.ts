@@ -1,6 +1,40 @@
 import React from "react";
-import { afterEach, vi } from "vitest";
+import { afterEach, beforeEach, vi } from "vitest";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
+
+// A redraw loop fails the test it runs in (#8114). React only logs it when an
+// effect keeps setting state ("Maximum update depth exceeded"), so a screen
+// that draws itself forever passed every spec: Chat home and its channel list
+// did on 2026-12-15 (#8052). Thrown on the spot, which ends the loop inside
+// the `act` that started it; failed after the test too when something
+// between caught the throw and the test went on to pass. Only React's own
+// line counts (a string first argument): an error boundary logging the
+// caught throw must not throw again. What this cannot see, and the
+// per-screen check beside it (`test/settles.tsx`): docs/mobile/testing.md
+// § Redraw loops.
+//
+// Registered before the drafts' cleanup below: hooks run in reverse, so a
+// failure here comes last and every cleanup still runs.
+const REDRAW_LOOP = /Maximum update depth exceeded/;
+const redrawLoops: string[] = [];
+const logError = console.error.bind(console);
+console.error = (...args: unknown[]) => {
+  const [first] = args;
+  if (typeof first !== "string" || !REDRAW_LOOP.test(first))
+    return logError(...args);
+  redrawLoops.push(first);
+  throw new Error(`A screen keeps redrawing itself: ${first}`);
+};
+beforeEach(() => {
+  redrawLoops.length = 0;
+});
+afterEach((context) => {
+  const first = redrawLoops[0];
+  redrawLoops.length = 0;
+  const failed = (context.task.result?.errors?.length ?? 0) > 0;
+  if (first && !failed)
+    throw new Error(`A screen kept redrawing itself: ${first}`);
+});
 
 // Form drafts kept past a screen live in module memory (#4593); one test's
 // draft must not open in the next.

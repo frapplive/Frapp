@@ -249,6 +249,52 @@ what one screen does. For example:
 npm run test -w apps/mobile
 ```
 
+### Redraw loops
+
+On 2026-12-15 Chat home and its channel list drew each other forever, and
+channels sat on their loading skeleton on every phone (#8052). Two nets now
+fail a spec on that class of bug (#8114):
+
+- **Every spec.** `vitest.setup.ts` turns React's "Maximum update depth
+  exceeded" warning into a thrown error, and fails the test after it too if
+  something caught the throw. React gives that warning when an effect keeps
+  setting state in one synchronous flush, as the 2026-12-15 loop did. The
+  throw is also what ends such a loop: without it, a test that mounts one
+  never finishes. Nothing to join.
+- **Screens that join.** `expectSettles(element)` from `test/settles.tsx`
+  mounts the element under React's `Profiler`, lets it settle for a few rounds
+  of microtasks and timers, then fails if it commits again over a few more.
+  Past 30 commits in all it throws from the commit itself, which ends a loop
+  through a promise that would otherwise never let the mount return. It
+  catches a loop that hops through a timer or a promise, which React's
+  warning never counts, and a synchronous one before React's limit of 50. A
+  screen joins with one test in the spec that already draws it with its
+  fakes: `it("goes quiet once drawn (#8114)", () => expectSettles(<FrappUi><Screen /></FrappUi>))`.
+  Joined: Chat home whole (`frapp/shell/chat-tab.spec.tsx`: the real list,
+  unread pills, cards, launch jump and swipe back, which `shell.spec.tsx`
+  stands in), Messages with conversations, Calendar, Profile and a channel.
+  A new tab root or a screen on the way into a channel joins the same way,
+  drawn with data in it: a loop in the rows never starts on an empty list.
+
+What neither sees, so a green suite doesn't mean hangs are covered:
+
+- A loop that needs real data shapes, realtime traffic or timing the fakes
+  never give. A loop that starts only when a message arrives stays invisible
+  unless a spec plays that event.
+- A JS thread frozen by heavy work (a big sort, a synchronous parse) with no
+  redraw behind it.
+- Native hangs: the bridge, Reanimated worklets, the UI thread, Hermes. Specs
+  run on `react-native-web` under Node.
+- What a spec stubs out. The first net only sees the tree a spec mounts, and
+  a spec that replaces `console.error` with its own no-op swallows the
+  warning: `components/route-error.spec.tsx` and
+  `frapp/root/frapp-error.spec.tsx` do, to quiet the errors they throw on
+  purpose.
+- A loop through a frame: specs run in Node, with no
+  `requestAnimationFrame` to call.
+- Release builds: the warning is development-only, which the suite always is
+  (`__DEV__: true`).
+
 ## Gotchas
 
 **Never put a `*.spec.*` file under `app/`.** Expo Router discovers routes with

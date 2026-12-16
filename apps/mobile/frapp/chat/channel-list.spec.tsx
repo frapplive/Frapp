@@ -7,33 +7,8 @@ import {
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-type Channel = {
-  id: string;
-  name: string;
-  type: string;
-  category_id?: string | null;
-  hidden?: boolean;
-};
-
 const state = vi.hoisted(() => ({
-  channels: undefined as Channel[] | undefined,
-  channelsError: false,
-  categories: [] as { id: string; name: string }[],
-  unread: [] as {
-    channel_id: string;
-    unread_count: number;
-    mention_count: number;
-  }[],
-  levels: [] as { channel_id: string; level: string }[],
-  collapsed: new Set<string>(),
-  pinned: new Set<string>(),
-  filters: { unreadOnly: false, hideMuted: false },
-  setFilter: vi.fn(),
-  setCollapsed: vi.fn(),
-  writeErrors: [] as { hook: "filter" | "fold"; onError: () => void }[],
   toasts: [] as string[],
-  refetch: vi.fn(),
-  permissions: [] as string[],
   newChannel: vi.fn(),
   menuArgs: null as { onArrange?: () => void } | null,
 }));
@@ -41,56 +16,9 @@ const state = vi.hoisted(() => ({
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@repo/hooks", async () => {
-  const sidebar = await vi.importActual<
-    typeof import("@repo/hooks/channel-sidebar")
-  >("@repo/hooks/channel-sidebar");
-  const sections = await vi.importActual<
-    typeof import("@repo/hooks/channel-sections")
-  >("@repo/hooks/channel-sections");
-  const badge = await vi.importActual<
-    typeof import("@repo/hooks/channel-badge")
-  >("@repo/hooks/channel-badge");
-  return {
-    ...sidebar,
-    ...sections,
-    ...badge,
-    ARRANGE_CHANNELS_LABEL: "Arrange channels",
-    CHAPTER_CHANNELS_WORDS: { newChannel: "New channel" },
-    usePermissionList: () => state.permissions,
-    useChapterAccent: () => null,
-    // The chapter's chat background, warmed with the list (#8028).
-    useChapterChatBackgroundWhile: () => ({ data: undefined }),
-    useChannels: () => ({
-      data: state.channels,
-      isError: state.channelsError,
-      isFetching: false,
-      error: new Error("down"),
-      refetch: state.refetch,
-    }),
-    useCategories: () => ({ data: state.categories }),
-    useChannelUnreadCounts: () => ({ data: state.unread, isError: false }),
-    useChannelNotificationPreferences: () => ({
-      data: state.levels,
-      isError: false,
-    }),
-    useSidebarPreferences: () => ({
-      pinnedIds: state.pinned,
-      collapsed: state.collapsed,
-      filters: state.filters,
-    }),
-    useSetSidebarFilter: (options?: { onError?: () => void }) => {
-      if (options?.onError)
-        state.writeErrors.push({ hook: "filter", onError: options.onError });
-      return { mutate: state.setFilter };
-    },
-    useSetSidebarSectionCollapsed: (options?: { onError?: () => void }) => {
-      if (options?.onError)
-        state.writeErrors.push({ hook: "fold", onError: options.onError });
-      return { mutate: state.setCollapsed };
-    },
-  };
-});
+vi.mock("@repo/hooks", async () =>
+  (await import("@/test/chat-list-fakes")).channelListHooks(),
+);
 // A channel's own menu is its own module's, checked there; here only that
 // every row carries it and the + opens New channel.
 vi.mock("@/frapp/chat/channel-row-menu", () => ({
@@ -128,16 +56,16 @@ import { ChannelList } from "@/frapp/chat/channel-list";
 import { IconButton } from "@/frapp/ui/button";
 import { emojiImageUrl } from "@/frapp/ui/emoji";
 import { FrappUi } from "@/frapp/ui/provider";
+import {
+  chatList,
+  fakeChannel as channel,
+  resetChatList,
+  type FakeChannel,
+} from "@/test/chat-list-fakes";
 import { screenText } from "@/test/screen-text";
 
-const channel = (
-  id: string,
-  name: string,
-  category_id: string | null = null,
-): Channel => ({ id, name, type: "TEXT", category_id });
-
 /** A chapter's channel list at a size: `count` channels in three categories. */
-function chapter(count: number): Channel[] {
+function chapter(count: number): FakeChannel[] {
   return Array.from({ length: count }, (_, index) =>
     channel(`ch${index}`, `channel-${index}`, ["k1", "k2", "k3"][index % 3]),
   );
@@ -153,21 +81,8 @@ describe("the phone's channel list", () => {
   const onOpen = vi.fn();
   beforeEach(() => {
     vi.clearAllMocks();
-    state.channels = [channel("a", "general"), channel("b", "rides")];
-    state.channelsError = false;
-    state.categories = [
-      { id: "k1", name: "Chapter" },
-      { id: "k2", name: "Events" },
-      { id: "k3", name: "Exec" },
-    ];
-    state.unread = [];
-    state.pinned = new Set();
-    state.levels = [];
-    state.collapsed = new Set();
-    state.filters = { unreadOnly: false, hideMuted: false };
-    state.writeErrors = [];
+    resetChatList();
     state.toasts = [];
-    state.permissions = [];
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -262,7 +177,7 @@ describe("the phone's channel list", () => {
   });
 
   it("draws an emoji in a channel's name as its Noto image, and names the row with the characters", async () => {
-    state.channels = [channel("a", "🎉-socials")];
+    chatList.channels = [channel("a", "🎉-socials")];
     await draw();
     expect(
       tree!.root
@@ -273,7 +188,7 @@ describe("the phone's channel list", () => {
   });
 
   it("draws every channel of a member's 9 and an exec's 61, by category", async () => {
-    state.channels = chapter(9);
+    chatList.channels = chapter(9);
     await draw();
     expect(
       labels().filter((label) => label.startsWith("channel-")),
@@ -281,7 +196,7 @@ describe("the phone's channel list", () => {
     expect(labels().slice(0, 2)).toEqual([FILTER_CHANNELS_LABEL, "Chapter"]);
     act(() => tree?.unmount());
 
-    state.channels = chapter(61);
+    chatList.channels = chapter(61);
     await draw();
     expect(
       labels().filter((label) => label.startsWith("channel-")),
@@ -313,7 +228,7 @@ describe("the phone's channel list", () => {
       .join("");
 
   it("marks what is new with a dot, and only what addresses the member with a count", async () => {
-    state.unread = [
+    chatList.unread = [
       { channel_id: "a", unread_count: 3, mention_count: 0 },
       { channel_id: "b", unread_count: 5, mention_count: 2 },
     ];
@@ -323,7 +238,7 @@ describe("the phone's channel list", () => {
   });
 
   it("names its unread rows for the unread pills (#7872)", async () => {
-    state.unread = [
+    chatList.unread = [
       { channel_id: "a", unread_count: 3, mention_count: 0 },
       { channel_id: "b", unread_count: 0, mention_count: 0 },
     ];
@@ -353,7 +268,7 @@ describe("the phone's channel list", () => {
     // new array on every draw set that state every draw, and the two drew each
     // other forever: the phone's JS thread never rested, and a channel opened
     // over it waited seconds for its first read to leave.
-    state.unread = [
+    chatList.unread = [
       { channel_id: "a", unread_count: 3, mention_count: 0 },
       { channel_id: "b", unread_count: 0, mention_count: 0 },
     ];
@@ -386,7 +301,7 @@ describe("the phone's channel list", () => {
   });
 
   it("tells chat home again when an unread row moves, so its pills measure again", async () => {
-    state.unread = [{ channel_id: "a", unread_count: 3, mention_count: 0 }];
+    chatList.unread = [{ channel_id: "a", unread_count: 3, mention_count: 0 }];
     const told: unknown[] = [];
     const unreadJump = {
       onTargets: (targets: unknown) => told.push(targets),
@@ -412,7 +327,7 @@ describe("the phone's channel list", () => {
     expect(told).toHaveLength(1);
     // The unread row is pinned and moves into Pinned: the same targets,
     // told again so the pills measure where it went.
-    state.pinned = new Set(["a"]);
+    chatList.pinned = new Set(["a"]);
     await act(async () => {
       tree!.update(
         <FrappUi>
@@ -425,7 +340,7 @@ describe("the phone's channel list", () => {
   });
 
   it("draws no unread mark when the counts couldn't be read", async () => {
-    state.unread = undefined as never;
+    chatList.unread = undefined as never;
     await draw();
     expect(labels()).toEqual([
       FILTER_CHANNELS_LABEL,
@@ -438,49 +353,53 @@ describe("the phone's channel list", () => {
   });
 
   it("folds a category from its heading, and keeps what is unread in it", async () => {
-    state.channels = chapter(6);
-    state.collapsed = new Set(["category:k1"]);
-    state.unread = [{ channel_id: "ch3", unread_count: 1, mention_count: 0 }];
+    chatList.channels = chapter(6);
+    chatList.collapsed = new Set(["category:k1"]);
+    chatList.unread = [
+      { channel_id: "ch3", unread_count: 1, mention_count: 0 },
+    ];
     await draw();
     const names = labels();
     // ch0 and ch3 are in k1; only the unread one shows while it is folded.
     expect(names.some((label) => label.startsWith("channel-3"))).toBe(true);
     expect(names).not.toContain("channel-0");
     await press("Chapter");
-    expect(state.setCollapsed).toHaveBeenCalledWith({
+    expect(chatList.setCollapsed).toHaveBeenCalledWith({
       sectionKey: "category:k1",
       collapsed: false,
     });
   });
 
   it("is one flat list on Unread only, with the way back to all of them", async () => {
-    state.channels = chapter(9);
-    state.filters = { unreadOnly: true, hideMuted: false };
-    state.unread = [{ channel_id: "ch4", unread_count: 1, mention_count: 0 }];
+    chatList.channels = chapter(9);
+    chatList.filters = { unreadOnly: true, hideMuted: false };
+    chatList.unread = [
+      { channel_id: "ch4", unread_count: 1, mention_count: 0 },
+    ];
     await draw();
     expect(
       labels().filter((label) => label.startsWith("channel-")),
     ).toHaveLength(1);
     expect(labels()).not.toContain("Chapter");
     await press(showAllLabel(9));
-    expect(state.setFilter).toHaveBeenCalledWith({ unread_only: false });
+    expect(chatList.setFilter).toHaveBeenCalledWith({ unread_only: false });
   });
 
   it("says so when the channels didn't load, with a way to try again", async () => {
-    state.channels = undefined;
-    state.channelsError = true;
+    chatList.channels = undefined;
+    chatList.channelsError = true;
     await draw();
     expect(screenText(tree!)).toContain(CHANNEL_LIST_WORDS.failed);
   });
 
   it("says when a chapter has no channels yet", async () => {
-    state.channels = [];
+    chatList.channels = [];
     await draw();
     expect(screenText(tree!)).toContain(CHANNEL_LIST_WORDS.none);
   });
 
   it("leaves direct and hidden conversations to Messages", async () => {
-    state.channels = [
+    chatList.channels = [
       channel("a", "general"),
       { ...channel("d", "dm-x-y"), type: "DM" },
       { ...channel("h", "old"), hidden: true },
@@ -533,7 +452,7 @@ describe("the phone's channel list", () => {
       .find((button) => button.props.symbol === "filter")!;
 
   it("keeps web's three filters under the filter symbol, in web's order and words", async () => {
-    state.channels = chapter(9);
+    chatList.channels = chapter(9);
     await draw();
     expect(filterButton().props.tone).toBe("plain");
     expect(await openFilters()).toEqual([
@@ -564,14 +483,14 @@ describe("the phone's channel list", () => {
     await draw();
     expect(labels()).not.toContain("New channel");
     act(() => tree?.unmount());
-    state.permissions = ["channels:create", "channels:manage"];
+    chatList.permissions = ["channels:create", "channels:manage"];
     await draw();
     await press("New channel");
     expect(state.newChannel).toHaveBeenCalledTimes(1);
   });
 
   it("keeps Arrange channels out of the filter menu, for the headings' officer rows (#7696, #7899)", async () => {
-    state.channels = chapter(9);
+    chatList.channels = chapter(9);
     const onArrange = vi.fn();
     await draw(false, null, onArrange);
     expect(await openFilters()).toEqual([
@@ -586,19 +505,19 @@ describe("the phone's channel list", () => {
   });
 
   it("turns each filter on and off through the account's saved preferences", async () => {
-    state.channels = chapter(9);
+    chatList.channels = chapter(9);
     await draw();
     await openFilters();
     await act(async () => menuItem(UNREAD_ONLY_LABEL).props.onPress());
-    expect(state.setFilter).toHaveBeenLastCalledWith({ unread_only: true });
+    expect(chatList.setFilter).toHaveBeenLastCalledWith({ unread_only: true });
     await openFilters();
     await act(async () => menuItem(HIDE_MUTED_LABEL).props.onPress());
-    expect(state.setFilter).toHaveBeenLastCalledWith({ hide_muted: true });
+    expect(chatList.setFilter).toHaveBeenLastCalledWith({ hide_muted: true });
   });
 
   it("wears the chapter's colour and says so while a filter is on, and checks it", async () => {
-    state.channels = chapter(9);
-    state.filters = { unreadOnly: false, hideMuted: true };
+    chatList.channels = chapter(9);
+    chatList.filters = { unreadOnly: false, hideMuted: true };
     await draw();
     expect(labels()).not.toContain(FILTER_CHANNELS_LABEL);
     expect(filterButton().props.tone).toBe("on");
@@ -607,28 +526,28 @@ describe("the phone's channel list", () => {
       true,
     );
     await act(async () => menuItem(HIDE_MUTED_LABEL).props.onPress());
-    expect(state.setFilter).toHaveBeenLastCalledWith({ hide_muted: false });
+    expect(chatList.setFilter).toHaveBeenLastCalledWith({ hide_muted: false });
   });
 
   it("folds every category from Fold all, and unfolds them once all are folded", async () => {
-    state.channels = chapter(9);
+    chatList.channels = chapter(9);
     await draw();
     await openFilters();
     await act(async () => menuItem(FOLD_ALL_LABEL).props.onPress());
-    expect(state.setCollapsed.mock.calls.map(([call]) => call)).toEqual([
+    expect(chatList.setCollapsed.mock.calls.map(([call]) => call)).toEqual([
       { sectionKey: "category:k1", collapsed: true },
       { sectionKey: "category:k2", collapsed: true },
       { sectionKey: "category:k3", collapsed: true },
     ]);
     act(() => tree?.unmount());
 
-    state.setCollapsed.mockClear();
-    state.collapsed = new Set(["category:k1", "category:k2", "category:k3"]);
+    chatList.setCollapsed.mockClear();
+    chatList.collapsed = new Set(["category:k1", "category:k2", "category:k3"]);
     await draw();
     expect((await openFilters()).at(-1)).toBe(UNFOLD_ALL_LABEL);
     await act(async () => menuItem(UNFOLD_ALL_LABEL).props.onPress());
-    expect(state.setCollapsed).toHaveBeenCalledTimes(3);
-    expect(state.setCollapsed).toHaveBeenCalledWith({
+    expect(chatList.setCollapsed).toHaveBeenCalledTimes(3);
+    expect(chatList.setCollapsed).toHaveBeenCalledWith({
       sectionKey: "category:k1",
       collapsed: false,
     });
@@ -637,20 +556,20 @@ describe("the phone's channel list", () => {
   it("unfolds a folded category Hide muted keeps out of sight", async () => {
     // Exec (k3) is folded and all its channels are muted, so Hide muted
     // draws no heading for it; Unfold all still opens it.
-    state.channels = chapter(9);
-    state.levels = ["ch2", "ch5", "ch8"].map((channel_id) => ({
+    chatList.channels = chapter(9);
+    chatList.levels = ["ch2", "ch5", "ch8"].map((channel_id) => ({
       channel_id,
       level: "off",
     }));
-    state.filters = { unreadOnly: false, hideMuted: true };
-    state.collapsed = new Set(["category:k1", "category:k2", "category:k3"]);
+    chatList.filters = { unreadOnly: false, hideMuted: true };
+    chatList.collapsed = new Set(["category:k1", "category:k2", "category:k3"]);
     await draw();
     expect(labels()).not.toContain("Exec");
     expect((await openFilters(FILTER_CHANNELS_ON_LABEL)).at(-1)).toBe(
       UNFOLD_ALL_LABEL,
     );
     await act(async () => menuItem(UNFOLD_ALL_LABEL).props.onPress());
-    expect(state.setCollapsed).toHaveBeenCalledWith({
+    expect(chatList.setCollapsed).toHaveBeenCalledWith({
       sectionKey: "category:k3",
       collapsed: false,
     });
@@ -665,7 +584,7 @@ describe("the phone's channel list", () => {
     await draw();
     // Both writes carry it: a filter's and a fold's (a heading's own too).
     for (const hook of ["filter", "fold"] as const) {
-      const onError = state.writeErrors.find(
+      const onError = chatList.writeErrors.find(
         (write) => write.hook === hook,
       )?.onError;
       expect(onError, `${hook} write has no onError`).toBeTypeOf("function");

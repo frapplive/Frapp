@@ -160,6 +160,7 @@ import { DEFAULT_CALENDAR_PICKS, readCalendarEvents } from "@repo/hooks";
 import { CalendarScreen } from "@/frapp/calendar/calendar-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
+import { expectSettles } from "@/test/settles";
 
 function event(
   id: string,
@@ -296,6 +297,13 @@ describe("the phone's Calendar", () => {
     if (!node) throw new Error(`Nothing to press named "${start}"`);
     await act(async () => node.props.onPress());
   };
+
+  it("goes quiet once drawn (#8114)", () =>
+    expectSettles(
+      <FrappUi>
+        <CalendarScreen />
+      </FrappUi>,
+    ));
 
   it("opens on Schedule: Today's tasks and the overdue row, then Mine's events", async () => {
     await draw();
