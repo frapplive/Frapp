@@ -48,8 +48,8 @@ export const HANDED_OFF_PATHNAMES: readonly string[] = [
   "/events",
   // Settings' (3F10, #7452): today's settings routes, each to its page in
   // the new Settings, and the notification list, for a new report's push
-  // (`settings-handoff.tsx`). One channel's settings stays today's.
-  ...OLD_PHONE_SETTINGS_ROUTES.filter((route) => route !== "/channel-settings"),
+  // (`settings-handoff.tsx`), one channel's settings to its details.
+  ...OLD_PHONE_SETTINGS_ROUTES,
   "/notifications",
   // Resources' (3C13, #7305): today's Documents (bare, or on its Minutes
   // view, `type=minutes`) and the Minutes list's old route, which forwards

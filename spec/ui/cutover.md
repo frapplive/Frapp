@@ -95,17 +95,19 @@ answers, which is a page of member data on screen first. What the gate does with
 | In no chapter                                  | Hands the account to `/join`, the new tree's since 4.2 (#6560)                    | Hands the account to the new join, `/x/join` (4.2, #6560)                 |
 | The current Terms are not agreed to            | The Terms page in the new look (`frapp/gate/terms-page.tsx`), in place of the app | Hands the account to today's `/terms`                                     |
 | In several chapters with none chosen           | A list of them to open one; a member of one has it opened for them                | Hands the account to the new list, `/x/chapters` (4.4, #6562)             |
-| Roles grant nothing in an only chapter         | Hands the account to today's `/no-access`                                         | Its own page, in place of the app: "No access yet", Check again, Sign out |
+| Roles grant nothing in an only chapter         | Its own page, in place of the app: "No access yet", Check again, Sign out         | Its own page, in place of the app: "No access yet", Check again, Sign out |
 | Joined, but the welcome was never finished     | Hands the account to `/welcome`, the new tree's since 4.2, except on Settings     | Hands the account to the new welcome, `/x/welcome` (4.2, #6560)           |
 | A council's space, on a page it does not serve | The app's first page, inside the new tree                                         | The first tab, Chat                                                       |
 | A chapter's space, on a council's own page     | The app's first page, inside the new tree (`/chapters`, #7695)                    | No council page exists on the phone (web only: Paul, 2026-12-11, #6458)   |
 
-Joining, the welcome and the no-access page are onboarding's screens (Stage 4), so the gate hands
-the account to the ones that exist and draws none of its own. The one it has to draw is the
-phone's no-access page: today's phone has no such screen (a member whose roles grant nothing gets
-tabs full of refusals), so the phone's gate says what is true, offers one way to look again, since a
-role may have been given since, and Sign out (`apps/mobile/frapp/gate/app-gate.tsx`; Stage 4 redraws
-it). The gate hands the Terms to today's `/terms`, which hands the new look on to the new Terms
+Joining and the welcome are onboarding's screens (Stage 4), so the gate hands the account to them.
+The no-access page it draws itself, on both apps: today's phone has no such screen (a member whose
+roles grant nothing gets tabs full of refusals), so the gate says what is true, offers one way to
+look again, since a role may have been given since, and Sign out
+(`apps/mobile/frapp/gate/app-gate.tsx`, and web's `apps/web/frapp/gate/no-access-page.tsx` since
+#6459, in the same words). Check again reads the permissions again, and the gate opens the page that
+was asked for once they grant something. The new gate sends no one to today's `/no-access`; the flip
+redirects that address to the app's first page, where the gate draws it (`AUTH_FLIP_MAP`). The gate hands the Terms to today's `/terms`, which hands the new look on to the new Terms
 prompt, `/x/terms` (Cutover 4.6, [#6564](https://github.com/frapplive/Frapp/issues/6564)).
 Today's root-level redirects (`useOnboardingRedirect`) still run over every phone route and send the
 same accounts to the same screens; the gate is what keeps a new screen from drawing first.
@@ -827,7 +829,14 @@ Known limits until Stage 1:
   another page does is sent there with the switch on (`MOVED_ADDRESS_PARAMS`): today's hour grid
   (`/events?hours=<day>`) opens that day (`day`), Google Calendar's sign-in return (`gcal`,
   `gcal_code`, `gcal_state`) goes to Linked apps, which spends the code, and the points ledger on one
-  member (`/settings?member=`) opens that member in the Directory. Today's Activity, whose tasks
+  member (`/settings?member=`) opens that member in the Directory. Since #6450 chat's last ones go
+  too: today's New message (`/chat?new=1`) to Messages' (`/messages?new=1`), today's chapter wizard
+  (`/chat?setup=chapter`, where today's `/join` sends Start a chapter) to founding a chapter
+  (`/found`), and one channel's settings (`/settings?channel=<id>`, where `/chat-admin?channel=`
+  redirects) to `/chat?channel=<id>&pane=details`, the channel with its details beside it, where
+  whoever may manage channels changes it; `pane=details` is a one-shot mark the conversation takes
+  off the address once the details are open. The phone's `/channel-settings` hands an arrival from
+  outside to the channel's details (`/x/channel-details`) the same way. Today's Activity, whose tasks
   Calendar now holds, is redirected rather than served: with the switch on, `/activity?posting=`
   goes to `/events?view=tasks&whose=chapter&posting=` (#7713), `/activity?task=` (and `?review=`,
   `?extension=`) to `/events?task=`, Everyone's and a group's (`?view=`, `?group=`) to
@@ -861,8 +870,8 @@ Known limits until Stage 1:
   for New's `open=service&new=1`; today's `/points`, `/service` and `/study` already redirect
   there, so with the switch on they land on the tab. On the phone the Profile tab reads the same
   `open` and `new` (`profilePath`), and New's Log hours and Study open it.
-  What still stays on today's chat: `/chat?new=1` and the
-  chapter wizard's return (`setup`). The
+  Nothing stays on today's chat any more (#6450): `/chat?new=1` and the chapter wizard's
+  return (`setup`) go where the paragraph above says. The
   new shell's bell opens the bare page a thing lives on for the same reason, except a chat notice,
   which since that slice opens its conversation at the message it is about, and a minutes notice
   that names its event, which since 3B12 (#7290) opens that event's page (`/events?event=<id>`), where
@@ -953,7 +962,8 @@ On Paul's go. Everything that decides which app a member gets changes here, and 
    Cutover 4.6 (#6564) each map also has an `AUTH_FLIP_MAP` for the signed-out pages (web `(auth)`
    other than `/check-in`, the phone's `(auth)`), and the PR can't land while web's
    `AUTH_STILL_BUILDING` lists one either (today `/sign-up`, waiting on Paul's call on password
-   sign-up, `/desktop-sign-in` and `/no-access`). The maps don't cover `(public)` and `/dashboard`,
+   sign-up, and `/desktop-sign-in`; `/no-access` redirects to the app's first page, where the gate
+   draws it, since #6459). The maps don't cover `(public)` and `/dashboard`,
    which `PUBLIC_ROUTES` owns.
 3. The preview machinery goes, since it would now misroute everyone: the rewrites and redirects in
    `apps/web/frapp/preview.js` and their use in `next.config.js`, the `frapp_new` cookie, the `x/`

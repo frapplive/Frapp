@@ -5,7 +5,7 @@ import {
   oldPhoneSettingsLink,
   type OldPhoneSettingsRoute,
 } from "@repo/hooks/settings-old-links";
-import { oldSettingsLinkPath } from "@/frapp/shell/places";
+import { channelDetailsPath, oldSettingsLinkPath } from "@/frapp/shell/places";
 import {
   CHAT_REPORTS_SCREEN,
   FALLBACK_SCREEN_PARAM,
@@ -18,10 +18,11 @@ import { useLinkHandoff } from "./link-handoff";
  * push) to the new Settings once the account's switch answers on (3F10,
  * #7452), as Calendar's routes do (`link-arrival.ts`): each opens its page
  * (`settingsPageRoute`), or its list for a route that is one. A page not
- * built yet, or a route naming something only today's screen opens (one
- * channel's settings), keeps today's screen (`@repo/hooks/settings-old-links`).
- * Today's own pushes never carry the mark, so a member in today's app stays
- * in it.
+ * built yet, or a route naming something only today's screen reads (a
+ * sign-in's return), keeps today's screen (`@repo/hooks/settings-old-links`).
+ * One channel's settings opens that channel's details (#7899), where the
+ * new look changes a channel (#6450). Today's own pushes never carry the
+ * mark, so a member in today's app stays in it.
  */
 
 type RouteParams = Record<string, string | string[] | undefined>;
@@ -41,8 +42,25 @@ export function settingsHandoff(
   route: OldPhoneSettingsRoute,
   params: RouteParams,
 ): Handoff | null {
+  if (route === CHANNEL_SETTINGS_ROUTE) return channelSettingsHandoff(params);
   const path = oldSettingsLinkPath(oldPhoneSettingsLink(route, plain(params)));
   return path ? { path, subject: null } : null;
+}
+
+/** Today's one channel's settings (#6031). */
+const CHANNEL_SETTINGS_ROUTE = "/channel-settings";
+
+/**
+ * One channel's settings (`?channelId=`) opens that channel's details
+ * (`channelDetailsPath`). Today's `focus=description` is a one-shot mark
+ * only today's channel start mints, so it is read and dropped: the new
+ * details screen edits the description in place.
+ */
+function channelSettingsHandoff(params: RouteParams): Handoff | null {
+  const channelId = plain(params).channelId;
+  return channelId
+    ? { path: channelDetailsPath(channelId), subject: null }
+    : null;
 }
 
 /**

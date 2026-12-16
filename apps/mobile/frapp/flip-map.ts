@@ -3,6 +3,7 @@ import {
   oldPhoneSettingsLink,
   type OldPhoneSettingsRoute,
 } from "@repo/hooks/settings-old-links";
+import { CHAT_LINK_CHANNEL_PARAM } from "@repo/validation";
 import {
   CHOOSE_CHAPTER_PATH,
   FOUND_FLOW_PATH,
@@ -66,7 +67,6 @@ function opens(
   return { kind: "opens", to, ...more };
 }
 
-
 /**
  * Where an old settings screen opens in the new Settings, as an old link to
  * it does (`@repo/hooks/settings-old-links`, the link hand-off). One the new
@@ -76,7 +76,6 @@ function opens(
 function settingsScreen(route: OldPhoneSettingsRoute): FlipEntry {
   return opens(oldSettingsLinkPath(oldPhoneSettingsLink(route, {})) ?? "");
 }
-
 
 const SETTINGS_SCREENS = Object.fromEntries(
   OLD_PHONE_SETTINGS_ROUTES.filter(
@@ -102,20 +101,24 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
   "/ask": opens(SHELL_PATHS.ask),
   // No day view (Schedule, Month, Tasks): Calendar on that day.
   "/calendar-day": opens(TABS.calendar.path),
-  "/channel-settings": {
-    kind: "building",
-    issue: 6450,
-    waits:
-      "a channel's own settings opened from the channel; the new tree " +
-      "still pushes today's screen",
-  },
+  // A channel's settings are its details, where whoever may manage
+  // channels changes it (#7833, #7899), as an arrival from outside already
+  // opens them (`settings-handoff.tsx`). Today's `focus=description` is a
+  // one-shot mark only today's channel start mints: dropped.
+  "/channel-settings": opens(SHELL_PATHS.channelDetails, {
+    why: "a channel's settings are its details",
+    carries: { channelId: CHAT_LINK_CHANNEL_PARAM },
+  }),
   ...SETTINGS_SCREENS,
   "/chat-thread": opens(SHELL_PATHS.thread),
   "/chat": opens(SHELL_PATHS.channel),
   // Member check-in and its codes are cut: the organizer takes attendance
   // on the event's page (Paul, 2026-11-30).
   "/check-in": opens(SHELL_PATHS.event, "self check-in is cut"),
-  "/host-check-in": opens(SHELL_PATHS.event, "Take attendance is the event's People"),
+  "/host-check-in": opens(
+    SHELL_PATHS.event,
+    "Take attendance is the event's People",
+  ),
   "/directory": opens(PLACE_PATHS.directory),
   "/documents": opens(PLACE_PATHS.resources),
   "/event-details": opens(SHELL_PATHS.event),
@@ -205,7 +208,10 @@ export const AUTH_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
   "/sign-in": opens(SIGN_IN_FLOW_PATH, "sign-in in the gold house"),
   "/terms": opens(TERMS_FLOW_PATH, "the Terms prompt in the new look"),
   "/join": opens(JOIN_FLOW_PATH, "an invite's house, or no chapter yet"),
-  "/join-another": opens(JOIN_FLOW_PATH, "an invite for a member: Open or Join"),
+  "/join-another": opens(
+    JOIN_FLOW_PATH,
+    "an invite for a member: Open or Join",
+  ),
   "/welcome": opens(WELCOME_FLOW_PATH, "Your room, then the front door"),
   "/chapter-picker": opens(CHOOSE_CHAPTER_PATH, "the account's chapters"),
   "/create-chapter": opens(FOUND_FLOW_PATH, "founding a chapter"),
