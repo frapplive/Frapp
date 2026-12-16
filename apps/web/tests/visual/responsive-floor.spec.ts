@@ -134,8 +134,9 @@ test.describe("dashboard routes hold the 375px floor", () => {
  * At 375 and 390 the new look's conversation header showed only "26
  * members" and its symbols, Recruitment's title measured 0px with its count
  * running under the Board menu, and the Directory's controls ran past the
- * right edge. `PaneHeader` now gives the title a floor and, at 472 and
- * below, puts the views, Filter and the panes' symbols behind one "...".
+ * right edge. `PaneHeader` now gives the title a floor and, below 472,
+ * puts the panes' symbols and then the views behind one "..." while they
+ * still crowd it.
  * This asserts what a person sees: the title is at least 64px wide (or
  * whole, when it is shorter), and no item in the header overlaps another or
  * runs past the header's edge.
@@ -245,7 +246,15 @@ test.describe("a page header keeps its title at a phone's width", () => {
               ? title
               : el.querySelector<HTMLElement>("button[aria-hidden='true']");
           const shownBox = shown?.getBoundingClientRect();
-          const items = [...el.children]
+          // A slot's box of no box (`display: contents`) puts its controls
+          // in the row itself: they are measured, not it.
+          const rowItems = (parent: Element): Element[] =>
+            [...parent.children].flatMap((child) =>
+              getComputedStyle(child).display === "contents"
+                ? rowItems(child)
+                : [child],
+            );
+          const items = rowItems(el)
             .map((child) => ({
               tag: child.tagName.toLowerCase(),
               label:

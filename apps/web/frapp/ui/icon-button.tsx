@@ -113,6 +113,9 @@ export function IconButton({
       <button
         type={type ?? "button"}
         aria-label={label}
+        // Read by a folding pane header, which never hides a control that
+        // is on behind its "..." without saying so (#6763).
+        data-tone={tone === "on" ? "on" : undefined}
         className={cn(iconButtonClass(size, tone, edge, corner), className)}
         {...props}
       >

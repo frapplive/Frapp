@@ -3,20 +3,30 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { emojiSources, notoPath } from "@/tests/emoji";
 import { Button } from "./button";
 import { HoverWords } from "./hover-word";
 import { Pane, PaneBody } from "./pane";
-import { NewButton, PaneHeader } from "./pane-header";
+import { IconButton } from "./icon-button";
+import { FilterButton, NewButton, PaneHeader } from "./pane-header";
 import { ViewSwitch } from "./segments";
 
 /** The width the header is measured at; `null` is jsdom's, unmeasured. */
 const width = vi.hoisted(() => ({ current: null as number | null }));
 vi.mock("./element-width", () => ({
   useElementWidth: () => ({ ref: { current: null }, width: width.current }),
+}));
+
+/** Whether the controls crowd the title, as the browser would measure it. */
+const crowded = vi.hoisted(() => ({ current: false }));
+vi.mock("./header-fit", () => ({
+  titleCrowded: () => crowded.current,
 }));
 
 /**
@@ -26,6 +36,7 @@ vi.mock("./element-width", () => ({
 afterEach(() => {
   cleanup();
   width.current = null;
+  crowded.current = false;
 });
 
 describe("a pane header's meta line", () => {
@@ -95,9 +106,9 @@ describe("a pane header folded tight", () => {
     expect(screen.getByRole("button", { name: "Invite" })).toContainElement(
       screen.getByTestId("glyph"),
     );
-    // The views go behind "...", folded to the picker, so no tab list is
-    // drawn in the row (#6763).
+    // Two views fold to the picker, so no tab list is drawn.
     expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.getByRole("button", { name: /Lists/ })).toBeInTheDocument();
     // The quiet line is left out, so the title keeps its letters.
     expect(screen.queryByText("64 open")).toBeNull();
   });
@@ -205,44 +216,68 @@ describe("a pane header folded tight", () => {
 /**
  * At a phone's 375 or 390 the conversation header, Recruitment's and the
  * Directory's lost their titles to their controls (#6763). The title holds a
- * floor of its own, the line under a face's title is left out, and the views,
- * Filter and the panes' symbols go behind one "..." so the row never runs
- * past the header's edge.
+ * floor of its own and the line under a face's title is left out. When the
+ * controls still crowd the title (`titleCrowded`, mocked: jsdom lays nothing
+ * out), the panes' symbols and then the views go behind one "...", so the
+ * row never runs past the header's edge; Filter stays in the row.
  */
 describe("a pane header at a phone's width", () => {
-  const conversation = (more?: { label: string }[]) => (
+  const twoViews = (onChange: (value: string) => void = () => {}) => (
+    <ViewSwitch
+      label="Lists"
+      views={[
+        { value: "board", label: "Board" },
+        { value: "list", label: "List" },
+      ]}
+      value="board"
+      onChange={onChange}
+    />
+  );
+  const conversation = ({
+    more,
+    onView,
+    panes,
+  }: {
+    more?: { label: string; onSelect?: () => void }[];
+    onView?: (value: string) => void;
+    panes?: ReactNode;
+  } = {}) => (
     <HoverWords>
       <PaneHeader
         title="# general"
         meta="26 members"
         lead={<span data-testid="lead" />}
-        views={
-          <ViewSwitch
-            label="Lists"
-            views={[
-              { value: "board", label: "Board" },
-              { value: "list", label: "List" },
-            ]}
-            value="board"
-            onChange={() => {}}
-          />
+        views={twoViews(onView)}
+        filter={
+          <FilterButton count={1}>
+            <span />
+          </FilterButton>
         }
-        filter={<button type="button">Filter</button>}
         panes={
-          <button type="button" onClick={() => {}}>
-            Members
-          </button>
+          panes ?? (
+            <button type="button" onClick={() => {}}>
+              Members
+            </button>
+          )
         }
         action={<NewButton thing="prospect" />}
         more={more?.map((entry) => ({
+          onSelect: () => {},
           ...entry,
           icon: <span />,
-          onSelect: () => {},
         }))}
         onClose={() => {}}
       />
     </HoverWords>
   );
+  const openTray = () => {
+    fireEvent.click(
+      within(screen.getByRole("banner")).getByRole("button", {
+        name: "More controls for # general",
+      }),
+    );
+    return screen.getByRole("dialog", { name: "More controls for # general" });
+  };
 
   it("gives the title a floor of its own, and keeps the face its size", () => {
     width.current = 390;
@@ -267,17 +302,21 @@ describe("a pane header at a phone's width", () => {
     expect(screen.getByText("26 members")).toBeInTheDocument();
   });
 
-  it("moves the views, Filter and the panes behind one \"...\", and keeps the main action and Close", () => {
+  it("moves the panes and the views behind one \"...\" when they crowd the title, and keeps Filter, the main action and Close", () => {
     width.current = 390;
-    render(conversation([{ label: "Mute" }]));
+    crowded.current = true;
+    render(conversation({ more: [{ label: "Mute" }] }));
     const header = screen.getByRole("banner");
-    expect(within(header).queryByRole("button", { name: "Filter" })).toBeNull();
     expect(within(header).queryByRole("button", { name: "Members" })).toBeNull();
     expect(within(header).queryByRole("button", { name: /Lists/ })).toBeNull();
     // The page's own "..." goes in with them: one "..." in the row.
     expect(
       within(header).queryByRole("button", { name: "More for # general" }),
     ).toBeNull();
+    // Filter keeps its place, so its colour still says filters are on.
+    expect(
+      within(header).getByRole("button", { name: "Filter, 1 on" }),
+    ).toBeInTheDocument();
     expect(
       within(header).getByRole("button", { name: "New prospect" }),
     ).toBeInTheDocument();
@@ -285,18 +324,10 @@ describe("a pane header at a phone's width", () => {
       within(header).getByRole("button", { name: "Close # general" }),
     ).toBeInTheDocument();
 
-    fireEvent.click(
-      within(header).getByRole("button", {
-        name: "More controls for # general",
-      }),
-    );
-    const tray = screen.getByRole("dialog", {
-      name: "More controls for # general",
-    });
-    // In the header's order: views, Filter, panes, then the page's "...".
+    const tray = openTray();
+    // In the header's order: views, panes, then the page's "...".
     const order = [
       within(tray).getByRole("button", { name: /Lists/ }),
-      within(tray).getByRole("button", { name: "Filter" }),
       within(tray).getByRole("button", { name: "Members" }),
       within(tray).getByRole("button", { name: "More for # general" }),
     ];
@@ -306,16 +337,13 @@ describe("a pane header at a phone's width", () => {
           Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
     });
-    // A control that does its thing closes the row behind it.
-    fireEvent.click(within(tray).getByRole("button", { name: "Members" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("keeps the controls in the row while the header is only narrow", () => {
-    width.current = 600;
-    render(conversation([{ label: "Mute" }]));
+  it("folds nothing while the controls leave the title its room", () => {
+    width.current = 390;
+    crowded.current = false;
+    render(conversation({ more: [{ label: "Mute" }] }));
     const header = screen.getByRole("banner");
-    expect(within(header).getByRole("button", { name: "Filter" })).toBeInTheDocument();
     expect(within(header).getByRole("button", { name: "Members" })).toBeInTheDocument();
     expect(
       within(header).getByRole("button", { name: "More for # general" }),
@@ -327,8 +355,144 @@ describe("a pane header at a phone's width", () => {
     ).toBeNull();
   });
 
+  it("keeps the controls in the row while the header is only narrow", () => {
+    width.current = 600;
+    crowded.current = true;
+    render(conversation({ more: [{ label: "Mute" }] }));
+    const header = screen.getByRole("banner");
+    expect(within(header).getByRole("button", { name: "Members" })).toBeInTheDocument();
+    expect(
+      within(header).queryByRole("button", {
+        name: "More controls for # general",
+      }),
+    ).toBeNull();
+  });
+
+  it("never draws a \"...\" with nothing in it: a slot that draws nothing stays", () => {
+    // Resources' panes for a member who can't manage: an element that
+    // renders nothing, and one view, which draws no switch.
+    function Nothing() {
+      return null;
+    }
+    width.current = 390;
+    crowded.current = true;
+    render(
+      <PaneHeader
+        title="Resources"
+        views={
+          <ViewSwitch
+            label="Lists"
+            views={[{ value: "documents", label: "Documents" }]}
+            value="documents"
+            onChange={() => {}}
+          />
+        }
+        panes={
+          <>
+            {null}
+            <Nothing />
+          </>
+        }
+        more={[{ label: "Mute", icon: <span />, onSelect: () => {} }]}
+      />,
+    );
+    expect(
+      screen.queryByRole("button", { name: "More controls for Resources" }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "More for Resources" }),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps a control that is on in the row, as Messages' compose with a kept draft", () => {
+    width.current = 390;
+    crowded.current = true;
+    render(
+      <PaneHeader
+        title="Messages"
+        panes={
+          <IconButton label="Draft kept" tone="on" onClick={() => {}}>
+            <span />
+          </IconButton>
+        }
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Draft kept" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "More controls for Messages" }),
+    ).toBeNull();
+  });
+
+  it("wears the on colour on its \"...\" once a control behind it is on", async () => {
+    function Keep() {
+      const [on, setOn] = useState(false);
+      return (
+        <IconButton
+          label="Keep draft"
+          tone={on ? "on" : "plain"}
+          onClick={() => setOn(true)}
+        >
+          <span />
+        </IconButton>
+      );
+    }
+    width.current = 390;
+    crowded.current = true;
+    render(conversation({ panes: <Keep /> }));
+    const trigger = screen.getByRole("button", {
+      name: "More controls for # general",
+    });
+    expect(trigger).not.toHaveAttribute("data-tone");
+    const tray = openTray();
+    fireEvent.click(within(tray).getByRole("button", { name: "Keep draft" }));
+    // A control that does its thing closes the row behind it.
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(trigger).toHaveAttribute("data-tone", "on");
+  });
+
+  it("closes once a view is picked from the picker it holds", async () => {
+    const user = userEvent.setup();
+    const onView = vi.fn();
+    width.current = 390;
+    crowded.current = true;
+    render(conversation({ onView }));
+    const tray = openTray();
+    await user.click(within(tray).getByRole("button", { name: /Lists/ }));
+    // Opening the list keeps the row open under it.
+    expect(
+      screen.getByRole("dialog", { name: "More controls for # general" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("option", { name: "List" }));
+    expect(onView).toHaveBeenCalledWith("list");
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "More controls for # general" }),
+      ).toBeNull(),
+    );
+  });
+
+  it("closes once a row of the page's own \"...\" is picked", async () => {
+    const user = userEvent.setup();
+    const onMute = vi.fn();
+    width.current = 390;
+    crowded.current = true;
+    render(conversation({ more: [{ label: "Mute", onSelect: onMute }] }));
+    const tray = openTray();
+    await user.click(
+      within(tray).getByRole("button", { name: "More for # general" }),
+    );
+    await user.click(screen.getByRole("menuitem", { name: "Mute" }));
+    expect(onMute).toHaveBeenCalled();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "More controls for # general" }),
+      ).toBeNull(),
+    );
+  });
+
   it("keeps the page's own \"...\" in the row when there is nothing to fold", () => {
     width.current = 390;
+    crowded.current = true;
     render(
       <PaneHeader
         title="Task"

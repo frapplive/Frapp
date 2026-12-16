@@ -2,7 +2,13 @@
 
 import * as RadixContext from "@radix-ui/react-context-menu";
 import * as RadixDropdown from "@radix-ui/react-dropdown-menu";
-import { useState, type MouseEvent, type ReactNode } from "react";
+import {
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import { float } from "@repo/theme/tokens";
 import { CONTROL_WORDS, menuOrder } from "@repo/validation";
 import { cn } from "./cn";
@@ -373,15 +379,22 @@ export function MoreMenu({
   );
 }
 
+/** A row in a list a control opened: a menu's, or a picker's option. */
+const PICKED_ROW = '[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"]';
+
 /**
- * The "..." a header too narrow for its controls folds them into (#6763), as
- * Slack's and Discord's phone web keep a conversation's name and put the rest
- * behind one overflow button. It opens the controls themselves on a small
- * floating row, in the header's order and in its folded forms: a view
- * picker, Filter's symbol, a pane's symbol, the page's own "...". A press
- * on one that does its thing closes the row; one that opens a list or a
- * panel of its own keeps it open under that. Here because this file is the
- * only one that draws the "...".
+ * The "..." a header too narrow for its controls folds some of them into
+ * (#6763), as Slack's and Discord's phone web keep a conversation's name and
+ * put the rest behind one overflow button. It opens the controls themselves
+ * on a small floating row, in the header's order and in its folded forms: a
+ * pane's symbol, a view picker, the page's own "...".
+ *
+ * The row closes once something is done in it: a press on one of its own
+ * buttons, or a pick in a list one of them opened (a view, a menu's row),
+ * since that list's press reaches here through React's tree from its
+ * portal. Opening a list or a panel keeps it open under that. While a
+ * control it holds is on (a kept draft), the "..." wears the on colour, so
+ * the state is never hidden behind it.
  */
 export function MoreTray({
   label,
@@ -392,33 +405,68 @@ export function MoreTray({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const [on, setOn] = useState(false);
+  const row = useRef<HTMLDivElement | null>(null);
+  const openChange = (next: boolean) => {
+    // What it holds unmounts as it closes: what was on is read first.
+    if (!next) setOn(Boolean(row.current?.querySelector('[data-tone="on"]')));
+    setOpen(next);
+  };
+  // After a press, once the press has been drawn: a control it turned on
+  // is then read as on.
+  const closeAfter = () => {
+    setTimeout(() => openChange(false), 0);
+  };
   const closeOnPress = (event: MouseEvent<HTMLDivElement>) => {
-    // A press in a list or a panel a control here opened reaches this row
-    // through React's tree from its portal; only the row's own buttons count.
     const target = event.target;
     if (!(target instanceof Element)) return;
-    if (!event.currentTarget.contains(target)) return;
-    const button = target.closest("button");
-    if (!button || button.hasAttribute("aria-haspopup")) return;
-    setOpen(false);
+    if (event.currentTarget.contains(target)) {
+      const button = target.closest("button");
+      if (button && !button.hasAttribute("aria-haspopup")) closeAfter();
+      return;
+    }
+    const picked = target.closest(PICKED_ROW);
+    if (
+      picked &&
+      !picked.hasAttribute("aria-haspopup") &&
+      picked.getAttribute("aria-disabled") !== "true"
+    ) {
+      closeAfter();
+    }
+  };
+  const closeOnEnter = (event: KeyboardEvent<HTMLDivElement>) => {
+    // A picker's list picks on Enter where the focus is, not on its row.
+    const target = event.target;
+    if (event.key !== "Enter" || !(target instanceof Element)) return;
+    if (event.currentTarget.contains(target)) return;
+    const list = target.closest("[cmdk-root]");
+    if (list?.querySelector('[role="option"][aria-selected="true"]')) {
+      closeAfter();
+    }
   };
   return (
     <Popover
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={openChange}
       align="end"
       width="content"
       padded={false}
       label={label}
       trigger={
-        <IconButton label={label} word={CONTROL_WORDS.more}>
+        <IconButton
+          label={label}
+          word={CONTROL_WORDS.more}
+          tone={on ? "on" : "plain"}
+        >
           <S.more aria-hidden="true" />
         </IconButton>
       }
     >
       <div
+        ref={row}
         className="fr:flex fr:items-center fr:gap-1 fr:p-1.5"
         onClick={closeOnPress}
+        onKeyDown={closeOnEnter}
       >
         {children}
       </div>
