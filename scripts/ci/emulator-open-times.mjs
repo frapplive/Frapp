@@ -62,6 +62,19 @@ function filesUnder(dir) {
  */
 const OPEN_WAIT_FAILED = /(trunk already|412 runners|Undefeated season)[^\n]*(is visible|visible)|(is visible|visible)[^\n]*(trunk already|412 runners|Undefeated season)/;
 
+/**
+ * Whether the screen at the failure (mobile-emulator-proof.sh's
+ * `hierarchy.csv`) was still Chat home, by its channel filter. A wait for a
+ * channel's messages that ran out there means the tap never opened the
+ * channel (it missed, or something covered the row), not that the channel
+ * hung: a hang leaves the channel's own loading screen up.
+ */
+const CHAT_HOME_MARK = /Filter channels/;
+function onChatHome(dir) {
+  const file = join(dir, "hierarchy.csv");
+  return existsSync(file) && CHAT_HOME_MARK.test(readFileSync(file, "utf8"));
+}
+
 function hasFile(dir, pattern) {
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
@@ -85,6 +98,7 @@ export function readRuns(resultsDir) {
         opens: opensIn(texts),
         reachedChatHome: hasFile(dir, /^proof-02-chat-home.*\.png$/),
         openTimedOut: texts.some((text) => OPEN_WAIT_FAILED.test(text)),
+        leftOnChatHome: onChatHome(dir),
       };
     });
 }
@@ -113,9 +127,15 @@ export function judge(runs, limitMs, opensPerRun) {
   }
   // What an expected failure needs to count as a catch: a run that got to
   // Chat home, so sign-in and the stack worked, and then lost an open to the
-  // line or to the wait for messages. Any other failure caught nothing.
+  // line, or to the wait for messages with the channel itself on screen. Any
+  // other failure caught nothing: a tap that never opened the channel left
+  // Chat home up, and the healthy tree fails that way too.
   const catches = runs
-    .filter((run) => run.reachedChatHome && (run.opens.some((o) => o.ms > limitMs) || (run.exit !== 0 && run.openTimedOut)))
+    .filter(
+      (run) =>
+        run.reachedChatHome &&
+        (run.opens.some((o) => o.ms > limitMs) || (run.exit !== 0 && run.openTimedOut && !run.leftOnChatHome)),
+    )
     .map((run) => run.name);
   const all = runs.flatMap((run) => run.opens.map((o) => o.ms)).sort((a, b) => a - b);
   const stats = {
