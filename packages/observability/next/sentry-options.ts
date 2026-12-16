@@ -1,5 +1,6 @@
 import {
   createNoPseudonymScrubHooks,
+  dropMessageStack,
   MOVE_SPAN_OP,
   parseTracesSampleRate,
   SENTRY_ERROR_SAMPLE_RATE,
@@ -10,6 +11,8 @@ import {
 /**
  * Anonymous Next.js Sentry options: scrubber with `NO_PSEUDONYMS`,
  * both `beforeSend` hooks, explicit `dataCollection`, Sentry Replay off.
+ * `beforeSend` first drops the synthetic stack `captureMessage` attaches, so
+ * a message event is titled by its message (`dropMessageStack`, #8113).
  *
  * This module does not read `process.env`. Callers pass already-inlined
  * `NEXT_PUBLIC_*` values so Next's static analysis stays in the app file
@@ -146,7 +149,7 @@ export function buildAnonymousBrowserSentryOptions(
     replaysSessionSampleRate: SENTRY_REPLAY_ENABLED ? 0.1 : 0,
     replaysOnErrorSampleRate: SENTRY_REPLAY_ENABLED ? 0.1 : 0,
     tracePropagationTargets: runtime.tracePropagationTargets ?? [],
-    beforeSend: <T>(event: T) => scrubError(event),
+    beforeSend: <T>(event: T) => scrubError(dropMessageStack(event)),
     beforeSendTransaction: <T>(event: T) => scrubTransaction(event),
   };
 }
@@ -161,7 +164,7 @@ export function buildAnonymousServerSentryOptions(
   return {
     dsn: runtime.dsn,
     ...sharedRuntimeOptions(runtime),
-    beforeSend: <T>(event: T) => scrubError(event),
+    beforeSend: <T>(event: T) => scrubError(dropMessageStack(event)),
     beforeSendTransaction: <T>(event: T) => scrubTransaction(event),
   };
 }
