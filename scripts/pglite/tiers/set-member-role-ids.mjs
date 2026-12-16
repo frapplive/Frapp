@@ -20,7 +20,7 @@ import { db, miss } from "../harness.mjs";
 // Without that role lock a save giving a role can commit it after a
 // concurrent delete scanned for holders, which is the #4830 outcome. The
 // overlap itself runs with two real connections in the same CI job, on a
-// Postgres service container: `scripts/db-race/role-lock-race.mjs` (#4862).
+// Postgres container: `scripts/db-race/role-lock-race.mjs` (#4862).
 //
 // Everything runs inside one transaction and is rolled back.
 console.log("\n=== Functional: set_member_role_ids (20261113184311) ===");
