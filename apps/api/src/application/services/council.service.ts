@@ -35,7 +35,7 @@ import {
 } from '#domain/repositories/school.repository.interface';
 import type { Chapter } from '#domain/entities/chapter.entity';
 import { LEGAL_POLICY_VERSION } from '#domain/constants/legal';
-import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
+import { isUniqueViolationOf } from '#domain/constants/postgres-error-codes';
 import {
   ChapterService,
   type TenantSeed,
@@ -192,14 +192,8 @@ export class CouncilService {
         councilSeed(profile, model, founderTitle),
       )
       .catch(async (error: unknown) => {
-        const code = (error as { code?: unknown })?.code;
         // Two founders of the same type at once: the unique index holds.
-        if (
-          code === PG_UNIQUE_VIOLATION &&
-          String((error as { message?: unknown })?.message ?? '').includes(
-            'chapters_one_council_per_type',
-          )
-        ) {
+        if (isUniqueViolationOf(error, 'chapters_one_council_per_type')) {
           throw this.typeTaken(profile);
         }
         throw await this.onboarding.startLimitFromCreateError(error, userId);

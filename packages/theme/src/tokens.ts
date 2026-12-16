@@ -1056,6 +1056,8 @@ export const opacity = {
   /**
    * A chat bubble whose message is still on its way, in the Bubbles density
    * (`components.md` §11 § Bubbles): the bubble dims, not its words' colour.
+   * Also search results kept on screen while the next answer is on its way
+   * (Find your chapter, #3436).
    */
   inFlight: 0.6,
 } as const;

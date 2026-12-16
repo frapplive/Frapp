@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { StyleSheet, type TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 import { extractInviteToken, JOIN_WORDS } from "@repo/validation";
 import { space } from "../../theme";
@@ -11,12 +11,23 @@ import { joinFlowPath } from "./join-paths";
  * Paste a link: another invite opened right here (web's
  * `other-link-form.tsx`). It only opens the link, so it works signed out
  * too; the invite does the rest. A raw token or a whole join link both work
- * (`extractInviteToken`).
+ * (`extractInviteToken`). Each new `focusRequest` puts the cursor back in
+ * the field, for a page whose other rows lead here while it's already open.
  */
-export function OtherLinkForm({ autoFocus = false }: { autoFocus?: boolean }) {
+export function OtherLinkForm({
+  autoFocus = false,
+  focusRequest = 0,
+}: {
+  autoFocus?: boolean;
+  focusRequest?: number;
+}) {
   const router = useRouter();
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const field = useRef<TextInput>(null);
+  useEffect(() => {
+    if (focusRequest > 0) field.current?.focus();
+  }, [focusRequest]);
   const open = () => {
     const token = extractInviteToken(value);
     if (!token) {
@@ -29,6 +40,7 @@ export function OtherLinkForm({ autoFocus = false }: { autoFocus?: boolean }) {
     <View style={styles.form}>
       <Field label={JOIN_WORDS.pasteLabel} error={error}>
         <TextField
+          ref={field}
           value={value}
           autoFocus={autoFocus}
           autoCapitalize="none"

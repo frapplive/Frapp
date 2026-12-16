@@ -1911,6 +1911,15 @@ export interface Database {
         Returns: string[];
       };
       /**
+       * `20261216054843` (#7767). The schools whose verified domain covers
+       * an address (`school_accepts_email_domain`); suspended schools
+       * included. Service role only.
+       */
+      school_ids_for_email: {
+        Args: { p_email: string };
+        Returns: string[];
+      };
+      /**
        * `20261106190000` (#585). Backwork search over title, course,
        * department, professor and tags, with trigram typo tolerance, ranked
        * word matches first. One chapter only; at most 50 rows.

@@ -7,7 +7,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CLEARTEXT_HOSTS, networkSecurityConfig, patchManifest } from "../android-proof-cleartext.mjs";
-import { judge, opensIn, readRuns } from "../emulator-open-times.mjs";
+import { idleCpuIn, judge, opensIn, readRuns } from "../emulator-open-times.mjs";
 
 const MANIFEST = `<manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <application android:name=".MainApplication" android:label="@string/app_name">
@@ -71,8 +71,10 @@ describe("emulator-open-times", () => {
       { name: "run-3", exit: 1, opens: six(900), ...home },
       // An open over the line.
       { name: "run-4", exit: 0, opens: [...six(900).slice(0, 5), { channel: "general", ms: 9000 }], ...home },
-      // The wait for a channel's messages ran out.
-      { name: "run-5", exit: 1, opens: six(900).slice(0, 2), reachedChatHome: true, openTimedOut: true },
+      // The wait for a channel's messages ran out, on the channel's own screen.
+      { name: "run-5", exit: 1, opens: six(900).slice(0, 2), reachedChatHome: true, openTimedOut: true, leftOnChatHome: false },
+      // The same wait ran out with Chat home still up: the tap never opened it.
+      { name: "run-6", exit: 1, opens: six(900).slice(0, 1), reachedChatHome: true, openTimedOut: true, leftOnChatHome: true },
     ];
     assert.deepEqual(judge(runs, 5000, 6).catches, ["run-4", "run-5"]);
     assert.deepEqual(judge(runs.slice(0, 3), 5000, 6).catches, []);
@@ -86,6 +88,24 @@ describe("emulator-open-times", () => {
 
   it("fails when no run was recorded at all", () => {
     assert.equal(judge([], 5000, 6).ok, false);
+  });
+
+  it("counts the console line, not Maestro's echoes of it in command metadata", () => {
+    const log = [
+      "12:00:01 [INFO] JsConsole: FRAPP_OPEN_MS general 3158",
+      "Run ${console.log('FRAPP_OPEN_MS ' + CHANNEL)}... COMPLETED",
+      "CommandMetadata(logMessages=[FRAPP_OPEN_MS general 3158], insight=Insight(message=, level=NONE))",
+      "12:00:09 [INFO] JsConsole: FRAPP_OPEN_MS philanthropy 3408",
+    ].join("\n");
+    assert.deepEqual(opensIn([log]), [
+      { channel: "general", ms: 3158 },
+      { channel: "philanthropy", ms: 3408 },
+    ]);
+  });
+
+  it("reads the idle CPU line, and null when a run has none", () => {
+    assert.equal(idleCpuIn(["x\nFRAPP_IDLE_CPU 97\n"]), 97);
+    assert.equal(idleCpuIn(["FRAPP_OPEN_MS general 3000\n"]), null);
   });
 
   it("reads one run's opens once when Maestro logged them in two files", () => {
@@ -106,11 +126,13 @@ describe("emulator-open-times", () => {
     mkdirSync(join(dir, "run-10", "screens", "flow"), { recursive: true });
     writeFileSync(join(dir, "run-10", "screens", "flow", "proof-02-chat-home.png"), "");
     writeFileSync(join(dir, "run-10", "maestro.out"), 'Assertion is false: ".*Undefeated season on the line.*" is visible\n');
+    writeFileSync(join(dir, "run-2", "hierarchy.csv"), "1,0,accessibilityText=Filter channels;,0\n");
     const runs = readRuns(dir);
     assert.deepEqual(runs.map((r) => r.name), ["run-1", "run-2", "run-10"]);
     assert.ok(Number.isNaN(runs[2].exit));
     assert.deepEqual([runs[0].reachedChatHome, runs[2].reachedChatHome], [false, true]);
     assert.deepEqual([runs[0].openTimedOut, runs[2].openTimedOut], [false, true]);
+    assert.deepEqual(runs.map((r) => r.leftOnChatHome), [false, true, false]);
     assert.equal(judge(runs, 5000, 1).problems.length, 1);
   });
 });

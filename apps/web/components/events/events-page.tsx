@@ -58,9 +58,11 @@ import { eventIdOf, eventKindStyle } from "@/components/events/event-kind";
 import {
   collapseSeries,
   eventSeriesKey,
+  eventStartMs,
   isSeriesEvent,
   seriesCadenceOf,
   seriesHeadOf,
+  seriesMembersOf,
   type EventListEntry,
 } from "@repo/hooks/event-series";
 import {
@@ -70,7 +72,6 @@ import {
   CHECK_IN_OPEN_LABEL,
   EVENT_CREATE_PERMISSIONS,
   EVENT_TENTATIVE_LABEL,
-  eventIsDated,
   eventSetsRolesApart,
   eventTakesAttendance,
   eventTimingFieldsOf,
@@ -139,8 +140,6 @@ import {
   formatEventRowTime,
   formatRelativeDayTime,
   localIsoDate,
-  parseBareDateLocalMidnight,
-  parseInstant,
 } from "@repo/formatting";
 import {
   AGENDA_SPAN_DAYS,
@@ -205,21 +204,6 @@ const TIME_FILTER_LABELS: Record<TimeFilter, string> = {
   past: "Past",
   all: "All events",
 };
-
-/**
- * When the event starts, for sorting and the time filter. An all-day or
- * time-TBD event starts at the viewer's own midnight of its first day
- * (#6098): its stored time is the saver's midnight, which can be another day
- * in another zone.
- */
-function startMsOf(event: EventRow): number | null {
-  if (eventIsDated(eventTimingFieldsOf(event))) {
-    return typeof event.start_date === "string"
-      ? (parseBareDateLocalMidnight(event.start_date)?.getTime() ?? null)
-      : null;
-  }
-  return parseInstant(event.start_time)?.getTime() ?? null;
-}
 
 /**
  * At this pane width or wider the navigator is a small month beside the
@@ -466,16 +450,13 @@ function AddressedEventsPage() {
   // The open series' meetings that haven't started, soonest first, read from
   // the live list (every series row, whatever the filters), and its head,
   // which holds the rule and the monthly anchor.
-  const activeSeries = useMemo(() => {
-    if (!activeSeriesKey) return null;
-    return events
-      .filter((event) => {
-        if (eventSeriesKey(event) !== activeSeriesKey) return false;
-        const start = startMsOf(event);
-        return start !== null && start >= nowTick;
-      })
-      .sort((a, b) => (startMsOf(a) ?? 0) - (startMsOf(b) ?? 0));
-  }, [activeSeriesKey, events, nowTick]);
+  const activeSeries = useMemo(
+    () =>
+      activeSeriesKey
+        ? seriesMembersOf(activeSeriesKey, events, nowTick)
+        : null,
+    [activeSeriesKey, events, nowTick],
+  );
   const activeSeriesHead = activeSeriesKey
     ? seriesHeadOf(activeSeriesKey, events)
     : null;
@@ -620,7 +601,7 @@ function AddressedEventsPage() {
           localIsoDate(new Date(Math.min(now, dayAfterAnchorMs - 1)))
         );
       }
-      const start = startMsOf(event);
+      const start = eventStartMs(event);
       // An event whose start cannot be read is shown under "upcoming" and
       // hidden under "past": it may still be ahead, and hiding it everywhere
       // would lose the row rather than mis-sort it.
@@ -635,8 +616,8 @@ function AddressedEventsPage() {
     });
     const direction = timeFilter === "past" ? -1 : 1;
     return inWindow.sort((a, b) => {
-      const aStart = startMsOf(a);
-      const bStart = startMsOf(b);
+      const aStart = eventStartMs(a);
+      const bStart = eventStartMs(b);
       if (aStart === null) return bStart === null ? 0 : 1;
       if (bStart === null) return -1;
       return (aStart - bStart) * direction;
@@ -1187,7 +1168,7 @@ function AddressedEventsPage() {
   }
 
   function renderEventRow(entry: Entry, continuing = false): ReactNode {
-    const { event, series } = entry;
+    const { event } = entry;
     const eventId = eventIdOf(event);
     const eventName = String(event.name ?? "Untitled event");
     const fields = attendanceFieldsOf(event);
@@ -1198,8 +1179,10 @@ function AddressedEventsPage() {
     const isTargeted = eventSetsRolesApart(fields);
     // A series says how it repeats after its name, muted, as the phone's row
     // does ("Chapter · Every Sunday"). The day heading above says which day,
-    // so the meta line starts at the time.
-    const cadence = series ? seriesCadenceOf(events, event) : null;
+    // so the meta line starts at the time. A meeting that already happened
+    // is its own row, not folded into its series, and still says it repeats
+    // (#3901), read from the head's rule as the folded row's is.
+    const cadence = seriesCadenceOf(events, event);
     // Start to end, "7:00 – 9:00 PM", as the phone's row says it: a member
     // deciding whether to go wants to know when it lets out (2026-11-19).
     // An all-day or time-TBD event says so in place of a time, and a span

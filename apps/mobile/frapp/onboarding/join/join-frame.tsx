@@ -116,8 +116,10 @@ export function PanelLine({
 
 /**
  * The screen while the invite and the session are read: the outline, quiet,
- * and the still shape of the words. Nothing on it says what the visitor has
- * until the reads are in.
+ * and the still shape of the words and of the panel. Nothing on it says what
+ * the visitor has until the reads are in. The panel is held at its usual
+ * height (a line, the main button, the Terms line), so the panel doesn't pop
+ * in under the house when they are (#3436).
  */
 export function JoinHolding() {
   return (
@@ -133,7 +135,18 @@ export function JoinHolding() {
         </Skeleton>
       }
       house={(width) => <House state="outline" width={width} />}
-      panel={null}
+      panel={
+        <View
+          testID="join-holding-panel"
+          style={styles.holdingPanel}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <SkeletonLine width="long" size="meta" />
+          <View style={styles.holdingButton} />
+          <SkeletonLine width="medium" size="meta" />
+        </View>
+      }
     />
   );
 }
@@ -171,4 +184,13 @@ const styles = StyleSheet.create({
   line: { ...text("meta"), color: color.textMuted, flexShrink: 1 },
   panelLine: { ...text("meta"), textAlign: "center" },
   holding: { gap: space[3] },
+  // The panel's own gap, its lines centred as `PanelLine` and the Terms line are.
+  holdingPanel: { gap: space[3], alignItems: "center" },
+  // Where the panel's main button will be, at its size.
+  holdingButton: {
+    alignSelf: "stretch",
+    height: size.controlLarge,
+    borderRadius: radius.button,
+    backgroundColor: color.fillActive,
+  },
 });
