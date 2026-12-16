@@ -218,13 +218,21 @@ export function useJoinLink(options: { enabled: boolean }) {
  * The Role for new invites picker's reading (#422): the roles an invite may
  * grant, the configured one, and whether it is gone
  * (`defaultInviteRoleChoices`).
+ *
+ * The list of roles the viewer may invite into is read only with
+ * `members:invite`, the route's own key (#7637): without it the read is a
+ * 403 every time the row draws. The picker then offers every role that isn't
+ * locked, and the server's rule for the default role (never President,
+ * below the setter's rank: `assertDefaultInviteRole`) refuses on save,
+ * and the picker says the save failed.
  */
 export function useDefaultInviteRole(
   configuredId: string | null,
-  enabled: boolean,
+  /** The viewer holds `members:invite` (`MembersPageRows.invited`). */
+  mayInvite: boolean,
 ) {
   const rolesRead = useRoles();
-  const invitable = useInvitableRoleIds({ enabled });
+  const invitable = useInvitableRoleIds({ enabled: mayInvite });
   const reading = useMemo(
     () =>
       defaultInviteRoleChoices(

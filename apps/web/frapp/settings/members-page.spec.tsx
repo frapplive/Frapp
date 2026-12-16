@@ -8,6 +8,8 @@ import {
 } from "@repo/hooks/members-settings-fixtures";
 
 const state = vi.hoisted(() => ({
+  /** What the Role for new invites row asked for: may it read who it can invite. */
+  mayInvite: [] as boolean[],
   offline: false,
   config: {
     members_can_change_name: false,
@@ -76,13 +78,16 @@ vi.mock("@repo/hooks", async () => {
           }
         : undefined,
     }),
-    useDefaultInviteRole: (configuredId: string | null) => ({
-      options: state.roles,
-      selectedId: configuredId,
-      dangling: false,
-      loading: false,
-      failed: false,
-    }),
+    useDefaultInviteRole: (configuredId: string | null, mayInvite: boolean) => (
+      state.mayInvite.push(mayInvite),
+      {
+        options: state.roles,
+        selectedId: configuredId,
+        dangling: false,
+        loading: false,
+        failed: false,
+      }
+    ),
     useMemberFieldOrder: () => ({
       read: {
         data: state.fields,
@@ -173,9 +178,10 @@ describe("Members and invites", () => {
     ].map((word) => text.indexOf(word));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(
-      screen.getByRole("link", { name: "Invited" }),
-    ).toHaveAttribute("href", "/members?tab=invited");
+    expect(screen.getByRole("link", { name: "Invited" })).toHaveAttribute(
+      "href",
+      "/members?tab=invited",
+    );
     expect(screen.getByText("4")).toBeInTheDocument();
     expect(screen.getByText("On")).toBeInTheDocument();
     expect(screen.getByText("2")).toBeInTheDocument();
@@ -190,17 +196,19 @@ describe("Members and invites", () => {
     state.invitedWaiting = 0;
     render(<MembersPage context={context()} />);
     expect(invitedRow().textContent).toBe("Invited0");
-    expect(
-      screen.getByRole("link", { name: "Invited" }),
-    ).toHaveAttribute("href", "/members?tab=invited");
+    expect(screen.getByRole("link", { name: "Invited" })).toHaveAttribute(
+      "href",
+      "/members?tab=invited",
+    );
   });
 
   it("draws the Invited row with no count while its list loads or has failed", () => {
     state.invitedLoaded = false;
     render(<MembersPage context={context()} />);
-    expect(
-      screen.getByRole("link", { name: "Invited" }),
-    ).toHaveAttribute("href", "/members?tab=invited");
+    expect(screen.getByRole("link", { name: "Invited" })).toHaveAttribute(
+      "href",
+      "/members?tab=invited",
+    );
     expect(invitedRow().textContent).toBe("Invited");
   });
 
@@ -215,6 +223,21 @@ describe("Members and invites", () => {
     expect(screen.getByText("Role for new invites")).toBeInTheDocument();
     expect(screen.getByText("Member fields")).toBeInTheDocument();
     expect(screen.queryByText("Pledge class")).toBeNull();
+  });
+
+  it("reads who the default role may be only with members:invite (#7637)", () => {
+    state.mayInvite = [];
+    const first = render(
+      <MembersPage
+        context={context(["chapter-config:view", "chapter-config:manage"])}
+      />,
+    );
+    expect(state.mayInvite.length).toBeGreaterThan(0);
+    expect(state.mayInvite.every((asked) => asked === false)).toBe(true);
+    first.unmount();
+    state.mayInvite = [];
+    render(<MembersPage context={context()} />);
+    expect(state.mayInvite.every((asked) => asked === true)).toBe(true);
   });
 
   it("saves the name switch at once, and says a failed save", async () => {

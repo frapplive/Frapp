@@ -148,8 +148,10 @@ describe("the shell's pages", () => {
         // with no sidebar row and no shell header. So do joining and the
         // steps after it (#6560) and founding a chapter (#6562), which come
         // before the app, and bid night (#6561), the projector's full screen.
+        // `/billing` is no page: it sends a viewer on by role (#7918).
         (route) =>
           ![
+            "/billing",
             "/gallery",
             "/start-council",
             "/join",

@@ -96,7 +96,10 @@ export const AUTHOR_LINK_RETURN_PATH = '/preferences?section=apps';
 
 /**
  * The phone screens a member's link handshake may return to (#5414): Settings,
- * where Linked apps' Discord row starts it. The phone names its own address
+ * where Linked apps' Discord row starts it. Today's Settings is `preferences`;
+ * the new look's Linked apps is `x/settings-page` (`?page=linked-apps`, #7555),
+ * so an Android return, which the system hands the app as a link, reopens
+ * the page that started it. The phone names its own address
  * (`frapp://preferences`), and the server accepts it only as one of these
  * screens in the app's own scheme, or the staging app's outside production
  * (`isAppReturnUrl`), never an address the request makes up. Never Expo Go:
@@ -104,7 +107,10 @@ export const AUTHOR_LINK_RETURN_PATH = '/preferences?section=apps';
  * `exp://` address on a shared network would hand the token to whichever
  * server answers there, run by the member who started it.
  */
-export const AUTHOR_LINK_APP_ROUTES = ['preferences'] as const;
+export const AUTHOR_LINK_APP_ROUTES = [
+  'preferences',
+  'x/settings-page',
+] as const;
 
 /**
  * How long the browser has to activate what the callback parked.

@@ -33,8 +33,8 @@ import {
  * keeps the aliases from being declared again.
  *
  * It lives in `shared/` for `table-contrast.spec.ts`'s reason: four families
- * composited the same ladder mistake here, and the families whose #920 slice
- * has not landed will inherit it.
+ * composited the same ladder mistake here, so it guards the shared tokens
+ * rather than any one screen.
  *
  * These are the values. They cannot see who reaches for a token, and would
  * stay green through a revert of every call site they were written for, so
@@ -56,8 +56,8 @@ describe("the aliases that made two fills invisible (deleted, #3036)", () => {
   });
 
   it("a --card wash inside a card is nothing, which is what bg-secondary was", () => {
-    // `geofences-admin-page`'s coordinate list was `bg-secondary/40` inside a
-    // `CardContent`. `shared/subscription-gate.tsx` records the same pair.
+    // The study-zones admin page's coordinate list (since deleted) was
+    // `bg-secondary/40` inside a `CardContent`.
     const composited = applyAlpha(SURFACE.card, 0.4, SURFACE.card);
     expect(ratio(composited, SURFACE.card)).toBeCloseTo(1, 3);
   });

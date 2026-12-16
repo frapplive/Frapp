@@ -137,6 +137,16 @@ export class SupabasePushTokenRepository implements IPushTokenRepository {
     if (error) throw new SupabaseQueryError(error);
   }
 
+  async deleteIfRegisteredBefore(id: string, before: string): Promise<void> {
+    const { error } = await this.supabase
+      .from('push_tokens')
+      .delete()
+      .eq('id', id)
+      .lt('last_registered_at', before);
+
+    if (error) throw new SupabaseQueryError(error);
+  }
+
   async deleteByToken(token: string): Promise<void> {
     const { error } = await this.supabase
       .from('push_tokens')

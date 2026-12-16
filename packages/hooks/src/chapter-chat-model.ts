@@ -199,6 +199,8 @@ export const BIRTHDAY_POSTS_OFF = "off";
 export function birthdayPostsView(
   config: unknown,
   channels: { data: unknown; isError: boolean },
+  /** The viewer can pick (`chapter-config:manage`); a reader gets facts. */
+  manages = true,
 ): ReturnType<typeof birthdayPostChoices> & {
   channelId: string | null;
   line: string;
@@ -214,7 +216,9 @@ export function birthdayPostsView(
     channels.isError && !choices.loaded
       ? CHAPTER_CHAT_WORDS.birthdayFailed
       : choices.paused
-        ? BIRTHDAY_POSTS_COPY.paused
+        ? manages
+          ? BIRTHDAY_POSTS_COPY.paused
+          : BIRTHDAY_POSTS_COPY.pausedFact
         : BIRTHDAY_POSTS_COPY.when;
   return { ...choices, channelId, line };
 }

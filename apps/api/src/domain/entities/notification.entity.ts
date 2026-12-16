@@ -15,6 +15,20 @@ export interface Notification {
   created_at: string;
 }
 
+/**
+ * One push Expo accepted, kept until its receipt is read
+ * (`20261216064157_push_receipt_tickets.sql`, #1517). API-only (service role).
+ * Deleted with its `push_tokens` row.
+ */
+export interface PushReceiptTicket {
+  /** Expo's ticket id, which the receipt is fetched by. */
+  ticket_id: string;
+  /** The `push_tokens` row the push went to. */
+  push_token_id: string;
+  category: string;
+  sent_at: string;
+}
+
 export interface PushToken {
   id: string;
   user_id: string;

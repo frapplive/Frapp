@@ -46,12 +46,11 @@ const GOOGLE_RETURN_PATH = settingsPageRoute({ id: "linked-apps" }).replace(
   "",
 );
 /**
- * Discord's comes back to today's Settings: the API takes a return to the
- * `preferences` route only (`AUTHOR_LINK_APP_ROUTES`), so this page's own
- * address would be refused. The sign-in sheet still hands this page the
- * answer on iOS.
+ * Discord's comes back to this page too, as Google's does (#7555): the API
+ * takes it as one of `AUTHOR_LINK_APP_ROUTES`. On Android the return opens
+ * as a link, so a return to today's Preferences left the member there.
  */
-const DISCORD_RETURN_PATH = "preferences?page=apps";
+const DISCORD_RETURN_PATH = GOOGLE_RETURN_PATH;
 
 /** A linked app's state as the status symbol draws it: green, red, grey. */
 function LinkedMark({ tone }: { tone: LinkedAppTone }) {

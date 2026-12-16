@@ -1,5 +1,6 @@
 import type {
   Notification,
+  PushReceiptTicket,
   PushToken,
   NotificationPreference,
   UserSettings,
@@ -7,6 +8,7 @@ import type {
 
 export const NOTIFICATION_REPOSITORY = 'NOTIFICATION_REPOSITORY';
 export const PUSH_TOKEN_REPOSITORY = 'PUSH_TOKEN_REPOSITORY';
+export const PUSH_RECEIPT_TICKET_REPOSITORY = 'PUSH_RECEIPT_TICKET_REPOSITORY';
 export const NOTIFICATION_PREFERENCE_REPOSITORY =
   'NOTIFICATION_PREFERENCE_REPOSITORY';
 export const USER_SETTINGS_REPOSITORY = 'USER_SETTINGS_REPOSITORY';
@@ -156,6 +158,40 @@ export interface IPushTokenRepository {
   ): Promise<PushToken | null>;
   delete(id: string, userId: string): Promise<void>;
   deleteByToken(token: string): Promise<void>;
+  /**
+   * Delete the row only when it was last registered before `before`: a late
+   * receipt saying the token was dead must not delete a row the phone has
+   * registered again since (a reinstall can bring back the same token).
+   */
+  deleteIfRegisteredBefore(id: string, before: string): Promise<void>;
+}
+
+/**
+ * Accepted pushes waiting for their Expo receipt (#1517). The receipt sweep
+ * reads them by age, and deletes each one it has read; rows past Expo's
+ * one-day receipt life are deleted unread.
+ */
+export interface IPushReceiptTicketRepository {
+  insertMany(
+    tickets: readonly Pick<
+      PushReceiptTicket,
+      'ticket_id' | 'push_token_id' | 'category'
+    >[],
+  ): Promise<void>;
+  /**
+   * One page of tickets sent before `to`, oldest first by
+   * `(sent_at, ticket_id)`, starting after `after` (the last row of the page
+   * before) or, with none, at `from`.
+   */
+  findPageSentBefore(
+    from: string,
+    to: string,
+    after: Pick<PushReceiptTicket, 'sent_at' | 'ticket_id'> | null,
+    limit: number,
+  ): Promise<PushReceiptTicket[]>;
+  deleteByTicketIds(ticketIds: readonly string[]): Promise<void>;
+  /** Deletes the tickets sent before `cutoff`, and answers how many. */
+  deleteSentBefore(cutoff: string): Promise<number>;
 }
 
 export interface INotificationPreferenceRepository {

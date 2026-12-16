@@ -362,7 +362,7 @@ describe("Chapter settings → Chapter (#6027)", () => {
     h.config = { ...h.config, birthday_channel_id: "c-exec" };
     const text = screenText(render(<ChapterSettingsScreen />));
     expect(text).toContain("#exec (paused)");
-    expect(text).toContain("Paused: that channel can't take them now.");
+    expect(text).toContain("Paused: pick another channel, or turn them off.");
   });
 });
 

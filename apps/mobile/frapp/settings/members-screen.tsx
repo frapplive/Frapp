@@ -131,6 +131,7 @@ export function MembersScreen({
                 config ? (
                   <DefaultRoleRow
                     configuredId={config.default_invite_role_id ?? null}
+                    mayInvite={rows.invited}
                   />
                 ) : configFailed ? null : (
                   <Skeleton label={WORDS.defaultRole}>
@@ -277,9 +278,16 @@ function JoinLinkRow() {
 }
 
 /** Role for new invites (#422), picked in place (`defaultRolePicker`). */
-function DefaultRoleRow({ configuredId }: { configuredId: string | null }) {
+function DefaultRoleRow({
+  configuredId,
+  mayInvite,
+}: {
+  configuredId: string | null;
+  /** Reads the roles it may invite into only with `members:invite` (#7637). */
+  mayInvite: boolean;
+}) {
   const picker = defaultRolePicker({
-    reading: useDefaultInviteRole(configuredId, true),
+    reading: useDefaultInviteRole(configuredId, mayInvite),
     pending: usePendingConfigKeys().has("default_invite_role_id"),
     isOffline: useConnection().isOffline,
     patch: usePatchOrgConfig(),

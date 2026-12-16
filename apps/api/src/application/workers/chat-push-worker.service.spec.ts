@@ -20,6 +20,7 @@ import {
   NOTIFICATION_PREFERENCE_REPOSITORY,
   NOTIFICATION_REPOSITORY,
   PUSH_TOKEN_REPOSITORY,
+  PUSH_RECEIPT_TICKET_REPOSITORY,
   USER_SETTINGS_REPOSITORY,
 } from '#domain/repositories/notification.repository.interface';
 import { NOTIFICATION_PROVIDER } from '#domain/adapters/notification.interface';
@@ -970,7 +971,9 @@ describe('ChatPushWorkerService', () => {
           created_at: new Date().toISOString(),
         })),
     );
-    const sendBatch = jest.fn().mockResolvedValue({ invalidTokens: [] });
+    const sendBatch = jest
+      .fn()
+      .mockResolvedValue({ invalidTokens: [], accepted: [] });
     const realBlockService = {
       filterOutBlockers: jest.fn(
         async (_chapterId: string, senderId: string | null, ids: string[]) =>
@@ -997,6 +1000,10 @@ describe('ChatPushWorkerService', () => {
         },
         { provide: ChatBlockService, useValue: realBlockService },
         { provide: NOTIFICATION_REPOSITORY, useValue: { createMany } },
+        {
+          provide: PUSH_RECEIPT_TICKET_REPOSITORY,
+          useValue: { insertMany: jest.fn().mockResolvedValue(undefined) },
+        },
         {
           provide: PUSH_TOKEN_REPOSITORY,
           useValue: {
@@ -3057,7 +3064,7 @@ describe('ChatPushWorkerService', () => {
         };
 
         const sendBatch = jest.fn(() =>
-          traced('push.sendBatch', () => ({ invalidTokens: [] })),
+          traced('push.sendBatch', () => ({ invalidTokens: [], accepted: [] })),
         );
         const mod = await Test.createTestingModule({
           providers: [
@@ -3184,6 +3191,10 @@ describe('ChatPushWorkerService', () => {
                   ),
                 ),
               },
+            },
+            {
+              provide: PUSH_RECEIPT_TICKET_REPOSITORY,
+              useValue: { insertMany: jest.fn().mockResolvedValue(undefined) },
             },
             {
               provide: PUSH_TOKEN_REPOSITORY,

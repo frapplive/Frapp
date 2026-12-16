@@ -134,7 +134,7 @@ describe("Settings › Chapter › Calendar › Event types", () => {
     expect(screen.getByText("1 merit")).toBeInTheDocument();
     expect(screen.getByText("No merits · Required")).toBeInTheDocument();
     expect(
-      screen.getByText(/fills in its merits and attendance/),
+      screen.getByText(/take a type's merits and attendance/),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByText("Social"));
     const dialog = await screen.findByRole("dialog");

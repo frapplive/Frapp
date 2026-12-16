@@ -474,10 +474,21 @@ describe("the phone's Points and hours tools", () => {
       expect(toggle.props.disabled).toBe(true);
     });
 
-    it("says a role that can't manage zones, and a failed read", async () => {
+    it("shows a role that can't manage zones the zones as facts, and a failed read", async () => {
       state.permissions = ["members:view"];
       await draw(<StudyZonesScreen />);
-      expect(said()).toContain("Your role can't manage study zones.");
+      expect(said()).toContain("View only");
+      expect(said()).toContain("Main library");
+      expect(said()).not.toContain("Your role can't manage study zones.");
+      expect(row("Main library").props.onOpen).toBeUndefined();
+      // No live switch for a reader: the On or Off is a fact.
+      expect(
+        tree!.root.findAll(
+          (node) =>
+            typeof node.type !== "string" &&
+            "onCheckedChange" in (node.props as Record<string, unknown>),
+        ),
+      ).toHaveLength(0);
       act(() => tree?.unmount());
       state.permissions = ["*"];
       state.zones = undefined;
