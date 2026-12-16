@@ -103,6 +103,11 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
     "The withdraw link's page, opened from an email with no account.",
   "/x/recruitment/confirm":
     "The bid confirmation, opened from an email with no account.",
+  // `/billing` (#7918): no page of its own. It reads the viewer's
+  // permissions and replaces itself with Plan and billing or chat, drawing
+  // a loading shape for that moment, as today's `/billing` does.
+  "/x/billing":
+    "Sends /billing on to Plan and billing or chat by role, then replaces itself.",
   // The new tree's catch-all (3H, #7693): it only calls `notFound()`, so the
   // shell draws `x/not-found.tsx`, which has its own header and the one way
   // on to Messages; the sidebar beside it is the way anywhere else.
