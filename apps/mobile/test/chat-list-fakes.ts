@@ -1,0 +1,119 @@
+import { vi } from "vitest";
+
+/**
+ * The data the phone's channel list reads, faked once for every spec that
+ * draws the real list (`frapp/chat/channel-list.tsx`): the list's own spec,
+ * and Chat home drawn whole (`frapp/shell/chat-tab.spec.tsx`, #8114).
+ *
+ * A spec mocks `@repo/hooks` with {@link channelListHooks} and sets
+ * {@link chatList} per test; {@link resetChatList} puts the two-channel
+ * chapter of day one back.
+ */
+export type FakeChannel = {
+  id: string;
+  name: string;
+  type: string;
+  category_id?: string | null;
+  hidden?: boolean;
+};
+
+export const chatList = {
+  channels: undefined as FakeChannel[] | undefined,
+  channelsError: false,
+  categories: [] as { id: string; name: string }[],
+  unread: [] as {
+    channel_id: string;
+    unread_count: number;
+    mention_count: number;
+  }[],
+  levels: [] as { channel_id: string; level: string }[],
+  collapsed: new Set<string>(),
+  pinned: new Set<string>(),
+  filters: { unreadOnly: false, hideMuted: false },
+  setFilter: vi.fn(),
+  setCollapsed: vi.fn(),
+  writeErrors: [] as { hook: "filter" | "fold"; onError: () => void }[],
+  refetch: vi.fn(),
+  permissions: [] as string[],
+};
+
+export const fakeChannel = (
+  id: string,
+  name: string,
+  category_id: string | null = null,
+): FakeChannel => ({ id, name, type: "TEXT", category_id });
+
+export function resetChatList() {
+  chatList.channels = [fakeChannel("a", "general"), fakeChannel("b", "rides")];
+  chatList.channelsError = false;
+  chatList.categories = [
+    { id: "k1", name: "Chapter" },
+    { id: "k2", name: "Events" },
+    { id: "k3", name: "Exec" },
+  ];
+  chatList.unread = [];
+  chatList.pinned = new Set();
+  chatList.levels = [];
+  chatList.collapsed = new Set();
+  chatList.filters = { unreadOnly: false, hideMuted: false };
+  chatList.writeErrors = [];
+  chatList.permissions = [];
+}
+resetChatList();
+
+/**
+ * `@repo/hooks` as the channel list reads it: the shared sidebar rules real,
+ * the reads from {@link chatList}. Each read hands back a new object each
+ * draw, as TanStack Query's result does, so a list that keys its memos on
+ * the wrapper rather than the data loops here as it did on the phone.
+ */
+export async function channelListHooks() {
+  const sidebar = await vi.importActual<
+    typeof import("@repo/hooks/channel-sidebar")
+  >("@repo/hooks/channel-sidebar");
+  const sections = await vi.importActual<
+    typeof import("@repo/hooks/channel-sections")
+  >("@repo/hooks/channel-sections");
+  const badge = await vi.importActual<
+    typeof import("@repo/hooks/channel-badge")
+  >("@repo/hooks/channel-badge");
+  return {
+    ...sidebar,
+    ...sections,
+    ...badge,
+    ARRANGE_CHANNELS_LABEL: "Arrange channels",
+    CHAPTER_CHANNELS_WORDS: { newChannel: "New channel" },
+    usePermissionList: () => chatList.permissions,
+    useChapterAccent: () => null,
+    // The chapter's chat background, warmed with the list (#8028).
+    useChapterChatBackgroundWhile: () => ({ data: undefined }),
+    useChannels: () => ({
+      data: chatList.channels,
+      isError: chatList.channelsError,
+      isFetching: false,
+      error: new Error("down"),
+      refetch: chatList.refetch,
+    }),
+    useCategories: () => ({ data: chatList.categories }),
+    useChannelUnreadCounts: () => ({ data: chatList.unread, isError: false }),
+    useChannelNotificationPreferences: () => ({
+      data: chatList.levels,
+      isError: false,
+    }),
+    useSidebarPreferences: () => ({
+      pinnedIds: chatList.pinned,
+      collapsed: chatList.collapsed,
+      filters: chatList.filters,
+    }),
+    useSetSidebarFilter: (options?: { onError?: () => void }) => {
+      if (options?.onError)
+        chatList.writeErrors.push({ hook: "filter", onError: options.onError });
+      return { mutate: chatList.setFilter };
+    },
+    useSetSidebarSectionCollapsed: (options?: { onError?: () => void }) => {
+      if (options?.onError)
+        chatList.writeErrors.push({ hook: "fold", onError: options.onError });
+      return { mutate: chatList.setCollapsed };
+    },
+  };
+}
