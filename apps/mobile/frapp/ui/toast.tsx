@@ -99,6 +99,23 @@ function subscribe(listener: () => void) {
 const TOAST_MILLISECONDS = 5000;
 
 /**
+ * How long a toast with an action stays without a screen reader: five
+ * seconds, or on Android longer where the person's "Time to take action"
+ * setting asks. A caller whose action lapses with the toast (End meeting's
+ * Undo, #8045) waits as long.
+ */
+export async function actionToastMillis(): Promise<number> {
+  if (Platform.OS !== "android") return TOAST_MILLISECONDS;
+  try {
+    const asked =
+      await AccessibilityInfo.getRecommendedTimeoutMillis(TOAST_MILLISECONDS);
+    return Math.max(asked, TOAST_MILLISECONDS);
+  } catch {
+    return TOAST_MILLISECONDS;
+  }
+}
+
+/**
  * Draws the showing toast under the status bar, clear of the notch.
  * Mounted once, by the shell.
  */
@@ -132,15 +149,8 @@ export function Toaster() {
     // Only Android has a setting for how long something with an action
     // stays; anywhere else the call answers what it was given.
     if (shown.action && Platform.OS === "android") {
-      void AccessibilityInfo.getRecommendedTimeoutMillis(
-        TOAST_MILLISECONDS,
-      ).then(
-        (asked) => leaveAfter(Math.max(asked, TOAST_MILLISECONDS)),
-        () => leaveAfter(TOAST_MILLISECONDS),
-      );
-    } else {
-      leaveAfter(TOAST_MILLISECONDS);
-    }
+      void actionToastMillis().then(leaveAfter);
+    } else leaveAfter(TOAST_MILLISECONDS);
     return () => {
       over = true;
       clearTimeout(timer);

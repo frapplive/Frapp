@@ -137,7 +137,19 @@ export function StatusRow({ status }: { status: RecordingStatus }) {
         ? words.drafting
         : words.offline;
   return (
-    <View style={styles.statusRow} accessibilityLiveRegion="polite">
+    <View
+      style={styles.statusRow}
+      accessibilityLiveRegion="polite"
+      // Said when the step changes, not at every percent of the send.
+      accessible
+      accessibilityLabel={
+        status.kind === "sending"
+          ? words.sending(null)
+          : status.kind === "drafting"
+            ? `${words.drafting}. ${words.draftingNote}`
+            : words.offline
+      }
+    >
       <Symbol
         name={
           status.kind === "sending"

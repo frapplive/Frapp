@@ -2138,3 +2138,39 @@ describe("telling a lost microphone and its gap (#8045)", () => {
     expect(h.controller.getState()).toMatchObject({ paused: "interrupted" });
   });
 });
+
+describe("more of End meeting and the stuck clock (#8045 review)", () => {
+  it("waits as long as it is asked, for an Undo that stays longer", async () => {
+    const h = harness();
+    await h.controller.start(subject, true);
+    h.recordTo(300);
+    await h.controller.end(60_000);
+    expect(h.disk.value).toMatchObject({ endingUntil: h.time.now + 60_000 });
+  });
+
+  it("a sign-out while ending keeps a recording made for the phone as on_phone", async () => {
+    const h = harness();
+    await h.controller.start({ ...subject, keepOnPhone: true }, true);
+    h.recordTo(300);
+    await h.controller.end();
+    h.controller.dispose();
+    await flush();
+    expect(h.disk.value).toMatchObject({ stage: "kept", reason: "on_phone" });
+  });
+
+  it("tells a stuck clock as lost, and as recording again once it moves", async () => {
+    const h = harness();
+    const signals: RecorderSignal[] = [];
+    h.controller.onSignal((signal) => signals.push(signal));
+    await h.controller.start(subject, true);
+    h.recordTo(30);
+    for (let tick = 0; tick < 12; tick += 1) h.recordTo(30);
+    expect(signals).toEqual([{ kind: "lost", subject }]);
+    h.recordTo(31);
+    expect(signals).toEqual([
+      { kind: "lost", subject },
+      { kind: "again", subject },
+    ]);
+  });
+});
+

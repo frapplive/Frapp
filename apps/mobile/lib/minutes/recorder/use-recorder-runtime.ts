@@ -6,6 +6,7 @@ import {
   useCurrentChapter,
   useRemoveMeetingRecording,
   useStartMeetingRecording,
+  useViewerUserId,
 } from "@repo/hooks";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { errorCopy } from "@repo/hooks/error-copy";
@@ -21,8 +22,9 @@ import {
   type AnalyticsProperties,
 } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
+import { useConnection } from "@/lib/connection/use-connection";
 import { useLatestTrack } from "@/lib/use-latest-track";
-import type { RecorderApi } from "./controller";
+import type { MeetingRecorderController, RecorderApi } from "./controller";
 import { meetingRecorderDevice } from "./device";
 import { useLiveRecordingBeat } from "./live-beat";
 import {
@@ -132,6 +134,22 @@ export function useMeetingRecorderRuntime(): void {
   }, [answered, chapterId, track]);
   const off = isBetaOffModule("meetings");
   useLiveRecordingBeat(!off);
+  // The notes are keyed by `users.id`, not the sign-in's auth uid
+  // (`noteDeskId`): read when a gap is written, so a late answer of who
+  // this is never rebinds the recorder.
+  const viewerId = useViewerUserId();
+  const viewer = useRef(viewerId);
+  useLayoutEffect(() => {
+    viewer.current = viewerId;
+  }, [viewerId]);
+  // Back online: a recording waiting to go goes now, not at the next
+  // foreground (#8045 step 4: the row says it waits for a connection).
+  const { isOffline } = useConnection();
+  const bound = useRef<MeetingRecorderController | null>(null);
+  useEffect(() => {
+    if (off || isOffline) return;
+    void bound.current?.sendPending();
+  }, [off, isOffline]);
   // Notes not yet saved outlive Frapp closing (#8045).
   useEffect(() => {
     keepNoteDesksIn(AsyncStorage);
@@ -143,6 +161,7 @@ export function useMeetingRecorderRuntime(): void {
       userId && chapterId ? meetingRecorderDevice() : null,
       recorderStore,
     );
+    bound.current = recorder;
     recorder?.setApi(api);
     recorder?.setReporter((report) => {
       reportRecorder(report);
@@ -172,9 +191,10 @@ export function useMeetingRecorderRuntime(): void {
         }
       } else if (signal.kind === "again") {
         void clearRecordingPausedNotice();
-      } else if (userId) {
+      } else {
+        if (!viewer.current) return;
         queueMeetingNote(
-          userId,
+          viewer.current,
           signal.subject.meetingId,
           gapNoteLine(new Date(signal.from), new Date(signal.to)),
         );
@@ -191,6 +211,16 @@ export function useMeetingRecorderRuntime(): void {
     // recording kept on the phone go once its days have passed (#5289), and
     // finish a send the lock screen cut off without a tap (#7946).
     const subscription = AppState.addEventListener("change", (next) => {
+      if (next === "background") {
+        // Ended, and Frapp left before the Undo ran out: nobody can press
+        // it now, and a paused recorder may not keep Frapp running long
+        // enough for the wait to end by itself (#8045 step 4).
+        const now = recorder?.getState();
+        if (now?.phase === "recording" && now.paused === "ending") {
+          void recorder?.stop();
+        }
+        return;
+      }
       if (next !== "active") return;
       void clearRecordingPausedNotice();
       recorder?.tick();

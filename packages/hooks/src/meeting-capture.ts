@@ -185,10 +185,7 @@ export const NOTE_RETRY_MAX_MS = 60_000;
 export function timedNoteLine(text: string, at: Date): string {
   // One spelling whatever the phone's language, so `noteRowsOf` always
   // reads it back ("오후 7:02" would not match), as the app's words are English.
-  const time = at
-    .toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
-    .replace(/\u202f/g, " ");
-  return `${time} ${noteText(text)}`;
+  return `${noteClock(at)} ${noteText(text)}`;
 }
 
 /**
@@ -413,6 +410,15 @@ async function writeDesk(deskId: string): Promise<void> {
 }
 
 /**
+ * The desk a member's notes on a meeting wait on. `userId` is `users.id`
+ * (`useViewerUserId`), never the sign-in's auth uid, which is another id:
+ * a line queued under one is never read under the other.
+ */
+export function noteDeskId(userId: string, meetingId: string): string {
+  return `${userId} ${meetingId}`;
+}
+
+/**
  * Adds a line to a member's notes on a meeting from outside its page: the
  * recorder's gap line (#8045). It waits on the desk with the notes typed
  * there and is saved by the same loop, once the meeting's page reads the
@@ -423,7 +429,7 @@ export function queueMeetingNote(
   meetingId: string,
   line: string,
 ): void {
-  const deskId = `${userId} ${meetingId}`;
+  const deskId = noteDeskId(userId, meetingId);
   void readDesk(deskId).then(() => {
     noteKeys += 1;
     setDesk(deskId, {
@@ -507,7 +513,7 @@ export function useRecordingScreen(meetingId: string) {
   // is never sent again, and never holds up the ones after it.
   // A desk is one member's, so a second member signed in on this phone
   // never meets the first one's unsent notes.
-  const deskId = `${useViewerUserId() ?? ""} ${meetingId}`;
+  const deskId = noteDeskId(useViewerUserId() ?? "", meetingId);
   const desk = useSyncExternalStore(
     watchDesks,
     () => deskOf(deskId),

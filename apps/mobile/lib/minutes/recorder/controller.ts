@@ -996,6 +996,10 @@ export class MeetingRecorderController {
     }
     const { seconds } = this.state;
     if (seconds > run.lastSeconds || !status.isRecording || this.state.paused) {
+      // A clock told as stuck that moves again: the notice it raised goes.
+      if (run.stuckTold && seconds > run.lastSeconds) {
+        this.signal({ kind: "again", subject: this.state.subject });
+      }
       run.lastSeconds = seconds;
       run.stillTicks = 0;
       run.stuckTold = false;
@@ -1128,11 +1132,12 @@ export class MeetingRecorderController {
 
   /**
    * End meeting (#8045): paused at once, and stopped and sent once
-   * `END_UNDO_MS` pass without `undoEnd`. The wait is the controller's, so
+   * `undoMs` (`END_UNDO_MS`, or longer where the phone's accessibility
+   * setting asks a toast's action to stay longer) pass without `undoEnd`. The wait is the controller's, so
    * it runs on when the page is left; it is written down too, so a relaunch
    * finds an ended recording and sends it (`restore`).
    */
-  async end(): Promise<void> {
+  async end(undoMs: number = END_UNDO_MS): Promise<void> {
     if (this.state.phase !== "recording" || this.state.paused === "ending") {
       return;
     }
@@ -1157,7 +1162,7 @@ export class MeetingRecorderController {
       seconds: this.state.seconds,
     });
     this.clearEnding();
-    const stop = this.clock.every(END_UNDO_MS, () => {
+    const stop = this.clock.every(undoMs, () => {
       stop();
       if (this.stopEnding !== stop) return;
       this.stopEnding = null;
@@ -1165,7 +1170,7 @@ export class MeetingRecorderController {
     });
     this.stopEnding = stop;
     if (this.recording) {
-      this.recording = { ...this.recording, endingUntil: now + END_UNDO_MS };
+      this.recording = { ...this.recording, endingUntil: now + undoMs };
       await this.store.save(this.recording).catch(ignore);
     }
   }
@@ -1599,13 +1604,16 @@ export class MeetingRecorderController {
     // Ended by the officer, its Undo still showing: theirs to send.
     if (this.state.phase === "recording") {
       void this.finish(
-        this.state.paused === "ending" && !this.state.subject.keepOnPhone
-          ? "stopped"
-          : "outside",
+        this.state.paused !== "ending"
+          ? "outside"
+          : this.state.subject.keepOnPhone
+            ? "on_phone"
+            : "stopped",
       );
     } else this.unwatch();
+    // Signal listeners stay: the stop above may still write its gap, and
+    // whoever listens lets go of this recorder themselves.
     this.listeners.clear();
-    this.signalListeners.clear();
   }
 }
 

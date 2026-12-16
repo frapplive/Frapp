@@ -249,31 +249,14 @@ function formatUsd(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`;
 }
 
-/**
- * Scheduled workers for the time-based behavior the spec requires but that no
- * user action triggers: attendance auto-absent, invoice due/overdue reminders,
- * and task due/overdue reminders. Also the stale-palette sweep, which no user
- * action triggers either: it carries an accent-engine change to the chapters
- * already stored (#1165).
- *
- * Every time-based sweep takes an explicit `now` so tests drive a fixed clock;
- * the `@Cron` handlers are thin wrappers that pass the real one. The palette
- * sweep takes none, because what it looks for is keyed on the engine version,
- * not on time.
- *
- * **Idempotency.** Auto-absent delegates to `AttendanceService.markAutoAbsent`,
- * which already skips members holding an attendance record, so re-running it
- * is a no-op. The reminder sweeps claim a row in
- * `scheduled_notification_dispatches` before sending — see `claimAndNotify`.
- * That claim is what makes these safe on more than one replica: a plain
- * `@Cron` fires on every instance. The palette sweep takes no claim; its write
- * is compare-and-set instead (`sweepStalePalettes`).
- *
- * **Failure isolation.** One chapter's bad data must not stop the sweep, so
- * every per-entity step is caught and logged individually.
- */
 /** The most silent recordings told in one minute's sweep. */
 const SILENT_RECORDINGS_PER_SWEEP = 200;
+/**
+ * A silence older than this is no longer told: a row a phone left behind
+ * (killed, or stopped with no connection) is not news a day later, and old
+ * rows never crowd out a fresh lapse.
+ */
+const SILENT_RECORDING_TOLD_WITHIN_MS = 15 * 60_000;
 
 /**
  * The push to a member whose recording phone stopped beating without ending
@@ -301,6 +284,29 @@ export function recordingSilentNotification(
   };
 }
 
+/**
+ * Scheduled workers for the time-based behavior the spec requires but that no
+ * user action triggers: attendance auto-absent, invoice due/overdue reminders,
+ * and task due/overdue reminders. Also the stale-palette sweep, which no user
+ * action triggers either: it carries an accent-engine change to the chapters
+ * already stored (#1165).
+ *
+ * Every time-based sweep takes an explicit `now` so tests drive a fixed clock;
+ * the `@Cron` handlers are thin wrappers that pass the real one. The palette
+ * sweep takes none, because what it looks for is keyed on the engine version,
+ * not on time.
+ *
+ * **Idempotency.** Auto-absent delegates to `AttendanceService.markAutoAbsent`,
+ * which already skips members holding an attendance record, so re-running it
+ * is a no-op. The reminder sweeps claim a row in
+ * `scheduled_notification_dispatches` before sending — see `claimAndNotify`.
+ * That claim is what makes these safe on more than one replica: a plain
+ * `@Cron` fires on every instance. The palette sweep takes no claim; its write
+ * is compare-and-set instead (`sweepStalePalettes`).
+ *
+ * **Failure isolation.** One chapter's bad data must not stop the sweep, so
+ * every per-entity step is caught and logged individually.
+ */
 @Injectable()
 export class ScheduledJobsService {
   private readonly logger = new Logger(ScheduledJobsService.name);
@@ -687,18 +693,12 @@ export class ScheduledJobsService {
   }
 
   /**
-   * Announce, in-channel, every poll whose deadline passed since the last
-   * sweep and that wasn't manually closed (`spec/behavior/polls.md`).
-   *
-   * Unlike the reminder sweeps this has exactly one "recipient" — the
-   * channel itself, via a `system_audit` post — so it claims and notifies
-   * directly rather than through `claimAndNotify`, which is shaped for
-   * fanning a delivery out across multiple users.
-   */
-  /**
    * Tells each member whose recording phone has gone silent (#8045): its row
-   * in `meeting_live_recordings` has had no beat for `LIVE_RECORDING_STALE_MS`
-   * and nothing took it away, which a stop does. One push per lapse: the row
+   * in `meeting_live_recordings` is watched (an iPhone beating while it
+   * records, whose beats only stop when Frapp does), has had no beat for
+   * `LIVE_RECORDING_STALE_MS`, at most `SILENT_RECORDING_TOLD_WITHIN_MS`
+   * ago, and nothing took it away, which a stop does. A member no longer in
+   * the chapter is not told. One push per lapse: the row
    * is claimed (`told_paused_at`) before the push, so a second replica or
    * the next minute's sweep sends nothing, and a fresh beat makes the next
    * lapse tellable again. A push that fails is not sent again: this is a
@@ -707,11 +707,19 @@ export class ScheduledJobsService {
   async sweepSilentRecordings(now: Date): Promise<{ told: number }> {
     const rows = await this.repository.findSilentLiveRecordings(
       new Date(now.getTime() - LIVE_RECORDING_STALE_MS).toISOString(),
+      new Date(now.getTime() - SILENT_RECORDING_TOLD_WITHIN_MS).toISOString(),
       SILENT_RECORDINGS_PER_SWEEP,
     );
     let told = 0;
     for (const row of rows) {
       try {
+        // Removed from the chapter mid-meeting: their beats and their stop
+        // are refused from then on, so the silence is not news to them.
+        const member = await this.memberRepo.findByUserAndChapter(
+          row.user_id,
+          row.chapter_id,
+        );
+        if (!member) continue;
         const claimed = await this.repository.claimSilentLiveRecording(
           row,
           now.toISOString(),
@@ -738,6 +746,15 @@ export class ScheduledJobsService {
     return { told };
   }
 
+  /**
+   * Announce, in-channel, every poll whose deadline passed since the last
+   * sweep and that wasn't manually closed (`spec/behavior/polls.md`).
+   *
+   * Unlike the reminder sweeps this has exactly one "recipient" — the
+   * channel itself, via a `system_audit` post — so it claims and notifies
+   * directly rather than through `claimAndNotify`, which is shaped for
+   * fanning a delivery out across multiple users.
+   */
   async sweepExpiredPolls(now: Date): Promise<{ announced: number }> {
     const expiredAfter = new Date(
       now.getTime() - POLL_EXPIRY_LOOKBACK_HOURS * 60 * 60 * 1000,

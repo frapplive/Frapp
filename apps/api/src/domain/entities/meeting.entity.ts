@@ -256,4 +256,9 @@ export interface MeetingLiveRecording {
    * rows older code and fixtures build still type-check.
    */
   told_paused_at?: string | null;
+  /**
+   * The phone's last beat said its beats keep coming while it records
+   * (an iPhone recording, not paused): only such a row is told.
+   */
+  watched?: boolean;
 }

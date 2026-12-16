@@ -159,6 +159,7 @@ vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../ui/toast")>()),
   toast: state.toast,
   dismissToast: state.dismissToast,
+  actionToastMillis: async () => 5000,
 }));
 const connection = vi.hoisted(() => ({ offline: false }));
 vi.mock("@/lib/connection/use-connection", () => ({
@@ -461,7 +462,7 @@ describe("the page's bar while this phone records it", () => {
     await press(RECORDING_SCREEN_WORDS.endMeeting);
     // No question (#8045 step 4): ended at once, with Undo in a toast.
     expect(state.finish).not.toHaveBeenCalled();
-    expect(state.end).toHaveBeenCalledTimes(1);
+    expect(state.end).toHaveBeenCalledWith(5000);
     expect(state.toast).toHaveBeenCalledWith({
       line: RECORDING_SCREEN_WORDS.meetingEnded,
       action: { label: RECORDING_SCREEN_WORDS.undo, onAction: expect.any(Function) },
@@ -611,7 +612,11 @@ describe("a note taken while it records", () => {
     state.notes = [note("saved")];
     await redraw("m1");
     expect(state.toast).toHaveBeenCalledTimes(1);
-    const said = state.toast.mock.calls[0]![0];
+    const said = (
+      state.toast.mock.calls as unknown as [
+        { line: string; action: { label: string; onAction: () => void } },
+      ][]
+    )[0]![0];
     expect(said.line).toBe(RECORDING_SCREEN_WORDS.noteSaved);
     expect(said.action.label).toBe(RECORDING_SCREEN_WORDS.viewNote);
     said.action.onAction();

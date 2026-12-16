@@ -24,6 +24,12 @@ vi.mock("@repo/hooks", () => ({
   useStartMeetingRecording: () => ({ mutateAsync: calls.start }),
   useConfirmMeetingRecording: () => ({ mutateAsync: calls.confirm }),
   useRemoveMeetingRecording: () => ({ mutateAsync: calls.remove }),
+  // `users.id`, another id than the sign-in's auth uid ("user-1").
+  useViewerUserId: () => "users-row-1",
+}));
+const online = vi.hoisted(() => ({ offline: false }));
+vi.mock("@/lib/connection/use-connection", () => ({
+  useConnection: () => ({ isOffline: online.offline }),
 }));
 const device = vi.hoisted(() => ({ load: vi.fn(() => ({ fake: "device" })) }));
 vi.mock("./device", () => ({ meetingRecorderDevice: device.load }));
@@ -35,7 +41,10 @@ const session = vi.hoisted(() => ({
     tick: vi.fn(),
     onSignal: vi.fn(() => () => undefined),
     subscribe: vi.fn(() => () => undefined),
-    getState: vi.fn(() => ({ phase: "recording" })),
+    getState: vi.fn(() => ({ phase: "recording" }) as Record<string, unknown>),
+    stop: vi.fn(),
+    sendPending: vi.fn(),
+    expire: vi.fn(async () => false),
   },
 }));
 vi.mock("./session", () => ({ bindMeetingRecorder: session.bind }));
@@ -60,7 +69,10 @@ vi.mock("@repo/hooks/meeting-capture", async (importOriginal) => ({
   queueMeetingNote: notes.queue,
   keepNoteDesksIn: notes.keep,
 }));
-const appState = vi.hoisted(() => ({ current: "active" }));
+const appState = vi.hoisted(() => ({
+  current: "active",
+  listener: null as null | ((next: string) => void),
+}));
 vi.mock("react-native", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react-native")>();
   return {
@@ -69,7 +81,10 @@ vi.mock("react-native", async (importOriginal) => {
       get currentState() {
         return appState.current;
       },
-      addEventListener: () => ({ remove: () => undefined }),
+      addEventListener: (_: string, listener: (next: string) => void) => {
+        appState.listener = listener;
+        return { remove: () => undefined };
+      },
     },
   };
 });
@@ -95,6 +110,8 @@ beforeEach(() => {
   betaOff.keys = [];
   session.bind.mockReturnValue(session.recorder);
   appState.current = "active";
+  online.offline = false;
+  session.recorder.getState.mockImplementation(() => ({ phase: "recording" }));
 });
 
 describe("what a recording tells beyond its state (#8045)", () => {
@@ -125,13 +142,51 @@ describe("what a recording tells beyond its state (#8045)", () => {
     expect(notice.clear).toHaveBeenCalled();
   });
 
+  it("takes the notice down on opening Frapp, and when the recording stops", () => {
+    renderHook(() => useMeetingRecorderRuntime());
+    appState.listener?.("active");
+    expect(notice.clear).toHaveBeenCalledTimes(1);
+    const listener = (session.recorder.subscribe.mock.calls.at(-1) as unknown as [
+      () => void,
+    ])[0];
+    listener();
+    expect(notice.clear).toHaveBeenCalledTimes(1);
+    session.recorder.getState.mockImplementation(() => ({ phase: "saving" }));
+    listener();
+    expect(notice.clear).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops an ended recording at once when Frapp leaves before its Undo runs out", () => {
+    renderHook(() => useMeetingRecorderRuntime());
+    appState.listener?.("background");
+    expect(session.recorder.stop).not.toHaveBeenCalled();
+    session.recorder.getState.mockImplementation(() => ({
+      phase: "recording",
+      paused: "ending",
+    }));
+    appState.listener?.("inactive");
+    expect(session.recorder.stop).not.toHaveBeenCalled();
+    appState.listener?.("background");
+    expect(session.recorder.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends a waiting recording as soon as the connection is back", () => {
+    online.offline = true;
+    const { rerender } = renderHook(() => useMeetingRecorderRuntime());
+    session.recorder.sendPending.mockClear();
+    online.offline = false;
+    rerender();
+    expect(session.recorder.sendPending).toHaveBeenCalled();
+  });
+
   it("writes a gap into the member's notes on the meeting", () => {
     renderHook(() => useMeetingRecorderRuntime());
     const from = new Date(2026, 11, 15, 16, 14).getTime();
     const to = new Date(2026, 11, 15, 16, 16).getTime();
     signal({ kind: "gap", subject, from, to });
+    // Under `users.id`, where the meeting's page reads the notes.
     expect(notes.queue).toHaveBeenCalledWith(
-      "user-1",
+      "users-row-1",
       "meeting-1",
       "Not recorded 4:14 to 4:16 PM",
     );

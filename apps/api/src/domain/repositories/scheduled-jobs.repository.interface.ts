@@ -248,12 +248,13 @@ export interface IScheduledJobsRepository {
     staleDays: Map<string, number>;
   }>;
   /**
-   * Recordings whose last beat is before `seenBefore`, not yet told, on
-   * minutes still in draft, across chapters (#8045). Throws on a database
-   * error.
+   * Watched recordings whose last beat is before `seenBefore` and after
+   * `seenAfter`, not yet told, on minutes still in draft, across chapters
+   * (#8045). Throws on a database error.
    */
   findSilentLiveRecordings(
     seenBefore: string,
+    seenAfter: string,
     limit: number,
   ): Promise<SilentLiveRecordingRow[]>;
   /**

@@ -546,6 +546,12 @@ export function recordingPipeline(
   }));
 }
 
+/** Where a stopped recording stands, as the new look's status row says it. */
+export type RecordingStatus =
+  | { kind: "sending"; percent: number | null }
+  | { kind: "drafting" }
+  | { kind: "offline" };
+
 /**
  * The new look's one status row after a recording stops (#8045), in place
  * of `recordingPipeline`'s four steps (which today's minutes screen keeps
@@ -556,11 +562,6 @@ export function recordingPipeline(
  * kept on the phone on purpose (#5289), and for a send that failed or was
  * refused with a connection, whose own line and Try again say it.
  */
-export type RecordingStatus =
-  | { kind: "sending"; percent: number | null }
-  | { kind: "drafting" }
-  | { kind: "offline" };
-
 export function recordingStatus(
   meetingId: string,
   local: RecorderState,

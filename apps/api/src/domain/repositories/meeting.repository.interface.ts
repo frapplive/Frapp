@@ -147,12 +147,17 @@ export interface IMeetingRepository {
     chapterId: string,
     seenSince: string,
   ): Promise<MeetingLiveRecording[]>;
-  /** Marks `userId` as recording the minutes now (insert or refresh). */
+  /**
+   * Marks `userId` as recording the minutes now (insert or refresh).
+   * `watched`: the phone's beats keep coming while it records, so the
+   * silent-recording sweep may tell the member when they stop (#8045).
+   */
   markLiveRecording(
     chapterId: string,
     meetingId: string,
     userId: string,
     now: string,
+    watched?: boolean,
   ): Promise<void>;
   /** The phone stopped recording: its row goes, if it is still theirs. */
   clearLiveRecording(

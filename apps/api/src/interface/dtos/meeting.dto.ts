@@ -649,6 +649,20 @@ export class MeetingListItemDto extends MeetingSummaryDto {
 }
 
 /** A meeting being recorded right now (`GET /v1/meetings/live-recordings`). */
+/**
+ * A recording phone's beat (#8045 step 4). Optional: a phone built before
+ * it sends no body, and its recording is never watched.
+ */
+export class LiveRecordingBeatDto {
+  @ApiPropertyOptional({
+    description:
+      "Whether this phone's beats keep coming while it records, so the server tells the member when they stop: true from an iPhone recording (audio keeps Frapp running), false while paused or ending, and from Android, whose beats stop with the screen off. Left out, false.",
+  })
+  @IsOptional()
+  @IsStrictBoolean()
+  watched?: boolean;
+}
+
 export class MeetingLiveRecordingDto {
   @ApiProperty({ format: 'uuid' }) meeting_id: string;
   @ApiProperty({ format: 'uuid' }) event_id: string;

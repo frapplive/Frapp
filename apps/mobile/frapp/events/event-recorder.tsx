@@ -41,7 +41,7 @@ import { AudioRow } from "../ui/audio-row";
 import { Button } from "../ui/button";
 import { LinkButton } from "../ui/section-header";
 import { useUi } from "../ui/provider";
-import { dismissToast, toast } from "../ui/toast";
+import { actionToastMillis, dismissToast, toast } from "../ui/toast";
 
 export interface EventRecorder {
   /**
@@ -328,7 +328,7 @@ export function useEventRecorder({
               title: RECORDING_SCREEN_WORDS.endTitle,
               confirmLabel: RECORDING_SCREEN_WORDS.endMeeting,
             });
-          } else if (recorder) endMeeting(recorder);
+          } else if (recorder) void endMeeting(recorder);
         }}
         onDismiss={() => recorder?.clearRefusal()}
         onSettings={() => {
@@ -350,14 +350,23 @@ export function useEventRecorder({
   const kept = heldHere && ours?.phase === "kept";
   // Record is Start minutes' own; another meeting's recording is said when
   // Record is pressed.
+  // Waiting for a connection: it goes by itself once there is one, so no
+  // Upload or Try again that could only fail meanwhile.
+  const waiting = steps?.kind === "offline";
   const button =
-    (kept || problem) && row.primary && row.primary.does !== "record"
+    (kept || problem) &&
+    row.primary &&
+    row.primary.does !== "record" &&
+    !(waiting && row.primary.does === "upload")
       ? row.primary
       : null;
   const quiet =
     !view && (heldHere || steps)
       ? row.actions.filter(
-          (action) => action.does !== "record" && action.does !== "open_other",
+          (action) =>
+            action.does !== "record" &&
+            action.does !== "open_other" &&
+            !(waiting && action.does === "upload"),
         )
       : [];
   const status =
@@ -369,7 +378,7 @@ export function useEventRecorder({
             {problem}
           </Text>
         ) : null}
-        {kept && row.view.text && steps?.kind !== "offline" ? (
+        {kept && row.view.text && !waiting ? (
           <Text style={styles.line}>{row.view.text}</Text>
         ) : null}
         {kept && row.keptFile ? (
@@ -453,8 +462,10 @@ export function useEventRecorder({
  * stops, wherever the officer is by then, so its Undo is never offered for
  * a recording already sent.
  */
-function endMeeting(recorder: MeetingRecorderController): void {
-  void recorder.end();
+async function endMeeting(recorder: MeetingRecorderController): Promise<void> {
+  // As long as the toast stays: longer where Android's "Time to take
+  // action" asks.
+  await recorder.end(await actionToastMillis());
   const now = recorder.getState();
   if (now.phase !== "recording" || now.paused !== "ending") return;
   const id = toast({

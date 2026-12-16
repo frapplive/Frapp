@@ -26,10 +26,12 @@ describe('ScheduledJobsService.sweepSilentRecordings', () => {
     user_id: string;
     seen_at: string;
     told_paused_at: string | null;
+    watched: boolean;
     status: 'draft' | 'posted';
   };
   let rows: Row[];
   let notifyUser: jest.Mock;
+  let findByUserAndChapter: jest.Mock;
   let service: ScheduledJobsService;
 
   const at = (minute: number) =>
@@ -48,17 +50,24 @@ describe('ScheduledJobsService.sweepSilentRecordings', () => {
         user_id: 'user-1',
         seen_at: at(0).toISOString(),
         told_paused_at: null,
+        watched: true,
         status: 'draft',
       },
     ];
+    findByUserAndChapter = jest.fn().mockResolvedValue({ id: 'member-1' });
     notifyUser = jest.fn().mockResolvedValue('notification-1');
     const repository = {
       findSilentLiveRecordings: jest.fn(
-        async (seenBefore: string): Promise<SilentLiveRecordingRow[]> =>
+        async (
+          seenBefore: string,
+          seenAfter: string,
+        ): Promise<SilentLiveRecordingRow[]> =>
           rows
             .filter(
               (row) =>
                 row.seen_at < seenBefore &&
+                row.seen_at > seenAfter &&
+                row.watched &&
                 row.told_paused_at === null &&
                 row.status === 'draft',
             )
@@ -99,7 +108,7 @@ describe('ScheduledJobsService.sweepSilentRecordings', () => {
       {} as never,
       {} as never,
       {} as never,
-      {} as never,
+      { findByUserAndChapter } as never,
       {} as never,
       {} as never,
       {} as never,
@@ -195,5 +204,29 @@ describe('ScheduledJobsService.sweepSilentRecordings', () => {
       data: { target: { screen: 'events', meetingId: 'meeting-9' } },
       body: 'Frapp stopped hearing from your recording of your meeting. Open it to check.',
     });
+  });
+
+  it('tells no unwatched recording: Android, or one paused', async () => {
+    rows[0].watched = false;
+    await expect(service.sweepSilentRecordings(at(10))).resolves.toEqual({
+      told: 0,
+    });
+  });
+
+  it('tells nothing of a silence older than fifteen minutes (a row left behind)', async () => {
+    await expect(service.sweepSilentRecordings(at(20))).resolves.toEqual({
+      told: 0,
+    });
+    expect(notifyUser).not.toHaveBeenCalled();
+  });
+
+  it('tells nobody removed from the chapter', async () => {
+    findByUserAndChapter.mockResolvedValue(null);
+    await expect(service.sweepSilentRecordings(at(4))).resolves.toEqual({
+      told: 0,
+    });
+    expect(findByUserAndChapter).toHaveBeenCalledWith('user-1', 'chap-1');
+    // And the row stays unclaimed, should they be back.
+    expect(rows[0].told_paused_at).toBeNull();
   });
 });

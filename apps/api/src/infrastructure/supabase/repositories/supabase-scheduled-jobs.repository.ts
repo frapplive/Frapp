@@ -624,26 +624,17 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
     return (data?.length ?? 0) > 0;
   }
 
-  /**
-   * Claim the right to send one reminder.
-   *
-   * Returns `true` only for the caller that inserted the row. A unique
-   * violation means a previous sweep — or a concurrent replica — already owns
-   * this (entity, threshold, due date), so the caller must not send. Any other
-   * error is logged and treated as "not claimed": a reminder is skipped rather
-   * than risking a duplicate on a write whose outcome is unknown.
-   *
-   * `dueDate` is part of the key so rescheduling an entity re-arms its
-   * reminders instead of inheriting a stale claim.
-   */
   async findSilentLiveRecordings(
     seenBefore: string,
+    seenAfter: string,
     limit: number,
   ): Promise<SilentLiveRecordingRow[]> {
     const { data: rows, error } = await this.supabase
       .from('meeting_live_recordings')
       .select('meeting_id, chapter_id, user_id, seen_at')
       .lt('seen_at', seenBefore)
+      .gt('seen_at', seenAfter)
+      .eq('watched', true)
       .is('told_paused_at', null)
       .order('seen_at', { ascending: true })
       .limit(limit);
@@ -693,6 +684,18 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
     return (data ?? []).length > 0;
   }
 
+  /**
+   * Claim the right to send one reminder.
+   *
+   * Returns `true` only for the caller that inserted the row. A unique
+   * violation means a previous sweep — or a concurrent replica — already owns
+   * this (entity, threshold, due date), so the caller must not send. Any other
+   * error is logged and treated as "not claimed": a reminder is skipped rather
+   * than risking a duplicate on a write whose outcome is unknown.
+   *
+   * `dueDate` is part of the key so rescheduling an entity re-arms its
+   * reminders instead of inheriting a stale claim.
+   */
   async claimDispatch(
     chapterId: string,
     entityType: DispatchEntityType,
