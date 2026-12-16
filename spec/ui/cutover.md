@@ -766,7 +766,7 @@ chapter needs a new President" while the presidency is vacant and the viewer may
 (`frapp/shell/presidency-claim.tsx`, #7517); and Restart to update once an over-the-air update has
 downloaded, on the rule today's pill reads (`lib/updates/update-ready.ts`, #7103), in the chapter's colour
 like the desktop sidebar's. A second state shows as a dot in its colour on the round's edge. A press on
-a lone recording opens its screen and on a lone presidency opens the claim's confirm sheet; any other
+a lone recording opens its meeting's page and on a lone presidency opens the claim's confirm sheet; any other
 press opens the states beside the mark, each on its line, the recording's and the presidency's pressable,
 the update's with Dismiss and Restart. The mark's name is every state's words, and the connection is also
 announced to a screen reader when it changes. In a header, an open sheet, menu or dialog covers the mark

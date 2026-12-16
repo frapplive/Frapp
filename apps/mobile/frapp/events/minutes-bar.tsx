@@ -17,8 +17,13 @@ export interface MinutesStart {
   /** Who is writing them, when someone is. */
   line: string | null;
   pending: boolean;
-  /** Opens Record and Write by hand at the press. */
+  /**
+   * Opens Record and Write by hand at the press; where Record isn't
+   * offered, goes straight to writing.
+   */
   onPress: (event: GestureResponderEvent) => void;
+  /** Record is one of its ways. */
+  records: boolean;
   /** The menu, drawn beside the button. */
   menu: ReactNode;
   /** The viewer's own minutes on this meeting, once there are any. */
@@ -36,10 +41,12 @@ export interface MinutesStart {
  * it that this officer may write in. Write by hand opens the one-page editor
  * (3B6, #7288; 3B12, #7290); Record records here, on the meeting's page,
  * and is handed the minutes while they start, so its notice never waits.
+ * With no `onRecord` (another phone is recording the meeting) writing is
+ * the one way left, so the button does it at the press.
  */
 export function useMinutesStart(
   page: Ready | null,
-  { onRecord }: { onRecord: (minutes: Promise<string | null>) => void },
+  { onRecord }: { onRecord?: (minutes: Promise<string | null>) => void },
 ): MinutesStart | null {
   const router = useRouter();
   const bar = useMinutesBar(page);
@@ -71,7 +78,7 @@ export function useMinutesStart(
     setGoing(true);
     const minutes = minutesId();
     // Record's notice opens at the press, while the minutes start (#8045).
-    if (how === "record") onRecord(minutes);
+    if (how === "record") onRecord?.(minutes);
     const id = await minutes;
     setGoing(false);
     if (id && how === "write") router.push(minutesPath(id));
@@ -81,9 +88,10 @@ export function useMinutesStart(
     label: bar.draftId ? MINUTES_BAR_WORDS.open : MINUTES_BAR_WORDS.start,
     line: bar.line,
     pending: going,
-    onPress: menu.openAt,
+    onPress: onRecord ? menu.openAt : () => void go("write"),
+    records: !!onRecord,
     draftId: bar.draftId,
-    menu: (
+    menu: onRecord ? (
       <Menu
         at={menu.at}
         side="above"
@@ -102,6 +110,6 @@ export function useMinutesStart(
           },
         ]}
       />
-    ),
+    ) : null,
   };
 }

@@ -44,8 +44,12 @@ export interface RecorderRow {
   primary: RowButton | null;
   actions: RowButton[];
   run: (does: RowAction) => Promise<void>;
-  /** Stop, after asking: whether it stopped (Cancel leaves it recording). */
-  finish: () => Promise<boolean>;
+  /**
+   * Stop, after asking: whether it stopped (Cancel leaves it recording).
+   * A button that calls stopping something else passes its own name, so the
+   * question asks what was pressed.
+   */
+  finish: (asks?: { title: string; confirmLabel: string }) => Promise<boolean>;
   busy: boolean;
   /** The recording notice, which Record opens. */
   notice: RecorderNotice | null;
@@ -187,14 +191,17 @@ export function useRecorderRow({
     return recorder?.upload();
   }
 
-  async function finish(): Promise<boolean> {
+  async function finish(asks?: {
+    title: string;
+    confirmLabel: string;
+  }): Promise<boolean> {
     const yes = await confirmAlert({
-      title: MEETING_RECORDER_COPY.stopTitle,
+      title: asks?.title ?? MEETING_RECORDER_COPY.stopTitle,
       body:
         state.phase === "recording" && state.subject.keepOnPhone
           ? MEETING_RECORDER_COPY.stopBodyOnPhone
           : MEETING_RECORDER_COPY.stopBody,
-      confirmLabel: MEETING_RECORDER_COPY.stop,
+      confirmLabel: asks?.confirmLabel ?? MEETING_RECORDER_COPY.stop,
     });
     if (yes) await recorder?.stop();
     return yes;

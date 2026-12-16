@@ -125,9 +125,14 @@ vi.mock("@repo/hooks/event-page", async (importOriginal) => ({
 const eventMenuState = vi.hoisted(() => ({ permissions: [] as string[] }));
 vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-meetings")>()),
-  useLiveMeetingRecordings: (options?: { enabled?: boolean }) => {
+  // The hook's own rule and its Meetings gate are held by its spec in
+  // `@repo/hooks`.
+  useEventRecordingNow: (eventId: string, options?: { enabled?: boolean }) => {
     state.liveRecordingsAsked = options ?? null;
-    return { data: options?.enabled ? state.liveRecordings : undefined };
+    return (
+      !!options?.enabled &&
+      state.liveRecordings.some((row) => row.event_id === eventId)
+    );
   },
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({

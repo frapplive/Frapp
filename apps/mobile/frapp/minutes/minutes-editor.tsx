@@ -157,22 +157,20 @@ export function useMinutesFailureToast(
  */
 function Editor({ editor }: { editor: MinutesEditor }) {
   const { state } = useMeetingRecorder();
+  // Minutes with no event are recorded here for good; a meeting's are here
+  // only while this phone holds a recording begun before its page did. The
+  // recorder is asked either way and given no minutes where it isn't this
+  // page's, so the editor under it is one component from first to last:
+  // nothing typed, opened or scrolled is lost when a recording ends.
   const here =
-    state.phase !== "idle" &&
-    state.subject.meetingId === editor.meeting.id &&
-    !state.subject.eventId;
-  return here ? (
-    <EditorWithRecorder editor={editor} />
-  ) : (
-    <EditorBody editor={editor} recorder={null} />
-  );
-}
-
-function EditorWithRecorder({ editor }: { editor: MinutesEditor }) {
+    !editor.meeting.event_id ||
+    (state.phase !== "idle" &&
+      state.subject.meetingId === editor.meeting.id &&
+      !state.subject.eventId);
   const recorder = useEventRecorder({
     eventId: null,
     eventName: editor.meeting.event_name,
-    draftId: editor.meeting.id,
+    draftId: here ? editor.meeting.id : null,
     // Its notes are on this page, under the head: nothing leads to them.
     notesShown: () => true,
     onViewNotes: () => undefined,
@@ -185,7 +183,7 @@ function EditorBody({
   recorder,
 }: {
   editor: MinutesEditor;
-  recorder: EventRecorder | null;
+  recorder: EventRecorder;
 }) {
   const router = useRouter();
   const viewerId = useViewerUserId();
@@ -347,7 +345,7 @@ function EditorBody({
           more={lone ? undefined : more}
         />
       }
-      bar={recorder?.bar ?? bar}
+      bar={recorder.bar ?? bar}
     >
       <View style={styles.body}>
         <View style={[styles.inset, styles.head]}>
@@ -372,8 +370,8 @@ function EditorBody({
             saveReaders={isDraft ? editor.saveReaders : undefined}
           />
         </View>
-        {recorder?.status}
-        {recorder?.notes}
+        {recorder.status}
+        {recorder.notes}
 
         {editor.stale ? (
           <ErrorCard
@@ -515,7 +513,7 @@ function EditorBody({
       />
       {guard.dialog}
       {minutesMenu.dialogs}
-      {recorder?.sheets}
+      {recorder.sheets}
     </Screen>
   );
 }

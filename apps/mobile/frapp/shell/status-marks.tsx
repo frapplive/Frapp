@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { RECORDING_SCREEN_WORDS } from "@repo/hooks/meeting-capture";
 import {
   AccessibilityInfo,
   Pressable,
@@ -47,6 +48,8 @@ type Marks = {
     live: boolean;
     /** Where its controls are: the meeting's page, or its minutes. */
     path: string;
+    /** Which of the two, to a screen reader. */
+    hint: string;
   } | null;
   presidency: ReturnType<typeof usePresidencyClaim>;
   update: ReturnType<typeof useRestartToUpdate>;
@@ -90,6 +93,10 @@ function useMarks(): Marks {
           description: view.description,
           live: view.dot === "live",
           path: eventId !== null ? eventPath(eventId) : minutesPath(meetingId),
+          hint:
+            eventId !== null
+              ? RECORDING_SCREEN_WORDS.markHint
+              : MEETING_RECORDER_COPY.barHint,
         }
       : null;
   return {
@@ -175,7 +182,7 @@ export function StatusMarkSlot() {
       symbol: "mic",
       tint: recording.live ? color.bad : color.warn,
       words: recording.description,
-      hint: MEETING_RECORDER_COPY.barHint,
+      hint: recording.hint,
       go: () => {
         setAt(null);
         router.push(recording.path);

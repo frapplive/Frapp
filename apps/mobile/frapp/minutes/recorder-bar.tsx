@@ -4,7 +4,11 @@ import {
   RECORDING_SCREEN_WORDS,
   type useRecordingScreen,
 } from "@repo/hooks/meeting-capture";
-import { MEETING_NOTES_MAX_LENGTH, MEETING_RECORDER_COPY } from "@repo/validation";
+import {
+  CONTROL_WORDS,
+  MEETING_NOTES_MAX_LENGTH,
+  MEETING_RECORDER_COPY,
+} from "@repo/validation";
 import { KeyboardAvoidingArea, ScreenBottomEdge } from "@/lib/keyboard";
 import type { RecorderBarView } from "@/lib/minutes/recorder/bar-view";
 import { color, opacity, size, space, text } from "../theme";
@@ -43,6 +47,7 @@ export function RecorderBar({
   onResume,
   onEnd,
   onSettings,
+  onDismiss,
 }: {
   view: RecorderBarView;
   /** The room's last readings (`useRecorderLevels`). */
@@ -53,6 +58,8 @@ export function RecorderBar({
   onResume: () => void;
   onEnd: () => void;
   onSettings: () => void;
+  /** Puts the refused microphone's bar away. */
+  onDismiss: () => void;
 }) {
   switch (view.kind) {
     case "starting":
@@ -80,7 +87,7 @@ export function RecorderBar({
               <IconButton
                 surface="inGlass"
                 symbol="edit"
-                label={RECORDING_SCREEN_WORDS.note}
+                label={RECORDING_SCREEN_WORDS.addNote}
                 onPress={onNote}
               />
             ) : null}
@@ -104,17 +111,19 @@ export function RecorderBar({
             <Clock>{view.clock}</Clock>
           </View>
           <StillLevel />
+          {/* Resume is where Pause was, at the bar's end, so a second
+              press in the same place never ends the meeting. */}
           <View style={styles.controls}>
+            <Button
+              variant="main"
+              label={RECORDING_SCREEN_WORDS.endMeeting}
+              onPress={onEnd}
+            />
             <IconButton
               surface="inGlass"
               symbol="play"
               label={RECORDING_SCREEN_WORDS.resume}
               onPress={onResume}
-            />
-            <Button
-              variant="main"
-              label={RECORDING_SCREEN_WORDS.endMeeting}
-              onPress={onEnd}
             />
           </View>
         </FloatingBar>
@@ -123,17 +132,19 @@ export function RecorderBar({
       return (
         <FloatingBar tone="warn">
           <Trouble title={RECORDING_SCREEN_WORDS.micInUse} meta={view.clock} />
+          {/* Resume is where Pause was, at the bar's end, so a second
+              press in the same place never ends the meeting. */}
           <View style={styles.controls}>
+            <Button
+              variant="main"
+              label={RECORDING_SCREEN_WORDS.endMeeting}
+              onPress={onEnd}
+            />
             <IconButton
               surface="inGlass"
               symbol="play"
               label={RECORDING_SCREEN_WORDS.resume}
               onPress={onResume}
-            />
-            <Button
-              variant="main"
-              label={RECORDING_SCREEN_WORDS.endMeeting}
-              onPress={onEnd}
             />
           </View>
         </FloatingBar>
@@ -153,6 +164,14 @@ export function RecorderBar({
       return (
         <FloatingBar tone="warn">
           <Trouble title={RECORDING_SCREEN_WORDS.micOff} />
+          {/* The way back to the page's own bar (Start minutes, Take
+              attendance) for someone who won't change the setting. */}
+          <IconButton
+            surface="inGlass"
+            symbol="close"
+            label={CONTROL_WORDS.dismiss}
+            onPress={onDismiss}
+          />
           <Button
             variant="main"
             label={RECORDING_SCREEN_WORDS.settings}
@@ -174,7 +193,7 @@ function Clock({ children }: { children: string }) {
 /** What is wrong, said once and read out when it appears. */
 function Trouble({ title, meta }: { title: string; meta?: string }) {
   return (
-    <View style={styles.lead} accessibilityLiveRegion="polite">
+    <View style={styles.trouble} accessibilityLiveRegion="polite">
       <Symbol name="problem" size="small" tint={color.warn} />
       <View style={styles.words}>
         <Text style={styles.title} numberOfLines={1}>
@@ -311,6 +330,17 @@ const styles = StyleSheet.create({
     paddingLeft: space[3],
     paddingRight: space[1],
     flexShrink: 0,
+  },
+  // What is wrong gives way instead: these bars have no level, and their
+  // buttons (End meeting, Settings) are the way out, so the words shorten
+  // at a large text size and the buttons stay whole.
+  trouble: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[2],
+    paddingLeft: space[3],
+    paddingRight: space[1],
+    flexShrink: 1,
   },
   clock: {
     ...text("body", "semibold"),

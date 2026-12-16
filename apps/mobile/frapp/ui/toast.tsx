@@ -1,18 +1,21 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { AccessibilityInfo, Platform, StyleSheet, Text } from "react-native";
-import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import Animated, { FadeInUp, FadeOutUp } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CONTROL_WORDS, toastSpokenLine } from "@repo/validation";
 import { color, elevation, motion, radius, size, space, text } from "../theme";
 import { IconButton } from "./button";
-import { useFloatingBarRoom } from "./glass-tab-bar";
 import { Layer } from "./layer";
 import { useUi } from "./provider";
 import { LinkButton } from "./section-header";
 
 /**
- * A toast: one solid floating line at the foot of the screen, for something
- * that has just left it ("Deleted", "Moved to Minutes"), with at most one
- * action, usually Undo. The same call and the same rules as web's.
+ * A toast: one solid floating line that comes down from the top of the
+ * screen, for something that has just left it ("Deleted", "Moved to
+ * Minutes"), with at most one action, usually Undo. The same call and the
+ * same rules as web's; only its place differs, since the foot of a phone
+ * is where the keyboard, the composer and the bars are (Paul, 2026-12-15,
+ * #8045: every phone toast drops from the top).
  *
  * It is never the only sign of a success the screen itself could show
  * (P4.7), never an error that needs reading (that is the error card, in
@@ -87,7 +90,7 @@ function subscribe(listener: () => void) {
 const TOAST_MILLISECONDS = 5000;
 
 /**
- * Draws the showing toast, above whichever bar floats at the screen's foot.
+ * Draws the showing toast under the status bar, clear of the notch.
  * Mounted once, by the shell.
  */
 export function Toaster() {
@@ -96,7 +99,7 @@ export function Toaster() {
     () => current,
     () => null,
   );
-  const bottom = useFloatingBarRoom();
+  const top = useSafeAreaInsets().top + space[2];
   const { screenReader } = useUi();
   // Said once per toast, not again when a screen reader comes on under it.
   useEffect(() => {
@@ -143,9 +146,9 @@ export function Toaster() {
     // since the last (a dialog, a sheet).
     <Layer passive key={shown.id}>
       <Animated.View
-        entering={FadeIn.duration(motion.standard.duration)}
-        exiting={FadeOut.duration(motion.standard.duration)}
-        style={[styles.toast, waits && styles.dismissable, { bottom }]}
+        entering={FadeInUp.duration(motion.standard.duration)}
+        exiting={FadeOutUp.duration(motion.standard.duration)}
+        style={[styles.toast, waits && styles.dismissable, { top }]}
         testID="toast"
         onAccessibilityEscape={waits ? dismissToast : undefined}
       >

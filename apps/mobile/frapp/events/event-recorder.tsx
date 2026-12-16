@@ -124,14 +124,25 @@ export function useEventRecorder({
     eventId: eventId ?? undefined,
     enabled: !!eventId,
   }).data?.find((row) => row.status === "draft");
-  const meetingId = asked ?? draftId ?? own?.id ?? null;
+  // A recording this phone holds for this page says which minutes it is
+  // for by itself: its bar, its line and its ways on never wait on a read
+  // (no connection, an event since deleted).
+  const held =
+    state.phase !== "idle" &&
+    (eventId
+      ? state.subject.eventId === eventId
+      : !!draftId && state.subject.meetingId === draftId)
+      ? state.subject.meetingId
+      : null;
+  const meetingId = asked ?? held ?? draftId ?? own?.id ?? null;
   const heldId = recorderMeetingId(state);
   const heldHere = heldId !== null && heldId === meetingId;
   const ours = heldHere && state.phase !== "idle" ? state : null;
   const view = recorderBarView(state, meetingId);
 
   const meeting = useMeeting(meetingId);
-  const permissions = useMyPermissions().data?.permissions as
+  const permissionsRead = useMyPermissions();
+  const permissions = permissionsRead.data?.permissions as
     | readonly string[]
     | undefined;
   const ai = useAiSurfaces();
@@ -192,7 +203,8 @@ export function useEventRecorder({
   const answered =
     !!meetingId &&
     !meeting.isPending &&
-    permissions !== undefined &&
+    // A read that failed has answered too: Record says it can't, and why.
+    (permissions !== undefined || permissionsRead.isError) &&
     ai.ready &&
     (!reads || !recordingRead.isPending);
   const why = row.view.text;
@@ -245,19 +257,21 @@ export function useEventRecorder({
 
   // A note saved while another tab is open says so, with the way to it. One
   // that didn't save says so on its own row, and to a screen reader.
-  const telling = useRef(false);
+  // `telling` holds how many notes were already in trouble when the note
+  // was added: only a new one calls the toast off, so a note refused an
+  // hour ago doesn't silence every note after it.
+  const telling = useRef<number | null>(null);
+  const troubled = screen.notes.filter(
+    (note) => note.state === "failed" || note.state === "refused",
+  ).length;
   useEffect(() => {
-    if (!telling.current) return;
-    if (
-      screen.notes.some(
-        (note) => note.state === "failed" || note.state === "refused",
-      )
-    ) {
-      telling.current = false;
+    if (telling.current === null) return;
+    if (troubled > telling.current) {
+      telling.current = null;
       return;
     }
     if (screen.notes.some((note) => note.state === "waiting")) return;
-    telling.current = false;
+    telling.current = null;
     toast({
       line: RECORDING_SCREEN_WORDS.noteSaved,
       action: { label: RECORDING_SCREEN_WORDS.viewNote, onAction: onViewNotes },
@@ -290,7 +304,7 @@ export function useEventRecorder({
         view={view}
         levels={levels}
         onAdded={() => {
-          if (!notesShown()) telling.current = true;
+          if (!notesShown()) telling.current = troubled;
         }}
         onClose={() => setComposing(false)}
       />
@@ -301,7 +315,13 @@ export function useEventRecorder({
         onNote={compose}
         onPause={() => void row.run("pause")}
         onResume={() => void row.run("resume")}
-        onEnd={() => void row.finish()}
+        onEnd={() =>
+          void row.finish({
+            title: RECORDING_SCREEN_WORDS.endTitle,
+            confirmLabel: RECORDING_SCREEN_WORDS.endMeeting,
+          })
+        }
+        onDismiss={() => recorder?.clearRefusal()}
         onSettings={() => {
           // Back from Settings the bar is Start minutes again, and Record
           // asks the phone once more.
@@ -416,9 +436,10 @@ export function useEventRecorder({
       </>
     ),
     record: (minutes) => {
-      // A start is already under way: a second press would only wait
-      // behind it (#7990).
-      if (state.phase === "starting") return;
+      // This meeting's start is already under way: a second press would
+      // only wait behind it (#7990). Another meeting's start is not this
+      // press's: it goes on, and is told why it can't record.
+      if (state.phase === "starting" && heldHere) return;
       void record(minutes);
     },
   };

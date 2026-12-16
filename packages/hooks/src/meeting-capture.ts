@@ -65,8 +65,10 @@ export const RECORDING_SCREEN_WORDS = {
    * its pill stops the recording and sends it.
    */
   endMeeting: "End meeting",
-  /** The bar's pencil: a note, typed over the keyboard. */
-  note: "Add a note",
+  /** End meeting asks first, by its own name, until it can be undone. */
+  endTitle: "End meeting?",
+  /** The recording's mark in the shell, to a screen reader: where it leads. */
+  markHint: "Opens the meeting this recording is for.",
   /**
    * Another app holds the microphone (a call, dictation): nothing is being
    * recorded. The phone doesn't say which app, so neither does the bar.
@@ -87,8 +89,6 @@ export const RECORDING_SCREEN_WORDS = {
   askTitle: "Record this meeting?",
   askLine: "Everyone invited sees that it is being recorded.",
   notNow: "Not now",
-  /** By who is here, for everyone invited, while a phone records it. */
-  recordingMark: MEETING_RECORDER_COPY.recording,
 } as const;
 
 type Ready = Extract<EventPage, { status: "ready" }>;

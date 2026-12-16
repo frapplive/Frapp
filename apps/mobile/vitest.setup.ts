@@ -532,6 +532,8 @@ vi.mock("react-native-reanimated", () => {
     // (`frapp/ui/sheet.tsx`).
     SlideInDown: entering({ animation: "SlideInDown" }),
     SlideOutDown: entering({ animation: "SlideOutDown" }),
+    FadeInUp: entering({ animation: "FadeInUp" }),
+    FadeOutUp: entering({ animation: "FadeOutUp" }),
     // The composer's box moving between one row and two (#7627).
     LinearTransition: entering({ animation: "LinearTransition" }),
     ReduceMotion: { System: "system", Always: "always", Never: "never" },

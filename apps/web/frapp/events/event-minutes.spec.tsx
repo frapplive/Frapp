@@ -108,7 +108,7 @@ vi.mock("@repo/hooks/use-who-directory", () => ({
 // Nobody is recording these meetings (`event-page.spec.tsx` holds that mark).
 vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-meetings")>()),
-  useLiveMeetingRecordings: () => ({ data: undefined }),
+  useEventRecordingNow: () => false,
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),

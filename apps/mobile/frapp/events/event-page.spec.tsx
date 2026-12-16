@@ -239,9 +239,15 @@ vi.mock("@repo/hooks", async () => {
       byId: {},
     }),
     useViewerUserId: () => "u1",
-    useLiveMeetingRecordings: (options?: { enabled?: boolean }) => {
+    useEventRecordingNow: (
+      eventId: string,
+      options?: { enabled?: boolean },
+    ) => {
       state.liveRecordingsRead.push(options?.enabled ?? true);
-      return { data: options?.enabled === false ? [] : state.liveRecordings };
+      return (
+        options?.enabled !== false &&
+        state.liveRecordings.some((row) => row.event_id === eventId)
+      );
     },
     useChannels: () => ({
       data: state.channels,
@@ -565,6 +571,7 @@ describe("an event's screen on the phone", () => {
     state.canAddEvents = false;
     state.liveRecordings = [];
     state.liveRecordingsRead = [];
+    state.minutesBar = null;
     state.hold = null;
     state.card = null;
     state.readers = null;
@@ -1599,7 +1606,7 @@ describe("an event's screen on the phone", () => {
       tree!.root.findAll(
         (node) =>
           node.props.accessibilityLabel ===
-            RECORDING_SCREEN_WORDS.recordingMark && node.props.accessible,
+            RECORDING_SCREEN_WORDS.recording && node.props.accessible,
       ),
     ).not.toHaveLength(0);
     await pickTabIfAny("Notes");
@@ -1627,41 +1634,60 @@ describe("an event's screen on the phone", () => {
     state.recorder = { ...state.recorder, holding: false };
   });
 
-  it("says Recording in the head to everyone while another phone records it, and offers nobody Start minutes (#8045)", async () => {
+  // The review of #8045's bar: hiding Start minutes while another phone
+  // recorded left an officer with a draft of their own on "Post minutes"
+  // in the middle of the meeting.
+  it("says Recording in the head while another phone records it, and still starts minutes, by hand only (#8045)", async () => {
     state.page = ready({
       phase: "live",
       attendanceAction: "Take attendance",
       live: { title: "3 of 14 here", detail: "Until 7:48 PM" },
     });
-    state.minutesBar = { line: "Tess Vaughn is writing", draftId: null };
+    state.minutesBar = { line: null, draftId: null };
     state.liveRecordings = [
       { event_id: "other", user_id: "u2" },
       { event_id: "e1", user_id: "u2" },
     ];
     await draw();
-    expect(screenText(tree!)).toContain(RECORDING_SCREEN_WORDS.recordingMark);
-    const bar = tree!.root.find((node) => node.props.main !== undefined);
-    // Take attendance is still theirs to do.
-    expect(bar.props.main.label).toBe("Take attendance");
-    expect(screenText(tree!)).not.toContain(MINUTES_BAR_WORDS.start);
-    state.minutesBar = null;
-  });
-
-  it("doesn't take another meeting's recording, or this phone's own beat, for someone else recording this one", async () => {
-    state.page = ready({ phase: "live", attendanceAction: "Take attendance" });
-    state.minutesBar = { line: null, draftId: null };
-    state.liveRecordings = [
-      { event_id: "other", user_id: "u2" },
-      // This phone's own beat can outlast its recording by a minute.
-      { event_id: "e1", user_id: "u1" },
-    ];
-    await draw();
-    expect(screenText(tree!)).not.toContain(
-      RECORDING_SCREEN_WORDS.recordingMark,
-    );
+    expect(screenText(tree!)).toContain(RECORDING_SCREEN_WORDS.recording);
     const bar = tree!.root.find((node) => node.props.main !== undefined);
     expect(bar.props.main.label).toBe(MINUTES_BAR_WORDS.start);
-    state.minutesBar = null;
+    // No microphone on it, and no Record behind it.
+    expect(bar.props.main.symbol).toBeUndefined();
+    expect(
+      tree!.root.findAll((node) => Array.isArray(node.props.entries)),
+    ).toEqual([]);
+  });
+
+  it("keeps an officer's own draft on Minutes, never Post, while another phone records the meeting", async () => {
+    state.page = ready({ phase: "live", attendanceAction: "Take attendance" });
+    state.minutes = draftMinutes();
+    state.minutesBar = { line: MINUTES_BAR_WORDS.you, draftId: "m1" };
+    state.liveRecordings = [{ event_id: "e1", user_id: "u2" }];
+    await draw();
+    const bar = tree!.root.find((node) => node.props.main !== undefined);
+    expect(bar.props.main.label).toBe(MINUTES_BAR_WORDS.open);
+    expect(screenText(tree!)).not.toContain(MINUTES_DRAFT_COPY.post);
+  });
+
+  it("doesn't take another meeting's recording for this one, and does take the same officer's other phone", async () => {
+    state.page = ready({ phase: "live", attendanceAction: "Take attendance" });
+    state.minutesBar = { line: null, draftId: null };
+    state.liveRecordings = [{ event_id: "other", user_id: "u2" }];
+    await draw();
+    expect(screenText(tree!)).not.toContain(
+      RECORDING_SCREEN_WORDS.recording,
+    );
+    let bar = tree!.root.find((node) => node.props.main !== undefined);
+    expect(bar.props.main.label).toBe(MINUTES_BAR_WORDS.start);
+    expect(bar.props.main.symbol).toBe("mic");
+
+    // The viewer's own account, on a phone that isn't this one.
+    state.liveRecordings = [{ event_id: "e1", user_id: "u1" }];
+    await draw();
+    expect(screenText(tree!)).toContain(RECORDING_SCREEN_WORDS.recording);
+    bar = tree!.root.find((node) => node.props.main !== undefined);
+    expect(bar.props.main.symbol).toBeUndefined();
   });
 
   it("asks who is recording only while the meeting is on", async () => {
@@ -1670,7 +1696,7 @@ describe("an event's screen on the phone", () => {
     await draw();
     expect(state.liveRecordingsRead.every((enabled) => !enabled)).toBe(true);
     expect(screenText(tree!)).not.toContain(
-      RECORDING_SCREEN_WORDS.recordingMark,
+      RECORDING_SCREEN_WORDS.recording,
     );
   });
 

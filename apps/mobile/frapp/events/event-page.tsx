@@ -1,7 +1,7 @@
 import { type ReactNode, useRef, useState } from "react";
 import { useRouter } from "expo-router";
 import { stageMinutes, stagedMinutesOf } from "@repo/chat-core/staged-minutes";
-import { useLiveMeetingRecordings, useViewerUserId } from "@repo/hooks";
+import { useEventRecordingNow, useViewerUserId } from "@repo/hooks";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   useEventMinutes,
@@ -82,8 +82,8 @@ type RecorderParts = {
   startsMinutes: boolean;
   /** A phone is recording the meeting now: the head says so to everyone. */
   recording: boolean;
-  /** The start card's Record. */
-  record: (minutes: Promise<string | null>) => void;
+  /** The start card's Record, unless another phone is recording it. */
+  record: ((minutes: Promise<string | null>) => void) | undefined;
 };
 
 /**
@@ -235,22 +235,20 @@ export function EventScreen({
     notesShown: () => shownTab.current === "notes",
     onViewNotes: () => openTab("notes"),
   });
-  // Who else is recording it, read while it is on. This phone's own
-  // recording is the recorder's to say: its beat can outlast it by a minute.
-  const liveRecordings = useLiveMeetingRecordings({
+  // Whether a phone is recording it, read while it is on, by the rule web
+  // reads it by. Not this phone, it is another one, even the same
+  // officer's second phone: Record is not offered here then, and writing
+  // by hand still is.
+  const recordingNow = useEventRecordingNow(eventId, {
     enabled: page.status === "ready" && page.phase === "live",
   });
   const recordedElsewhere =
-    page.status === "ready" &&
-    page.phase === "live" &&
-    !!viewerId &&
-    (liveRecordings.data ?? []).some(
-      (row) => row.event_id === eventId && row.user_id !== viewerId,
-    );
+    recordingNow && !recorder.recording && !recorder.holding;
+  const record = recordedElsewhere ? undefined : recorder.record;
   // While the meeting is on: Start minutes, which asks Record or Write by
   // hand (3B8, #7282).
   const minutesStart = useMinutesStart(page.status === "ready" ? page : null, {
-    onRecord: recorder.record,
+    onRecord: record,
   });
 
   // Before it starts, in the two hours ahead: Start now, for whoever may
@@ -308,8 +306,8 @@ export function EventScreen({
         // if it is still owed. Otherwise, while the meeting is on, Start
         // minutes is the white button, even once the draft has words (Post
         // waits for the meeting to end), with Take attendance beside it
-        // until everyone invited is marked; nobody is offered it while
-        // another phone records the meeting. After it, a draft's bar is
+        // until everyone invited is marked; while another phone records the
+        // meeting it only writes by hand. After it, a draft's bar is
         // Post minutes alone. A meeting that is over has no bar at all:
         // people open it to read its minutes, so Edit attendance, rarely
         // needed by then, is a row in its ⋯ (Paul, 2026-12-14, #7976). In
@@ -319,7 +317,7 @@ export function EventScreen({
           attendLabel ? (
             <ActionBar main={{ label: attendLabel, onPress: openPeople }} />
           ) : undefined
-        ) : minutesStart && !recordedElsewhere ? (
+        ) : minutesStart ? (
           <>
             <ActionBar
               summary={
@@ -336,7 +334,10 @@ export function EventScreen({
               }
               main={{
                 label: minutesStart.label,
-                symbol: minutesStart.draftId ? undefined : "mic",
+                symbol:
+                  minutesStart.records && !minutesStart.draftId
+                    ? "mic"
+                    : undefined,
                 pending: minutesStart.pending,
                 onPress: minutesStart.onPress,
               }}
@@ -434,8 +435,8 @@ export function EventScreen({
             notes: recorder.notes,
             status: recorder.status,
             startsMinutes: !!minutesStart || recorder.holding,
-            recording: recorder.recording || recordedElsewhere,
-            record: recorder.record,
+            recording: recorder.recording || recordingNow,
+            record,
           }}
           onTabsAt={(y) => {
             tabsY.current = y;
@@ -505,27 +506,42 @@ function EventScreenBody({
   onChangeSuggestion: (change: SuggestionChange) => void;
 }) {
   switch (page.status) {
+    // A recording this phone holds for the meeting is on the phone, so its
+    // line and its ways on (Try again, Write it out, Delete) show whatever
+    // the page's own read does: the recording's mark leads here, and hides
+    // here (#8045).
     case "loading":
       return (
-        <Skeleton label={EVENT_PAGE_WORDS.loading}>
-          <SkeletonLine />
-          <SkeletonLine />
-          <SkeletonRow />
-          <SkeletonRow />
-        </Skeleton>
+        <>
+          {recorder.status}
+          <Skeleton label={EVENT_PAGE_WORDS.loading}>
+            <SkeletonLine />
+            <SkeletonLine />
+            <SkeletonRow />
+            <SkeletonRow />
+          </Skeleton>
+        </>
       );
     case "gone":
-      return <EmptyLine line={EVENT_PAGE_WORDS.gone} />;
+      return (
+        <>
+          {recorder.status}
+          <EmptyLine line={EVENT_PAGE_WORDS.gone} />
+        </>
+      );
     case "error":
       return (
-        <View style={styles.inset}>
-          <ErrorCard
-            title={EVENT_PAGE_WORDS.cantLoad}
-            error={page.error}
-            retrying={page.retrying}
-            onRetry={page.retry}
-          />
-        </View>
+        <>
+          {recorder.status}
+          <View style={styles.inset}>
+            <ErrorCard
+              title={EVENT_PAGE_WORDS.cantLoad}
+              error={page.error}
+              retrying={page.retrying}
+              onRetry={page.retry}
+            />
+          </View>
+        </>
       );
     default:
       return (
@@ -708,12 +724,12 @@ function EventHead({
           {recording ? (
             <View
               accessible
-              accessibilityLabel={RECORDING_SCREEN_WORDS.recordingMark}
+              accessibilityLabel={RECORDING_SCREEN_WORDS.recording}
               style={styles.recording}
             >
               <View style={styles.recordingDot} />
               <Text style={styles.recordingWord}>
-                {RECORDING_SCREEN_WORDS.recordingMark}
+                {RECORDING_SCREEN_WORDS.recording}
               </Text>
             </View>
           ) : null}

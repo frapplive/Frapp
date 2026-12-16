@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
   clearRefusal: vi.fn(),
   meetingPending: false,
   permissions: ["meetings:record"] as string[] | undefined,
+  permissionsFailed: false,
   server: null as null | { available: boolean; blocked: string | null },
   meetingNotes: false,
   primary: null as { label: string; does: string } | null,
@@ -71,6 +72,7 @@ vi.mock("@repo/hooks", () => ({
   useMeetingDraft: () => ({ data: null }),
   useMyPermissions: () => ({
     data: state.permissions ? { permissions: state.permissions } : undefined,
+    isError: state.permissionsFailed,
   }),
 }));
 vi.mock("@/lib/ai/availability", () => ({
@@ -312,6 +314,46 @@ describe("Record on a meeting's page", () => {
     expect(state.toast).not.toHaveBeenCalled();
   });
 
+  // The review of #8045's bar: a failed read left the notice open with
+  // Record grey and nothing said.
+  it("says it can't record when who may record couldn't be read, and closes", async () => {
+    state.permissions = undefined;
+    state.permissionsFailed = true;
+    await draw("m1");
+    await act(async () => recorder.record(Promise.resolve("m1")));
+    expect(asking()).toBe(false);
+    expect(state.toast).toHaveBeenCalledTimes(1);
+    state.permissionsFailed = false;
+  });
+
+  // And: a recording the phone holds found its minutes only through reads,
+  // so with no connection its page had no bar and no way on.
+  it("is the bar for a recording this phone holds for the meeting before any read has answered", async () => {
+    state.recorder = { phase: "recording", subject, seconds: 9, paused: null };
+    await draw(null);
+    expect(recorder.bar).toBeDefined();
+    expect(recorder.holding).toBe(true);
+    expect(recorder.recording).toBe(true);
+  });
+
+  it("goes on past another meeting's start, and bails only on this meeting's own", async () => {
+    state.recorder = {
+      phase: "starting",
+      subject: { ...subject, meetingId: "m2", eventId: "e2" },
+    };
+    await draw("m1");
+    await act(async () => recorder.record(Promise.resolve("m1")));
+    // Told why, not ignored: the minutes were already started for it.
+    expect(state.toast).toHaveBeenCalledTimes(1);
+
+    state.toast.mockClear();
+    state.recorder = { phase: "starting", subject };
+    await redraw("m1");
+    await act(async () => recorder.record(Promise.resolve("m1")));
+    expect(asking()).toBe(false);
+    expect(state.toast).not.toHaveBeenCalled();
+  });
+
   it("closes without a second word when the minutes couldn't be started", async () => {
     await draw();
     await act(async () => recorder.record(Promise.resolve(null)));
@@ -389,7 +431,7 @@ describe("the page's bar while this phone records it", () => {
   it("is the page's own bar again on another meeting's recording, and once this one has stopped", async () => {
     state.recorder = {
       phase: "recording",
-      subject: { ...subject, meetingId: "m2" },
+      subject: { ...subject, meetingId: "m2", eventId: "e2" },
       seconds: 9,
       paused: null,
     };
@@ -456,7 +498,7 @@ describe("a note taken while it records", () => {
     why: null,
     key: state === "saved" ? null : 3,
   });
-  const openBox = () => press(RECORDING_SCREEN_WORDS.note);
+  const openBox = () => press(RECORDING_SCREEN_WORDS.addNote);
   const save = async () => {
     await act(async () => {
       tree!.root
@@ -511,6 +553,23 @@ describe("a note taken while it records", () => {
     expect(state.toast).toHaveBeenCalledTimes(1);
   });
 
+  // The review of #8045's bar: one note refused an hour ago silenced every
+  // note after it.
+  it("still says Note saved after an earlier note was refused", async () => {
+    state.recorder = recording;
+    state.notes = [note("refused")];
+    state.draft = "Kitchen crews vote";
+    await draw("m1");
+    await openBox();
+    await save();
+    state.notes = [note("refused"), note("waiting")];
+    await redraw("m1");
+    expect(state.toast).not.toHaveBeenCalled();
+    state.notes = [note("refused"), note("saved")];
+    await redraw("m1");
+    expect(state.toast).toHaveBeenCalledTimes(1);
+  });
+
   it("says nothing more when the notes are on screen: the note is there to see", async () => {
     page.notesShown = true;
     state.recorder = recording;
@@ -559,7 +618,7 @@ describe("a note taken while it records", () => {
     state.recorder = recording;
     state.canNote = false;
     await draw("m1");
-    expect(button(RECORDING_SCREEN_WORDS.note)).toBeUndefined();
+    expect(button(RECORDING_SCREEN_WORDS.addNote)).toBeUndefined();
     expect(recorder.notes).toBeUndefined();
   });
 });

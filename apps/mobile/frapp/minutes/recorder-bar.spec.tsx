@@ -37,6 +37,7 @@ const on = {
   resume: vi.fn(),
   end: vi.fn(),
   settings: vi.fn(),
+  dismiss: vi.fn(),
 };
 
 function drawBar(view: RecorderBarView, { notes = true } = {}) {
@@ -52,6 +53,7 @@ function drawBar(view: RecorderBarView, { notes = true } = {}) {
           onResume={on.resume}
           onEnd={on.end}
           onSettings={on.settings}
+          onDismiss={on.dismiss}
         />
       </FrappUi>,
     );
@@ -141,7 +143,9 @@ describe("the recorder's bar on the phone", () => {
   it("paused: Resume and End meeting, two taps from recording to ended", () => {
     drawBar({ kind: "paused", clock: "4:12" });
     expect(screenText(tree!)).toContain("4:12");
-    expect(buttons()).toEqual(["Resume", "End meeting"]);
+    // Resume is where Pause was, at the bar's end: a second press in the
+    // same place resumes, and never ends the meeting.
+    expect(buttons()).toEqual(["End meeting", "Resume"]);
     expect(warned()).toBe(false);
     press("Resume");
     expect(on.resume).toHaveBeenCalledTimes(1);
@@ -161,7 +165,9 @@ describe("the recorder's bar on the phone", () => {
     );
     // Resume can't succeed while the other app holds it: what was recorded
     // must still be savable.
-    expect(buttons()).toEqual(["Resume", "End meeting"]);
+    // Resume is where Pause was, at the bar's end: a second press in the
+    // same place resumes, and never ends the meeting.
+    expect(buttons()).toEqual(["End meeting", "Resume"]);
     // Said when it appears.
     expect(
       tree!.root.findAll(
@@ -181,9 +187,12 @@ describe("the recorder's bar on the phone", () => {
     drawBar({ kind: "mic_off" });
     expect(screenText(tree!)).toContain("Microphone is off");
     expect(warned()).toBe(true);
-    expect(buttons()).toEqual(["Settings"]);
+    // Dismiss gives the page its own bar back without a trip to Settings.
+    expect(buttons()).toEqual(["Dismiss", "Settings"]);
     press("Settings");
     expect(on.settings).toHaveBeenCalledTimes(1);
+    press("Dismiss");
+    expect(on.dismiss).toHaveBeenCalledTimes(1);
   });
 });
 

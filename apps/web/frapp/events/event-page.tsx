@@ -15,7 +15,7 @@ import {
   type EventPageFact,
 } from "@repo/hooks/event-page";
 import { RECORDING_SCREEN_WORDS } from "@repo/hooks/meeting-capture";
-import { useLiveMeetingRecordings } from "@repo/hooks/use-meetings";
+import { useEventRecordingNow } from "@repo/hooks/use-meetings";
 import {
   MINUTES_CARD_WORDS,
   MINUTES_DRAFT_COPY,
@@ -399,12 +399,9 @@ function ReadyBody({
   const start = useMinutesStartButton(page);
   // Whoever's phone is recording it, read while it is on, so everyone here
   // sees that it is (#8045).
-  const recordings = useLiveMeetingRecordings({
+  const recording = useEventRecordingNow(page.event.id, {
     enabled: page.phase === "live",
   });
-  const recording =
-    page.phase === "live" &&
-    (recordings.data ?? []).some((row) => row.event_id === page.event.id);
   // Everyone invited has a mark: Take attendance steps aside, and People
   // still marks one that needs changing (Paul, 2026-12-15).
   const attendAction =
@@ -608,7 +605,7 @@ function LiveSide({
                 aria-hidden="true"
                 className="fr:size-dot fr:rounded-full fr:bg-bad"
               />
-              {RECORDING_SCREEN_WORDS.recordingMark}
+              {RECORDING_SCREEN_WORDS.recording}
             </p>
           ) : null}
         </div>
