@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { markLegalAcceptanceRecorded } from "./legal-acceptance";
-import type { HouseInput } from "./house-layout";
+import type { HouseInput } from "@repo/validation/house-layout";
 import { houseInputFrom, useHouse } from "./use-house";
 
 /**

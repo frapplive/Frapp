@@ -14,6 +14,10 @@ import { ROLE_REPOSITORY } from '#domain/repositories/role.repository.interface'
 import type { IRoleRepository } from '#domain/repositories/role.repository.interface';
 import { ROLE_TIER_REPOSITORY } from '#domain/repositories/role-tier.repository.interface';
 import type { IRoleTierRepository } from '#domain/repositories/role-tier.repository.interface';
+import type {
+  AnonymousHouse,
+  AnonymousHouseRoom,
+} from '@repo/validation/house-layout';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { HouseService, type House, type HouseClass } from './house.service';
 import { InviteService, type InviteDetails } from './invite.service';
@@ -35,30 +39,15 @@ export interface InviteSharer {
 }
 
 /**
- * One lit room on the invite card's house (#6560): who lives there as
- * initials and a face only. No names until the visitor signs in.
- */
-export interface InviteHouseRoom {
-  /** The membership's id, so a signed-in member finds their own room. */
-  id: string;
-  /** "EB": the letters the face shows without a photo (`faceInitials`). */
-  initials: string;
-  /** A short-lived signed address for their photo, or null for initials. */
-  avatar_url: string | null;
-  pledge_class_id: string | null;
-  joined_at: string;
-}
-
-/**
  * The house on a live invite's card (#6560): `GET /v1/house`'s shape with
- * every name taken off. Members come in the Directory's fraternal order, since
- * the client has no last names to sort by.
+ * every name taken off, each room initials and a face only. Members come in
+ * the Directory's fraternal order, since the client has no last names to sort
+ * by. The shape is `@repo/validation`'s, which the bid page and the bid
+ * email's picture draw from (`bidHouseInput`, #6566), so one declaration
+ * holds for all of them.
  */
-export interface InviteHouse {
-  classes: HouseClass[];
-  members: InviteHouseRoom[];
-  invited_pending: number;
-}
+export type InviteHouseRoom = AnonymousHouseRoom;
+export type InviteHouse = AnonymousHouse;
 
 /** `POST /v1/invites/details`: the card's facts, its sharer and its house. */
 export interface InviteCard extends InviteDetails {

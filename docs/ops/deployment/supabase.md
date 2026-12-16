@@ -372,13 +372,27 @@ only, and the screen calls `verifyOtp({ email, token, type: "recovery" })`, then
 **The templates.** Subjects are unchanged. `mailer_otp_exp` (the code's lifetime) is left at
 its value, so the copy says only that it expires soon.
 
-Magic Link, subject `Sign in to Frapp`:
+*2026-12-16 ([#6566](https://github.com/frapplive/Frapp/issues/6566)):* the bodies are now
+the API's email layout drawn with `{{ .Token }}` as the code, so they look like every other
+email Frapp sends. The words are the same as the bare bodies they replace, plus a small "Frapp" line
+above the heading and the footer "Sent by Frapp", as every API email has. Each body is a whole file, too long to quote here: paste the file's
+contents, as they are, into the template's Source.
 
-`<h2>Sign in to Frapp</h2><p>Your code is <strong>{{ .Token }}</strong>. Enter it where you asked for it. It expires soon.</p><p>If you did not ask to sign in, you can ignore this email.</p>`
+- Magic Link, subject `Sign in to Frapp`: [`supabase/templates/magic-link.html`](../../../supabase/templates/magic-link.html)
+- Confirm signup, subject `Confirm your Frapp account`: [`supabase/templates/confirmation.html`](../../../supabase/templates/confirmation.html)
 
-Confirm signup, subject `Confirm your Frapp account`:
+Neither file is edited by hand. Both are written by
+`npm run email:preview -w apps/api -- --write-supabase` from
+`apps/api/src/infrastructure/email/templates/supabase-auth.email.ts`, and
+`supabase-auth.email.spec.ts` fails when a file and the layout disagree. They still print
+`{{ .Token }}` and make no link: `scripts/ci/__tests__/staging-conformance.test.mjs` runs
+`checkAuthMagicLink`'s code-only judgment on both files, so a body the daily runs would
+fail fails CI first. Until a project
+has the new files pasted, the bare bodies below stay valid there:
 
-`<h2>Confirm your email</h2><p>Your code is <strong>{{ .Token }}</strong>. Enter it where you created your account to finish setting it up. It expires soon.</p><p>If you did not create a Frapp account, you can ignore this email.</p>`
+Magic Link: `<h2>Sign in to Frapp</h2><p>Your code is <strong>{{ .Token }}</strong>. Enter it where you asked for it. It expires soon.</p><p>If you did not ask to sign in, you can ignore this email.</p>`
+
+Confirm signup: `<h2>Confirm your email</h2><p>Your code is <strong>{{ .Token }}</strong>. Enter it where you created your account to finish setting it up. It expires soon.</p><p>If you did not create a Frapp account, you can ignore this email.</p>`
 
 The local stack sends the same two, from `supabase/templates/` (`supabase/config.toml`;
 confirmations are off locally, so only Magic Link goes out unless a run turns them on).

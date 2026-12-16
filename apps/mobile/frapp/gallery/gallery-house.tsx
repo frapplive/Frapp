@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useWindowDimensions } from "react-native";
-import { HOUSE_STATES, type HouseState } from "@repo/hooks/house-layout";
+import { HOUSE_STATES, type HouseState } from "@repo/validation/house-layout";
 import { northfieldHouse } from "@repo/hooks/house-fixtures";
 import { House } from "../onboarding/house";
 import { faceTint, size } from "../theme";

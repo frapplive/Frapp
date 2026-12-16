@@ -1,3 +1,5 @@
+import type { HouseInput } from '@repo/validation/house-layout';
+
 export const EMAIL_PROVIDER = 'EMAIL_PROVIDER';
 
 export interface SendInviteEmailParams {
@@ -96,6 +98,24 @@ export interface SendBidEmailParams {
   expiresAt: string | null;
   /** Who extended it, by first name; null drops it. */
   extenderFirstName: string | null;
+  /**
+   * The chapter's house as the bid page draws it, read as the bid goes out,
+   * for the email's picture (#6566). Null or absent sends no picture.
+   */
+  house?: BidEmailHouse | null;
+}
+
+/** What the bid email's picture of the house is drawn from (#6566). */
+export interface BidEmailHouse {
+  /** The house with the names taken off (`bidHouseInput`), your room waiting. */
+  input: HouseInput;
+  /**
+   * The chapter's mark for the gable, best first: its short name, then its
+   * initials. The picture draws the first its font can.
+   */
+  marks: string[];
+  /** The chapter's colour, solid, and the colour on it; null for Frapp's gold. */
+  accent: { primary: string; onPrimary: string } | null;
 }
 
 /**

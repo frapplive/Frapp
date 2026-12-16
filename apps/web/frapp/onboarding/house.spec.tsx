@@ -4,7 +4,7 @@ import {
   HOUSE_STATES,
   type HouseInput,
   type HouseResident,
-} from "@repo/hooks/house-layout";
+} from "@repo/validation/house-layout";
 import { faceTint } from "@repo/theme/tokens";
 import { House } from "./house";
 

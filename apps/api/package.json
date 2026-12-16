@@ -42,7 +42,8 @@
     "check:ai-schemas": "node --conditions=source -r ts-node/register src/check-ai-schemas.ts",
     "ai:open-reports": "node --conditions=source -r ts-node/register src/open-ai-reports.ts",
     "ai:open-suggestion-changes": "node --conditions=source -r ts-node/register src/open-ai-suggestion-changes.ts",
-    "openapi:export": "node --conditions=source -r ts-node/register src/export-openapi.ts"
+    "openapi:export": "node --conditions=source -r ts-node/register src/export-openapi.ts",
+    "email:preview": "TS_NODE_TRANSPILE_ONLY=1 TS_NODE_COMPILER_OPTIONS='{\"rootDir\":\".\"}' node --conditions=source -r ts-node/register src/email-preview.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
@@ -72,11 +73,13 @@
     "helmet": "^9.0.0",
     "jszip": "^3.10.2",
     "mammoth": "^1.13.1",
+    "opentype.js": "1.3.4",
     "pdf-lib": "^1.17.1",
     "pg": "^8.23.1",
     "posthog-node": "^6.9.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
+    "sharp": "0.35.6",
     "stripe": "^23.3.0",
     "undici": "^8.14.1",
     "unpdf": "^3.0.0",
@@ -96,6 +99,7 @@
     "@types/express": "^5.0.0",
     "@types/jest": "^30.0.0",
     "@types/node": "^26.6.12",
+    "@types/opentype.js": "1.3.9",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
     "@types/ws": "^8.18.2",

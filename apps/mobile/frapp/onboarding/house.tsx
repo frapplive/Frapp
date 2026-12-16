@@ -24,7 +24,7 @@ import {
   type HouseLayout,
   type HouseRoom,
   type HouseState,
-} from "@repo/hooks/house-layout";
+} from "@repo/validation/house-layout";
 import { houseWords } from "@repo/validation";
 import { ChapterMark } from "../shell/chapter-mark";
 import { color, elevation, house, motion, opacity, text } from "../theme";

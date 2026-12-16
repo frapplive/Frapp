@@ -93,6 +93,8 @@ The parity check covers every `SYNCED` destination. The React lockup component i
 
 No transactional email templates exist in-repo yet; this binds the first ones built.
 
+*Corrected 2026-12-16 (#6566):* they exist now. Every email the API sends, and Supabase's two code emails, are drawn by one layout, `apps/api/src/infrastructure/email/layout/email-layout.ts`. It names the product as a small "Frapp" line over the heading, in text, not the lockup, because Gmail and Outlook don't display SVG images, and a raster lockup would be one more attachment that mail apps block by default. The bullets below still bind any email that does carry the mark.
+
 - Prefer embedding **`frapp-lockup.svg`** (from `node_modules/@repo/brand-assets/assets/` after install, or copied at build time).
 - When inlined in HTML that supports CSS, the word uses `currentColor`. A fixed word fill for clients that ignore `currentColor` is `#1A1A1A` on light and `#DDB844` is the crest, not the word.
 - Product marks are **not** interchangeable with chapter logos from Storage.

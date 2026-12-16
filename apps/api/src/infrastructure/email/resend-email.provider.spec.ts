@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import * as housePicture from './house/house-picture';
 import { ResendEmailProvider } from './resend-email.provider';
 
 describe('ResendEmailProvider', () => {
@@ -76,6 +77,80 @@ describe('ResendEmailProvider', () => {
     expect(body.reply_to).toBeUndefined();
   });
 
+  describe("the bid email's picture of the house (#6566)", () => {
+    const bid = {
+      to: 'leo@state.edu',
+      bidUrl: 'https://app.frapp.live/bid#token',
+      chapterName: 'Northfield',
+      firstName: 'Leo',
+      className: 'Spring 2027',
+      expiresAt: null,
+      extenderFirstName: 'Dev',
+      house: {
+        input: {
+          classes: [{ id: 'c1', name: 'Spring 2027' }],
+          residents: [
+            {
+              id: 'm1',
+              name: 'O H',
+              photo: null,
+              classId: 'c1',
+              joinedAt: '2026-01-01T00:00:00.000Z',
+            },
+          ],
+          invitedPending: 0,
+          viewer: { seatClassId: 'c1' },
+          seenAt: null,
+        },
+        marks: ['N'],
+        accent: null,
+      },
+    };
+    const provider = () =>
+      new ResendEmailProvider({
+        apiKey: 're_test',
+        fromAddress: 'Frapp <invites@mail.frapp.live>',
+      });
+
+    it('attaches the picture inline and shows it with its words', async () => {
+      const fetchMock = jest
+        .spyOn(global, 'fetch')
+        .mockResolvedValue(new Response(null, { status: 200 }));
+      await expect(provider().sendBidEmail(bid)).resolves.toBe(true);
+      const body = JSON.parse((fetchMock.mock.calls[0][1] as any).body);
+      expect(body.attachments).toHaveLength(1);
+      expect(body.attachments[0]).toMatchObject({
+        filename: 'house.png',
+        content_type: 'image/png',
+        content_id: 'house',
+      });
+      expect(
+        Buffer.from(body.attachments[0].content, 'base64')
+          .subarray(1, 4)
+          .toString(),
+      ).toBe('PNG');
+      expect(body.html).toContain('src="cid:house"');
+      expect(body.text).toContain(
+        "Northfield's house: 1 room, and a room waiting for you in the Spring 2027 class.",
+      );
+    });
+
+    it('sends without the picture when it cannot be drawn', async () => {
+      jest
+        .spyOn(housePicture, 'drawHousePicture')
+        .mockRejectedValue(new Error('no librsvg'));
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+      const fetchMock = jest
+        .spyOn(global, 'fetch')
+        .mockResolvedValue(new Response(null, { status: 200 }));
+      await expect(provider().sendBidEmail(bid)).resolves.toBe(true);
+      const body = JSON.parse((fetchMock.mock.calls[0][1] as any).body);
+      expect(body.attachments).toBeUndefined();
+      expect(body.html).not.toContain('cid:');
+      expect(String(warn.mock.calls[0]?.[0])).toContain('without its picture');
+    });
+  });
+
   it('leads with the chapter, has one button and no raw link in the HTML (#5628)', async () => {
     const fetchMock = jest
       .spyOn(global, 'fetch')
@@ -92,7 +167,14 @@ describe('ResendEmailProvider', () => {
     });
 
     const body = JSON.parse((fetchMock.mock.calls[0][1] as any).body);
-    const html: string = body.html;
+    // The body as every mail app but Outlook on Windows reads it: Outlook's
+    // own copy of the button sits in a comment only it reads, with the same
+    // link (#6566).
+    const outlook = /<!--\[if mso\]>([\s\S]*?)<!\[endif\]-->/.exec(body.html);
+    expect(outlook?.[1].split('join?token=abc')).toHaveLength(2);
+    const html: string = body.html
+      .replace(/<head>[\s\S]*<\/head>/, '')
+      .replace(outlook?.[0] ?? '', '');
     expect(html.indexOf('Phi Gamma Delta Tau Nu')).toBeLessThan(
       html.indexOf('invited to join'),
     );

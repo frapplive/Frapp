@@ -19,6 +19,10 @@ apps/landing
 packages/hooks
 packages/api-sdk
 packages/theme
+# …except the font the bid email's picture of the house draws its letters in
+# (apps/api/src/infrastructure/email/house/house-picture.ts, #6566).
+!packages/theme/fonts/Figtree-Bold.ttf
+!packages/theme/fonts/OFL-Figtree.txt
 packages/eslint-config
 packages/database
 

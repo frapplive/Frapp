@@ -15,7 +15,7 @@ import {
 import { recruitmentAccess } from "@repo/hooks/recruitment-settings";
 import { chapterAccentVars } from "@repo/chapter-theme/accent-vars";
 import { BID_WORDS } from "@repo/validation";
-import { layoutHouse } from "@repo/hooks/house-layout";
+import { layoutHouse } from "@repo/validation/house-layout";
 import { house, timing } from "@repo/theme/tokens";
 import { House } from "../onboarding/house";
 import { ChapterMark } from "../shell/chapter-mark";
