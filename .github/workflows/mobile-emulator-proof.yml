@@ -59,7 +59,7 @@ on:
       limit_ms:
         description: The longest a channel may take from tap to messages
         type: string
-        default: "5000"
+        default: "8000"
 
 permissions:
   contents: read
@@ -85,7 +85,10 @@ jobs:
       REVERT: ${{ matrix.revert }}
       EXPECT: ${{ matrix.expect }}
       REPEATS: ${{ inputs.repeats || '4' }}
-      LIMIT_MS: ${{ inputs.limit_ms || '5000' }}
+      # From the data, not the stall alarm's 5 s (#8066): on this emulator a
+      # healthy tree's opens ran 2.98 to 5.65 s (24 opens, 4 runs; Maestro's
+      # own tap and reads are most of it), so 5 s flags a healthy tree.
+      LIMIT_MS: ${{ inputs.limit_ms || '8000' }}
       RESULTS: ${{ github.workspace }}/proof-results
       # API 34 x86_64 with Google APIs (Play services for Google sign-in):
       # a recent image, not the floor (the app inherits React Native's
