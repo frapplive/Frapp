@@ -8,6 +8,7 @@ import { BUILT_SETTINGS_PAGES } from "@repo/hooks/settings-pages";
 import {
   PLACE_PATHS,
   SHELL_PATHS,
+  channelDetailsPath,
   settingsPageRoute,
 } from "@/frapp/shell/places";
 import { resolveNotificationTarget } from "@/lib/notifications/targets";
@@ -81,7 +82,15 @@ describe("today's settings routes in the new Settings", () => {
       { module: "meetings", page: "sections" },
       () => settingsPageRoute({ id: "meetings" }, { view: "sections" }),
     ],
-    ["/channel-settings", { channelId: "c1" }, () => null],
+    // One channel's settings opens its details (#6450), and today's
+    // one-shot Description focus is dropped.
+    ["/channel-settings", { channelId: "c1" }, () => channelDetailsPath("c1")],
+    [
+      "/channel-settings",
+      { channelId: "c1", focus: "description", from: "link" },
+      () => channelDetailsPath("c1"),
+    ],
+    ["/channel-settings", {}, () => null],
   ])("%s %j hands off to %s", (route, params, path) => {
     const expected = path();
     expect(settingsHandoff(route, params)).toEqual(
@@ -89,7 +98,7 @@ describe("today's settings routes in the new Settings", () => {
     );
   });
 
-  it("marks an arrival at each old settings route but one channel's", () => {
+  it("marks an arrival at each old settings route", () => {
     expect(markLinkArrival("frapp://chapter-roles")).toBe(
       "frapp://chapter-roles?from=link",
     );
@@ -97,7 +106,7 @@ describe("today's settings routes in the new Settings", () => {
       "/preferences?page=chat&from=link",
     );
     expect(markLinkArrival("/channel-settings?channelId=c1")).toBe(
-      "/channel-settings?channelId=c1",
+      "/channel-settings?channelId=c1&from=link",
     );
     expect(HANDED_OFF_PATHNAMES).toContain("/module-settings");
   });

@@ -1105,6 +1105,31 @@ describe("a pane the sidebar asks for (#7833, #7899)", () => {
   });
 });
 
+// An old link to one channel's settings lands as `/chat?channel=<id>&pane=details`
+// (#6450): the details open once and the mark comes off the address.
+describe("a channel opened with its details (pane=details)", () => {
+  it("opens the channel's details and takes the mark off", () => {
+    page.params = new URLSearchParams("channel=c1&pane=details");
+    render(<Conversation channel={CHANNEL} />);
+    expect(pane()).toContain("details");
+    expect(consumeAddressParam).toHaveBeenCalledWith("pane", "details");
+  });
+
+  it("opens nothing for a direct conversation, which has no details", () => {
+    vi.mocked(consumeAddressParam).mockClear();
+    page.params = new URLSearchParams("channel=d1&pane=details");
+    render(<Conversation channel={DIRECT} />);
+    expect(pane()).toBeNull();
+    expect(consumeAddressParam).not.toHaveBeenCalledWith("pane", "details");
+  });
+
+  it("ignores a pane it doesn't know", () => {
+    page.params = new URLSearchParams("channel=c1&pane=nope");
+    render(<Conversation channel={CHANNEL} />);
+    expect(pane()).toBe("members");
+  });
+});
+
 describe("a direct conversation's three dots (R15Messages)", () => {
   const open = async () => {
     await press(CONVERSATION_MENU_WORDS.more);

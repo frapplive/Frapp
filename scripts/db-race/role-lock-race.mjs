@@ -43,7 +43,7 @@
 //                                                   a bare Postgres: applies
 //                                                   `supabase/migrations/` first
 // `DATABASE_URL` picks the database. CI runs the second form against a
-// Postgres service container in the `pglite-migrations` job.
+// Postgres container (scripts/ci/start-postgres.sh) in the `pglite-migrations` job.
 //
 // Fixtures are committed (the point is two transactions), each case in its own
 // chapter, and deleted at the end.

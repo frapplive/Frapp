@@ -116,7 +116,9 @@ vi.mock("@/lib/chapter-branding", () => ({
   }),
 }));
 
-import ChannelSettingsScreen from "@/app/(app)/channel-settings";
+// The screen itself: its route (`app/(app)/channel-settings.tsx`) wraps it
+// in the link hand-off, which `settings-handoff.spec.ts` covers.
+import ChannelSettingsScreen from "./channel-settings-screen";
 
 const copy = CHANNEL_SETTINGS_COPY;
 const channel = (over: Record<string, unknown> = {}) => ({
