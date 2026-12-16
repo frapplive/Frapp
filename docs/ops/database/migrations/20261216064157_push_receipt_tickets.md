@@ -1,4 +1,4 @@
-# 20261216054659_push_receipt_tickets.sql
+# 20261216064157_push_receipt_tickets.sql
 
 <!-- One page per migration: its promotion entry and its rollback recipe.
      check:migration-safety reads the two headings below. Shared procedure

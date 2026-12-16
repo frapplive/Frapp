@@ -17,7 +17,7 @@ export interface Notification {
 
 /**
  * One push Expo accepted, kept until its receipt is read
- * (`20261216054659_push_receipt_tickets.sql`, #1517). API-only (service role).
+ * (`20261216064157_push_receipt_tickets.sql`, #1517). API-only (service role).
  * Deleted with its `push_tokens` row.
  */
 export interface PushReceiptTicket {

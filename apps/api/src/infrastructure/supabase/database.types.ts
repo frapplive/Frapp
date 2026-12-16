@@ -379,7 +379,7 @@ export interface Database {
       prediction_markets: TableDefinition<PredictionMarket>;
       prediction_questions: TableDefinition<PredictionQuestion>;
       prediction_stakes: TableDefinition<PredictionStake>;
-      /** `20261216054659` (#1517): accepted pushes awaiting their receipt. */
+      /** `20261216064157` (#1517): accepted pushes awaiting their receipt. */
       push_receipt_tickets: TableDefinition<PushReceiptTicket>;
       push_tokens: TableDefinition<PushToken>;
       role_tiers: TableDefinition<RoleTier>;
