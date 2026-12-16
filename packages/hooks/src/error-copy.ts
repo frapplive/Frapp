@@ -169,6 +169,8 @@ export { TRY_AGAIN };
  *
  * The client's own retries have already run by the time a write reaches its
  * failure message, so this is the member's retry, not another automatic one.
+ * A recording's notes are the one write that also asks by itself on it
+ * (`spec/ui/resilience/api-retry.md` § Writes).
  */
 export function canTryAgain(error: unknown): boolean {
   if (

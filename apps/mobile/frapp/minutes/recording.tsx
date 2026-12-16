@@ -12,11 +12,7 @@ import {
   RECORDING_SCREEN_WORDS,
   useRecordingScreen,
 } from "@repo/hooks/meeting-capture";
-import {
-  can,
-  EVENT_AGENDA_ITEM_MAX,
-  recordingSentLabel,
-} from "@repo/validation";
+import { can, recordingSentLabel } from "@repo/validation";
 import { useAiSurfaces } from "@/lib/ai/availability";
 import {
   type PipelineStep,
@@ -32,6 +28,7 @@ import {
 import { color, size, space, text } from "../theme";
 import { eventPath, recordingPath } from "../shell/places";
 import { useMeetGate } from "../ask/meet-sheet";
+import { RecordingNotes } from "./notes";
 import { Level, LiveDot, NoticeSheet, Steps } from "./recorder-parts";
 import { ActionBar } from "../ui/action-bar";
 import { AudioRow } from "../ui/audio-row";
@@ -39,14 +36,13 @@ import { IconButton } from "../ui/button";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { AddLine, Sortable } from "../ui/sortable";
 import { EmptyLine, Skeleton, SkeletonLine } from "../ui/states";
 
 /**
  * Recording a meeting on the phone (cutover 3B8, #7282; R7Phones 6): a
  * timer, a line that shows sound is coming in, the meeting and who is
- * shown it is being recorded, and the note-taker's own notes, each stamped
- * with its time, for what the recording will miss ("Kitchen crews vote: 31
+ * shown it is being recorded, and the note-taker's own notes, one added
+ * here stamped with its time, for what the recording will miss ("Kitchen crews vote: 31
  * to 5"). Pause and Finish sit together in the middle of the bar at its foot
  * (Paul, 2026-12-14, #7947): Pause a round icon, Finish the pill. A red dot
  * by the clock says it is live, with no word repeating the title. Finish
@@ -285,36 +281,13 @@ export function RecordingScreen({
             </View>
           ) : null}
         </View>
-        {screen.canNote ? (
+        {screen.canNote || screen.notes.length > 0 ? (
           <View>
             <SectionHeader
               title={RECORDING_SCREEN_WORDS.notes}
               count={screen.notes.length > 0 ? screen.notes.length : undefined}
             />
-            <Sortable
-              label={RECORDING_SCREEN_WORDS.notes}
-              movable={false}
-              onMove={() => {}}
-              rows={screen.notes.map((note, index) => ({
-                key: `${index}-${note.time}`,
-                label: `${note.time} ${note.text}`,
-                title: note.text,
-                lead: <Text style={styles.time}>{note.time}</Text>,
-              }))}
-            >
-              <AddLine
-                label={RECORDING_SCREEN_WORDS.addNoteLabel}
-                placeholder={RECORDING_SCREEN_WORDS.addNote}
-                maxLength={EVENT_AGENDA_ITEM_MAX}
-                ruled={screen.notes.length > 0}
-                onAdd={(line) => screen.add(line)}
-              />
-            </Sortable>
-            {screen.status ? (
-              <Text accessibilityLiveRegion="polite" style={styles.status}>
-                {screen.status}
-              </Text>
-            ) : null}
+            <RecordingNotes screen={screen} />
           </View>
         ) : null}
         {!row.shown && !live ? (
@@ -432,13 +405,4 @@ const styles = StyleSheet.create({
   },
   line: { ...text("body"), color: color.textMuted, textAlign: "center" },
   problem: { color: color.bad },
-  time: {
-    ...text("label", "semibold"),
-    color: color.text,
-    fontVariant: ["tabular-nums"],
-  },
-  status: {
-    ...text("meta"),
-    color: color.textMuted,
-  },
 });

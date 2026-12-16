@@ -1,10 +1,11 @@
 import type { RefObject } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, Text, type TextInput, View } from "react-native";
 import { ASK_COPY, ASK_QUESTION_MAX_LENGTH } from "@repo/validation";
-import { color, radius, size, space, text } from "../theme";
+import { color, text } from "../theme";
 import { holdHoverWord, useHoverWord } from "../ui/hover-word";
 import { SendButton } from "../ui/send-button";
 import { Symbol } from "../ui/symbol";
+import { WriteBox } from "../ui/write-box";
 
 /**
  * Frapp Intelligence's one field on the phone (R11Start, R11Answer): a
@@ -58,81 +59,24 @@ export function AskField({
       {reason}
     </View>
   );
-  const spark = <Symbol name="ask" size="small" tint={color.textMuted} />;
-  const words = (
-    <TextInput
-      ref={field}
-      multiline
-      value={value}
-      maxLength={ASK_QUESTION_MAX_LENGTH}
-      placeholder={ASK_COPY.placeholder}
-      placeholderTextColor={color.textFaint}
-      accessibilityLabel={ASK_COPY.placeholder}
-      onChangeText={onChange}
-      style={[styles.words, tall ? styles.wordsTall : styles.wordsRow]}
-    />
-  );
-  const box = tall ? (
-    <View style={[styles.box, styles.boxTall]}>
-      {words}
-      <View style={styles.tallFoot}>
-        {spark}
-        {send}
-      </View>
-    </View>
-  ) : (
-    <View style={[styles.box, styles.boxRow]}>
-      <View style={styles.sparkSlot}>{spark}</View>
-      {words}
-      {send}
-    </View>
-  );
   return (
     <>
-      {box}
+      <WriteBox
+        field={field}
+        layout={tall ? "tall" : "row"}
+        value={value}
+        onChange={onChange}
+        placeholder={ASK_COPY.placeholder}
+        label={ASK_COPY.placeholder}
+        maxLength={ASK_QUESTION_MAX_LENGTH}
+        mark={<Symbol name="ask" size="small" tint={color.textMuted} />}
+        send={send}
+      />
       <Text style={styles.disclaimer}>{ASK_COPY.disclaimer}</Text>
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  box: {
-    borderWidth: 1,
-    borderColor: color.fieldEdge,
-    backgroundColor: color.fillField,
-  },
-  boxTall: {
-    gap: space[1],
-    borderRadius: radius.group,
-    paddingHorizontal: space[4],
-    paddingTop: space[2.5],
-    paddingBottom: space[2],
-  },
-  boxRow: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    gap: space[2.5],
-    minHeight: size.composer,
-    borderRadius: radius.composer,
-    paddingVertical: space[1.5],
-    paddingRight: space[1.5],
-    paddingLeft: space[4],
-  },
-  tallFoot: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  sparkSlot: { height: size.control, justifyContent: "center" },
-  words: {
-    ...text("body"),
-    color: color.text,
-    paddingVertical: space[1.5],
-    textAlignVertical: "top",
-  },
-  // The start box: about two lines tall at least (web's two rows), and the
-  // box's whole width.
-  wordsTall: { minHeight: size.composer, maxHeight: size.fieldAreaTall },
-  wordsRow: { flex: 1, maxHeight: size.fieldArea },
   disclaimer: { ...text("meta"), color: color.textMuted, textAlign: "center" },
 });

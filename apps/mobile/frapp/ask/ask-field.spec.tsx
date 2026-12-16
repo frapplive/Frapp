@@ -122,16 +122,10 @@ describe("Ask's field on the phone", () => {
       expect(
         box[0]!.findAll((node) => node.props.children === ASK_COPY.disclaimer),
       ).toHaveLength(0);
-      // After the box, not before it: the box and the line are siblings.
-      const siblings = box[0]!.parent!.children;
-      expect(siblings.indexOf(box[0]!)).toBeLessThan(
-        siblings.findIndex(
-          (child) =>
-            typeof child !== "string" &&
-            child.findAll((node) => node.props.children === ASK_COPY.disclaimer)
-              .length > 0,
-        ),
-      );
+      // After the box, not before it, in the order the field draws them.
+      const drawn = tree!.root.findAll((node) => typeof node.type === "string");
+      expect(drawn.indexOf(box[0]!)).toBeGreaterThanOrEqual(0);
+      expect(drawn.indexOf(box[0]!)).toBeLessThan(drawn.indexOf(lines[0]!));
     },
   );
 });
