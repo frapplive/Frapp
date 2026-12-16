@@ -185,6 +185,7 @@ function ready(overrides: Partial<Ready> = {}): Ready {
     attachments: [],
     askSubtitle: "Chapter · Sunday, December 6 · 6:48 PM",
     canEdit: false,
+    canUpdateEvents: false,
     canTakeAttendance: false,
     attendanceAction: null,
     attendanceComplete: false,
@@ -492,7 +493,9 @@ describe("the event page", () => {
       name: "Start Chapter at 6:29 PM?",
     });
     expect(within(dialog).getByText("19 minutes early")).toBeTruthy();
-    await userEvent.click(within(dialog).getByRole("button", { name: "Not yet" }));
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Not yet" }),
+    );
     expect(state.startNow).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Start now" }));
     await userEvent.click(

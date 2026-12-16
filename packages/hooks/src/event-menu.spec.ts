@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  eventGrantsFor,
-  eventMenuGrantsOf,
-  eventMenuKeys,
-} from "./event-menu";
+import { eventGrantsFor, eventMenuGrantsOf, eventMenuKeys } from "./event-menu";
 
 describe("eventMenuKeys (#7897)", () => {
   it("gives a member only Copy link", () => {
@@ -51,6 +47,25 @@ describe("eventMenuKeys (#7897)", () => {
       expect(
         eventMenuKeys(eventGrantsFor(member, { created_by: "charlie" })),
       ).toEqual(["edit", "duplicate", "copyLink", "delete"]);
+    });
+
+    it("gets Edit but no Delete once an officer gave it points or Required", () => {
+      // Flat, as the event page's read carries it.
+      expect(
+        eventMenuKeys(
+          eventGrantsFor(member, { created_by: "charlie", point_value: 10 }),
+        ),
+      ).toEqual(["edit", "duplicate", "copyLink"]);
+      // Under attendance, as a Calendar row carries it.
+      expect(
+        eventMenuKeys(
+          eventGrantsFor(member, {
+            created_by: "charlie",
+            point_value: 0,
+            attendance: { required_user_ids: ["dana"] },
+          }),
+        ),
+      ).toEqual(["edit", "duplicate", "copyLink"]);
     });
 
     it("gets neither on someone else's", () => {

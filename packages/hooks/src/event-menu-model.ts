@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { EventEditScope } from "@repo/validation";
+import type { EventAttendanceFields, EventEditScope } from "@repo/validation";
 import { errorCopy } from "./error-copy";
 import {
   EVENT_MENU_WORDS,
@@ -22,6 +22,12 @@ export interface EventMenuEvent {
   recurrence_rule?: string | null;
   /** Who made it: they edit and delete it too (`eventGrantsFor`). */
   created_by?: string | null;
+  /** What an officer set, which keeps Delete from its maker (`eventGrantsFor`). */
+  point_value?: number | null;
+  is_mandatory?: boolean | null;
+  required_role_ids?: readonly string[] | null;
+  required_user_ids?: readonly string[] | null;
+  attendance?: EventAttendanceFields;
 }
 
 /** The series question's words, as `SeriesQuestion` takes them. */

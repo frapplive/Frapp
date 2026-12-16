@@ -338,6 +338,25 @@ export function eventRequiresAnyone(event: EventAttendanceFields): boolean {
 }
 
 /**
+ * Whether the event carries what only an `events:update` holder sets
+ * (#3709): points, everyone required, or a role or person required. Its
+ * creator without that permission then leaves who it reaches alone, and
+ * doesn't delete it (Paul, 2026-12-16; `event-edit-access.ts` in the API).
+ * `is_mandatory` counts on its own, as the API stores it, even on an event
+ * that invites only its roles.
+ */
+export function eventCarriesOfficerSettings(
+  event: EventAttendanceFields & { point_value?: number | null },
+): boolean {
+  return (
+    (event.point_value ?? 0) > 0 ||
+    Boolean(event.is_mandatory) ||
+    (event.required_role_ids?.length ?? 0) > 0 ||
+    (event.required_user_ids?.length ?? 0) > 0
+  );
+}
+
+/**
  * An editor's draft of the rule: the default and the roles that differ from
  * it. The apps build it, {@link attendanceToWire} turns it into the columns.
  */

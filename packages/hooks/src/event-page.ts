@@ -397,7 +397,16 @@ export type EventPage =
       attachments: FrappLink[];
       /** "Chapter · Sunday, December 13 · 6:45 – 7:45 PM", the ask's subtitle. */
       askSubtitle: string;
+      /**
+       * Edit, Start now and the agenda's editing: `events:update`, or the
+       * viewer made the event (Paul, 2026-12-16).
+       */
       canEdit: boolean;
+      /**
+       * Holds `events:update` itself: what the event's maker doesn't get,
+       * such as Suggested agenda items, whose routes require it.
+       */
+      canUpdateEvents: boolean;
       canTakeAttendance: boolean;
       /**
        * The attendance button's words once check-in opens, for whoever takes
@@ -533,9 +542,7 @@ export function myExcuseCard(
  * be done.
  */
 export function attendanceComplete(
-  rows:
-    | readonly { invited?: boolean; status?: string | null }[]
-    | null,
+  rows: readonly { invited?: boolean; status?: string | null }[] | null,
 ): boolean {
   const invited = (rows ?? []).filter((row) => row.invited);
   return (
@@ -861,6 +868,7 @@ export function useEventPage(eventId: string): EventPage {
       .filter((part): part is string => !!part)
       .join(" · "),
     canEdit,
+    canUpdateEvents,
     canTakeAttendance: takes,
     attendanceAction: showsRoster
       ? phase === "past"
@@ -936,9 +944,7 @@ export function eventStartNow(
  * rather than when the question was drawn, and leaves the start where it
  * is (`startNowOpensMinutes`). Only this meeting, never its series.
  */
-export function useStartNow(
-  event: (StartNowEvent & { id: string }) | null,
-): {
+export function useStartNow(event: (StartNowEvent & { id: string }) | null): {
   start: () => Promise<boolean>;
   pending: boolean;
 } {

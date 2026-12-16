@@ -110,6 +110,14 @@ describe("readCalendarEvent", () => {
     expect(readCalendarEvents("nope")).toEqual([]);
   });
 
+  it("keeps who made it, so its menu gives them Edit (2026-12-16)", () => {
+    expect(
+      readCalendarEvent({ ...eventRow("a", 1, 9), created_by: "charlie" })
+        ?.created_by,
+    ).toBe("charlie");
+    expect(readCalendarEvent(eventRow("a", 1, 9))?.created_by).toBeNull();
+  });
+
   it("sorts by start", () => {
     const rows = readCalendarEvents([eventRow("b", 2, 9), eventRow("a", 1, 9)]);
     expect(rows.map((row) => row.id)).toEqual(["a", "b"]);
@@ -551,8 +559,7 @@ describe("posted minutes on Schedule (3B12, #7290; R7Phones)", () => {
 
 describe("scheduleNow", () => {
   const START = new Date("2026-12-14T23:00:00.000Z");
-  const minutes = (count: number) =>
-    new Date(START.getTime() + count * 60_000);
+  const minutes = (count: number) => new Date(START.getTime() + count * 60_000);
   const meeting = (extra: Record<string, unknown> = {}) =>
     readCalendarEvent({
       id: "m",

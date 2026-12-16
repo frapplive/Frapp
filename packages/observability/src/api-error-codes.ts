@@ -282,6 +282,9 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   "event.edit_not_yours",
   "event.delete_not_yours",
   "event.requirements_officers_only",
+  "event.officer_settings_locked",
+  "event.delete_officers_only",
+  "event.shows_in_officers_only",
   // Asking for minutes (#5471): they were posted meanwhile, or the meeting
   // hasn't ended yet. The third is a 503 (the reminder couldn't be sent and
   // nothing was recorded), so its status reports it as a server fault.

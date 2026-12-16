@@ -237,8 +237,9 @@ export const EDIT_EVENT_PERMISSIONS = [
 
 /**
  * What deletes any event: `events:delete` beside the controller's
- * `members:view`. Whoever made an event deletes it too
- * ({@link mayDeleteEvent}).
+ * `members:view`. Whoever made an event deletes it too, unless an officer
+ * gave it points or made people required (`eventGrantsFor` in
+ * `@repo/hooks/event-menu`).
  */
 export const DELETE_EVENT_PERMISSIONS = [
   "events:delete",
@@ -267,7 +268,9 @@ export function madeEvent(
 /**
  * Whether `PATCH /v1/events/:id` takes this viewer's edit of `event`: an
  * `events:update` holder edits any, and whoever made it edits theirs. Points
- * and Required stay with `events:update` (`setsRequirements` on the form).
+ * and Required stay with `events:update` (`setsRequirements` on the form),
+ * and on an event an officer gave either, so does who it reaches
+ * (`eventFormSave`'s `stored`).
  */
 export function mayEditEvent(
   event: { created_by?: string | null },
@@ -276,21 +279,6 @@ export function mayEditEvent(
 ): boolean {
   return (
     canAll(EDIT_EVENT_PERMISSIONS, permissions) ||
-    madeEvent(event, viewerId, permissions)
-  );
-}
-
-/**
- * Whether `DELETE /v1/events/:id` takes this viewer's delete of `event`: an
- * `events:delete` holder deletes any, and whoever made it deletes theirs.
- */
-export function mayDeleteEvent(
-  event: { created_by?: string | null },
-  viewerId: string | null | undefined,
-  permissions: readonly string[] | null | undefined,
-): boolean {
-  return (
-    canAll(DELETE_EVENT_PERMISSIONS, permissions) ||
     madeEvent(event, viewerId, permissions)
   );
 }

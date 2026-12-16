@@ -48,6 +48,7 @@ import {
   checkSeriesLength,
   isRepeatRule,
   eventLimitsAudience,
+  eventCarriesOfficerSettings,
   eventIsDated,
   eventOthersInvited,
   eventTakesAttendance,
@@ -67,7 +68,11 @@ import {
   normalizeCheckInZone,
 } from './event-input';
 import { resolveCreateTiming, resolveUpdateTiming } from './event-timing-input';
-import { editChangesRequirements, eventEditRefusal } from './event-edit-access';
+import {
+  creatorEditRefusal,
+  editMovesSeries,
+  eventEditRefusal,
+} from './event-edit-access';
 import {
   keepUnseenLinks,
   normalizeFrappLinks,
@@ -763,17 +768,25 @@ export class EventService {
    * (`event-edit-access.ts`): an `events:update` holder passes as before,
    * with nothing read here. Anyone else passes only for an event they made
    * and can still act for (`actingCreatorOf`), and only while the edit
-   * leaves who must come and the points as they are (403
-   * `event.requirements_officers_only`). An event that isn't there, one
+   * stays within what they may change (`creatorEditRefusal`): never the
+   * points or who must come (403 `event.requirements_officers_only`), and
+   * on an event an officer gave either, nothing else about who it reaches
+   * (403 `event.officer_settings_locked`). An event that isn't there, one
    * they can't see, and one someone else made all answer the same 403
    * `event.edit_not_yours`, so the answer never confirms that a
    * role-limited event exists.
+   *
+   * A series edit writes the head and its upcoming meetings
+   * (`EventSeriesService.updateSeries`), so each of those rows is checked,
+   * and one that moves the series' times, which rebuilds its upcoming
+   * meetings, is refused while any of them carries an officer's settings.
    */
   async assertMayUpdate(
     id: string,
     chapterId: string,
     actorId: string,
     patch: UpdateEventInput,
+    scope: EventMutationScope = 'instance',
   ): Promise<void> {
     if (
       await this.rbac.memberHasAnyPermission(chapterId, actorId, [
@@ -784,21 +797,39 @@ export class EventService {
     }
     const event = await this.creatorsOwn(id, chapterId, actorId);
     if (!event) throw eventEditRefusal('notYours');
-    if (editChangesRequirements(patch, event)) {
-      throw eventEditRefusal('requirements');
+    const rows =
+      scope === 'series'
+        ? await this.seriesRowsOf(event, chapterId, actorId)
+        : [event];
+    if (!rows) throw eventEditRefusal('notYours');
+    for (const row of rows) {
+      const refusal = creatorEditRefusal(patch, row);
+      if (refusal) throw eventEditRefusal(refusal);
+    }
+    if (
+      scope === 'series' &&
+      editMovesSeries(patch) &&
+      rows.some(eventCarriesOfficerSettings)
+    ) {
+      throw eventEditRefusal('officerSet');
     }
   }
 
   /**
    * Refuses `DELETE /v1/events/:id` to anyone but an `events:delete` holder
    * or the event's creator who can still act for it, as
-   * {@link assertMayUpdate} does for an edit. An `events:delete` holder
-   * deleting an id that isn't there still gets the no-op success.
+   * {@link assertMayUpdate} does for an edit. The creator can't delete an
+   * event an officer gave points or made people required (403
+   * `event.delete_officers_only`), since deleting it erases its attendance;
+   * for `scope` series, no row of the series may carry them. An
+   * `events:delete` holder deleting an id that isn't there still gets the
+   * no-op success.
    */
   async assertMayDelete(
     id: string,
     chapterId: string,
     actorId: string,
+    scope: EventMutationScope = 'instance',
   ): Promise<void> {
     if (
       await this.rbac.memberHasAnyPermission(chapterId, actorId, [
@@ -807,8 +838,15 @@ export class EventService {
     ) {
       return;
     }
-    if (!(await this.creatorsOwn(id, chapterId, actorId))) {
-      throw eventEditRefusal('deleteNotYours');
+    const event = await this.creatorsOwn(id, chapterId, actorId);
+    if (!event) throw eventEditRefusal('deleteNotYours');
+    const rows =
+      scope === 'series'
+        ? await this.seriesRowsOf(event, chapterId, actorId)
+        : [event];
+    if (!rows) throw eventEditRefusal('deleteNotYours');
+    if (rows.some(eventCarriesOfficerSettings)) {
+      throw eventEditRefusal('deleteOfficerSet');
     }
   }
 
@@ -825,6 +863,26 @@ export class EventService {
       memberRepo: this.memberRepo,
     });
     return creator === actorId ? event : null;
+  }
+
+  /**
+   * Every row a series write may reach from `event`: its head and the
+   * head's meetings, or null when `actorId` didn't make the head (every
+   * meeting copies the head's `created_by`, so that means the series isn't
+   * theirs).
+   */
+  private async seriesRowsOf(
+    event: Event,
+    chapterId: string,
+    actorId: string,
+  ): Promise<Event[] | null> {
+    const head = event.parent_event_id
+      ? ((await this.eventRepo.findById(event.parent_event_id, chapterId)) ??
+        event)
+      : event;
+    if (head.created_by !== actorId) return null;
+    const children = await this.eventRepo.findChildren(head.id, chapterId);
+    return [head, ...children.filter((child) => child.id !== head.id)];
   }
 
   async update(

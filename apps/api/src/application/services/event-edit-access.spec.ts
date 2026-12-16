@@ -5,7 +5,7 @@ import {
   createEventServiceFixture,
   type EventServiceFixture,
 } from '#test/helpers/event-service.fixture';
-import { editChangesRequirements } from './event-edit-access';
+import { creatorEditRefusal } from './event-edit-access';
 
 /**
  * Paul, 2026-12-16 ("Yes, creators can edit theirs"): whoever made an event
@@ -133,6 +133,84 @@ describe('who may change an event', () => {
     });
   });
 
+  describe('a series edit', () => {
+    const head = { ...theirs, id: 'head-1', recurrence_rule: 'FREQ=WEEKLY' };
+    const child = { ...theirs, id: 'child-1', parent_event_id: 'head-1' };
+
+    it("checks every meeting it writes, so an officer's Required on one holds", async () => {
+      fixture.mockEventRepo.findById.mockImplementation(async (id: string) =>
+        id === 'head-1' ? head : child,
+      );
+      fixture.mockEventRepo.findChildren.mockResolvedValue([
+        child,
+        { ...child, id: 'child-2', required_user_ids: ['user-a'] },
+      ]);
+      fixture.mockMemberRepo.findByUserAndChapter.mockResolvedValue(member);
+      await refusedWith(
+        fixture.service.assertMayUpdate(
+          'child-1',
+          'ch-1',
+          'creator-1',
+          { required_user_ids: [] },
+          'series',
+        ),
+        'event.requirements_officers_only',
+      );
+      // The same edit to only this meeting is the creator's.
+      await expect(
+        fixture.service.assertMayUpdate(
+          'child-1',
+          'ch-1',
+          'creator-1',
+          { required_user_ids: [] },
+          'instance',
+        ),
+      ).resolves.toBeUndefined();
+    });
+
+    it("refuses moving the series' times while a meeting carries an officer's settings", async () => {
+      fixture.mockEventRepo.findById.mockResolvedValue(head);
+      fixture.mockEventRepo.findChildren.mockResolvedValue([
+        { ...child, point_value: 10 },
+      ]);
+      fixture.mockMemberRepo.findByUserAndChapter.mockResolvedValue(member);
+      await refusedWith(
+        fixture.service.assertMayUpdate(
+          'head-1',
+          'ch-1',
+          'creator-1',
+          { start_time: '2026-03-01T18:00:00.000Z' },
+          'series',
+        ),
+        'event.officer_settings_locked',
+      );
+      await expect(
+        fixture.service.assertMayUpdate(
+          'head-1',
+          'ch-1',
+          'creator-1',
+          { name: 'Renamed' },
+          'series',
+        ),
+      ).resolves.toBeUndefined();
+    });
+
+    it('lets the creator move their own series with no officer settings', async () => {
+      fixture.mockEventRepo.findById.mockResolvedValue(head);
+      fixture.mockEventRepo.findChildren.mockResolvedValue([child]);
+      fixture.mockMemberRepo.findByUserAndChapter.mockResolvedValue(member);
+      await expect(
+        fixture.service.assertMayUpdate(
+          'head-1',
+          'ch-1',
+          'creator-1',
+          { recurrence_rule: 'FREQ=WEEKLY;INTERVAL=2' },
+          'series',
+        ),
+      ).resolves.toBeUndefined();
+    });
+  });
+
   describe('assertMayDelete', () => {
     it('lets an events:delete holder delete any id without reading it', async () => {
       holds(SystemPermissions.EVENTS_DELETE);
@@ -159,6 +237,45 @@ describe('who may change an event', () => {
       ).resolves.toBeUndefined();
     });
 
+    it('refuses the creator an event an officer gave points or Required', async () => {
+      fixture.mockEventRepo.findById.mockResolvedValue({
+        ...theirs,
+        is_mandatory: true,
+      });
+      fixture.mockMemberRepo.findByUserAndChapter.mockResolvedValue(member);
+      await refusedWith(
+        fixture.service.assertMayDelete('evt-1', 'ch-1', 'creator-1'),
+        'event.delete_officers_only',
+      );
+    });
+
+    it("refuses deleting a series when any of its meetings carries an officer's settings", async () => {
+      const head = { ...theirs, id: 'head-1', recurrence_rule: 'FREQ=WEEKLY' };
+      fixture.mockEventRepo.findById.mockResolvedValue(head);
+      fixture.mockEventRepo.findChildren.mockResolvedValue([
+        { ...theirs, id: 'child-1', parent_event_id: 'head-1', point_value: 5 },
+      ]);
+      fixture.mockMemberRepo.findByUserAndChapter.mockResolvedValue(member);
+      await refusedWith(
+        fixture.service.assertMayDelete(
+          'head-1',
+          'ch-1',
+          'creator-1',
+          'series',
+        ),
+        'event.delete_officers_only',
+      );
+      // Their own untouched head on its own still goes.
+      await expect(
+        fixture.service.assertMayDelete(
+          'head-1',
+          'ch-1',
+          'creator-1',
+          'instance',
+        ),
+      ).resolves.toBeUndefined();
+    });
+
     it('refuses anyone else, and an id that is not there', async () => {
       fixture.mockEventRepo.findById.mockResolvedValue({
         ...theirs,
@@ -178,7 +295,7 @@ describe('who may change an event', () => {
   });
 });
 
-describe('editChangesRequirements', () => {
+describe('creatorEditRefusal', () => {
   const stored = {
     ...baseEvent,
     point_value: 0,
@@ -186,19 +303,25 @@ describe('editChangesRequirements', () => {
     required_role_ids: null,
     required_user_ids: [],
   };
+  // An officer gave the creator's event points and required a role.
+  const officers = {
+    ...stored,
+    point_value: 10,
+    others_invited: true,
+    required_role_ids: ['role-a'],
+    optional_role_ids: ['role-b'],
+    optional_user_ids: ['user-b'],
+  };
 
   it('passes an edit that leaves points and Required alone', () => {
     expect(
-      editChangesRequirements(
-        { name: 'Study night', location: 'Library' },
-        stored,
-      ),
-    ).toBe(false);
+      creatorEditRefusal({ name: 'Study night', location: 'Library' }, stored),
+    ).toBeNull();
   });
 
   it('passes the attendance rule resent unchanged beside a changed list', () => {
     expect(
-      editChangesRequirements(
+      creatorEditRefusal(
         {
           is_mandatory: false,
           others_invited: false,
@@ -208,40 +331,95 @@ describe('editChangesRequirements', () => {
         },
         stored,
       ),
-    ).toBe(false);
+    ).toBeNull();
   });
 
   it('catches new points, a required role, a required person or everyone required', () => {
-    expect(editChangesRequirements({ point_value: 5 }, stored)).toBe(true);
-    expect(editChangesRequirements({ is_mandatory: true }, stored)).toBe(true);
-    expect(
-      editChangesRequirements({ required_role_ids: ['role-a'] }, stored),
-    ).toBe(true);
-    expect(
-      editChangesRequirements({ required_user_ids: ['user-a'] }, stored),
-    ).toBe(true);
+    expect(creatorEditRefusal({ point_value: 5 }, stored)).toBe('requirements');
+    expect(creatorEditRefusal({ is_mandatory: true }, stored)).toBe(
+      'requirements',
+    );
+    expect(creatorEditRefusal({ required_role_ids: ['role-a'] }, stored)).toBe(
+      'requirements',
+    );
+    expect(creatorEditRefusal({ required_user_ids: ['user-a'] }, stored)).toBe(
+      'requirements',
+    );
   });
 
   it('catches taking away what an officer set, too', () => {
-    const officers = {
-      ...stored,
-      point_value: 10,
-      required_role_ids: ['role-a'],
-    };
-    expect(editChangesRequirements({ point_value: 0 }, officers)).toBe(true);
-    expect(editChangesRequirements({ required_role_ids: [] }, officers)).toBe(
-      true,
+    expect(creatorEditRefusal({ point_value: 0 }, officers)).toBe(
+      'requirements',
     );
-    expect(editChangesRequirements({ calendar_only: true }, officers)).toBe(
-      true,
+    expect(creatorEditRefusal({ required_role_ids: [] }, officers)).toBe(
+      'requirements',
+    );
+    expect(creatorEditRefusal({ calendar_only: true }, officers)).toBe(
+      'requirements',
     );
     // The officer's rule resent as it stands still saves.
     expect(
-      editChangesRequirements(
-        { required_role_ids: ['role-a'], point_value: 10 },
+      creatorEditRefusal(
+        {
+          required_role_ids: ['role-a'],
+          optional_role_ids: ['role-b'],
+          others_invited: true,
+          point_value: 10,
+        },
         officers,
       ),
-    ).toBe(false);
+    ).toBeNull();
+  });
+
+  it("keeps who an officer's event reaches as the officer left it", () => {
+    // Moving a required person to Optional or Not invited takes them off
+    // the required list's effect, so each list is the officer's.
+    expect(creatorEditRefusal({ optional_role_ids: [] }, officers)).toBe(
+      'officerSet',
+    );
+    expect(
+      creatorEditRefusal({ excluded_role_ids: ['role-c'] }, officers),
+    ).toBe('officerSet');
+    expect(creatorEditRefusal({ optional_user_ids: [] }, officers)).toBe(
+      'officerSet',
+    );
+    expect(
+      creatorEditRefusal({ excluded_user_ids: ['user-c'] }, officers),
+    ).toBe('officerSet');
+    expect(creatorEditRefusal({ others_invited: false }, officers)).toBe(
+      'officerSet',
+    );
+    // Name, place and an instance's time are still the creator's.
+    expect(
+      creatorEditRefusal(
+        { name: 'Moved', start_time: '2026-03-01T18:00:00.000Z' },
+        officers,
+      ),
+    ).toBeNull();
+  });
+
+  it('lets the creator change who is invited on an event with no officer settings', () => {
+    expect(
+      creatorEditRefusal(
+        { others_invited: false, optional_role_ids: ['role-b'] },
+        stored,
+      ),
+    ).toBeNull();
+  });
+
+  it('refuses clearing the channel an event shows in', () => {
+    expect(
+      creatorEditRefusal(
+        { shows_in_channel_id: null },
+        { ...stored, shows_in_channel_id: 'chan-1' },
+      ),
+    ).toBe('showsIn');
+    expect(
+      creatorEditRefusal(
+        { shows_in_channel_id: 'chan-1' },
+        { ...stored, shows_in_channel_id: 'chan-1' },
+      ),
+    ).toBeNull();
   });
 
   it('reads a tier pick as it was saved, not as the roles it expands to', () => {
@@ -255,13 +433,11 @@ describe('editChangesRequirements', () => {
       },
     };
     expect(
-      editChangesRequirements({ required_role_ids: ['tier:exec'] }, tiered),
-    ).toBe(false);
+      creatorEditRefusal({ required_role_ids: ['tier:exec'] }, tiered),
+    ).toBeNull();
   });
 
   it('lets a member put their own no-points event on the calendar only', () => {
-    expect(editChangesRequirements({ calendar_only: true }, stored)).toBe(
-      false,
-    );
+    expect(creatorEditRefusal({ calendar_only: true }, stored)).toBeNull();
   });
 });

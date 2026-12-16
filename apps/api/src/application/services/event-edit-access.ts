@@ -1,3 +1,7 @@
+import {
+  eventCarriesOfficerSettings,
+  eventOthersInvited,
+} from '@repo/validation';
 import { NotAllowedError } from '#domain/errors/domain-error';
 import type { Event } from '#domain/entities/event.entity';
 import type { UpdateEventInput } from './event-input';
@@ -13,15 +17,25 @@ import type { UpdateEventInput } from './event-input';
  * What the creator may not do is what a member's create may not set
  * (#3709): make anyone required or give the event points. Those stay with
  * `events:update` holders, so an edit stays within what its maker could
- * have created. `EventService.assertMayUpdate` and `assertMayDelete` apply
- * the rule; the routes carry only `members:view`, because a route
- * permission can't say "or made this event".
+ * have created. Once an officer has set either on their event
+ * (`eventCarriesOfficerSettings`), the creator also leaves alone who is
+ * invited, On the calendar only, a repeating event's times (a series time
+ * change rebuilds its upcoming meetings) and deleting it, since each of
+ * those changes who an officer's rule reaches. `EventService.assertMayUpdate`
+ * and `assertMayDelete` apply the rule; the routes carry only
+ * `members:view`, because a route permission can't say "or made this event".
  */
 
+export type EventEditRefusal =
+  | 'notYours'
+  | 'deleteNotYours'
+  | 'requirements'
+  | 'officerSet'
+  | 'deleteOfficerSet'
+  | 'showsIn';
+
 /** Who is refused what, each a 403 with its own code. */
-export function eventEditRefusal(
-  kind: 'notYours' | 'deleteNotYours' | 'requirements',
-): NotAllowedError {
+export function eventEditRefusal(kind: EventEditRefusal): NotAllowedError {
   switch (kind) {
     case 'notYours':
       return new NotAllowedError({
@@ -41,7 +55,57 @@ export function eventEditRefusal(
         message:
           'Only officers who manage events can make an event required or change its points.',
       });
+    case 'officerSet':
+      return new NotAllowedError({
+        code: 'event.officer_settings_locked',
+        message:
+          "An officer gave this event points or made people required, so only officers who manage events change who's invited, On the calendar only, or when a repeating event happens.",
+      });
+    case 'deleteOfficerSet':
+      return new NotAllowedError({
+        code: 'event.delete_officers_only',
+        message:
+          'An officer gave this event points or made people required, so only officers who can delete events delete it.',
+      });
+    case 'showsIn':
+      return new NotAllowedError({
+        code: 'event.shows_in_officers_only',
+        message:
+          'Only someone who can edit events picks the channel an event shows in.',
+      });
   }
+}
+
+/** The stored columns a creator's edit is checked against. */
+export type CreatorEditStored = Pick<
+  Event,
+  | 'point_value'
+  | 'is_mandatory'
+  | 'calendar_only'
+  | 'required_role_ids'
+  | 'optional_role_ids'
+  | 'excluded_role_ids'
+  | 'required_user_ids'
+  | 'optional_user_ids'
+  | 'excluded_user_ids'
+  | 'others_invited'
+  | 'attendance_picks'
+  | 'shows_in_channel_id'
+>;
+
+/** The fields whose change moves a repeating event's meetings. */
+const SERIES_TIME_FIELDS = [
+  'start_time',
+  'end_time',
+  'timing',
+  'start_date',
+  'end_date',
+  'recurrence_rule',
+] as const satisfies readonly (keyof UpdateEventInput)[];
+
+/** Whether the patch moves when a series' meetings happen. */
+export function editMovesSeries(patch: UpdateEventInput): boolean {
+  return SERIES_TIME_FIELDS.some((key) => patch[key] !== undefined);
 }
 
 function sameIds(
@@ -54,57 +118,86 @@ function sameIds(
 }
 
 /**
- * Whether an edit from a creator without `events:update` would change who
- * must come or what the event is worth: its points, its everyone-required
- * switch, the roles or people it requires, or turning on On the calendar
- * only, which clears the points and the switch (#6098). Each is compared
+ * What a creator without `events:update` may not change about one stored
+ * row, or null when the patch is theirs to make. Each field is compared
  * with what is stored, so a form that resends the attendance rule unchanged
  * (it sends the role lists together when any list changes) still saves.
- * The required roles compare with the picks the stored rule was saved from
- * when there are any, since a tier in them is stored expanded into roles.
+ * A role list compares with the picks the stored rule was saved from when
+ * there are any, since a tier in them is stored expanded into roles.
+ *
+ * - `requirements`: the points, the everyone-required switch, the roles or
+ *   people required, or turning on On the calendar only, which clears the
+ *   points and the switch (#6098).
+ * - `officerSet`: on an event an officer gave points or made people
+ *   required, anything else about who it reaches (who else is invited, the
+ *   optional and not-invited roles and people, On the calendar only). A
+ *   person moved from Required to Optional, say, would no longer be marked.
+ * - `showsIn`: the channel it shows in, which only an `events:update`
+ *   holder picks (#7689). Picking one is refused by `assertShowsIn`; this
+ *   catches clearing one, which that check lets through.
  */
-export function editChangesRequirements(
+export function creatorEditRefusal(
   patch: UpdateEventInput,
-  existing: Pick<
-    Event,
-    | 'point_value'
-    | 'is_mandatory'
-    | 'calendar_only'
-    | 'required_role_ids'
-    | 'required_user_ids'
-    | 'attendance_picks'
-  >,
-): boolean {
+  existing: CreatorEditStored,
+): 'requirements' | 'officerSet' | 'showsIn' | null {
+  const picks = existing.attendance_picks;
   if (
-    patch.point_value !== undefined &&
-    patch.point_value !== existing.point_value
+    (patch.point_value !== undefined &&
+      patch.point_value !== existing.point_value) ||
+    (patch.is_mandatory !== undefined &&
+      patch.is_mandatory !== existing.is_mandatory) ||
+    (patch.required_user_ids !== undefined &&
+      !sameIds(patch.required_user_ids, existing.required_user_ids)) ||
+    (patch.required_role_ids !== undefined &&
+      !sameIds(
+        patch.required_role_ids,
+        picks?.required ?? existing.required_role_ids,
+      )) ||
+    (patch.calendar_only === true &&
+      !existing.calendar_only &&
+      (existing.point_value > 0 || existing.is_mandatory))
   ) {
-    return true;
+    return 'requirements';
   }
   if (
-    patch.is_mandatory !== undefined &&
-    patch.is_mandatory !== existing.is_mandatory
+    patch.shows_in_channel_id !== undefined &&
+    patch.shows_in_channel_id !== (existing.shows_in_channel_id ?? null)
   ) {
-    return true;
+    return 'showsIn';
   }
+  if (!eventCarriesOfficerSettings(existing)) return null;
+  const changes = <T>(
+    sent: T | undefined,
+    differs: (value: T) => boolean,
+  ): boolean => sent !== undefined && differs(sent);
   if (
-    patch.required_user_ids !== undefined &&
-    !sameIds(patch.required_user_ids, existing.required_user_ids)
-  ) {
-    return true;
-  }
-  if (
-    patch.required_role_ids !== undefined &&
-    !sameIds(
-      patch.required_role_ids,
-      existing.attendance_picks?.required ?? existing.required_role_ids,
+    changes(
+      patch.others_invited,
+      (value) => value !== eventOthersInvited(existing),
+    ) ||
+    changes(
+      patch.optional_role_ids,
+      (value) => !sameIds(value, picks?.optional ?? existing.optional_role_ids),
+    ) ||
+    changes(
+      patch.excluded_role_ids,
+      (value) =>
+        !sameIds(value, picks?.not_invited ?? existing.excluded_role_ids),
+    ) ||
+    changes(
+      patch.optional_user_ids,
+      (value) => !sameIds(value, existing.optional_user_ids),
+    ) ||
+    changes(
+      patch.excluded_user_ids,
+      (value) => !sameIds(value, existing.excluded_user_ids),
+    ) ||
+    changes(
+      patch.calendar_only,
+      (value) => value !== (existing.calendar_only === true),
     )
   ) {
-    return true;
+    return 'officerSet';
   }
-  return (
-    patch.calendar_only === true &&
-    !existing.calendar_only &&
-    (existing.point_value > 0 || existing.is_mandatory)
-  );
+  return null;
 }

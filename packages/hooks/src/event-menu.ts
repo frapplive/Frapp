@@ -4,8 +4,10 @@ import {
   DELETE_EVENT_PERMISSIONS,
   EDIT_EVENT_PERMISSIONS,
   EVENT_CREATE_PERMISSIONS,
+  eventCarriesOfficerSettings,
   madeEvent,
   SERIES_SCOPE_COPY,
+  type EventAttendanceFields,
 } from "@repo/validation";
 
 /**
@@ -73,19 +75,38 @@ export function eventMenuGrantsOf(
 }
 
 /**
- * The grants for one event: whoever made it may also edit and delete it
- * (`mayEditEvent`, `mayDeleteEvent` in `@repo/validation`, as the API's
- * `assertMayUpdate` and `assertMayDelete`).
+ * What {@link eventGrantsFor} reads of an event: who made it, and what an
+ * officer set on it, flat as the event's own response carries it or under
+ * `attendance` as a Calendar row does.
+ */
+export interface EventGrantsEvent extends EventAttendanceFields {
+  created_by?: string | null;
+  point_value?: number | null;
+  attendance?: EventAttendanceFields;
+}
+
+/**
+ * The grants for one event, as the API's `assertMayUpdate` and
+ * `assertMayDelete` decide: whoever made it may also edit it (`mayEditEvent`
+ * in `@repo/validation`), and delete it unless an officer gave it points or
+ * made people required (`eventCarriesOfficerSettings`), which only an
+ * `events:delete` holder then deletes. A series' other meetings aren't read
+ * here, so the API still refuses "All upcoming" when one of them carries
+ * an officer's settings.
  */
 export function eventGrantsFor(
   grants: EventMenuGrants,
-  event: { created_by?: string | null },
+  event: EventGrantsEvent,
 ): EventMenuGrants {
   const theirs = grants.maker !== null && event.created_by === grants.maker;
+  const officerSet = eventCarriesOfficerSettings({
+    ...(event.attendance ?? event),
+    point_value: event.point_value,
+  });
   return {
     ...grants,
     edit: grants.edit || theirs,
-    delete: grants.delete || theirs,
+    delete: grants.delete || (theirs && !officerSet),
   };
 }
 

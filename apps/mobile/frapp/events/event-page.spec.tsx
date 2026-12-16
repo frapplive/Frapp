@@ -339,6 +339,7 @@ function ready(overrides: Partial<Ready>): Ready {
     attachments: [],
     askSubtitle: "Chapter · Sunday, December 6 · 6:48 PM",
     canEdit: false,
+    canUpdateEvents: false,
     canTakeAttendance: false,
     attendanceAction: null,
     attendanceComplete: false,

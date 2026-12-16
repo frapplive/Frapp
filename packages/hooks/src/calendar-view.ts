@@ -163,6 +163,8 @@ export interface CalendarEvent extends EventTimingFields {
   recurrence_rule?: string | null;
   /** When check-in opens, so the row can say it is on as the page does. */
   check_in_opens_minutes?: number | null;
+  /** Who made it: its menu gives them Edit and Delete too (`eventGrantsFor`). */
+  created_by?: string | null;
 }
 
 function text(row: Record<string, unknown>, key: string): string | null {
@@ -194,6 +196,7 @@ export function readCalendarEvent(value: unknown): CalendarEvent | null {
     attendance: attendanceFieldsOf(row),
     parent_event_id: text(row, "parent_event_id"),
     recurrence_rule: text(row, "recurrence_rule"),
+    created_by: text(row, "created_by"),
     check_in_opens_minutes:
       typeof row.check_in_opens_minutes === "number"
         ? row.check_in_opens_minutes

@@ -2,6 +2,7 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  AGENDA_BEFORE,
   AGENDA_EARLIER as EARLIER,
   agendaPageFixture as page,
 } from "@repo/hooks/event-agenda-fixtures";
@@ -281,6 +282,26 @@ describe("a meeting's agenda", () => {
       }),
     );
     expect(state.dismiss).toHaveBeenCalledWith("s1");
+  });
+
+  it("offers no Suggested to the event's maker without events:update (2026-12-16)", () => {
+    state.suggestions = [
+      {
+        id: "s1",
+        kind: "ai",
+        text: "Spring budget",
+        tabled_from: null,
+        from_minutes: null,
+        source_meeting_id: null,
+        reason: "Came up last week",
+      },
+    ];
+    render(<EventAgenda page={page(true, AGENDA_BEFORE, false)} />);
+    expect(screen.queryByText("Suggested")).toBeNull();
+    // They still shape the agenda, as the page's Edit lets them.
+    expect(
+      screen.getByRole("button", { name: "Reorder Spring housing forms" }),
+    ).toBeTruthy();
   });
 
   it("offers no Suggested once the chapter keeps no minutes", () => {

@@ -164,7 +164,7 @@ export class EventController {
   @ApiOperation({
     summary: 'Update an event',
     description:
-      "An `events:update` holder edits any event. Whoever made the event edits it too while they are still a member who can see it, but without `events:update` they can't change its points, whether everyone must come, the roles or people it requires, or turn on On the calendar only for an event with points or required for everyone (403 `event.requirements_officers_only`). Anyone else gets 403 `event.edit_not_yours`, the same for an event that isn't there or that they can't see.",
+      "An `events:update` holder edits any event. Whoever made the event edits it too while they are still a member who can see it, but without `events:update` they can't change its points, whether everyone must come, the roles or people it requires, or turn on On the calendar only for an event with points or required for everyone (403 `event.requirements_officers_only`), or change or clear the channel it shows in (403 `event.shows_in_officers_only`). Once an officer has given the event (or, for `scope` series, any of its meetings) points or made people required, they also can't change who else is invited, On the calendar only, or a series' times (403 `event.officer_settings_locked`). Anyone else gets 403 `event.edit_not_yours`, the same for an event that isn't there or that they can't see.",
   })
   async update(
     @CurrentChapterId() chapterId: string,
@@ -176,7 +176,13 @@ export class EventController {
     // `scope` is a control flag, not a column. Split it off here so it can never
     // reach the repository's update payload as a stray field.
     const { scope, ...patch } = dto;
-    await this.eventService.assertMayUpdate(id, chapterId, actorId, patch);
+    await this.eventService.assertMayUpdate(
+      id,
+      chapterId,
+      actorId,
+      patch,
+      scope,
+    );
     await this.eventChannels.assertShowsIn(
       chapterId,
       actorId,
@@ -237,7 +243,7 @@ export class EventController {
   @ApiOperation({
     summary: 'Delete an event, or cancel a recurring series from now forward',
     description:
-      "An `events:delete` holder deletes any event, and whoever made the event deletes it while they are still a member who can see it. Anyone else gets 403 `event.delete_not_yours`, the same for an event that isn't there or that they can't see.",
+      "An `events:delete` holder deletes any event, and whoever made the event deletes it while they are still a member who can see it, unless an officer gave it (or, for `scope` series, any of its meetings) points or made people required (403 `event.delete_officers_only`). Anyone else gets 403 `event.delete_not_yours`, the same for an event that isn't there or that they can't see.",
   })
   async delete(
     @CurrentChapterId() chapterId: string,
@@ -245,7 +251,12 @@ export class EventController {
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: DeleteEventQueryDto,
   ) {
-    await this.eventService.assertMayDelete(id, chapterId, actorId);
+    await this.eventService.assertMayDelete(
+      id,
+      chapterId,
+      actorId,
+      query.scope,
+    );
     await this.eventService.delete(id, chapterId, query.scope);
     return { success: true };
   }
