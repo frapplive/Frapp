@@ -223,10 +223,9 @@ describe("askSourcePath", () => {
     expect(askSourcePath(meeting, minutes("e1", "draft"))).toBe(
       "/x/minutes?id=m1",
     );
-    // No event: today's address, whose route keeps today's screen for
-    // minutes with no meeting (`minutesHandoff` answers null).
+    // No event: their own screen (#7809).
     expect(askSourcePath(meeting, minutes(null, "posted"))).toBe(
-      "/minutes-details?id=m1&from=link",
+      "/x/meeting?id=m1",
     );
   });
 });

@@ -73,10 +73,10 @@ describe("newFrappTargetOf", () => {
     expect(
       newFrappTargetOf(minutes, { event_id: "e1", status: "posted" }),
     ).toEqual({ path: "/x/event?id=e1" });
-    // Minutes with no meeting keep today's screen, which can show them.
+    // Minutes with no event open on their own screen (#7809).
     expect(
       newFrappTargetOf(minutes, { event_id: null, status: "posted" }),
-    ).toBeNull();
+    ).toEqual({ path: "/x/meeting?id=m1" });
   });
 
   it("leaves the recorder's own minutes screen to today's", () => {

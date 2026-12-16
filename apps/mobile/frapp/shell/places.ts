@@ -127,6 +127,8 @@ export const SHELL_PATHS = {
   minutesPart: "/x/minutes-part",
   /** One set of minutes in the one-page editor (#7288): `minutesPath`. */
   minutes: "/x/minutes",
+  /** Posted minutes with no event, read on their own (#7809): `meetingMinutesPath`. */
+  meeting: "/x/meeting",
   /** One task, pushed over Calendar or a chat card (#7007): `taskPath`. */
   task: "/x/task",
   /** New event, pushed over Calendar or a posted meeting (#7008): `newEventPath`. */
@@ -430,6 +432,25 @@ export const MINUTES_PART_PARAM = "part";
  */
 export function minutesPartPath(eventId: string, part: string): string {
   return `${SHELL_PATHS.minutesPart}?${EVENT_ID_PARAM}=${encodeURIComponent(eventId)}&${MINUTES_PART_PARAM}=${encodeURIComponent(part)}`;
+}
+
+/** A part of minutes with no event names them by this (#7809). */
+export const MINUTES_MEETING_PARAM = "meeting";
+
+/**
+ * A part of posted minutes with no event (#7809),
+ * `/x/minutes-part?meeting=<minutes>&part=<part>`.
+ */
+export function meetingMinutesPartPath(meetingId: string, part: string): string {
+  return `${SHELL_PATHS.minutesPart}?${MINUTES_MEETING_PARAM}=${encodeURIComponent(meetingId)}&${MINUTES_PART_PARAM}=${encodeURIComponent(part)}`;
+}
+
+/**
+ * Posted minutes with no event, read on their own screen (#7809),
+ * `/x/meeting?id=<minutes>`.
+ */
+export function meetingMinutesPath(meetingId: string): string {
+  return `${SHELL_PATHS.meeting}?${MINUTES_ID_PARAM}=${encodeURIComponent(meetingId)}`;
 }
 
 /** The minutes editor's name for which minutes. */

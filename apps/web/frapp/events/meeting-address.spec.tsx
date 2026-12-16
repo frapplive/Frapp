@@ -41,13 +41,15 @@ describe("meetingAddressTarget", () => {
     ["minutes", DRAFT, "/events?minutes=m1"],
     ["transcript", DRAFT, "/events?minutes=m1"],
     ["notes", DRAFT, "/events?event=e1"],
+    // Posted minutes with no event have their own page (#7809).
+    ["minutes", NO_EVENT, "/events?meeting=m1"],
+    ["transcript", NO_EVENT, "/events?meeting=m1&part=transcript"],
   ] as const)("opens %s of %j at %s", (part, meeting, target) => {
     expect(meetingAddressTarget("m1", part, meeting)).toBe(target);
   });
 
   it.each([
-    ["minutes", NO_EVENT, "/meetings/m1?frapp_new=0"],
-    ["transcript", NO_EVENT, "/meetings/m1/transcript?frapp_new=0"],
+    ["notes", NO_EVENT, "/meetings/m1/notes?frapp_new=0"],
     [
       "notes",
       { event_id: null, status: "draft" as const },

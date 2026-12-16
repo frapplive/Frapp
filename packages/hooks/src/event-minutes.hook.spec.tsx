@@ -7,7 +7,12 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_MEETING_CONTENT } from "@repo/validation";
-import { useEventMinutes, useMinutesPart } from "./event-minutes";
+import {
+  useEventMinutes,
+  useMeetingMinutes,
+  useMeetingMinutesPart,
+  useMinutesPart,
+} from "./event-minutes";
 
 const state = vi.hoisted(() => ({
   list: undefined as unknown[] | undefined,
@@ -404,5 +409,60 @@ describe("useMinutesPart", () => {
     expect(
       renderHook(() => useMinutesPart("e1", "transcript")).result.current,
     ).toEqual({ status: "gone" });
+  });
+});
+
+describe("useMeetingMinutes (#7809)", () => {
+  it("reads posted minutes with no event under their own title, as the event page's tabs", () => {
+    state.meeting = meeting({ event_id: null, event_name: "Retreat planning" });
+    const read = renderHook(() => useMeetingMinutes("m1")).result.current;
+    expect(read.status).toBe("posted");
+    if (read.status !== "posted") return;
+    expect(read.title).toMatch(/^Retreat planning · /);
+    expect(read.postedLine).toContain("Elias Brandt");
+    expect(read.summary.inShort?.lines.length).toBeGreaterThan(0);
+    expect(read.tabs).toContain("notes");
+  });
+
+  it("sends minutes with an event, or a draft, elsewhere", () => {
+    const withEvent = renderHook(() => useMeetingMinutes("m1")).result.current;
+    expect(withEvent.status).toBe("elsewhere");
+    state.meeting = meeting({ event_id: null, status: "draft" });
+    expect(renderHook(() => useMeetingMinutes("m1")).result.current.status).toBe(
+      "elsewhere",
+    );
+  });
+
+  it("says minutes that are gone are gone, and a failed read can be tried again", () => {
+    state.meeting = undefined;
+    state.meetingError = { status: 404 };
+    expect(renderHook(() => useMeetingMinutes("m1")).result.current.status).toBe(
+      "none",
+    );
+    state.meetingError = { status: 500 };
+    expect(renderHook(() => useMeetingMinutes("m1")).result.current.status).toBe(
+      "error",
+    );
+    state.meetingError = null;
+    expect(renderHook(() => useMeetingMinutes("m1")).result.current.status).toBe(
+      "loading",
+    );
+    state.on = false;
+    expect(renderHook(() => useMeetingMinutes("m1")).result.current.status).toBe(
+      "none",
+    );
+  });
+
+  it("opens a part of them on its own page, and none of minutes with an event", () => {
+    state.meeting = meeting({ event_id: null });
+    const page = renderHook(() =>
+      useMeetingMinutesPart("m1", "announcements"),
+    ).result.current;
+    expect(page.status).toBe("ready");
+    state.meeting = meeting();
+    expect(
+      renderHook(() => useMeetingMinutesPart("m1", "announcements")).result
+        .current.status,
+    ).toBe("gone");
   });
 });

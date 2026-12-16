@@ -2,6 +2,7 @@ import { Fragment, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useMemberDisplayNames } from "@repo/hooks";
 import {
+  useMeetingMinutesPart,
   useMinutesPart,
   type MinutesPartPage as MinutesPartData,
   type TranscriptSpeaker,
@@ -39,14 +40,35 @@ import {
  * `/x/minutes-part?id=<event>&part=<part>` (`minutesPartPath`) from its
  * Notes row, so back goes to the meeting.
  */
-export function MinutesPartScreen({
-  eventId,
+export function MinutesPartScreen(
+  props: { part: MinutesPart } & (
+    | { eventId: string; meetingId?: never }
+    | { meetingId: string; eventId?: never }
+  ),
+) {
+  return props.meetingId !== undefined ? (
+    <MeetingPart meetingId={props.meetingId} part={props.part} />
+  ) : (
+    <EventPart eventId={props.eventId} part={props.part} />
+  );
+}
+
+function EventPart({ eventId, part }: { eventId: string; part: MinutesPart }) {
+  return <PartScreen page={useMinutesPart(eventId, part)} />;
+}
+
+/** Minutes with no event (#7809): `/x/minutes-part?meeting=<id>&part=`. */
+function MeetingPart({
+  meetingId,
   part,
 }: {
-  eventId: string;
+  meetingId: string;
   part: MinutesPart;
 }) {
-  const page = useMinutesPart(eventId, part);
+  return <PartScreen page={useMeetingMinutesPart(meetingId, part)} />;
+}
+
+function PartScreen({ page }: { page: MinutesPartData }) {
   return (
     <Screen
       header={

@@ -40,9 +40,11 @@ export type MeetingAddressPart = "minutes" | "notes" | "transcript";
  * - `/meetings/<id>/notes`: a note-taker's own notes, which the event
  *   page's start card holds (3B5), so the event's page.
  *
- * Minutes with no event, or a read that failed (gone, the meetings module
- * off, no access), stay on today's page at the same address, marked for it
- * (`currentAppAddress`), as a page the new look can't open does.
+ * Posted minutes with no event open on their own page (`?meeting=<id>`,
+ * #7809), the transcript there too; a note-taker's notes of them, and a
+ * read that failed (gone, the meetings module off, no access), stay on
+ * today's page at the same address, marked for it (`currentAppAddress`),
+ * as a page the new look can't open does.
  */
 export function meetingAddressTarget(
   meetingId: string,
@@ -64,7 +66,10 @@ export function meetingAddressTarget(
   const opening = minutesOpening(meetingId, meeting);
   if (opening.kind === "today") return today();
   const href = minutesOpeningWebHref(opening);
-  if (part === "transcript" && opening.kind === "event") {
+  if (
+    part === "transcript" &&
+    (opening.kind === "event" || opening.kind === "meeting")
+  ) {
     const query = new URLSearchParams();
     query.set(WEB_ADDRESS_PARAMS.events.part, TRANSCRIPT);
     return `${href}&${query.toString()}`;

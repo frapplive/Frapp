@@ -2,6 +2,7 @@ import { DOCUMENTS_TYPE_PARAM } from "./document-links";
 import {
   DOCUMENT_LINK_PARAM,
   EVENT_LINK_PARAM,
+  MEETING_MINUTES_PARAM,
   MINUTES_EDITOR_PARAM,
 } from "./frapp-link";
 import {
@@ -65,6 +66,9 @@ export const WEB_ADDRESS_PARAMS = {
     // Minutes open in the one-page editor in Calendar's place
     // (`?minutes=<id>`), #7288.
     minutes: MINUTES_EDITOR_PARAM,
+    // Posted minutes with no event, read on their own page
+    // (`?meeting=<id>`), #7809.
+    meeting: MEETING_MINUTES_PARAM,
     // The new Calendar (3A5 #7004, 3A8 #7007): a task's page, and the
     // Tasks view. Today's app opens a task on Activity (`activity.task`).
     task: "task",

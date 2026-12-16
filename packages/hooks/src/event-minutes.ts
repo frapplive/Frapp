@@ -550,61 +550,25 @@ export function useMinutesPeople(
 const NO_DATES: MeetingContent["dates"] = [];
 
 /**
- * The event's posted minutes, or the reader's own draft, read from its
- * Minutes list (`GET /v1/meetings?event_id=`) and then the minutes
- * themselves. `none` until the list says there are any, so an event with no
- * minutes never flashes a skeleton for them.
+ * Posted minutes as the tabs read them: Summary's yours, In short and
+ * Coming up, the Notes rows and Tasks. One reading for the event page
+ * (`useEventMinutes`) and for minutes with no event (`useMeetingMinutes`,
+ * #7809), so the two never drift.
  */
-export function useEventMinutes(
-  eventId: string,
-  options?: {
-    /**
-     * Read what only the tabs draw: the action items' tasks (Summary's
-     * yours, and Tasks) and the events on the calendar for Coming up. A
-     * part's own page leaves it off.
-     */
-    summary?: boolean;
+function usePostedMinutesAnswer(
+  posted: MeetingMinutes | null,
+  {
+    withSummary,
+    nowMs,
+    viewerId,
+    nameFor,
+  }: {
+    withSummary: boolean;
+    nowMs: number;
+    viewerId: ReturnType<typeof useViewerUserId>;
+    nameFor: ReturnType<typeof useMemberDisplayNames>["nameFor"];
   },
-): EventMinutes {
-  const withSummary = options?.summary ?? true;
-  const nowMs = useNow();
-  const viewerId = useViewerUserId();
-  const { nameFor } = useMemberDisplayNames();
-  // Nothing at all while the chapter has meetings switched off
-  // (`useMeetingsOn`): the API still answers reads then.
-  const on = useMeetingsOn();
-  const list = useMeetings({ eventId, enabled: on });
-  const rows = on ? (list.data ?? []) : [];
-  const postedRow = rows.find((row) => row.status === "posted");
-  // The reader's own draft (3B7): someone else's is theirs until it posts.
-  const draftRow = postedRow
-    ? undefined
-    : rows.find(
-        (row) =>
-          row.status === "draft" && !!viewerId && row.created_by === viewerId,
-      );
-  const read = useMeeting(postedRow?.id ?? draftRow?.id ?? null);
-  const meeting = read.data;
-  const posted = meeting?.status === "posted" ? meeting : null;
-  // A draft being written by Frapp keeps its drafting steps (3B5) until it
-  // is ready; an empty one keeps its start card.
-  const drafting = useMeetingDraft(draftRow?.id ?? null, {
-    enabled: !!draftRow,
-  });
-  // Known first: until the draft's state is read, it may be one Frapp is
-  // drafting again over words already there. A failed read shows the tabs.
-  const draftingKnown = drafting.isSuccess || drafting.isError;
-  const draftMeeting =
-    meeting?.status === "draft" &&
-    meeting.can_edit &&
-    draftingKnown &&
-    drafting.data?.status !== "drafting" &&
-    !isMeetingContentEmpty(readMeetingContent(meeting.content))
-      ? meeting
-      : null;
-  // A part's own page holds one too, untouched, so it reads a draft's part
-  // as the tabs do.
-  const editor = useMinutesEditorOver(draftMeeting, () => read.refetch());
+): PostedMinutes | null {
   const marks = useMeetingActionItemTasks(posted?.id ?? null, {
     enabled:
       withSummary && !!posted && posted.content.action_items.length > 0,
@@ -703,6 +667,71 @@ export function useEventMinutes(
     nowMs,
     canMake,
   ]);
+  return answer;
+}
+
+/**
+ * The event's posted minutes, or the reader's own draft, read from its
+ * Minutes list (`GET /v1/meetings?event_id=`) and then the minutes
+ * themselves. `none` until the list says there are any, so an event with no
+ * minutes never flashes a skeleton for them.
+ */
+export function useEventMinutes(
+  eventId: string,
+  options?: {
+    /**
+     * Read what only the tabs draw: the action items' tasks (Summary's
+     * yours, and Tasks) and the events on the calendar for Coming up. A
+     * part's own page leaves it off.
+     */
+    summary?: boolean;
+  },
+): EventMinutes {
+  const withSummary = options?.summary ?? true;
+  const nowMs = useNow();
+  const viewerId = useViewerUserId();
+  const { nameFor } = useMemberDisplayNames();
+  // Nothing at all while the chapter has meetings switched off
+  // (`useMeetingsOn`): the API still answers reads then.
+  const on = useMeetingsOn();
+  const list = useMeetings({ eventId, enabled: on });
+  const rows = on ? (list.data ?? []) : [];
+  const postedRow = rows.find((row) => row.status === "posted");
+  // The reader's own draft (3B7): someone else's is theirs until it posts.
+  const draftRow = postedRow
+    ? undefined
+    : rows.find(
+        (row) =>
+          row.status === "draft" && !!viewerId && row.created_by === viewerId,
+      );
+  const read = useMeeting(postedRow?.id ?? draftRow?.id ?? null);
+  const meeting = read.data;
+  const posted = meeting?.status === "posted" ? meeting : null;
+  // A draft being written by Frapp keeps its drafting steps (3B5) until it
+  // is ready; an empty one keeps its start card.
+  const drafting = useMeetingDraft(draftRow?.id ?? null, {
+    enabled: !!draftRow,
+  });
+  // Known first: until the draft's state is read, it may be one Frapp is
+  // drafting again over words already there. A failed read shows the tabs.
+  const draftingKnown = drafting.isSuccess || drafting.isError;
+  const draftMeeting =
+    meeting?.status === "draft" &&
+    meeting.can_edit &&
+    draftingKnown &&
+    drafting.data?.status !== "drafting" &&
+    !isMeetingContentEmpty(readMeetingContent(meeting.content))
+      ? meeting
+      : null;
+  // A part's own page holds one too, untouched, so it reads a draft's part
+  // as the tabs do.
+  const editor = useMinutesEditorOver(draftMeeting, () => read.refetch());
+  const answer = usePostedMinutesAnswer(posted, {
+    withSummary,
+    nowMs,
+    viewerId,
+    nameFor,
+  });
 
   // The draft as it stands on screen: what the tabs change shows at once.
   const draftContent = editor?.draft.content ?? draftMeeting?.content ?? null;
@@ -776,6 +805,72 @@ export function useEventMinutes(
   return { status: "loading" };
 }
 
+/**
+ * Minutes read by their own id, for posted minutes with no event (#7809):
+ * the same reading as the event page's tabs (`usePostedMinutesAnswer`),
+ * under a head of the minutes' own title and day. Minutes that have an
+ * event, or are a draft, answer `elsewhere` with what was read, and the
+ * page sends them on where `minutesOpening` says. Minutes that are gone, or
+ * not this reader's, answer `none`.
+ */
+export type MeetingMinutesView =
+  | { status: "loading" }
+  | { status: "none" }
+  | {
+      status: "error";
+      error: unknown;
+      retrying: boolean;
+      retry: () => void;
+    }
+  | { status: "elsewhere"; meeting: MeetingMinutes }
+  | ({ status: "posted"; title: string } & PostedMinutes);
+
+export function useMeetingMinutes(
+  meetingId: string,
+  options?: { summary?: boolean },
+): MeetingMinutesView {
+  const withSummary = options?.summary ?? true;
+  const nowMs = useNow();
+  const viewerId = useViewerUserId();
+  const { nameFor } = useMemberDisplayNames();
+  const on = useMeetingsOn();
+  const read = useMeeting(on ? meetingId : null);
+  const meeting = read.data;
+  const posted =
+    meeting?.status === "posted" && !meeting.event_id ? meeting : null;
+  const answer = usePostedMinutesAnswer(posted, {
+    withSummary,
+    nowMs,
+    viewerId,
+    nameFor,
+  });
+  if (!on) return { status: "none" };
+  if (answer && posted) {
+    return {
+      status: "posted",
+      title: minutesPageTitle(posted.event_name, posted.event_start_time, nowMs),
+      ...answer,
+    };
+  }
+  if (meeting) return { status: "elsewhere", meeting };
+  if (statusOf(read.error) === 404) return { status: "none" };
+  if (read.isError) {
+    return {
+      status: "error",
+      error: read.error,
+      retrying: read.isFetching,
+      retry: () => void read.refetch(),
+    };
+  }
+  return { status: "loading" };
+}
+
+/** "Retreat planning · Sunday, November 29": the page's head. */
+function minutesPageTitle(name: string, startTime: string, nowMs: number) {
+  const day = meetingDayLabel(startTime, new Date(nowMs));
+  return [name, day].filter(Boolean).join(" · ");
+}
+
 /** A member a transcript names, drawn with their face. */
 export interface TranscriptSpeaker {
   userId: string;
@@ -820,7 +915,29 @@ export function useMinutesPart(
   eventId: string,
   part: MinutesPart,
 ): MinutesPartPage {
-  const minutes = useEventMinutes(eventId, { summary: false });
+  return useMinutesPartOf(useEventMinutes(eventId, { summary: false }), part);
+}
+
+/**
+ * A part of posted minutes with no event (#7809), on its own page as an
+ * event's is: read by the minutes' id, not their event's.
+ */
+export function useMeetingMinutesPart(
+  meetingId: string,
+  part: MinutesPart,
+): MinutesPartPage {
+  const minutes = useMeetingMinutes(meetingId, { summary: false });
+  return useMinutesPartOf(
+    minutes.status === "elsewhere" ? { status: "none" } : minutes,
+    part,
+  );
+}
+
+/** A part's page from the minutes as read, by their event or their id. */
+function useMinutesPartOf(
+  minutes: EventMinutes,
+  part: MinutesPart,
+): MinutesPartPage {
   const { byId, avatarFor } = useMemberDisplayNames();
   const now = new Date(useNow());
   const transcript =

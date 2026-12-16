@@ -44,6 +44,10 @@ export const MINUTES_PAGE_COPY = {
   editMinutes: MINUTES_READ_COPY.menu.editMinutes,
   loading: "Loading the minutes",
   cantLoad: "Couldn't load the minutes",
+  /** Minutes with no event that are gone, or not this reader's (#7809). */
+  gone: "These minutes aren't here.",
+  /** Their page's back arrow: Calendar, where minutes are found (#7809). */
+  back: "Calendar",
   /** A part's address that names nothing these minutes hold. */
   partGone: "This part of the minutes isn't here.",
   /** The Tasks tab (3B3, #7286; R3EventPast, R7Phones 4). */
