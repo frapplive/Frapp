@@ -506,6 +506,53 @@ describe("the app closed", () => {
     expect(h.files.has(URI)).toBe(false);
   });
 
+
+  it("tells the end of a recording it died in, as far as the file says (#8045 review)", async () => {
+    const found = harness(dead());
+    const told = vi.fn();
+    found.controller.setReporter(told);
+    found.files.set(URI, meetingRecorderBytes(5397));
+    await found.controller.restore();
+    expect(told).toHaveBeenCalledTimes(1);
+    expect(told).toHaveBeenCalledWith({
+      step: "found_after_restart",
+      end: "recovered",
+      seconds: 5397,
+    });
+
+    const short = harness(dead({ seconds: 2 }));
+    const toldShort = vi.fn();
+    short.controller.setReporter(toldShort);
+    short.files.set(URI, meetingRecorderBytes(2));
+    await short.controller.restore();
+    expect(toldShort).toHaveBeenCalledWith({
+      step: "found_after_restart",
+      end: "too_short",
+      seconds: 2,
+    });
+
+    const gone = harness(dead());
+    const toldGone = vi.fn();
+    gone.controller.setReporter(toldGone);
+    await gone.controller.restore();
+    expect(toldGone).toHaveBeenCalledWith({
+      step: "found_after_restart",
+      end: "lost",
+      seconds: 5385,
+    });
+  });
+
+  it("tells nothing again for a recording that had already ended before Frapp closed", async () => {
+    const h = harness(dead({ stage: "kept", reason: "upload_failed" }));
+    const told = vi.fn();
+    h.controller.setReporter(told);
+    h.files.set(URI, meetingRecorderBytes(5385));
+    await h.controller.restore();
+    expect(
+      told.mock.calls.map(([report]) => report.step),
+    ).not.toContain("found_after_restart");
+  });
+
   it("sends a finished recording whose upload never happened, without a tap (#7946)", async () => {
     const h = harness(dead({ stage: "kept", seconds: 3000 }));
     h.files.set(URI, meetingRecorderBytes(3000));
@@ -1696,14 +1743,65 @@ describe("telling how a recording went (#8045)", () => {
     h.recordTo(10);
     h.recordTo(10);
     h.controller.resume();
-    expect(h.steps()).toEqual(["interrupted", "recording_again", "resumed"]);
+    // The tap is told at once; the microphone is told as found only when
+    // the next second reads it recording.
+    expect(h.steps()).toEqual(["interrupted", "resumed"]);
+    expect(h.last("resumed")).toEqual({ step: "resumed", ok: true });
+    h.recordTo(11);
+    expect(h.steps()).toEqual(["interrupted", "resumed", "recording_again"]);
     expect(h.last("recording_again")).toEqual({
       step: "recording_again",
       by: "member",
-      gapSeconds: 1,
+      gapSeconds: 2,
       tries: 1,
     });
-    expect(h.last("resumed")).toEqual({ step: "resumed", ok: true });
+  });
+
+  it("counts Resume taps through a call as the one interruption it is (#8045 review)", async () => {
+    const h = await recording();
+    h.recordTo(98);
+    // The phone takes each tap, and the call still has the microphone.
+    takeMicrophone(h);
+    h.recordTo(98);
+    for (let second = 1; second <= 150; second += 1) {
+      if (second % 30 === 0) h.controller.resume();
+      h.recordTo(98);
+    }
+    // Still told as taken after its minute: no tap started the count again.
+    expect(h.steps().filter((step) => step !== "resumed")).toEqual([
+      "interrupted",
+      "interruption_long",
+    ]);
+    expect(h.last("interruption_long")).toMatchObject({ gapSeconds: 60 });
+    expect(h.controller.getState()).toMatchObject({ paused: "interrupted" });
+
+    await h.controller.stop();
+    expect(h.last("finished")).toMatchObject({
+      interruptions: 1,
+      interruptedSeconds: 150,
+    });
+  });
+
+  it("counts a Resume the officer followed with a Pause as having taken", async () => {
+    const h = await recording();
+    h.recordTo(10);
+    h.phone.recorder!.isRecording = false;
+    h.recordTo(10);
+    h.controller.resume();
+    h.controller.pause();
+    expect(h.steps()).toEqual([
+      "interrupted",
+      "resumed",
+      "recording_again",
+      "paused",
+    ]);
+    for (let i = 0; i < 20; i += 1) h.recordTo(10);
+    await h.controller.stop();
+    expect(h.last("finished")).toMatchObject({
+      interruptions: 1,
+      interruptedSeconds: 0,
+      pausedSeconds: 20,
+    });
   });
 
   it("tells a Pause or a Resume the phone refused, and nothing changes", async () => {
@@ -1779,6 +1877,32 @@ describe("telling how a recording went (#8045)", () => {
     gone.files.delete(URI);
     await gone.controller.stop();
     expect(gone.last("finished")).toMatchObject({ end: "lost", seconds: 60 });
+  });
+
+  it("tells a start that ended as it opened by itself, not by the recording before (#8045 review)", async () => {
+    const h = await recording();
+    h.recordTo(60);
+    takeMicrophone(h);
+    for (let i = 0; i < 40; i += 1) h.recordTo(60);
+    // Stopped with the microphone still taken, and sent.
+    await h.controller.stop();
+    expect(h.controller.getState()).toMatchObject({ phase: "idle" });
+    h.told.mockClear();
+
+    // The next one: the member signs out as the microphone opens.
+    const begin = held();
+    h.phone.hangBegin = begin.promise;
+    const starting = h.controller.start(subject, true);
+    await flush();
+    h.time.now += 5 * 60_000;
+    h.controller.dispose();
+    begin.release();
+    await starting;
+    expect(h.last("finished")).toMatchObject({
+      interruptions: 0,
+      interruptedSeconds: 0,
+      pausedSeconds: 0,
+    });
   });
 
   it("tells an end nobody here asked for", async () => {

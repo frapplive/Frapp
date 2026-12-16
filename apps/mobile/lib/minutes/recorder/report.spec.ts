@@ -8,6 +8,7 @@ const sentry = vi.hoisted(() => ({
 vi.mock("@sentry/react-native", () => sentry);
 
 import { assertContentFreeProperties } from "@repo/validation";
+import { buildMobileSentryOptions } from "@/lib/sentry/options";
 import type { RecorderReport } from "./controller";
 import { RECORDER_EVENTS, recorderEvent, reportRecorder } from "./report";
 
@@ -38,12 +39,15 @@ describe("reportRecorder", () => {
     // How long the start took, and where the time went.
     expect(sentry.addBreadcrumb).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        message: "started",
-        data: { ms: 640, mic_answered: 20, prepared: 600 },
+        message: "started ms=640 mic_answered=20 prepared=600",
       }),
     );
     expect(sentry.addBreadcrumb).toHaveBeenCalledWith(
-      expect.objectContaining({ message: "mic_answered", data: { granted: true } }),
+      expect.objectContaining({ message: "mic_answered granted=true" }),
+    );
+    // A step with nothing to add is its name alone.
+    expect(sentry.addBreadcrumb).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "mic_asked" }),
     );
     expect(sentry.captureMessage).not.toHaveBeenCalled();
     expect(sentry.captureException).not.toHaveBeenCalled();
@@ -122,20 +126,12 @@ describe("a recording under way, told to Sentry", () => {
     expect(sentry.addBreadcrumb).toHaveBeenCalledWith({
       category: "recorder",
       level: "warning",
-      message: "interrupted",
-      data: { seconds: 98, wallSeconds: 100 },
+      message: "interrupted seconds=98 wallSeconds=100",
     });
     expect(sentry.addBreadcrumb).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: "finished",
-        data: {
-          end: "stopped",
-          seconds: 780,
-          wallSeconds: 1080,
-          interruptedSeconds: 300,
-          pausedSeconds: 0,
-          interruptions: 1,
-        },
+        message:
+          "finished end=stopped seconds=780 wallSeconds=1080 interruptedSeconds=300 pausedSeconds=0 interruptions=1",
       }),
     );
     expect(sentry.captureException).not.toHaveBeenCalled();
@@ -149,8 +145,12 @@ describe("a recording under way, told to Sentry", () => {
       "Recorder: the microphone was taken and hasn't come back",
       {
         level: "warning",
-        tags: { area: "recorder", recorder_step: "interruption_long" },
-        extra: { gapSeconds: 60, tries: 12 },
+        tags: {
+          area: "recorder",
+          recorder_step: "interruption_long",
+          recorder_gap_seconds: "60",
+          recorder_tries: "12",
+        },
         fingerprint: ["recorder", "interruption_long"],
       },
     );
@@ -162,6 +162,7 @@ describe("a recording under way, told to Sentry", () => {
       "Recorder: recording, and the clock stopped moving",
       expect.objectContaining({
         level: "error",
+        tags: expect.objectContaining({ recorder_seconds: "120" }),
         fingerprint: ["recorder", "clock_stuck"],
       }),
     );
@@ -170,9 +171,96 @@ describe("a recording under way, told to Sentry", () => {
   it("marks a Pause or Resume the phone refused", () => {
     reportRecorder({ step: "resumed", ok: false });
     expect(sentry.addBreadcrumb).toHaveBeenCalledWith(
-      expect.objectContaining({ level: "warning", data: { ok: false } }),
+      expect.objectContaining({ level: "warning", message: "resumed ok=false" }),
     );
     expect(sentry.captureMessage).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * The same reports through the phone's own Sentry hooks (#8045 review). The
+ * tests above read what `report.ts` hands the SDK, and the first version
+ * handed every number over as a breadcrumb's `data` and an event's `extra`:
+ * both are dropped by `beforeBreadcrumb` and `beforeSend`
+ * (`lib/sentry/options.ts`), so Sentry would have held step names and no
+ * numbers. The SDK's own merging of a capture's context onto the event is
+ * replayed by hand, since its index cannot load under vitest.
+ */
+describe("what the phone's Sentry hooks let through", () => {
+  const options = buildMobileSentryOptions(
+    "https://examplepublickey@o0.ingest.sentry.io/0",
+  );
+  const recorded = () =>
+    sentry.addBreadcrumb.mock.calls.map(
+      ([crumb]) =>
+        options.beforeBreadcrumb!(crumb as never) as {
+          category?: string;
+          message?: string;
+        } | null,
+    );
+  const sent = () =>
+    sentry.captureMessage.mock.calls.map(([message, context]) => {
+      const { level, tags, extra, fingerprint } = context as {
+        level: string;
+        tags: Record<string, string>;
+        extra?: Record<string, unknown>;
+        fingerprint: string[];
+      };
+      return options.beforeSend!(
+        { message, level, tags, extra, fingerprint } as never,
+        {} as never,
+      ) as { tags?: Record<string, string> } | null;
+    });
+
+  it("keeps every number of a recording's history on its breadcrumbs", () => {
+    for (const report of MEETING) reportRecorder(report);
+    const lines = recorded().map((crumb) => crumb?.message);
+    expect(recorded().every((crumb) => crumb?.category === "recorder")).toBe(true);
+    expect(lines).toEqual([
+      "started ms=640 mic_answered=20 saved=630",
+      "paused ok=true",
+      "resumed ok=true",
+      "interrupted seconds=98 wallSeconds=100",
+      "interruption_long gapSeconds=60 tries=12",
+      "recording_again by=itself gapSeconds=300 tries=60",
+      "clock_stuck seconds=120",
+      "finished end=stopped seconds=780 wallSeconds=1080 interruptedSeconds=300 pausedSeconds=0 interruptions=1",
+    ]);
+  });
+
+  it("keeps a refused start's reason and a found recording's end", () => {
+    reportRecorder({
+      step: "start_refused",
+      kind: "low_storage",
+      lastStep: "background_answered",
+      ms: 40,
+    });
+    reportRecorder({ step: "found_after_restart", end: "recovered", seconds: 5397 });
+    expect(recorded().map((crumb) => crumb?.message)).toEqual([
+      "start_refused kind=low_storage lastStep=background_answered ms=40",
+      "found_after_restart end=recovered seconds=5397",
+    ]);
+  });
+
+  it("keeps each event's numbers, as tags", () => {
+    reportRecorder({ step: "interruption_long", gapSeconds: 60, tries: 12 });
+    reportRecorder({ step: "clock_stuck", seconds: 120 });
+    reportRecorder({ step: "stalled", isRecording: true, seconds: 0 });
+    expect(sent().map((event) => event?.tags)).toEqual([
+      {
+        area: "recorder",
+        recorder_step: "interruption_long",
+        recorder_gap_seconds: "60",
+        recorder_tries: "12",
+      },
+      { area: "recorder", recorder_step: "clock_stuck", recorder_seconds: "120" },
+      {
+        area: "recorder",
+        recorder_step: "stalled",
+        recorder_is_recording: "true",
+        recorder_seconds: "0",
+      },
+    ]);
   });
 });
 
@@ -233,15 +321,45 @@ describe("recorderEvent", () => {
     for (const report of quiet) expect(recorderEvent(report)).toBeNull();
   });
 
+  it("sends a recording found after a restart as finished, with what the file says", () => {
+    expect(
+      recorderEvent({ step: "found_after_restart", end: "recovered", seconds: 5397 }),
+    ).toEqual({
+      name: "recorder-finished",
+      properties: { end: "recovered", recorded_seconds: 5397, after_restart: true },
+    });
+  });
+
   it("carries lengths and counts only, as the API's own gate reads them", () => {
-    const sent = MEETING.map(recorderEvent).filter((event) => event !== null);
-    expect(sent.map((event) => event.name)).toEqual([
-      "recorder-started",
-      "recorder-interrupted",
-      "recorder-recording-again",
-      "recorder-clock-stuck",
-      "recorder-finished",
-    ]);
+    const all: RecorderReport[] = [
+      ...MEETING,
+      {
+        step: "start_refused",
+        kind: "microphone_denied",
+        lastStep: "mic_answered",
+        ms: 900,
+      },
+      { step: "found_after_restart", end: "recovered", seconds: 5397 },
+      // Every step a start can mark.
+      {
+        step: "started",
+        ms: 640,
+        marks: {
+          mic_asked: 1,
+          mic_answered: 20,
+          background_answered: 21,
+          mode_set: 30,
+          prepared: 600,
+          recording: 620,
+          saved: 630,
+        },
+      },
+    ];
+    const sent = all.map(recorderEvent).filter((event) => event !== null);
+    // Every product event the recorder has is in that list.
+    expect(new Set(sent.map((event) => event.name))).toEqual(
+      new Set(Object.values(RECORDER_EVENTS)),
+    );
     for (const event of sent) {
       expect(() => assertContentFreeProperties(event)).not.toThrow();
     }

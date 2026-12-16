@@ -16,14 +16,20 @@ import type { RecorderReport } from "./controller";
  * breadcrumbs; a microphone still taken after a minute, and a recorder whose
  * clock stopped while it said it was recording, are events of their own.
  * Nothing here names the meeting or carries audio.
+ *
+ * The phone's Sentry hooks keep a breadcrumb's `message` and an event's
+ * `tags`, and drop a breadcrumb's `data` and an event's `extra`
+ * (`packages/observability/src/sentry-scrubbing.ts`). So a report's numbers
+ * are written into the breadcrumb's message ("interrupted seconds=98
+ * wallSeconds=120") and an event's into its tags; `report.spec.ts` runs
+ * both through those hooks.
  */
 export function reportRecorder(report: RecorderReport): void {
   try {
     Sentry.addBreadcrumb({
       category: "recorder",
       level: breadcrumbLevel(report),
-      message: report.step,
-      data: breadcrumbData(report),
+      message: breadcrumbLine(report),
     });
     const tags = { area: "recorder", recorder_step: report.step };
     switch (report.step) {
@@ -48,8 +54,11 @@ export function reportRecorder(report: RecorderReport): void {
       case "stalled":
         Sentry.captureMessage("Recorder: the clock never moved after Start", {
           level: "error",
-          tags: { ...tags, recorder_is_recording: String(report.isRecording) },
-          extra: { seconds: report.seconds },
+          tags: {
+            ...tags,
+            recorder_is_recording: String(report.isRecording),
+            recorder_seconds: String(report.seconds),
+          },
           fingerprint: ["recorder", "stalled"],
         });
         return;
@@ -70,8 +79,11 @@ export function reportRecorder(report: RecorderReport): void {
           "Recorder: the microphone was taken and hasn't come back",
           {
             level: "warning",
-            tags,
-            extra: { gapSeconds: report.gapSeconds, tries: report.tries },
+            tags: {
+              ...tags,
+              recorder_gap_seconds: String(report.gapSeconds),
+              recorder_tries: String(report.tries),
+            },
             fingerprint: ["recorder", "interruption_long"],
           },
         );
@@ -81,8 +93,7 @@ export function reportRecorder(report: RecorderReport): void {
           "Recorder: recording, and the clock stopped moving",
           {
             level: "error",
-            tags,
-            extra: { seconds: report.seconds },
+            tags: { ...tags, recorder_seconds: String(report.seconds) },
             fingerprint: ["recorder", "clock_stuck"],
           },
         );
@@ -112,9 +123,17 @@ function breadcrumbLevel(report: RecorderReport): "info" | "warning" | "error" {
   }
 }
 
-function breadcrumbData(
+/** A report as one breadcrumb line: its step, then each fact as `name=value`. */
+function breadcrumbLine(report: RecorderReport): string {
+  const facts = Object.entries(breadcrumbFacts(report) ?? {}).map(
+    ([name, value]) => `${name}=${value}`,
+  );
+  return [report.step, ...facts].join(" ");
+}
+
+function breadcrumbFacts(
   report: RecorderReport,
-): Record<string, unknown> | undefined {
+): Record<string, string | number | boolean> | undefined {
   switch (report.step) {
     case "start_refused":
       return { kind: report.kind, lastStep: report.lastStep, ms: report.ms };
@@ -144,6 +163,8 @@ function breadcrumbData(
         pausedSeconds: report.pausedSeconds,
         interruptions: report.interruptions,
       };
+    case "found_after_restart":
+      return { end: report.end, seconds: report.seconds };
     case "stalled":
       return { isRecording: report.isRecording, seconds: report.seconds };
     case "mic_answered":
@@ -226,6 +247,16 @@ export function recorderEvent(
           interrupted_seconds: report.interruptedSeconds,
           paused_seconds: report.pausedSeconds,
           interruptions: report.interruptions,
+        },
+      };
+    case "found_after_restart":
+      // The app was not running to keep the rest of the tally.
+      return {
+        name: RECORDER_EVENTS.finished,
+        properties: {
+          end: report.end,
+          recorded_seconds: report.seconds,
+          after_restart: true,
         },
       };
     default:

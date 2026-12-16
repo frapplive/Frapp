@@ -212,12 +212,16 @@ const STALL_TICKS = 4;
  * Seconds a recorder that says it is recording may go without its clock
  * moving before that is told (`clock_stuck`). Past a stall's four, because
  * iOS holds the clock for a moment after a call hands the microphone back.
+ * `spec/behavior/observability.md` § Recorder Telemetry and
+ * `spec/behavior/meetings.md` § Recording in the app state it as ten
+ * seconds, so change it there too.
  */
 export const CLOCK_STUCK_TICKS = 10;
 /**
  * How long the microphone may stay taken before it is told as its own event
  * (`interruption_long`): on 2026-12-15 a meeting recorded 1:38 of its 18
- * minutes and nothing said so (#8045).
+ * minutes and nothing said so (#8045). The same two specs state it as a
+ * minute, so change it there too.
  */
 export const LONG_INTERRUPTION_MS = 60_000;
 /**
@@ -258,6 +262,12 @@ function newRun() {
     tries: 0,
     /** This interruption's `interruption_long` has been told. */
     longTold: false,
+    /**
+     * The officer tapped Resume while the microphone was taken, and the
+     * phone took the tap: the next second says whether the microphone came
+     * back with it.
+     */
+    resumeUnproven: false,
     pausedAt: null as number | null,
     pausedMs: 0,
     /** The length when the clock last moved, and the ticks since. */
@@ -345,6 +355,15 @@ export type RecorderReport =
       interruptedSeconds: number;
       pausedSeconds: number;
       interruptions: number;
+    }
+  /**
+   * Found on the next launch: Frapp was closed or killed while it recorded,
+   * so only what the file holds is known, not how the recording went.
+   */
+  | {
+      step: "found_after_restart";
+      end: "recovered" | "too_short" | "lost";
+      seconds: number;
     };
 export type RecorderReporter = (report: RecorderReport) => void;
 
@@ -510,16 +529,32 @@ export class MeetingRecorderController {
     }
     const { stored, uri } = mine;
     const bytes = uri ? this.device.fileSize(uri) : null;
+    // Frapp was closed or killed while it recorded, so that recording's end
+    // was never told: tell it now, as far as the file says.
+    const died = stored.stage === "recording";
     if (!uri || !bytes) {
+      if (died) {
+        this.report({
+          step: "found_after_restart",
+          end: "lost",
+          seconds: stored.seconds,
+        });
+      }
       await this.store.clear(this.identity).catch(ignore);
       this.dispatch({ type: "lost", meetingId: stored.subject.meetingId });
       this.device.purge(keep);
       return;
     }
-    const died = stored.stage === "recording";
     // An ADTS file states no length, so a recording cut short is measured
     // by its size, and never taken as shorter than what was written down.
     const seconds = died ? this.measured(stored.seconds, bytes) : stored.seconds;
+    if (died) {
+      this.report({
+        step: "found_after_restart",
+        end: seconds < MIN_MEETING_RECORDING_SECONDS ? "too_short" : "recovered",
+        seconds,
+      });
+    }
     if (seconds < MIN_MEETING_RECORDING_SECONDS) {
       this.device.remove(uri);
       await this.store.clear(this.identity).catch(ignore);
@@ -661,6 +696,9 @@ export class MeetingRecorderController {
       this.recording = recording;
       step({ step: "saved" });
       this.unwatchStart();
+      // Here, not in `watch`: a start that ends in the same moment (below)
+      // reports how it went too, and must not read the recording before.
+      this.run = newRun();
       this.dispatch({ type: "started" });
       this.report({
         step: "started",
@@ -758,7 +796,6 @@ export class MeetingRecorderController {
   private watch(): void {
     this.ticks = 0;
     this.clockChecked = false;
-    this.run = newRun();
     const stopEnded = this.device.onEnded(() => void this.endedOutside());
     const stopClock = this.clock.every(TICK_MS, () => this.tick());
     this.stopWatching = () => {
@@ -781,7 +818,16 @@ export class MeetingRecorderController {
     this.dispatch({ type: "tick", ...status });
     if (this.state.phase !== "recording") return;
     this.ticks += 1;
-    this.pausedChanged(before, "itself");
+    const unproven = this.run.resumeUnproven;
+    this.run.resumeUnproven = false;
+    if (!unproven) {
+      this.pausedChanged(before, "itself");
+    } else if (this.state.paused !== "interrupted") {
+      // The officer's Resume took: the microphone is back.
+      this.pausedChanged("interrupted", "member");
+    }
+    // Otherwise the phone took the tap and the microphone is still gone: the
+    // same interruption goes on, with its own start and its count of tries.
     this.checkClock(status);
     this.checkProgress(status);
     if (this.state.paused === "user" && status.isRecording) {
@@ -884,8 +930,10 @@ export class MeetingRecorderController {
   /**
    * Keeps the recording's tally as it stops and starts again, and tells the
    * microphone being lost and found. `by`: who brought it back. A Resume the
-   * phone took but the microphone didn't reads as found and, a second later,
-   * lost again, because that is what happened.
+   * phone took while the microphone was taken is not told as found until
+   * the next second reads it recording (`resumeUnproven`): told at the tap,
+   * a Resume every half minute through a call split one long interruption
+   * into many short ones, and `interruption_long` never came.
    */
   private pausedChanged(
     before: "user" | "interrupted" | null,
@@ -955,7 +1003,11 @@ export class MeetingRecorderController {
     try {
       this.device.pause();
       this.dispatch({ type: "paused" });
-      this.pausedChanged(null, "member");
+      // A Resume a moment ago that the next second hadn't yet confirmed:
+      // the officer has moved on, so it counts as having taken.
+      const before = this.run.resumeUnproven ? "interrupted" : null;
+      this.run.resumeUnproven = false;
+      this.pausedChanged(before, "member");
       this.report({ step: "paused", ok: true });
     } catch {
       // Still recording; the next tick says so.
@@ -970,7 +1022,8 @@ export class MeetingRecorderController {
     try {
       this.device.resume();
       this.dispatch({ type: "resumed" });
-      this.pausedChanged(before, "member");
+      if (before === "interrupted") this.run.resumeUnproven = true;
+      else this.pausedChanged(before, "member");
       this.report({ step: "resumed", ok: true });
     } catch {
       // The microphone is still taken (the call hasn't ended): stay paused.

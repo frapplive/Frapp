@@ -16,7 +16,11 @@ const calls = vi.hoisted(() => ({
   confirm: vi.fn(),
   remove: vi.fn(),
 }));
+const chapter = vi.hoisted(() => ({
+  data: { id: "chapter-1" } as { id: string } | undefined,
+}));
 vi.mock("@repo/hooks", () => ({
+  useCurrentChapter: () => ({ data: chapter.data }),
   useStartMeetingRecording: () => ({ mutateAsync: calls.start }),
   useConfirmMeetingRecording: () => ({ mutateAsync: calls.confirm }),
   useRemoveMeetingRecording: () => ({ mutateAsync: calls.remove }),
@@ -56,6 +60,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   auth.userId = "user-1";
   auth.chapterId = "chapter-1";
+  chapter.data = { id: "chapter-1" };
   betaOff.keys = [];
   session.bind.mockReturnValue(session.recorder);
 });
@@ -101,6 +106,60 @@ describe("useMeetingRecorderRuntime", () => {
     expect(() =>
       report({ step: "clock_stuck", seconds: 120 }),
     ).not.toThrow();
+  });
+
+  it("sends nothing under another chapter once the member has switched (#8045 review)", () => {
+    const { rerender } = renderHook(() => useMeetingRecorderRuntime());
+    const report = session.recorder.setReporter.mock.calls[0]?.[0] as RecorderReporter;
+    // The switch ends chapter-1's recording, and its last report arrives
+    // after the other chapter is the active one.
+    auth.chapterId = "chapter-2";
+    chapter.data = { id: "chapter-2" };
+    rerender();
+    report({
+      step: "finished",
+      end: "outside",
+      seconds: 600,
+      wallSeconds: 610,
+      interruptedSeconds: 0,
+      pausedSeconds: 0,
+      interruptions: 0,
+    });
+    expect(analytics.track).not.toHaveBeenCalled();
+    // Sentry still hears how it ended.
+    expect(sentry.addBreadcrumb).toHaveBeenCalledTimes(1);
+  });
+
+  it("holds a report until the chapter's opt-out answer is in, then sends it once", () => {
+    chapter.data = undefined;
+    const { rerender } = renderHook(() => useMeetingRecorderRuntime());
+    const report = session.recorder.setReporter.mock.calls.at(-1)?.[0] as RecorderReporter;
+    // Found at launch, before the chapter has answered.
+    report({ step: "found_after_restart", end: "recovered", seconds: 540 });
+    expect(analytics.track).not.toHaveBeenCalled();
+
+    chapter.data = { id: "chapter-1" };
+    rerender();
+    expect(analytics.track).toHaveBeenCalledTimes(1);
+    expect(analytics.track).toHaveBeenCalledWith("recorder-finished", {
+      end: "recovered",
+      recorded_seconds: 540,
+      after_restart: true,
+      platform: expect.any(String),
+    });
+    rerender();
+    expect(analytics.track).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops what was waiting when the member leaves for another chapter first", () => {
+    chapter.data = undefined;
+    const { rerender } = renderHook(() => useMeetingRecorderRuntime());
+    const report = session.recorder.setReporter.mock.calls[0]?.[0] as RecorderReporter;
+    report({ step: "found_after_restart", end: "recovered", seconds: 540 });
+    auth.chapterId = "chapter-2";
+    chapter.data = { id: "chapter-2" };
+    rerender();
+    expect(analytics.track).not.toHaveBeenCalled();
   });
 
   it("binds none, and loads no audio module, when nobody is signed in to a chapter", () => {
