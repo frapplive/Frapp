@@ -136,7 +136,7 @@ export class ListNotificationPreferencesQueryDto {
 export class ListNotificationsQueryDto {
   @ApiPropertyOptional({
     description:
-      'Max notifications to return. Integers outside 1–200 are rejected; omitted defaults to 50 after clamp.',
+      'Max notifications of each kind to return: up to this many chat notifications and, apart, up to this many of every other kind, merged newest first, so the page can hold twice this many (#7080). Integers outside 1–200 are rejected; omitted defaults to 50 after clamp.',
     minimum: LIST_QUERY_LIMIT_MIN,
     maximum: LIST_QUERY_LIMIT_MAX,
     default: LIST_QUERY_LIMIT_DEFAULT,

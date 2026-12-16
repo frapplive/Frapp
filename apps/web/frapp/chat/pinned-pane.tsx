@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
+import { canChangeMessagePin } from "@repo/chat-core/message-actions";
 import { pinnedByName } from "@repo/chat-core/pins";
 import { normalizeRow, type ChatMessage } from "@repo/chat-core/types";
 import { formatDay, formatTimestampFull } from "@repo/formatting";
@@ -50,7 +51,8 @@ import { Words } from "./message-row";
 export function PinnedPane({
   channelId,
   loadedPins,
-  canUnpin,
+  canManage,
+  isAuditLog = false,
   onGo,
   onUnpin,
   onClose,
@@ -63,7 +65,12 @@ export function PinnedPane({
    */
   loadedPins: string;
   /** `channels:manage`: the viewer may pin and unpin here. */
-  canUnpin: boolean;
+  canManage: boolean;
+  /**
+   * The chapter's audit log, where a pin may still be taken off though none
+   * may be added (`canChangeMessagePin`, the message menu's rule, #7042).
+   */
+  isAuditLog?: boolean;
   onGo: (messageId: string) => void;
   onUnpin: (messageId: string) => void;
   onClose: () => void;
@@ -131,7 +138,7 @@ export function PinnedPane({
               <PinnedMessage
                 key={message.id}
                 message={message}
-                canUnpin={canUnpin}
+                canUnpin={canChangeMessagePin(message, canManage, isAuditLog)}
                 onGo={onGo}
                 onUnpin={onUnpin}
               />
