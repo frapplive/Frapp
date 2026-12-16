@@ -2,7 +2,7 @@
 
 import { S, type SymbolIcon } from "./symbol";
 import { cn } from "./cn";
-import { FOCUS_CLASS } from "./focus";
+import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
 
 const MARKS: Readonly<Record<"about" | "lock" | "hidden", SymbolIcon>> = {
@@ -46,6 +46,7 @@ export function AboutMark({
         className={cn(
           "fr:grid fr:size-status-button fr:shrink-0 fr:cursor-default fr:place-items-center fr:rounded-full fr:border-0 fr:bg-transparent fr:p-0 fr:text-text-faint",
           FOCUS_CLASS,
+          REACH_CLASS,
           className,
         )}
       >

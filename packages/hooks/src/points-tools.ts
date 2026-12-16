@@ -37,6 +37,11 @@ import {
 } from "@repo/validation";
 import { CHAPTER_CHANNELS_WORDS } from "./chapter-channels";
 import { errorCopy } from "./error-copy";
+import {
+  readKeptDraft,
+  useKeptDraftKeys,
+  useKeptFormDraft,
+} from "./kept-drafts";
 import { isRecord, num, records, str } from "./narrow";
 import {
   readServiceEntry,
@@ -1194,6 +1199,45 @@ export function studyZoneEditorDraftOf(
   return { ...studyZoneDraftOf(zone), shape: draftFromZone(zone) };
 }
 
+/**
+ * One zone's kept draft (`./kept-drafts`, #4593), by zone; `null` is New.
+ * Web's legacy zone editor and the new Settings' map editor share it.
+ */
+export function zoneDraftName(zoneId: string | null): string {
+  return zoneId ? `study-zone-edit:${zoneId}` : "study-zone-create";
+}
+
+/** What a zone editor keeps: its fields, and for an edit the zone as it opened. */
+export type KeptZoneDraft = StudyZoneEditorDraft & {
+  base: StudyZoneEditorDraft | null;
+};
+
+/**
+ * An edit's kept draft laid over the zone as it is now: only what the officer
+ * changed from the zone they opened, so another officer's change to the rest
+ * isn't undone (`keepEditsOver`). A new zone's draft has no base and comes
+ * back whole. The shape counts as changed only when it moved
+ * (`sameZoneShape`), not when it was redrawn in place.
+ */
+export function keepZoneEditsOver(
+  kept: KeptZoneDraft,
+  now: StudyZoneEditorDraft,
+): StudyZoneEditorDraft {
+  const base = kept.base;
+  if (!base) return { name: kept.name, shape: kept.shape, rules: kept.rules };
+  const rules = { ...now.rules };
+  for (const rule of STUDY_ZONE_RULES) {
+    if (kept.rules[rule.key] !== base.rules[rule.key]) {
+      rules[rule.key] = kept.rules[rule.key];
+    }
+  }
+  return {
+    name: kept.name !== base.name ? kept.name : now.name,
+    shape: sameZoneShape(kept.shape, base.shape) ? now.shape : kept.shape,
+    rules,
+  };
+}
+
 type ZoneShapeBody = {
   coordinates?: ZonePoint[];
   circle?: { lat: number; lng: number; radius_m: number };
@@ -1384,6 +1428,12 @@ export function useStudyZoneForm({
  * zone or sends only what changed (`studyZoneEditorChange`). The draft is
  * read from the zone once, when the editor opens on it, so a refetch while
  * the officer draws never wipes what they've done.
+ *
+ * Going back, closing the window or leaving the page keeps the draft
+ * (#4593, #7841), per zone, under the legacy editor's keys
+ * (`zoneDraftName`); it opens on it next time (`restored`), an edit's laid
+ * over the zone as it is now (`keepZoneEditsOver`). Cancel (`forget`) and a
+ * save that lands give it up; a save that fails keeps it.
  */
 export function useStudyZoneEditor({
   zone,
@@ -1395,8 +1445,30 @@ export function useStudyZoneEditor({
   const words = usePointWords();
   const create = useCreateGeofence();
   const update = useUpdateGeofence();
-  const [draft, setDraft] = useState<StudyZoneEditorDraft>(() =>
-    zone ? studyZoneEditorDraftOf(zone) : newStudyZoneDraft(),
+  const keys = useKeptDraftKeys();
+  const form = zoneDraftName(zone?.id ?? null);
+  // The editor mounts on open, so it reads a kept draft for its first state.
+  const [opening] = useState(() =>
+    readKeptDraft<KeptZoneDraft>(keys.draft(form)),
+  );
+  const fresh = (): StudyZoneEditorDraft =>
+    zone ? studyZoneEditorDraftOf(zone) : newStudyZoneDraft();
+  // The zone as this editor opened on it, kept with an edit's draft.
+  const [base, setBase] = useState<StudyZoneEditorDraft | null>(() =>
+    zone ? studyZoneEditorDraftOf(zone) : null,
+  );
+  const [draft, setDraft] = useState<StudyZoneEditorDraft>(() => {
+    const now = fresh();
+    return opening ? keepZoneEditsOver(opening, now) : now;
+  });
+  const kept = useKeptFormDraft<KeptZoneDraft>(
+    form,
+    true,
+    { name: draft.name, shape: draft.shape, rules: draft.rules, base },
+    {
+      signature: JSON.stringify([draft.name, draft.shape, draft.rules]),
+      restoredAtMount: opening !== undefined,
+    },
   );
   // A place picked from search names a zone that has no name yet, once.
   const named = useRef(Boolean(zone));
@@ -1405,6 +1477,17 @@ export function useStudyZoneEditor({
   return {
     words,
     draft,
+    /** It opened on a kept draft (Back, a closed window, another page), not yet discarded. */
+    restored: kept.restored,
+    /** Discard: drop the kept draft and start over from the zone as it is now. */
+    discard: () => {
+      kept.discard();
+      const now = fresh();
+      setDraft(now);
+      setBase(zone ? now : null);
+    },
+    /** Cancel (or the zone deleted): nothing left to keep. Back keeps it. */
+    forget: () => kept.drop(),
     setName: (name: string) => {
       named.current = true;
       setDraft((current) => ({ ...current, name }));
@@ -1432,6 +1515,8 @@ export function useStudyZoneEditor({
     /** Saves, and says whether it did. */
     save: async (): Promise<boolean> => {
       if (!change.ok || saving) return false;
+      // Out of the store while it's sent, so leaving mid-save can't send it twice.
+      kept.hold();
       try {
         if (zone) {
           await update.mutateAsync({ id: zone.id, body: change.body });
@@ -1445,8 +1530,10 @@ export function useStudyZoneEditor({
           });
           tell(STUDY_ZONES_WORDS.created(name ?? draft.name.trim()));
         }
+        kept.drop();
         return true;
       } catch (error) {
+        kept.release();
         tell(
           errorCopy(
             error,

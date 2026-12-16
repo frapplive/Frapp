@@ -91,6 +91,7 @@ Each was lifted onto a scale; anything within a pixel or two of a step took the 
 | White lines at 8%, 9% and 10% | `line` 9% | |
 | White edges at 12% to 20% | `line-strong` 16% | |
 | A field's edge, `.fld` at white 18% (about 1.75:1) | `field-edge` 36% | A step away from the boards, not a rounding: a field's edge clears 3:1 on every surface, as [foundations.md § A control's edge clears 3:1](foundations.md#3-borders--hairlines) asks. The boards' value fell short (#6684, 2026-12-05). |
+| A quiet button's outline, `.btn.gh` at white 26% (about 2.3:1) | `control-edge` 36% | The same step for a quiet button: its outline clears 3:1 on every surface (#6912, 2026-12-16). The phone sheet's grabber keeps 26% as `sheet-grabber`, because it is a fill, not an edge. |
 | White fills at 4.5% to 6% | `fill-hover` 5% | |
 | White fills at 7% to 14% | `fill-active` 10% | |
 | Text at 60% to 82% white (sidebar rows, icon buttons, tab labels) | `text-muted` 66%, or `text` when it is the thing being read | Four text levels, not nine. |

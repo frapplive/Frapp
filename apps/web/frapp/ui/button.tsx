@@ -12,7 +12,7 @@ import {
 } from "react";
 import { cn } from "./cn";
 import type { ControlSize } from "./control-size";
-import { FOCUS_CLASS } from "./focus";
+import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
 import { usePaneHeaderFold } from "./narrow";
 
@@ -69,7 +69,7 @@ const BUTTON_VARIANT_CLASSES = {
 const BUTTON_FILLED_HELD_CLASS =
   "fr:cursor-default fr:border-transparent fr:bg-main-button-off fr:text-on-main-button";
 const BUTTON_QUIET_HELD_CLASS =
-  "fr:cursor-default fr:border-line-strong fr:bg-transparent fr:text-text-off";
+  "fr:cursor-default fr:border-line-strong fr:bg-transparent fr:text-text-faint";
 
 const BUTTON_HELD_CLASSES = {
   main: BUTTON_FILLED_HELD_CLASS,
@@ -205,6 +205,7 @@ export function Button({
             // `cn` doesn't merge, so the shrink is one or the other.
             tight && !folded ? "fr:min-w-0 fr:shrink" : "fr:shrink-0",
             FOCUS_CLASS,
+            REACH_CLASS,
             className,
           )}
           onPointerDown={(event: PointerEvent<HTMLButtonElement>) => {

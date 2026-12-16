@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { LOCKED_WORDS } from "@repo/validation";
 import { cn } from "./cn";
 import { useFieldControl } from "./field";
-import { FOCUS_CLASS } from "./focus";
+import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
 import { S } from "./symbol";
 
@@ -40,6 +40,7 @@ export function LockMark({
         className={cn(
           "fr:grid fr:size-status-button fr:shrink-0 fr:cursor-default fr:place-items-center fr:rounded-full fr:border-0 fr:bg-transparent fr:p-0 fr:text-text-faint",
           FOCUS_CLASS,
+          REACH_CLASS,
           className,
         )}
       >
@@ -71,6 +72,7 @@ export function ViewOnly({
         className={cn(
           "fr:inline-flex fr:shrink-0 fr:cursor-default fr:items-center fr:gap-1 fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:text-meta fr:text-text-faint",
           FOCUS_CLASS,
+          REACH_CLASS,
           className,
         )}
       >

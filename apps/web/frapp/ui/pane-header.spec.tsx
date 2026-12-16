@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { emojiSources, notoPath } from "@/tests/emoji";
 import { Button } from "./button";
@@ -203,5 +204,65 @@ describe("a pane's body", () => {
     expect(screen.getByTestId("body").hasAttribute("data-scroll-gutter")).toBe(
       true,
     );
+  });
+});
+
+/**
+ * Recruitment's "23 closed" rides on the quiet line. Tight, the line is left
+ * out, so the link moves into More and stays one step away (#7817).
+ */
+describe("a pane header's meta link", () => {
+  const closed = vi.fn();
+  const header = () => (
+    <HoverWords>
+      <PaneHeader
+        title="Rush"
+        meta="64 open"
+        metaLink={{ label: "23 closed", onSelect: closed }}
+      />
+    </HoverWords>
+  );
+
+  it("is drawn after the quiet line when there is room, with no More", () => {
+    width.current = 1000;
+    render(header());
+    expect(screen.getByText(/64 open/, { selector: "p" })).toHaveTextContent(
+      "64 open · 23 closed",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "23 closed" }));
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: /more/i })).toBeNull();
+  });
+
+  it("moves into More when the header folds tight", async () => {
+    const user = userEvent.setup();
+    width.current = 360;
+    closed.mockClear();
+    render(<Pane>{header()}</Pane>);
+    expect(screen.queryByText(/64 open/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: /more/i }));
+    await user.click(screen.getByRole("menuitem", { name: "23 closed" }));
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * A pane's title starts where its body starts (#6769): `panePad`, or a side
+ * pane's own edge.
+ */
+describe("a pane header's edge", () => {
+  it.each([
+    ["fill", "fr:pl-pane-pad", "fr:px-pane-pad"],
+    ["side", "fr:pl-side-pane-pad", "fr:px-side-pane-pad"],
+  ] as const)("in a %s pane, compact", (paneWidth, header, body) => {
+    width.current = 1000;
+    render(
+      <Pane width={paneWidth}>
+        <PaneHeader compact title="Members" />
+        <PaneBody data-testid="body" />
+      </Pane>,
+    );
+    expect(screen.getByRole("banner")).toHaveClass(header);
+    expect(screen.getByTestId("body")).toHaveClass(body);
   });
 });

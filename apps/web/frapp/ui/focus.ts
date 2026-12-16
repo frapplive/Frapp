@@ -4,3 +4,22 @@
  */
 export const FOCUS_CLASS =
   "fr:outline-none fr:focus-visible:outline-3 fr:focus-visible:outline-offset-2 fr:focus-visible:outline-focus";
+
+/**
+ * The reach every small control in the new tree takes (#6940): where the
+ * pointer is a finger (`pointer: coarse`), a box that draws nothing,
+ * centred on the control, takes the press across the touch size (44), so
+ * the look doesn't change and a 32 button still answers a thumb. The box is
+ * the control's own `::before`, so a press on it is a press on the control.
+ * It follows GitHub Primer's coarse-pointer target, and Apple's and
+ * Material's minimums (44 and 48).
+ *
+ * The box centres on the control, so the control is made `relative`, at no
+ * weight (`:where`): a control placed `absolute` or `fixed` keeps its place
+ * and still anchors the box. Where the pointer is fine the box is there at
+ * no size, so a control can give it one of its own (the chip's X takes the
+ * smallest control's 32). A control that already draws a `::before` can't
+ * take it; Row's stretched target is its `::after` and is a row's height.
+ */
+export const REACH_CLASS =
+  "fr:[:where(&)]:relative fr:before:absolute fr:before:top-1/2 fr:before:left-1/2 fr:before:-translate-1/2 fr:pointer-coarse:before:size-touch";

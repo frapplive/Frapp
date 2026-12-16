@@ -389,6 +389,14 @@ describe("contrast: a field's edge clears 3:1 where it sits", () => {
   );
 });
 
+describe("contrast: a quiet control's edge clears 3:1 where it sits", () => {
+  // A quiet button is transparent, so its outline lands straight on the
+  // surface under it (#6912).
+  it.each(Object.entries(SURFACES))("on %s", (_name, surface) => {
+    expect(ratio(color.controlEdge, surface)).toBeGreaterThanOrEqual(NON_TEXT);
+  });
+});
+
 /* -------------------------------------------------------------------------- */
 /* The theme is closed                                                         */
 /* -------------------------------------------------------------------------- */

@@ -42,6 +42,28 @@ export function usePaneWidth(): PaneWidth {
   return useContext(PaneWidthContext);
 }
 
+/**
+ * A pane's one left edge (#6706, #6769): `panePad`, or `sidePanePad` in a
+ * `side` pane, whose rows need the room. Its header, its body and anything
+ * a pane draws in place of a body (a list, a skeleton, an error) start on
+ * it, so the title and what is under it share one x.
+ */
+const PANE_EDGE_CLASSES = {
+  fill: "fr:px-pane-pad",
+  narrow: "fr:px-pane-pad",
+  list: "fr:px-pane-pad",
+  side: "fr:px-side-pane-pad",
+} as const satisfies Record<PaneWidth, string>;
+
+/** The pane's edge as padding on both sides, for a pane of this width. */
+export const paneEdgeClass = (width: PaneWidth): string =>
+  PANE_EDGE_CLASSES[width];
+
+/** The pane's edge, as padding on both sides, for the pane this is in. */
+export function usePaneEdge(): string {
+  return PANE_EDGE_CLASSES[usePaneWidth()];
+}
+
 export function Pane({
   width = "fill",
   hidden = false,
@@ -70,18 +92,20 @@ export function Pane({
 }
 
 /**
- * A pane's scrolling body: the column under its header, at the pane's inset,
+ * A pane's scrolling body: the column under its header, at the pane's edge,
  * with the gap the boards leave between a section and the next.
  */
 export function PaneBody({
   className,
   ...props
 }: ComponentPropsWithRef<"div">) {
+  const edgeClass = usePaneEdge();
   return (
     <div
       data-scroll-gutter
       className={cn(
-        "fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:gap-5 fr:overflow-y-auto fr:px-pane-pad fr:pt-0.5 fr:pb-6",
+        "fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:gap-5 fr:overflow-y-auto fr:pt-0.5 fr:pb-6",
+        edgeClass,
         className,
       )}
       {...props}

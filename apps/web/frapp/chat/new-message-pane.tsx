@@ -324,10 +324,13 @@ export function NewMessagePane({
         onClose={back ? undefined : onClose}
       />
       <div className="fr:shrink-0 fr:px-4">
-        {/* A press anywhere in the field is a press in its box. */}
+        {/* A press anywhere in the field is a press in its box. Under a
+            finger each chip's X reaches 9 above and below its chip and 8
+            past its edge (`REACH_CLASS`), so the gaps open to keep two
+            reaches, or a reach and the field, from overlapping (#6940). */}
         <div
           onClick={() => input.current?.focus()}
-          className="fr:flex fr:min-h-control-large fr:cursor-text fr:flex-wrap fr:items-center fr:gap-1.5 fr:rounded-control fr:border fr:border-field-edge fr:bg-fill-field fr:px-3 fr:py-1.5 fr:transition-colors fr:hover:border-control-mark fr:focus-within:border-accent-text fr:focus-within:ring-3 fr:focus-within:ring-accent-subtle-bg"
+          className="fr:flex fr:min-h-control-large fr:cursor-text fr:flex-wrap fr:items-center fr:gap-1.5 fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5 fr:rounded-control fr:border fr:border-field-edge fr:bg-fill-field fr:px-3 fr:py-1.5 fr:transition-colors fr:hover:border-control-mark fr:focus-within:border-accent-text fr:focus-within:ring-3 fr:focus-within:ring-accent-subtle-bg"
         >
           <span
             aria-hidden="true"

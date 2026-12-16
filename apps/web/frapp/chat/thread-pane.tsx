@@ -41,7 +41,8 @@ import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { Button } from "../ui/button";
 import type { MenuEntry } from "../ui/menu";
 import { EmojiText } from "../ui/emoji";
-import { Pane } from "../ui/pane";
+import { cn } from "../ui/cn";
+import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { scrollWithin } from "../ui/scroll-within";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
@@ -602,10 +603,12 @@ export function ThreadPane({
     },
   ];
 
+  // The pane's one edge: its own in a side pane, `panePad` when it fills (#6769).
+  const edgeClass = paneEdgeClass(back ? "fill" : "side");
   let body: ReactNode;
   if (!root && thread.metaError) {
     body = (
-      <div className="fr:flex fr:flex-1 fr:items-center fr:justify-center fr:px-4">
+      <div className={cn("fr:flex fr:flex-1 fr:items-center fr:justify-center", edgeClass)}>
         <ErrorCard
           title={SIDE_PANE_WORDS.threadFailed}
           error={thread.metaError}
@@ -617,7 +620,7 @@ export function ThreadPane({
     body = (
       <Skeleton
         label={SIDE_PANE_WORDS.threadLoading}
-        className="fr:flex-1 fr:px-4 fr:pt-2"
+        className={cn("fr:flex-1 fr:pt-2", edgeClass)}
       >
         <SkeletonRow lead="person" />
         <SkeletonRow lead="person" width="short" />
@@ -636,7 +639,10 @@ export function ThreadPane({
             AT_END_WITHIN;
         }}
         data-scroll-gutter
-        className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:overflow-y-auto fr:px-4 fr:pt-1.5 fr:pb-2"
+        className={cn(
+          "fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:overflow-y-auto fr:pt-1.5 fr:pb-2",
+          edgeClass,
+        )}
       >
         <MessageRow
           message={root}

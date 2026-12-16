@@ -3,7 +3,7 @@
 import type { ComponentPropsWithRef, ReactNode } from "react";
 import { cn } from "./cn";
 import type { ControlSize } from "./control-size";
-import { FOCUS_CLASS } from "./focus";
+import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
 
 /**
@@ -67,6 +67,7 @@ const iconButtonClass = (
     ICON_BUTTON_TONE_CLASSES[tone],
     ICON_BUTTON_EDGE_CLASSES[edge],
     FOCUS_CLASS,
+    REACH_CLASS,
     "fr:[&>svg]:size-icon",
   );
 

@@ -35,7 +35,7 @@ import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
 import { FOCUS_CLASS } from "../ui/focus";
 import { HoverWord } from "../ui/hover-word";
-import { Pane } from "../ui/pane";
+import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Picker, type PickerOption } from "../ui/picker";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
@@ -149,6 +149,8 @@ export function SearchPane({
 
   const words = useMemo(() => matchWords(debounced), [debounced]);
 
+  // The pane's one edge: its own in a side pane, `panePad` when it fills (#6769).
+  const edgeClass = paneEdgeClass(back ? "fill" : "side");
   return (
     <Pane width={back ? "fill" : "side"} aria-label={SIDE_PANE_WORDS.search}>
       <PaneHeader
@@ -157,7 +159,7 @@ export function SearchPane({
         back={back}
         onClose={back ? undefined : onClose}
       />
-      <div className="fr:flex fr:shrink-0 fr:flex-col fr:gap-2.5 fr:px-3.5 fr:pb-3">
+      <div className={cn("fr:flex fr:shrink-0 fr:flex-col fr:gap-2.5 fr:pb-3", edgeClass)}>
         <SearchField
           autoFocus
           value={query}
@@ -229,7 +231,7 @@ export function SearchPane({
           ? SIDE_PANE_WORDS.resultCount(hits.length)
           : ""}
       </p>
-      <div data-scroll-gutter className="fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:px-3.5 fr:pb-4">
+      <div data-scroll-gutter className={cn("fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:pb-4", edgeClass)}>
         {!runnable ? (
           <EmptyLine>
             {SIDE_PANE_WORDS.searchHint(SEARCH_MIN_QUERY_LENGTH)}
@@ -256,7 +258,7 @@ export function SearchPane({
           <>
             <p
               aria-hidden={timedOut ? undefined : true}
-              className="fr:m-0 fr:px-1 fr:pb-2 fr:text-meta fr:text-text-muted"
+              className="fr:m-0 fr:pb-2 fr:text-meta fr:text-text-muted"
             >
               {timedOut
                 ? SIDE_PANE_WORDS.searchPartial

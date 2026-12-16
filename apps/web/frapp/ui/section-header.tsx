@@ -2,7 +2,7 @@
 
 import type { ComponentPropsWithRef, ReactNode } from "react";
 import { cn } from "./cn";
-import { FOCUS_CLASS } from "./focus";
+import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { S } from "./symbol";
 
 /**
@@ -49,6 +49,7 @@ export function SectionHeader({
             className={cn(
               "fr:flex fr:cursor-pointer fr:items-center fr:gap-1 fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:font-semibold fr:text-text-muted fr:hover:text-text",
               FOCUS_CLASS,
+              REACH_CLASS,
             )}
           >
             {title}
@@ -91,6 +92,7 @@ export function LinkButton({
         "fr:cursor-pointer fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:font-semibold fr:text-accent-text fr:hover:underline",
         size === "label" ? "fr:text-label" : "fr:text-meta",
         FOCUS_CLASS,
+        REACH_CLASS,
         className,
       )}
       {...props}

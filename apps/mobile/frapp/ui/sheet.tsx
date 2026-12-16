@@ -315,7 +315,7 @@ const styles = StyleSheet.create({
     width: size.grabWidth,
     height: size.grabHeight,
     borderRadius: radius.bar,
-    backgroundColor: color.controlEdge,
+    backgroundColor: color.sheetGrabber,
   },
   grid: {
     flexDirection: "row",

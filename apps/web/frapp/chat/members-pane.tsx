@@ -8,7 +8,8 @@ import { useChapterPresenceContext } from "@/lib/providers/chapter-presence-prov
 import { EmojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
-import { Pane } from "../ui/pane";
+import { cn } from "../ui/cn";
+import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 
@@ -43,6 +44,8 @@ export function MembersPane({
   );
   const { avatarFor, avatarTintFor } = names;
 
+  // The pane's one edge: its own in a side pane, `panePad` when it fills (#6769).
+  const edgeClass = paneEdgeClass(back ? "fill" : "side");
   return (
     <Pane width={back ? "fill" : "side"} aria-label={title}>
       <PaneHeader
@@ -53,7 +56,7 @@ export function MembersPane({
         onClose={back ? undefined : onClose}
       />
       {members.isError && !members.data ? (
-        <div className="fr:flex fr:flex-1 fr:items-center fr:justify-center fr:px-4">
+        <div className={cn("fr:flex fr:flex-1 fr:items-center fr:justify-center", edgeClass)}>
           <ErrorCard
             title={SIDE_PANE_WORDS.membersFailed}
             error={members.error}
@@ -63,7 +66,7 @@ export function MembersPane({
       ) : !members.data ? (
         <Skeleton
           label={SIDE_PANE_WORDS.membersLoading}
-          className="fr:flex-1 fr:px-4 fr:pt-2"
+          className={cn("fr:flex-1 fr:pt-2", edgeClass)}
         >
           <SkeletonRow lead="person" />
           <SkeletonRow lead="person" />
@@ -72,7 +75,7 @@ export function MembersPane({
       ) : (
         // A block that scrolls around a column that doesn't: a flex column
         // that scrolled would squeeze its search field and groups to fit.
-        <div data-scroll-gutter className="fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:px-3.5 fr:pb-4">
+        <div data-scroll-gutter className={cn("fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:pb-4", edgeClass)}>
           <div className="fr:flex fr:flex-col fr:gap-3">
             {searchable ? (
               <SearchField
@@ -86,7 +89,7 @@ export function MembersPane({
             ) : (
               groups.map((group) => (
                 <section key={group.key} aria-label={group.label}>
-                  <h2 className="fr:m-0 fr:flex fr:items-baseline fr:gap-1.5 fr:px-1 fr:pb-1 fr:text-label fr:font-semibold fr:text-text-muted">
+                  <h2 className="fr:m-0 fr:flex fr:items-baseline fr:gap-1.5 fr:pb-1 fr:text-label fr:font-semibold fr:text-text-muted">
                     {group.label}
                     <span className="fr:font-regular fr:text-text-faint">
                       {group.rows.length}
@@ -99,7 +102,7 @@ export function MembersPane({
                       return (
                         <li
                           key={row.userId}
-                          className="fr:flex fr:min-h-row-compact fr:items-center fr:gap-3 fr:px-1 fr:py-1"
+                          className="fr:flex fr:min-h-row-compact fr:items-center fr:gap-3 fr:py-1"
                         >
                           <Face
                             name={row.name}

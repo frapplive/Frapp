@@ -22,7 +22,8 @@ import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { chatDeepLink } from "@/lib/chat/chat-links";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
 import { IconButton } from "../ui/icon-button";
-import { Pane } from "../ui/pane";
+import { cn } from "../ui/cn";
+import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
@@ -66,6 +67,8 @@ function ListPane({
   isEmpty: boolean;
   children: ReactNode;
 }) {
+  // The pane's one edge: its own in a side pane, `panePad` when it fills (#6769).
+  const edgeClass = paneEdgeClass(back ? "fill" : "side");
   return (
     <Pane width={back ? "fill" : "side"} aria-label={title}>
       <PaneHeader
@@ -77,16 +80,16 @@ function ListPane({
         onClose={back ? undefined : onClose}
       />
       {failed ? (
-        <div className="fr:flex fr:flex-1 fr:items-center fr:justify-center fr:px-4">
+        <div className={cn("fr:flex fr:flex-1 fr:items-center fr:justify-center", edgeClass)}>
           <ErrorCard title={failed} error={error} onRetry={onRetry} />
         </div>
       ) : loading ? (
-        <Skeleton label={loading} className="fr:flex-1 fr:px-4 fr:pt-2">
+        <Skeleton label={loading} className={cn("fr:flex-1 fr:pt-2", edgeClass)}>
           <SkeletonRow lead="none" width="long" />
           <SkeletonRow lead="none" />
         </Skeleton>
       ) : (
-        <div data-scroll-gutter className="fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:px-3.5 fr:pb-4">
+        <div data-scroll-gutter className={cn("fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:pb-4", edgeClass)}>
           {isEmpty ? <EmptyLine>{empty}</EmptyLine> : <Group>{children}</Group>}
         </div>
       )}

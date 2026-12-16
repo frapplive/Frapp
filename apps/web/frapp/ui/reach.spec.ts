@@ -1,0 +1,152 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+/**
+ * Every control the new web tree's components draw answers a finger across
+ * the touch size, 44 (#6940; frapp-ui.md § Reach): it takes `REACH_CLASS`
+ * (`focus.ts`), or it is that big already. This reads the source, because
+ * jsdom lays nothing out and matches no `pointer: coarse`.
+ *
+ * A control is an opening `<button`, `<a`, a checkbox or radio `<input`, or
+ * a Radix trigger or item drawn as itself. It passes when its opening tag
+ * names `REACH_CLASS`, a constant or function of the same file whose own
+ * definition names it, or a class 44 or bigger. A trigger drawn `asChild`
+ * passes on its child, which is checked where it is written. Text a person
+ * types into (a field, a text area) is the field's height and is not a press.
+ */
+const UI = __dirname;
+
+/** Classes that are 44 or more on the side that is pressed. */
+const BIG_ENOUGH =
+  /fr:(\S+:)?(size|h|min-h)-(touch|control-large|row|row-compact|row-large|composer|quick-action)\b/;
+
+/**
+ * Controls that are not given the reach, by file and a word their opening
+ * tag carries, and why. A new control is never added here to pass: give it
+ * `REACH_CLASS`.
+ */
+const WITHOUT_REACH: { file: string; marker: string; why: string }[] = [
+  {
+    file: "row.tsx",
+    marker: "targetClass",
+    why: "a row's whole width and height (44 or 52) through its stretched ::after",
+  },
+  {
+    file: "row.tsx",
+    marker: 'role="radio"',
+    why: "a choice row: the row's own target, full width and a row tall",
+  },
+  {
+    file: "date-field.tsx",
+    marker: "DAY_CLASS",
+    why: "a day in the month grid sits 36 from the next, edge to edge: a 44 box would take the neighbour's press; the whole cell is the target",
+  },
+  {
+    file: "pane-header.tsx",
+    marker: "back.onBack",
+    why: "the back line's words, hidden from a screen reader; the back arrow beside it is an IconButton with the reach",
+  },
+  {
+    file: "send-button.tsx",
+    marker: "composerAnatomy",
+    why: "the composer pair's Send (36): the composer belongs to its own thread, filed as a follow-up of #6940 with the composer's staged-file X",
+  },
+];
+
+/** The opening tags of the controls in one file's source. */
+function controls(source: string): string[] {
+  const found: string[] = [];
+  const opening =
+    /<(button|a|input|Radix\w+\.(?:Trigger|Item|Close|CheckboxItem|RadioItem))\b/g;
+  for (let match = opening.exec(source); match; match = opening.exec(source)) {
+    // The tag runs to the first `>` outside braces and quotes.
+    let depth = 0;
+    let quote: string | null = null;
+    let end = match.index + match[0].length;
+    for (; end < source.length; end++) {
+      const char = source[end]!;
+      if (quote) {
+        if (char === quote) quote = null;
+      } else if (char === '"' || char === "'" || char === "`") quote = char;
+      else if (char === "{") depth++;
+      else if (char === "}") depth--;
+      else if (char === ">" && depth === 0 && source[end - 1] !== "=") break;
+    }
+    const tag = source.slice(match.index, end + 1);
+    if (match[1] === "input" && !/type="(checkbox|radio)"/.test(tag)) continue;
+    if (/\basChild\b/.test(tag)) continue;
+    found.push(tag);
+  }
+  return found;
+}
+
+/** Names this file defines whose definition carries the reach. */
+function reachNames(source: string): string[] {
+  const names = ["REACH_CLASS"];
+  // A definition runs from `const NAME` to the next blank line.
+  const definition = /(?:^|\n)(?:export )?const (\w+)\b([\s\S]*?)(?=\n\n|$)/g;
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (
+      let match = definition.exec(source);
+      match;
+      match = definition.exec(source)
+    ) {
+      const [, name, body] = match;
+      if (names.includes(name!)) continue;
+      if (names.some((known) => new RegExp(`\\b${known}\\b`).test(body!))) {
+        names.push(name!);
+        grew = true;
+      }
+    }
+    definition.lastIndex = 0;
+  }
+  return names;
+}
+
+const files = readdirSync(UI).filter(
+  (name) => name.endsWith(".tsx") && !name.endsWith(".spec.tsx"),
+);
+
+describe("every control in the new web tree answers a finger across 44 (#6940)", () => {
+  it("each control takes the reach, is big enough, or is listed with its reason", () => {
+    const loose: string[] = [];
+    for (const file of files) {
+      const source = readFileSync(join(UI, file), "utf8");
+      const names = reachNames(source);
+      for (const tag of controls(source)) {
+        const reaches = names.some((name) =>
+          new RegExp(`\\b${name}\\b`).test(tag),
+        );
+        if (reaches || BIG_ENOUGH.test(tag)) continue;
+        const listed = WITHOUT_REACH.some(
+          (entry) => entry.file === file && tag.includes(entry.marker),
+        );
+        if (!listed) loose.push(`${file}: ${tag.split("\n")[0]}`);
+      }
+    }
+    expect(loose).toEqual([]);
+  });
+
+  it("every listed exception still names a control that is there", () => {
+    const stale = WITHOUT_REACH.filter(({ file, marker }) => {
+      let source: string;
+      try {
+        source = readFileSync(join(UI, file), "utf8");
+      } catch {
+        return true;
+      }
+      return !controls(source).some((tag) => tag.includes(marker));
+    });
+    expect(stale).toEqual([]);
+  });
+
+  it("finds the controls it is meant to: Button, the switch, the checkbox", () => {
+    const read = (file: string) => readFileSync(join(UI, file), "utf8");
+    expect(controls(read("switch.tsx"))).toHaveLength(1);
+    expect(controls(read("checkbox.tsx"))).toHaveLength(1);
+    expect(reachNames(read("icon-button.tsx"))).toContain("iconButtonClass");
+  });
+});

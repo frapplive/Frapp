@@ -62,8 +62,18 @@ export const color = {
    * rest clears 3:1 against every surface it sits on (#6684).
    */
   fieldEdge: "rgba(255, 255, 255, 0.36)",
-  /** The outline of a quiet button or a chip. */
-  controlEdge: "rgba(255, 255, 255, 0.26)",
+  /**
+   * The outline of a quiet button or a chip. Brighter than the boards'
+   * `.btn.gh` (white at .26, about 2.3:1) so a quiet button's edge clears
+   * 3:1 against every surface it sits on, as `fieldEdge` does for a field
+   * (#6912; .341 is the floor, on `held`).
+   */
+  controlEdge: "rgba(255, 255, 255, 0.36)",
+  /**
+   * The grabber at the top of a phone sheet: a fill, not a control's edge,
+   * so it keeps the boards' quiet white at .26.
+   */
+  sheetGrabber: "rgba(255, 255, 255, 0.26)",
   /**
    * The ring of an empty check or radio, and a field's edge under the
    * pointer, or a search or the composer that holds a value or focus.
@@ -357,6 +367,12 @@ export const size = {
   paneGap: 12,
   /** A pane's own inset: its header and its content start here. */
   panePad: 28,
+  /**
+   * A side pane's own inset (#6769): a conversation's members, its thread, a
+   * member, a form beside a page. At 364 wide its rows need the room, so its
+   * header and its content start here instead of at `panePad`.
+   */
+  sidePanePad: 16,
   /** A pane's header, and the compact one over a file or a thread. */
   paneHeader: 68,
   paneHeaderCompact: 56,
@@ -397,10 +413,6 @@ export const size = {
    * (#7947): a dot, read at a timer's size.
    */
   liveDot: 12,
-  /** The ring a recording's upload fills, across (#7947). */
-  uploadRing: 144,
-  /** The width of that ring's stroke. */
-  uploadRingStroke: 8,
   /**
    * The notifications panel under the bell: its width, and the tallest it
    * grows before its list scrolls (R10Bell).

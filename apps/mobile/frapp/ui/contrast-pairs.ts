@@ -187,5 +187,5 @@ export const PHONE_CONTRAST_PAIRS: readonly PhoneContrastPair[] = pairs;
  */
 export const PHONE_CONTRAST_EXEMPT: Readonly<Record<string, string>> = {
   textOff:
-    "On something that can't be used (a disabled segment, menu row or link), and, until issue 6924, a quiet button that is held back or pending, which is still pressable and so should not be exempt.",
+    "Only on something that can't be used: a disabled segment, menu row or link. A quiet button held back or pending is still pressable, so its label is textFaint, measured on the solid surfaces in web's list (issue 6924).",
 };

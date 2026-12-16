@@ -385,11 +385,12 @@ export function RecruitmentPage() {
           title={term}
           meta={data ? RUSH_BOARD_WORDS.openCount(open) : undefined}
           metaLink={
-            data && closed > 0 ? (
-              <LinkButton size="meta" onClick={showClosed}>
-                {RUSH_BOARD_WORDS.closedCount(closed)}
-              </LinkButton>
-            ) : undefined
+            data && closed > 0
+              ? {
+                  label: RUSH_BOARD_WORDS.closedCount(closed),
+                  onSelect: showClosed,
+                }
+              : undefined
           }
           views={
             access.view && moduleOn ? (

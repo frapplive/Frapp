@@ -1,5 +1,6 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { AccessibilityInfo, Platform, StyleSheet, Text } from "react-native";
+import { usePathname } from "expo-router";
 import Animated, { FadeInUp, FadeOutUp } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CONTROL_WORDS, toastSpokenLine } from "@repo/validation";
@@ -30,9 +31,12 @@ import { LinkButton } from "./section-header";
  * person's "Time to take action" setting asks. A `lasting` one stays until
  * its Dismiss is pressed, as web's does.
  *
- * A toast that waits follows the person to the next screen, since the one
- * `Toaster` sits over all of them: a caller whose action only makes sense
- * on its own screen takes its toast down (`dismissToast`) when it leaves.
+ * A toast that waits for its action follows the person to the next screen,
+ * since the one `Toaster` sits over all of them, so delete and then back to
+ * the list still offers Undo. It comes down on the second move to another
+ * screen after it appeared, so an action never runs long after from
+ * somewhere unrelated (#6898), with no time limit to beat. A `lasting` one
+ * stays through any number of moves.
  */
 export type ToastMessage = {
   /** What happened, in a few words. */
@@ -134,8 +138,10 @@ export function Toaster() {
       toastSpokenLine(shown.line, shown.action?.label),
     );
   }, [shown]);
-  const waits =
-    shown?.lasting === true || (Boolean(shown?.action) && screenReader);
+  const waitsForAction =
+    shown?.lasting !== true && Boolean(shown?.action) && screenReader;
+  const waits = shown?.lasting === true || waitsForAction;
+  useComesDownOnSecondMove(shown, waitsForAction);
   useEffect(() => {
     if (!shown || waits) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -195,6 +201,41 @@ export function Toaster() {
       </Animated.View>
     </Layer>
   );
+}
+
+/**
+ * Takes a toast that waits for its action down on the second move to another
+ * screen after it appeared (#6898). The first is usually the move it was
+ * shown with (delete, then back to the list), which happens in the same
+ * render as the toast or just after: either way it is counted from the
+ * screen the `Toaster` last drew under before the toast.
+ */
+function useComesDownOnSecondMove(
+  shown: Shown | null,
+  waitsForAction: boolean,
+): void {
+  const pathname = usePathname();
+  const lastPath = useRef(pathname);
+  const watched = useRef<{ id: number; path: string; moves: number } | null>(
+    null,
+  );
+  useEffect(() => {
+    const before = lastPath.current;
+    lastPath.current = pathname;
+    if (!shown || !waitsForAction) {
+      watched.current = null;
+      return;
+    }
+    let watch = watched.current;
+    if (watch?.id !== shown.id) {
+      watch = { id: shown.id, path: before, moves: 0 };
+      watched.current = watch;
+    }
+    if (pathname === watch.path) return;
+    watch.path = pathname;
+    watch.moves += 1;
+    if (watch.moves >= 2) dismissToast(shown.id);
+  }, [shown, waitsForAction, pathname]);
 }
 
 const styles = StyleSheet.create({

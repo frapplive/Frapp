@@ -308,6 +308,7 @@ const LAYOUT_SIZES = new Set([
   "windowInset",
   "paneGap",
   "panePad",
+  "sidePanePad",
   "paneHeader",
   "paneHeaderCompact",
   "sidebar",
