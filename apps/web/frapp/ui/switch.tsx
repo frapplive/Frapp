@@ -3,7 +3,7 @@
 import type { ComponentPropsWithRef } from "react";
 import { LOCKED_WORDS } from "@repo/validation";
 import { cn } from "./cn";
-import { FOCUS_CLASS } from "./focus";
+import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { LockedValue } from "./locked";
 
 /**
@@ -78,6 +78,7 @@ export function Switch({
         TRACK_CLASS,
         TRACK_STATE_CLASSES[state],
         FOCUS_CLASS,
+        REACH_CLASS,
         className,
       )}
       {...props}

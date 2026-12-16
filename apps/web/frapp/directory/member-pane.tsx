@@ -372,7 +372,7 @@ function MemberBody({
             </p>
           ) : null}
         </div>
-        <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
+        <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2 fr:pointer-coarse:gap-y-4.5">
           {messageState.kind !== "hidden" ? (
             <Button
               variant="main"
@@ -420,7 +420,7 @@ function MemberBody({
 
       {missingBase ? (
         <Section title={WORDS.roles}>
-          <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-1.5">
+          <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-1.5 fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5">
             <Chip>{WORDS.noBaseRoleYet}</Chip>
             {onAddRole ? (
               <Chip tone="on" onPress={onAddRole}>
@@ -447,7 +447,7 @@ function MemberBody({
 
       {!missingBase && held.length > 0 ? (
         <Section title={WORDS.roles} count={held.length}>
-          <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-1.5">
+          <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-1.5 fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5">
             {cut.shown.map((role) => (
               <Chip key={role.id}>{role.name}</Chip>
             ))}

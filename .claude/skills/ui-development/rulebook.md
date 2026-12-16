@@ -408,8 +408,8 @@ These cause most of the iterations, so they come first.
   **lint** rejects a `title` tooltip in the new tree. (12-03, #6721)
 - **One left edge, one inset inside a control, and one height per size.** A screen has one left edge:
   the gutter, section headings, field labels, hint lines and the borders of groups, fields, buttons and
-  bars all start at the same x (the phone's `screenInset`; a web pane's `panePad`; a sheet's and a
-  dialog's own edge inside them). Inside a box, the text or the symbol before it starts at one inset
+  bars all start at the same x (the phone's `screenInset`; a web pane's `panePad`, or a side pane's `sidePanePad`, which its
+  header and body share, #6769; a sheet's and a dialog's own edge inside them). Inside a box, the text or the symbol before it starts at one inset
   (`controlInset`) in every field, search box, picker and row. Controls side by side are the same
   height: a switch's outer height is its button's. A control in a row is centred on the row, with the
   same gap on its right as the row's words have on the left. What scrolls under a floating bar ends

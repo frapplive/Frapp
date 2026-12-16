@@ -1,13 +1,19 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useRouter } from "expo-router";
-import { BackHandler, Share } from "react-native";
+import { BackHandler, Share, StyleSheet } from "react-native";
 import { NavigationContext } from "expo-router/react-navigation";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const state = vi.hoisted(() => ({
   active: null as string | null,
-  search: { data: [] as unknown[], isPending: false, isError: false },
+  search: {
+    data: [] as unknown[] | undefined,
+    isPending: false,
+    isError: false,
+    isFetching: false,
+    isPlaceholderData: false,
+  },
   onboard: vi.fn<(body: unknown) => Promise<unknown>>(async () => ({
     id: "ch-north",
   })),
@@ -87,6 +93,7 @@ vi.mock("@/lib/onboarding/chapter-wizard/chapter-logo", () => ({
 import { CONTROL_WORDS, FOUND_WORDS, JOIN_WORDS } from "@repo/validation";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
+import { opacity } from "../../theme";
 import { FrappUi } from "../../ui/provider";
 import { FoundFlow } from "./found-flow";
 
@@ -153,7 +160,13 @@ describe("the phone's founder's path", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.active = null;
-    state.search = { data: [], isPending: false, isError: false };
+    state.search = {
+      data: [],
+      isPending: false,
+      isError: false,
+      isFetching: false,
+      isPlaceholderData: false,
+    };
     state.house = undefined;
     state.channels = [];
     state.link = { token: "tok-marcus", state: "ready" };
@@ -168,7 +181,13 @@ describe("the phone's founder's path", () => {
   });
 
   // The flow's screen on the stack, for the iOS swipe it holds.
-  const navigation = { setOptions: vi.fn(), getParent: () => undefined };
+  const navigation = {
+    setOptions: vi.fn(),
+    getParent: () => undefined,
+    // The skeleton holds the screen's content while it shows (#7604).
+    isFocused: () => true,
+    addListener: () => () => undefined,
+  };
   function draw() {
     const client = new QueryClient();
     act(() => {
@@ -192,8 +211,7 @@ describe("the phone's founder's path", () => {
       .filter(
         ({ event, index }) =>
           event === "hardwareBackPress" &&
-          vi.mocked(added.results[index]!.value.remove).mock.calls.length ===
-            0,
+          vi.mocked(added.results[index]!.value.remove).mock.calls.length === 0,
       );
     const newest = live[live.length - 1];
     if (!newest) throw new Error("Nothing answers back");
@@ -249,6 +267,84 @@ describe("the phone's founder's path", () => {
     expect(state.searched).toContain("North");
     expect(words()).toContain(FOUND_WORDS.rowLine("State University", false));
     expect(words()).toContain(FOUND_WORDS.rowLine("Lakeview College", true));
+  });
+
+  /** The results under the search, as drawn. */
+  const results = () =>
+    tree!.root.findAll((node) => node.props.testID === "found-results")[0]!;
+
+  it("draws row-shaped bars before the first answer, never a line that grows into the list (#3436)", async () => {
+    state.search = {
+      ...state.search,
+      data: undefined,
+      isPending: true,
+      isFetching: true,
+    };
+    draw();
+    await type(FOUND_WORDS.findLabel, "North");
+    const loading = tree!.root.findAll(
+      (node) =>
+        node.props.accessibilityRole === "progressbar" &&
+        node.props.accessibilityLabel === FOUND_WORDS.searching,
+    );
+    expect(loading.length).toBeGreaterThan(0);
+    expect(
+      tree!.root.findAll((node) => node.props.testID === "found-results"),
+    ).toHaveLength(0);
+  });
+
+  it("keeps the last answer on screen, dimmed, while the next one loads (#3436)", async () => {
+    state.search = {
+      ...state.search,
+      data: [NORTHFIELD, LAKEVIEW],
+      isFetching: true,
+      isPlaceholderData: true,
+    };
+    draw();
+    await type(FOUND_WORDS.findLabel, "North");
+    expect(words()).toContain(FOUND_WORDS.rowLine("State University", false));
+    expect(results().props.accessibilityState).toEqual({ busy: true });
+    expect(StyleSheet.flatten(results().props.style)).toMatchObject({
+      opacity: opacity.inFlight,
+    });
+    expect(words()).not.toContain(FOUND_WORDS.searching);
+
+    // This query's answer in: the dim goes.
+    state.search = {
+      ...state.search,
+      isFetching: false,
+      isPlaceholderData: false,
+    };
+    await type(FOUND_WORDS.findLabel, "North ");
+    expect(results().props.accessibilityState).toEqual({ busy: false });
+    expect(StyleSheet.flatten(results().props.style)?.opacity).toBeUndefined();
+  });
+
+  it("states nothing found for a query only once it is answered, not from an earlier empty answer", async () => {
+    state.search = {
+      ...state.search,
+      data: [],
+      isFetching: true,
+      isPlaceholderData: true,
+    };
+    draw();
+    await type(FOUND_WORDS.findLabel, "Zeta");
+    const nothing = () =>
+      tree!.root.find((node) => node.props.testID === "found-nothing");
+    expect(StyleSheet.flatten(nothing().props.style)).toMatchObject({
+      opacity: 0,
+    });
+    expect(nothing().props.accessibilityElementsHidden).toBe(true);
+
+    state.search = {
+      ...state.search,
+      isFetching: false,
+      isPlaceholderData: false,
+    };
+    await type(FOUND_WORDS.findLabel, "Zeta ");
+    expect(StyleSheet.flatten(nothing().props.style)?.opacity).toBeUndefined();
+    expect(nothing().props.accessibilityElementsHidden).toBe(false);
+    expect(words()).toContain(FOUND_WORDS.nothingFound("Zeta"));
   });
 
   it("leads a row already on Frapp to joining, never founding", async () => {

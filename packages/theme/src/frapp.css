@@ -23,7 +23,8 @@
   --color-line: rgba(255, 255, 255, 0.09);
   --color-line-strong: rgba(255, 255, 255, 0.16);
   --color-field-edge: rgba(255, 255, 255, 0.36);
-  --color-control-edge: rgba(255, 255, 255, 0.26);
+  --color-control-edge: rgba(255, 255, 255, 0.36);
+  --color-sheet-grabber: rgba(255, 255, 255, 0.26);
   --color-control-mark: rgba(255, 255, 255, 0.46);
   --color-fill-field: rgba(255, 255, 255, 0.04);
   --color-fill-hover: rgba(255, 255, 255, 0.05);
@@ -139,6 +140,7 @@
   --spacing-window-inset: 12px;
   --spacing-pane-gap: 12px;
   --spacing-pane-pad: 28px;
+  --spacing-side-pane-pad: 16px;
   --spacing-pane-header: 68px;
   --spacing-pane-header-compact: 56px;
   --spacing-pane-title-floor: 96px;
@@ -151,8 +153,6 @@
   --spacing-count-small: 20px;
   --spacing-dot: 8px;
   --spacing-live-dot: 12px;
-  --spacing-upload-ring: 144px;
-  --spacing-upload-ring-stroke: 8px;
   --spacing-notifications: 400px;
   --spacing-notifications-tall: 560px;
   --spacing-search: 640px;

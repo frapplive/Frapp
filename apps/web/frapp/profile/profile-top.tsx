@@ -9,6 +9,7 @@ import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { Menu, type MenuEntry } from "../ui/menu";
+import { usePaneBleed } from "../ui/pane";
 import { S } from "../ui/symbol";
 
 const TONE_CLASSES = {
@@ -45,6 +46,8 @@ export function ProfileTop({
 }) {
   const faces = useMemberDisplayNames();
   const own = useOwnStatus();
+  // The photo bleeds to the pane's sides, whichever edge the pane has (#6769).
+  const bleedClass = usePaneBleed();
   const statusEntries: MenuEntry[] = [
     ...ownStatusEntries(own.status, own.setStatus),
     "separator",
@@ -67,8 +70,9 @@ export function ProfileTop({
               type="button"
               aria-label={WORDS.changePhoto}
               className={cn(
-                "fr:-mx-pane-pad fr:block fr:aspect-square fr:cursor-pointer fr:overflow-hidden fr:border-0 fr:bg-transparent fr:p-0",
+                "fr:block fr:aspect-square fr:cursor-pointer fr:overflow-hidden fr:border-0 fr:bg-transparent fr:p-0",
                 FOCUS_CLASS,
+                bleedClass,
               )}
             >
               {/* A member's own photo, already stored small (#2912). */}

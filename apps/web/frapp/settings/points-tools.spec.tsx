@@ -1,6 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 
 const state = vi.hoisted(() => ({
   permissions: ["*"] as string[],
@@ -252,6 +253,7 @@ beforeEach(() => {
     mock.mockReset();
   }
   searchPlaces.mockResolvedValue([]);
+  dropAllKeptDrafts();
 });
 
 describe("Points ledger", () => {
@@ -635,6 +637,97 @@ describe("Study zones", () => {
         ],
       },
     });
+  });
+
+  it("keeps an edit left mid-way, and reopens on it with Discard (#7841)", async () => {
+    render(<StudyZonesView />);
+    await userEvent.click(screen.getByText("Main library"));
+    const name = screen.getByLabelText("Name");
+    await userEvent.clear(name);
+    await userEvent.type(name, "Science library");
+    // Back to the list, not Cancel: the draft stays.
+    await userEvent.click(screen.getByRole("button", { name: "Study zones" }));
+    await userEvent.click(screen.getByText("Main library"));
+    expect(screen.getByLabelText("Name")).toHaveValue("Science library");
+    expect(screen.getByText("Draft restored")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(screen.getByLabelText("Name")).toHaveValue("Main library");
+    expect(screen.queryByText("Draft restored")).not.toBeInTheDocument();
+    // Discarded: nothing comes back next time either.
+    await userEvent.click(screen.getByRole("button", { name: "Study zones" }));
+    await userEvent.click(screen.getByText("Main library"));
+    expect(screen.getByLabelText("Name")).toHaveValue("Main library");
+    expect(screen.queryByText("Draft restored")).not.toBeInTheDocument();
+  });
+
+  it("keeps a new zone left mid-way, even past the page (#7841)", async () => {
+    const first = render(<StudyZonesView />);
+    await userEvent.click(screen.getByRole("button", { name: /New zone/ }));
+    await userEvent.type(screen.getByLabelText("Name"), "Folsom");
+    // Leaving the page altogether.
+    first.unmount();
+    render(<StudyZonesView />);
+    await userEvent.click(screen.getByRole("button", { name: /New zone/ }));
+    expect(screen.getByLabelText("Name")).toHaveValue("Folsom");
+    expect(screen.getByText("Draft restored")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Discard" })).toBeInTheDocument();
+  });
+
+  it("keeps nothing after Cancel, or after a save (#7841)", async () => {
+    state.update.mockResolvedValue({});
+    render(<StudyZonesView />);
+    await userEvent.click(screen.getByText("Main library"));
+    await userEvent.type(screen.getByLabelText("Name"), " annex");
+    // Cancel asks before it throws the typing away; Keep editing keeps it.
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Keep editing" }),
+    );
+    expect(screen.getByLabelText("Name")).toHaveValue("Main library annex");
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Discard" }),
+    );
+    await userEvent.click(screen.getByText("Main library"));
+    expect(screen.getByLabelText("Name")).toHaveValue("Main library");
+    expect(screen.queryByText("Draft restored")).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Name"), " annex");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(state.update).toHaveBeenCalled();
+    await userEvent.click(await screen.findByText("Main library"));
+    expect(screen.getByLabelText("Name")).toHaveValue("Main library");
+    expect(screen.queryByText("Draft restored")).not.toBeInTheDocument();
+  });
+
+  it("holds the draft while a save is in flight, so leaving can't bring it back (#7841)", async () => {
+    let finish: (value: unknown) => void = () => {};
+    state.update.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    render(<StudyZonesView />);
+    await userEvent.click(screen.getByText("Main library"));
+    await userEvent.type(screen.getByLabelText("Name"), " annex");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    // Away and back while the save is still being sent.
+    await userEvent.click(screen.getByRole("button", { name: "Study zones" }));
+    await userEvent.click(screen.getByText("Main library"));
+    expect(screen.queryByText("Draft restored")).not.toBeInTheDocument();
+    await act(async () => finish({}));
+  });
+
+  it("keeps the draft when a save fails (#7841)", async () => {
+    state.update.mockRejectedValue(new TypeError("Failed to fetch"));
+    render(<StudyZonesView />);
+    await userEvent.click(screen.getByText("Main library"));
+    await userEvent.type(screen.getByLabelText("Name"), " annex");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(state.update).toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Study zones" }));
+    await userEvent.click(screen.getByText("Main library"));
+    expect(screen.getByLabelText("Name")).toHaveValue("Main library annex");
+    expect(screen.getByText("Draft restored")).toBeInTheDocument();
   });
 
   it("opens straight to a zone's editor from the address, or says it's gone", async () => {

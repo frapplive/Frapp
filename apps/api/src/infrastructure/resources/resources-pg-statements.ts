@@ -1,7 +1,7 @@
 /**
  * Way B's two statements (#7606, PROOF ONLY): the bodies of
  * `documents_list_for` and `document_folders_for` (migration
- * 20261214050634, which redefines those of 20261211033614) with their comments dropped, each table named with its
+ * 20261216052332, which redefines those of 20261214050634) with their comments dropped, each table named with its
  * schema (a direct connection has no function's pinned `search_path`),
  * the closing semicolon dropped (each is wrapped as a subquery), and
  * each argument as a numbered parameter, sent to Postgres by `PgResourcesReader`. Read the
@@ -114,11 +114,11 @@ export const DOCUMENTS_LIST_STATEMENT = `
               )
               or v.sees_every_event
               or (
-                case
-                  when v.is_member
-                    and ($2::uuid = any (e.required_user_ids)
-                         or $2::uuid = any (e.optional_user_ids)) then true
-                  when v.is_member and $2::uuid = any (e.excluded_user_ids) then false
+                v.is_member
+                and case
+                  when $2::uuid = any (e.required_user_ids)
+                    or $2::uuid = any (e.optional_user_ids) then true
+                  when $2::uuid = any (e.excluded_user_ids) then false
                   when e.required_role_ids && v.role_ids
                     or e.optional_role_ids && v.role_ids then true
                   when e.excluded_role_ids && v.role_ids then false
@@ -283,11 +283,11 @@ export const DOCUMENT_FOLDERS_STATEMENT = `
               )
               or v.sees_every_event
               or (
-                case
-                  when v.is_member
-                    and ($2::uuid = any (e.required_user_ids)
-                         or $2::uuid = any (e.optional_user_ids)) then true
-                  when v.is_member and $2::uuid = any (e.excluded_user_ids) then false
+                v.is_member
+                and case
+                  when $2::uuid = any (e.required_user_ids)
+                    or $2::uuid = any (e.optional_user_ids) then true
+                  when $2::uuid = any (e.excluded_user_ids) then false
                   when e.required_role_ids && v.role_ids
                     or e.optional_role_ids && v.role_ids then true
                   when e.excluded_role_ids && v.role_ids then false

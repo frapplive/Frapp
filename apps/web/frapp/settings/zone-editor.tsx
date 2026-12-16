@@ -35,6 +35,7 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
 import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
+import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
 import type { OtherZone, ZoneMapFocus } from "./zone-map";
 
 /**
@@ -50,6 +51,9 @@ import type { OtherZone, ZoneMapFocus } from "./zone-map";
  * `@repo/hooks/points-tools`' `useStudyZoneEditor`; the shape is
  * `@repo/validation`'s `study-zone-draft`. The phone has no map, so it
  * keeps its name-and-Earns form.
+ *
+ * Back, closing the editor or leaving the page keeps its draft (#7841), and
+ * it reopens on it with "Draft restored · Discard"; Cancel gives it up.
  */
 
 /*
@@ -92,6 +96,7 @@ export function StudyZoneEditor({
   deleting: boolean;
 }) {
   const editor = useStudyZoneEditor({ zone, tell });
+  const guard = useUnsavedGuard({ changed: editor.changed });
   const { hold } = usePaidWriteHold();
   const [confirming, setConfirming] = useState(false);
   const unmet = hold ?? editor.unmet;
@@ -143,6 +148,10 @@ export function StudyZoneEditor({
           });
         }}
       >
+        {/* First in the form, as in every other one (FormPane, Edit profile). */}
+        {editor.restored ? (
+          <DraftRestored onDiscard={editor.discard} />
+        ) : null}
         <Field label={STUDY_ZONES_WORDS.name}>
           <TextField
             value={draft.name}
@@ -186,14 +195,23 @@ export function StudyZoneEditor({
             {STUDY_ZONES_WORDS.earnsLine}
           </p>
         </div>
-        <div className="fr:flex fr:items-center fr:gap-2">
+        <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
           {zone ? (
             <Button variant="quiet" onClick={() => setConfirming(true)}>
               {STUDY_ZONES_WORDS.delete}
             </Button>
           ) : null}
           <span className="fr:flex-1" />
-          <Button variant="quiet" onClick={onClose}>
+          <Button
+            variant="quiet"
+            // Cancel asks before it throws work away; Back keeps it.
+            onClick={() =>
+              guard.attempt(() => {
+                editor.forget();
+                onClose();
+              })
+            }
+          >
             {CONTROL_WORDS.cancel}
           </Button>
           <Button
@@ -206,6 +224,7 @@ export function StudyZoneEditor({
           </Button>
         </div>
       </form>
+      {guard.dialog}
       {zone ? (
         <Dialog
           open={confirming}
@@ -227,6 +246,7 @@ export function StudyZoneEditor({
                 onClick={() =>
                   void onDelete(zone).then((done) => {
                     if (!done) return;
+                    editor.forget();
                     setConfirming(false);
                     onClose();
                   })

@@ -10,7 +10,7 @@ import {
 } from "react";
 import { cn } from "./cn";
 import type { ControlSize } from "./control-size";
-import { FOCUS_CLASS } from "./focus";
+import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
 import { usePaneHeaderFold } from "./narrow";
 import { useGreyedReason } from "./use-greyed-reason";
@@ -68,7 +68,7 @@ const BUTTON_VARIANT_CLASSES = {
 const BUTTON_FILLED_HELD_CLASS =
   "fr:cursor-default fr:border-transparent fr:bg-main-button-off fr:text-on-main-button";
 const BUTTON_QUIET_HELD_CLASS =
-  "fr:cursor-default fr:border-line-strong fr:bg-transparent fr:text-text-off";
+  "fr:cursor-default fr:border-line-strong fr:bg-transparent fr:text-text-faint";
 
 const BUTTON_HELD_CLASSES = {
   main: BUTTON_FILLED_HELD_CLASS,
@@ -181,12 +181,15 @@ export function Button({
             held
               ? BUTTON_HELD_CLASSES[variant]
               : BUTTON_VARIANT_CLASSES[variant],
+            // Folded tight, the glyph is the small square, as a tight
+            // header's icon buttons are (#7817); a finger still gets 44.
             folded
-              ? BUTTON_GLYPH_SIZE_CLASSES[size]
+              ? BUTTON_GLYPH_SIZE_CLASSES.small
               : BUTTON_SIZE_CLASSES[size],
             // `cn` doesn't merge, so the shrink is one or the other.
             tight && !folded ? "fr:min-w-0 fr:shrink" : "fr:shrink-0",
             FOCUS_CLASS,
+            REACH_CLASS,
             className,
           )}
           onPointerDown={(event: PointerEvent<HTMLButtonElement>) => {

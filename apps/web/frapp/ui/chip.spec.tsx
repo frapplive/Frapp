@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Chip } from "./chip";
+import { REACH_CLASS } from "./focus";
 
 afterEach(cleanup);
 
@@ -25,15 +26,12 @@ describe("a picked chip's remove button", () => {
     expect(classes(drawn())).toContain("fr:size-icon");
   });
 
-  it("answers a pointer across the smallest control, through a box of its own that draws nothing", () => {
+  it("takes the tree's reach, and answers a pointer across the smallest control", () => {
     const all = classes(drawn());
-    // The box is the button's `::before`, centred on it up and down.
+    // The box is the button's `::before`, centred on it (#6940).
     expect(all).toEqual(
       expect.arrayContaining([
-        "fr:relative",
-        "fr:before:absolute",
-        "fr:before:top-1/2",
-        "fr:before:-translate-y-1/2",
+        ...REACH_CLASS.split(" "),
         "fr:before:size-control-small",
       ]),
     );
@@ -43,19 +41,19 @@ describe("a picked chip's remove button", () => {
     ).toEqual([]);
   });
 
-  it("ends at the chip's own edge, so it takes no press meant for what is beside the chip", () => {
-    const remove = drawn();
-    // The box's right edge is the chip's padding edge: out by the chip's
-    // own right padding, and it grows from there back over the words.
-    expect(classes(remove)).toContain("fr:before:-right-1");
-    expect(classes(remove.parentElement!)).toContain("fr:pr-1");
-    expect(
-      classes(remove).filter((name) => /before:(-?left|-?inset)/.test(name)),
-    ).toEqual([]);
-  });
-
   it("answers a finger across the touch size", () => {
     expect(classes(drawn())).toContain("fr:pointer-coarse:before:size-touch");
+  });
+
+  it("the toggling chip takes the reach too", () => {
+    render(
+      <Chip onPress={vi.fn()} pressed={false}>
+        Mine
+      </Chip>,
+    );
+    expect(classes(screen.getByRole("button", { name: "Mine" }))).toEqual(
+      expect.arrayContaining(REACH_CLASS.split(" ")),
+    );
   });
 
   it("still takes the value away", () => {

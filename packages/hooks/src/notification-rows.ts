@@ -13,6 +13,7 @@
  * (`useChapterRoster`, cached app-wide), so the notifications path adds no
  * read of its own (#3728).
  */
+import { AI_SUGGESTIONS_NOTIFICATION_SCREEN } from "./use-ai-suggestions";
 import type { ProfileDoor } from "./profile-records";
 import { dayDelta, parseInstantOrBareLocalNoon } from "@repo/formatting";
 import {
@@ -745,6 +746,28 @@ export function notificationTarget(
     // else's entry: their own Hours tab doesn't hold it, so it opens the
     // review queue.
     reviewQueue: look.kind === "service" && !ownHours,
+  };
+}
+
+/**
+ * A suggested-tasks notice (`ai_suggestions`, #7811): the minutes its tasks
+ * came from, when it names them, else `null` for any other source (last
+ * year's record among them), which both inboxes open on Calendar's Tasks.
+ * `undefined` when the row is not one.
+ */
+export function suggestionsNoticeSource(
+  row: Pick<NotificationRowInput, "data">,
+): { meetingId: string | null } | undefined {
+  const data = isRecord(row.data) ? row.data : {};
+  const target = isRecord(data.target) ? data.target : {};
+  if (stringAt(target, "screen") !== AI_SUGGESTIONS_NOTIFICATION_SCREEN) {
+    return undefined;
+  }
+  return {
+    meetingId:
+      stringAt(target, "sourceType") === "meeting"
+        ? stringAt(target, "sourceId")
+        : null,
   };
 }
 

@@ -275,3 +275,16 @@ describe("a greyable button whose reason comes or goes", () => {
     );
   });
 });
+
+describe("a quiet button held back", () => {
+  it("keeps its words readable, faint rather than off (#6924)", () => {
+    drawn(
+      <Button variant="quiet" pending>
+        Resend
+      </Button>,
+    );
+    const button = screen.getByRole("button", { name: "Resend" });
+    expect(button).toHaveClass("fr:text-text-faint", "fr:border-line-strong");
+    expect(button).not.toHaveClass("fr:text-text-off");
+  });
+});

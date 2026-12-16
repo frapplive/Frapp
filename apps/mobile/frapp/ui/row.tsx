@@ -92,6 +92,12 @@ type RowProps = {
    */
   metaTone?: "muted" | "bad";
   /**
+   * A planned second line under the meta, cut to one line: what a meeting's
+   * minutes said (#5680), as web's `detail`. A line of its own, never a
+   * wrapped meta, so P5.1 holds. Most rows have none.
+   */
+  detail?: string;
+  /**
    * The title and the meta line may each take two lines: a settings row
    * whose title is a sentence ("Flag adjustments of this many points or
    * more") beside a number box at its end (#7573), on a phone too narrow
@@ -184,6 +190,7 @@ function RowView({
   lit,
   meta,
   metaTone = "muted",
+  detail,
   wrap = false,
   trailing,
   size: step = "large",
@@ -202,7 +209,8 @@ function RowView({
 }: RowProps & { radio?: boolean }) {
   const [pressed, setPressed] = useState(false);
   const bare = useContext(GroupLook) === "bare";
-  const named = label ?? (meta ? `${title}, ${meta}` : title);
+  const named =
+    label ?? [title, meta, detail].filter(Boolean).join(", ");
   const words = (
     <>
       {lead ? <View style={styles.lead}>{lead}</View> : null}
@@ -231,6 +239,11 @@ function RowView({
             style={[styles.meta, metaTone === "bad" && styles.metaBad]}
           >
             {meta}
+          </Text>
+        ) : null}
+        {detail ? (
+          <Text numberOfLines={1} style={styles.meta}>
+            {detail}
           </Text>
         ) : null}
       </View>

@@ -1,4 +1,11 @@
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { localIsoDate } from "@repo/formatting";
@@ -42,6 +49,8 @@ const state = vi.hoisted(() => ({
   suggestions: [] as Record<string, unknown>[],
   meetings: [] as Record<string, unknown>[],
   claim: vi.fn(),
+  alreadyPlanned: vi.fn(async () => ({ ok: true, line: "Noted, it's already planned" })),
+  notThisYear: vi.fn(async () => ({ ok: true, line: "Not suggested again this year" })),
   markDone: vi.fn(() => Promise.resolve()),
   reopen: vi.fn(() => Promise.resolve()),
   toasts: [] as {
@@ -102,6 +111,17 @@ vi.mock("@repo/hooks/calendar-task-view", async (importOriginal) => {
     },
   };
 });
+// This time last year's answers (#7811): their rules are the hook's own.
+vi.mock("@repo/hooks/last-year-suggestions", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@repo/hooks/last-year-suggestions")
+  >()),
+  useLastYearDecide: () => ({
+    pending: null,
+    alreadyPlanned: state.alreadyPlanned,
+    notThisYear: state.notThisYear,
+  }),
+}));
 vi.mock("@repo/hooks/use-task-page", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-task-page")>()),
   useTaskStatusMoves: () => ({
@@ -848,6 +868,7 @@ describe("Tasks (#7004)", () => {
         event_id: null,
         event_name: "Exec meeting",
         event_start_time: new Date(2026, 11, 2, 19, 0).toISOString(),
+        status: "posted",
       },
     ];
     state.tasks = [taskRead("t-mine", "Book the bus")];
@@ -856,12 +877,76 @@ describe("Tasks (#7004)", () => {
     expect(
       screen.getByRole("link", { name: "Chapter meeting" }),
     ).toHaveAttribute("href", "/events?event=e-1");
-    // Minutes whose event was deleted open on today's minutes page.
+    // Minutes with no event open on their own page (#7809).
     expect(screen.getByRole("link", { name: "Exec meeting" })).toHaveAttribute(
       "href",
-      "/meetings/m-2",
+      "/events?meeting=m-2",
     );
     expect(screen.getByText("December 1 · 1 suggested task")).toBeTruthy();
+  });
+
+  it("lists This time last year under Suggested, each opening its form, its ⋯ dismissing it (#7811)", async () => {
+    state.permissions = [
+      "members:view",
+      "tasks:manage",
+      "events:update",
+      "events:create",
+    ];
+    state.suggestions = [
+      {
+        id: "ly-event",
+        kind: "event",
+        status: "pending",
+        source: { type: "event", id: "ev-2025" },
+        task: null,
+        event: {
+          name: "Winter Formal",
+          last_year_at: new Date(2025, 11, 14, 18).toISOString(),
+          last_year_date: null,
+          times: 1,
+        },
+      },
+      {
+        id: "ly-task",
+        kind: "task",
+        status: "pending",
+        source: { type: "task", id: "t-2025" },
+        task: { title: "Book the formal venue", last_year_on: "2025-12-10" },
+      },
+    ];
+    state.meetings = [];
+    await openTasks();
+    expect(headings()).toContain("This time last year");
+    expect(
+      screen.getByRole("link", { name: "Winter Formal" }),
+    ).toHaveAttribute("href", "/events?new=1&suggestion=ly-event");
+    expect(
+      screen.getByRole("link", { name: "Book the formal venue" }),
+    ).toHaveAttribute("href", "/events?new=task&suggestion=ly-task");
+    expect(
+      screen.getByText(
+        "Held on December 14, 2025. I don’t see it on this year’s calendar.",
+      ),
+    ).toBeTruthy();
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Winter Formal" }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Already planned" }),
+    );
+    expect(state.alreadyPlanned).toHaveBeenCalledWith("ly-event");
+    await waitFor(() =>
+      expect(state.toasts).toContainEqual({
+        line: "Noted, it's already planned",
+      }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Book the formal venue" }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Not this year" }),
+    );
+    expect(state.notThisYear).toHaveBeenCalledWith("ly-task");
   });
 
   it("shows a member no Suggested section (#7460)", async () => {

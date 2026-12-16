@@ -1258,6 +1258,21 @@ describe("Minutes as one dated list (R7Find)", () => {
     expect(screen.getByPlaceholderText("Search in Minutes")).toBeInTheDocument();
   });
 
+  it("shows what the minutes said under a posted or draft row, never under one with none (#5680)", () => {
+    render(<ResourcesPage />);
+    expect(within(section("Posted")).getByText("Formal moved to the Saturday")).toBeInTheDocument();
+    const waiting = section("Drafts");
+    expect(within(waiting).getByText("Dues vote waits for the budget")).toBeInTheDocument();
+    // The row's facts come first, then the gist.
+    const posted = within(section("Posted")).getByText("6 decisions · 18 action items");
+    expect(
+      posted.compareDocumentPosition(screen.getByText("Formal moved to the Saturday")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // Cabinet's minutes on the 23rd say nothing in short: no line is drawn.
+    expect(within(section("Posted")).getAllByText(/Formal moved|Dues vote/)).toHaveLength(1);
+  });
+
   it("finds November 29's in two presses: Minutes, then the row, at its meeting", async () => {
     state.params = new URLSearchParams();
     const { unmount } = render(<ResourcesPage />);

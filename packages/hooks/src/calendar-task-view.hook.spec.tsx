@@ -126,3 +126,29 @@ describe("useCalendarTaskView's Suggested (#7460)", () => {
     expect(waiting.sections).toEqual([]);
   });
 });
+
+describe("useCalendarTaskView's This time last year (#7811)", () => {
+  const LAST_YEAR = {
+    id: "ly-event",
+    kind: "event",
+    status: "pending",
+    source: { type: "event", id: "ev-2025" },
+    task: null,
+    event: {
+      name: "Winter Formal",
+      last_year_at: new Date(2025, 11, 14, 18).toISOString(),
+      last_year_date: null,
+      times: 1,
+    },
+  };
+
+  it("reads the suggestions for an officer who may edit events but not manage tasks, and lists last year's", () => {
+    state.permissions = ["events:update"];
+    state.suggestions = { items: [LAST_YEAR], has_more: false };
+    const { result } = renderHook(() => useCalendarTaskView("mine"));
+    expect(state.suggestionsCalls.at(-1)).toEqual({ enabled: true });
+    // No minutes are read for them: Suggested is a task manager's.
+    expect(state.meetingsCalls.at(-1)).toEqual({ enabled: false });
+    expect(result.current.sections.map((s) => s.key)).toEqual(["last-year"]);
+  });
+});

@@ -29,6 +29,7 @@ import { JoinFrame, JoinHeading, JoinHolding } from "./join-frame";
 import { FOUND_FLOW_PATH, joinFlowPath } from "./join-paths";
 import { endJoinFlow } from "./join-preview";
 import { OtherLinkForm } from "./other-link-form";
+import { SchoolChapters, useSchoolChaptersPending } from "./school-chapters";
 
 /** Today's council wizard: founding a council isn't in the new Frapp yet. */
 const CREATE_COUNCIL_PATH = "/create-chapter";
@@ -56,6 +57,7 @@ export function NoChapter() {
   const chapters = useListChapters({ enabled: signedIn });
   const offers = usePendingInvites(signedIn ? userId : null);
   const [pasting, setPasting] = useState(false);
+  const [asks, setAsks] = useState(0);
   const [leaving, setLeaving] = useState(false);
 
   // The remembered invite was this account's, not the next one's.
@@ -71,6 +73,15 @@ export function NoChapter() {
     }
   };
   const deleting = useDeleteAccountDialog({ onDeleted: out });
+  // School chapters draw with the page, never under its buttons after.
+  const schoolPending = useSchoolChaptersPending(
+    signedIn &&
+      !chapters.isPending &&
+      !chapters.isError &&
+      !(
+        chapters.data as { chapter?: { name?: string | null } }[] | undefined
+      )?.[0]?.chapter?.name,
+  );
 
   // Only an invite opens joining signed out; with none, sign in first.
   useEffect(() => {
@@ -96,6 +107,7 @@ export function NoChapter() {
   // The offers' read is allowed to fail: Paste a link still works.
   const settled =
     signedIn &&
+    !schoolPending &&
     !chapters.isPending &&
     !me.isPending &&
     (!userId || !offers.isPending || offers.isError);
@@ -146,8 +158,16 @@ export function NoChapter() {
               ))}
             </Group>
           ) : null}
+          <SchoolChapters
+            enabled={!current}
+            invitedChapterIds={waiting.map((offer) => offer.chapter_id)}
+            onAsk={() => {
+              setPasting(true);
+              setAsks((n) => n + 1);
+            }}
+          />
           {pasting ? (
-            <OtherLinkForm autoFocus />
+            <OtherLinkForm autoFocus focusRequest={asks} />
           ) : (
             <Button
               wide

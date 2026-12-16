@@ -1170,7 +1170,9 @@ function QuickReactions({
   const quick = held ?? ranked;
   return (
     <span
-      className="fr:flex fr:items-center fr:gap-0.5"
+      // Under a finger each 32 button reaches 44 (`REACH_CLASS`): the gaps
+      // open so no reach covers the emoji beside it (#6940).
+      className="fr:flex fr:items-center fr:gap-0.5 fr:pointer-coarse:gap-3"
       onPointerLeave={() => setHeld(null)}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setHeld(null);

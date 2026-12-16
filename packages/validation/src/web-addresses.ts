@@ -2,6 +2,7 @@ import { DOCUMENTS_TYPE_PARAM } from "./document-links";
 import {
   DOCUMENT_LINK_PARAM,
   EVENT_LINK_PARAM,
+  MEETING_MINUTES_PARAM,
   MINUTES_EDITOR_PARAM,
 } from "./frapp-link";
 import {
@@ -65,6 +66,9 @@ export const WEB_ADDRESS_PARAMS = {
     // Minutes open in the one-page editor in Calendar's place
     // (`?minutes=<id>`), #7288.
     minutes: MINUTES_EDITOR_PARAM,
+    // Posted minutes with no event, read on their own page
+    // (`?meeting=<id>`), #7809.
+    meeting: MEETING_MINUTES_PARAM,
     // The new Calendar (3A5 #7004, 3A8 #7007): a task's page, and the
     // Tasks view. Today's app opens a task on Activity (`activity.task`).
     task: "task",
@@ -76,6 +80,10 @@ export const WEB_ADDRESS_PARAMS = {
     // An event's Duplicate (#7897): New event filled in from it,
     // `?new=1&duplicate=<id>`.
     duplicate: "duplicate",
+    // This time last year's Add to calendar or Create task (#7811): New
+    // event or New task filled in from the suggestion,
+    // `?new=1&suggestion=<id>` or `?new=task&suggestion=<id>`.
+    suggestion: "suggestion",
     // A task's Reassign (#8003): its Edit with the people picker open,
     // `?task=<id>&edit=1&who=1`.
     who: "who",
@@ -369,8 +377,29 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
       P.events.task,
       P.events.posting,
       P.events.duplicate,
+      P.events.meeting,
+      P.events.suggestion,
     ],
+    // A suggestion is opened from Calendar's Tasks, where the phone hands
+    // the form what it holds; a link names only the web's (#7811).
+    frappMissing: {
+      [P.events.suggestion]:
+        "This time last year's forms open from Calendar's Tasks, which lists the suggestion (#7811)",
+    },
     frapp: [
+      // A part of posted minutes with no event, and the minutes themselves,
+      // on their own screen (#7809).
+      {
+        when: [P.events.meeting, P.events.part],
+        pathname: "/x/minutes-part",
+        params: { [P.events.meeting]: "meeting", [P.events.part]: "part" },
+      },
+      {
+        when: [P.events.meeting],
+        pathname: "/x/meeting",
+        params: { [P.events.meeting]: "id" },
+        implied: [P.events.tab],
+      },
       // An event's Duplicate (#7897): New event filled in from it.
       {
         when: [P.events.duplicate],

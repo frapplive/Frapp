@@ -3,7 +3,11 @@
 import * as RadixToast from "@radix-ui/react-toast";
 import { useEffect, useSyncExternalStore } from "react";
 import { timing } from "@repo/theme/tokens";
-import { CONTROL_WORDS, TOAST_UNDO_WORD } from "@repo/validation";
+import {
+  CONTROL_WORDS,
+  TOAST_UNDO_WORD,
+  toastSpokenLine,
+} from "@repo/validation";
 import { cn } from "./cn";
 import { FOCUS_CLASS } from "./focus";
 import { IconButton } from "./icon-button";
@@ -19,7 +23,10 @@ import { isTextEntry } from "./text-entry";
  * (P4.7), never an error that needs reading (that is the error card, in
  * place), and never a stack: a new one replaces the one showing. It leaves
  * on its own after five seconds and waits while it is hovered or focused;
- * a `lasting` one stays until its X is pressed.
+ * a `lasting` one stays until its Dismiss is pressed.
+ *
+ * A screen reader hears it the way the phone says it, in one line
+ * (`toastSpokenLine`): "Deleted. Undo available."
  *
  * An Undo (`TOAST_UNDO_WORD`) is also Ctrl+Z, or ⌘Z on a Mac, for
  * `UNDO_KEY_MS` after it was offered, whether or not its toast still shows
@@ -33,7 +40,7 @@ export type ToastMessage = {
   /** The one action it offers, and what pressing it does. */
   action?: { label: string; onAction: () => void };
   /**
-   * Stays until it is closed with its X, rather than leaving after five
+   * Stays until its Dismiss is pressed, rather than leaving after five
    * seconds: for an outcome nobody could piece together later ("Couldn't
    * confirm the event was created"), which, missed, gets the thing made
    * twice.
@@ -166,12 +173,18 @@ export function Toaster() {
           }}
           className="fr:pointer-events-auto fr:flex fr:max-w-toast fr:items-center fr:gap-4 fr:rounded-group fr:border fr:border-line-strong fr:bg-float fr:py-2.5 fr:pr-3 fr:pl-4 fr:font-sans fr:text-label fr:font-medium fr:text-text fr:shadow-float fr:transition-opacity fr:duration-standard fr:starting:opacity-hidden fr:motion-reduce:transition-none"
         >
-          <RadixToast.Description className="fr:min-w-0 fr:flex-1">
+          <RadixToast.Description
+            className="fr:min-w-0 fr:flex-1"
+            // Radix reads out the toast's own text, then each action's
+            // `altText`. With an action, the line is said in the action's
+            // spoken line instead, so it is heard once, in the phone's words.
+            data-radix-toast-announce-exclude={shown.action ? "" : undefined}
+          >
             {shown.line}
           </RadixToast.Description>
           {shown.action ? (
             <RadixToast.Action
-              altText={shown.action.label}
+              altText={toastSpokenLine(shown.line, shown.action.label)}
               onClick={shown.action.onAction}
               className={cn(
                 "fr:shrink-0 fr:cursor-pointer fr:rounded-chip fr:border-0 fr:bg-transparent fr:px-1 fr:font-semibold fr:text-accent-text fr:hover:underline",
@@ -183,7 +196,7 @@ export function Toaster() {
           ) : null}
           {shown.lasting ? (
             <RadixToast.Close asChild>
-              <IconButton label={CONTROL_WORDS.close} size="small">
+              <IconButton label={CONTROL_WORDS.dismiss} size="small">
                 <S.close aria-hidden="true" />
               </IconButton>
             </RadixToast.Close>

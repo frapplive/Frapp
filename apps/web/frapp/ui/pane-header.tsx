@@ -24,7 +24,7 @@ import { Button, type ButtonProps } from "./button";
 import { cn } from "./cn";
 import { EmojiText } from "./emoji";
 import { SearchField } from "./field";
-import { FOCUS_CLASS } from "./focus";
+import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { IconButton } from "./icon-button";
 import { MoreMenu, MoreTray, type MenuEntry } from "./menu";
 import {
@@ -34,6 +34,7 @@ import {
 } from "./narrow";
 import { usePaneWidth } from "./pane";
 import { Popover } from "./popover";
+import { LinkButton } from "./section-header";
 import { S } from "./symbol";
 
 /**
@@ -179,14 +180,21 @@ function useTray({
 
 function useFold<T extends HTMLElement>() {
   const { ref, width } = useElementWidth<T>();
-  const fills = usePaneWidth() === "fill";
+  const paneWidth = usePaneWidth();
+  const fills = paneWidth === "fill";
   const fold: PaneHeaderFold =
     width === null || width >= FOLD_WIDTH
       ? "wide"
       : width >= TIGHT_WIDTH || !fills
         ? "narrow"
         : "tight";
-  return { ref, fold, narrow: fold !== "wide", width };
+  return {
+    ref,
+    fold,
+    narrow: fold !== "wide",
+    width,
+    side: paneWidth === "side",
+  };
 }
 
 export function PaneHeader({
@@ -216,9 +224,10 @@ export function PaneHeader({
   /**
    * A link at the end of `meta`, after a dot, for a count that opens what it
    * counts: Recruitment's "64 open · 23 closed" (R14Board). Drawn beside the
-   * title only, not under it.
+   * title only, not under it. Tight, where the quiet line is left out, it
+   * moves into More, so it never leaves the header (#7817).
    */
-  metaLink?: ReactNode;
+  metaLink?: { label: string; onSelect: () => void };
   /** A face before the title: a person's, in a direct conversation. */
   lead?: ReactNode;
   /** For a page under another: where back goes. Replaces the big title. */
@@ -267,7 +276,7 @@ export function PaneHeader({
   titleHidden?: boolean;
   className?: string;
 }) {
-  const { ref, fold, narrow, width } = useFold<HTMLElement>();
+  const { ref, fold, narrow, width, side } = useFold<HTMLElement>();
   const tight = fold === "tight";
   // Tight, the controls that crowd the title go behind one "...".
   const { folded: trayFolded, setTitle, setPanes, setViews } = useTray({
@@ -276,6 +285,19 @@ export function PaneHeader({
     shape: [views, panes, more].map((slot) => (slot ? 1 : 0)).join(""),
   });
   const trayed = trayFolded.size > 0;
+  // Tight, a meta line's link is a row in More, after the page's own rare
+  // actions, so "N closed" is still one step away (#7817).
+  const linkInMore = tight && meta && metaLink && !stacked && !lead;
+  const moreEntries: readonly MenuEntry[] | undefined = linkInMore
+    ? [
+        ...(more?.length ? [...more, "separator" as const] : []),
+        {
+          label: metaLink.label,
+          icon: <S.goTo aria-hidden="true" />,
+          onSelect: metaLink.onSelect,
+        },
+      ]
+    : more;
   const [searching, setSearching] = useState(false);
   const searchSymbol = useRef<HTMLButtonElement | null>(null);
   // Closing the folded search unmounts the control that had the focus; this
@@ -290,10 +312,10 @@ export function PaneHeader({
     returnFocus.current = true;
   };
 
-  const moreMenu = more ? (
+  const moreMenu = moreEntries ? (
     <MoreMenu
       label={moreIsSettings?.label ?? moreLabel(title)}
-      entries={more}
+      entries={moreEntries}
       symbol={moreIsSettings ? "settings" : "more"}
     />
   ) : null;
@@ -309,15 +331,21 @@ export function PaneHeader({
       <header
         ref={ref}
         className={cn(
-          "fr:flex fr:shrink-0 fr:items-center fr:pr-4",
-          // Tight, the controls sit closer and the title starts at the
-          // compact header's inset, so the title keeps its letters.
-          tight ? "fr:gap-1" : "fr:gap-2.5",
-          compact
-            ? "fr:h-pane-header-compact fr:pl-4"
+          "fr:flex fr:shrink-0 fr:items-center",
+          // Tight, the controls sit closer and nearer the right edge, and the
+          // title starts nearer the left, so the title keeps its letters
+          // with a More for the meta line's link beside it (#7817).
+          tight ? "fr:gap-1 fr:pr-2" : "fr:gap-2.5 fr:pr-4",
+          compact ? "fr:h-pane-header-compact" : "fr:h-pane-header",
+          // The title starts on the pane's edge, where its body starts
+          // (#6769): a side pane's own, or `panePad`. Folded tight it starts
+          // 16 in, nearer than its body, so the title keeps its letters
+          // (#7670): the one place the two part.
+          side
+            ? "fr:pl-side-pane-pad"
             : tight
-              ? "fr:h-pane-header fr:pl-4"
-              : "fr:h-pane-header fr:pl-pane-pad",
+              ? "fr:pl-4"
+              : "fr:pl-pane-pad",
           className,
         )}
       >
@@ -379,12 +407,15 @@ export function PaneHeader({
                   onClick={path.onBack}
                   aria-label={backLabel(path.from)}
                   className={cn(
-                    "fr:min-w-0 fr:shrink fr:cursor-pointer fr:truncate fr:rounded-control fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:font-sans fr:text-text-muted fr:hover:text-text",
+                    // The words truncate inside it, not the button, so its
+                    // reach isn't clipped (#6940).
+                    "fr:flex fr:min-w-0 fr:shrink fr:cursor-pointer fr:rounded-control fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:font-sans fr:text-text-muted fr:hover:text-text",
                     compact ? "fr:text-title" : "fr:text-display",
                     FOCUS_CLASS,
+                    REACH_CLASS,
                   )}
                 >
-                  {path.from}
+                  <span className="fr:min-w-0 fr:truncate">{path.from}</span>
                 </button>
                 <S.open
                   aria-hidden="true"
@@ -440,7 +471,10 @@ export function PaneHeader({
               >
                 <h1
                   className={cn(
-                    "fr:m-0 fr:min-w-0 fr:truncate",
+                    // The quiet line gives way first: the title keeps every
+                    // letter until it alone is wider than its room (a flex
+                    // share left it "Ru…" by a tenth of a pixel, #7817).
+                    "fr:m-0 fr:max-w-full fr:shrink-0 fr:truncate",
                     compact ? "fr:text-title" : "fr:text-display",
                   )}
                 >
@@ -449,12 +483,22 @@ export function PaneHeader({
                 {tight ? null : (
                   // Tight, the quiet line is left out: squeezed it shows a
                   // letter and an ellipsis and costs the title its room
-                  // (#7670). Its link goes with it: Recruitment's "N closed"
-                  // is reached then from List's Filter, by Stage.
-                  <p className="fr:m-0 fr:min-w-0 fr:shrink-100 fr:truncate fr:text-meta fr:text-text-muted">
-                    <EmojiText text={meta} />
-                    {metaLink ? <> · {metaLink}</> : null}
-                  </p>
+                  // (#7670). Its link moves into More (#7817).
+                  <div className="fr:flex fr:min-w-0 fr:shrink-100 fr:items-baseline fr:gap-1 fr:text-meta fr:text-text-muted">
+                    <p className="fr:m-0 fr:min-w-0 fr:truncate">
+                      <EmojiText text={meta} />
+                    </p>
+                    {metaLink ? (
+                      // Beside the line, not in it: the line truncates, and
+                      // its clip would cut the link's reach (#6940).
+                      <span className="fr:flex fr:shrink-0 fr:items-baseline fr:gap-1">
+                        <span aria-hidden="true">·</span>
+                        <LinkButton size="meta" onClick={metaLink.onSelect}>
+                          {metaLink.label}
+                        </LinkButton>
+                      </span>
+                    ) : null}
+                  </div>
                 )}
               </div>
             ) : titleHidden ? (

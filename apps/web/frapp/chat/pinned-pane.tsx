@@ -24,7 +24,7 @@ import { Face } from "../ui/face";
 import { HoverWord } from "../ui/hover-word";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
-import { Pane } from "../ui/pane";
+import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
@@ -93,6 +93,8 @@ export function PinnedPane({
     };
   }, [pins.data]);
 
+  // The pane's one edge: its own in a side pane, `panePad` when it fills (#6769).
+  const edgeClass = paneEdgeClass(back ? "fill" : "side");
   return (
     <Pane width={back ? "fill" : "side"} aria-label={SIDE_PANE_WORDS.pinned}>
       <PaneHeader
@@ -104,7 +106,7 @@ export function PinnedPane({
         onClose={back ? undefined : onClose}
       />
       {pins.isError && !pins.data ? (
-        <div className="fr:flex fr:flex-1 fr:items-center fr:justify-center fr:px-4">
+        <div className={cn("fr:flex fr:flex-1 fr:items-center fr:justify-center", edgeClass)}>
           <ErrorCard
             title={SIDE_PANE_WORDS.pinnedFailed}
             error={pins.error}
@@ -114,13 +116,13 @@ export function PinnedPane({
       ) : !pins.data ? (
         <Skeleton
           label={SIDE_PANE_WORDS.pinnedLoading}
-          className="fr:flex-1 fr:px-4 fr:pt-2"
+          className={cn("fr:flex-1 fr:pt-2", edgeClass)}
         >
           <SkeletonRow lead="person" width="long" />
           <SkeletonRow lead="person" />
         </Skeleton>
       ) : (
-        <div data-scroll-gutter className="fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:px-3.5 fr:pb-4">
+        <div data-scroll-gutter className={cn("fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:pb-4", edgeClass)}>
           <div className="fr:flex fr:flex-col fr:gap-2.5">
             {shown.length === 0 && hidden === 0 ? (
               <EmptyLine>{SIDE_PANE_WORDS.noPins}</EmptyLine>
@@ -135,7 +137,7 @@ export function PinnedPane({
               />
             ))}
             {hidden > 0 ? (
-              <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-faint">
+              <p className="fr:m-0 fr:text-meta fr:text-text-faint">
                 {SIDE_PANE_WORDS.pinsHidden(hidden)}
               </p>
             ) : null}

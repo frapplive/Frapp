@@ -37,11 +37,12 @@ describe("askSourceHref", () => {
     expect(askSourceHref(meeting, minutes("e1", "draft"))).toBe(
       "/events?minutes=m1",
     );
-    // Minutes with no event, or not read yet: their own address, which the
-    // new look hands on (`meeting-address.tsx`).
+    // Posted with no event: their own page (#7809).
     expect(askSourceHref(meeting, minutes(null, "posted"))).toBe(
-      "/meetings/m1",
+      "/events?meeting=m1",
     );
+    // Not read yet: their own address, which the new look hands on
+    // (`meeting-address.tsx`).
     expect(askSourceHref(meeting, new Map())).toBe("/meetings/m1");
   });
 

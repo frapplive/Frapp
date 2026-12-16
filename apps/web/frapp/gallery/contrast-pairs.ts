@@ -114,6 +114,11 @@ add("The danger button", "on-bad", color.onBad, "the danger button", [color.bad]
 add("The danger button, hovered", "on-bad", color.onBad, "the danger button, hovered", [color.badHover]);
 add("The danger button, pressed", "on-bad", color.onBad, "the danger button, pressed", [color.badPressed]);
 add("A filled button that is greyed or whose work is in flight", "on-main-button", color.onMainButton, "the held button", [color.mainButtonOff]);
+// A quiet button held back is still focusable and read, so its words are
+// measured (#6924): faint, on every surface a quiet button sits on.
+for (const [name, stack] of Object.entries({ pane: SOLID.pane, raised: SOLID.raised, held: SOLID.held })) {
+  add("A quiet button that is greyed or whose work is in flight", "text-faint", color.textFaint, name, stack);
+}
 
 // The chapter's colour.
 add("A chip or a filter that is on", "accent-text", accent.text, "the chapter's tint", [accent.subtleBg]);
@@ -185,7 +190,7 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = pairs;
  */
 export const CONTRAST_EXEMPT: Readonly<Record<string, string>> = {
   "text-off":
-    "Only on something that can't be used: a disabled control, a quiet button that is held back, a day the date picker won't take (before its min or after its max).",
+    "Only on something that can't be used: a disabled control, a day the date picker won't take (before its min or after its max). A quiet button that is held back is still pressable, so its words are text-faint and measured (issue 6924).",
   inherit:
     "Takes the colour of the words around it, never a colour of its own: a link on the viewer's own chat bubble (`chat/message-body.tsx`), whose words are measured as \"Your own chat bubble's words\".",
   transparent:

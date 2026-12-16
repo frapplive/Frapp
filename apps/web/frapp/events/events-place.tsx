@@ -26,6 +26,7 @@ import {
   isMinutesPart,
 } from "@repo/validation";
 import { CalendarPage } from "../calendar/calendar-page";
+import { LastYearEventPlace, LastYearTaskPlace } from "../calendar/last-year";
 import { MinutesEditorPage } from "../minutes/minutes-editor";
 import { PLACE_PATHS } from "../shell/pages";
 import { useWindowForm } from "../shell/use-window-form";
@@ -41,17 +42,20 @@ import { TaskPage } from "../tasks/task-page";
 import { toast } from "../ui/toast";
 import { EditEventPane, NewEventPane } from "./event-form";
 import { EventPage } from "./event-page";
+import { MeetingMinutesPage } from "./meeting-minutes-page";
 import { MinutesPartPage } from "./minutes-part";
 
 /**
  * What `/events` shows in the new look: minutes in the one-page editor
- * (`?minutes=<id>`, #7288), a part of an event's minutes on its own page
+ * (`?minutes=<id>`, #7288), posted minutes with no event on their own page
+ * (`?meeting=<id>`, #7809), a part of an event's minutes on its own page
  * (`&part=transcript`, #7287), an event's or a task's Edit (`&edit=1`, 3A9
  * #7008), the event its address names (`?event=<id>`), the task it names
  * (`?task=<id>`, 3A8 #7007; beside Calendar's list, #8003, or on its own
  * page with `&full=1`), New event (`?new=1`, with `&day=` for its
  * day) or New task (`?new=task`), or Calendar (Schedule #7002, Month
- * #7003, Tasks #7004).
+ * #7003, Tasks #7004). New event or New task with `&suggestion=<id>` is
+ * This time last year's Add to calendar or Create task (#7811).
  */
 export function EventsPlace() {
   const router = useRouter();
@@ -63,6 +67,7 @@ export function EventsPlace() {
   const eventId = params.get(WEB_ADDRESS_PARAMS.events.event);
   const part = params.get(WEB_ADDRESS_PARAMS.events.part);
   const minutesId = params.get(WEB_ADDRESS_PARAMS.events.minutes);
+  const meetingId = params.get(WEB_ADDRESS_PARAMS.events.meeting);
   const taskId = params.get(WEB_ADDRESS_PARAMS.events.task);
   const editing = params.get(WEB_ADDRESS_PARAMS.events.edit) !== null;
   const intent = params.get(ONE_SHOT_ADDRESS_PARAMS.new);
@@ -70,6 +75,19 @@ export function EventsPlace() {
   if (minutesId) {
     // Other minutes start the page afresh: no typing carries over.
     return <MinutesEditorPage key={minutesId} meetingId={minutesId} />;
+  }
+  if (meetingId) {
+    // Posted minutes with no event (#7809), and a part of them.
+    if (isMinutesPart(part)) {
+      return (
+        <MinutesPartPage
+          key={`${meetingId}-${part}`}
+          meetingId={meetingId}
+          part={part}
+        />
+      );
+    }
+    return <MeetingMinutesPage key={meetingId} meetingId={meetingId} />;
   }
   if (eventId) {
     if (isMinutesPart(part)) {
@@ -106,7 +124,17 @@ export function EventsPlace() {
     }
     return <TaskPage key={taskId} taskId={taskId} />;
   }
+  const fromSuggestion = params.get(WEB_ADDRESS_PARAMS.events.suggestion);
   if (intent === NEW_TASK_INTENT && canAll(TASK_CREATE_PERMISSIONS, granted)) {
+    if (fromSuggestion) {
+      return (
+        <LastYearTaskPlace
+          key={fromSuggestion}
+          suggestionId={fromSuggestion}
+          onLeave={() => router.replace(CALENDAR_TASKS_PATH)}
+        />
+      );
+    }
     const duplicateOf = params.get(WEB_ADDRESS_PARAMS.events.duplicate);
     if (duplicateOf) {
       return (
@@ -131,6 +159,17 @@ export function EventsPlace() {
     intent !== NEW_TASK_INTENT &&
     canAll(EVENT_CREATE_PERMISSIONS, granted)
   ) {
+    if (fromSuggestion) {
+      return (
+        <LastYearEventPlace
+          key={fromSuggestion}
+          suggestionId={fromSuggestion}
+          onLeave={(id) =>
+            router.replace(id ? eventWebHref(id) : CALENDAR_TASKS_PATH)
+          }
+        />
+      );
+    }
     const duplicateOf = params.get(WEB_ADDRESS_PARAMS.events.duplicate);
     if (duplicateOf) {
       return (

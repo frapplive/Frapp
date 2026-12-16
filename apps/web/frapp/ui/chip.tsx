@@ -6,7 +6,7 @@ import {
 } from "@repo/validation";
 import type { ReactNode } from "react";
 import { cn } from "./cn";
-import { FOCUS_CLASS } from "./focus";
+import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { S } from "./symbol";
 
 /**
@@ -42,18 +42,16 @@ export type ChipTone = keyof typeof CHIP_TONE_CLASSES;
 
 /**
  * A picked chip's X is drawn one symbol big (20) inside a 26 chip, under the
- * smallest control. A box that draws nothing takes the press across the
- * smallest control's size (32), and across the touch size (44) where the
- * pointer is a finger. The box is the button's own `::before`, so a press on
- * it is a press on the X.
- *
- * The box ends at the chip's own right edge (the chip's `pr-1`) and grows
- * back over the chip's words, which take no press of their own, so it never
- * reaches sideways into what sits beside the chip (the next chip, the field
- * people type in). Up and down it is centred, and stands past the chip.
+ * smallest control. It takes the tree's reach (`REACH_CLASS`): across the
+ * touch size (44) where the pointer is a finger, and here across the
+ * smallest control's size (32) where it is not. Centred on the X, the 44
+ * stands 9 above and below the chip and 8 past its right edge, so a row of
+ * chips that wraps leaves that much room under a coarse pointer (the New
+ * message "To" line), and the box takes nothing meant for the next chip's X
+ * or the field after it.
  */
-const CHIP_REMOVE_REACH_CLASS =
-  "fr:relative fr:before:absolute fr:before:top-1/2 fr:before:-right-1 fr:before:size-control-small fr:before:-translate-y-1/2 fr:pointer-coarse:before:size-touch";
+const CHIP_REMOVE_CLASS =
+  "fr:grid fr:size-icon fr:cursor-pointer fr:place-items-center fr:rounded-full fr:text-text-muted fr:transition-colors fr:hover:bg-fill-active fr:hover:text-text fr:before:size-control-small";
 
 export function Chip({
   tone = "plain",
@@ -112,6 +110,7 @@ export function Chip({
           lookClass,
           "fr:cursor-pointer fr:transition-colors fr:hover:bg-fill-hover fr:aria-pressed:hover:bg-accent-subtle-bg",
           FOCUS_CLASS,
+          REACH_CLASS,
           className,
         )}
       >
@@ -127,11 +126,7 @@ export function Chip({
           type="button"
           aria-label={removeLabel}
           onClick={onRemove}
-          className={cn(
-            "fr:grid fr:size-icon fr:cursor-pointer fr:place-items-center fr:rounded-full fr:text-text-muted fr:transition-colors fr:hover:bg-fill-active fr:hover:text-text",
-            CHIP_REMOVE_REACH_CLASS,
-            FOCUS_CLASS,
-          )}
+          className={cn(CHIP_REMOVE_CLASS, REACH_CLASS, FOCUS_CLASS)}
         >
           <S.close aria-hidden="true" className="fr:size-icon-small" />
         </button>

@@ -290,6 +290,19 @@ export function resolveNotificationTarget(
   if (meetingId) return { ...MINUTES, params: { id: meetingId } };
   const taskId = screen === "tasks" ? str(target, "taskId") : null;
   if (taskId) return taskTarget(taskId, str(target, "view"));
+  // Suggested tasks from one meeting's minutes (#7811): the push names
+  // them (`sourceType`, `sourceId`), so the list opens on those minutes'
+  // suggestions, and the new Frapp on the minutes themselves.
+  if (
+    screen === "ai_suggestions" &&
+    str(target, "sourceType") === "meeting" &&
+    str(target, "sourceId")
+  ) {
+    return {
+      pathname: ROUTES.ai_suggestions!.pathname,
+      params: { meetingId: str(target, "sourceId")! },
+    };
+  }
   if (screen === CHAT_REPORTS_SCREEN) {
     return {
       ...FALLBACK,

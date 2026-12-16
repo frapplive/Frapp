@@ -13,7 +13,7 @@ import {
 } from "react";
 import { moreLabel } from "@repo/validation";
 import { cn } from "./cn";
-import { FOCUS_CLASS } from "./focus";
+import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { ContextMenu, MoreMenu, type MenuEntry } from "./menu";
 import { useSortableList } from "./sortable-list";
 import { S } from "./symbol";
@@ -184,6 +184,7 @@ export function Sortable({
                     "fr:ml-1 fr:h-control fr:shrink-0",
                     GRIP_CLASS,
                     FOCUS_CLASS,
+                    REACH_CLASS,
                   )}
                 >
                   <S.grip aria-hidden="true" className="fr:size-icon-small" />

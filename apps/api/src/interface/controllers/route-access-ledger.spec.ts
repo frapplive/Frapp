@@ -135,6 +135,8 @@ const USER_ROUTES: Record<string, string> = {
   'SchoolController.search':
     'Schools are global reference data, searched before the caller has verified anywhere (#5929).',
   'SchoolController.listMine': "The caller's own school memberships (#5929).",
+  'SchoolController.listMyChapters':
+    "Chapters at the caller's own school, before they have a chapter (#7767): names and member counts, no member's name.",
   'SchoolController.startVerification':
     "Sends a code to the caller's own school address; ceilings per address, IP and account are counted by the database (#5929).",
   'SchoolController.confirmVerification':

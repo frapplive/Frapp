@@ -353,7 +353,7 @@ function ChipList({ names }: { names: string[] }) {
       items={names}
       limit={CHIP_LIMIT}
       list={(shown) => (
-        <ul className="fr:m-0 fr:flex fr:list-none fr:flex-wrap fr:gap-1.5 fr:p-0">
+        <ul className="fr:m-0 fr:flex fr:list-none fr:flex-wrap fr:gap-1.5 fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5 fr:p-0">
           {shown.map((name, index) => (
             // Discord allows one name in two categories (#general twice).
             <li key={`${index}:${name}`}>

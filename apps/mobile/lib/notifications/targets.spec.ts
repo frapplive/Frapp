@@ -59,6 +59,16 @@ describe("resolveNotificationTarget", () => {
           sourceId: "m1",
         }),
       ),
+    ).toEqual({ pathname: "/suggested-tasks", params: { meetingId: "m1" } });
+    // From last year's record: the whole list (#7811).
+    expect(
+      resolveNotificationTarget(
+        payload({
+          screen: "ai_suggestions",
+          sourceType: "event",
+          sourceId: "ev-2025",
+        }),
+      ),
     ).toEqual({ pathname: "/suggested-tasks" });
   });
 

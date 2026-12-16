@@ -199,6 +199,18 @@ describe("a greyed main action", () => {
   });
 });
 
+describe("a quiet button held back", () => {
+  it("keeps its label readable, faint rather than off (#6924)", async () => {
+    await draw(<Button label="Resend" pending onPress={vi.fn()} />);
+    const ink = tree!.root
+      .findAllByType(Text)
+      .find((node) => [node.props.children].flat().join("") === "Resend")!;
+    expect(flat(ink.props.style).color).toBe(color.textFaint);
+    // Its strong edge still sets it apart from a quiet button that is ready.
+    expect(drawnStyle(pressable("Resend")).borderColor).toBe(color.lineStrong);
+  });
+});
+
 describe("the menu", () => {
   it("a row that can't be done right now does nothing and stays open", async () => {
     const forward = vi.fn();

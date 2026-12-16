@@ -82,6 +82,7 @@ function RowFrame({
   target,
   meta,
   metaId,
+  detail,
   trailing,
   size,
   pressable,
@@ -97,6 +98,8 @@ function RowFrame({
   target: ReactNode;
   meta?: ReactNode;
   metaId?: string;
+  /** A second muted line under the meta (`Row`'s `detail`). */
+  detail?: ReactNode;
   trailing?: ReactNode;
   size: RowSize;
   /** A press anywhere on the row does something, so it shows hover and press. */
@@ -144,6 +147,11 @@ function RowFrame({
             {meta}
           </div>
         ) : null}
+        {detail ? (
+          <div className="fr:truncate fr:text-meta fr:text-text-muted">
+            {detail}
+          </div>
+        ) : null}
       </div>
       {trailing ? (
         <div className="fr:relative fr:flex fr:shrink-0 fr:items-center fr:gap-2">
@@ -167,6 +175,7 @@ export function Row({
   lead,
   title,
   meta,
+  detail,
   trailing,
   size = "base",
   emphasis = "normal",
@@ -177,12 +186,19 @@ export function Row({
   menu,
   menuLabel,
   setting,
+  label,
   className,
 }: {
   lead?: ReactNode;
   title: ReactNode;
   /** One line: the facts people decide by, in the same order on both apps. */
   meta?: ReactNode;
+  /**
+   * A planned second line under the meta, cut to one line: what a meeting's
+   * minutes said (#5680). It is a line of its own, never a wrapped meta, so
+   * P5.1 holds. Most rows have none.
+   */
+  detail?: ReactNode;
   trailing?: ReactNode;
   size?: RowSize;
   emphasis?: RowEmphasis;
@@ -213,6 +229,11 @@ export function Row({
    * every entry to one on its page.
    */
   setting?: string;
+  /**
+   * What a screen reader says for a pressable row, when its title alone
+   * doesn't say what the press does: the phone's `Row` `label`.
+   */
+  label?: string;
   className?: string;
 }) {
   const targetClass = rowTargetClass(emphasis);
@@ -221,6 +242,7 @@ export function Row({
       menu={menu ? { entries: menu, label: menuLabel ?? "" } : undefined}
       lead={lead}
       meta={meta}
+      detail={detail}
       trailing={trailing}
       size={size}
       pressable={Boolean(onOpen ?? href)}
@@ -232,11 +254,16 @@ export function Row({
         href ? (
           // A client navigation, as the sidebar's rows are: the window, the
           // cache and a showing toast all stay.
-          <Link href={href} className={targetClass}>
+          <Link href={href} aria-label={label} className={targetClass}>
             {title}
           </Link>
         ) : onOpen ? (
-          <button type="button" onClick={onOpen} className={targetClass}>
+          <button
+            type="button"
+            onClick={onOpen}
+            aria-label={label}
+            className={targetClass}
+          >
             {title}
           </button>
         ) : (

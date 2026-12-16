@@ -20,6 +20,7 @@ import {
   notificationTitle,
   notificationWhen,
   splitNotificationsByDay,
+  suggestionsNoticeSource,
   titleAroundName,
   type NotificationEntry,
   type NotificationFilter,
@@ -32,6 +33,7 @@ import {
 import {
   NOTIFICATIONS_WORDS,
   eventWebHref,
+  minutesWebHref,
   notificationsLabel,
   type ShellPlace,
 } from "@repo/validation";
@@ -53,6 +55,7 @@ import {
   profilePath,
 } from "./pages";
 import { useShellAccess } from "./use-shell-access";
+import { CALENDAR_TASKS_PATH } from "../tasks/task-paths";
 import {
   CHAT_REPORTS_HOME,
   oldSettingsWebPath,
@@ -166,10 +169,36 @@ export function entryAddress(
       ? kindPage(look.kind, places)
       : targetAddress(notificationTarget(row, isMember), places);
   // Minutes (posted, asked for, a date to fix) open on their meeting's page
-  // in Calendar, where the new look keeps them (3B12, #7290), never today's
-  // `/meetings/<id>`. One that names no event opens Calendar.
+  // in Calendar, where the new look keeps them (3B12, #7290).
   const event = minutesEventOf(row.data);
-  return event && page === PLACE_PATHS.calendar ? eventWebHref(event) : page;
+  if (event && page === PLACE_PATHS.calendar) return eventWebHref(event);
+  // Minutes that name no event, and suggested tasks from minutes (#7811):
+  // the minutes' own address, which hands them to their event's page or
+  // their own (#7809). Last year's suggestions and any other: Calendar's
+  // Tasks, where Suggested and This time last year are listed.
+  const minutes = minutesOnlyOf(row.data);
+  if (minutes && page === PLACE_PATHS.calendar) return minutesWebHref(minutes);
+  const suggestions = suggestionsNoticeSource(row);
+  if (suggestions && page === PLACE_PATHS.calendar) {
+    return suggestions.meetingId
+      ? minutesWebHref(suggestions.meetingId)
+      : CALENDAR_TASKS_PATH;
+  }
+  return page;
+}
+
+/** The minutes an `events` notice names when it names no event (#7809). */
+function minutesOnlyOf(data: unknown): string | null {
+  if (!data || typeof data !== "object") return null;
+  const target = (data as { target?: unknown }).target;
+  if (!target || typeof target !== "object") return null;
+  const { screen, meetingId, eventId } = target as Record<string, unknown>;
+  return screen === "events" &&
+    typeof meetingId === "string" &&
+    meetingId &&
+    !eventId
+    ? meetingId
+    : null;
 }
 
 /**

@@ -24,6 +24,7 @@ import { useNudgeTasks } from "@repo/hooks/use-task-nudges";
 import { nudgePeopleLine, TASK_NUDGE_WORDS } from "@repo/validation";
 import { useRouter } from "next/navigation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
+import { LastYearRowView } from "./last-year";
 import { ConfirmDialog } from "../tasks/task-dialogs";
 import { TaskMenuHost, useTaskRowMenu } from "../tasks/task-menu";
 import { useTaskPanel, useTaskPanelHref } from "../tasks/task-panel";
@@ -49,7 +50,8 @@ import { toast } from "../ui/toast";
  * (`@repo/hooks/calendar-task-view`), which the phone's view reads too. A
  * row opens the task's page; it keeps at most one action, the tick on one's
  * own task or Claim. A Suggested row opens its minutes' event page, where
- * the suggestion card decides each one.
+ * the suggestion card decides each one; This time last year's rows open
+ * the form filled in from each, their ⋯ dismissing it (#7811).
  *
  * The tick saves at once with Undo, and the row stays, ticked, for a
  * moment before it leaves (`useTaskTicks`, Paul 2026-12-15); a done row's
@@ -273,6 +275,7 @@ function TaskViewRowView({
   });
   if (row.kind === "open") return <OpenRow row={row} held={held} />;
   if (row.kind === "suggested") return <SuggestedRow row={row} />;
+  if (row.kind === "last-year") return <LastYearRowView row={row} />;
   const face = (userId: string, size: "base" | "small" = "base") => (
     <Face
       key={userId}
@@ -326,9 +329,8 @@ function TaskViewRowView({
 
 /**
  * Minutes whose suggested tasks wait (#7460): opens the event's page, whose
- * minutes carry the suggestion card. Minutes whose event was deleted open
- * at their own address, `/meetings/<id>`, which the new look can't place
- * yet and serves from today's minutes page, whose list decides them.
+ * minutes carry the suggestion card. Minutes with no event open on their
+ * own page (`/events?meeting=<id>`, #7809), which carries the same card.
  */
 function SuggestedRow({
   row,

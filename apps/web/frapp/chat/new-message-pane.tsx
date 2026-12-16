@@ -42,7 +42,7 @@ import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
-import { Pane } from "../ui/pane";
+import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { scrollWithin } from "../ui/scroll-within";
 import { LinkButton } from "../ui/section-header";
@@ -315,6 +315,8 @@ export function NewMessagePane({
         );
   let lastKind: Option["kind"] | null = null;
 
+  // A pane that fills: its edge is `panePad`, the header's too (#6769).
+  const edgeClass = paneEdgeClass("fill");
   return (
     <Pane aria-label={NEW_MESSAGE_TITLE}>
       <PaneHeader
@@ -323,11 +325,14 @@ export function NewMessagePane({
         back={back}
         onClose={back ? undefined : onClose}
       />
-      <div className="fr:shrink-0 fr:px-4">
-        {/* A press anywhere in the field is a press in its box. */}
+      <div className={cn("fr:shrink-0", edgeClass)}>
+        {/* A press anywhere in the field is a press in its box. Under a
+            finger each chip's X reaches 9 above and below its chip and 8
+            past its edge (`REACH_CLASS`), so the gaps open to keep two
+            reaches, or a reach and the field, from overlapping (#6940). */}
         <div
           onClick={() => input.current?.focus()}
-          className="fr:flex fr:min-h-control-large fr:cursor-text fr:flex-wrap fr:items-center fr:gap-1.5 fr:rounded-control fr:border fr:border-field-edge fr:bg-fill-field fr:px-3 fr:py-1.5 fr:transition-colors fr:hover:border-control-mark fr:focus-within:border-accent-text fr:focus-within:ring-3 fr:focus-within:ring-accent-subtle-bg"
+          className="fr:flex fr:min-h-control-large fr:cursor-text fr:flex-wrap fr:items-center fr:gap-1.5 fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5 fr:rounded-control fr:border fr:border-field-edge fr:bg-fill-field fr:px-3 fr:py-1.5 fr:transition-colors fr:hover:border-control-mark fr:focus-within:border-accent-text fr:focus-within:ring-3 fr:focus-within:ring-accent-subtle-bg"
         >
           <span
             aria-hidden="true"
@@ -386,119 +391,123 @@ export function NewMessagePane({
           : ""}
       </p>
       {/* A block that scrolls around a list that doesn't. */}
-      <div className="fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:px-1.5 fr:pb-2">
-        <div
-          id={listId}
-          role="listbox"
-          aria-label={NEW_MESSAGE_TITLE}
-          className="fr:flex fr:flex-col"
-        >
-          {options.map((option, index) => {
-            const heading =
-              option.kind !== lastKind
-                ? option.kind === "conversation"
-                  ? NEW_MESSAGE_WORDS.haveAlready
-                  : NEW_MESSAGE_WORDS.people
-                : null;
-            lastKind = option.kind;
-            const isActive = searching && index === at;
-            // Named here: the token lint reads a word inside `cn` as a class.
-            const look = isActive ? "active" : "rest";
-            const other =
-              option.kind === "person"
-                ? option.member.user_id
-                : option.channel.type === "DM"
-                  ? otherMemberId(option.channel, viewerId)
-                  : null;
-            const title =
-              option.kind === "person"
-                ? nameOf(option.member.user_id)
-                : conversationTitle(option.channel, viewerId, byId);
-            // A person's title under their name, as R15Messages draws
-            // "Events Chair"; the name alone when they have none.
-            const role =
-              option.kind === "person" ? memberTitle(option.member) : null;
-            // A second line, a last message or a title, takes the taller row.
-            const twoLines = option.kind === "conversation" || role !== null;
-            return (
-              <div
-                key={option.id}
-                role="group"
-                aria-label={heading ?? undefined}
-              >
-                {heading ? (
-                  <p aria-hidden="true" className={SECTION_CLASS}>
-                    {heading}
-                  </p>
-                ) : null}
-                <button
-                  type="button"
-                  role="option"
-                  id={option.id}
-                  aria-selected={isActive}
-                  tabIndex={-1}
-                  onClick={() => choose(option)}
-                  className={cn(
-                    "fr:flex fr:w-full fr:cursor-pointer fr:items-center fr:gap-3 fr:rounded-control fr:border-0 fr:px-2.5 fr:text-left fr:text-text fr:hover:bg-fill-hover",
-                    twoLines ? "fr:min-h-row" : "fr:min-h-row-compact",
-                    OPTION_CLASSES[look],
-                  )}
-                >
-                  <Face
-                    name={title}
-                    src={other ? avatarFor(other) : null}
-                    tint={other ? avatarTintFor(other) : null}
-                    size="medium"
-                  />
-                  <span className="fr:min-w-0 fr:flex-1">
-                    <span className="fr:block fr:truncate fr:text-label">
-                      {option.kind === "person" ? (
-                        lit(title, words, true)
-                      ) : (
-                        <EmojiText text={title} />
-                      )}
-                    </span>
-                    {option.kind === "conversation" ? (
-                      <span className="fr:block fr:truncate fr:text-meta fr:text-text-muted">
-                        <EmojiText text={previewOf(option.channel)} />
-                      </span>
-                    ) : role ? (
-                      <span className="fr:block fr:truncate fr:text-meta fr:text-text-muted">
-                        <EmojiText text={role} />
-                      </span>
-                    ) : null}
-                  </span>
-                </button>
-              </div>
-            );
-          })}
-        </div>
-        {loading ? (
-          <Skeleton label={NEW_MESSAGE_WORDS.loading} className="fr:pt-3">
-            <SkeletonRow lead="person" />
-            <SkeletonRow lead="person" width="long" />
-            <SkeletonRow lead="person" width="short" />
-          </Skeleton>
-        ) : note ? (
-          <EmptyLine
-            className="fr:px-2.5"
-            action={
-              note.retry ? (
-                <LinkButton onClick={note.retry}>
-                  {CHANNEL_VIEW_WORDS.tryAgain}
-                </LinkButton>
-              ) : undefined
-            }
+      <div className={cn("fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:pb-2", edgeClass)}>
+        {/* Rows and lines draw their text 10 in (`px-2.5`) so a row's hover
+            bleeds past the edge and its words start on it (#6769). */}
+        <div className="fr:-mx-2.5">
+          <div
+            id={listId}
+            role="listbox"
+            aria-label={NEW_MESSAGE_TITLE}
+            className="fr:flex fr:flex-col"
           >
-            {note.line}
-          </EmptyLine>
-        ) : result.full ? (
-          <EmptyLine className="fr:px-2.5">{NEW_MESSAGE_WORDS.full}</EmptyLine>
-        ) : searching && options.length === 0 ? (
-          <EmptyLine className="fr:px-2.5">
-            {dmSearchNoMatches(query)}
-          </EmptyLine>
-        ) : null}
+            {options.map((option, index) => {
+              const heading =
+                option.kind !== lastKind
+                  ? option.kind === "conversation"
+                    ? NEW_MESSAGE_WORDS.haveAlready
+                    : NEW_MESSAGE_WORDS.people
+                  : null;
+              lastKind = option.kind;
+              const isActive = searching && index === at;
+              // Named here: the token lint reads a word inside `cn` as a class.
+              const look = isActive ? "active" : "rest";
+              const other =
+                option.kind === "person"
+                  ? option.member.user_id
+                  : option.channel.type === "DM"
+                    ? otherMemberId(option.channel, viewerId)
+                    : null;
+              const title =
+                option.kind === "person"
+                  ? nameOf(option.member.user_id)
+                  : conversationTitle(option.channel, viewerId, byId);
+              // A person's title under their name, as R15Messages draws
+              // "Events Chair"; the name alone when they have none.
+              const role =
+                option.kind === "person" ? memberTitle(option.member) : null;
+              // A second line, a last message or a title, takes the taller row.
+              const twoLines = option.kind === "conversation" || role !== null;
+              return (
+                <div
+                  key={option.id}
+                  role="group"
+                  aria-label={heading ?? undefined}
+                >
+                  {heading ? (
+                    <p aria-hidden="true" className={SECTION_CLASS}>
+                      {heading}
+                    </p>
+                  ) : null}
+                  <button
+                    type="button"
+                    role="option"
+                    id={option.id}
+                    aria-selected={isActive}
+                    tabIndex={-1}
+                    onClick={() => choose(option)}
+                    className={cn(
+                      "fr:flex fr:w-full fr:cursor-pointer fr:items-center fr:gap-3 fr:rounded-control fr:border-0 fr:px-2.5 fr:text-left fr:text-text fr:hover:bg-fill-hover",
+                      twoLines ? "fr:min-h-row" : "fr:min-h-row-compact",
+                      OPTION_CLASSES[look],
+                    )}
+                  >
+                    <Face
+                      name={title}
+                      src={other ? avatarFor(other) : null}
+                      tint={other ? avatarTintFor(other) : null}
+                      size="medium"
+                    />
+                    <span className="fr:min-w-0 fr:flex-1">
+                      <span className="fr:block fr:truncate fr:text-label">
+                        {option.kind === "person" ? (
+                          lit(title, words, true)
+                        ) : (
+                          <EmojiText text={title} />
+                        )}
+                      </span>
+                      {option.kind === "conversation" ? (
+                        <span className="fr:block fr:truncate fr:text-meta fr:text-text-muted">
+                          <EmojiText text={previewOf(option.channel)} />
+                        </span>
+                      ) : role ? (
+                        <span className="fr:block fr:truncate fr:text-meta fr:text-text-muted">
+                          <EmojiText text={role} />
+                        </span>
+                      ) : null}
+                    </span>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          {loading ? (
+            <Skeleton label={NEW_MESSAGE_WORDS.loading} className="fr:pt-3">
+              <SkeletonRow lead="person" />
+              <SkeletonRow lead="person" width="long" />
+              <SkeletonRow lead="person" width="short" />
+            </Skeleton>
+          ) : note ? (
+            <EmptyLine
+              className="fr:px-2.5"
+              action={
+                note.retry ? (
+                  <LinkButton onClick={note.retry}>
+                    {CHANNEL_VIEW_WORDS.tryAgain}
+                  </LinkButton>
+                ) : undefined
+              }
+            >
+              {note.line}
+            </EmptyLine>
+          ) : result.full ? (
+            <EmptyLine className="fr:px-2.5">{NEW_MESSAGE_WORDS.full}</EmptyLine>
+          ) : searching && options.length === 0 ? (
+            <EmptyLine className="fr:px-2.5">
+              {dmSearchNoMatches(query)}
+            </EmptyLine>
+          ) : null}
+        </div>
       </div>
       <Composer
         // No conversation yet to answer in (#7370).
@@ -520,7 +529,7 @@ export function NewMessagePane({
         takesFocus={false}
         busy={starting}
         // One left edge with the title and the field above (R15Messages).
-        className="fr:px-4 fr:pt-3.5 fr:pb-4"
+        className={cn("fr:pt-3.5 fr:pb-4", edgeClass)}
       />
     </Pane>
   );

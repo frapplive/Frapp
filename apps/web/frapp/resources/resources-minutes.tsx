@@ -117,6 +117,7 @@ export function ResourcesMinutes({
         lead={<FileLead doc={{ title: row.title }} kind="minutes" />}
         title={row.title}
         meta={row.meta}
+        detail={row.gist}
         href={minutesOpeningWebHref(minutesRowOpening(row))}
       />
     );

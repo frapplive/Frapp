@@ -82,6 +82,17 @@ vi.mock("@repo/hooks/calendar-task-view", async (importOriginal) => {
     }),
   };
 });
+// This time last year's answers (#7811): their rules are the hook's own.
+vi.mock("@repo/hooks/last-year-suggestions", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@repo/hooks/last-year-suggestions")
+  >()),
+  useLastYearDecide: () => ({
+    pending: null,
+    alreadyPlanned: vi.fn(),
+    notThisYear: vi.fn(),
+  }),
+}));
 // A held posting (#7713) scrolls the screen to its row.
 vi.mock("@/frapp/ui/screen", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/frapp/ui/screen")>()),
@@ -132,6 +143,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useDeleteTask: () => ({ mutate: vi.fn(), isPending: false }),
   useUpdateTask: () => ({ mutate: state.updateTask, isPending: false }),
   useClaimOpenTask: () => ({ mutate: state.claim, isPending: false }),
+  // This time last year's Create task accepts through it (#7811).
+  useAcceptAiSuggestion: () => ({ mutateAsync: vi.fn() }),
   useChapterAccent: () => null,
   useNow: () => NOW.getTime(),
   useCalendarData: () => state.data,
@@ -608,6 +621,7 @@ describe("the phone's Calendar", () => {
         event_id: null,
         event_name: "Exec meeting",
         event_start_time: new Date(2026, 11, 2, 19, 0).toISOString(),
+        status: "posted",
       },
     ];
     state.tasks = [taskRead("t-mine", "Book the bus")];
@@ -620,10 +634,62 @@ describe("the phone's Calendar", () => {
     expect(text).toContain("December 1 · 1 suggested task");
     await press("Chapter meeting");
     await press("Exec meeting");
+    // Minutes with no event open on their own screen (#7809).
     expect(state.pushed).toEqual([
       "/x/event?id=e-1",
-      "/minutes-details?id=m-2",
+      "/x/meeting?id=m-2",
     ]);
+  });
+
+  it("lists This time last year under Suggested, a tap opening its form (#7811)", async () => {
+    state.manage = true;
+    state.permissions = [...state.permissions, "events:create", "members:view"];
+    state.suggestions = [
+      {
+        id: "ly-event",
+        kind: "event",
+        status: "pending",
+        source: { type: "event", id: "ev-2025" },
+        task: null,
+        event: {
+          name: "Winter Formal",
+          last_year_at: new Date(2025, 11, 14, 18).toISOString(),
+          last_year_date: null,
+          times: 1,
+        },
+      },
+      {
+        id: "ly-task",
+        kind: "task",
+        status: "pending",
+        source: { type: "task", id: "t-2025" },
+        task: {
+          title: "Book the formal venue",
+          last_year_on: "2025-12-10",
+          due_date: "2026-12-20",
+        },
+      },
+    ];
+    state.meetings = [];
+    await openTasks();
+    const text = screenText(tree!);
+    expect(text).toContain("This time last year");
+    expect(text).toContain(
+      "Held on December 14, 2025. I don’t see it on this year’s calendar.",
+    );
+    await press("Winter Formal");
+    await press("Book the formal venue");
+    expect(state.pushed).toEqual([
+      "/x/event-new?suggestion=ly-event",
+      "/x/task-new?suggestion=1",
+    ]);
+    const { handedSuggestionChange } = await import(
+      "@/frapp/events/suggestion-change"
+    );
+    expect(handedSuggestionChange()?.seed).toMatchObject({
+      title: "Book the formal venue",
+      due: "2026-12-20",
+    });
   });
 
   it("shows the whole chapter and Required from the filter sheet", async () => {

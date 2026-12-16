@@ -4,7 +4,7 @@ import * as RadixTabs from "@radix-ui/react-tabs";
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "./cn";
 import type { ControlSize } from "./control-size";
-import { FOCUS_CLASS } from "./focus";
+import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { usePaneHeaderFold } from "./narrow";
 import { Picker } from "./picker";
 import { rovingTarget } from "./roving";
@@ -169,6 +169,7 @@ function Segments<T extends string>({
               held ? SEGMENT_HELD_CLASSES[tone] : SEGMENT_REST_CLASS,
               stretch && "fr:min-w-0 fr:flex-1",
               FOCUS_CLASS,
+              REACH_CLASS,
             )}
           >
             {option.label}
@@ -317,6 +318,7 @@ export function Tabs<T extends string>({
               SEGMENT_SIZE_CLASSES.base,
               "fr:min-w-0 fr:flex-1 fr:bg-transparent fr:text-text-muted fr:hover:text-text fr:data-[state=active]:bg-held fr:data-[state=active]:text-text",
               FOCUS_CLASS,
+              REACH_CLASS,
             )}
           >
             {tab.label}

@@ -351,7 +351,7 @@ export function FindDialog({
               </kbd>
             </div>
             {kinds.length > 1 ? (
-              <div className="fr:flex fr:flex-wrap fr:gap-2 fr:px-4 fr:pt-3">
+              <div className="fr:flex fr:flex-wrap fr:gap-2 fr:pointer-coarse:gap-y-4.5 fr:px-4 fr:pt-3">
                 <Chip
                   pressed={filter === "All"}
                   onPress={() => setFilter("All")}

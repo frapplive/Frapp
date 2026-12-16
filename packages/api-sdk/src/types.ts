@@ -495,6 +495,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/schools/mine/chapters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Chapters at your school
+         * @description Live chapters at the caller's school, most members first, at most 10, for the no-chapter page (#7767). The school is where the caller verified a school address; with none, the school whose verified email domain covers the caller's verified email. Empty when no school is found. Names, letters and member counts only: never a member's name.
+         */
+        get: operations["SchoolController_listMyChapters_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/schools/{schoolId}/verification": {
         parameters: {
             query?: never;
@@ -10005,6 +10025,22 @@ export interface components {
             verified_email: string | null;
             /** Format: date-time */
             verified_at: string;
+        };
+        SchoolChapterDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example Westbrook */
+            name: string;
+            /**
+             * @description The organization's Greek letters from the chapter directory, or null for a chapter with no directory row.
+             * @example ΣΧ
+             */
+            org_letters: string | null;
+            /**
+             * @description How many members the chapter has now.
+             * @example 38
+             */
+            member_count: number;
         };
         StartSchoolVerificationDto: {
             /**
@@ -20810,6 +20846,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MySchoolDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SchoolController_listMyChapters_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchoolChapterDto"][];
                 };
             };
             /** @description Error */
