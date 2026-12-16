@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { responseStatusOf, statusOf } from "@repo/api-sdk";
-import { can, MEETING_RECORDER_COPY } from "@repo/validation";
+import { can, MEETING_RECORDER_COPY, TOAST_UNDO_WORD } from "@repo/validation";
 import type { EventPage } from "./event-page";
 import { useMeetingsOn } from "./chapter-gates";
 import { canTryAgain, errorCopy } from "./error-copy";
@@ -65,8 +65,16 @@ export const RECORDING_SCREEN_WORDS = {
    * its pill stops the recording and sends it.
    */
   endMeeting: "End meeting",
-  /** End meeting asks first, by its own name, until it can be undone. */
+  /** End meeting asks nothing: this toast's Undo takes it back (#8045). */
+  meetingEnded: "Meeting ended",
+  /**
+   * With a screen reader on, End meeting asks this first instead: five
+   * seconds is too short to reach an Undo with VoiceOver or TalkBack.
+   */
   endTitle: "End meeting?",
+  undo: TOAST_UNDO_WORD,
+  /** The microphone came back after a call or another app took it. */
+  recordingAgain: "Recording again",
   /** The recording's mark in the shell, to a screen reader: where it leads. */
   markHint: "Opens the meeting this recording is for.",
   /**
@@ -214,6 +222,28 @@ export function noteRowsOf(notes: string | null | undefined): TimedNote[] {
   return rows;
 }
 
+/** A clock time as the notes spell it, one way whatever the phone's language. */
+function noteClock(at: Date): string {
+  return at
+    .toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
+    .replace(/\u202f/g, " ");
+}
+
+/**
+ * Where the microphone was taken during a recording, as a line of the notes
+ * (#8045): "Not recorded 4:14 to 4:16 PM". It starts with no time, so it is
+ * kept as it is (`noteRowsOf`) and whoever drafts reads why the transcript
+ * skips. Both ends share one AM or PM when they can.
+ */
+export function gapNoteLine(from: Date, to: Date): string {
+  const start = noteClock(from);
+  const end = noteClock(to);
+  const half = / (AM|PM)$/;
+  const startHalf = half.exec(start)?.[1];
+  const sameHalf = startHalf && startHalf === half.exec(end)?.[1];
+  return `Not recorded ${sameHalf ? start.replace(half, "") : start} to ${end}`;
+}
+
 /** The notes with one more line at the end. */
 export function withTimedNote(
   notes: string | null | undefined,
@@ -259,9 +289,150 @@ let noteKeys = 0;
 
 const deskOf = (meetingId: string): NoteDesk =>
   desks.get(meetingId) ?? EMPTY_DESK;
-function setDesk(meetingId: string, change: Partial<NoteDesk>) {
-  desks.set(meetingId, { ...deskOf(meetingId), ...change });
+function setDesk(deskId: string, change: Partial<NoteDesk>) {
+  desks.set(deskId, { ...deskOf(deskId), ...change });
   for (const watcher of deskWatchers) watcher();
+  keepDesk(deskId);
+}
+
+/**
+ * Where a device keeps its note desks across a relaunch (#8045: an unsent
+ * note was lost when the app closed): AsyncStorage on the phone, handed in
+ * once by the app (`keepNoteDesksIn`). Web takes no notes this way, so it
+ * keeps none.
+ */
+export type NoteDeskStorage = {
+  getItem: (key: string) => string | null | Promise<string | null>;
+  setItem: (key: string, value: string) => void | Promise<void>;
+  removeItem: (key: string) => void | Promise<void>;
+};
+
+/** One desk per member and meeting, under the desk's own id. */
+export const NOTE_DESK_KEY_PREFIX = "frapp.meeting-notes.v1:";
+/** How long after the last change a desk is written down. */
+export const NOTE_DESK_WRITE_MS = 300;
+
+let deskStorage: NoteDeskStorage | null = null;
+/** Desks read back from storage, or being read, this run. */
+const deskReads = new Map<string, Promise<void>>();
+const deskWrites = new Map<string, ReturnType<typeof setTimeout>>();
+
+/** Keep the note desks in `storage` from here on (null: in memory only). */
+export function keepNoteDesksIn(storage: NoteDeskStorage | null): void {
+  deskStorage = storage;
+  deskReads.clear();
+}
+
+type KeptDesk = { v: 1; draft: string; waiting: WaitingNote[] };
+
+function keptDeskOf(raw: string | null): KeptDesk | null {
+  if (!raw) return null;
+  try {
+    const value = JSON.parse(raw) as Partial<KeptDesk>;
+    if (value.v !== 1 || typeof value.draft !== "string") return null;
+    if (!Array.isArray(value.waiting)) return null;
+    const waiting = value.waiting.filter(
+      (note): note is WaitingNote =>
+        !!note &&
+        typeof note.line === "string" &&
+        (note.sent === null || typeof note.sent === "string") &&
+        (note.why === null || typeof note.why === "string") &&
+        (note.failed === null ||
+          note.failed === "failed" ||
+          note.failed === "refused"),
+    );
+    return { v: 1, draft: value.draft, waiting };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Reads a desk back once a run, before anything writes it, and puts it in
+ * front of whatever was added meanwhile. Each note read back gets a key of
+ * this run, so it never shares one with a note added since.
+ */
+function readDesk(deskId: string): Promise<void> {
+  const storage = deskStorage;
+  if (!storage) return Promise.resolve();
+  const known = deskReads.get(deskId);
+  if (known) return known;
+  const read = (async () => {
+    let kept: KeptDesk | null;
+    try {
+      kept = keptDeskOf(await storage.getItem(NOTE_DESK_KEY_PREFIX + deskId));
+    } catch {
+      return;
+    }
+    if (!kept || (kept.waiting.length === 0 && !kept.draft)) return;
+    const now = deskOf(deskId);
+    setDesk(deskId, {
+      draft: now.draft || kept.draft,
+      waiting: [
+        ...kept.waiting.map((note) => {
+          noteKeys += 1;
+          return { ...note, key: noteKeys };
+        }),
+        ...now.waiting,
+      ],
+    });
+  })();
+  deskReads.set(deskId, read);
+  return read;
+}
+
+/** Writes a desk down shortly after its last change; an empty one goes. */
+function keepDesk(deskId: string): void {
+  if (!deskStorage) return;
+  clearTimeout(deskWrites.get(deskId));
+  deskWrites.set(
+    deskId,
+    setTimeout(() => {
+      deskWrites.delete(deskId);
+      void writeDesk(deskId);
+    }, NOTE_DESK_WRITE_MS),
+  );
+}
+
+async function writeDesk(deskId: string): Promise<void> {
+  const storage = deskStorage;
+  if (!storage) return;
+  // What was kept before is in the desk first, so it is never written over.
+  await readDesk(deskId);
+  const { draft, waiting } = deskOf(deskId);
+  const key = NOTE_DESK_KEY_PREFIX + deskId;
+  try {
+    if (!draft.trim() && waiting.length === 0) await storage.removeItem(key);
+    else {
+      const kept: KeptDesk = { v: 1, draft, waiting: [...waiting] };
+      await storage.setItem(key, JSON.stringify(kept));
+    }
+  } catch {
+    // The notes are still in memory, and the next change tries again.
+  }
+}
+
+/**
+ * Adds a line to a member's notes on a meeting from outside its page: the
+ * recorder's gap line (#8045). It waits on the desk with the notes typed
+ * there and is saved by the same loop, once the meeting's page reads the
+ * notes, so the line is never built on notes not yet read.
+ */
+export function queueMeetingNote(
+  userId: string,
+  meetingId: string,
+  line: string,
+): void {
+  const deskId = `${userId} ${meetingId}`;
+  void readDesk(deskId).then(() => {
+    noteKeys += 1;
+    setDesk(deskId, {
+      waiting: [
+        ...deskOf(deskId).waiting,
+        { key: noteKeys, line, failed: null, why: null, sent: null },
+      ],
+    });
+  });
 }
 function watchDesks(watcher: () => void) {
   deskWatchers.add(watcher);
@@ -273,6 +444,9 @@ function watchDesks(watcher: () => void) {
 export function clearNoteDesks() {
   desks.clear();
   sending.clear();
+  deskReads.clear();
+  for (const timer of deskWrites.values()) clearTimeout(timer);
+  deskWrites.clear();
   for (const watcher of deskWatchers) watcher();
 }
 
@@ -321,6 +495,9 @@ export function useRecordingScreen(meetingId: string) {
   // (#8045).
   const read = notesRead.data?.mine.notes;
   const readAt = notesRead.dataUpdatedAt;
+  // The notes have been read (or there are none to take): only then is a
+  // save built on them, since every save sends the whole text.
+  const loaded = notesRead.data !== undefined;
   // A note is on the list from the moment it is added, and stays there. Every
   // save sends the whole text, so notes go one save at a time, each built on
   // the newest text known. A save that fails leaves its notes on the list,
@@ -342,6 +519,7 @@ export function useRecordingScreen(meetingId: string) {
     deskId,
     read,
     readAt,
+    loaded,
     save: save.mutateAsync,
     reread: notesRead.refetch,
   });
@@ -351,10 +529,23 @@ export function useRecordingScreen(meetingId: string) {
       deskId,
       read,
       readAt,
+      loaded,
       save: save.mutateAsync,
       reread: notesRead.refetch,
     };
-  }, [meetingId, deskId, read, readAt, save.mutateAsync, notesRead.refetch]);
+  }, [
+    meetingId,
+    deskId,
+    read,
+    readAt,
+    loaded,
+    save.mutateAsync,
+    notesRead.refetch,
+  ]);
+  // What this phone kept of the desk when Frapp last closed (#8045).
+  useEffect(() => {
+    void readDesk(deskId);
+  }, [deskId]);
 
   const send = useCallback(async () => {
     const id = now.current.meetingId;
@@ -379,6 +570,9 @@ export function useRecordingScreen(meetingId: string) {
         // The screen has moved to another meeting, whose notes read this
         // loop would build on: this meeting's notes go when it is back.
         if (now.current.meetingId !== id) return;
+        // A note read back after a relaunch, or the recorder's gap line,
+        // waits for the notes to be read.
+        if (!now.current.loaded && deskOf(at).saved === null) return;
         let batch = deskOf(at).waiting.filter(
           (note) => note.failed !== "refused",
         );
@@ -464,7 +658,7 @@ export function useRecordingScreen(meetingId: string) {
       Math.min(NOTE_RETRY_MS * 2 ** Math.max(0, tries - 1), NOTE_RETRY_MAX_MS),
     );
     return () => clearTimeout(timer);
-  }, [owed, tries, waiting, send]);
+  }, [owed, tries, waiting, loaded, send]);
 
   const held = newestNotes(read, readAt, desk.saved);
   const rows: NoteRow[] = [

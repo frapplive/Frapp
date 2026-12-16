@@ -122,6 +122,11 @@ vi.mock("./use-meetings", () => ({
 
 import {
   clearNoteDesks,
+  keepNoteDesksIn,
+  NOTE_DESK_KEY_PREFIX,
+  NOTE_DESK_WRITE_MS,
+  queueMeetingNote,
+  type NoteDeskStorage,
   NOTE_RETRY_MAX_MS,
   NOTE_RETRY_MS,
   timedNoteLine,
@@ -152,6 +157,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  keepNoteDesksIn(null);
 });
 
 describe("the Minutes bar", () => {
@@ -525,3 +531,137 @@ describe("notes taken while recording", () => {
     expect(other.result.current.notes).toEqual([]);
   });
 });
+
+// #8045 step 4: an unsent note outlives Frapp closing, and the recorder's
+// gap line joins the notes the same way.
+describe("notes kept on the phone", () => {
+  const at = new Date(2026, 10, 29, 19, 2);
+  const KEY = `${NOTE_DESK_KEY_PREFIX}u-me m1`;
+  const disk = () => {
+    const items = new Map<string, string>();
+    const storage: NoteDeskStorage = {
+      getItem: async (key) => items.get(key) ?? null,
+      setItem: async (key, value) => {
+        items.set(key, value);
+      },
+      removeItem: async (key) => {
+        items.delete(key);
+      },
+    };
+    return { items, storage };
+  };
+  const settle = () =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(NOTE_DESK_WRITE_MS + 1);
+    });
+  /** Frapp closes: memory goes, the phone's storage stays. */
+  const relaunch = (storage: NoteDeskStorage) => {
+    clearNoteDesks();
+    keepNoteDesksIn(storage);
+  };
+  const shown = (result: { current: ReturnType<typeof useRecordingScreen> }) =>
+    result.current.notes.map((row) => [row.text, row.state]);
+
+  it("finds the box's words and an unsent note after a relaunch, and sends the note", async () => {
+    vi.useFakeTimers();
+    const { items, storage } = disk();
+    keepNoteDesksIn(storage);
+    const first = renderHook(() => useRecordingScreen("m1"));
+    await act(async () => {
+      first.result.current.write("Kitchen crews vote: 31 to 5");
+      first.result.current.add(at);
+    });
+    await act(async () => state.saves[0]!.reject());
+    await act(async () => first.result.current.write("Formal moves to"));
+    await settle();
+    expect(items.has(KEY)).toBe(true);
+    first.unmount();
+
+    relaunch(storage);
+    const again = renderHook(() => useRecordingScreen("m1"));
+    await settle();
+    expect(again.result.current.draft).toBe("Formal moves to");
+    expect(shown(again.result)).toEqual([["Kitchen crews vote: 31 to 5", "failed"]]);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(NOTE_RETRY_MS);
+    });
+    // Read again first (its last save may have landed), then sent.
+    expect(state.rereads).toBeGreaterThan(0);
+    expect(state.saves.at(-1)!.notes).toBe(timedNoteLine("Kitchen crews vote: 31 to 5", at));
+  });
+
+  it("takes the desk off the phone once nothing on it is unsaved", async () => {
+    vi.useFakeTimers();
+    const { items, storage } = disk();
+    keepNoteDesksIn(storage);
+    const { result } = renderHook(() => useRecordingScreen("m1"));
+    await act(async () => {
+      result.current.write("Roll call");
+      result.current.add(at);
+    });
+    await settle();
+    expect(items.has(KEY)).toBe(true);
+    await act(async () => state.saves[0]!.resolve());
+    await settle();
+    expect(items.has(KEY)).toBe(false);
+  });
+
+  it("never writes over what was kept before the desk was read back", async () => {
+    vi.useFakeTimers();
+    const { items, storage } = disk();
+    items.set(
+      KEY,
+      JSON.stringify({
+        v: 1,
+        draft: "",
+        waiting: [{ key: 1, line: "7:01 PM Kept from before", failed: "failed", why: null, sent: null }],
+      }),
+    );
+    keepNoteDesksIn(storage);
+    queueMeetingNote("u-me", "m1", "Not recorded 7:02 to 7:04 PM");
+    await settle();
+    const kept = JSON.parse(items.get(KEY)!) as { waiting: { line: string }[] };
+    expect(kept.waiting.map((note) => note.line)).toEqual([
+      "7:01 PM Kept from before",
+      "Not recorded 7:02 to 7:04 PM",
+    ]);
+  });
+
+  it("keeps another member's desk out of this member's notes", async () => {
+    vi.useFakeTimers();
+    const { items, storage } = disk();
+    items.set(
+      `${NOTE_DESK_KEY_PREFIX}u-other m1`,
+      JSON.stringify({ v: 1, draft: "Not mine", waiting: [] }),
+    );
+    keepNoteDesksIn(storage);
+    const { result } = renderHook(() => useRecordingScreen("m1"));
+    await settle();
+    expect(result.current.draft).toBe("");
+  });
+
+  it("saves a gap line after the notes already there, never before they are read", async () => {
+    vi.useFakeTimers();
+    state.notes = undefined;
+    queueMeetingNote("u-me", "m1", "Not recorded 7:02 to 7:04 PM");
+    const { result, rerender } = renderHook(() => useRecordingScreen("m1"));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(NOTE_RETRY_MS);
+    });
+    expect(state.saves).toHaveLength(0);
+    state.notes = "7:00 PM Roll call";
+    rerender();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(NOTE_RETRY_MS);
+    });
+    expect(state.saves).toHaveLength(1);
+    expect(state.saves[0]!.notes).toBe("7:00 PM Roll call\nNot recorded 7:02 to 7:04 PM");
+    await act(async () => state.saves[0]!.resolve());
+    rerender();
+    expect(shown(result)).toEqual([
+      ["Roll call", "saved"],
+      ["Not recorded 7:02 to 7:04 PM", "saved"],
+    ]);
+  });
+});
+

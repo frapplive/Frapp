@@ -250,4 +250,10 @@ export interface MeetingLiveRecording {
   user_id: string;
   started_at: string;
   seen_at: string;
+  /**
+   * When the member was pushed "Recording may have stopped" for the lapse
+   * in beats under way (#8045); null after the next beat. Optional so the
+   * rows older code and fixtures build still type-check.
+   */
+  told_paused_at?: string | null;
 }

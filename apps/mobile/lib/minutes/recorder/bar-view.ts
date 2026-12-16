@@ -45,6 +45,8 @@ export function recorderBarView(
     return { kind: "starting", clock: meetingRecorderClock(0) };
   }
   if (state.phase !== "recording") return null;
+  // Ended, with its Undo on screen: the bar has left (#8045).
+  if (state.paused === "ending") return null;
   const clock = meetingRecorderClock(state.seconds);
   // The officer's own pause wins: a clock that stands still while paused
   // is no fault, and a microphone taken meanwhile is theirs to find on

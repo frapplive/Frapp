@@ -29,7 +29,14 @@ const device = vi.hoisted(() => ({ load: vi.fn(() => ({ fake: "device" })) }));
 vi.mock("./device", () => ({ meetingRecorderDevice: device.load }));
 const session = vi.hoisted(() => ({
   bind: vi.fn(),
-  recorder: { setApi: vi.fn(), setReporter: vi.fn(), tick: vi.fn() },
+  recorder: {
+    setApi: vi.fn(),
+    setReporter: vi.fn(),
+    tick: vi.fn(),
+    onSignal: vi.fn(() => () => undefined),
+    subscribe: vi.fn(() => () => undefined),
+    getState: vi.fn(() => ({ phase: "recording" })),
+  },
 }));
 vi.mock("./session", () => ({ bindMeetingRecorder: session.bind }));
 const analytics = vi.hoisted(() => ({ track: vi.fn() }));
@@ -42,6 +49,30 @@ const sentry = vi.hoisted(() => ({
   captureException: vi.fn(),
 }));
 vi.mock("@sentry/react-native", () => sentry);
+const notice = vi.hoisted(() => ({ notify: vi.fn(), clear: vi.fn() }));
+vi.mock("./paused-notice", () => ({
+  notifyRecordingPaused: notice.notify,
+  clearRecordingPausedNotice: notice.clear,
+}));
+const notes = vi.hoisted(() => ({ queue: vi.fn(), keep: vi.fn() }));
+vi.mock("@repo/hooks/meeting-capture", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/meeting-capture")>()),
+  queueMeetingNote: notes.queue,
+  keepNoteDesksIn: notes.keep,
+}));
+const appState = vi.hoisted(() => ({ current: "active" }));
+vi.mock("react-native", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("react-native")>();
+  return {
+    ...actual,
+    AppState: {
+      get currentState() {
+        return appState.current;
+      },
+      addEventListener: () => ({ remove: () => undefined }),
+    },
+  };
+});
 // The beat has its own spec (`live-beat.spec.ts`).
 vi.mock("./live-beat", () => ({ useLiveRecordingBeat: () => undefined }));
 const betaOff = vi.hoisted(() => ({ keys: [] as string[] }));
@@ -50,7 +81,7 @@ vi.mock("@repo/validation", async (importOriginal) => ({
   isBetaOffModule: (key: string) => betaOff.keys.includes(key),
 }));
 
-import type { RecorderApi, RecorderReporter } from "./controller";
+import type { RecorderApi, RecorderReporter, RecorderSignal } from "./controller";
 import {
   describeRecordingRefusal,
   useMeetingRecorderRuntime,
@@ -63,6 +94,48 @@ beforeEach(() => {
   chapter.data = { id: "chapter-1" };
   betaOff.keys = [];
   session.bind.mockReturnValue(session.recorder);
+  appState.current = "active";
+});
+
+describe("what a recording tells beyond its state (#8045)", () => {
+  const signal = (value: RecorderSignal) =>
+    (session.recorder.onSignal.mock.calls.at(-1) as unknown as [
+      (signal: RecorderSignal) => void,
+    ])[0](value);
+  const subject = {
+    meetingId: "meeting-1",
+    eventId: "event-1",
+    eventName: "Chapter meeting",
+    maxSeconds: 7200,
+  };
+
+  it("keeps unsent notes on the phone", () => {
+    renderHook(() => useMeetingRecorderRuntime());
+    expect(notes.keep).toHaveBeenCalledTimes(1);
+  });
+
+  it("posts Recording paused only while Frapp is not on screen", () => {
+    renderHook(() => useMeetingRecorderRuntime());
+    signal({ kind: "lost", subject });
+    expect(notice.notify).not.toHaveBeenCalled();
+    appState.current = "background";
+    signal({ kind: "lost", subject });
+    expect(notice.notify).toHaveBeenCalledWith(subject);
+    signal({ kind: "again", subject });
+    expect(notice.clear).toHaveBeenCalled();
+  });
+
+  it("writes a gap into the member's notes on the meeting", () => {
+    renderHook(() => useMeetingRecorderRuntime());
+    const from = new Date(2026, 11, 15, 16, 14).getTime();
+    const to = new Date(2026, 11, 15, 16, 16).getTime();
+    signal({ kind: "gap", subject, from, to });
+    expect(notes.queue).toHaveBeenCalledWith(
+      "user-1",
+      "meeting-1",
+      "Not recorded 4:14 to 4:16 PM",
+    );
+  });
 });
 
 const api = () => session.recorder.setApi.mock.calls.at(-1)?.[0] as RecorderApi;

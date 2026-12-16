@@ -5,6 +5,7 @@ import { useShapeFollow } from "../shape";
 import { color } from "../theme";
 import { Toaster } from "../ui/toast";
 import { ChannelAskBridge } from "../ask/ask-in-channel";
+import { useRecorderToasts } from "../minutes/recorder-toasts";
 
 /**
  * The new Frapp's phone shell: the ground under every new screen, and the
@@ -17,6 +18,8 @@ import { ChannelAskBridge } from "../ask/ask-in-channel";
 export function FrappShell({ children }: { children: ReactNode }) {
   // A corners-and-spacing pick made on another device (#6720).
   useShapeFollow();
+  // "Recording again", wherever the officer is (#8045).
+  useRecorderToasts();
   return (
     <View style={styles.root}>
       {/* `@Frapp` in a channel (#7370): held once above every screen. */}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  gapNoteLine,
   noteRowsOf,
   noteText,
   timedNoteLine,
@@ -53,3 +54,23 @@ describe("timed notes", () => {
     expect(withTimedNote("Roll call\n\n", "7:02 PM A")).toBe("Roll call\n7:02 PM A");
   });
 });
+
+describe("the recorder's gap line (#8045)", () => {
+  it("says when nothing was recorded, sharing one AM or PM when it can", () => {
+    expect(
+      gapNoteLine(new Date(2026, 11, 15, 16, 14), new Date(2026, 11, 15, 16, 16)),
+    ).toBe("Not recorded 4:14 to 4:16 PM");
+    expect(
+      gapNoteLine(new Date(2026, 11, 15, 11, 58), new Date(2026, 11, 15, 12, 1)),
+    ).toBe("Not recorded 11:58 AM to 12:01 PM");
+  });
+
+  it("reads back as a line with no time of its own", () => {
+    const line = gapNoteLine(
+      new Date(2026, 11, 15, 16, 14),
+      new Date(2026, 11, 15, 16, 16),
+    );
+    expect(noteRowsOf(line)).toEqual([{ time: null, text: line }]);
+  });
+});
+

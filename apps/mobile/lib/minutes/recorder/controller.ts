@@ -19,6 +19,7 @@ import {
   IDLE,
   recorderReducer,
   type KeptReason,
+  type PauseReason,
   type RecorderEvent,
   type RecorderProblem,
   type RecorderState,
@@ -75,6 +76,12 @@ export interface StoredRecording {
    * than starting over (#7946). Signed for this one object, for two hours.
    */
   upload?: StoredUpload;
+  /**
+   * End meeting was pressed and its Undo runs until then, in milliseconds
+   * (#8045). A relaunch that finds it was ended by the officer: the
+   * recorder died with the app, so the file is sent as stopped.
+   */
+  endingUntil?: number;
 }
 
 /** An upload begun for the kept file, as the phone remembers it. */
@@ -242,6 +249,18 @@ const ASKING_STEPS: readonly StartStep[] = ["mic_asked", "mic_answered"];
 const UPLOAD_TARGET_LIFE_MS = 90 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 /**
+ * How long End meeting's Undo stays (#8045; `spec/behavior/meetings.md` §
+ * Recording in the app states it, so change it there too): the toast's own
+ * five seconds.
+ */
+export const END_UNDO_MS = 5_000;
+/**
+ * The shortest interruption written into the notes as a gap ("Not recorded
+ * 4:14 to 4:16 PM"): shorter ones are the moment iOS takes to hand the
+ * microphone back.
+ */
+export const GAP_LINE_MS = 5_000;
+/**
  * How long to wait before each new try at a send the connection dropped,
  * while Frapp is open (#7946). Past the last, it waits for Frapp to come
  * back to the foreground or open again, which try at once.
@@ -274,6 +293,8 @@ function newRun() {
     lastSeconds: 0,
     stillTicks: 0,
     stuckTold: false,
+    /** How it stood when End meeting was pressed, for its Undo. */
+    endingFrom: null as Exclude<PauseReason, "ending"> | null,
   };
 }
 
@@ -346,6 +367,10 @@ export type RecorderReport =
     }
   /** It says it is recording and its clock has stopped moving. */
   | { step: "clock_stuck"; seconds: number }
+  /** End meeting was pressed; `from` is how it stood then. */
+  | { step: "ended"; from: "recording" | "paused" | "interrupted"; seconds: number }
+  /** Its Undo, inside the five seconds. */
+  | { step: "end_undone"; seconds: number }
   /** The recording is over: what it holds against how long it ran. */
   | {
       step: "finished";
@@ -366,6 +391,22 @@ export type RecorderReport =
       seconds: number;
     };
 export type RecorderReporter = (report: RecorderReport) => void;
+
+/**
+ * What the recorder tells the screens and the phone's own notices as a
+ * recording goes (#8045), besides its state:
+ *
+ * - `lost`: the microphone was taken, or the clock stopped while it says it
+ *   records. The runtime posts "Recording paused" when Frapp isn't on
+ *   screen.
+ * - `again`: recording again after the microphone was taken.
+ * - `gap`: an interruption of `GAP_LINE_MS` or more ended (or the recording
+ *   stopped during one), from and to in milliseconds, written into the notes.
+ */
+export type RecorderSignal =
+  | { kind: "lost"; subject: RecordingSubject }
+  | { kind: "again"; subject: RecordingSubject }
+  | { kind: "gap"; subject: RecordingSubject; from: number; to: number };
 
 export class MeetingRecorderController {
   private state: RecorderState = IDLE;
@@ -407,6 +448,9 @@ export class MeetingRecorderController {
    * how often it was asked back.
    */
   private run = newRun();
+  /** Ends the recording once End meeting's Undo lapses. */
+  private stopEnding: (() => void) | null = null;
+  private readonly signalListeners = new Set<(signal: RecorderSignal) => void>();
 
   constructor(
     private readonly identity: RecorderIdentity,
@@ -424,6 +468,24 @@ export class MeetingRecorderController {
       this.listeners.delete(listener);
     };
   };
+
+  /** Told each `RecorderSignal`; returns the way to stop listening. */
+  onSignal(listener: (signal: RecorderSignal) => void): () => void {
+    this.signalListeners.add(listener);
+    return () => {
+      this.signalListeners.delete(listener);
+    };
+  }
+
+  private signal(signal: RecorderSignal): void {
+    for (const listener of this.signalListeners) {
+      try {
+        listener(signal);
+      } catch {
+        // A listener never stops a recording.
+      }
+    }
+  }
 
   /**
    * Where the recorder tells what happened as a recording starts (#7947: a
@@ -561,8 +623,19 @@ export class MeetingRecorderController {
       this.device.purge(keep);
       return;
     }
-    const reason: KeptReason = died ? "recovered" : stored.reason;
-    this.recording = { ...stored, uri, seconds, stage: "kept", reason };
+    // Ended by the officer and closed before its Undo ran out: theirs to
+    // send, as if the five seconds had passed (#8045).
+    const ended = died && stored.endingUntil !== undefined;
+    const reason: KeptReason = ended
+      ? stored.subject.keepOnPhone
+        ? "on_phone"
+        : "stopped"
+      : died
+        ? "recovered"
+        : stored.reason;
+    const kept: StoredRecording = { ...stored, uri, seconds, stage: "kept", reason };
+    delete kept.endingUntil;
+    this.recording = kept;
     await this.store.save(this.recording).catch(ignore);
     // The upload begun before Frapp closed: carry on with it, asking the
     // server first when the phone's uploader may have finished it (#7946).
@@ -830,7 +903,10 @@ export class MeetingRecorderController {
     // same interruption goes on, with its own start and its count of tries.
     this.checkClock(status);
     this.checkProgress(status);
-    if (this.state.paused === "user" && status.isRecording) {
+    if (
+      (this.state.paused === "user" || this.state.paused === "ending") &&
+      status.isRecording
+    ) {
       // iOS restarts every recorder when a call ends, one the officer
       // paused included. Their pause stands: what they stopped the
       // recording for must not be recorded.
@@ -881,7 +957,13 @@ export class MeetingRecorderController {
       this.clockChecked = true;
       return;
     }
-    if (this.state.paused === "user" || this.ticks < STALL_TICKS) return;
+    if (
+      this.state.paused === "user" ||
+      this.state.paused === "ending" ||
+      this.ticks < STALL_TICKS
+    ) {
+      return;
+    }
     this.clockChecked = true;
     this.dispatch({ type: "stalled" });
     this.report({
@@ -925,6 +1007,7 @@ export class MeetingRecorderController {
     if (run.stuckTold || run.stillTicks < CLOCK_STUCK_TICKS) return;
     run.stuckTold = true;
     this.report({ step: "clock_stuck", seconds });
+    this.signal({ kind: "lost", subject: this.state.subject });
   }
 
   /**
@@ -936,16 +1019,19 @@ export class MeetingRecorderController {
    * into many short ones, and `interruption_long` never came.
    */
   private pausedChanged(
-    before: "user" | "interrupted" | null,
+    before: PauseReason | null,
     by: "itself" | "member",
   ): void {
     if (this.state.phase !== "recording") return;
     const after = this.state.paused;
-    if (before === after) return;
+    // End meeting and its Undo keep their own tally (`end`, `undoEnd`).
+    if (before === after || before === "ending" || after === "ending") return;
     const run = this.run;
     const now = this.clock.now();
+    const { subject } = this.state;
     if (before === "interrupted") {
-      const gap = now - (run.interruptedAt ?? now);
+      const from = run.interruptedAt ?? now;
+      const gap = now - from;
       run.interruptedMs += gap;
       run.interruptedAt = null;
       this.report({
@@ -954,6 +1040,8 @@ export class MeetingRecorderController {
         gapSeconds: wholeSeconds(gap),
         tries: run.tries,
       });
+      if (gap >= GAP_LINE_MS) this.signal({ kind: "gap", subject, from, to: now });
+      if (after === null) this.signal({ kind: "again", subject });
     } else if (before === "user") {
       run.pausedMs += now - (run.pausedAt ?? now);
       run.pausedAt = null;
@@ -968,6 +1056,7 @@ export class MeetingRecorderController {
         seconds: this.state.seconds,
         wallSeconds: this.wallSeconds(now),
       });
+      this.signal({ kind: "lost", subject });
     } else if (after === "user") {
       run.pausedAt = now;
     }
@@ -1016,7 +1105,13 @@ export class MeetingRecorderController {
   }
 
   resume(): void {
-    if (this.state.phase !== "recording" || this.state.paused === null) return;
+    if (
+      this.state.phase !== "recording" ||
+      this.state.paused === null ||
+      this.state.paused === "ending"
+    ) {
+      return;
+    }
     const before = this.state.paused;
     if (before === "interrupted") this.run.tries += 1;
     try {
@@ -1029,6 +1124,84 @@ export class MeetingRecorderController {
       // The microphone is still taken (the call hasn't ended): stay paused.
       this.report({ step: "resumed", ok: false });
     }
+  }
+
+  /**
+   * End meeting (#8045): paused at once, and stopped and sent once
+   * `END_UNDO_MS` pass without `undoEnd`. The wait is the controller's, so
+   * it runs on when the page is left; it is written down too, so a relaunch
+   * finds an ended recording and sends it (`restore`).
+   */
+  async end(): Promise<void> {
+    if (this.state.phase !== "recording" || this.state.paused === "ending") {
+      return;
+    }
+    const before = this.state.paused;
+    const now = this.clock.now();
+    if (before === null) {
+      try {
+        this.device.pause();
+      } catch {
+        // Still writing: the next tick pauses it, and the stop closes it.
+      }
+      // Counted as paused until the Undo lapses or is pressed.
+      this.run.pausedAt = now;
+    }
+    this.run.endingFrom = before;
+    this.run.resumeUnproven = false;
+    this.dispatch({ type: "ending" });
+    this.report({
+      step: "ended",
+      from:
+        before === null ? "recording" : before === "user" ? "paused" : "interrupted",
+      seconds: this.state.seconds,
+    });
+    this.clearEnding();
+    const stop = this.clock.every(END_UNDO_MS, () => {
+      stop();
+      if (this.stopEnding !== stop) return;
+      this.stopEnding = null;
+      void this.stop();
+    });
+    this.stopEnding = stop;
+    if (this.recording) {
+      this.recording = { ...this.recording, endingUntil: now + END_UNDO_MS };
+      await this.store.save(this.recording).catch(ignore);
+    }
+  }
+
+  /** End meeting's Undo: back to how it stood, the same file and clock. */
+  async undoEnd(): Promise<void> {
+    if (this.state.phase !== "recording" || this.state.paused !== "ending") {
+      return;
+    }
+    this.clearEnding();
+    const from = this.run.endingFrom;
+    this.run.endingFrom = null;
+    if (from === null) {
+      const now = this.clock.now();
+      this.run.pausedMs += now - (this.run.pausedAt ?? now);
+      this.run.pausedAt = null;
+      try {
+        this.device.resume();
+      } catch {
+        // Something took the microphone meanwhile: the next tick reads it
+        // as taken, and the recorder asks for it back by itself.
+      }
+    }
+    this.dispatch({ type: "end_undone", paused: from });
+    this.report({ step: "end_undone", seconds: this.state.seconds });
+    if (this.recording) {
+      const rest: StoredRecording = { ...this.recording };
+      delete rest.endingUntil;
+      this.recording = rest;
+      await this.store.save(this.recording).catch(ignore);
+    }
+  }
+
+  private clearEnding(): void {
+    this.stopEnding?.();
+    this.stopEnding = null;
   }
 
   /**
@@ -1057,6 +1230,7 @@ export class MeetingRecorderController {
       Math.floor(this.device.status()?.seconds ?? 0),
     );
     this.dispatch({ type: "stop_requested" });
+    this.clearEnding();
     this.unwatch();
     await this.device.finish().catch(ignore);
     await this.keep(seconds, reason);
@@ -1067,6 +1241,7 @@ export class MeetingRecorderController {
     if (this.state.phase !== "recording") return;
     const { seconds, subject } = this.state;
     this.dispatch({ type: "stop_requested" });
+    this.clearEnding();
     this.unwatch();
     await this.device.finish().catch(ignore);
     // The recorder is already stopped and reports no length, and the clock
@@ -1101,8 +1276,20 @@ export class MeetingRecorderController {
       this.dispatch({ type: "too_short" });
       return;
     }
+    // Stopped while the microphone was taken: that gap ends here.
+    const open = this.run.interruptedAt;
+    const now = this.clock.now();
+    if (
+      open !== null &&
+      now - open >= GAP_LINE_MS &&
+      this.state.phase === "saving"
+    ) {
+      this.signal({ kind: "gap", subject: this.state.subject, from: open, to: now });
+    }
     this.reportFinished(reason, seconds);
-    this.recording = { ...recording, seconds, stage: "kept", reason };
+    const kept: StoredRecording = { ...recording, seconds, stage: "kept", reason };
+    delete kept.endingUntil;
+    this.recording = kept;
     await this.store.save(this.recording).catch(ignore);
     this.dispatch({ type: "saved", seconds, bytes, reason });
   }
@@ -1408,9 +1595,17 @@ export class MeetingRecorderController {
     this.unwatchStart();
     this.cancelSendAgain();
     this.uploadAbort?.abort();
-    if (this.state.phase === "recording") void this.finish("outside");
-    else this.unwatch();
+    this.clearEnding();
+    // Ended by the officer, its Undo still showing: theirs to send.
+    if (this.state.phase === "recording") {
+      void this.finish(
+        this.state.paused === "ending" && !this.state.subject.keepOnPhone
+          ? "stopped"
+          : "outside",
+      );
+    } else this.unwatch();
     this.listeners.clear();
+    this.signalListeners.clear();
   }
 }
 

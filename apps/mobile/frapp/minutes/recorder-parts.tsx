@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Animated, StyleSheet, Text, View } from "react-native";
+import { Animated, StyleSheet, Text, View } from "react-native";
 import { RECORDING_SCREEN_WORDS } from "@repo/hooks/meeting-capture";
-import { meetingRecorderClock } from "@repo/validation";
-import type { PipelineStep } from "@/lib/minutes/recorder/row-view";
+import { MEETING_RECORDER_COPY } from "@repo/validation";
+import type { RecordingStatus } from "@/lib/minutes/recorder/row-view";
 import {
   RECORDER_LEVEL_SAMPLES,
   type RecorderNotice,
@@ -123,42 +123,37 @@ export function LiveDot({
 }
 
 /**
- * The steps from the end of a recording to its draft, ticked off as they
- * finish (Paul, 2026-11-17: "Show me, not tell me"): a check for a step
- * done, a moving sign on the one running, a hollow ring for one to come.
+ * Where a stopped recording stands, as one row (#8045; Paul, 2026-12-15,
+ * "as drawn"): a symbol and one line, and beneath it, while the minutes
+ * are drafted, that a notification comes when they are ready (the server's
+ * "Minutes drafted" push; there is no second one).
  */
-export function Steps({
-  steps,
-  seconds,
-}: {
-  steps: readonly PipelineStep[];
-  seconds: number | null;
-}) {
+export function StatusRow({ status }: { status: RecordingStatus }) {
+  const words = MEETING_RECORDER_COPY.status;
+  const line =
+    status.kind === "sending"
+      ? words.sending(status.percent)
+      : status.kind === "drafting"
+        ? words.drafting
+        : words.offline;
   return (
-    <View style={styles.steps} accessibilityLiveRegion="polite">
-      {steps.map((step) => (
-        <View key={step.key} style={styles.step}>
-          <View style={styles.stepMark}>
-            {step.state === "done" ? (
-              <Symbol name="check" tint={color.text} />
-            ) : step.state === "active" ? (
-              <ActivityIndicator size="small" color={color.text} />
-            ) : (
-              <View style={styles.stepWaiting} />
-            )}
-          </View>
-          <Text
-            style={[
-              styles.stepLabel,
-              step.state === "waiting" && styles.stepLabelWaiting,
-            ]}
-          >
-            {step.key === "recorded" && step.state === "done" && seconds
-              ? `${step.label} · ${meetingRecorderClock(seconds)}`
-              : step.label}
-          </Text>
-        </View>
-      ))}
+    <View style={styles.statusRow} accessibilityLiveRegion="polite">
+      <Symbol
+        name={
+          status.kind === "sending"
+            ? "upload"
+            : status.kind === "drafting"
+              ? "minutes"
+              : "cloudOff"
+        }
+        tint={color.textMuted}
+      />
+      <View style={styles.statusWords}>
+        <Text style={styles.statusLine}>{line}</Text>
+        {status.kind === "drafting" ? (
+          <Text style={styles.statusNote}>{words.draftingNote}</Text>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -225,23 +220,15 @@ const styles = StyleSheet.create({
     backgroundColor: color.bad,
   },
   liveDotPaused: { backgroundColor: color.textMuted },
-  steps: { alignSelf: "stretch", gap: space[3], paddingTop: space[2] },
-  step: { flexDirection: "row", alignItems: "center", gap: space[3] },
-  stepMark: {
-    width: size.icon,
-    height: size.icon,
-    alignItems: "center",
-    justifyContent: "center",
+  statusRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: space[3],
+    paddingTop: space[2],
   },
-  stepWaiting: {
-    width: size.liveDot,
-    height: size.liveDot,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: color.textFaint,
-  },
-  stepLabel: { ...text("body"), color: color.text },
-  stepLabelWaiting: { color: color.textMuted },
+  statusWords: { flex: 1, gap: space[0.5] },
+  statusLine: { ...text("body"), color: color.text },
+  statusNote: { ...text("meta"), color: color.textMuted },
   // One row a control tall, filled from the right with the newest reading
   // first. A reading that doesn't fit wraps to a second row, which the
   // strip's height hides, so a narrow bar shows fewer bars and no cut one.

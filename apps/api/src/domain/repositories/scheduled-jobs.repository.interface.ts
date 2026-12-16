@@ -87,6 +87,20 @@ export interface SweepRushOwnedRow {
   created_at: string;
 }
 
+/**
+ * A phone that said it was recording and has stopped beating without the
+ * stop that clears its row (#8045): who to tell, and about which meeting.
+ * `seen_at` is the last beat, which the claim compares against.
+ */
+export interface SilentLiveRecordingRow {
+  meeting_id: string;
+  chapter_id: string;
+  user_id: string;
+  seen_at: string;
+  event_id: string | null;
+  event_name: string;
+}
+
 export interface SweepPollRow {
   id: string;
   chapter_id: string;
@@ -233,6 +247,25 @@ export interface IScheduledJobsRepository {
     enabledModules: Map<string, Record<string, boolean> | null>;
     staleDays: Map<string, number>;
   }>;
+  /**
+   * Recordings whose last beat is before `seenBefore`, not yet told, on
+   * minutes still in draft, across chapters (#8045). Throws on a database
+   * error.
+   */
+  findSilentLiveRecordings(
+    seenBefore: string,
+    limit: number,
+  ): Promise<SilentLiveRecordingRow[]>;
+  /**
+   * Claims a silent recording's push: sets `told_paused_at` only while the
+   * row is still untold and still at the beat it was found at, so a beat
+   * that arrived meanwhile or a second instance wins. Whether this caller
+   * claimed it. Throws on a database error.
+   */
+  claimSilentLiveRecording(
+    row: Pick<SilentLiveRecordingRow, 'meeting_id' | 'user_id' | 'seen_at'>,
+    now: string,
+  ): Promise<boolean>;
   /** `true` only for the caller that inserted the claim row. Never throws. */
   claimDispatch(
     chapterId: string,

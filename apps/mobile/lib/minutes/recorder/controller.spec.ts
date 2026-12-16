@@ -9,8 +9,10 @@ import {
   meetingRecorderBytes,
 } from "@repo/validation";
 import {
+  END_UNDO_MS,
   MeetingRecorderController,
   PERMISSION_WAIT_MS,
+  type RecorderSignal,
   START_HUNG_MS,
   signedUploadUrl,
   storageAnswer,
@@ -134,13 +136,21 @@ function harness(
     watchdog: null as (() => void) | null,
     /** How long the watchdog last armed waits. */
     watchdogMs: 0,
+    /** End meeting's wait for its Undo (#8045). */
+    ending: null as (() => void) | null,
   };
   const clock = {
     now: () => time.now,
     every: (ms: number, tick: () => void) => {
-      // Only a start's watchdog is armed while the recorder is starting.
+      // Only a start's watchdog is armed while the recorder is starting, and
+      // only End meeting's wait while it records with that length.
+      const phase = controller.getState().phase;
       const slot =
-        controller.getState().phase === "starting" ? "watchdog" : "tick";
+        phase === "starting"
+          ? "watchdog"
+          : phase === "recording" && ms === END_UNDO_MS
+            ? "ending"
+            : "tick";
       time[slot] = tick;
       if (slot === "watchdog") time.watchdogMs = ms;
       return () => {
@@ -1939,5 +1949,192 @@ describe("telling how a recording went (#8045)", () => {
     takeMicrophone(h);
     for (let i = 0; i < 30; i += 1) h.recordTo(31);
     expect(h.steps()).not.toContain("clock_stuck");
+  });
+});
+
+describe("End meeting and its Undo (#8045)", () => {
+  it("pauses at once, and stops and sends once the Undo lapses", async () => {
+    const h = harness();
+    await h.controller.start(subject, true);
+    h.recordTo(900);
+    await h.controller.end();
+    expect(h.controller.getState()).toMatchObject({
+      phase: "recording",
+      paused: "ending",
+    });
+    expect(h.phone.recorder!.isRecording).toBe(false);
+    expect(h.disk.value).toMatchObject({ endingUntil: h.time.now + END_UNDO_MS });
+    expect(h.api.start).not.toHaveBeenCalled();
+    // A tick meanwhile changes nothing: it is not read as a call.
+    h.recordTo(900);
+    expect(h.controller.getState()).toMatchObject({ paused: "ending" });
+
+    h.time.now += END_UNDO_MS;
+    h.time.ending?.();
+    await flush();
+    expect(h.api.confirm).toHaveBeenCalledWith("meeting-1", "upload-1");
+    expect(h.controller.getState()).toEqual({ phase: "idle", refusal: null });
+    expect(h.disk.value).toBeNull();
+  });
+
+  it("Undo carries on the same recording, the same file and clock", async () => {
+    const h = harness();
+    await h.controller.start(subject, true);
+    h.recordTo(900);
+    await h.controller.end();
+    await h.controller.undoEnd();
+    expect(h.controller.getState()).toMatchObject({ phase: "recording", paused: null });
+    expect(h.phone.recorder!.isRecording).toBe(true);
+    expect(h.time.ending).toBeNull();
+    expect(h.disk.value).toMatchObject({ uri: URI, stage: "recording" });
+    expect(h.disk.value?.endingUntil).toBeUndefined();
+    h.recordTo(901);
+    expect(h.controller.getState()).toMatchObject({ seconds: 901 });
+    expect(h.api.start).not.toHaveBeenCalled();
+  });
+
+  it("Undo after a pause goes back to paused, never to recording", async () => {
+    const h = harness();
+    await h.controller.start(subject, true);
+    h.recordTo(300);
+    h.controller.pause();
+    await h.controller.end();
+    await h.controller.undoEnd();
+    expect(h.controller.getState()).toMatchObject({ paused: "user" });
+    expect(h.phone.recorder!.isRecording).toBe(false);
+  });
+
+  it("keeps the officer's End when iOS restarts the recorder meanwhile", async () => {
+    const h = harness();
+    await h.controller.start(subject, true);
+    h.recordTo(300);
+    await h.controller.end();
+    h.phone.recorder!.isRecording = true;
+    h.recordTo(300);
+    expect(h.phone.recorder!.isRecording).toBe(false);
+    expect(h.controller.getState()).toMatchObject({ paused: "ending" });
+  });
+
+  it("Resume and a second End do nothing while ending", async () => {
+    const h = harness();
+    await h.controller.start(subject, true);
+    h.recordTo(300);
+    await h.controller.end();
+    h.controller.resume();
+    await h.controller.end();
+    expect(h.controller.getState()).toMatchObject({ paused: "ending" });
+  });
+
+  it("a relaunch that finds an ended recording sends it as stopped", async () => {
+    const h = harness({
+      v: 1,
+      userId: "user-1",
+      chapterId: "chapter-1",
+      subject,
+      uri: URI,
+      startedAt: 1_000_000 - 60_000,
+      seconds: 900,
+      stage: "recording",
+      reason: "stopped",
+      endingUntil: 1_000_000 + 2_000,
+    });
+    h.files.set(URI, meetingRecorderBytes(900));
+    await h.controller.restore();
+    expect(h.api.confirm).toHaveBeenCalledWith("meeting-1", "upload-1");
+    expect(h.controller.getState()).toEqual({ phase: "idle", refusal: null });
+  });
+
+  it("tells End and its Undo, with numbers", async () => {
+    const h = harness();
+    const told = vi.fn();
+    h.controller.setReporter(told);
+    await h.controller.start(subject, true);
+    h.recordTo(120);
+    await h.controller.end();
+    await h.controller.undoEnd();
+    expect(told).toHaveBeenCalledWith({ step: "ended", from: "recording", seconds: 120 });
+    expect(told).toHaveBeenCalledWith({ step: "end_undone", seconds: 120 });
+  });
+
+  it("a sign-out while ending sends it as stopped, not left waiting", async () => {
+    const h = harness();
+    await h.controller.start(subject, true);
+    h.recordTo(300);
+    await h.controller.end();
+    h.controller.dispose();
+    await flush();
+    expect(h.disk.value).toMatchObject({ stage: "kept", reason: "stopped" });
+  });
+});
+
+describe("telling a lost microphone and its gap (#8045)", () => {
+  const listen = (controller: MeetingRecorderController) => {
+    const signals: RecorderSignal[] = [];
+    controller.onSignal((signal) => signals.push(signal));
+    return signals;
+  };
+
+  it("tells the microphone lost, then a gap with its times and recording again", async () => {
+    const h = harness();
+    const signals = listen(h.controller);
+    await h.controller.start(subject, true);
+    h.recordTo(600);
+    h.phone.recorder!.isRecording = false;
+    h.recordTo(600);
+    const lostAt = h.time.now;
+    expect(signals).toEqual([{ kind: "lost", subject }]);
+    h.time.now += 120_000;
+    h.phone.recorder!.isRecording = true;
+    h.recordTo(601);
+    expect(signals.slice(1)).toEqual([
+      { kind: "gap", subject, from: lostAt, to: h.time.now },
+      { kind: "again", subject },
+    ]);
+  });
+
+  it("writes no gap for the moment iOS takes to hand the microphone back", async () => {
+    const h = harness();
+    const signals = listen(h.controller);
+    await h.controller.start(subject, true);
+    h.recordTo(600);
+    h.phone.recorder!.isRecording = false;
+    h.recordTo(600);
+    h.phone.recorder!.isRecording = true;
+    h.recordTo(601);
+    expect(signals.map((signal) => signal.kind)).toEqual(["lost", "again"]);
+  });
+
+  it("closes a gap still open when the recording stops, at the stop", async () => {
+    const h = harness();
+    const signals = listen(h.controller);
+    await h.controller.start(subject, true);
+    h.recordTo(600);
+    h.phone.recorder!.isRecording = false;
+    h.recordTo(600);
+    const lostAt = h.time.now;
+    h.time.now += 30_000;
+    await h.controller.end();
+    h.time.now += END_UNDO_MS;
+    h.time.ending?.();
+    await flush();
+    expect(signals).toContainEqual({
+      kind: "gap",
+      subject,
+      from: lostAt,
+      to: lostAt + 30_000 + END_UNDO_MS,
+    });
+    expect(signals.map((signal) => signal.kind)).not.toContain("again");
+  });
+
+  it("a listener that throws never stops the recording", async () => {
+    const h = harness();
+    h.controller.onSignal(() => {
+      throw new Error("listener broke");
+    });
+    await h.controller.start(subject, true);
+    h.recordTo(600);
+    h.phone.recorder!.isRecording = false;
+    h.recordTo(600);
+    expect(h.controller.getState()).toMatchObject({ paused: "interrupted" });
   });
 });
