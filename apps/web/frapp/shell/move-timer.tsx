@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { setApiReadListener } from "@repo/api-sdk";
 import {
+  contentAway,
   isPageFetch,
   notePageFetch,
   setPageFetchFlush,
@@ -26,7 +27,9 @@ export function isMovingKey(event: KeyboardEvent): boolean {
  * phase and never stopped, and so are Back and Forward. The page answers a
  * press when its address changes or a skeleton shows (the content gate
  * says so). API reads are counted into the open move; page fetches are
- * heard by an observer and counted when the move ends.
+ * heard by an observer and counted when the move ends. When the tab is
+ * hidden the open move ends there: a screen nobody is looking at is not a
+ * wait, and a hidden tab's timers run late (#8053).
  */
 export function MoveTimerHost() {
   useEffect(() => {
@@ -37,6 +40,10 @@ export function MoveTimerHost() {
     document.addEventListener("pointerdown", pressed, { capture: true });
     document.addEventListener("keydown", keyed, { capture: true });
     window.addEventListener("popstate", pressed);
+    const hidden = () => {
+      if (document.visibilityState === "hidden") contentAway();
+    };
+    document.addEventListener("visibilitychange", hidden);
     const hear = (entries: PerformanceEntryList) => {
       for (const entry of entries) {
         if (isPageFetch(entry)) notePageFetch(entry.startTime);
@@ -54,6 +61,7 @@ export function MoveTimerHost() {
       document.removeEventListener("pointerdown", pressed, { capture: true });
       document.removeEventListener("keydown", keyed, { capture: true });
       window.removeEventListener("popstate", pressed);
+      document.removeEventListener("visibilitychange", hidden);
       fetches?.disconnect();
       setPageFetchFlush(null);
       offReads();

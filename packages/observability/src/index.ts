@@ -97,11 +97,14 @@ export type { AuthFailureInput } from "./auth-failures";
 
 export {
   MOVE_ABANDON_MS,
+  MOVE_SLOW_LIMIT_MS,
   MOVE_SPAN_OP,
+  MOVE_STALL_MS,
   createContentGate,
   createMoveTimer,
   isMoveScreenName,
   moveSpanAttributes,
+  stallReport,
 } from "./move-timer";
 export type {
   ContentGate,
@@ -109,4 +112,6 @@ export type {
   MoveTimer,
   MoveTimerOptions,
   OpenMove,
+  StallRecord,
+  StallWatch,
 } from "./move-timer";
