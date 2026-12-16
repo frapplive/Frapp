@@ -22,7 +22,7 @@ import { asRoute } from "@/lib/href";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { minutesOpeningRoute } from "../resources/open-file";
 import { LastYearRowView } from "./last-year";
-import { taskPath } from "../shell/places";
+import { postingPath, taskPath } from "../shell/places";
 import { useTaskRowMenu } from "../tasks/task-menu";
 import { ConfirmStep } from "../tasks/task-sheets";
 import { accent, size, space } from "../theme";
@@ -405,6 +405,9 @@ function OpenRow({ row, held = false }: { row: OpenTaskRow; held?: boolean }) {
       title={row.title}
       meta={row.meta}
       current={held}
+      // Its own screen (#7840), where a manager hands it to someone,
+      // changes who may claim it, edits it or takes it down.
+      onOpen={() => router.push(asRoute(postingPath(row.openTaskId)))}
       trailing={
         row.canClaim ? (
           <Button

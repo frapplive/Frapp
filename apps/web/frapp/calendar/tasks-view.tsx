@@ -27,7 +27,11 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { LastYearRowView } from "./last-year";
 import { ConfirmDialog } from "../tasks/task-dialogs";
 import { TaskMenuHost, useTaskRowMenu } from "../tasks/task-menu";
-import { useTaskPanel, useTaskPanelHref } from "../tasks/task-panel";
+import {
+  usePostingPanelHref,
+  useTaskPanel,
+  useTaskPanelHref,
+} from "../tasks/task-panel";
 import { taskPagePath } from "../tasks/task-paths";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
@@ -396,8 +400,11 @@ function Tick({
 }
 
 /**
- * Up for grabs: what it is, and Claim for whoever may take it. `held` is the
- * posting a link named (#7713), on the held grey and named current.
+ * Up for grabs: what it is, and Claim for whoever may take it. The row
+ * opens the posting beside the list (#7840), where a manager hands it to
+ * someone, changes who may claim it, edits it or takes it down. `held` is
+ * the posting open there, or the one a link named (#7713), on the held grey
+ * and named current.
  */
 function OpenRow({
   row,
@@ -409,10 +416,12 @@ function OpenRow({
   const router = useRouter();
   const claim = useClaimOpenTask();
   const hold = usePaidWriteHold();
+  const hrefOf = usePostingPanelHref();
   return (
     <Row
       title={row.title}
       meta={row.meta}
+      href={hrefOf(row.openTaskId)}
       current={held}
       trailing={
         row.canClaim ? (

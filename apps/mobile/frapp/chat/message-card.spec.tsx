@@ -382,12 +382,15 @@ describe("the poll card", () => {
     expect(text().split("\n")).toContain("Poll");
     expect(text()).toContain("formal date");
     expect(option("april 11").props.accessibilityLabel).toBe(
-      CHAT_CARD_WORDS.option("april 11", 2),
+      CHAT_CARD_WORDS.option("april 11", 2, 67),
     );
     expect(option("april 25").props.accessibilityLabel).toBe(
-      CHAT_CARD_WORDS.option("april 25", 0),
+      CHAT_CARD_WORDS.option("april 25", 0, 0),
     );
     expect(text()).toMatch(/\n3 of 47 voted · Closes /);
+    // Each option writes its share beside its count, as today's card (#8075).
+    expect(text()).toContain(CHAT_CARD_WORDS.tally(2, 67));
+    expect(text()).toContain(CHAT_CARD_WORDS.tally(0, 0));
   });
 
   it("marks a pick-one poll's options round, one ticked (#8070)", () => {

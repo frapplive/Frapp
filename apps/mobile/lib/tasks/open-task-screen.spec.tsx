@@ -80,6 +80,14 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useDeleteOpenTask: () => ({ mutate: deleteMutate, isPending: false }),
   useUpdateOpenTask: () => ({ mutate: updateMutate, isPending: false }),
 }));
+// The officer's moves (`@repo/hooks/open-task-officer`, #7840) read the
+// posting writes from their own file, not the package index.
+vi.mock("@repo/hooks/use-open-tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-open-tasks")>()),
+  useAssignOpenTask: () => ({ mutate: assignMutate, isPending: false }),
+  useUpdateOpenTask: () => ({ mutate: updateMutate, isPending: false }),
+  useDeleteOpenTask: () => ({ mutate: deleteMutate, isPending: false }),
+}));
 vi.mock("@/lib/chapter-branding", () => ({
   useChapterBranding: () => ({ accent: "#DDB844" }),
 }));

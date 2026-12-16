@@ -12,6 +12,8 @@ import {
   taskFormDraftOf,
   taskFormCreate,
   taskFormSave,
+  postingFormDraftOf,
+  postingFormSave,
   withTaskFormDefaults,
   taskFormUnmet,
   taskFormSeriesLine,
@@ -22,6 +24,7 @@ import {
   withTaskFormAudience,
   taskFormRows,
   type TaskFormMode,
+  type PostingFormStored,
   type TaskFormBody,
   type TaskFormDraft,
   type TaskFormEdit,
@@ -33,10 +36,14 @@ import {
   useCreateOpenTask,
   useCreateTask,
   useMyPermissions,
+  useUpdateOpenTask,
   useUpdateTask,
   useViewerUserId,
   useActiveChapterId,
+  type OpenTask,
 } from "@repo/hooks";
+import { claimLost } from "@repo/hooks/open-task-lines";
+import { POSTING_PAGE_WORDS, usePostingPage } from "@repo/hooks/posting-page";
 import { useCreateDraft } from "@repo/hooks/create-drafts";
 import type { MinutesTaskRow } from "@repo/hooks/event-minutes";
 import {
@@ -555,6 +562,141 @@ export function EditTaskScreen({
 }
 
 /**
+ * A posting up for grabs's Edit (#7840), `/x/task-edit?posting=<id>`, web's
+ * `EditPostingPlace`: for a manager, the form; while it reads, its
+ * skeleton; anyone else, or a posting no longer open, the line its screen
+ * says.
+ */
+export function PostingEditScreen({
+  postingId,
+  onClose,
+}: {
+  postingId: string;
+  onClose: () => void;
+}) {
+  const page = usePostingPage(postingId);
+  if (page.status === "ready" && page.canManage) {
+    return <EditPostingScreen posting={page.posting} onClose={onClose} />;
+  }
+  return (
+    <Screen
+      header={
+        <Header
+          lead="close"
+          title={POSTING_PAGE_WORDS.editTitle}
+          onLead={onClose}
+        />
+      }
+    >
+      <View style={styles.form}>
+        {page.status === "loading" ? (
+          <Skeleton label={POSTING_PAGE_WORDS.loading}>
+            <SkeletonRow lead="none" />
+            <SkeletonRow lead="none" />
+            <SkeletonRow lead="none" />
+          </Skeleton>
+        ) : page.status === "error" ? (
+          <ErrorCard
+            title={POSTING_PAGE_WORDS.cantLoad}
+            retrying={page.retrying}
+            onRetry={page.retry}
+          />
+        ) : (
+          <EmptyLine line={POSTING_PAGE_WORDS.gone} />
+        )}
+      </View>
+    </Screen>
+  );
+}
+
+/**
+ * The form in its `posting` mode, web's `EditPostingPane`: name, due (which
+ * it keeps), points, proof and details, sending only what changed
+ * (`PATCH /v1/open-tasks/:id`). A claim that got there first says so and
+ * goes back to the posting's screen, which says it is no longer up for
+ * grabs.
+ */
+function EditPostingScreen({
+  posting,
+  onClose,
+}: {
+  posting: OpenTask;
+  onClose: () => void;
+}) {
+  const viewerId = useViewerUserId();
+  const update = useUpdateOpenTask();
+  const paid = usePaidWriteHold();
+  const [stored] = useState<PostingFormStored>(() => ({
+    title: posting.title,
+    description: posting.description,
+    due_date: posting.due_date,
+    due_at: posting.due_at,
+    point_reward: posting.point_reward,
+    proof_kind: posting.proof_kind,
+  }));
+  const kept = useCreateDraft<TaskFormDraft>(
+    { viewerId, channelId: `edit-posting:${posting.id}`, onDone: onClose },
+    "task",
+    () => postingFormDraftOf(stored),
+  );
+  const draft = withTaskFormDefaults(kept.draft);
+  const [problem, setProblem] = useState<Problem>(null);
+
+  const submit = (sent: TaskFormDraft = draft) => {
+    const saved = postingFormSave(stored, sent, new Date());
+    if (saved.kind === "refused") {
+      setProblem({ field: saved.field, text: saved.problem });
+      return;
+    }
+    setProblem(null);
+    if (saved.kind === "unchanged") {
+      kept.drop();
+      onClose();
+      return;
+    }
+    void kept.send(async () => {
+      try {
+        await update.mutateAsync({ id: posting.id, body: saved.body });
+        toast({ line: POSTING_PAGE_WORDS.saved });
+        return null;
+      } catch (error) {
+        if (claimLost(error)) {
+          toast({ line: POSTING_PAGE_WORDS.claimedFirst });
+          return null;
+        }
+        return errorCopy(error);
+      }
+    });
+  };
+
+  return (
+    <TaskFormFrame
+      heading={POSTING_PAGE_WORDS.editTitle}
+      actionLabel={TASK_FORM_LABELS.save}
+      draft={draft}
+      update={(next) => {
+        setProblem(null);
+        kept.update(next);
+      }}
+      problem={problem}
+      hold={paid.hold}
+      pending={kept.posting || paid.loading}
+      onAction={submit}
+      onClose={() => {
+        kept.drop();
+        onClose();
+      }}
+      restored={kept.restored}
+      onDiscard={kept.discard}
+      failure={kept.failure}
+      changed={kept.changed}
+      mode="posting"
+      repeatEditable={false}
+    />
+  );
+}
+
+/**
  * The one task form (#7976), for every job it does (`mode`): New task,
  * a conversation's New task, Edit and Change before creating. Which rows
  * show is `taskFormRows`, which web's form reads too, so no job quietly
@@ -695,6 +837,7 @@ function TaskFormFrame({
           ) : null}
         </View>
         <Group>
+          {rows.people ? (
           <PickRow
             title={TASK_FORM_LABELS.people}
             value={who}
@@ -733,6 +876,7 @@ function TaskFormFrame({
               }}
             />
           </PickRow>
+          ) : null}
           <WhenRow
             title={TASK_FORM_LABELS.due}
             placeholder={TASK_FORM_LABELS.addDue}
@@ -753,7 +897,7 @@ function TaskFormFrame({
                 : undefined
             }
             clear={
-              draft.due
+              draft.due && rows.clearDue
                 ? {
                     label: TASK_FORM_LABELS.clearDue,
                     onPress: () => update(withTaskFormDue(draft, null)),

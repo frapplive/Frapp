@@ -1,87 +1,28 @@
 import { useCallback } from "react";
+import type { OpenTask } from "@repo/hooks";
 import {
-  useAssignOpenTask,
-  useDeleteOpenTask,
-  useUpdateOpenTask,
-  type OpenTask,
-} from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
-import { TASK_AUDIENCE_COPY, type OpenTaskWhoEdit } from "@repo/validation";
-import { claimLost } from "@repo/hooks/open-task-lines";
+  useOpenTaskOfficer as useSharedOpenTaskOfficer,
+  type OpenTaskOfficerSinks,
+} from "@repo/hooks/open-task-officer";
+import { TASK_AUDIENCE_COPY } from "@repo/validation";
 import { appAlert } from "@/lib/ask";
 
-const POSTING_FAILED = "That didn't go through. Try again.";
+export {
+  postingProblem,
+  WHO_CHANGED_LINE,
+  type OpenTaskOfficerSinks,
+} from "@repo/hooks/open-task-officer";
 
 /**
- * What a failed move on a posting says: a claim that got there first by
- * name, anything else as the shared write failure.
- */
-export function postingProblem(error: unknown): string {
-  return claimLost(error)
-    ? TASK_AUDIENCE_COPY.alreadyClaimed
-    : errorCopy(error, POSTING_FAILED, { serverWritesForMembers: true });
-}
-
-/** What an officer's move on a posting said, for its surface to show. */
-export interface OpenTaskOfficerSinks {
-  /** Handed to `userId`: now their task. */
-  onAssigned: (posting: OpenTask, userId: string) => void;
-  /** Who may claim it changed. */
-  onScopeChanged: (posting: OpenTask) => void;
-  /** Taken off Up for grabs. */
-  onDeleted: (posting: OpenTask) => void;
-  /** A line to say: a refusal, a lost race, a failure. */
-  onProblem: (text: string) => void;
-}
-
-/** The line a scope change says, on the card and to a screen reader. */
-export const WHO_CHANGED_LINE = `${TASK_AUDIENCE_COPY.whoCanClaim} changed.`;
-
-/**
- * An officer's moves on a task up for grabs (#6302), shared by its own
+ * Today's phone surfaces' officer moves on a task up for grabs: its own
  * screen (`open-task-screen.tsx`) and Activity's card's long press
- * (`up-for-grabs.tsx`), which differ only in what they show after: hand it
- * to one member, change who may claim it (or hand it over, when one person
- * is picked), and take it down, asked first. A claim that got there first
- * says "Someone already claimed this" on every one.
+ * (`up-for-grabs.tsx`). The moves are `@repo/hooks/open-task-officer`'s,
+ * which the new look's posting screen shares (#7840); this adds today's
+ * system alert before a take-down.
  */
 export function useOpenTaskOfficer(sinks: OpenTaskOfficerSinks) {
-  const assignOpen = useAssignOpenTask();
-  const updateOpen = useUpdateOpenTask();
-  const deleteOpen = useDeleteOpenTask();
-  const { onAssigned, onScopeChanged, onDeleted, onProblem } = sinks;
-
-  const failed = useCallback(
-    (error: unknown) => onProblem(postingProblem(error)),
-    [onProblem],
-  );
-
-  const assign = useCallback(
-    (posting: OpenTask, userId: string) =>
-      assignOpen.mutate(
-        { id: posting.id, assigneeId: userId },
-        { onSuccess: () => onAssigned(posting, userId), onError: failed },
-      ),
-    [assignOpen, failed, onAssigned],
-  );
-
-  const changeWho = useCallback(
-    (posting: OpenTask, edit: OpenTaskWhoEdit) => {
-      if (edit.kind === "assign") {
-        assign(posting, edit.userId);
-        return;
-      }
-      if (edit.kind === "each") {
-        onProblem(TASK_AUDIENCE_COPY.postingTakesOne);
-        return;
-      }
-      updateOpen.mutate(
-        { id: posting.id, body: { claim_scope: edit.claimScope } },
-        { onSuccess: () => onScopeChanged(posting), onError: failed },
-      );
-    },
-    [assign, failed, onProblem, onScopeChanged, updateOpen],
-  );
+  const officer = useSharedOpenTaskOfficer(sinks);
+  const { remove } = officer;
 
   const confirmDelete = useCallback(
     (posting: OpenTask) =>
@@ -93,21 +34,12 @@ export function useOpenTaskOfficer(sinks: OpenTaskOfficerSinks) {
           {
             text: "Delete",
             style: "destructive",
-            onPress: () =>
-              deleteOpen.mutate(posting.id, {
-                onSuccess: () => onDeleted(posting),
-                onError: failed,
-              }),
+            onPress: () => remove(posting),
           },
         ],
       ),
-    [deleteOpen, failed, onDeleted],
+    [remove],
   );
 
-  return {
-    assign,
-    changeWho,
-    confirmDelete,
-    busy: assignOpen.isPending || updateOpen.isPending || deleteOpen.isPending,
-  };
+  return { ...officer, confirmDelete };
 }

@@ -444,6 +444,14 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
           }
         : null,
 }));
+// The officer's moves (`@repo/hooks/open-task-officer`, #7840) read the
+// posting writes from their own file, not the package index.
+vi.mock("@repo/hooks/use-open-tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-open-tasks")>()),
+  useAssignOpenTask: () => ({ mutate: tasksFold.assign }),
+  useUpdateOpenTask: () => ({ mutate: tasksFold.update }),
+  useDeleteOpenTask: () => ({ mutate: tasksFold.remove }),
+}));
 // The shared start (`useStartMinutes`) reads `useStartMeeting` inside
 // `@repo/hooks`, past the barrel mock above, so it is stood in at its own path.
 vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({

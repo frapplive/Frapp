@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { PLACE_PATHS } from "../shell/pages";
+import { CALENDAR_POSTING_PARAM } from "./task-paths";
 import { scrollWithin } from "../ui/scroll-within";
 import { isTextEntry } from "../ui/text-entry";
 
@@ -55,6 +56,26 @@ export function taskPanelAddress(
   if (taskId) next.set(P.task, taskId);
   const query = next.toString();
   return query ? `${PLACE_PATHS.calendar}?${query}` : PLACE_PATHS.calendar;
+}
+
+/**
+ * Calendar's address with a posting up for grabs open beside the list
+ * (#7840), and its Edit with `edit`: the day, view and scope it had are
+ * kept, as `taskPanelAddress` keeps them for a task.
+ */
+export function postingPanelAddress(
+  params: Pick<URLSearchParams, "get">,
+  postingId: string,
+  options: { edit?: boolean } = {},
+): string {
+  const next = new URLSearchParams();
+  for (const key of KEPT) {
+    const value = params.get(key);
+    if (value !== null) next.set(key, value);
+  }
+  next.set(CALENDAR_POSTING_PARAM, postingId);
+  if (options.edit) next.set(P.edit, "1");
+  return `${PLACE_PATHS.calendar}?${next.toString()}`;
 }
 
 /** The task Up or Down opens from `current`, or `null` at an end. */
@@ -121,16 +142,37 @@ function somethingOver(): boolean {
  */
 export function TaskPanelHost({
   openTaskId,
+  postingOpen = false,
   keys = true,
   children,
 }: {
   openTaskId: string | null;
+  /**
+   * A posting up for grabs is open beside the list (#7840): Escape closes
+   * it as it closes a task. Postings aren't stepped through with Up and Down.
+   */
+  postingOpen?: boolean;
   /** Up, Down and Escape; off while the task's Edit is open beside it. */
   keys?: boolean;
   children: ReactNode;
 }) {
   const router = useRouter();
   const params = useSearchParams();
+
+  useEffect(() => {
+    if (!postingOpen || openTaskId || !keys) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.key !== "Escape") return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+        return;
+      }
+      if (isTextEntry(event.target) || somethingOver()) return;
+      event.preventDefault();
+      router.push(taskPanelAddress(params, null));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [postingOpen, openTaskId, keys, router, params]);
 
   useEffect(() => {
     if (!openTaskId || !keys) return;
@@ -197,6 +239,18 @@ export function useTaskPanel(): string | null {
 export function useTaskPanelHref(): (taskId: string) => string {
   const params = useSearchParams();
   return useCallback((taskId) => taskPanelAddress(params, taskId), [params]);
+}
+
+/**
+ * Where an Up for grabs row opens its posting (#7840): beside the list,
+ * keeping the day, view and scope Calendar's address has.
+ */
+export function usePostingPanelHref(): (postingId: string) => string {
+  const params = useSearchParams();
+  return useCallback(
+    (postingId) => postingPanelAddress(params, postingId),
+    [params],
+  );
 }
 
 /** The panel's close: Calendar's list, as it was. */

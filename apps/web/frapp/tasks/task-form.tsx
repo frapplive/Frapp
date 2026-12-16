@@ -13,6 +13,8 @@ import {
   taskFormDraftOf,
   taskFormCreate,
   taskFormSave,
+  postingFormDraftOf,
+  postingFormSave,
   withTaskFormDefaults,
   taskFormUnmet,
   taskFormSeriesLine,
@@ -21,6 +23,7 @@ import {
   withTaskFormDue,
   withTaskFormPerson,
   type TaskFormBody,
+  type PostingFormStored,
   type TaskFormDraft,
   type TaskFormEdit,
   type TaskFormField,
@@ -36,10 +39,14 @@ import {
   useMyPermissions,
   useAcceptAiSuggestion,
   useCreateOpenTask,
+  useUpdateOpenTask,
   useUpdateTask,
   useViewerUserId,
   type AiSuggestionGuess,
+  type OpenTask,
 } from "@repo/hooks";
+import { POSTING_PAGE_WORDS } from "@repo/hooks/posting-page";
+import { claimLost } from "@repo/hooks/open-task-lines";
 import {
   suggestedTaskRefusal,
   suggestionEditsFromForm,
@@ -545,6 +552,97 @@ export function EditTaskPane({
 }
 
 /**
+ * Edit on a task up for grabs (#7840), the same form in `posting` mode,
+ * from its page (`/events?view=tasks&posting=<id>&edit=1`): name, due
+ * (which it keeps), points, proof and details, sending only what changed
+ * (`PATCH /v1/open-tasks/:id`). A claim that got there first (a 409) says
+ * so and goes back to the page, which says it is no longer up for grabs.
+ */
+export function EditPostingPane({
+  posting,
+  onClose,
+  width = "fill",
+}: {
+  posting: OpenTask;
+  onClose: () => void;
+  width?: "side" | "fill";
+}) {
+  const viewerId = useViewerUserId();
+  const update = useUpdateOpenTask();
+  const paid = usePaidWriteHold();
+  // The posting as Edit opened it, so a refetch mid-edit changes nothing.
+  const [stored] = useState<PostingFormStored>(() => ({
+    title: posting.title,
+    description: posting.description,
+    due_date: posting.due_date,
+    due_at: posting.due_at,
+    point_reward: posting.point_reward,
+    proof_kind: posting.proof_kind,
+  }));
+  const kept = useCreateDraft<TaskFormDraft>(
+    { viewerId, channelId: `edit-posting:${posting.id}`, onDone: onClose },
+    "task",
+    () => postingFormDraftOf(stored),
+  );
+  const draft = withTaskFormDefaults(kept.draft);
+  const [problem, setProblem] = useState<Problem>(null);
+
+  const submit = () => {
+    const saved = postingFormSave(stored, draft, new Date());
+    if (saved.kind === "refused") {
+      setProblem({ field: saved.field, text: saved.problem });
+      return;
+    }
+    setProblem(null);
+    if (saved.kind === "unchanged") {
+      kept.drop();
+      onClose();
+      return;
+    }
+    void kept.send(async () => {
+      try {
+        await update.mutateAsync({ id: posting.id, body: saved.body });
+        toast({ line: POSTING_PAGE_WORDS.saved });
+        return null;
+      } catch (error) {
+        if (claimLost(error)) {
+          toast({ line: POSTING_PAGE_WORDS.claimedFirst });
+          return null;
+        }
+        return errorCopy(error);
+      }
+    });
+  };
+
+  return (
+    <TaskFormFrame
+      heading={POSTING_PAGE_WORDS.editTitle}
+      actionLabel={TASK_FORM_LABELS.save}
+      draft={draft}
+      update={(next) => {
+        setProblem(null);
+        kept.update(next);
+      }}
+      problem={problem}
+      hold={paid.hold}
+      pending={kept.posting || paid.loading}
+      onAction={submit}
+      onClose={() => {
+        kept.drop();
+        onClose();
+      }}
+      width={width}
+      restored={kept.restored}
+      onDiscard={kept.discard}
+      failure={kept.failure}
+      changed={kept.changed}
+      mode="posting"
+      repeatEditable={false}
+    />
+  );
+}
+
+/**
  * The one task form (#7976), for every job it does (`mode`): New task, a
  * conversation's New task, Edit and Change before creating. Which rows show
  * is `taskFormRows`, which the phone's form reads too.
@@ -668,6 +766,7 @@ function TaskFormFrame({
         ) : undefined
       }
     >
+      {rows.people ? (
       <PropertyRow
         label={TASK_FORM_LABELS.people}
         problem={problemOf("people")}
@@ -722,6 +821,7 @@ function TaskFormFrame({
           trigger={<Button size="small">{TASK_FORM_LABELS.addPeople}</Button>}
         />
       </PropertyRow>
+      ) : null}
       <PropertyRow label={TASK_FORM_LABELS.due} problem={problemOf("due")}>
         <DateField
           label={TASK_FORM_LABELS.due}
@@ -739,6 +839,7 @@ function TaskFormFrame({
               onChange={(dueTime) => update({ ...draft, dueTime })}
             />
             ) : null}
+            {draft.dueTime || rows.clearDue ? (
             <IconButton
               size="small"
               label={
@@ -756,6 +857,7 @@ function TaskFormFrame({
             >
               <S.close aria-hidden="true" />
             </IconButton>
+            ) : null}
           </>
         ) : null}
       </PropertyRow>
