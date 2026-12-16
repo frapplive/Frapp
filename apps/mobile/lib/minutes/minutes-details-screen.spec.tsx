@@ -50,10 +50,6 @@ const state = vi.hoisted(() => ({
   panelDraft: vi.fn(),
   panelStop: vi.fn(),
   othersWrote: false,
-  row: null as Record<string, unknown> | null,
-  rowArgs: null as Record<string, unknown> | null,
-  stage: null as Record<string, unknown> | null,
-  controls: 0,
   summaryProps: null as Record<string, unknown> | null,
   summaryFlush: vi.fn(),
   summaryStale: false,
@@ -268,20 +264,6 @@ vi.mock("@/components/minutes/summary-note", async () => {
     }),
   };
 });
-vi.mock("@/components/minutes/recorder", () => ({
-  useMeetingRecorderRow: (args: Record<string, unknown>) => {
-    state.rowArgs = args;
-    return state.row;
-  },
-  RecorderStage: (props: Record<string, unknown>) => {
-    state.stage = props;
-    return React.createElement("RecorderStage");
-  },
-  RecorderControls: () => {
-    state.controls += 1;
-    return React.createElement("RecorderControls");
-  },
-}));
 vi.mock("@/lib/minutes/recorder/session", () => ({
   useMeetingRecorder: () => ({
     state: state.recorder,
@@ -328,21 +310,6 @@ function meeting(over: Record<string, unknown> = {}) {
   };
 }
 
-/** What the recorder hook hands the screen: by default, Record on offer. */
-function recorderRow(over: Record<string, unknown> = {}) {
-  return {
-    shown: true,
-    view: { live: null },
-    primary: { does: "record", label: "Record" },
-    actions: [],
-    run: vi.fn(),
-    busy: false,
-    sheets: null,
-    ...over,
-  };
-}
-const LIVE_ROW = { view: { live: "recording" }, primary: null };
-
 function render(): ReactTestRenderer {
   let tree!: ReactTestRenderer;
   act(() => {
@@ -377,10 +344,6 @@ beforeEach(() => {
   state.recordingPending = false;
   state.recordingFailed = false;
   state.permissions = ["meetings:record"];
-  state.row = recorderRow();
-  state.rowArgs = null;
-  state.stage = null;
-  state.controls = 0;
   state.recorder = { phase: "idle", refusal: null };
   state.notesProps = null;
   state.othersWrote = false;
@@ -453,21 +416,18 @@ describe("Recording on the minutes screen", () => {
     max_seconds: 7200,
   };
 
-  it("offers the recorder to a draft's editor where the server can transcribe", () => {
+  // The old look's recorder is gone (Paul, 2026-12-15, "Delete now",
+  // #8045): Record opens the meeting's page, where the recorder bar is.
+  it("offers Record on an empty draft, which opens the meeting's page", () => {
     state.recording = available;
     state.meeting = meeting({ content: EMPTY });
-    render();
+    const tree = render();
     expect(state.recordingEnabled).toBe(true);
-    expect(state.rowArgs).toMatchObject({
-      meetingId: "m1",
-      eventName: "Chapter meeting",
-      server: available,
-      autoRecord: false,
-    });
-    expect(state.stage).not.toBeNull();
-    // With nothing written, Record is the one thing at the bottom.
-    expect(state.controls).toBeGreaterThan(0);
-    // And the notes are handed the same record, for its transcript.
+    act(() => button(tree, MEETING_RECORDER_COPY.record).props.onPress());
+    expect(vi.mocked(expoRouter.useRouter)().push).toHaveBeenCalledWith(
+      "/x/event?id=e1",
+    );
+    // The notes are handed the same record, for its transcript.
     expect(state.notesProps).toMatchObject({ recording: available });
   });
 
@@ -483,79 +443,32 @@ describe("Recording on the minutes screen", () => {
     state.recording = available;
     const tree = render();
     expect(button(tree, MEETING_COPY.post)).toBeDefined();
-    expect(state.controls).toBe(0);
+    expect(button(tree, MEETING_RECORDER_COPY.record)).toBeUndefined();
   });
 
-  it("asks to record straight away when opened from a Record button", () => {
+  it.each([
+    ["transcription isn't set up", () => (state.recording = { ...available, available: false })],
+    ["a member can't edit them", () => (state.meeting = meeting({ content: EMPTY, can_edit: false }))],
+    [
+      "they're posted",
+      () =>
+        (state.meeting = meeting({
+          content: EMPTY,
+          status: "posted",
+          posted_at: "2026-11-10T02:00:00Z",
+        })),
+    ],
+    ["drafting is off", () => (state.surfaces = { available: true, meetingNotes: false, ready: true })],
+    ["the server's answer is out", () => (state.recordingPending = true)],
+    ["the server's answer failed", () => (state.recordingFailed = true)],
+    ["the editor lacks meetings:record", () => (state.permissions = ["meetings:edit"])],
+    ["there is no meeting to record on", () => (state.meeting = meeting({ content: EMPTY, event_id: null }))],
+  ])("offers no Record when %s", (_why, set) => {
     state.recording = available;
-    vi.mocked(expoRouter.useLocalSearchParams).mockReturnValue({
-      id: "m1",
-      record: "1",
-    });
-    render();
-    expect(state.rowArgs).toMatchObject({ autoRecord: true });
-  });
-
-  it("records on the phone where transcription isn't set up, and hands the notes no recording (#5289)", () => {
-    state.recording = { ...available, available: false };
-    render();
-    // The row keeps it on the phone: it reads `available` itself.
-    expect(state.rowArgs).toMatchObject({
-      server: { available: false },
-      mayRecord: true,
-    });
-    expect(state.stage).not.toBeNull();
-    expect(state.notesProps).toMatchObject({ recording: null });
-  });
-
-  it("never asks about a recording, or records, for a member or on posted minutes", () => {
-    state.recording = available;
-    state.meeting = meeting({ can_edit: false });
-    render();
-    expect(state.recordingEnabled).toBe(false);
-    expect(state.rowArgs).toMatchObject({ server: null, mayRecord: false });
-
-    state.meeting = meeting({
-      status: "posted",
-      posted_at: "2026-11-10T02:00:00Z",
-    });
-    render();
-    expect(state.recordingEnabled).toBe(false);
-    expect(state.rowArgs).toMatchObject({ server: null, mayRecord: false });
-  });
-
-  it("with drafting off, asks the server nothing and records on the phone (#5289)", () => {
-    state.recording = available;
-    state.surfaces = { available: true, meetingNotes: false, ready: true };
-    render();
-    expect(state.recordingEnabled).toBe(false);
-    expect(state.rowArgs).toMatchObject({ server: null, mayRecord: true });
-  });
-
-  it("offers no Record while the server's answer is out", () => {
-    state.recordingPending = true;
     state.meeting = meeting({ content: EMPTY });
-    render();
-    expect(state.rowArgs).toMatchObject({ mayRecord: false });
-  });
-
-  it("offers no Record when the server's answer failed: a failed read is not \"isn't on\" (#5289)", () => {
-    state.recordingFailed = true;
-    render();
-    expect(state.rowArgs).toMatchObject({ mayRecord: false });
-  });
-
-  it("offers no Record while the AI reads are out, with drafting off (#5289)", () => {
-    state.surfaces = { available: true, meetingNotes: false, ready: false };
-    render();
-    expect(state.rowArgs).toMatchObject({ mayRecord: false });
-  });
-
-  it("offers no Record to an editor without meetings:record", () => {
-    state.recording = available;
-    state.permissions = ["meetings:edit"];
-    render();
-    expect(state.rowArgs).toMatchObject({ mayRecord: false });
+    set();
+    const tree = render();
+    expect(button(tree, MEETING_RECORDER_COPY.record)).toBeUndefined();
   });
 
   describe("posting with a recording kept on this phone (#5289)", () => {
@@ -575,11 +488,6 @@ describe("Recording on the minutes screen", () => {
 
     it("keeps Post at the bottom, says the recording goes, and deletes it once posted", async () => {
       state.recorder = keptHere;
-      // Write it out is a quiet step on the row, never the bottom button.
-      state.row = recorderRow({
-        primary: null,
-        actions: [{ does: "upload", label: "Write it out" }],
-      });
       state.post.mockResolvedValue({});
       confirm.mockResolvedValue(true);
       const tree = render();
@@ -596,7 +504,6 @@ describe("Recording on the minutes screen", () => {
 
     it("posts nothing, and keeps the recording, when the officer says no", async () => {
       state.recorder = keptHere;
-      state.row = recorderRow({ primary: null, actions: [] });
       confirm.mockResolvedValue(false);
       const tree = render();
       await act(async () => button(tree, MEETING_COPY.post).props.onPress());
@@ -617,37 +524,25 @@ describe("Recording on the minutes screen", () => {
       paused: null,
     };
 
-    it("keeps the stage, and its pinned controls, when the server's answer is out or never comes", () => {
+    it("puts Recording at the bottom, which opens the meeting's page, and nothing to post", () => {
       state.recorder = live;
-      state.row = recorderRow(LIVE_ROW);
       state.recordingPending = true;
       const tree = render();
-      expect(state.rowArgs).toMatchObject({ meetingId: "m1", server: null });
-      expect(state.stage).not.toBeNull();
-      expect(state.controls).toBeGreaterThan(0);
-      // Nothing can be posted mid-recording.
       expect(button(tree, MEETING_COPY.post)).toBeUndefined();
+      act(() => button(tree, MEETING_RECORDER_COPY.recording).props.onPress());
+      expect(vi.mocked(expoRouter.useRouter)().push).toHaveBeenCalledWith(
+        "/x/event?id=e1",
+      );
     });
 
-    it("keeps the stage when transcription was turned off meanwhile", () => {
+    it("keeps Recording on minutes posted from another device", () => {
       state.recorder = live;
-      state.row = recorderRow(LIVE_ROW);
-      state.recording = { ...available, available: false };
-      render();
-      expect(state.rowArgs).toMatchObject({ server: { available: false } });
-      expect(state.stage).not.toBeNull();
-    });
-
-    it("keeps the stage on minutes posted from another device", () => {
-      state.recorder = live;
-      state.row = recorderRow(LIVE_ROW);
       state.meeting = meeting({
         status: "posted",
         posted_at: "2026-11-10T02:00:00Z",
       });
-      render();
-      expect(state.stage).not.toBeNull();
-      expect(state.controls).toBeGreaterThan(0);
+      const tree = render();
+      expect(button(tree, MEETING_RECORDER_COPY.recording)).toBeDefined();
     });
 
     it("shows nothing for a recording of another meeting once the minutes are posted", () => {
@@ -659,9 +554,9 @@ describe("Recording on the minutes screen", () => {
         status: "posted",
         posted_at: "2026-11-10T02:00:00Z",
       });
-      render();
-      expect(state.rowArgs).toMatchObject({ server: null, mayRecord: false });
-      expect(state.stage).toBeNull();
+      const tree = render();
+      expect(button(tree, MEETING_RECORDER_COPY.recording)).toBeUndefined();
+      expect(button(tree, MEETING_RECORDER_COPY.record)).toBeUndefined();
     });
   });
 
@@ -847,20 +742,6 @@ describe("Minutes on the phone", () => {
     state.menu = null;
   });
 
-  it("keeps Post at the bottom when the microphone was refused", () => {
-    state.recording = {
-      status: "none",
-      available: true,
-      blocked: null,
-      max_seconds: 7200,
-    };
-    state.row = recorderRow({
-      primary: { does: "open_settings", label: "Open Settings" },
-    });
-    const tree = render();
-    expect(button(tree, MEETING_COPY.post)).toBeDefined();
-  });
-
   it("posts the version the server holds now, without asking first", async () => {
     const tree = render();
     state.refetch.mockImplementation(async () => ({
@@ -900,13 +781,9 @@ describe("Minutes on the phone", () => {
       blocked: null,
       max_seconds: 7200,
     };
-    state.row = recorderRow();
     state.panelStop.mockResolvedValue(undefined);
     const tree = render();
-    // Web's steps, and Drafting pinned with Stop drafting (#5562).
-    expect(screenText(tree)).toContain("Saved your notes");
-    expect(screenText(tree)).toContain("Writing the minutes");
-    expect(screenText(tree)).toContain(MINUTES_FLOW_COPY.drafting.leave);
+    // Drafting pinned with Stop drafting (#5562).
     expect(screenText(tree)).toContain(MINUTES_FLOW_COPY.drafting.badge);
     expect(button(tree, "Record")).toBeUndefined();
     expect(state.notesProps?.stopInFooter).toBe(true);
@@ -914,15 +791,6 @@ describe("Minutes on the phone", () => {
       button(tree, MINUTES_FLOW_COPY.drafting.stop).props.onPress(),
     );
     expect(state.panelStop).toHaveBeenCalledTimes(1);
-  });
-
-  it("says the draft reads everyone's notes when others wrote too, as the web does (#5562)", () => {
-    state.draft = { status: "drafting" };
-    state.othersWrote = true;
-    const tree = render();
-    expect(screenText(tree)).toContain(
-      MINUTES_FLOW_COPY.drafting.steps.everyone,
-    );
   });
 
   it("asks how the meeting went before anything is written, and banners a draft once it is in", () => {

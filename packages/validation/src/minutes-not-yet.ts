@@ -31,9 +31,11 @@ export const MINUTES_NOT_YET_COPY = {
   notesPlaceholder: "Paste or type your notes from the meeting",
   notesLabel: "Your notes from the meeting",
   draft: "Draft the minutes",
-  upload: "Upload a recording",
+  /** A transcript a video call exported, drafted from (#8045 step 5; Paul, 2026-12-15). */
+  uploadTranscript: "Upload a meeting transcript",
   record: "Record",
-  byHand: "Write them by hand",
+  /** The one-page editor, no recording (was "Write them by hand"; Paul, 2026-12-15). */
+  byHand: "Own notes only",
   noteTakers: "Note-takers",
   /** "Only you", "You and Tess Vaughn", "You and 2 others". */
   noteTakersLine: (others: readonly string[]) =>
@@ -45,9 +47,6 @@ export const MINUTES_NOT_YET_COPY = {
   addNoteTaker: "Add a note-taker",
   addNoteTakerFailed: "Couldn't add them. Try again.",
   startFailed: "Couldn't start the minutes",
-  /** While a draft is being written. */
-  drafting: "Drafting the minutes",
-  startedAt: (time: string) => `Started at ${time}`,
   draftFailed: "Couldn't draft the minutes",
   draftAgain: "Draft again",
   /** The note-taker's own draft, written or drafted, not posted. */
@@ -62,10 +61,6 @@ export const MINUTES_NOT_YET_COPY = {
   takingNotesFor: (author: string) => `Notes for ${author}'s minutes`,
   /** The row's place while its reads answer, for a screen reader. */
   loading: "Loading the minutes",
-  /** A drafting step's state, for a screen reader. */
-  stepDone: "Done",
-  stepNow: "Under way",
-  stepNext: "Next",
 } as const;
 
 /** The one-page editor's words (3B6). */

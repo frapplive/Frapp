@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { Linking } from "react-native";
-import { useRouter } from "expo-router";
 import {
   useRemoveMeetingRecording,
   type MeetingRecordingState,
@@ -110,13 +109,9 @@ export function useRecorderRow({
   ensureConsent: () => Promise<boolean>;
   /** Ask to record as soon as it can, once. */
   autoRecord?: boolean;
-  /**
-   * Opens the meeting another recording is for ("Recording another
-   * meeting"): today's minutes screen unless the caller says otherwise.
-   */
-  openOther?: (meetingId: string) => void;
+  /** Opens the meeting another recording is for ("Recording another meeting"). */
+  openOther: (meetingId: string) => void;
 }): RecorderRow {
-  const router = useRouter();
   const { state, recorder } = useMeetingRecorder();
   const remove = useRemoveMeetingRecording();
   const writable = canWriteOut(server);
@@ -236,13 +231,7 @@ export function useRecorderRow({
         return void Linking.openSettings().catch(() => undefined);
       case "open_other":
         if (state.phase !== "idle") {
-          if (openOther) openOther(state.subject.meetingId);
-          else {
-            router.push({
-              pathname: "/minutes-details",
-              params: { id: state.subject.meetingId },
-            });
-          }
+          openOther(state.subject.meetingId);
         }
         return;
       case "stop_transcribing": {

@@ -8,7 +8,6 @@ import {
   MEETING_RECORDER_KEEP_DAYS,
   MEETING_RECORDER_NOTICE,
   MEETING_RECORDER_STOP_FREE_BYTES,
-  MEETING_RECORDING_ACCEPT,
   MEETING_RECORDING_FAILURES,
   MEETING_RECORDING_FAILURE_COPY,
   MEETING_RECORDING_MIME_TYPES,
@@ -65,12 +64,10 @@ describe("meetingRecordingMimeType", () => {
     expect(meetingRecordingMimeType("recording.amr", "audio/amr")).toBeNull();
   });
 
-  it("stores every type under an extension, and offers every one in the picker", () => {
+  it("stores every type under an extension", () => {
     for (const type of MEETING_RECORDING_MIME_TYPES) {
       expect(meetingRecordingExtension(type)).not.toBe("bin");
-      expect(MEETING_RECORDING_ACCEPT.split(",")).toContain(type);
     }
-    expect(MEETING_RECORDING_ACCEPT.split(",")).toContain(".m4a");
     expect(meetingRecordingExtension("text/plain")).toBe("bin");
   });
 });

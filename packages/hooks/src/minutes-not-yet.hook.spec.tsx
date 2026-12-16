@@ -138,14 +138,10 @@ describe("useMinutesNotYet", () => {
     expect(status()).toEqual({ status: "draft", meetingId: "m1" });
   });
 
-  it("shows the steps while the member's own draft is written", () => {
+  it("says drafting while the member's own draft is written (one status row, #8045)", () => {
     state.list = [{ id: "m1", status: "draft", created_by: "me" }];
     state.draft = { status: "drafting", requested_at: "2026-11-30T00:52:00Z" };
-    const answer = status();
-    expect(answer.status).toBe("drafting");
-    if (answer.status !== "drafting") return;
-    expect(answer.startedLine).toMatch(/^Started at /);
-    expect(answer.steps.map((step) => step.state)).toEqual(["done", "now", "next"]);
+    expect(status()).toEqual({ status: "drafting", meetingId: "m1" });
   });
 
   it("never hands someone else's draft over as the member's own, named or not", () => {

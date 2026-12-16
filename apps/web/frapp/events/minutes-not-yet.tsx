@@ -21,19 +21,18 @@ import {
   MINUTES_NOT_YET_COPY,
   MINUTES_REQUEST_COPY,
   minutesEditorWebHref,
+  MEETING_RECORDER_COPY,
   notesSaveStatusLine,
-  type MinutesDraftStep,
 } from "@repo/validation";
 import { pushAddressHref } from "@/lib/address/address";
 import { Button } from "../ui/button";
-import { cn } from "../ui/cn";
 import { TextArea } from "../ui/field";
 import { growField } from "../ui/grow-field";
 import { LinkButton } from "../ui/section-header";
 import { Picker, type PickerOption } from "../ui/picker";
 import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
-import { useRecordingUpload } from "./recording-upload";
+import { useTranscriptPicker } from "./transcript-upload";
 
 const COPY = MINUTES_NOT_YET_COPY;
 
@@ -56,8 +55,8 @@ export function openMinutesEditor(meetingId: string): void {
  *   them, which reads Asked after a press;
  * - someone else is writing them: the row says who, and offers nothing;
  * - whoever takes the minutes: the start card (notes, Draft the minutes,
- *   Upload a recording, Write them by hand, the note-takers);
- * - their own minutes being drafted: the steps; written but not posted:
+ *   Upload a meeting transcript, Own notes only, the note-takers);
+ * - their own minutes being drafted: one status row; written but not posted:
  *   Minutes · Draft · Not posted yet, and Open.
  */
 export function MinutesNotYet({
@@ -122,7 +121,7 @@ export function MinutesNotYet({
         />
       );
     case "drafting":
-      return <DraftingCard startedLine={shown.startedLine} steps={shown.steps} />;
+      return <DraftingCard />;
     case "start":
       return (
         <StartCard
@@ -206,77 +205,37 @@ function AskRow({ state }: { state: Extract<MinutesNotYetState, { status: "ask" 
   );
 }
 
-/** Drafting the minutes: when it started, and the steps (R7Phones). */
-function DraftingCard({
-  startedLine,
-  steps,
-}: {
-  startedLine: string | null;
-  steps: readonly MinutesDraftStep[];
-}) {
+/**
+ * Drafting the minutes, as one row (#8045; the phone recorder's status
+ * row): a symbol, "Drafting minutes", and that a notification comes when
+ * they are ready (the server's "Minutes drafted" push). A draft that failed
+ * returns to the start card, which says why and keeps the notes.
+ */
+function DraftingCard() {
+  const words = MEETING_RECORDER_COPY.status;
   return (
     <section
-      aria-label={COPY.drafting}
-      className="fr:flex fr:flex-col fr:gap-3 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-4"
+      aria-label={COPY.heading}
+      aria-live="polite"
+      className="fr:flex fr:min-h-row fr:items-center fr:gap-3 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-2"
     >
-      <div>
+      <S.minutes aria-hidden="true" className="fr:size-icon fr:shrink-0 fr:text-text-muted" />
+      <div className="fr:min-w-0 fr:flex-1">
         <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
-          {COPY.drafting}
+          {words.drafting}
         </p>
-        {startedLine ? (
-          <p className="fr:m-0 fr:text-meta fr:text-text-muted">{startedLine}</p>
-        ) : null}
+        <p className="fr:m-0 fr:text-meta fr:text-text-muted">{words.draftingNote}</p>
       </div>
-      <ol className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-2 fr:p-0">
-        {steps.map((step) => (
-          <li
-            key={step.label}
-            aria-current={step.state === "now" ? "step" : undefined}
-            className={cn(
-              "fr:flex fr:items-center fr:gap-2.5 fr:text-label",
-              step.state === "next" ? "fr:text-text-faint" : "fr:text-text",
-            )}
-          >
-            <StepMark state={step.state} />
-            <span>{step.label}</span>
-            <span className="fr:sr-only">
-              {step.state === "done"
-                ? COPY.stepDone
-                : step.state === "now"
-                  ? COPY.stepNow
-                  : COPY.stepNext}
-            </span>
-          </li>
-        ))}
-      </ol>
     </section>
-  );
-}
-
-/** Done is a tick in green; under way, a part-drawn ring; next, a dim ring. Nothing spins. */
-function StepMark({ state }: { state: MinutesDraftStep["state"] }) {
-  const Mark =
-    state === "done" ? S.done : state === "now" ? S.thinking : S.unread;
-  return (
-    <Mark
-      aria-hidden="true"
-      className={cn(
-        "fr:size-icon fr:shrink-0",
-        state === "done"
-          ? "fr:text-ok"
-          : state === "next"
-            ? "fr:text-text-faint"
-            : "fr:text-text",
-      )}
-    />
   );
 }
 
 /**
  * The start card (R15Meetings, "The same meeting, for whoever takes the
  * minutes"): the notes box, saved as typing rests; Draft the minutes, grey
- * until there are notes; Upload a recording; Write them by hand at the
- * trailing edge; and who else takes notes. A note-taker someone added sees
+ * until there are notes; Upload a meeting transcript, which goes under the
+ * notes and drafts (#8045); Own notes only at the trailing edge; and who
+ * else takes notes. A note-taker someone added sees
  * the box only, under whose minutes it feeds.
  */
 function StartCard({
@@ -300,10 +259,7 @@ function StartCard({
     role,
   });
   const author = role === "author";
-  const recording = useRecordingUpload({
-    meetingId: card.meetingId,
-    start: card.byHand,
-  });
+  const transcript = useTranscriptPicker((text) => void card.addTranscript(text));
   const box = useRef<HTMLTextAreaElement | null>(null);
   useLayoutEffect(() => growField(box.current), [card.notes]);
 
@@ -368,7 +324,9 @@ function StartCard({
           >
             {COPY.draft}
           </Button>
-          {recording.button}
+          <Button size="small" disabled={card.drafting} onClick={transcript.open}>
+            {COPY.uploadTranscript}
+          </Button>
           <LinkButton
             className="fr:ml-auto"
             disabled={card.starting}
@@ -381,14 +339,13 @@ function StartCard({
           </LinkButton>
         </div>
       ) : null}
-      {author ? recording.line : null}
       {card.problem ? (
         <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
           {card.problem}
         </p>
       ) : null}
       {author ? <NoteTakers card={card} /> : null}
-      {recording.dialogs}
+      {author ? transcript.input : null}
     </section>
   );
 }

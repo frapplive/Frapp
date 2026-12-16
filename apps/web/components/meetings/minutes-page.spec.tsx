@@ -29,8 +29,6 @@ const mocks = vi.hoisted(() => ({
   startRecording: vi.fn(),
   confirmRecording: vi.fn(),
   removeRecording: vi.fn(),
-  uploadResumable: vi.fn(),
-  readAudioDuration: vi.fn(),
   notes: { current: null as unknown },
   saveNotes: vi.fn(),
   choose: vi.fn(),
@@ -180,23 +178,6 @@ vi.mock("@/components/ai/meet-frapp-ai", () => ({
   }),
 }));
 
-vi.mock("@repo/hooks/resumable-upload", () => ({
-  ResumableUploadError: class extends Error {
-    constructor(readonly failure: string) {
-      super(failure);
-    }
-  },
-  blobSource: (blob: Blob) => blob,
-  uploadResumable: mocks.uploadResumable,
-}));
-
-vi.mock("@repo/hooks/meeting-recording-file", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("@repo/hooks/meeting-recording-file")
-  >()),
-  readAudioDuration: mocks.readAudioDuration,
-}));
-
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: mocks.push }),
 }));
@@ -315,8 +296,6 @@ beforeEach(() => {
     mocks.startRecording,
     mocks.confirmRecording,
     mocks.removeRecording,
-    mocks.uploadResumable,
-    mocks.readAudioDuration,
   ]) {
     fn.mockReset();
   }
@@ -1710,208 +1689,14 @@ describe("MinutesPage", () => {
     });
   });
 
-  describe("uploading a recording", () => {
-    const notesBox = () => screen.getByRole("textbox", { name: "Your notes" });
-    const recordingFile = () =>
-      new File(["audio"], "chapter.m4a", { type: "audio/x-m4a" });
-
+  // Upload a recording was removed at Paul's ask (#8045, 2026-12-15); a
+  // recording the phone made still goes with Clear notes.
+  describe("a recording the phone made", () => {
     function open() {
       mocks.draft.current = NO_DRAFT;
       loaded(ownDraft());
       render(<MinutesPage id="m-1" />);
     }
-
-    it("offers no upload where this server transcribes nothing", () => {
-      mocks.recording.current = null;
-      open();
-      expect(
-        screen.queryByRole("button", { name: "Upload a recording" }),
-      ).toBeNull();
-      expect(notesBox()).toBeTruthy();
-    });
-
-    it("offers none when no provider is set up", () => {
-      mocks.recording.current = { ...NO_RECORDING, available: false };
-      open();
-      expect(
-        screen.queryByRole("button", { name: "Upload a recording" }),
-      ).toBeNull();
-    });
-
-    it("won't upload until a file is chosen and the room is confirmed told, then sends it and asks for the transcript", async () => {
-      mocks.recording.current = NO_RECORDING;
-      mocks.readAudioDuration.mockResolvedValue(4320.4);
-      mocks.startRecording.mockResolvedValue({
-        ...NO_RECORDING,
-        status: "uploading",
-        upload: {
-          upload_id: "u-1",
-          bucket: "meeting-audio",
-          path: "c/m/u-1.m4a",
-          token: "signed",
-          content_type: "audio/x-m4a",
-        },
-      });
-      mocks.uploadResumable.mockResolvedValue(undefined);
-      mocks.confirmRecording.mockResolvedValue({});
-      open();
-      fireEvent.click(
-        screen.getByRole("button", { name: "Upload a recording" }),
-      );
-      const dialog = await screen.findByRole("dialog");
-      expect(dialog.textContent).toContain(
-        "This meeting is being recorded and transcribed by Frapp.",
-      );
-      expect(dialog.textContent).toContain("Never upload a Standards hearing");
-
-      fireEvent.click(screen.getByRole("button", { name: "Upload" }));
-      expect(screen.getByText("Choose the recording first.")).toBeTruthy();
-
-      const input = dialog.querySelector('input[type="file"]')!;
-      fireEvent.change(input, { target: { files: [recordingFile()] } });
-      expect(
-        await screen.findByText(/chapter\.m4a · 1 hour 12 minutes/),
-      ).toBeTruthy();
-
-      fireEvent.click(screen.getByRole("button", { name: "Upload" }));
-      expect(screen.getByText(/Confirm that the room was told/)).toBeTruthy();
-      expect(mocks.startRecording).not.toHaveBeenCalled();
-
-      fireEvent.click(screen.getByRole("checkbox"));
-      fireEvent.click(screen.getByRole("button", { name: "Upload" }));
-      await waitFor(() =>
-        expect(mocks.confirmRecording).toHaveBeenCalledWith({
-          id: "m-1",
-          uploadId: "u-1",
-        }),
-      );
-      expect(mocks.startRecording.mock.calls[0]![0]).toEqual({
-        id: "m-1",
-        body: {
-          file_name: "chapter.m4a",
-          mime_type: "audio/x-m4a",
-          size_bytes: 5,
-          duration_seconds: 4320,
-          notice_confirmed: true,
-        },
-      });
-      expect(mocks.uploadResumable.mock.calls[0]![1]).toEqual({
-        bucket: "meeting-audio",
-        path: "c/m/u-1.m4a",
-        token: "signed",
-        contentType: "audio/x-m4a",
-      });
-    });
-
-    it.each([
-      [
-        new File(["x"], "meeting.mov", { type: "video/quicktime" }),
-        60,
-        /isn't a recording Frapp can read/,
-      ],
-      [
-        new File(["x"], "long.m4a", { type: "audio/mp4" }),
-        7300,
-        /the most Frapp takes is 2 hours/,
-      ],
-      [
-        new File(["x"], "odd.ogg", { type: "audio/ogg" }),
-        null,
-        /couldn't read how long/,
-      ],
-    ])(
-      "says what is wrong with a file the moment it is chosen",
-      async (file, seconds, message) => {
-        mocks.recording.current = NO_RECORDING;
-        mocks.readAudioDuration.mockResolvedValue(seconds);
-        open();
-        fireEvent.click(
-          screen.getByRole("button", { name: "Upload a recording" }),
-        );
-        const dialog = await screen.findByRole("dialog");
-        fireEvent.change(dialog.querySelector('input[type="file"]')!, {
-          target: { files: [file] },
-        });
-        expect(await screen.findByText(message)).toBeTruthy();
-      },
-    );
-
-    it("asks on the AI sheet first, and opens nothing on a No", async () => {
-      mocks.recording.current = {
-        ...NO_RECORDING,
-        blocked: "consent_required",
-      };
-      mocks.ensureConsent.mockResolvedValue(false);
-      open();
-      fireEvent.click(
-        screen.getByRole("button", { name: "Upload a recording" }),
-      );
-      await waitFor(() => expect(mocks.ensureConsent).toHaveBeenCalled());
-      expect(screen.queryByRole("dialog")).toBeNull();
-    });
-
-    it("says an upload is transcribing after a reload, and that the page can be left", () => {
-      mocks.recording.current = {
-        ...NO_RECORDING,
-        status: "transcribing",
-        upload_id: "u-1",
-        duration_seconds: 4320,
-      };
-      open();
-      expect(
-        screen.getByText(
-          /Transcribing 1 hour 12 minutes of audio\. This takes a few minutes, and you can leave this page\./,
-        ),
-      ).toBeTruthy();
-      expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy();
-    });
-
-    it("says an upload cut off by a reload has to be sent again", () => {
-      mocks.recording.current = {
-        ...NO_RECORDING,
-        status: "uploading",
-        upload_id: "u-1",
-      };
-      open();
-      expect(screen.getByText(/upload was interrupted/)).toBeTruthy();
-    });
-
-    it("shows a failure in plain words with a way to try again", () => {
-      mocks.recording.current = {
-        ...NO_RECORDING,
-        status: "failed",
-        failure: "no_speech",
-        failure_message: "No speech could be heard in that recording.",
-      };
-      open();
-      expect(
-        screen.getByText("No speech could be heard in that recording."),
-      ).toBeTruthy();
-      expect(
-        screen.getByRole("button", { name: "Upload a recording" }),
-      ).toBeTruthy();
-    });
-
-    it("reads a transcript as its own source, never into the notes (#4935)", async () => {
-      mocks.recording.current = READY_RECORDING;
-      mocks.draft.current = { ...NO_DRAFT, notes: "my own notes" };
-      mocks.notes.current = notesState();
-      loaded(ownDraft());
-      render(<MinutesPage id="m-1" />);
-      expect(notesBox()).toHaveProperty("value", "my own notes");
-      expect(
-        screen.getByText(/the draft reads it with everyone's notes/),
-      ).toBeTruthy();
-      expect(
-        screen.queryByRole("button", { name: "Add to your notes" }),
-      ).toBeNull();
-      const open = screen.getByRole("link", { name: "Open transcript" });
-      expect(open.getAttribute("href")).toBe("/meetings/m-1/transcript");
-      expect(open.getAttribute("target")).toBe("_blank");
-      expect(
-        screen.getByRole("button", { name: "Draft from all notes" }),
-      ).toBeTruthy();
-    });
 
     it("clearing the notes removes the recording and its transcript too", async () => {
       mocks.recording.current = READY_RECORDING;

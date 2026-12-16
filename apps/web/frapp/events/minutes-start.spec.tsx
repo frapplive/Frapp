@@ -1,20 +1,20 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventPage } from "@repo/hooks/event-page";
 
 /**
- * Start minutes at the head's right while a meeting is on (Paul,
- * 2026-12-15: "one Start that then offers Record or Write by hand"), the
- * phone's `minutes-bar.tsx`. When it shows is `useMinutesBar`'s, specified
+ * Start minutes at the head's right while a meeting is on, the phone's
+ * `minutes-bar.tsx`: Own notes only and Upload a meeting transcript (Paul,
+ * 2026-12-15, #8045; Record waits for #8011 on the web). When it shows is `useMinutesBar`'s, specified
  * where it lives; these pin the button, its menu and what each row does.
  */
 const state = vi.hoisted(() => ({
   bar: null as { line: string | null; draftId: string | null } | null,
   start: vi.fn(),
   openEditor: vi.fn(),
-  openUpload: vi.fn(),
-  offered: true,
+  send: vi.fn(),
+  toast: vi.fn(),
 }));
 
 vi.mock("@repo/hooks/meeting-capture", async (importOriginal) => ({
@@ -28,15 +28,10 @@ vi.mock("@repo/hooks/start-minutes", () => ({
 vi.mock("./minutes-not-yet", () => ({
   openMinutesEditor: state.openEditor,
 }));
-vi.mock("./recording-upload", () => ({
-  useRecordingUpload: () => ({
-    offered: state.offered,
-    button: null,
-    open: state.openUpload,
-    line: null,
-    dialogs: null,
-  }),
+vi.mock("@repo/hooks/meeting-transcript", () => ({
+  useSendMeetingTranscript: () => ({ send: state.send, pending: false }),
 }));
+vi.mock("../ui/toast", () => ({ toast: state.toast }));
 
 import { useMinutesStartButton } from "./minutes-start";
 
@@ -44,7 +39,7 @@ type Ready = Extract<EventPage, { status: "ready" }>;
 const PAGE = {
   status: "ready",
   phase: "live",
-  event: { id: "e1", name: "Chapter" },
+  event: { id: "e1", name: "Chapter", start_time: "2026-12-15T23:00:00Z" },
 } as unknown as Ready;
 
 function Host() {
@@ -53,10 +48,10 @@ function Host() {
 
 beforeEach(() => {
   state.bar = null;
-  state.offered = true;
   state.start.mockReset();
   state.openEditor.mockReset();
-  state.openUpload.mockReset();
+  state.send.mockReset();
+  state.toast.mockReset();
 });
 afterEach(cleanup);
 
@@ -66,7 +61,7 @@ describe("Start minutes on the web", () => {
     expect(screen.queryByRole("button", { name: "Start minutes" })).toBeNull();
   });
 
-  it("asks Write by hand or Upload a recording, and starts the minutes for Write by hand", async () => {
+  it("asks Own notes only or Upload a meeting transcript, and starts the minutes for Own notes only", async () => {
     state.bar = { line: null, draftId: null };
     state.start.mockResolvedValue({ id: "m9", eventName: "Chapter", existing: false });
     const user = userEvent.setup();
@@ -74,8 +69,9 @@ describe("Start minutes on the web", () => {
     expect(screen.queryByText("Nobody yet")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Start minutes" }));
     expect(await screen.findAllByRole("menuitem")).toHaveLength(2);
-    screen.getByRole("menuitem", { name: "Upload a recording" });
-    await user.click(screen.getByRole("menuitem", { name: "Write by hand" }));
+    screen.getByRole("menuitem", { name: "Upload a meeting transcript" });
+    expect(screen.queryByRole("menuitem", { name: "Upload a recording" })).toBeNull();
+    await user.click(screen.getByRole("menuitem", { name: "Own notes only" }));
     expect(state.start).toHaveBeenCalledWith({
       kind: "event",
       event: { id: "e1", name: "Chapter" },
@@ -88,23 +84,43 @@ describe("Start minutes on the web", () => {
     const user = userEvent.setup();
     render(<Host />);
     await user.click(screen.getByRole("button", { name: "Minutes" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Write by hand" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Own notes only" }));
     expect(state.start).not.toHaveBeenCalled();
     expect(state.openEditor).toHaveBeenCalledWith("m1");
   });
 
-  it("hands Upload a recording to the upload's own steps, and leaves it out where uploads aren't offered", async () => {
+  it("starts the minutes for a picked transcript and sends its words to be drafted (#8045)", async () => {
+    state.bar = { line: null, draftId: null };
+    state.start.mockResolvedValue({ id: "m9", eventName: "Chapter", existing: false });
+    state.send.mockResolvedValue({ ok: true });
+    render(<Host />);
+    fireEvent.change(screen.getByTestId("transcript-file"), {
+      target: {
+        files: [new File(["1\n00:00:01,000 --> 00:00:02,000\nHello\n"], "call.srt")],
+      },
+    });
+    await waitFor(() =>
+      expect(state.send).toHaveBeenCalledWith({
+        meetingId: "m9",
+        eventStart: "2026-12-15T23:00:00Z",
+        transcript: "Hello",
+      }),
+    );
+    await waitFor(() =>
+      expect(state.toast).toHaveBeenCalledWith({ line: "Transcript added. Drafting the minutes." }),
+    );
+  });
+
+  it("says why a draft was refused, and the transcript stays in the notes", async () => {
     state.bar = { line: null, draftId: "m1" };
-    const user = userEvent.setup();
+    state.send.mockResolvedValue({ ok: false, problem: "Turn on Frapp Intelligence first" });
     render(<Host />);
-    await user.click(screen.getByRole("button", { name: "Minutes" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Upload a recording" }));
-    expect(state.openUpload).toHaveBeenCalled();
-    cleanup();
-    state.offered = false;
-    render(<Host />);
-    await user.click(screen.getByRole("button", { name: "Minutes" }));
-    expect(await screen.findAllByRole("menuitem")).toHaveLength(1);
-    screen.getByRole("menuitem", { name: "Write by hand" });
+    fireEvent.change(screen.getByTestId("transcript-file"), {
+      target: { files: [new File(["Tess: Hi"], "call.txt")] },
+    });
+    await waitFor(() =>
+      expect(state.toast).toHaveBeenCalledWith({ line: "Turn on Frapp Intelligence first" }),
+    );
+    expect(state.start).not.toHaveBeenCalled();
   });
 });

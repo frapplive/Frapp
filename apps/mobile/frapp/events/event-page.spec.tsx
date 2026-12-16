@@ -126,6 +126,11 @@ vi.mock("@repo/hooks/start-minutes", () => ({
   MinutesStartError: class extends Error {},
   useStartMinutes: () => ({ start: vi.fn(), isPending: false }),
 }));
+// Upload a meeting transcript (#8045) is `minutes-bar.tsx`'s, proven in
+// `minutes-not-yet.spec.tsx` and the hook's own spec.
+vi.mock("@repo/hooks/meeting-transcript", () => ({
+  useSendMeetingTranscript: () => ({ send: vi.fn(), pending: false }),
+}));
 // The agenda is `event-agenda.spec.tsx`'s; these events draw none.
 vi.mock("@repo/hooks/event-agenda", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-agenda")>()),
@@ -1664,6 +1669,18 @@ describe("an event's screen on the phone", () => {
     expect(bar.props.main.symbol).toBe("mic");
     expect(bar.props.options.props.label).toBe("Take attendance");
     expect(bar.props.options.props.variant).toBeUndefined();
+    // Behind it, Paul's three ways (2026-12-15): Record with "Add your own
+    // notes" under it, Own notes only, Upload a meeting transcript.
+    const [menu] = tree!.root.findAll((node) => Array.isArray(node.props.entries));
+    expect(
+      (menu!.props.entries as { label: string; detail?: string }[]).map(
+        ({ label, detail }) => [label, detail ?? null],
+      ),
+    ).toEqual([
+      [MINUTES_BAR_WORDS.record, MINUTES_BAR_WORDS.recordDetail],
+      [MINUTES_BAR_WORDS.ownNotes, null],
+      [MINUTES_BAR_WORDS.uploadTranscript, null],
+    ]);
     state.minutesBar = null;
   });
 
@@ -1760,7 +1777,7 @@ describe("an event's screen on the phone", () => {
   // The review of #8045's bar: hiding Start minutes while another phone
   // recorded left an officer with a draft of their own on "Post minutes"
   // in the middle of the meeting.
-  it("says Recording in the head while another phone records it, and still starts minutes, by hand only (#8045)", async () => {
+  it("says Recording in the head while another phone records it, and still starts minutes, with no Record (#8045)", async () => {
     state.page = ready({
       phase: "live",
       attendanceAction: "Take attendance",
@@ -1775,11 +1792,13 @@ describe("an event's screen on the phone", () => {
     expect(screenText(tree!)).toContain(RECORDING_SCREEN_WORDS.recording);
     const bar = tree!.root.find((node) => node.props.main !== undefined);
     expect(bar.props.main.label).toBe(MINUTES_BAR_WORDS.start);
-    // No microphone on it, and no Record behind it.
+    // No microphone on it, and no Record behind it: Own notes only and
+    // Upload a meeting transcript stay (Paul, 2026-12-15).
     expect(bar.props.main.symbol).toBeUndefined();
+    const [menu] = tree!.root.findAll((node) => Array.isArray(node.props.entries));
     expect(
-      tree!.root.findAll((node) => Array.isArray(node.props.entries)),
-    ).toEqual([]);
+      (menu!.props.entries as { label: string }[]).map((entry) => entry.label),
+    ).toEqual([MINUTES_BAR_WORDS.ownNotes, MINUTES_BAR_WORDS.uploadTranscript]);
   });
 
   it("keeps an officer's own draft on Minutes, never Post, while another phone records the meeting", async () => {

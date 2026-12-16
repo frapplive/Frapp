@@ -14,7 +14,6 @@ import { AppRuntime } from "@/components/app-runtime";
 import { ClientPolicyGate } from "@/components/client-policy-gate";
 import { LaunchCover } from "@/components/launch-cover";
 import { AppErrorScreen } from "@/components/route-error";
-import { RecordingBar } from "@/components/minutes/recording-bar";
 import { NetworkBanner } from "@/components/network-banner";
 import { UpdateReadyPill } from "@/components/update-ready-pill";
 import { FrappProvider } from "@/lib/frapp-client";
@@ -179,7 +178,6 @@ function RootProviders() {
                         (`components/network-banner.tsx`).
                       */}
                       <NetworkBanner />
-                      <RecordingBar />
                       {/* Restart to update, once one has downloaded (#7103). */}
                       <UpdateReadyPill />
                       {/* The glass menu `openItemMenu` opens from anywhere. */}
