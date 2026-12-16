@@ -4,6 +4,7 @@ import {
   DELETE_EVENT_PERMISSIONS,
   EDIT_EVENT_PERMISSIONS,
   EVENT_CREATE_PERMISSIONS,
+  madeEvent,
   SERIES_SCOPE_COPY,
 } from "@repo/validation";
 
@@ -38,24 +39,53 @@ export const EVENT_MENU_WORDS = {
   deleteFailed: "Couldn't delete the event.",
 } as const;
 
-/** What the viewer may do to any event in the chapter, by the API's gates. */
+/**
+ * What the viewer may do to events, by the API's gates: to any event in the
+ * chapter, and as whoever made one ({@link eventGrantsFor}).
+ */
 export interface EventMenuGrants {
-  /** `PATCH /v1/events/:id`: `events:update` with `members:view`. */
+  /** `PATCH /v1/events/:id` on any event: `events:update` with `members:view`. */
   edit: boolean;
   /** `POST /v1/events`: `events:create` with `members:view`. */
   create: boolean;
-  /** `DELETE /v1/events/:id`: `events:delete` with `members:view`. */
+  /** `DELETE /v1/events/:id` on any event: `events:delete` with `members:view`. */
   delete: boolean;
+  /**
+   * The viewer's `users.id` when they hold `members:view`, so their own
+   * events add Edit and Delete (Paul, 2026-12-16); else null.
+   */
+  maker: string | null;
 }
 
-/** The viewer's grants for the menu, from their permissions. */
+/** The viewer's grants for the menu, from their permissions and their id. */
 export function eventMenuGrantsOf(
   permissions: readonly string[] | undefined,
+  viewerId: string | null = null,
 ): EventMenuGrants {
   return {
     edit: canAll(EDIT_EVENT_PERMISSIONS, permissions),
     create: canAll(EVENT_CREATE_PERMISSIONS, permissions),
     delete: canAll(DELETE_EVENT_PERMISSIONS, permissions),
+    maker: madeEvent({ created_by: viewerId }, viewerId, permissions)
+      ? viewerId
+      : null,
+  };
+}
+
+/**
+ * The grants for one event: whoever made it may also edit and delete it
+ * (`mayEditEvent`, `mayDeleteEvent` in `@repo/validation`, as the API's
+ * `assertMayUpdate` and `assertMayDelete`).
+ */
+export function eventGrantsFor(
+  grants: EventMenuGrants,
+  event: { created_by?: string | null },
+): EventMenuGrants {
+  const theirs = grants.maker !== null && event.created_by === grants.maker;
+  return {
+    ...grants,
+    edit: grants.edit || theirs,
+    delete: grants.delete || theirs,
   };
 }
 

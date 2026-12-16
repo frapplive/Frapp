@@ -31,6 +31,7 @@ import {
   type FrappLink,
   type PointWords,
   type StatusSymbolName,
+  madeEvent,
 } from "@repo/validation";
 import { rosterRowCame } from "./event-roster";
 import {
@@ -74,7 +75,8 @@ import { usePointWords } from "./use-point-words";
  *
  * Who may take attendance and decide excuses is the event read's
  * `can_take_attendance` and `can_decide_excuses` (#7000), the server's own
- * rule; nothing here copies it. Edit is `events:update`, as the server's.
+ * rule; nothing here copies it. Edit is `events:update`, or having made the
+ * event (`madeEvent`), as the server's `assertMayUpdate`.
  */
 
 export type EventDetail = components["schemas"]["EventDetailResponseDto"];
@@ -742,6 +744,9 @@ export function useEventPage(eventId: string): EventPage {
   }
 
   const canUpdateEvents = can("events:update", permissions);
+  // Whoever made the event edits it too (Paul, 2026-12-16), as the server's
+  // `assertMayUpdate`; Required and points stay with `events:update`.
+  const canEdit = canUpdateEvents || madeEvent(event, viewerId, permissions);
   const deciding = { viewerId, canUpdateEvents };
   const excuseRows =
     decides && excuses.data
@@ -855,7 +860,7 @@ export function useEventPage(eventId: string): EventPage {
     askSubtitle: [event.name, formatEventDayTime(event, now)]
       .filter((part): part is string => !!part)
       .join(" · "),
-    canEdit: canUpdateEvents,
+    canEdit,
     canTakeAttendance: takes,
     attendanceAction: showsRoster
       ? phase === "past"
@@ -865,7 +870,7 @@ export function useEventPage(eventId: string): EventPage {
     attendanceComplete:
       showsRoster && attendanceComplete(roster.data?.rows ?? null),
     cameLine: came,
-    startNow: eventStartNow(event, phase, canUpdateEvents, now),
+    startNow: eventStartNow(event, phase, canEdit, now),
     live,
     excuses: excuseRows
       ? {

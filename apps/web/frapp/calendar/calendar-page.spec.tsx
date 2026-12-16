@@ -166,6 +166,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
   useNow: () => NOW.getTime(),
   useCalendarData: () => state.data,
+  useViewerUserId: () => "me",
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
   useDeleteEvent: () => ({ mutate: vi.fn(), isPending: false }),
   useMemberDisplayNames: () => ({

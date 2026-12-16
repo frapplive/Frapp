@@ -3069,11 +3069,17 @@ export interface paths {
         get: operations["EventController_getOne_v1"];
         put?: never;
         post?: never;
-        /** Delete an event, or cancel a recurring series from now forward */
+        /**
+         * Delete an event, or cancel a recurring series from now forward
+         * @description An `events:delete` holder deletes any event, and whoever made the event deletes it while they are still a member who can see it. Anyone else gets 403 `event.delete_not_yours`, the same for an event that isn't there or that they can't see.
+         */
         delete: operations["EventController_delete_v1"];
         options?: never;
         head?: never;
-        /** Update an event */
+        /**
+         * Update an event
+         * @description An `events:update` holder edits any event. Whoever made the event edits it too while they are still a member who can see it, but without `events:update` they can't change its points, whether everyone must come, the roles or people it requires, or turn on On the calendar only for an event with points or required for everyone (403 `event.requirements_officers_only`). Anyone else gets 403 `event.edit_not_yours`, the same for an event that isn't there or that they can't see.
+         */
         patch: operations["EventController_update_v1"];
         trace?: never;
     };

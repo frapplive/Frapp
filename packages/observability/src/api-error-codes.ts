@@ -276,6 +276,12 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   // An item added to, or taken off, the agenda of a meeting that has ended
   // (#7689): a page or a chat left open past the end.
   "event.agenda_over",
+  // An edit or delete from a member who isn't an officer for it (Paul,
+  // 2026-12-16): a screen read before their role changed or before an
+  // officer gave their event points, or an event someone else made.
+  "event.edit_not_yours",
+  "event.delete_not_yours",
+  "event.requirements_officers_only",
   // Asking for minutes (#5471): they were posted meanwhile, or the meeting
   // hasn't ended yet. The third is a 503 (the reminder couldn't be sent and
   // nothing was recorded), so its status reports it as a server fault.

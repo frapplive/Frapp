@@ -9,8 +9,11 @@ import {
   handedEventFormName,
   type EventFormTemplateOpening,
 } from "@repo/chat-core/event-form";
-import { useEvent, useMyPermissions } from "@repo/hooks";
-import { editableEventOf } from "@repo/hooks/event-edit-target";
+import { useEvent, useMyPermissions, useViewerUserId } from "@repo/hooks";
+import {
+  editableEventOf,
+  eventEditOpensFor,
+} from "@repo/hooks/event-edit-target";
 import { taskDuplicateSeed } from "@repo/hooks/task-page";
 import { useTaskPage } from "@repo/hooks/use-task-page";
 import { useWhoDirectory } from "@repo/hooks/use-who-directory";
@@ -57,6 +60,34 @@ import { MinutesPartPage } from "./minutes-part";
  * #7003, Tasks #7004). New event or New task with `&suggestion=<id>` is
  * This time last year's Add to calendar or Create task (#7811).
  */
+/**
+ * An event's Edit (`&edit=1`, 3A9, #7008), for an `events:update` holder or
+ * whoever made the event (Paul, 2026-12-16; `eventEditOpensFor`). Anyone
+ * else, and everyone while that is still being read, gets the event's page.
+ */
+function EventEditPlace({ eventId }: { eventId: string }) {
+  const router = useRouter();
+  const read = useEvent(eventId);
+  const opens = eventEditOpensFor({
+    permissions: useMyPermissions().data?.permissions as
+      | readonly string[]
+      | undefined,
+    viewerId: useViewerUserId(),
+    event: read.data,
+    eventFailed: read.isError,
+  });
+  if (!opens) return <EventPage eventId={eventId} />;
+  const page = eventWebHref(eventId);
+  return (
+    <EditEventPane
+      eventId={eventId}
+      onClose={() => router.push(page)}
+      // A series save can rebuild the meeting on screen with a new id.
+      onSaved={(leave) => router.push(leave ? PLACE_PATHS.calendar : page)}
+    />
+  );
+}
+
 export function EventsPlace() {
   const router = useRouter();
   const params = useSearchParams();
@@ -99,18 +130,7 @@ export function EventsPlace() {
         />
       );
     }
-    if (editing && can("events:update", granted)) {
-      const page = eventWebHref(eventId);
-      return (
-        <EditEventPane
-          key={eventId}
-          eventId={eventId}
-          onClose={() => router.push(page)}
-          // A series save can rebuild the meeting on screen with a new id.
-          onSaved={(leave) => router.push(leave ? PLACE_PATHS.calendar : page)}
-        />
-      );
-    }
+    if (editing) return <EventEditPlace key={eventId} eventId={eventId} />;
     // A new event or task starts its page afresh: no dialog carries over.
     return <EventPage key={eventId} eventId={eventId} />;
   }

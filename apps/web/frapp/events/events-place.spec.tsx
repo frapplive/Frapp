@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   push: vi.fn(),
   replace: vi.fn(),
   form: "wide" as "wide" | "narrow",
+  event: undefined as Record<string, unknown> | undefined,
 }));
 
 vi.mock("next/navigation", () => ({
@@ -20,7 +21,9 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useViewerUserId: () => "me",
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+  useEvent: () => ({ data: state.event, isError: false }),
 }));
 vi.mock("@repo/hooks/use-task-page", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-task-page")>()),
@@ -70,11 +73,19 @@ describe("/events' forms", () => {
     ["new=task", ["events:create", "members:view"], "Calendar"],
     ["event=e1&edit=1", OFFICER, "Edit event form"],
     ["event=e1&edit=1", ["events:create", "members:view"], "Event page"],
+    // Whoever made the event opens its Edit too (Paul, 2026-12-16).
+    [
+      "event=e1&edit=1",
+      ["events:create", "members:view"],
+      "Edit event form",
+      { id: "e1", created_by: "me" },
+    ],
     ["task=t1&edit=1", OFFICER, "Task beside"],
     ["task=t1&full=1&edit=1", OFFICER, "Task page"],
-  ])("?%s for %j opens %s", (query, permissions, shown) => {
+  ])("?%s for %j opens %s", (query, permissions, shown, event?) => {
     state.params = new URLSearchParams(query);
     state.permissions = permissions;
+    state.event = event ?? { id: "e1", created_by: "someone-else" };
     render(<EventsPlace />);
     expect(screen.getByText(shown)).toBeTruthy();
   });

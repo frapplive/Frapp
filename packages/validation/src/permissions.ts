@@ -226,17 +226,74 @@ export const SEMESTER_ROLLOVER_PERMISSIONS = [
   "semester:rollover",
 ] as const;
 
-/** What `PATCH /v1/events/:id` needs: the route's and the controller's. */
+/**
+ * What edits any event: `events:update` beside the controller's
+ * `members:view`. Whoever made an event edits it too ({@link mayEditEvent}).
+ */
 export const EDIT_EVENT_PERMISSIONS = [
   "events:update",
   "members:view",
 ] as const;
 
-/** What `DELETE /v1/events/:id` needs: the route's and the controller's. */
+/**
+ * What deletes any event: `events:delete` beside the controller's
+ * `members:view`. Whoever made an event deletes it too
+ * ({@link mayDeleteEvent}).
+ */
 export const DELETE_EVENT_PERMISSIONS = [
   "events:delete",
   "members:view",
 ] as const;
+
+/**
+ * Whether the viewer made this event, as `PATCH` and `DELETE /v1/events/:id`
+ * let its maker change it (Paul, 2026-12-16: "Yes, creators can edit
+ * theirs"). The server also asks that they are still a member who can see
+ * it, which an event the viewer is reading already says. They still need
+ * the controller's `members:view`.
+ */
+export function madeEvent(
+  event: { created_by?: string | null },
+  viewerId: string | null | undefined,
+  permissions: readonly string[] | null | undefined,
+): boolean {
+  return (
+    !!viewerId &&
+    event.created_by === viewerId &&
+    can("members:view", permissions)
+  );
+}
+
+/**
+ * Whether `PATCH /v1/events/:id` takes this viewer's edit of `event`: an
+ * `events:update` holder edits any, and whoever made it edits theirs. Points
+ * and Required stay with `events:update` (`setsRequirements` on the form).
+ */
+export function mayEditEvent(
+  event: { created_by?: string | null },
+  viewerId: string | null | undefined,
+  permissions: readonly string[] | null | undefined,
+): boolean {
+  return (
+    canAll(EDIT_EVENT_PERMISSIONS, permissions) ||
+    madeEvent(event, viewerId, permissions)
+  );
+}
+
+/**
+ * Whether `DELETE /v1/events/:id` takes this viewer's delete of `event`: an
+ * `events:delete` holder deletes any, and whoever made it deletes theirs.
+ */
+export function mayDeleteEvent(
+  event: { created_by?: string | null },
+  viewerId: string | null | undefined,
+  permissions: readonly string[] | null | undefined,
+): boolean {
+  return (
+    canAll(DELETE_EVENT_PERMISSIONS, permissions) ||
+    madeEvent(event, viewerId, permissions)
+  );
+}
 
 /**
  * What it takes to create an event: `POST /v1/events` carries `events:create`,

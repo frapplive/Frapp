@@ -29,6 +29,7 @@ import {
 } from './event-announcement.service';
 import { SystemPermissions } from '#domain/constants/permissions';
 import {
+  actingCreatorOf,
   eventOrganizerRole,
   filterVisibleEvents,
   isEventVisibleTo,
@@ -66,6 +67,7 @@ import {
   normalizeCheckInZone,
 } from './event-input';
 import { resolveCreateTiming, resolveUpdateTiming } from './event-timing-input';
+import { editChangesRequirements, eventEditRefusal } from './event-edit-access';
 import {
   keepUnseenLinks,
   normalizeFrappLinks,
@@ -754,6 +756,75 @@ export class EventService {
       input.created_by,
       [SystemPermissions.EVENTS_UPDATE],
     );
+  }
+
+  /**
+   * Refuses `PATCH /v1/events/:id` to anyone who may not make this edit
+   * (`event-edit-access.ts`): an `events:update` holder passes as before,
+   * with nothing read here. Anyone else passes only for an event they made
+   * and can still act for (`actingCreatorOf`), and only while the edit
+   * leaves who must come and the points as they are (403
+   * `event.requirements_officers_only`). An event that isn't there, one
+   * they can't see, and one someone else made all answer the same 403
+   * `event.edit_not_yours`, so the answer never confirms that a
+   * role-limited event exists.
+   */
+  async assertMayUpdate(
+    id: string,
+    chapterId: string,
+    actorId: string,
+    patch: UpdateEventInput,
+  ): Promise<void> {
+    if (
+      await this.rbac.memberHasAnyPermission(chapterId, actorId, [
+        SystemPermissions.EVENTS_UPDATE,
+      ])
+    ) {
+      return;
+    }
+    const event = await this.creatorsOwn(id, chapterId, actorId);
+    if (!event) throw eventEditRefusal('notYours');
+    if (editChangesRequirements(patch, event)) {
+      throw eventEditRefusal('requirements');
+    }
+  }
+
+  /**
+   * Refuses `DELETE /v1/events/:id` to anyone but an `events:delete` holder
+   * or the event's creator who can still act for it, as
+   * {@link assertMayUpdate} does for an edit. An `events:delete` holder
+   * deleting an id that isn't there still gets the no-op success.
+   */
+  async assertMayDelete(
+    id: string,
+    chapterId: string,
+    actorId: string,
+  ): Promise<void> {
+    if (
+      await this.rbac.memberHasAnyPermission(chapterId, actorId, [
+        SystemPermissions.EVENTS_DELETE,
+      ])
+    ) {
+      return;
+    }
+    if (!(await this.creatorsOwn(id, chapterId, actorId))) {
+      throw eventEditRefusal('deleteNotYours');
+    }
+  }
+
+  /** The event when `actorId` made it and can still act for it, else null. */
+  private async creatorsOwn(
+    id: string,
+    chapterId: string,
+    actorId: string,
+  ): Promise<Event | null> {
+    const event = await this.eventRepo.findById(id, chapterId);
+    if (!event || event.created_by !== actorId) return null;
+    const creator = await actingCreatorOf(event, chapterId, {
+      rbac: this.rbac,
+      memberRepo: this.memberRepo,
+    });
+    return creator === actorId ? event : null;
   }
 
   async update(

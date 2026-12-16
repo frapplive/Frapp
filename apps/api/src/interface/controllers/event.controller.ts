@@ -156,10 +156,16 @@ export class EventController {
     );
   }
 
+  // No `events:update` on the route: whoever made the event edits it too
+  // (Paul, 2026-12-16), which a route permission can't say, so
+  // `assertMayUpdate` decides.
   @Patch(':id')
   @ThrottleFanOutWrite()
-  @RequirePermissions(SystemPermissions.EVENTS_UPDATE)
-  @ApiOperation({ summary: 'Update an event' })
+  @ApiOperation({
+    summary: 'Update an event',
+    description:
+      "An `events:update` holder edits any event. Whoever made the event edits it too while they are still a member who can see it, but without `events:update` they can't change its points, whether everyone must come, the roles or people it requires, or turn on On the calendar only for an event with points or required for everyone (403 `event.requirements_officers_only`). Anyone else gets 403 `event.edit_not_yours`, the same for an event that isn't there or that they can't see.",
+  })
   async update(
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') actorId: string,
@@ -170,6 +176,7 @@ export class EventController {
     // `scope` is a control flag, not a column. Split it off here so it can never
     // reach the repository's update payload as a stray field.
     const { scope, ...patch } = dto;
+    await this.eventService.assertMayUpdate(id, chapterId, actorId, patch);
     await this.eventChannels.assertShowsIn(
       chapterId,
       actorId,
@@ -225,16 +232,20 @@ export class EventController {
     return this.eventChannels.removeAgendaItem(id, chapterId, userId, itemId);
   }
 
+  // No `events:delete` on the route, for the same reason as `update`.
   @Delete(':id')
-  @RequirePermissions(SystemPermissions.EVENTS_DELETE)
   @ApiOperation({
     summary: 'Delete an event, or cancel a recurring series from now forward',
+    description:
+      "An `events:delete` holder deletes any event, and whoever made the event deletes it while they are still a member who can see it. Anyone else gets 403 `event.delete_not_yours`, the same for an event that isn't there or that they can't see.",
   })
   async delete(
     @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') actorId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: DeleteEventQueryDto,
   ) {
+    await this.eventService.assertMayDelete(id, chapterId, actorId);
     await this.eventService.delete(id, chapterId, query.scope);
     return { success: true };
   }

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { eventMenuGrantsOf, eventMenuKeys } from "./event-menu";
+import {
+  eventGrantsFor,
+  eventMenuGrantsOf,
+  eventMenuKeys,
+} from "./event-menu";
 
 describe("eventMenuKeys (#7897)", () => {
   it("gives a member only Copy link", () => {
@@ -33,5 +37,43 @@ describe("eventMenuKeys (#7897)", () => {
     expect(eventMenuKeys(eventMenuGrantsOf(["events:delete"]))).toEqual([
       "copyLink",
     ]);
+  });
+
+  // Paul, 2026-12-16: Charlie made an event on the wrong date and could
+  // only Duplicate or Copy link, since the role held events:create alone.
+  describe("whoever made the event", () => {
+    const member = eventMenuGrantsOf(
+      ["members:view", "events:create"],
+      "charlie",
+    );
+
+    it("gets Edit and Delete on their own event", () => {
+      expect(
+        eventMenuKeys(eventGrantsFor(member, { created_by: "charlie" })),
+      ).toEqual(["edit", "duplicate", "copyLink", "delete"]);
+    });
+
+    it("gets neither on someone else's", () => {
+      expect(
+        eventMenuKeys(eventGrantsFor(member, { created_by: "dana" })),
+      ).toEqual(["duplicate", "copyLink"]);
+      expect(
+        eventMenuKeys(eventGrantsFor(member, { created_by: null })),
+      ).toEqual(["duplicate", "copyLink"]);
+    });
+
+    it("still needs members:view, as the controller does", () => {
+      const noView = eventMenuGrantsOf(["events:create"], "charlie");
+      expect(
+        eventMenuKeys(eventGrantsFor(noView, { created_by: "charlie" })),
+      ).toEqual(["copyLink"]);
+    });
+
+    it("needs the viewer known", () => {
+      const unknown = eventMenuGrantsOf(["members:view"], null);
+      expect(
+        eventMenuKeys(eventGrantsFor(unknown, { created_by: null })),
+      ).toEqual(["copyLink"]);
+    });
   });
 });
