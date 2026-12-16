@@ -195,6 +195,8 @@ export const REACTORS_WORDS = {
 export const CHAT_CARD_WORDS = {
   event: "Event",
   poll: "Poll",
+  /** A poll that takes more than one pick, after "Poll" in its type line. */
+  pickAny: "Pick any",
   task: "Task",
   /** The type line with what kind of it: "Event · Brotherhood". */
   typed: (kind: string, detail: string) => `${kind} · ${detail}`,
