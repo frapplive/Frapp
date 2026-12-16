@@ -812,6 +812,40 @@ describe("what today's chat draws on a row (#7590)", () => {
       expect(bubble("own")?.contains(reactions!)).toBe(false);
     });
 
+    it("overlaps the bubble's lower corner by 8, on the speaker's side (#8029)", () => {
+      for (const sender of [VIEWER, "member-2"]) {
+        const own = sender === VIEWER;
+        draw(
+          message({
+            sender_id: sender,
+            reactions: { [`reaction:${THUMBS}`]: ["member-3"] },
+          } as Partial<ChatMessage>),
+          { density: "bubbles" },
+        );
+        const reactions = document.querySelector('[data-slot="reactions"]')!;
+        expect(reactions.className).toContain("fr:-mt-2");
+        expect(reactions.className.includes("fr:justify-end")).toBe(own);
+        // The bubble makes room under its words for the chips' 8, and each
+        // chip sits on an opaque base so the bubble doesn't show through.
+        expect(bubble(own ? "own" : "theirs")!.className).toContain("fr:pb-3.5");
+        expect(
+          reactions.querySelectorAll('[data-slot="chip-base"]').length,
+        ).toBeGreaterThan(0);
+        cleanup();
+      }
+    });
+
+    it("keeps the reactions under the words in Cozy", () => {
+      draw(
+        message({
+          reactions: { [`reaction:${THUMBS}`]: ["member-3"] },
+        } as Partial<ChatMessage>),
+      );
+      const reactions = document.querySelector('[data-slot="reactions"]')!;
+      expect(reactions.className).toContain("fr:mt-1.5");
+      expect(reactions.className).not.toContain("fr:-mt-2");
+    });
+
     it("draws a card bare on the speaker's side, with no bubble", () => {
       draw(
         message({

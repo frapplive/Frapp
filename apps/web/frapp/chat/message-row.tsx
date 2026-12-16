@@ -521,6 +521,20 @@ function SentMessageBody({
     message._status === "pending" ? (
       <span className="fr:sr-only">{MESSAGE_WORDS.sending}</span>
     ) : null;
+  // Bubbles' chips ride the bubble's lower corner, overlapping it by 8
+  // (§11 § Bubbles, #8029), when they come straight under its words; under
+  // a card, files or a line they sit below, as in Cozy.
+  const chipsOnBubble =
+    bubbles &&
+    hasBubbleWords(message) &&
+    !card &&
+    !bidCard &&
+    !message.forwarded_from &&
+    message.attachment_count === 0 &&
+    !(message.link_preview && !message.is_deleted) &&
+    !albumOffer &&
+    !(showAgendaOffer && kit.agenda) &&
+    !message.gif;
   // Under the words, in every density: on the speaker's side in Bubbles.
   const tail = (
     <>
@@ -561,6 +575,7 @@ function SentMessageBody({
         message={message}
         kit={kit}
         own={own}
+        overlap={chipsOnBubble}
         picking={pickingMore}
         onPickingChange={setPickingMore}
       />
@@ -628,6 +643,8 @@ function SentMessageBody({
             tuckedClass(own, startsRun, endsRun),
             // A send in flight dims the bubble, not its words' colour (§11).
             !confirmed && !failed && "fr:opacity-in-flight",
+            // Room under the words for the chips riding its corner.
+            chipsOnBubble && "fr:pb-3.5",
           )}
         >
           <OnAccentContext.Provider value={own}>
@@ -1182,6 +1199,7 @@ function Reactions({
   own,
   picking,
   onPickingChange,
+  overlap = false,
 }: {
   message: ChatMessage;
   kit: RowKit;
@@ -1189,6 +1207,12 @@ function Reactions({
   own: boolean;
   picking: boolean;
   onPickingChange: (open: boolean) => void;
+  /**
+   * Bubbles, straight under the bubble: on its lower corner, the speaker's
+   * side, overlapping it by 8 (§11 § Bubbles), each chip on an opaque base
+   * so the bubble doesn't show through its tint.
+   */
+  overlap?: boolean;
 }) {
   // Keyed by the stored action (`reaction:` and the emoji), as today's chips
   // read them, after the viewer's block list: a blocked member's reaction is
@@ -1203,19 +1227,37 @@ function Reactions({
   // today's chat draws them, since who reacted came over as a count.
   const imported = selectImportedReactions(message.kind, message.payload);
   if (entries.length === 0 && imported.length === 0) return null;
+  const onBase = (key: string, chip: ReactNode) =>
+    overlap ? (
+      <span
+        key={key}
+        data-slot="chip-base"
+        className="fr:inline-flex fr:rounded-full fr:bg-raised"
+      >
+        {chip}
+      </span>
+    ) : (
+      chip
+    );
   return (
     <div
       data-slot="reactions"
+      data-overlap={overlap || undefined}
       className={cn(
-        "fr:mt-1.5 fr:flex fr:flex-wrap fr:items-center fr:gap-1.5",
+        "fr:flex fr:flex-wrap fr:items-center fr:gap-1.5",
+        overlap
+          ? "fr:relative fr:-mt-2 fr:max-w-bubble fr:px-2"
+          : "fr:mt-1.5",
         own && "fr:justify-end",
       )}
     >
       {imported.map((reaction) => {
         const glyph = importedReactionGlyph(reaction);
-        return (
+        const key = `imported:${reaction.emoji}:${reaction.name ?? ""}`;
+        return onBase(
+          key,
           <span
-            key={`imported:${reaction.emoji}:${reaction.name ?? ""}`}
+            key={key}
             role="img"
             aria-label={MESSAGE_WORDS.importedReaction(reaction.count, glyph)}
             data-slot="imported-reaction"
@@ -1225,12 +1267,13 @@ function Reactions({
               {glyph === reaction.emoji ? <Emoji emoji={glyph} /> : glyph}
             </span>
             <span aria-hidden="true">{reaction.count}</span>
-          </span>
+          </span>,
         );
       })}
       {entries.map(([emoji, users]) => {
         const mine = !!kit.viewerId && users.includes(kit.viewerId);
-        return (
+        return onBase(
+          emoji,
           <HoverWord
             key={emoji}
             // "Reacted with 👍 by You, Alex Brandt and 3 others" (#6627).
@@ -1254,11 +1297,13 @@ function Reactions({
               </span>
               {users.length}
             </button>
-          </HoverWord>
+          </HoverWord>,
         );
       })}
-      {kit.canReact ? (
-        <EmojiPicker
+      {kit.canReact
+        ? onBase(
+            "react",
+            <EmojiPicker
           open={picking}
           onOpenChange={onPickingChange}
           side="bottom"
@@ -1270,8 +1315,9 @@ function Reactions({
               <S.react aria-hidden="true" />
             </IconButton>
           }
-        />
-      ) : null}
+        />,
+          )
+        : null}
     </div>
   );
 }

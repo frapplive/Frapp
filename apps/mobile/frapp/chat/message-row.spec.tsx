@@ -1309,15 +1309,45 @@ describe("a message on the phone, in the new look", () => {
       expect(style(theirs).justifyContent).toBeUndefined();
     });
 
-    it("sits under the bubble in Bubbles", () => {
-      const drawn = draw(message("Dues", { reactions: reacted }), {
-        density: "bubbles",
-      });
-      const bubble = drawn.root.findByProps({ testID: "bubble-theirs" });
-      expect(bubble.findAllByProps({ testID: "reaction-chips" })).toHaveLength(
-        0,
-      );
-      expect(chipsOf(drawn)).toHaveLength(2);
+    it("overlaps the bubble's lower corner by 8 on the speaker's side in Bubbles (#8029)", () => {
+      const flat = (node: { props: { style: unknown } }) =>
+        Object.assign(
+          {},
+          ...[node.props.style].flat(3).filter(Boolean),
+        ) as Record<string, unknown>;
+      for (const sender of ["u1", "u2"]) {
+        const own = sender === "u2";
+        const drawn = draw(
+          message("Dues", { reactions: reacted, sender_id: sender }),
+          { density: "bubbles" },
+        );
+        const bubble = drawn.root.findByProps({
+          testID: own ? "bubble-own" : "bubble-theirs",
+        });
+        // Not inside the bubble: after it, pulled up over its foot.
+        expect(
+          bubble.findAllByProps({ testID: "reaction-chips" }),
+        ).toHaveLength(0);
+        const chips = flat(
+          drawn.root.findByProps({ testID: "reaction-chips" }),
+        );
+        expect(chips.marginTop).toBe(-8);
+        expect(chips.justifyContent).toBe(own ? "flex-end" : undefined);
+        // The bubble makes room under its words for the chips' 8.
+        expect(flat(bubble).paddingBottom).toBe(space[1.5] + 8);
+        expect(chipsOf(drawn)).toHaveLength(2);
+      }
+    });
+
+    it("sits under the words, not over them, in Cozy", () => {
+      const drawn = draw(message("Dues", { reactions: reacted }));
+      const style = Object.assign(
+        {},
+        ...[drawn.root.findByProps({ testID: "reaction-chips" }).props.style]
+          .flat()
+          .filter(Boolean),
+      ) as Record<string, unknown>;
+      expect(style.marginTop).toBe(space[1.5]);
     });
   });
 });
