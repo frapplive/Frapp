@@ -558,6 +558,17 @@ export function duplicateEventPath(eventId: string): string {
   return `${SHELL_PATHS.eventNew}?${EVENT_DUPLICATE_PARAM}=${encodeURIComponent(eventId)}`;
 }
 
+/** New event filled in from one of last year's suggestions (#7811). */
+export const EVENT_LAST_YEAR_PARAM = "suggestion";
+
+/**
+ * This time last year's Add to calendar (#7811),
+ * `/x/event-new?suggestion=<id>`: web's `/events?new=1&suggestion=<id>`.
+ */
+export function lastYearEventPath(suggestionId: string): string {
+  return `${SHELL_PATHS.eventNew}?${EVENT_LAST_YEAR_PARAM}=${encodeURIComponent(suggestionId)}`;
+}
+
 /** An event's Edit, `/x/event-edit?id=<id>` (3A9, #7008). */
 export function eventEditPath(eventId: string): string {
   return `${SHELL_PATHS.eventEdit}?${EVENT_ID_PARAM}=${encodeURIComponent(eventId)}`;

@@ -34,6 +34,7 @@ import {
   handedEventFormName,
   EVENT_FORM_ZONE_WORDS,
   eventFormDraftDuplicate,
+  eventFormDraftLastYear,
   eventFormRequiredEntries,
   eventFormRequiredMixed,
   eventFormTiming,
@@ -945,6 +946,25 @@ describe("parity with today's editor (#7897)", () => {
         { lat: "2", lng: "2" },
       ]),
     ).toEqual({ ok: false, problem: EVENT_FORM_ZONE_WORDS.badPoint(2) });
+  });
+
+  it("Add to calendar from last year lands on the same weekday this year, its year moved on (#7811)", () => {
+    const lastYear = {
+      ...mixed,
+      name: "Winter Formal 2025",
+      start_time: new Date(2025, 11, 14, 18, 0).toISOString(),
+      end_time: new Date(2025, 11, 14, 22, 0).toISOString(),
+    };
+    const draft = eventFormDraftLastYear(lastYear, now);
+    expect(draft).toMatchObject({
+      name: "Winter Formal 2026",
+      startTime: "18:00",
+      endTime: "22:00",
+    });
+    // A Sunday last year, a Sunday this year, a year on less a day.
+    expect(new Date(`${draft.date}T12:00:00`).getDay()).toBe(0);
+    expect(draft.date.startsWith("2026-12-")).toBe(true);
+    expect(draft.repeat.preset).toBe("NONE");
   });
 
   it("Duplicate moves an event of years ago to the next same weekday", () => {

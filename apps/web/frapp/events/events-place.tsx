@@ -26,6 +26,7 @@ import {
   isMinutesPart,
 } from "@repo/validation";
 import { CalendarPage } from "../calendar/calendar-page";
+import { LastYearEventPlace, LastYearTaskPlace } from "../calendar/last-year";
 import { MinutesEditorPage } from "../minutes/minutes-editor";
 import { PLACE_PATHS } from "../shell/pages";
 import { useWindowForm } from "../shell/use-window-form";
@@ -53,7 +54,8 @@ import { MinutesPartPage } from "./minutes-part";
  * (`?task=<id>`, 3A8 #7007; beside Calendar's list, #8003, or on its own
  * page with `&full=1`), New event (`?new=1`, with `&day=` for its
  * day) or New task (`?new=task`), or Calendar (Schedule #7002, Month
- * #7003, Tasks #7004).
+ * #7003, Tasks #7004). New event or New task with `&suggestion=<id>` is
+ * This time last year's Add to calendar or Create task (#7811).
  */
 export function EventsPlace() {
   const router = useRouter();
@@ -122,7 +124,18 @@ export function EventsPlace() {
     }
     return <TaskPage key={taskId} taskId={taskId} />;
   }
+  const fromSuggestion = params.get(WEB_ADDRESS_PARAMS.events.suggestion);
   if (intent === NEW_TASK_INTENT && canAll(TASK_CREATE_PERMISSIONS, granted)) {
+    if (fromSuggestion) {
+      return (
+        <LastYearTaskPlace
+          key={fromSuggestion}
+          suggestionId={fromSuggestion}
+          waiting={<CalendarPage />}
+          onLeave={() => router.replace(CALENDAR_TASKS_PATH)}
+        />
+      );
+    }
     const duplicateOf = params.get(WEB_ADDRESS_PARAMS.events.duplicate);
     if (duplicateOf) {
       return (
@@ -147,6 +160,18 @@ export function EventsPlace() {
     intent !== NEW_TASK_INTENT &&
     canAll(EVENT_CREATE_PERMISSIONS, granted)
   ) {
+    if (fromSuggestion) {
+      return (
+        <LastYearEventPlace
+          key={fromSuggestion}
+          suggestionId={fromSuggestion}
+          waiting={<CalendarPage />}
+          onLeave={(id) =>
+            router.replace(id ? eventWebHref(id) : CALENDAR_TASKS_PATH)
+          }
+        />
+      );
+    }
     const duplicateOf = params.get(WEB_ADDRESS_PARAMS.events.duplicate);
     if (duplicateOf) {
       return (

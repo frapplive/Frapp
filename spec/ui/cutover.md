@@ -175,8 +175,9 @@ accounts included, whatever their switch said before. Fixes go to the new look o
   while the app runs, opens the new Frapp's screen (`newFrappTargetOf` in
   `apps/mobile/lib/notifications/new-frapp-targets.ts`): a channel at its message, a thread over its
   channel, points and service hours on Profile, a billing notice on the Profile tab, the Directory, a
-  prospect, and suggested tasks on Calendar's Tasks (the new look has no suggested-tasks list yet,
-  [#7811](https://github.com/frapplive/Frapp/issues/7811)). Since
+  prospect, and suggested tasks on the minutes they came from, or on Calendar's Tasks, where
+  Suggested and This time last year list them
+  ([#7811](https://github.com/frapplive/Frapp/issues/7811)). Since
   [#8046](https://github.com/frapplive/Frapp/issues/8046) it also opens the new screen straight for
   the routes that used to hand an arrival on from today's screen (an event, a task, a task posting,
   Activity, a day, Documents, settings, a new report's list): on device a

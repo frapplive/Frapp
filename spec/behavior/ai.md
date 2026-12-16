@@ -1259,6 +1259,12 @@ So once a week Frapp compares the coming six weeks with the same six weeks a yea
   One list, titled "Suggested" ([`../ui/mobile/screens.md`](../ui/mobile/screens.md), Suggested), holds the tasks from posted minutes and last year's tasks, one card at a time, and under a "This time last year" heading last year's events (2026-11-19: last year's tasks joined the one-at-a-time cards).
   The "This time last year" notice opens it, and Events and Tasks each show one row leading to it while something is waiting.
   "Add to calendar" opens the phone's ordinary New event form on the same template web builds.
+- **Where it is in the new look** (#7811; Paul's pick on card 380, 2026-12-16: "last-year in Calendar Tasks").
+  On both apps, Calendar's Tasks view lists them in a **This time last year** section under Suggested, last year's events first, then its tasks, each row titled by the event or task with its line ("Held on December 14, 2025. I don’t see it on this year’s calendar.").
+  A row opens the form filled in from it: Add to calendar opens New event on last year's event moved to this year (`eventFormDraftLastYear`, the same rule as above), and Create task opens New task's form on last year's task, whose Create task accepts the suggestion.
+  Its "..." (a long press on the phone) holds Add to calendar or Create task, **Already planned** and **Not this year**, both saved at once with a toast; a task's Not this year dismisses it as an event's does.
+  The section shows whatever the server lists the viewer, so an officer with "Edit events" but not "Manage tasks" sees last year's events there without the minutes' Suggested section.
+  The "This time last year" notice opens Calendar's Tasks.
 - **Who sees one.**
   The people who plan the chapter's calendar and task board, not every member.
   An event's suggestion needs "Edit events" (`events:update`), a task's needs "Manage tasks" (`tasks:manage`), each with its module on, and the member must be able to open last year's event or task.

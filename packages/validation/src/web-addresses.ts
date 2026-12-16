@@ -80,6 +80,10 @@ export const WEB_ADDRESS_PARAMS = {
     // An event's Duplicate (#7897): New event filled in from it,
     // `?new=1&duplicate=<id>`.
     duplicate: "duplicate",
+    // This time last year's Add to calendar or Create task (#7811): New
+    // event or New task filled in from the suggestion,
+    // `?new=1&suggestion=<id>` or `?new=task&suggestion=<id>`.
+    suggestion: "suggestion",
     // A task's Reassign (#8003): its Edit with the people picker open,
     // `?task=<id>&edit=1&who=1`.
     who: "who",

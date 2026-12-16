@@ -1,4 +1,10 @@
-import { localClock, localIsoDate } from "@repo/formatting";
+import {
+  datedDaysThisYear,
+  localClock,
+  localIsoDate,
+  nameForThisYear,
+  sameWeekdayThisYear,
+} from "@repo/formatting";
 import {
   CHECK_IN_OPENS_ERROR,
   checkInOpensMinutes,
@@ -402,6 +408,40 @@ export function eventFormDraftDuplicate(
     if (moved && ahead(moved.date, moved.startTime)) return moved;
   }
   return draft;
+}
+
+/**
+ * "This time last year"'s Add to calendar (#3930, #7811): New event filled
+ * in from last year's event as Duplicate fills it, then moved to the same
+ * weekday this year (`sameWeekdayThisYear`, an all-day or time-TBD event by
+ * its own days), with a year in its name moved on ("Winter Formal 2025"
+ * becomes "Winter Formal 2026"). Today's phone form did the same
+ * (`lastYearTemplate`).
+ */
+export function eventFormDraftLastYear(
+  event: EventEditStored,
+  now: Date,
+  setsRequirements = true,
+): EventFormDraft {
+  const read = eventFormDraftOf(event, null);
+  const draft = setsRequirements ? read : withEventFormRequired(read, false);
+  if (draft.allDay || draft.timeTbd) {
+    const days = datedDaysThisYear(draft.date, draft.lastDay, now);
+    if (!days) return draft;
+    const moved = withEventFormDate(draft, days.startDate);
+    const start = new Date(`${days.startDate}T12:00:00`);
+    return {
+      ...moved,
+      lastDay: days.lastDay,
+      name: nameForThisYear(draft.name, event.start_time, start),
+    };
+  }
+  const start = sameWeekdayThisYear(event.start_time, now);
+  if (!start) return draft;
+  return {
+    ...withEventFormDate(draft, localIsoDate(start)),
+    name: nameForThisYear(draft.name, event.start_time, start),
+  };
 }
 
 /** An event an Ask card proposes, as the form reads it (`NewEventSuggestionDto`). */

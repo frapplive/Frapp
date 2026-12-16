@@ -32,6 +32,7 @@ import {
 import {
   NOTIFICATIONS_WORDS,
   eventWebHref,
+  minutesWebHref,
   notificationsLabel,
   type ShellPlace,
 } from "@repo/validation";
@@ -53,12 +54,14 @@ import {
   profilePath,
 } from "./pages";
 import { useShellAccess } from "./use-shell-access";
+import { CALENDAR_TASKS_PATH } from "../tasks/task-paths";
 import {
   CHAT_REPORTS_HOME,
   oldSettingsWebPath,
 } from "@repo/hooks/settings-old-links";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { serviceReviewWebPath } from "@repo/hooks/settings-pages";
+import { AI_SUGGESTIONS_NOTIFICATION_SCREEN } from "@repo/hooks/use-ai-suggestions";
 import { S, type SymbolIcon } from "../ui/symbol";
 
 /** A notification, as far as the panel reads it. */
@@ -169,7 +172,35 @@ export function entryAddress(
   // in Calendar, where the new look keeps them (3B12, #7290), never today's
   // `/meetings/<id>`. One that names no event opens Calendar.
   const event = minutesEventOf(row.data);
-  return event && page === PLACE_PATHS.calendar ? eventWebHref(event) : page;
+  if (event && page === PLACE_PATHS.calendar) return eventWebHref(event);
+  // Suggested tasks (#7811): from minutes, on those minutes, where the
+  // card decides them (their address hands them to their event's page or
+  // their own); last year's and any other, Calendar's Tasks, where
+  // Suggested and This time last year are listed.
+  const suggestions = suggestionsSourceOf(row.data);
+  if (suggestions && page === PLACE_PATHS.calendar) {
+    return suggestions.meetingId
+      ? minutesWebHref(suggestions.meetingId)
+      : CALENDAR_TASKS_PATH;
+  }
+  return page;
+}
+
+/** The minutes a suggestions notice names, when it is one (#7811). */
+function suggestionsSourceOf(
+  data: unknown,
+): { meetingId: string | null } | null {
+  if (typeof data !== "object" || data === null) return null;
+  const target = (data as { target?: unknown }).target;
+  if (typeof target !== "object" || target === null) return null;
+  const { screen, sourceType, sourceId } = target as Record<string, unknown>;
+  if (screen !== AI_SUGGESTIONS_NOTIFICATION_SCREEN) return null;
+  return {
+    meetingId:
+      sourceType === "meeting" && typeof sourceId === "string" && sourceId
+        ? sourceId
+        : null,
+  };
 }
 
 /**

@@ -21,6 +21,7 @@ import { nudgePeopleLine, TASK_NUDGE_WORDS } from "@repo/validation";
 import { asRoute } from "@/lib/href";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { minutesOpeningRoute } from "../resources/open-file";
+import { LastYearRowView } from "./last-year";
 import { taskPath } from "../shell/places";
 import { useTaskRowMenu } from "../tasks/task-menu";
 import { ConfirmStep } from "../tasks/task-sheets";
@@ -261,6 +262,7 @@ function TaskViewRowView({
     return held ? <HeldOpenRow row={row} /> : <OpenRow row={row} />;
   }
   if (row.kind === "suggested") return <SuggestedRow row={row} />;
+  if (row.kind === "last-year") return <LastYearRowView row={row} />;
   const face = (userId: string, step: "base" | "small" = "base") => (
     <Face
       key={userId}

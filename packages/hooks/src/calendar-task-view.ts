@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { formatDay, formatDueLabel } from "@repo/formatting";
 import {
   AI_SUGGESTION_COPY,
+  LAST_YEAR_COPY,
   can,
   DEFAULT_POINT_WORDS,
   mayNudgeTask,
@@ -41,6 +42,7 @@ import {
 } from "./use-ai-suggestions";
 import { useMeetings, type MeetingSummary } from "./use-meetings";
 import { minutesOpening, type MinutesOpening } from "./resources-minutes";
+import { lastYearRows, type LastYearRow } from "./last-year-suggestions";
 import { useMemberDisplayNames } from "./use-members";
 import { useNow } from "./use-now";
 import { usePointWords } from "./use-point-words";
@@ -207,6 +209,20 @@ export type TaskViewRow =
       opening: MinutesOpening;
       title: string;
       meta: string;
+    }
+  | {
+      /**
+       * One of last year's suggestions (#7811): its row's press opens the
+       * form filled in from it, its ⋯ has Already planned and Not this year.
+       */
+      kind: "last-year";
+      key: string;
+      suggestionId: string;
+      /** Last year's event (Add to calendar) or task (Create task). */
+      what: LastYearRow["kind"];
+      title: string;
+      meta: string;
+      seed: LastYearRow["seed"];
     }
   | {
       kind: "open";
@@ -572,6 +588,30 @@ function suggestedSection(
   ];
 }
 
+/**
+ * This time last year (#7811; Paul's pick, 2026-12-16): under Suggested,
+ * last year's events and tasks the chapter hasn't got this year, each
+ * decided in place.
+ */
+function lastYearSection(
+  suggestions: readonly AiSuggestion[],
+): TaskViewSection[] {
+  const rows = lastYearRows(suggestions);
+  if (rows.length === 0) return [];
+  return [
+    {
+      key: "last-year",
+      title: LAST_YEAR_COPY.heading,
+      count: String(rows.length),
+      rows: rows.map(({ kind, ...row }) => ({
+        ...row,
+        kind: "last-year",
+        what: kind,
+      })),
+    },
+  ];
+}
+
 /** Everything the Tasks view lists, in order, for one scope. */
 export function calendarTaskView(input: {
   tasks: readonly TaskRowModel[];
@@ -597,13 +637,21 @@ export function calendarTaskView(input: {
   const open = selectOpenTasks([...input.open]);
   const lines = { viewerId, nameOf: input.nameOf, now };
 
+  // Last year's suggestions are read for whoever may decide one (an
+  // event's takes Edit events, a task's Manage tasks, #4549), and the
+  // server lists only those this viewer may, so they show as listed.
+  const lastYear = lastYearSection(input.suggestions ?? []);
+
   // A member under Whole chapter: Up for grabs alone (Paul, #7004).
   if (scope === "chapter" && !canManage) {
-    return upForGrabsSection(
-      open.filter((posting) => posting.viewer_can_claim === true),
-      now,
-      words,
-    );
+    return [
+      ...lastYear,
+      ...upForGrabsSection(
+        open.filter((posting) => posting.viewer_can_claim === true),
+        now,
+        words,
+      ),
+    ];
   }
 
   const sections: TaskViewSection[] = [];
@@ -613,6 +661,9 @@ export function calendarTaskView(input: {
         ...suggestedSection(input.suggestions ?? [], input.meetings ?? [], now),
       );
     }
+  }
+  sections.push(...lastYear);
+  if (canManage) {
     const waiting = tasks.filter((row) => {
       if (row.assigneeId === viewerId) return false;
       const controls = taskScreenControls({
@@ -765,11 +816,17 @@ export function useCalendarTaskView(
   const permissions = useMyPermissions().data?.permissions as
     readonly string[] | undefined;
   const canManage = can("tasks:manage", permissions);
+  // Suggestions from minutes are a task manager's (#7460); last year's
+  // events are also for whoever may edit events (#7811, `ai.md` § Who
+  // sees one).
+  const readsSuggestions = canManage || can("events:update", permissions);
   const tasksQuery = useTasks();
   const openQuery = useOpenTasks({ enabled });
   // Suggested is an officer's (#7460). The server lists only what the
   // caller could accept, so these reads are skipped for anyone else.
-  const suggestionsQuery = useAiSuggestions({ enabled: enabled && canManage });
+  const suggestionsQuery = useAiSuggestions({
+    enabled: enabled && readsSuggestions,
+  });
   const meetingsQuery = useMeetings({
     enabled:
       enabled &&
@@ -791,7 +848,9 @@ export function useCalendarTaskView(
         ? calendarTaskView({
             tasks: readTaskRows(tasksQuery.data),
             open: openQuery.data ?? [],
-            suggestions: canManage ? (suggestionsQuery.data?.items ?? []) : [],
+            suggestions: readsSuggestions
+              ? (suggestionsQuery.data?.items ?? [])
+              : [],
             meetings: meetingsWait ? null : (meetingsQuery.data ?? []),
             scope,
             viewerId,
@@ -811,6 +870,7 @@ export function useCalendarTaskView(
       scope,
       viewerId,
       canManage,
+      readsSuggestions,
       nameFor,
       nowMs,
       point,
@@ -826,17 +886,15 @@ export function useCalendarTaskView(
     loading:
       (tasksQuery.data === undefined && !tasksQuery.isError) ||
       (enabled &&
-        canManage &&
-        (suggestionsQuery.isLoading || meetingsQuery.isLoading)),
+        ((readsSuggestions && suggestionsQuery.isLoading) ||
+          (canManage && meetingsQuery.isLoading))),
     failed: tasksQuery.data === undefined && tasksQuery.isError,
     retrying: tasksQuery.isFetching,
     retry: () => {
       void tasksQuery.refetch();
       void openQuery.refetch();
-      if (canManage) {
-        void suggestionsQuery.refetch();
-        if (meetingsQuery.isError) void meetingsQuery.refetch();
-      }
+      if (readsSuggestions) void suggestionsQuery.refetch();
+      if (canManage && meetingsQuery.isError) void meetingsQuery.refetch();
     },
   };
 }

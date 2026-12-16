@@ -76,6 +76,9 @@ function flippedPath(pathname: string): string | null {
 }
 
 /** Today's two minutes screens, and which part each opens. */
+/** Today's list of suggested tasks, which the suggestions push opens. */
+const SUGGESTED_TASKS = "/suggested-tasks";
+
 const MINUTES_SCREENS: Readonly<Record<string, "minutes" | "transcript">> = {
   "/minutes-details": "minutes",
   "/minutes-transcript": "transcript",
@@ -89,6 +92,8 @@ const MINUTES_SCREENS: Readonly<Record<string, "minutes" | "transcript">> = {
  * which draws the recorder.
  */
 export function minutesIdOf(target: NotificationTarget): string | null {
+  // The suggestions push names the minutes its tasks came from (#7811).
+  if (target.pathname === SUGGESTED_TASKS) return param(target, "meetingId");
   if (!MINUTES_SCREENS[target.pathname]) return null;
   if (param(target, "record") === "1") return null;
   return param(target, "id");
@@ -128,6 +133,18 @@ export function newFrappTargetOf(
     const meetingId = minutesIdOf(target);
     if (!meetingId || !minutes) return null;
     return one(minutesHandoff(meetingId, minutesScreen, minutes)?.path);
+  }
+  // The suggestions push (#7811): suggested tasks from minutes open those
+  // minutes where `minutesHandoff` places them (their event's card, or
+  // their own screen with no event); any other, last year's among them,
+  // Calendar's Tasks, where Suggested and This time last year are listed.
+  if (target.pathname === SUGGESTED_TASKS) {
+    const meetingId = minutesIdOf(target);
+    const onMinutes =
+      meetingId && minutes
+        ? minutesHandoff(meetingId, "minutes", minutes)?.path
+        : null;
+    return one(onMinutes ?? flippedPath(target.pathname));
   }
   if (
     (OLD_PHONE_SETTINGS_ROUTES as readonly string[]).includes(target.pathname)

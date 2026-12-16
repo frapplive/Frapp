@@ -423,6 +423,24 @@ describe("entryAddress", () => {
     ).toBe("/events");
   });
 
+  it("opens suggested tasks on their minutes, and last year's on Calendar's Tasks (#7811)", () => {
+    const suggestions = (target: Record<string, unknown>) =>
+      entryAddress({
+        id: "n3",
+        title: "3 suggested tasks to review",
+        created_at: now,
+        data: { target: { screen: "ai_suggestions", ...target } },
+      });
+    // The minutes' address hands them to their event's page or their own.
+    expect(suggestions({ sourceType: "meeting", sourceId: "m1" })).toBe(
+      "/meetings/m1",
+    );
+    expect(suggestions({ sourceType: "event", sourceId: "ev-2025" })).toBe(
+      "/events?view=tasks",
+    );
+    expect(suggestions({})).toBe("/events?view=tasks");
+  });
+
   it("opens a new member's page, and your Points or Hours (3D7, #7439)", () => {
     const isMember = (id: string) => id === "u-1";
     const notice = (data: Record<string, unknown>, places?: Set<never>) =>
