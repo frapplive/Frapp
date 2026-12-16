@@ -3,11 +3,13 @@
 // verdict fails a run that hung, crashed or measured nothing.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { CLEARTEXT_HOSTS, networkSecurityConfig, patchManifest } from "../android-proof-cleartext.mjs";
-import { idleCpuIn, judge, opensIn, readRuns } from "../emulator-open-times.mjs";
+import { idleCpu, idleOnIn, judge, opensIn, readRuns, threadTicks } from "../emulator-open-times.mjs";
 
 const MANIFEST = `<manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <application android:name=".MainApplication" android:label="@string/app_name">
@@ -103,9 +105,79 @@ describe("emulator-open-times", () => {
     ]);
   });
 
-  it("reads the idle CPU line, and null when a run has none", () => {
-    assert.equal(idleCpuIn(["x\nFRAPP_IDLE_CPU 97\n"]), 97);
-    assert.equal(idleCpuIn(["FRAPP_OPEN_MS general 3000\n"]), null);
+  // Two snapshots as the device prints them: `<tid> <stat>`, utime and stime
+  // in proc(5)'s fields 14 and 15, a thread name with a space in it.
+  const stat = (tid, name, utime, stime) =>
+    `${tid} ${tid} (${name}) S 1 1 0 0 -1 4194624 100 0 0 0 ${utime} ${stime} 0 0 20 0 40 0 1000 0 0`;
+
+  it("reads each thread's ticks after its name, spaces in the name included", () => {
+    const threads = threadTicks([stat(101, "mqt_v_js", 50, 7), stat(102, "Binder:12 3", 4, 1), "garbage"].join("\n"));
+    assert.deepEqual([...threads], [
+      ["101", { name: "mqt_v_js", ticks: 57 }],
+      ["102", { name: "Binder:12 3", ticks: 5 }],
+    ]);
+  });
+
+  it("turns two snapshots 10 s apart into the JS thread's and the process's share of a core", () => {
+    const before = [stat(101, "mqt_v_js", 100, 0), stat(102, "RenderThread", 10, 0), stat(103, "gone", 5, 0)].join("\n");
+    // The JS thread ran 9.5 s of 10; a thread born between the snapshots is left out.
+    const after = [stat(101, "mqt_v_js", 1000, 50), stat(102, "RenderThread", 30, 0), stat(104, "new", 500, 0)].join("\n");
+    assert.deepEqual(idleCpu(before, after), { js: 95, total: 97 });
+    assert.deepEqual(idleCpu(stat(1, "main", 0, 0), stat(1, "main", 20, 0)), { js: null, total: 2 });
+    assert.deepEqual(idleCpu(null, after), { js: null, total: null });
+  });
+
+  it("reads where the idle sample was taken, unknown unless proven home", () => {
+    assert.equal(idleOnIn(["x\nFRAPP_IDLE_ON home\n"]), "home");
+    assert.equal(idleOnIn(["FRAPP_IDLE_ON channel\n"]), "unknown");
+    assert.equal(idleOnIn(["FRAPP_OPEN_MS general 3000\n"]), "unknown");
+  });
+
+  it("judges the idle sample: busy on Chat home is a catch, an unknown one never passes", () => {
+    const home = { reachedChatHome: true, openTimedOut: false };
+    const runs = [
+      { name: "run-1", exit: 0, opens: six(900), ...home, idleOn: "home", idleCpu: { js: 2, total: 4 } },
+      { name: "run-2", exit: 0, opens: six(900), ...home, idleOn: "home", idleCpu: { js: 96, total: 140 } },
+      // No JS thread found: the process's share is judged instead.
+      { name: "run-3", exit: 0, opens: six(900), ...home, idleOn: "home", idleCpu: { js: null, total: 80 } },
+      // Busy, but not proven on Chat home: no catch, and no pass either.
+      { name: "run-4", exit: 0, opens: six(900), ...home, idleOn: "unknown", idleCpu: { js: 99, total: 99 } },
+      { name: "run-5", exit: 0, opens: six(900), ...home, idleOn: "home", idleCpu: { js: null, total: null } },
+    ];
+    const verdict = judge(runs, 5000, 6, 30);
+    assert.deepEqual(verdict.catches, ["run-2", "run-3"]);
+    assert.deepEqual(verdict.problems, [
+      "run-2: idle on Chat home at 96% of a core, over 30%",
+      "run-3: idle on Chat home at 80% of a core, over 30%",
+      "run-4: idle sample not proven on Chat home (unknown)",
+      "run-5: idle sample on Chat home read no CPU",
+    ]);
+    assert.equal(judge(runs.slice(0, 1), 5000, 6, 30).ok, true);
+    assert.throws(() => judge(runs, 5000, 6, 0), /must be positive numbers/);
+  });
+
+  it("labels a sample not proven on Chat home as unknown in the summary", () => {
+    const run = { name: "run-1", exit: 0, opens: six(900), reachedChatHome: true, openTimedOut: false };
+    const summary = (idleOn) => judge([{ ...run, idleOn, idleCpu: { js: 99, total: 99 } }], 5000, 6, 30).summary;
+    assert.match(summary("unknown"), /\| unknown \(99% \/ 99%, not proven on Chat home\) \|/);
+    assert.match(summary("home"), /\| 99% \/ 99% \|/);
+  });
+
+  it("judges against the CPU line the command line gives", () => {
+    const dir = mkdtempSync(join(tmpdir(), "open-times-cli-"));
+    mkdirSync(join(dir, "run-1"));
+    writeFileSync(join(dir, "run-1", "exit"), "0\n");
+    writeFileSync(
+      join(dir, "run-1", "maestro.out"),
+      six(900).map((o) => `FRAPP_OPEN_MS ${o.channel} ${o.ms}`).join("\n") + "\nFRAPP_IDLE_ON home\n",
+    );
+    // The JS thread at 40 % of a core over the 10 s sample.
+    writeFileSync(join(dir, "run-1", "threads-before.txt"), `${stat(7, "mqt_v_js", 0, 0)}\n`);
+    writeFileSync(join(dir, "run-1", "threads-after.txt"), `${stat(7, "mqt_v_js", 400, 0)}\n`);
+    const script = join(dirname(fileURLToPath(import.meta.url)), "..", "emulator-open-times.mjs");
+    const run = (cpu) => spawnSync(process.execPath, [script, dir, "5000", "6", cpu], { encoding: "utf8", env: { ...process.env, GITHUB_STEP_SUMMARY: "" } });
+    assert.equal(run("50").status, 0);
+    assert.equal(run("30").status, 1);
   });
 
   it("reads one run's opens once when Maestro logged them in two files", () => {
@@ -133,6 +205,13 @@ describe("emulator-open-times", () => {
     assert.deepEqual([runs[0].reachedChatHome, runs[2].reachedChatHome], [false, true]);
     assert.deepEqual([runs[0].openTimedOut, runs[2].openTimedOut], [false, true]);
     assert.deepEqual(runs.map((r) => r.leftOnChatHome), [false, true, false]);
-    assert.equal(judge(runs, 5000, 1).problems.length, 1);
+    // run-10's missing exit, and no run proved an idle sample on Chat home.
+    assert.equal(judge(runs, 5000, 1).problems.length, 4);
+    writeFileSync(join(dir, "run-1", "idle-on.log"), "FRAPP_IDLE_ON home\n");
+    writeFileSync(join(dir, "run-1", "threads-before.txt"), `${stat(7, "mqt_js", 10, 0)}\n`);
+    writeFileSync(join(dir, "run-1", "threads-after.txt"), `${stat(7, "mqt_js", 30, 0)}\n`);
+    const again = readRuns(dir);
+    assert.equal(again[0].idleOn, "home");
+    assert.deepEqual(again[0].idleCpu, { js: 2, total: 2 });
   });
 });

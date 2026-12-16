@@ -6,7 +6,7 @@
 # ReactiveCircus/android-emulator-runner, which runs each `script:` line in
 # its own shell, so everything lives here.
 #
-#   APK=... RESULTS=... REPEATS=4 LIMIT_MS=5000 mobile-emulator-proof.sh
+#   APK=... RESULTS=... REPEATS=4 LIMIT_MS=8000 CPU_LIMIT=30 mobile-emulator-proof.sh
 #
 # The login is the local demo seed's, read from scripts/demo/seed-demo.mjs
 # (LOCAL_DEMO_*), which only a loopback stack accepts; nothing here is a
@@ -19,6 +19,7 @@ root="$PWD"
 : "${RESULTS:?set RESULTS to where each run is kept}"
 REPEATS="${REPEATS:-4}"
 LIMIT_MS="${LIMIT_MS:-8000}"
+CPU_LIMIT="${CPU_LIMIT:-30}"
 flow="$root/apps/mobile/.maestro/proof/channel-hang.yaml"
 mkdir -p "$RESULTS"
 login="$(node --input-type=module -e '
@@ -50,6 +51,7 @@ recorder=$!
 for i in $(seq 1 "$REPEATS"); do
   run="$RESULTS/run-$i"
   mkdir -p "$run"
+  api_from="$(wc -l </tmp/web-walk-api.log 2>/dev/null || echo 0)"
   started="$(date +%s)"
   set +e
   # Flattened, so Maestro's log (which holds the flow's console lines) and
@@ -78,21 +80,51 @@ for i in $(seq 1 "$REPEATS"); do
   # The hang of 2026-12-15 was Chat home and its channel list drawing each
   # other forever (#8052): the JS thread never rested. Its direct mark is the
   # app's CPU while it sits idle on Chat home, which a healthy tree leaves
-  # near zero. Back from the channel the flow ends in, let it settle, then
-  # read the app's CPU ticks over 10 s (/proc/<pid>/stat, 100 ticks a
-  # second, so ticks / 10 is the percent of one core).
-  pid="$(adb shell pidof live.frapp.mobile 2>/dev/null | tr -d '\r' | awk '{print $1}')"
+  # near zero. Back to Chat home (settle-home.yaml), let it settle, then
+  # snapshot every thread's CPU ticks twice, 10 s apart
+  # (/proc/<pid>/task/*/stat); emulator-open-times.mjs turns them into the
+  # JS thread's and the process's share of a core. The snapshots are taken
+  # whenever the app has a pid, even if settle-home failed (a busy JS thread
+  # can answer Back late), but the sample counts only when it is proven to
+  # be Chat home in the foreground: the window in focus is the app's, and
+  # Chat home's channel filter is on screen after the second snapshot.
+  # Anything else is "unknown", and an unknown sample never counts as a pass.
+  set +e
+  (cd "$run" && timeout 120 maestro test "$root/apps/mobile/.maestro/proof/settle-home.yaml" >"$run/settle.out" 2>&1)
+  settled=$?
+  set -e
+  # `|| true`: pidof exits 1 when the app is gone (a crash), which under
+  # pipefail would end the script before the verdict is written.
+  pid="$(adb shell pidof live.frapp.mobile 2>/dev/null | tr -d '\r' | awk '{print $1}' || true)"
+  on=unknown
+  echo "settle_exit=$settled" >"$run/settle-exit.txt"
   if [ -n "$pid" ]; then
-    adb shell input keyevent 4 || true
     sleep 5
-    ticks() { adb shell cat "/proc/$pid/stat" 2>/dev/null | tr -d '\r' | awk '{print $14 + $15}'; }
-    before="$(ticks)"
+    snapshot() { adb shell "cd /proc/$pid/task 2>/dev/null && for t in *; do echo \"\$t \$(cat \$t/stat 2>/dev/null)\"; done" | tr -d '\r'; }
+    snapshot >"$run/threads-before.txt" || true
     sleep 10
-    after="$(ticks)"
-    if [ -n "$before" ] && [ -n "$after" ]; then
-      echo "FRAPP_IDLE_CPU $(( (after - before) / 10 ))" | tee "$run/idle-cpu.log"
+    snapshot >"$run/threads-after.txt" || true
+    adb exec-out screencap -p >"$run/idle-sample.png" || true
+    # The resumed activity now, from the activity manager: the window
+    # manager's full dump opens with a saved copy from the last ANR, whose
+    # focus line can be stale.
+    focus="$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 -E 'topResumedActivity|mResumedActivity' || true)"
+    echo "$focus" >"$run/idle-focus.txt"
+    timeout 120 maestro hierarchy --compact >"$run/idle-hierarchy.csv" 2>/dev/null || true
+    if printf '%s' "$focus" | grep -q 'live.frapp.mobile' && grep -q 'Filter channels' "$run/idle-hierarchy.csv"; then
+      on=home
     fi
   fi
+  echo "FRAPP_IDLE_ON $on" | tee "$run/idle-on.log"
+  # What the app asked the API during this run, by method, path and status
+  # (the API's request log, http-request-log.ts), so the job log shows
+  # whether the list's reads (unread counts, notification preferences) ran.
+  tail -n "+$(( api_from + 1 ))" /tmp/web-walk-api.log 2>/dev/null \
+    | sed -nE 's/.*"method":"([A-Z]+)".*"path":"([^"]*)".*"statusCode":([0-9]+).*/\1 \2 \3/p' \
+    | sort | uniq -c | sort -rn >"$run/api.txt" || true
+  echo "::group::${run##*/}: API requests (count, method, path, status)"
+  cat "$run/api.txt"
+  echo "::endgroup::"
   if [ "$i" -eq 1 ]; then
     kill "$recorder" 2>/dev/null || true
     sleep 2
@@ -109,4 +141,4 @@ grep -E "ReactNativeJS" "$RESULTS/logcat.txt" | grep -E " [WE]/" | tail -n 60 ||
 echo "::endgroup::"
 cat "$RESULTS/timings.txt"
 
-node scripts/ci/emulator-open-times.mjs "$RESULTS" "$LIMIT_MS" 6
+node scripts/ci/emulator-open-times.mjs "$RESULTS" "$LIMIT_MS" 6 "$CPU_LIMIT"

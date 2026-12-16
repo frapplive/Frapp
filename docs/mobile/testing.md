@@ -182,8 +182,11 @@ app on GitHub's free runners instead of Expo's: it builds a release APK on the r
 prebuild`, then Gradle, no Expo account), boots an Android emulator, and runs
 `.maestro/proof/channel-hang.yaml` against a throwaway local stack (`scripts/ci/demo-stack.sh`,
 the same one the web walk uses) as the demo chapter's president, never against staging. The flow
-opens channels from Chat home six times and logs each open's time from tap to messages;
-`scripts/ci/emulator-open-times.mjs` judges them. The only build change is a cleartext allowance
+opens channels from Chat home six times and logs each open's time from tap to messages, then
+goes back to Chat home (`.maestro/proof/settle-home.yaml`) and reads the app's CPU per thread
+over 10 s idle there; `scripts/ci/emulator-open-times.mjs` judges both. A pull request runs it
+only when it changes the proof's own files; a change to the demo seed, the shared stack script
+or the shared subflow is checked with a dispatch. The only build change is a cleartext allowance
 for the loopback names, written into the generated Android project by
 `scripts/ci/android-proof-cleartext.mjs`, so no store or OTA build has it. The flow lives
 outside `flows/`, so the device smoke run above never picks it up. What it measured, and whether
