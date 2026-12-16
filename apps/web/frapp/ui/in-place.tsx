@@ -199,7 +199,7 @@ export function InPlaceText({
   /** The words' own type, kept while it is typed in. */
   textClassName: string;
   problem?: string | null;
-  onCommit: (next: string) => Promise<boolean> | boolean;
+  onCommit: (next: string) => Promise<boolean>;
   /** As the field opens: a page takes an earlier problem away. */
   onOpen?: () => void;
   /** The line's symbol, kept in the same place while it is typed in. */
@@ -208,6 +208,8 @@ export function InPlaceText({
   children?: ReactNode;
 }) {
   const [typing, setTyping] = useState<string | null>(null);
+  // While a save is on its way: Escape can't take back what is already sent.
+  const [sending, setSending] = useState(false);
   const field = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   const reader = useRef<HTMLButtonElement>(null);
   // Leaving by Escape, or by a save, must not save again on the blur.
@@ -243,13 +245,16 @@ export function InPlaceText({
       return;
     }
     settled.current = true;
-    const ok = await onCommit(typing);
+    setSending(true);
+    const ok = await onCommit(typing).finally(() => setSending(false));
     if (ok) {
       close(focusBack);
     } else {
-      // Refused: the field stays open on what was typed.
+      // Refused: the field stays open on what was typed. Focus comes back
+      // only to a field left by Enter; one left for somewhere else stays
+      // open with its reason, and the person comes back to it.
       settled.current = false;
-      field.current?.focus();
+      if (focusBack) field.current?.focus();
     }
   };
 
@@ -259,7 +264,7 @@ export function InPlaceText({
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
-      close(true);
+      if (!sending) close(true);
       return;
     }
     if (
@@ -280,6 +285,8 @@ export function InPlaceText({
       placeholder,
       "aria-label": label,
       "aria-invalid": problem ? true : undefined,
+      "aria-busy": sending || undefined,
+      readOnly: sending,
       onKeyDown,
       onBlur: () => void commit(false),
     };

@@ -1,0 +1,90 @@
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { useEventHeadEdit } from "./event-head-edit";
+import { createHookWrapper } from "./test-utils";
+
+// A weekly meeting, so a change to it asks "Change which events?" first.
+const weekly = {
+  id: "e1",
+  name: "Chapter",
+  start_time: "2030-12-13T02:45:00.000Z",
+  end_time: "2030-12-13T04:00:00.000Z",
+  parent_event_id: null,
+  recurrence_rule: "FREQ=WEEKLY;INTERVAL=1;BYDAY=TH;COUNT=10;TZID=UTC",
+  location: "Alumni Hall",
+  description: "Bring dues.",
+  point_value: 10,
+  is_mandatory: true,
+  others_invited: true,
+};
+
+function setup(patch = vi.fn().mockResolvedValue({ data: { id: "e1" } })) {
+  const client = {
+    GET: vi.fn(async (path: string) =>
+      path === "/v1/events/{id}" ? { data: weekly } : { data: [weekly] },
+    ),
+    PATCH: patch,
+  };
+  const wrapper = createHookWrapper({ client, chapterId: "chapter-1" });
+  const view = renderHook(
+    () => useEventHeadEdit("e1", { onLeave: vi.fn() }),
+    { wrapper },
+  );
+  return { client, view };
+}
+
+describe("useEventHeadEdit and Change which events? (review, 2026-12-16)", () => {
+  it("waits on the question, and a Cancel gives the change back as not saved", async () => {
+    const { client, view } = setup();
+    await waitFor(() => expect(view.result.current.ready).toBe(true));
+    let saved: Promise<boolean> | null = null;
+    act(() => {
+      saved = view.result.current.save("name", (draft) => ({
+        ...draft,
+        name: "Chapter meeting",
+      }));
+    });
+    await waitFor(() => expect(view.result.current.asking).not.toBeNull());
+    act(() => view.result.current.cancel());
+    await expect(saved!).resolves.toBe(false);
+    expect(client.PATCH).not.toHaveBeenCalled();
+  });
+
+  it("sends the change with the picked scope once answered, then reports it saved", async () => {
+    const { client, view } = setup();
+    await waitFor(() => expect(view.result.current.ready).toBe(true));
+    let saved: Promise<boolean> | null = null;
+    act(() => {
+      saved = view.result.current.save("name", (draft) => ({
+        ...draft,
+        name: "Chapter meeting",
+      }));
+    });
+    await waitFor(() => expect(view.result.current.asking).not.toBeNull());
+    act(() => view.result.current.answer("instance"));
+    await expect(saved!).resolves.toBe(true);
+    expect(client.PATCH).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports a refused answer as not saved, with the series' reason", async () => {
+    const refused = vi.fn().mockResolvedValue({
+      error: { message: "nope" },
+      response: { status: 422 },
+    });
+    const { view } = setup(refused);
+    await waitFor(() => expect(view.result.current.ready).toBe(true));
+    let saved: Promise<boolean> | null = null;
+    act(() => {
+      saved = view.result.current.save("where", (draft) => ({
+        ...draft,
+        location: "Library",
+      }));
+    });
+    await waitFor(() => expect(view.result.current.asking).not.toBeNull());
+    act(() => view.result.current.answer("series"));
+    await expect(saved!).resolves.toBe(false);
+    await waitFor(() =>
+      expect(view.result.current.problem?.field).toBe("where"),
+    );
+  });
+});

@@ -150,11 +150,16 @@ export function EventPage({ eventId }: { eventId: string }) {
   // The head's name, when, where and details change where they are read
   // (Paul, 2026-12-16); a series save that rebuilds this meeting leaves for
   // Calendar, as Edit's does.
+  const mayEdit = page.status === "ready" && page.canEdit;
   const headEdit = useEventHeadEdit(eventId, {
     onLeave: () => router.push(PLACE_PATHS.calendar),
+    enabled: mayEdit,
   });
-  const editsInPlace =
-    page.status === "ready" && page.canEdit && !hold.hold && headEdit.ready;
+  const editsInPlace = mayEdit && !hold.hold && headEdit.ready;
+  // While the chapter's paid writes are held, the head reads as a member's,
+  // and the header's greyed Edit says why, as it did before the head was
+  // changed in place.
+  const heldEdit = mayEdit && hold.hold ? hold.hold : null;
   const [asking, setAsking] = useState(false);
   const [changing, setChanging] = useState<SuggestionFormSeed | null>(null);
   // A Not tasks row's Make a task (#6062): New task's form on the item.
@@ -249,7 +254,7 @@ export function EventPage({ eventId }: { eventId: string }) {
   // The event's Edit, its whole form, is the ⋯'s first row: the name,
   // when, where and details change in place on the page itself (Paul,
   // 2026-12-16), so the rest is a rare action, never a loud button
-  // (rulebook § 3, 11-30).
+  // (rulebook § 2, 11-30).
   const more =
     page.status === "ready"
       ? menu.entriesFor(page.event, {
@@ -309,6 +314,11 @@ export function EventPage({ eventId }: { eventId: string }) {
                   ? MINUTES_DRAFT_COPY.posting
                   : MINUTES_DRAFT_COPY.post}
               </Button>
+            </div>
+          ) : heldEdit ? (
+            <div className="fr:flex fr:items-center fr:gap-2">
+              {loneButton}
+              <Button unmet={heldEdit}>{EVENT_PAGE_WORDS.edit}</Button>
             </div>
           ) : (
             (loneButton ?? undefined)
@@ -645,7 +655,7 @@ function EventHead({
         ) : null}
         {editing ? (
           <InPlaceText
-            value={page.event.location ?? ""}
+            value={page.event.location?.trim() ?? ""}
             label={EVENT_HEAD_EDIT_WORDS.editWhere}
             placeholder={EVENT_HEAD_EDIT_WORDS.addWhere}
             maxLength={EVENT_LOCATION_MAX_LENGTH}
@@ -669,7 +679,7 @@ function EventHead({
           <div className="fr:mt-2">
             <InPlaceText
               multiline
-              value={page.event.description ?? ""}
+              value={page.event.description?.trim() ?? ""}
               label={EVENT_HEAD_EDIT_WORDS.editDetails}
               placeholder={EVENT_HEAD_EDIT_WORDS.addDetails}
               maxLength={EVENT_DESCRIPTION_MAX_LENGTH}

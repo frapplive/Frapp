@@ -15,6 +15,27 @@ import { EventWhenControls } from "./event-when";
 export type EventHeadEditing = ReturnType<typeof useEventHeadEdit>;
 
 /**
+ * Only When's own fields, laid on the event as it stands when the change is
+ * saved: a name or where someone else changed while the panel was open is
+ * never sent back as it was when it opened.
+ */
+function withWhenOf(
+  draft: EventFormDraft,
+  picked: EventFormDraft,
+): EventFormDraft {
+  return {
+    ...draft,
+    date: picked.date,
+    endDate: picked.endDate,
+    startTime: picked.startTime,
+    endTime: picked.endTime,
+    allDay: picked.allDay,
+    timeTbd: picked.timeTbd,
+    lastDay: picked.lastDay,
+  };
+}
+
+/**
  * The event page's when, changed where it is read (Paul, 2026-12-16). It
  * reads as the page's when line, with the pencil and a fill on hover; a
  * press opens When's own controls under it (`EventWhenControls`, the form's),
@@ -38,13 +59,22 @@ export function WhenInPlace({
   const [draft, setDraft] = useState<EventFormDraft | null>(null);
   // Escape closes without saving; any other close saves what was picked.
   const escaped = useRef(false);
+  // One save at a time: a press outside while Save is on its way (or while
+  // "Change which events?" asks) sends nothing more.
+  const saving = useRef(false);
   const open = draft !== null;
   const problem =
     editing.problem?.field === "when" ? editing.problem.text : null;
 
   const save = async (picked: EventFormDraft) => {
-    const ok = await editing.save("when", () => picked);
-    if (ok) setDraft(null);
+    if (saving.current) return;
+    saving.current = true;
+    try {
+      const ok = await editing.save("when", (draft) => withWhenOf(draft, picked));
+      if (ok) setDraft(null);
+    } finally {
+      saving.current = false;
+    }
   };
 
   return (
@@ -58,6 +88,7 @@ export function WhenInPlace({
             setDraft(editing.draft);
             return;
           }
+          if (saving.current) return;
           if (escaped.current || !draft) {
             editing.clearProblem();
             setDraft(null);
@@ -68,7 +99,9 @@ export function WhenInPlace({
         onEscapeKeyDown={() => {
           escaped.current = true;
         }}
-        width="content"
+        // The popover's own width: its controls wrap in a narrow window
+        // rather than running past its edge.
+        width="base"
         label={EVENT_HEAD_EDIT_WORDS.whenEditor}
         trigger={
           <InPlaceReader

@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { takeStagedMinutes } from "@repo/chat-core/staged-minutes";
@@ -36,6 +36,8 @@ const state = vi.hoisted(() => ({
   headSave: vi.fn(),
   headProblem: null as null | { field: string; text: string },
   headDraft: null as unknown,
+  /** The chapter's paid-write hold, or `null`. */
+  hold: null as string | null,
 }));
 
 // Start minutes is `minutes-start.spec.tsx`'s; it doesn't show here.
@@ -171,7 +173,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
 }));
 vi.mock("../chat/chapter-modules", () => ({
-  usePaidWriteHold: () => ({ hold: null, loading: false }),
+  usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
 }));
 
 type Ready = Extract<EventPageData, { status: "ready" }>;
@@ -226,6 +228,7 @@ function ready(overrides: Partial<Ready> = {}): Ready {
 }
 
 beforeEach(() => {
+  state.hold = null;
   state.params = new URLSearchParams();
   state.liveRecordings = [];
   state.liveRecordingsAsked = null;
@@ -1036,6 +1039,65 @@ describe("changing the head in place (Paul, 2026-12-16)", () => {
     expect(part).toBe("when");
     expect(change({})).toMatchObject({ startTime: "18:48", endTime: "19:48" });
     expect(screen.queryByRole("dialog", { name: "When" })).toBeNull();
+  });
+
+  it("sends only When's own fields, over the event as it stands when saved", async () => {
+    state.page = editable();
+    state.headDraft = {
+      name: "Chapter",
+      location: "Third Floor Lounge",
+      date: "2030-12-06",
+      endDate: "2030-12-06",
+      startTime: "18:48",
+      endTime: "19:48",
+      allDay: false,
+      timeTbd: false,
+      lastDay: null,
+    };
+    const user = userEvent.setup();
+    render(<EventPage eventId="e1" />);
+    await user.click(screen.getByRole("button", { name: /^Change when/ }));
+    await user.click(
+      within(screen.getByRole("dialog", { name: "When" })).getByRole("button", {
+        name: "Save",
+      }),
+    );
+    const [, change] = state.headSave.mock.calls[0]!;
+    // Someone renamed it and moved it while the panel was open: those stay.
+    expect(
+      change({ name: "Renamed", location: "Library", startTime: "09:00" }),
+    ).toMatchObject({
+      name: "Renamed",
+      location: "Library",
+      startTime: "18:48",
+      endTime: "19:48",
+    });
+  });
+
+  it("keeps a refused field open without pulling focus back from where the person went", async () => {
+    state.page = editable();
+    state.headSave.mockResolvedValue(false);
+    state.headProblem = { field: "where", text: "That change wasn't saved. Try again." };
+    const user = userEvent.setup();
+    render(<EventPage eventId="e1" />);
+    await user.click(
+      screen.getByRole("button", { name: "Change where: Third Floor Lounge" }),
+    );
+    await user.type(screen.getByRole("textbox", { name: "Change where" }), " B");
+    await user.click(screen.getByRole("button", { name: "Add details" }));
+    await waitFor(() => expect(state.headSave).toHaveBeenCalled());
+    const where = screen.getByRole("textbox", { name: "Change where" });
+    expect(where).toHaveProperty("value", "Third Floor Lounge B");
+    expect(document.activeElement).not.toBe(where);
+  });
+
+  it("reads as a member's while writes are held, with a greyed Edit that says why", () => {
+    state.page = editable();
+    state.hold = "Billing needs attention";
+    render(<EventPage eventId="e1" />);
+    expect(screen.queryByRole("button", { name: /^Rename/ })).toBeNull();
+    const edit = screen.getByRole("button", { name: /^Edit/ });
+    expect(edit.getAttribute("aria-disabled")).toBe("true");
   });
 
   it("leaves the when as it was on Escape", async () => {

@@ -28,7 +28,10 @@ import { useActiveChapterId } from "./use-frapp-client";
  */
 export type EventHeadField = "name" | "when" | "where" | "details";
 
-/** The words the page's in-place editing says, on web and the phone. */
+/**
+ * The words the page's in-place editing says. Web only for now: the phone
+ * keeps Edit's form (`spec/behavior/events.md` § the event's head).
+ */
 export const EVENT_HEAD_EDIT_WORDS = {
   /** Each part's hover word and its screen reader name while it reads. */
   editName: "Rename",
@@ -43,8 +46,16 @@ export const EVENT_HEAD_EDIT_WORDS = {
   saving: "Saving…",
   /** The when editor, for a screen reader. */
   whenEditor: "When",
-  saved: EVENT_FORM_LABELS.saved,
+  /**
+   * A name, where or details the server wouldn't take. The form's own
+   * fallback names the times, which this change may not have touched.
+   */
+  cantSave: "That change wasn't saved. Try again.",
+  /** A problem with a part the head doesn't show: who, Repeats, points. */
+  elsewhere: (problem: string) => `${problem} Fix it in Edit event.`,
 } as const;
+
+const HEAD_FIELDS: readonly string[] = ["name", "when", "where", "details"];
 
 /** The patch's keys the page draws, laid on the event it holds at once. */
 const SHOWN_KEYS = [
@@ -100,29 +111,32 @@ type Pending = {
 };
 
 /**
- * Saving the event page's head in place (web's `EventHead`, the phone's
- * `EventHead`). `save` takes one part's change and sends it as Edit's form
- * would; a change to a repeating meeting first asks "Change which events?"
- * (`asking`, answered with `answer` or `cancel`). The page shows the change
- * at once and puts it back if the server refuses it, saying why under the
- * part (`problem`). A series save that rebuilds the meeting on screen calls
- * `onLeave`, as Edit's form does.
+ * Saving the event page's head in place (web's `EventHead`). `save` takes
+ * one part's change and sends it as Edit's form would; a change to a
+ * repeating meeting first asks "Change which events?" (`asking`, answered
+ * with `answer` or `cancel`), and `save` waits on that answer, so the part
+ * stays open on what was typed until the change lands or is given up. The
+ * page shows the change at once and puts it back if the server refuses it,
+ * saying why under the part (`problem`). A series save that rebuilds the
+ * meeting on screen calls `onLeave`, as Edit's form does.
+ *
+ * `enabled` is whether this viewer may edit at all: without it the series'
+ * reads (the parent meeting, the list of its days) are never made.
  */
 export function useEventHeadEdit(
   eventId: string,
   {
     onLeave,
-    onSaved,
+    enabled = true,
   }: {
     /** The meeting on screen may be gone after a series save. */
     onLeave: () => void;
-    /** After a save lands: the shell's toast. */
-    onSaved?: () => void;
+    enabled?: boolean;
   },
 ) {
   const queryClient = useQueryClient();
   const chapterId = useActiveChapterId();
-  const edit = useEventEditTarget(eventId);
+  const edit = useEventEditTarget(eventId, { enabled });
   const update = useUpdateEvent();
   const [problem, setProblem] = useState<{
     field: EventHeadField;
@@ -130,8 +144,12 @@ export function useEventHeadEdit(
   } | null>(null);
   const [asking, setAsking] = useState<Pending | null>(null);
   const [pending, setPending] = useState<EventHeadField | null>(null);
-  // The answer to a series question goes with the change it was asked for.
-  const asked = useRef<Pending | null>(null);
+  // The answer to a series question goes with the change it was asked for,
+  // and settles the `save` that asked it.
+  const asked = useRef<{
+    next: Pending;
+    settle: (saved: boolean) => void;
+  } | null>(null);
   const target = edit.ready ? edit.target : null;
   const draft = useMemo(
     () =>
@@ -164,7 +182,6 @@ export function useEventHeadEdit(
         >[0]["body"],
       })) as { id?: unknown } | undefined;
       setProblem(null);
-      onSaved?.();
       if (
         leavesAfterSave(
           request,
@@ -176,14 +193,21 @@ export function useEventHeadEdit(
       }
       return true;
     } catch (error) {
-      if (shown && before !== undefined) queryClient.setQueryData(key, before);
+      if (shown && before !== undefined) {
+        queryClient.setQueryData(key, before);
+        // Another part's save may have been sent meanwhile and laid its own
+        // change over `before`: the server's copy settles both.
+        void queryClient.invalidateQueries({ queryKey: key, exact: true });
+      }
       setProblem({
         field,
         text: errorCopy(
           error,
           askedFirst && scope === "series"
             ? EVENT_FORM_LABELS.seriesRefused
-            : EVENT_FORM_LABELS.cantSave,
+            : field === "when"
+              ? EVENT_FORM_LABELS.cantSave
+              : EVENT_HEAD_EDIT_WORDS.cantSave,
         ),
       });
       return false;
@@ -209,8 +233,8 @@ export function useEventHeadEdit(
       : null,
     /**
      * Saves one part's change. `false` when it was refused (the reason is
-     * `problem`) or the server said no; `true` when it was sent, was
-     * nothing to send, or waits on "Change which events?".
+     * `problem`), the server said no, or "Change which events?" was
+     * cancelled; `true` once it landed or there was nothing to send.
      */
     save: async (
       field: EventHeadField,
@@ -222,29 +246,46 @@ export function useEventHeadEdit(
         change,
         new Date(),
       );
-      if (outcome.kind === "refused" || outcome.kind === "conflict") {
+      if (outcome.kind === "conflict") {
         setProblem({ field, text: outcome.problem });
+        return false;
+      }
+      if (outcome.kind === "refused") {
+        // A problem in a part the head doesn't draw (who, Repeats) can't be
+        // fixed here, so it says where it can be.
+        setProblem({
+          field,
+          text: HEAD_FIELDS.includes(outcome.field)
+            ? outcome.problem
+            : EVENT_HEAD_EDIT_WORDS.elsewhere(outcome.problem),
+        });
         return false;
       }
       setProblem(null);
       if (outcome.kind === "unchanged") return true;
       const next = { field, patch: outcome.patch, draft: changed };
       if (outcome.scope === "ask") {
-        asked.current = next;
+        asked.current?.settle(false);
         setAsking(next);
-        return true;
+        return new Promise<boolean>((settle) => {
+          asked.current = { next, settle };
+        });
       }
       return send(next, outcome.scope, false);
     },
     answer: (scope: EventEditScope) => {
-      const next = asked.current;
+      const waiting = asked.current;
       asked.current = null;
       setAsking(null);
-      if (next) void send(next, scope, true);
+      if (waiting) {
+        void send(waiting.next, scope, true).then(waiting.settle);
+      }
     },
     cancel: () => {
+      const waiting = asked.current;
       asked.current = null;
       setAsking(null);
+      waiting?.settle(false);
     },
     /** Takes a part's problem away, as it is opened again or left. */
     clearProblem: () => setProblem(null),

@@ -62,7 +62,11 @@ export function editableEventOf(data: unknown): EditableEvent | null {
  * the meeting still to come, as today's editors do. `ready` waits for the
  * parent and the list, so nothing steps from a guess while they load.
  */
-export function useEventEditTarget(eventId: string): {
+export function useEventEditTarget(
+  eventId: string,
+  /** Off: the series' reads (its parent, the list) aren't made. */
+  { enabled = true }: { enabled?: boolean } = {},
+): {
   target: EventEditTarget<EditableEvent> | null;
   ready: boolean;
   failed: boolean;
@@ -73,13 +77,13 @@ export function useEventEditTarget(eventId: string): {
     () => editableEventOf(eventQuery.data),
     [eventQuery.data],
   );
-  const parentQuery = useEvent(event?.parent_event_id ?? "");
+  const parentQuery = useEvent(enabled ? (event?.parent_event_id ?? "") : "");
   const parent = useMemo(
     () => editableEventOf(parentQuery.data),
     [parentQuery.data],
   );
   const inSeries = !!(event?.parent_event_id || event?.recurrence_rule);
-  const listQuery = useEvents({ enabled: inSeries });
+  const listQuery = useEvents({ enabled: enabled && inSeries });
   const target = useMemo<EventEditTarget<EditableEvent> | null>(() => {
     if (!event) return null;
     const base = {
