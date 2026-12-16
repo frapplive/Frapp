@@ -143,6 +143,7 @@ import {
 } from "@/frapp/profile/profile-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
+import { expectSettles } from "@/test/settles";
 
 const MAYA = {
   id: "u-maya",
@@ -253,6 +254,17 @@ afterEach(() => {
 });
 
 describe("your Profile tab", () => {
+  it("goes quiet once drawn (#8114)", () =>
+    expectSettles(
+      <QueryClientProvider client={new QueryClient()}>
+        <FrappClientProvider client={{} as never}>
+          <FrappUi>
+            <ProfileScreen />
+          </FrappUi>
+        </FrappClientProvider>
+      </QueryClientProvider>,
+    ));
+
   it("draws your name, class, status, roles cut at three, and your facts", async () => {
     await draw(<ProfileScreen />);
     const shown = text();

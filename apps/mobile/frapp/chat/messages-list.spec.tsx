@@ -156,6 +156,7 @@ import {
 } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
+import { expectSettles } from "@/test/settles";
 
 const dm = (id: string, other: string, extra: Partial<Conversation> = {}) => ({
   id,
@@ -446,6 +447,13 @@ describe("the phone's Messages starts a new message", () => {
   /** The header's pencil: a button, where the empty list's action is a link. */
   const pencil = (label: string) =>
     labelled(label).filter((node) => node.props.accessibilityRole === "button");
+
+  it("goes quiet once drawn (#8114)", () =>
+    expectSettles(
+      <FrappUi>
+        <MessagesTab />
+      </FrappUi>,
+    ));
 
   it("opens New message from the pencil in its header", async () => {
     await draw();

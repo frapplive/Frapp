@@ -8,6 +8,31 @@ afterEach(() => {
   dropAllKeptDrafts();
 });
 
+// A redraw loop fails the test it runs in (#8114). React only logs it when an
+// effect keeps setting state ("Maximum update depth exceeded"), so a screen
+// that draws itself forever passed every spec: Chat home and its channel list
+// did on 2026-12-15 (#8052). Thrown on the spot, which ends the loop inside
+// the `act` that started it; failed after the test too when something
+// between caught the throw and the test went on to pass. What this cannot
+// see, and the per-screen check beside it (`test/settles.tsx`):
+// docs/mobile/testing.md § Redraw loops.
+const REDRAW_LOOP = /Maximum update depth exceeded/;
+const redrawLoops: string[] = [];
+const logError = console.error.bind(console);
+console.error = (...args: unknown[]) => {
+  const line = args.map(String).join(" ");
+  if (!REDRAW_LOOP.test(line)) return logError(...args);
+  redrawLoops.push(line);
+  throw new Error(`A screen keeps redrawing itself: ${line}`);
+};
+afterEach((context) => {
+  const first = redrawLoops[0];
+  redrawLoops.length = 0;
+  const failed = (context.task.result?.errors?.length ?? 0) > 0;
+  if (first && !failed)
+    throw new Error(`A screen kept redrawing itself: ${first}`);
+});
+
 // Mock global variables for Expo
 globalThis.expo = globalThis.expo || {};
 // @ts-expect-error mocking

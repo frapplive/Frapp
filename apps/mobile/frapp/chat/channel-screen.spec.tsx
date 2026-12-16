@@ -712,6 +712,7 @@ import { timing } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
 import { PHONE_WORDS } from "@/frapp/ui/words";
 import { screenText } from "@/test/screen-text";
+import { expectSettles } from "@/test/settles";
 import { drawnSymbols } from "@/test/symbols";
 import {
   rememberThreadPlace,
@@ -876,6 +877,13 @@ describe("a channel on the phone", () => {
     screenText(tree!)
       .split("\n")
       .filter((line) => line === words).length;
+
+  it("goes quiet once drawn (#8114)", () =>
+    expectSettles(
+      <FrappUi>
+        <ChannelScreen channelId="ch1" />
+      </FrappUi>,
+    ));
 
   it("takes the list to the newest when the member asks Frapp, as a send does (#8076)", async () => {
     const asked = vi.fn();
