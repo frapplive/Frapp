@@ -11,7 +11,15 @@ import { TASK_FORM_LABELS } from "@repo/chat-core/task-form";
 import { forgetCreateDrafts } from "@repo/hooks/create-drafts";
 import type { TaskRowModel } from "@repo/hooks/task-page";
 import { AI_SUGGESTION_COPY, TASK_SERIES_SCOPE_COPY } from "@repo/validation";
-import { EditTaskPane, NewTaskPane, SuggestionTaskPane } from "./task-form";
+import { POSTING_PAGE_WORDS } from "@repo/hooks/posting-page";
+import type { OpenTask } from "@repo/hooks";
+import { toast } from "../ui/toast";
+import {
+  EditPostingPane,
+  EditTaskPane,
+  NewTaskPane,
+  SuggestionTaskPane,
+} from "./task-form";
 
 /**
  * A task's Edit (R15Calendar, #7008): only what changed is sent, and on the
@@ -23,6 +31,9 @@ const state = vi.hoisted(() => ({
   accept: vi.fn<(args: unknown) => Promise<void>>(async () => undefined),
   createTask: vi.fn<(args: unknown) => Promise<void>>(async () => undefined),
   createOpenTask: vi.fn<(args: unknown) => Promise<void>>(
+    async () => undefined,
+  ),
+  updateOpenTask: vi.fn<(args: unknown) => Promise<void>>(
     async () => undefined,
   ),
 }));
@@ -45,6 +56,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useUpdateTask: () => ({ mutateAsync: state.updateTask }),
   useCreateTask: () => ({ mutateAsync: state.createTask }),
   useCreateOpenTask: () => ({ mutateAsync: state.createOpenTask }),
+  useUpdateOpenTask: () => ({ mutateAsync: state.updateOpenTask }),
   useActiveChapterId: () => "ch1",
   useAcceptAiSuggestion: () => ({
     mutateAsync: state.accept,
@@ -300,5 +312,63 @@ describe("New task's Steps, From and Up for grabs (#7897)", () => {
       screen.queryByRole("switch", { name: TASK_FORM_LABELS.upForGrabs }),
     ).toBeNull();
     expect(screen.getByText(TASK_FORM_LABELS.steps)).toBeTruthy();
+  });
+});
+
+// A posting up for grabs's Edit (#7840): the same form, in its `posting` mode.
+describe("a posting's Edit", () => {
+  const due = new Date();
+  due.setDate(due.getDate() + 3);
+  const day = `${due.getFullYear()}-${String(due.getMonth() + 1).padStart(2, "0")}-${String(due.getDate()).padStart(2, "0")}`;
+  const posting = {
+    id: "open-1",
+    title: "Stock the pantry",
+    description: null,
+    due_date: day,
+    due_at: null,
+    point_reward: 5,
+    proof_kind: "none",
+  } as unknown as OpenTask;
+
+  beforeEach(() => {
+    state.updateOpenTask.mockReset();
+    vi.mocked(toast).mockClear();
+  });
+
+  it("has no People and no way to clear Due, and sends only what changed", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<EditPostingPane posting={posting} onClose={onClose} />);
+    expect(screen.queryByText(TASK_FORM_LABELS.people)).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: TASK_FORM_LABELS.clearDue }),
+    ).toBeNull();
+    const name = screen.getByRole("textbox", { name: TASK_FORM_LABELS.name });
+    await user.clear(name);
+    await user.type(name, "Stock the pantry shelves");
+    await user.click(
+      screen.getByRole("button", { name: TASK_FORM_LABELS.save }),
+    );
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(state.updateOpenTask).toHaveBeenCalledWith({
+      id: "open-1",
+      body: { title: "Stock the pantry shelves" },
+    });
+  });
+
+  it("says a claim got there first, and goes back to the page", async () => {
+    state.updateOpenTask.mockRejectedValue({ status: 409 });
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<EditPostingPane posting={posting} onClose={onClose} />);
+    const name = screen.getByRole("textbox", { name: TASK_FORM_LABELS.name });
+    await user.type(name, " now");
+    await user.click(
+      screen.getByRole("button", { name: TASK_FORM_LABELS.save }),
+    );
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(toast).toHaveBeenCalledWith({
+      line: POSTING_PAGE_WORDS.claimedFirst,
+    });
   });
 });

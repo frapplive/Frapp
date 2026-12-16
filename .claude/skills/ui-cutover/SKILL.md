@@ -131,8 +131,8 @@ primitive ([`ui-development` § Data layer for UI](../ui-development/SKILL.md#da
 
 **What to do differently in Stage 3.**
 - Name the web file each phone screen mirrors, and match its structure, words and order.
-- Size a step by its expected diff and split it before building when it would pass the limit in
-  [`AGENTS.md` § Stacked pull requests](../../../AGENTS.md#stacked-pull-requests).
+- Size a step by its expected diff; there is no line cap, so split only when part of it collides with
+  another open PR or must merge first ([`AGENTS.md` § Autonomous PR lifecycle](../../../AGENTS.md#autonomous-pr-lifecycle-cloud-sessions)).
 - Stack PRs that touch one screen instead of building them in parallel on `main`.
 - Do the Mobbin check before the plan, cite the screens, and put open design calls in the plan's
   questions.

@@ -365,6 +365,19 @@ describe("useEventPage", () => {
     expect(page.canEdit).toBe(true);
   });
 
+  // Paul, 2026-12-16: whoever made the event edits it without events:update.
+  it("gives whoever made the event Edit and Start now, and nobody else", () => {
+    state.permissions = ["members:view", "events:create"];
+    state.event = event({ created_by: "me", is_mandatory: false });
+    expect(ready().canEdit).toBe(true);
+    // Start now, in the two hours before it, is an edit of its start.
+    state.now = START.getTime() - 30 * 60_000;
+    expect(ready().startNow).not.toBeNull();
+    state.event = event({ created_by: "someone-else" });
+    expect(ready().canEdit).toBe(false);
+    expect(ready().startNow).toBeNull();
+  });
+
   it("says the people couldn't be read rather than loading forever", () => {
     state.now = DURING;
     state.event = event({ can_take_attendance: true });

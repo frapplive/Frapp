@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEvent, useMyPermissions, useViewerUserId } from "@repo/hooks";
+import { eventEditOpensFor } from "@repo/hooks/event-edit-target";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
-import { can } from "@repo/validation";
 import { FormGate } from "@/frapp/calendar/form-gate";
 import { EditEventScreen } from "@/frapp/events/event-form-screen";
 import { EVENT_ID_PARAM, TABS, eventPath } from "@/frapp/shell/places";
@@ -20,6 +21,13 @@ export default function NewFrappEventEdit() {
     [EVENT_ID_PARAM]?: string | string[];
   }>();
   const eventId = firstParam(params[EVENT_ID_PARAM]);
+  // An `events:update` holder's, or whoever made the event (Paul,
+  // 2026-12-16), as web's `/events?event=<id>&edit=1`.
+  const read = useEvent(eventId ?? "");
+  const viewerId = useViewerUserId();
+  const permissions = useMyPermissions().data?.permissions as
+    | readonly string[]
+    | undefined;
   if (!eventId) return <EmptyLine line={EVENT_PAGE_WORDS.gone} />;
   const back = () => {
     if (router.canGoBack()) router.back();
@@ -27,7 +35,14 @@ export default function NewFrappEventEdit() {
   };
   return (
     <FormGate
-      allowed={(granted) => can("events:update", granted)}
+      allowed={() =>
+        eventEditOpensFor({
+          permissions,
+          viewerId,
+          event: read.data,
+          eventFailed: read.isError,
+        })
+      }
       fallback={eventPath(eventId)}
     >
       <EditEventScreen

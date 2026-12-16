@@ -163,8 +163,8 @@ lychee installed first ([`AGENTS.md` § Lint, test, build, type-check](../../../
 
 ### 0.5 If a Hygiene Scan PR is already open
 
-Service it: mergeability, CI on its head, unresolved review threads, each handled the way `AGENTS.md`
-§ Autonomous PR lifecycle steps 3–4 describe (merge `origin/main` in, re-run a job that died
+Service it: mergeability, CI on its head, unresolved review threads, each handled the way [`pr-babysitting.md` § The pull request lifecycle](../../../docs/ci-cd/pr-babysitting.md#the-pull-request-lifecycle)
+steps 3–4 describe (merge `origin/main` in, re-run a job that died
 before its first repo step instead of patching it, fix real failures, answer or implement review
 asks); routines are exempt from its subscribe-and-babysit loop, not from how it handles a PR, with every push through Phase 4's review gate and within its theme. Then run Phases 0, 1
 and 5, but open no second PR; findings go to the ledger and, up to the cap, the tracker.

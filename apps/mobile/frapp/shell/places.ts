@@ -145,6 +145,8 @@ export const SHELL_PATHS = {
   resourceFile: "/x/resource-file",
   /** A task's Edit, pushed over its screen (#7008): `taskEditPath`. */
   taskEdit: "/x/task-edit",
+  /** A posting up for grabs, pushed over Calendar's Tasks (#7840): `postingPath`. */
+  posting: "/x/posting",
   /** A plus form (a new poll), pushed over its conversation (#7037). */
   channelCreate: "/x/channel-create",
   /** A new message, pushed from Messages' pencil or the plus's tile (#6989). */
@@ -607,6 +609,22 @@ export function makeTaskOfItemPath(): string {
 /** A task's Edit, `/x/task-edit?id=<id>` (3A9, #7008). */
 export function taskEditPath(taskId: string): string {
   return `${SHELL_PATHS.taskEdit}?${TASK_ID_PARAM}=${encodeURIComponent(taskId)}`;
+}
+
+/** The address's name for the posting a posting's screen or its Edit shows. */
+export const POSTING_ID_PARAM = "posting";
+
+/** A posting up for grabs on its own screen, `/x/posting?posting=<id>` (#7840). */
+export function postingPath(postingId: string): string {
+  return `${SHELL_PATHS.posting}?${POSTING_ID_PARAM}=${encodeURIComponent(postingId)}`;
+}
+
+/**
+ * A posting's Edit, `/x/task-edit?posting=<id>` (#7840): the task form in
+ * its `posting` mode, as web's `&posting=<id>&edit=1`.
+ */
+export function postingEditPath(postingId: string): string {
+  return `${SHELL_PATHS.taskEdit}?${POSTING_ID_PARAM}=${encodeURIComponent(postingId)}`;
 }
 
 /** The path of a search inside one conversation (#6993). */

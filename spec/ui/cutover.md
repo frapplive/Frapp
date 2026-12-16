@@ -957,7 +957,7 @@ On Paul's go. Everything that decides which app a member gets changes here, and 
    `apps/web/frapp/flip-map.ts` and `apps/mobile/frapp/flip-map.ts` (#7698), which this PR reads;
    their specs walk every route there, and the PR can't land while either map's `STILL_BUILDING`
    lists a route or its `STILL_OWED` an address today's page still answers, or a job its new page
-   lacks (`lacks`, such as managing a posting, #7840). The web map's `by` rules
+   lacks (`lacks`; managing a posting, #7840, was the last, built 2026-12-16). The web map's `by` rules
    are the finer redirects `preview.js` holds behind the switch today, which step 3 deletes. Since
    Cutover 4.6 (#6564) each map also has an `AUTH_FLIP_MAP` for the signed-out pages (web `(auth)`
    other than `/check-in`, the phone's `(auth)`), and the PR can't land while web's

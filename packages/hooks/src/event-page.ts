@@ -31,6 +31,7 @@ import {
   type FrappLink,
   type PointWords,
   type StatusSymbolName,
+  madeEvent,
 } from "@repo/validation";
 import { rosterRowCame } from "./event-roster";
 import {
@@ -74,7 +75,8 @@ import { usePointWords } from "./use-point-words";
  *
  * Who may take attendance and decide excuses is the event read's
  * `can_take_attendance` and `can_decide_excuses` (#7000), the server's own
- * rule; nothing here copies it. Edit is `events:update`, as the server's.
+ * rule; nothing here copies it. Edit is `events:update`, or having made the
+ * event (`madeEvent`), as the server's `assertMayUpdate`.
  */
 
 export type EventDetail = components["schemas"]["EventDetailResponseDto"];
@@ -395,7 +397,16 @@ export type EventPage =
       attachments: FrappLink[];
       /** "Chapter · Sunday, December 13 · 6:45 – 7:45 PM", the ask's subtitle. */
       askSubtitle: string;
+      /**
+       * Edit, Start now and the agenda's editing: `events:update`, or the
+       * viewer made the event (Paul, 2026-12-16).
+       */
       canEdit: boolean;
+      /**
+       * Holds `events:update` itself: what the event's maker doesn't get,
+       * such as Suggested agenda items, whose routes require it.
+       */
+      canUpdateEvents: boolean;
       canTakeAttendance: boolean;
       /**
        * The attendance button's words once check-in opens, for whoever takes
@@ -531,9 +542,7 @@ export function myExcuseCard(
  * be done.
  */
 export function attendanceComplete(
-  rows:
-    | readonly { invited?: boolean; status?: string | null }[]
-    | null,
+  rows: readonly { invited?: boolean; status?: string | null }[] | null,
 ): boolean {
   const invited = (rows ?? []).filter((row) => row.invited);
   return (
@@ -742,6 +751,9 @@ export function useEventPage(eventId: string): EventPage {
   }
 
   const canUpdateEvents = can("events:update", permissions);
+  // Whoever made the event edits it too (Paul, 2026-12-16), as the server's
+  // `assertMayUpdate`; Required and points stay with `events:update`.
+  const canEdit = canUpdateEvents || madeEvent(event, viewerId, permissions);
   const deciding = { viewerId, canUpdateEvents };
   const excuseRows =
     decides && excuses.data
@@ -855,7 +867,8 @@ export function useEventPage(eventId: string): EventPage {
     askSubtitle: [event.name, formatEventDayTime(event, now)]
       .filter((part): part is string => !!part)
       .join(" · "),
-    canEdit: canUpdateEvents,
+    canEdit,
+    canUpdateEvents,
     canTakeAttendance: takes,
     attendanceAction: showsRoster
       ? phase === "past"
@@ -865,7 +878,7 @@ export function useEventPage(eventId: string): EventPage {
     attendanceComplete:
       showsRoster && attendanceComplete(roster.data?.rows ?? null),
     cameLine: came,
-    startNow: eventStartNow(event, phase, canUpdateEvents, now),
+    startNow: eventStartNow(event, phase, canEdit, now),
     live,
     excuses: excuseRows
       ? {
@@ -931,9 +944,7 @@ export function eventStartNow(
  * rather than when the question was drawn, and leaves the start where it
  * is (`startNowOpensMinutes`). Only this meeting, never its series.
  */
-export function useStartNow(
-  event: (StartNowEvent & { id: string }) | null,
-): {
+export function useStartNow(event: (StartNowEvent & { id: string }) | null): {
   start: () => Promise<boolean>;
   pending: boolean;
 } {

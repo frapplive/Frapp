@@ -363,12 +363,15 @@ describe("the poll card", () => {
     expect(screen.getByText("Poll")).toBeTruthy();
     expect(screen.getByText("formal date")).toBeTruthy();
     expect(option("april 11").getAttribute("aria-label")).toBe(
-      CHAT_CARD_WORDS.option("april 11", 2),
+      CHAT_CARD_WORDS.option("april 11", 2, 67),
     );
     expect(option("april 25").getAttribute("aria-label")).toBe(
-      CHAT_CARD_WORDS.option("april 25", 0),
+      CHAT_CARD_WORDS.option("april 25", 0, 0),
     );
     expect(screen.getByText(/^3 of 47 voted · Closes /)).toBeTruthy();
+    // Each option writes its share beside its count, as today's card (#8075).
+    expect(screen.getByText(CHAT_CARD_WORDS.tally(2, 67))).toBeTruthy();
+    expect(screen.getByText(CHAT_CARD_WORDS.tally(0, 0))).toBeTruthy();
   });
 
   it("groups the options under the question", () => {
@@ -956,7 +959,7 @@ describe("every other card", () => {
     const row = screen.getByRole("listitem");
     expect(within(row).getByText("formal date")).toBeTruthy();
     expect(
-      within(row).queryByRole("radio", { name: /, \d+ votes?$/ }),
+      within(row).queryByRole("radio", { name: /, \d+ votes?, \d+%$/ }),
     ).toBeNull();
   });
 });

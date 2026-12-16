@@ -28,6 +28,9 @@ export function useEventAgendaOnPage(
 ): EventAgenda {
   return useEventAgenda(page, {
     canEdit: page.canEdit && !hold,
+    // Suggested's routes take `events:update`, which the event's maker may
+    // not hold though they edit it (Paul, 2026-12-16).
+    canSuggest: page.canUpdateEvents && !hold,
     // Whoever reads the event may add to its agenda (#7689).
     canAdd: !hold,
     onProblem,
