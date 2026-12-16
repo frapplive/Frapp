@@ -1,90 +1,84 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Animated, StyleSheet, Text, View } from "react-native";
 import { RECORDING_SCREEN_WORDS } from "@repo/hooks/meeting-capture";
-import { MEETING_RECORDER_NOTICE, meetingRecorderClock } from "@repo/validation";
+import { meetingRecorderClock } from "@repo/validation";
 import type { PipelineStep } from "@/lib/minutes/recorder/row-view";
-import type { RecorderNotice } from "@/lib/minutes/recorder/use-recorder-row";
+import {
+  RECORDER_LEVEL_SAMPLES,
+  type RecorderNotice,
+} from "@/lib/minutes/recorder/use-recorder-row";
 import { color, motion, opacity, radius, size, space, text } from "../theme";
 import { Button } from "../ui/button";
-import { Checkbox } from "../ui/checkbox";
 import { useUi } from "../ui/provider";
 import { Sheet } from "../ui/sheet";
 import { Symbol } from "../ui/symbol";
 
 /**
- * The recorder's pieces, drawn wherever a recording is (#7282, #7947): on
- * the recording screen and in a meeting page's header while this phone
- * records it (Paul, 2026-12-15).
+ * The recorder's pieces, drawn wherever a recording is (#7282, #7947): in
+ * the bar at the foot of a meeting's page while this phone records it, and
+ * in the page's status once it has stopped (#8045).
  */
 
 const full = opacity.shown;
 const dim = opacity.disabled;
-/** The header's level: the last readings, so it fits beside the clock. */
-const COMPACT_SAMPLES = 8;
 
 /**
- * The recording notice (`spec/behavior/meetings.md` § Recording notice),
- * the new tree's sheet of today's: the rule, the words to read out, what
- * happens to the recording, and the tick that the room was told, before
- * Start recording. Each time Record asks, it opens untold.
+ * The recording notice on the phone (`spec/behavior/meetings.md` §
+ * Recording notice; Paul, 2026-12-15, #8045: "Shorten it as drawn"): one
+ * question, the one thing recording does to everyone else, Not now and
+ * Record. Pressing Record is the officer's word that the room knows.
+ *
+ * It opens at the press on Record, before the meeting's reads say whether
+ * the recording will be written out or stay on this phone (Paul: five to
+ * ten seconds with nothing on screen). Until they do (`notice` is null)
+ * Record is grey in its place: a recording that could be written out is
+ * never started as one kept on the phone (#5289).
  */
-export function NoticeSheet({ notice }: { notice: RecorderNotice | null }) {
-  const [open, setOpen] = useState(false);
-  const [told, setTold] = useState(false);
-  // The highest count it has opened for: only a new press opens it, never
-  // Record coming back after a moment unavailable (the count reads 0 then).
-  const [seen, setSeen] = useState(0);
-  if (notice && notice.asked > seen) {
-    setSeen(notice.asked);
-    setOpen(true);
-    setTold(false);
-  }
-  if (!notice) return null;
-  const words = notice.onPhone
-    ? MEETING_RECORDER_NOTICE.onPhone
-    : MEETING_RECORDER_NOTICE;
+export function RecordAsk({
+  open,
+  onClose,
+  notice,
+}: {
+  open: boolean;
+  onClose: () => void;
+  /** What Record will start, once the meeting's reads have settled it. */
+  notice: RecorderNotice | null;
+}) {
   return (
-    <Sheet
-      open={open}
-      onClose={() => setOpen(false)}
-      label={MEETING_RECORDER_NOTICE.heading}
-    >
+    <Sheet open={open} onClose={onClose} label={RECORDING_SCREEN_WORDS.askTitle}>
       <View style={styles.notice}>
         <Text accessibilityRole="header" style={styles.noticeTitle}>
-          {MEETING_RECORDER_NOTICE.heading}
+          {RECORDING_SCREEN_WORDS.askTitle}
         </Text>
-        <Text style={styles.noticeText}>{MEETING_RECORDER_NOTICE.rule}</Text>
-        <View style={styles.script}>
-          <Text style={styles.status}>
-            {MEETING_RECORDER_NOTICE.scriptLabel}
-          </Text>
-          <Text style={styles.noticeText}>{words.script}</Text>
+        <Text style={styles.noticeText}>{RECORDING_SCREEN_WORDS.askLine}</Text>
+        <View style={styles.noticeActions}>
+          <Button label={RECORDING_SCREEN_WORDS.notNow} onPress={onClose} />
+          <Button
+            variant="main"
+            symbol="mic"
+            label={RECORDING_SCREEN_WORDS.record}
+            pending={!notice}
+            onPress={() => {
+              if (!notice) return;
+              onClose();
+              notice.start();
+            }}
+          />
         </View>
-        <Text style={styles.status}>
-          {`${words.whatHappens} ${MEETING_RECORDER_NOTICE.standards}`}
-        </Text>
-        <Text style={styles.status}>
-          {MEETING_RECORDER_NOTICE.limit(notice.maxSeconds)}
-        </Text>
-        <Checkbox checked={told} onCheckedChange={setTold}>
-          {MEETING_RECORDER_NOTICE.confirmLabel}
-        </Checkbox>
-        <Button
-          variant="main"
-          label={MEETING_RECORDER_NOTICE.start}
-          unmet={told ? null : MEETING_RECORDER_NOTICE.unconfirmedWord}
-          onPress={() => {
-            setOpen(false);
-            notice.start();
-          }}
-        />
       </View>
     </Sheet>
   );
 }
 
 /** Recording: a red dot that breathes; paused: grey and still. */
-export function LiveDot({ paused }: { paused: boolean }) {
+export function LiveDot({
+  paused,
+  label,
+}: {
+  paused: boolean;
+  /** Said in place of Recording or Paused: a start under way. */
+  label?: string;
+}) {
   const { reduceMotion } = useUi();
   const [fade] = useState(() => new Animated.Value(full));
   useEffect(() => {
@@ -114,9 +108,10 @@ export function LiveDot({ paused }: { paused: boolean }) {
     <Animated.View
       accessible
       accessibilityLabel={
-        paused
+        label ??
+        (paused
           ? RECORDING_SCREEN_WORDS.paused
-          : RECORDING_SCREEN_WORDS.recording
+          : RECORDING_SCREEN_WORDS.recording)
       }
       style={[
         styles.liveDot,
@@ -171,36 +166,56 @@ export function Steps({
 /**
  * The line that shows sound is coming in (R7Phones 6): the last two
  * seconds' loudness as bars that rise with a voice. Where the recorder
- * gives no reading, a still line, since the clock already moves.
+ * gives no reading, nothing, since the clock already moves.
+ *
+ * It is the first thing in the recorder bar to give way on a narrow phone:
+ * the newest readings stay, and the ones that don't fit are left out whole
+ * (see `styles.level`), never cut through.
  */
-export function Level({
-  samples,
-  compact = false,
-}: {
-  samples: readonly number[] | null;
-  /** The header's: its last few readings, a control tall. */
-  compact?: boolean;
-}) {
-  const shown = compact && samples ? samples.slice(-COMPACT_SAMPLES) : samples;
-  const tall = compact ? size.control : size.controlLarge;
+export function Level({ samples }: { samples: readonly number[] | null }) {
+  const newestFirst = [...(samples ?? [])].reverse();
   return (
     <View
-      style={[styles.level, compact && styles.levelCompact]}
+      style={styles.level}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      {(shown ?? []).map((level, index) => (
-        <View
-          key={index}
-          style={[
-            styles.bar,
-            { height: size.dot + level * (tall - size.dot) },
-          ]}
-        />
+      {newestFirst.map((level, index) => (
+        <View key={newestFirst.length - index} style={styles.slot}>
+          <View
+            style={[
+              styles.bar,
+              { height: size.dot + level * (size.control - size.dot) },
+            ]}
+          />
+        </View>
       ))}
     </View>
   );
 }
+
+/**
+ * Where the level would be while nothing is being recorded (starting,
+ * paused): a still, faint line of the same dots, so the bar keeps its
+ * shape and nothing on it moves.
+ */
+export function StillLevel() {
+  return (
+    <View
+      style={styles.level}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      {STILL.map((key) => (
+        <View key={key} style={styles.slot}>
+          <View style={[styles.bar, styles.barStill]} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const STILL = Array.from({ length: RECORDER_LEVEL_SAMPLES }, (_, index) => index);
 
 const styles = StyleSheet.create({
   liveDot: {
@@ -227,32 +242,37 @@ const styles = StyleSheet.create({
   },
   stepLabel: { ...text("body"), color: color.text },
   stepLabelWaiting: { color: color.textMuted },
+  // One row a control tall, filled from the right with the newest reading
+  // first. A reading that doesn't fit wraps to a second row, which the
+  // strip's height hides, so a narrow bar shows fewer bars and no cut one.
   level: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[1],
-    height: size.controlLarge,
+    flexDirection: "row-reverse",
+    flexWrap: "wrap",
+    alignContent: "flex-start",
+    columnGap: space[1],
+    height: size.control,
+    flexShrink: 1,
+    overflow: "hidden",
   },
-  levelCompact: { height: size.control },
+  // Each reading's place is a row tall, so every row of the strip is.
+  slot: { height: size.control, justifyContent: "center" },
+  barStill: { height: size.dot, backgroundColor: color.textFaint },
   bar: {
     width: size.dot,
     borderRadius: radius.chip,
     backgroundColor: color.text,
   },
-  status: { ...text("meta"), color: color.textMuted },
   notice: {
     gap: space[3],
     paddingHorizontal: size.screenInset,
     paddingBottom: space[4],
   },
   noticeTitle: { ...text("heading"), color: color.text },
-  noticeText: { ...text("body"), color: color.text },
-  script: {
-    gap: space[1],
-    borderRadius: radius.group,
-    borderWidth: 1,
-    borderColor: color.line,
-    backgroundColor: color.raised,
-    padding: space[3],
+  noticeText: { ...text("body"), color: color.textMuted },
+  noticeActions: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    gap: space[2],
+    paddingTop: space[2],
   },
 });

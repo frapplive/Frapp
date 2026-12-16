@@ -24,6 +24,7 @@ export function EventMinutes({
   event,
   onUnsavedNotes,
   onChangeSuggestion,
+  onRecord,
   startElsewhere = false,
 }: {
   minutes: EventMinutesData;
@@ -32,6 +33,8 @@ export function EventMinutes({
   onUnsavedNotes?: (unsaved: boolean) => void;
   /** A suggested task's Change before creating: the screen opens the form. */
   onChangeSuggestion: (change: SuggestionChange) => void;
+  /** The start card's Record: the page records it in place (#8045). */
+  onRecord?: (minutes: Promise<string | null>) => void;
   /** The page's Start minutes, or its recorder, starts them: no start card. */
   startElsewhere?: boolean;
 }) {
@@ -54,6 +57,7 @@ export function EventMinutes({
         eventName={event.name}
         eventStart={event.start}
         onUnsavedNotes={onUnsavedNotes}
+        onRecord={onRecord}
         startElsewhere={startElsewhere}
       />
     );

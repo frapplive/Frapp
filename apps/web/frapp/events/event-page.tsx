@@ -14,6 +14,8 @@ import {
   type EventPage as EventPageData,
   type EventPageFact,
 } from "@repo/hooks/event-page";
+import { RECORDING_SCREEN_WORDS } from "@repo/hooks/meeting-capture";
+import { useEventRecordingNow } from "@repo/hooks/use-meetings";
 import {
   MINUTES_CARD_WORDS,
   MINUTES_DRAFT_COPY,
@@ -395,6 +397,17 @@ function ReadyBody({
   // While it is on, Start minutes sits beside Take attendance and the start
   // card waits for the meeting to end (Paul, 2026-12-15: one way to start).
   const start = useMinutesStartButton(page);
+  // Whoever's phone is recording it, read while it is on, so everyone here
+  // sees that it is (#8045).
+  const recording = useEventRecordingNow(page.event.id, {
+    enabled: page.phase === "live",
+  });
+  // Everyone invited has a mark: Take attendance steps aside, and People
+  // still marks one that needs changing (Paul, 2026-12-15).
+  const attendAction =
+    page.phase === "live" && page.attendanceComplete
+      ? null
+      : page.attendanceAction;
   return (
     <>
       <EventHead
@@ -403,11 +416,13 @@ function ReadyBody({
         readersMeeting={minutes.status === "posted" ? minutes.meeting : null}
         side={
           page.live ||
-          (page.phase === "live" && page.attendanceAction) ||
+          recording ||
+          (page.phase === "live" && attendAction) ||
           start.shown ? (
             <LiveSide
               live={page.live}
-              action={page.attendanceAction}
+              recording={recording}
+              action={attendAction}
               onAttend={onAttend}
               start={start.node}
             />
@@ -557,12 +572,16 @@ const FACT_ICONS: Record<EventPageFact["kind"], ReactNode> = {
  */
 function LiveSide({
   live,
+  recording,
   action,
   onAttend,
   start,
 }: {
   /** `null` while the organizer's list is still on its way, or failed. */
   live: Ready["live"];
+  /** A phone is recording it now: said beside who is here, to everyone. */
+  recording: boolean;
+  /** Take attendance, until everyone invited has a mark. */
   action: string | null;
   onAttend: () => void;
   /** Start minutes, for whoever records them (`minutes-start.tsx`). */
@@ -570,12 +589,23 @@ function LiveSide({
 }) {
   return (
     <>
-      {live ? (
+      {live || recording ? (
         <div className="fr:flex fr:flex-col fr:items-end">
-          <p className="fr:m-0 fr:text-title fr:text-text">{live.title}</p>
-          {live.detail ? (
+          {live ? (
+            <p className="fr:m-0 fr:text-title fr:text-text">{live.title}</p>
+          ) : null}
+          {live?.detail ? (
             <p className="fr:m-0 fr:text-meta fr:text-text-muted">
               {live.detail}
+            </p>
+          ) : null}
+          {recording ? (
+            <p className="fr:m-0 fr:flex fr:items-center fr:gap-1.5 fr:text-body fr:font-semibold fr:text-bad">
+              <span
+                aria-hidden="true"
+                className="fr:size-dot fr:rounded-full fr:bg-bad"
+              />
+              {RECORDING_SCREEN_WORDS.recording}
             </p>
           ) : null}
         </div>

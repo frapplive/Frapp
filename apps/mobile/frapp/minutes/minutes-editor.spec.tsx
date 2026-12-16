@@ -31,6 +31,12 @@ const state = vi.hoisted(() => ({
     | undefined,
   /** What Move was opened with. */
   moving: [] as readonly unknown[],
+  /** The phone's recorder, as `useMeetingRecorder` gives it. */
+  recorder: { phase: "idle", refusal: null } as unknown,
+  /** The minutes the editor asked the page's recorder for, each draw. */
+  recorderFor: [] as (string | null)[],
+  /** What the recorder puts on the page. */
+  recorderStatus: null as string | null,
 }));
 
 vi.mock("react-native", async () => {
@@ -92,6 +98,32 @@ vi.mock("@repo/hooks/minutes-readers", async (importOriginal) => {
             ? null
             : copy.cantSave,
         ...state.picker,
+      };
+    },
+  };
+});
+vi.mock("@/lib/minutes/recorder/session", () => ({
+  useMeetingRecorder: () => ({ state: state.recorder, recorder: null }),
+}));
+// The recorder's own parts are `event-recorder.spec.tsx`'s: here, which
+// minutes the editor asks it for, and that the editor under it stays put.
+vi.mock("@/frapp/events/event-recorder", async () => {
+  const { createElement } = await import("react");
+  const { Text } = await import("react-native");
+  return {
+    useEventRecorder: ({ draftId }: { draftId: string | null }) => {
+      state.recorderFor.push(draftId);
+      return {
+        bar: undefined,
+        holding: false,
+        recording: false,
+        notes: undefined,
+        status:
+          draftId && state.recorderStatus
+            ? createElement(Text, null, state.recorderStatus)
+            : undefined,
+        sheets: null,
+        record: vi.fn(),
       };
     },
   };
@@ -229,6 +261,9 @@ describe("the minutes editor on the phone", () => {
     state.picker = {};
     state.saveReaders = undefined;
     state.moving = [];
+    state.recorder = { phase: "idle", refusal: null };
+    state.recorderFor = [];
+    state.recorderStatus = null;
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -244,6 +279,16 @@ describe("the minutes editor on the phone", () => {
       );
     });
     return tree!;
+  };
+  /** The same screen again, as a change in the recorder draws it. */
+  const redraw = async () => {
+    await act(async () => {
+      tree!.update(
+        <FrappUi>
+          <MinutesEditorScreen meetingId="m1" />
+        </FrappUi>,
+      );
+    });
   };
   const labelled = (label: string) =>
     tree!.root.findAll(
@@ -329,6 +374,67 @@ describe("the minutes editor on the phone", () => {
     });
     await press(MINUTES_PAGE_EDITOR_COPY.post);
     expect(state.back).not.toHaveBeenCalled();
+  });
+
+  // The review of #8045's bar: the editor swapped between two components
+  // when a recording ended, so the keyboard dropped, the page jumped to its
+  // top and the recording's steps left with it.
+  it("is the recorder's page for minutes with no meeting, before, during and after a recording, and never remounts", async () => {
+    state.read = ready({}, { event_id: null });
+    state.recorderStatus = "Writing the draft";
+    await draw();
+    expect(state.recorderFor.at(-1)).toBe("m1");
+    expect(screenText(tree!)).toContain("Writing the draft");
+    const firstField = () =>
+      tree!.root.findAll((node) => (node.type as unknown) === "TextInput")[0];
+    const field = firstField();
+    expect(field).toBeDefined();
+
+    state.recorder = {
+      phase: "uploading",
+      subject: { meetingId: "m1", eventName: "", maxSeconds: 7200 },
+      seconds: 12,
+      sent: 0,
+      total: 10,
+    };
+    await redraw();
+    state.recorder = { phase: "idle", refusal: null };
+    await redraw();
+    expect(state.recorderFor.at(-1)).toBe("m1");
+    expect(screenText(tree!)).toContain("Writing the draft");
+    // The same field as before the recording ended, not a new one.
+    expect(firstField()).toBe(field);
+  });
+
+  it("leaves a meeting's recording to the meeting's page, unless this phone holds one begun before that page did", async () => {
+    state.read = ready();
+    state.recorderStatus = "Writing the draft";
+    await draw();
+    expect(state.recorderFor.at(-1)).toBeNull();
+    expect(screenText(tree!)).not.toContain("Writing the draft");
+
+    state.recorder = {
+      phase: "recording",
+      subject: { meetingId: "m1", eventName: "Chapter", maxSeconds: 7200 },
+      seconds: 12,
+      paused: null,
+    };
+    await redraw();
+    expect(state.recorderFor.at(-1)).toBe("m1");
+    // Held for its meeting's page (it names the event): that page's.
+    state.recorder = {
+      phase: "recording",
+      subject: {
+        meetingId: "m1",
+        eventId: "e1",
+        eventName: "Chapter",
+        maxSeconds: 7200,
+      },
+      seconds: 12,
+      paused: null,
+    };
+    await redraw();
+    expect(state.recorderFor.at(-1)).toBeNull();
   });
 
   it("can't post minutes with no meeting until one is linked", async () => {

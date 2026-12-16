@@ -9,7 +9,7 @@ import { useAccent } from "./provider";
  * A recording to play back in the new look (#7569): one play / pause, a
  * line of how far in, and the time, as Voice Memos lays out a recording's
  * row. Used for a meeting recording kept on this phone (#5289), which the
- * recording screen offers to play before it is written out or deleted.
+ * meeting's page offers to play before it is written out or deleted.
  * A screen reader steps the line fifteen seconds at a time. Draws nothing
  * where this build can't play audio.
  */

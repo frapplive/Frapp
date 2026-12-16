@@ -127,6 +127,8 @@ function MeetSheet({
 export function useMeetGate(): {
   ensureConsent: () => Promise<boolean>;
   consentSheet: ReactNode;
+  /** The question is on the screen now, so another sheet can step aside. */
+  asking: boolean;
 } {
   const choice = useFrappAiChoice();
   const { ensureConsent, asking, answer } = useAiConsentPrompt(
@@ -139,7 +141,7 @@ export function useMeetGate(): {
       onDismiss={() => answer(false)}
     />
   ) : null;
-  return { ensureConsent, consentSheet };
+  return { ensureConsent, consentSheet, asking: asking && !!choice.consent };
 }
 
 const styles = StyleSheet.create({

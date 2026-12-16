@@ -5,11 +5,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const harness = vi.hoisted(() => ({
   put: vi.fn(),
   del: vi.fn(),
+  reread: vi.fn(),
   state: { current: { phase: "idle", refusal: null } as unknown },
 }));
 
 vi.mock("@repo/hooks", () => ({
   useFrappClient: () => ({ PUT: harness.put, DELETE: harness.del }),
+  useActiveChapterId: () => "chapter-1",
+  liveMeetingRecordingsKey: (chapterId: string) => [
+    "meetings",
+    chapterId,
+    "live-recordings",
+  ],
+}));
+vi.mock("@tanstack/react-query", () => ({
+  useQueryClient: () => ({ invalidateQueries: harness.reread }),
 }));
 vi.mock("./session", () => ({
   useMeetingRecorder: () => ({ state: harness.state.current, recorder: null }),
@@ -28,6 +38,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   harness.put.mockReset().mockResolvedValue({});
   harness.del.mockReset().mockResolvedValue({});
+  harness.reread.mockReset().mockResolvedValue(undefined);
   harness.state.current = { phase: "idle", refusal: null };
 });
 afterEach(() => vi.useRealTimers());
@@ -89,5 +100,27 @@ describe("useLiveRecordingBeat", () => {
     harness.state.current = recording("mtg-1");
     renderHook(() => useLiveRecordingBeat(false));
     expect(harness.put).not.toHaveBeenCalled();
+  });
+  // The phone's own Recording mark is read from the same list everyone
+  // else's is: it is read again once the first beat has landed and once the
+  // last word has, never before either (#8045).
+  it("reads who is recording again after its first beat and after it stops", async () => {
+    const order: string[] = [];
+    harness.put.mockImplementation(async () => void order.push("beat"));
+    harness.del.mockImplementation(async () => void order.push("stopped"));
+    harness.reread.mockImplementation(async () => void order.push("reread"));
+    const { rerender } = renderHook(() => useLiveRecordingBeat(true));
+    harness.state.current = recording("mtg-1");
+    rerender();
+    await act(async () => {});
+    expect(order).toEqual(["beat", "reread"]);
+    expect(harness.reread).toHaveBeenCalledWith({
+      queryKey: ["meetings", "chapter-1", "live-recordings"],
+    });
+
+    harness.state.current = { phase: "idle", refusal: null };
+    rerender();
+    await act(async () => {});
+    expect(order).toEqual(["beat", "reread", "stopped", "reread"]);
   });
 });

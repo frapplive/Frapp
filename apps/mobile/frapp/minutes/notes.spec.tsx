@@ -6,9 +6,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
 import type { NoteRow, useRecordingScreen } from "@repo/hooks/meeting-capture";
-import { MEETING_NOTES_MAX_LENGTH } from "@repo/validation";
 import { screenText } from "@/test/screen-text";
-import { color, size } from "../theme";
+import { color } from "../theme";
 import { FrappUi } from "../ui/provider";
 import { RecordingNotes } from "./notes";
 
@@ -21,6 +20,7 @@ afterEach(() => {
 });
 
 const add = vi.fn(() => true);
+const onAdd = vi.fn();
 const retry = vi.fn();
 const remove = vi.fn();
 const row = (
@@ -34,8 +34,6 @@ const row = (
 function Harness({ notes, canNote }: { notes: NoteRow[]; canNote: boolean }) {
   const [draft, write] = useState("");
   const screen: Screen = {
-    subject: null,
-    shownTo: null,
     notes,
     canNote,
     draft,
@@ -49,11 +47,12 @@ function Harness({ notes, canNote }: { notes: NoteRow[]; canNote: boolean }) {
     retry,
     remove,
   };
-  return <RecordingNotes screen={screen} />;
+  return <RecordingNotes screen={screen} onAdd={onAdd} />;
 }
 
 function draw(notes: NoteRow[] = [], canNote = true) {
   add.mockClear();
+  onAdd.mockClear();
   retry.mockClear();
   remove.mockClear();
   act(() => {
@@ -71,44 +70,27 @@ const flat = (style: unknown): Record<string, unknown> =>
     : style && typeof style === "object"
       ? (style as Record<string, unknown>)
       : {};
-const box = () =>
+const addButton = () =>
   tree!.root.findAll(
     (node) =>
-      typeof node.type === "string" &&
-      node.props.accessibilityLabel === "Add a note to the recording",
-  )[0]!;
-const arrow = () =>
-  tree!.root.findAll(
-    (node) =>
-      node.props.testID === "save-note" &&
-      typeof node.props.accessibilityLabel === "string",
-  )[0]!;
+      node.props.accessibilityLabel === "Add a note" &&
+      typeof node.props.onPress === "function",
+  )[0];
 
 // Paul, 2026-12-15 (#8045): "the box doesn't expand", "when I hit enter,
-// because there's no save button, it disappears".
+// because there's no save button, it disappears". The box itself is the
+// page's (`NoteComposer`, `recorder-bar.spec.tsx`); the list opens it.
 describe("a recording's notes on the phone", () => {
-  it("takes a note of any length on as many lines as it needs, and Return is a new line", () => {
+  it("opens the page's note box from Add a note, and holds no box of its own", () => {
     draw();
-    expect(box().props.multiline).toBe(true);
-    // Return adds nothing by itself: only the arrow saves.
-    expect(box().props.onSubmitEditing).toBeUndefined();
-    // The whole notes' limit, not an agenda item's 200 characters.
-    expect(box().props.maxLength).toBe(MEETING_NOTES_MAX_LENGTH);
-    // It grows with its words up to the field's tallest, then scrolls.
-    expect(flat(box().props.style).maxHeight).toBe(size.fieldArea);
-  });
-
-  it("saves with the arrow, which is grey and still while the box is empty", () => {
-    draw();
-    expect(arrow().props.accessibilityLabel).toBe("Save note");
-    expect(arrow().props.accessibilityState).toEqual({ disabled: true });
-    expect(arrow().props.disabled).toBe(true);
-    act(() => box().props.onChangeText("Budget\npassed 12 to 3"));
-    expect(box().props.value).toBe("Budget\npassed 12 to 3");
-    expect(arrow().props.accessibilityState).toEqual({ disabled: false });
-    act(() => arrow().props.onPress());
-    expect(add).toHaveBeenCalledTimes(1);
-    expect(box().props.value).toBe("");
+    expect(
+      tree!.root.findAll(
+        (node) => typeof node.type === "string" && node.props.multiline,
+      ),
+    ).toHaveLength(0);
+    act(() => addButton()!.props.onPress());
+    expect(onAdd).toHaveBeenCalledTimes(1);
+    expect(add).not.toHaveBeenCalled();
   });
 
   it("lists each note under its time, a note with no time too", () => {
@@ -177,9 +159,9 @@ describe("a recording's notes on the phone", () => {
     ).toBeGreaterThan(0);
   });
 
-  it("keeps the list and drops the box where notes can no longer be taken", () => {
+  it("keeps the list and drops Add a note where notes can no longer be taken", () => {
     draw([row("7:02 PM", "Kitchen crews vote", "refused", "These minutes are posted.")], false);
     expect(screenText(tree!)).toContain("Kitchen crews vote");
-    expect(box()).toBeUndefined();
+    expect(addButton()).toBeUndefined();
   });
 });

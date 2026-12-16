@@ -2,17 +2,10 @@
 
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { responseStatusOf, statusOf } from "@repo/api-sdk";
-import {
-  can,
-  MEETING_RECORDER_COPY,
-  meetingDayLabel,
-  type EventAttendanceFields,
-} from "@repo/validation";
+import { can, MEETING_RECORDER_COPY } from "@repo/validation";
 import type { EventPage } from "./event-page";
 import { useMeetingsOn } from "./chapter-gates";
 import { canTryAgain, errorCopy } from "./error-copy";
-import { useEventInvitees } from "./use-event-invitees";
-import { useEvent } from "./use-events";
 import {
   useMeetingNotes,
   useMeetings,
@@ -24,9 +17,11 @@ import { useMyPermissions, useViewerUserId } from "./use-user";
 /**
  * Taking a meeting down while it is on, on the phone (cutover 3B8, #7282;
  * R7Phones 5 and 6): the Minutes bar at the foot of a meeting's page, with
- * Write and Record, and the recording screen's own words and its timed
- * notes. The recorder's rules are `lib/minutes/recorder` (the phone's own);
- * what is here is what any screen of it says.
+ * Write and Record, and the recorder's own words and its timed notes. The
+ * recorder's rules are `lib/minutes/recorder` (the phone's own); what is
+ * here is what any screen of it says. `RECORDING_SCREEN_WORDS` keeps its
+ * name from the full Recording screen these words were first drawn on,
+ * which the page's own bar replaced (#8045).
  */
 export const MINUTES_BAR_WORDS = {
   title: "Minutes",
@@ -41,14 +36,8 @@ export const MINUTES_BAR_WORDS = {
 } as const;
 
 export const RECORDING_SCREEN_WORDS = {
-  title: MEETING_RECORDER_COPY.recording,
   recording: MEETING_RECORDER_COPY.recording,
   paused: MEETING_RECORDER_COPY.paused,
-  /** "Shown as being recorded to all 50 invited" (R7Phones 6). */
-  shownTo: (count: number) =>
-    count === 1
-      ? "Shown as being recorded to the 1 invited"
-      : `Shown as being recorded to all ${count} invited`,
   notes: "Your notes",
   addNote: "Add a note",
   addNoteLabel: "Add a note to the recording",
@@ -56,14 +45,7 @@ export const RECORDING_SCREEN_WORDS = {
   saveNote: "Save note",
   pause: "Pause",
   resume: "Resume",
-  finish: "Finish",
-  /** The meeting page's recorder, paused: stop and send it (Paul, 2026-12-15). */
-  save: "Save",
-  /** The meeting page's header while the recording goes up. */
-  sending: (percent: number) => `Sending ${percent}%`,
-  /** After Finish: back to the meeting, while the steps carry on (#7947). */
-  done: "Done",
-  /** The round cross beside Done while the recording is sent. */
+  /** Stops a recording that is on its way to the server. */
   stopSending: "Stop sending",
   record: MEETING_RECORDER_COPY.record,
   /** Under a note the server doesn't hold yet after a save failed. */
@@ -78,6 +60,35 @@ export const RECORDING_SCREEN_WORDS = {
   noteNotSavedSaid: (text: string) => `Not saved: ${text}`,
   /** No recorder here for this member: minutes they can't edit, or a build without one. */
   cantRecord: "This meeting can't be recorded from here.",
+  /**
+   * The recorder's bar at the foot of the meeting's page (#8045). Paused,
+   * its pill stops the recording and sends it.
+   */
+  endMeeting: "End meeting",
+  /** End meeting asks first, by its own name, until it can be undone. */
+  endTitle: "End meeting?",
+  /** The recording's mark in the shell, to a screen reader: where it leads. */
+  markHint: "Opens the meeting this recording is for.",
+  /**
+   * Another app holds the microphone (a call, dictation): nothing is being
+   * recorded. The phone doesn't say which app, so neither does the bar.
+   */
+  micInUse: "Mic in use",
+  /** The clock never moved: the microphone never opened (#7990). */
+  micNotStarted: "Mic hasn't started",
+  /** The phone's setting refuses the microphone; the button opens Settings. */
+  micOff: "Microphone is off",
+  settings: "Settings",
+  /** A note saved while another tab is open, and the way to it. */
+  noteSaved: "Note saved",
+  viewNote: "View",
+  /**
+   * The recording notice on the phone, short (Paul, 2026-12-15, #8045):
+   * the question, and what recording does to everyone else.
+   */
+  askTitle: "Record this meeting?",
+  askLine: "Everyone invited sees that it is being recorded.",
+  notNow: "Not now",
 } as const;
 
 type Ready = Extract<EventPage, { status: "ready" }>;
@@ -297,16 +308,11 @@ function noteSaveEnd(error: unknown): "failed" | "refused" {
 }
 
 /**
- * The recording screen's own lines (R7Phones 6): "Chapter · Sunday,
- * November 29", who is shown the recording mark, and the viewer's notes
- * with the box that adds one. `eventId` is the meeting's event.
+ * The viewer's notes on a meeting they are recording, with the box that
+ * adds one. Named for the full Recording screen it first served; the
+ * meeting page's recorder bar reads it now (#8045).
  */
-export function useRecordingScreen(meetingId: string, eventId: string | null) {
-  const eventRead = useEvent(eventId ?? "");
-  const event = eventId ? eventRead.data : undefined;
-  const invitees = useEventInvitees(
-    (event ?? {}) as unknown as EventAttendanceFields,
-  );
+export function useRecordingScreen(meetingId: string) {
   const notesRead = useMeetingNotes(meetingId);
   const save = useSaveMeetingNotes();
   // The caller's own notes, at `mine.notes` (`MeetingNotesDto`). Read through
@@ -482,13 +488,6 @@ export function useRecordingScreen(meetingId: string, eventId: string | null) {
   ];
 
   return {
-    subject: event
-      ? [event.name, meetingDayLabel(event.start_time) || null]
-          .filter((part): part is string => !!part)
-          .join(" · ")
-      : null,
-    shownTo:
-      event && invitees ? RECORDING_SCREEN_WORDS.shownTo(invitees.length) : null,
     notes: rows,
     /** The viewer can take notes here (`null` notes means they can't). */
     canNote: notesRead.data !== null && notesRead.data !== undefined,

@@ -766,7 +766,7 @@ chapter needs a new President" while the presidency is vacant and the viewer may
 (`frapp/shell/presidency-claim.tsx`, #7517); and Restart to update once an over-the-air update has
 downloaded, on the rule today's pill reads (`lib/updates/update-ready.ts`, #7103), in the chapter's colour
 like the desktop sidebar's. A second state shows as a dot in its colour on the round's edge. A press on
-a lone recording opens its screen and on a lone presidency opens the claim's confirm sheet; any other
+a lone recording opens its meeting's page and on a lone presidency opens the claim's confirm sheet; any other
 press opens the states beside the mark, each on its line, the recording's and the presidency's pressable,
 the update's with Dismiss and Restart. The mark's name is every state's words, and the connection is also
 announced to a screen reader when it changes. In a header, an open sheet, menu or dialog covers the mark
@@ -774,8 +774,8 @@ announced to a screen reader when it changes. In a header, an open sheet, menu o
 dismiss, as web's has none: it covers nothing. While an officer views the chapter as a role, the Viewing
 as bar stays a bar over the window, with Exit preview (`frapp/shell/role-preview-bar.tsx`, #7552), and the
 mark floats under it, since the bar would cover a header's. Today's pills step aside under `/x`. A press on the recording
-opens that meeting's minutes, which is today's screen until meetings are rebuilt in Stage 3. It is the
-one screen of today's app the new tree opens. Counts and the bell's dot read on load and on refetch, as
+opens that meeting's page in the new tree, where its recorder is: the event's page, or the minutes' own
+page for minutes with no event (#8045; until 2026-12-15 it opened a Recording screen of its own). Counts and the bell's dot read on load and on refetch, as
 web's do, until Stage 2. What's new opens by itself, once, as the system's sheet with web's words
 (`frapp/shell/whats-new-host.tsx`, #6697), inside the gate, so it decides nothing while the gate is
 deciding. It shares today's decision and markers (`lib/whats-new-decision.ts`), so an entry shows

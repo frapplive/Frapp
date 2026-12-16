@@ -1,5 +1,10 @@
-import { useEffect } from "react";
-import { useFrappClient } from "@repo/hooks";
+import { useEffect, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  liveMeetingRecordingsKey,
+  useActiveChapterId,
+  useFrappClient,
+} from "@repo/hooks";
 import type { RecorderState } from "./machine";
 import { useMeetingRecorder } from "./session";
 
@@ -21,9 +26,21 @@ export function liveRecordingMeetingId(state: RecorderState): string | null {
  * rows can say so (the Minutes list did too, until #5949). Each call is best effort: a missed beat only lets
  * the line lapse after three minutes, and a recording never waits on one.
  * Nothing about the recording goes with it, only which minutes.
+ *
+ * This phone's own read of who is recording is read again after its first
+ * beat and after its last word, so its Recording mark is there once it
+ * records and gone once it stops, not a minute later (#8045).
  */
 export function useLiveRecordingBeat(enabled: boolean): void {
   const client = useFrappClient();
+  const queryClient = useQueryClient();
+  // Read when the re-read runs, so a chapter that changes under a recording
+  // doesn't end and restart its beat.
+  const chapterId = useActiveChapterId();
+  const readKey = useRef(liveMeetingRecordingsKey(chapterId));
+  useEffect(() => {
+    readKey.current = liveMeetingRecordingsKey(chapterId);
+  }, [chapterId]);
   const { state } = useMeetingRecorder();
   const meetingId = enabled ? liveRecordingMeetingId(state) : null;
   useEffect(() => {
@@ -38,11 +55,17 @@ export function useLiveRecordingBeat(enabled: boolean): void {
     };
     const beat = () =>
       send(() => client.PUT("/v1/meetings/{id}/live-recording", path));
+    const reread = () =>
+      send(() =>
+        queryClient.invalidateQueries({ queryKey: readKey.current }),
+      );
     beat();
+    reread();
     const timer = setInterval(beat, LIVE_BEAT_MS);
     return () => {
       clearInterval(timer);
       send(() => client.DELETE("/v1/meetings/{id}/live-recording", path));
+      reread();
     };
-  }, [client, meetingId]);
+  }, [client, queryClient, meetingId]);
 }

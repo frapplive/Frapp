@@ -452,6 +452,7 @@ It is still, with no shimmer, and nothing jumps when the content lands.
 
 For something that has left the screen ("Deleted"), with at most one action, usually Undo.
 A change that can show where it happened shows there, not in a toast (P4.7).
+On web it sits at the foot of the window. On the phone it comes down from the top, under the status bar, since the foot of a phone holds the keyboard, the composer and the floating bars (Paul, 2026-12-15, #8045: "a toast that maybe comes down from the top on mobile"; he picked "Everywhere on the phone").
 
 It leaves by itself after five seconds.
 On web it waits while it is under the pointer or focused, and a `lasting` one stays until its Close is pressed: for an outcome nobody could piece together later.

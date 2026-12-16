@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import type { EventAgenda } from "@repo/hooks/event-agenda";
 import type {
@@ -36,6 +36,7 @@ export function EventTabs({
   recordingNotes,
   tab: picked,
   onTab,
+  onShown,
   onOpenPart,
 }: {
   eventName: string;
@@ -58,6 +59,11 @@ export function EventTabs({
   /** The tab picked on this screen, or null for where it opens. */
   tab: EventPageTab | null;
   onTab: (tab: EventPageTab) => void;
+  /**
+   * Told which tab is on screen, whenever it changes: the one picked, the
+   * first when none was, or the only one when no tabs are drawn.
+   */
+  onShown?: (tab: EventPageTab | null) => void;
   onOpenPart: (part: MinutesPart) => void;
 }) {
   const panels =
@@ -123,11 +129,18 @@ export function EventTabs({
       );
     },
   );
+  const shown =
+    entries.length === 1
+      ? (entries[0]?.value ?? null)
+      : eventPageTabFromAddress(picked, tabs);
+  useEffect(() => {
+    onShown?.(shown);
+  }, [shown, onShown]);
   if (entries.length === 1) return <>{entries[0]?.content}</>;
   return (
     <Tabs<EventPageTab>
       label={eventName}
-      value={eventPageTabFromAddress(picked, tabs)}
+      value={shown}
       onChange={onTab}
       tabs={entries}
     />

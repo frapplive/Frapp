@@ -111,7 +111,12 @@ function fakeScreen() {
 
 const RECORDING: RecorderState = {
   phase: "recording",
-  subject: { meetingId: "m1", eventName: "Chapter meeting", maxSeconds: 7200 },
+  subject: {
+    meetingId: "m1",
+    eventId: "e1",
+    eventName: "Chapter meeting",
+    maxSeconds: 7200,
+  },
   seconds: 3723,
   paused: null,
 };
@@ -228,23 +233,51 @@ describe("the new Frapp's status marks", () => {
     ).toHaveLength(0);
   });
 
-  it("says a meeting is recording in red, and opens its recording screen", () => {
+  it("says a meeting is recording in red, and opens the meeting's page, where its recorder is (#8045)", () => {
     session.state = RECORDING;
     draw();
     const [mark] = marks();
     expect(mark!.props.symbol).toBe("mic");
     expect(mark!.props.tint).toBe(color.bad);
     act(() => mark!.props.onPress());
-    expect(vi.mocked(router.push).mock.calls).toEqual([
-      ["/x/recording?meeting=m1"],
-    ]);
+    expect(vi.mocked(router.push).mock.calls).toEqual([["/x/event?id=e1"]]);
+  });
+
+  // Minutes with no event, and a recording begun before the meeting's page
+  // held the recorder: their own page holds it.
+  it.each([
+    ["with no event", { eventId: null }],
+    ["begun before the page held it", {}],
+  ])("opens the minutes themselves for a recording %s (#8045)", (_, event) => {
+    session.state = {
+      ...RECORDING,
+      subject: {
+        meetingId: "m1",
+        eventName: "Chapter meeting",
+        maxSeconds: 7200,
+        ...event,
+      },
+    } as RecorderState;
+    draw();
+    act(() => marks()[0]!.props.onPress());
+    expect(vi.mocked(router.push).mock.calls).toEqual([["/x/minutes?id=m1"]]);
+    // It steps aside there, and not on some event's page.
+    act(() => tree?.unmount());
+    vi.mocked(usePathname).mockReturnValue("/x/minutes");
+    vi.mocked(useGlobalSearchParams).mockReturnValue({ id: "m1" });
+    draw();
+    expect(marks()).toHaveLength(0);
+    act(() => tree?.unmount());
+    vi.mocked(usePathname).mockReturnValue("/x/event");
+    draw();
+    expect(marks()).toHaveLength(1);
   });
 
   it.each([
     ["held on the phone", { phase: "kept", reason: "stopped", message: null }],
     ["uploading", { phase: "uploading", sent: 0, total: 100 }],
   ])(
-    "opens the new recording screen for a recording %s, in yellow (#7569)",
+    "opens the meeting's page for a recording %s, in yellow (#7569, #8045)",
     (_, phase) => {
       session.state = {
         subject: RECORDING.subject,
@@ -256,23 +289,29 @@ describe("the new Frapp's status marks", () => {
       const [mark] = marks();
       expect(mark!.props.tint).toBe(color.warn);
       act(() => mark!.props.onPress());
-      expect(vi.mocked(router.push).mock.calls).toEqual([
-        ["/x/recording?meeting=m1"],
-      ]);
+      expect(vi.mocked(router.push).mock.calls).toEqual([["/x/event?id=e1"]]);
     },
   );
 
   it.each([
-    ["recording screen", "/x/recording", "meeting"],
-    ["own minutes", "/minutes-details", "id"],
-  ])("steps aside on that meeting's %s, and on no other's", (_, path, key) => {
+    ["own page", "/x/event", "e1", "e2"],
+    ["minutes in today's app", "/minutes-details", "m1", "m2"],
+  ])("steps aside on that meeting's %s, and on no other's", (_, path, own, other) => {
     session.state = RECORDING;
     vi.mocked(usePathname).mockReturnValue(path);
-    vi.mocked(useGlobalSearchParams).mockReturnValue({ [key]: "m1" });
+    vi.mocked(useGlobalSearchParams).mockReturnValue({ id: own });
     draw();
     expect(marks()).toHaveLength(0);
     act(() => tree?.unmount());
-    vi.mocked(useGlobalSearchParams).mockReturnValue({ [key]: "m2" });
+    vi.mocked(useGlobalSearchParams).mockReturnValue({ id: other });
+    draw();
+    expect(marks()).toHaveLength(1);
+  });
+
+  it("stays on the minutes' own page when the meeting's page holds the recorder", () => {
+    session.state = RECORDING;
+    vi.mocked(usePathname).mockReturnValue("/x/minutes");
+    vi.mocked(useGlobalSearchParams).mockReturnValue({ id: "m1" });
     draw();
     expect(marks()).toHaveLength(1);
   });
@@ -356,7 +395,7 @@ describe("the new Frapp's status marks", () => {
     expect(text).toContain(PRESIDENCY_CLAIM_WORDS.title);
     // The recording's line goes to its screen.
     press(marks()[0]!.props.label.split(". ")[0]!);
-    expect(router.push).toHaveBeenCalledWith("/x/recording?meeting=m1");
+    expect(router.push).toHaveBeenCalledWith("/x/event?id=e1");
   });
 
   it("closes an open sentence when it changes, and never brings it back by itself", () => {

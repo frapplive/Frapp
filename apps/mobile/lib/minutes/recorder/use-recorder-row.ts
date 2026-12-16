@@ -26,9 +26,9 @@ import { useMeetingRecorder } from "./session";
  * (`spec/behavior/meetings.md` § Recording in the app): what the recorder
  * offers for this meeting, and what each of its buttons does. Both apps'
  * trees draw it: today's minutes screen (`components/minutes/recorder.tsx`,
- * `useMeetingRecorderRow`) and the new recording screen
- * (`frapp/minutes/recording.tsx`, cutover 3B8, #7282), which moved it here
- * out of today's component so both of the phone's trees read the same rules.
+ * `useMeetingRecorderRow`) and the new look's recorder on the meeting's
+ * page (`frapp/events/event-recorder.tsx`, #8045), so both of the phone's
+ * trees read the same rules.
  *
  * Record asks the recording notice first. The notice is the screen's to
  * draw (a sheet in each tree), so Record only counts up `notice.asked`,
@@ -44,8 +44,12 @@ export interface RecorderRow {
   primary: RowButton | null;
   actions: RowButton[];
   run: (does: RowAction) => Promise<void>;
-  /** Stop, after asking: whether it stopped (Cancel leaves it recording). */
-  finish: () => Promise<boolean>;
+  /**
+   * Stop, after asking: whether it stopped (Cancel leaves it recording).
+   * A button that calls stopping something else passes its own name, so the
+   * question asks what was pressed.
+   */
+  finish: (asks?: { title: string; confirmLabel: string }) => Promise<boolean>;
   busy: boolean;
   /** The recording notice, which Record opens. */
   notice: RecorderNotice | null;
@@ -74,6 +78,7 @@ const NO_RECORD = {
 
 export function useRecorderRow({
   meetingId,
+  eventId,
   eventName,
   server,
   mayRecord,
@@ -82,6 +87,12 @@ export function useRecorderRow({
   openOther,
 }: {
   meetingId: string;
+  /**
+   * The meeting's event, whose page holds the recorder in the new look
+   * (#8045); null for minutes with none. Today's minutes screen leaves it
+   * out, and its recordings open by their minutes.
+   */
+  eventId?: string | null;
   eventName: string;
   /**
    * The server's record of this meeting's recording, or null when it has
@@ -180,14 +191,17 @@ export function useRecorderRow({
     return recorder?.upload();
   }
 
-  async function finish(): Promise<boolean> {
+  async function finish(asks?: {
+    title: string;
+    confirmLabel: string;
+  }): Promise<boolean> {
     const yes = await confirmAlert({
-      title: MEETING_RECORDER_COPY.stopTitle,
+      title: asks?.title ?? MEETING_RECORDER_COPY.stopTitle,
       body:
         state.phase === "recording" && state.subject.keepOnPhone
           ? MEETING_RECORDER_COPY.stopBodyOnPhone
           : MEETING_RECORDER_COPY.stopBody,
-      confirmLabel: MEETING_RECORDER_COPY.stop,
+      confirmLabel: asks?.confirmLabel ?? MEETING_RECORDER_COPY.stop,
     });
     if (yes) await recorder?.stop();
     return yes;
@@ -273,6 +287,7 @@ export function useRecorderRow({
               void recorder.start(
                 {
                   meetingId,
+                  ...(eventId !== undefined ? { eventId } : {}),
                   eventName,
                   maxSeconds,
                   ...(onPhone ? { keepOnPhone: true as const } : {}),

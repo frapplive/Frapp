@@ -17,6 +17,7 @@ import {
 import { aiSuggestionKeys } from "./use-ai-suggestions";
 import { eventsQueryKey } from "./use-events";
 import { useCurrentChapter } from "./use-chapters";
+import { useMeetingsOn } from "./chapter-gates";
 import { taskKeys } from "./use-tasks";
 import { usePermissionList } from "./use-user";
 
@@ -73,6 +74,12 @@ export function useMeetings(options?: { enabled?: boolean; eventId?: string }) {
   });
 }
 
+/** The key of the chapter's live recordings read. */
+export const liveMeetingRecordingsKey = (
+  chapterId: string | null | undefined,
+) =>
+  [...meetingsKey(chapterId), "live-recordings"] as const;
+
 /**
  * The meetings a phone is recording right now whose events this member can
  * see (`GET /v1/meetings/live-recordings`): who is recording, since when,
@@ -83,7 +90,7 @@ export function useLiveMeetingRecordings(options?: { enabled?: boolean }) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   return useQuery({
-    queryKey: [...meetingsKey(chapterId), "live-recordings"] as const,
+    queryKey: liveMeetingRecordingsKey(chapterId),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/meetings/live-recordings", {
         signal,
@@ -94,6 +101,23 @@ export function useLiveMeetingRecordings(options?: { enabled?: boolean }) {
     refetchInterval: 60_000,
     enabled: (options?.enabled ?? true) && !!chapterId,
   });
+}
+
+/**
+ * Whether a phone is recording this event's meeting right now: the red
+ * Recording mark on its page, on both apps (#8045). One rule for both, read
+ * only where Meetings is on and while the page asks (it asks while the
+ * meeting is on). The mark follows the recording phone's beat, so it can
+ * trail a start or a stop by up to a minute on another member's screen.
+ */
+export function useEventRecordingNow(
+  eventId: string | null,
+  options?: { enabled?: boolean },
+): boolean {
+  const on = useMeetingsOn();
+  const asked = on && !!eventId && (options?.enabled ?? true);
+  const live = useLiveMeetingRecordings({ enabled: asked });
+  return asked && (live.data ?? []).some((row) => row.event_id === eventId);
 }
 
 /**

@@ -29,6 +29,13 @@ export interface RecordingSubject {
   eventName: string;
   maxSeconds: number;
   /**
+   * The event the minutes are for, whose page holds the recorder (#8045),
+   * so the recording's mark opens it. Null for minutes with no event;
+   * absent on a recording started before this existed. Either opens the
+   * minutes themselves.
+   */
+  eventId?: string | null;
+  /**
    * Recorded where the server couldn't write it out (#5289): Stop keeps it
    * on this phone to listen back to, and nothing is sent unless the officer
    * taps Write it out once writing out is on. Absent on recordings made

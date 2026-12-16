@@ -1,7 +1,7 @@
 import { type ReactNode, useRef, useState } from "react";
 import { useRouter } from "expo-router";
 import { stageMinutes, stagedMinutesOf } from "@repo/chat-core/staged-minutes";
-import { useViewerUserId } from "@repo/hooks";
+import { useEventRecordingNow, useViewerUserId } from "@repo/hooks";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   useEventMinutes,
@@ -16,7 +16,10 @@ import {
   type EventPageFact,
 } from "@repo/hooks/event-page";
 import type { EventPageTab } from "@repo/hooks/event-page-tabs";
-import { MINUTES_BAR_WORDS } from "@repo/hooks/meeting-capture";
+import {
+  MINUTES_BAR_WORDS,
+  RECORDING_SCREEN_WORDS,
+} from "@repo/hooks/meeting-capture";
 import type { MeetingMinutes } from "@repo/hooks/use-meetings";
 import {
   MINUTES_CARD_WORDS,
@@ -77,6 +80,10 @@ type RecorderParts = {
   status: ReactNode | undefined;
   /** Start minutes, or the recorder, is how the minutes start here. */
   startsMinutes: boolean;
+  /** A phone is recording the meeting now: the head says so to everyone. */
+  recording: boolean;
+  /** The start card's Record, unless another phone is recording it. */
+  record: ((minutes: Promise<string | null>) => void) | undefined;
 };
 
 /**
@@ -90,14 +97,20 @@ type RecorderParts = {
  * Pushed at `/x/event?id=<id>` (`eventPath`). `askOnOpen` (a link's
  * `excuse=1`) opens Ask to be excused once, when it can be asked.
  *
- * Take attendance (3A7, #7006) is the action bar's one white button while
- * it is on, beside who is here (R3Phones, R7Phones), for whoever takes it:
- * it opens People, where they mark it in place (`take-attendance.tsx`; Paul,
- * 2026-12-14). Once it is over there is no bar: people open it to read, and
- * People still marks it (#7976). While the meeting is on, a note-taker
- * gets Start minutes beside it (`minutes-bar.tsx`, #7282), which asks Record
- * or Write by hand; Record keeps the recorder on this page, in the header's
- * title slot (`event-recorder.tsx`; Paul, 2026-12-15). Posted minutes add their tabs under the head
+ * Take attendance (3A7, #7006) is on the action bar while it is on and
+ * someone invited has no mark yet, for whoever takes it: it opens People,
+ * where they mark it in place (`take-attendance.tsx`; Paul, 2026-12-14).
+ * Once everyone invited is marked it steps aside (#8045; Paul, 2026-12-15:
+ * it stayed after 1 of 1), and People still marks. Once the meeting is over
+ * there is no bar: people open it to read, and People still marks it
+ * (#7976). While the meeting is on, a note-taker gets Start minutes
+ * (`minutes-bar.tsx`, #7282) as the bar's white button, Take attendance
+ * beside it, which asks Record or Write by hand. Record makes the bar the
+ * recorder until the recording stops (`event-recorder.tsx`,
+ * `minutes/recorder-bar.tsx`, #8045); the header keeps the event's name.
+ * While any phone records the meeting, the head says Recording beside who
+ * is here, to everyone invited, and nobody else is offered Start minutes.
+ * Posted minutes add their tabs under the head
  * (`event-minutes.tsx`, #7280), whose People tab then holds who came in
  * place of the screen's own People (3B3, #7286), then the agenda (`event-agenda.tsx`,
  * #7283), and "Edit minutes" to the ⋯ for whoever may edit them, as web's,
@@ -147,13 +160,14 @@ export function EventScreen({
   const scrollRef = useRef<ScrollView | null>(null);
   const bodyY = useRef(0);
   const tabsY = useRef(0);
-  const openPeople = () => {
-    setTab("people");
+  const openTab = (next: EventPageTab) => {
+    setTab(next);
     scrollRef.current?.scrollTo({
       y: Math.max(0, bodyY.current + tabsY.current - space[3]),
       animated: true,
     });
   };
+  const openPeople = () => openTab("people");
   useMinutesFailureToast(draft?.editor ?? null);
   const [asking, setAsking] = useState(false);
   const [sendingMinutes, setSendingMinutes] = useState(false);
@@ -211,17 +225,30 @@ export function EventScreen({
     ...minutesParts.rows,
   ];
 
-  // Recording lives on the page (Paul, 2026-12-15): the recorder takes the
-  // header's title slot, its notes the Notes tab.
+  // Recording lives on the page (Paul, 2026-12-15): the recorder is its
+  // bar, its notes the Notes tab (#8045).
+  const shownTab = useRef<EventPageTab | null>(null);
   const recorder = useEventRecorder({
     eventId,
     eventName: page.status === "ready" ? page.event.name : "",
     draftId: draft ? draft.meeting.id : null,
+    notesShown: () => shownTab.current === "notes",
+    onViewNotes: () => openTab("notes"),
   });
+  // Whether a phone is recording it, read while it is on, by the rule web
+  // reads it by. Not this phone, it is another one, even the same
+  // officer's second phone: Record is not offered here then, and writing
+  // by hand still is.
+  const recordingNow = useEventRecordingNow(eventId, {
+    enabled: page.status === "ready" && page.phase === "live",
+  });
+  const recordedElsewhere =
+    recordingNow && !recorder.recording && !recorder.holding;
+  const record = recordedElsewhere ? undefined : recorder.record;
   // While the meeting is on: Start minutes, which asks Record or Write by
   // hand (3B8, #7282).
   const minutesStart = useMinutesStart(page.status === "ready" ? page : null, {
-    onRecord: recorder.record,
+    onRecord: record,
   });
 
   // Before it starts, in the two hours ahead: Start now, for whoever may
@@ -240,8 +267,14 @@ export function EventScreen({
               : undefined,
         }
       : null;
-  // Take attendance while it is on: the bar's main button, or beside Post.
-  const attendLabel = attend && !attend.past ? attend.label : null;
+  // Take attendance while it is on and someone invited has no mark yet
+  // (#8045): on the bar, beside Start minutes or Post, or alone.
+  const attendLabel =
+    attend &&
+    !attend.past &&
+    !(page.status === "ready" && page.attendanceComplete)
+      ? attend.label
+      : null;
 
   // Ask with this event attached (#7997), before the deletes.
   const askRow = useAskAboutRow("event", eventId);
@@ -267,17 +300,20 @@ export function EventScreen({
     <Screen
       scrollRef={scrollRef}
       bar={
-        // While the meeting is on, Start minutes keeps the foot, beside Take
-        // attendance, even once the draft has words: Post waits for the
-        // meeting to end. While this phone records it, the recorder is in
-        // the header and the bar is Take attendance alone. After it, a
-        // draft's bar is Post minutes alone (Take attendance beside it only
-        // while the meeting is still on). A meeting that is over has no bar
-        // at all: people open it to read its minutes, so Edit attendance,
-        // rarely needed by then, is a row in its ⋯ (Paul, 2026-12-14,
-        // #7976). Take attendance keeps the foot while it is on. In the two
-        // hours before, whoever may edit it gets Start now.
-        recorder.holding ? (
+        // The recorder holds the bar from the press on Record until the
+        // recording stops (or its note box does, over the keyboard). While
+        // the recording is saved and sent the bar is Take attendance alone,
+        // if it is still owed. Otherwise, while the meeting is on, Start
+        // minutes is the white button, even once the draft has words (Post
+        // waits for the meeting to end), with Take attendance beside it
+        // until everyone invited is marked; while another phone records the
+        // meeting it only writes by hand. After it, a draft's bar is
+        // Post minutes alone. A meeting that is over has no bar at all:
+        // people open it to read its minutes, so Edit attendance, rarely
+        // needed by then, is a row in its ⋯ (Paul, 2026-12-14, #7976). In
+        // the two hours before, whoever may edit it gets Start now.
+        recorder.bar ??
+        (recorder.holding ? (
           attendLabel ? (
             <ActionBar main={{ label: attendLabel, onPress: openPeople }} />
           ) : undefined
@@ -293,22 +329,18 @@ export function EventScreen({
               }
               options={
                 attendLabel ? (
-                  <Button
-                    label={minutesStart.label}
-                    pending={minutesStart.pending}
-                    onPress={minutesStart.onPress}
-                  />
+                  <Button label={attendLabel} onPress={openPeople} />
                 ) : undefined
               }
-              main={
-                attendLabel
-                  ? { label: attendLabel, onPress: openPeople }
-                  : {
-                      label: minutesStart.label,
-                      pending: minutesStart.pending,
-                      onPress: minutesStart.onPress,
-                    }
-              }
+              main={{
+                label: minutesStart.label,
+                symbol:
+                  minutesStart.records && !minutesStart.draftId
+                    ? "mic"
+                    : undefined,
+                pending: minutesStart.pending,
+                onPress: minutesStart.onPress,
+              }}
             />
             {minutesStart.menu}
           </>
@@ -347,7 +379,7 @@ export function EventScreen({
               main={{ label: attendLabel, onPress: openPeople }}
             />
           ) : undefined)
-        )
+        ))
       }
       header={
         <Header
@@ -355,7 +387,6 @@ export function EventScreen({
           backTo={EVENT_PAGE_WORDS.back}
           onLead={() => guard.attempt(() => router.back())}
           thing={page.status === "ready" ? page.event.name : undefined}
-          field={recorder.header}
           action={
             editEvent || lone ? (
               <View style={styles.actions}>
@@ -397,10 +428,15 @@ export function EventScreen({
           onUnsavedNotes={setNotesUnsaved}
           tab={tab}
           onTab={setTab}
+          onShownTab={(shown) => {
+            shownTab.current = shown;
+          }}
           recorder={{
             notes: recorder.notes,
             status: recorder.status,
             startsMinutes: !!minutesStart || recorder.holding,
+            recording: recorder.recording || recordingNow,
+            record,
           }}
           onTabsAt={(y) => {
             tabsY.current = y;
@@ -449,6 +485,7 @@ function EventScreenBody({
   onUnsavedNotes,
   tab,
   onTab,
+  onShownTab,
   recorder,
   onTabsAt,
   onChangeSuggestion,
@@ -461,33 +498,50 @@ function EventScreenBody({
   onUnsavedNotes: (unsaved: boolean) => void;
   tab: EventPageTab | null;
   onTab: (tab: EventPageTab) => void;
+  /** Told which tab is on screen. */
+  onShownTab: (tab: EventPageTab | null) => void;
   recorder: RecorderParts;
   /** Where the tabs sit in the body, for Take attendance to scroll to. */
   onTabsAt: (y: number) => void;
   onChangeSuggestion: (change: SuggestionChange) => void;
 }) {
   switch (page.status) {
+    // A recording this phone holds for the meeting is on the phone, so its
+    // line and its ways on (Try again, Write it out, Delete) show whatever
+    // the page's own read does: the recording's mark leads here, and hides
+    // here (#8045).
     case "loading":
       return (
-        <Skeleton label={EVENT_PAGE_WORDS.loading}>
-          <SkeletonLine />
-          <SkeletonLine />
-          <SkeletonRow />
-          <SkeletonRow />
-        </Skeleton>
+        <>
+          {recorder.status}
+          <Skeleton label={EVENT_PAGE_WORDS.loading}>
+            <SkeletonLine />
+            <SkeletonLine />
+            <SkeletonRow />
+            <SkeletonRow />
+          </Skeleton>
+        </>
       );
     case "gone":
-      return <EmptyLine line={EVENT_PAGE_WORDS.gone} />;
+      return (
+        <>
+          {recorder.status}
+          <EmptyLine line={EVENT_PAGE_WORDS.gone} />
+        </>
+      );
     case "error":
       return (
-        <View style={styles.inset}>
-          <ErrorCard
-            title={EVENT_PAGE_WORDS.cantLoad}
-            error={page.error}
-            retrying={page.retrying}
-            onRetry={page.retry}
-          />
-        </View>
+        <>
+          {recorder.status}
+          <View style={styles.inset}>
+            <ErrorCard
+              title={EVENT_PAGE_WORDS.cantLoad}
+              error={page.error}
+              retrying={page.retrying}
+              onRetry={page.retry}
+            />
+          </View>
+        </>
       );
     default:
       return (
@@ -502,6 +556,7 @@ function EventScreenBody({
           onUnsavedNotes={onUnsavedNotes}
           tab={tab}
           onTab={onTab}
+          onShownTab={onShownTab}
           recorder={recorder}
           onTabsAt={onTabsAt}
           onChangeSuggestion={onChangeSuggestion}
@@ -519,6 +574,7 @@ function ReadyBody({
   onUnsavedNotes,
   tab,
   onTab,
+  onShownTab,
   recorder,
   onTabsAt,
   onChangeSuggestion,
@@ -531,6 +587,8 @@ function ReadyBody({
   onUnsavedNotes: (unsaved: boolean) => void;
   tab: EventPageTab | null;
   onTab: (tab: EventPageTab) => void;
+  /** Told which tab is on screen. */
+  onShownTab: (tab: EventPageTab | null) => void;
   recorder: RecorderParts;
   /** Where the tabs sit in the body, for Take attendance to scroll to. */
   onTabsAt: (y: number) => void;
@@ -543,6 +601,7 @@ function ReadyBody({
         page={page}
         posted={minutes.status === "posted" ? minutes.postedLine : null}
         readersMeeting={minutes.status === "posted" ? minutes.meeting : null}
+        recording={recorder.recording}
       />
       {minutes.status === "draft" ? (
         <NotPostedFlag saved={minutes.savedLine} meeting={minutes.meeting} />
@@ -557,6 +616,7 @@ function ReadyBody({
         }}
         onUnsavedNotes={onUnsavedNotes}
         onChangeSuggestion={onChangeSuggestion}
+        onRecord={recorder.record}
         startElsewhere={recorder.startsMinutes}
       />
       {page.excuses && page.excuses.rows.length > 0 ? (
@@ -585,6 +645,7 @@ function ReadyBody({
           recordingNotes={recorder.notes}
           tab={tab}
           onTab={onTab}
+          onShown={onShownTab}
           onOpenPart={onOpenPart}
         />
       </View>
@@ -597,17 +658,21 @@ function ReadyBody({
  * by who posted the minutes once they are (R7Phones 2), with the lock chip
  * naming who can read them (#7891). While it is on, "Now" leads the time and
  * who is here follows it; once it is over, how many came (Paul, 2026-12-14:
- * no Happening now card). Take attendance stays on the bar.
+ * no Happening now card). While a phone records the meeting, a red dot and
+ * Recording sit beside who is here, for everyone who can open it (#8045).
  */
 function EventHead({
   page,
   posted,
   readersMeeting,
+  recording,
 }: {
   page: Ready;
   posted: string | null;
   /** Posted minutes: whose readers to name. */
   readersMeeting: Pick<MeetingMinutes, "id"> | null;
+  /** A phone is recording the meeting now. */
+  recording: boolean;
 }) {
   const dot = eventTypeColorKeyOrNull(page.type?.color ?? null);
   const meta = [posted, page.meta].filter(Boolean).join(" · ");
@@ -647,12 +712,28 @@ function EventHead({
           {page.when}
         </Text>
       ) : null}
-      {live ? (
-        <Text style={styles.when}>
-          {[live.title, live.detail].filter(Boolean).join(" · ")}
-        </Text>
-      ) : came ? (
-        <Text style={styles.when}>{came}</Text>
+      {live || came || recording ? (
+        <View style={styles.hereLine}>
+          {live ? (
+            <Text style={[styles.when, styles.shrink]}>
+              {[live.title, live.detail].filter(Boolean).join(" · ")}
+            </Text>
+          ) : came ? (
+            <Text style={[styles.when, styles.shrink]}>{came}</Text>
+          ) : null}
+          {recording ? (
+            <View
+              accessible
+              accessibilityLabel={RECORDING_SCREEN_WORDS.recording}
+              style={styles.recording}
+            >
+              <View style={styles.recordingDot} />
+              <Text style={styles.recordingWord}>
+                {RECORDING_SCREEN_WORDS.recording}
+              </Text>
+            </View>
+          ) : null}
+        </View>
       ) : null}
       {meta ? <Text style={styles.meta}>{meta}</Text> : null}
       {page.description ? (
@@ -716,6 +797,21 @@ const styles = StyleSheet.create({
   meta: { ...text("meta"), color: color.textMuted },
   description: { ...text("body"), color: color.text, marginTop: space[2] },
   now: { color: color.ok },
+  hereLine: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: space[3],
+  },
+  shrink: { flexShrink: 1 },
+  recording: { flexDirection: "row", alignItems: "center", gap: space[1.5] },
+  recordingDot: {
+    width: size.dot,
+    height: size.dot,
+    borderRadius: radius.full,
+    backgroundColor: color.bad,
+  },
+  recordingWord: { ...text("body", "semibold"), color: color.bad },
   flag: {
     marginHorizontal: size.screenInset,
     flexDirection: "row",

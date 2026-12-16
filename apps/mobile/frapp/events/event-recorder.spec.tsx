@@ -1,0 +1,698 @@
+import { useEffect } from "react";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { NoteRow } from "@repo/hooks/meeting-capture";
+import type {
+  RecorderState,
+  RecordingSubject,
+} from "@/lib/minutes/recorder/machine";
+
+/**
+ * Recording a meeting from its own page (#8045): what the page's recorder
+ * hands the page, and when. Paul, 2026-12-15: Record gave "no feedback ...
+ * 5 seconds ... maybe 10"; "I got back to just a full recording screen. I
+ * shouldn't have access to that"; a saved note should say so with a toast.
+ * The recorder's own rules are `useRecorderRow`'s and the bar's kinds are
+ * `bar-view.spec.ts`'s; both are stood in for here.
+ */
+const state = vi.hoisted(() => ({
+  recorder: { phase: "idle", refusal: null } as RecorderState,
+  clearRefusal: vi.fn(),
+  meetingPending: false,
+  permissions: ["meetings:record"] as string[] | undefined,
+  permissionsFailed: false,
+  server: null as null | { available: boolean; blocked: string | null },
+  meetingNotes: false,
+  primary: null as { label: string; does: string } | null,
+  actions: [] as { label: string; does: string }[],
+  rowText: "",
+  rowTone: "quiet" as "quiet" | "problem",
+  keptFile: null as { uri: string; seconds: number } | null,
+  /** The AI question is on the screen. */
+  consentAsking: false,
+  /** Whether the row offers the notice (it may record here). */
+  mayStart: true,
+  run: vi.fn<(does: string) => Promise<undefined>>(async () => undefined),
+  finish: vi.fn(async () => true),
+  start: vi.fn(),
+  rowArgs: null as null | { eventId?: string | null; meetingId: string },
+  notes: [] as NoteRow[],
+  canNote: true,
+  draft: "",
+  add: vi.fn(() => true),
+  push: vi.fn(),
+  toast: vi.fn(),
+}));
+
+vi.mock("react-native", async () => {
+  const { reactNativeStub } = await import("@/test/react-native-stub");
+  return reactNativeStub;
+});
+vi.mock("@/frapp/face-paint", () => ({
+  FacePaint: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("expo-router", () => ({
+  useRouter: () => ({ push: state.push, back: vi.fn(), replace: vi.fn() }),
+}));
+vi.mock("@repo/hooks", () => ({
+  useChapterAccent: () => null,
+  useMeeting: (id: string | null) => ({
+    isPending: !id || state.meetingPending,
+    data:
+      !id || state.meetingPending
+        ? undefined
+        : { id, status: "draft", can_edit: true, event_id: "e1" },
+  }),
+  useMeetings: () => ({ data: [] }),
+  useMeetingRecording: () => ({
+    data: state.server,
+    isSuccess: true,
+    isPending: false,
+  }),
+  useMeetingDraft: () => ({ data: null }),
+  useMyPermissions: () => ({
+    data: state.permissions ? { permissions: state.permissions } : undefined,
+    isError: state.permissionsFailed,
+  }),
+}));
+vi.mock("@/lib/ai/availability", () => ({
+  useAiSurfaces: () => ({ meetingNotes: state.meetingNotes, ready: true }),
+}));
+vi.mock("@/lib/minutes/recorder/session", () => ({
+  useMeetingRecorder: () => ({
+    state: state.recorder,
+    recorder: { clearRefusal: state.clearRefusal },
+  }),
+}));
+vi.mock("@/lib/minutes/recorder/use-recorder-row", () => ({
+  RECORDER_LEVEL_SAMPLES: 18,
+  useRecorderLevels: () => null,
+  useRecorderRow: (args: { eventId?: string | null; meetingId: string }) => {
+    state.rowArgs = args;
+    return {
+      shown: true,
+      view: { text: state.rowText, tone: state.rowTone, clock: null },
+      primary: state.primary,
+      actions: state.actions,
+      run: state.run,
+      finish: state.finish,
+      busy: false,
+      keptFile: state.keptFile,
+      notice:
+        state.mayStart && state.primary?.does === "record"
+          ? { asked: 1, onPhone: false, maxSeconds: 7200, start: state.start }
+          : null,
+    };
+  },
+}));
+vi.mock("@/frapp/ask/meet-sheet", () => ({
+  useMeetGate: () => ({
+    ensureConsent: vi.fn(),
+    consentSheet: null,
+    asking: state.consentAsking,
+  }),
+}));
+vi.mock("@/lib/minutes/playback/use-playback", () => ({
+  usePlayback: () => ({
+    available: true,
+    playing: false,
+    position: 0,
+    duration: null,
+    failed: false,
+    toggle: vi.fn(),
+    seek: vi.fn(),
+  }),
+}));
+vi.mock("@repo/hooks/meeting-capture", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/meeting-capture")>()),
+  useRecordingScreen: () => ({
+    notes: state.notes,
+    canNote: state.canNote,
+    draft: state.draft,
+    write: vi.fn(),
+    unsaved: state.draft.trim().length > 0,
+    add: state.add,
+    retry: vi.fn(),
+    remove: vi.fn(),
+  }),
+}));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../ui/toast")>()),
+  toast: state.toast,
+}));
+
+import { RECORDING_SCREEN_WORDS } from "@repo/hooks/meeting-capture";
+import { screenText } from "@/test/screen-text";
+import { FrappUi } from "../ui/provider";
+import { type EventRecorder, useEventRecorder } from "./event-recorder";
+
+const subject: RecordingSubject = {
+  meetingId: "m1",
+  eventId: "e1",
+  eventName: "Chapter",
+  maxSeconds: 7200,
+};
+const RECORD = { label: "Record", does: "record" };
+
+let tree: ReactTestRenderer | undefined;
+let recorder: EventRecorder;
+const page = { notesShown: false, viewNotes: vi.fn() };
+/** The page hands its recorder out as it draws, as the event page reads it. */
+const seen = (drawn: EventRecorder) => {
+  recorder = drawn;
+};
+
+function Page({ draftId }: { draftId: string | null }) {
+  const recorder = useEventRecorder({
+    eventId: "e1",
+    eventName: "Chapter",
+    draftId,
+    notesShown: () => page.notesShown,
+    onViewNotes: page.viewNotes,
+  });
+  useEffect(() => seen(recorder));
+  return (
+    <>
+      {recorder.status}
+      {recorder.notes}
+      {recorder.bar}
+      {recorder.sheets}
+    </>
+  );
+}
+const element = (draftId: string | null) => (
+  <FrappUi>
+    <Page draftId={draftId} />
+  </FrappUi>
+);
+const draw = async (draftId: string | null = null) => {
+  await act(async () => {
+    tree = create(element(draftId));
+  });
+};
+const redraw = async (draftId: string | null = null) => {
+  await act(async () => {
+    tree!.update(element(draftId));
+  });
+};
+const button = (label: string) =>
+  tree!.root.findAll(
+    (node) =>
+      node.props.accessibilityLabel === label &&
+      typeof node.props.onPress === "function" &&
+      node.props.accessibilityState !== undefined,
+  )[0];
+const press = async (label: string) => {
+  await act(async () => {
+    button(label)!.props.onPress({ nativeEvent: {} });
+  });
+};
+/** The notice: open when its question is on screen. */
+const asking = () => screenText(tree!).includes(RECORDING_SCREEN_WORDS.askTitle);
+/** A promise the test settles when it likes. */
+function later<T>() {
+  let settle!: (value: T) => void;
+  const promise = new Promise<T>((resolve) => {
+    settle = resolve;
+  });
+  return { promise, settle };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  Object.assign(state, {
+    recorder: { phase: "idle", refusal: null },
+    meetingPending: false,
+    permissions: ["meetings:record"],
+    server: null,
+    meetingNotes: false,
+    primary: null,
+    actions: [],
+    rowText: "",
+    rowTone: "quiet",
+    keptFile: null,
+    consentAsking: false,
+    mayStart: true,
+    notes: [],
+    canNote: true,
+    draft: "",
+  });
+  page.notesShown = false;
+});
+afterEach(() => {
+  act(() => tree?.unmount());
+  tree = undefined;
+});
+
+describe("Record on a meeting's page", () => {
+  it("opens the notice at the press, Record grey until the minutes exist and their reads answer, then starts (#8045)", async () => {
+    await draw();
+    expect(asking()).toBe(false);
+    const minutes = later<string | null>();
+    state.meetingPending = true;
+    await act(async () => recorder.record(minutes.promise));
+    // On screen before anything has answered.
+    expect(asking()).toBe(true);
+    expect(screenText(tree!)).toContain(RECORDING_SCREEN_WORDS.askLine);
+    expect(button("Record")!.props.accessibilityState.busy).toBe(true);
+    await press("Record");
+    expect(state.start).not.toHaveBeenCalled();
+
+    // The minutes start; their reads are still out.
+    await act(async () => minutes.settle("m1"));
+    expect(state.rowArgs).toMatchObject({ meetingId: "m1", eventId: "e1" });
+    expect(button("Record")!.props.accessibilityState.busy).toBe(true);
+    expect(state.run).not.toHaveBeenCalled();
+
+    // They answer: it may be recorded.
+    state.meetingPending = false;
+    state.primary = RECORD;
+    await redraw();
+    expect(state.run).toHaveBeenCalledWith("record");
+    expect(asking()).toBe(true);
+    expect(button("Record")!.props.accessibilityState.busy).toBe(false);
+    await press("Record");
+    expect(state.start).toHaveBeenCalledTimes(1);
+    expect(asking()).toBe(false);
+    expect(state.toast).not.toHaveBeenCalled();
+  });
+
+  it("is live at once on minutes already loaded", async () => {
+    state.primary = RECORD;
+    await draw("m1");
+    await act(async () => recorder.record(Promise.resolve("m1")));
+    expect(button("Record")!.props.accessibilityState.busy).toBe(false);
+  });
+
+  it("closes the notice and says why when the meeting can't be recorded from here", async () => {
+    state.primary = { label: "Try again", does: "upload" };
+    state.rowText = "This recording hasn't been sent.";
+    await draw("m1");
+    await act(async () => recorder.record(Promise.resolve("m1")));
+    expect(asking()).toBe(false);
+    expect(state.toast).toHaveBeenCalledWith({
+      line: "This recording hasn't been sent.",
+    });
+    expect(state.run).not.toHaveBeenCalled();
+  });
+
+  it("says it can't be recorded from here when nothing else says why", async () => {
+    state.permissions = [];
+    await draw("m1");
+    await act(async () => recorder.record(Promise.resolve("m1")));
+    expect(asking()).toBe(false);
+    expect(state.toast).toHaveBeenCalledWith({
+      line: RECORDING_SCREEN_WORDS.cantRecord,
+    });
+  });
+
+  it("waits, and refuses nothing, while who may record is still being read", async () => {
+    state.permissions = undefined;
+    await draw("m1");
+    await act(async () => recorder.record(Promise.resolve("m1")));
+    expect(asking()).toBe(true);
+    expect(state.toast).not.toHaveBeenCalled();
+  });
+
+  // The review of #8045's bar: a failed read left the notice open with
+  // Record grey and nothing said.
+  it("says it can't record when who may record couldn't be read, and closes", async () => {
+    state.permissions = undefined;
+    state.permissionsFailed = true;
+    await draw("m1");
+    await act(async () => recorder.record(Promise.resolve("m1")));
+    expect(asking()).toBe(false);
+    expect(state.toast).toHaveBeenCalledTimes(1);
+    state.permissionsFailed = false;
+  });
+
+  // And: a recording the phone holds found its minutes only through reads,
+  // so with no connection its page had no bar and no way on.
+  it("is the bar for a recording this phone holds for the meeting before any read has answered", async () => {
+    state.recorder = { phase: "recording", subject, seconds: 9, paused: null };
+    await draw(null);
+    expect(recorder.bar).toBeDefined();
+    expect(recorder.holding).toBe(true);
+    expect(recorder.recording).toBe(true);
+  });
+
+  it("goes on past another meeting's start, and bails only on this meeting's own", async () => {
+    state.recorder = {
+      phase: "starting",
+      subject: { ...subject, meetingId: "m2", eventId: "e2" },
+    };
+    await draw("m1");
+    await act(async () => recorder.record(Promise.resolve("m1")));
+    // Told why, not ignored: the minutes were already started for it.
+    expect(state.toast).toHaveBeenCalledTimes(1);
+
+    state.toast.mockClear();
+    state.recorder = { phase: "starting", subject };
+    await redraw("m1");
+    await act(async () => recorder.record(Promise.resolve("m1")));
+    expect(asking()).toBe(false);
+    expect(state.toast).not.toHaveBeenCalled();
+  });
+
+  it("closes without a second word when the minutes couldn't be started", async () => {
+    await draw();
+    await act(async () => recorder.record(Promise.resolve(null)));
+    expect(asking()).toBe(false);
+    expect(state.toast).not.toHaveBeenCalled();
+  });
+
+  it("stays closed after Not now, whatever answers afterwards", async () => {
+    await draw();
+    const minutes = later<string | null>();
+    await act(async () => recorder.record(minutes.promise));
+    await press(RECORDING_SCREEN_WORDS.notNow);
+    expect(asking()).toBe(false);
+    state.primary = RECORD;
+    await act(async () => minutes.settle("m1"));
+    await redraw();
+    expect(asking()).toBe(false);
+    expect(state.run).not.toHaveBeenCalled();
+    expect(state.start).not.toHaveBeenCalled();
+  });
+
+  it("steps aside for the AI question, and is back with its answer", async () => {
+    state.meetingNotes = true;
+    state.server = { available: true, blocked: "consent_required" };
+    state.primary = RECORD;
+    const answer = later<undefined>();
+    state.run.mockImplementationOnce(() => {
+      state.consentAsking = true;
+      return answer.promise;
+    });
+    await draw("m1");
+    await act(async () => recorder.record(Promise.resolve("m1")));
+    expect(state.run).toHaveBeenCalledWith("record");
+    await redraw("m1");
+    expect(asking()).toBe(false);
+    state.consentAsking = false;
+    await act(async () => answer.settle(undefined));
+    expect(asking()).toBe(true);
+    expect(button("Record")!.props.accessibilityState.busy).toBe(false);
+  });
+
+  it("takes no second press while a start is under way (#7990)", async () => {
+    state.recorder = { phase: "starting", subject };
+    state.primary = RECORD;
+    await draw("m1");
+    await act(async () => recorder.record(Promise.resolve("m1")));
+    expect(asking()).toBe(false);
+  });
+});
+
+describe("the page's bar while this phone records it", () => {
+  it("is the recorder from the press: grey at 0:00 while the microphone opens (#8045)", async () => {
+    state.recorder = { phase: "starting", subject };
+    await draw("m1");
+    expect(recorder.bar).toBeDefined();
+    expect(recorder.holding).toBe(true);
+    expect(recorder.recording).toBe(false);
+    expect(screenText(tree!)).toContain("0:00");
+  });
+
+  it("pauses, resumes and ends through the recorder's own rules", async () => {
+    state.recorder = { phase: "recording", subject, seconds: 252, paused: null };
+    await draw("m1");
+    expect(recorder.recording).toBe(true);
+    await press(RECORDING_SCREEN_WORDS.pause);
+    expect(state.run).toHaveBeenCalledWith("pause");
+    state.recorder = { ...state.recorder, paused: "user" } as RecorderState;
+    await redraw("m1");
+    await press(RECORDING_SCREEN_WORDS.resume);
+    expect(state.run).toHaveBeenCalledWith("resume");
+    await press(RECORDING_SCREEN_WORDS.endMeeting);
+    expect(state.finish).toHaveBeenCalledTimes(1);
+  });
+
+  it("is the page's own bar again on another meeting's recording, and once this one has stopped", async () => {
+    state.recorder = {
+      phase: "recording",
+      subject: { ...subject, meetingId: "m2", eventId: "e2" },
+      seconds: 9,
+      paused: null,
+    };
+    await draw("m1");
+    expect(recorder.bar).toBeUndefined();
+    expect(recorder.holding).toBe(false);
+    state.recorder = {
+      phase: "uploading",
+      subject,
+      seconds: 252,
+      sent: 1,
+      total: 4,
+    };
+    await redraw("m1");
+    expect(recorder.bar).toBeUndefined();
+    // Still held: nothing else starts its minutes while it is sent.
+    expect(recorder.holding).toBe(true);
+    expect(recorder.recording).toBe(false);
+  });
+
+  it("opens Settings from a refused microphone and lets go of the refusal, so the bar is the page's again", async () => {
+    state.recorder = {
+      phase: "idle",
+      refusal: { kind: "microphone_denied", meetingId: "m1" },
+    };
+    await draw("m1");
+    expect(recorder.holding).toBe(false);
+    await press(RECORDING_SCREEN_WORDS.settings);
+    expect(state.clearRefusal).toHaveBeenCalledTimes(1);
+    expect(state.run).toHaveBeenCalledWith("open_settings");
+  });
+
+  it("lets go of a refused microphone when the page is left", async () => {
+    state.recorder = {
+      phase: "idle",
+      refusal: { kind: "microphone_denied", meetingId: "m1" },
+    };
+    await draw("m1");
+    act(() => tree!.unmount());
+    tree = undefined;
+    expect(state.clearRefusal).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves any other state alone when the page is left", async () => {
+    state.recorder = { phase: "recording", subject, seconds: 9, paused: null };
+    await draw("m1");
+    act(() => tree!.unmount());
+    tree = undefined;
+    expect(state.clearRefusal).not.toHaveBeenCalled();
+  });
+});
+
+describe("a note taken while it records", () => {
+  const recording: RecorderState = {
+    phase: "recording",
+    subject,
+    seconds: 252,
+    paused: null,
+  };
+  const note = (state: NoteRow["state"]): NoteRow => ({
+    time: "7:02 PM",
+    text: "Kitchen crews vote",
+    state,
+    why: null,
+    key: state === "saved" ? null : 3,
+  });
+  const openBox = () => press(RECORDING_SCREEN_WORDS.addNote);
+  const save = async () => {
+    await act(async () => {
+      tree!.root
+        .findAll(
+          (node) =>
+            node.props.testID === "save-note" &&
+            typeof node.props.onPress === "function",
+        )[0]!
+        .props.onPress();
+    });
+  };
+  const typing = () =>
+    tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityLabel === RECORDING_SCREEN_WORDS.addNoteLabel,
+    ).length > 0;
+
+  it("opens the note box in the bar's place, from the bar's pencil", async () => {
+    state.recorder = recording;
+    await draw("m1");
+    expect(typing()).toBe(false);
+    await openBox();
+    expect(typing()).toBe(true);
+    // The bar's own controls are under it.
+    expect(button(RECORDING_SCREEN_WORDS.pause)).toBeUndefined();
+  });
+
+  // Paul, 2026-12-15: "If you're going to do a thing like saved, that should
+  // just be a toast".
+  it("says Note saved, with the way to it, once the server holds a note added from another tab (#8045)", async () => {
+    state.recorder = recording;
+    state.draft = "Kitchen crews vote";
+    await draw("m1");
+    await openBox();
+    await save();
+    expect(state.add).toHaveBeenCalledTimes(1);
+    // Not yet: the server doesn't hold it.
+    state.notes = [note("waiting")];
+    await redraw("m1");
+    expect(state.toast).not.toHaveBeenCalled();
+    state.notes = [note("saved")];
+    await redraw("m1");
+    expect(state.toast).toHaveBeenCalledTimes(1);
+    const said = state.toast.mock.calls[0]![0];
+    expect(said.line).toBe(RECORDING_SCREEN_WORDS.noteSaved);
+    expect(said.action.label).toBe(RECORDING_SCREEN_WORDS.viewNote);
+    said.action.onAction();
+    expect(page.viewNotes).toHaveBeenCalledTimes(1);
+    // Once.
+    await redraw("m1");
+    expect(state.toast).toHaveBeenCalledTimes(1);
+  });
+
+  // The review of #8045's bar: one note refused an hour ago silenced every
+  // note after it.
+  it("still says Note saved after an earlier note was refused", async () => {
+    state.recorder = recording;
+    state.notes = [note("refused")];
+    state.draft = "Kitchen crews vote";
+    await draw("m1");
+    await openBox();
+    await save();
+    state.notes = [note("refused"), note("waiting")];
+    await redraw("m1");
+    expect(state.toast).not.toHaveBeenCalled();
+    state.notes = [note("refused"), note("saved")];
+    await redraw("m1");
+    expect(state.toast).toHaveBeenCalledTimes(1);
+  });
+
+  it("says nothing more when the notes are on screen: the note is there to see", async () => {
+    page.notesShown = true;
+    state.recorder = recording;
+    state.draft = "Kitchen crews vote";
+    await draw("m1");
+    await openBox();
+    await save();
+    state.notes = [note("saved")];
+    await redraw("m1");
+    expect(state.toast).not.toHaveBeenCalled();
+  });
+
+  it("never says saved for a note that didn't save", async () => {
+    state.recorder = recording;
+    state.draft = "Kitchen crews vote";
+    await draw("m1");
+    await openBox();
+    await save();
+    state.notes = [note("failed")];
+    await redraw("m1");
+    state.notes = [note("saved")];
+    await redraw("m1");
+    expect(state.toast).not.toHaveBeenCalled();
+  });
+
+  it("says nothing when there was nothing to add", async () => {
+    state.recorder = recording;
+    state.add.mockReturnValueOnce(false);
+    await draw("m1");
+    await openBox();
+    await save();
+    await redraw("m1");
+    expect(state.toast).not.toHaveBeenCalled();
+  });
+
+  it("keeps the notes on the page after the recording while one isn't saved, with the box still to open", async () => {
+    state.draft = "half a thought";
+    await draw("m1");
+    expect(recorder.notes).toBeDefined();
+    expect(recorder.bar).toBeUndefined();
+    await press(RECORDING_SCREEN_WORDS.addNote);
+    expect(typing()).toBe(true);
+  });
+
+  it("offers no note where notes can't be taken", async () => {
+    state.recorder = recording;
+    state.canNote = false;
+    await draw("m1");
+    expect(button(RECORDING_SCREEN_WORDS.addNote)).toBeUndefined();
+    expect(recorder.notes).toBeUndefined();
+  });
+});
+
+// The full recording screen is gone (Paul, 2026-12-15: "I shouldn't have
+// access to that"): what only it offered is on the page.
+describe("a recording that has stopped, above the page's tabs", () => {
+  it("offers a recording kept on the phone its way on, its sound and Delete", async () => {
+    state.recorder = {
+      phase: "kept",
+      subject: { ...subject, keepOnPhone: true },
+      seconds: 252,
+      bytes: 4,
+      reason: "stopped",
+      message: null,
+    };
+    state.rowText = "Kept on this phone for 7 days.";
+    state.primary = { label: "Write it out", does: "upload" };
+    state.actions = [{ label: "Delete", does: "delete" }];
+    state.keptFile = { uri: "file:///kept.m4a", seconds: 252 };
+    await draw("m1");
+    expect(recorder.bar).toBeUndefined();
+    expect(screenText(tree!)).toContain("Kept on this phone for 7 days.");
+    await press("Write it out");
+    expect(state.run).toHaveBeenCalledWith("upload");
+    await press("Delete");
+    expect(state.run).toHaveBeenCalledWith("delete");
+  });
+
+  it("can stop a recording being sent", async () => {
+    state.recorder = {
+      phase: "uploading",
+      subject,
+      seconds: 252,
+      sent: 1,
+      total: 4,
+    };
+    state.actions = [{ label: "Cancel", does: "cancel_upload" }];
+    await draw("m1");
+    await press(RECORDING_SCREEN_WORDS.stopSending);
+    expect(state.run).toHaveBeenCalledWith("cancel_upload");
+  });
+
+  it("opens Settings where a start was refused for a setting the bar doesn't name", async () => {
+    state.recorder = {
+      phase: "idle",
+      refusal: { kind: "notifications_denied", meetingId: "m1" },
+    };
+    state.rowText = "Notifications are off for Frapp.";
+    state.rowTone = "problem";
+    state.primary = { label: "Open Settings", does: "open_settings" };
+    state.actions = [RECORD];
+    await draw("m1");
+    expect(recorder.bar).toBeUndefined();
+    expect(screenText(tree!)).toContain("Notifications are off for Frapp.");
+    await press("Open Settings");
+    expect(state.run).toHaveBeenCalledWith("open_settings");
+    expect(button("Record")).toBeUndefined();
+  });
+
+  it("never offers Record there: Start minutes is the one way to it", async () => {
+    state.recorder = {
+      phase: "uploading",
+      subject,
+      seconds: 252,
+      sent: 1,
+      total: 4,
+    };
+    state.actions = [
+      { label: "Record", does: "record" },
+      { label: "Open", does: "open_other" },
+    ];
+    await draw("m1");
+    expect(button("Record")).toBeUndefined();
+    expect(button("Open")).toBeUndefined();
+  });
+});

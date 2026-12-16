@@ -27,6 +27,9 @@ const state = vi.hoisted(() => ({
   resolved: new Map<string, unknown>(),
   linksLoading: false,
   agenda: { visible: false } as unknown,
+  /** The meetings a phone is recording now. */
+  liveRecordings: [] as { event_id: string; user_id: string }[],
+  liveRecordingsAsked: null as null | { enabled?: boolean },
   startNow: vi.fn(),
   startNowPending: false,
 }));
@@ -120,6 +123,18 @@ vi.mock("@repo/hooks/event-page", async (importOriginal) => ({
   }),
 }));
 const eventMenuState = vi.hoisted(() => ({ permissions: [] as string[] }));
+vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-meetings")>()),
+  // The hook's own rule and its Meetings gate are held by its spec in
+  // `@repo/hooks`.
+  useEventRecordingNow: (eventId: string, options?: { enabled?: boolean }) => {
+    state.liveRecordingsAsked = options ?? null;
+    return (
+      !!options?.enabled &&
+      state.liveRecordings.some((row) => row.event_id === eventId)
+    );
+  },
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useDeleteEvent: () => ({ mutate: vi.fn(), isPending: false }),
@@ -172,6 +187,7 @@ function ready(overrides: Partial<Ready> = {}): Ready {
     canEdit: false,
     canTakeAttendance: false,
     attendanceAction: null,
+    attendanceComplete: false,
     cameLine: null,
     startNow: null,
     live: null,
@@ -189,6 +205,8 @@ function ready(overrides: Partial<Ready> = {}): Ready {
 
 beforeEach(() => {
   state.params = new URLSearchParams();
+  state.liveRecordings = [];
+  state.liveRecordingsAsked = null;
   eventMenuState.permissions = [];
   state.minutes = { status: "none" };
   state.go.mockReset();
@@ -382,6 +400,68 @@ describe("the event page", () => {
     expect(screen.getByText("Now")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Take attendance" }));
     expect(state.replace).toHaveBeenCalledWith({ tab: "people" });
+  });
+
+  it("drops Take attendance once everyone invited is marked, and keeps People for a change (#8045)", () => {
+    state.page = ready({
+      phase: "live",
+      canTakeAttendance: true,
+      attendanceAction: "Take attendance",
+      attendanceComplete: true,
+      live: { title: "4 of 4 here", detail: "Until 7:48 PM" },
+      people: {
+        kind: "roster",
+        count: "4 required",
+        rows: [person("Marcus Hale", true), person("Jordan Ellis", true)],
+      },
+    });
+    render(<EventPage eventId="e1" />);
+    expect(screen.getByText("4 of 4 here")).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Take attendance" }),
+    ).toBeNull();
+    // A mark that needs changing is still changed in People.
+    expect(screen.getByText("Marking attendance")).toBeTruthy();
+  });
+
+  it("keeps Edit attendance after it, marked or not", () => {
+    state.page = ready({
+      phase: "past",
+      canTakeAttendance: true,
+      attendanceAction: "Edit attendance",
+      attendanceComplete: true,
+      cameLine: "4 of 4 came",
+    });
+    render(<EventPage eventId="e1" />);
+    expect(screen.getByText("4 of 4 came")).toBeTruthy();
+  });
+
+  it("says a phone is recording it, to everyone, only while it is on (#8045)", () => {
+    state.liveRecordings = [
+      { event_id: "another", user_id: "u9" },
+      { event_id: "e1", user_id: "u9" },
+    ];
+    state.page = ready({
+      phase: "live",
+      live: { title: "Not marked", detail: "Until 7:48 PM" },
+    });
+    const { unmount } = render(<EventPage eventId="e1" />);
+    expect(state.liveRecordingsAsked).toEqual({ enabled: true });
+    expect(screen.getByText("Recording")).toBeTruthy();
+    unmount();
+
+    // Another meeting's recording says nothing here.
+    state.liveRecordings = [{ event_id: "another", user_id: "u9" }];
+    const other = render(<EventPage eventId="e1" />);
+    expect(screen.queryByText("Recording")).toBeNull();
+    other.unmount();
+
+    // Before and after, it isn't asked or said.
+    state.liveRecordings = [{ event_id: "e1", user_id: "u9" }];
+    state.page = ready({ phase: "past" });
+    render(<EventPage eventId="e1" />);
+    expect(state.liveRecordingsAsked).toEqual({ enabled: false });
+    expect(screen.queryByText("Recording")).toBeNull();
   });
 
   it("gives no attendance button to a member while it is on", () => {

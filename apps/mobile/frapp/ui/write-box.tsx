@@ -24,6 +24,8 @@ export function WriteBox({
   maxLength,
   mark,
   send,
+  autoFocus = false,
+  onBlur,
 }: {
   field?: RefObject<TextInput | null>;
   layout: "row" | "tall";
@@ -37,6 +39,10 @@ export function WriteBox({
   mark?: ReactNode;
   /** The box's `SendButton`. */
   send: ReactNode;
+  /** Opened to be typed in at once: the keyboard comes up with it. */
+  autoFocus?: boolean;
+  /** The typing stopped: the keyboard went, or something else was pressed. */
+  onBlur?: () => void;
 }) {
   const tall = layout === "tall";
   // The tallest it grows is set in points for the app's own type size.
@@ -50,6 +56,8 @@ export function WriteBox({
       placeholder={placeholder}
       placeholderTextColor={color.textFaint}
       accessibilityLabel={label}
+      autoFocus={autoFocus}
+      onBlur={onBlur}
       onChangeText={onChange}
       style={[
         styles.words,
@@ -100,10 +108,12 @@ const styles = StyleSheet.create({
   },
   // No mark: the words start where a composer's do with no plus before them.
   boxRowBare: { paddingLeft: composerAnatomy.fieldStart },
+  // The gap keeps a mark that fills its room (a recording's level) off Send.
   tallFoot: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: space[2],
   },
   markSlot: { height: size.control, justifyContent: "center" },
   words: {

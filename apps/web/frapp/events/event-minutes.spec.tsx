@@ -105,6 +105,11 @@ vi.mock("@repo/hooks/event-page", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-who-directory", () => ({
   useWhoDirectory: () => ({ followers: [], sets: "ready" }),
 }));
+// Nobody is recording these meetings (`event-page.spec.tsx` holds that mark).
+vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-meetings")>()),
+  useEventRecordingNow: () => false,
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useCreateOpenTask: () => ({ mutateAsync: vi.fn() }),
@@ -245,6 +250,7 @@ const page: Ready = {
   canEdit: false,
   canTakeAttendance: false,
   attendanceAction: null,
+  attendanceComplete: false,
   cameLine: null,
   startNow: null,
   live: null,

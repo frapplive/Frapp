@@ -18,6 +18,7 @@ const state = vi.hoisted(() => ({
   recorder: null as null | { available: boolean; blocked: string | null },
   push: vi.fn(),
   toast: vi.fn(),
+  onRecord: vi.fn<(minutes: Promise<string | null>) => void>(),
 }));
 
 vi.mock("react-native", async () => {
@@ -108,6 +109,7 @@ describe("a meeting with no minutes yet, on the phone", () => {
             eventId="e1"
             eventName="Chapter"
             eventStart="2026-11-29T23:48:00Z"
+            onRecord={state.onRecord}
           />
         </FrappUi>,
       );
@@ -272,11 +274,13 @@ describe("a meeting with no minutes yet, on the phone", () => {
     act(() => tree!.unmount());
     state.recorder = { available: true, blocked: null };
     await draw();
+    // Record is the page's: it is handed the minutes while they start, so
+    // its notice opens at the press, and no screen is pushed (#8045).
     await press(MINUTES_NOT_YET_COPY.record);
     expect(state.card.byHand).toHaveBeenCalled();
-    expect(state.push).toHaveBeenCalledWith(
-      "/x/recording?meeting=m1&event=e1&record=1",
-    );
+    expect(state.onRecord).toHaveBeenCalledTimes(1);
+    await expect(state.onRecord.mock.calls[0]![0]).resolves.toBe("m1");
+    expect(state.push).not.toHaveBeenCalled();
   });
 
   it("adds a note-taker from the chapter's members, leaving out the viewer", async () => {

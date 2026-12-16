@@ -5,6 +5,7 @@ import {
   FlatList,
   Keyboard,
   Platform,
+  StyleSheet,
   Switch as NativeSwitch,
   Text,
 } from "react-native";
@@ -1687,6 +1688,20 @@ describe("a toast", () => {
 });
 
 describe("where a toast lives", () => {
+  // Paul, 2026-12-15 (#8045): "a toast that maybe comes down from the top
+  // on mobile". At the foot it sat on the keyboard, the composer and the
+  // recorder's bar.
+  it("comes down from the top of the screen, not up from its foot", async () => {
+    await draw(<Toaster />);
+    act(() => toast({ line: "Note saved" }));
+    const shown = tree!.root.findByProps({ testID: "toast" });
+    const style = StyleSheet.flatten(shown.props.style);
+    expect(style.top).toEqual(expect.any(Number));
+    expect(style.bottom).toBeUndefined();
+    expect(shown.props.entering.animation).toBe("FadeInUp");
+    expect(shown.props.exiting.animation).toBe("FadeOutUp");
+  });
+
   it("goes when the new Frapp goes, and never comes back with a stale Undo", async () => {
     const undo = vi.fn();
     await draw(<Toaster />);

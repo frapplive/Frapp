@@ -190,6 +190,29 @@ describe("useEventPage", () => {
     expect(page.live?.title).toBe("2 of 4 here");
     expect(page.live?.detail).toMatch(/· 1 excused$/);
     expect(page.attendanceAction).toBe("Take attendance");
+    // One of the four has no mark yet.
+    expect(page.attendanceComplete).toBe(false);
+  });
+
+  it("says attendance is complete once everyone invited has a mark (#8045)", () => {
+    state.now = DURING;
+    state.event = event({ can_take_attendance: true });
+    const marked = [
+      rosterRow("a", "PRESENT"),
+      rosterRow("b", "LATE"),
+      rosterRow("c", "EXCUSED"),
+      rosterRow("d", "ABSENT"),
+    ];
+    state.roster = { data: { rows: marked }, isError: false };
+    expect(ready().attendanceComplete).toBe(true);
+    // Marking stays possible in People: the action is still theirs.
+    expect(ready().attendanceAction).toBe("Take attendance");
+
+    // A list still on its way, or with nobody invited, isn't known done.
+    state.roster = { data: undefined, isError: false };
+    expect(ready().attendanceComplete).toBe(false);
+    state.roster = { data: { rows: [] }, isError: false };
+    expect(ready().attendanceComplete).toBe(false);
   });
 
   it("gives the organizer Edit attendance after it, beside who came", () => {
