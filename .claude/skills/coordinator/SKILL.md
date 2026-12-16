@@ -79,7 +79,7 @@ work nobody watches: the worker goes on to the next step itself instead of offer
 isn't reading its chat. The first chains (2026-11-25 to 11-27) stalled four ways:
 
 - **A merge woke nothing.** Workers unsubscribed once a PR was green with auto-merge on, as
-  [`AGENTS.md`](../../../AGENTS.md#autonomous-pr-lifecycle-cloud-sessions) step 5 says, so when Paul
+  [`pr-babysitting.md` § The pull request lifecycle](../../../docs/ci-cd/pr-babysitting.md#the-pull-request-lifecycle) step 5 says, so when Paul
   merged it nothing was listening for the merge that would have woken them
   ([wake coverage](../../../docs/ci-cd/pr-babysitting.md#wake-coverage)).
 - **Work died unpushed.** Workers that hit the usage limit mid-step lost everything they hadn't
