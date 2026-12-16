@@ -1,8 +1,9 @@
-import { useEffect, useMemo } from "react";
-import { AppState } from "react-native";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { AppState, Platform } from "react-native";
 import { codeOf } from "@repo/api-sdk";
 import {
   useConfirmMeetingRecording,
+  useCurrentChapter,
   useRemoveMeetingRecording,
   useStartMeetingRecording,
 } from "@repo/hooks";
@@ -11,12 +12,14 @@ import {
   MEETING_RECORDING_FAILURE_COPY,
   STANDARDS_MEETING_NOTE,
   isBetaOffModule,
+  type AnalyticsProperties,
 } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
+import { useLatestTrack } from "@/lib/use-latest-track";
 import type { RecorderApi } from "./controller";
 import { meetingRecorderDevice } from "./device";
 import { useLiveRecordingBeat } from "./live-beat";
-import { reportRecorder } from "./report";
+import { recorderEvent, reportRecorder } from "./report";
 import { bindMeetingRecorder } from "./session";
 import { recorderStore } from "./store";
 
@@ -33,6 +36,15 @@ export function describeRecordingRefusal(error: unknown): string | null {
   }
   return errorCopy(error, "") || null;
 }
+
+/** Product events held until the chapter's opt-out answer is in. */
+const WAITING_EVENTS_MAX = 20;
+
+type WaitingEvent = {
+  chapterId: string;
+  name: string;
+  properties: AnalyticsProperties;
+};
 
 /**
  * Keeps the phone's meeting recorder bound to whoever is signed in
@@ -78,6 +90,36 @@ export function useMeetingRecorderRuntime(): void {
     [startRecording, confirmRecording, removeRecording],
   );
 
+  // Read when each report is sent: a recording outlives the chapter's
+  // opt-out answer arriving, and a captured `track` would be the no-op.
+  const track = useLatestTrack();
+  // A recorder belongs to one chapter, and `track` sends under whichever is
+  // active when it is called. So a report is sent only while its own chapter
+  // is the active one: a recording a chapter switch or a sign-out ended tells
+  // Sentry and sends no product event, never one under the other chapter and
+  // its opt-out. Until the chapter's opt-out answer is in (just after
+  // launch, when a recording Frapp died in is found) `track` sends nothing,
+  // so reports wait for it here.
+  const answered = useCurrentChapter({ chapterId }).data !== undefined;
+  const active = useRef({ chapterId, answered });
+  const waiting = useRef<WaitingEvent[]>([]);
+  useLayoutEffect(() => {
+    active.current = { chapterId, answered };
+  }, [chapterId, answered]);
+  useEffect(() => {
+    const mine = waiting.current.filter((event) => event.chapterId === chapterId);
+    if (!answered && mine.length === waiting.current.length) return;
+    // Another chapter's are dropped; this chapter's go once it has answered.
+    waiting.current = answered ? [] : mine;
+    if (!answered) return;
+    for (const event of mine) {
+      try {
+        track(event.name, event.properties);
+      } catch {
+        // Reporting never stops a recording.
+      }
+    }
+  }, [answered, chapterId, track]);
   const off = isBetaOffModule("meetings");
   useLiveRecordingBeat(!off);
   useEffect(() => {
@@ -88,7 +130,23 @@ export function useMeetingRecorderRuntime(): void {
       recorderStore,
     );
     recorder?.setApi(api);
-    recorder?.setReporter(reportRecorder);
+    recorder?.setReporter((report) => {
+      reportRecorder(report);
+      const event = recorderEvent(report);
+      if (!event || !chapterId || active.current.chapterId !== chapterId) return;
+      const properties = { ...event.properties, platform: Platform.OS };
+      if (!active.current.answered) {
+        if (waiting.current.length < WAITING_EVENTS_MAX) {
+          waiting.current.push({ chapterId, name: event.name, properties });
+        }
+        return;
+      }
+      try {
+        track(event.name, properties);
+      } catch {
+        // Reporting never stops a recording.
+      }
+    });
     // Back from the background: read the recorder at once, so a call that
     // paused it shows as paused before the next second passes, let a
     // recording kept on the phone go once its days have passed (#5289), and
@@ -101,5 +159,5 @@ export function useMeetingRecorderRuntime(): void {
       });
     });
     return () => subscription.remove();
-  }, [off, userId, chapterId, api]);
+  }, [off, userId, chapterId, api, track]);
 }
