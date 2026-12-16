@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
+import { passWelcomeBack } from "./demo-sign-in";
 import { signInToNewLook } from "./moves";
 
 /**
@@ -83,6 +84,7 @@ test.describe("Settings switches in the browser", () => {
     page,
   }) => {
     await page.goto("/settings/notifications", { waitUntil: "networkidle" });
+    await passWelcomeBack(page);
     const nav = page.getByRole("navigation", { name: "Settings" });
     await expect(nav).toBeVisible();
 
