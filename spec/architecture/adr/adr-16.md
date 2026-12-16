@@ -127,7 +127,9 @@ the Curator's engineering lens *files* it, and filed hygiene ages. The repo has 
 tooling at all; its anti-pattern catalogue (the rule sections of `spec/engineering.md`) is
 enforced only by whoever happens to be reading; `dependency-cruiser` carries seven grandfathered
 violations that "exist to shrink"; and `jscpd` is a repo-wide percentage that only ratchets down
-when someone consolidates. A first scheduled sweep landed with #1539 as a skill plus eight fixes,
+when someone consolidates. (Correction 2026-12-16: the jscpd CI check and its threshold were
+removed in #8123; duplication is now handled in review and the weekly hygiene scan,
+[`quality-gates.md` § jscpd](../../../docs/ci-cd/quality-gates.md#jscpd--duplicate-detection).) A first scheduled sweep landed with #1539 as a skill plus eight fixes,
 without a runbook entry or an ADR, so the docs contradicted the repo: `routines.md` still said
 four routines under a product-code ban that the fifth skill on `main` broke. Its fixes also showed
 what an ungrounded sweep does: it traded one domain-layer import for a try/catch at four sites,

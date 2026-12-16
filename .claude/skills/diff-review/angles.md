@@ -129,7 +129,8 @@ an exec would use it, on the phone and on the web:
   item whose effect shows nowhere.
 - **Phone and web.** The paired screen
   ([`ui-development` § Paired screens](../ui-development/SKILL.md#paired-screens-web-and-phone))
-  does the same thing with the same parts, including its guards (a hold, a permission).
+  does the same thing with the same parts, including its guards (a hold, a permission). Does this
+  diff write logic that already has a home, or write the same logic twice for web and phone?
 - **The old app is evidence.** A feature the old screen has that the new one lacks, a new feature
   built only into the frozen old UI ([`ui-cutover`](../ui-cutover/SKILL.md)), or an old pattern
   copied into the new tree.

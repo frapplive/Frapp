@@ -137,9 +137,7 @@ export const CI_CHECKS = [
   // Its `changes.pglite` filter must list every file the check reads, or a
   // missed input merges green. ROLLOUT: same caveat as secret-scan.
   "pglite-migrations",
-  // NOT here on purpose: `duplicate-detection` (jscpd, advisory, PR/push only —
-  // a repo-wide percentage is too coarse to block on, docs/ci-cd/quality-gates.md
-  // § jscpd), `migration-lock-safety` (Squawk, advisory, PR/push only),
+  // NOT here on purpose: `migration-lock-safety` (Squawk, advisory, PR/push only),
   // `console-machine` (path-gated on `changes.console`, Ubuntu 24.04 machine
   // script check, #6610), and `main-caches` (cache-warming on queue-tested
   // `main` pushes only).

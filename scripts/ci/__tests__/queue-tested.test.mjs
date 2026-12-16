@@ -95,7 +95,7 @@ describe("which queue runs count", () => {
     assert.equal(requiredJobsPassed([...greenJobs(rest), { name: first, status: "completed", conclusion: "failure" }]), false);
     assert.equal(requiredJobsPassed([...greenJobs(rest), { name: first, status: "completed", conclusion: "cancelled" }]), false);
     // An advisory job still running or red doesn't hold it back.
-    assert.equal(requiredJobsPassed([...greenJobs(), { name: "duplicate-detection", status: "in_progress", conclusion: null }]), true);
+    assert.equal(requiredJobsPassed([...greenJobs(), { name: "migration-lock-safety", status: "in_progress", conclusion: null }]), true);
   });
 });
 
@@ -115,7 +115,7 @@ describe("checkQueueTested", () => {
   it("counts a queue run still finishing whose required jobs all passed (the queue merges then)", async () => {
     const api = fakeApi({
       runs: [queueRun({ status: "in_progress", conclusion: null })],
-      jobsByRun: { 43730828577: [...greenJobs(), { name: "duplicate-detection", status: "in_progress", conclusion: null }] },
+      jobsByRun: { 43730828577: [...greenJobs(), { name: "migration-lock-safety", status: "in_progress", conclusion: null }] },
     });
     const verdict = await ask(api.fetchImpl);
     assert.equal(verdict.tested, true);

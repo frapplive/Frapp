@@ -31,7 +31,8 @@ say so in the PR instead of quietly picking one.
 3. **One home for each thing.** One component per job, configured by props (mode, which fields,
    what is focused), never a second copy of a screen or form. Before building, look for the one that
    exists; when two exist, merge them, in the same change when it is in reach (`AGENTS.md` § Tech debt
-   protocol says when to file it instead).
+   protocol says when to file it instead). Logic that both web and phone need lives once in
+   `@repo/hooks` (or another shared package); screens stay thin.
 4. **Same job, same behaviour.** Everything that picks one value from a few works one way; everything
    typed is typed in place. A form that mixes four ways of choosing is four things to learn.
 5. **Decide what gives way.** When space runs out, choose on purpose what shrinks or moves. The name
