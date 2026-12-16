@@ -143,6 +143,7 @@ import {
 } from "@/frapp/profile/profile-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
+import { expectSettles } from "@/test/settles";
 
 const MAYA = {
   id: "u-maya",
@@ -159,15 +160,17 @@ const MAYA = {
 };
 
 let tree: ReactTestRenderer | undefined;
+/** The providers the Profile tab draws under, as the app gives them. */
+const provided = (node: React.ReactNode) => (
+  <QueryClientProvider client={new QueryClient()}>
+    <FrappClientProvider client={{} as never}>
+      <FrappUi>{node}</FrappUi>
+    </FrappClientProvider>
+  </QueryClientProvider>
+);
 const draw = async (node: React.ReactNode) => {
   await act(async () => {
-    tree = create(
-      <QueryClientProvider client={new QueryClient()}>
-        <FrappClientProvider client={{} as never}>
-          <FrappUi>{node}</FrappUi>
-        </FrappClientProvider>
-      </QueryClientProvider>,
-    );
+    tree = create(provided(node));
   });
 };
 const text = () => screenText(tree!);
@@ -253,6 +256,9 @@ afterEach(() => {
 });
 
 describe("your Profile tab", () => {
+  it("goes quiet once drawn (#8114)", () =>
+    expectSettles(provided(<ProfileScreen />)));
+
   it("draws your name, class, status, roles cut at three, and your facts", async () => {
     await draw(<ProfileScreen />);
     const shown = text();
