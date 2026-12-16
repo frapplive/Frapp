@@ -27,6 +27,8 @@ import {
   eventLastDay,
   eventLimitsAudience,
   eventRequiresAnyone,
+  eventCarriesOfficerSettings,
+  eventEditKeepsAttendance,
   eventTakesAttendance,
   eventTiming,
   noRepeatDraft,
@@ -880,6 +882,12 @@ export const EVENT_FORM_WORDS = {
   startPassed: "That start has already passed",
   needsWho: "Choose who it's for",
   onlyOfficersRequire: "Only officers who manage events can make one required",
+  /**
+   * A maker's edit of their event once an officer gave it points or made
+   * people required: who it reaches is the officer's now.
+   */
+  officerSetWho:
+    "An officer set who must come, so only officers who manage events change who it's for",
   points: POINTS_INPUT_PROBLEM,
   checkInOpens: CHECK_IN_OPENS_ERROR,
   seriesTitle: "Change which events?",
@@ -947,6 +955,13 @@ export interface EventFormCheckOptions {
   now: Date;
   /** Holds `events:update` (#3709): may require people and give points. */
   setsRequirements: boolean;
+  /**
+   * The event an edit changes, as stored (`eventFormSave` passes it). For a
+   * maker without `events:update` (Paul, 2026-12-16) a rule an officer set
+   * is checked as a change: kept as it is, it saves; changed, it is
+   * refused as the API's `creatorEditRefusal` would.
+   */
+  stored?: Pick<EventEditStored, "attendance" | "point_value">;
 }
 
 /** The draft's start and end as instants, or what is wrong with them. */
@@ -979,7 +994,7 @@ function timesOf(
 /** The checks a create and an edit share, in the board's order. */
 function checkShared(
   draft: EventFormDraft,
-  { setsRequirements }: EventFormCheckOptions,
+  { setsRequirements, stored }: EventFormCheckOptions,
   repeatOf: (start: Date) => RepeatRuleResult,
 ): EventFormCheck<{
   name: string;
@@ -1023,7 +1038,24 @@ function checkShared(
   if (attendanceInvitesNobody(wire)) {
     return { ok: false, field: "who", problem: EVENT_FORM_WORDS.needsWho };
   }
-  if (!setsRequirements && eventRequiresAnyone(wire)) {
+  const calendarOnly = draft.attendance.calendarOnly === true;
+  if (
+    !setsRequirements &&
+    stored &&
+    eventCarriesOfficerSettings({
+      ...stored.attendance,
+      point_value: stored.point_value,
+    })
+  ) {
+    // An officer's rule on the maker's event: theirs to keep, not change.
+    if (!eventEditKeepsAttendance(wire, calendarOnly, stored.attendance)) {
+      return {
+        ok: false,
+        field: "who",
+        problem: EVENT_FORM_WORDS.officerSetWho,
+      };
+    }
+  } else if (!setsRequirements && eventRequiresAnyone(wire)) {
     return {
       ok: false,
       field: "who",
@@ -1276,7 +1308,11 @@ export function eventFormSave(
     start ? new Date(start) : new Date(target.event.start_time),
     options.now,
   );
-  const values = eventFormEditValues(draft, { ...options, series });
+  const values = eventFormEditValues(draft, {
+    ...options,
+    series,
+    stored: target.event,
+  });
   if (!values.ok) return { kind: "refused", ...values };
   const patch = eventEditPatch(target.event, target.seriesRule, values.value);
   if (isEmptyEventPatch(patch)) return { kind: "unchanged" };

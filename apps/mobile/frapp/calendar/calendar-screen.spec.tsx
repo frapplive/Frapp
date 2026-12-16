@@ -148,6 +148,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useChapterAccent: () => null,
   useNow: () => NOW.getTime(),
   useCalendarData: () => state.data,
+  useViewerUserId: () => "me",
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
   useMemberDisplayNames: () => ({
     nameFor: (id: string) => id,

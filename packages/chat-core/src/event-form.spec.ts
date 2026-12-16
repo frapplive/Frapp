@@ -659,6 +659,68 @@ describe("eventFormSave", () => {
       field: "name",
     });
   });
+
+  // Paul, 2026-12-16: whoever made an event edits it without events:update,
+  // and an officer's Required or points on it stay as the officer left them.
+  describe("for the event's maker without events:update", () => {
+    const maker = { now, setsRequirements: false };
+    const required = () => {
+      const t = target(null);
+      return {
+        ...t,
+        event: {
+          ...t.event,
+          attendance: { ...t.event.attendance, is_mandatory: true },
+        },
+      };
+    };
+
+    it("saves a new place on an event an officer made required", () => {
+      const t = required();
+      const draft = {
+        ...eventFormDraftOf(t.event, null),
+        location: "Room 204",
+      };
+      expect(eventFormSave(t, draft, maker)).toEqual({
+        kind: "save",
+        scope: "instance",
+        patch: { location: "Room 204" },
+      });
+    });
+
+    it("refuses a change to who it's for once an officer set it", () => {
+      const t = required();
+      const read = eventFormDraftOf(t.event, null);
+      const draft = {
+        ...read,
+        attendance: {
+          ...read.attendance,
+          roles: { "role-x": "not_invited" as const },
+        },
+      };
+      expect(eventFormSave(t, draft, maker)).toMatchObject({
+        kind: "refused",
+        field: "who",
+        problem: EVENT_FORM_WORDS.officerSetWho,
+      });
+    });
+
+    it("lets them change who's invited on an event nobody set", () => {
+      const t = target(null);
+      const base = { ...t, event: { ...t.event, point_value: 0 } };
+      const read = eventFormDraftOf(base.event, null);
+      const draft = {
+        ...read,
+        attendance: {
+          ...read.attendance,
+          roles: { "role-x": "not_invited" as const },
+        },
+      };
+      expect(eventFormSave(base, draft, maker)).toMatchObject({
+        kind: "save",
+      });
+    });
+  });
 });
 
 describe("eventFormCardFor", () => {

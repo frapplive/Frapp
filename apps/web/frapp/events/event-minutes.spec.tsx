@@ -260,6 +260,7 @@ const page: Ready = {
   attachments: [],
   askSubtitle: "Chapter · Sunday, November 29 · 6:48 PM",
   canEdit: false,
+  canUpdateEvents: false,
   canTakeAttendance: false,
   attendanceAction: null,
   attendanceComplete: false,

@@ -4,7 +4,10 @@ import {
   DELETE_EVENT_PERMISSIONS,
   EDIT_EVENT_PERMISSIONS,
   EVENT_CREATE_PERMISSIONS,
+  eventCarriesOfficerSettings,
+  madeEvent,
   SERIES_SCOPE_COPY,
+  type EventAttendanceFields,
 } from "@repo/validation";
 
 /**
@@ -38,24 +41,72 @@ export const EVENT_MENU_WORDS = {
   deleteFailed: "Couldn't delete the event.",
 } as const;
 
-/** What the viewer may do to any event in the chapter, by the API's gates. */
+/**
+ * What the viewer may do to events, by the API's gates: to any event in the
+ * chapter, and as whoever made one ({@link eventGrantsFor}).
+ */
 export interface EventMenuGrants {
-  /** `PATCH /v1/events/:id`: `events:update` with `members:view`. */
+  /** `PATCH /v1/events/:id` on any event: `events:update` with `members:view`. */
   edit: boolean;
   /** `POST /v1/events`: `events:create` with `members:view`. */
   create: boolean;
-  /** `DELETE /v1/events/:id`: `events:delete` with `members:view`. */
+  /** `DELETE /v1/events/:id` on any event: `events:delete` with `members:view`. */
   delete: boolean;
+  /**
+   * The viewer's `users.id` when they hold `members:view`, so their own
+   * events add Edit and Delete (Paul, 2026-12-16); else null.
+   */
+  maker: string | null;
 }
 
-/** The viewer's grants for the menu, from their permissions. */
+/** The viewer's grants for the menu, from their permissions and their id. */
 export function eventMenuGrantsOf(
   permissions: readonly string[] | undefined,
+  viewerId: string | null = null,
 ): EventMenuGrants {
   return {
     edit: canAll(EDIT_EVENT_PERMISSIONS, permissions),
     create: canAll(EVENT_CREATE_PERMISSIONS, permissions),
     delete: canAll(DELETE_EVENT_PERMISSIONS, permissions),
+    maker: madeEvent({ created_by: viewerId }, viewerId, permissions)
+      ? viewerId
+      : null,
+  };
+}
+
+/**
+ * What {@link eventGrantsFor} reads of an event: who made it, and what an
+ * officer set on it, flat as the event's own response carries it or under
+ * `attendance` as a Calendar row does.
+ */
+export interface EventGrantsEvent extends EventAttendanceFields {
+  created_by?: string | null;
+  point_value?: number | null;
+  attendance?: EventAttendanceFields;
+}
+
+/**
+ * The grants for one event, as the API's `assertMayUpdate` and
+ * `assertMayDelete` decide: whoever made it may also edit it (`mayEditEvent`
+ * in `@repo/validation`), and delete it unless an officer gave it points or
+ * made people required (`eventCarriesOfficerSettings`), which only an
+ * `events:delete` holder then deletes. A series' other meetings aren't read
+ * here, so the API still refuses "All upcoming" when one of them carries
+ * an officer's settings.
+ */
+export function eventGrantsFor(
+  grants: EventMenuGrants,
+  event: EventGrantsEvent,
+): EventMenuGrants {
+  const theirs = grants.maker !== null && event.created_by === grants.maker;
+  const officerSet = eventCarriesOfficerSettings({
+    ...(event.attendance ?? event),
+    point_value: event.point_value,
+  });
+  return {
+    ...grants,
+    edit: grants.edit || theirs,
+    delete: grants.delete || (theirs && !officerSet),
   };
 }
 

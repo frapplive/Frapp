@@ -2,7 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
-import { useDeleteEvent, useMyPermissions } from "@repo/hooks";
+import {
+  useDeleteEvent,
+  useMyPermissions,
+  useViewerUserId,
+} from "@repo/hooks";
 import {
   EVENT_DELETE_SERIES_WORDS,
   useEventMenuModel,
@@ -56,6 +60,7 @@ export function useEventMenu({
   const menu = useEventMenuModel<MenuEntry>({
     grants: eventMenuGrantsOf(
       useMyPermissions().data?.permissions as readonly string[] | undefined,
+      useViewerUserId(),
     ),
     held: usePaidWriteHold().hold !== null,
     remove: useDeleteEvent(),

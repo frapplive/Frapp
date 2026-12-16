@@ -70,9 +70,11 @@ describe('Write payload ordering — server-decided keys survive a DTO collision
   // #4746: a series edit regenerates a legacy token in the request's zone.
   it('EventController.update hands on the scope, the actor and the request zone', async () => {
     const update = jest.fn().mockResolvedValue({ id: 'evt-1' });
+    const assertMayUpdate = jest.fn().mockResolvedValue(undefined);
     const controller = new EventController(
       {
         update,
+        assertMayUpdate,
       } as unknown as EventService,
       CHANNELS,
     );
@@ -92,6 +94,14 @@ describe('Write payload ordering — server-decided keys survive a DTO collision
       'series',
       USER_ID,
       'America/New_York',
+    );
+    // The creator check reads the same patch and scope the write gets.
+    expect(assertMayUpdate).toHaveBeenCalledWith(
+      'evt-1',
+      CHAPTER_ID,
+      USER_ID,
+      { name: 'Renamed' },
+      'series',
     );
   });
 

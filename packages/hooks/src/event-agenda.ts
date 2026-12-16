@@ -56,10 +56,10 @@ import { agendaItemProblem, useAgendaItems } from "./channel-meeting";
  * Suggested under it. Both apps draw what {@link useEventAgenda} answers, in
  * the same order and these words, so they can't drift.
  *
- * Everyone who sees the event reads the agenda. Whoever holds
- * `events:update` also adds, orders and removes items until the meeting
- * starts, then checks them off or marks them tabled (#6482); New business
- * stays open all meeting. Saves go through {@link useEventListsEditor},
+ * Everyone who sees the event reads the agenda. Whoever may edit the event
+ * (`events:update`, or its maker: Paul, 2026-12-16) also adds, orders and
+ * removes items until the meeting starts, then checks them off or marks
+ * them tabled (#6482); New business stays open all meeting. Saves go through {@link useEventListsEditor},
  * which carries the agenda's revision and replays this editor's changes
  * when another officer saved first (#6799), so neither loses an item.
  */
@@ -185,8 +185,8 @@ type Ready = Extract<EventPage, { status: "ready" }>;
 
 /**
  * Everything one event's agenda draws for this viewer, and every change it
- * offers. `canEdit` is the page's Edit (`events:update`) after the app's own
- * paid-write hold, since a lapsed chapter's writes are only refused.
+ * offers. `canEdit` is the page's Edit (`events:update`, or the viewer made
+ * the event) after the app's own paid-write hold, since a lapsed chapter's writes are only refused.
  * `onProblem` is told what to say when a change can't be made or a save is
  * refused (the app shows it as a toast).
  */
@@ -195,9 +195,15 @@ export function useEventAgenda(
   {
     canEdit,
     canAdd = false,
+    canSuggest = canEdit,
     onProblem,
   }: {
     canEdit: boolean;
+    /**
+     * Suggested shows: its routes take `events:update` itself, which an
+     * event's maker editing it may not hold. Left out, it follows `canEdit`.
+     */
+    canSuggest?: boolean;
     /**
      * Anyone invited adds an item (#7689): the viewer reads this event and
      * the chapter's writes aren't held. An editor's adds go through the
@@ -260,7 +266,7 @@ export function useEventAgenda(
   const showNewBusiness = newBusiness.length > 0 || (canEdit && meetingsOn);
   // Suggestions add to the agenda's own items, so they go once it locks;
   // they draw on earlier minutes, so they wait for minutes to be on.
-  const suggesting = canEdit && meetingsOn && !started && !ended;
+  const suggesting = canSuggest && meetingsOn && !started && !ended;
   const suggestions = useAgendaSuggestions(event.id, { enabled: suggesting });
   const suggestionActions = useAgendaSuggestionActions(event.id, {
     flushAgenda: editor.settle,

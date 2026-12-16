@@ -52,6 +52,19 @@ describe("a form's gate (#7008)", () => {
     expect(gate()).toContain("Edit form");
   });
 
+  it("keeps waiting while the answer waits on another read (who made the event)", () => {
+    state.permissions = ["members:view"];
+    act(() => {
+      tree = create(
+        <FormGate allowed={() => undefined} fallback="/x/event?id=e1">
+          <Text>Edit form</Text>
+        </FormGate>,
+      );
+    });
+    expect(JSON.stringify(tree!.toJSON())).toBe("null");
+    expect(state.replace).not.toHaveBeenCalled();
+  });
+
   it("sends anyone else to the page underneath", () => {
     state.permissions = ["members:view"];
     expect(gate()).toBe("null");
