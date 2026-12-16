@@ -95,15 +95,23 @@ tags:
 # One message, in the last channel opened: it reaches the stack and stays
 # sent. A failed send marks the new look's row "Not sent" with a Retry
 # (frapp/chat/message-row.tsx, MESSAGE_WORDS).
+- scrollUntilVisible:
+    element:
+      text: "intramurals(,.*)?"
+    direction: DOWN
+    timeout: 15000
+    centerElement: true
+    visibilityPercentage: 100
 - tapOn: "intramurals(,.*)?"
 - extendedWaitUntil:
     visible: ".*Undefeated season on the line.*"
     timeout: 30000
 - evalScript: ${output.stamp = 'Emulator proof ' + Date.now()}
-- tapOn:
-    id: "composer-field"
+# By what a screen reader hears: on Android the composer's field and send
+# button carry these labels, not their test IDs.
+- tapOn: "Message #intramurals"
 - inputText: ${output.stamp}
-- tapOn: "Send"
+- tapOn: "Send message"
 - extendedWaitUntil:
     visible: ${output.stamp}
     timeout: 15000

@@ -7,7 +7,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CLEARTEXT_HOSTS, networkSecurityConfig, patchManifest } from "../android-proof-cleartext.mjs";
-import { judge, opensIn, readRuns } from "../emulator-open-times.mjs";
+import { idleCpuIn, judge, opensIn, readRuns } from "../emulator-open-times.mjs";
 
 const MANIFEST = `<manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <application android:name=".MainApplication" android:label="@string/app_name">
@@ -88,6 +88,24 @@ describe("emulator-open-times", () => {
 
   it("fails when no run was recorded at all", () => {
     assert.equal(judge([], 5000, 6).ok, false);
+  });
+
+  it("counts the console line, not Maestro's echoes of it in command metadata", () => {
+    const log = [
+      "12:00:01 [INFO] JsConsole: FRAPP_OPEN_MS general 3158",
+      "Run ${console.log('FRAPP_OPEN_MS ' + CHANNEL)}... COMPLETED",
+      "CommandMetadata(logMessages=[FRAPP_OPEN_MS general 3158], insight=Insight(message=, level=NONE))",
+      "12:00:09 [INFO] JsConsole: FRAPP_OPEN_MS philanthropy 3408",
+    ].join("\n");
+    assert.deepEqual(opensIn([log]), [
+      { channel: "general", ms: 3158 },
+      { channel: "philanthropy", ms: 3408 },
+    ]);
+  });
+
+  it("reads the idle CPU line, and null when a run has none", () => {
+    assert.equal(idleCpuIn(["x\nFRAPP_IDLE_CPU 97\n"]), 97);
+    assert.equal(idleCpuIn(["FRAPP_OPEN_MS general 3000\n"]), null);
   });
 
   it("reads one run's opens once when Maestro logged them in two files", () => {
