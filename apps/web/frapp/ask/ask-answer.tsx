@@ -701,7 +701,7 @@ function AnswerActions({
           <p className="fr:m-0 fr:text-meta fr:text-text-muted">
             {ASK_FEEDBACK_COPY.prompt}
           </p>
-          <div className="fr:flex fr:flex-wrap fr:gap-1.5">
+          <div className="fr:flex fr:flex-wrap fr:gap-1.5 fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5">
             {ASK_FEEDBACK_REASONS.map((reason) => (
               <Chip
                 key={reason}
@@ -715,7 +715,7 @@ function AnswerActions({
           {/* Only when a report would keep the answer (it came with its
               receipt), and not once it is reported. */}
           {answer.report_receipt && !reported ? (
-            <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
+            <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2 fr:pointer-coarse:gap-y-4.5">
               <p className="fr:m-0 fr:text-meta fr:text-text-muted">
                 {ASK_FEEDBACK_COPY.send.line}
               </p>

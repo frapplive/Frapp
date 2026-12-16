@@ -207,7 +207,7 @@ export function useCourseNameDialog(
           {edit.chips.length > 0 ? (
             <ul
               aria-label={BACKWORK_WORDS.nicknames}
-              className="fr:m-0 fr:flex fr:list-none fr:flex-wrap fr:gap-1.5 fr:p-0"
+              className="fr:m-0 fr:flex fr:list-none fr:flex-wrap fr:gap-1.5 fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5 fr:p-0"
             >
               {edit.chips.map((chip) => (
                 <li key={chip.key}>

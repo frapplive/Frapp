@@ -1488,6 +1488,16 @@ export function useStudyZoneEditor({
     },
     /** Cancel (or the zone deleted): nothing left to keep. Back keeps it. */
     forget: () => kept.drop(),
+    /**
+     * Whether Cancel would throw work away (the unsaved guard): an edit that
+     * changes something, or a new zone that differs from a blank one.
+     */
+    changed: zone
+      ? change.ok || change.unmet !== STUDY_ZONES_WORDS.unchanged
+      : JSON.stringify([draft.name, draft.shape, draft.rules]) !==
+        JSON.stringify(
+          ((blank) => [blank.name, blank.shape, blank.rules])(fresh()),
+        ),
     setName: (name: string) => {
       named.current = true;
       setDraft((current) => ({ ...current, name }));

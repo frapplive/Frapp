@@ -45,7 +45,7 @@ export function CalendarFilters({
   const title = month ? monthTitle(month.value, month.now) : null;
 
   return (
-    <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2.5">
+    <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2.5 fr:pointer-coarse:gap-y-4.5">
       <Choice
         label={CALENDAR_WORDS.scope}
         options={SCOPES}

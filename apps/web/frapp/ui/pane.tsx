@@ -64,6 +64,22 @@ export function usePaneEdge(): string {
   return PANE_EDGE_CLASSES[usePaneWidth()];
 }
 
+/**
+ * The same edge as a negative margin, for something that bleeds to the
+ * pane's sides from inside its body: a profile's photo.
+ */
+const PANE_BLEED_CLASSES = {
+  fill: "fr:-mx-pane-pad",
+  narrow: "fr:-mx-pane-pad",
+  list: "fr:-mx-pane-pad",
+  side: "fr:-mx-side-pane-pad",
+} as const satisfies Record<PaneWidth, string>;
+
+/** The pane's edge as a bleed, for the pane this is in. */
+export function usePaneBleed(): string {
+  return PANE_BLEED_CLASSES[usePaneWidth()];
+}
+
 export function Pane({
   width = "fill",
   hidden = false,

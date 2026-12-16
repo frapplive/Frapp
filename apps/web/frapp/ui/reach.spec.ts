@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 /**
  * Every control the new web tree's components draw answers a finger across
- * the touch size, 44 (#6940; frapp-ui.md § Reach): it takes `REACH_CLASS`
+ * the touch size, 44 (#6940; frapp-ui.md § Edges and heights, beside `touchReach`): it takes `REACH_CLASS`
  * (`focus.ts`), or it is that big already. This reads the source, because
  * jsdom lays nothing out and matches no `pointer: coarse`.
  *
@@ -50,7 +50,7 @@ const WITHOUT_REACH: { file: string; marker: string; why: string }[] = [
   {
     file: "send-button.tsx",
     marker: "composerAnatomy",
-    why: "the composer pair's Send (36): the composer belongs to its own thread, filed as a follow-up of #6940 with the composer's staged-file X",
+    why: "the composer pair's Send (36): the composer belongs to its own thread, filed as #8085 with the composer's staged-file X",
   },
 ];
 
@@ -145,6 +145,11 @@ describe("every control in the new web tree answers a finger across 44 (#6940)",
 
   it("finds the controls it is meant to: Button, the switch, the checkbox", () => {
     const read = (file: string) => readFileSync(join(UI, file), "utf8");
+    // Button draws `<Element>` (a button, or the Slot of `asChild`), which
+    // the scan above can't tell from any other component: checked here.
+    const button = read("button.tsx");
+    const element = button.slice(button.indexOf("<Element"));
+    expect(element.slice(0, element.indexOf(">"))).toContain("REACH_CLASS");
     expect(controls(read("switch.tsx"))).toHaveLength(1);
     expect(controls(read("checkbox.tsx"))).toHaveLength(1);
     expect(reachNames(read("icon-button.tsx"))).toContain("iconButtonClass");

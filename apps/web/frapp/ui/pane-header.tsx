@@ -208,13 +208,16 @@ export function PaneHeader({
       <header
         ref={ref}
         className={cn(
-          "fr:flex fr:shrink-0 fr:items-center fr:pr-4",
-          // Tight, the controls sit closer and the title starts nearer the
-          // edge, so the title keeps its letters.
-          fold === "tight" ? "fr:gap-1" : "fr:gap-2.5",
+          "fr:flex fr:shrink-0 fr:items-center",
+          // Tight, the controls sit closer and nearer the right edge, and the
+          // title starts nearer the left, so the title keeps its letters
+          // with a More for the meta line's link beside it (#7817).
+          fold === "tight" ? "fr:gap-1 fr:pr-2" : "fr:gap-2.5 fr:pr-4",
           compact ? "fr:h-pane-header-compact" : "fr:h-pane-header",
           // The title starts on the pane's edge, where its body starts
-          // (#6769): a side pane's own, or `panePad`.
+          // (#6769): a side pane's own, or `panePad`. Folded tight it starts
+          // 16 in, nearer than its body, so the title keeps its letters
+          // (#7670): the one place the two part.
           side
             ? "fr:pl-side-pane-pad"
             : fold === "tight"
@@ -273,13 +276,15 @@ export function PaneHeader({
                   onClick={path.onBack}
                   aria-label={backLabel(path.from)}
                   className={cn(
-                    "fr:min-w-0 fr:shrink fr:cursor-pointer fr:truncate fr:rounded-control fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:font-sans fr:text-text-muted fr:hover:text-text",
+                    // The words truncate inside it, not the button, so its
+                    // reach isn't clipped (#6940).
+                    "fr:flex fr:min-w-0 fr:shrink fr:cursor-pointer fr:rounded-control fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:font-sans fr:text-text-muted fr:hover:text-text",
                     compact ? "fr:text-title" : "fr:text-display",
                     FOCUS_CLASS,
                     REACH_CLASS,
                   )}
                 >
-                  {path.from}
+                  <span className="fr:min-w-0 fr:truncate">{path.from}</span>
                 </button>
                 <S.open
                   aria-hidden="true"
@@ -312,7 +317,10 @@ export function PaneHeader({
               <div className="fr:flex fr:min-w-16 fr:flex-1 fr:items-baseline fr:gap-3">
                 <h1
                   className={cn(
-                    "fr:m-0 fr:min-w-0 fr:truncate",
+                    // The quiet line gives way first: the title keeps every
+                    // letter until it alone is wider than its room (a flex
+                    // share left it "Ru…" by a tenth of a pixel, #7817).
+                    "fr:m-0 fr:max-w-full fr:shrink-0 fr:truncate",
                     compact ? "fr:text-title" : "fr:text-display",
                   )}
                 >
@@ -322,17 +330,21 @@ export function PaneHeader({
                   // Tight, the quiet line is left out: squeezed it shows a
                   // letter and an ellipsis and costs the title its room
                   // (#7670). Its link moves into More (#7817).
-                  <p className="fr:m-0 fr:min-w-0 fr:shrink-100 fr:truncate fr:text-meta fr:text-text-muted">
-                    <EmojiText text={meta} />
+                  <div className="fr:flex fr:min-w-0 fr:shrink-100 fr:items-baseline fr:gap-1 fr:text-meta fr:text-text-muted">
+                    <p className="fr:m-0 fr:min-w-0 fr:truncate">
+                      <EmojiText text={meta} />
+                    </p>
                     {metaLink ? (
-                      <>
-                        {" · "}
+                      // Beside the line, not in it: the line truncates, and
+                      // its clip would cut the link's reach (#6940).
+                      <span className="fr:flex fr:shrink-0 fr:items-baseline fr:gap-1">
+                        <span aria-hidden="true">·</span>
                         <LinkButton size="meta" onClick={metaLink.onSelect}>
                           {metaLink.label}
                         </LinkButton>
-                      </>
+                      </span>
                     ) : null}
-                  </p>
+                  </div>
                 )}
               </div>
             ) : titleHidden ? (

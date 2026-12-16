@@ -86,7 +86,8 @@ describe("a pane header folded tight", () => {
     render(header());
     const create = screen.getByRole("button", { name: "New prospect" });
     expect(create.querySelector("svg")).not.toBeNull();
-    expect(create).toHaveClass("fr:size-control");
+    // The small square, as the tight header's icon buttons are (#7817).
+    expect(create).toHaveClass("fr:size-control-small");
     expect(screen.getByRole("button", { name: "Invite" })).toContainElement(
       screen.getByTestId("glyph"),
     );
@@ -226,9 +227,9 @@ describe("a pane header's meta link", () => {
   it("is drawn after the quiet line when there is room, with no More", () => {
     width.current = 1000;
     render(header());
-    expect(screen.getByText(/64 open/, { selector: "p" })).toHaveTextContent(
-      "64 open · 23 closed",
-    );
+    expect(
+      screen.getByText(/64 open/, { selector: "p" }).parentElement,
+    ).toHaveTextContent(/^64 open\s*·\s*23 closed$/);
     fireEvent.click(screen.getByRole("button", { name: "23 closed" }));
     expect(closed).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("button", { name: /more/i })).toBeNull();

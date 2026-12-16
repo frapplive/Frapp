@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
@@ -678,7 +678,16 @@ describe("Study zones", () => {
     render(<StudyZonesView />);
     await userEvent.click(screen.getByText("Main library"));
     await userEvent.type(screen.getByLabelText("Name"), " annex");
+    // Cancel asks before it throws the typing away; Keep editing keeps it.
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Keep editing" }),
+    );
+    expect(screen.getByLabelText("Name")).toHaveValue("Main library annex");
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Discard" }),
+    );
     await userEvent.click(screen.getByText("Main library"));
     expect(screen.getByLabelText("Name")).toHaveValue("Main library");
     expect(screen.queryByText("Draft restored")).not.toBeInTheDocument();
@@ -688,6 +697,24 @@ describe("Study zones", () => {
     await userEvent.click(await screen.findByText("Main library"));
     expect(screen.getByLabelText("Name")).toHaveValue("Main library");
     expect(screen.queryByText("Draft restored")).not.toBeInTheDocument();
+  });
+
+  it("holds the draft while a save is in flight, so leaving can't bring it back (#7841)", async () => {
+    let finish: (value: unknown) => void = () => {};
+    state.update.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    render(<StudyZonesView />);
+    await userEvent.click(screen.getByText("Main library"));
+    await userEvent.type(screen.getByLabelText("Name"), " annex");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    // Away and back while the save is still being sent.
+    await userEvent.click(screen.getByRole("button", { name: "Study zones" }));
+    await userEvent.click(screen.getByText("Main library"));
+    expect(screen.queryByText("Draft restored")).not.toBeInTheDocument();
+    await act(async () => finish({}));
   });
 
   it("keeps the draft when a save fails (#7841)", async () => {

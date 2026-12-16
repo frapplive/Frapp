@@ -5,6 +5,7 @@ import { cn } from "./cn";
 import type { ControlSize } from "./control-size";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
+import { usePaneHeaderFold } from "./narrow";
 
 /**
  * A round button that is only a symbol. Its `label` is required: it is the
@@ -109,12 +110,16 @@ export function IconButton({
   children,
   ...props
 }: IconButtonProps) {
+  // In a header folded tight the controls are the small square, so the
+  // title keeps its letters beside them (#7817); a finger still gets 44
+  // from the reach.
+  const drawn = usePaneHeaderFold() === "tight" ? "small" : size;
   return (
     <HoverWord word={quietLabel ? null : (word ?? label)}>
       <button
         type={type ?? "button"}
         aria-label={label}
-        className={cn(iconButtonClass(size, tone, edge, corner), className)}
+        className={cn(iconButtonClass(drawn, tone, edge, corner), className)}
         {...props}
       >
         {children}

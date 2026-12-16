@@ -37,7 +37,7 @@ import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
 import { growField } from "../ui/grow-field";
 import { IconButton } from "../ui/icon-button";
-import { Pane } from "../ui/pane";
+import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Skeleton, SkeletonLine } from "../ui/states";
 import { S } from "../ui/symbol";
@@ -381,7 +381,10 @@ export function AskConversationPane({
         onTouchMove={unpin}
         data-ask-thread-view=""
         data-scroll-gutter
-        className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:overflow-y-auto fr:px-pane-pad fr:pb-4"
+        className={cn(
+          "fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:overflow-y-auto fr:pb-4",
+          paneEdgeClass(paneWidth),
+        )}
       >
         {starting ? (
           <div className={COLUMN_CLASS}>
@@ -427,7 +430,7 @@ export function AskConversationPane({
         )}
       </div>
       {starting ? null : (
-        <div className="fr:shrink-0 fr:px-pane-pad fr:pt-2 fr:pb-5">
+        <div className={cn("fr:shrink-0 fr:pt-2 fr:pb-5", paneEdgeClass(paneWidth))}>
           {fieldBlock}
         </div>
       )}

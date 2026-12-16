@@ -35,7 +35,7 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
 import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
-import { DraftRestored } from "../ui/unsaved-guard";
+import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
 import type { OtherZone, ZoneMapFocus } from "./zone-map";
 
 /**
@@ -96,6 +96,7 @@ export function StudyZoneEditor({
   deleting: boolean;
 }) {
   const editor = useStudyZoneEditor({ zone, tell });
+  const guard = useUnsavedGuard({ changed: editor.changed });
   const { hold } = usePaidWriteHold();
   const [confirming, setConfirming] = useState(false);
   const unmet = hold ?? editor.unmet;
@@ -147,6 +148,10 @@ export function StudyZoneEditor({
           });
         }}
       >
+        {/* First in the form, as in every other one (FormPane, Edit profile). */}
+        {editor.restored ? (
+          <DraftRestored onDiscard={editor.discard} />
+        ) : null}
         <Field label={STUDY_ZONES_WORDS.name}>
           <TextField
             value={draft.name}
@@ -191,9 +196,6 @@ export function StudyZoneEditor({
           </p>
         </div>
         <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
-          {editor.restored ? (
-            <DraftRestored onDiscard={editor.discard} />
-          ) : null}
           {zone ? (
             <Button variant="quiet" onClick={() => setConfirming(true)}>
               {STUDY_ZONES_WORDS.delete}
@@ -202,10 +204,13 @@ export function StudyZoneEditor({
           <span className="fr:flex-1" />
           <Button
             variant="quiet"
-            onClick={() => {
-              editor.forget();
-              onClose();
-            }}
+            // Cancel asks before it throws work away; Back keeps it.
+            onClick={() =>
+              guard.attempt(() => {
+                editor.forget();
+                onClose();
+              })
+            }
           >
             {CONTROL_WORDS.cancel}
           </Button>
@@ -219,6 +224,7 @@ export function StudyZoneEditor({
           </Button>
         </div>
       </form>
+      {guard.dialog}
       {zone ? (
         <Dialog
           open={confirming}

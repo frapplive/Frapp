@@ -169,7 +169,7 @@ export function SearchPane({
           // pane, as it closes a thread.
           onLeave={back ? back.onBack : onClose}
         />
-        <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
+        <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2 fr:pointer-coarse:gap-y-4.5">
           <Chip pressed={here} onPress={() => setHere(!here)}>
             {SIDE_PANE_WORDS.searchIn(name, direct)}
           </Chip>
@@ -199,7 +199,7 @@ export function SearchPane({
           />
         </div>
         {date.preset === "custom" ? (
-          <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
+          <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2 fr:pointer-coarse:gap-y-4.5">
             <DateField
               size="chip"
               label={SIDE_PANE_WORDS.dateFrom}

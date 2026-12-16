@@ -745,7 +745,7 @@ export function ThreadPane({
       <ScheduledLine channelId={channelId} threadRootId={rootId} />
       {canReply ? (
         <Composer
-          className="fr:px-3.5 fr:pt-2 fr:pb-3.5"
+          className={cn("fr:pt-2 fr:pb-3.5", edgeClass)}
           placeholder={SIDE_PANE_WORDS.threadPlaceholder}
           draft={draft}
           onDraftChange={setDraft}

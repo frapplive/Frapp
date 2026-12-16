@@ -410,7 +410,7 @@ export function EditProfile({
               <h2 className="fr:m-0 fr:text-meta fr:font-regular fr:text-text-muted">
                 {WORDS.roles}
               </h2>
-              <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-1.5">
+              <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-1.5 fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5">
                 {heldRoles.map((role) => (
                   <Chip key={role.id}>{role.name}</Chip>
                 ))}
