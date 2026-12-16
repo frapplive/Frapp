@@ -68,7 +68,7 @@ export function InPlaceReader({
         <span className="fr:min-w-0">{children}</span>
         <S.edit
           aria-hidden="true"
-          className="fr:size-icon fr:shrink-0 fr:self-center fr:text-text-muted fr:opacity-0 fr:transition-opacity fr:group-hover:opacity-100 fr:group-focus-visible:opacity-100 fr:pointer-coarse:opacity-100"
+          className="fr:size-icon fr:shrink-0 fr:self-center fr:text-text-muted fr:opacity-hidden fr:transition-opacity fr:duration-micro fr:group-hover:opacity-shown fr:group-focus-visible:opacity-shown fr:pointer-coarse:opacity-shown"
         />
       </button>
     </HoverWord>
