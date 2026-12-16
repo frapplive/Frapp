@@ -9,67 +9,157 @@ import {
   type ReactNode,
 } from "react";
 import { cn } from "./cn";
-import { FOCUS_CLASS } from "./focus";
+import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { growField } from "./grow-field";
 import { HoverWord } from "./hover-word";
 import { S } from "./symbol";
 
-/**
- * The box a part of a record sits in while it can be changed where it is
- * drawn: the same inset and edge whether it reads or is being typed in, so
- * starting to type moves no word (Paul, 2026-12-16: "I don't want to watch
- * my app redraw the whole screen just to edit the title").
- */
-const BOX_CLASS =
-  "fr:-mx-2 fr:block fr:rounded-control fr:border fr:px-2 fr:py-0.5 fr:text-left fr:font-sans";
+/** One of the tree's symbols (`S.time`, `S.place`). */
+type LucideIcon = (typeof S)[keyof typeof S];
 
 /**
- * While it reads: a hover fills it and shows the pencil, and the cursor is
- * the text cursor, so a person can see it can be changed before pressing it
- * (Paul, 2026-12-16: hovering over it should "indicate that it's editable in
- * place"). With no hover (touch), the pencil always shows.
+ * The box a part of a record sits in while it can be changed where it is
+ * drawn: the same inset and edges whether it reads or is being typed in, so
+ * starting to type moves no word (Paul, 2026-12-16: "I don't want to watch
+ * my app redraw the whole screen just to edit the title"). It is a filled
+ * field, as Material 3 draws one: a tint with rounded top corners and a line
+ * under it, never an outline (Paul, 2026-12-16: "clicking on it shows the
+ * box in a different tint and a line under it in the chapter's accent").
+ */
+const BOX_CLASS =
+  "fr:-mx-2 fr:flex fr:items-start fr:gap-2 fr:rounded-t-chip fr:rounded-b-none fr:border-0 fr:border-b-2 fr:px-2 fr:py-0.5 fr:text-left fr:font-sans";
+
+/**
+ * While it reads: a hover tints it, draws a faint line under it and shows
+ * the pencil, and the cursor is the text cursor, so a person can see it can
+ * be changed before pressing it (Paul, 2026-12-16: hovering over it should
+ * "indicate that it's editable in place"). It is as wide as its words, so
+ * the tint and its hover word sit on what is pointed at. While its popover
+ * is open (the event's when) it reads as being typed in. With no hover
+ * (touch), the pencil always shows.
  */
 const READ_CLASS = cn(
   BOX_CLASS,
-  "fr:group fr:flex fr:cursor-text fr:items-baseline fr:gap-2 fr:border-transparent fr:bg-transparent fr:transition-colors fr:hover:bg-fill-hover",
+  "fr:group fr:w-fit fr:max-w-full fr:cursor-text fr:border-transparent fr:bg-transparent fr:transition-colors fr:hover:border-line-strong fr:hover:bg-fill-hover fr:data-[state=open]:border-accent-primary fr:data-[state=open]:bg-fill-active",
   FOCUS_CLASS,
+  REACH_CLASS,
 );
 
+/** While it is typed in: the tint, and the chapter's colour under it. */
 const EDIT_CLASS = cn(
   BOX_CLASS,
-  "fr:border-accent-text fr:bg-fill-field fr:text-text fr:outline-none fr:ring-3 fr:ring-accent-subtle-bg fr:placeholder:text-text-faint",
+  "fr:cursor-text fr:border-accent-primary fr:bg-fill-active fr:text-text",
 );
+
+/** The field inside the edit box: the box draws everything. */
+const FIELD_CLASS =
+  "fr:m-0 fr:min-w-0 fr:flex-1 fr:border-0 fr:bg-transparent fr:p-0 fr:font-sans fr:text-text fr:caret-accent-primary fr:outline-none fr:placeholder:text-text-faint";
+
+/**
+ * A symbol at the line's start (the when's clock, the where's pin), kept to
+ * the first line's height by a zero-width space so it sits on the words.
+ */
+function Lead({ icon: Icon }: { icon: LucideIcon }) {
+  return (
+    <span aria-hidden="true" className="fr:flex fr:shrink-0 fr:items-center">
+      {"\u200b"}
+      <Icon className="fr:size-icon fr:text-text-muted" />
+    </span>
+  );
+}
+
+/**
+ * The same line for someone who can't change it: its symbol and words in the
+ * same place, so a member's page and an officer's read alike.
+ */
+export function InPlaceLine({
+  icon,
+  textClassName,
+  children,
+}: {
+  icon?: LucideIcon;
+  textClassName: string;
+  children: ReactNode;
+}) {
+  return (
+    <p
+      className={cn(
+        BOX_CLASS,
+        "fr:m-0 fr:w-fit fr:max-w-full fr:border-transparent",
+        textClassName,
+      )}
+    >
+      {icon ? <Lead icon={icon} /> : null}
+      <span className="fr:min-w-0">{children}</span>
+    </p>
+  );
+}
 
 /**
  * A part of a record that can be changed where it is read, as it reads: its
- * words, the pencil at the end, and its hover word saying what a press does
- * ("Rename"). It takes a ref and spreads its props, so a popover can open
- * from it (the event page's when).
+ * symbol, its words, the pencil at the end, and its hover word saying what a
+ * press does ("Rename"). It takes a ref and spreads its props, so a popover
+ * can open from it (the event page's when).
+ *
+ * The hover word shows for a hover and for focus a person moved there. Focus
+ * put back by the page (a save, a popover closing) shows none, so a word
+ * never stays up over a line the pointer has left.
  */
 export function InPlaceReader({
   word,
   textClassName,
+  icon,
   children,
   className,
+  ref,
   ...props
 }: ComponentPropsWithRef<"button"> & {
   /** What pressing it does, in two to four words. `null` while it is open. */
   word: string | null;
   /** The words' own type. */
   textClassName: string;
+  /** The line's symbol: the when's clock, the where's pin. */
+  icon?: LucideIcon;
 }) {
+  const own = useRef<HTMLButtonElement | null>(null);
+  const [tip, setTip] = useState(false);
   return (
-    <HoverWord word={word}>
+    <HoverWord
+      word={word}
+      steady
+      open={tip}
+      onOpenChange={(next) => {
+        const node = own.current;
+        if (
+          next &&
+          node &&
+          !node.matches(":hover") &&
+          !node.matches(":focus-visible")
+        ) {
+          return;
+        }
+        setTip(next);
+      }}
+    >
       <button
         type="button"
         {...props}
+        ref={(node) => {
+          own.current = node;
+          if (typeof ref === "function") ref(node);
+          else if (ref) ref.current = node;
+        }}
         className={cn(READ_CLASS, textClassName, className)}
       >
+        {icon ? <Lead icon={icon} /> : null}
         <span className="fr:min-w-0">{children}</span>
-        <S.edit
+        <span
           aria-hidden="true"
-          className="fr:size-icon fr:shrink-0 fr:self-center fr:text-text-muted fr:opacity-hidden fr:transition-opacity fr:duration-micro fr:group-hover:opacity-shown fr:group-focus-visible:opacity-shown fr:pointer-coarse:opacity-shown"
-        />
+          className="fr:flex fr:shrink-0 fr:items-center fr:text-text-muted fr:opacity-hidden fr:transition-opacity fr:duration-micro fr:group-hover:opacity-shown fr:group-focus-visible:opacity-shown fr:pointer-coarse:opacity-shown"
+        >
+          {"\u200b"}
+          <S.edit className="fr:size-icon" />
+        </span>
       </button>
     </HoverWord>
   );
@@ -95,6 +185,7 @@ export function InPlaceText({
   problem,
   onCommit,
   onOpen,
+  icon,
   children,
 }: {
   /** What is stored. */
@@ -111,6 +202,8 @@ export function InPlaceText({
   onCommit: (next: string) => Promise<boolean> | boolean;
   /** As the field opens: a page takes an earlier problem away. */
   onOpen?: () => void;
+  /** The line's symbol, kept in the same place while it is typed in. */
+  icon?: LucideIcon;
   /** How it reads, when that is more than the words (a "Now ·" before them). */
   children?: ReactNode;
 }) {
@@ -134,7 +227,13 @@ export function InPlaceText({
   const close = (focusBack: boolean) => {
     settled.current = true;
     setTyping(null);
-    if (focusBack) requestAnimationFrame(() => reader.current?.focus());
+    // Back on the line, with no ring and no hover word: the person is done
+    // with it, not moving to it.
+    if (focusBack) {
+      requestAnimationFrame(() =>
+        reader.current?.focus({ focusVisible: false } as FocusOptions),
+      );
+    }
   };
 
   const commit = async (focusBack: boolean) => {
@@ -186,28 +285,40 @@ export function InPlaceText({
     };
     return (
       <div className="fr:flex fr:min-w-0 fr:flex-col fr:gap-1">
-        {multiline ? (
-          <textarea
-            {...shared}
-            rows={1}
-            onChange={(event) => {
-              setTyping(event.target.value);
-              growField(event.target);
-            }}
-            className={cn(
-              EDIT_CLASS,
-              "fr:max-h-field-area-tall fr:resize-none",
-              textClassName,
-            )}
-          />
-        ) : (
-          <input
-            {...shared}
-            type="text"
-            onChange={(event) => setTyping(event.target.value)}
-            className={cn(EDIT_CLASS, textClassName)}
-          />
-        )}
+        <div
+          className={cn(EDIT_CLASS, textClassName)}
+          onPointerDown={(event) => {
+            // A press on the tint, past the words, still types in them.
+            if (event.target === event.currentTarget) {
+              event.preventDefault();
+              field.current?.focus();
+            }
+          }}
+        >
+          {icon ? <Lead icon={icon} /> : null}
+          {multiline ? (
+            <textarea
+              {...shared}
+              rows={1}
+              onChange={(event) => {
+                setTyping(event.target.value);
+                growField(event.target);
+              }}
+              className={cn(
+                FIELD_CLASS,
+                "fr:max-h-field-area-tall fr:resize-none",
+                textClassName,
+              )}
+            />
+          ) : (
+            <input
+              {...shared}
+              type="text"
+              onChange={(event) => setTyping(event.target.value)}
+              className={cn(FIELD_CLASS, textClassName)}
+            />
+          )}
+        </div>
         {problem ? (
           <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
             {problem}
@@ -225,6 +336,7 @@ export function InPlaceText({
         // An empty one already says what a press does ("Add where").
         word={empty ? null : label}
         textClassName={textClassName}
+        icon={icon}
         // The words are its name, so a screen reader hears what it is and
         // what pressing it does.
         aria-label={empty ? (placeholder ?? label) : `${label}: ${value}`}

@@ -9,6 +9,7 @@ import {
 import { Button } from "../ui/button";
 import { InPlaceReader } from "../ui/in-place";
 import { Popover } from "../ui/popover";
+import { S } from "../ui/symbol";
 import { EventWhenControls } from "./event-when";
 
 export type EventHeadEditing = ReturnType<typeof useEventHeadEdit>;
@@ -73,6 +74,7 @@ export function WhenInPlace({
           <InPlaceReader
             word={open ? null : EVENT_HEAD_EDIT_WORDS.editWhen}
             textClassName={textClassName}
+            icon={S.time}
             aria-haspopup="dialog"
             aria-label={`${EVENT_HEAD_EDIT_WORDS.editWhen}: ${whenText}`}
           >

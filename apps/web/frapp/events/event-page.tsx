@@ -37,7 +37,7 @@ import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { Button } from "../ui/button";
 import { EventDot, eventColorOf } from "../ui/chip";
 import { FactSymbol } from "../ui/fact-symbol";
-import { InPlaceText } from "../ui/in-place";
+import { InPlaceLine, InPlaceText } from "../ui/in-place";
 import type { MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
@@ -469,6 +469,9 @@ function ReadyBody({
         page={page}
         editing={editing}
         posted={minutes.status === "posted" ? minutes.postedLine : null}
+        // Said once: at the head's right when it sits there, else under
+        // where.
+        came={cameAside ? null : page.cameLine}
         readersMeeting={minutes.status === "posted" ? minutes.meeting : null}
         side={
           liveSide ? (
@@ -547,22 +550,25 @@ function EventHead({
   page,
   editing,
   posted,
+  came,
   readersMeeting,
   side,
 }: {
   page: Ready;
   editing: EventHeadEditing | null;
   posted: string | null;
+  /** "9 of 11 came", when it isn't already at the head's right. */
+  came: string | null;
   /** Posted minutes: the lock chip naming who can read them (#7891). */
   readersMeeting: Pick<MeetingMinutes, "id"> | null;
   side: ReactNode;
 }) {
   const color = eventColorOf(page.type?.color ?? null);
-  // Whoever changes where has it on a line of its own, so it can be
-  // pressed apart from who posted the minutes and how many came.
-  const meta = (editing ? [posted, page.cameLine] : [posted, page.meta])
-    .filter(Boolean)
-    .join(" · ");
+  // Where has a line of its own, with its pin, for everyone (Paul,
+  // 2026-12-16: a clock by the time and a pin by the place "will give better
+  // hierarchy and readability"); under them, who posted the minutes and how
+  // many came.
+  const meta = [posted, came].filter(Boolean).join(" · ");
   const problemOf = (field: "name" | "where" | "details") =>
     editing?.problem?.field === field ? editing.problem.text : null;
   const when = page.when ? (
@@ -630,9 +636,12 @@ function EventHead({
             {when}
           </WhenInPlace>
         ) : when ? (
-          <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
+          <InPlaceLine
+            icon={S.time}
+            textClassName="fr:text-body fr:font-semibold fr:text-text"
+          >
             {when}
-          </p>
+          </InPlaceLine>
         ) : null}
         {editing ? (
           <InPlaceText
@@ -640,6 +649,7 @@ function EventHead({
             label={EVENT_HEAD_EDIT_WORDS.editWhere}
             placeholder={EVENT_HEAD_EDIT_WORDS.addWhere}
             maxLength={EVENT_LOCATION_MAX_LENGTH}
+            icon={S.place}
             textClassName="fr:text-label fr:text-text-muted"
             problem={problemOf("where")}
             onOpen={editing.clearProblem}
@@ -647,6 +657,10 @@ function EventHead({
               editing.save("where", (draft) => ({ ...draft, location }))
             }
           />
+        ) : page.event.location?.trim() ? (
+          <InPlaceLine icon={S.place} textClassName="fr:text-label fr:text-text-muted">
+            {page.event.location.trim()}
+          </InPlaceLine>
         ) : null}
         {meta ? (
           <p className="fr:m-0 fr:text-label fr:text-text-muted">{meta}</p>
@@ -659,6 +673,7 @@ function EventHead({
               label={EVENT_HEAD_EDIT_WORDS.editDetails}
               placeholder={EVENT_HEAD_EDIT_WORDS.addDetails}
               maxLength={EVENT_DESCRIPTION_MAX_LENGTH}
+              icon={S.description}
               textClassName="fr:text-body fr:text-text"
               problem={problemOf("details")}
               onOpen={editing.clearProblem}
@@ -668,9 +683,14 @@ function EventHead({
             />
           </div>
         ) : page.description ? (
-          <p className="fr:m-0 fr:mt-2 fr:whitespace-pre-wrap fr:text-body fr:text-text">
-            {page.description}
-          </p>
+          <div className="fr:mt-2">
+            <InPlaceLine
+              icon={S.description}
+              textClassName="fr:whitespace-pre-wrap fr:text-body fr:text-text"
+            >
+              {page.description}
+            </InPlaceLine>
+          </div>
         ) : null}
       </div>
       {side ? (

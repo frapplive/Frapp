@@ -279,7 +279,7 @@ const page: Ready = {
   canTakeAttendance: false,
   attendanceAction: null,
   attendanceComplete: false,
-  cameLine: null,
+  cameLine: "43 of 50 came",
   startNow: null,
   live: null,
   excuses: null,

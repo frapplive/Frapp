@@ -188,7 +188,11 @@ const person = (userId: string, came: boolean, excused = false) => ({
 function ready(overrides: Partial<Ready> = {}): Ready {
   return {
     status: "ready",
-    event: { id: "e1", name: "Chapter" } as Ready["event"],
+    event: {
+      id: "e1",
+      name: "Chapter",
+      location: "Third Floor Lounge",
+    } as Ready["event"],
     phase: "upcoming",
     type: { name: "Chapter meeting", color: null },
     required: true,
