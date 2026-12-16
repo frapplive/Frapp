@@ -47,7 +47,7 @@ alter table public.member_devices enable row level security;
 revoke all on table public.member_devices from anon, authenticated;
 
 comment on table public.member_devices is
-  'What each signed-in Auth session is (app, platform, label) and when the API last saw it, one row per auth.sessions row, cascading with it (#6564). Service role only. See 20261216031932_member_devices.sql.';
+  'What each signed-in Auth session is (app, platform, label) and when the API last saw it, one row per auth.sessions row, cascading with it (#6564). Service role only. See 20261216064227_member_devices.sql.';
 
 -- Record that a request came from this session: insert its row, or move
 -- `last_seen_at` and keep the newest app, platform and label. Writes nothing

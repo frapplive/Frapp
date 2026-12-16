@@ -1444,7 +1444,7 @@ export interface Database {
         }[];
       };
       /**
-       * `20261216031932` (#6564). The signed-in devices: record a request
+       * `20261216064227` (#6564). The signed-in devices: record a request
        * from an Auth session, list the member's live sessions, sign one or
        * all others out, and whether a session is still live. Each takes the
        * member's `users.id` and touches only their own sessions; service
@@ -1517,7 +1517,7 @@ export interface Database {
         };
         Returns: Task[];
       };
-      /** `20261216031932` (#6564), signed-in devices; service role only. */
+      /** `20261216064227` (#6564), signed-in devices; service role only. */
       member_session_alive: {
         Args: { p_session_id: string };
         Returns: boolean;
@@ -1649,7 +1649,7 @@ export interface Database {
         };
         Returns: boolean;
       };
-      /** `20261216031932` (#6564), signed-in devices; service role only. */
+      /** `20261216064227` (#6564), signed-in devices; service role only. */
       record_member_device: {
         Args: {
           p_user_id: string;
@@ -2216,12 +2216,12 @@ export interface Database {
         };
         Returns: string;
       };
-      /** `20261216031932` (#6564), signed-in devices; service role only. */
+      /** `20261216064227` (#6564), signed-in devices; service role only. */
       sign_out_member_device: {
         Args: { p_user_id: string; p_session_id: string };
         Returns: boolean;
       };
-      /** `20261216031932` (#6564), signed-in devices; service role only. */
+      /** `20261216064227` (#6564), signed-in devices; service role only. */
       sign_out_other_member_devices: {
         Args: { p_user_id: string; p_keep_session_id: string };
         Returns: number;

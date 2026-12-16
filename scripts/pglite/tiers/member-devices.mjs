@@ -5,7 +5,7 @@ console.log(
 );
 {
   // The unit suite mocks the repository, so this is the CI-run proof that
-  // each `security definer` function in 20261216031932_member_devices.sql
+  // each `security definer` function in 20261216064227_member_devices.sql
   // matches the member's `users.id` to `auth.sessions.user_id` and never
   // reaches another member's session, that a sign-out takes the row with it
   // (the foreign key's cascade), and that only the service role may call any
