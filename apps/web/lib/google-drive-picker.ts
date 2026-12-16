@@ -367,6 +367,9 @@ function watchPlacement(
         if (getComputedStyle(shownWindow).position !== "static") return;
         Sentry.captureMessage("Google Drive picker shown in the page's flow", {
           level: "warning",
+          // Its own group, so a change to how Sentry titles or groups a
+          // message event cannot move it to a new issue (#8113).
+          fingerprint: ["google-drive-picker", "placement"],
           tags: { feature: "google-drive-picker" },
           extra: pickerStylesheets(),
         });

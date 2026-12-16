@@ -22,7 +22,6 @@ import {
   COUNCIL_ROUTES,
   HOME_PATH,
   JOIN_PATH,
-  NO_ACCESS_PATH,
   WELCOME_PATH,
   WELCOME_QUIET_ROUTES,
 } from "../routes";
@@ -31,17 +30,18 @@ import { useWelcomeBackGate } from "../onboarding/welcome-back/use-welcome-back-
 import { ErrorCard } from "../ui/states";
 import { ChooseChapterPage } from "./choose-chapter-page";
 import { GateFrame } from "./gate-frame";
+import { NoAccessPage } from "./no-access-page";
 import { TermsPage } from "./terms-page";
 
 /**
- * Where the current app takes an account the new tree will not show a page
- * to. Joining, the welcome and the no-access page are onboarding's screens
- * (Stage 4, #6440), so the gate hands the account to the ones that exist,
- * as the current shell's gates do, and draws none of its own.
+ * Where the gate takes an account the shell will not show a page to:
+ * joining and the welcome, the new tree's own pages outside the shell
+ * (Cutover 4.2, #6560). The no-access page is drawn in place, as the Terms
+ * are and as the phone's gate draws it (#6459), so Check again opens the
+ * app where the member asked for it.
  */
 const LEAVES_TO: Partial<Record<AppGateVerdict, string>> = {
   "no-chapter": JOIN_PATH,
-  "no-access": NO_ACCESS_PATH,
   welcome: WELCOME_PATH,
 };
 
@@ -144,6 +144,14 @@ export function AppGate({ children }: { children: ReactNode }) {
 
   if (verdict === "open") return children;
   if (verdict === "terms") return <TermsPage />;
+  if (verdict === "no-access") {
+    return (
+      <NoAccessPage
+        checking={permissions.isFetching}
+        onCheckAgain={() => void permissions.refetch()}
+      />
+    );
+  }
   if (verdict === "welcome-back") return <WelcomeBackPage />;
   if (verdict === "choose-chapter") {
     return <ChooseChapterPage memberships={memberships ?? []} />;

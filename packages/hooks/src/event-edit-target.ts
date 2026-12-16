@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import {
   attendanceFieldsOf,
+  mayEditEvent,
   eventTimingFieldsOf,
   seriesRuleOf,
   seriesStartsIn,
@@ -103,4 +104,38 @@ export function useEventEditTarget(
     failed: eventQuery.isError && eventQuery.data === undefined,
     retry: () => void eventQuery.refetch(),
   };
+}
+
+/**
+ * Whether the viewer may open an event's Edit (`mayEditEvent`), for web's
+ * `/events?event=<id>&edit=1` and the phone's `/x/event-edit`: an
+ * `events:update` holder at once, whoever made it once the event is read
+ * (Paul, 2026-12-16), anyone else no. `undefined` while that is still
+ * unknown, so a gate draws nothing rather than sending the event's maker
+ * away. An event that can't be read is a no. Each app passes its own reads
+ * (`useMyPermissions`, `useViewerUserId`, `useEvent`), which its specs mock.
+ */
+export function eventEditOpensFor({
+  permissions,
+  viewerId,
+  event,
+  eventFailed,
+}: {
+  permissions: readonly string[] | undefined;
+  viewerId: string | null;
+  event: unknown;
+  eventFailed: boolean;
+}): boolean | undefined {
+  if (permissions === undefined) return undefined;
+  if (mayEditEvent({}, viewerId, permissions)) return true;
+  if (event && typeof event === "object") {
+    const createdBy = (event as { created_by?: unknown }).created_by;
+    if (!viewerId) return undefined;
+    return mayEditEvent(
+      { created_by: typeof createdBy === "string" ? createdBy : null },
+      viewerId,
+      permissions,
+    );
+  }
+  return eventFailed ? false : undefined;
 }

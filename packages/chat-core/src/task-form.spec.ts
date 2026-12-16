@@ -19,6 +19,9 @@ import {
   withoutTaskFormPerson,
   withTaskFormDue,
   withTaskFormPerson,
+  postingFormDraftOf,
+  postingFormSave,
+  type PostingFormStored,
   type TaskFormDraft,
   type TaskFormStored,
 } from "./task-form";
@@ -503,6 +506,8 @@ describe("taskFormRows: one form, every job (#7976)", () => {
   const manager = { managesTasks: true, repeatEditable: true };
   it("shows a new task every row a manager may fill", () => {
     expect(taskFormRows("new", draft({ due: "2026-12-18" }), manager)).toEqual({
+      people: true,
+      clearDue: true,
       grabs: false,
       dueTime: true,
       proof: true,
@@ -526,6 +531,8 @@ describe("taskFormRows: one form, every job (#7976)", () => {
     expect(
       taskFormRows("action-item", draft({ due: "2026-12-18" }), manager),
     ).toEqual({
+      people: true,
+      clearDue: true,
       grabs: false,
       dueTime: false,
       proof: false,
@@ -560,5 +567,90 @@ describe("taskFormRows: one form, every job (#7976)", () => {
     expect(
       taskFormRows("new", draft({ upForGrabs: true }), member).grabs,
     ).toBe(true);
+  });
+});
+
+describe("a posting's Edit (#7840)", () => {
+  const manager = { managesTasks: true, repeatEditable: false };
+  const posting: PostingFormStored = {
+    title: "Stock the pantry",
+    description: null,
+    due_date: "2026-12-18",
+    due_at: null,
+    point_reward: 5,
+    proof_kind: "none",
+  };
+
+  it("shows a posting its own fields and none of what a claim decides", () => {
+    expect(
+      taskFormRows("posting", postingFormDraftOf(posting), manager),
+    ).toEqual({
+      people: false,
+      clearDue: false,
+      grabs: false,
+      dueTime: true,
+      proof: true,
+      details: true,
+      repeat: false,
+      points: true,
+      steps: false,
+      from: false,
+      fixedDeadline: false,
+      upForGrabs: false,
+    });
+  });
+
+  it("saves nothing when nothing changed", () => {
+    expect(postingFormSave(posting, postingFormDraftOf(posting), now)).toEqual({
+      kind: "unchanged",
+    });
+  });
+
+  it("sends only what changed", () => {
+    const edited = {
+      ...postingFormDraftOf(posting),
+      title: "Stock the pantry shelves",
+      pointsInput: "10",
+      proof: "photo" as const,
+      description: "Top shelf first",
+    };
+    expect(postingFormSave(posting, edited, now)).toEqual({
+      kind: "save",
+      body: {
+        title: "Stock the pantry shelves",
+        description: "Top shelf first",
+        point_reward: 10,
+        proof_kind: "photo",
+      },
+    });
+  });
+
+  it("sends a new due day with its time, and takes points off as none", () => {
+    const edited = {
+      ...postingFormDraftOf(posting),
+      due: "2026-12-20",
+      pointsInput: "",
+    };
+    expect(postingFormSave(posting, edited, now)).toEqual({
+      kind: "save",
+      body: { due_date: "2026-12-20", due_at: null, point_reward: null },
+    });
+  });
+
+  it("refuses to take its due day away", () => {
+    const edited = { ...postingFormDraftOf(posting), due: null };
+    expect(postingFormSave(posting, edited, now)).toEqual({
+      kind: "refused",
+      field: "due",
+      problem: TASK_FORM_WORDS.grabsNeedsDue,
+    });
+  });
+
+  it("refuses a blank name as a task's Edit does", () => {
+    const edited = { ...postingFormDraftOf(posting), title: "  " };
+    expect(postingFormSave(posting, edited, now)).toMatchObject({
+      kind: "refused",
+      field: "title",
+    });
   });
 });

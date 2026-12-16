@@ -4,9 +4,9 @@ import { emailFooter, type EmailContent } from '../layout/email-layout';
  * Supabase Auth's two emails, in the API's layout (#6566), so every email
  * Frapp sends has one look. GoTrue sends them, not the API, from static
  * files: `supabase/templates/magic-link.html` and `confirmation.html` are
- * this layout drawn with GoTrue's `{{ .Token }}` as the code, written by
- * `npm run email:preview -w apps/api -- --write-supabase` and held equal to
- * it by `supabase-auth.email.spec.ts`. The hosted projects get the same
+ * this layout drawn with GoTrue's `{{ .Token }}` as the code, written and
+ * held equal to it by `supabase-auth.email.spec.ts` (run it with `-u` to
+ * rewrite them). The hosted projects get the same
  * files pasted (`docs/ops/deployment/supabase.md` § Auth email templates).
  *
  * A code and no link (#6134): nothing in either body may make a link, which

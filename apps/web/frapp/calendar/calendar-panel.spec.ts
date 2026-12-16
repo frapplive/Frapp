@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { panelAddress, panelStep, type PanelItem } from "./calendar-panel";
+import {
+  panelAddress,
+  panelStep,
+  postingPanelAddress,
+  type PanelItem,
+} from "./calendar-panel";
 
 const task = (id: string): PanelItem => ({ kind: "task", id });
 const event = (id: string): PanelItem => ({ kind: "event", id });
@@ -38,5 +43,19 @@ describe("panelAddress (#8003, #8138)", () => {
     expect(
       panelAddress(new URLSearchParams("event=e&tab=notes"), task("a")),
     ).toBe("/events?task=a");
+  });
+});
+
+describe("postingPanelAddress (#7840)", () => {
+  it("opens a posting, or its Edit, keeping the list's day, view and scope", () => {
+    const params = new URLSearchParams(
+      "view=tasks&whose=chapter&day=2026-12-15&task=a&posting=old",
+    );
+    expect(postingPanelAddress(params, "p1")).toBe(
+      "/events?day=2026-12-15&view=tasks&whose=chapter&posting=p1",
+    );
+    expect(postingPanelAddress(params, "p1", { edit: true })).toBe(
+      "/events?day=2026-12-15&view=tasks&whose=chapter&posting=p1&edit=1",
+    );
   });
 });

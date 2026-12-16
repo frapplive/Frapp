@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { editableEventOf } from "./event-edit-target";
+import { editableEventOf, eventEditOpensFor } from "./event-edit-target";
 
 describe("editableEventOf", () => {
   it("reads what Edit compares, check-in included (#7897), and leaves out what the form has no field for", () => {
@@ -40,5 +40,64 @@ describe("editableEventOf", () => {
   it("is null for anything that isn't an event", () => {
     expect(editableEventOf(undefined)).toBeNull();
     expect(editableEventOf({ id: "e1" })).toBeNull();
+  });
+});
+
+// Paul, 2026-12-16: whoever made an event opens its Edit too.
+describe("eventEditOpensFor", () => {
+  const member = ["members:view", "events:create"];
+
+  it("opens for an events:update holder before the event is read", () => {
+    expect(
+      eventEditOpensFor({
+        permissions: ["members:view", "events:update"],
+        viewerId: null,
+        event: undefined,
+        eventFailed: false,
+      }),
+    ).toBe(true);
+  });
+
+  it("waits on the grants, then on the event, for anyone else", () => {
+    const read = { viewerId: "me", event: undefined, eventFailed: false };
+    expect(eventEditOpensFor({ ...read, permissions: undefined })).toBe(
+      undefined,
+    );
+    expect(eventEditOpensFor({ ...read, permissions: member })).toBe(undefined);
+  });
+
+  it("opens for whoever made it, and no one else", () => {
+    const base = { permissions: member, viewerId: "me", eventFailed: false };
+    expect(eventEditOpensFor({ ...base, event: { created_by: "me" } })).toBe(
+      true,
+    );
+    expect(eventEditOpensFor({ ...base, event: { created_by: "dana" } })).toBe(
+      false,
+    );
+    expect(eventEditOpensFor({ ...base, event: { created_by: null } })).toBe(
+      false,
+    );
+  });
+
+  it("waits for the viewer's id rather than turning the maker away", () => {
+    expect(
+      eventEditOpensFor({
+        permissions: member,
+        viewerId: null,
+        event: { created_by: "me" },
+        eventFailed: false,
+      }),
+    ).toBe(undefined);
+  });
+
+  it("says no when the event can't be read", () => {
+    expect(
+      eventEditOpensFor({
+        permissions: member,
+        viewerId: "me",
+        event: undefined,
+        eventFailed: true,
+      }),
+    ).toBe(false);
   });
 });

@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { PLACE_PATHS } from "../shell/pages";
+import { CALENDAR_POSTING_PARAM } from "../tasks/task-paths";
 import { scrollWithin } from "../ui/scroll-within";
 import { isTextEntry } from "../ui/text-entry";
 
@@ -21,18 +22,28 @@ import { isTextEntry } from "../ui/text-entry";
  * Paul, 2026-12-15: "if I click on a task, it should open in a bar to the
  * right instead of taking up a whole page"), then an event (#8138; Paul,
  * 2026-12-16: "I'd like to be able to open events in the sidebar next to
- * the main calendar page"). The list holds the open row grey (`Row`'s
- * `current`); Up and Down step to the row above or below it in the list as
- * drawn, task or event, and Escape closes it.
+ * the main calendar page"), and a posting up for grabs (#7840). The list
+ * holds the open row grey (`Row`'s `current`); Up and Down step to the row
+ * above or below it in the list as drawn, task or event (a posting's row is
+ * stepped past), and Escape closes it.
  */
-export type PanelItem = { kind: "task" | "event"; id: string };
+export type PanelItem = {
+  kind: "task" | "event" | "posting";
+  id: string;
+  /** A posting's Edit beside the list (#7840). */
+  edit?: boolean;
+};
 
 const PanelContext = createContext<PanelItem | null>(null);
 
 const P = WEB_ADDRESS_PARAMS.events;
 
 /** The address parameter each kind opens by. */
-const PARAM_OF = { task: P.task, event: P.event } as const;
+const PARAM_OF = {
+  task: P.task,
+  event: P.event,
+  posting: CALENDAR_POSTING_PARAM,
+} as const;
 
 /** What the list keeps of Calendar's address while a row opens and closes. */
 const KEPT = [P.day, P.view, P.whose] as const;
@@ -61,6 +72,7 @@ export function panelAddress(
     if (value !== null) next.set(key, value);
   }
   if (item) next.set(PARAM_OF[item.kind], item.id);
+  if (item?.kind === "posting" && item.edit) next.set(P.edit, "1");
   const query = next.toString();
   return query ? `${PLACE_PATHS.calendar}?${query}` : PLACE_PATHS.calendar;
 }
@@ -91,25 +103,31 @@ function itemOfLink(link: Element): PanelItem | null {
   const task = params.get(P.task);
   if (task) return { kind: "task", id: task };
   const event = params.get(P.event);
-  return event ? { kind: "event", id: event } : null;
+  if (event) return { kind: "event", id: event };
+  const posting = params.get(CALENDAR_POSTING_PARAM);
+  return posting ? { kind: "posting", id: posting } : null;
 }
 
-/** The list's task and event links, top to bottom as drawn. */
+/** The list's row links, top to bottom as drawn. */
 function listLinks(): HTMLElement[] {
+  const kinds = [P.task, P.event, CALENDAR_POSTING_PARAM];
   return Array.from(
     document.querySelectorAll<HTMLElement>(
-      `[${PANEL_LIST_MARK}] a[href*="${P.task}="], [${PANEL_LIST_MARK}] a[href*="${P.event}="]`,
+      kinds.map((key) => `[${PANEL_LIST_MARK}] a[href*="${key}="]`).join(", "),
     ),
   );
 }
 
-/** The list's rows, top to bottom as drawn, each once. */
+/**
+ * The list's tasks and events, top to bottom as drawn, each once: what Up
+ * and Down step through. A posting's row is stepped past (#7840).
+ */
 function drawnItems(): PanelItem[] {
   const items: PanelItem[] = [];
   const seen = new Set<string>();
   for (const link of listLinks()) {
     const item = itemOfLink(link);
-    if (!item || seen.has(keyOf(item))) continue;
+    if (!item || item.kind === "posting" || seen.has(keyOf(item))) continue;
     seen.add(keyOf(item));
     items.push(item);
   }
@@ -232,6 +250,34 @@ export function useTaskPanelHref(): (taskId: string) => string {
   const params = useSearchParams();
   return useCallback(
     (taskId) => panelAddress(params, { kind: "task", id: taskId }),
+    [params],
+  );
+}
+
+/**
+ * Calendar's address with a posting up for grabs open beside the list
+ * (#7840), and its Edit with `edit`.
+ */
+export function postingPanelAddress(
+  params: Pick<URLSearchParams, "get">,
+  postingId: string,
+  options: { edit?: boolean } = {},
+): string {
+  return panelAddress(params, {
+    kind: "posting",
+    id: postingId,
+    edit: options.edit,
+  });
+}
+
+/**
+ * Where an Up for grabs row opens its posting (#7840): beside the list,
+ * keeping the day, view and scope Calendar's address has.
+ */
+export function usePostingPanelHref(): (postingId: string) => string {
+  const params = useSearchParams();
+  return useCallback(
+    (postingId) => postingPanelAddress(params, postingId),
     [params],
   );
 }

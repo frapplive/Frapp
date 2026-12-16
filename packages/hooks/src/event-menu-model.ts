@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import type { EventEditScope } from "@repo/validation";
+import type { EventAttendanceFields, EventEditScope } from "@repo/validation";
 import { errorCopy } from "./error-copy";
 import {
   EVENT_MENU_WORDS,
   eventDeleteAsksWhich,
+  eventGrantsFor,
   eventMenuEntries,
   eventMenuKeys,
   type EventMenuGrants,
@@ -19,6 +20,14 @@ export interface EventMenuEvent {
   start_time: string;
   parent_event_id?: string | null;
   recurrence_rule?: string | null;
+  /** Who made it: they edit and delete it too (`eventGrantsFor`). */
+  created_by?: string | null;
+  /** What an officer set, which keeps Delete from its maker (`eventGrantsFor`). */
+  point_value?: number | null;
+  is_mandatory?: boolean | null;
+  required_role_ids?: readonly string[] | null;
+  required_user_ids?: readonly string[] | null;
+  attendance?: EventAttendanceFields;
 }
 
 /** The series question's words, as `SeriesQuestion` takes them. */
@@ -30,8 +39,9 @@ export const EVENT_DELETE_SERIES_WORDS = {
 } as const;
 
 /**
- * An event's ⋯ as both apps hold it (#7897): the viewer's rows by
- * `eventMenuKeys`, each made by the app's `make` with its symbol, Edit,
+ * An event's ⋯ as both apps hold it (#7897): the viewer's rows for this
+ * event by `eventMenuKeys` (its maker gets Edit and Delete too,
+ * `eventGrantsFor`), each made by the app's `make` with its symbol, Edit,
  * Duplicate and Copy link handed to the app's `moves`, and Delete asked
  * first, a repeating event not yet begun which events
  * (`eventDeleteAsksWhich`). Web (`apps/web/frapp/events/event-menu.tsx`)
@@ -102,7 +112,9 @@ export function useEventMenuModel<E>({
       } = {},
     ) =>
       eventMenuEntries(
-        eventMenuKeys(grants, { withEdit: options.withEdit }),
+        eventMenuKeys(eventGrantsFor(grants, event), {
+          withEdit: options.withEdit,
+        }),
         (key) => entryFor(key, event),
         options.extra,
         options.last,

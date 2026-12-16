@@ -105,6 +105,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useDeleteEvent: () => ({ mutate: vi.fn(), isPending: false }),
   useNow: () => NOW.getTime(),
   useCalendarData: () => state.data,
+  useViewerUserId: () => "me",
   useMyPermissions: () => ({
     data: { permissions: ["members:view", "events:create", "tasks:manage"] },
   }),

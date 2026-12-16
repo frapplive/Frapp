@@ -345,6 +345,24 @@ function sameWire(a: EventAttendanceWire, b: EventAttendanceWire): boolean {
   );
 }
 
+/**
+ * Whether an edit leaves who the event reaches as it is stored: the same
+ * attendance rule (as `eventEditPatch` compares it) and the same On the
+ * calendar only. A maker without `events:update` changes neither on an
+ * event an officer gave points or made people required
+ * (`eventCarriesOfficerSettings`), as the API's `creatorEditRefusal` says.
+ */
+export function eventEditKeepsAttendance(
+  attendance: EventAttendanceWire,
+  calendarOnly: boolean,
+  stored: EventAttendanceFields,
+): boolean {
+  return (
+    calendarOnly === (stored.calendar_only === true) &&
+    sameWire(attendance, attendanceToWire(attendanceFromEvent(stored)))
+  );
+}
+
 function sameInstant(a: Date, iso: string): boolean {
   return a.getTime() === new Date(iso).getTime();
 }

@@ -382,9 +382,11 @@ contents, as they are, into the template's Source.
 - Confirm signup, subject `Confirm your Frapp account`: [`supabase/templates/confirmation.html`](../../../supabase/templates/confirmation.html)
 
 Neither file is edited by hand. Both are written by
-`npm run email:preview -w apps/api -- --write-supabase` from
+`npm run test -w apps/api -- supabase-auth -u` from
 `apps/api/src/infrastructure/email/templates/supabase-auth.email.ts`, and
-`supabase-auth.email.spec.ts` fails when a file and the layout disagree. They still print
+`supabase-auth.email.spec.ts` fails when a file and the layout disagree. On Windows that
+npm script fails under `cmd.exe` until [#8117](https://github.com/frapplive/Frapp/issues/8117)
+lands; from `apps/api` in Git Bash, run `npx jest supabase-auth -u` instead. They still print
 `{{ .Token }}` and make no link: `scripts/ci/__tests__/staging-conformance.test.mjs` runs
 `checkAuthMagicLink`'s code-only judgment on both files, so a body the daily runs would
 fail fails CI first. Until a project

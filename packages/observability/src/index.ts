@@ -76,6 +76,7 @@ export {
 } from "./trace-targets";
 
 export { createNoPseudonymScrubHooks } from "./sentry-scrub-hooks";
+export { dropMessageStack } from "./message-title";
 
 export { httpStatusClass } from "./sentry-http";
 

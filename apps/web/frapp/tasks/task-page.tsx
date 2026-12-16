@@ -483,42 +483,15 @@ function TaskSteps({
  */
 function TaskHead({ page }: { page: Ready }) {
   return (
-    <div className="fr:flex fr:flex-col fr:gap-1">
-      <div className="fr:flex fr:items-center fr:gap-2 fr:text-label fr:text-text-muted">
-        {TASK_PAGE_WORDS.eyebrow}
-        {page.facts.length > 0 ? (
-          <span className="fr:flex fr:items-center">
-            {page.facts.map((fact) => (
-              <FactSymbol
-                key={fact.kind}
-                icon={FACT_ICONS[fact.kind]}
-                word={fact.word}
-                label={fact.label}
-              />
-            ))}
-          </span>
-        ) : null}
-      </div>
-      <p aria-hidden="true" className="fr:m-0 fr:text-display fr:text-text">
-        {page.task.title}
-      </p>
-      <p
-        className={
-          page.dueUrgent
-            ? "fr:m-0 fr:text-body fr:font-semibold fr:text-bad"
-            : "fr:m-0 fr:text-body fr:font-semibold fr:text-text"
-        }
-      >
-        {page.due}
-      </p>
-      {page.meta ? (
-        <p className="fr:m-0 fr:text-label fr:text-text-muted">{page.meta}</p>
-      ) : null}
-      {page.task.description ? (
-        <p className="fr:m-0 fr:mt-2 fr:text-body fr:whitespace-pre-wrap fr:text-text">
-          {page.task.description}
-        </p>
-      ) : null}
+    <TaskHeadView
+      eyebrow={TASK_PAGE_WORDS.eyebrow}
+      facts={page.facts}
+      title={page.task.title}
+      due={page.due}
+      dueUrgent={page.dueUrgent}
+      meta={page.meta}
+      description={page.task.description}
+    >
       {page.moreTimeLines.map((line) => (
         <p
           key={line.text}
@@ -531,6 +504,71 @@ function TaskHead({ page }: { page: Ready }) {
           {line.text}
         </p>
       ))}
+    </TaskHeadView>
+  );
+}
+
+/**
+ * A task's head, and a posting's (#7840): the eyebrow with the facts'
+ * symbols, the name large, the due, a quiet line and the details.
+ */
+export function TaskHeadView({
+  eyebrow,
+  facts,
+  title,
+  due,
+  dueUrgent,
+  meta,
+  description,
+  children,
+}: {
+  eyebrow: string;
+  facts: readonly TaskPageFact[];
+  title: string;
+  due: string;
+  dueUrgent: boolean;
+  meta: string | null;
+  description: string | null | undefined;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-1">
+      <div className="fr:flex fr:items-center fr:gap-2 fr:text-label fr:text-text-muted">
+        {eyebrow}
+        {facts.length > 0 ? (
+          <span className="fr:flex fr:items-center">
+            {facts.map((fact) => (
+              <FactSymbol
+                key={fact.kind}
+                icon={FACT_ICONS[fact.kind]}
+                word={fact.word}
+                label={fact.label}
+              />
+            ))}
+          </span>
+        ) : null}
+      </div>
+      <p aria-hidden="true" className="fr:m-0 fr:text-display fr:text-text">
+        {title}
+      </p>
+      <p
+        className={
+          dueUrgent
+            ? "fr:m-0 fr:text-body fr:font-semibold fr:text-bad"
+            : "fr:m-0 fr:text-body fr:font-semibold fr:text-text"
+        }
+      >
+        {due}
+      </p>
+      {meta ? (
+        <p className="fr:m-0 fr:text-label fr:text-text-muted">{meta}</p>
+      ) : null}
+      {description ? (
+        <p className="fr:m-0 fr:mt-2 fr:text-body fr:whitespace-pre-wrap fr:text-text">
+          {description}
+        </p>
+      ) : null}
+      {children}
     </div>
   );
 }

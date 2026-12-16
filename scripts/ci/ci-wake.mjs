@@ -575,8 +575,8 @@ export function warningAnnotation(message) {
 // this PR. When a required check fails, GitHub drops the PR from the queue,
 // and nothing else says so: the run isn't attached to the PR (its payload's
 // `pull_requests` is empty), so the PR-activity webhook carries nothing, and
-// the owning session unsubscribed when it queued the PR (AGENTS.md
-// § Autonomous PR lifecycle step 5). On #6076 (2026-11-25) one test that a PR
+// the owning session unsubscribed when it queued the PR (pr-babysitting.md
+// § The pull request lifecycle, step 5). On #6076 (2026-11-25) one test that a PR
 // merged ahead of it had added failed three queue entries in a row, and each
 // was requeued by hand without anyone being told which test it was.
 //

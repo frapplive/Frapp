@@ -22,10 +22,14 @@ export const AGENDA_EARLIER = "2026-12-06T17:00:00.000Z";
 
 type Ready = Extract<EventPage, { status: "ready" }>;
 
-/** A ready meeting page, editable or not, starting at `start`. */
+/**
+ * A ready meeting page, editable or not, starting at `start`. `canUpdateEvents`
+ * false with `canEdit` is the event's maker without `events:update`.
+ */
 export function agendaPageFixture(
   canEdit: boolean,
   start = AGENDA_BEFORE,
+  canUpdateEvents = canEdit,
 ): Ready {
   return {
     status: "ready",
@@ -36,6 +40,7 @@ export function agendaPageFixture(
       end_time: AGENDA_AFTER,
     } as unknown as Ready["event"],
     canEdit,
+    canUpdateEvents,
   } as Ready;
 }
 

@@ -89,6 +89,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useReleaseTask: () => ({ mutate: vi.fn(), isPending: false }),
   useDeleteTask: () => ({ mutate: vi.fn(), isPending: false }),
   useUpdateTask: () => ({ mutate: vi.fn(), isPending: false }),
+  useViewerUserId: () => "me",
   useMyPermissions: () => ({ data: { permissions: [] } }),
   useClaimOpenTask: () => ({ mutate: vi.fn(), isPending: false }),
   useChapterAccent: () => null,

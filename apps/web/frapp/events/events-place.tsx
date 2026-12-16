@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   EVENT_FORM_LABELS,
   eventFormDraftDuplicate,
@@ -9,8 +9,11 @@ import {
   handedEventFormName,
   type EventFormTemplateOpening,
 } from "@repo/chat-core/event-form";
-import { useEvent, useMyPermissions } from "@repo/hooks";
-import { editableEventOf } from "@repo/hooks/event-edit-target";
+import { useEvent, useMyPermissions, useViewerUserId } from "@repo/hooks";
+import {
+  editableEventOf,
+  eventEditOpensFor,
+} from "@repo/hooks/event-edit-target";
 import { taskDuplicateSeed } from "@repo/hooks/task-page";
 import { useTaskPage } from "@repo/hooks/use-task-page";
 import { useWhoDirectory } from "@repo/hooks/use-who-directory";
@@ -27,6 +30,7 @@ import {
 } from "@repo/validation";
 import {
   CalendarPanelHost,
+  postingPanelAddress,
   type PanelItem,
 } from "../calendar/calendar-panel";
 import { CalendarPage } from "../calendar/calendar-page";
@@ -34,8 +38,11 @@ import { LastYearEventPlace, LastYearTaskPlace } from "../calendar/last-year";
 import { MinutesEditorPage } from "../minutes/minutes-editor";
 import { PLACE_PATHS } from "../shell/pages";
 import { useWindowForm } from "../shell/use-window-form";
-import { EditTaskPane, NewTaskPane } from "../tasks/task-form";
+import { EditPostingPane, EditTaskPane, NewTaskPane } from "../tasks/task-form";
+import { PostingPage } from "../tasks/posting-page";
+import { usePostingPage } from "@repo/hooks/posting-page";
 import {
+  CALENDAR_POSTING_PARAM,
   CALENDAR_TASKS_PATH,
   NEW_TASK_INTENT,
   taskFullPagePath,
@@ -94,8 +101,19 @@ export function EventsPlace() {
     }
     return <MeetingMinutesPage key={meetingId} meetingId={meetingId} />;
   }
+  /** Calendar with `node` open beside it, or in its place when narrow. */
+  const beside = (item: PanelItem | null, node: ReactNode, keys = true) => (
+    <CalendarPanelHost open={item} keys={keys}>
+      <CalendarPage hidden={narrow && node !== null} />
+      {node}
+    </CalendarPanelHost>
+  );
   // `&full=1` is the event or task on its own page, the panel's expand.
   const full = params.get(WEB_ADDRESS_PARAMS.events.full) !== null;
+  // An event opens beside Calendar's list (#8138), as a task does.
+  const eventBeside = eventId ? (
+    <EventPage key={eventId} eventId={eventId} side narrow={narrow} />
+  ) : null;
   if (eventId) {
     if (isMinutesPart(part)) {
       return (
@@ -106,20 +124,16 @@ export function EventsPlace() {
         />
       );
     }
-    if (editing && can("events:update", granted)) {
-      const page = full ? eventFullPagePath(eventId) : eventWebHref(eventId);
+    // A new event or task starts its page afresh: no dialog carries over.
+    const page = full ? <EventPage key={eventId} eventId={eventId} /> : null;
+    if (editing) {
       return (
-        <EditEventPane
-          key={eventId}
-          eventId={eventId}
-          onClose={() => router.push(page)}
-          // A series save can rebuild the meeting on screen with a new id.
-          onSaved={(leave) => router.push(leave ? PLACE_PATHS.calendar : page)}
-        />
+        <EventEditPlace key={eventId} eventId={eventId} full={full}>
+          {page ?? beside({ kind: "event", id: eventId }, eventBeside)}
+        </EventEditPlace>
       );
     }
-    // A new event or task starts its page afresh: no dialog carries over.
-    if (full) return <EventPage key={eventId} eventId={eventId} />;
+    if (page) return page;
   }
   const openWho = params.get(WEB_ADDRESS_PARAMS.events.who) !== null;
   // `&full=1` is the task on its own page (#8003, the panel's expand).
@@ -209,18 +223,23 @@ export function EventsPlace() {
       />
     );
   }
-  // A task opens beside the list (#8003), and its Edit there too, and so
-  // does an event (#8138), one at a time; in a narrow window it takes the
-  // list's place, which stays as it was under it. Calendar is drawn in the
-  // same place either way, so opening and closing one keeps its view, its
-  // scope and where it was scrolled.
+  // A task opens beside the list (#8003), and its Edit there too; in a
+  // narrow window it takes the list's place, which stays as it was under it.
+  // Calendar is drawn in the same place either way, so opening and closing
+  // a task keeps its view, its scope and where it was scrolled. A posting
+  // up for grabs opens there the same way (`&posting=<id>`, #7840), and so
+  // does its Edit, for a manager.
+  const postingId =
+    taskId || eventId ? null : params.get(CALENDAR_POSTING_PARAM);
   const open: PanelItem | null = eventId
     ? { kind: "event", id: eventId }
     : taskId
       ? { kind: "task", id: taskId }
-      : null;
-  const side = eventId ? (
-    <EventPage key={eventId} eventId={eventId} side narrow={narrow} />
+      : postingId
+        ? { kind: "posting", id: postingId }
+        : null;
+  const side = eventBeside ? (
+    eventBeside
   ) : taskId ? (
     editing ? (
       <EditTaskPlace
@@ -232,12 +251,54 @@ export function EventsPlace() {
     ) : (
       <TaskPage key={taskId} taskId={taskId} side narrow={narrow} />
     )
+  ) : postingId ? (
+    editing ? (
+      <EditPostingPlace
+        key={`${postingId}:edit`}
+        postingId={postingId}
+        narrow={narrow}
+      />
+    ) : (
+      <PostingPage key={postingId} postingId={postingId} narrow={narrow} />
+    )
   ) : null;
+  return beside(open, side, !editing);
+}
+
+/**
+ * An event's Edit (`&edit=1`, 3A9, #7008), for an `events:update` holder or
+ * whoever made the event (Paul, 2026-12-16; `eventEditOpensFor`). Anyone
+ * else, and everyone while that is still being read, gets the event's page.
+ */
+function EventEditPlace({
+  eventId,
+  full,
+  children,
+}: {
+  eventId: string;
+  /** Opened from the event's own page (`&full=1`): it goes back there. */
+  full: boolean;
+  /** What anyone the form doesn't open for gets: the event, as it was. */
+  children: ReactNode;
+}) {
+  const router = useRouter();
+  const read = useEvent(eventId);
+  const opens = eventEditOpensFor({
+    permissions: useMyPermissions().data?.permissions as
+      readonly string[] | undefined,
+    viewerId: useViewerUserId(),
+    event: read.data,
+    eventFailed: read.isError,
+  });
+  if (!opens) return <>{children}</>;
+  const page = full ? eventFullPagePath(eventId) : eventWebHref(eventId);
   return (
-    <CalendarPanelHost open={open} keys={!editing}>
-      <CalendarPage hidden={narrow && side !== null} />
-      {side}
-    </CalendarPanelHost>
+    <EditEventPane
+      eventId={eventId}
+      onClose={() => router.push(page)}
+      // A series save can rebuild the meeting on screen with a new id.
+      onSaved={(leave) => router.push(leave ? PLACE_PATHS.calendar : page)}
+    />
   );
 }
 
@@ -318,6 +379,32 @@ function EditTaskPlace({
       onClose={back}
       openWho={openWho}
       width={side && !narrow ? "side" : "fill"}
+    />
+  );
+}
+
+/**
+ * A posting's Edit (#7840), once its page has read it and for a manager;
+ * back to the page after. Anyone else, or while it reads, gets the page.
+ */
+function EditPostingPlace({
+  postingId,
+  narrow,
+}: {
+  postingId: string;
+  narrow: boolean;
+}) {
+  const router = useRouter();
+  const params = useSearchParams();
+  const page = usePostingPage(postingId);
+  if (page.status !== "ready" || !page.canManage) {
+    return <PostingPage postingId={postingId} narrow={narrow} />;
+  }
+  return (
+    <EditPostingPane
+      posting={page.posting}
+      onClose={() => router.push(postingPanelAddress(params, postingId))}
+      width={narrow ? "fill" : "side"}
     />
   );
 }

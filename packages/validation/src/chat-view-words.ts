@@ -215,9 +215,11 @@ export const CHAT_CARD_WORDS = {
   closed: "Closed",
   /** A poll that closes only when its maker closes it. */
   noEndDate: "No end date",
-  /** An option for a screen reader: "april 11, 14 votes". */
-  option: (label: string, count: number) =>
-    `${label}, ${count} ${count === 1 ? "vote" : "votes"}`,
+  /** An option for a screen reader: "april 11, 14 votes, 30%". */
+  option: (label: string, count: number, share: number) =>
+    `${label}, ${count} ${count === 1 ? "vote" : "votes"}, ${share}%`,
+  /** An option's count and its share beside it, as today's card writes it: "2 · 67%". */
+  tally: (count: number, share: number) => `${count} · ${share}%`,
   /** How far through its subtasks a task is: "2 of 5 subtasks". */
   subtasks: (progress: string) => `${progress} subtasks`,
   /** What a task asks for when it is marked done. */

@@ -88,28 +88,12 @@ describe("every dashboard page has an address", () => {
  * parameters, and can't go before.
  */
 const NEW_TREE_OWES: Readonly<Record<string, string>> = {
-  // Built in Stage 2 (#6450), learning the row's parameters a step at a
-  // time: each step moves what it learns to LEARNED_ADDRESS_PARAMS, and the
-  // last one empties the LEGACY_ADDRESS_PARAMS entry and removes the line.
-  // `/x/messages` opens every parameter of its row since step 2c (a
-  // conversation, its thread, a message in it, a new message), so it has no
-  // line.
-  "/x/chat":
-    "Built, served at /chat, and opens a channel, its thread and a message " +
-    "in it. A new conversation (`new`) and the chapter wizard's return " +
-    "(`setup`) stay on today's chat until a later step of #6450 learns the " +
-    "first; the second is onboarding's (Stage 4).",
-  // Calendar, Resources and Recruitment (the shell's placeholders, Stage
-  // 1.4, #6447) open every parameter of their rows since #7713, which gave
-  // the last ones a home (or sent them to the page that does their job,
-  // MOVED_ADDRESS_PARAMS), so they have no line.
-  "/x/settings":
-    "Settings' window at User, served at /settings since 3F1 (#6456). " +
-    "Since 3F10 (#7452) an old link (`?tab=`, `?page=`, a role) opens its " +
-    "page in the window, Discord import (`?tool=`) since #7697, and a " +
-    "study zone's editor (`?zone=`) since #7713, which also sends the " +
-    "ledger on one member (`?member=`) to the Directory. One naming a " +
-    "channel (`?channel=`) stays on today's page until #6450 reads it.",
+  // Messages and chat (Stage 2, #6450) open every parameter of their rows:
+  // `/chat`'s New message and chapter wizard go to the pages that do their
+  // job, and so does one channel's settings on `/settings`
+  // (MOVED_ADDRESS_PARAMS). Calendar, Resources and Recruitment (the
+  // shell's placeholders, Stage 1.4, #6447) do since #7713, which gave the
+  // last ones a home. So no page has a line.
 };
 
 /**
