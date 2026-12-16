@@ -15,14 +15,18 @@ import {
  * "every change I made in the last 48 hours has just broken something").
  *
  * Signed in to the demo chapter on a real stack (a disposable Supabase, the
- * API, a production build of the web app), in the new look, this walks the
- * sidebar's pages, three channels and the Settings window, and fails when:
+ * API, a production build of the web app), in the new look, this opens the
+ * sidebar's three pages and three channels, the three pages under More, and
+ * nine Settings pages (`SIDEBAR`, `MORE`, `SETTINGS` and `MORE_SETTINGS`:
+ * the lists are the coverage, nothing else is walked), and fails when:
  *
- * - a screen never shows its content, or shows an error card in its place;
- * - a screen stalls: its content comes more than the app's own stall line
- *   after the page answered the press (`MOVE_STALL_MS`, #8053);
- * - the page throws, or the API answers a read with a 5xx;
- * - a message sent in a channel is not there after a reload.
+ * - a press opens no screen within 15 s, or another screen than it should;
+ * - a screen shows an alert a member can see (an error card) where its
+ *   content should be;
+ * - a screen stalls: its content comes 5 s or more after the press, the
+ *   app's own stall line (`MOVE_STALL_MS`, #8053);
+ * - the page throws, or the API answers any `/v1/` request with a 5xx;
+ * - a message sent in a channel is not there when a fresh browser opens it.
  *
  * It counts nothing: what each move asks of the network is
  * `request-budget.spec.ts`'s, which stays advisory because its counts still
@@ -41,10 +45,32 @@ const RUN = process.env.APP_WALK === "1";
 
 /**
  * The app's stall line (`MOVE_STALL_MS` in `@repo/observability`), restated:
- * this file is compiled for Playwright, outside the app's bundle. On CI a
- * move takes under half a second, so the line is far from any noise.
+ * this file is compiled for Playwright, outside the app's bundle. The walk
+ * holds the whole wait to it, from the press to the content, which is
+ * stricter than the app's report (that one starts when the screen comes up
+ * loading): a press nothing answers for 5 s is as stuck to the member as a
+ * skeleton that stays. On CI a move takes under half a second.
  */
 const STALL_MS = 5_000;
+
+/** The pages under the sidebar's More menu, and their screens. */
+const MORE = [
+  ["Directory", "members"],
+  ["Recruitment", "rush"],
+  ["Photos", "photos"],
+] as const;
+
+/**
+ * Settings pages past the four the budget walk counts (`SETTINGS`): with
+ * them, the nine #7605 timed. The list's other pages are not walked.
+ */
+const MORE_SETTINGS = [
+  ["Logs", "settings/chapter/logs"],
+  ["Chapter chat", "settings/chapter/chat"],
+  ["Chapter profile", "settings/chapter/profile"],
+  ["Points and hours", "settings/chapter/points"],
+  ["Calendar", "settings/chapter/calendar"],
+] as const;
 
 /** What went wrong on the page while it was walked, for the failure to name. */
 function watchFaults(page: Page): string[] {
@@ -64,11 +90,16 @@ function watchFaults(page: Page): string[] {
 }
 
 /**
- * An error card on the page (`ErrorCard` in `frapp/ui/states.tsx`, an alert).
- * Next's own route announcer is an alert too, and is not one of ours.
+ * An alert a member can see: an error card (`ErrorCard` in
+ * `frapp/ui/states.tsx`) or a line of the same kind. Not Next's route
+ * announcer, and not an alert only a screen reader gets, which is how the
+ * connection symbol speaks when realtime is slow to join
+ * (`shell/connection-mark.tsx`): the screen's content is there all the same.
  */
-function errorCards(page: Page) {
-  return page.locator('[role="alert"]:not(#__next-route-announcer__)');
+function alerts(page: Page) {
+  return page.locator(
+    '[role="alert"]:not(#__next-route-announcer__):not(.fr\\:sr-only)',
+  );
 }
 
 /** One walked press: the screen it should open, and the move it made. */
@@ -80,13 +111,12 @@ async function opens(
   const move = await timedMove(page, press);
   expect(move.to, `the press should have opened ${screen}`).toBe(screen);
   await expect(
-    errorCards(page),
-    `${screen} shows an error card where its content should be`,
+    alerts(page),
+    `${screen} shows an error where its content should be`,
   ).toHaveCount(0);
-  const loading = move.contentMs - move.responseMs;
   expect(
-    loading,
-    `${screen} stalled: its content came ${Math.round(loading)} ms after the page answered`,
+    move.contentMs,
+    `${screen} stalled: its content came ${Math.round(move.contentMs)} ms after the press`,
   ).toBeLessThan(STALL_MS);
   return move;
 }
@@ -117,11 +147,22 @@ test.describe("The app, walked on a real stack", () => {
       );
     }
 
+    for (const [name, screen] of MORE) {
+      walked.push(
+        await opens(page, screen, async () => {
+          await sidebar
+            .getByRole("button", { name: "More", exact: true })
+            .click();
+          await page.getByRole("menuitem", { name, exact: true }).click();
+        }),
+      );
+    }
+
     await page.goto("/settings/notifications", { waitUntil: "networkidle" });
     const settings = page.getByRole("navigation", { name: "Settings" });
     await expect(settings).toBeVisible();
     await settled(page, /^settings\/notifications$/);
-    for (const [name, screen] of SETTINGS) {
+    for (const [name, screen] of [...SETTINGS, ...MORE_SETTINGS]) {
       walked.push(
         await opens(page, screen, () =>
           settings.getByRole("button", { name, exact: true }).click(),
@@ -138,14 +179,17 @@ test.describe("The app, walked on a real stack", () => {
         )
         .join("\n"),
     );
-    expect(walked).toHaveLength(SIDEBAR.length + SETTINGS.length);
+    expect(walked).toHaveLength(
+      SIDEBAR.length + MORE.length + SETTINGS.length + MORE_SETTINGS.length,
+    );
     expect(faults).toEqual([]);
   });
 
-  test("a message sent in a channel is still there after a reload", async ({
+  test("a message sent in a channel is there for a fresh browser", async ({
     page,
     context,
     baseURL,
+    browser,
   }) => {
     const faults = watchFaults(page);
     const sidebar = await openNewLook(page, context, baseURL);
@@ -171,14 +215,28 @@ test.describe("The app, walked on a real stack", () => {
     );
     await expect(page.getByText(words, { exact: true })).toBeVisible();
 
-    // A fresh load reads the channel from the server: what shows now is
-    // what was saved, not what this page drew when it sent.
-    await page.reload({ waitUntil: "networkidle" });
-    await settled(page, /^chat\/channel$/);
-    await expect(
-      page.getByText(words, { exact: true }),
-      "the message that was sent is gone after a reload",
-    ).toBeVisible({ timeout: 15_000 });
+    // A second browser, signed in by the first one's cookies and nothing
+    // else. The page that sent the message keeps the channel's last rows on
+    // the device (`lib/chat/use-first-chunk-cache.ts`) and would draw them
+    // again after a reload, saved or not; this one has only what the server
+    // holds.
+    const fresh = await browser.newContext({
+      viewport: { width: 1440, height: 960 },
+    });
+    try {
+      await fresh.addCookies(await context.cookies());
+      const reader = await fresh.newPage();
+      const readerFaults = watchFaults(reader);
+      await reader.goto(page.url(), { waitUntil: "networkidle" });
+      await settled(reader, /^chat\/channel$/);
+      await expect(
+        reader.getByText(words, { exact: true }),
+        "the message that was sent is not there for a fresh browser",
+      ).toBeVisible({ timeout: 15_000 });
+      expect(readerFaults).toEqual([]);
+    } finally {
+      await fresh.close();
+    }
     expect(faults).toEqual([]);
   });
 });

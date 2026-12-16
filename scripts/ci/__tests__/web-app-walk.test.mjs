@@ -93,5 +93,16 @@ describe("web-walk-stack.sh", () => {
     assert.equal(skipped.status, 1);
     assert.match(skipped.stderr, /::error::app-walk ran 0 test\(s\) and skipped 2/);
     assert.equal(judge({ expected: 1, flaky: 0, skipped: 1, unexpected: 0 }).status, 1, "half a walk");
+    // The screens showed and the message was lost: red whatever ran before it.
+    const failed = judge({ expected: 1, flaky: 0, skipped: 0, unexpected: 1 });
+    assert.equal(failed.status, 1);
+    assert.match(failed.stderr, /::error::app-walk: 1 test\(s\) failed/);
+  });
+
+  it("stops at a failed walk: nothing swallows Playwright's exit", () => {
+    assert.match(text, /^set -euo pipefail$/m);
+    const run = /\n(env PLAYWRIGHT_BASE_URL[\s\S]+?npx playwright test [^\n]+)\n/.exec(text);
+    assert.ok(run, "the script runs Playwright");
+    assert.doesNotMatch(run[1], /\|\||;\s*(true|exit\s+0)\b|set\s+\+e/);
   });
 });

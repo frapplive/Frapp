@@ -109,10 +109,16 @@ env PLAYWRIGHT_BASE_URL=http://localhost:3000 "${gate}=1" \
 
 # A walk that skipped (its variable renamed away, a `test.skip` left in) exits
 # 0 having walked nothing, and `web-app-walk` is a required check. Playwright
-# already exits 1 when it collects no tests (docs/ci-cd/quality-gates.md).
+# already exits 1 when it collects no tests (docs/ci-cd/quality-gates.md). A
+# failed test already ended the script above (`set -e`); the report is read
+# for it too, so the verdict does not rest on that one line staying as it is.
 node -e '
 const { stats } = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
 const ran = stats.expected + stats.flaky;
+if (stats.unexpected > 0) {
+  console.error(`::error::${process.argv[2]}: ${stats.unexpected} test(s) failed.`);
+  process.exit(1);
+}
 if (ran < 1 || stats.skipped > 0) {
   console.error(`::error::${process.argv[2]} ran ${ran} test(s) and skipped ${stats.skipped}: a walk that skips has checked nothing.`);
   process.exit(1);

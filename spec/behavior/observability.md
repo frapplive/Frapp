@@ -340,7 +340,7 @@ Each move is one Sentry span, `op: ui.move`, named `move to <screen>`, with `mov
 
 Who is told: [`alert-routing.md` § Stalled screens](../../docs/ops/alert-routing.md#stalled-screens).
 
-Before a merge, the web app is walked against the same line: CI's `web-app-walk` opens the sidebar's pages, three channels and the Settings pages on a real stack and fails when one never shows its content, shows an error card, or takes 5 s from the page's answer to its content ([`quality-gates.md` § The app walk](../../docs/ci-cd/quality-gates.md#the-app-walk), #8054). The phone app is not walked yet.
+Before a merge, part of the web app is walked against the same line: CI's `web-app-walk` opens eighteen screens on a real stack (the sidebar's three pages, three channels, the three pages under More and nine Settings pages) and fails when one never shows its content, shows an error, or takes 5 s from the press to its content, which also catches a press nothing answers ([`quality-gates.md` § The app walk](../../docs/ci-cd/quality-gates.md#the-app-walk), #8054). The phone app is not walked yet.
 
 A page request is a `?_rsc` payload or document that started between the press and the frame that answered it; one that starts after is the new page reading ahead, which nobody waited on. An API read is one network trip through `@repo/api-sdk` (`setApiReadListener`), counted while the move is open.
 

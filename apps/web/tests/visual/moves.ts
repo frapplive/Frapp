@@ -148,9 +148,24 @@ export async function timedMove(
 }
 
 /**
- * Signs in as the demo president and leaves the page on the new look with
- * nothing over it: the cookie that serves the new look, then its own dialogs
- * (its Terms prompt, the preview notice, What's new), which sit over the
+ * Signs in as the demo president at desktop width, with the cookie that
+ * serves the new look. The page is still wherever sign-in left it.
+ */
+export async function signInToNewLook(
+  page: Page,
+  context: BrowserContext,
+  baseURL: string | undefined,
+): Promise<void> {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await signInAsDemoPresident(page);
+  await context.addCookies([
+    { name: "frapp_new", value: "1", url: baseURL ?? "http://localhost:3000" },
+  ]);
+}
+
+/**
+ * Signs in and leaves the page on the new look with nothing over it: its own
+ * dialogs (its Terms prompt, the preview notice, What's new) sit over the
  * sidebar on a fresh seed. What's new opens once the bootstrap read is in,
  * so the page settles first. Returns the sidebar.
  */
@@ -159,11 +174,7 @@ export async function openNewLook(
   context: BrowserContext,
   baseURL: string | undefined,
 ) {
-  await page.setViewportSize({ width: 1440, height: 960 });
-  await signInAsDemoPresident(page);
-  await context.addCookies([
-    { name: "frapp_new", value: "1", url: baseURL ?? "http://localhost:3000" },
-  ]);
+  await signInToNewLook(page, context, baseURL);
   await page.waitForLoadState("networkidle");
   const sidebar = page.getByRole("navigation").first();
   const terms = page.getByRole("button", { name: "Agree and continue" });

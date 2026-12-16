@@ -1325,12 +1325,13 @@ jobs:
 
   # ── The app, walked on a real stack (REQUIRED, #8054) ────────────────────
   # Signs in to the demo chapter on a disposable Supabase, the API and a
-  # production build of the web app, opens every sidebar page, three channels
-  # and the Settings pages, and sends a message
-  # (apps/web/tests/visual/app-walk.spec.ts). Red when a screen never shows
-  # its content, shows an error card, or stalls past the app's own 5 s line
-  # (#8053); when the page throws or the API answers 5xx; or when the message
-  # is gone after a reload. It counts nothing, so there is no baseline to
+  # production build of the web app, opens the sidebar's three pages, three
+  # channels, the three pages under More and nine Settings pages, and sends
+  # a message (apps/web/tests/visual/app-walk.spec.ts, whose lists are the
+  # coverage). Red when one of those screens never shows its content, shows
+  # an error, or takes the app's own 5 s stall line (#8053) from the press;
+  # when the page throws or the API answers 5xx; or when the message is not
+  # there for a second, fresh browser. It counts nothing, so there is no baseline to
   # flake on: the counts are `web-request-budget`'s, below, which stays
   # advisory. No `continue-on-error`. Runs on a web or an API change: the API
   # is half of what it walks. 20 minutes: 130 green runs of the same stack

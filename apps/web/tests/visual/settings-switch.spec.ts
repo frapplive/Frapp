@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
-import { signInAsDemoPresident } from "./demo-sign-in";
+import { signInToNewLook } from "./moves";
 
 /**
  * A Settings switch never asks the web server for a page (#7605).
@@ -76,15 +76,7 @@ test.describe("Settings switches in the browser", () => {
   test.setTimeout(120_000);
 
   test.beforeEach(async ({ page, context, baseURL }) => {
-    await page.setViewportSize({ width: 1440, height: 960 });
-    await signInAsDemoPresident(page);
-    await context.addCookies([
-      {
-        name: "frapp_new",
-        value: "1",
-        url: baseURL ?? "http://localhost:3000",
-      },
-    ]);
+    await signInToNewLook(page, context, baseURL);
   });
 
   test("switches between the nine pages with no page request", async ({
