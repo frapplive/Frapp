@@ -7,8 +7,9 @@ name: Mobile emulator proof
 #
 # Advisory. It is not in CI_CHECKS (scripts/ci/lib/required-checks.mjs),
 # blocks nothing and runs on no schedule. On a phone pull request a red
-# verdict is a warning annotation and a line in the run's summary, and the
-# job stays green: the console and the agents read any failed check on a pull
+# verdict, or a build, stack or emulator step that failed before the walk, is
+# a warning annotation and a line in the run's summary, and the job stays
+# green: the console and the agents read any failed check on a pull
 # request as a stop (apps/console/src/github-pulls.ts, checksOf), so a red job
 # would block where the rule says advisory. It starts by hand, or on a pull
 # request that changes the phone app (`apps/mobile/**`) or the proof's own
@@ -245,6 +246,10 @@ jobs:
           fi
 
       - name: Bring up the throwaway stack
+        id: stack
+        # Advisory on a phone pull request: a failure here reaches the verdict as
+        # a fail and warns (the Expect step), instead of turning the job red.
+        continue-on-error: ${{ matrix.advisory }}
         run: |
           set -euo pipefail
           started=$(date +%s)
@@ -269,16 +274,22 @@ jobs:
           restore-keys: emulator-proof-gradle-${{ runner.os }}-
 
       - name: Generate the Android project (expo prebuild)
+        id: prebuild
+        continue-on-error: ${{ matrix.advisory }}
         working-directory: apps/mobile
         run: npx expo prebuild --no-install --clean --platform android
 
       - name: Allow plain HTTP to the loopback stack, in this build only
+        id: cleartext
+        continue-on-error: ${{ matrix.advisory }}
         run: node scripts/ci/android-proof-cleartext.mjs apps/mobile/android
 
       # A release build: the JS bundled with Hermes as a member's phone runs
       # it, not a dev build reading Metro. Signed with the template's debug
       # key, which only an emulator accepts. One ABI, the emulator's.
       - name: Build the release APK
+        id: apk
+        continue-on-error: ${{ matrix.advisory }}
         working-directory: apps/mobile/android
         env:
           # No Sentry token here: the release build would fail on its
@@ -295,6 +306,8 @@ jobs:
       # Maestro's CLI from its GitHub release, pinned and checked against
       # the SHA-256 read on 2026-12-16 (cli-2.9.0, tagged 2026-08-26).
       - name: Install Maestro
+        id: maestro
+        continue-on-error: ${{ matrix.advisory }}
         env:
           MAESTRO_VERSION: "2.9.0"
           MAESTRO_SHA256: 855bb2ce1399d82f4f4a73d84a4d945f70b0d43eb86127e027af82809f63f0bd
@@ -316,6 +329,8 @@ jobs:
           key: emulator-proof-avd-${{ env.API_LEVEL }}-google_apis-x86_64
 
       - name: Make the emulator snapshot
+        id: snapshot
+        continue-on-error: ${{ matrix.advisory }}
         if: steps.avd-cache.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -353,6 +368,8 @@ jobs:
         if: always()
         env:
           OUTCOME: ${{ steps.run.outcome }}
+          # What stopped short of the walk, if anything: only an advisory leg gets here after one.
+          SETUP: stack=${{ steps.stack.outcome }} prebuild=${{ steps.prebuild.outcome }} cleartext=${{ steps.cleartext.outcome }} apk=${{ steps.apk.outcome }} maestro=${{ steps.maestro.outcome }} snapshot=${{ steps.snapshot.outcome }}
         run: |
           set -euo pipefail
           now=$(date +%s)
@@ -375,7 +392,7 @@ jobs:
           fi
           if [ "$got" != "$EXPECT" ] && [ "$ADVISORY" = "true" ]; then
             echo "::warning title=Emulator walk (advisory)::the phone walk's verdict was $got, expected $EXPECT. Read this run's summary; a red when the app was fine is a false failure to log on #8128"
-            echo "ADVISORY RED: verdict $got, expected $EXPECT. The job stays green; see docs/ci-cd/quality-gates.md, The emulator walk." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "ADVISORY RED: verdict $got, expected $EXPECT. Setup: $SETUP. The job stays green; see docs/ci-cd/quality-gates.md, The emulator walk." | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           [ "$got" = "$EXPECT" ] || { echo "::error::expected $EXPECT, got $got"; exit 1; }

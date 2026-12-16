@@ -274,6 +274,13 @@ describe("emulator-proof-legs (#8124)", () => {
     assert.match(workflow, /ADVISORY: \$\{\{ matrix\.advisory \}\}/);
   });
 
+  it("lets an advisory leg's build, stack and emulator steps fail into a warning, not a red job", () => {
+    for (const id of ["stack", "prebuild", "cleartext", "apk", "maestro", "snapshot"]) {
+      assert.match(workflow, new RegExp(`id: ${id}\\n(?:\\s+#[^\\n]*\\n)*\\s+continue-on-error: \\$\\{\\{ matrix\\.advisory \\}\\}\\n`), id);
+      assert.match(workflow, new RegExp(`${id}=\\$\\{\\{ steps\\.${id}\\.outcome \\}\\}`), id);
+    }
+  });
+
   it("fails the legs job when the script prints no matrix", () => {
     const pick = workflow.slice(workflow.indexOf("      - name: Pick the legs"), workflow.indexOf("\n  proof:\n"));
     assert.match(pick, /set -euo pipefail/);
