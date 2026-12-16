@@ -287,7 +287,7 @@ export function isEmptyChannelAccessChoice(
 /** A channel row as a channel's settings read it (#6031), on either app. */
 interface SettingsChannelRow {
   type: string;
-  is_audit_log?: boolean;
+  is_audit_log?: boolean | null;
   /** Absent when the API row didn't carry it (`selectChannels` on the phone). */
   who_can_see?: readonly string[] | null;
 }

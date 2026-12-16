@@ -35,6 +35,10 @@ import {
   type TieredRole,
   type TierRow,
 } from "@repo/hooks/role-tiers";
+import {
+  ROLE_CHANNELS_WORDS,
+  useRoleChannels,
+} from "@repo/hooks/role-channels";
 import { rolesViewState } from "@repo/hooks/roles-view-model";
 import {
   roleTierChoices,
@@ -59,13 +63,14 @@ import { color, radius, scrollbar, size, space, text } from "../theme";
 import { Field, TextField } from "../ui/field";
 import { IconButton } from "../ui/button";
 import { Header } from "../ui/header";
-import { LockedValue } from "../ui/locked";
+import { LockMark, LockedValue, ViewOnly } from "../ui/locked";
 import { MenuSheet } from "../ui/menu";
 import { Picker, PickerPill } from "../ui/picker";
 import { useAccent } from "../ui/provider";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
+import { EmptyLine } from "../ui/states";
 import { Sheet } from "../ui/sheet";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
@@ -90,7 +95,7 @@ import { SavedField, savedOrSaid } from "./saved-field";
  * same rows in the same order and words as web's `RoleView`
  * (`apps/web/frapp/settings/roles-role.tsx`): Name, then Tier, Color,
  * Members and Can be @mentioned, each saved the moment it changes, then
- * its permissions, each with On or Off and a sheet of three answers (the
+ * the channels it sees (#5764), then its permissions, each with On or Off and a sheet of three answers (the
  * same as the tier, On, Off). One set apart from its tier wears the
  * chapter's colour on its value and says "Set for this role". View as
  * <role> sits where web's does, and the phone's preview runs as web's
@@ -241,6 +246,15 @@ function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
             />
           )}
         </Group>
+        {everyone ? null : (
+          <RoleChannels
+            role={role}
+            permissions={reach.held}
+            isOffline={isOffline}
+            wildcard={view.wildcard}
+            lockedReason={lockedReason}
+          />
+        )}
         {view.viewAs ? (
           <ViewAsRow role={role} permissions={view.viewAs} />
         ) : null}
@@ -353,6 +367,96 @@ function Holders({
       }
     />
   ));
+}
+
+/**
+ * Channels (#5764), as web's `RoleChannels`: the channels whose who can see
+ * names this role, each with Remove, and Add a channel in the header,
+ * offering only channels that already have a list (`useRoleChannels`). A
+ * channel whose list is this role alone shows the lock instead of Remove;
+ * one it sees through its tier is a fact. Without `channels:manage`, or on a
+ * role locked to the viewer, the rows are facts under View only; the
+ * President's role reads "Every channel".
+ */
+function RoleChannels({
+  role,
+  permissions,
+  isOffline,
+  wildcard,
+  lockedReason,
+}: {
+  role: TieredRole;
+  permissions: Iterable<string>;
+  isOffline: boolean;
+  /** The President's role reads every channel: one fact, no list. */
+  wildcard: boolean;
+  /** The page's lock on this role: its channels are facts too. */
+  lockedReason: string | null;
+}) {
+  const channels = useRoleChannels(role, {
+    permissions,
+    isOffline,
+    tell: (line) => toast({ line }),
+    failed,
+    wildcard,
+    lockedReason,
+  });
+  if (!channels.loaded) return null;
+  const { rows, choices, canManage, writable, pending } = channels;
+  return (
+    <View>
+      <SectionHeader
+        title={ROLE_CHANNELS_WORDS.title}
+        action={
+          wildcard ? undefined : !canManage ? (
+            <ViewOnly why={channels.viewOnlyWhy} />
+          ) : choices.length > 0 ? (
+            <Picker<string>
+              value={null}
+              placeholder={ROLE_CHANNELS_WORDS.add}
+              label={ROLE_CHANNELS_WORDS.addLabel(role.name)}
+              options={choices}
+              disabled={!writable}
+              onChange={(id) => void channels.add(id)}
+            />
+          ) : undefined
+        }
+      />
+      <Group>
+        {wildcard ? (
+          <EmptyLine line={ROLE_CHANNELS_WORDS.everyChannel} />
+        ) : rows.length === 0 ? (
+          <EmptyLine line={channels.none} />
+        ) : (
+          rows.map((row) => (
+            <Row
+              key={row.id}
+              size="compact"
+              lead={
+                <Symbol name="channel" size="small" tint={color.textFaint} />
+              }
+              title={row.name}
+              meta={
+                row.throughTier ? ROLE_CHANNELS_WORDS.throughTier : undefined
+              }
+              trailing={
+                !canManage || row.throughTier ? undefined : row.onlyOne ? (
+                  <LockMark why={ROLE_CHANNELS_WORDS.onlyOne} />
+                ) : writable && !pending.has(row.id) ? (
+                  <IconButton
+                    size="base"
+                    symbol="close"
+                    label={ROLE_CHANNELS_WORDS.remove(row.name, role.name)}
+                    onPress={() => void channels.remove(row.id)}
+                  />
+                ) : undefined
+              }
+            />
+          ))
+        )}
+      </Group>
+    </View>
+  );
 }
 
 /** The role's tier, as web's `TierPicker` (`roleTierChoices`). */

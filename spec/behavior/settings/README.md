@@ -66,7 +66,7 @@ Billing used to be its own route behind a sidebar row. A president checks it a f
 
 `/billing` redirects by what the viewer holds: Plan and billing for `billing:view`, otherwise the member's own **My invoices** in personal Settings (`/preferences?section=invoices`), or chat while dues is beta-off and there are none. Stripe's return URLs point at Plan and billing directly (`/settings?tab=billing&checkout=…`); the redirect carries `?checkout=` for a session that began before the move.
 
-Changed in #7928 by `pdcarlson`, 2026-12-14 (plan 380, Paul: "remove everything related on the front end to dues and just leave it API stubbed"): dues and member invoices are removed from both front ends, legacy and new; the API is kept, and they are rebuilt when dues is built. A viewer without `billing:view` goes to chat; there is no My invoices. After the flip the new app's `/billing` still can't branch by role ([#7918](https://github.com/frapplive/Frapp/issues/7918)).
+Changed in #7928 by `pdcarlson`, 2026-12-14 (plan 380, Paul: "remove everything related on the front end to dues and just leave it API stubbed"): dues and member invoices are removed from both front ends, legacy and new; the API is kept, and they are rebuilt when dues is built. A viewer without `billing:view` goes to chat; there is no My invoices. The new app's `/billing` branches by role the same way (`apps/web/frapp/settings/billing-redirect.tsx`, [#7918](https://github.com/frapplive/Frapp/issues/7918), 2026-12-16).
 
 ## Module pages (`?tab=<module key>`)
 

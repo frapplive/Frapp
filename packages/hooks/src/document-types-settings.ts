@@ -1,11 +1,11 @@
 "use client";
 
+import { TYPES_LIST_WORDS } from "./types-list-words";
 import { useState } from "react";
 import {
   DOCUMENT_TYPE_DELETE_CONSEQUENCE,
   DOCUMENT_TYPE_NAME_MAX_LENGTH,
   DOCUMENT_TYPES_MAX,
-  LOCKED_WORDS,
   TYPE_DELETE,
   TYPE_NAME_NEEDED,
   TYPE_NONE,
@@ -38,26 +38,13 @@ import { useMyPermissions } from "./use-user";
  * {@link documentTypeChoices}.
  */
 export const DOCUMENT_TYPES_WORDS = {
+  ...TYPES_LIST_WORDS,
   title: "Document types",
-  count: (count: number) =>
-    count === 1 ? "1 type" : `${count.toLocaleString("en-US")} types`,
   none: "No document types yet.",
   failed: "Couldn't load the document types.",
-  newType: "New type",
-  editType: "Edit type",
-  name: "Name",
-  save: "Save",
   delete: TYPE_DELETE,
-  deleteTitle: (name: string) => `Delete ${name}?`,
   deleteLine: DOCUMENT_TYPE_DELETE_CONSEQUENCE,
-  deleteConfirm: "Delete",
   full: `Limit reached · ${DOCUMENT_TYPES_MAX}`,
-  nameTaken: "Name already used",
-  unchanged: "No changes",
-  saveFailed: "Couldn't save the type.",
-  deleteFailed: "Couldn't delete the type.",
-  /** The lock's word for a viewer who can't change them. */
-  cantChange: LOCKED_WORDS.why,
   offline: CHAPTER_CHANNELS_WORDS.offline,
   /** Upload's Type picker. */
   type: "Type",

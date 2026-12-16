@@ -173,8 +173,13 @@ That rule was how the web Service hours history came to print `APPROVED` while m
 The words above are still the only terms; only the casing changed.
 
 **Badge colour stays per app.**
-The mapping from state to badge kind is the design system's, so it stays in each app: on web, [`apps/web/components/billing/subscription-status.ts`](../../../apps/web/components/billing/subscription-status.ts) for the subscription (member invoices had a mapper there too until #7928), and one module per domain vocabulary for the rest (attendance, service review, study-session close, study-zone enablement).
+The mapping from state to badge kind is the design system's, so it stays in each app: on legacy web, [`apps/web/components/billing/subscription-status.ts`](../../../apps/web/components/billing/subscription-status.ts) for the subscription (member invoices had a mapper there too until #7928), and one module per domain vocabulary for the rest (attendance, service review, study-session close, study-zone enablement).
 `DRAFT` is the one state that takes the Hairline kind rather than a semantic one, because it is the absence of a status rather than a status.
+
+**The new look draws a status as a symbol (corrected 2026-12-16, #3423).**
+In the new tree (`apps/*/frapp`) a status is a `StatusSymbol` (`frapp/ui/status-symbol.tsx` in each app), not a coloured badge: a small mark whose word shows on hover or tap and is its accessible name.
+The word is the screen's own when it passes one (Plan and billing passes `subscriptionStatusLabel` from [`packages/hooks/src/plan-billing-settings.ts`](../../../packages/hooks/src/plan-billing-settings.ts), which picks the symbol with `subscriptionStatusSymbol`), else the symbol's default from `STATUS_WORDS` ([`packages/validation/src/component-words.ts`](../../../packages/validation/src/component-words.ts)).
+`STATUS_WORDS` names the five symbols (Done, Waiting, Late, Excused, Absent); it is not a second map of stored statuses, which stay in `STATUS_LABELS`.
 
 ## 5a. Dates and times
 
@@ -486,6 +491,7 @@ The rollover is the one that is **not** destructive-toned — it archives rather
 | Custom fields empty | — | `No fields yet. Members fill these in under More details.` (one line, in the list's group; "Add a field" is the row under it) |
 | Nothing for this role (the settings rail) | — | `Nothing in Settings for your role. Officer tools come with an officer role; ask your chapter president if you need one.` (one line) |
 | Offline (permission check) | `Can't confirm your access` | `Reconnect to check whether you can start a new semester.` |
+| Read-only (the new look) | — | `View only` with a lock on the section or page, whose word on hover or tap is `Locked for your role` (`LOCKED_WORDS.why`, `@repo/validation`) unless the page names its own reason. Values show as facts (`On`, `Off`, `#general`), never greyed controls and never a "Your role can't…" sentence (#2571; rulebook § "A fact is not a control") |
 | Accent hex needed | — | `Enter a hex code like #5AA9E6 to use it as the accent.` (muted on an empty field, warning once something unsavable is typed) |
 | Accent preview fallback | — | `This color is hard to read on menus and dialogs, so the preview shows <hex> instead. The color you entered is the one saved, and the palette is derived from it.` |
 | Accent server contrast disclosure | — | `<Accent text on the app background\|Accent text on its own tinted background\|Text on the accent's solid fill\|Text on the accent's hover shade> reads at <n>:1, under the 4.5:1 minimum. Try a lighter or darker shade of this hue.` (in place of the quiet `Saved` under the accent, which saves on its own, #6033) |
@@ -716,7 +722,7 @@ A close that **awards** points (`COMPLETED`, `PAUSED_EXPIRED`) must never read a
 | Error | `Couldn't load study zones` | the load-failure line (§ copy rules) |
 | Offline | `Study zones unavailable offline` | `Reconnect to draw a zone or change its reward rate.` |
 | Offline (permission check) | `Can't confirm your access` | `Reconnect to check whether you can manage study zones.` |
-| Permission denied | — | `Your role can't manage study zones. Ask your chapter president for access.` |
+| Permission denied | — | Today's screen: `Your role can't manage study zones. Ask your chapter president for access.` The new look shows the zones as facts under `View only` instead (§ Settings, Read-only; #2571, 2026-12-16) |
 | Zone row ([#6031](https://github.com/frapplive/Frapp/issues/6031)) | — | `<name>`, then `<n> points an hour · <n> minute minimum` or `<n> point every <n> minutes` (`studyZoneRulesLine`; "minute" spelled out, never "min", on both apps), and `Off` at the row's end for a zone switched off. Heading `Zones` and its count, with `New study zone`. |
 | Editor | — | `Name`, then the `Earns` group: `Points` (points), `Every` (minutes), `Shortest session` (minutes), `Pause grace` (minutes). Footnote: `Shorter sessions earn nothing. A session left in the background past its grace ends.` |
 

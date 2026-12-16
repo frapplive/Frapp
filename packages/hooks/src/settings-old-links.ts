@@ -383,6 +383,22 @@ export function oldSettingsWebPath(
   return search ? `${path}?${search}` : path;
 }
 
+/**
+ * Where a whole old web address of Settings (`/settings?tab=billing`) opens
+ * in the new one: its page's address, `/settings` for one naming nothing
+ * old, or `null` for one the window still leaves on today's page. Read by
+ * the flip map (`apps/web/frapp/flip-map.ts`) and the new tree's `/billing`
+ * (#7918), so the two never disagree.
+ */
+export function oldSettingsAddressTarget(address: string): string | null {
+  const query = Object.fromEntries(
+    new URL(address, "https://frapp.invalid").searchParams,
+  );
+  const link = oldSettingsWebLink(query);
+  if (link === null) return "/settings";
+  return link.to === "today" ? null : oldSettingsWebPath(link);
+}
+
 /** The phone's routes of today's settings that open their page in the new Settings. */
 export const OLD_PHONE_SETTINGS_ROUTES = [
   "/preferences",

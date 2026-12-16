@@ -57,6 +57,7 @@ import {
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Picker } from "../ui/picker";
+import { LockedValue, ViewOnly } from "../ui/locked";
 import { Group, Row } from "../ui/row";
 import { Choice } from "../ui/segments";
 import { SectionHeader } from "../ui/section-header";
@@ -681,20 +682,22 @@ function ReportAttachments({
 
 /**
  * Birthday posts (#5960): which channel Frapp wishes members a happy
- * birthday in, or Off. It reads the chapter's config, which only a viewer
- * who can change it is shown here (`chapter-config:manage`).
+ * birthday in, or Off. It reads the chapter's config (`chapter-config:view`);
+ * a viewer without `chapter-config:manage` sees the pick as a fact, with
+ * "View only" (#2571).
  */
 function BirthdayPosts() {
   const permissions = usePermissionList();
   const manages = can("chapter-config:manage", permissions);
-  const config = useOrgConfig({ enabled: manages });
+  const sees = manages || can("chapter-config:view", permissions);
+  const config = useOrgConfig({ enabled: sees });
   const channelsQuery = useChannels();
   const patch = usePatchOrgConfig();
   const pending = usePendingConfigKeys().has("birthday_channel_id");
   const { isOffline } = useNetwork();
-  if (!manages) return null;
+  if (!sees) return null;
   const { channelId, loaded, channels, paused, value, line } =
-    birthdayPostsView(config.data, channelsQuery);
+    birthdayPostsView(config.data, channelsQuery, manages);
   const options = [
     { value: BIRTHDAY_POSTS_OFF, label: BIRTHDAY_POSTS_COPY.off },
     ...channels.map((channel) => ({
@@ -716,7 +719,10 @@ function BirthdayPosts() {
       {...settingMark("birthday-posts")}
       className="fr:flex fr:flex-col fr:gap-1"
     >
-      <SectionHeader title={BIRTHDAY_POSTS_COPY.title} />
+      <SectionHeader
+        title={BIRTHDAY_POSTS_COPY.title}
+        action={manages ? undefined : <ViewOnly />}
+      />
       <Group>
         {config.data === undefined ? (
           config.isError ? (
@@ -733,21 +739,28 @@ function BirthdayPosts() {
             title={BIRTHDAY_POSTS_COPY.label}
             meta={BIRTHDAY_POSTS_COPY.hint}
             trailing={
-              <Picker<string>
-                size="chip"
-                align="end"
-                label={BIRTHDAY_POSTS_COPY.title}
-                value={channelId ?? BIRTHDAY_POSTS_OFF}
-                options={options}
-                disabled={!loaded || pending || isOffline}
-                onChange={(next) =>
-                  patch
-                    .mutateAsync(birthdayPostsPatch(next))
-                    .catch(() =>
-                      toast({ line: BIRTHDAY_POSTS_COPY.saveFailed }),
-                    )
-                }
-              />
+              !manages ? (
+                // Null while the channel's name isn't known: no guess.
+                value === null ? undefined : (
+                  <LockedValue>{value}</LockedValue>
+                )
+              ) : (
+                <Picker<string>
+                  size="chip"
+                  align="end"
+                  label={BIRTHDAY_POSTS_COPY.title}
+                  value={channelId ?? BIRTHDAY_POSTS_OFF}
+                  options={options}
+                  disabled={!loaded || pending || isOffline}
+                  onChange={(next) =>
+                    patch
+                      .mutateAsync(birthdayPostsPatch(next))
+                      .catch(() =>
+                        toast({ line: BIRTHDAY_POSTS_COPY.saveFailed }),
+                      )
+                  }
+                />
+              )
             }
           />
         )}

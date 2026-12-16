@@ -174,7 +174,7 @@ describe("the phone's Chapter › Calendar", () => {
     const said = screenText(tree!);
     expect(said).toContain("5 merits");
     expect(said).toContain("1 merit");
-    expect(said).toContain("fills in its merits and attendance");
+    expect(said).toContain("take a type's merits and attendance");
     expect(said).not.toContain("points");
   });
 

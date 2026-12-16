@@ -178,10 +178,13 @@ const NEW_TREE_OUTSIDE_DASHBOARD: Readonly<Record<string, string>> = {
 /**
  * The new tree's catch-all (3H, #7693): an address under one it serves with
  * no page of its own draws the new not-found page inside the shell. It is
- * no member's page, so it has no address of its own.
+ * no member's page, so it has no address of its own. So is `/billing`,
+ * which only sends a viewer on, as today's redirect-only page does.
  */
 const NEW_TREE_SYSTEM: Readonly<Record<string, string>> = {
   "/x/[...missing]": "The not-found page, for any address no page answers.",
+  "/x/billing":
+    "/billing (#7918): no page, it sends a viewer to Plan and billing or chat by role, as today's redirect-only /billing does.",
 };
 
 const NEW_TREE_ROUTES = dashboardRoutes(

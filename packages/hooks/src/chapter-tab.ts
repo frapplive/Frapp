@@ -506,13 +506,15 @@ export function birthdayPostChoices(
 /** Birthday posts' words, on web's card and the phone's row and sheet. */
 export const BIRTHDAY_POSTS_COPY = {
   title: "Birthday posts",
-  hint: "Frapp wishes members a happy birthday on the day, if they share their birthday with the chapter.",
+  /** One line (#5581): the member shares their birthday with the chapter. */
+  hint: "On each member's birthday, if they share it.",
   label: "Post in",
   off: "Off",
   removedChannel: "A removed channel",
   pausedSuffix: "(paused)",
-  paused:
-    "Paused: that channel can't take them now. Pick another, or turn them off.",
+  paused: "Paused: pick another channel, or turn them off.",
+  /** The paused line for a viewer who can't pick (#2571): a fact. */
+  pausedFact: "Paused: that channel can't take them now.",
   when: "Posts go out from 9 AM in each member's own time zone, once.",
   saveFailed: "Couldn't change birthday posts. Try again.",
   /** On the phone's row, which retries on a tap. */

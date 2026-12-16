@@ -283,6 +283,19 @@ describe("Chapter › Chat", () => {
     ).toBeNull();
   });
 
+  it("shows a config reader the birthday channel as a fact (#2571)", () => {
+    state.permissions = ["members:view", "chapter-config:view"];
+    render(<ChapterChatPage />);
+    expect(
+      screen.getByRole("heading", { name: "Birthday posts" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "View only. Locked for your role" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Off")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Birthday posts/ })).toBeNull();
+  });
+
   it("saves a birthday channel the moment it's picked", async () => {
     render(<ChapterChatPage />);
     await userEvent.click(
