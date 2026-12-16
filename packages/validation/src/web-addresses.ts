@@ -160,7 +160,14 @@ export const ONE_SHOT_ADDRESS_PARAMS = {
   // Description focused ("Add a description"), #6049.
   module: "module",
   focus: "focus",
+  // A channel's details opened once as the conversation opens (#6450): an
+  // old link to one channel's settings (`/settings?channel=`, today's Chat
+  // admin) lands on `/chat?channel=<id>&pane=details`.
+  pane: "pane",
 } as const;
+
+/** `pane=details` on `/chat`: the conversation opens with its details beside it. */
+export const CHAT_DETAILS_PANE = "details";
 
 /** A phone route a web address opens: its pathname and parameter names. */
 export interface PhoneAddress {
@@ -614,11 +621,28 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
     // Description, as web's "Add a description" does (#6553).
     params: [...Object.values(P.settings), ONE_SHOT_ADDRESS_PARAMS.focus],
     ids: SETTINGS_IDS,
+    // One channel's settings are its details in the new look (#6450), its
+    // own pages (`page=see|post|pins|reports`) and Description focus rows
+    // there, as web's flip sends them (`apps/web/frapp/flip-map.ts`).
+    frapp: [
+      {
+        when: [P.settings.channel],
+        pathname: "/x/channel-details",
+        params: { [P.settings.channel]: CHAT_LINK_CHANNEL_PARAM },
+        implied: [
+          P.settings.tab,
+          P.settings.page,
+          ONE_SHOT_ADDRESS_PARAMS.focus,
+        ],
+      },
+    ],
     frappMissing: Object.fromEntries(
-      SETTINGS_IDS.map((param) => [
-        param,
-        "New-look Settings opens a page by its own key and item (`/x/settings-page?page=&item=`), not by this address; a settings link stays a web page there.",
-      ]),
+      SETTINGS_IDS.filter((param) => param !== P.settings.channel).map(
+        (param) => [
+          param,
+          "New-look Settings opens a page by its own key and item (`/x/settings-page?page=&item=`), not by this address; a settings link stays a web page there.",
+        ],
+      ),
     ),
     // Only the pages the phone has too (#6049): a role and a tier of Roles
     // and groups, one channel's settings (#6553), and Chapter settings itself.

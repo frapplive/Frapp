@@ -54,7 +54,9 @@ export const WELCOME_QUIET_ROUTES = ["/settings"] as const;
  * since 4.4 (#6562), outside the shell and its gate, so none needs a line
  * in `COUNCIL_ROUTES` or `WELCOME_QUIET_ROUTES`. Sign-in (`/sign-in`,
  * Cutover 4.6, #6564) is the new tree's too, outside the shell on the same
- * terms (`SIGN_IN_ROUTES` in `preview.js`); `/no-access` is still today's.
+ * terms (`SIGN_IN_ROUTES` in `preview.js`). No one is handed to `/no-access`
+ * any more: the gate draws No access yet in place (#6459), and the flip
+ * redirects today's address (`AUTH_FLIP_MAP`).
  */
 export const JOIN_PATH = "/join";
 /** Start a council (#7695): the new tree's page outside the shell, at today's address. */
