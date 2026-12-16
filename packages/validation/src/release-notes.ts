@@ -128,6 +128,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     changes: [
       "Invite, code and bid emails have a new look, and a bid email shows a picture of your chapter's house.",
       "With no chapter yet, you see your school's chapters already on Frapp, so you can ask for an invite.",
+      "Minutes in Resources show their In short line, and minutes with no event open on their own page.",
+      "Tasks in Calendar lists last year's events and tasks under This time last year.",
     ],
   },
   {
