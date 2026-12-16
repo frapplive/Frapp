@@ -16,6 +16,7 @@ import {
 import {
   ApiBearerAuth,
   ApiCreatedResponse,
+  ApiBody,
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
@@ -48,6 +49,7 @@ import {
   MinutesReadersDto,
   MeetingListItemDto,
   MeetingLiveRecordingDto,
+  LiveRecordingBeatDto,
   MeetingSummaryDto,
   MeetingTemplateDto,
   PostMeetingDto,
@@ -352,13 +354,21 @@ export class MeetingController {
     summary:
       'The caller’s phone is recording these minutes: sent when it starts and every minute while it records, so lists can say who is recording',
   })
+  // Optional: a phone built before it sends none (#8045 step 4).
+  @ApiBody({ type: LiveRecordingBeatDto, required: false })
   @ApiNoContentResponse()
   async markLiveRecording(
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
     @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: LiveRecordingBeatDto = {},
   ): Promise<void> {
-    await this.meetings.markLiveRecording(chapterId, id, userId);
+    await this.meetings.markLiveRecording(
+      chapterId,
+      id,
+      userId,
+      dto?.watched === true,
+    );
   }
 
   @Delete(':id/live-recording')

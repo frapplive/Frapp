@@ -297,6 +297,11 @@ export function addPushTokenListener(
 export async function presentLocalNotification(input: {
   title: string;
   body?: string;
+  /**
+   * Read on a tap like a push's own (`data.target`, `targets.ts`), so a
+   * local notice can open the screen it is about.
+   */
+  data?: Record<string, unknown>;
 }): Promise<string | null> {
   const mod = localOnlyModule();
   if (!mod) return null;
@@ -311,7 +316,11 @@ export async function presentLocalNotification(input: {
     }
   }
   return mod.scheduleNotificationAsync({
-    content: { title: input.title, body: input.body },
+    content: {
+      title: input.title,
+      body: input.body,
+      ...(input.data ? { data: input.data } : {}),
+    },
     trigger: onAndroid ? { channelId: ANDROID_CHANNEL_ID } : null,
   });
 }

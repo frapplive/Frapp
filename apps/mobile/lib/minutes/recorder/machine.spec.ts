@@ -245,3 +245,36 @@ describe("recorder helpers", () => {
     expect(recorderMeetingId(kept())).toBe("meeting-1");
   });
 });
+
+describe("End meeting (#8045)", () => {
+  it("pauses as ending from recording, paused or taken, and Undo puts back how it stood", () => {
+    for (const before of [null, "user", "interrupted"] as const) {
+      const from: RecorderState = {
+        phase: "recording",
+        subject,
+        seconds: 300,
+        paused: before,
+      };
+      const ending = run([{ type: "ending" }], from);
+      expect(ending).toMatchObject({ phase: "recording", paused: "ending" });
+      expect(run([{ type: "end_undone", paused: before }], ending)).toEqual(from);
+    }
+  });
+
+  it("isn't read as a call, a Resume or a second End", () => {
+    const ending = run([{ type: "ending" }], recording(300));
+    expect(run([{ type: "tick", seconds: 300, isRecording: false }], ending)).toBe(ending);
+    expect(run([{ type: "resumed" }], ending)).toBe(ending);
+    expect(run([{ type: "ending" }], ending)).toBe(ending);
+  });
+
+  it("stops like any recording once its Undo lapses", () => {
+    const ending = run([{ type: "ending" }], recording(300));
+    expect(run([{ type: "stop_requested" }], ending)).toMatchObject({ phase: "saving" });
+  });
+
+  it("an Undo with nothing ending changes nothing", () => {
+    const live = recording(300);
+    expect(run([{ type: "end_undone", paused: null }], live)).toBe(live);
+  });
+});

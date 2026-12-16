@@ -10397,6 +10397,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveRecordingBeatDto"
+              }
+            }
+          }
+        },
         "responses": {
           "204": {
             "description": ""
@@ -40787,6 +40797,15 @@
                 "$ref": "#/components/schemas/NewMeetingEventDto"
               }
             ]
+          }
+        }
+      },
+      "LiveRecordingBeatDto": {
+        "type": "object",
+        "properties": {
+          "watched": {
+            "type": "boolean",
+            "description": "Whether this phone's beats keep coming while it records, so the server tells the member when they stop: true from an iPhone recording (audio keeps Frapp running), false while paused or ending, and from Android, whose beats stop with the screen off. Left out, false."
           }
         }
       },

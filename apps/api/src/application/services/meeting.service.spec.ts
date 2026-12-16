@@ -2425,6 +2425,26 @@ describe('MeetingService', () => {
       expect(facts.get('mtg-1')?.recording_by).toBeNull();
     });
 
+    it('passes on whether the phone asks to be watched, false when it says nothing (#8045)', async () => {
+      rows.set('mtg-1', meeting({ id: 'mtg-1' }));
+      await service.markLiveRecording(CHAPTER, 'mtg-1', SECRETARY, true);
+      expect(repo.markLiveRecording).toHaveBeenLastCalledWith(
+        CHAPTER,
+        'mtg-1',
+        SECRETARY,
+        expect.any(String),
+        true,
+      );
+      await service.markLiveRecording(CHAPTER, 'mtg-1', SECRETARY);
+      expect(repo.markLiveRecording).toHaveBeenLastCalledWith(
+        CHAPTER,
+        'mtg-1',
+        SECRETARY,
+        expect.any(String),
+        false,
+      );
+    });
+
     it('reads a phone that stopped beating for three minutes as stopped', async () => {
       jest.useFakeTimers({ now: new Date('2026-11-20T21:00:00.000Z') });
       try {

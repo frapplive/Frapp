@@ -13060,6 +13060,10 @@ export interface components {
             /** @description Make an event for the minutes after the fact: nobody required, no points, and no new-event push. */
             new_event?: components["schemas"]["NewMeetingEventDto"];
         };
+        LiveRecordingBeatDto: {
+            /** @description Whether this phone's beats keep coming while it records, so the server tells the member when they stop: true from an iPhone recording (audio keeps Frapp running), false while paused or ending, and from Android, whose beats stop with the screen off. Left out, false. */
+            watched?: boolean;
+        };
         CheckInDto: {
             /** @description Rotating token read from the host QR code (s22). Valid for its 30s window and the one immediately before it. */
             token?: string;
@@ -26710,7 +26714,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["LiveRecordingBeatDto"];
+            };
+        };
         responses: {
             204: {
                 headers: {

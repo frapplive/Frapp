@@ -154,6 +154,10 @@ function breadcrumbFacts(
       };
     case "clock_stuck":
       return { seconds: report.seconds };
+    case "ended":
+      return { from: report.from, seconds: report.seconds };
+    case "end_undone":
+      return { seconds: report.seconds };
     case "finished":
       return {
         end: report.end,

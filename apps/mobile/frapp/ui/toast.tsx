@@ -70,13 +70,22 @@ export function toastLine(title: string, reason: string): string {
   return /[.!?]$/.test(head) ? `${head} ${tail}` : `${head}. ${tail}`;
 }
 
-/** Shows a toast from anywhere in the new tree. */
-export function toast(message: ToastMessage): void {
-  publish({ ...message, id: nextId++ });
+/**
+ * Shows a toast from anywhere in the new tree. Returns its id, for taking
+ * down that one toast once what it offers is gone (`dismissToast`).
+ */
+export function toast(message: ToastMessage): number {
+  const id = nextId++;
+  publish({ ...message, id });
+  return id;
 }
 
-/** Takes the showing toast down (a test, or the thing it was about is back). */
-export function dismissToast(): void {
+/**
+ * Takes the showing toast down (a test, or the thing it was about is back).
+ * With an id, only that toast: one that has since been replaced stays.
+ */
+export function dismissToast(id?: number): void {
+  if (id !== undefined && current?.id !== id) return;
   publish(null);
 }
 
@@ -88,6 +97,23 @@ function subscribe(listener: () => void) {
 }
 
 const TOAST_MILLISECONDS = 5000;
+
+/**
+ * How long a toast with an action stays without a screen reader: five
+ * seconds, or on Android longer where the person's "Time to take action"
+ * setting asks. A caller whose action lapses with the toast (End meeting's
+ * Undo, #8045) waits as long.
+ */
+export async function actionToastMillis(): Promise<number> {
+  if (Platform.OS !== "android") return TOAST_MILLISECONDS;
+  try {
+    const asked =
+      await AccessibilityInfo.getRecommendedTimeoutMillis(TOAST_MILLISECONDS);
+    return Math.max(asked, TOAST_MILLISECONDS);
+  } catch {
+    return TOAST_MILLISECONDS;
+  }
+}
 
 /**
  * Draws the showing toast under the status bar, clear of the notch.
@@ -123,15 +149,8 @@ export function Toaster() {
     // Only Android has a setting for how long something with an action
     // stays; anywhere else the call answers what it was given.
     if (shown.action && Platform.OS === "android") {
-      void AccessibilityInfo.getRecommendedTimeoutMillis(
-        TOAST_MILLISECONDS,
-      ).then(
-        (asked) => leaveAfter(Math.max(asked, TOAST_MILLISECONDS)),
-        () => leaveAfter(TOAST_MILLISECONDS),
-      );
-    } else {
-      leaveAfter(TOAST_MILLISECONDS);
-    }
+      void actionToastMillis().then(leaveAfter);
+    } else leaveAfter(TOAST_MILLISECONDS);
     return () => {
       over = true;
       clearTimeout(timer);
@@ -150,7 +169,7 @@ export function Toaster() {
         exiting={FadeOutUp.duration(motion.standard.duration)}
         style={[styles.toast, waits && styles.dismissable, { top }]}
         testID="toast"
-        onAccessibilityEscape={waits ? dismissToast : undefined}
+        onAccessibilityEscape={waits ? () => dismissToast() : undefined}
       >
         <Text style={styles.line} numberOfLines={2}>
           {shown.line}
@@ -170,7 +189,7 @@ export function Toaster() {
             symbol="close"
             label={CONTROL_WORDS.dismiss}
             size="base"
-            onPress={dismissToast}
+            onPress={() => dismissToast()}
           />
         ) : null}
       </Animated.View>

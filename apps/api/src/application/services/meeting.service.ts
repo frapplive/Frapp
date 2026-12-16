@@ -1599,6 +1599,8 @@ export class MeetingService {
     chapterId: string,
     id: string,
     userId: string,
+    /** The phone's beats keep coming while it records (#8045 step 4). */
+    watched = false,
   ): Promise<void> {
     const { meeting } = await this.editable(chapterId, id, userId);
     if (meeting.status !== 'draft') return;
@@ -1607,6 +1609,7 @@ export class MeetingService {
       id,
       userId,
       new Date().toISOString(),
+      watched,
     );
   }
 

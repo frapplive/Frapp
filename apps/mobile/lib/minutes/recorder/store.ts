@@ -61,7 +61,8 @@ function isStored(value: unknown): value is StoredRecording {
     (row.subject.eventId === undefined ||
       row.subject.eventId === null ||
       typeof row.subject.eventId === "string") &&
-    (row.upload === undefined || isUpload(row.upload))
+    (row.upload === undefined || isUpload(row.upload)) &&
+    (row.endingUntil === undefined || typeof row.endingUntil === "number")
   );
 }
 
