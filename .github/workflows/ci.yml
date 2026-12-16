@@ -156,6 +156,9 @@ jobs:
               - 'scripts/pglite/**'
               # The two-connection lock harness the job runs after the PGlite gate (#4862).
               - 'scripts/db-race/**'
+              # The job's Postgres (#8127).
+              - 'scripts/ci/start-postgres.sh'
+              - 'scripts/ci/pull-image.sh'
               # The change-ping contract spec (the job's last step) applies every migration too.
               - 'apps/web/lib/realtime/**'
               - 'apps/web/vitest.config.ts'
@@ -194,6 +197,8 @@ jobs:
               - 'scripts/gcp/console/**'
               - 'scripts/gcp/console-machine.sh'
               - 'scripts/ci/console-machine-check.sh'
+              - 'scripts/ci/start-postgres.sh'
+              - 'scripts/ci/pull-image.sh'
               - 'scripts/ci/console-publish.mjs'
               - 'scripts/ci/desktop-publish.mjs'
               - 'scripts/ci/lib/**'
@@ -665,17 +670,30 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # BuildKit pulls docker.io images through Google's Docker Hub mirror first, falling back
-      # to Docker Hub itself. Anonymous pulls from shared runner IPs hit Docker Hub's rate
-      # limit: on 2026-10-09 every build here died resolving node:24-alpine with
-      # "429 Too Many Requests" before any repo step ran. The deploy job pulls its base
+      # The builder is created here, not by setup-buildx-action, because that action
+      # `docker pull`s the BuildKit image from Docker Hub for any builder it creates and
+      # fails on a refusal (src/main.ts at the pinned SHA). On 2026-12-16 Docker Hub refused
+      # it (#8127). Here the image comes from mirror.gcr.io first, Docker Hub second, and
+      # buildx starts the builder from that local copy; the action then finds the builder
+      # by name and skips its own pull.
+      #
+      # buildkitd.toml sends BuildKit's own docker.io pulls (the Dockerfile's base) through
+      # the same mirror, falling back to Docker Hub: on 2026-10-09 every build here died
+      # resolving node:24-alpine with "429 Too Many Requests". The deploy job pulls its base
       # from the same mirror before it builds the same Dockerfile (_deploy.yml).
+      - name: Create the buildx builder (mirror first, Docker Hub second)
+        run: |
+          set -euo pipefail
+          bash scripts/ci/pull-image.sh moby/buildkit:buildx-stable-1
+          printf '[registry."docker.io"]\n  mirrors = ["mirror.gcr.io"]\n' > "$RUNNER_TEMP/buildkitd.toml"
+          docker buildx create --name frapp-ci --driver docker-container \
+            --driver-opt image=moby/buildkit:buildx-stable-1 \
+            --buildkitd-config "$RUNNER_TEMP/buildkitd.toml" --use
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
-          buildkitd-config-inline: |
-            [registry."docker.io"]
-              mirrors = ["mirror.gcr.io"]
+          name: frapp-ci
 
       - name: Build API image (Dockerfile)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -1175,7 +1193,7 @@ jobs:
   # ── PGlite migration + RLS smoke validator (ADR-11 / ADR-12) ────────────
   # Applies every migration to PGlite and asserts schema landmarks, RLS posture
   # and probe-role enforcement (scripts/pglite/), runs the two-connection lock
-  # harness (scripts/db-race/) on a Postgres service container, then checks
+  # harness (scripts/db-race/) on a Postgres container (scripts/ci/start-postgres.sh), then checks
   # the change-ping contract. Realtime, Presence and GoTrue with real JWTs are out
   # of reach (ADR-12); other limits: docs/security/authorization-model.md
   # § RLS enforcement.
@@ -1186,26 +1204,20 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-    # A real Postgres for the lock harness below, which PGlite (one connection)
-    # can't stand in for. pgvector's image is stock Postgres plus the one
-    # extension the migrations need that isn't in contrib.
-    services:
-      postgres:
-        image: pgvector/pgvector:pg17
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 2s
-          --health-timeout 5s
-          --health-retries 15
+    # A real Postgres for the lock harness below (started by the first steps),
+    # which PGlite (one connection) can't stand in for. pgvector's image is stock
+    # Postgres plus the one extension the migrations need that isn't in contrib.
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
           persist-credentials: false
+
+      # Started by a step, not `services:`, so its image comes from mirror.gcr.io first and
+      # Docker Hub second (#8127): a service container's pull has one source and only a few
+      # seconds of retry, and on 2026-12-16 Docker Hub's refusals failed this job.
+      - name: Start Postgres (mirror first, Docker Hub second)
+        run: bash scripts/ci/start-postgres.sh
 
       - name: Setup Node and install dependencies
         uses: ./.github/actions/node-setup
@@ -1230,6 +1242,11 @@ jobs:
         working-directory: apps/web
         run: npx vitest run lib/realtime/change-topics.spec.ts
 
+      # A service container's log used to print at the end of the job; this one's doesn't.
+      - name: Postgres log (on failure)
+        if: failure()
+        run: docker logs postgres 2>&1 | tail -200 || true
+
   # ── The console's machine script, for real (#6610) ──────────────────────
   # scripts/gcp/console-machine.sh on a clean Ubuntu 24.04, which is what the
   # console's machine runs: systemd, Caddy and the updater as installed, a
@@ -1244,25 +1261,19 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
-    # The console's database. The real one is its Supabase project; the server
-    # needs only Postgres.
-    services:
-      postgres:
-        image: pgvector/pgvector:pg17
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 2s
-          --health-timeout 5s
-          --health-retries 15
+    # The console's database (started by the first steps). The real one is its
+    # Supabase project; the server needs only Postgres.
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
           persist-credentials: false
+
+      # Started by a step, not `services:`, so its image comes from mirror.gcr.io first and
+      # Docker Hub second (#8127): a service container's pull has one source and only a few
+      # seconds of retry, and on 2026-12-16 Docker Hub's refusals failed this job.
+      - name: Start Postgres (mirror first, Docker Hub second)
+        run: bash scripts/ci/start-postgres.sh
 
       - name: Setup Node and install dependencies
         uses: ./.github/actions/node-setup
@@ -1271,6 +1282,11 @@ jobs:
 
       - name: Blank machine to serving console, twice, with a rollback
         run: bash scripts/ci/console-machine-check.sh
+
+      # A service container's log used to print at the end of the job; this one's doesn't.
+      - name: Postgres log (on failure)
+        if: failure()
+        run: docker logs postgres 2>&1 | tail -200 || true
 
   # ── 375px responsive floor (REQUIRED) ───────────────────────────────────
   # No baseline and no pixels (#1152). No `continue-on-error`. Spec selection and

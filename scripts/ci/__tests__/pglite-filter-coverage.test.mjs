@@ -67,7 +67,7 @@ const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const HARNESS = "scripts/pglite";
 const ENTRY = `${HARNESS}/run.mjs`;
 // The job's second step: the two-connection lock harness (#4862), which
-// applies the migrations to a Postgres service container.
+// applies the migrations to a Postgres container (scripts/ci/start-postgres.sh).
 const RACE_ENTRY = "scripts/db-race/role-lock-race.mjs";
 const TIER_LOADER = `${HARNESS}/tier-list.mjs`;
 const TIER_IMPORT = "import(new URL(file, dir).href)";

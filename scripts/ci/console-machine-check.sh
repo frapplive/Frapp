@@ -19,7 +19,8 @@
 # of the machine script: releases come from a directory laid out like the
 # bucket (written by the real publish code), the server's two values come from
 # a file where the real machine reads Secret Manager, and Caddy signs its own
-# certificate. The database is the job's Postgres service.
+# certificate. The database is the job's Postgres container
+# (scripts/ci/start-postgres.sh, on 127.0.0.1:5432).
 #
 # It installs packages and system services on the machine it runs on, so it
 # refuses to run anywhere but CI.

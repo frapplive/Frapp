@@ -213,19 +213,6 @@ export function fitsAddress(pattern, address) {
 }
 
 /**
- * Addresses something outside the page sends a member back to, which only
- * today's page acts on (#6447 review): `/join`'s Start a chapter opens
- * today's chapter wizard at `/chat?setup=chapter` (`CREATE_CHAPTER_PATH`).
- * Held to it by `preview.spec.ts`. Google Calendar's sign-in return to
- * Events (`GOOGLE_CALENDAR_RETURN_PARAMS`) was one until #7713: with the
- * switch on it now goes to Linked apps, which spends the code
- * (`MOVED_ADDRESS_PARAMS`).
- */
-export const RETURN_ADDRESS_PARAMS = Object.freeze({
-  "/chat": Object.freeze(["setup"]),
-});
-
-/**
  * Today's own settings (`/preferences?section=`) where an outside sign-in
  * comes back to a page the new Settings has built (3F3, #7445): Google
  * Calendar's and Discord's to Linked apps (the API's
@@ -268,12 +255,14 @@ export const MEETING_ADDRESSES = Object.freeze([
  * thread a link names (`thread`), and since its third the message one names
  * (`message`: a copied link, a notification, a search hit), which the
  * conversation goes to as it opens. Messages also opens a new message
- * (`new`, step 2c); `/chat?new=1` still goes to today's chat. `preview.spec.ts`
- * holds each list to the route's own parameters less these.
+ * (`new`, step 2c), where `/chat?new=1` goes (`MOVED_ADDRESS_PARAMS`), and
+ * a channel opens with its details beside it once (`pane=details`), where
+ * an old link to one channel's settings goes. `preview.spec.ts` holds each
+ * list to the route's own parameters less these.
  */
 export const LEARNED_ADDRESS_PARAMS = Object.freeze({
   "/messages": Object.freeze(["channel", "thread", "message", "new"]),
-  "/chat": Object.freeze(["channel", "thread", "message"]),
+  "/chat": Object.freeze(["channel", "thread", "message", "pane"]),
   // Calendar's event page (3A6, #7005): an event, and the one-shot mark
   // that opens its Ask to be excused; and Calendar landing on a day in
   // Schedule (3A3, #7002); a posted meeting's tab and a part of its minutes
@@ -557,14 +546,13 @@ function backworkRedirects() {
  */
 export const LEGACY_ADDRESS_PARAMS = Object.freeze({
   "/messages": Object.freeze([]),
-  "/chat": Object.freeze(["new", ...RETURN_ADDRESS_PARAMS["/chat"]]),
+  "/chat": Object.freeze([]),
   "/events": Object.freeze([]),
   "/documents": Object.freeze([]),
   "/members": Object.freeze([]),
   "/rush": Object.freeze([]),
   "/profile": Object.freeze([]),
-  // One channel's settings stays on today's Chapter settings (#6450).
-  "/settings": Object.freeze(["channel"]),
+  "/settings": Object.freeze([]),
 });
 
 /**
@@ -576,10 +564,34 @@ export const LEGACY_ADDRESS_PARAMS = Object.freeze({
  * Linked apps, which spends the one-time code, its query riding along; and
  * the points ledger on one member (`/settings?member=`) opens that member
  * in the Directory, whose pane shows their points and Adjust.
+ *
+ * Chat's (#6450): New message on today's chat (`/chat?new=1`) is Messages'
+ * New message (`/messages?new=1`); today's chapter wizard
+ * (`/chat?setup=chapter`, `CREATE_CHAPTER_PATH`, where today's `/join`'s
+ * Start a chapter goes) is founding a chapter, `/found` (Cutover 4.4,
+ * #6562); and one channel's settings (`/settings?channel=<id>`, where
+ * `/chat-admin?channel=` redirects) opens that channel with its details
+ * beside it, where whoever may manage channels changes it (#7833, #7899).
  */
 export const MOVED_ADDRESS_PARAMS = Object.freeze({
   "/events": Object.freeze(["hours", "gcal", "gcal_code", "gcal_state"]),
-  "/settings": Object.freeze(["member"]),
+  "/settings": Object.freeze(["member", "channel"]),
+  "/chat": Object.freeze(["new", "setup"]),
+});
+
+/**
+ * Where Chat's moved parameters go (`MOVED_ADDRESS_PARAMS`), written out
+ * because Node loads this file; `preview.spec.ts` holds each to its
+ * constant (`CREATE_CHAPTER_PATH`, `CHAT_DETAILS_PANE`, New's mark) and
+ * `flip-map.ts` reads them.
+ */
+export const CHAT_MOVES = Object.freeze({
+  newMessage: Object.freeze({ match: "new=1", to: "/messages?new=1" }),
+  wizard: Object.freeze({ match: "setup=chapter", to: "/found" }),
+  channelSettings: Object.freeze({
+    match: "channel",
+    to: "/chat?channel=:channel&pane=details",
+  }),
 });
 
 function movedAddressRedirects() {
@@ -606,6 +618,30 @@ function movedAddressRedirects() {
       has: [...ON, { type: "query", key: "member", value: "(?<member>[^&]+)" }],
       missing: [notToday],
       destination: "/members?member=:member",
+      permanent: false,
+    },
+    {
+      source: "/settings",
+      has: [
+        ...ON,
+        { type: "query", key: "channel", value: "(?<channel>[^&]+)" },
+      ],
+      missing: [notToday],
+      destination: CHAT_MOVES.channelSettings.to,
+      permanent: false,
+    },
+    {
+      source: "/chat",
+      has: [...ON, { type: "query", key: "new", value: "1" }],
+      missing: [notToday],
+      destination: CHAT_MOVES.newMessage.to,
+      permanent: false,
+    },
+    {
+      source: "/chat",
+      has: [...ON, { type: "query", key: "setup", value: "chapter" }],
+      missing: [notToday],
+      destination: CHAT_MOVES.wizard.to,
       permanent: false,
     },
   ];

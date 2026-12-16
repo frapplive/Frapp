@@ -303,4 +303,22 @@ describe("new-look phone screens (#7609)", () => {
       params: { id: ID },
     });
   });
+
+  // One channel's settings are its details in the new look (#6450).
+  it("opens a link to one channel's settings as its details", () => {
+    const details = {
+      pathname: "/x/channel-details",
+      params: { channel: "c1" },
+    };
+    expect(
+      frappAddressFor("/settings", "?tab=chat&page=chat-admin&channel=c1"),
+    ).toEqual(details);
+    expect(
+      frappAddressFor(
+        "/settings",
+        "?tab=chat&page=chat-admin&channel=c1&focus=description",
+      ),
+    ).toEqual(details);
+    expect(frappAddressFor("/settings", "?tab=roles&role=r1")).toBeNull();
+  });
 });
