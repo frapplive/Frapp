@@ -93,15 +93,22 @@ export interface AcceptedPush {
   category: string;
 }
 
+/** A ticket whose receipt is to be read, with its push's category. */
+export interface PendingReceipt {
+  ticketId: string;
+  category: string;
+}
+
 /** What reading a batch of receipts found. */
 export interface PushReceiptCheck {
   /** Tickets whose receipt was read, ok or not: done with. */
   read: string[];
   /**
-   * Tokens a receipt said are gone (`DeviceNotRegistered`), safe to prune.
-   * The same single-code rule as {@link SendToUserResult.invalidTokens}.
+   * Tickets whose receipt said the device is gone (`DeviceNotRegistered`),
+   * whose token may be pruned. The same single-code rule as
+   * {@link SendToUserResult.invalidTokens}.
    */
-  invalidTokens: string[];
+  dead: string[];
 }
 
 /** One recipient's devices and payload within a multi-recipient push batch. */
@@ -120,5 +127,5 @@ export interface INotificationProvider {
    * Read the receipts of pushes sent earlier. A ticket whose receipt isn't
    * ready yet is left out of `read`, so it is asked for again next time.
    */
-  checkReceipts(tickets: readonly AcceptedPush[]): Promise<PushReceiptCheck>;
+  checkReceipts(tickets: readonly PendingReceipt[]): Promise<PushReceiptCheck>;
 }

@@ -158,6 +158,12 @@ export interface IPushTokenRepository {
   ): Promise<PushToken | null>;
   delete(id: string, userId: string): Promise<void>;
   deleteByToken(token: string): Promise<void>;
+  /**
+   * Delete the row only when it was last registered before `before`: a late
+   * receipt saying the token was dead must not delete a row the phone has
+   * registered again since (a reinstall can bring back the same token).
+   */
+  deleteIfRegisteredBefore(id: string, before: string): Promise<void>;
 }
 
 /**
@@ -169,17 +175,23 @@ export interface IPushReceiptTicketRepository {
   insertMany(
     tickets: readonly Pick<
       PushReceiptTicket,
-      'ticket_id' | 'token' | 'category'
+      'ticket_id' | 'push_token_id' | 'category'
     >[],
   ): Promise<void>;
-  /** Oldest first, sent at or after `from` and before `to`. */
-  findSentBetween(
+  /**
+   * One page of tickets sent before `to`, oldest first by
+   * `(sent_at, ticket_id)`, starting after `after` (the last row of the page
+   * before) or, with none, at `from`.
+   */
+  findPageSentBefore(
     from: string,
     to: string,
+    after: Pick<PushReceiptTicket, 'sent_at' | 'ticket_id'> | null,
     limit: number,
   ): Promise<PushReceiptTicket[]>;
   deleteByTicketIds(ticketIds: readonly string[]): Promise<void>;
-  deleteSentBefore(cutoff: string): Promise<void>;
+  /** Deletes the tickets sent before `cutoff`, and answers how many. */
+  deleteSentBefore(cutoff: string): Promise<number>;
 }
 
 export interface INotificationPreferenceRepository {

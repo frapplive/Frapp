@@ -7,6 +7,7 @@ import Expo, {
 import type {
   AcceptedPush,
   INotificationProvider,
+  PendingReceipt,
   PushBatchEntry,
   PushPayload,
   PushReceiptCheck,
@@ -435,15 +436,15 @@ export class ExpoPushProvider implements INotificationProvider {
    * in it was read.
    *
    * Classified as tickets are: only `DeviceNotRegistered` names a dead
-   * token; every other refusal goes to Sentry by code. One `push_receipt`
+   * device; every other refusal goes to Sentry by code. One `push_receipt`
    * record per category carries the counts.
    */
   async checkReceipts(
-    tickets: readonly AcceptedPush[],
+    tickets: readonly PendingReceipt[],
   ): Promise<PushReceiptCheck> {
     const read: string[] = [];
-    const invalidTokens: string[] = [];
-    if (tickets.length === 0) return { read, invalidTokens };
+    const dead: string[] = [];
+    if (tickets.length === 0) return { read, dead };
 
     const byId = new Map(tickets.map((ticket) => [ticket.ticketId, ticket]));
     const refusals: RefusalCounts = new Map();
@@ -490,7 +491,7 @@ export class ExpoPushProvider implements INotificationProvider {
           tally.errors += 1;
           tally.errorCodes[code] = (tally.errorCodes[code] ?? 0) + 1;
           countRefusal(refusals, ticket.category, code);
-          if (code === DEVICE_NOT_REGISTERED) invalidTokens.push(ticket.token);
+          if (code === DEVICE_NOT_REGISTERED) dead.push(ticketId);
         }
       }),
     );
@@ -499,12 +500,13 @@ export class ExpoPushProvider implements INotificationProvider {
       this.emitReceipts(category, tally);
     }
     this.reportRefusals('receipt', refusals);
-    return { read, invalidTokens };
+    return { read, dead };
   }
 
   /**
    * Tell Sentry about pushes Expo or the platform refused, once per
-   * `(category, code)` per batch: counts only, never a token, title or body.
+   * `(category, code)` per batch (then at most once per 10 minutes per
+   * `(category, code)`, as every caught failure): counts only, never a token, title or body.
    * `DeviceNotRegistered` is left out: it is routine, and its token is
    * pruned. A credential code goes out as an error, since every push on that
    * platform will fail the same way.
@@ -518,7 +520,10 @@ export class ExpoPushProvider implements INotificationProvider {
         if (code === DEVICE_NOT_REGISTERED) continue;
         reportCaughtFailure(this.logger, {
           level: CREDENTIAL_ERROR_CODES.has(code) ? 'error' : 'warning',
-          site: `expo-push-${stage}-error:${codeSiteSafe(code)}`,
+          // Category in the site, so each category's refusal is its own
+          // throttle slot and Sentry issue: a `chat` MessageTooBig is not
+          // hidden behind a `tasks` one reported minutes earlier.
+          site: `expo-push-${stage}-error:${codeSiteSafe(code)}:${siteSafe(category)}`,
           message: `push ${stage} refused: ${count} ${category} push(es) with ${code}`,
           tags: { category, code, stage },
         });

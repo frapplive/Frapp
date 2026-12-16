@@ -1083,7 +1083,7 @@ describe('ExpoPushProvider', () => {
 
       expect(captureMessage).toHaveBeenCalledTimes(1);
       expect(captureMessage).toHaveBeenCalledWith(
-        'caught failure: expo-push-ticket-error:message-too-big',
+        'caught failure: expo-push-ticket-error:message-too-big:tasks',
         expect.objectContaining({
           level: 'warning',
           tags: expect.objectContaining({
@@ -1112,9 +1112,57 @@ describe('ExpoPushProvider', () => {
         category: 'tasks',
       });
       expect(captureMessage).toHaveBeenCalledWith(
-        'caught failure: expo-push-ticket-error:invalid-credentials',
+        'caught failure: expo-push-ticket-error:invalid-credentials:tasks',
         expect.objectContaining({ level: 'error' }),
       );
+    });
+
+    it('reports a bad APNs provider token as an error too', async () => {
+      mockSendPushNotificationsAsync.mockResolvedValue([
+        {
+          status: 'error',
+          message: 'bad APNs key',
+          details: { error: 'InvalidProviderToken' },
+        },
+      ]);
+      await provider.sendToUser(to(VALID_A), {
+        title: 'Task',
+        body: 'Due',
+        category: 'tasks',
+      });
+      expect(captureMessage).toHaveBeenCalledWith(
+        'caught failure: expo-push-ticket-error:invalid-provider-token:tasks',
+        expect.objectContaining({ level: 'error' }),
+      );
+    });
+
+    it('reports the same code in two categories as two reports', async () => {
+      mockSendPushNotificationsAsync.mockResolvedValue([
+        {
+          status: 'error',
+          message: 'too big',
+          details: { error: 'MessageTooBig' },
+        },
+        {
+          status: 'error',
+          message: 'too big',
+          details: { error: 'MessageTooBig' },
+        },
+      ]);
+      await provider.sendBatch([
+        {
+          targets: to(VALID_A),
+          payload: { title: 'Task', body: 'Due', category: 'tasks' },
+        },
+        {
+          targets: to(VALID_B),
+          payload: { title: 'Sam', body: 'Hi', category: 'chat' },
+        },
+      ]);
+      expect(captureMessage.mock.calls.map((call) => call[0]).sort()).toEqual([
+        'caught failure: expo-push-ticket-error:message-too-big:chat',
+        'caught failure: expo-push-ticket-error:message-too-big:tasks',
+      ]);
     });
 
     it('returns each accepted ticket with its token and category', async () => {
@@ -1141,10 +1189,10 @@ describe('ExpoPushProvider', () => {
 
   describe('checkReceipts (#1517)', () => {
     const tickets = [
-      { ticketId: 'r-ok', token: VALID_A, category: 'tasks' },
-      { ticketId: 'r-gone', token: VALID_B, category: 'tasks' },
-      { ticketId: 'r-big', token: VALID_C, category: 'tasks' },
-      { ticketId: 'r-later', token: VALID_A, category: 'chat' },
+      { ticketId: 'r-ok', category: 'tasks' },
+      { ticketId: 'r-gone', category: 'tasks' },
+      { ticketId: 'r-big', category: 'tasks' },
+      { ticketId: 'r-later', category: 'chat' },
     ];
 
     function receiptRecords(spy: jest.SpyInstance): Record<string, unknown>[] {
@@ -1173,10 +1221,10 @@ describe('ExpoPushProvider', () => {
 
       // `r-later` had no receipt yet: not read, asked for again next sweep.
       expect(result.read.sort()).toEqual(['r-big', 'r-gone', 'r-ok']);
-      expect(result.invalidTokens).toEqual([VALID_B]);
+      expect(result.dead).toEqual(['r-gone']);
       expect(captureMessage).toHaveBeenCalledTimes(1);
       expect(captureMessage).toHaveBeenCalledWith(
-        'caught failure: expo-push-receipt-error:message-too-big',
+        'caught failure: expo-push-receipt-error:message-too-big:tasks',
         expect.objectContaining({
           level: 'warning',
           tags: expect.objectContaining({
@@ -1209,7 +1257,7 @@ describe('ExpoPushProvider', () => {
       );
       await expect(provider.checkReceipts(tickets)).resolves.toEqual({
         read: [],
-        invalidTokens: [],
+        dead: [],
       });
       expect(captureMessage).toHaveBeenCalledWith(
         'caught failure: expo-push-receipt-fetch',
@@ -1220,7 +1268,7 @@ describe('ExpoPushProvider', () => {
     it('asks Expo for nothing when there are no tickets', async () => {
       await expect(provider.checkReceipts([])).resolves.toEqual({
         read: [],
-        invalidTokens: [],
+        dead: [],
       });
       expect(mockGetPushNotificationReceiptsAsync).not.toHaveBeenCalled();
     });
