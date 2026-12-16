@@ -5,7 +5,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync 
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { INLINE_MAX_LINES, checkCommit, resolveScope, touchesUi, writeMarker } from "../../diff-review-scope.mjs";
+import { INLINE_MAX_LINES, checkCommit, resolveScope, touchesSensitive, touchesUi, writeMarker } from "../../diff-review-scope.mjs";
 
 // Each test builds a throwaway repo: `main` is the fork point, mirrored to refs/remotes/origin/main
 // so the default baseRef resolves, and the feature branch adds commits on top.
@@ -333,6 +333,32 @@ test("an uncommitted screen edit makes ui true while the tree is dirty", (t) => 
   assert.equal(resolveScope({ cwd: r.dir }).ui, false);
   writeFileSync(path.join(r.dir, "apps/mobile/frapp/chat/composer.tsx"), "y\n");
   assert.equal(resolveScope({ cwd: r.dir }).ui, true);
+});
+
+test("sensitive is true only when the diff touches the API, database, CI or secrets, not their prose", (t) => {
+  const r = repo();
+  t.after(r.cleanup);
+  r.commit("apps/web/frapp/a.tsx", "x\n");
+  r.commit("apps/api/README.md", "x\n");
+  assert.equal(resolveScope({ cwd: r.dir }).sensitive, false);
+  writeFileSync(path.join(r.dir, "apps/web/frapp/a.tsx"), "y\n");
+  assert.equal(resolveScope({ cwd: r.dir }).sensitive, false, "a dirty screen edit is not sensitive");
+  r.commit("supabase/migrations/1_x.sql", "x\n");
+  assert.equal(resolveScope({ cwd: r.dir }).sensitive, true);
+});
+
+test("touchesSensitive covers the API, migrations, console server, validation, CI and secrets tooling", () => {
+  for (const file of [
+    "apps/api/src/main.ts",
+    "supabase/migrations/20261216_x.sql",
+    "apps/console/src/agent-mcp.ts",
+    "packages/validation/src/limits.ts",
+    ".github/workflows/ci.yml",
+    ".infisical.json",
+    "scripts/scan-secrets.mjs",
+  ]) assert.equal(touchesSensitive(file), true, file);
+  for (const file of ["apps/console/web/src/work.tsx", "apps/web/frapp/tasks/task-page.tsx", "apps/api/README.md", "docs/ci-cd/quality-gates.md", "scripts/diff-review-scope.mjs"])
+    assert.equal(touchesSensitive(file), false, file);
 });
 
 test("touchesUi covers the apps' screens and the packages that shape them", () => {

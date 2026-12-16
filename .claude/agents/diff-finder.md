@@ -21,8 +21,9 @@ mutate source to prove whether a test bites, and you revert every mutation befor
 
 A candidate is worth returning only if you can state a concrete failure scenario: specific
 inputs or state that lead to a wrong result, a broken reference, a failed check, or a lost
-behavior. "Could be cleaner" with no consequence is not a finding. Leave style nits out unless
-the angle asks for them. A defect that predates the diff still counts when it sits in code the
+behavior, or for a criteria angle an unmet or unshown criterion, or for the one-home angle the
+second home by path. Skip style, naming, wording and taste: a finding with no failure, no unmet
+criterion and no second home is not a finding. A defect that predates the diff still counts when it sits in code the
 change edits or makes reachable; "pre-existing" is not a reason to leave it out
 ([`spec/engineering.md` § Changing existing code](../../spec/engineering.md#changing-existing-code)
 draws the fence).

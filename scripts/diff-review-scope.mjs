@@ -42,6 +42,13 @@ const UI_PATHS = /^(?:apps\/(?:mobile|web|landing)\/|apps\/console\/web\/|packag
 const NOT_UI = /(?:\.(?:spec|test)\.[cm]?[jt]sx?$|(?:^|\/)(?:__tests__|tests?|e2e)\/|\.md$)/;
 export const touchesUi = (file) => UI_PATHS.test(file) && !NOT_UI.test(file);
 
+// Where the invariants the codebase can't enforce for itself live: tenant isolation and permissions
+// (the API, the console's server, shared validation), migration safety (supabase/), and secrets (CI
+// workflows, Infisical config, the env and secret scripts). A diff touching one gets the invariants
+// finder (.claude/skills/diff-review/angles.md § Sensitive invariants); prose alone doesn't.
+const SENSITIVE_PATHS = /^(?:apps\/api\/|supabase\/|apps\/console\/(?!web\/)|packages\/validation\/|\.github\/workflows\/|\.infisical\.json$|scripts\/(?:check-env-slugs|infisical|scan-secrets)\.mjs$)/;
+export const touchesSensitive = (file) => SENSITIVE_PATHS.test(file) && !/\.md$/.test(file);
+
 function git(cwd, ...args) {
   return execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 }
@@ -64,18 +71,21 @@ function trusted(root, sha) {
   return existsSync(file) && TRUSTED.has(readFileSync(file, "utf8").trim());
 }
 
-// Files, insertions plus deletions outside the generated files, and whether any of it is UI.
+// Files, insertions plus deletions outside the generated files, and whether any of it is UI or
+// sensitive.
 function size(root, from, to) {
   let files = 0;
   let changedLines = 0;
   let ui = false;
+  let sensitive = false;
   for (const row of git(root, "diff", "--numstat", "--no-renames", from, to).split("\n").filter(Boolean)) {
     const [added, deleted, file] = row.split("\t");
     files++;
     if (touchesUi(file)) ui = true;
+    if (touchesSensitive(file)) sensitive = true;
     if (!GENERATED.has(path.basename(file))) changedLines += (Number(added) || 0) + (Number(deleted) || 0); // binary: "-"
   }
-  return { files, changedLines, ui };
+  return { files, changedLines, ui, sensitive };
 }
 
 // R with main merged in, as a tree: what HEAD would be if nothing but main had landed since R.
@@ -97,9 +107,24 @@ export function resolveScope({ cwd = process.cwd(), full = false, head: headRef 
   const dirty = git(root, "status", "--porcelain", "--untracked-files=no") !== "";
   // First parents only: a marker on another branch merged in reviewed that branch, not this one.
   const reviewed = git(root, "rev-list", "--first-parent", `${branchBase}..${head}`).split("\n").find((sha) => sha && trusted(root, sha)) ?? null;
-  // A dirty tree is reviewed as it stands, so an uncommitted screen change brings the UI angle too.
-  const dirtyUi = dirty && git(root, "diff", "--name-only", "HEAD").split("\n").some((file) => file && touchesUi(file));
-  const scope = (mode, review, base, counts = { files: 0, changedLines: 0, ui: false }) => ({ mode, review, base, head, branchBase, reviewed, root, ...counts, ui: counts.ui || dirtyUi, dirty });
+  // A dirty tree is reviewed as it stands, so an uncommitted screen or sensitive change brings its
+  // angle too.
+  const dirtyFiles = dirty ? git(root, "diff", "--name-only", "HEAD").split("\n").filter(Boolean) : [];
+  const dirtyUi = dirtyFiles.some(touchesUi);
+  const dirtySensitive = dirtyFiles.some(touchesSensitive);
+  const scope = (mode, review, base, counts = { files: 0, changedLines: 0, ui: false, sensitive: false }) => ({
+    mode,
+    review,
+    base,
+    head,
+    branchBase,
+    reviewed,
+    root,
+    ...counts,
+    ui: counts.ui || dirtyUi,
+    sensitive: counts.sensitive || dirtySensitive,
+    dirty,
+  });
 
   if (head === branchBase) return scope("empty", null, head);
   if (reviewed === head && !full) return scope("none", null, head);

@@ -14,6 +14,9 @@
   of one per angle, 2 on a small diff or a re-review of fix commits. **Corrected 2026-09-24:** every
   workflow round adds the acceptance-and-tests finder, and a fix-round re-review has no finders
   (amendment 1).
+  **Corrected 2026-12-16:** 2 correctness finders (1 under 150 lines) plus the criteria finder, and
+  the invariants finder only on a sensitive diff
+  ([amendment 5](#amendment-5-2026-12-16-review-against-the-brief-skip-style)).
 - **One verifier per deduped candidate, a second only on REFUTED.** The first `claim-verifier`
   checks whether the failure scenario reproduces. Only if it says `REFUTED` does a second one, on a
   materiality lens, look independently. The candidate is kept unless both say `REFUTED`.
@@ -248,3 +251,43 @@ while typing and a menu that dropped the keyboard and floated over the gap.
 - **Verify rule:** unchanged, except that a UI finding the code neither proves nor rules out,
   because it depends on how a device renders, is `PLAUSIBLE`, not `REFUTED`.
 - **Cost:** one more finder, on UI diffs only. A diff that touches no screen runs as before.
+
+## Amendment 5 (2026-12-16): review against the brief, skip style
+
+Paul, 2026-12-16, picked "All four, in order" in the project thread "Rethink the duplication gate
+and agent guardrails"; this is step 4 (#8126). Anthropic's Claude Code best practices warn that "a
+reviewer that's asked to find problems will always find something", and that fixing every finding
+adds layers and tests for cases that can't happen; they recommend reviewing against the written
+spec and skipping style. The bugs that hurt Frapp in the 48 hours before were missing or broken
+behaviour against what the issue asked, not style.
+
+- **Starts from the brief.** The session reads the issue the branch closes, and its console plan,
+  and passes the "Done when" lines word for word as `acceptance`, with `howItRan`, the draft of the
+  pull request's "How it ran" section.
+- **Three outputs, in order:** criteria not met or not shown to be met (the UI and UX finder reports
+  here); correctness bugs with a concrete failure scenario (the sensitive invariants report here);
+  logic that already has a home, or is written twice for web and phone. Every finder is told to skip
+  style, naming, wording and taste. Dropped as angles: the docs angle's placement and rewrite checks
+  (no failure scenario), simplification and efficiency (an N+1 that fails at real size stays, under
+  language pitfalls), and Tracker as its own angle (one line under secrets).
+- **Fan-out.** At 150 changed lines or more: 2 correctness finders and the criteria finder, 3 where
+  there were 5. Under 150, and in a delta round: 1 correctness finder and the criteria finder, 2
+  where there were 3. The invariants finder (tenant isolation, permissions, migrations, secrets) is
+  added only when `scripts/diff-review-scope.mjs` says `sensitive: true`; the UI finder still only on
+  `ui: true`. Candidate caps drop from 8 to 6. The verify rule, efforts, the `model: 'opus'` pin on
+  Fable, `INLINE_MAX_LINES` and the hook are unchanged.
+- **Report.** `kept` comes back sorted by group, each finding carrying `group`, and an empty group is
+  said in one line.
+
+**Cost.** Derived from the shape, not measured: Paul chose to skip the before-and-after rerun on 12-16
+under his rule to ask before multi-agent reviews. On a large diff that touches no sensitive path or
+screen, finders go from 5 to 3 and the most candidates that can reach a verifier from 38 to 18; on
+a small one, from 3 to 2 finders and 22 to 12 candidates. A sensitive diff adds one finder and up to
+6 candidates back. At the per-agent cost in the table above (the 36-agent review averaged about
+53k tokens an agent at `xhigh`, so this is an upper bound), a large non-sensitive review's ceiling
+falls from about 43 agents and 2.3M tokens to about 21 agents and 1.1M.
+
+**What this gives up.** A diff outside the sensitive paths gets no tenant-isolation or permission
+reviewer; a helper in an unlisted path that builds a query is reviewed only for correctness. A doc
+placed in the wrong home, or a rewrite that loses a dated stamp, is no longer flagged. The trigger
+to revisit is the one above: a defect the old shape would have caught.

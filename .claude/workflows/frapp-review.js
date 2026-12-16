@@ -1,7 +1,7 @@
 export const meta = {
   name: 'frapp-review',
   description:
-    "/diff-review's workflow round: bundled diff-finders, then one claim-verifier per flagged line and a second lens only on REFUTED",
+    "/diff-review's workflow round: diff-finders for criteria, correctness and one home, then one claim-verifier per flagged line and a second lens only on REFUTED",
   whenToUse:
     "Only from the diff-review skill, when scripts/diff-review-scope.mjs says review: 'workflow'; pass its output as args. Not a standalone review.",
   phases: [
@@ -16,10 +16,13 @@ export const meta = {
 // spec/architecture/adr/adr-23.md.
 //
 // args: the JSON line `node scripts/diff-review-scope.mjs` prints
-//         { mode: 'full' | 'delta', base, head, branchBase, root, changedLines, dirty, ui }
-//       or, for an explicit target, { mode: 'full', base, head, ui }
-//       where ui: true (the diff touches a screen) adds the UI and UX finder
-//       plus acceptance: the issue's acceptance criteria, when there is an issue
+//         { mode: 'full' | 'delta', base, head, branchBase, root, changedLines, dirty, ui, sensitive }
+//       or, for an explicit target, { mode: 'full', base, head, ui, sensitive }
+//       where ui: true (the diff touches a screen) adds the UI and UX finder, and sensitive: false
+//         (it touches no API, database, console server, CI or secrets path) leaves out the
+//         invariants finder; any other value of sensitive keeps it, since unknown is not "no"
+//       plus acceptance: the issue's "Done when" lines, word for word, when there is an issue
+//       plus howItRan: the "How it ran" text the session will put in its pull request
 //       plus model (optional): a model for every finder and verifier, such as 'opus'. Absent, each
 //         agent runs on the session's model, as before.
 
@@ -36,27 +39,35 @@ for (const key of FULL ? ['base', 'head'] : ['base', 'head', 'branchBase']) {
 // measured: a branch that touches only generated files.
 const SMALL = !FULL || (typeof A.changedLines === 'number' && A.changedLines < 150)
 
-const CHANGES = ['Hunk scan', 'Language pitfalls']
+// Every finding lands in one of three groups, reported in this order (angles.md; Paul,
+// 2026-12-16, #8126): what the issue asked that the diff doesn't do or show, bugs with a failure
+// scenario, and logic that already has a home. Style is no group, so it is no finding.
+const GROUPS = ['criteria', 'correctness', 'one-home']
+const CRITERIA = ['Acceptance criteria', 'How it ran', 'Test adequacy', 'Verification honesty']
+const CHANGES = ['Hunk scan', 'Language pitfalls', 'Docs references']
 const DEPENDENTS = ['Removed behavior', 'Caller/callee tracing']
-const DOCS_REUSE = ['Docs', 'Reuse, simplification, efficiency']
-const INVARIANTS = ['Tenant isolation', 'Permission enforcement', 'Migration safety', 'Secrets', 'Tracker', 'Verification honesty']
+const INVARIANTS = ['Tenant isolation', 'Permission enforcement', 'Migration safety', 'Secrets and tracker']
+const ONE_HOME = ['One home']
+const GROUP_OF = new Map([
+  ...CRITERIA.map((a) => [a, 'criteria']),
+  ['UI and UX', 'criteria'],
+  ...[...CHANGES, ...DEPENDENTS, ...INVARIANTS].map((a) => [a, 'correctness']),
+  ...ONE_HOME.map((a) => [a, 'one-home']),
+])
 
 const BUNDLES = SMALL
-  ? [
-      { key: 'code', angles: [...CHANGES, ...DEPENDENTS], cap: 8 },
-      { key: 'docs-invariants', angles: [...DOCS_REUSE, ...INVARIANTS], cap: 8 },
-    ]
+  ? [{ key: 'correctness', angles: [...CHANGES, ...DEPENDENTS, ...ONE_HOME], cap: 6 }]
   : [
-      { key: 'changes', angles: CHANGES, cap: 8 },
-      { key: 'dependents', angles: DEPENDENTS, cap: 8 },
-      { key: 'docs-reuse', angles: DOCS_REUSE, cap: 8 },
-      { key: 'invariants', angles: INVARIANTS, cap: 8 },
+      { key: 'correctness-changes', angles: CHANGES, cap: 6 },
+      { key: 'correctness-dependents', angles: [...DEPENDENTS, ...ONE_HOME], cap: 6 },
     ]
-// Every workflow round also checks what the change set out to do, and whether its tests would notice.
-BUNDLES.push({ key: 'acceptance-tests', angles: ['Acceptance criteria', 'Test adequacy'], cap: 6, worktree: true })
+// Every workflow round checks the diff against its brief, and whether its tests would notice.
+BUNDLES.push({ key: 'criteria', angles: CRITERIA, cap: 6, worktree: true })
+// The invariants only break where the API, the database, auth or secrets are touched.
+if (A.sensitive !== false) BUNDLES.push({ key: 'invariants', angles: INVARIANTS, cap: 6 })
 // A diff that touches a screen also gets a finder who uses it as a member would, since the code
-// angles above miss what a person hits on the first tap (Paul, 2026-12-14).
-if (A.ui === true) BUNDLES.push({ key: 'ui-ux', angles: ['UI and UX'], cap: 8 })
+// angles above miss what a person hits on the first tap (Paul, 2026-12-14). Its findings are criteria.
+if (A.ui === true) BUNDLES.push({ key: 'ui', angles: ['UI and UX'], cap: 6 })
 
 const DIRTY = A.dirty ? ', plus the uncommitted changes in `git diff HEAD`' : ''
 const SCOPE = FULL
@@ -65,6 +76,7 @@ const SCOPE = FULL
     `For context only, the whole branch is \`git diff ${A.branchBase} ${A.head}\`. Report defects in those changes, or ones they create with the rest of the branch`
 const CODE_AT = A.dirty ? `the working tree (commit ${A.head} plus its uncommitted changes)` : `commit ${A.head}`
 const PINNED = 'The SHAs are pinned: use them as given and never re-resolve `origin/main`, which a background fetch can move mid-review.'
+const NO_STYLE = 'Skip style, naming, wording and taste: a finding with no failure, no unmet criterion and no second home is not a finding.'
 
 // Every agent() call sets effort. Without it an agent inherits the session's effort, which can be
 // xhigh (.claude/skills/multi-agent/SKILL.md § Effort).
@@ -125,14 +137,17 @@ function finderPrompt(b) {
       `Report paths relative to the repo root.${A.dirty ? ' Your worktree has only committed code; the uncommitted changes are not in it.' : ''}`
     : 'You share the working tree with other agents: never edit, stash, check out, or reset anything.'
   const criteria = b.worktree
-    ? A.acceptance
-      ? `\n\nAcceptance criteria to check the diff against:\n${A.acceptance}`
-      : `\n\nNo acceptance criteria were passed: check the diff against what its commit messages (\`git log ${A.branchBase || A.base}..${A.head}\`) say it does.`
+    ? (A.acceptance
+        ? `\n\nThe brief's acceptance criteria, word for word:\n${A.acceptance}`
+        : `\n\nNo acceptance criteria were passed: check the diff against what its commit messages (\`git log ${A.branchBase || A.base}..${A.head}\`) say it does.`) +
+      (A.howItRan
+        ? `\n\nHow it ran, as the session will put it in its pull request:\n${A.howItRan}`
+        : `\n\nNo "How it ran" text was passed.${A.ui === true ? ' This diff touches a screen.' : ''}`)
     : ''
   return (
     `Review ${SCOPE}. ${PINNED}\n\n` +
     `Your angles: ${b.angles.join('; ')}. Their definitions are in .claude/skills/diff-review/angles.md; read the ones you hold before you start. ` +
-    'Cover every angle you hold, and tag each candidate with the angle that found it. Other finders hold the remaining angles.\n\n' +
+    `Cover every angle you hold, and tag each candidate with the angle that found it. Other finders hold the remaining angles. ${NO_STYLE}\n\n` +
     `Return at most ${b.cap} candidates, most severe first. ${tree}${criteria}`
   )
 }
@@ -191,7 +206,7 @@ BUNDLES.forEach((b, i) => {
     log(`${source} hit its cap of ${b.cap}; it may have had more`)
   }
   for (const c of res.candidates) {
-    const f = { ...c, file: norm(c.file), source }
+    const f = { ...c, file: norm(c.file), source, group: GROUP_OF.get(c.angle) || GROUP_OF.get(b.angles[0]) }
     const key = `${f.file}:${f.line}`
     lines.set(key, [...(lines.get(key) || []), f])
   }
@@ -208,12 +223,15 @@ async function judge(findings, lens, effort, label) {
       : `Lens: material. Looking at ${CODE_AT}, decide whether each finding points at a real defect a reviewer should act on, even if its stated scenario is inexact. ` +
         'Return REFUTED only when nothing there needs changing.'
   // A screen's outcome can hang on layout no one can run here; unproven is not disproven.
+  const crit = findings.some((f) => f.group === 'criteria')
+    ? ' For a criteria finding, the defect is a criterion unmet or not shown to be met: refute it only when the diff both meets it and shows it.'
+    : ''
   const ui = findings.some((f) => f.angle === 'UI and UX')
     ? ' For a UI and UX finding whose outcome depends on how the screen renders on a device, and the code neither proves nor rules it out, return PLAUSIBLE, not REFUTED.'
     : ''
   const res = await safeAgent(
     `Try to disprove ${findings.length > 1 ? 'each of these review findings. They share a line, but judge each on its own' : 'this review finding'}; ` +
-      `return one verdict per finding, numbered as below.\n\n${list}\n\nThey come from a review of ${SCOPE}. ${PINNED}\n\n${ask}${ui}`,
+      `return one verdict per finding, numbered as below.\n\n${list}\n\nThey come from a review of ${SCOPE}. ${PINNED}\n\n${ask}${crit}${ui}`,
     { agentType: 'claim-verifier', effort, schema: VERDICTS, phase: 'Verify', label },
   )
   return findings.map((_, i) => (res ? res.verdicts.find((v) => v.finding === i + 1) : null) || null)
@@ -244,10 +262,15 @@ async function verifyLine(key, findings) {
 phase('Verify')
 await parallel([...lines].map(([key, findings]) => () => verifyLine(key, findings)))
 
+// Group first, then CONFIRMED above PLAUSIBLE, so the report reads criteria, correctness, one home.
+const rank = (f) => GROUPS.indexOf(f.group) * 2 + (f.verdict === 'CONFIRMED' ? 0 : 1)
+kept.sort((x, y) => rank(x) - rank(y))
+const groups = Object.fromEntries(GROUPS.map((g) => [g, kept.filter((f) => f.group === g).length]))
+
 const counts = { finders: BUNDLES.length, candidates: received, lines: lines.size, verifiers, escalations, agents: BUNDLES.length + verifiers }
 log(
   `${counts.agents} agents: ${counts.finders} finders, ${verifiers} verifiers (${escalations} findings escalated); ` +
-    `${kept.length} kept, ${refuted.length} refuted, ${unverified.length} unverified`,
+    `${kept.length} kept (${GROUPS.map((g) => `${g} ${groups[g]}`).join(', ')}), ${refuted.length} refuted, ${unverified.length} unverified`,
 )
 
-return { mode: A.mode, base: A.base, head: A.head, counts, kept, refuted, unverified, finderFailures, cappedFinders }
+return { mode: A.mode, base: A.base, head: A.head, counts, groups, kept, refuted, unverified, finderFailures, cappedFinders }
