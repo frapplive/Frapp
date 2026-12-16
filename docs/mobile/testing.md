@@ -177,20 +177,24 @@ maestro test .maestro
 
 ### The emulator proof on GitHub's runners (#8066)
 
-`.github/workflows/mobile-emulator-proof.yml` is an advisory trial, started by hand or by a pull request that changes it, of running the
+`.github/workflows/mobile-emulator-proof.yml` is an advisory walk, started by hand or by a pull request that changes the phone app or the proof itself, of running the
 app on GitHub's free runners instead of Expo's: it builds a release APK on the runner (`expo
 prebuild`, then Gradle, no Expo account), boots an Android emulator, and runs
 `.maestro/proof/channel-hang.yaml` against a throwaway local stack (`scripts/ci/demo-stack.sh`,
 the same one the web walk uses) as the demo chapter's president, never against staging. The flow
 opens channels from Chat home six times and logs each open's time from tap to messages, then
 goes back to Chat home (`.maestro/proof/settle-home.yaml`) and reads the app's CPU per thread
-over 10 s idle there; `scripts/ci/emulator-open-times.mjs` judges both. A pull request runs it
-only when it changes the proof's own files; a change to the demo seed, the shared stack script
-or the shared subflow is checked with a dispatch. The only build change is a cleartext allowance
+over 10 s idle there; `scripts/ci/emulator-open-times.mjs` judges both. A pull request that changes
+`apps/mobile/**` runs the healthy leg (the tree as it is, which should pass); one that changes the
+proof's own files also runs the leg with the hang's fix reverted, which should fail, to calibrate
+the judge (`scripts/ci/emulator-proof-legs.mjs` picks them). A change to the demo seed, the shared
+stack script or the shared subflow that leaves `apps/mobile` alone is checked with a dispatch. On a
+phone pull request the walk is advisory: a red verdict warns, and the job stays green.
+When it becomes a required check: [`quality-gates.md` § The emulator walk](../ci-cd/quality-gates.md#the-emulator-walk). The only build change is a cleartext allowance
 for the loopback names, written into the generated Android project by
 `scripts/ci/android-proof-cleartext.mjs`, so no store or OTA build has it. The flow lives
-outside `flows/`, so the device smoke run above never picks it up. What it measured, and whether
-it becomes a check: [#8066](https://github.com/frapplive/Frapp/issues/8066).
+outside `flows/`, so the device smoke run above never picks it up. What it measured as a one-day
+proof: [#8066](https://github.com/frapplive/Frapp/issues/8066).
 
 ## Unit tests
 

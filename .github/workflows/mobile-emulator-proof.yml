@@ -1,26 +1,37 @@
 name: Mobile emulator proof
 
-# A one-day proof (#8066, part of #8054): can a free GitHub runner build the
-# phone app, boot an Android emulator, open channels the way a member does,
-# and tell the 2026-12-15 channel hang (#8051, fixed by #8052) from a healthy
-# tree? It answers with numbers before anything is built on it.
+# The phone app's walk before merge (#8124, under #8054): a free GitHub runner
+# builds the phone app, boots an Android emulator, and opens channels the way a
+# member does. It began as a one-day proof (#8066) that it could tell the
+# 2026-12-15 channel hang (#8051, fixed by #8052) from a healthy tree.
 #
 # Advisory. It is not in CI_CHECKS (scripts/ci/lib/required-checks.mjs),
-# blocks nothing, runs on no schedule, and starts only by hand or on a pull
-# request that changes its own files (the paths below, which include
-# Dependabot's action bumps of this file). The demo seed, the stack script it
-# shares with the web walk and the shared dismiss-interstitials subflow are
-# left to a dispatch: until the proof has caught the hang it says nothing
-# about another pull request's change (#8066). It holds no secret: the stack is a
+# blocks nothing and runs on no schedule. On a phone pull request a red
+# verdict, or a build, stack or emulator step that failed before the walk, is
+# a warning annotation and a line in the run's summary, and the job stays
+# green: the console and the agents read any failed check on a pull
+# request as a stop (apps/console/src/github-pulls.ts, checksOf), so a red job
+# would block where the rule says advisory. It starts by hand, or on a pull
+# request that changes the phone app (`apps/mobile/**`) or the proof's own
+# files (the paths below, which include Dependabot's action bumps of this
+# file), except the store records and Markdown under apps/mobile, which the
+# APK never reads. It becomes a required check by the rule in
+# docs/ci-cd/quality-gates.md, "The emulator walk" (#8124; counted on #8128). A change to the demo
+# seed, the stack script it shares with the web walk or the shared
+# dismiss-interstitials subflow, and nothing under apps/mobile, is left to a
+# dispatch. It holds no secret: the stack is a
 # throwaway local Supabase with the demo chapter (scripts/ci/demo-stack.sh,
 # shared with the web walk), never staging or production, and the APK is
 # built on the runner with no Expo account or paid service, then thrown away.
 #
-# Two legs on its own pull request: the tree as it is, which should pass, and
-# the same tree with #8052's fix reverted in the workspace (never pushed to a
-# branch), which should fail. Each leg's job is green when its verdict is the
-# one expected, so a green run means the proof caught the hang. A dispatch
-# runs one leg on any branch or tag, optionally with a commit reverted.
+# Which legs run is the `legs` job's call (scripts/ci/emulator-proof-legs.mjs).
+# A phone pull request runs one: the tree as it is, which should pass. A pull
+# request that changes the proof's own files also runs the same tree with
+# #8052's fix reverted in the workspace (never pushed to a branch), which
+# should fail: that leg calibrates the judge and says nothing about another
+# change. Each leg's job is green when its verdict is the one expected, so a
+# green calibration run means the proof caught the hang. A dispatch runs one
+# leg on any branch or tag, optionally with a commit reverted.
 #
 # The flow and how its times are judged: apps/mobile/.maestro/proof/ and
 # scripts/ci/emulator-open-times.mjs.
@@ -28,11 +39,18 @@ name: Mobile emulator proof
 on:
   pull_request:
     paths:
+      # The phone app: the healthy leg walks the change (#8124).
+      - "apps/mobile/**"
+      - "!apps/mobile/store/**"
+      - "!apps/mobile/**/*.md"
+      # The proof's own files: both legs, to calibrate the judge. Keep this
+      # list the same as the `proof` filter in the `legs` job below.
       - ".github/workflows/mobile-emulator-proof.yml"
       - "apps/mobile/.maestro/proof/**"
       - "scripts/ci/mobile-emulator-proof.sh"
       - "scripts/ci/android-proof-cleartext.mjs"
       - "scripts/ci/emulator-open-times.mjs"
+      - "scripts/ci/emulator-proof-legs.mjs"
   workflow_dispatch:
     # The workflow and its local actions load from the dispatch's "Use
     # workflow from" branch; `ref` (any branch, tag or commit) is checked out
@@ -72,14 +90,61 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  legs:
+    name: Emulator proof legs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # paths-filter lists a pull request's files through the API.
+      pull-requests: read
+    outputs:
+      matrix: ${{ steps.legs.outputs.matrix }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci
+
+      - name: Did the proof's own files change
+        id: filter
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: |
+            proof:
+              - ".github/workflows/mobile-emulator-proof.yml"
+              - "apps/mobile/.maestro/proof/**"
+              - "scripts/ci/mobile-emulator-proof.sh"
+              - "scripts/ci/android-proof-cleartext.mjs"
+              - "scripts/ci/emulator-open-times.mjs"
+              - "scripts/ci/emulator-proof-legs.mjs"
+
+      - name: Pick the legs
+        id: legs
+        env:
+          EVENT: ${{ github.event_name }}
+          PROOF_CHANGED: ${{ steps.filter.outputs.proof || 'false' }}
+          REVERT: ${{ inputs.revert }}
+          EXPECT: ${{ inputs.expect }}
+        run: |
+          set -euo pipefail
+          line="$(node scripts/ci/emulator-proof-legs.mjs)"
+          case "$line" in
+            matrix=\[*) echo "$line" | tee -a "$GITHUB_OUTPUT" ;;
+            *) echo "::error::emulator-proof-legs.mjs printed no matrix: '$line'"; exit 1 ;;
+          esac
+
   proof:
     name: Emulator proof (${{ matrix.tree }})
+    needs: legs
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('[{{"tree":"dispatched","revert":"{0}","expect":"{1}"}}]', inputs.revert, inputs.expect) || '[{"tree":"healthy","revert":"","expect":"pass"},{"tree":"fix-reverted","revert":"37c00e4","expect":"fail"}]') }}
+        include: ${{ fromJSON(needs.legs.outputs.matrix) }}
     env:
       CI: "1"
       EXPO_NO_TELEMETRY: "1"
@@ -87,6 +152,9 @@ jobs:
       REF: ${{ inputs.ref }}
       REVERT: ${{ matrix.revert }}
       EXPECT: ${{ matrix.expect }}
+      # True on a phone pull request's healthy leg: a red verdict warns and the
+      # job stays green (the header says why).
+      ADVISORY: ${{ matrix.advisory }}
       REPEATS: ${{ inputs.repeats || '4' }}
       # From the data, not the stall alarm's 5 s (#8066): on this emulator a
       # healthy tree's opens ran 2.98 to 5.65 s (24 opens, 4 runs; Maestro's
@@ -178,6 +246,10 @@ jobs:
           fi
 
       - name: Bring up the throwaway stack
+        id: stack
+        # Advisory on a phone pull request: a failure here reaches the verdict as
+        # a fail and warns (the Expect step), instead of turning the job red.
+        continue-on-error: ${{ matrix.advisory }}
         run: |
           set -euo pipefail
           started=$(date +%s)
@@ -202,16 +274,22 @@ jobs:
           restore-keys: emulator-proof-gradle-${{ runner.os }}-
 
       - name: Generate the Android project (expo prebuild)
+        id: prebuild
+        continue-on-error: ${{ matrix.advisory }}
         working-directory: apps/mobile
         run: npx expo prebuild --no-install --clean --platform android
 
       - name: Allow plain HTTP to the loopback stack, in this build only
+        id: cleartext
+        continue-on-error: ${{ matrix.advisory }}
         run: node scripts/ci/android-proof-cleartext.mjs apps/mobile/android
 
       # A release build: the JS bundled with Hermes as a member's phone runs
       # it, not a dev build reading Metro. Signed with the template's debug
       # key, which only an emulator accepts. One ABI, the emulator's.
       - name: Build the release APK
+        id: apk
+        continue-on-error: ${{ matrix.advisory }}
         working-directory: apps/mobile/android
         env:
           # No Sentry token here: the release build would fail on its
@@ -228,6 +306,8 @@ jobs:
       # Maestro's CLI from its GitHub release, pinned and checked against
       # the SHA-256 read on 2026-12-16 (cli-2.9.0, tagged 2026-08-26).
       - name: Install Maestro
+        id: maestro
+        continue-on-error: ${{ matrix.advisory }}
         env:
           MAESTRO_VERSION: "2.9.0"
           MAESTRO_SHA256: 855bb2ce1399d82f4f4a73d84a4d945f70b0d43eb86127e027af82809f63f0bd
@@ -249,6 +329,8 @@ jobs:
           key: emulator-proof-avd-${{ env.API_LEVEL }}-google_apis-x86_64
 
       - name: Make the emulator snapshot
+        id: snapshot
+        continue-on-error: ${{ matrix.advisory }}
         if: steps.avd-cache.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -286,6 +368,8 @@ jobs:
         if: always()
         env:
           OUTCOME: ${{ steps.run.outcome }}
+          # What stopped short of the walk, if anything: only an advisory leg gets here after one.
+          SETUP: stack=${{ steps.stack.outcome }} prebuild=${{ steps.prebuild.outcome }} cleartext=${{ steps.cleartext.outcome }} apk=${{ steps.apk.outcome }} maestro=${{ steps.maestro.outcome }} snapshot=${{ steps.snapshot.outcome }}
         run: |
           set -euo pipefail
           now=$(date +%s)
@@ -305,6 +389,11 @@ jobs:
               exit 1
             fi
             echo "Caught by: $catches" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "$got" != "$EXPECT" ] && [ "$ADVISORY" = "true" ]; then
+            echo "::warning title=Emulator walk (advisory)::the phone walk's verdict was $got, expected $EXPECT. Read this run's summary; a red when the app was fine is a false failure to log on #8128"
+            echo "ADVISORY RED: verdict $got, expected $EXPECT. Setup: $SETUP. The job stays green; see docs/ci-cd/quality-gates.md, The emulator walk." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
           [ "$got" = "$EXPECT" ] || { echo "::error::expected $EXPECT, got $got"; exit 1; }
 

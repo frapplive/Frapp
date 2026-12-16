@@ -4,12 +4,13 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CLEARTEXT_HOSTS, networkSecurityConfig, patchManifest } from "../android-proof-cleartext.mjs";
 import { idleCpu, idleOnIn, judge, opensIn, readRuns, threadTicks } from "../emulator-open-times.mjs";
+import { HANG_FIX, legs } from "../emulator-proof-legs.mjs";
 
 const MANIFEST = `<manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <application android:name=".MainApplication" android:label="@string/app_name">
@@ -213,5 +214,88 @@ describe("emulator-open-times", () => {
     const again = readRuns(dir);
     assert.equal(again[0].idleOn, "home");
     assert.deepEqual(again[0].idleCpu, { js: 2, total: 2 });
+  });
+});
+
+describe("emulator-proof-legs (#8124)", () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const workflow = readFileSync(join(here, "../../../.github/workflows/mobile-emulator-proof.yml"), "utf8");
+  // The quoted paths in a YAML block, from its first line to the line that ends it.
+  const quotedPaths = (from, to) => {
+    const block = workflow.slice(workflow.indexOf(from), workflow.indexOf(to, workflow.indexOf(from)));
+    // Every list item, quoted or not, so an unquoted path cannot slip past the parity check below.
+    return [...block.matchAll(/^\s+- (?!name:)(.+)$/gm)].map((m) => m[1].trim().replace(/^"(.*)"$/, "$1"));
+  };
+
+  it("runs the healthy leg only, advisory, on a phone pull request that leaves the proof alone", () => {
+    assert.deepEqual(legs({ event: "pull_request", proofChanged: false }), [{ tree: "healthy", revert: "", expect: "pass", advisory: true }]);
+  });
+
+  it("runs both legs, the second with the hang's fix reverted, when the proof's own files change", () => {
+    assert.deepEqual(legs({ event: "pull_request", proofChanged: true }), [
+      { tree: "healthy", revert: "", expect: "pass", advisory: false },
+      { tree: "fix-reverted", revert: HANG_FIX, expect: "fail", advisory: false },
+    ]);
+    assert.equal(HANG_FIX, "37c00e4");
+  });
+
+  it("runs one leg with the dispatch's inputs, never an expectation other than pass or fail", () => {
+    assert.deepEqual(legs({ event: "workflow_dispatch", proofChanged: false, revert: "abc123", expect: "fail" }), [
+      { tree: "dispatched", revert: "abc123", expect: "fail", advisory: false },
+    ]);
+    assert.equal(legs({ event: "workflow_dispatch", proofChanged: true, expect: "maybe" })[0].expect, "pass");
+  });
+
+  it("prints a matrix line the workflow can read, with a dispatch's input kept as data", () => {
+    const script = join(here, "../emulator-proof-legs.mjs");
+    const out = spawnSync(process.execPath, [script], {
+      env: { ...process.env, EVENT: "workflow_dispatch", PROOF_CHANGED: "false", REVERT: 'x"},{"tree":"y', EXPECT: "pass" },
+      encoding: "utf8",
+    });
+    assert.equal(out.status, 0, out.stderr);
+    const [key, json] = [out.stdout.slice(0, 7), out.stdout.slice(7).trim()];
+    assert.equal(key, "matrix=");
+    assert.deepEqual(JSON.parse(json), [{ tree: "dispatched", revert: 'x"},{"tree":"y', expect: "pass", advisory: false }]);
+  });
+
+  it("triggers on every phone change, and the `proof` filter names exactly the trigger's other paths", () => {
+    const trigger = quotedPaths("  pull_request:\n", "  workflow_dispatch:");
+    const filter = quotedPaths("            proof:\n", "      - name: Pick the legs");
+    const phone = ["apps/mobile/**", "!apps/mobile/store/**", "!apps/mobile/**/*.md"];
+    assert.deepEqual(trigger.slice(0, 3), phone, "a phone pull request starts the proof; the store records and Markdown do not");
+    assert.deepEqual(filter, trigger.slice(3));
+    assert.ok(filter.includes("scripts/ci/emulator-proof-legs.mjs"));
+  });
+
+  it("keeps an advisory leg's job green on a red verdict, and fails every other leg that misses", () => {
+    const expectStep = workflow.slice(workflow.indexOf("      - name: Expect ${{ matrix.expect }}"), workflow.indexOf("      - name: Show the API log"));
+    assert.match(expectStep, /if \[ "\$got" != "\$EXPECT" \] && \[ "\$ADVISORY" = "true" \]; then\n\s+echo "::warning [^\n]+\n[^\n]+\n\s+exit 0/);
+    assert.match(expectStep, /\[ "\$got" = "\$EXPECT" \] \|\| \{ echo "::error::expected \$EXPECT, got \$got"; exit 1; \}/);
+    assert.match(workflow, /ADVISORY: \$\{\{ matrix\.advisory \}\}/);
+  });
+
+  it("lets an advisory leg's build, stack and emulator steps fail into a warning, not a red job", () => {
+    for (const id of ["stack", "prebuild", "cleartext", "apk", "maestro", "snapshot"]) {
+      assert.match(workflow, new RegExp(`id: ${id}\\n(?:\\s+#[^\\n]*\\n)*\\s+continue-on-error: \\$\\{\\{ matrix\\.advisory \\}\\}\\n`), id);
+      assert.match(workflow, new RegExp(`${id}=\\$\\{\\{ steps\\.${id}\\.outcome \\}\\}`), id);
+    }
+  });
+
+  it("fails the legs job when the script prints no matrix", () => {
+    const pick = workflow.slice(workflow.indexOf("      - name: Pick the legs"), workflow.indexOf("\n  proof:\n"));
+    assert.match(pick, /set -euo pipefail/);
+    assert.match(pick, /printed no matrix[^\n]*exit 1/);
+  });
+
+  it("feeds the filter's answer to the script, and runs the filter on every pull request", () => {
+    const pick = workflow.slice(workflow.indexOf("      - name: Did the proof's own files change"), workflow.indexOf("\n  proof:\n"));
+    assert.match(pick, /id: filter\n\s+if: github\.event_name == 'pull_request'\n/);
+    assert.match(pick, /PROOF_CHANGED: \$\{\{ steps\.filter\.outputs\.proof \|\| 'false' \}\}/);
+  });
+
+  it("takes its matrix from the legs job, and stays off the required roster", () => {
+    assert.match(workflow, /include: \$\{\{ fromJSON\(needs\.legs\.outputs\.matrix\) \}\}/);
+    const roster = readFileSync(join(here, "../lib/required-checks.mjs"), "utf8");
+    assert.doesNotMatch(roster, /Emulator proof/i);
   });
 });
