@@ -39,6 +39,7 @@ import {
   MOVED_ADDRESS_PARAMS,
   NEW_ADDRESS_ROUTES,
   NEW_FRAPP_ROUTES,
+  NO_ACCESS_HOME,
   OPEN_ROUTES,
   SIGN_IN_ROUTES,
   fitsAddress,
@@ -374,16 +375,30 @@ describe("every legacy web auth page has a home or a flip redirect", () => {
       const to = entry.kind === "redirect" ? entry.to : route;
       expect(servedAtItsAddress(to), `${to} isn't served`).toBe(true);
       if (entry.kind === "redirect") {
-        expect(AUTH_FLIP_MAP[to]?.kind, `${to} chains`).toBe("home");
+        // A signed-out page's, or a member's page (`/no-access`, #6459).
+        expect(
+          (AUTH_FLIP_MAP[to] ?? WEB_FLIP_MAP[to])?.kind,
+          `${to} chains`,
+        ).toBe("home");
       }
     },
   );
 
+  // The gate draws No access yet in place (#6459): the old address goes to
+  // the app's first page, as the switch sends it today.
+  it("sends /no-access to the app's first page, where the gate draws it", () => {
+    expect(AUTH_FLIP_MAP["/no-access"]).toEqual(
+      expect.objectContaining({ kind: "redirect", to: NO_ACCESS_HOME.to }),
+    );
+    expect(NO_ACCESS_HOME.from).toBe("/no-access");
+    expect(AUTH_STILL_BUILDING).not.toContain("/no-access");
+  });
+
   it("serves sign-in from the new tree's sign-in page; sign-up waits on Paul", () => {
     expect(SIGN_IN_ROUTES).toEqual({ "/sign-in": "/sign-in" });
-    expect(existsSync(path.join(APP, "(frapp)/(standalone)/x/sign-in/page.tsx"))).toBe(
-      true,
-    );
+    expect(
+      existsSync(path.join(APP, "(frapp)/(standalone)/x/sign-in/page.tsx")),
+    ).toBe(true);
     expect(AUTH_STILL_BUILDING).not.toContain("/sign-in");
     expect(AUTH_STILL_BUILDING).toContain("/sign-up");
   });

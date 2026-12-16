@@ -27,9 +27,12 @@ import {
  * belongs to (`MODULE_HOMES`), then to the group's first page.
  *
  * A page not built yet (`BUILT_SETTINGS_PAGES`) keeps opening today's page,
- * and so does an address naming something only today's page opens (one
- * channel's settings, a sign-in's return): the new page would land without
- * it. Discord import (`tool=discord-import`) opens Chat's view, carrying
+ * and so does an address naming something only today's page opens (a
+ * sign-in's return): the new page would land without it. One channel's
+ * settings is no page of Settings: web's switch sends it to the channel
+ * with its details (`MOVED_ADDRESS_PARAMS` in `apps/web/frapp/preview.js`)
+ * before the window reads it, and the phone hands it to the channel's
+ * details (#6450). Discord import (`tool=discord-import`) opens Chat's view, carrying
  * its page and Discord's return with it (3H step 5, #7697). A study zone's
  * map editor (`page=study-zones&zone=<id|new>`, and `/geofences?zone=`,
  * which redirects there) opens the new one (#7713).
@@ -432,8 +435,9 @@ const PHONE_ROUTE_PARAMS: Partial<
 
 /**
  * Where a phone route of today's settings opens in the new Settings, by its
- * route and params. One channel's settings (`/channel-settings`) stays on
- * today's screen: the new Chat page opens a channel's settings there too.
+ * route and params. One channel's settings (`/channel-settings`) is no page
+ * of Settings: it opens the channel's details, the phone's own hand-off
+ * (`apps/mobile/lib/links/settings-handoff.tsx`, #6450).
  */
 export function oldPhoneSettingsLink(
   route: OldPhoneSettingsRoute,

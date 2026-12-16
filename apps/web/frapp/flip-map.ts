@@ -2,11 +2,12 @@ import { oldSettingsAddressTarget } from "@repo/hooks/settings-old-links";
 import type { ProfileDoor } from "@repo/hooks/profile-records";
 import { studyZonesAddress } from "@repo/hooks/points-tools";
 import { ONE_SHOT_ADDRESS_PARAMS } from "@repo/validation";
-import { HOME_PATH } from "./routes";
+import { HOME_PATH, NO_ACCESS_PATH } from "./routes";
 import { profilePath } from "./shell/pages";
 import {
   BACKWORK_PANELS,
   BACKWORK_VIEW_ADDRESS,
+  CHAT_MOVES,
   MOVED_TASK_PARAMS,
   NEW_TASK_INTENT,
   POSTING_ADDRESS,
@@ -72,10 +73,18 @@ export const EXTRA_ROUTES = ["/check-in"] as const;
 
 /** A posting up for grabs opened to manage it (#7840). */
 const MANAGE_POSTING = 7840;
-/** Messages, chat and a channel's settings (Stage 2, #6450). */
-const CHAT = 6450;
-/** Onboarding, the chapter wizard among it (Stage 4, #6459). */
-const ONBOARDING = 6459;
+
+/**
+ * One channel's settings (`?channel=<id>`) opens that channel with its
+ * details beside it (#6450), where whoever may manage channels changes it
+ * (#7833, #7899), as the switch sends it (`CHAT_MOVES` in `preview.js`).
+ * Today's one-shot Description focus (`focus=description`) and the
+ * channel's own pages (`page=see|post|pins|reports`) land there too: each
+ * is a row of the details or of its menu.
+ */
+const CHANNEL_SETTINGS_BY: Readonly<Record<string, string>> = {
+  [CHAT_MOVES.channelSettings.match]: CHAT_MOVES.channelSettings.to,
+};
 /**
  * Discord import, Chat's view in the new Settings (3H step 5, #7697), as
  * today's `/settings?tab=chat&tool=discord-import` opens there. The API's
@@ -202,9 +211,17 @@ export const WEB_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
   "/billing": HOME,
   // A council's home (3H step 3, #7695), web only.
   "/chapters": HOME,
-  "/chat": home({ owes: { new: CHAT, setup: ONBOARDING } }),
+  // Today's New message is Messages' (#6450), and today's chapter wizard,
+  // where today's `/join`'s Start a chapter goes, is founding a chapter
+  // (Cutover 4.4, #6562).
+  "/chat": home({
+    by: {
+      [CHAT_MOVES.newMessage.match]: CHAT_MOVES.newMessage.to,
+      [CHAT_MOVES.wizard.match]: CHAT_MOVES.wizard.to,
+    },
+  }),
   "/chat-admin": redirect(settingsTarget(SETTINGS_REDIRECTS["/chat-admin"]), {
-    owes: { channel: CHAT },
+    by: CHANNEL_SETTINGS_BY,
   }),
   // Member check-in is cut (Paul, 2026-11-30): the QR opens the event's
   // page, as the page hands off today (#7412).
@@ -266,8 +283,7 @@ export const WEB_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
   // member is that member in the Directory, their points and Adjust in its
   // pane (`movedAddressRedirects` in `preview.js`).
   "/settings": home({
-    by: { member: "/members?member=:member" },
-    owes: { channel: CHAT },
+    by: { member: "/members?member=:member", ...CHANNEL_SETTINGS_BY },
   }),
   "/study": profileDoor("study"),
   "/whats-new": HOME,
@@ -316,7 +332,10 @@ const SIGN_IN = 6564;
  * folding it into sign-in would drop password sign-up, and removing a
  * feature is Paul's call (#6564's PR asks him). The Terms
  * prompt has no page here: the new gate draws it in place
- * (`gate/terms-page.tsx`). `flip-map.spec.ts` walks `app/(auth)` against it.
+ * (`gate/terms-page.tsx`), and so it does No access yet
+ * (`gate/no-access-page.tsx`, #6459), whose old address redirects to a
+ * member's page (`WEB_FLIP_MAP`'s). `flip-map.spec.ts` walks `app/(auth)`
+ * against it.
  */
 export const AUTH_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
   "/sign-in": HOME,
@@ -340,11 +359,13 @@ export const AUTH_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
   "/welcome": HOME,
   "/start-council": HOME,
   "/recruitment/confirm": HOME,
-  "/no-access": {
-    kind: "building",
-    issue: ONBOARDING,
-    waits: "the gate's no-access page served at its own address",
-  },
+  // The gate draws No access yet in place of the page asked for, as the
+  // phone's does (#6459), so the address goes to the app's first page,
+  // where the gate shows it, or the app to a member given a role since
+  // (`NO_ACCESS_HOME` in `preview.js`, behind the switch today).
+  [NO_ACCESS_PATH]: redirect(HOME_PATH, {
+    why: "the gate draws No access yet in place",
+  }),
 };
 
 /** `AUTH_FLIP_MAP`'s pages whose new home isn't built yet. */
