@@ -87,7 +87,7 @@ the stuck-run sweep) are not routines and are listed in
 
 ## Shared ownership boundary (all routines)
 
-The routine skills and the tracker angle of [`diff-review`](../../.claude/skills/diff-review/angles.md)
+The routine skills and the secrets-and-tracker angle of [`diff-review`](../../.claude/skills/diff-review/angles.md)
 point here instead of restating these rules. Policy detail:
 [`github-pm.md` → Ownership boundary](github-pm.md#ownership-boundary-organize-broadly-destroy-narrowly).
 
