@@ -1,4 +1,5 @@
 import {
+  CLIENT_DEVICE_HEADER,
   PRODUCTION_APP_ORIGIN,
   type ClientAnalyticsApp,
 } from '@repo/validation';
@@ -7,7 +8,12 @@ import {
   parseClientVersionHeader,
   parseDesktopVersionHeader,
 } from '#domain/constants/client-version';
-import type { AppSeen } from '#domain/entities';
+import type { AppSeen, DeviceSeen } from '#domain/entities';
+import {
+  browserLabel,
+  cleanDeviceLabel,
+  platformName,
+} from '#domain/utils/device-label';
 import { getHeaderValue } from '../types/request-context.types';
 import type { RequestContext } from '../types/request-context.types';
 import type { AnalyticsAppVersion } from '../../application/services/analytics.service';
@@ -118,6 +124,47 @@ export function requestAppSeen(
     return { app: 'web', platform: null, version: null, build: null };
   }
   return null;
+}
+
+/**
+ * What this request says about its device, for `member_devices` (#6564), or
+ * null for a request from no app this can place, as {@link requestAppSeen}:
+ *
+ *  - the phone app: the model it sends in `x-client-device` ("iPhone 17"),
+ *    else the kind of phone ("iPhone", "Android phone");
+ *  - the desktop app: "Frapp desktop on Mac";
+ *  - the web: the browser and system from `User-Agent` ("Chrome on Windows").
+ *
+ * A label, not an authority, like the rest of this file.
+ */
+export function requestDevice(
+  request: Pick<RequestContext, 'headers'>,
+): DeviceSeen | null {
+  const seen = requestAppSeen(request);
+  if (!seen) return null;
+  if (seen.app === 'mobile') {
+    return {
+      app: 'mobile',
+      platform: seen.platform,
+      label:
+        cleanDeviceLabel(
+          getHeaderValue(request.headers, CLIENT_DEVICE_HEADER),
+        ) ?? platformName(seen.platform),
+    };
+  }
+  if (seen.app === 'desktop') {
+    const system = platformName(seen.platform);
+    return {
+      app: 'desktop',
+      platform: seen.platform,
+      label: system ? `Frapp desktop on ${system}` : 'Frapp desktop',
+    };
+  }
+  return {
+    app: 'web',
+    platform: null,
+    label: browserLabel(getHeaderValue(request.headers, 'user-agent')),
+  };
 }
 
 /**

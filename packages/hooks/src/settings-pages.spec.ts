@@ -45,14 +45,15 @@ const USER = [
   "linked-apps",
   "intelligence",
   "account",
+  "devices",
 ];
 
 describe("the new Settings' pages", () => {
-  it("are twenty: six under User and fourteen under Chapter", () => {
-    expect(SETTINGS_PAGES).toHaveLength(20);
+  it("are twenty-one: seven under User and fourteen under Chapter", () => {
+    expect(SETTINGS_PAGES).toHaveLength(21);
     expect(
       SETTINGS_PAGES.filter((page) => page.area === "personal"),
-    ).toHaveLength(6);
+    ).toHaveLength(7);
     expect(chapterSettingsPages(SETTINGS_PAGES)).toHaveLength(14);
   });
 
@@ -65,7 +66,7 @@ describe("the new Settings' pages", () => {
     expect(settingsPageBySlug("personal", "points")).toBeUndefined();
   });
 
-  it("gives a member only the six under User (R12Member)", () => {
+  it("gives a member only the seven under User (R12Member)", () => {
     expect(ids(as(["members:view"]))).toEqual(USER);
   });
 
@@ -101,9 +102,10 @@ describe("the new Settings' pages", () => {
       newSettings: true,
     };
     expect(ids(chair)).toEqual([...USER, "recruitment"]);
-    // Today's search: no Recruitment page, and no Appearance (3F10).
+    // Today's search: no Recruitment page, no Appearance (3F10) and no
+    // Signed-in devices (#6564).
     expect(ids({ ...chair, newSettings: false })).toEqual(
-      USER.filter((id) => id !== "appearance"),
+      USER.filter((id) => id !== "appearance" && id !== "devices"),
     );
     expect(ids(as(["members:view", "rush:view"]))).toEqual(USER);
   });
@@ -154,7 +156,7 @@ describe("the new Settings' pages", () => {
     ).toEqual(USER);
   });
 
-  it("gives an exec all twenty (R12You)", () => {
+  it("gives an exec every page (R12You)", () => {
     expect(ids(as(["*"]))).toEqual(SETTINGS_PAGES.map((page) => page.id));
   });
 

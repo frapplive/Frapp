@@ -9,6 +9,31 @@ export const JOIN_FLOW_PATH = "/x/join";
 export const WELCOME_FLOW_PATH = "/x/welcome";
 
 /**
+ * Sign-in and the Terms prompt on the phone (Cutover 4.6, #6564): beside
+ * joining, outside the shell and its gate, since both show before the app.
+ * Today's `/sign-in` and `/terms` hand the new look to them
+ * (`app/(auth)/_layout.tsx`).
+ */
+export const SIGN_IN_FLOW_PATH = "/x/sign-in";
+export const TERMS_FLOW_PATH = "/x/terms";
+
+/**
+ * Whether an answer of `new` on `pathname` latches the flow. Sign-in and the
+ * Terms prompt (today's and the new Frapp's) do not (#6564 review): they are
+ * not joining, and a latch set there would keep an account whose switch is
+ * off in the new join and welcome for the rest of the run, since only
+ * reaching a chapter ends it. A flow that was already joining stays latched.
+ */
+export function latchesJoinFlow(pathname: string): boolean {
+  return ![
+    "/sign-in",
+    "/terms",
+    SIGN_IN_FLOW_PATH,
+    TERMS_FLOW_PATH,
+  ].includes(pathname);
+}
+
+/**
  * The founder's path on the phone (Cutover 4.4, #6562): one route, its five
  * screens as state (`FOUND_STEPS` in `@repo/hooks/founding`). Founding flips
  * the account's membership count to 1 mid-flow, so every gate spares this
@@ -26,14 +51,22 @@ export const FOUND_FLOW_PATH = "/x/found";
 export const CHOOSE_CHAPTER_PATH = "/x/chapters";
 
 /**
+ * Back on a new phone (Cutover 4.6, #6564): Welcome back, then
+ * Notifications, for a member whose account this phone has never held. The
+ * new Frapp's gate sends them here (`welcome-back`).
+ */
+export const WELCOME_BACK_PATH = "/x/welcome-back";
+
+/**
  * The new Frapp's routes in `(auth)` that every gate lets stand, whatever
  * it says, as it lets today's `/create-chapter` and `/chapter-picker`
  * stand: founding changes the gate's answer under the founder, and choosing
- * a chapter is reached on purpose.
+ * a chapter and Welcome back are reached on purpose.
  */
 export const DELIBERATE_NEW_FRAPP_PATHS: readonly string[] = [
   FOUND_FLOW_PATH,
   CHOOSE_CHAPTER_PATH,
+  WELCOME_BACK_PATH,
 ];
 
 /** The join flow, on an invite when there is one. */

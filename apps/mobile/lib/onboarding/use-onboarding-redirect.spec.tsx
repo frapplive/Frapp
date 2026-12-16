@@ -44,6 +44,8 @@ describe("useOnboardingRedirect and the new Frapp's founding", () => {
     ["terms", "/create-chapter"],
     ["join", "/x/chapters"],
     ["join", "/chapter-picker"],
+    // The new Terms prompt (#6564): `/terms` hands to it, so no loop.
+    ["terms", "/x/terms"],
   ])("leaves %s alone on %s", (destination, path) => {
     gate.destination = destination;
     visit(path);

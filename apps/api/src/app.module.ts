@@ -15,6 +15,7 @@ import { HealthModule } from './modules/health/health.module';
 import { RouteSpeedModule } from './modules/route-speed/route-speed.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { UserModule } from './modules/user/user.module';
+import { MemberDeviceModule } from './modules/member-device/member-device.module';
 import { BootstrapModule } from './modules/bootstrap/bootstrap.module';
 import { ChapterModule } from './modules/chapter/chapter.module';
 import { MemberModule } from './modules/member/member.module';
@@ -118,6 +119,7 @@ import { validateEnv } from './config/env.validation';
     RouteSpeedModule,
     AuthModule,
     UserModule,
+    MemberDeviceModule,
     ChapterModule,
     MemberModule,
     RbacModule,

@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import { StyleSheet, View } from "react-native";
-import { usePathname, useRouter } from "expo-router";
+import { useGlobalSearchParams, usePathname, useRouter } from "expo-router";
 import {
   isUnderRoute,
   resolveAppGate,
@@ -22,6 +22,8 @@ import {
   JOIN_FLOW_PATH,
   WELCOME_FLOW_PATH,
 } from "../onboarding/join/join-paths";
+import { useWelcomeBackGate } from "../onboarding/welcome-back/use-welcome-back-gate";
+import { welcomeBackHref } from "../onboarding/welcome-back/welcome-back-return";
 import { CHAPTER_ONLY_PATHS, HOME_PATH } from "../shell/places";
 import { LoadingScreen } from "../shell/loading-screen";
 import { LeavePreviewButton } from "../shell/leave-preview-button";
@@ -33,10 +35,12 @@ import { useRolePreview } from "@/lib/role-preview-store";
 
 /**
  * Where an account the new tree will not show a page to is taken. Joining
- * and the welcome are the new Frapp's own since Cutover 4.2 (#6560), and
- * choosing a chapter since 4.4 (#6562), outside this gate (`onboarding/join/`,
- * `gate/choose-chapter-screen.tsx`); the Terms prompt is still today's
- * screen (Stage 4, #6440). The gate draws none of them.
+ * and the welcome are the new Frapp's own since Cutover 4.2 (#6560),
+ * choosing a chapter since 4.4 (#6562), and Welcome back since 4.6
+ * (#6564), outside this gate (`onboarding/join/`,
+ * `gate/choose-chapter-screen.tsx`, `onboarding/welcome-back/`). The Terms
+ * prompt leaves to today's `/terms`, whose layout hands the new look on to
+ * `/x/terms` (`gate/terms-screen.tsx`, 4.6). The gate draws none of them.
  */
 const LEAVES_TO: Partial<Record<AppGateVerdict, string>> = {
   "no-chapter": JOIN_FLOW_PATH,
@@ -66,6 +70,7 @@ const LEAVES_TO: Partial<Record<AppGateVerdict, string>> = {
  */
 export function AppGate({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const params = useGlobalSearchParams();
   const router = useRouter();
   const { chapterId, isChapterResolving, signOut } = useAuthSession();
   const chapters = useListChapters();
@@ -75,6 +80,13 @@ export function AppGate({ children }: { children: ReactNode }) {
   // An officer viewing as a role that holds nothing is looking, not locked
   // out (web's gate passes the same).
   const previewingRole = useRolePreview() !== null;
+
+  // Welcome back (Cutover 4.6, #6564), for the chapter being opened.
+  const welcomeBack = useWelcomeBackGate(
+    (Array.isArray(chapters.data) ? chapters.data : []).find(
+      (row) => row.chapter_id === chapterId,
+    )?.chapter?.created_at,
+  );
 
   const kind = current.data
     ? isTenantKind((current.data as { kind?: unknown }).kind)
@@ -102,9 +114,15 @@ export function AppGate({ children }: { children: ReactNode }) {
       kind === "council" &&
       CHAPTER_ONLY_PATHS.some((route) => isUnderRoute(pathname, route)),
     previewingRole,
+    welcomeBack,
   });
 
-  const leavesTo = LEAVES_TO[verdict];
+  // Welcome back carries the route asked for, so Continue finishes there
+  // (`welcome-back-return.ts`).
+  const leavesTo =
+    verdict === "welcome-back"
+      ? welcomeBackHref(pathname, params)
+      : LEAVES_TO[verdict];
   const leaving = useRef(false);
   useEffect(() => {
     if (!leavesTo || leaving.current) return;

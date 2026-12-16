@@ -1,45 +1,71 @@
 import { useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { useListChapters, type ChapterMembershipSummary } from "@repo/hooks";
-import { CHOOSE_CHAPTER_WORDS, TERMS_PROMPT_COPY } from "@repo/validation";
+import {
+  firstOnStreet,
+  houseInputFrom,
+  useChapterStreet,
+  useCurrentUser,
+  useListChapters,
+  type ChapterMembershipSummary,
+  type ChapterOnStreet,
+} from "@repo/hooks";
+import {
+  CHAPTER_STREET_WORDS,
+  CHOOSE_CHAPTER_WORDS,
+  TERMS_PROMPT_COPY,
+} from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { useSelectChapter } from "@/lib/select-chapter";
+import { House } from "../onboarding/house";
+import { JoinFrame, JoinHeading } from "../onboarding/join/join-frame";
 import { JOIN_FLOW_PATH } from "../onboarding/join/join-paths";
 import { endJoinFlow } from "../onboarding/join/join-preview";
-import { ChapterMark } from "../shell/chapter-mark";
 import { HOME_PATH } from "../shell/places";
-import { color, size, space, text } from "../theme";
+import { color, radius, space, text } from "../theme";
 import { Button } from "../ui/button";
-import { Group, Row } from "../ui/row";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { useAccent } from "../ui/provider";
+import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { toast } from "../ui/toast";
-import { GateFrame } from "./gate-frame";
 
 /** Today's sign-in, for a visit here with no account. */
 const SIGN_IN_PATH = "/sign-in";
 
+type Membership = ChapterMembershipSummary & {
+  chapter: ChapterMembershipSummary["chapter"] & {
+    branding?: Record<string, unknown> | null;
+  };
+};
+
 /**
- * Which chapter to open, on the phone (`/x/chapters`, Cutover 4.4, #6562):
- * web's `ChooseChapterPage`. The new Frapp's gate sends a member of several
- * chapters with none chosen here (`choose-chapter`); one row per chapter,
- * and a press opens it through the one chapter switch
- * (`lib/select-chapter.ts`), then the app, whose gate carries on with that
- * chapter's own questions. `/x/chapters` sits under the join layout, which
- * latches the join flow, so a switch that takes ends it (`endJoinFlow`)
- * before the app. A switch that fails says so and leaves the list up; one
- * the server refuses (the member was removed from that chapter) reads the
- * list again, which drops it, and says to pick another, as today's picker
- * does. Join or start another opens joining, and Sign out is always there,
- * never held by a switch in flight: a member whose every chapter refuses
- * must still have a way out. Words: `CHOOSE_CHAPTER_WORDS`, shared with web.
- * Today's `/chapter-picker` keeps working beside it for today's app.
+ * "Your chapters" (`/x/chapters`; Cutover 4.4, #6562, restyled in 4.6,
+ * #6564 after `N-PhoneStates` "Two chapters"): web's `ChooseChapterPage`.
+ * The new Frapp's gate sends a member of several chapters with none chosen
+ * here (`choose-chapter`), which happens at sign-in; after that the app opens
+ * the last house. "Where to, Jordan?" over the member's chapters as houses
+ * on one street, each with its mark, member count and unread count
+ * (`useChapterStreet`). The one this phone last had open is outlined, or the
+ * first; a press outlines another, and Open <chapter> opens it through the
+ * one chapter switch (`lib/select-chapter.ts`), then the app, whose gate
+ * carries on with that chapter's own questions (Welcome back among them).
+ *
+ * `/x/chapters` sits under the join layout, which latches the join flow, so
+ * a switch that takes ends it (`endJoinFlow`) before the app. A switch that
+ * fails says so and leaves the street up; one the server refuses (the
+ * member was removed from that chapter) reads the list again, which drops
+ * it, and says to pick another. Join another chapter opens joining, and
+ * Sign out is always there, never held by a switch in flight: a member whose
+ * every chapter refuses must still have a way out. Today's `/chapter-picker`
+ * keeps working beside it for today's app.
  */
 export function ChooseChapterScreen() {
   const router = useRouter();
   const { status, chapterId, signOut } = useAuthSession();
-  const chapters = useListChapters({ enabled: status === "authenticated" });
+  const enabled = status === "authenticated";
+  const chapters = useListChapters({ enabled });
+  const me = useCurrentUser({ enabled });
   const selectChapter = useSelectChapter();
+  const [chosen, setChosen] = useState<string | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
   const [failed, setFailed] = useState<"failed" | "refused" | null>(null);
   const [leaving, setLeaving] = useState(false);
@@ -47,6 +73,16 @@ export function ChooseChapterScreen() {
   useEffect(() => {
     if (status === "unauthenticated") router.replace(SIGN_IN_PATH);
   }, [status, router]);
+
+  const memberships = Array.isArray(chapters.data)
+    ? (chapters.data as Membership[])
+    : null;
+  const ids = (memberships ?? []).map((row) => row.chapter_id);
+  const street = useChapterStreet(ids, { enabled: enabled && ids.length > 0 });
+  const selected =
+    chosen && ids.includes(chosen) ? chosen : firstOnStreet(ids, chapterId);
+  const selectedRow =
+    memberships?.find((row) => row.chapter_id === selected) ?? null;
 
   async function open(id: string) {
     if (opening) return;
@@ -86,17 +122,17 @@ export function ChooseChapterScreen() {
     }
   }
 
-  const memberships = Array.isArray(chapters.data)
-    ? (chapters.data as ChapterMembershipSummary[])
-    : null;
+  const name =
+    (me.data as { display_name?: string | null } | undefined)?.display_name ??
+    null;
+  const title = CHAPTER_STREET_WORDS.title(name);
 
   return (
-    <GateFrame>
-      <View style={styles.content}>
-        <Text accessibilityRole="header" style={styles.title}>
-          {CHOOSE_CHAPTER_WORDS.title}
-        </Text>
-        {chapters.isError ? (
+    <JoinFrame
+      label={CHAPTER_STREET_WORDS.eyebrow}
+      heading={<JoinHeading eyebrow={CHAPTER_STREET_WORDS.eyebrow} title={title} />}
+      house={(width) =>
+        chapters.isError ? (
           <ErrorCard
             error={chapters.error}
             retrying={chapters.isFetching}
@@ -104,64 +140,152 @@ export function ChooseChapterScreen() {
           />
         ) : memberships === null ? (
           <Skeleton label={CHOOSE_CHAPTER_WORDS.title}>
-            <SkeletonRow />
-            <SkeletonRow />
+            <SkeletonLine width="long" />
+            <SkeletonLine width="medium" />
           </Skeleton>
         ) : (
-          <Group>
-            {memberships.map((membership) => {
-              const chapter = membership.chapter as
-                | (ChapterMembershipSummary["chapter"] & {
-                    branding?: Record<string, unknown> | null;
-                  })
-                | undefined;
-              return (
-                <Row
-                  key={membership.chapter_id}
-                  lead={
-                    <ChapterMark
-                      name={chapter?.name}
-                      branding={chapter?.branding ?? null}
-                    />
-                  }
-                  title={chapter?.name ?? ""}
-                  meta={chapter?.university}
-                  current={membership.chapter_id === chapterId}
-                  emphasis={
-                    opening === membership.chapter_id ? "read" : "normal"
-                  }
-                  onOpen={() => void open(membership.chapter_id)}
-                />
-              );
-            })}
-          </Group>
-        )}
-        {failed ? (
-          <Text accessibilityRole="alert" style={styles.failed}>
-            {failed === "refused"
-              ? CHOOSE_CHAPTER_WORDS.refused
-              : CHOOSE_CHAPTER_WORDS.failed}
-          </Text>
-        ) : null}
-        <View style={styles.another}>
+          <View style={styles.street}>
+            {memberships.map((membership) => (
+              <ChapterHouse
+                key={membership.chapter_id}
+                membership={membership}
+                onStreet={street[membership.chapter_id]}
+                width={
+                  (width - space[3] * (Math.min(memberships.length, 2) - 1)) /
+                  Math.min(Math.max(memberships.length, 1), 2)
+                }
+                selected={membership.chapter_id === selected}
+                onPress={() => setChosen(membership.chapter_id)}
+              />
+            ))}
+          </View>
+        )
+      }
+      panel={
+        <>
+          {failed ? (
+            <Text accessibilityRole="alert" style={styles.failed}>
+              {failed === "refused"
+                ? CHOOSE_CHAPTER_WORDS.refused
+                : CHOOSE_CHAPTER_WORDS.failed}
+            </Text>
+          ) : null}
+          {selectedRow ? (
+            <Button
+              wide
+              variant="main"
+              label={CHAPTER_STREET_WORDS.open(selectedRow.chapter.name)}
+              pending={opening !== null}
+              onPress={() => void open(selectedRow.chapter_id)}
+            />
+          ) : null}
           <Button
-            label={CHOOSE_CHAPTER_WORDS.another}
+            wide
+            variant="quiet"
+            label={CHAPTER_STREET_WORDS.another}
             onPress={() => router.push(JOIN_FLOW_PATH)}
           />
           <Button
+            wide
+            variant="quiet"
             label={CHOOSE_CHAPTER_WORDS.signOut}
             pending={leaving}
             onPress={() => void out()}
           />
-        </View>
+        </>
+      }
+    />
+  );
+}
+
+/** One chapter's house on the street, with its name and counts under it. */
+function ChapterHouse({
+  membership,
+  onStreet,
+  width,
+  selected,
+  onPress,
+}: {
+  membership: Membership;
+  onStreet: ChapterOnStreet | undefined;
+  width: number;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const accent = useAccent();
+  const chapter = membership.chapter;
+  const house = onStreet?.house;
+  const unread = onStreet?.unread ?? 0;
+  const members = onStreet?.members ?? null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      accessibilityLabel={[
+        chapter.name,
+        members !== null ? CHAPTER_STREET_WORDS.members(members) : null,
+        unread > 0 ? CHAPTER_STREET_WORDS.unread(unread) : null,
+      ]
+        .filter(Boolean)
+        .join(", ")}
+      onPress={onPress}
+      style={[styles.lot, { width }]}
+      testID={`street-${membership.chapter_id}`}
+    >
+      <House
+        input={house ? houseInputFrom(house) : null}
+        state={house ? "lit" : "blueprint"}
+        chapter={{ name: chapter.name, branding: chapter.branding ?? null }}
+        width={width - space[2] * 2}
+      />
+      <View style={[styles.sign, selected && styles.signSelected]}>
+        <Text style={styles.name} numberOfLines={2}>
+          {chapter.name}
+        </Text>
+        {members !== null ? (
+          <Text style={styles.members}>
+            {CHAPTER_STREET_WORDS.members(members)}
+          </Text>
+        ) : null}
+        {unread > 0 ? (
+          <View style={[styles.badge, { backgroundColor: accent.subtleBg }]}>
+            <Text style={[styles.badgeWords, { color: accent.text }]}>
+              {CHAPTER_STREET_WORDS.unread(unread)}
+            </Text>
+          </View>
+        ) : null}
       </View>
-    </GateFrame>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { gap: space[4], paddingHorizontal: size.screenInset },
-  title: { ...text("heading", "semibold"), color: color.text },
+  street: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "flex-end",
+    gap: space[3],
+  },
+  lot: { alignItems: "center", gap: space[2] },
+  sign: {
+    alignSelf: "stretch",
+    gap: space[1],
+    padding: space[3],
+    borderRadius: radius.group,
+    borderWidth: 1,
+    borderColor: color.line,
+    backgroundColor: color.raised,
+  },
+  signSelected: { borderColor: color.textMuted },
+  name: { ...text("label", "semibold"), color: color.text },
+  members: { ...text("meta"), color: color.textMuted },
+  badge: {
+    alignSelf: "flex-start",
+    marginTop: space[1],
+    paddingHorizontal: space[2],
+    paddingVertical: space[0.5],
+    borderRadius: radius.chip,
+  },
+  badgeWords: { ...text("caption", "semibold") },
   failed: { ...text("label"), color: color.bad },
-  another: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
 });

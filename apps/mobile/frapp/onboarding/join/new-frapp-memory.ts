@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { changeListeners } from "@repo/hooks/change-listeners";
 
 /**
  * The phone's memory of the new Frapp's switch, and the join flow's latch
@@ -16,18 +17,7 @@ const STORAGE_KEY = "frapp.mobile.new-frapp-on";
 let remembered: boolean | null = null;
 let hydration: Promise<void> | null = null;
 let latched = false;
-const listeners = new Set<() => void>();
-
-function changed(): void {
-  for (const listener of listeners) listener();
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+const { changed, subscribe } = changeListeners();
 
 /** Reads the last answer a past run left on the phone, once per run. */
 export function hydrateRememberedNewFrapp(): Promise<void> {

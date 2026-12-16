@@ -196,6 +196,7 @@ import { S } from "../ui/symbol";
 import { ForwardPicker } from "./forward-picker";
 import { BlockListLine } from "./block-list-line";
 import { ImportantLine } from "./important-line";
+import { SignedInCard } from "../onboarding/welcome-back/signed-in-card";
 import { MembersPane } from "./members-pane";
 import { LinksPane, SavedPane, ThreadsPane } from "./more-panes";
 import { OverBackgroundContext } from "./over-background";
@@ -1648,6 +1649,13 @@ export function Conversation({
             important.markSeen([messageId]);
             goTo(messageId);
           }}
+        />
+        {/* Once, after Welcome back in a new browser (#6564). */}
+        <SignedInCard
+          hidden={
+            jumping.notice !== null ||
+            (important.total > 0 && important.next !== null)
+          }
         />
         {/* The channel's background behind its messages (#3973); the
             stage above it is positioned, so it paints over the background. */}

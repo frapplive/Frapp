@@ -18,10 +18,13 @@ import {
   DELIBERATE_NEW_FRAPP_PATHS,
   FOUND_FLOW_PATH,
   JOIN_FLOW_PATH,
+  SIGN_IN_FLOW_PATH,
+  TERMS_FLOW_PATH,
   WELCOME_FLOW_PATH,
   isBidFlowPath,
   isJoinFlowPath,
   joinFlowPath,
+  latchesJoinFlow,
 } from "@/frapp/onboarding/join/join-paths";
 import { useJoinPreview } from "@/frapp/onboarding/join/join-preview";
 
@@ -62,6 +65,19 @@ export const unstable_settings = {
  */
 const HANDED_TO_NEW_JOIN = ["/join", "/join-another", "/welcome"];
 
+/**
+ * Today's sign-in and Terms prompt, handed to the new Frapp's (Cutover
+ * 4.6, #6564) while the gate answers for them: sign-in only signed out,
+ * the Terms only while they are owed. A fresh install remembers the new
+ * look (#8023), so a new phone opens on the new sign-in.
+ */
+const HANDED_TO_NEW_AUTH: Readonly<
+  Record<string, { to: string; while: string }>
+> = {
+  "/sign-in": { to: SIGN_IN_FLOW_PATH, while: "sign-in" },
+  "/terms": { to: TERMS_FLOW_PATH, while: "terms" },
+};
+
 const DELIBERATE_AUTH_ROUTES = [
   "/chapter-picker",
   "/create-chapter",
@@ -75,20 +91,46 @@ const DELIBERATE_AUTH_ROUTES = [
 export default function AuthLayout() {
   const pathname = usePathname();
   const destination = useAuthGateDestination();
-  const params = useGlobalSearchParams<InviteParams>();
+  const params = useGlobalSearchParams<
+    InviteParams & { password?: string }
+  >();
   // Joining in the new Frapp (Cutover 4.2, #6560): read only on today's
   // joining screens, which hand a previewer to it, invite and all.
-  const handsOff = HANDED_TO_NEW_JOIN.includes(pathname);
-  const joinPreview = useJoinPreview({ enabled: handsOff });
+  const authHandOff = HANDED_TO_NEW_AUTH[pathname];
+  const handsOff =
+    HANDED_TO_NEW_JOIN.includes(pathname) || authHandOff !== undefined;
+  // Sign-in and the Terms prompt read the switch without latching the join
+  // flow (`latchesJoinFlow`).
+  const joinPreview = useJoinPreview({
+    enabled: handsOff,
+    latch: latchesJoinFlow(pathname),
+  });
 
   if (destination === "hold") {
     return null;
   }
 
-  if (handsOff && joinPreview === "hold") {
+  if (authHandOff && authHandOff.while === destination) {
+    if (joinPreview === "hold") return null;
+    if (joinPreview === "new") {
+      return (
+        <Redirect
+          href={
+            // Today's invite card's own "Have a password?" (#5625).
+            params.password === "1"
+              ? { pathname: authHandOff.to, params: { password: "1" } }
+              : authHandOff.to
+          }
+        />
+      );
+    }
+  }
+
+  const joinHandsOff = HANDED_TO_NEW_JOIN.includes(pathname);
+  if (joinHandsOff && joinPreview === "hold") {
     return null;
   }
-  if (handsOff && joinPreview === "new") {
+  if (joinHandsOff && joinPreview === "new") {
     return (
       <Redirect
         href={
@@ -125,6 +167,7 @@ export default function AuthLayout() {
   if (destination === "terms") {
     if (
       pathname === "/terms" ||
+      pathname === TERMS_FLOW_PATH ||
       pathname === "/create-chapter" ||
       pathname === FOUND_FLOW_PATH
     ) {
@@ -172,7 +215,10 @@ export default function AuthLayout() {
   // straight from sign-in: welcome and the chapter wizard end with their own
   // navigation home, which would replace the check-in a moment after it
   // opened, so a member who had either ahead scans again.
-  const pendingCheckIn = pathname === "/sign-in" ? peekPendingCheckIn() : null;
+  const pendingCheckIn =
+    pathname === "/sign-in" || pathname === SIGN_IN_FLOW_PATH
+      ? peekPendingCheckIn()
+      : null;
   if (pendingCheckIn) {
     return (
       <Redirect

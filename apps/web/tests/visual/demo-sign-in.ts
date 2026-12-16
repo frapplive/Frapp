@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 
 /*
  * The local demo seed's login and chapter, for the signed-in local modes of
@@ -11,6 +11,8 @@ import type { Page } from "@playwright/test";
 const DEMO_EMAIL = "marcus.ellison@example.com";
 const DEMO_PASSWORD = "DemoShowcase!2026";
 const DEMO_CHAPTER_ID = "c0ffee00-0000-4000-8000-000000000001";
+/** Marcus's `users.id` in the demo seed. */
+const DEMO_USER_ID = "c0ffee00-0000-4000-8000-100000000001";
 
 /** A navigation another one replaced, as a redirect does mid-load. */
 const SENT_ON = /ERR_ABORTED|interrupted by another navigation/;
@@ -22,6 +24,7 @@ const SENT_ON = /ERR_ABORTED|interrupted by another navigation/;
  * timeout allows a dev server's first compile of the redirect's route.
  */
 export async function signInAsDemoPresident(page: Page) {
+  await rememberDemoAccount(page.context());
   await page.goto("/sign-in", { waitUntil: "networkidle" });
   await page.fill("#email", DEMO_EMAIL);
   await page.fill("#password", DEMO_PASSWORD);
@@ -34,15 +37,18 @@ export async function signInAsDemoPresident(page: Page) {
   // The active chapter lives in a persisted store only the chapter picker
   // writes, so a fresh sign-in leaves every chapter query disabled
   // (`scripts/demo/capture-screenshots.mjs` says more).
-  await page.evaluate((chapterId) => {
-    localStorage.setItem(
-      "frapp-active-chapter",
-      JSON.stringify({
-        state: { activeChapterId: chapterId, hasHydrated: true },
-        version: 0,
-      }),
-    );
-  }, DEMO_CHAPTER_ID);
+  await page.evaluate(
+    ({ chapterId }) => {
+      localStorage.setItem(
+        "frapp-active-chapter",
+        JSON.stringify({
+          state: { activeChapterId: chapterId, hasHydrated: true },
+          version: 0,
+        }),
+      );
+    },
+    { chapterId: DEMO_CHAPTER_ID },
+  );
   // Seeded logins have accepted no Terms (#2302). The prompt is the
   // dashboard's, so it mounts on a dashboard route, not on the sign-in redirect.
   // An account previewing the new Frapp is sent on from here as the page
@@ -67,6 +73,7 @@ export async function signInAsDemoPresident(page: Page) {
  * (agreed to, as above), the preview notice and What's new.
  */
 export async function dismissNewAppDialogs(page: Page) {
+  await passWelcomeBack(page);
   const agree = page.getByRole("button", { name: "Agree and continue" });
   if (await agree.isVisible().catch(() => false)) {
     await page.getByRole("checkbox").first().check();
@@ -79,4 +86,36 @@ export async function dismissNewAppDialogs(page: Page) {
     if (!(await page.getByRole("dialog").count())) return;
     await page.keyboard.press("Escape");
   }
+}
+
+/**
+ * Welcome back (Cutover 4.6, #6564) shows once when an account that has a
+ * chapter signs in on a browser that has never held it, which is every fresh
+ * test browser. A member presses Continue; so does the test.
+ */
+export async function passWelcomeBack(page: Page) {
+  const heading = page.getByRole("heading", { name: /^Welcome back/ });
+  if (!(await heading.isVisible().catch(() => false))) return;
+  await page.getByRole("button", { name: "Continue" }).click();
+  await heading.waitFor({ state: "detached" });
+}
+
+/**
+ * Marks every page of `context` as a browser that has held the demo account,
+ * before any of the app's code runs, so the new look's Welcome back (#6564),
+ * which a browser new to an account shows once, stays out of the way of what
+ * a test looks at. A test that wants a browser new to the account leaves this
+ * out and meets Welcome back (`passWelcomeBack`).
+ */
+export async function rememberDemoAccount(context: BrowserContext) {
+  await context.addInitScript((userId) => {
+    try {
+      window.localStorage.setItem(
+        "frapp.web.accounts-held",
+        JSON.stringify([userId]),
+      );
+    } catch {
+      // A page without storage meets Welcome back instead.
+    }
+  }, DEMO_USER_ID);
 }

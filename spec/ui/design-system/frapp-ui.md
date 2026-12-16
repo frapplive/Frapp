@@ -389,6 +389,13 @@ A whole number typed in place, at the end of its row (`apps/web/frapp/ui/number-
 - In a form it keeps the value until the form's own commit: Enter (Done on the phone) is the form's.
 - A number that can be negative (a points adjustment) or is a name more than a quantity (a founding year) stays a `TextField`.
 
+### CodeBoxes
+
+An emailed code typed one box a digit (`apps/web/frapp/ui/code-boxes.tsx`, `apps/mobile/frapp/ui/code-boxes.tsx`): the interest form's email check (R15Recruit) and every email code a sign-in asks for (`N-PhoneStates` 1, [#6564](https://github.com/frapplive/Frapp/issues/6564)).
+
+- The code fills from the phone's suggestion: `one-time-code` on web and iOS (`textContentType="oneTimeCode"`), `sms-otp` on Android. A paste anywhere fills from the first box; six digits go at once.
+- `glow="gold"` lights the last filled box in Frapp's gold where Frapp speaks before it knows the chapter (sign-in), never the chapter colour (principle 25).
+
 ### BulletBox
 
 `BulletBox`, a box of bullets with one line a bullet, first needed by the minutes' In short and Announcements (R15Meetings, "Writing minutes by hand", [#7288](https://github.com/frapplive/Frapp/issues/7288)).

@@ -9,6 +9,9 @@ import { USER_SETTINGS_REPOSITORY } from '#domain/repositories/notification.repo
 import { AppSeenService } from '../../application/services/app-seen.service';
 import { SupabaseMemberAppSeenRepository } from '../../infrastructure/supabase/repositories/supabase-member-app-seen.repository';
 import { MEMBER_APP_SEEN_REPOSITORY } from '#domain/repositories/member-app-seen.repository.interface';
+import { MemberDeviceService } from '../../application/services/member-device.service';
+import { SupabaseMemberDeviceRepository } from '../../infrastructure/supabase/repositories/supabase-member-device.repository';
+import { MEMBER_DEVICE_REPOSITORY } from '#domain/repositories/member-device.repository.interface';
 
 @Module({
   providers: [
@@ -31,6 +34,13 @@ import { MEMBER_APP_SEEN_REPOSITORY } from '#domain/repositories/member-app-seen
       provide: MEMBER_APP_SEEN_REPOSITORY,
       useClass: SupabaseMemberAppSeenRepository,
     },
+    // The interceptor also records which signed-in device each session is,
+    // and Signed-in devices reads and ends them (#6564).
+    MemberDeviceService,
+    {
+      provide: MEMBER_DEVICE_REPOSITORY,
+      useClass: SupabaseMemberDeviceRepository,
+    },
   ],
   exports: [
     AuthService,
@@ -38,6 +48,7 @@ import { MEMBER_APP_SEEN_REPOSITORY } from '#domain/repositories/member-app-seen
     USER_REPOSITORY,
     TimeZoneSyncService,
     AppSeenService,
+    MemberDeviceService,
   ],
 })
 export class AuthModule {}

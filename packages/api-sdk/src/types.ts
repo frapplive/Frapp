@@ -2401,6 +2401,66 @@ export interface paths {
         patch: operations["NotificationController_updateSettings_v1"];
         trace?: never;
     };
+    "/v1/users/me/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the devices the caller is signed in on
+         * @description One row per live Auth session: the device asking first (`current: true`), then the most recently used. Each says which app, what to call it and when it was last used. No location and no IP address.
+         */
+        get: operations["MemberDeviceController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users/me/devices/sign-out-others": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign out every device but this one
+         * @description Ends every other Auth session of the caller: their refresh tokens stop working at once and the API refuses their next request. The device asking stays signed in.
+         */
+        post: operations["MemberDeviceController_signOutOthers_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users/me/devices/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Sign out one of the caller’s other devices
+         * @description Ends that Auth session: its refresh token stops working at once and the API refuses its next request. 404 when it is not one of the caller’s live sessions; 400 for the device asking, which signs out from its own menu.
+         */
+        delete: operations["MemberDeviceController_signOut_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/members": {
         parameters: {
             query?: never;
@@ -11657,6 +11717,45 @@ export interface components {
              * @enum {string}
              */
             desktop_app_platform?: "windows" | "mac" | "linux";
+        };
+        MemberDeviceDto: {
+            /**
+             * Format: uuid
+             * @description The Auth session this device is signed in with: what `DELETE /v1/users/me/devices/{sessionId}` takes.
+             */
+            session_id: string;
+            /**
+             * @description Which app: the web dashboard, the phone app or the desktop app. Null for a session the API has not seen since signed-in devices began (#6564).
+             * @enum {string|null}
+             */
+            app: "web" | "mobile" | "desktop" | null;
+            /** @description `ios` / `android` for the phone app, `mac` / `windows` / `linux` for the desktop app, null for the web and unknown sessions. */
+            platform: string | null;
+            /**
+             * @description What to call it, never empty: the phone's model ("iPhone 17"), "Frapp desktop on Mac", the browser and system ("Chrome on Windows"), or "Unknown device". Never a location or an address.
+             * @example iPhone 17
+             */
+            label: string;
+            /** @description True for the device making this request. It is listed first and cannot be signed out from the list. */
+            current: boolean;
+            /**
+             * Format: date-time
+             * @description When this session signed in.
+             */
+            signed_in_at: string | null;
+            /**
+             * Format: date-time
+             * @description When it was last used: the API's last request from it, or Auth's last refresh, whichever is later. Moves at most every few minutes.
+             */
+            last_seen_at: string | null;
+        };
+        MemberDevicesDto: {
+            /** @description The device asking first, then most recently used first. */
+            devices: components["schemas"]["MemberDeviceDto"][];
+        };
+        SignedOutDevicesDto: {
+            /** @description How many devices were signed out. */
+            signed_out: number;
         };
         MemberCustomFieldValueDto: {
             field_id: string;
@@ -25051,6 +25150,90 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["UserSettingsDto"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MemberDeviceController_list_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberDevicesDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MemberDeviceController_signOutOthers_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedOutDevicesDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MemberDeviceController_signOut_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

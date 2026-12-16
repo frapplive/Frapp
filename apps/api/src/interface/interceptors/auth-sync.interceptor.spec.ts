@@ -6,6 +6,7 @@ import { AuthSyncInterceptor } from './auth-sync.interceptor';
 import { AuthService } from '../../application/services/auth.service';
 import { TimeZoneSyncService } from '../../application/services/time-zone-sync.service';
 import { AppSeenService } from '../../application/services/app-seen.service';
+import { MemberDeviceService } from '../../application/services/member-device.service';
 
 describe('AuthSyncInterceptor', () => {
   // The memo is process-wide, so every case uses its own sessions.
@@ -15,6 +16,7 @@ describe('AuthSyncInterceptor', () => {
   let mockAuthService: jest.Mocked<Pick<AuthService, 'syncUser'>>;
   let mockTimeZones: jest.Mocked<Pick<TimeZoneSyncService, 'record'>>;
   let mockAppsSeen: jest.Mocked<Pick<AppSeenService, 'record'>>;
+  let mockDevices: jest.Mocked<Pick<MemberDeviceService, 'record'>>;
 
   const mockCallHandler: CallHandler = {
     handle: () => of({ result: 'ok' }),
@@ -48,6 +50,7 @@ describe('AuthSyncInterceptor', () => {
     };
     mockTimeZones = { record: jest.fn() };
     mockAppsSeen = { record: jest.fn() };
+    mockDevices = { record: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -55,6 +58,7 @@ describe('AuthSyncInterceptor', () => {
         { provide: AuthService, useValue: mockAuthService },
         { provide: TimeZoneSyncService, useValue: mockTimeZones },
         { provide: AppSeenService, useValue: mockAppsSeen },
+        { provide: MemberDeviceService, useValue: mockDevices },
       ],
     }).compile();
 
@@ -170,6 +174,51 @@ describe('AuthSyncInterceptor', () => {
     await interceptor.intercept(ctx, mockCallHandler);
 
     expect(mockAppsSeen.record).toHaveBeenCalledWith('user-1', seen);
+  });
+
+  // #6564: which signed-in device this session is, by its `session_id`.
+  it.each([
+    [
+      'a phone by its model',
+      { 'x-client-version': 'ios/0.13+19', 'x-client-device': 'iPhone 17' },
+      { app: 'mobile', platform: 'ios', label: 'iPhone 17' },
+    ],
+    [
+      'the desktop app',
+      {
+        'x-client-version': 'desktop-mac/0.4.1',
+        origin: PRODUCTION_APP_ORIGIN,
+      },
+      { app: 'desktop', platform: 'mac', label: 'Frapp desktop on Mac' },
+    ],
+    [
+      'a browser by its user agent',
+      {
+        origin: PRODUCTION_APP_ORIGIN,
+        'user-agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      },
+      { app: 'web', platform: null, label: 'Chrome on Windows' },
+    ],
+  ])('records the session as %s', async (_label, headers, device) => {
+    mockAuthService.syncUser.mockResolvedValue({ id: 'user-1' });
+    const request = {
+      supabaseUser: { id: auth('auth-123'), email: 'a@example.com' },
+      jwtClaims: { session_id: 'session-1' },
+      method: 'GET',
+      headers,
+    };
+    const ctx = {
+      switchToHttp: () => ({ getRequest: () => request }),
+    } as unknown as ExecutionContext;
+
+    await interceptor.intercept(ctx, mockCallHandler);
+
+    expect(mockDevices.record).toHaveBeenCalledWith(
+      'user-1',
+      'session-1',
+      device,
+    );
   });
 
   it('records neither the zone nor the app on a DELETE', async () => {
@@ -441,6 +490,7 @@ describe('AuthSyncInterceptor', () => {
         mockAuthService as unknown as AuthService,
         mockTimeZones as unknown as TimeZoneSyncService,
         mockAppsSeen as unknown as AppSeenService,
+        mockDevices as unknown as MemberDeviceService,
       );
       const session = { id: auth('auth-1'), email: 'a@example.com' };
 

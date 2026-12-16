@@ -38,6 +38,7 @@ export * from "./chapter-goals";
 export * from "./chapter-logs";
 export * from "./chapter-query-keys";
 export * from "./chapter-scope";
+export * from "./chapter-street";
 export * from "./chat-activity";
 export * from "./chat-hints";
 export * from "./chat-record-writes";
@@ -138,12 +139,13 @@ export * from "./settings-chapter-profile";
 export * from "./settings-feature-page";
 // The new Settings' Notifications and Chat pages (3F2, #7444).
 export * from "./settings-notifications";
-// The new Settings' twenty pages and who has which (3F, #6456).
+// The new Settings' pages and who has which (3F, #6456).
 export * from "./settings-page-reads";
 export * from "./settings-pages";
 export * from "./settings-search";
 export * from "./settings-user-pages";
 export * from "./setup-checklist";
+export * from "./sign-in";
 export * from "./similar-tasks";
 // Standings: the chapter ranked by points or service hours, in the Directory
 // on both apps (#5950).
@@ -282,7 +284,9 @@ export * from "./use-tasks";
 export * from "./use-type-editor";
 export * from "./use-user";
 export * from "./use-warm-settings-pages";
+export * from "./use-welcome-back";
 export * from "./use-who-can";
+export * from "./welcome-back";
 export * from "./whats-new-seen";
 // The house of rooms and the bid's house moved to @repo/validation so the
 // API's bid email draws the same house (#6566); still exported from here.

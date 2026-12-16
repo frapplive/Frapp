@@ -14,6 +14,7 @@ import { Screen } from "../ui/screen";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { AccountScreen } from "./account-screen";
 import { AppearanceScreen } from "./appearance-screen";
+import { DevicesScreen } from "./devices-screen";
 import { ChapterProfilePageScreen } from "./chapter-profile-screen";
 import {
   ChannelsScreen,
@@ -164,6 +165,8 @@ export const BUILT_PAGE_SCREENS: Partial<
   account: AccountScreen,
   // 3F10 (#7452): Appearance, moved into your Settings.
   appearance: () => <AppearanceScreen />,
+  // Cutover 4.6 (#6564): Signed-in devices.
+  devices: () => <DevicesScreen />,
   // 3F4 (#7446).
   "chapter-profile": ({ view, straight }) => (
     <ChapterProfilePageScreen view={view} straight={straight} />

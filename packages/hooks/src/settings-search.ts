@@ -18,7 +18,7 @@ import { MODULE_SETTINGS } from "./module-settings";
  * (`find-results.ts`).
  *
  * **Every entry has a home** in the new Settings (cutover 3F, #6456): one of
- * its twenty pages and, on a feature page, its tab. `settings-pages.ts`
+ * its pages and, on a feature page, its tab. `settings-pages.ts`
  * holds the pages and decides who has which from these entries, and
  * `settings-registry.spec.ts` holds every stored setting key to an entry.
  *
@@ -61,7 +61,8 @@ export type UserSettingsPageId =
   | "appearance"
   | "linked-apps"
   | "intelligence"
-  | "account";
+  | "account"
+  | "devices";
 
 export type ChapterSettingsPageId =
   | "chapter-profile"
@@ -178,7 +179,7 @@ export type SettingEntry = {
   /** Other words for it: synonyms, what it does, what people call it. */
   keywords: readonly string[];
   /**
-   * Where it lives in the new Settings (3F, #6456): one of the twenty
+   * Where it lives in the new Settings (3F, #6456): one of its
    * pages, and the tab on a feature page (`settings-pages.ts`). Every entry
    * has one, so no setting is left without a page.
    */
@@ -1607,6 +1608,36 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     keywords: ["password", "email", "google sign in", "apple sign in", "login"],
     web: { page: "account", anchor: "account" },
     phone: { screen: "/preferences", page: "account", anchor: "sign-in" },
+  },
+  {
+    // Signed-in devices (#6564, `N-PhoneStates`): where a lost phone gets
+    // signed out. Today's Settings has no such page, so only the new one
+    // lists it; `web` names today's nearest page, Account.
+    id: "signed-in-devices",
+    label: "Signed-in devices",
+    area: "personal",
+    section: "Account",
+    home: { page: "devices" },
+    newSettingsOnly: true,
+    keywords: [
+      "devices",
+      "sessions",
+      "signed in",
+      "lost phone",
+      "log out",
+      "where am i signed in",
+    ],
+    web: { page: "account", anchor: "account" },
+  },
+  {
+    id: "sign-out-everywhere",
+    label: "Sign out everywhere else",
+    area: "personal",
+    section: "Account",
+    home: { page: "devices" },
+    newSettingsOnly: true,
+    keywords: ["log out everywhere", "other devices", "sign out all"],
+    web: { page: "account", anchor: "account" },
   },
   {
     id: "sign-out",

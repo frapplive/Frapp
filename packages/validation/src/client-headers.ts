@@ -46,3 +46,11 @@ export const CLIENT_BUILD_HEADER = "x-client-build";
  * `/v1/bootstrap` all night).
  */
 export const CLIENT_HIDDEN_HEADER = "x-client-hidden";
+
+/**
+ * The phone's model, as the system names it ("iPhone 17", "Pixel 9"), sent
+ * by the phone app so Signed-in devices can say which phone a session is
+ * (#6564). A label only: the API cleans it and keeps it per Auth session. The
+ * web names nothing here; the API reads its browser from the user agent.
+ */
+export const CLIENT_DEVICE_HEADER = "x-client-device";

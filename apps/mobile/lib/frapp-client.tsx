@@ -18,6 +18,7 @@ import { AskConversationHost } from "./ask/ask-conversation";
 import { KeptShellProvider } from "./launch/kept-shell-provider";
 import { readAuthToken } from "./auth-token";
 import { readClientApp, readClientVersion } from "./client-version";
+import { readClientDevice } from "./client-device";
 import { useAuthSession } from "./auth-session";
 import { queryClient } from "./query-client";
 import { createRejectedSessionHandler } from "./rejected-session";
@@ -128,6 +129,8 @@ export function FrappProvider({ children }: { children: React.ReactNode }) {
       // Read once: a running process never changes its native build.
       clientVersion: readClientVersion(),
       clientApp: readClientApp(),
+      // Which phone this is, for Signed-in devices (#6564).
+      clientDevice: readClientDevice(),
       // A 401 means the API no longer accepts this session (an account
       // deleted on another device, most often): sign out once, for every
       // screen. `lib/rejected-session.ts`.

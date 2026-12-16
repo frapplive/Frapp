@@ -21,6 +21,7 @@ export function Checkbox({
   children,
   wordless = false,
   struck = false,
+  testID,
 }: {
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
@@ -39,12 +40,15 @@ export function Checkbox({
    * steps, #7914), as web's `line-through` span draws it.
    */
   struck?: boolean;
+  /** For an end-to-end flow that ticks it (the Terms box, `terms-checkbox`). */
+  testID?: string;
 }) {
   return (
     <Pressable
       accessibilityRole="checkbox"
       accessibilityLabel={children}
       accessibilityState={{ checked, disabled }}
+      testID={testID}
       disabled={disabled}
       onPress={() => {
         selectionHaptic();

@@ -9,6 +9,7 @@ import {
   watchApi,
   type Move,
 } from "./moves";
+import { rememberDemoAccount } from "./demo-sign-in";
 
 /**
  * The app, run for real, before a change merges (#8054, Paul 2026-12-15:
@@ -225,6 +226,9 @@ test.describe("The app, walked on a real stack", () => {
     });
     try {
       await fresh.addCookies(await context.cookies());
+      // Fresh for the channel's rows, not for the account: a browser new to
+      // the account meets Welcome back (#6564) first.
+      await rememberDemoAccount(fresh);
       const reader = await fresh.newPage();
       const readerFaults = watchFaults(reader);
       await reader.goto(page.url(), { waitUntil: "networkidle" });

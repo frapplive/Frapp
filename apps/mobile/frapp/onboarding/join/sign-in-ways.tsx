@@ -1,15 +1,30 @@
-import { useState } from "react";
-import { Platform, StyleSheet, Text, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import {
+  BackHandler,
+  Platform,
+  StyleSheet,
+  Text,
+  type TextInput,
+  View,
+} from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import type { RecordInviteStep } from "@repo/hooks";
 import {
   cooldownCopy,
   describeEmailCodeError,
   describeEmailSendError,
+  describePasswordSignInError,
   EMAIL_CODE_COPY,
   EMAIL_CODE_LENGTH,
+  EMAIL_RESEND_COOLDOWN_SECONDS,
   emailCooldownSeconds,
+  isEmailNotConfirmed,
 } from "@repo/hooks/auth-error-copy";
+import {
+  maskEmail,
+  SIGN_IN_WORDS,
+  useSendAgainCountdown,
+} from "@repo/hooks/sign-in";
 import { JOIN_WORDS } from "@repo/validation";
 import {
   describeOAuthKickoffError,
@@ -20,10 +35,11 @@ import { useAuthSession } from "@/lib/auth-session";
 import { PRIVACY_LINK, TERMS_LINK } from "@/lib/more/legal";
 import { color, space, text } from "../../theme";
 import { Button } from "../../ui/button";
+import { CodeBoxes } from "../../ui/code-boxes";
 import { Field, TextField } from "../../ui/field";
 import { PanelLine } from "./join-frame";
 
-/** The screen a failure report names. */
+/** The screen a failure report names, by default. */
 const SCREEN = "/x/join";
 
 const PROVIDER_WORDS: Record<OAuthProvider, string> = {
@@ -32,36 +48,78 @@ const PROVIDER_WORDS: Record<OAuthProvider, string> = {
 };
 
 /**
- * The ways in under the invite on the phone (`M-Join` 1): Continue with
- * Apple, Continue with Google, Email me a code, and the Terms line. Web's
- * `sign-in-ways.tsx`, word for word. One tap is the sign-in and the join
- * together: `onStart` marks what the visitor started before the sign-in
- * leaves the screen, and the session coming back carries the flow on.
+ * Where the ways in stand (web's `SignInStage`): the buttons, an address
+ * being typed (for a code or with a password), or the code that went to it.
+ */
+export type SignInStage =
+  | { kind: "ways" }
+  | { kind: "email" }
+  | { kind: "password" }
+  | { kind: "code"; email: string; confirm: boolean };
+
+/**
+ * The ways in on the phone (`M-Join` 1, `M-Phone` 1): Continue with Apple,
+ * Continue with Google, Email me a code, and the Terms line. Web's
+ * `sign-in-ways.tsx`, word for word. Under an invite one tap is the sign-in
+ * and the join together: `onStart` marks what the visitor started before
+ * the sign-in leaves the screen, and the session coming back carries the
+ * flow on.
  *
  * Apple first on iOS (App Store Guideline 4.8). Off iOS Apple is only a
  * browser page, so Android offers Google and the email code, as today's
- * sign-in does (`signInProviderLayout`). Full width, as the boards draw a
- * single-column sign-in: the one exception to sized buttons.
+ * sign-in does (`signInProviderLayout`). A member signing back in
+ * (`returning`, Cutover 4.6, #6564) also finds Apple behind Other ways to
+ * sign in there, for an account made on an iPhone, and today's password
+ * accounts behind a quiet "Have a password?". Full width, as the boards
+ * draw a single-column sign-in: the one exception to sized buttons.
  */
 export function SignInWays({
   onStart,
   record,
   disabled = false,
+  returning = false,
+  startWith,
+  screen = SCREEN,
+  onStage,
 }: {
   /** A way in was tapped: the flow notes it, so its return carries on. */
   onStart: () => void;
   record?: RecordInviteStep;
   disabled?: boolean;
+  /** Sign-in's extras: the tucked provider and the password. */
+  returning?: boolean;
+  /** Opens on the password form (today's invite card's `password=1`). */
+  startWith?: "password";
+  /** The screen, for a failure report. */
+  screen?: string;
+  /**
+   * Told each time the stage changes. A screen that passes it draws the
+   * code's title and line itself, so the step leaves its own line out.
+   */
+  onStage?: (stage: SignInStage) => void;
 }) {
   const { signInWithOAuthProvider } = useAuthSession();
   const [pending, setPending] = useState<OAuthProvider | null>(null);
-  const [emailOpen, setEmailOpen] = useState(false);
+  const [stage, setStageState] = useState<SignInStage>(
+    startWith === "password" ? { kind: "password" } : { kind: "ways" },
+  );
+  const [moreOpen, setMoreOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const setStage = (next: SignInStage) => {
+    setStageState(next);
+    onStage?.(next);
+  };
+  useEffect(() => {
+    if (startWith === "password") onStage?.({ kind: "password" });
+    // Once, on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const layout = signInProviderLayout(Platform.OS);
   const providers = [layout.primary, layout.secondary].filter(
     (provider): provider is OAuthProvider => provider !== null,
   );
+  const tucked = returning ? layout.tucked : null;
 
   async function start(provider: OAuthProvider) {
     if (pending) return;
@@ -80,12 +138,16 @@ export function SignInWays({
     }
   }
 
-  if (emailOpen) {
+  if (stage.kind !== "ways") {
     return (
-      <EmailCode
+      <EmailWays
+        initial={stage}
         onSending={onStart}
         record={record}
-        onBack={() => setEmailOpen(false)}
+        onBack={() => setStage({ kind: "ways" })}
+        onStage={setStage}
+        headed={onStage !== undefined}
+        screen={screen}
         disabled={disabled}
       />
     );
@@ -112,9 +174,39 @@ export function SignInWays({
         onPress={() => {
           setError(null);
           record?.({ step: "sign-in-started", method: "email" });
-          setEmailOpen(true);
+          setStage({ kind: "email" });
         }}
       />
+      {tucked && moreOpen ? (
+        <Button
+          wide
+          variant="quiet"
+          label={PROVIDER_WORDS[tucked]}
+          pending={held}
+          onPress={() => void start(tucked)}
+        />
+      ) : null}
+      {returning ? (
+        <View style={styles.quietRow}>
+          {tucked && !moreOpen ? (
+            <Button
+              size="base"
+              label={SIGN_IN_WORDS.otherWays}
+              pending={held}
+              onPress={() => setMoreOpen(true)}
+            />
+          ) : null}
+          <Button
+            size="base"
+            label={SIGN_IN_WORDS.havePassword}
+            pending={held}
+            onPress={() => {
+              setError(null);
+              setStage({ kind: "password" });
+            }}
+          />
+        </View>
+      ) : null}
       {error ? <PanelLine tone="bad">{error}</PanelLine> : null}
       <TermsLine />
     </>
@@ -150,30 +242,73 @@ export function TermsLine() {
   );
 }
 
+/** The code that went out: to which address, whether it confirms one, and the wait. */
+type CodeSent = {
+  email: string;
+  confirm: boolean;
+  cooldown: number;
+  notice: string | null;
+};
+
 /**
- * Email me a code, in place of the buttons: the address, then the six digits
- * from the email typed right here, so nobody leaves the screen. iOS offers
- * the code from Mail above the keyboard (`oneTimeCode`). A new address gets
- * an account on its first code.
+ * Email me a code, or Have a password?, in place of the buttons: the
+ * address, then the six digits from the email typed right here, so nobody
+ * leaves the screen. A new address gets an account on its first code. A
+ * password account never confirmed gets the same boxes for the code its
+ * sign-up email carried (#6134). Android's back steps back as the screen's
+ * own Back does, instead of leaving the screen.
  */
-function EmailCode({
+function EmailWays({
+  initial,
   onSending,
   record,
   onBack,
+  onStage,
+  headed,
+  screen,
   disabled,
 }: {
+  initial: Exclude<SignInStage, { kind: "ways" }>;
   onSending: () => void;
   record?: RecordInviteStep;
   onBack: () => void;
+  onStage: (stage: SignInStage) => void;
+  headed: boolean;
+  screen: string;
   disabled: boolean;
 }) {
-  const { sendEmailCode, verifyEmailCode } = useAuthSession();
-  const [stage, setStage] = useState<"email" | "code">("email");
+  const { sendEmailCode, signInWithPassword } = useAuthSession();
+  const [withPassword] = useState(initial.kind === "password");
   const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
+  const [secret, setSecret] = useState("");
+  const [sent, setSentState] = useState<CodeSent | null>(null);
   const [busy, setBusy] = useState(false);
+  // The code step's own check or resend, so Android's back waits for it.
+  const [codeBusy, setCodeBusy] = useState(false);
+  const passwordField = useRef<TextInput>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+
+  const setSent = (next: CodeSent | null) => {
+    setSentState(next);
+    onStage(
+      next
+        ? { kind: "code", email: next.email, confirm: next.confirm }
+        : { kind: withPassword ? "password" : "email" },
+    );
+  };
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener(
+      "hardwareBackPress",
+      () => {
+        if (busy || codeBusy) return true;
+        if (sent) setSent(null);
+        else onBack();
+        return true;
+      },
+    );
+    return () => subscription.remove();
+  });
 
   async function send() {
     const address = email.trim().toLowerCase();
@@ -185,16 +320,24 @@ function EmailCode({
     setError(null);
     try {
       onSending();
-      await sendEmailCode({ email: address, screen: SCREEN });
+      await sendEmailCode({ email: address, screen });
       record?.({ step: "email-code-sent" });
-      setNotice(null);
-      setStage("code");
+      setSent({
+        email: address,
+        confirm: false,
+        cooldown: EMAIL_RESEND_COOLDOWN_SECONDS,
+        notice: null,
+      });
     } catch (caught) {
       const wait = emailCooldownSeconds(caught);
       if (wait !== undefined) {
         // One went out under a minute ago; its code still works.
-        setNotice(cooldownCopy(wait));
-        setStage("code");
+        setSent({
+          email: address,
+          confirm: false,
+          cooldown: Math.max(1, wait),
+          notice: cooldownCopy(wait),
+        });
         return;
       }
       setError(describeEmailSendError(caught));
@@ -203,17 +346,150 @@ function EmailCode({
     }
   }
 
+  async function signIn() {
+    const address = email.trim().toLowerCase();
+    if (!address.includes("@")) {
+      setError(EMAIL_CODE_COPY.invalidEmail);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      onSending();
+      // Signed in: the session carries the screen on (the auth gate).
+      await signInWithPassword({ email: address, password: secret });
+    } catch (caught) {
+      setSecret("");
+      if (isEmailNotConfirmed(caught)) {
+        // No password gets past this: the code from the sign-up email does.
+        setSent({ email: address, confirm: true, cooldown: 0, notice: null });
+        return;
+      }
+      setError(describePasswordSignInError(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (sent) {
+    return (
+      <CodeStep
+        key={`${sent.confirm ? "confirm" : "code"}:${sent.email}`}
+        sent={sent}
+        headed={headed}
+        screen={screen}
+        record={record}
+        onBack={() => setSent(null)}
+        onBusy={setCodeBusy}
+        disabled={disabled}
+      />
+    );
+  }
+
+  const submit = () => void (withPassword ? signIn() : send());
+  return (
+    <View style={styles.form}>
+      <Field label={JOIN_WORDS.emailLabel} error={withPassword ? null : error}>
+        <TextField
+          value={email}
+          autoFocus
+          autoCapitalize="none"
+          autoComplete="email"
+          keyboardType="email-address"
+          textContentType={withPassword ? "username" : "emailAddress"}
+          returnKeyType={withPassword ? "next" : "send"}
+          disabled={disabled || busy}
+          onChangeText={(next) => {
+            setEmail(next);
+            setError(null);
+          }}
+          // With a password, Next moves on to it, as today's sign-in did.
+          submitBehavior={withPassword ? "submit" : undefined}
+          onSubmitEditing={
+            withPassword ? () => passwordField.current?.focus() : submit
+          }
+        />
+      </Field>
+      {withPassword ? (
+        <Field label={SIGN_IN_WORDS.passwordLabel} error={error}>
+          <TextField
+            ref={passwordField}
+            value={secret}
+            autoCapitalize="none"
+            autoComplete="current-password"
+            textContentType="password"
+            secureTextEntry
+            returnKeyType="go"
+            disabled={disabled || busy}
+            onChangeText={(next) => {
+              setSecret(next);
+              setError(null);
+            }}
+            onSubmitEditing={submit}
+          />
+        </Field>
+      ) : null}
+      <Button
+        wide
+        variant="main"
+        label={withPassword ? SIGN_IN_WORDS.signIn : EMAIL_CODE_COPY.sendLabel}
+        pending={busy || disabled}
+        onPress={submit}
+      />
+      <Button
+        wide
+        variant="quiet"
+        label={JOIN_WORDS.back}
+        pending={busy}
+        onPress={onBack}
+      />
+    </View>
+  );
+}
+
+/**
+ * The six boxes (`N-PhoneStates` 1): the last filled one glows gold, since
+ * Frapp is still speaking, and the keyboard offers the code from Mail.
+ * Send again counts down GoTrue's minute; a wrong code clears the boxes and
+ * says so.
+ */
+function CodeStep({
+  sent,
+  headed,
+  screen,
+  record,
+  onBack,
+  onBusy,
+  disabled,
+}: {
+  sent: CodeSent;
+  headed: boolean;
+  screen: string;
+  record?: RecordInviteStep;
+  onBack: () => void;
+  /** Told while a check or a resend is in flight. */
+  onBusy?: (busy: boolean) => void;
+  disabled: boolean;
+}) {
+  const { resendConfirmation, sendEmailCode, verifyEmailCode } =
+    useAuthSession();
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState(sent.notice);
+  useEffect(() => {
+    onBusy?.(busy);
+  }, [busy, onBusy]);
+  const wait = useSendAgainCountdown(sent.cooldown);
+
   async function verify(value: string) {
     if (busy) return;
     setBusy(true);
     setError(null);
     try {
-      await verifyEmailCode({
-        email: email.trim().toLowerCase(),
-        code: value,
-        screen: SCREEN,
-      });
+      await verifyEmailCode({ email: sent.email, code: value, screen });
       record?.({ step: "email-code-verified" });
+      // Signed in: the session carries the screen on.
     } catch (caught) {
       const { message, wrongCode } = describeEmailCodeError(caught);
       setError(message);
@@ -223,75 +499,67 @@ function EmailCode({
     }
   }
 
-  if (stage === "email") {
-    return (
-      <View style={styles.form}>
-        <Field label={JOIN_WORDS.emailLabel} error={error}>
-          <TextField
-            value={email}
-            autoFocus
-            autoCapitalize="none"
-            autoComplete="email"
-            keyboardType="email-address"
-            textContentType="emailAddress"
-            returnKeyType="send"
-            disabled={disabled || busy}
-            onChangeText={(next) => {
-              setEmail(next);
-              setError(null);
-            }}
-            onSubmitEditing={() => void send()}
-          />
-        </Field>
-        <Button
-          wide
-          variant="main"
-          label={EMAIL_CODE_COPY.sendLabel}
-          pending={busy}
-          onPress={() => void send()}
-        />
-        <Button
-          wide
-          variant="quiet"
-          label={JOIN_WORDS.back}
-          pending={busy}
-          onPress={onBack}
-        />
-      </View>
-    );
+  async function sendAgain() {
+    setBusy(true);
+    setError(null);
+    try {
+      if (sent.confirm) await resendConfirmation({ email: sent.email });
+      else await sendEmailCode({ email: sent.email, screen });
+      setNotice(EMAIL_CODE_COPY.resent(maskEmail(sent.email)));
+      wait.restart(EMAIL_RESEND_COOLDOWN_SECONDS);
+    } catch (caught) {
+      const left = emailCooldownSeconds(caught);
+      if (left !== undefined) wait.restart(Math.max(1, left));
+      else setError(describeEmailSendError(caught));
+    } finally {
+      setBusy(false);
+    }
   }
 
+  const masked = maskEmail(sent.email);
   return (
     <View style={styles.form}>
-      <PanelLine>{notice ?? EMAIL_CODE_COPY.sent(email.trim())}</PanelLine>
-      <Field label={EMAIL_CODE_COPY.codeLabel} error={error}>
-        <TextField
-          value={code}
-          autoFocus
-          keyboardType="number-pad"
-          textContentType="oneTimeCode"
-          autoComplete="one-time-code"
-          maxLength={EMAIL_CODE_LENGTH}
-          disabled={disabled || busy}
-          onChangeText={(typed) => {
-            const next = typed.replace(/\D/g, "").slice(0, EMAIL_CODE_LENGTH);
-            setCode(next);
-            setError(null);
-            // Six digits typed, pasted or filled go at once.
-            if (next.length === EMAIL_CODE_LENGTH) void verify(next);
-          }}
-        />
-      </Field>
+      {headed ? null : (
+        <PanelLine>
+          {sent.confirm
+            ? SIGN_IN_WORDS.confirmLine(masked)
+            : SIGN_IN_WORDS.codeLine(masked)}
+        </PanelLine>
+      )}
+      {notice ? <PanelLine>{notice}</PanelLine> : null}
+      <CodeBoxes
+        value={code}
+        length={EMAIL_CODE_LENGTH}
+        label={EMAIL_CODE_COPY.codeLabel}
+        glow="gold"
+        autoFocus
+        invalid={error !== null}
+        disabled={disabled || busy}
+        onChange={(next) => {
+          setCode(next);
+          setError(null);
+        }}
+        onComplete={(value) => void verify(value)}
+      />
+      {error ? <PanelLine tone="bad">{error}</PanelLine> : null}
+      {wait.seconds > 0 ? (
+        <PanelLine tone="faint">{SIGN_IN_WORDS.sendAgainIn(wait.seconds)}</PanelLine>
+      ) : (
+        <View style={styles.quietRow}>
+          <Button
+            size="base"
+            label={SIGN_IN_WORDS.sendAgain}
+            pending={busy}
+            onPress={() => void sendAgain()}
+          />
+        </View>
+      )}
       <Button
         wide
         variant="quiet"
-        label={EMAIL_CODE_COPY.differentEmail}
+        label={sent.confirm ? JOIN_WORDS.back : EMAIL_CODE_COPY.differentEmail}
         pending={busy}
-        onPress={() => {
-          setStage("email");
-          setCode("");
-          setError(null);
-        }}
+        onPress={onBack}
       />
     </View>
   );
@@ -299,6 +567,7 @@ function EmailCode({
 
 const styles = StyleSheet.create({
   form: { gap: space[3] },
+  quietRow: { flexDirection: "row", justifyContent: "center", gap: space[2] },
   terms: { ...text("caption"), color: color.textFaint, textAlign: "center" },
   link: { color: color.textMuted, textDecorationLine: "underline" },
 });

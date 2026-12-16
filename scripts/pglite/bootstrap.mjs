@@ -16,6 +16,16 @@ export const AUTH_STUBS_SQL = `
   create or replace function auth.uid()  returns uuid language sql as $$ select null::uuid $$;
   create or replace function auth.role() returns text language sql as $$ select 'service_role'::text $$;
   create or replace function auth.jwt()  returns jsonb language sql as $$ select '{}'::jsonb $$;
+  -- The columns of GoTrue's own sessions table that migrations read:
+  -- \`member_devices\` references it and its functions read these (#6564).
+  create table if not exists auth.sessions (
+    id uuid primary key,
+    user_id uuid not null,
+    created_at timestamptz,
+    updated_at timestamptz,
+    not_after timestamptz,
+    user_agent text
+  );
 `;
 
 // Supabase's four roles, created BEFORE the migrations apply. Migrations wrap

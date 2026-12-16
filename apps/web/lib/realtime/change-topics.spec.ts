@@ -73,6 +73,16 @@ const SUBSTRATE = `
     as $$ select 'authenticated'::text $$;
   create function auth.jwt() returns jsonb language sql stable
     as $$ select '{}'::jsonb $$;
+  -- The columns of Auth's own table that migrations read (#6564's
+  -- member_devices references it and its functions read these).
+  create table auth.sessions (
+    id uuid primary key,
+    user_id uuid not null,
+    created_at timestamptz,
+    updated_at timestamptz,
+    not_after timestamptz,
+    user_agent text
+  );
   create role authenticated nologin;
   create role anon nologin;
   create role service_role nologin bypassrls;

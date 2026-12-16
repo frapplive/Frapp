@@ -4,12 +4,17 @@ vi.mock("@repo/hooks", () => ({ useNewFrappPreview: vi.fn() }));
 vi.mock("@/lib/auth-session", () => ({ useAuthSession: vi.fn() }));
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { joinFlowPath, isJoinFlowPath } from "./join-paths";
-import { phoneNewFrappOf } from "./new-frapp-memory";
+import { createElement } from "react";
+import { act, create } from "react-test-renderer";
+import { useNewFrappPreview } from "@repo/hooks";
+import { useAuthSession } from "@/lib/auth-session";
+import { joinFlowPath, isJoinFlowPath, latchesJoinFlow } from "./join-paths";
+import { phoneNewFrappOf, useNewFrappMemory } from "./new-frapp-memory";
 import {
   endJoinFlow,
   hydrateRememberedNewFrapp,
   joinPreviewOf,
+  useJoinPreview,
   rememberNewFrapp,
   resetJoinPreviewForTests,
 } from "./join-preview";
@@ -156,5 +161,54 @@ describe("phoneNewFrappOf (#8023)", () => {
     expect(phoneNewFrappOf({ on: true }, false)).toBe(true);
     expect(phoneNewFrappOf(undefined, true)).toBe(true);
     expect(phoneNewFrappOf(undefined, null)).toBeNull();
+  });
+});
+
+describe("latchesJoinFlow (#6564 review)", () => {
+  it("never latches from sign-in or the Terms prompt, today's or the new Frapp's", () => {
+    for (const path of ["/sign-in", "/terms", "/x/sign-in", "/x/terms"]) {
+      expect(latchesJoinFlow(path)).toBe(false);
+    }
+  });
+
+  it("latches from joining's own routes", () => {
+    for (const path of ["/join", "/welcome", "/x/join", "/x/welcome", "/x/welcome-back"]) {
+      expect(latchesJoinFlow(path)).toBe(true);
+    }
+  });
+});
+
+describe("useJoinPreview's latch (#6564 review)", () => {
+  function answerOn(latch: boolean): boolean {
+    resetJoinPreviewForTests();
+    vi.mocked(useAuthSession).mockReturnValue({
+      status: "authenticated",
+    } as ReturnType<typeof useAuthSession>);
+    vi.mocked(useNewFrappPreview).mockReturnValue({
+      isPending: false,
+      fetchStatus: "idle",
+      data: { on: true },
+    } as unknown as ReturnType<typeof useNewFrappPreview>);
+    let latched = false;
+    function Probe() {
+      useJoinPreview({ latch });
+      latched = useNewFrappMemory().latched;
+      return null;
+    }
+    let tree!: ReturnType<typeof create>;
+    act(() => {
+      tree = create(createElement(Probe));
+    });
+    act(() => tree.unmount());
+    endJoinFlow();
+    return latched;
+  }
+
+  it("a `new` answer on sign-in or Terms leaves the flow unlatched", () => {
+    expect(answerOn(false)).toBe(false);
+  });
+
+  it("a `new` answer while joining latches it", () => {
+    expect(answerOn(true)).toBe(true);
   });
 });

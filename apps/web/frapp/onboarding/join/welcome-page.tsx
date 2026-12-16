@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useMemo, useState, type CSSProperties } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type CSSProperties,
+} from "react";
 import { useRouter } from "next/navigation";
 import {
   finishesOnboarding,
@@ -13,6 +19,7 @@ import {
   useMarkFrontDoorSeen,
   type JoinStep,
 } from "@repo/hooks";
+import { currentUserIdOf } from "@repo/hooks/use-user";
 import { chapterAccentVars } from "@repo/chapter-theme/accent-vars";
 import { JOIN_WORDS } from "@repo/validation";
 import { CHAT_PATH } from "../../shell/pages";
@@ -21,6 +28,7 @@ import { Window } from "../../ui/window";
 import { FrontDoor } from "./front-door";
 import { signInProviderOf, useJoinSession } from "./join-session";
 import { YourRoom } from "./your-room";
+import { rememberHeldAccount } from "../welcome-back/welcome-back-memory";
 
 /**
  * Right after joining, on the web (Cutover 4.2, #6560): Your room, then the
@@ -57,6 +65,13 @@ export function WelcomeSteps({
   const markSeen = useMarkFrontDoorSeen();
   const accent = useChapterAccent();
   const [step, setStep] = useState<JoinStep>("your-room");
+
+  // Joined in this browser: it holds the account now, so Welcome back
+  // (#6564) never follows joining's own welcome.
+  const userId = currentUserIdOf(me.data);
+  useEffect(() => {
+    if (userId) rememberHeldAccount(userId);
+  }, [userId]);
 
   // Decided once the account has answered; a door already walked through
   // is never shown again (on any device, in any chapter).

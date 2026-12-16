@@ -109,6 +109,9 @@ vi.mock("./intelligence-page", () => ({
 vi.mock("./account-page", () => ({
   AccountPage: () => <p>account page</p>,
 }));
+vi.mock("./devices-page", () => ({
+  DevicesPage: () => <p>devices page</p>,
+}));
 vi.mock("./chat-page", async () => {
   const { useState } = await import("react");
   // A page with a page of its own opened from a row (state, not the address).
@@ -149,7 +152,7 @@ describe("the Settings window", () => {
     window.history.replaceState(null, "", "/");
   });
 
-  it("gives a member the six pages under User, opened at the first (R12Member)", () => {
+  it("gives a member the seven pages under User, opened at the first (R12Member)", () => {
     render(<SettingsWindow area="personal" />);
     const pages = list()
       .getAllByRole("button")
@@ -161,6 +164,7 @@ describe("the Settings window", () => {
       "Linked apps",
       "Frapp Intelligence",
       "Account",
+      "Signed-in devices",
       "Use the previous look",
     ]);
     expect(
@@ -199,6 +203,14 @@ describe("the Settings window", () => {
     render(<SettingsWindow area="personal" slug="linked-apps" />);
     expect(screen.getByText("linked apps page")).toBeInTheDocument();
     expect(screen.queryByText(/Each of these opens/)).toBeNull();
+  });
+
+  it("draws Signed-in devices under Your settings (#6564)", () => {
+    render(<SettingsWindow area="personal" slug="devices" />);
+    expect(screen.getByText("devices page")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Signed-in devices" }),
+    ).toBeInTheDocument();
   });
 
   it("draws a built page in its new look (3F2, #7444)", () => {
@@ -241,7 +253,7 @@ describe("the Settings window", () => {
     state.permissions = ["*"];
     state.council = true;
     render(<SettingsWindow area="personal" />);
-    // The six under User, then the council's three: what its routes serve.
+    // The User pages, then the council's three: what its routes serve.
     expect(
       list()
         .getAllByRole("button")
@@ -253,6 +265,7 @@ describe("the Settings window", () => {
       "Linked apps",
       "Frapp Intelligence",
       "Account",
+      "Signed-in devices",
       "Use the previous look",
       "Council profile",
       "Roles and permissions",
@@ -315,18 +328,18 @@ describe("the Settings window", () => {
 
   // #7573: the clusters are named, not split by bare rules, and no two
   // rows share a name.
-  it("gives an exec all twenty, under named Chapter clusters (R12You)", () => {
+  it("gives an exec all twenty-one, under named Chapter clusters (R12You)", () => {
     state.permissions = ["*"];
     const { container } = render(
       <SettingsWindow area="chapter" slug="points" />,
     );
-    // The twenty pages, beside the way back (#8023).
+    // The twenty-one pages, beside the way back (#8023).
     const rows = list()
       .getAllByRole("button")
       .map((row) => row.textContent)
       .filter((row) => row !== "Use the previous look");
-    expect(rows).toHaveLength(20);
-    expect(new Set(rows).size).toBe(20);
+    expect(rows).toHaveLength(21);
+    expect(new Set(rows).size).toBe(21);
     expect(container.ownerDocument.querySelectorAll("nav hr")).toHaveLength(0);
     expect(
       list()

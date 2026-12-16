@@ -1,18 +1,34 @@
 "use client";
 
 import { useState } from "react";
-import type { ChapterMembershipSummary } from "@repo/hooks";
-import { CHOOSE_CHAPTER_WORDS } from "@repo/validation";
+import {
+  firstOnStreet,
+  houseInputFrom,
+  useChapterStreet,
+  useCurrentUser,
+  type ChapterMembershipSummary,
+  type ChapterOnStreet,
+} from "@repo/hooks";
+import { space } from "@repo/theme/tokens";
+import { CHAPTER_STREET_WORDS, CHOOSE_CHAPTER_WORDS } from "@repo/validation";
 import { useSelectChapter } from "@/lib/auth/select-chapter";
-import { ChapterMark } from "../shell/chapter-mark";
-import { Group, Row } from "../ui/row";
-import { GateFrame } from "./gate-frame";
+import { House } from "../onboarding/house";
+import { JoinFrame, JoinHeading } from "../onboarding/join/join-frame";
+import { JOIN_PATH } from "../routes";
+import { Button } from "../ui/button";
+import { cn } from "../ui/cn";
+import { FOCUS_CLASS } from "../ui/focus";
 
 /**
- * Which chapter to open, for a member of several with none chosen yet: a
- * new browser whose sign-in named none. One row per chapter, and a press
- * opens it; the gate then carries on with that chapter's own questions.
- * Inside the app the same list opens from Switch chapter.
+ * "Your chapters" (Cutover 4.4, #6562, restyled in 4.6, #6564 after
+ * `N-PhoneStates` "Two chapters"), for a member of several with none chosen
+ * yet: a new browser whose sign-in named none. "Where to, Jordan?" over the
+ * member's chapters as houses on one street, each with its mark, member
+ * count and unread count (`useChapterStreet`). The first is outlined; a
+ * press outlines another, and Open <chapter> opens it; the gate then carries
+ * on with that chapter's own questions (Welcome back among them). Join
+ * another chapter opens joining. Inside the app the same list opens from
+ * Switch chapter. The phone's `choose-chapter-screen.tsx`.
  */
 export function ChooseChapterPage({
   memberships,
@@ -20,8 +36,17 @@ export function ChooseChapterPage({
   memberships: readonly ChapterMembershipSummary[];
 }) {
   const selectChapter = useSelectChapter();
+  const me = useCurrentUser();
+  const ids = memberships.map((row) => row.chapter_id);
+  const street = useChapterStreet(ids, { enabled: ids.length > 0 });
+  const [chosen, setChosen] = useState<string | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+
+  const selected =
+    chosen && ids.includes(chosen) ? chosen : firstOnStreet(ids, null);
+  const selectedRow =
+    memberships.find((row) => row.chapter_id === selected) ?? null;
 
   async function open(chapterId: string) {
     if (opening) return;
@@ -34,33 +59,125 @@ export function ChooseChapterPage({
     }
   }
 
+  const name =
+    (me.data as { display_name?: string | null } | undefined)?.display_name ??
+    null;
+
   return (
-    <GateFrame label={CHOOSE_CHAPTER_WORDS.title}>
-      <h1 className="fr:text-heading fr:font-semibold">
-        {CHOOSE_CHAPTER_WORDS.title}
-      </h1>
-      <Group>
-        {memberships.map((membership) => (
-          <Row
-            key={membership.chapter_id}
-            lead={
-              <ChapterMark
-                name={membership.chapter.name}
-                branding={membership.chapter.branding}
-              />
-            }
-            title={membership.chapter.name}
-            meta={membership.chapter.university}
-            emphasis={opening === membership.chapter_id ? "read" : "normal"}
-            onOpen={() => void open(membership.chapter_id)}
-          />
-        ))}
-      </Group>
-      {failed ? (
-        <p role="alert" className="fr:text-label fr:text-bad">
-          {CHOOSE_CHAPTER_WORDS.failed}
-        </p>
-      ) : null}
-    </GateFrame>
+    <JoinFrame
+      label={CHAPTER_STREET_WORDS.eyebrow}
+      heading={
+        <JoinHeading
+          eyebrow={CHAPTER_STREET_WORDS.eyebrow}
+          title={CHAPTER_STREET_WORDS.title(name)}
+        />
+      }
+      house={(width) => (
+        <ul className="fr:m-0 fr:flex fr:list-none fr:flex-wrap fr:items-end fr:gap-3 fr:p-0">
+          {memberships.map((membership) => (
+            <ChapterHouse
+              key={membership.chapter_id}
+              membership={membership}
+              onStreet={street[membership.chapter_id]}
+              width={
+                (width - space[3] * (Math.min(memberships.length, 2) - 1)) /
+                Math.min(Math.max(memberships.length, 1), 2)
+              }
+              selected={membership.chapter_id === selected}
+              onPress={() => setChosen(membership.chapter_id)}
+            />
+          ))}
+        </ul>
+      )}
+      panel={
+        <>
+          {failed ? (
+            <p role="alert" className="fr:m-0 fr:text-label fr:text-bad">
+              {CHOOSE_CHAPTER_WORDS.failed}
+            </p>
+          ) : null}
+          {selectedRow ? (
+            <Button
+              variant="main"
+              pending={opening !== null}
+              onClick={() => void open(selectedRow.chapter_id)}
+            >
+              {CHAPTER_STREET_WORDS.open(selectedRow.chapter.name)}
+            </Button>
+          ) : null}
+          <Button onClick={() => window.location.assign(JOIN_PATH)}>
+            {CHAPTER_STREET_WORDS.another}
+          </Button>
+        </>
+      }
+    />
+  );
+}
+
+/** One chapter's house on the street, with its name and counts under it. */
+function ChapterHouse({
+  membership,
+  onStreet,
+  width,
+  selected,
+  onPress,
+}: {
+  membership: ChapterMembershipSummary;
+  onStreet: ChapterOnStreet | undefined;
+  width: number;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const chapter = membership.chapter;
+  const house = onStreet?.house;
+  const members = onStreet?.members ?? null;
+  const unread = onStreet?.unread ?? 0;
+  return (
+    <li style={{ width }}>
+      <button
+        type="button"
+        aria-pressed={selected}
+        aria-label={[
+          chapter.name,
+          members !== null ? CHAPTER_STREET_WORDS.members(members) : null,
+          unread > 0 ? CHAPTER_STREET_WORDS.unread(unread) : null,
+        ]
+          .filter(Boolean)
+          .join(", ")}
+        data-chapter={membership.chapter_id}
+        onClick={onPress}
+        className={cn(
+          "fr:flex fr:w-full fr:flex-col fr:items-center fr:gap-2 fr:border-0 fr:bg-transparent fr:p-0 fr:text-left",
+          FOCUS_CLASS,
+        )}
+      >
+        <House
+          input={house ? houseInputFrom(house) : null}
+          state={house ? "lit" : "blueprint"}
+          chapter={{ name: chapter.name, branding: chapter.branding ?? null }}
+          width={width}
+        />
+        <span
+          className={cn(
+            "fr:flex fr:w-full fr:flex-col fr:gap-1 fr:rounded-group fr:border fr:bg-raised fr:p-3",
+            selected ? "fr:border-text-muted" : "fr:border-line",
+          )}
+        >
+          <span className="fr:text-label fr:font-semibold fr:text-text">
+            {chapter.name}
+          </span>
+          {members !== null ? (
+            <span className="fr:text-meta fr:text-text-muted">
+              {CHAPTER_STREET_WORDS.members(members)}
+            </span>
+          ) : null}
+          {unread > 0 ? (
+            <span className="fr:mt-1 fr:self-start fr:rounded-chip fr:bg-accent-subtle-bg fr:px-2 fr:py-0.5 fr:text-caption fr:font-semibold fr:text-accent-text">
+              {CHAPTER_STREET_WORDS.unread(unread)}
+            </span>
+          ) : null}
+        </span>
+      </button>
+    </li>
   );
 }

@@ -6,10 +6,18 @@ import {
   type ClipboardEvent,
   type KeyboardEvent,
 } from "react";
-import { cn } from "../../ui/cn";
+import { cn } from "./cn";
 
 const BOX_CLASS =
-  "fr:size-control-large fr:min-w-0 fr:rounded-control fr:border fr:border-field-edge fr:bg-fill-field fr:text-center fr:font-sans fr:text-body-large fr:font-bold fr:text-text fr:outline-none fr:transition-colors fr:hover:border-control-mark fr:focus:border-accent-text fr:focus:ring-3 fr:focus:ring-accent-subtle-bg fr:disabled:opacity-disabled fr:aria-invalid:border-bad-edge";
+  "fr:size-control-large fr:min-w-0 fr:rounded-control fr:border fr:bg-fill-field fr:text-center fr:font-sans fr:text-body-large fr:font-bold fr:text-text fr:outline-none fr:transition-colors fr:disabled:opacity-disabled fr:aria-invalid:border-bad-edge";
+
+/** A box at rest: its edge answers the pointer, and the focus is the accent. */
+const BOX_PLAIN_CLASS =
+  "fr:border-field-edge fr:hover:border-control-mark fr:focus:border-accent-text fr:focus:ring-3 fr:focus:ring-accent-subtle-bg";
+
+/** The last filled box in Frapp's gold, its edge and a soft ring. */
+const GOLD_GLOW_CLASS =
+  "fr:border-house-gold fr:ring-3 fr:ring-house-gold-wash";
 
 /** Only the digits, at most `length` of them. */
 export function codeDigits(text: string, length: number): string {
@@ -33,6 +41,8 @@ export function CodeBoxes({
   invalid = false,
   describedBy,
   disabled = false,
+  autoFocus = false,
+  glow,
   onComplete,
 }: {
   value: string;
@@ -43,6 +53,13 @@ export function CodeBoxes({
   invalid?: boolean;
   describedBy?: string;
   disabled?: boolean;
+  /** Puts the caret in the first box on arrival. */
+  autoFocus?: boolean;
+  /**
+   * Lights the last filled box: `gold` where Frapp speaks before it knows
+   * the chapter (sign-in, `N-PhoneStates` 1), never the chapter colour.
+   */
+  glow?: "gold";
   /** Called with the code once the last box is filled. */
   onComplete?: (code: string) => void;
 }) {
@@ -58,6 +75,15 @@ export function CodeBoxes({
     box?.focus();
     box?.select();
   };
+
+  // Back to the first box when the code is cleared and the boxes answer
+  // again (a wrong code), so the member can retype at once: disabling the
+  // focused box while it was checked dropped the focus (#6564 review).
+  useEffect(() => {
+    if (autoFocus && !disabled && value === "") focus(0);
+    // `focus` reads only refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoFocus, disabled, value]);
 
   const write = (next: string, focusAt: number) => {
     const digits = codeDigits(next, length);
@@ -113,6 +139,9 @@ export function CodeBoxes({
     write(digits, digits.length);
   };
 
+  // The box the last digit went into, while the code is being typed.
+  const lit = glow === "gold" && value.length > 0 ? value.length - 1 : null;
+
   return (
     <div
       role="group"
@@ -134,6 +163,8 @@ export function CodeBoxes({
           // `onType` spreads it.
           maxLength={length}
           disabled={disabled}
+          autoFocus={autoFocus && at === 0}
+          data-glow={lit === at ? "" : undefined}
           value={value[at] ?? ""}
           // The next empty box is the one to type in: a press on a later
           // one still lands where the code continues.
@@ -144,7 +175,7 @@ export function CodeBoxes({
           onChange={(event) => onType(at, event.target.value)}
           onKeyDown={(event) => onKeyDown(at, event)}
           onPaste={onPaste}
-          className={cn(BOX_CLASS)}
+          className={cn(BOX_CLASS, lit === at ? GOLD_GLOW_CLASS : BOX_PLAIN_CLASS)}
         />
       ))}
     </div>

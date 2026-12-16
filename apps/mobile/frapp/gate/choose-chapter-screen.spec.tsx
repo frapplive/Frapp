@@ -15,6 +15,8 @@ const state = vi.hoisted(() => ({
   >(async () => true),
   signOut: vi.fn(async () => undefined),
   endJoinFlow: vi.fn(),
+  chapterId: null as string | null,
+  street: {} as Record<string, unknown>,
 }));
 
 vi.mock("@repo/hooks", async () => {
@@ -24,12 +26,14 @@ vi.mock("@repo/hooks", async () => {
     ...actual,
     useChapterAccent: () => null,
     useListChapters: () => state.chapters,
+    useCurrentUser: () => ({ data: { id: "u1", display_name: "Jordan Reyes" } }),
+    useChapterStreet: () => state.street,
   };
 });
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({
     status: "authenticated",
-    chapterId: null,
+    chapterId: state.chapterId,
     signOut: state.signOut,
   }),
 }));
@@ -45,7 +49,7 @@ vi.mock("@/lib/select-chapter", () => ({
 
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
-import { CHOOSE_CHAPTER_WORDS } from "@repo/validation";
+import { CHAPTER_STREET_WORDS, CHOOSE_CHAPTER_WORDS } from "@repo/validation";
 import { FrappUi } from "../ui/provider";
 import { ChooseChapterScreen } from "./choose-chapter-screen";
 
@@ -58,7 +62,7 @@ const member = (id: string, name: string, university: string) => ({
   chapter: { id, name, university },
 });
 
-describe("the phone's new chapter list (#6562)", () => {
+describe("the phone's chapter list, Your chapters (#6562, #6564)", () => {
   const router = vi.mocked(useRouter)();
   let tree: ReactTestRenderer | undefined;
   const press = pressByLabel(() => tree!);
@@ -70,6 +74,11 @@ describe("the phone's new chapter list (#6562)", () => {
       member("c-ridge", "Ridge", "Ridge State"),
     ];
     state.chapters.isError = false;
+    state.chapterId = null;
+    state.street = {
+      "c-north": { house: undefined, members: 47, unread: 12 },
+      "c-ridge": { house: undefined, members: 23, unread: 0 },
+    };
     state.select.mockImplementation(async () => true);
   });
   afterEach(() => {
@@ -88,23 +97,40 @@ describe("the phone's new chapter list (#6562)", () => {
     return screenText(tree!);
   }
 
-  it("lists the account's chapters", () => {
+  it("draws each chapter as a house on one street, with its counts", () => {
     const words = draw();
-    expect(words).toContain(CHOOSE_CHAPTER_WORDS.title);
+    expect(words).toContain(CHAPTER_STREET_WORDS.eyebrow);
+    expect(words).toContain("Where to, Jordan?");
     expect(words).toContain("Northfield");
-    expect(words).toContain("Ridge State");
+    expect(words).toContain("47 members");
+    expect(words).toContain("12 new");
+    expect(words).toContain("23 members");
+    // A chapter with nothing unread shows no count.
+    expect(words).not.toContain("0 new");
   });
 
-  it("opens the pressed chapter through the chapter switch, then the app", async () => {
+  it("outlines the chapter this phone last had open, else the first", () => {
     draw();
-    await press.press(/Ridge/);
+    expect(screenText(tree!)).toContain("Open Northfield");
+    act(() => tree?.unmount());
+    state.chapterId = "c-ridge";
+    draw();
+    expect(screenText(tree!)).toContain("Open Ridge");
+  });
+
+  it("a press outlines another house; Open opens it through the chapter switch, then the app", async () => {
+    draw();
+    await press.press(/^Ridge/);
+    expect(state.select).not.toHaveBeenCalled();
+    await press.press("Open Ridge");
     expect(state.select).toHaveBeenCalledWith("c-ridge", expect.anything());
     expect(router.replace).toHaveBeenCalledWith("/x/chat");
   });
 
   it("ends the join layout's latch once the switch takes, before the app", async () => {
+    state.chapterId = "c-ridge";
     draw();
-    await press.press(/Ridge/);
+    await press.press("Open Ridge");
     expect(state.endJoinFlow).toHaveBeenCalledTimes(1);
     expect(state.endJoinFlow.mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(router.replace).mock.invocationCallOrder[0]!,
@@ -113,8 +139,9 @@ describe("the phone's new chapter list (#6562)", () => {
 
   it("keeps the latch when the switch fails", async () => {
     state.select.mockImplementation(async () => false);
+    state.chapterId = "c-ridge";
     draw();
-    await press.press(/Ridge/);
+    await press.press("Open Ridge");
     expect(state.endJoinFlow).not.toHaveBeenCalled();
   });
 
@@ -124,7 +151,7 @@ describe("the phone's new chapter list (#6562)", () => {
       return false;
     });
     draw();
-    await press.press(/Northfield/);
+    await press.press("Open Northfield");
     expect(router.replace).not.toHaveBeenCalled();
     expect(state.chapters.refetch).toHaveBeenCalledTimes(1);
     expect(screenText(tree!)).toContain(CHOOSE_CHAPTER_WORDS.refused);
@@ -134,7 +161,7 @@ describe("the phone's new chapter list (#6562)", () => {
   it("signs out, even while a switch is still on its way", async () => {
     state.select.mockImplementation(() => new Promise<boolean>(() => {}));
     draw();
-    await press.press(/Northfield/);
+    await press.press("Open Northfield");
     const [signOut] = tree!.root.findAll(
       (node) =>
         node.props.accessibilityLabel === CHOOSE_CHAPTER_WORDS.signOut &&
@@ -148,15 +175,15 @@ describe("the phone's new chapter list (#6562)", () => {
   it("says so when the switch fails, and leaves the list up", async () => {
     state.select.mockImplementation(async () => false);
     draw();
-    await press.press(/Northfield/);
+    await press.press("Open Northfield");
     expect(router.replace).not.toHaveBeenCalled();
     expect(state.chapters.refetch).not.toHaveBeenCalled();
     expect(screenText(tree!)).toContain(CHOOSE_CHAPTER_WORDS.failed);
   });
 
-  it("Join or start another opens joining", async () => {
+  it("Join another chapter opens joining", async () => {
     draw();
-    await press.press(CHOOSE_CHAPTER_WORDS.another);
+    await press.press(CHAPTER_STREET_WORDS.another);
     expect(router.push).toHaveBeenCalledWith("/x/join");
   });
 

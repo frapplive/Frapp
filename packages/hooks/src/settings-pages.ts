@@ -47,10 +47,11 @@ export type SettingsPage = {
 };
 
 /**
- * The twenty pages, in the list's order (R12You, R12Phones). Appearance
+ * The twenty-one pages, in the list's order (R12You, R12Phones). Appearance
  * joined User in 3F10 (#7452): no board draws it, so it sits after Chat,
  * beside the other choices about how Frapp looks to you (Chat density),
  * as Discord's and Slack's settings keep Appearance among your own.
+ * Signed-in devices joined User in Cutover 4.6 (#6564), after Account.
  */
 export const SETTINGS_PAGES: readonly SettingsPage[] = [
   {
@@ -87,6 +88,15 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     area: "personal",
     slug: "account",
     title: "Account",
+    cluster: 0,
+  },
+  {
+    // Beside Account (#6564): where a lost phone gets signed out, as
+    // Discord's Devices and Google's Your devices sit with your account.
+    id: "devices",
+    area: "personal",
+    slug: "devices",
+    title: "Signed-in devices",
     cluster: 0,
   },
   {
@@ -304,10 +314,11 @@ function listedHere(entry: SettingEntry, ctx: SettingsPagesContext): boolean {
 
 /**
  * The pages built in the new look, each step of 3F adding its own (#6456),
- * all twenty since 3F10 (#7452). Web's window (`BUILT_PAGE_VIEWS`) and the
+ * all twenty since 3F10 (#7452), and Signed-in devices since 4.6
+ * (#6564). Web's window (`BUILT_PAGE_VIEWS`) and the
  * phone's page screen (`BUILT_PAGE_SCREENS`) each hold a view per id here,
  * their specs hold them to it, and the registry test holds it to the
- * twenty. A page missing from here has no view: web's window assumes one,
+ * list. A page missing from here has no view: web's window assumes one,
  * and the phone shows its no-page screen. Until #7573 an unbuilt page
  * listed its settings instead; that list is gone with the last of them.
  */
@@ -342,6 +353,8 @@ export const BUILT_SETTINGS_PAGES: readonly SettingsPageId[] = [
   "logs",
   "reports",
   "appearance",
+  // Cutover 4.6 (#6564): Signed-in devices, under User.
+  "devices",
 ];
 
 export function isSettingsPageBuilt(id: SettingsPageId): boolean {
@@ -388,8 +401,8 @@ export function settingsOnPage(
 
 /**
  * The pages this viewer has, in the list's order: each one holding at least
- * one setting they can change or read (#7900). A member has the six under User, a chair
- * those and their own area, an exec all twenty (R12Member, R12Chair).
+ * one setting they can change or read (#7900). A member has the seven under User, a chair
+ * those and their own area, an exec all twenty-one (R12Member, R12Chair).
  */
 export function settingsPagesFor(ctx: SettingsPagesContext): SettingsPage[] {
   const listed = new Set(

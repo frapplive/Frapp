@@ -21,6 +21,10 @@ import {
   BID_FLOW_PATH,
   CHOOSE_CHAPTER_PATH,
   FOUND_FLOW_PATH,
+  latchesJoinFlow,
+  SIGN_IN_FLOW_PATH,
+  TERMS_FLOW_PATH,
+  WELCOME_BACK_PATH,
   WELCOME_FLOW_PATH,
 } from "./join-paths";
 import { useJoinPreview } from "./join-preview";
@@ -30,6 +34,8 @@ const TODAY_JOIN = "/join";
 const TODAY_WELCOME = "/welcome";
 const TODAY_CREATE_CHAPTER = "/create-chapter";
 const TODAY_CHAPTER_PICKER = "/chapter-picker";
+const TODAY_SIGN_IN = "/sign-in";
+const TODAY_TERMS = "/terms";
 
 /**
  * Where today's app takes a visit to `pathname`. Today's phone has no bid
@@ -38,8 +44,13 @@ const TODAY_CHAPTER_PICKER = "/chapter-picker";
  */
 export function todayPathFor(pathname: string, token: string | null): string {
   if (pathname === BID_FLOW_PATH || pathname === BID_CONFIRM_PATH) return "/";
+  // Today's app has no Welcome back: straight in.
+  if (pathname === WELCOME_BACK_PATH) return "/";
   if (pathname === WELCOME_FLOW_PATH) return TODAY_WELCOME;
   if (pathname === FOUND_FLOW_PATH) return TODAY_CREATE_CHAPTER;
+  // Sign-in and the Terms prompt (Cutover 4.6, #6564): today's own.
+  if (pathname === SIGN_IN_FLOW_PATH) return TODAY_SIGN_IN;
+  if (pathname === TERMS_FLOW_PATH) return TODAY_TERMS;
   if (pathname === CHOOSE_CHAPTER_PATH) return TODAY_CHAPTER_PICKER;
   return token
     ? `${TODAY_JOIN}?token=${encodeURIComponent(token)}`
@@ -61,7 +72,7 @@ export function JoinLayout() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useGlobalSearchParams<InviteParams>();
-  const preview = useJoinPreview();
+  const preview = useJoinPreview({ latch: latchesJoinFlow(pathname) });
   const token = inviteFromParams(params);
   const bidToken = typeof params.token === "string" ? params.token : null;
 

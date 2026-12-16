@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+  isApplePrivateRelay,
   joinFirstName,
+  SIGN_IN_WORDS,
   useAccessibleChapters,
   useCurrentUser,
   useMyPermissions,
@@ -42,6 +44,12 @@ import { SchoolChapters, useSchoolChaptersPending } from "./school-chapters";
  * (#5933). Sign out closes the page, as today's "Signed in as" line offers
  * it, for an account signed in as the wrong person. Replaces today's `/join`
  * without an invite, and the chapter switcher's Join another chapter.
+ *
+ * An account signed in with Apple's Hide My Email (#5775, `N-PhoneStates`
+ * 4) with no chapter and nothing waiting is told why: the chapter knows the
+ * member by another address. Its main way on is Sign in another way, which
+ * signs out to sign-in; Paste a link and a quiet Start a chapter follow
+ * (`RelayAccount`).
  *
  * The proxy signs a visitor in before this page (only an invite link opens
  * `/join` signed out). A member who came from sign-in's "Join your chapter"
@@ -118,6 +126,23 @@ export function NoChapter() {
   );
   const current = memberships[0]?.chapter?.name ?? null;
   const waiting = offers.data ?? [];
+  const email = session.user?.email ?? null;
+
+  if (!current && waiting.length === 0 && isApplePrivateRelay(email)) {
+    return (
+      <RelayAccount
+        email={email ?? ""}
+        pasting={pasting}
+        onPaste={() => setPasting(true)}
+        leaving={leave.leaving === "sign-out"}
+        leaveFailed={leaveFailed}
+        onSignInAnotherWay={() => {
+          setLeaveFailed(false);
+          void leave.signOut();
+        }}
+      />
+    );
+  }
 
   return (
     <JoinFrame
@@ -223,6 +248,89 @@ export function NoChapter() {
             }}
           >
             {SHELL_WORDS.signOut}
+          </Button>
+          {leaveFailed ? (
+            <p
+              role="alert"
+              className="fr:m-0 fr:text-center fr:text-meta fr:text-bad"
+            >
+              {TERMS_PROMPT_COPY.signOutFailed}
+            </p>
+          ) : null}
+        </>
+      }
+    />
+  );
+}
+
+/**
+ * Wrong account (`N-PhoneStates` 4, #5775): Apple's Hide My Email gave Frapp
+ * an address the chapter never saw, so instead of an empty app the page says
+ * why in one line and leads with signing in the way the member did before.
+ * Start a chapter stays quiet, so nobody founds a second Northfield by
+ * mistake. The account itself can't be merged with the chapter's from here.
+ */
+function RelayAccount({
+  email,
+  pasting,
+  onPaste,
+  leaving,
+  leaveFailed,
+  onSignInAnotherWay,
+}: {
+  email: string;
+  pasting: boolean;
+  onPaste: () => void;
+  leaving: boolean;
+  leaveFailed: boolean;
+  onSignInAnotherWay: () => void;
+}) {
+  return (
+    <JoinFrame
+      label={SIGN_IN_WORDS.relayTitle}
+      heading={
+        <JoinHeading
+          gold
+          eyebrow={SIGN_IN_WORDS.eyebrow}
+          title={SIGN_IN_WORDS.relayTitle}
+          line={SIGN_IN_WORDS.signedInAs(email)}
+        />
+      }
+      house={(width) => <House state="outline" width={width} />}
+      panel={
+        <>
+          <section
+            aria-label={SIGN_IN_WORDS.relayCardTitle}
+            className="fr:flex fr:flex-col fr:gap-1 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:p-3"
+          >
+            <h2 className="fr:m-0 fr:text-label fr:font-semibold fr:text-text">
+              {SIGN_IN_WORDS.relayCardTitle}
+            </h2>
+            <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+              {SIGN_IN_WORDS.relayCardLine}
+            </p>
+          </section>
+          <Button
+            variant="main"
+            className="fr:w-full"
+            pending={leaving}
+            onClick={onSignInAnotherWay}
+          >
+            {SIGN_IN_WORDS.signInAnotherWay}
+          </Button>
+          {pasting ? (
+            <OtherLinkForm autoFocus />
+          ) : (
+            <Button className="fr:w-full" onClick={onPaste}>
+              {JOIN_WORDS.pasteLink}
+            </Button>
+          )}
+          <Button
+            asChild
+            variant="quiet"
+            className="fr:w-full fr:border-transparent fr:bg-transparent"
+          >
+            <a href={FOUND_PATH}>{JOIN_WORDS.startChapter}</a>
           </Button>
           {leaveFailed ? (
             <p
