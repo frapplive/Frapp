@@ -151,6 +151,17 @@ describe("the poll card's line", () => {
     ).toBe("1 of 5 voted · No end date");
   });
 
+  it("says what a closed multi-choice poll allowed, as today's card does", () => {
+    expect(
+      pollCardFacts(
+        { ...POLL, choice_mode: "multi", closed_at: NOW.toISOString() },
+        tally(2),
+        null,
+        NOW.getTime(),
+      ),
+    ).toBe("More than one choice was allowed · 2 voted · Closed");
+  });
+
   it("leaves pick any to the type line on a multi-choice poll (#8070)", () => {
     expect(
       pollCardFacts(
@@ -164,11 +175,18 @@ describe("the poll card's line", () => {
 });
 
 describe("the poll card's type line", () => {
-  it("says Pick any only on a poll that takes more than one pick", () => {
-    expect(pollCardType(POLL)).toBe("Poll");
-    expect(pollCardType({ ...POLL, choice_mode: "multi" })).toBe(
+  it("says Pick any only on an open poll that takes more than one pick", () => {
+    const now = NOW.getTime();
+    expect(pollCardType(POLL, now)).toBe("Poll");
+    expect(pollCardType({ ...POLL, choice_mode: "multi" }, now)).toBe(
       "Poll · Pick any",
     );
+    expect(
+      pollCardType(
+        { ...POLL, choice_mode: "multi", closed_at: NOW.toISOString() },
+        now,
+      ),
+    ).toBe("Poll");
   });
 });
 

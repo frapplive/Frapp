@@ -39,6 +39,7 @@ import { readRolePickerPayload, type RolePickerPayload } from "./role-pickers";
 import { readSignupPayload, type SignupPayload } from "./signups";
 import {
   isMultiChoicePoll,
+  pollChoiceHint,
   readPollPayload,
   type PollPayload,
   type PollTally,
@@ -267,19 +268,23 @@ export function eventCardFacts(
 }
 
 /**
- * A poll's type line: "Poll · Pick any" for one that takes more than one
- * pick, else "Poll" (#8070). Its options' marks say the same by shape.
+ * A poll's type line: "Poll · Pick any" for an open one that takes more
+ * than one pick, else "Poll" (#8070). Its options' marks say the same by
+ * shape. A closed one asks nobody to pick: its facts line says what it
+ * allowed instead (`pollCardFacts`).
  */
-export function pollCardType(payload: PollPayload): string {
-  return isMultiChoicePoll(payload)
+export function pollCardType(payload: PollPayload, now: number): string {
+  return isMultiChoicePoll(payload) && !isCardClosed(payload, now)
     ? CHAT_CARD_WORDS.typed(CHAT_CARD_WORDS.poll, CHAT_CARD_WORDS.pickAny)
     : CHAT_CARD_WORDS.poll;
 }
 
 /**
  * The line under a poll's options: "24 of 47 voted · Closes Monday at 9:00
- * PM". A poll with no deadline says so, and a closed one says Closed. Pick
- * any is said by the type line (`pollCardType`), not here (#8070). `members` is
+ * PM". A poll with no deadline says so, and a closed one says Closed. An
+ * open poll's Pick any is said by the type line (`pollCardType`), not here
+ * (#8070); a closed multi-choice poll leads with "More than one choice was
+ * allowed" (`pollChoiceHint`), as today's card says. `members` is
  * how many can read the conversation, or `null` while that is unknown; a
  * count lower than the voters (members who left) isn't drawn.
  */
@@ -302,7 +307,7 @@ export function pollCardFacts(
     : payload.closes_at
       ? formatEndsLabel("Closes", payload.closes_at, new Date(now))
       : CHAT_CARD_WORDS.noEndDate;
-  return cardFacts(voted, closing);
+  return cardFacts(closed && pollChoiceHint(payload, true), voted, closing);
 }
 
 /**

@@ -104,6 +104,7 @@ import {
   recordMentionToken,
 } from "@repo/validation";
 import { color, eventTypeColor, opacity } from "@/frapp/theme";
+import { StyleSheet } from "react-native";
 import { Face } from "@/frapp/ui/face";
 import { emojiImageUrl } from "@/frapp/ui/emoji";
 import { screenText } from "@/test/screen-text";
@@ -506,6 +507,33 @@ describe("the poll card", () => {
       "vote",
       { option_id: "b" },
     );
+  });
+
+  it("keeps a closed pick-any poll's marks, dimmed, and stops asking to pick", () => {
+    draw(
+      message({
+        kind: "poll",
+        payload: {
+          ...POLL_PAYLOAD,
+          choice_mode: "multi",
+          closed_at: "2026-11-30T10:00:00Z",
+        },
+        actions: [{ ...vote(VIEWER, "a"), payload: { option_id: ["a"] } }],
+      } as Partial<ChatMessage>),
+    );
+    expect(text()).not.toMatch(/Pick any/);
+    expect(text()).toMatch(/More than one choice was allowed · /);
+    const marks = tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        /^choice-mark-square/.test(String(node.props.testID)),
+    );
+    expect(marks).toHaveLength(3);
+    for (const mark of marks) {
+      expect(StyleSheet.flatten(mark.props.style).opacity).toBe(
+        opacity.disabled,
+      );
+    }
   });
 
   it("takes no vote once closed", () => {

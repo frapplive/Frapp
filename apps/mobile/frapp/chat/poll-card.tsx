@@ -1,5 +1,11 @@
 import { useRef } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { pollCardFacts, pollCardType } from "@repo/chat-core/card-lines";
 import {
   castPollVote,
@@ -35,7 +41,8 @@ import type { RowKit } from "./row-kit";
  * known to be on), which says why under the options (`pollCardVoting`,
  * one rule with web's). Each option leads with its mark (#8070): round on a
  * poll that takes one pick, square on one that takes any, ticked once
- * picked, and the type line says "Poll · Pick any" on the second. Each
+ * picked, and the type line says "Poll · Pick any" on the second while it
+ * is open (closed, the facts line says more than one choice was allowed). Each
  * option is a radio or a checkbox to a screen reader, its hint the poll's
  * question so it hears which poll it is in; the reason is the line read
  * after the options. Closing one early comes with the message's
@@ -52,6 +59,10 @@ export function PollCard({
 }) {
   const now = useNow();
   const { gate, retry } = usePollsGate();
+  // The label's line grows with the system's text size, so the slot that
+  // centres each mark on that line grows with it (web's `h-lh` follows it).
+  const { fontScale } = useWindowDimensions();
+  const markSlot = { height: LABEL_LINE * fontScale };
   // Two quick taps on a multi-choice poll, before the first is answered.
   const pending = useRef<PendingPollPicks | null>(null);
 
@@ -69,7 +80,7 @@ export function PollCard({
 
   return (
     <CardShell>
-      <CardType>{pollCardType(payload)}</CardType>
+      <CardType>{pollCardType(payload, now)}</CardType>
       <CardTitle text={payload.question} />
       <View style={styles.options}>
         {payload.options.map((option) => {
@@ -99,7 +110,7 @@ export function PollCard({
             >
               <View style={styles.optionLine}>
                 {/* The mark sits on the label's first line, however it wraps. */}
-                <View style={styles.markSlot}>
+                <View style={[styles.markSlot, markSlot]}>
                   <ChoiceMark
                     shape={multi ? "square" : "round"}
                     checked={picked}
@@ -142,7 +153,8 @@ export function PollCard({
   );
 }
 
-const LABEL_LINE = text("label").lineHeight;
+// One line of an option's label at the default text size.
+const LABEL_LINE = text("label").lineHeight ?? 0;
 
 const styles = StyleSheet.create({
   // Each option is a padded row pulled out by a margin as wide as its
@@ -165,8 +177,9 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
     gap: space[2.5],
   },
-  // As tall as one line of the label, so the mark centres on its first line.
-  markSlot: { height: LABEL_LINE, justifyContent: "center" },
+  // As tall as one line of the label (its height is set from the text
+  // size above), so the mark centres on the label's first line.
+  markSlot: { justifyContent: "center" },
   label: { ...text("label"), color: color.text, flex: 1, minWidth: 0 },
   labelPicked: text("label", "semibold"),
   count: {

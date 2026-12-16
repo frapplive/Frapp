@@ -413,6 +413,7 @@ describe("the poll card", () => {
     const group = screen.getByRole("group", { name: "formal date" });
     expect(within(group).getAllByRole("checkbox")).toHaveLength(3);
     const marks = container.querySelectorAll("[data-shape]");
+    expect(marks).toHaveLength(3);
     for (const mark of marks) {
       expect(mark.getAttribute("data-shape")).toBe("square");
     }
@@ -488,6 +489,30 @@ describe("the poll card", () => {
       "vote",
       { option_id: "b" },
     );
+  });
+
+  it("keeps a closed pick-any poll's marks, dimmed, and stops asking to pick", () => {
+    const { container } = draw(
+      message({
+        kind: "poll",
+        payload: {
+          ...POLL_PAYLOAD,
+          choice_mode: "multi",
+          closed_at: "2026-11-30T10:00:00Z",
+        },
+        actions: [{ ...vote(VIEWER, "a"), payload: { option_id: ["a"] } }],
+      } as Partial<ChatMessage>),
+    );
+    expect(screen.queryByText(/Pick any/)).toBeNull();
+    expect(
+      screen.getByText(/^More than one choice was allowed · /),
+    ).toBeTruthy();
+    const marks = container.querySelectorAll("[data-shape]");
+    expect(marks).toHaveLength(3);
+    for (const mark of marks) {
+      expect(mark.className).toContain("fr:opacity-disabled");
+    }
+    expect(container.querySelectorAll("[data-checked]")).toHaveLength(1);
   });
 
   it("takes no vote once closed", async () => {

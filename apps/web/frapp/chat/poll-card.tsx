@@ -59,7 +59,8 @@ const FILL_OTHER_CLASS = "fr:bg-control-mark";
  * chapter (or not yet known to be on), which says why under the options.
  * Each option leads with its mark (#8070): round on a poll that takes one
  * pick, square on one that takes any, ticked once picked, and the type line
- * says "Poll · Pick any" on the second. The options are a radio group or a
+ * says "Poll · Pick any" on the second while it is open (closed, the facts
+ * line says more than one choice was allowed). The options are a radio group or a
  * group of checkboxes named by the question, so a screen reader hears which
  * poll an option belongs to and whether it is picked. Each option stays its
  * own tab stop, with no arrow keys between them, because a press is a vote.
@@ -96,7 +97,7 @@ export function PollCard({
 
   return (
     <CardShell>
-      <CardType>{pollCardType(payload)}</CardType>
+      <CardType>{pollCardType(payload, now)}</CardType>
       <CardTitle id={questionId} text={payload.question} />
       <div
         role={multi ? "group" : "radiogroup"}
