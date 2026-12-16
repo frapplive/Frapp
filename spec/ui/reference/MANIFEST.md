@@ -871,6 +871,8 @@ _Every board in this row is not exported; see [Not exported](#not-exported-not-p
 
 *Built 2026-12-10 (#7302, #7284): R7Find's All | Chapter | Cabinet | Committees sits in the header's Filter, as the 2026-12-01 ruling on switches over a list asks (above), each option with its count, and the exec type reads Frapp's own word, Exec. Its rows say "action items", the minutes' own word until they become tasks, and leave out the board's "Posted by", "Written by hand" and "Started … at", which no list read carries yet. The series folders stay as rows under the list, so their menu stays in reach.*
 
+*Added 2026-12-16 (#5680): each posted or draft row carries the TL;DR's first line under its facts, on web and the phone, past what R7Find draws, at Paul's ask.*
+
 **Paul's words and picks** (canvas note `s-r7-paul`)
 
 > Paul, November 30, 8:48 AM: picked "Meetings and minutes" as the next screen.

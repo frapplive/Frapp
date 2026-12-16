@@ -611,6 +611,16 @@ describe("the phone's Resources", () => {
       expect(text).toContain("Series");
     });
 
+    it("shows what the minutes said under a posted or draft row, after its facts (#5680)", async () => {
+      await draw("folder-1");
+      const text = screenText(tree!);
+      expect(text).toContain("Dues vote waits for the budget");
+      expect(text.indexOf("6 decisions · 18 action items")).toBeLessThan(
+        text.indexOf("Formal moved to the Saturday"),
+      );
+      expect(named("Chapter, Sunday, November 29, 6 decisions · 18 action items, Formal moved to the Saturday")).toBeDefined();
+    });
+
     it("opens posted minutes at their meeting and a draft in the editor", async () => {
       await draw("folder-1");
       await press("Chapter, Sunday, November 29");

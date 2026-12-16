@@ -391,6 +391,7 @@ export function r7FindMeetings(): MeetingRow[] {
       meeting_type: "exec",
       status: "draft",
       created_by: "user-tess",
+      gist: "Dues vote waits for the budget",
     }),
   ];
 }

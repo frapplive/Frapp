@@ -113,6 +113,7 @@ export function ResourceRow({
   titleMark,
   lead,
   meta,
+  detail,
   when,
   arrow = false,
   action,
@@ -125,6 +126,8 @@ export function ResourceRow({
   titleMark?: ReactNode;
   lead: ReactNode;
   meta?: ReactNode;
+  /** A line under the meta: minutes' gist (#5680). */
+  detail?: ReactNode;
   when?: string | null;
   /** A folder, or a burst that opens one: the arrow at the edge. */
   arrow?: boolean;
@@ -153,6 +156,7 @@ export function ResourceRow({
             )
           }
           meta={meta}
+          detail={detail}
           onOpen={onOpen}
           href={href}
           trailing={

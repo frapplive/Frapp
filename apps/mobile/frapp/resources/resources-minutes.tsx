@@ -107,6 +107,7 @@ export function ResourcesMinutes({
         lead={<FileLead doc={{}} kind="minutes" />}
         title={row.title}
         meta={row.meta}
+        detail={row.gist ?? undefined}
         onOpen={() =>
           router.push(asRoute(minutesOpeningRoute(minutesRowOpening(row))))
         }
