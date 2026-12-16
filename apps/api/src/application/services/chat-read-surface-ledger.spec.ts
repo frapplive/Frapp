@@ -1047,7 +1047,10 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
     // +2 for recruitment (#5934): a follow-up's morning push and the stale
     // alert, each to one member who can work prospects, naming the prospect
     // and the follow-up's own words as a member set them.
-    calls: 21,
+    // +1 for a recording that went silent (#8045): "Recording may have
+    // stopped" to the member recording, naming the meeting's event as an
+    // officer named it. No chat text.
+    calls: 22,
     entries: [MEMBER_TEXT],
   },
   'application/workers/discord-import-worker.service.ts': {
