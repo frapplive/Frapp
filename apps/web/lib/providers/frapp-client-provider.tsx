@@ -24,6 +24,10 @@ import {
 import { useRolePreviewStore } from "@/lib/stores/role-preview-store";
 import { useClaimChapterSync } from "@/lib/auth/use-claim-chapter-sync";
 import { wipeFirstChunkCache } from "@/lib/chat/first-chunk-wipe";
+import {
+  clearKeptChatBackgrounds,
+  keepChatBackgroundsInThisBrowser,
+} from "@/lib/chat/kept-chat-backgrounds";
 import { clearCachedAccent } from "@/lib/theme/accent-cache";
 import { clearShellCache } from "@/lib/shell-cache/shell-cache-clear";
 import { ShellCacheSync } from "@/lib/shell-cache/shell-cache-sync";
@@ -31,6 +35,8 @@ import {
   handleRejectedSession,
   leaveWhenSignedOutElsewhere,
 } from "@/lib/auth/rejected-session";
+
+keepChatBackgroundsInThisBrowser();
 
 /**
  * First value and same-value updates must not clear: those are hydrate /
@@ -93,6 +99,7 @@ function dropCacheWhenIdentityChanges(
   void wipeFirstChunkCache();
   clearCachedAccent();
   clearShellCache();
+  clearKeptChatBackgrounds();
   // Kept form drafts carry the chapter in their keys already; this drops
   // another account's or chapter's from memory too (#4593).
   dropAllKeptDrafts();

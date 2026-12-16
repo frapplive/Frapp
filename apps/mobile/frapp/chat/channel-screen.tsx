@@ -320,7 +320,7 @@ export function ChannelScreen({
           resume={resume}
         />
       ) : (
-        <ChannelMissing channels={channels} />
+        <ChannelMissing channels={channels} channelId={channelId} />
       )}
     </ConversationFrame>
   );

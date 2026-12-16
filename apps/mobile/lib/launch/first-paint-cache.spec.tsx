@@ -85,6 +85,7 @@ const NOTHING: FirstPaint = {
   channels: null,
   blockFloor: null,
   tails: [],
+  backgrounds: [],
 };
 
 function row(id: string, channelId = "c1", minute = 0): RawChatMessage {
@@ -233,6 +234,7 @@ describe("seedFirstPaint", () => {
       channels: answer([{ id: "c1" }], cachedAt),
       blockFloor: ["blocked-1"],
       tails: [{ ...tail("c1", [row("m1")]), cachedAt }],
+      backgrounds: [],
     });
 
     expect(client.getQueryData(["user", "me"])).toEqual({ id: "user-row-1" });

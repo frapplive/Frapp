@@ -2806,6 +2806,33 @@ describe("a channel on the phone", () => {
     expect(screenText(tree!)).toContain(CHANNEL_VIEW_WORDS.gone);
   });
 
+  describe("while the channel list hasn't arrived (#8037)", () => {
+    const drawn = (id: string) =>
+      tree!.root.findAll(
+        (node) => typeof node.type === "string" && node.props.testID === id,
+      );
+
+    it("draws the channel's own read behind the loading conversation", async () => {
+      state.channels = undefined;
+      state.background = { ch1: { paint: "letters", photo_url: null } };
+      await draw();
+      expect(drawn("chat-background-letters")).toHaveLength(1);
+    });
+
+    it("draws nothing before the read, so a direct conversation never flashes a background", async () => {
+      state.channels = undefined;
+      await draw();
+      expect(
+        tree!.root.findAll(
+          (node) =>
+            typeof node.type === "string" &&
+            typeof node.props.testID === "string" &&
+            node.props.testID.startsWith("chat-background"),
+        ),
+      ).toHaveLength(0);
+    });
+  });
+
   it("reads the list again before calling a conversation gone, and opens one just made (#6989)", async () => {
     let answer: () => void = () => undefined;
     state.refetchChannels = vi.fn(

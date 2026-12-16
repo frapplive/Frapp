@@ -41,6 +41,12 @@ import {
   useConversationBackground,
   type BackgroundChannel,
 } from "@repo/hooks/conversation-background";
+import { FrappClientProvider } from "@repo/hooks";
+import { useWaitingBackground } from "@repo/hooks/kept-chat-backgrounds";
+import {
+  clearKeptChatBackgrounds,
+  keepChatBackgroundsInThisBrowser,
+} from "@/lib/chat/kept-chat-backgrounds";
 import { ChatBackground } from "./chat-background";
 
 /**
@@ -258,5 +264,58 @@ describe("ChatBackground on web", () => {
 
   it("draws plain for a photo with no address", () => {
     expect(draw(stored("photo")).firstChild).toBeNull();
+  });
+});
+
+describe("the waiting pane's background (#8037)", () => {
+  function Waiting({ channelId }: { channelId: string }) {
+    return <ChatBackground background={useWaitingBackground(channelId)} />;
+  }
+  const signedIn = (channelId: string) =>
+    render(
+      <FrappClientProvider
+        client={{} as never}
+        chapterId="chapter-1"
+        userId="user-1"
+      >
+        <Waiting channelId={channelId} />
+      </FrappClientProvider>,
+    ).container;
+
+  beforeEach(() => {
+    keepChatBackgroundsInThisBrowser();
+  });
+  afterEach(() => {
+    clearKeptChatBackgrounds();
+  });
+
+  it("draws what a channel last resolved to in this browser, from the first frame, after a reload", () => {
+    window.localStorage.setItem(
+      "frapp.chat-backgrounds.user-1.chapter-1",
+      JSON.stringify([["ch-letters", "letters"]]),
+    );
+    const drawn = signedIn("ch-letters").firstElementChild;
+    expect(drawn?.getAttribute("data-chat-background")).toBe("letters");
+  });
+
+  it("keeps a direct conversation plain, and guesses nothing for a channel never opened here", () => {
+    window.localStorage.setItem(
+      "frapp.chat-backgrounds.user-1.chapter-1",
+      JSON.stringify([["ch-dm", "plain"]]),
+    );
+    expect(signedIn("ch-dm").firstChild).toBeNull();
+    expect(signedIn("ch-new").firstChild).toBeNull();
+  });
+
+  it("keeps an answered read for the next reload, and forgets it at sign-out", () => {
+    state.data = stored("letters");
+    signedIn("ch-open");
+    expect(
+      window.localStorage.getItem("frapp.chat-backgrounds.user-1.chapter-1"),
+    ).toBe(JSON.stringify([["ch-open", "letters"]]));
+    clearKeptChatBackgrounds();
+    expect(
+      window.localStorage.getItem("frapp.chat-backgrounds.user-1.chapter-1"),
+    ).toBeNull();
   });
 });

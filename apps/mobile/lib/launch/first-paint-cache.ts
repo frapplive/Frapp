@@ -14,6 +14,10 @@ import {
   type RawChatMessage,
 } from "@repo/chat-core/types";
 import { CHANNEL_LIST_KEY } from "@repo/hooks";
+import {
+  forgetKeptChatBackgrounds,
+  type KeptChatBackground,
+} from "@repo/hooks/kept-chat-backgrounds";
 import { sessionStorageAdapter } from "@/lib/supabase";
 import { holdBlockFloor } from "./kept-block-floor";
 
@@ -86,7 +90,13 @@ export const FIRST_PAINT_FORMAT = 2;
  * shell's rows (`kept-shell.ts`): read, never seeded, but filed under this
  * prefix so `forgetFirstPaint` drops them with the rest.
  */
-type ScopedPart = "channels" | "blocks" | "tails" | "roster" | "events";
+type ScopedPart =
+  | "channels"
+  | "blocks"
+  | "tails"
+  | "backgrounds"
+  | "roster"
+  | "events";
 
 export interface KeptAnswer<T> {
   cachedAt: number;
@@ -105,6 +115,13 @@ export interface FirstPaint {
   channels: KeptAnswer<unknown[]> | null;
   blockFloor: string[] | null;
   tails: KeptTail[];
+  /**
+   * What each recently opened channel's background resolved to (#8037,
+   * `@repo/hooks/kept-chat-backgrounds`): a guess for a conversation opened
+   * before the channel list, never seeded into a query. Not aged, as the
+   * floor isn't: the channel's own read corrects it.
+   */
+  backgrounds: KeptChatBackground[];
 }
 
 const EMPTY: FirstPaint = {
@@ -112,6 +129,7 @@ const EMPTY: FirstPaint = {
   channels: null,
   blockFloor: null,
   tails: [],
+  backgrounds: [],
 };
 
 /**
@@ -212,6 +230,19 @@ function readTails(raw: string | null | undefined, now: number): KeptTail[] {
   );
 }
 
+function readBackgrounds(
+  raw: string | null | undefined,
+): KeptChatBackground[] {
+  const row = parse(raw);
+  if (!current(row) || !Array.isArray(row.entries)) return [];
+  return row.entries.filter(
+    (entry): entry is KeptChatBackground =>
+      Array.isArray(entry) &&
+      typeof entry[0] === "string" &&
+      typeof entry[1] === "string",
+  );
+}
+
 /** Everything kept for this member and chapter, or nothing. */
 export async function readFirstPaint(
   userId: string,
@@ -219,19 +250,20 @@ export async function readFirstPaint(
   now: number = Date.now(),
 ): Promise<FirstPaint> {
   try {
-    const parts: ScopedPart[] = ["channels", "blocks", "tails"];
+    const parts: ScopedPart[] = ["channels", "blocks", "tails", "backgrounds"];
     const [me, rows] = await Promise.all([
       sessionStorageAdapter.getItem(ME_KEY),
       AsyncStorage.multiGet(
         parts.map((part) => firstPaintKey(userId, chapterId, part)),
       ),
     ]);
-    const [channels, blocks, tails] = rows.map(([, raw]) => raw);
+    const [channels, blocks, tails, backgrounds] = rows.map(([, raw]) => raw);
     return {
       me: readMe(me, userId, now),
       channels: readChannels(channels, now),
       blockFloor: readFloor(blocks),
       tails: readTails(tails, now),
+      backgrounds: readBackgrounds(backgrounds),
     };
   } catch {
     return EMPTY;
@@ -306,6 +338,20 @@ export function writeKeptTails(
   );
 }
 
+export function writeKeptBackgrounds(
+  writeGeneration: number,
+  userId: string,
+  chapterId: string | null,
+  entries: readonly KeptChatBackground[],
+): void {
+  write(writeGeneration, () =>
+    AsyncStorage.setItem(
+      firstPaintKey(userId, chapterId, "backgrounds"),
+      JSON.stringify({ format: FIRST_PAINT_FORMAT, entries }),
+    ),
+  );
+}
+
 /**
  * The tails with `tail` first, at most `FIRST_CHUNK_CHANNEL_LIMIT`: only
  * channels the member opened are written (read-aheads are not), and the one
@@ -373,6 +419,7 @@ export function seedFirstPaint(
 export function forgetFirstPaint(): void {
   generation += 1;
   holdBlockFloor(null);
+  forgetKeptChatBackgrounds();
   void Promise.resolve()
     .then(() => sessionStorageAdapter.removeItem(ME_KEY))
     .catch(() => undefined);

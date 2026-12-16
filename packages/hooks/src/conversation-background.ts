@@ -9,6 +9,7 @@ import {
   useChapterChatBackgroundWhile,
   useChatBackground,
 } from "./use-chat-background";
+import { useKeepChatBackground } from "./kept-chat-backgrounds";
 import { useCurrentChapter } from "./use-chapters";
 
 /**
@@ -62,6 +63,8 @@ export function useConversationBackground(
   const { data: chapterRead } = useChapterChatBackgroundWhile(followsChapter);
   const chapter = followsChapter ? (chapterRead ?? null) : null;
   const stored = data?.paint;
+  // Kept for the channel's next open before the list has arrived (#8037).
+  useKeepChatBackground(channelId, stored);
   const url = useSamePhotoAddress(
     stored !== undefined ? data?.photo_url : chapter?.photo_url,
   );

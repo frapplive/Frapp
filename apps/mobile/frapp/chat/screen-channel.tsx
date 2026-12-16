@@ -16,6 +16,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { syncLockedChannels, type ChatDensity } from "@repo/chat-core/density";
 import { useChannels } from "@repo/hooks";
+import { useWaitingBackground } from "@repo/hooks/kept-chat-backgrounds";
 import { CHANNEL_LIST_WORDS, CHANNEL_VIEW_WORDS } from "@repo/validation";
 import { color, size, space } from "../theme";
 import {
@@ -26,7 +27,9 @@ import {
 } from "../ui/glass";
 import { Wash } from "../ui/wash";
 import { EmptyLine, ErrorCard } from "../ui/states";
+import { ChatBackground } from "./chat-background";
 import { ConversationSkeleton } from "./conversation-skeleton";
+import { OverBackgroundContext } from "./over-background";
 
 /*
  * What the phone's chat screens share (#6851, #6979): the open channel's row
@@ -102,8 +105,16 @@ export function useScreenChannel(channelId: string) {
  */
 export function ChannelMissing({
   channels,
+  channelId,
 }: {
   channels: ReturnType<typeof useChannels>;
+  /**
+   * The conversation being waited for, on a screen that draws its
+   * background (#8037): what it resolved to last time on this phone, then
+   * its own read (`useWaitingBackground`), never the chapter's default,
+   * which a direct conversation would flash.
+   */
+  channelId?: string;
 }) {
   const loaded = channels.data !== undefined;
   const { refetch } = channels;
@@ -118,7 +129,7 @@ export function ChannelMissing({
       live = false;
     };
   }, [loaded, checked, refetch]);
-  if (loaded && !checked) return <Waiting />;
+  if (loaded && !checked) return <WaitingOn channelId={channelId} />;
   return channels.data === undefined ? (
     channels.isError ? (
       <InRoom style={styles.inset}>
@@ -130,7 +141,7 @@ export function ChannelMissing({
         />
       </InRoom>
     ) : (
-      <Waiting />
+      <WaitingOn channelId={channelId} />
     )
   ) : (
     <InRoom>
@@ -313,6 +324,19 @@ export function InRoom({
       ]}
     >
       {children}
+    </View>
+  );
+}
+
+/** `Waiting` over the background the conversation will draw, when known. */
+function WaitingOn({ channelId }: { channelId?: string }) {
+  const background = useWaitingBackground(channelId ?? null);
+  return (
+    <View style={styles.fill}>
+      <ChatBackground background={background} />
+      <OverBackgroundContext.Provider value={background !== null}>
+        <Waiting />
+      </OverBackgroundContext.Provider>
     </View>
   );
 }
