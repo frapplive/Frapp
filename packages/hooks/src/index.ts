@@ -39,6 +39,7 @@ export * from "./chapter-goals";
 export * from "./chapter-logs";
 export * from "./chapter-query-keys";
 export * from "./chapter-scope";
+export * from "./chapter-street";
 export * from "./chat-activity";
 export * from "./chat-hints";
 export * from "./chat-record-writes";
@@ -145,6 +146,7 @@ export * from "./settings-pages";
 export * from "./settings-search";
 export * from "./settings-user-pages";
 export * from "./setup-checklist";
+export * from "./sign-in";
 export * from "./similar-tasks";
 // Standings: the chapter ranked by points or service hours, in the Directory
 // on both apps (#5950).
@@ -282,5 +284,7 @@ export * from "./use-tasks";
 export * from "./use-type-editor";
 export * from "./use-user";
 export * from "./use-warm-settings-pages";
+export * from "./use-welcome-back";
 export * from "./use-who-can";
+export * from "./welcome-back";
 export * from "./whats-new-seen";

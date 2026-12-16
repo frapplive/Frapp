@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import {
   ACCOUNT_PAGE_WORDS,
+  isApplePrivateRelay,
   joinFirstName,
+  SIGN_IN_WORDS,
   useCurrentUser,
   useListChapters,
   usePendingInvites,
@@ -17,7 +19,7 @@ import {
 import { useAuthSession } from "@/lib/auth-session";
 import { consumeRememberedInviteToken } from "@/lib/onboarding/invite-token";
 import { useDeleteAccountDialog } from "../../settings/delete-account-dialog";
-import { space } from "../../theme";
+import { color, radius, space, text } from "../../theme";
 import { HOME_PATH } from "../../shell/places";
 import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
@@ -47,10 +49,16 @@ const SIGN_IN_PATH = "/sign-in";
  * can't reach Settings, and Apple asks that an account made in the app can
  * be deleted in it (5.1.1(v), #2295). Replaces today's s02 question for a
  * previewer.
+ *
+ * An account signed in with Apple's Hide My Email (#5775, `N-PhoneStates`
+ * 4) with no chapter and nothing waiting is told why instead: the chapter
+ * knows the member by another address. Sign in another way leads (it signs
+ * out to sign-in), then Paste a link and a quiet Start a chapter, with
+ * Delete account kept for Apple's rule.
  */
 export function NoChapter() {
   const router = useRouter();
-  const { status, userId, signOut } = useAuthSession();
+  const { status, userId, email, signOut } = useAuthSession();
   const signedIn = status === "authenticated";
   const me = useCurrentUser({ enabled: signedIn });
   const chapters = useListChapters({ enabled: signedIn });
@@ -109,6 +117,80 @@ export function NoChapter() {
     (memberships[0] as { chapter?: { name?: string | null } } | undefined)
       ?.chapter?.name ?? null;
   const waiting = offers.data ?? [];
+  const relay = !current && waiting.length === 0 && isApplePrivateRelay(email);
+
+  const leaveRow = (
+    <View style={styles.leave}>
+      {relay ? null : (
+        <Button
+          label={SHELL_WORDS.signOut}
+          pending={leaving}
+          onPress={() => void out()}
+        />
+      )}
+      <Button
+        variant="quietDanger"
+        label={ACCOUNT_PAGE_WORDS.deleteAccount}
+        pending={leaving}
+        onPress={deleting.ask}
+      />
+    </View>
+  );
+
+  if (relay) {
+    // Wrong account (`N-PhoneStates` 4): Apple's Hide My Email gave Frapp an
+    // address the chapter never saw. Start a chapter stays quiet, so nobody
+    // founds a second Northfield by mistake.
+    return (
+      <JoinFrame
+        label={SIGN_IN_WORDS.relayTitle}
+        heading={
+          <JoinHeading
+            gold
+            eyebrow={SIGN_IN_WORDS.eyebrow}
+            title={SIGN_IN_WORDS.relayTitle}
+            line={SIGN_IN_WORDS.signedInAs(email ?? "")}
+          />
+        }
+        house={(width) => <House state="outline" width={width} />}
+        panel={
+          <>
+            <View
+              accessible
+              accessibilityLabel={`${SIGN_IN_WORDS.relayCardTitle}. ${SIGN_IN_WORDS.relayCardLine}`}
+              style={styles.card}
+            >
+              <Text style={styles.cardTitle}>{SIGN_IN_WORDS.relayCardTitle}</Text>
+              <Text style={styles.cardLine}>{SIGN_IN_WORDS.relayCardLine}</Text>
+            </View>
+            <Button
+              wide
+              variant="main"
+              label={SIGN_IN_WORDS.signInAnotherWay}
+              pending={leaving}
+              onPress={() => void out()}
+            />
+            {pasting ? (
+              <OtherLinkForm autoFocus />
+            ) : (
+              <Button
+                wide
+                label={JOIN_WORDS.pasteLink}
+                onPress={() => setPasting(true)}
+              />
+            )}
+            <Button
+              wide
+              label={JOIN_WORDS.startChapter}
+              onPress={() => router.push(FOUND_FLOW_PATH)}
+            />
+            {leaveRow}
+            {deleting.dialog}
+          </>
+        }
+      />
+    );
+  }
 
   return (
     <JoinFrame
@@ -187,19 +269,7 @@ export function NoChapter() {
               />
             </>
           )}
-          <View style={styles.leave}>
-            <Button
-              label={SHELL_WORDS.signOut}
-              pending={leaving}
-              onPress={() => void out()}
-            />
-            <Button
-              variant="quietDanger"
-              label={ACCOUNT_PAGE_WORDS.deleteAccount}
-              pending={leaving}
-              onPress={deleting.ask}
-            />
-          </View>
+          {leaveRow}
           {deleting.dialog}
         </>
       }
@@ -208,6 +278,16 @@ export function NoChapter() {
 }
 
 const styles = StyleSheet.create({
+  card: {
+    gap: space[1],
+    padding: space[3],
+    borderRadius: radius.group,
+    borderWidth: 1,
+    borderColor: color.line,
+    backgroundColor: color.raised,
+  },
+  cardTitle: { ...text("label", "semibold"), color: color.text },
+  cardLine: { ...text("meta"), color: color.textMuted },
   leave: {
     flexDirection: "row",
     justifyContent: "center",

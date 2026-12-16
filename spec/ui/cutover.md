@@ -105,7 +105,8 @@ the account to the ones that exist and draws none of its own. The one it has to 
 phone's no-access page: today's phone has no such screen (a member whose roles grant nothing gets
 tabs full of refusals), so the phone's gate says what is true, offers one way to look again, since a
 role may have been given since, and Sign out (`apps/mobile/frapp/gate/app-gate.tsx`; Stage 4 redraws
-it). The phone has no Terms page in the new look yet either, so it hands over to today's.
+it). The gate hands the Terms to today's `/terms`, which hands the new look on to the new Terms
+prompt, `/x/terms` (Cutover 4.6, [#6564](https://github.com/frapplive/Frapp/issues/6564)).
 Today's root-level redirects (`useOnboardingRedirect`) still run over every phone route and send the
 same accounts to the same screens; the gate is what keeps a new screen from drawing first.
 
@@ -122,6 +123,11 @@ which it replaces, it is one route with its steps as state, and every gate spare
 (`DELIBERATE_NEW_FRAPP_PATHS` in `frapp/onboarding/join/join-paths.ts`), because opening the chapter
 makes the account a member mid-flow; so is the new chapter list, `/x/chapters`. With the switch off
 the join layout sends `/x/found` to `/create-chapter` and `/x/chapters` to `/chapter-picker`.
+Sign-in and the Terms prompt sit beside them since Cutover 4.6
+([#6564](https://github.com/frapplive/Frapp/issues/6564)): `/x/sign-in` and `/x/terms`. Today's
+`/sign-in` hands the new look there while the gate says sign in, and `/terms` while the Terms are
+owed (`app/(auth)/_layout.tsx`); a fresh install remembers the new look (#8023), so a new phone opens
+on the new sign-in. With the switch off the join layout sends them back to today's.
 
 A yes to a bid on the phone (Cutover 4.3, #6561) sits beside joining, in the same `(auth)` group
 and layout: `/x/bid` (a bid's link, its token as `?token=`, or with none the signed-in account's own
@@ -667,7 +673,12 @@ initials, the sharer's first name and initial, no member's full name but the inv
 (`spec/behavior/onboarding.md`). Since Cutover 4.3 ([#6561](https://github.com/frapplive/Frapp/issues/6561))
 bid night is here too: `/bid-night`, the projector page a recruitment chair puts up, counts only.
 Today's app has no page there, so it is also in `NEW_ADDRESS_ROUTES`, and leaving the preview, or
-the address opened without the cookie, lands on Recruitment (`/rush`). These pages join through
+the address opened without the cookie, lands on Recruitment (`/rush`). Since Cutover 4.6
+([#6564](https://github.com/frapplive/Frapp/issues/6564)) sign-in is here too, at `/x/sign-in`,
+served at today's `/sign-in` and `/sign-up` with the cookie on (`SIGN_IN_ROUTES` in
+`frapp/preview.js`). Those two are signed-out addresses the proxy never gates, so they stay out of
+`NEW_FRAPP_ROUTES`, and a browser that has never had a member signed in keeps today's sign-in until
+the flip. The other pages here join through
 `NEW_FRAPP_ROUTES`, but have no line in
 `SHELL_PAGES`: the way-back walk names them in `NEW_TREE_OWES`, and the address walk in
 `NEW_TREE_OUTSIDE_DASHBOARD`, since today's pages are `(auth)` pages the address table doesn't walk.

@@ -3,7 +3,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { BUILT_SETTINGS_PAGES } from "@repo/hooks/settings-pages";
-import { PHONE_FLIP_MAP, STILL_BUILDING, STILL_OWED } from "./flip-map";
+import {
+  AUTH_FLIP_MAP,
+  PHONE_FLIP_MAP,
+  STILL_BUILDING,
+  STILL_OWED,
+} from "./flip-map";
 import { SHELL_PATHS } from "./shell/places";
 
 /**
@@ -108,5 +113,34 @@ describe("every legacy phone screen has a home in the new tree", () => {
 
   it("STILL_BUILDING names screens of the map", () => {
     for (const route of STILL_BUILDING) expect(LEGACY).toContain(route);
+  });
+});
+
+/**
+ * Today's `app/(auth)` screens (Cutover 4.6, #6564): each opens a screen of
+ * the new tree at the flip.
+ */
+describe("every legacy phone auth screen has a home in the new tree", () => {
+  const AUTH = path.resolve(here, "../app/(auth)");
+  const LEGACY_AUTH = screensUnder(AUTH, "", path.join(AUTH, "(frapp)")).sort();
+
+  it("finds sign-in and the Terms prompt", () => {
+    expect(LEGACY_AUTH).toEqual(expect.arrayContaining(["/sign-in", "/terms"]));
+  });
+
+  it.each(LEGACY_AUTH)("%s has an entry in AUTH_FLIP_MAP", (route) => {
+    expect(AUTH_FLIP_MAP[route], `no flip entry for ${route}`).toBeDefined();
+  });
+
+  it.each(Object.keys(AUTH_FLIP_MAP))("%s in the map is a screen", (route) => {
+    expect(LEGACY_AUTH).toContain(route);
+  });
+
+  it.each(
+    Object.entries(AUTH_FLIP_MAP).flatMap(([route, entry]) =>
+      entry.kind === "opens" ? [[route, entry.to] as const] : [],
+    ),
+  )("%s opens %s, a screen of the new tree", (_route, to) => {
+    expect(isNewScreen(to), `${to} is no screen under (frapp)/x`).toBe(true);
   });
 });

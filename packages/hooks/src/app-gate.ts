@@ -36,6 +36,11 @@ export type AppGateVerdict =
   | "no-access"
   /** Joined, but "How the chapter sees you" was never finished. */
   | "welcome"
+  /**
+   * A member back on a phone or browser that has never held this account
+   * (Cutover 4.6, #6564): Welcome back before the app (`welcome-back.ts`).
+   */
+  | "welcome-back"
   /** This space (a council's, or a chapter's) does not serve this page. */
   | "elsewhere"
   | "open";
@@ -71,6 +76,11 @@ export type AppGateInput = {
   welcomeQuiet?: boolean;
   /** The page asked for is one this space does not serve. */
   outsideSpace?: boolean;
+  /**
+   * Welcome back on a new device (`welcomeBackDecision`): `deciding` holds,
+   * `due` shows it. Left out, it never shows.
+   */
+  welcomeBack?: "deciding" | "due" | "not-due";
 };
 
 /**
@@ -159,8 +169,9 @@ export function isOutsideSpace({
  * The gate's one answer. The order is the order the questions depend on each
  * other: a chapter before its Terms (only a member is asked), the Terms
  * before anything a member reads, which chapter before anything read about
- * one, access before the welcome a locked-out member could never finish, and
- * the page's own space last.
+ * one, access before the welcome a locked-out member could never finish,
+ * joining's welcome before Welcome back on a new device, and the page's own
+ * space last.
  */
 export function resolveAppGate(input: AppGateInput): AppGateVerdict {
   const { memberships, legal, permissions, activeChapterId } = input;
@@ -191,6 +202,14 @@ export function resolveAppGate(input: AppGateInput): AppGateVerdict {
 
   if (!input.welcomeQuiet && owesWelcome(memberships.data, activeChapterId)) {
     return "welcome";
+  }
+
+  // Welcome back comes after joining's welcome (a brand-new member gets
+  // that one, never both) and after the chapter is chosen, so a member of
+  // two chapters picks one first.
+  if (!input.welcomeQuiet && input.welcomeBack === "deciding") return "hold";
+  if (!input.welcomeQuiet && input.welcomeBack === "due") {
+    return "welcome-back";
   }
 
   return input.outsideSpace ? "elsewhere" : "open";

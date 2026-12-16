@@ -1,10 +1,5 @@
-import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
 import type { DeviceSeen, MemberDeviceRow } from '#domain/entities';
 import { MEMBER_DEVICE_REPOSITORY } from '#domain/repositories/member-device.repository.interface';
 import type { IMemberDeviceRepository } from '#domain/repositories/member-device.repository.interface';
@@ -109,17 +104,17 @@ export class MemberDeviceService {
     currentSessionId: string | undefined,
   ): Promise<void> {
     if (!UUID_PATTERN.test(sessionId)) {
-      throw new NotFoundException('That device is not signed in');
+      throw new NotFoundError('That device is not signed in');
     }
     if (sessionId === currentSessionId) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'This device signs out from its own menu, not from the devices list',
       );
     }
     const ended = await this.repo.signOut(userId, sessionId);
     forgetSession(sessionId);
     this.recorded.delete(sessionId);
-    if (!ended) throw new NotFoundException('That device is not signed in');
+    if (!ended) throw new NotFoundError('That device is not signed in');
   }
 
   /** Sign out every device but the one asking. Resolves to how many. */
@@ -129,7 +124,7 @@ export class MemberDeviceService {
   ): Promise<number> {
     if (!currentSessionId || !UUID_PATTERN.test(currentSessionId)) {
       // Without the caller's own session id, "every other" would include it.
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'This session has no id to keep; sign in again and retry',
       );
     }

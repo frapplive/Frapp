@@ -458,6 +458,7 @@ export * from "./video-embed";
 export * from "./waitlist";
 export * from "./web-addresses";
 export * from "./week-start";
+export * from "./welcome-back-words";
 export * from "./welcome-card";
 // Point-in-polygon, shared by the API's geofence check and the phone's s10 screen.
 export * from "./zone-geometry";

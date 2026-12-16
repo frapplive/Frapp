@@ -31,7 +31,7 @@ import { Button } from "../../ui/button";
 import { Checkbox } from "../../ui/checkbox";
 import { Field, TextField } from "../../ui/field";
 import { SkeletonLine, Skeleton } from "../../ui/states";
-import { CodeBoxes } from "./code-boxes";
+import { CodeBoxes } from "../../ui/code-boxes";
 import { PublicHeader, PublicNotice } from "./public-header";
 import { QuestionField, type QuestionAnswer } from "./question-field";
 

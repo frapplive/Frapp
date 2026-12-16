@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   },
   signOut: vi.fn(async () => undefined),
   deleteAccount: vi.fn(async () => undefined),
+  email: "jordan@state.edu" as string | null,
 }));
 
 vi.mock("@repo/hooks", async () => {
@@ -36,11 +37,12 @@ vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({
     status: state.status,
     userId: "u-jordan",
+    email: state.email,
     signOut: state.signOut,
   }),
 }));
 
-import { ACCOUNT_PAGE_WORDS } from "@repo/hooks";
+import { ACCOUNT_PAGE_WORDS, SIGN_IN_WORDS } from "@repo/hooks";
 import {
   DELETE_ACCOUNT_WORDS,
   JOIN_WORDS,
@@ -72,6 +74,7 @@ describe("the phone's join with no invite in hand", () => {
     state.status = "authenticated";
     state.chapters = { data: [], isPending: false, isError: false };
     state.offers = { data: [], isPending: false, isError: false };
+    state.email = "jordan@state.edu";
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -165,5 +168,50 @@ describe("the phone's join with no invite in hand", () => {
     await act(async () => confirms.at(-1)!.props.onPress());
     expect(state.deleteAccount).toHaveBeenCalledTimes(1);
     expect(state.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  describe("an Apple account that hid its email (#5775, N-PhoneStates 4)", () => {
+    beforeEach(() => {
+      state.email = "k7q2x9mz@privaterelay.appleid.com";
+    });
+
+    it("says why, and leads with Sign in another way", () => {
+      const words = draw();
+      expect(words).toContain(SIGN_IN_WORDS.relayTitle);
+      expect(words).toContain(
+        SIGN_IN_WORDS.signedInAs("k7q2x9mz@privaterelay.appleid.com"),
+      );
+      expect(words).toContain(SIGN_IN_WORDS.relayCardTitle);
+      expect(words).toContain(SIGN_IN_WORDS.relayCardLine);
+      const order = [
+        SIGN_IN_WORDS.signInAnotherWay,
+        JOIN_WORDS.pasteLink,
+        JOIN_WORDS.startChapter,
+        ACCOUNT_PAGE_WORDS.deleteAccount,
+      ].map((label) => press.find(label).length);
+      expect(order).toEqual([1, 1, 1, 1]);
+      // Sign in another way is the sign-out; no second one beside it.
+      expect(press.find(SHELL_WORDS.signOut)).toHaveLength(0);
+      expect(words).not.toContain(START_COUNCIL_ENTRY.action);
+    });
+
+    it("signs out from Sign in another way", async () => {
+      draw();
+      await press.press(SIGN_IN_WORDS.signInAnotherWay);
+      expect(state.signOut).toHaveBeenCalledTimes(1);
+    });
+
+    it("Start a chapter stays the founder's house", async () => {
+      draw();
+      await press.press(JOIN_WORDS.startChapter);
+      expect(router.push).toHaveBeenCalledWith("/x/found");
+    });
+
+    it("shows an invite waiting for the account instead", () => {
+      state.offers.data = [
+        { token: "tok-north", chapter_name: "Northfield", invited_by: null },
+      ];
+      expect(draw()).not.toContain(SIGN_IN_WORDS.relayTitle);
+    });
   });
 });

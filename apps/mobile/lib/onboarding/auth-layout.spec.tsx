@@ -164,3 +164,84 @@ describe("(auth) layout and the new Frapp's founding", () => {
     act(() => tree.unmount());
   });
 });
+
+/**
+ * Sign-in and the Terms prompt in the new Frapp (Cutover 4.6, #6564):
+ * today's `/sign-in` and `/terms` hand the new look to `/x/sign-in` and
+ * `/x/terms` while the gate answers for them, and keep today's otherwise.
+ */
+describe("(auth) layout and the new Frapp's sign-in and Terms", () => {
+  it("hands a signed-out phone on the new look to the new sign-in", () => {
+    gate.destination = "sign-in";
+    gate.joinPreview = "new";
+    vi.mocked(usePathname).mockReturnValue("/sign-in");
+    const tree = render();
+    expect(redirectTarget(tree)).toBe("/x/sign-in");
+    act(() => tree.unmount());
+  });
+
+  it("carries today's invite card's password=1 along", () => {
+    gate.destination = "sign-in";
+    gate.joinPreview = "new";
+    vi.mocked(usePathname).mockReturnValue("/sign-in");
+    vi.mocked(useGlobalSearchParams).mockReturnValue({ password: "1" });
+    const tree = render();
+    expect(redirectTarget(tree)).toEqual({
+      pathname: "/x/sign-in",
+      params: { password: "1" },
+    });
+    act(() => tree.unmount());
+  });
+
+  it("keeps today's sign-in on the previous look", () => {
+    gate.destination = "sign-in";
+    gate.joinPreview = "today";
+    vi.mocked(usePathname).mockReturnValue("/sign-in");
+    const tree = render();
+    expect(redirectTarget(tree)).toBeNull();
+    act(() => tree.unmount());
+  });
+
+  it("draws nothing on today's sign-in while the look is read", () => {
+    gate.destination = "sign-in";
+    gate.joinPreview = "hold";
+    vi.mocked(usePathname).mockReturnValue("/sign-in");
+    const tree = render();
+    expect(tree.toJSON()).toBeNull();
+    act(() => tree.unmount());
+  });
+
+  it("hands the Terms prompt to the new one while the Terms are owed", () => {
+    gate.destination = "terms";
+    gate.joinPreview = "new";
+    vi.mocked(usePathname).mockReturnValue("/terms");
+    const tree = render();
+    expect(redirectTarget(tree)).toBe("/x/terms");
+    act(() => tree.unmount());
+  });
+
+  it("lets the new Terms prompt stand while the Terms are owed", () => {
+    gate.destination = "terms";
+    vi.mocked(usePathname).mockReturnValue("/x/terms");
+    const tree = render();
+    expect(redirectTarget(tree)).toBeNull();
+    act(() => tree.unmount());
+  });
+
+  it("moves a signed-in member off the new sign-in, as off today's", () => {
+    gate.destination = "tabs";
+    vi.mocked(usePathname).mockReturnValue("/x/sign-in");
+    const tree = render();
+    expect(redirectTarget(tree)).toBe("/");
+    act(() => tree.unmount());
+  });
+
+  it("sends a member with no chapter on from the new sign-in to joining", () => {
+    gate.destination = "join";
+    gate.joinPreview = "new";
+    vi.mocked(usePathname).mockReturnValue("/x/sign-in");
+    const tree = render();
+    expect(redirectTarget(tree)).toBe("/join");
+    act(() => tree.unmount());
+  });
+});

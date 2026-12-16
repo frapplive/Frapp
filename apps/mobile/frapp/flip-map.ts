@@ -3,7 +3,14 @@ import {
   oldPhoneSettingsLink,
   type OldPhoneSettingsRoute,
 } from "@repo/hooks/settings-old-links";
-import { WELCOME_FLOW_PATH } from "./onboarding/join/join-paths";
+import {
+  CHOOSE_CHAPTER_PATH,
+  FOUND_FLOW_PATH,
+  JOIN_FLOW_PATH,
+  SIGN_IN_FLOW_PATH,
+  TERMS_FLOW_PATH,
+  WELCOME_FLOW_PATH,
+} from "./onboarding/join/join-paths";
 import {
   CALENDAR_TASKS_PATH,
   PLACE_PATHS,
@@ -183,3 +190,22 @@ export const STILL_OWED: Readonly<Record<string, number>> = Object.fromEntries(
       : [],
   ),
 );
+
+/**
+ * Where each of today's screens under `app/(auth)` goes at the flip
+ * (Cutover 4.6, #6564: "Legacy sign-in, sign-up and terms screens have
+ * their replacements in the new tree"), in `PHONE_FLIP_MAP`'s shape. The
+ * phone has no sign-up: its first sign-in makes the account. Today each
+ * hands the new look to its target already (`app/(auth)/_layout.tsx`,
+ * `onboarding/join/join-layout.tsx`); the flip wires the old name for
+ * good. `flip-map.spec.ts` walks `app/(auth)` against it.
+ */
+export const AUTH_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
+  "/sign-in": opens(SIGN_IN_FLOW_PATH, "sign-in in the gold house"),
+  "/terms": opens(TERMS_FLOW_PATH, "the Terms prompt in the new look"),
+  "/join": opens(JOIN_FLOW_PATH, "an invite's house, or no chapter yet"),
+  "/join-another": opens(JOIN_FLOW_PATH, "an invite for a member: Open or Join"),
+  "/welcome": opens(WELCOME_FLOW_PATH, "Your room, then the front door"),
+  "/chapter-picker": opens(CHOOSE_CHAPTER_PATH, "the account's chapters"),
+  "/create-chapter": opens(FOUND_FLOW_PATH, "founding a chapter"),
+};

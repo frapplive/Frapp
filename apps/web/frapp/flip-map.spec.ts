@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { BILLING_SETTINGS_PATH } from "@repo/hooks/billing-paths";
@@ -21,6 +21,8 @@ import {
   STUDY_ZONES_SETTINGS_PATH,
 } from "@/lib/settings/settings-paths";
 import {
+  AUTH_FLIP_MAP,
+  AUTH_STILL_BUILDING,
   EXTRA_ROUTES,
   SETTINGS_REDIRECTS,
   STILL_BUILDING,
@@ -37,6 +39,8 @@ import {
   MOVED_ADDRESS_PARAMS,
   NEW_ADDRESS_ROUTES,
   NEW_FRAPP_ROUTES,
+  OPEN_ROUTES,
+  SIGN_IN_ROUTES,
   fitsAddress,
 } from "./preview.js";
 
@@ -317,5 +321,71 @@ describe("every legacy web route has a home or a flip redirect", () => {
 
   it("STILL_BUILDING names routes of the map", () => {
     for (const route of STILL_BUILDING) expect(ROUTES).toContain(route);
+  });
+});
+
+/** Each page under `dir`, as its address (route groups add no segment). */
+function pagesUnder(dir: string, prefix = ""): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const full = path.join(dir, name);
+    if (statSync(full).isDirectory()) {
+      const group = name.startsWith("(") && name.endsWith(")");
+      return pagesUnder(full, group ? prefix : `${prefix}/${name}`);
+    }
+    return name === "page.tsx" ? [prefix || "/"] : [];
+  });
+}
+
+/**
+ * Today's `app/(auth)` pages (Cutover 4.6, #6564): each has a home in the
+ * new tree or a flip redirect to one, or names the issue building it.
+ */
+describe("every legacy web auth page has a home or a flip redirect", () => {
+  const AUTH_PAGES = pagesUnder(path.join(APP, "(auth)")).filter(
+    (route) => !(EXTRA_ROUTES as readonly string[]).includes(route),
+  );
+  const servedAtItsAddress = (route: string) =>
+    route in SIGN_IN_ROUTES ||
+    [...NEW_FRAPP_ROUTES, ...OPEN_ROUTES].some(
+      (served) => route === served || route.startsWith(`${served}/`),
+    );
+
+  it("finds sign-in, sign-up and joining", () => {
+    expect(AUTH_PAGES).toEqual(
+      expect.arrayContaining(["/sign-in", "/sign-up", "/join", "/welcome"]),
+    );
+  });
+
+  it.each(AUTH_PAGES)("%s has an entry in AUTH_FLIP_MAP", (route) => {
+    expect(AUTH_FLIP_MAP[route], `no flip entry for ${route}`).toBeDefined();
+  });
+
+  it.each(Object.keys(AUTH_FLIP_MAP))("%s in the map is a page", (route) => {
+    expect(AUTH_PAGES).toContain(route);
+  });
+
+  it.each(Object.entries(AUTH_FLIP_MAP))(
+    "%s lands on a page the new tree serves",
+    (route, entry) => {
+      if (entry.kind === "building") {
+        expect(entry.issue).toBeGreaterThan(0);
+        expect(entry.waits.length).toBeGreaterThan(10);
+        return;
+      }
+      const to = entry.kind === "redirect" ? entry.to : route;
+      expect(servedAtItsAddress(to), `${to} isn't served`).toBe(true);
+      if (entry.kind === "redirect") {
+        expect(AUTH_FLIP_MAP[to]?.kind, `${to} chains`).toBe("home");
+      }
+    },
+  );
+
+  it("serves sign-in from the new tree's sign-in page; sign-up waits on Paul", () => {
+    expect(SIGN_IN_ROUTES).toEqual({ "/sign-in": "/sign-in" });
+    expect(existsSync(path.join(APP, "(frapp)/(standalone)/x/sign-in/page.tsx"))).toBe(
+      true,
+    );
+    expect(AUTH_STILL_BUILDING).not.toContain("/sign-in");
+    expect(AUTH_STILL_BUILDING).toContain("/sign-up");
   });
 });

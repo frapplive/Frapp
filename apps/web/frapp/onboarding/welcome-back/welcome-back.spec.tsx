@@ -1,0 +1,270 @@
+import { act, cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { SignedInDevice } from "@repo/hooks/signed-in-devices";
+import type { WelcomeBackData } from "@repo/hooks";
+
+/**
+ * Back in a new browser (Cutover 4.6, #6564): Welcome back, its long-away
+ * variant, the "Signed in on this browser" card in the first channel, and
+ * what the browser remembers. People are made up.
+ */
+const state = vi.hoisted(() => ({
+  data: null as unknown as WelcomeBackData,
+  replace: vi.fn(),
+  reduced: false,
+  userId: "u-jordan" as string | null,
+  devices: undefined as SignedInDevice[] | undefined,
+  mutate: vi.fn(),
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: state.replace }),
+}));
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useWelcomeBackData: () => state.data,
+  useChapterAccent: () => null,
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  useViewerUserId: () => state.userId,
+}));
+vi.mock("@repo/hooks/signed-in-devices", () => ({
+  useSignedInDevices: () => ({ data: state.devices }),
+  useSignOutDevice: () => ({ mutate: state.mutate, isPending: false }),
+}));
+vi.mock("../../ui/reduced-motion", () => ({
+  usePrefersReducedMotion: () => state.reduced,
+}));
+
+const { SIGNED_IN_CARD_WORDS, WELCOME_BACK_WORDS } = await import(
+  "@repo/validation"
+);
+const { WelcomeBackPage } = await import("./welcome-back-page");
+const { SignedInCard } = await import("./signed-in-card");
+const memory = await import("./welcome-back-memory");
+
+const base: WelcomeBackData = {
+  ready: true,
+  userId: "u-jordan",
+  name: "Jordan Reyes",
+  chapter: { name: "Northfield", university: "State University" },
+  houseInput: null,
+  chips: ["profile", "channels", "settings"],
+  away: null,
+  rows: [],
+  announcementsId: "ch-announce",
+};
+
+const device = (over: Partial<SignedInDevice>): SignedInDevice => ({
+  session_id: "s",
+  app: "mobile",
+  platform: "ios",
+  label: "iPhone 17",
+  current: false,
+  signed_in_at: null,
+  last_seen_at: null,
+  ...over,
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  window.localStorage.clear();
+  memory.resetWelcomeBackMemoryForTests();
+  state.data = { ...base };
+  state.reduced = false;
+  state.userId = "u-jordan";
+  state.devices = [
+    device({ session_id: "here", app: "web", label: "Chrome on Mac", current: true }),
+    device({ session_id: "old", label: "iPhone 13", last_seen_at: "2026-11-02T12:00:00Z" }),
+  ];
+});
+afterEach(cleanup);
+
+describe("Welcome back on the web (#6564)", () => {
+  it("greets the member with what came with them, and no front door", () => {
+    render(<WelcomeBackPage />);
+    expect(screen.getByText("Northfield · State University")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Welcome back, Jordan." }),
+    ).toBeInTheDocument();
+    for (const chip of ["profile", "channels", "settings"] as const) {
+      expect(screen.getByText(WELCOME_BACK_WORDS.chip[chip])).toBeInTheDocument();
+    }
+    expect(screen.queryByText("Go inside")).toBeNull();
+  });
+
+  it("Continue opens the chapter's channel, marks the browser, and owes the card", async () => {
+    render(<WelcomeBackPage />);
+    await userEvent.click(
+      screen.getByRole("button", { name: WELCOME_BACK_WORDS.next }),
+    );
+    expect(state.replace).toHaveBeenCalledWith("/chat");
+    expect(window.localStorage.getItem("frapp.web.accounts-held")).toBe(
+      JSON.stringify(["u-jordan"]),
+    );
+    expect(window.localStorage.getItem("frapp.web.signed-in-card")).toBe(
+      "u-jordan",
+    );
+  });
+
+  it("back after a long time: the days, the new faces and what was missed", async () => {
+    state.data = {
+      ...base,
+      away: { days: 41, newFaces: 4 },
+      rows: [
+        { kind: "announcements", count: 6, latest: "Formal tickets" },
+        { kind: "events", count: 2, next: "Chapter · Sunday" },
+        { kind: "tasks", count: 1, due: "Due Friday" },
+      ],
+    };
+    render(<WelcomeBackPage />);
+    expect(
+      screen.getByText("41 days away · 4 new faces in the house"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Latest: Formal tickets")).toBeInTheDocument();
+    expect(screen.getByText("events this week")).toBeInTheDocument();
+    expect(screen.getByText("Due Friday")).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: WELCOME_BACK_WORDS.catchUp }),
+    );
+    expect(state.replace).toHaveBeenCalledWith("/chat?channel=ch-announce");
+  });
+
+  it("Go to Messages skips", async () => {
+    state.data = { ...base, away: { days: 41, newFaces: 0 } };
+    render(<WelcomeBackPage />);
+    expect(screen.getByText("41 days away")).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: WELCOME_BACK_WORDS.skip }),
+    );
+    expect(state.replace).toHaveBeenCalledWith("/messages");
+  });
+
+  it("draws nothing to read until the account and chapter answer", () => {
+    state.data = { ...base, ready: false };
+    render(<WelcomeBackPage />);
+    expect(screen.queryByRole("heading")).toBeNull();
+  });
+});
+
+describe("the house on Welcome back (#6564)", () => {
+  const houseState = () =>
+    document.querySelector("[data-house-state]")?.getAttribute("data-house-state");
+  const input = {
+    classes: [{ id: "f", name: "Fall 2026" }],
+    residents: [{ id: "m1", name: "Jordan Reyes", photo: null, classId: "f", joinedAt: "2025-01-01T00:00:00Z" }],
+    invitedPending: 0,
+    viewer: { memberId: "m1" },
+  };
+
+  it("lights the rooms, then your room last", () => {
+    vi.useFakeTimers();
+    try {
+      state.data = { ...base, houseInput: input };
+      render(<WelcomeBackPage />);
+      expect(houseState()).toBe("building");
+      act(() => {
+        vi.advanceTimersByTime(60_000);
+      });
+      expect(houseState()).toBe("arriving");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("Reduce Motion: the last beat, still", () => {
+    state.reduced = true;
+    state.data = { ...base, houseInput: input, away: { days: 40, newFaces: 0 } };
+    render(<WelcomeBackPage />);
+    expect(houseState()).toBe("newFaces");
+  });
+});
+
+describe("Signed in on this browser (#6564)", () => {
+  it("shows nothing when no card is owed", () => {
+    const view = render(<SignedInCard hidden={false} />);
+    expect(view.container.textContent).toBe("");
+  });
+
+  it("names the phone still signed in, and signs it out", async () => {
+    memory.owesSignedInCard("u-jordan");
+    state.mutate.mockImplementation(
+      (_id: string, handlers: { onSuccess: () => void }) => handlers.onSuccess(),
+    );
+    const view = render(<SignedInCard hidden={false} />);
+    expect(screen.getByText(SIGNED_IN_CARD_WORDS.browserTitle)).toBeInTheDocument();
+    expect(
+      screen.getByText("Your iPhone 13 is still signed in."),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: SIGNED_IN_CARD_WORDS.signOut }),
+    );
+    expect(state.mutate).toHaveBeenCalledWith("old", expect.anything());
+    expect(view.container.textContent).toBe("");
+    expect(window.localStorage.getItem("frapp.web.signed-in-card")).toBeNull();
+  });
+
+  it("says so when signing out fails", async () => {
+    memory.owesSignedInCard("u-jordan");
+    state.mutate.mockImplementation(
+      (_id: string, handlers: { onError: () => void }) => handlers.onError(),
+    );
+    render(<SignedInCard hidden={false} />);
+    await userEvent.click(
+      screen.getByRole("button", { name: SIGNED_IN_CARD_WORDS.signOut }),
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      SIGNED_IN_CARD_WORDS.signOutFailed,
+    );
+  });
+
+  it("with no other phone, only dismisses, for good", async () => {
+    memory.owesSignedInCard("u-jordan");
+    state.devices = [device({ app: "web", current: true })];
+    const view = render(<SignedInCard hidden={false} />);
+    expect(screen.getByText(SIGNED_IN_CARD_WORDS.plain)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: SIGNED_IN_CARD_WORDS.signOut }),
+    ).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: SIGNED_IN_CARD_WORDS.dismiss }),
+    );
+    expect(view.container.textContent).toBe("");
+  });
+
+  it("gives way to another line, and is never another account's", () => {
+    memory.owesSignedInCard("u-someone-else");
+    const view = render(<SignedInCard hidden={false} />);
+    expect(view.container.textContent).toBe("");
+    view.unmount();
+    memory.owesSignedInCard("u-jordan");
+    const hidden = render(<SignedInCard hidden />);
+    expect(hidden.container.textContent).toBe("");
+  });
+});
+
+describe("the browser's memory (#6564)", () => {
+  it("keeps going when storage is refused", () => {
+    const setItem = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new Error("blocked");
+      });
+    try {
+      expect(() => memory.rememberHeldAccount("u-jordan")).not.toThrow();
+    } finally {
+      setItem.mockRestore();
+    }
+  });
+
+  it("reads what an earlier visit left", () => {
+    window.localStorage.setItem("frapp.web.accounts-held", '["u-old"]');
+    memory.resetWelcomeBackMemoryForTests();
+    memory.rememberHeldAccount("u-new");
+    expect(window.localStorage.getItem("frapp.web.accounts-held")).toBe(
+      JSON.stringify(["u-old", "u-new"]),
+    );
+  });
+});

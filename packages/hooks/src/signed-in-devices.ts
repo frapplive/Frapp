@@ -53,6 +53,7 @@ export function useSignOutDevice() {
   const queryClient = useQueryClient();
   const key = signedInDevicesQueryKey();
   return useMutation({
+    mutationKey: ["user", "sign-out-device"],
     mutationFn: async (sessionId: string) => {
       const { error, response } = await client.DELETE(
         "/v1/users/me/devices/{sessionId}",
@@ -81,6 +82,7 @@ export function useSignOutOtherDevices() {
   const queryClient = useQueryClient();
   const key = signedInDevicesQueryKey();
   return useMutation({
+    mutationKey: ["user", "sign-out-other-devices"],
     mutationFn: async () => {
       const { data, error } = await client.POST(
         "/v1/users/me/devices/sign-out-others",

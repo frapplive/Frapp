@@ -51,7 +51,7 @@ export class MemberDeviceDto {
     format: 'date-time',
     nullable: true,
     description:
-      'When it was last used: the API\'s last request from it, or Auth\'s last refresh, whichever is later. Moves at most every few minutes.',
+      "When it was last used: the API's last request from it, or Auth's last refresh, whichever is later. Moves at most every few minutes.",
   })
   last_seen_at: string | null;
 }

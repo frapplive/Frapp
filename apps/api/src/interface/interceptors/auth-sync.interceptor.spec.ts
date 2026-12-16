@@ -185,7 +185,10 @@ describe('AuthSyncInterceptor', () => {
     ],
     [
       'the desktop app',
-      { 'x-client-version': 'desktop-mac/0.4.1', origin: PRODUCTION_APP_ORIGIN },
+      {
+        'x-client-version': 'desktop-mac/0.4.1',
+        origin: PRODUCTION_APP_ORIGIN,
+      },
       { app: 'desktop', platform: 'mac', label: 'Frapp desktop on Mac' },
     ],
     [

@@ -131,6 +131,10 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
   "/x/bid": "A bid, before the app, with no shell around it.",
   // Bid night: the projector page, full screen, with nothing to go back to.
   "/x/bid-night": "Bid night on the projector, full screen with no chrome.",
+  // Sign-in (Cutover 4.6, #6564): before the app, outside the shell; it goes
+  // forward by signing in, and the email code and password have their own
+  // Back to the ways in.
+  "/x/sign-in": "Sign-in, before the app, with no shell around it.",
 };
 
 const NEW_TREE_DIR = path.resolve(__dirname, "../../app/(frapp)");

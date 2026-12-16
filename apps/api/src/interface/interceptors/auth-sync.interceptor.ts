@@ -148,7 +148,11 @@ export class AuthSyncInterceptor implements NestInterceptor {
   private recordClient(userId: string, request: RequestContext): void {
     this.timeZones.record(userId, request.headers?.[TIME_ZONE_HEADER]);
     this.appsSeen.record(userId, requestAppSeen(request));
-    this.devices.record(userId, requestSessionId(request), requestDevice(request));
+    this.devices.record(
+      userId,
+      requestSessionId(request),
+      requestDevice(request),
+    );
   }
 
   private syncInBackground(

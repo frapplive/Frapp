@@ -23,8 +23,9 @@ import {
  * #7698; `spec/ui/cutover.md` § The flip PR). One entry per member route:
  * every page under `app/(dashboard)`, the redirect-only ones included
  * (an old link, a bookmark or a notification still reaches them), and
- * `/check-in`, the check-in QR's page (`EXTRA_ROUTES`). Auth, onboarding
- * and public pages are Stage 4's (#6459) and `PUBLIC_ROUTES`'.
+ * `/check-in`, the check-in QR's page (`EXTRA_ROUTES`). The other pages
+ * under `app/(auth)` (sign-in, joining and the rest of onboarding) are
+ * `AUTH_FLIP_MAP`'s, below; public pages are `PUBLIC_ROUTES`'.
  *
  * - `home`: the new tree serves the address itself (`NEW_FRAPP_ROUTES`,
  *   `MEETING_ADDRESSES`). Its `by`, as a redirect's, sends a query whose job
@@ -323,3 +324,54 @@ export const STILL_OWED: Readonly<Record<string, number>> = Object.fromEntries(
         ],
   ),
 );
+
+/** Sign-in in the new tree (Cutover 4.6, #6564). */
+const SIGN_IN = 6564;
+
+/**
+ * Where each of today's pages under `app/(auth)` goes at the flip (Cutover
+ * 4.6, #6564: "Legacy sign-in, sign-up and terms screens have their
+ * replacements in the new tree"), in `WEB_FLIP_MAP`'s shape. `/check-in`
+ * is `WEB_FLIP_MAP`'s (`EXTRA_ROUTES`). A `home` is served by the new tree
+ * at its own address today (`NEW_FRAPP_ROUTES`, `SIGN_IN_ROUTES` or
+ * `OPEN_ROUTES` in `preview.js`). `/sign-up` stays on today's page for now:
+ * folding it into sign-in would drop password sign-up, and removing a
+ * feature is Paul's call (#6564's PR asks him). The Terms
+ * prompt has no page here: the new gate draws it in place
+ * (`gate/terms-page.tsx`). `flip-map.spec.ts` walks `app/(auth)` against it.
+ */
+export const AUTH_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
+  "/sign-in": HOME,
+  // Today's page keeps password sign-up until Paul says whether the new
+  // sign-in, where Apple, Google and the email code create the account,
+  // replaces it.
+  "/sign-up": {
+    kind: "building",
+    issue: SIGN_IN,
+    waits: "Paul's call on dropping password sign-up",
+    then: "/sign-in",
+  },
+  // The browser page a desktop app's Google or Apple sign-in ends on: it
+  // opens the app with the code. Not redrawn yet.
+  "/desktop-sign-in": {
+    kind: "building",
+    issue: SIGN_IN,
+    waits: "the desktop hand-off page in the new look",
+  },
+  "/join": HOME,
+  "/welcome": HOME,
+  "/start-council": HOME,
+  "/recruitment/confirm": HOME,
+  "/no-access": {
+    kind: "building",
+    issue: ONBOARDING,
+    waits: "the gate's no-access page served at its own address",
+  },
+};
+
+/** `AUTH_FLIP_MAP`'s pages whose new home isn't built yet. */
+export const AUTH_STILL_BUILDING: readonly string[] = Object.entries(
+  AUTH_FLIP_MAP,
+)
+  .filter(([, entry]) => entry.kind === "building")
+  .map(([route]) => route);

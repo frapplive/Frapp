@@ -200,3 +200,13 @@ describe("the steps after a yes to a bid", () => {
     expect(state.replace).not.toHaveBeenCalled();
   });
 });
+
+describe("Welcome back after joining (#6564)", () => {
+  it("joining in this browser marks the account held, so Welcome back never follows", () => {
+    window.localStorage.removeItem("frapp.web.accounts-held");
+    render(<WelcomePage />);
+    expect(window.localStorage.getItem("frapp.web.accounts-held")).toContain(
+      "u1",
+    );
+  });
+});

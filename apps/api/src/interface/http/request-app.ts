@@ -149,8 +149,9 @@ export function requestDevice(
       app: 'mobile',
       platform: seen.platform,
       label:
-        cleanDeviceLabel(getHeaderValue(request.headers, CLIENT_DEVICE_HEADER)) ??
-        platformName(seen.platform),
+        cleanDeviceLabel(
+          getHeaderValue(request.headers, CLIENT_DEVICE_HEADER),
+        ) ?? platformName(seen.platform),
     };
   }
   if (seen.app === 'desktop') {

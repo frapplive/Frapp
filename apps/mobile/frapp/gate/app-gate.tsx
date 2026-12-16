@@ -20,8 +20,10 @@ import { useAuthSession } from "@/lib/auth-session";
 import {
   CHOOSE_CHAPTER_PATH,
   JOIN_FLOW_PATH,
+  WELCOME_BACK_PATH,
   WELCOME_FLOW_PATH,
 } from "../onboarding/join/join-paths";
+import { useWelcomeBackGate } from "../onboarding/welcome-back/use-welcome-back-gate";
 import { CHAPTER_ONLY_PATHS, HOME_PATH } from "../shell/places";
 import { LoadingScreen } from "../shell/loading-screen";
 import { LeavePreviewButton } from "../shell/leave-preview-button";
@@ -33,9 +35,10 @@ import { useRolePreview } from "@/lib/role-preview-store";
 
 /**
  * Where an account the new tree will not show a page to is taken. Joining
- * and the welcome are the new Frapp's own since Cutover 4.2 (#6560), and
- * choosing a chapter since 4.4 (#6562), outside this gate (`onboarding/join/`,
- * `gate/choose-chapter-screen.tsx`); the Terms prompt is still today's
+ * and the welcome are the new Frapp's own since Cutover 4.2 (#6560),
+ * choosing a chapter since 4.4 (#6562), and Welcome back since 4.6
+ * (#6564), outside this gate (`onboarding/join/`,
+ * `gate/choose-chapter-screen.tsx`, `onboarding/welcome-back/`); the Terms prompt is still today's
  * screen (Stage 4, #6440). The gate draws none of them.
  */
 const LEAVES_TO: Partial<Record<AppGateVerdict, string>> = {
@@ -43,6 +46,7 @@ const LEAVES_TO: Partial<Record<AppGateVerdict, string>> = {
   terms: "/terms",
   "choose-chapter": CHOOSE_CHAPTER_PATH,
   welcome: WELCOME_FLOW_PATH,
+  "welcome-back": WELCOME_BACK_PATH,
 };
 
 /**
@@ -76,6 +80,13 @@ export function AppGate({ children }: { children: ReactNode }) {
   // out (web's gate passes the same).
   const previewingRole = useRolePreview() !== null;
 
+  // Welcome back (Cutover 4.6, #6564), for the chapter being opened.
+  const welcomeBack = useWelcomeBackGate(
+    (Array.isArray(chapters.data) ? chapters.data : []).find(
+      (row) => row.chapter_id === chapterId,
+    )?.chapter?.created_at,
+  );
+
   const kind = current.data
     ? isTenantKind((current.data as { kind?: unknown }).kind)
       ? (current.data as { kind: "chapter" | "council" }).kind
@@ -102,6 +113,7 @@ export function AppGate({ children }: { children: ReactNode }) {
       kind === "council" &&
       CHAPTER_ONLY_PATHS.some((route) => isUnderRoute(pathname, route)),
     previewingRole,
+    welcomeBack,
   });
 
   const leavesTo = LEAVES_TO[verdict];

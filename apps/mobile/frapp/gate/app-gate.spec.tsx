@@ -28,6 +28,8 @@ const state = vi.hoisted(() => ({
   legal: undefined as unknown,
   permissions: undefined as unknown,
   current: undefined as unknown,
+  welcomeBack: "not-due" as "deciding" | "due" | "not-due",
+  createdAt: [] as unknown[],
 }));
 
 vi.mock("@repo/hooks", async () => {
@@ -43,6 +45,12 @@ vi.mock("@repo/hooks", async () => {
     useCurrentChapter: () => state.current,
   };
 });
+vi.mock("@/frapp/onboarding/welcome-back/use-welcome-back-gate", () => ({
+  useWelcomeBackGate: (createdAt: unknown) => {
+    state.createdAt.push(createdAt);
+    return state.welcomeBack;
+  },
+}));
 vi.mock("@/frapp/shell/use-leave-preview", () => ({
   useLeavePreview: () => ({ leave: state.leave, leaving: false }),
 }));
@@ -84,6 +92,8 @@ describe("the new Frapp's gate on the phone", () => {
     state.legal = read({ required: false });
     state.permissions = read({ permissions: ["members:view"] });
     state.current = read({ kind: "chapter" });
+    state.welcomeBack = "not-due";
+    state.createdAt = [];
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -163,6 +173,11 @@ describe("the new Frapp's gate on the phone", () => {
       () => (state.chapters = read([member("c1", false)])),
       "/x/welcome",
     ],
+    [
+      "a member back on a phone that never held the account (#6564)",
+      () => (state.welcomeBack = "due"),
+      "/x/welcome-back",
+    ],
   ])("hands %s to today's screen, once", (_, arrange, path) => {
     arrange();
     draw();
@@ -230,5 +245,28 @@ describe("the new Frapp's gate on the phone", () => {
     draw();
     expect(showsApp()).toBe(true);
     expectNoLeaving();
+  });
+
+  it("holds while Welcome back is still being decided (#6564)", () => {
+    state.welcomeBack = "deciding";
+    draw();
+    expect(showsApp()).toBe(false);
+    expectNoLeaving();
+  });
+
+  it("asks Welcome back about the chapter being opened (#6564)", () => {
+    state.chapters = read([
+      { ...member("c1"), chapter: { created_at: "2024-01-01T00:00:00Z" } },
+    ]);
+    draw();
+    expect(state.createdAt.at(-1)).toBe("2024-01-01T00:00:00Z");
+    expect(showsApp()).toBe(true);
+  });
+
+  it("a member who hasn't finished joining gets joining's welcome, not Welcome back (#6564)", () => {
+    state.chapters = read([member("c1", false)]);
+    state.welcomeBack = "due";
+    draw();
+    expect(vi.mocked(router.replace).mock.calls).toEqual([["/x/welcome"]]);
   });
 });

@@ -29,6 +29,8 @@ const state = vi.hoisted(() => ({
   current: undefined as unknown,
   selectChapter: vi.fn<(id: string) => Promise<boolean>>(async () => true),
   routerReplace: vi.fn(),
+  welcomeBack: "not-due" as "deciding" | "due" | "not-due",
+  createdAt: [] as unknown[],
 }));
 
 vi.mock("next/navigation", () => ({
@@ -76,6 +78,16 @@ vi.mock("./choose-chapter-page", () => ({
   ),
 }));
 
+vi.mock("../onboarding/welcome-back/use-welcome-back-gate", () => ({
+  useWelcomeBackGate: (createdAt: unknown) => {
+    state.createdAt.push(createdAt);
+    return state.welcomeBack;
+  },
+}));
+vi.mock("../onboarding/welcome-back/welcome-back-page", () => ({
+  WelcomeBackPage: () => <p>Welcome back</p>,
+}));
+
 import { AppGate } from "./app-gate";
 
 const member = { chapter_id: "c1", has_completed_onboarding: true };
@@ -90,6 +102,8 @@ function settle() {
   state.legal = read({ required: false });
   state.permissions = read({ permissions: ["members:view"] });
   state.current = read({ kind: "chapter" });
+  state.welcomeBack = "not-due";
+  state.createdAt = [];
 }
 
 const PAGE = "a page of the new Frapp";
@@ -262,5 +276,43 @@ describe("AppGate", () => {
     drawGate();
     expect(pageShows()).toBe(false);
     expect(state.routerReplace).toHaveBeenCalledWith("/messages");
+  });
+
+  it("draws Welcome back in place of the page in a browser that never held the account (#6564)", () => {
+    state.welcomeBack = "due";
+    drawGate();
+    expect(pageShows()).toBe(false);
+    expect(screen.getByText("Welcome back")).toBeTruthy();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("holds while Welcome back is still being decided (#6564)", () => {
+    state.welcomeBack = "deciding";
+    const view = drawGate();
+    expect(view.container.textContent).toBe("");
+  });
+
+  it("asks Welcome back about the chapter being opened (#6564)", () => {
+    state.chapters = read([
+      { ...member, chapter: { created_at: "2024-01-01T00:00:00Z" } },
+    ]);
+    drawGate();
+    expect(state.createdAt.at(-1)).toBe("2024-01-01T00:00:00Z");
+  });
+
+  it("sends a member who hasn't finished joining to joining's welcome, not Welcome back (#6564)", () => {
+    state.chapters = read([{ chapter_id: "c1", has_completed_onboarding: false }]);
+    state.welcomeBack = "due";
+    drawGate();
+    expect(screen.queryByText("Welcome back")).toBeNull();
+    expect(replace).toHaveBeenCalledWith("/welcome");
+  });
+
+  it("asks which chapter before Welcome back (#6564)", () => {
+    state.chapters = read([member, { ...member, chapter_id: "c2" }]);
+    state.activeChapterId = null;
+    state.welcomeBack = "due";
+    drawGate();
+    expect(screen.getByText("choose among 2")).toBeTruthy();
   });
 });

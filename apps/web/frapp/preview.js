@@ -87,6 +87,21 @@ export const NEW_FRAPP_ROUTES = Object.freeze([
 ]);
 
 /**
+ * Sign-in (Cutover 4.6, #6564): today's `/sign-in` and `/sign-up`, each
+ * served from the new tree's one sign-in page (`app/(frapp)/(standalone)/x/
+ * sign-in/`), since Apple, Google and the email code sign in and create an
+ * account alike. Kept apart from `NEW_FRAPP_ROUTES`: these are signed-out
+ * addresses the proxy never gates (`AUTH_ROUTES` in `proxy.ts`), and only
+ * the address itself is taken, nothing under it. With the cookie on, as
+ * every other page; a browser that has never had a member signed in keeps
+ * today's sign-in until the flip (#6460). Leaving the preview needs no rule:
+ * today's app has a page at both.
+ */
+export const SIGN_IN_ROUTES = Object.freeze({
+  "/sign-in": "/sign-in",
+});
+
+/**
  * `/found` where today's app answers it (no cookie, or marked for today's
  * app, as the preview gate leaves): today's chapter wizard, which opens over
  * chat (`CREATE_CHAPTER_PATH` in `lib/auth/join-visit.ts`, written out
@@ -648,6 +663,12 @@ export function newFrappRewrites() {
       has: ON,
       ...missingParams(),
       destination: `${NEW_FRAPP_PREFIX}${source}`,
+    })),
+    ...Object.entries(SIGN_IN_ROUTES).map(([source, page]) => ({
+      source,
+      has: ON,
+      ...missingParams(),
+      destination: `${NEW_FRAPP_PREFIX}${page}`,
     })),
     ...OPEN_ROUTES.flatMap((route) => [
       { source: route, destination: `${NEW_FRAPP_PREFIX}${route}` },

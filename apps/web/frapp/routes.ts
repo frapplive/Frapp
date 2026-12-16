@@ -52,8 +52,9 @@ export const WELCOME_QUIET_ROUTES = ["/settings"] as const;
  * (`/join`) and the steps after it (`/welcome`) are the new tree's since
  * Cutover 4.2 (#6560), and founding a chapter (`/found`, `FOUND_PATH`)
  * since 4.4 (#6562), outside the shell and its gate, so none needs a line
- * in `COUNCIL_ROUTES` or `WELCOME_QUIET_ROUTES`; `/no-access` and
- * `/sign-in` are still today's.
+ * in `COUNCIL_ROUTES` or `WELCOME_QUIET_ROUTES`. Sign-in (`/sign-in`,
+ * Cutover 4.6, #6564) is the new tree's too, outside the shell on the same
+ * terms (`SIGN_IN_ROUTES` in `preview.js`); `/no-access` is still today's.
  */
 export const JOIN_PATH = "/join";
 /** Start a council (#7695): the new tree's page outside the shell, at today's address. */

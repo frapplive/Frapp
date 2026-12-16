@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
 import type { IMemberDeviceRepository } from '#domain/repositories/member-device.repository.interface';
 import type { MemberDeviceRow } from '#domain/entities';
 import {
@@ -39,7 +39,11 @@ describe('MemberDeviceService (#6564)', () => {
   });
 
   describe('record', () => {
-    const seen = { app: 'mobile' as const, platform: 'ios', label: 'iPhone 17' };
+    const seen = {
+      app: 'mobile' as const,
+      platform: 'ios',
+      label: 'iPhone 17',
+    };
 
     it('writes once per session within the window, then again after it', () => {
       service.record(USER, HERE, seen, 1_000);
@@ -105,7 +109,7 @@ describe('MemberDeviceService (#6564)', () => {
 
     it('refuses to sign out the device asking', async () => {
       await expect(service.signOut(USER, HERE, HERE)).rejects.toBeInstanceOf(
-        BadRequestException,
+        InvalidInputError,
       );
       expect(repo.signOut).not.toHaveBeenCalled();
     });
@@ -114,7 +118,7 @@ describe('MemberDeviceService (#6564)', () => {
       repo.signOut.mockResolvedValue(false);
       await expect(
         service.signOut(USER, OLD_PHONE, HERE),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 
@@ -127,7 +131,7 @@ describe('MemberDeviceService (#6564)', () => {
     it('refuses without the caller’s own session id', async () => {
       await expect(
         service.signOutOthers(USER, undefined),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(repo.signOutOthers).not.toHaveBeenCalled();
     });
   });
