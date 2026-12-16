@@ -151,6 +151,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "A meeting recording that can't open the microphone now says so, and Record works again right away.",
       "Tapping a notification now opens the new screens for events, tasks, minutes and reports too.",
       "Notes you add while recording a meeting now stay on the list and no longer replace each other.",
+      "Recording a meeting: the note box grows as you type and saves with its arrow.",
     ],
   },
   {
