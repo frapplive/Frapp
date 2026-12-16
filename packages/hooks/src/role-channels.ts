@@ -1,6 +1,9 @@
 import { useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { CHANNEL_ACCESS_LIST_MAX, LOCKED_WORDS, can } from "@repo/validation";
+import { takesChannelAccessLists } from "./channel-access";
 import { withAccessEntry, withoutAccessEntry } from "./channel-details-edit";
+import { CHANNEL_LIST_KEY } from "./channel-list-key";
 import { useChannels, useUpdateChannel } from "./use-chat";
 import { useFrappClient } from "./use-frapp-client";
 
@@ -18,6 +21,13 @@ import { useFrappClient } from "./use-frapp-client";
  * refuses an empty list, and opening a channel up again is its own choice
  * in the channel's Details.
  *
+ * A channel the role sees through its tier (`tier:<id>`) is listed too, as
+ * a fact: taking the role off it is the tier's choice, on the channel. The
+ * list is read from `GET /v1/channels`, which holds only the channels the
+ * viewer can read, so a listed channel the viewer isn't on is missing for
+ * anyone but a `*` holder; the empty line says so rather than claiming the
+ * role sees only open channels.
+ *
  * Web's section is in `apps/web/frapp/settings/roles-role.tsx`, the phone's
  * in `apps/mobile/frapp/settings/roles-role.tsx`.
  */
@@ -31,8 +41,18 @@ export const ROLE_CHANNELS_WORDS = {
   add: "Add a channel",
   /** The picker's name, for a screen reader and the phone's sheet. */
   addLabel: (role: string) => `Add a channel ${role} can see`,
-  /** No channel names the role: it sees only what everyone sees. */
-  none: "Only the channels open to everyone",
+  /**
+   * No channel the viewer can read names the role. Only a `*` holder reads
+   * every channel, so only they are told the role sees just the open ones.
+   */
+  none: (seesAll: boolean) =>
+    seesAll
+      ? "Only the channels open to everyone"
+      : "None among the channels you can see",
+  /** The wildcard role (the President's) reads every channel. */
+  everyChannel: "Every channel",
+  /** A row the role reaches through its tier, not its own entry. */
+  throughTier: "Through its tier",
   remove: (channel: string, role: string) => `Remove ${role} from #${channel}`,
   /** The lock's hover word where the role is a list's last entry. */
   onlyOne: "Only role listed",
@@ -64,6 +84,8 @@ export interface RoleChannelRow {
   name: string;
   /** The role is the list's only entry, so it can't come off (`onlyOne`). */
   onlyOne: boolean;
+  /** Seen through its tier's entry only: a fact, with no Remove. */
+  throughTier: boolean;
 }
 
 /** How a list names a role. */
@@ -71,48 +93,67 @@ export function roleAccessEntry(roleId: string): string {
   return `role:${roleId}`;
 }
 
+/** How a list names a tier: every role in it. */
+function tierAccessEntry(tierId: string): string {
+  return `tier:${tierId}`;
+}
+
 /**
  * A channel whose who can see is a list a write may change: a public or
- * listed channel, not a private one (its members decide), a DM, or the audit
- * log (everyone sees it), as the API's `forChannelUpdate` rules.
+ * listed channel, not a private one, a DM, or the audit log, as the API's
+ * `forChannelUpdate` rules (`takesChannelAccessLists`, shared with a
+ * channel's Details and category access).
  */
 function takesList(channel: RoleChannelSource): boolean {
-  return (
-    (channel.type === "PUBLIC" || channel.type === "ROLE_GATED") &&
-    channel.is_audit_log !== true
-  );
+  return takesChannelAccessLists(channel);
 }
 
 const byName = (a: { name: string }, b: { name: string }) =>
   a.name.localeCompare(b.name);
 
-/** The channels whose who can see names the role, A to Z. */
+/**
+ * The channels whose who can see names the role, or its tier, A to Z. One
+ * that names the role itself can come off; one it reaches only through its
+ * tier is a fact.
+ */
 export function roleChannelRows(
   channels: readonly RoleChannelSource[],
   roleId: string,
+  tierId: string | null = null,
 ): RoleChannelRow[] {
   const entry = roleAccessEntry(roleId);
+  const tierEntry = tierId ? tierAccessEntry(tierId) : null;
   return channels
     .filter((channel) => takesList(channel))
-    .filter((channel) => channel.who_can_see?.includes(entry) === true)
-    .map((channel) => ({
-      id: channel.id,
-      name: channel.name,
-      onlyOne: (channel.who_can_see ?? []).length <= 1,
-    }))
+    .flatMap((channel) => {
+      const list = channel.who_can_see ?? [];
+      const named = list.includes(entry);
+      const viaTier = tierEntry !== null && list.includes(tierEntry);
+      if (!named && !viaTier) return [];
+      return [
+        {
+          id: channel.id,
+          name: channel.name,
+          onlyOne: named && list.length <= 1,
+          throughTier: !named,
+        },
+      ];
+    })
     .sort(byName);
 }
 
 /**
- * What Add offers: channels that already have a who can see list without
- * this role on it, A to Z. Never one open to everyone (`null`), which the
- * role would close to everyone else, nor a full list.
+ * What Add offers: channels that already have a who can see list naming
+ * neither this role nor its tier, A to Z. Never one open to everyone
+ * (`null`), which the role would close to everyone else, nor a full list.
  */
 export function roleChannelChoices(
   channels: readonly RoleChannelSource[],
   roleId: string,
+  tierId: string | null = null,
 ): { value: string; label: string }[] {
   const entry = roleAccessEntry(roleId);
+  const tierEntry = tierId ? tierAccessEntry(tierId) : null;
   return channels
     .filter((channel) => takesList(channel))
     .filter((channel) => {
@@ -121,7 +162,8 @@ export function roleChannelChoices(
         Array.isArray(list) &&
         list.length > 0 &&
         list.length < CHANNEL_ACCESS_LIST_MAX &&
-        !list.includes(entry)
+        !list.includes(entry) &&
+        (tierEntry === null || !list.includes(tierEntry))
       );
     })
     .sort(byName)
@@ -147,35 +189,48 @@ function asSources(data: unknown): RoleChannelSource[] {
  * from that read, so a change another officer made since isn't undone.
  */
 export function useRoleChannels(
-  role: { id: string; name: string },
+  role: { id: string; name: string; tier_id?: string | null },
   {
     permissions,
     isOffline,
     tell,
     failed,
+    wildcard = false,
+    lockedReason = null,
   }: {
     permissions: Iterable<string>;
     isOffline: boolean;
     tell: (line: string) => void;
     failed: (title: string, error: unknown) => void;
+    /** The role holds `*` (the President's): it reads every channel. */
+    wildcard?: boolean;
+    /** The page's lock on this role (above the viewer's rank, say). */
+    lockedReason?: string | null;
   },
 ) {
   const client = useFrappClient();
+  const queryClient = useQueryClient();
   const channelsQuery = useChannels();
   const update = useUpdateChannel();
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
-  const canManage = can(ROLE_CHANNELS_PERMISSION, [...permissions]);
+  const held = [...permissions];
+  const seesAll = held.includes("*");
+  // A locked role's channels are facts, like the rest of its page, and the
+  // wildcard role has nothing to add or remove.
+  const canManage =
+    can(ROLE_CHANNELS_PERMISSION, held) && !wildcard && !lockedReason;
+  const tierId = role.tier_id ?? null;
   const sources = useMemo(
     () => asSources(channelsQuery.data),
     [channelsQuery.data],
   );
   const rows = useMemo(
-    () => roleChannelRows(sources, role.id),
-    [sources, role.id],
+    () => (wildcard ? [] : roleChannelRows(sources, role.id, tierId)),
+    [wildcard, sources, role.id, tierId],
   );
   const choices = useMemo(
-    () => (canManage ? roleChannelChoices(sources, role.id) : []),
-    [canManage, sources, role.id],
+    () => (canManage ? roleChannelChoices(sources, role.id, tierId) : []),
+    [canManage, sources, role.id, tierId],
   );
   const entry = roleAccessEntry(role.id);
 
@@ -195,7 +250,12 @@ export function useRoleChannels(
         (data as { who_can_see?: string[] | null } | undefined)?.who_can_see ??
         null;
       const list = next(fresh);
-      if (list === null) return;
+      if (list === null) {
+        // What was drawn is stale (another officer changed the list): read
+        // it again so the row and the picker show what is true.
+        void queryClient.invalidateQueries({ queryKey: CHANNEL_LIST_KEY });
+        return;
+      }
       await update.mutateAsync({ id: channelId, body: { who_can_see: list } });
       tell(done);
     } catch (error) {
@@ -212,6 +272,11 @@ export function useRoleChannels(
   return {
     loaded: channelsQuery.data !== undefined,
     canManage,
+    wildcard,
+    /** Why the rows are facts: the page's lock, else the viewer's role. */
+    viewOnlyWhy: lockedReason ?? ROLE_CHANNELS_WORDS.viewOnly,
+    /** The empty line, true for what this viewer can read. */
+    none: ROLE_CHANNELS_WORDS.none(seesAll),
     writable: canManage && !isOffline,
     rows,
     choices,

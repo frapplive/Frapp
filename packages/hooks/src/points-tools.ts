@@ -1499,5 +1499,6 @@ export function usePointsToolShown(view: PointsToolView): boolean {
   const permissions = useMyPermissions().data?.permissions;
   if (view === "ledger") return ledgerAccess(permissions).canView;
   if (view === "service-history") return canViewServiceHistory(permissions);
-  return canManageStudyZones(permissions);
+  // A reader sees the zones as facts (#2571), so the row is theirs too.
+  return canSeeStudyZones(permissions);
 }

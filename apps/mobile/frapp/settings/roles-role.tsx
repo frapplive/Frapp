@@ -251,6 +251,8 @@ function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
             role={role}
             permissions={reach.held}
             isOffline={isOffline}
+            wildcard={view.wildcard}
+            lockedReason={lockedReason}
           />
         )}
         {view.viewAs ? (
@@ -371,23 +373,33 @@ function Holders({
  * Channels (#5764), as web's `RoleChannels`: the channels whose who can see
  * names this role, each with Remove, and Add a channel in the header,
  * offering only channels that already have a list (`useRoleChannels`). A
- * channel whose list is this role alone shows the lock instead of Remove.
- * Without `channels:manage` the rows are facts under View only.
+ * channel whose list is this role alone shows the lock instead of Remove;
+ * one it sees through its tier is a fact. Without `channels:manage`, or on a
+ * role locked to the viewer, the rows are facts under View only; the
+ * President's role reads "Every channel".
  */
 function RoleChannels({
   role,
   permissions,
   isOffline,
+  wildcard,
+  lockedReason,
 }: {
   role: TieredRole;
   permissions: Iterable<string>;
   isOffline: boolean;
+  /** The President's role reads every channel: one fact, no list. */
+  wildcard: boolean;
+  /** The page's lock on this role: its channels are facts too. */
+  lockedReason: string | null;
 }) {
   const channels = useRoleChannels(role, {
     permissions,
     isOffline,
     tell: (line) => toast({ line }),
     failed,
+    wildcard,
+    lockedReason,
   });
   if (!channels.loaded) return null;
   const { rows, choices, canManage, writable, pending } = channels;
@@ -396,8 +408,8 @@ function RoleChannels({
       <SectionHeader
         title={ROLE_CHANNELS_WORDS.title}
         action={
-          !canManage ? (
-            <ViewOnly why={ROLE_CHANNELS_WORDS.viewOnly} />
+          wildcard ? undefined : !canManage ? (
+            <ViewOnly why={channels.viewOnlyWhy} />
           ) : choices.length > 0 ? (
             <Picker<string>
               value={null}
@@ -411,8 +423,10 @@ function RoleChannels({
         }
       />
       <Group>
-        {rows.length === 0 ? (
-          <EmptyLine line={ROLE_CHANNELS_WORDS.none} />
+        {wildcard ? (
+          <EmptyLine line={ROLE_CHANNELS_WORDS.everyChannel} />
+        ) : rows.length === 0 ? (
+          <EmptyLine line={channels.none} />
         ) : (
           rows.map((row) => (
             <Row
@@ -422,8 +436,11 @@ function RoleChannels({
                 <Symbol name="channel" size="small" tint={color.textFaint} />
               }
               title={row.name}
+              meta={
+                row.throughTier ? ROLE_CHANNELS_WORDS.throughTier : undefined
+              }
               trailing={
-                !canManage ? undefined : row.onlyOne ? (
+                !canManage || row.throughTier ? undefined : row.onlyOne ? (
                   <LockMark why={ROLE_CHANNELS_WORDS.onlyOne} />
                 ) : writable && !pending.has(row.id) ? (
                   <IconButton

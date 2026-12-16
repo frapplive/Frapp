@@ -244,8 +244,10 @@ describe("the phone's role Channels", () => {
     expect(addPicker()).toBeUndefined();
   });
 
-  it("says when no channel is limited to the role", async () => {
+  it("lists the channels a role sees through its tier as facts", async () => {
     await draw(<RolesPageScreen view="role" item="r-vp" />);
-    expect(screenText(tree!)).toContain("Only the channels open to everyone");
+    expect(screenText(tree!)).toContain("exec");
+    expect(screenText(tree!)).toContain("Through its tier");
+    expect(screenText(tree!)).not.toContain("Remove Vice President");
   });
 });

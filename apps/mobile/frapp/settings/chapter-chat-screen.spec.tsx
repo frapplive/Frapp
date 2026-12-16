@@ -225,6 +225,16 @@ describe("the phone's Chapter › Chat", () => {
     expect(screenText(tree!)).toContain("Birthday posts");
     expect(screenText(tree!)).toContain("View only");
     expect(screenText(tree!)).toContain("Off");
+    // The row is a fact: it opens no channel sheet.
+    const birthday = tree!.root.findAll(
+      (node) =>
+        typeof node.type !== "string" &&
+        (node.props as Record<string, unknown>).setting === "birthday-posts",
+    );
+    expect(birthday.length).toBeGreaterThan(0);
+    expect(birthday.every((node) => node.props.onOpen === undefined)).toBe(
+      true,
+    );
   });
 
   it("gives a viewer without chat admin no tools", async () => {

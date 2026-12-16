@@ -224,6 +224,16 @@ describe("the phone's Members and invites", () => {
     expect(screenText(tree!)).toContain("Role for new invites");
     expect(state.mayInvite.length).toBeGreaterThan(0);
     expect(state.mayInvite.every((asked) => asked === false)).toBe(true);
+    act(() => tree?.unmount());
+    state.mayInvite = [];
+    state.permissions = [
+      "chapter-config:view",
+      "chapter-config:manage",
+      "members:invite",
+    ];
+    await draw(<MembersPageScreen />);
+    expect(state.mayInvite.length).toBeGreaterThan(0);
+    expect(state.mayInvite.every((asked) => asked === true)).toBe(true);
   });
 
   it("opens the Directory on Invited for the Invited row, as web's does", async () => {

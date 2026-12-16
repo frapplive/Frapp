@@ -1,7 +1,4 @@
-import {
-  oldSettingsWebLink,
-  oldSettingsWebPath,
-} from "@repo/hooks/settings-old-links";
+import { oldSettingsAddressTarget } from "@repo/hooks/settings-old-links";
 import type { ProfileDoor } from "@repo/hooks/profile-records";
 import { studyZonesAddress } from "@repo/hooks/points-tools";
 import { ONE_SHOT_ADDRESS_PARAMS } from "@repo/validation";
@@ -120,12 +117,7 @@ function redirect(
  * target, which the spec fails on: such an entry is `building`.
  */
 function settingsTarget(address: string): string {
-  const query = Object.fromEntries(
-    new URL(address, "https://frapp.invalid").searchParams,
-  );
-  const link = oldSettingsWebLink(query);
-  if (link === null) return "/settings";
-  return link.to === "today" ? "" : oldSettingsWebPath(link);
+  return oldSettingsAddressTarget(address) ?? "";
 }
 
 /**

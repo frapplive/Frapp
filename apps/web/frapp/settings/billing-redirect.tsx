@@ -4,24 +4,9 @@ import { useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMyPermissions } from "@repo/hooks";
 import { BILLING_SETTINGS_PATH } from "@repo/hooks/billing-paths";
-import {
-  oldSettingsWebLink,
-  oldSettingsWebPath,
-} from "@repo/hooks/settings-old-links";
+import { oldSettingsAddressTarget } from "@repo/hooks/settings-old-links";
 import { can } from "@repo/validation";
-
-/**
- * Plan and billing in the new Settings, where today's Chapter settings
- * address for it opens (`BILLING_SETTINGS_PATH`, as `flip-map.ts`'s
- * `settingsTarget` reads it).
- */
-function billingPagePath(): string {
-  const query = Object.fromEntries(
-    new URL(BILLING_SETTINGS_PATH, "https://frapp.invalid").searchParams,
-  );
-  const link = oldSettingsWebLink(query);
-  return link && link.to !== "today" ? oldSettingsWebPath(link) : "/settings";
-}
+import { Skeleton, SkeletonRow } from "../ui/states";
 
 /**
  * Where `/billing` sends a viewer in the new Frapp (#7918), as today's
@@ -43,7 +28,8 @@ export function billingRedirectTarget(
   checkout: string | null,
 ): string {
   if (!failed && !can("billing:view", permissions ?? [])) return "/chat";
-  const page = billingPagePath();
+  // Plan and billing, where today's Chapter settings address for it opens.
+  const page = oldSettingsAddressTarget(BILLING_SETTINGS_PATH) ?? "/settings";
   if (!checkout) return page;
   return `${page}${page.includes("?") ? "&" : "?"}checkout=${encodeURIComponent(checkout)}`;
 }
@@ -69,5 +55,15 @@ export function BillingRedirect() {
     permissions.isPending,
     router,
   ]);
-  return null;
+  return <BillingWait />;
+}
+
+/** As today's: a loading shape while permissions load, never a blank pane. */
+export function BillingWait() {
+  return (
+    <Skeleton label="Loading Plan and billing">
+      <SkeletonRow lead="none" />
+      <SkeletonRow lead="none" />
+    </Skeleton>
+  );
 }

@@ -697,7 +697,7 @@ function BirthdayPosts() {
   const { isOffline } = useNetwork();
   if (!sees) return null;
   const { channelId, loaded, channels, paused, value, line } =
-    birthdayPostsView(config.data, channelsQuery);
+    birthdayPostsView(config.data, channelsQuery, manages);
   const options = [
     { value: BIRTHDAY_POSTS_OFF, label: BIRTHDAY_POSTS_COPY.off },
     ...channels.map((channel) => ({
@@ -740,7 +740,10 @@ function BirthdayPosts() {
             meta={BIRTHDAY_POSTS_COPY.hint}
             trailing={
               !manages ? (
-                <LockedValue>{value ?? BIRTHDAY_POSTS_COPY.off}</LockedValue>
+                // Null while the channel's name isn't known: no guess.
+                value === null ? undefined : (
+                  <LockedValue>{value}</LockedValue>
+                )
               ) : (
                 <Picker<string>
                   size="chip"

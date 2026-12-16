@@ -48,7 +48,7 @@ export const CHAT_BACKGROUND_LABELS: Record<ChatBackgroundKey, string> = {
  * be reported like any other). One line at phone width (#5581).
  */
 export const CHAT_BACKGROUND_PHOTO_NOTE =
-  "Photos are dimmed and blurred. Setting one posts in chat.";
+  "Dimmed and blurred. Setting one posts a line anyone can report.";
 
 /** The inherit swatch's label: "(photo)" when the default is a photo it previews as plain. */
 export function chatBackgroundDefaultLabel(
@@ -202,8 +202,11 @@ export function hanukkahFlairCandles(
 /** The officer switch's words, on web and the phone. */
 export const HOLIDAY_SEASON_COPY = {
   label: "Holiday background this season",
-  /** One line (#5581): channels that follow a Plain chapter default show Holiday. */
-  description: "Dec 1–26 and Hanukkah, on Plain channels",
+  /**
+   * One line (#5581): channels that follow a Plain chapter default show
+   * Holiday; a channel that picked Plain itself keeps it.
+   */
+  description: "December 1–26 and Hanukkah, where the default is Plain",
   /** In place of the description when a flip didn't save (it flips back). */
   saveFailed: "Couldn't save. Try again.",
 } as const;

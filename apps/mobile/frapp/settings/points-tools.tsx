@@ -13,7 +13,7 @@ import {
   STUDY_ZONES_WORDS,
   STUDY_ZONE_RULES,
   ZONE_NAME_MAX,
-  canManageStudyZones,
+  canSeeStudyZones,
   canViewServiceHistory,
   ledgerAccess,
   ledgerTitle,
@@ -600,12 +600,15 @@ export function ServiceReviewScreen() {
 
 // ── Study zones ─────────────────────────────────────────────────────────
 
-/** The zones' row under Study hours' Tools, for a `geofences:manage` holder. */
+/**
+ * The zones' row under Study hours' Tools: a `geofences:manage` holder's to
+ * change, a `members:view` holder's to read as facts (#2571).
+ */
 export function StudyZonesRow() {
   const openView = useOpenView();
-  const manages = canManageStudyZones(usePermissionList());
-  const query = useGeofences({ enabled: manages });
-  if (!manages) return null;
+  const sees = canSeeStudyZones(usePermissionList());
+  const query = useGeofences({ enabled: sees });
+  if (!sees) return null;
   return (
     <Row
       size="base"

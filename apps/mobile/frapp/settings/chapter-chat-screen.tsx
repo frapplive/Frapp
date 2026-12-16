@@ -430,6 +430,7 @@ function BirthdayPosts() {
   const { channelId, loaded, channels, value, line } = birthdayPostsView(
     config.data,
     channelsQuery,
+    manages,
   );
   const save = (next: string) =>
     void patch
@@ -458,8 +459,9 @@ function BirthdayPosts() {
             trailing={
               manages ? (
                 opens
-              ) : (
-                <LockedValue>{value ?? BIRTHDAY_POSTS_COPY.off}</LockedValue>
+              ) : // Null while the channel's name isn't known: no guess.
+              value === null ? undefined : (
+                <LockedValue>{value}</LockedValue>
               )
             }
             onOpen={

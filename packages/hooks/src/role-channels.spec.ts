@@ -5,6 +5,12 @@ const api = vi.hoisted(() => ({
   channels: undefined as unknown,
   get: vi.fn(),
   update: vi.fn(),
+  invalidate: vi.fn(),
+}));
+
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
+  useQueryClient: () => ({ invalidateQueries: api.invalidate }),
 }));
 
 vi.mock("./use-chat", () => ({
@@ -53,8 +59,29 @@ const CHANNELS: RoleChannelSource[] = [
 describe("a role's channels (#5764)", () => {
   it("lists the channels whose who can see names the role, A to Z", () => {
     expect(roleChannelRows(CHANNELS, ROLE.id)).toEqual([
-      { id: "c-planning", name: "event-planning", onlyOne: true },
-      { id: "c-socials", name: "socials", onlyOne: false },
+      {
+        id: "c-planning",
+        name: "event-planning",
+        onlyOne: true,
+        throughTier: false,
+      },
+      { id: "c-socials", name: "socials", onlyOne: false, throughTier: false },
+    ]);
+  });
+
+  it("lists a channel the role sees through its tier as a fact, and never offers it", () => {
+    expect(roleChannelRows(CHANNELS, ROLE.id, "t-exec")).toEqual([
+      {
+        id: "c-planning",
+        name: "event-planning",
+        onlyOne: true,
+        throughTier: false,
+      },
+      { id: "c-exec", name: "exec", onlyOne: false, throughTier: true },
+      { id: "c-socials", name: "socials", onlyOne: false, throughTier: false },
+    ]);
+    expect(roleChannelChoices(CHANNELS, ROLE.id, "t-exec")).toEqual([
+      { value: "c-alumni", label: "alumni" },
     ]);
   });
 
@@ -78,8 +105,51 @@ describe("useRoleChannels", () => {
     api.channels = CHANNELS;
     api.get.mockReset();
     api.update.mockReset().mockResolvedValue({});
+    api.invalidate.mockReset();
     tell.mockReset();
     failed.mockReset();
+  });
+
+  it("gives the President's role and a locked role nothing to change", () => {
+    const president = renderHook(() =>
+      useRoleChannels(ROLE, {
+        permissions: ["*"],
+        isOffline: false,
+        tell,
+        failed,
+        wildcard: true,
+      }),
+    ).result;
+    expect(president.current.canManage).toBe(false);
+    expect(president.current.rows).toEqual([]);
+    const locked = renderHook(() =>
+      useRoleChannels(ROLE, {
+        permissions: ["channels:manage"],
+        isOffline: false,
+        tell,
+        failed,
+        lockedReason: "Your rank or higher",
+      }),
+    ).result;
+    expect(locked.current.canManage).toBe(false);
+    expect(locked.current.choices).toEqual([]);
+    expect(locked.current.viewOnlyWhy).toBe("Your rank or higher");
+  });
+
+  it("says the empty list is what the viewer can see, unless they see all", () => {
+    api.channels = [];
+    expect(draw(["channels:manage"]).current.none).toBe(
+      "None among the channels you can see",
+    );
+    expect(draw(["*"]).current.none).toBe("Only the channels open to everyone");
+  });
+
+  it("reads the list again when a fresh read refuses the write", async () => {
+    api.get.mockResolvedValue({ data: { who_can_see: null } });
+    const result = draw(["channels:manage"]);
+    await act(() => result.current.add("c-exec"));
+    expect(api.update).not.toHaveBeenCalled();
+    expect(api.invalidate).toHaveBeenCalledWith({ queryKey: ["channels"] });
   });
 
   it("without channels:manage, lists the channels as facts and offers nothing", async () => {

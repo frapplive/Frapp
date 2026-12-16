@@ -223,10 +223,13 @@ describe("a role's Channels", () => {
     ).toBeNull();
   });
 
-  it("says when no channel is limited to the role", () => {
+  it("lists the channels a role sees through its tier as facts", () => {
     render(<RolesPage context={context()} view="role" item="r-vp" />);
+    const channels = within(section());
+    expect(channels.getByText("exec")).toBeInTheDocument();
+    expect(channels.getAllByText("Through its tier").length).toBeGreaterThan(0);
     expect(
-      within(section()).getByText("Only the channels open to everyone"),
-    ).toBeInTheDocument();
+      channels.queryByRole("button", { name: /Remove Vice President/ }),
+    ).toBeNull();
   });
 });

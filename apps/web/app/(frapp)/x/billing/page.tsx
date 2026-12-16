@@ -1,5 +1,8 @@
 import { Suspense } from "react";
-import { BillingRedirect } from "@/frapp/settings/billing-redirect";
+import {
+  BillingRedirect,
+  BillingWait,
+} from "@/frapp/settings/billing-redirect";
 
 /**
  * `/billing` in the new Frapp (#7918): no page of its own, it sends a
@@ -8,7 +11,7 @@ import { BillingRedirect } from "@/frapp/settings/billing-redirect";
  */
 export default function NewFrappBillingPage() {
   return (
-    <Suspense>
+    <Suspense fallback={<BillingWait />}>
       <BillingRedirect />
     </Suspense>
   );

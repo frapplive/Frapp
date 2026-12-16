@@ -722,7 +722,7 @@ A close that **awards** points (`COMPLETED`, `PAUSED_EXPIRED`) must never read a
 | Error | `Couldn't load study zones` | the load-failure line (§ copy rules) |
 | Offline | `Study zones unavailable offline` | `Reconnect to draw a zone or change its reward rate.` |
 | Offline (permission check) | `Can't confirm your access` | `Reconnect to check whether you can manage study zones.` |
-| Permission denied | — | `Your role can't manage study zones. Ask your chapter president for access.` |
+| Permission denied | — | Today's screen: `Your role can't manage study zones. Ask your chapter president for access.` The new look shows the zones as facts under `View only` instead (§ Settings, Read-only; #2571, 2026-12-16) |
 | Zone row ([#6031](https://github.com/frapplive/Frapp/issues/6031)) | — | `<name>`, then `<n> points an hour · <n> minute minimum` or `<n> point every <n> minutes` (`studyZoneRulesLine`; "minute" spelled out, never "min", on both apps), and `Off` at the row's end for a zone switched off. Heading `Zones` and its count, with `New study zone`. |
 | Editor | — | `Name`, then the `Earns` group: `Points` (points), `Every` (minutes), `Shortest session` (minutes), `Pause grace` (minutes). Footnote: `Shorter sessions earn nothing. A session left in the background past its grace ends.` |
 
