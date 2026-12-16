@@ -74,6 +74,9 @@ export const SYMBOLS = {
   adjust: "sliders-horizontal",
   phoneApp: "smartphone",
   web: "monitor",
+  // Signed-in devices (#6564): the desktop app's laptop, a browser's globe.
+  desktopApp: "laptop",
+  browser: "globe",
   phone: "phone",
   email: "mail",
   qrCode: "qr-code",
@@ -230,7 +233,7 @@ export const SYMBOL_SYNONYMS: readonly (readonly SymbolName[])[] = [
   ["unread", "presence"],
   ["star", "gavePoints", "starred"],
   ["poll", "reports"],
-  ["public", "everyone"],
+  ["public", "everyone", "browser"],
   ["select", "checkIn"],
   ["email", "markUnread"],
   ["status", "smileys"],

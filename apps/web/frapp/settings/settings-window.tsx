@@ -67,6 +67,7 @@ import { BillingPage } from "./billing-page";
 import { LogsPage } from "./logs-page";
 import { ReportsPage } from "./reports-page";
 import { ChatPage } from "./chat-page";
+import { DevicesPage } from "./devices-page";
 import { IntelligencePage } from "./intelligence-page";
 import { LinkedAppsPage } from "./linked-apps-page";
 import { MembersPage } from "./members-page";
@@ -117,6 +118,8 @@ export const BUILT_PAGE_VIEWS: Partial<
   account: AccountPage,
   // 3F10 (#7452): Appearance, moved into the window.
   appearance: AppearanceSettings,
+  // Cutover 4.6 (#6564): Signed-in devices.
+  devices: DevicesPage,
   // 3F4 (#7446).
   "chapter-profile": ChapterProfilePage,
   semester: SemesterPage,

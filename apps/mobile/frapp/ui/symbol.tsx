@@ -79,6 +79,7 @@ import ImagePlus from "lucide-react-native/icons/image-plus";
 import Images from "lucide-react-native/icons/images";
 import Info from "lucide-react-native/icons/info";
 import Landmark from "lucide-react-native/icons/landmark";
+import Laptop from "lucide-react-native/icons/laptop";
 import Layers from "lucide-react-native/icons/layers";
 import LayoutGrid from "lucide-react-native/icons/layout-grid";
 import Lightbulb from "lucide-react-native/icons/lightbulb";
@@ -242,6 +243,8 @@ const ICON: Record<IconName, LucideIcon> = {
   adjust: SlidersHorizontal,
   phoneApp: Smartphone,
   web: Monitor,
+  desktopApp: Laptop,
+  browser: Globe,
   phone: Phone,
   email: Mail,
   qrCode: QrCode,

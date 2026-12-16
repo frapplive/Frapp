@@ -48,6 +48,7 @@ import { roleTiersQuery } from "./use-role-tiers";
 import { rolesQuery } from "./use-roles";
 import { rushPipelineQuery, rushSettingsQuery } from "./use-rush-pipeline";
 import { semestersQuery } from "./use-semesters";
+import { signedInDevicesQuery } from "./signed-in-devices";
 
 /**
  * The reads each Settings page makes when it opens, so the window (web) and
@@ -184,6 +185,7 @@ export const SETTINGS_PAGE_READS: Readonly<
       : [],
   // Its sign-in methods come from the auth service, not the API: web's own.
   account: () => [],
+  devices: (ctx) => [one(signedInDevicesQuery(ctx.client))],
   "chapter-profile": (ctx) => [
     // A council's profile never reads the config: its route refuses a
     // council (#7695, `useChapterProfileSettings({ council: true })`).

@@ -12,16 +12,25 @@ describe("lastUsedLine (#6564)", () => {
 
   it("says today for a device used today", () => {
     expect(
-      lastUsedLine({ last_seen_at: new Date(2026, 11, 16, 9).toISOString() }, now),
+      lastUsedLine(
+        { last_seen_at: new Date(2026, 11, 16, 9).toISOString() },
+        now,
+      ),
     ).toBe("Used today");
   });
 
   it("names the day otherwise, with the year only when it differs", () => {
     expect(
-      lastUsedLine({ last_seen_at: new Date(2026, 10, 2, 12).toISOString() }, now),
+      lastUsedLine(
+        { last_seen_at: new Date(2026, 10, 2, 12).toISOString() },
+        now,
+      ),
     ).toBe("Last used November 2");
     expect(
-      lastUsedLine({ last_seen_at: new Date(2025, 10, 2, 12).toISOString() }, now),
+      lastUsedLine(
+        { last_seen_at: new Date(2025, 10, 2, 12).toISOString() },
+        now,
+      ),
     ).toBe("Last used November 2, 2025");
   });
 

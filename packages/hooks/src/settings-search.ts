@@ -61,7 +61,8 @@ export type UserSettingsPageId =
   | "appearance"
   | "linked-apps"
   | "intelligence"
-  | "account";
+  | "account"
+  | "devices";
 
 export type ChapterSettingsPageId =
   | "chapter-profile"
@@ -1607,6 +1608,36 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     keywords: ["password", "email", "google sign in", "apple sign in", "login"],
     web: { page: "account", anchor: "account" },
     phone: { screen: "/preferences", page: "account", anchor: "sign-in" },
+  },
+  {
+    // Signed-in devices (#6564, `N-PhoneStates`): where a lost phone gets
+    // signed out. Today's Settings has no such page, so only the new one
+    // lists it; `web` names today's nearest page, Account.
+    id: "signed-in-devices",
+    label: "Signed-in devices",
+    area: "personal",
+    section: "Account",
+    home: { page: "devices" },
+    newSettingsOnly: true,
+    keywords: [
+      "devices",
+      "sessions",
+      "signed in",
+      "lost phone",
+      "log out",
+      "where am i signed in",
+    ],
+    web: { page: "account", anchor: "account" },
+  },
+  {
+    id: "sign-out-everywhere",
+    label: "Sign out everywhere else",
+    area: "personal",
+    section: "Account",
+    home: { page: "devices" },
+    newSettingsOnly: true,
+    keywords: ["log out everywhere", "other devices", "sign out all"],
+    web: { page: "account", anchor: "account" },
   },
   {
     id: "sign-out",
