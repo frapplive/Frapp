@@ -1175,6 +1175,23 @@ export interface paths {
         patch: operations["ChatController_updateCategory_v1"];
         trace?: never;
     };
+    "/v1/channels/categories/{id}/followers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the channels that follow a category and move with it when its lists change */
+        get: operations["ChatController_getCategoryFollowers_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/channels/{id}/messages": {
         parameters: {
             query?: never;
@@ -10471,6 +10488,17 @@ export interface components {
             who_can_see?: string[] | null;
             /** @description Who can post in the channels that match this category: null for everyone who can see them, or `tier:<id>` / `role:<id>` / `group:<id>` entries. */
             who_can_post?: string[] | null;
+        };
+        CategoryFollowerDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        CategoryFollowersDto: {
+            /** @description The following channels the caller can read, by name, in the order the chapter lists them. */
+            channels: components["schemas"]["CategoryFollowerDto"][];
+            /** @description How many following channels the caller cannot read. They move with the category too. */
+            hidden_count: number;
         };
         ChatThreadLastReplyDto: {
             id: string;
@@ -22182,6 +22210,36 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatController_getCategoryFollowers_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryFollowersDto"];
+                };
             };
             /** @description Error */
             default: {

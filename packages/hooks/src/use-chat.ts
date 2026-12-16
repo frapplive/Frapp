@@ -366,6 +366,31 @@ export function useCategories() {
   });
 }
 
+/**
+ * The channels that follow a category (#7906), so move with it when its
+ * lists change: by name where the caller can read them, a count for the
+ * rest. Asks `channels:manage`, so only the category's who-can-see-and-post
+ * editor reads it. Keyed under `["channels", "categories"]`, so the
+ * category saves in `useUpdateCategory` refresh it.
+ */
+export function useCategoryFollowers(categoryId: string) {
+  const client = useFrappClient();
+  const scope = useChapterScope();
+  return useQuery({
+    queryKey: ["channels", "categories", categoryId, "followers"],
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET(
+        "/v1/channels/categories/{id}/followers",
+        { params: { path: { id: categoryId } }, signal },
+      );
+      if (error) throw error;
+      return data;
+    },
+    staleTime: 30_000,
+    enabled: scope === "chapter",
+  });
+}
+
 /** Per-channel notification level. `off` is what the UI calls "muted". */
 export type { ChatNotificationLevel } from "@repo/validation";
 

@@ -1,70 +1,31 @@
 import { describe, expect, it } from "vitest";
 import {
   CATEGORY_ACCESS_WORDS,
-  categoryFollowers,
   categoryFollowersLine,
 } from "./category-access";
 
-const category = {
-  id: "k1",
-  who_can_see: ["tier:t1"],
-  who_can_post: null,
-};
-
 describe("a category's who can see and post (#7899 row 11)", () => {
-  it("names the channels that match it, which a change also moves", () => {
+  // #7906: the server names the followers the caller can read and counts
+  // the rest; the line says both.
+  it.each([
+    [[], 0, CATEGORY_ACCESS_WORDS.noneFollowing],
+    [["rush", "formal"], 0, "#formal, #rush"],
+    [["rush"], 1, "#rush and 1 you can't see"],
+    [["rush", "formal"], 1, "#formal, #rush, and 1 you can't see"],
+    [["rush", "formal"], 3, "#formal, #rush, and 3 you can't see"],
+    [[], 1, "1 channel you can't see"],
+    [[], 2, "2 channels you can't see"],
+  ])("says %j and %i hidden as %s", (names, hidden, line) => {
     expect(
-      categoryFollowers(
-        [
-          {
-            id: "1",
-            name: "rush",
-            type: "ROLE_GATED",
-            category_id: "k1",
-            who_can_see: ["tier:t1"],
-            who_can_post: null,
-          },
-          {
-            id: "2",
-            name: "budget",
-            type: "ROLE_GATED",
-            category_id: "k1",
-            who_can_see: ["role:r1"],
-            who_can_post: null,
-          },
-          {
-            id: "3",
-            name: "bids",
-            type: "PRIVATE",
-            category_id: "k1",
-            who_can_see: null,
-            who_can_post: null,
-          },
-          {
-            id: "4",
-            name: "alumni",
-            type: "ROLE_GATED",
-            category_id: "k2",
-            who_can_see: ["tier:t1"],
-            who_can_post: null,
-          },
-          {
-            id: "5",
-            name: "formal",
-            type: "ROLE_GATED",
-            category_id: "k1",
-            who_can_see: ["tier:t1"],
-            who_can_post: null,
-          },
-        ],
-        category,
-      ),
-    ).toEqual(["formal", "rush"]);
+      categoryFollowersLine({
+        channels: names.map((name) => ({ id: name, name })),
+        hidden_count: hidden,
+      }),
+    ).toBe(line);
   });
 
-  it("says the channels as a list, or none", () => {
-    expect(categoryFollowersLine(["formal", "rush"])).toBe("#formal, #rush");
-    expect(categoryFollowersLine([])).toBe(CATEGORY_ACCESS_WORDS.noneFollowing);
+  it("labels the row with every follower, not only the readable ones", () => {
+    expect(CATEGORY_ACCESS_WORDS.following).toBe("Channels that follow it");
   });
 
   it("names the category in its head", () => {
