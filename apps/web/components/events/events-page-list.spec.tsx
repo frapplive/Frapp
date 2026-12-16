@@ -397,6 +397,28 @@ describe("EventsPage list", () => {
     expect(screen.queryByRole("combobox")).toBeNull();
   });
 
+  it("orders the toolbar search, Filter, Subscribe, then New event last (#3822)", () => {
+    render(<EventsPage />);
+
+    const order = [
+      screen.getByRole("searchbox", { name: /search events/i }),
+      screen.getByRole("button", { name: "Filter events" }),
+      screen.getByRole("button", { name: /subscribe to chapter events/i }),
+      screen.getByRole("button", { name: /new event/i }),
+    ];
+    for (let i = 1; i < order.length; i += 1) {
+      expect(
+        order[i - 1]!.compareDocumentPosition(order[i]!) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
+    // New event holds the trailing edge: nothing in the toolbar comes after it.
+    const newEvent = order[3]!;
+    const toolbar = newEvent.parentElement!;
+    const controls = toolbar.querySelectorAll("button, input");
+    expect(controls[controls.length - 1]).toBe(newEvent);
+  });
+
   it("holds Time, Attendance and Cadence in the Filter menu, counts what's on, shows it as chips, and clears it", async () => {
     const user = userEvent.setup();
     render(<EventsPage />);
@@ -471,6 +493,28 @@ describe("EventsPage list", () => {
     );
   });
 
+  it("says how a past meeting of a series repeats, on its own row (#3901)", async () => {
+    const user = userEvent.setup();
+    // Three meetings that already happened: each is its own row, not folded
+    // into the series, and only the first carries the rule.
+    eventsQuery.data = weeklySeries("Chapter", 3).map((event, i) => ({
+      ...event,
+      start_time: daysOut(-15 + i * 7, 18),
+      end_time: daysOut(-15 + i * 7, 19),
+    }));
+    render(<EventsPage />);
+
+    await pick(user, "Time", "Past");
+    const rows = screen.getAllByRole("button", { name: /^chapter/i });
+    expect(rows).toHaveLength(3);
+    const weekday = new Date(daysOut(-15, 18)).toLocaleDateString("en-US", {
+      weekday: "long",
+    });
+    for (const button of rows) {
+      expect(button.textContent).toContain(`Every ${weekday}`);
+    }
+  });
+
   it("files a generated meeting as repeating under the Cadence filter", async () => {
     // Midday, so today's 6 PM meeting is still ahead: after 6 PM it has
     // started and the count changes with the clock the suite runs at.
@@ -511,6 +555,27 @@ describe("EventsPage list", () => {
     render(<EventsPage />);
 
     expect(screen.getByText("1 event")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^formal/i })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Show more" }));
+    expect(
+      screen.getByRole("button", { name: /^formal/i }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+  });
+
+  it("reaches four weeks back under Past too, and Show more reaches past them", async () => {
+    const user = userEvent.setup();
+    eventsQuery.data = [
+      { ...EVENTS[1], start_time: daysOut(-2) },
+      { ...EVENTS[0], id: "old", name: "Formal", start_time: daysOut(-40) },
+    ];
+    render(<EventsPage />);
+
+    await pick(user, "Time", "Past");
+    expect(
+      screen.getByRole("button", { name: /^study night/i }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^formal/i })).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Show more" }));
@@ -885,6 +950,14 @@ describe("EventsPage list", () => {
     const rowsBefore = screen
       .getAllByRole("listitem")
       .map((item) => item.children.length);
+    // The list header reserves the rows' selection column before Select: an
+    // empty cell at its trailing edge, where the select-all will sit.
+    const header = screen.getByRole("button", {
+      name: "Select",
+    }).parentElement!;
+    const headerColumn = header.lastElementChild!;
+    expect(headerColumn.tagName).toBe("SPAN");
+    expect(headerColumn).toBeEmptyDOMElement();
 
     await user.click(screen.getByRole("button", { name: "Select" }));
     // The selection column was already there: each row keeps its children,
@@ -892,6 +965,13 @@ describe("EventsPage list", () => {
     expect(
       screen.getAllByRole("listitem").map((item) => item.children.length),
     ).toEqual(rowsBefore);
+    // The select-all fills the header's reserved cell, the same element.
+    expect(header.lastElementChild).toBe(headerColumn);
+    expect(
+      within(headerColumn as HTMLElement).getByRole("checkbox", {
+        name: /select all visible events/i,
+      }),
+    ).toBeInTheDocument();
 
     await user.click(
       screen.getByRole("checkbox", { name: /select all visible events/i }),

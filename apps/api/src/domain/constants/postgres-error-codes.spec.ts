@@ -1,4 +1,8 @@
-import { PG_UNIQUE_VIOLATION, isUniqueViolation } from './postgres-error-codes';
+import {
+  PG_UNIQUE_VIOLATION,
+  isUniqueViolation,
+  isUniqueViolationOf,
+} from './postgres-error-codes';
 
 describe('postgres error codes', () => {
   it('is the SQLSTATE Postgres actually raises', () => {
@@ -47,6 +51,32 @@ describe('postgres error codes', () => {
       // PostgREST sends SQLSTATE as a string. A numeric 23505 is a different
       // shape and matching it would be guessing.
       expect(isUniqueViolation({ code: 23505 })).toBe(false);
+    });
+  });
+
+  describe('isUniqueViolationOf', () => {
+    const on = (name: string) => ({
+      code: '23505',
+      message: `duplicate key value violates unique constraint "${name}"`,
+    });
+
+    it('accepts a unique violation of the named index', () => {
+      expect(isUniqueViolationOf(on('chapters_x'), 'chapters_x')).toBe(true);
+    });
+
+    it('rejects another index, even one whose name contains it', () => {
+      expect(isUniqueViolationOf(on('chapters_y'), 'chapters_x')).toBe(false);
+      expect(isUniqueViolationOf(on('chapters_x_2'), 'chapters_x')).toBe(false);
+    });
+
+    it('rejects another SQLSTATE naming it, and a non-object', () => {
+      expect(
+        isUniqueViolationOf(
+          { ...on('chapters_x'), code: '23514' },
+          'chapters_x',
+        ),
+      ).toBe(false);
+      expect(isUniqueViolationOf(null, 'chapters_x')).toBe(false);
     });
   });
 });

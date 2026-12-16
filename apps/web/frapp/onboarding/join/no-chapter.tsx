@@ -33,6 +33,7 @@ import { JoinHolding } from "./invite-flow";
 import { JoinFrame, JoinHeading } from "./join-frame";
 import { useJoinSession } from "./join-session";
 import { OtherLinkForm } from "./other-link-form";
+import { SchoolChapters, useSchoolChaptersPending } from "./school-chapters";
 
 /**
  * `/join` with no invite in hand (`N-InviteStates`' last, "Signed in, no
@@ -67,12 +68,18 @@ export function NoChapter() {
     signedIn ? (session.user?.id ?? null) : null,
   );
   const [pasting, setPasting] = useState(false);
+  const [asks, setAsks] = useState(0);
   const [leaveFailed, setLeaveFailed] = useState(false);
   const leave = useLeaveAccount({ onFailed: () => setLeaveFailed(true) });
 
   const memberships = Array.isArray(chapters.data) ? chapters.data : [];
+  // School chapters draw with the page, never under its buttons after.
+  const schoolPending = useSchoolChaptersPending(
+    signedIn && !chapters.isLoading && !memberships[0]?.chapter?.name,
+  );
   const settled =
     signedIn &&
+    !schoolPending &&
     !chapters.isLoading &&
     !offers.isLoading &&
     !permissions.isLoading;
@@ -187,8 +194,16 @@ export function NoChapter() {
               ))}
             </ul>
           ) : null}
+          <SchoolChapters
+            enabled={!current}
+            invitedChapterIds={waiting.map((offer) => offer.chapter_id)}
+            onAsk={() => {
+              setPasting(true);
+              setAsks((n) => n + 1);
+            }}
+          />
           {pasting ? (
-            <OtherLinkForm autoFocus />
+            <OtherLinkForm autoFocus focusRequest={asks} />
           ) : (
             <Button className="fr:w-full" onClick={() => setPasting(true)}>
               {JOIN_WORDS.pasteLink}

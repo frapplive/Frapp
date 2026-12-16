@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { useFrappClient } from "./use-frapp-client";
 
 /** A row from `GET /v1/chapter-directory/search` (Chunk 02 endpoint). */
@@ -41,7 +42,15 @@ export function useChapterDirectorySearch(
   const enabled =
     (options?.enabled ?? true) && q.length >= DIRECTORY_MIN_QUERY_LENGTH;
 
-  return useQuery({
+  // Whether the answer TanStack would keep came from a stretch of searching
+  // that never switched off. TanStack keeps the last query that had data
+  // across a disabled stretch, so without this "sigma", then "s" (off), then
+  // "kappa" would show sigma's rows for kappa and skip the first-answer
+  // state. Cleared when the search switches off, set again once a real answer
+  // lands.
+  const keepable = useRef(false);
+
+  const result = useQuery({
     queryKey: ["chapter-directory", "search", q, university ?? null],
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/chapter-directory/search", {
@@ -53,5 +62,23 @@ export function useChapterDirectorySearch(
     },
     enabled,
     staleTime: 60_000,
+    // Typing more keeps the last answer on screen until the next arrives
+    // (#3436): every keystroke is a new key, and without this the results
+    // fell back to a loading state and back, moving everything under them.
+    // `isPlaceholderData` says the rows are an earlier query's. Only an
+    // answer asked while the search stayed on is kept: never while the
+    // search is off (too short a query), and never one from before it
+    // switched off, so a caller never reads an old answer for a query it
+    // didn't ask, and a fresh search starts from its first-answer state.
+    placeholderData: (previous) =>
+      enabled && keepable.current ? previous : undefined,
   });
+
+  const answered = result.isSuccess && !result.isPlaceholderData;
+  useEffect(() => {
+    if (!enabled) keepable.current = false;
+    else if (answered) keepable.current = true;
+  }, [enabled, answered]);
+
+  return result;
 }

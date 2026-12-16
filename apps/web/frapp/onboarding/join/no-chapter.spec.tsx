@@ -51,6 +51,12 @@ vi.mock("../../gate/use-leave-account", () => ({
   }),
 }));
 
+// Your school's chapters have their own spec (`school-chapters.spec.tsx`).
+vi.mock("./school-chapters", () => ({
+  SchoolChapters: () => null,
+  useSchoolChaptersPending: () => false,
+}));
+
 const { NoChapter } = await import("./no-chapter");
 
 beforeEach(() => {

@@ -177,8 +177,8 @@ export function useControl(
 
 /**
  * One line of text. States: rest, focus, filled, error (from its `Field`),
- * disabled. `ref` reaches the field, for a form that moves on to the next
- * one (sign-in's Next to Password).
+ * disabled. `ref` reaches the field, for a page that focuses it again or a
+ * form that moves on to the next one (sign-in's Next to Password).
  */
 export function TextField({
   size: step = "large",

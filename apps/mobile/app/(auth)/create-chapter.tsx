@@ -586,6 +586,8 @@ function CreateChapter() {
                   rawQuery={rawQuery}
                   onQueryChange={setRawQuery}
                   isFetching={searchQuery.isFetching}
+                  isPending={searchQuery.isPending}
+                  isPlaceholderData={searchQuery.isPlaceholderData}
                   isError={searchQuery.isError}
                   onRetry={() => {
                     void searchQuery.refetch();
@@ -947,6 +949,8 @@ function FindStep({
   rawQuery,
   onQueryChange,
   isFetching,
+  isPending,
+  isPlaceholderData,
   isError,
   onRetry,
   results,
@@ -959,6 +963,10 @@ function FindStep({
   rawQuery: string;
   onQueryChange: (value: string) => void;
   isFetching: boolean;
+  /** No answer yet, for this query or an earlier one. */
+  isPending: boolean;
+  /** The rows are an earlier query's, kept while this one is asked. */
+  isPlaceholderData: boolean;
   isError: boolean;
   onRetry: () => void;
   results: ChapterDirectoryResult[];
@@ -970,31 +978,47 @@ function FindStep({
 }) {
   const trimmed = debouncedQuery.trim();
   const hasQuery = trimmed.length >= DIRECTORY_MIN_QUERY_LENGTH;
-  const showEmpty = hasQuery && !isFetching && !isError && results.length === 0;
+  // An earlier query's answer says nothing about this one: no "No match"
+  // until this query is answered.
+  const showEmpty =
+    hasQuery &&
+    !isPending &&
+    !isPlaceholderData &&
+    !isError &&
+    results.length === 0;
 
   // No line over the field: its placeholder already says what to type.
+  // While a search is out, the last answer stays and a small mark turns at
+  // the field's trailing edge, so neither the rows nor "Not in our
+  // directory?" move under the thumb as letters are typed (#3436). The kept
+  // rows are dimmed and can't be picked: they answer an earlier query.
   return (
     <View style={styles.stack}>
-      <OnboardingTextInput
-        value={rawQuery}
-        onChangeText={onQueryChange}
-        placeholder="Organization or school"
-        autoCapitalize="none"
-        // "Not in our directory?" seeds the name from this query, so it stops
-        // where the name does (#5399).
-        maxLength={CHAPTER_NAME_MAX_LENGTH}
-        autoCorrect={false}
-        autoFocus
-        returnKeyType="search"
-        accessibilityLabel="Search the chapter directory"
-      />
-
-      {hasQuery && isFetching ? (
-        <View style={styles.centerRow}>
-          <ActivityIndicator color={tokens.color.text.muted} />
-          <Text style={styles.helperText}>Searching…</Text>
-        </View>
-      ) : null}
+      <View style={styles.searchField}>
+        <OnboardingTextInput
+          value={rawQuery}
+          onChangeText={onQueryChange}
+          placeholder="Organization or school"
+          autoCapitalize="none"
+          // "Not in our directory?" seeds the name from this query, so it stops
+          // where the name does (#5399).
+          maxLength={CHAPTER_NAME_MAX_LENGTH}
+          autoCorrect={false}
+          autoFocus
+          returnKeyType="search"
+          accessibilityLabel="Search the chapter directory"
+          style={styles.searchInput}
+        />
+        {hasQuery && isFetching ? (
+          <View style={styles.searchMark} pointerEvents="none">
+            <ActivityIndicator
+              size="small"
+              color={tokens.color.text.muted}
+              accessibilityLabel="Searching"
+            />
+          </View>
+        ) : null}
+      </View>
 
       {hasQuery && isError ? (
         <View style={styles.centerRow}>
@@ -1018,7 +1042,7 @@ function FindStep({
         </Text>
       ) : null}
 
-      {!isFetching && !isError
+      {!isError
         ? results.map((row) => (
             <ChoiceRow
               key={row.id}
@@ -1029,6 +1053,8 @@ function FindStep({
                   .join(" · ") || undefined
               }
               accessibilityHint="Fills in your chapter's details."
+              dimmed={isPlaceholderData}
+              disabled={isPlaceholderData}
               onPress={() => onSelect(row)}
             />
           ))
@@ -1413,6 +1439,11 @@ function createStyles(tokens: SignetTokens) {
       alignItems: "center",
       gap: tokens.spacing.sm,
     },
+    // The directory search, with room at its trailing edge for the mark that
+    // turns while a search is out (#3436).
+    searchField: { justifyContent: "center" },
+    searchInput: { paddingRight: tokens.spacing.xl * 2 },
+    searchMark: { position: "absolute", right: tokens.spacing.md },
     card: {
       flexDirection: "row",
       alignItems: "center",

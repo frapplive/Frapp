@@ -134,6 +134,14 @@ export const JOIN_WORDS = {
   inviteFrom: (sharer: string | null) =>
     sharer ? `Invite from ${sharer}` : "Invite for your email",
   joinInvite: "Join",
+  /**
+   * Your school's chapters, after the invites (#7767): "Your school · 38
+   * members". Each opens Paste a link, since joining takes an invite.
+   */
+  schoolChapters: "Your school's chapters",
+  schoolChapterLine: (members: number) =>
+    `Your school · ${members} ${members === 1 ? "member" : "members"}`,
+  askForInvite: "Ask a brother for an invite",
   /** Already in a chapter, here for another (the switcher's Join another chapter). */
   anotherTitle: "Join another chapter.",
   anotherLine: (chapter: string) => `You're in ${chapter}.`,

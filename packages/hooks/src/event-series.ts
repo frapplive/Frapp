@@ -15,8 +15,10 @@
  * Pure functions over plain rows: no React, no query.
  */
 
+import { parseBareDateLocalMidnight, parseInstant } from "@repo/formatting";
 import {
   describeRepeatPattern,
+  eventIsDated,
   eventSeriesKey,
   ordinal,
   parseRepeatRule,
@@ -28,6 +30,10 @@ export type SeriesEventLike = {
   start_time?: unknown;
   recurrence_rule?: unknown;
   parent_event_id?: unknown;
+  /** `timed`, `all_day` or `time_tbd`; a row from before the column is timed. */
+  timing?: unknown;
+  /** An all-day or time-TBD event's first day, `YYYY-MM-DD`. */
+  start_date?: unknown;
 };
 
 /** One list row: the occurrence it shows, and its series when it has one. */
@@ -45,10 +51,28 @@ function nonEmptyString(value: unknown): string | null {
   return typeof value === "string" && value.trim() !== "" ? value : null;
 }
 
-function startMs(event: SeriesEventLike): number | null {
-  if (typeof event.start_time !== "string") return null;
-  const ms = Date.parse(event.start_time);
-  return Number.isNaN(ms) ? null : ms;
+/**
+ * When the meeting starts, for ordering a series and telling an upcoming
+ * meeting from one that already happened. An all-day or time-TBD meeting
+ * starts at the viewer's own midnight of its first day (#6098): its stored
+ * time is the saver's midnight, which can be another day in another zone.
+ * `null` when the start can't be read.
+ */
+export function eventStartMs(event: SeriesEventLike): number | null {
+  const timing = typeof event.timing === "string" ? event.timing : null;
+  if (eventIsDated({ timing })) {
+    return typeof event.start_date === "string"
+      ? (parseBareDateLocalMidnight(event.start_date)?.getTime() ?? null)
+      : null;
+  }
+  return parseInstant(event.start_time)?.getTime() ?? null;
+}
+
+/** `members` soonest first (`eventStartMs`), in place. */
+function bySoonest<T extends SeriesEventLike>(members: T[]): T[] {
+  return members.sort(
+    (a, b) => (eventStartMs(a) ?? 0) - (eventStartMs(b) ?? 0),
+  );
 }
 
 /** Which series a row belongs to (`eventSeriesKey` in `@repo/validation`). */
@@ -70,6 +94,30 @@ export function seriesHeadOf<T extends SeriesEventLike>(
   return events.find((event) => nonEmptyString(event.id) === key) ?? null;
 }
 
+/** Whether the meeting's start reads and is at or after `now`. */
+function hasNotStarted(event: SeriesEventLike, now: number): boolean {
+  const start = eventStartMs(event);
+  return start !== null && start >= now;
+}
+
+/**
+ * The meetings of series `key` among `events` that haven't started, soonest
+ * first: what an open series lists under the meeting it opened, and what
+ * `collapseSeries` folds into one row. Empty for a `null` key.
+ */
+export function seriesMembersOf<T extends SeriesEventLike>(
+  key: string | null,
+  events: readonly T[],
+  now: number,
+): T[] {
+  if (key === null) return [];
+  return bySoonest(
+    events.filter(
+      (event) => eventSeriesKey(event) === key && hasNotStarted(event, now),
+    ),
+  );
+}
+
 /**
  * One row per series: its soonest occurrence that hasn't started, carrying the
  * rest of its upcoming occurrences. A meeting that already happened, and a
@@ -85,15 +133,12 @@ export function collapseSeries<T extends SeriesEventLike>(
   const upcomingBySeries = new Map<string, T[]>();
   for (const event of events) {
     const key = eventSeriesKey(event);
-    const start = startMs(event);
-    if (key === null || start === null || start < now) continue;
+    if (key === null || !hasNotStarted(event, now)) continue;
     const members = upcomingBySeries.get(key);
     if (members) members.push(event);
     else upcomingBySeries.set(key, [event]);
   }
-  for (const members of upcomingBySeries.values()) {
-    members.sort((a, b) => (startMs(a) ?? 0) - (startMs(b) ?? 0));
-  }
+  for (const members of upcomingBySeries.values()) bySoonest(members);
 
   const entries: EventListEntry<T>[] = [];
   for (const event of events) {

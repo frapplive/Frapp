@@ -311,3 +311,205 @@ describe("SupabaseSchoolRepository — chapter setup's school link", () => {
     ]);
   });
 });
+
+describe("SupabaseSchoolRepository — your school's chapters (#7767)", () => {
+  const SCHOOL = '00000000-0000-4000-8000-0000000000d1';
+  const OTHER_SCHOOL = '00000000-0000-4000-8000-0000000000d2';
+  // `members(count)` rides the chapters read; the harness returns an embed
+  // as seeded, so each chapter carries the count PostgREST would give it.
+  const chapter = (
+    id: string,
+    name: string,
+    members: number,
+    extra: object = {},
+  ) => ({
+    id,
+    name,
+    kind: 'chapter',
+    synthetic: false,
+    directory_id: null,
+    members: [{ count: members }],
+    ...extra,
+  });
+  const link = (
+    chapterId: string,
+    schoolId: string,
+    status: string,
+    n = 0,
+  ) => ({
+    id: `link-${chapterId}-${n}`,
+    school_id: schoolId,
+    chapter_id: chapterId,
+    status,
+  });
+
+  function harness() {
+    return createTenantHarness({
+      tables: {
+        school_chapters: [
+          link('ch-linked', SCHOOL, 'active'),
+          link('ch-proposed', SCHOOL, 'proposed'),
+          link('ch-ended', SCHOOL, 'ended'),
+          link('ch-walk', SCHOOL, 'active'),
+          link('ch-elsewhere', OTHER_SCHOOL, 'active'),
+          // Matched by the directory, but an officer said "not our school".
+          link('ch-declined', SCHOOL, 'declined'),
+          // Ended, then proposed again: the live proposal stands.
+          link('ch-reproposed', SCHOOL, 'ended', 0),
+          link('ch-reproposed', SCHOOL, 'proposed', 1),
+          // Matched by the directory, but confirmed at another school.
+          link('ch-moved', OTHER_SCHOOL, 'active'),
+        ],
+        chapter_directory: [
+          {
+            id: 'dir-1',
+            university: 'Westbrook University',
+            org_letters: 'ΣΧ',
+          },
+          {
+            id: 'dir-3',
+            university: 'Westbrook University',
+            org_letters: 'ΔΦ',
+          },
+          {
+            id: 'dir-4',
+            university: 'Westbrook University',
+            org_letters: 'ΑΩ',
+          },
+          {
+            id: 'dir-5',
+            university: 'Westbrook University',
+            org_letters: 'ΘΞ',
+          },
+          { id: 'dir-2', university: 'Elsewhere College', org_letters: 'ΚΣ' },
+        ],
+        chapters: [
+          chapter('ch-linked', 'Westbrook', 2),
+          chapter('ch-dir', 'Westbrook Sigma', 1, { directory_id: 'dir-1' }),
+          chapter('ch-proposed', 'Proposed', 5),
+          chapter('ch-ended', 'Ended', 5),
+          chapter('ch-walk', 'Deploy walk', 9, { synthetic: true }),
+          chapter('ch-council', 'Westbrook IFC', 9, {
+            kind: 'council',
+            directory_id: 'dir-1',
+          }),
+          chapter('ch-elsewhere', 'Elsewhere', 1, { directory_id: 'dir-2' }),
+          chapter('ch-declined', 'Declined', 7, { directory_id: 'dir-3' }),
+          chapter('ch-reproposed', 'Reproposed', 0, { directory_id: 'dir-4' }),
+          chapter('ch-moved', 'Moved', 7, { directory_id: 'dir-5' }),
+        ],
+      },
+      untenantedTables: ['school_chapters', 'chapter_directory', 'chapters'],
+      rpc: {
+        school_ids_for_email: { data: [SCHOOL, SCHOOL, OTHER_SCHOOL] },
+      },
+    });
+  }
+
+  it('asks the database which schools cover the address, once each', async () => {
+    const h = harness();
+    const repo = new SupabaseSchoolRepository(h.client);
+
+    await expect(
+      repo.findSchoolIdsForEmail('student@cs.westbrook.edu'),
+    ).resolves.toEqual([SCHOOL, OTHER_SCHOOL]);
+    expect(h.rpcCalls).toEqual([
+      {
+        fn: 'school_ids_for_email',
+        args: { p_email: 'student@cs.westbrook.edu' },
+      },
+    ]);
+  });
+
+  it('lists active links and directory matches, never a synthetic chapter, a council, or another school’s', async () => {
+    const repo = new SupabaseSchoolRepository(harness().client);
+
+    const rows = await repo.findChaptersAtSchools(
+      [{ id: SCHOOL, directory_university: 'Westbrook University' }],
+      10,
+    );
+
+    expect(rows).toEqual([
+      {
+        id: 'ch-linked',
+        name: 'Westbrook',
+        org_letters: null,
+        member_count: 2,
+      },
+      {
+        id: 'ch-dir',
+        name: 'Westbrook Sigma',
+        org_letters: 'ΣΧ',
+        member_count: 1,
+      },
+      {
+        id: 'ch-reproposed',
+        name: 'Reproposed',
+        org_letters: 'ΑΩ',
+        member_count: 0,
+      },
+    ]);
+  });
+
+  it('leaves out a directory match an officer declined or ended, or that is active at another school', async () => {
+    const repo = new SupabaseSchoolRepository(harness().client);
+
+    const ids = (
+      await repo.findChaptersAtSchools(
+        [{ id: SCHOOL, directory_university: 'Westbrook University' }],
+        10,
+      )
+    ).map((row) => row.id);
+
+    expect(ids).not.toContain('ch-declined');
+    expect(ids).not.toContain('ch-moved');
+    expect(ids).toContain('ch-reproposed');
+  });
+
+  it('carries no member name: only id, name, letters and a count', async () => {
+    const h = harness();
+    const repo = new SupabaseSchoolRepository(h.client);
+
+    const rows = await repo.findChaptersAtSchools(
+      [{ id: SCHOOL, directory_university: 'Westbrook University' }],
+      10,
+    );
+
+    for (const row of rows) {
+      expect(Object.keys(row).sort()).toEqual([
+        'id',
+        'member_count',
+        'name',
+        'org_letters',
+      ]);
+    }
+  });
+
+  it('counts members in the chapters read, never a query per chapter', async () => {
+    const h = harness();
+    const repo = new SupabaseSchoolRepository(h.client);
+
+    await repo.findChaptersAtSchools(
+      [{ id: SCHOOL, directory_university: 'Westbrook University' }],
+      10,
+    );
+
+    expect(h.ops.filter((op) => op.table === 'members')).toEqual([]);
+    expect(h.ops.filter((op) => op.table === 'chapters')).toHaveLength(2);
+  });
+
+  it('keeps the most members first, up to the limit, and asks nothing for no school', async () => {
+    const h = harness();
+    const repo = new SupabaseSchoolRepository(h.client);
+
+    const rows = await repo.findChaptersAtSchools(
+      [{ id: SCHOOL, directory_university: 'Westbrook University' }],
+      1,
+    );
+    expect(rows.map((r) => r.id)).toEqual(['ch-linked']);
+
+    const before = h.ops.length;
+    await expect(repo.findChaptersAtSchools([], 10)).resolves.toEqual([]);
+    expect(h.ops).toHaveLength(before);
+  });
+});

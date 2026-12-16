@@ -180,14 +180,14 @@ describe('event read gate', () => {
       expect(deps.memberRepo.findByUserAndChapter).not.toHaveBeenCalled();
     });
 
-    it('reads a caller with no member row as holding no roles', async () => {
+    it('shows a caller with no member row only the events that invite everyone', async () => {
       const visible = await filterVisibleEvents(
         EVENTS,
         'c1',
         'u1',
         lookups({ member: null }),
       );
-      expect(visible.map((e) => e.id)).toEqual(['open', 'not-new']);
+      expect(visible.map((e) => e.id)).toEqual(['open']);
     });
 
     // The list and the detail route answer one rule: for every member, the
@@ -197,6 +197,7 @@ describe('event read gate', () => {
       { member: { role_ids: ['role-officer'] } },
       { member: { role_ids: ['role-new'] } },
       { member: { role_ids: [] } },
+      { member: null },
     ])('agrees with isEventVisibleTo for %j', async (viewer) => {
       const batch = await filterVisibleEvents(
         EVENTS,

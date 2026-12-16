@@ -36,6 +36,9 @@ const row = (over: Record<string, unknown> = {}) => ({
 const state = vi.hoisted(() => ({
   rows: [] as unknown[],
   searchError: false,
+  // No answer yet, or an earlier query's answer kept while this one's is out.
+  searchPending: false,
+  searchStale: false,
   refetch: vi.fn(),
   onboard: vi.fn<(body: unknown) => Promise<{ id: string }>>(async () => ({
     id: "c1",
@@ -71,10 +74,11 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useDebouncedValue: (value: string) => value,
   useChapterDirectorySearch: () => ({
-    data: state.searchError ? undefined : state.rows,
+    data: state.searchError || state.searchPending ? undefined : state.rows,
     isError: state.searchError,
-    isPending: false,
-    isFetching: false,
+    isPending: state.searchPending,
+    isFetching: state.searchPending || state.searchStale,
+    isPlaceholderData: state.searchStale,
     error: state.searchError ? new Error("down") : null,
     refetch: state.refetch,
   }),
@@ -124,6 +128,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.rows = [row()];
   state.searchError = false;
+  state.searchPending = false;
+  state.searchStale = false;
   state.house = undefined;
   state.channels = [
     { id: "ch-ann", name: "announcements", type: "PUBLIC", is_read_only: true },
@@ -206,6 +212,57 @@ describe("Find your chapter", () => {
       screen.getByRole("heading", { name: FOUND_WORDS.findTitle }),
     ).toBeInTheDocument();
     expect(state.onboard).not.toHaveBeenCalled();
+  });
+
+  it("draws row-shaped bars before the first answer, never a line that grows into the list (#3436)", async () => {
+    state.searchPending = true;
+    render(<FoundPage />);
+    await search();
+    const loading = screen.getByRole("status", { name: FOUND_WORDS.searching });
+    expect(loading).toHaveAttribute("aria-busy", "true");
+    expect(loading.querySelectorAll('[role="listitem"]')).toHaveLength(2);
+    expect(
+      screen.queryByRole("list", { name: FOUND_WORDS.findTitle }),
+    ).toBeNull();
+  });
+
+  it("keeps the last answer on screen, dimmed, while the next one loads (#3436)", async () => {
+    state.searchStale = true;
+    render(<FoundPage />);
+    await search();
+    const list = screen.getByRole("list", { name: FOUND_WORDS.findTitle });
+    expect(list).toHaveAttribute("aria-busy", "true");
+    expect(list.className).toContain("fr:opacity-in-flight");
+    expect(
+      screen.getByRole("button", { name: /Phi Gamma Delta · Northfield/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("status", { name: FOUND_WORDS.searching }),
+    ).toBeNull();
+  });
+
+  it("states nothing found for a query only once it is answered, not from an earlier empty answer", async () => {
+    state.rows = [];
+    state.searchStale = true;
+    const { rerender } = render(<FoundPage />);
+    await search("Zeta");
+    const line = screen.getByText(FOUND_WORDS.nothingFound("Zeta"));
+    expect(line).toHaveAttribute("aria-hidden", "true");
+    expect(line.className).toContain("fr:invisible");
+
+    state.searchStale = false;
+    rerender(<FoundPage />);
+    const answered = screen.getByText(FOUND_WORDS.nothingFound("Zeta"));
+    expect(answered).not.toHaveAttribute("aria-hidden");
+    expect(answered.className).not.toContain("fr:invisible");
+  });
+
+  it("drops the dim once the answer is this query's", async () => {
+    render(<FoundPage />);
+    await search();
+    const list = screen.getByRole("list", { name: FOUND_WORDS.findTitle });
+    expect(list).toHaveAttribute("aria-busy", "false");
+    expect(list.className).not.toContain("fr:opacity-in-flight");
   });
 
   it("says when the search fails, with a retry", async () => {
