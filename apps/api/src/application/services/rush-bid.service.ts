@@ -848,7 +848,7 @@ export class RushBidService {
     chapterId: string,
     klass: PledgeClass | null,
     now: Date,
-  ): Promise<Omit<BidEmailHouse, 'mark' | 'accent'> | null> {
+  ): Promise<Omit<BidEmailHouse, 'marks' | 'accent'> | null> {
     try {
       const [house, tally] = await Promise.all([
         this.inviteCard.anonymousHouse(chapterId, now),
@@ -1149,18 +1149,21 @@ function alreadyAnswered(state: RushBidState): string {
 /**
  * The bid email's house with the chapter's mark and colour (#6566). The
  * mark is the chapter's short name, else its initials: never its Greek
- * letters, which the onboarding emails leave out (#6566's picks).
+ * letters, which the onboarding emails leave out (#6566's picks). Either
+ * may still be letters the picture's font can't draw (a short name typed
+ * in Greek), so both go, best first, and the picture draws the first it can.
  */
 function withChapterMark(
-  house: Omit<BidEmailHouse, 'mark' | 'accent'>,
+  house: Omit<BidEmailHouse, 'marks' | 'accent'>,
   chapter: Pick<Chapter, 'name' | 'branding' | 'theme_palette'>,
 ): BidEmailHouse {
   const accent = readChapterAccent(chapter.theme_palette);
   return {
     ...house,
-    mark:
-      chapterTextMark({ short_name: chapter.branding?.short_name })?.text ??
+    marks: [
+      chapterTextMark({ short_name: chapter.branding?.short_name })?.text,
       chapterInitials(chapter.name),
+    ].filter((mark): mark is string => !!mark),
     accent: accent
       ? { primary: accent.primary, onPrimary: accent.onPrimary }
       : null,

@@ -20,6 +20,7 @@ import {
 import { bidConfirmEmail } from './templates/bid-confirm.email';
 import {
   BID_HOUSE_CONTENT_ID,
+  BID_PICTURE_MAX_HEIGHT,
   bidEmail,
   type BidEmailPicture,
 } from './templates/bid.email';
@@ -181,9 +182,10 @@ export class ResendEmailProvider implements IEmailProvider {
     try {
       const { png, width, height, rooms } = await drawHousePicture({
         house: params.house.input,
-        mark: params.house.mark,
+        marks: params.house.marks,
         accent: params.house.accent,
         maxWidth: EMAIL_CONTENT_WIDTH,
+        maxHeight: BID_PICTURE_MAX_HEIGHT,
       });
       return { png, shown: { width, height, rooms } };
     } catch (error) {

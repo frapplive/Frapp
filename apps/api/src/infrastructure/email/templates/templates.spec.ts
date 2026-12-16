@@ -127,4 +127,105 @@ describe('the onboarding emails in the new look (#6566)', () => {
     expect(pictured.html).toContain('src="cid:house"');
     expect(renderEmail(bidEmail(bid, null)).html).not.toContain('cid:');
   });
+
+  // Words unchanged from before the new look (#6566), each pinned in full
+  // through its plain-text part, the footer the one line added.
+  it('keeps the interest form code in its words', () => {
+    expect(
+      renderEmail(
+        interestFormCodeEmail({
+          to,
+          code: '318204',
+          chapterName: 'Northfield',
+          validMinutes: 10,
+        }),
+      ).text,
+    ).toBe(
+      [
+        'Northfield',
+        'Your code to check your email on the interest form: 318204',
+        "It works for 10 minutes. If you didn't ask for it, you can ignore this email; nothing is sent to anyone until the code is typed on the form.",
+        'Sent by Frapp for Northfield',
+      ].join('\n\n'),
+    );
+  });
+
+  it('keeps the interest form receipt in its words', () => {
+    const content = interestFormReceiptEmail({
+      to,
+      chapterName: 'Northfield',
+      formUrl: 'https://x/i',
+      councilName: 'State IFC',
+      withdrawUrl: 'https://x/w',
+    });
+    expect(content.subject).toBe("You're on Northfield's recruitment list");
+    expect(renderEmail(content).text).toBe(
+      [
+        "You're on Northfield's list",
+        'Northfield has your details and will be in touch about recruitment.',
+        'Your name, email, class year and phone also went to State IFC, which keeps one recruitment list for your school.',
+        'Withdraw or delete my info: https://x/w',
+        'The form: https://x/i',
+        'Sent by Frapp for Northfield',
+      ].join('\n\n'),
+    );
+  });
+
+  it('keeps the push-up notice in its words', () => {
+    const content = interestFormPushedUpEmail({
+      to,
+      chapterName: 'Northfield',
+      councilName: 'State IFC',
+    });
+    expect(content.subject).toBe('Your recruitment details went to State IFC');
+    expect(renderEmail(content).text).toBe(
+      [
+        'Your details went to State IFC',
+        'Northfield has joined State IFC on Frapp. As the form you filled in said, your name, email, class year and phone now also go to State IFC, which keeps one recruitment list for your school.',
+        "The council sees how many chapters you've signed up with, and which one you join. Other chapters don't see that you signed up with Northfield.",
+        'To withdraw or delete your recruitment information, use the "Withdraw or delete my info" link in the confirmation email Northfield\'s form sent you.',
+        'Sent by Frapp for Northfield',
+      ].join('\n\n'),
+    );
+  });
+
+  it('reads a missing name in lower case mid-sentence', () => {
+    const pushed = renderEmail(
+      interestFormPushedUpEmail({ to, chapterName: '', councilName: '' }),
+    ).text;
+    expect(pushed).toMatch(/^Your details went to the council\n/);
+    expect(pushed).toContain('signed up with the chapter.');
+    expect(pushed).not.toMatch(/\S The (chapter|council)/);
+    expect(
+      renderEmail(
+        interestFormReceiptEmail({
+          to,
+          chapterName: '',
+          formUrl: 'https://x/i',
+          councilName: null,
+          withdrawUrl: 'https://x/w',
+        }),
+      ).text,
+    ).toMatch(/^You're on the chapter's list\n/);
+  });
+
+  it('keeps the bid confirmation in its words', () => {
+    const content = bidConfirmEmail({
+      to,
+      confirmUrl: 'https://x/c',
+      chapterName: 'FIJI',
+      recorderName: 'Chris',
+      expiresInDays: 7,
+    });
+    expect(content.subject).toBe("Confirm you accepted FIJI's bid");
+    expect(renderEmail(content).text).toBe(
+      [
+        'FIJI',
+        "Chris from FIJI recorded that you accepted their bid. If that's right, confirm it with one tap. If it isn't, ignore this email and nothing changes.",
+        'Confirm my acceptance: https://x/c',
+        "The bid expires in 7 days if it isn't confirmed.",
+        'Sent by Frapp for FIJI',
+      ].join('\n\n'),
+    );
+  });
 });

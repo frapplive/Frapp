@@ -29,6 +29,17 @@ const OFFICER = 'officer-1';
 const LATER = new Date('2026-11-26T15:00:00Z');
 const AFTER_EXPIRY = new Date('2026-12-02T15:00:00Z');
 
+/** A chapter's stored palette, the seven roles the accent engine writes. */
+const PALETTE = {
+  '--accent-primary': '#123456',
+  '--accent-hover': '#234567',
+  '--accent-ring': '#345678',
+  '--accent-subtle-bg': '#456789',
+  '--accent-border': '#56789a',
+  '--accent-text': '#6789ab',
+  '--accent-on-primary': '#ffffff',
+};
+
 /** The house with no names, as the confirm page reads it (#6561). */
 const HOUSE = {
   classes: [{ id: 'class-spring', name: 'Spring 2027' }],
@@ -54,6 +65,7 @@ describe('RushBidService (#5973)', () => {
   };
   let welcome: { postAcceptedCard: jest.Mock; tally: jest.Mock };
   let inviteCard: { anonymousHouse: jest.Mock };
+  let chapters: { findById: jest.Mock };
   let service: RushBidService;
   /** The recording officer's display name; '' is the real unset case. */
   let memberName: string;
@@ -106,7 +118,7 @@ describe('RushBidService (#5973)', () => {
         ),
       ),
     };
-    const chapters = {
+    chapters = {
       findById: jest.fn().mockResolvedValue({ id: CHAPTER, name: 'FIJI' }),
     };
     const config = {
@@ -684,12 +696,30 @@ describe('RushBidService (#5973)', () => {
       );
       const { house } = email.sendBidEmail.mock.calls[0][0];
       // No short name, so its initials; no palette, so Frapp's own colour.
-      expect(house).toMatchObject({ mark: 'FI', accent: null });
+      expect(house).toMatchObject({ marks: ['FI'], accent: null });
       expect(house.input.viewer).toEqual({ seatClassId: 'class-spring' });
       const residents = house.input.residents as { waiting?: boolean }[];
       // Three yeses lit; of the two out, this one is your room, one dashed.
       expect(residents).toHaveLength(4);
       expect(residents.filter((each) => each.waiting)).toHaveLength(1);
+    });
+
+    it("draws the chapter's own short name and colour (#6566)", async () => {
+      bids.candidate = row({ pnm_id: PNM.id });
+      bids.pnms = [PNM];
+      chapters.findById.mockResolvedValue({
+        id: CHAPTER,
+        name: 'Phi Gamma Delta',
+        branding: { short_name: 'FIJI', greek_letters: 'ΦΓΔ' },
+        theme_palette: PALETTE,
+      });
+      await service.extend('cand-1', CHAPTER, MEMBER, NOW);
+      const { house } = email.sendBidEmail.mock.calls[0][0];
+      expect(house.marks).toEqual(['FIJI', 'PG']);
+      expect(house.accent).toEqual({
+        primary: '#123456',
+        onPrimary: '#ffffff',
+      });
     });
 
     it('sends the bid without its picture when the house cannot be read (#6566)', async () => {

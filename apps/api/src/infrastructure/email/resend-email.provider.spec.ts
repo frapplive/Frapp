@@ -102,7 +102,7 @@ describe('ResendEmailProvider', () => {
           viewer: { seatClassId: 'c1' },
           seenAt: null,
         },
-        mark: 'N',
+        marks: ['N'],
         accent: null,
       },
     };
@@ -131,7 +131,7 @@ describe('ResendEmailProvider', () => {
       ).toBe('PNG');
       expect(body.html).toContain('src="cid:house"');
       expect(body.text).toContain(
-        "Northfield's house: 2 rooms, and a room waiting for you in the Spring 2027 class.",
+        "Northfield's house: 1 room, and a room waiting for you in the Spring 2027 class.",
       );
     });
 

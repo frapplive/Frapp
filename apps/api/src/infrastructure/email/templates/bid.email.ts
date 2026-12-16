@@ -9,12 +9,20 @@ import {
 /** The `cid:` the bid email's picture of the house is attached under. */
 export const BID_HOUSE_CONTENT_ID = 'house';
 
+/**
+ * The tallest the picture sits, in CSS pixels: about the board's frame
+ * (`N-BidStates`), so a big chapter's house doesn't push "Open your bid"
+ * off a phone's first screen. A taller house is drawn smaller, and past
+ * that keeps its lower floors.
+ */
+export const BID_PICTURE_MAX_HEIGHT = 360;
+
 /** The picture of the house as drawn for this email, or null for none. */
 export type BidEmailPicture = {
   /** Its size in the email, in CSS pixels (the PNG is twice this). */
   width: number;
   height: number;
-  /** Every room it draws, yours included, for its words. */
+  /** Every room it draws besides yours, for its words. */
   rooms: number;
 };
 

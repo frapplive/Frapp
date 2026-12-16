@@ -140,11 +140,13 @@ function blockHtml(block: EmailBlock): string {
     case 'noteLink':
       return `<p class="fr-muted" style="margin:0 0 12px;font-size:13px;line-height:20px;color:${L.textMuted}">${escapeHtml(block.lead)} <a class="fr-link" href="${escapeHtml(block.url)}" style="color:${L.textMuted};text-decoration:underline">${escapeHtml(block.url)}</a></p>`;
     case 'image':
-      // The alt text's own style is what a mail app that blocks images draws.
+      // The alt text's own style is what a mail app that blocks images
+      // draws: light on the picture's own dark ground, so it reads either way.
+      // Centred, for a house narrower than the email.
       return (
-        `<p style="margin:0 0 20px">` +
+        `<p align="center" style="margin:0 0 20px;text-align:center">` +
         `<img src="cid:${escapeHtml(block.contentId)}" width="${block.width}" height="${block.height}" alt="${escapeHtml(block.alt)}" ` +
-        `style="display:block;width:100%;max-width:${block.width}px;height:auto;border:0;border-radius:16px;background:${D.ground};color:${L.textMuted};font-family:${FONT};font-size:13px;line-height:20px">` +
+        `style="display:block;margin:0 auto;width:100%;max-width:${block.width}px;height:auto;border:0;border-radius:16px;background:${D.ground};color:${D.textMuted};font-family:${FONT};font-size:13px;line-height:20px">` +
         `</p>`
       );
   }

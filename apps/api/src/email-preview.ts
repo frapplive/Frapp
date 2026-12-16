@@ -10,7 +10,11 @@ import {
   type EmailContent,
 } from './infrastructure/email/layout/email-layout';
 import { bidConfirmEmail } from './infrastructure/email/templates/bid-confirm.email';
-import { bidEmail } from './infrastructure/email/templates/bid.email';
+import {
+  BID_HOUSE_CONTENT_ID,
+  BID_PICTURE_MAX_HEIGHT,
+  bidEmail,
+} from './infrastructure/email/templates/bid.email';
 import { interestFormCodeEmail } from './infrastructure/email/templates/interest-form-code.email';
 import { interestFormPushedUpEmail } from './infrastructure/email/templates/interest-form-pushed-up.email';
 import { interestFormReceiptEmail } from './infrastructure/email/templates/interest-form-receipt.email';
@@ -87,9 +91,10 @@ async function main(): Promise<void> {
   });
   const picture = await drawHousePicture({
     house,
-    mark: 'N',
+    marks: ['N'],
     accent: { primary: '#8b93ff', onPrimary: '#0b0a0d' },
     maxWidth: EMAIL_CONTENT_WIDTH,
+    maxHeight: BID_PICTURE_MAX_HEIGHT,
   });
   writeFileSync(join(out, 'house.png'), picture.png);
 
@@ -173,7 +178,7 @@ async function main(): Promise<void> {
     const { html, text } = renderEmail(content);
     writeFileSync(
       join(out, `${name}.html`),
-      html.replace('cid:house', dataUri),
+      html.replace(`cid:${BID_HOUSE_CONTENT_ID}`, dataUri),
     );
     writeFileSync(join(out, `${name}.txt`), `${content.subject}\n\n${text}\n`);
   }

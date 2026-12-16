@@ -41,20 +41,37 @@ export type HousePicture = {
   /** Its size in the email, in CSS pixels; the PNG is drawn at twice this. */
   width: number;
   height: number;
-  /** Every room it draws, yours included. */
+  /** Every room it draws besides yours, for its words ("46 rooms, and a room waiting for you"). */
   rooms: number;
 };
 
 export type HousePictureInput = {
   /** The house as the bid page draws it (`bidHouseInput`). */
   house: HouseInput;
-  /** The letters in the gable: the chapter's mark. */
-  mark: string;
+  /**
+   * The letters in the gable, best first (the chapter's short name, then
+   * its initials): the first the font can draw. None drawable leaves the
+   * gable plain.
+   */
+  marks: readonly string[];
   /** The chapter's colour as a solid fill and the colour on it; null for Frapp's gold. */
   accent: { primary: string; onPrimary: string } | null;
   /** The widest the picture may sit in the email, in CSS pixels. */
   maxWidth: number;
+  /**
+   * The tallest, in CSS pixels. A taller house is drawn smaller, and one too
+   * tall even then is cut from the top, so the ground floor, the door and
+   * your room stay, and the button under the picture stays near the top of
+   * the email.
+   */
+  maxHeight: number;
 };
+
+/** The smallest the house is drawn before a tall one is cut instead. */
+const MIN_SCALE = 0.6;
+
+/** How far the cut top of a tall house fades into the background, in its units. */
+const FADE = 48;
 
 /**
  * The font file, found from this module's place in `apps/api`. `src/` and
@@ -82,6 +99,18 @@ const n = (value: number) => Math.round(value * 100) / 100;
 
 function attr(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+}
+
+/**
+ * Whether the font has every letter of a line. One it lacks would draw as
+ * an empty box (a Greek short name, a name in Cyrillic or Chinese), so such
+ * a line is left out rather than drawn wrong.
+ */
+export function drawable(text: string): boolean {
+  const typeface = loadFont();
+  return Array.from(text).every(
+    (char) => /\s/.test(char) || typeface.charToGlyphIndex(char) > 0,
+  );
 }
 
 /** How wide a line of letters draws at a size. */
@@ -112,7 +141,7 @@ function letters(
   fill: string,
   centred: boolean,
 ): string {
-  if (!text) return '';
+  if (!text || !drawable(text)) return '';
   const typeface = loadFont();
   const capHeight =
     ((typeface.tables.os2 as { sCapHeight?: number } | undefined)?.sCapHeight ??
@@ -185,22 +214,28 @@ function room(item: HouseRoom, accent: { primary: string }): string {
   const cy = item.y + G.room / 2;
   return (
     box(item.x, item.y, G.room, G.room, G.roomRadius, 'url(#lit)', edge) +
-    (initials
+    (initials && drawable(initials)
       ? `<circle cx="${n(cx)}" cy="${n(cy)}" r="${HOUSE_PICTURE.face / 2}" fill="${attr(C.fillActive)}"/>` +
         letters(initials, cx, cy, HOUSE_PICTURE.captionSize, C.textMuted, true)
       : '')
   );
 }
 
-/** The house as SVG, in the house's own units, `scale` times larger. */
+/**
+ * The house as SVG, in the house's own units, `scale` times larger, with
+ * `cut` units taken off its top (faded into the background).
+ */
 export function houseSvg(
   layout: HouseLayout,
-  mark: string,
+  marks: readonly string[],
   accent: { primary: string; onPrimary: string },
   scale: number,
+  cut = 0,
 ): string {
   const width = layout.width + MARGIN * 2;
-  const height = layout.height + MARGIN * 2;
+  const full = layout.height + MARGIN * 2;
+  const height = full - cut;
+  const mark = marks.find((each) => each && drawable(each)) ?? '';
   const { roof, body, door, chimney, gable } = layout;
   const doorPath =
     `M${n(door.x + 0.5)} ${n(door.y + door.height)}` +
@@ -228,13 +263,14 @@ export function houseSvg(
       ),
     );
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${n(width * scale)}" height="${n(height * scale)}" viewBox="0 0 ${width} ${height}">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${n(width * scale)}" height="${n(height * scale)}" viewBox="0 ${n(cut)} ${width} ${n(height)}">` +
     `<defs>` +
     `<radialGradient id="lit"><stop offset="0" stop-color="${C.houseLitCore}"/><stop offset="1" stop-color="${C.houseLit}"/></radialGradient>` +
     `<linearGradient id="door" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.houseDoorTop}"/><stop offset="1" stop-color="${C.houseDoorBottom}"/></linearGradient>` +
+    `<linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.ground}"/><stop offset="1" stop-color="${C.ground}" stop-opacity="0"/></linearGradient>` +
     `<radialGradient id="glow"><stop offset="0" stop-color="${attr(C.houseGlow)}"/><stop offset="1" stop-color="${C.ground}" stop-opacity="0"/></radialGradient>` +
     `</defs>` +
-    `<rect width="${width}" height="${height}" fill="${C.ground}"/>` +
+    `<rect width="${width}" height="${full}" fill="${C.ground}"/>` +
     `<g transform="translate(${MARGIN} ${MARGIN})">` +
     `<ellipse cx="${n(door.x + door.width / 2)}" cy="${n(body.y + body.height)}" rx="${n(body.width * 0.6)}" ry="${n(G.room * 2)}" fill="url(#glow)"/>` +
     `<path d="M${n(roof.left)} ${n(roof.eave)} L${n(roof.ridgeX)} ${n(roof.top + 0.5)} L${n(roof.right)} ${n(roof.eave)}Z" fill="${C.pane}" stroke="${attr(C.houseRoofEdge)}" stroke-width="1"/>` +
@@ -260,7 +296,11 @@ export function houseSvg(
     ) +
     layout.rooms.map((item) => room(item, accent)).join('') +
     labels.join('') +
-    `</g></svg>`
+    `</g>` +
+    (cut > 0
+      ? `<rect x="0" y="${n(cut)}" width="${width}" height="${FADE}" fill="url(#fade)"/>`
+      : '') +
+    `</svg>`
   );
 }
 
@@ -274,16 +314,32 @@ export async function drawHousePicture(
 ): Promise<HousePicture> {
   const layout = layoutHouse(input.house, G);
   const natural = layout.width + MARGIN * 2;
-  const width = Math.min(natural, input.maxWidth);
-  const scale = width / natural;
-  const height = Math.round((layout.height + MARGIN * 2) * scale);
+  const full = layout.height + MARGIN * 2;
+  // The whole house, scaled to fit both ways, as the board's frame draws it;
+  // past MIN_SCALE its letters would be too small to read, so a house that
+  // tall keeps that scale and is cut from the top instead.
+  const scale = Math.max(
+    Math.min(1, input.maxWidth / natural, input.maxHeight / full),
+    Math.min(MIN_SCALE, input.maxWidth / natural),
+  );
+  const cut = Math.max(0, full - input.maxHeight / scale);
+  const width = natural * scale;
+  const height = Math.round((full - cut) * scale);
   const accent = input.accent ?? {
     primary: C.accentPrimary,
     onPrimary: C.accentOnPrimary,
   };
-  const svg = houseSvg(layout, input.mark, accent, scale * 2);
+  const svg = houseSvg(layout, input.marks, accent, scale * 2, cut);
   const png = await sharp(Buffer.from(svg))
     .png({ compressionLevel: 9 })
     .toBuffer();
-  return { png, width: Math.round(width), height, rooms: layout.total };
+  const seats = layout.rooms.filter(
+    (item) => item.kind === 'mine' && !item.resident,
+  ).length;
+  return {
+    png,
+    width: Math.round(width),
+    height,
+    rooms: layout.total - seats,
+  };
 }

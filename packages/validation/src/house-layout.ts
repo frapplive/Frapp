@@ -41,8 +41,8 @@ export type AnonymousHouseRoom = {
 
 /** The house with the names taken off (`InviteHouseDto`). */
 export type AnonymousHouse = {
-  classes: readonly HouseClass[];
-  members: readonly AnonymousHouseRoom[];
+  classes: HouseClass[];
+  members: AnonymousHouseRoom[];
   invited_pending: number;
 };
 

@@ -374,8 +374,8 @@ its value, so the copy says only that it expires soon.
 
 *2026-12-16 ([#6566](https://github.com/frapplive/Frapp/issues/6566)):* the bodies are now
 the API's email layout drawn with `{{ .Token }}` as the code, so they look like every other
-email Frapp sends. The words are the same as the bare bodies they replace, plus the footer
-"Sent by Frapp". Each body is a whole file, too long to quote here: paste the file's
+email Frapp sends. The words are the same as the bare bodies they replace, plus a small "Frapp" line
+above the heading and the footer "Sent by Frapp", as every API email has. Each body is a whole file, too long to quote here: paste the file's
 contents, as they are, into the template's Source.
 
 - Magic Link, subject `Sign in to Frapp`: [`supabase/templates/magic-link.html`](../../../supabase/templates/magic-link.html)
@@ -384,9 +384,10 @@ contents, as they are, into the template's Source.
 Neither file is edited by hand. Both are written by
 `npm run email:preview -w apps/api -- --write-supabase` from
 `apps/api/src/infrastructure/email/templates/supabase-auth.email.ts`, and
-`supabase-auth.email.spec.ts` fails when a file and the layout disagree, or when a body
-loses its code, makes a link, or says Signet. They still print `{{ .Token }}` and make no
-link, so `checkAuthMagicLink`'s code-only judgment passes them unchanged. Until a project
+`supabase-auth.email.spec.ts` fails when a file and the layout disagree. They still print
+`{{ .Token }}` and make no link: `scripts/ci/__tests__/staging-conformance.test.mjs` runs
+`checkAuthMagicLink`'s code-only judgment on both files, so a body the daily runs would
+fail fails CI first. Until a project
 has the new files pasted, the bare bodies below stay valid there:
 
 Magic Link: `<h2>Sign in to Frapp</h2><p>Your code is <strong>{{ .Token }}</strong>. Enter it where you asked for it. It expires soon.</p><p>If you did not ask to sign in, you can ignore this email.</p>`

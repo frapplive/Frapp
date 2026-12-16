@@ -14,7 +14,7 @@ export function interestFormReceiptEmail(
   const council = clipName(params.councilName);
   return {
     subject: `You're on ${named ?? 'the chapter'}'s recruitment list`,
-    heading: `You're on ${chapter}'s list`,
+    heading: `You're on ${named ?? 'the chapter'}'s list`,
     blocks: [
       {
         kind: 'line',

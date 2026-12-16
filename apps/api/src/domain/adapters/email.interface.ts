@@ -109,8 +109,11 @@ export interface SendBidEmailParams {
 export interface BidEmailHouse {
   /** The house with the names taken off (`bidHouseInput`), your room waiting. */
   input: HouseInput;
-  /** The chapter's mark, the letters in the gable. */
-  mark: string;
+  /**
+   * The chapter's mark for the gable, best first: its short name, then its
+   * initials. The picture draws the first its font can.
+   */
+  marks: string[];
   /** The chapter's colour, solid, and the colour on it; null for Frapp's gold. */
   accent: { primary: string; onPrimary: string } | null;
 }
