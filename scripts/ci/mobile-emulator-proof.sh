@@ -68,6 +68,12 @@ for i in $(seq 1 "$REPEATS"); do
   if [ "$code" -ne 0 ]; then
     tail -n 40 "$run/maestro.out" || true
     adb exec-out screencap -p >"$run/after-failure.png" || true
+    # What the screen said when it failed, as text, so the job log alone
+    # shows where the flow was (the screenshots need the artifact).
+    timeout 120 maestro hierarchy --compact >"$run/hierarchy.csv" 2>/dev/null || true
+    echo "::group::${run##*/}: text on screen at the failure"
+    grep -oE '(text|accessibilityText|resource-id)=[^;,]+' "$run/hierarchy.csv" | grep -vE '=$' | head -n 80 || true
+    echo "::endgroup::"
   fi
   if [ "$i" -eq 1 ]; then
     kill "$recorder" 2>/dev/null || true
@@ -80,6 +86,9 @@ kill "$logcat" 2>/dev/null || true
 # What the app said about stalls and moves (#8053, #8060), for the record:
 # the release build has no Sentry DSN, so this is all of it there is.
 grep -E "Screen stalled|ui\.move|ReactNativeJS" "$RESULTS/logcat.txt" | tail -n 200 >"$RESULTS/app-lines.txt" || true
+echo "::group::The app's JS warnings and errors (logcat)"
+grep -E "ReactNativeJS" "$RESULTS/logcat.txt" | grep -E " [WE]/" | tail -n 60 || true
+echo "::endgroup::"
 cat "$RESULTS/timings.txt"
 
 node scripts/ci/emulator-open-times.mjs "$RESULTS" "$LIMIT_MS" 6
