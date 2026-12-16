@@ -18,6 +18,7 @@ import { newIntentPath, PLACE_PATHS } from "./shell/pages";
 import { uploadPath } from "./resources/resource-paths";
 import { calendarPostingPath } from "./tasks/task-paths";
 import {
+  CHAT_DETAILS_PANE,
   ONE_SHOT_ADDRESS_PARAMS,
   WEB_ADDRESS_PARAMS,
   webAddressRow,
@@ -47,7 +48,7 @@ import {
   PREFERENCES_RETURNS,
   PREVIEW_ONLY_ROUTES,
   PUBLIC_ROUTES,
-  RETURN_ADDRESS_PARAMS,
+  CHAT_MOVES,
   currentAppAddress,
   currentAppPathFor,
   newFrappRedirects,
@@ -221,10 +222,7 @@ describe("new Frapp preview routing", () => {
     });
 
     it.each([
-      "/chat?new=1",
       "/messagesx",
-      // One channel's settings stays on today's Chapter settings (#6450).
-      "/settings?tab=chat&page=chat-admin&channel=c1",
       // Today's Backwork panels are redirected, not served (#7713).
       "/backwork?panel=upload",
       "/backwork?panel=cleanup",
@@ -373,7 +371,7 @@ describe("new Frapp preview routing", () => {
   it("serves a link that names a conversation, its thread or a message from the new chat", () => {
     expect(LEARNED_ADDRESS_PARAMS).toEqual({
       "/messages": ["channel", "thread", "message", "new"],
-      "/chat": ["channel", "thread", "message"],
+      "/chat": ["channel", "thread", "message", "pane"],
       "/events": [
         "event",
         "excuse",
@@ -456,18 +454,12 @@ describe("new Frapp preview routing", () => {
     (route, params) => {
       const kept: Readonly<Record<string, readonly string[]>> =
         LEGACY_ADDRESS_PARAMS;
-      const returns: Readonly<Record<string, readonly string[]>> =
-        RETURN_ADDRESS_PARAMS;
       const learned: Readonly<Record<string, readonly string[]>> =
         LEARNED_ADDRESS_PARAMS;
       const moved: Readonly<Record<string, readonly string[]>> =
         MOVED_ADDRESS_PARAMS;
       expect([...(kept[route] ?? [])].sort()).toEqual(
-        [
-          ...Object.values(params),
-          ONE_SHOT_ADDRESS_PARAMS.new,
-          ...(returns[route] ?? []),
-        ]
+        [...Object.values(params), ONE_SHOT_ADDRESS_PARAMS.new]
           .filter((key) => !(learned[route] ?? []).includes(key))
           .filter((key) => !(moved[route] ?? []).includes(key))
           .sort(),
@@ -475,14 +467,24 @@ describe("new Frapp preview routing", () => {
     },
   );
 
-  it("keeps the returns only today's pages act on", () => {
-    expect(Object.keys(RETURN_ADDRESS_PARAMS)).toEqual(["/chat"]);
-    expect([
-      ...new URL(
-        CREATE_CHAPTER_PATH,
-        "https://example.test",
-      ).searchParams.keys(),
-    ]).toEqual([...RETURN_ADDRESS_PARAMS["/chat"]]);
+  // Chat's last parameters (#6450): each move names the address today's
+  // page acts on, and its target opens what it is sent.
+  it("moves today's chat's New message, chapter wizard and channel settings", () => {
+    const wizard = new URL(CREATE_CHAPTER_PATH, "https://example.test");
+    expect(CHAT_MOVES.wizard.match).toBe(
+      `${[...wizard.searchParams.keys()][0]}=${wizard.searchParams.get("setup")}`,
+    );
+    expect(FOUND_TODAY.from).toBe(CHAT_MOVES.wizard.to);
+    expect(CHAT_MOVES.newMessage).toEqual({
+      match: `${ONE_SHOT_ADDRESS_PARAMS.new}=1`,
+      to: `/messages?${ONE_SHOT_ADDRESS_PARAMS.new}=1`,
+    });
+    expect(CHAT_MOVES.channelSettings).toEqual({
+      match: WEB_ADDRESS_PARAMS.settings.channel,
+      to: `/chat?${WEB_ADDRESS_PARAMS.chat.channel}=:channel&${ONE_SHOT_ADDRESS_PARAMS.pane}=${CHAT_DETAILS_PANE}`,
+    });
+    expect(MOVED_ADDRESS_PARAMS["/chat"]).toEqual(["new", "setup"]);
+    expect(MOVED_ADDRESS_PARAMS["/settings"]).toContain("channel");
   });
 
   it("sends /found to today's chapter wizard where today's app answers (4.4, #6562)", () => {
@@ -538,6 +540,9 @@ describe("new Frapp preview routing", () => {
       Object.keys(BACKWORK_PANELS).length +
       3 +
       // Hours, Google Calendar's return and the ledger's member (#7713).
+      3 +
+      // A channel's settings, chat's New message and its chapter wizard
+      // (#6450).
       3 +
       // `/preferences` on to Settings (3F10, #7452).
       1 +
@@ -905,6 +910,46 @@ describe("addresses moved to the page that does their job (#7713)", () => {
     const sent = redirectedTo(address, cookie);
     return sent === null ? null : new URL(sent, "http://frapp.test");
   };
+
+  // Chat's (#6450, #6459).
+  it("sends today's chat's New message to Messages' New message", () => {
+    const sent = at("/chat?new=1", ON)!;
+    expect(`${sent.pathname}${sent.search}`).toBe("/messages?new=1");
+    expect(servedFrom(newFrappRewrites(), "/messages?new=1", ON)).toBe(
+      "/x/messages",
+    );
+    expect(at("/chat?new=1", "")).toBeNull();
+    expect(at(`/chat?new=1&${CURRENT_APP_PARAM}=0`, ON)).toBeNull();
+  });
+
+  it("sends today's chapter wizard to founding a chapter", () => {
+    expect(at(CREATE_CHAPTER_PATH, ON)?.pathname).toBe("/found");
+    expect(at(CREATE_CHAPTER_PATH, "")).toBeNull();
+    // `/found` marked for today's app goes to the wizard, which stays.
+    expect(at(`${CREATE_CHAPTER_PATH}&${CURRENT_APP_PARAM}=0`, ON)).toBeNull();
+  });
+
+  it("opens one channel's settings as that channel with its details", () => {
+    const sent = at("/settings?tab=chat&page=chat-admin&channel=c1", ON)!;
+    expect(sent.pathname).toBe("/chat");
+    expect(sent.searchParams.get("channel")).toBe("c1");
+    expect(sent.searchParams.get(ONE_SHOT_ADDRESS_PARAMS.pane)).toBe(
+      CHAT_DETAILS_PANE,
+    );
+    expect(
+      servedFrom(newFrappRewrites(), `${sent.pathname}${sent.search}`, ON),
+    ).toBe("/x/chat");
+    expect(at("/settings?tab=chat&page=chat-admin&channel=c1", "")).toBeNull();
+  });
+
+  // Today's shell sends a locked-out member to a bare `/no-access` with
+  // `router.replace`, which drops `frapp_new`; a redirect behind the
+  // cookie would loop with the preview gate's way out (#6459 review). The
+  // new gate draws the page in place and sends no one there, so only the
+  // flip redirects it.
+  it("leaves today's no-access page alone behind the switch", () => {
+    expect(at("/no-access", ON)).toBeNull();
+  });
 
   it("names Google Calendar's whole return among Events' moved parameters", () => {
     expect(MOVED_ADDRESS_PARAMS["/events"]).toEqual(

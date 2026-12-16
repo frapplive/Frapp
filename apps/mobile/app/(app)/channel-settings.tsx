@@ -3,4 +3,9 @@
  * `components/chat/channel-settings-screen.tsx`, where its spec sits beside
  * it (everything under `app/` ships as a route module).
  */
-export { default } from "@/components/chat/channel-settings-screen";
+import ChannelSettingsScreen from "@/components/chat/channel-settings-screen";
+import { withSettingsHandoff } from "@/lib/links/settings-handoff";
+
+// An arrival from outside opens the channel's details in the new look
+// (#6450, `settings-handoff.tsx`).
+export default withSettingsHandoff("/channel-settings", ChannelSettingsScreen);
