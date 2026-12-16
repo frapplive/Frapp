@@ -2,14 +2,14 @@
 
 import * as RadixContext from "@radix-ui/react-context-menu";
 import * as RadixDropdown from "@radix-ui/react-dropdown-menu";
-import type { ReactNode } from "react";
+import { useState, type MouseEvent, type ReactNode } from "react";
 import { float } from "@repo/theme/tokens";
 import { CONTROL_WORDS, menuOrder } from "@repo/validation";
 import { cn } from "./cn";
 import type { ControlSize } from "./control-size";
 import { IconButton } from "./icon-button";
 import { useFloatLayerClass, useLayerHost } from "./layer-host";
-import { FLOAT_ENTER_CLASS, FLOAT_SURFACE_CLASS } from "./popover";
+import { FLOAT_ENTER_CLASS, FLOAT_SURFACE_CLASS, Popover } from "./popover";
 import { S } from "./symbol";
 
 /**
@@ -370,6 +370,59 @@ export function MoreMenu({
         </IconButton>
       }
     />
+  );
+}
+
+/**
+ * The "..." a header too narrow for its controls folds them into (#6763), as
+ * Slack's and Discord's phone web keep a conversation's name and put the rest
+ * behind one overflow button. It opens the controls themselves on a small
+ * floating row, in the header's order and in its folded forms: a view
+ * picker, Filter's symbol, a pane's symbol, the page's own "...". A press
+ * on one that does its thing closes the row; one that opens a list or a
+ * panel of its own keeps it open under that. Here because this file is the
+ * only one that draws the "...".
+ */
+export function MoreTray({
+  label,
+  children,
+}: {
+  /** Named apart from the page's own "...": `moreControlsLabel(title)`. */
+  label: string;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const closeOnPress = (event: MouseEvent<HTMLDivElement>) => {
+    // A press in a list or a panel a control here opened reaches this row
+    // through React's tree from its portal; only the row's own buttons count.
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    if (!event.currentTarget.contains(target)) return;
+    const button = target.closest("button");
+    if (!button || button.hasAttribute("aria-haspopup")) return;
+    setOpen(false);
+  };
+  return (
+    <Popover
+      open={open}
+      onOpenChange={setOpen}
+      align="end"
+      width="content"
+      padded={false}
+      label={label}
+      trigger={
+        <IconButton label={label} word={CONTROL_WORDS.more}>
+          <S.more aria-hidden="true" />
+        </IconButton>
+      }
+    >
+      <div
+        className="fr:flex fr:items-center fr:gap-1 fr:p-1.5"
+        onClick={closeOnPress}
+      >
+        {children}
+      </div>
+    </Popover>
   );
 }
 

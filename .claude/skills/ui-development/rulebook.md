@@ -138,6 +138,9 @@ These cause most of the iterations, so they come first.
   fold first (glyphs, then one View menu); a board's columns share the width and empty ones fold; a table
   drops its least-read columns before its ⋯ scrolls off; a row's title never gives way to its facts.
   The widths to capture are in [`review-checklist.md`](review-checklist.md) § 2. (11-24)
+  *Changed 2026-12-16 (#6763): at a phone's width (a header of 472 or less) the views go behind the
+  header's "..." with Filter and the side panes' symbols, so the title keeps its letters; above it the
+  views keep their room as before.*
 - **Keep pages beside chat (the split).** Only Settings, which needs the room, is full width and opens
   its tools inside itself, not in drawers. (11-11, 11-12) *Changed 11-25 by Paul (#6032): both Settings
   pages, Chapter settings and the member's own, take the full width, so a rail stands as a column.*

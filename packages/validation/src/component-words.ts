@@ -213,6 +213,15 @@ export function moreLabel(title: string): string {
   return `${CONTROL_WORDS.more} for ${title}`;
 }
 
+/**
+ * The "..." a narrow page header folds its views, Filter and side-pane
+ * symbols into (#6763), named apart from the page's own "..." that may sit
+ * inside it: "More controls for Rush".
+ */
+export function moreControlsLabel(title: string): string {
+  return `${CONTROL_WORDS.more} controls for ${title}`;
+}
+
 /** The back of a page's header, named for where it goes: "Back to Calendar". */
 export function backLabel(to: string): string {
   return `${CONTROL_WORDS.back} to ${to}`;

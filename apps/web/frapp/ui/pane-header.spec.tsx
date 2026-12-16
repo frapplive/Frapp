@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { emojiSources, notoPath } from "@/tests/emoji";
 import { Button } from "./button";
@@ -89,7 +95,8 @@ describe("a pane header folded tight", () => {
     expect(screen.getByRole("button", { name: "Invite" })).toContainElement(
       screen.getByTestId("glyph"),
     );
-    // Two views fold to the picker, so no tab list is drawn.
+    // The views go behind "...", folded to the picker, so no tab list is
+    // drawn in the row (#6763).
     expect(screen.queryByRole("tablist")).toBeNull();
     // The quiet line is left out, so the title keeps its letters.
     expect(screen.queryByText("64 open")).toBeNull();
@@ -192,6 +199,148 @@ describe("a pane header folded tight", () => {
     expect(screen.queryByTestId("glyph")).toBeNull();
     // The quiet line gives way before the title does.
     expect(screen.getByText("64 open")).toHaveClass("fr:truncate");
+  });
+});
+
+/**
+ * At a phone's 375 or 390 the conversation header, Recruitment's and the
+ * Directory's lost their titles to their controls (#6763). The title holds a
+ * floor of its own, the line under a face's title is left out, and the views,
+ * Filter and the panes' symbols go behind one "..." so the row never runs
+ * past the header's edge.
+ */
+describe("a pane header at a phone's width", () => {
+  const conversation = (more?: { label: string }[]) => (
+    <HoverWords>
+      <PaneHeader
+        title="# general"
+        meta="26 members"
+        lead={<span data-testid="lead" />}
+        views={
+          <ViewSwitch
+            label="Lists"
+            views={[
+              { value: "board", label: "Board" },
+              { value: "list", label: "List" },
+            ]}
+            value="board"
+            onChange={() => {}}
+          />
+        }
+        filter={<button type="button">Filter</button>}
+        panes={
+          <button type="button" onClick={() => {}}>
+            Members
+          </button>
+        }
+        action={<NewButton thing="prospect" />}
+        more={more?.map((entry) => ({
+          ...entry,
+          icon: <span />,
+          onSelect: () => {},
+        }))}
+        onClose={() => {}}
+      />
+    </HoverWords>
+  );
+
+  it("gives the title a floor of its own, and keeps the face its size", () => {
+    width.current = 390;
+    render(conversation());
+    const heading = screen.getByRole("heading", { level: 1, name: "# general" });
+    // The floor sits on the title's own box, a header item beside the face.
+    const titleBox = heading.parentElement!;
+    expect(titleBox).toHaveClass("fr:min-w-pane-title-floor", "fr:flex-1");
+    expect(titleBox.parentElement).toBe(screen.getByRole("banner"));
+    expect(screen.getByTestId("lead").parentElement).toHaveClass(
+      "fr:shrink-0",
+    );
+  });
+
+  it("leaves out the line under a face's title when tight", () => {
+    width.current = 390;
+    render(conversation());
+    expect(screen.queryByText("26 members")).toBeNull();
+    cleanup();
+    width.current = 1000;
+    render(conversation());
+    expect(screen.getByText("26 members")).toBeInTheDocument();
+  });
+
+  it("moves the views, Filter and the panes behind one \"...\", and keeps the main action and Close", () => {
+    width.current = 390;
+    render(conversation([{ label: "Mute" }]));
+    const header = screen.getByRole("banner");
+    expect(within(header).queryByRole("button", { name: "Filter" })).toBeNull();
+    expect(within(header).queryByRole("button", { name: "Members" })).toBeNull();
+    expect(within(header).queryByRole("button", { name: /Lists/ })).toBeNull();
+    // The page's own "..." goes in with them: one "..." in the row.
+    expect(
+      within(header).queryByRole("button", { name: "More for # general" }),
+    ).toBeNull();
+    expect(
+      within(header).getByRole("button", { name: "New prospect" }),
+    ).toBeInTheDocument();
+    expect(
+      within(header).getByRole("button", { name: "Close # general" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      within(header).getByRole("button", {
+        name: "More controls for # general",
+      }),
+    );
+    const tray = screen.getByRole("dialog", {
+      name: "More controls for # general",
+    });
+    // In the header's order: views, Filter, panes, then the page's "...".
+    const order = [
+      within(tray).getByRole("button", { name: /Lists/ }),
+      within(tray).getByRole("button", { name: "Filter" }),
+      within(tray).getByRole("button", { name: "Members" }),
+      within(tray).getByRole("button", { name: "More for # general" }),
+    ];
+    order.slice(1).forEach((node, index) => {
+      expect(
+        order[index]!.compareDocumentPosition(node) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+    // A control that does its thing closes the row behind it.
+    fireEvent.click(within(tray).getByRole("button", { name: "Members" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("keeps the controls in the row while the header is only narrow", () => {
+    width.current = 600;
+    render(conversation([{ label: "Mute" }]));
+    const header = screen.getByRole("banner");
+    expect(within(header).getByRole("button", { name: "Filter" })).toBeInTheDocument();
+    expect(within(header).getByRole("button", { name: "Members" })).toBeInTheDocument();
+    expect(
+      within(header).getByRole("button", { name: "More for # general" }),
+    ).toBeInTheDocument();
+    expect(
+      within(header).queryByRole("button", {
+        name: "More controls for # general",
+      }),
+    ).toBeNull();
+  });
+
+  it("keeps the page's own \"...\" in the row when there is nothing to fold", () => {
+    width.current = 390;
+    render(
+      <PaneHeader
+        title="Task"
+        more={[{ label: "Mute", icon: <span />, onSelect: () => {} }]}
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "More for Task" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "More controls for Task" }),
+    ).toBeNull();
   });
 });
 
