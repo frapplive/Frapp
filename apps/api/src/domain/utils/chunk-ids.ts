@@ -39,6 +39,29 @@ export function chunkIds(ids: string[], size = ID_CHUNK_SIZE): string[][] {
 export const IN_FILTER_CHAR_BUDGET = 3_700;
 
 /**
+ * What one value adds to an encoded `in` list sent through `inTextList`
+ * (`infrastructure/supabase/supabase.utils.ts`): the value quoted, its `\`
+ * and `"` escaped, and the comma after it, encoded as postgrest-js puts it on
+ * the request line (`URLSearchParams`, which spends three characters on each
+ * of `(`, `)`, `'`, `!` and `~`, and one on a space). For a list sent through
+ * `.in()` instead, which quotes less, it is an upper bound. The escape is
+ * spelled out here because the domain layer can't import the Supabase layer;
+ * `supabase.utils.spec.ts` pins it to the URL a real builder writes.
+ */
+export function encodedInListCost(value: string): number {
+  const quoted = `"${value.replace(/[\\"]/g, '\\$&')}"`;
+  // `v=` is the two characters taken off.
+  return new URLSearchParams({ v: `${quoted},` }).toString().length - 2;
+}
+
+/** What a whole `inTextList` of `values` costs on the request line. */
+export function inListCost(values: readonly string[]): number {
+  let cost = 0;
+  for (const value of new Set(values)) cost += encodedInListCost(value);
+  return cost;
+}
+
+/**
  * Split values of uneven length (storage paths, which end in a Discord
  * filename) into batches whose encoded `in` list stays within `budget`.
  *
@@ -57,9 +80,9 @@ export function chunkByEncodedLength(
   let current: string[] = [];
   let used = 0;
   for (const value of values) {
-    // postgrest-js quotes a value holding a reserved character, and a comma
-    // separates each one: three more characters, at most.
-    const cost = encodeURIComponent(value).length + 3;
+    // Measured as it is sent: `inTextList` quotes every value, escapes each
+    // `\` and `"` in it, and a comma separates each one (#7133).
+    const cost = encodedInListCost(value);
     if (current.length > 0 && used + cost > budget) {
       chunks.push(current);
       current = [];

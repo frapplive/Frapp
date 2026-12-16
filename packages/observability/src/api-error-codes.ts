@@ -346,6 +346,9 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   // deleted after someone removed it, or hid it from this member, since the
   // row was drawn (#7165). The screen says the file is gone.
   "document.not_found",
+  // A Chapter Files folder that isn't there or this member can't see: one
+  // removed or hidden by an officer since the screen drew it (#7200).
+  "document.folder_not_found",
 ] as const;
 
 export type ClientContractErrorCode =

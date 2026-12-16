@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { SUPABASE_CLIENT } from '../supabase.provider';
-import { fetchAllPages } from '../supabase.utils';
+import { fetchAllPages, inTextList } from '../supabase.utils';
 import { logThrowable } from '../../observability/log-throwable';
 import type { FrappSupabaseClient, TablesInsert } from '../database.types';
 import type {
@@ -520,7 +520,7 @@ export class SupabaseDiscordImportRepository implements IDiscordImportRepository
         .update({ uploaded_at: at })
         .eq('import_id', importId)
         .eq('chapter_id', chapterId)
-        .in('storage_path', batch)
+        .filter('storage_path', 'in', inTextList(batch))
         .select('id');
       if (error) throw new SupabaseQueryError(error);
       marked += (data ?? []).length;
@@ -653,7 +653,7 @@ export class SupabaseDiscordImportRepository implements IDiscordImportRepository
         .from('chat_messages')
         .select('id, external_message_id')
         .eq('channel_id', channelId)
-        .in('external_message_id', slice);
+        .filter('external_message_id', 'in', inTextList(slice));
       if (error) throw new SupabaseQueryError(error);
       for (const row of data ?? []) {
         if (row.external_message_id) found.set(row.external_message_id, row.id);
