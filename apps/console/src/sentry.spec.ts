@@ -249,6 +249,25 @@ describe("reading Sentry", () => {
     expect(new URL(one, "https://sentry.io").searchParams.getAll("environment")).toEqual(["production", "staging"]);
   });
 
+  it("leaves a refused sign-in out of New errors, but not a failed one (#7807)", async () => {
+    const db = await database();
+    const sentry = fakeSentry();
+    // A person declining Google's consent: sent on purpose at info, so Sentry counts it.
+    sentry.issues.set("7000000040", apiIssue("7000000040", { title: "AuthRefusal: auth_callback refused (access_denied)", level: "info" }));
+    // A sign-in that broke: still news.
+    sentry.issues.set("7000000041", apiIssue("7000000041", { title: "AuthFailure: auth_callback failed (server_error)", level: "error" }));
+    // The same name at another level was not sent by the refusal path, so it shows.
+    sentry.issues.set("7000000042", apiIssue("7000000042", { title: "AuthRefusal: auth_callback refused (access_denied)", level: "error" }));
+    const { reader: read } = reader(db, sentry);
+    await read.refresh();
+    const fresh = await newErrors(db, NOON);
+    expect(fresh.rows.map((error) => error.shortId).sort()).toEqual(["FRAPP-API-41", "FRAPP-API-42"]);
+    expect(fresh.total).toBe(2);
+    expect((await newTodayUnfiled(db, NOON)).map((error) => error.shortId).sort()).toEqual(["FRAPP-API-41", "FRAPP-API-42"]);
+    // Kept all the same, so the console can still open it by id.
+    expect((await db.query("select 1 from console.sentry_errors where sentry_id = '7000000040'")).rows).toHaveLength(1);
+  });
+
   it("drops a row Sentry deleted", async () => {
     const db = await database();
     const sentry = fakeSentry();

@@ -250,12 +250,22 @@ const rowOf = (row: Row): SentryError => ({
 
 const COLUMNS = "sentry_id, short_id, title, project, environment, level, status, substatus, first_seen, last_seen, events, users, web_url, seen_new_at, github_issue";
 
-/** Unresolved errors that were new or came back in the last `NEW_DAYS`, newest first: Health's "New errors" and `list_errors`. */
+/**
+ * Left out of "New errors": a signed-out sign-in the provider or the person
+ * refused on purpose (declined consent, a cancelled sheet), which the apps
+ * send as an `AuthRefusal` at `info` (`packages/observability/src/auth-failures.ts`)
+ * so Sentry counts them. Nothing is broken and nothing is to be filed (#7807);
+ * Beta Watch reads them as daily counts and files a spike. An `AuthFailure`,
+ * at `error`, still shows.
+ */
+const NOT_A_REFUSAL = "not (level = 'info' and title like 'AuthRefusal:%')";
+
+/** Unresolved errors that were new or came back in the last `NEW_DAYS`, newest first, refusals left out: Health's "New errors" and `list_errors`. */
 export async function newErrors(db: Db, now: Date, most = 100): Promise<{ total: number; rows: SentryError[] }> {
   const since = new Date(now.getTime() - NEW_DAYS * 86_400_000);
   const [{ rows }, counted] = await Promise.all([
-    db.query<Row>(`select ${COLUMNS} from console.sentry_errors where status = 'unresolved' and seen_new_at >= $1 order by seen_new_at desc, sentry_id desc limit $2`, [since, most]),
-    db.query<{ n: string | number }>("select count(*) as n from console.sentry_errors where status = 'unresolved' and seen_new_at >= $1", [since]),
+    db.query<Row>(`select ${COLUMNS} from console.sentry_errors where status = 'unresolved' and seen_new_at >= $1 and ${NOT_A_REFUSAL} order by seen_new_at desc, sentry_id desc limit $2`, [since, most]),
+    db.query<{ n: string | number }>(`select count(*) as n from console.sentry_errors where status = 'unresolved' and seen_new_at >= $1 and ${NOT_A_REFUSAL}`, [since]),
   ]);
   return { total: Number(counted.rows[0]?.n ?? 0), rows: rows.map(rowOf) };
 }
@@ -264,7 +274,7 @@ export async function newErrors(db: Db, now: Date, most = 100): Promise<{ total:
 export async function newTodayUnfiled(db: Db, now: Date): Promise<SentryError[]> {
   // Two days back covers today in any zone; the day itself is decided below in the owner's.
   const { rows } = await db.query<Row>(
-    `select ${COLUMNS} from console.sentry_errors where status = 'unresolved' and github_issue is null and seen_new_at >= $1 order by seen_new_at desc, sentry_id desc`,
+    `select ${COLUMNS} from console.sentry_errors where status = 'unresolved' and github_issue is null and seen_new_at >= $1 and ${NOT_A_REFUSAL} order by seen_new_at desc, sentry_id desc`,
     [new Date(now.getTime() - 2 * 86_400_000)],
   );
   const today = dayIn(now);
