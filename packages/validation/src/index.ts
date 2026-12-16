@@ -180,6 +180,9 @@ export * from "./frapp-link";
 export * from "./fraternal-order";
 // The house of rooms' words (#6559).
 export * from "./house-words";
+
+// The new look as an email carries it (Cutover 4.8, #6566).
+export * from "./email-look";
 // The rule for a hover word: name the thing in two to four words (Paul, 2026-12-14).
 export * from "./hover-words";
 // A chapter's public interest form (#5977): limits, the approved consent

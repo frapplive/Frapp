@@ -664,6 +664,44 @@ describe('RushBidService (#5973)', () => {
       expect(bids.candidate.pledge_class_id).toBe('class-spring');
     });
 
+    it("sends the house as it stands, the bid's room waiting by the door (#6566)", async () => {
+      bids.candidate = row({ pnm_id: PNM.id });
+      bids.pnms = [PNM];
+      settings.bidClass.mockResolvedValue({
+        id: 'class-spring',
+        name: 'Spring 2027',
+        position: 3,
+      });
+      await service.extend('cand-1', CHAPTER, MEMBER, NOW);
+      expect(inviteCard.anonymousHouse).toHaveBeenCalledWith(
+        CHAPTER,
+        expect.any(Date),
+      );
+      expect(welcome.tally).toHaveBeenCalledWith(
+        CHAPTER,
+        'class-spring',
+        expect.any(Date),
+      );
+      const { house } = email.sendBidEmail.mock.calls[0][0];
+      // No short name, so its initials; no palette, so Frapp's own colour.
+      expect(house).toMatchObject({ mark: 'FI', accent: null });
+      expect(house.input.viewer).toEqual({ seatClassId: 'class-spring' });
+      const residents = house.input.residents as { waiting?: boolean }[];
+      // Three yeses lit; of the two out, this one is your room, one dashed.
+      expect(residents).toHaveLength(4);
+      expect(residents.filter((each) => each.waiting)).toHaveLength(1);
+    });
+
+    it('sends the bid without its picture when the house cannot be read (#6566)', async () => {
+      bids.candidate = row({ pnm_id: PNM.id });
+      bids.pnms = [PNM];
+      inviteCard.anonymousHouse.mockRejectedValue(new Error('down'));
+      await service.extend('cand-1', CHAPTER, MEMBER, NOW);
+      expect(email.sendBidEmail).toHaveBeenCalledWith(
+        expect.objectContaining({ house: null }),
+      );
+    });
+
     it('mints a new link on each extend', async () => {
       await extended();
       const first = bids.candidate.bid_token_hash;

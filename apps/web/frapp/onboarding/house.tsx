@@ -12,7 +12,7 @@ import {
   type HouseLayout,
   type HouseRoom,
   type HouseState,
-} from "@repo/hooks/house-layout";
+} from "@repo/validation/house-layout";
 import { houseWords } from "@repo/validation";
 import { curve, house, motion } from "@repo/theme/tokens";
 import { ChapterMark } from "../shell/chapter-mark";

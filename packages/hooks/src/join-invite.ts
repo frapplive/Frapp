@@ -15,10 +15,10 @@ import type { components } from "@repo/api-sdk";
 import { JOIN_WORDS } from "@repo/validation";
 import {
   blueprintHouseInput,
+  inviteResidentOf,
   type HouseInput,
-  type HouseResident,
   type HouseState,
-} from "./house-layout";
+} from "@repo/validation/house-layout";
 import type { InviteDetails, InviteLinkState } from "./invite-card";
 import { houseInputFrom, type House } from "./use-house";
 
@@ -42,11 +42,7 @@ export type InviteHouse = components["schemas"]["InviteHouseDto"];
  *   house (`ownHouse`) when the caller has it, so a dead link still shows it.
  */
 export type JoinInviteCase =
-  | "live"
-  | "no-sharer"
-  | "months-later"
-  | "expired"
-  | "already-member";
+  "live" | "no-sharer" | "months-later" | "expired" | "already-member";
 
 /**
  * How long ago the newest class's first member moved in before a joiner
@@ -88,23 +84,6 @@ export function inviteSharerName(sharer: InviteSharer | null): string | null {
   if (!first) return null;
   const initial = sharer?.last_initial?.trim();
   return initial ? `${first} ${initial}.` : first;
-}
-
-/**
- * A room from the card's house. The card sends initials, not names, so the
- * resident's `name` is the initials spaced out, which the face draws back
- * as the same letters (`faceInitials`: the first letter of each word).
- */
-export function inviteResidentOf(
-  room: InviteHouse["members"][number],
-): HouseResident {
-  return {
-    id: room.id,
-    name: room.initials ? Array.from(room.initials).join(" ") : null,
-    photo: room.avatar_url,
-    classId: room.pledge_class_id,
-    joinedAt: room.joined_at,
-  };
 }
 
 /** What the class reads need of a house: the card's, or the member's own. */
