@@ -643,6 +643,7 @@ describe("the phone's Calendar", () => {
 
   it("lists This time last year under Suggested, a tap opening its form (#7811)", async () => {
     state.manage = true;
+    state.permissions = [...state.permissions, "events:create", "members:view"];
     state.suggestions = [
       {
         id: "ly-event",
