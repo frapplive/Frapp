@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
   refetch: vi.fn(),
   permissions: [] as string[],
   push: vi.fn(),
+  replace: vi.fn(),
   claim: vi.fn(),
   assign: vi.fn(),
   update: vi.fn(),
@@ -27,7 +28,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: state.push }),
+  useRouter: () => ({ push: state.push, replace: state.replace }),
   useSearchParams: () =>
     new URLSearchParams("view=tasks&whose=chapter&posting=open-1"),
 }));
@@ -57,6 +58,13 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
     nameFor: (id: string) => names[id] ?? null,
     avatarFor: () => null,
     avatarTintFor: () => null,
+  }),
+}));
+vi.mock("@repo/hooks/use-groups", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-groups")>()),
+  useGroups: () => ({
+    data: [{ id: "g1", name: "Fall 2026 class", member_ids: [] }],
+    isLoading: false,
   }),
 }));
 vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
@@ -130,6 +138,7 @@ beforeEach(() => {
   state.permissions = [];
   for (const mock of [
     state.push,
+    state.replace,
     state.claim,
     state.assign,
     state.update,
@@ -198,7 +207,10 @@ describe("a member", () => {
     );
     expect(state.claim).toHaveBeenCalledWith("open-1", expect.anything());
     expect(state.toast).toHaveBeenCalledWith({ line: TASK_VIEW_WORDS.claimed });
-    expect(state.push).toHaveBeenCalledWith("/events?task=t-9");
+    // In the posting's place, beside the same list: Back skips the posting.
+    expect(state.replace).toHaveBeenCalledWith(
+      "/events?view=tasks&whose=chapter&task=t-9",
+    );
   });
 
   it("says a claim someone else got to first", async () => {
@@ -248,7 +260,9 @@ describe("a manager", () => {
     expect(state.toast).toHaveBeenCalledWith({
       line: POSTING_PAGE_WORDS.assigned("Stock the pantry", "Sam Lee"),
     });
-    expect(state.push).toHaveBeenCalledWith("/events?task=t-7");
+    expect(state.replace).toHaveBeenCalledWith(
+      "/events?view=tasks&whose=chapter&task=t-7",
+    );
   });
 
   it("changes who can claim it once the finder closes", async () => {
@@ -289,6 +303,53 @@ describe("a manager", () => {
     );
     expect(state.remove).toHaveBeenCalledWith("open-1", expect.anything());
     expect(state.push).toHaveBeenCalledWith("/events?view=tasks&whose=chapter");
+  });
+
+  it("hands it over once, however many names are ticked before the answer", async () => {
+    draw();
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: POSTING_PAGE_WORDS.assignLabel("Stock the pantry"),
+      }),
+    );
+    await userEvent.click(screen.getByRole("checkbox", { name: /Sam Lee/ }));
+    expect(
+      screen.getByRole("checkbox", { name: /Sam Lee/, checked: true }),
+    ).toBeTruthy();
+    await userEvent.click(screen.getByRole("checkbox", { name: /Alex Kim/ }));
+    expect(state.assign).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops the pick when Who can claim is closed with Escape", async () => {
+    draw();
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: `${POSTING_PAGE_WORDS.whoCanClaim}: Anyone in the chapter`,
+      }),
+    );
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: /Philanthropy/ }),
+    );
+    await userEvent.keyboard("{Escape}");
+    expect(state.update).not.toHaveBeenCalled();
+  });
+
+  it("offers the chapter's groups, as today's picker does", async () => {
+    state.update.mockImplementation((_body, options) => options.onSuccess());
+    draw();
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: `${POSTING_PAGE_WORDS.whoCanClaim}: Anyone in the chapter`,
+      }),
+    );
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: /Fall 2026 class/ }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(state.update).toHaveBeenCalledWith(
+      { id: "open-1", body: { claim_scope: { group_id: "g1" } } },
+      expect.anything(),
+    );
   });
 
   it("says when someone claimed it before a hand-off landed", async () => {

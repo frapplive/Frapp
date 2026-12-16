@@ -20,7 +20,8 @@ import {
   TASK_NEEDS_CHANGES_LABEL,
   TASK_STATUS_LABELS,
 } from "./task-card";
-import { openTaskLine, selectOpenTasks } from "./open-task-lines";
+import { claimLost, openTaskLine, selectOpenTasks } from "./open-task-lines";
+import { errorCopy } from "./error-copy";
 import {
   readTaskRows,
   rowIsSentBack,
@@ -903,3 +904,14 @@ export function useCalendarTaskView(
 }
 
 export type CalendarTaskViewData = ReturnType<typeof useCalendarTaskView>;
+
+/**
+ * What a failed Claim says, wherever it is pressed (Calendar's Up for
+ * grabs row, a posting's page, on web and the phone): a claim that got
+ * there first by name, anything else as the shared write failure.
+ */
+export function claimProblem(error: unknown): string {
+  return claimLost(error)
+    ? TASK_VIEW_WORDS.claimLost
+    : `${TASK_VIEW_WORDS.failed} ${errorCopy(error)}`;
+}

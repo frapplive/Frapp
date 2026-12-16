@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { formatDueOn } from "@repo/formatting";
 import {
   can,
@@ -8,15 +8,17 @@ import {
   TASK_AUDIENCE_COPY,
   DEFAULT_POINT_WORDS,
   type PointWords,
+  taskWhoOf,
   type TaskWho,
   type TaskWhoTarget,
 } from "@repo/validation";
-import type { WhoChoice } from "./event-who-choices";
+import { useWhoChoices, type WhoChoice } from "./event-who-choices";
 import { openTaskWho } from "./open-task-lines";
 import { taskDueLine } from "./task-card";
 import { useMemberDisplayNames } from "./use-members";
 import { useMeeting } from "./use-meetings";
 import { useNow } from "./use-now";
+import { useGroups } from "./use-groups";
 import { useOpenTasks, type OpenTask } from "./use-open-tasks";
 import { usePointWords } from "./use-point-words";
 import { taskPageFacts, type TaskPageFact } from "./use-task-page";
@@ -26,7 +28,7 @@ import { useMyPermissions } from "./use-user";
  * A task up for grabs opened on its own page in the new look (#7840):
  * Calendar's Tasks' Up for grabs row opens it, beside the list on web
  * (`/events?view=tasks&posting=<id>`) and pushed on the phone
- * (`/x/posting?id=<id>`). Whoever may claim it reads it and claims it;
+ * (`/x/posting?posting=<id>`). Whoever may claim it reads it and claims it;
  * whoever may manage tasks (`tasks:manage`) also hands it to someone,
  * changes who may claim it, edits it and takes it down, today's manager
  * panel's jobs (`apps/web/components/tasks/up-for-grabs.tsx`). What it says
@@ -39,13 +41,20 @@ export const POSTING_PAGE_WORDS = {
   back: "Calendar",
   loading: "Loading the task",
   cantLoad: "Couldn't load what's up for grabs",
-  gone: "This task isn't up for grabs any more. Someone claimed it, or it was taken down.",
+  /**
+   * Not in the reader's Up for grabs: claimed, taken down, or narrowed to
+   * people the reader isn't among (a member is served only what they may
+   * claim now).
+   */
+  gone: "This task isn't up for grabs for you now. It was claimed, taken down, or opened to others.",
   backToTasks: "Back to Tasks",
   /** "12 members can claim it". */
   canClaim: (count: number) =>
     count === 1 ? "1 member can claim it" : `${count} members can claim it`,
   from: (meeting: string) => `From ${meeting}`,
   whoCanClaim: TASK_AUDIENCE_COPY.whoCanClaim,
+  /** A chapter group's line in the finder. */
+  group: "Group",
   assign: "Assign",
   /** The phone's Assign row while nothing is picked. */
   assignPick: "Pick a member",
@@ -184,13 +193,85 @@ export function usePostingPage(postingId: string): PostingPage {
   );
 }
 
+/** A chapter group's line in the Who can claim finder: `group:<id>`. */
+const GROUP_PREFIX = "group:";
+
 function targetOfChoice(choice: WhoChoice): TaskWhoTarget {
   if (choice.kind === "person") {
     return { kind: "people", userIds: [choice.id] };
   }
-  return choice.id.startsWith("tier:")
-    ? { kind: "tier", id: choice.id.slice("tier:".length) }
-    : { kind: "role", id: choice.id };
+  if (choice.id.startsWith("tier:")) {
+    return { kind: "tier", id: choice.id.slice("tier:".length) };
+  }
+  if (choice.id.startsWith(GROUP_PREFIX)) {
+    return { kind: "group", id: choice.id.slice(GROUP_PREFIX.length) };
+  }
+  return { kind: "role", id: choice.id };
+}
+
+/**
+ * The chapter's groups (a pledge class, class year or major) as finder
+ * lines, after its tiers and roles and before its people (pure, for the
+ * specs): a posting may be open to one, as today's picker allows.
+ */
+export function postingWhoChoicesOf(
+  choices: readonly WhoChoice[],
+  groups: readonly { id: string; name: string }[] | undefined,
+): WhoChoice[] {
+  const sets = choices.filter((choice) => choice.kind === "role");
+  const people = choices.filter((choice) => choice.kind === "person");
+  const groupLines: WhoChoice[] = (groups ?? []).map((group) => ({
+    kind: "role",
+    id: `${GROUP_PREFIX}${group.id}`,
+    name: group.name,
+    detail: POSTING_PAGE_WORDS.group,
+  }));
+  return [...sets, ...groupLines, ...people];
+}
+
+/** The Who can claim finder's lines: tiers, roles, groups, then people. */
+export function usePostingWhoChoices() {
+  const who = useWhoChoices();
+  const groups = useGroups();
+  const data = groups.data as
+    readonly { id: string; name: string }[] | undefined;
+  const choices = useMemo(
+    () => postingWhoChoicesOf(who.choices, data),
+    [who.choices, data],
+  );
+  return { choices, loading: who.loading || groups.isLoading };
+}
+
+/**
+ * Who can claim's pick while its finder is open, on web and the phone
+ * alike: it starts from the posting as it reads now each time it opens,
+ * Done sends the whole pick (`onWho`) and any other close drops it, as the
+ * finder's own contract has it.
+ */
+export function usePostingWhoDraft(
+  posting: OpenTask,
+  onWho: (who: TaskWho | null) => void,
+) {
+  // Undefined while nothing was picked since it opened.
+  const [draft, setDraft] = useState<TaskWho | null | undefined>(undefined);
+  // Read on Done, which can be in the same event as a pick.
+  const draftRef = useRef<TaskWho | null | undefined>(undefined);
+  const set = useCallback((next: TaskWho | null | undefined) => {
+    draftRef.current = next;
+    setDraft(next);
+  }, []);
+  const shown = draft === undefined ? taskWhoOf(posting) : draft;
+  return {
+    picked: (choice: WhoChoice) => postingWhoPicked(shown, choice),
+    toggle: (choice: WhoChoice, on: boolean) =>
+      set(postingWhoToggle(shown, choice, on)),
+    done: () => {
+      const picked = draftRef.current;
+      set(undefined);
+      if (picked !== undefined) onWho(picked);
+    },
+    dismiss: () => set(undefined),
+  };
 }
 
 function peopleOf(who: TaskWho | null): string[] {

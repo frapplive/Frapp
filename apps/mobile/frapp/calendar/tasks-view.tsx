@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { useClaimOpenTask, useMemberDisplayNames } from "@repo/hooks";
 import {
   TASK_VIEW_WORDS,
+  claimProblem,
   isHeldPosting,
   shownTaskViewRows,
   type CalendarTaskViewData,
@@ -13,7 +14,7 @@ import {
   type TaskViewSection,
 } from "@repo/hooks/calendar-task-view";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { claimedTaskId, claimLost } from "@repo/hooks/open-task-lines";
+import { claimedTaskId } from "@repo/hooks/open-task-lines";
 import type { TaskRowModel } from "@repo/hooks/task-page";
 import { lingerInView, useTaskTicks } from "@repo/hooks/task-ticks";
 import { useNudgeTasks } from "@repo/hooks/use-task-nudges";
@@ -420,12 +421,7 @@ function OpenRow({ row, held = false }: { row: OpenTaskRow; held?: boolean }) {
                   const id = claimedTaskId(data);
                   if (id) openTask(id);
                 },
-                onError: (error) =>
-                  toast({
-                    line: claimLost(error)
-                      ? TASK_VIEW_WORDS.claimLost
-                      : `${TASK_VIEW_WORDS.failed} ${errorCopy(error)}`,
-                  }),
+                onError: (error) => toast({ line: claimProblem(error) }),
               })
             }
           />

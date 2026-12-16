@@ -97,8 +97,8 @@ export function CalendarPage({
   const day = dayParam(params.get(WEB_ADDRESS_PARAMS.events.day));
   // `?posting=<id>` (a task up for grabs, today's `/activity?posting=`,
   // #7713) opens Tasks on Whole chapter, where Up for grabs lists every
-  // posting, with that one held and open beside it (#7840). Read once for
-  // the view and scope, as they are.
+  // posting, with that one held (and open beside it, #7840). Read once, as
+  // the view and scope are; the posting open now is read live below.
   const [posting] = useState(
     () => params.get(CALENDAR_POSTING_PARAM)?.trim() || undefined,
   );
@@ -150,8 +150,9 @@ export function CalendarPage({
         view={taskView}
         scope={taskScope}
         onScope={setTaskScope}
-        // The posting open beside the list now (#7840), held grey.
-        posting={params.get(CALENDAR_POSTING_PARAM)?.trim() || undefined}
+        posting={posting}
+        // The posting open beside the list now (#7840), held grey too.
+        openPosting={params.get(CALENDAR_POSTING_PARAM)?.trim() || undefined}
       />
     );
   } else if (data.failed) {

@@ -841,6 +841,23 @@ export interface PostingFormStored {
   proof_kind: TaskProofKind;
 }
 
+/**
+ * A posting as `GET /v1/open-tasks` reads it, kept to what its Edit reads
+ * back, so both apps snapshot the same fields when Edit opens.
+ */
+export function postingFormStoredOf(
+  posting: PostingFormStored,
+): PostingFormStored {
+  return {
+    title: posting.title,
+    description: posting.description,
+    due_date: posting.due_date,
+    due_at: posting.due_at,
+    point_reward: posting.point_reward,
+    proof_kind: posting.proof_kind,
+  };
+}
+
 /** What a posting's Edit sends: only what changed (`PATCH /v1/open-tasks/:id`). */
 export interface PostingFormEdit {
   title?: string;

@@ -3,25 +3,19 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
 import { useClaimOpenTask, useMemberDisplayNames } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
 import { useWhoChoices } from "@repo/hooks/event-who-choices";
-import { claimedTaskId, claimLost } from "@repo/hooks/open-task-lines";
+import { claimedTaskId } from "@repo/hooks/open-task-lines";
 import { useOpenTaskOfficer } from "@repo/hooks/open-task-officer";
 import {
   POSTING_PAGE_WORDS,
-  postingWhoPicked,
-  postingWhoToggle,
   usePostingPage,
+  usePostingWhoChoices,
+  usePostingWhoDraft,
   type PostingPage as PostingPageData,
 } from "@repo/hooks/posting-page";
 import type { TaskPageFact } from "@repo/hooks/use-task-page";
-import { TASK_VIEW_WORDS } from "@repo/hooks/calendar-task-view";
-import {
-  memberLabel,
-  openTaskWhoEdit,
-  taskWhoOf,
-  type TaskWho,
-} from "@repo/validation";
+import { claimProblem, TASK_VIEW_WORDS } from "@repo/hooks/calendar-task-view";
+import { memberLabel, openTaskWhoEdit, type TaskWho } from "@repo/validation";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { Button } from "../ui/button";
@@ -44,9 +38,9 @@ import { ConfirmDialog } from "./task-dialogs";
 import {
   postingPanelAddress,
   TASK_PANEL_MARK,
+  taskPanelAddress,
   useCloseTaskPanel,
 } from "./task-panel";
-import { taskPagePath } from "./task-paths";
 
 type Ready = Extract<PostingPageData, { status: "ready" }>;
 
@@ -88,6 +82,12 @@ export function PostingPage({
   const docked = !narrow;
   const ready = page.status === "ready" ? page : null;
   const failed = (text: string) => toast({ line: text });
+  // A posting that became a task opens that task in the posting's place,
+  // beside the same list: Back skips the posting, which is gone.
+  const openTask = (taskId: string | null) => {
+    if (taskId) router.replace(taskPanelAddress(params, taskId));
+    else back();
+  };
   const officer = useOpenTaskOfficer({
     onAssigned: (posting, userId, taskId) => {
       toast({
@@ -96,9 +96,7 @@ export function PostingPage({
           memberLabel(nameFor(userId) ?? null, userId),
         ),
       });
-      // It's that member's task now: open it where the posting was.
-      if (taskId) router.push(taskPagePath(taskId));
-      else back();
+      openTask(taskId);
     },
     onScopeChanged: () => toast({ line: POSTING_PAGE_WORDS.whoChanged }),
     onDeleted: (posting) => {
@@ -125,16 +123,9 @@ export function PostingPage({
     claim.mutate(posting.id, {
       onSuccess: (data) => {
         toast({ line: TASK_VIEW_WORDS.claimed });
-        const id = claimedTaskId(data);
-        if (id) router.push(taskPagePath(id));
-        else back();
+        openTask(claimedTaskId(data));
       },
-      onError: (error) =>
-        toast({
-          line: claimLost(error)
-            ? TASK_VIEW_WORDS.claimLost
-            : `${TASK_VIEW_WORDS.failed} ${errorCopy(error)}`,
-        }),
+      onError: (error) => toast({ line: claimProblem(error) }),
     });
 
   return (
@@ -326,10 +317,11 @@ function PostingHead({ page }: { page: Ready }) {
 
 /**
  * Who can claim it, for a manager (#6302 on today's panel): the finder on
- * the posting's answer, saved whole once it closes, not tick by tick (one
- * person left there hands it to them); and Assign beside it, the finder for
- * one person, whose pick hands it over at once, the way assigning an
- * unassigned task in Asana or Trello is one pick.
+ * the posting's answer (tiers, roles, groups, people), sent whole on Done,
+ * not tick by tick (one person left there hands it to them), and dropped on
+ * Escape or a click outside; and Assign beside it, the finder for one
+ * person, whose first pick hands it over (later ticks wait for that answer),
+ * the way assigning an unassigned task in Asana or Trello is one pick.
  */
 function WhoCanClaim({
   page,
@@ -342,23 +334,12 @@ function WhoCanClaim({
   onWho: (who: TaskWho | null) => void;
   onAssign: (userId: string) => void;
 }) {
-  const choices = useWhoChoices();
+  const choices = usePostingWhoChoices();
   const people = useWhoChoices({ roles: false });
-  // The pick while the finder is open; undefined when closed, so each open
-  // starts from the posting as it reads now.
-  const [draft, setDraft] = useState<TaskWho | null | undefined>(undefined);
-  // Read when the finder closes, which can be in the same event as a pick.
-  const draftRef = useRef<TaskWho | null | undefined>(undefined);
-  const pick = (next: TaskWho | null | undefined) => {
-    draftRef.current = next;
-    setDraft(next);
-  };
-  const shown = draft === undefined ? taskWhoOf(page.posting) : draft;
-  const closed = () => {
-    const picked = draftRef.current;
-    pick(undefined);
-    if (picked !== undefined) onWho(picked);
-  };
+  const who = usePostingWhoDraft(page.posting, onWho);
+  // The person Assign handed it to, while that answer is on its way.
+  const [handing, setHanding] = useState<string | null>(null);
+  const handingRef = useRef<string | null>(null);
   const assignLabel = POSTING_PAGE_WORDS.assignLabel(page.posting.title);
 
   return (
@@ -380,12 +361,10 @@ function WhoCanClaim({
                 label={POSTING_PAGE_WORDS.whoCanClaim}
                 choices={choices.choices}
                 loading={choices.loading}
-                picked={(choice) => postingWhoPicked(shown, choice)}
-                onToggle={(choice, on) =>
-                  pick(postingWhoToggle(shown, choice, on))
-                }
-                onDone={closed}
-                onDismiss={closed}
+                picked={who.picked}
+                onToggle={who.toggle}
+                onDone={who.done}
+                onDismiss={who.dismiss}
                 trigger={
                   <Button
                     size="small"
@@ -401,9 +380,17 @@ function WhoCanClaim({
                 label={assignLabel}
                 choices={people.choices}
                 loading={people.loading}
-                picked={() => false}
+                picked={(choice) => choice.id === handing}
                 onToggle={(choice, on) => {
-                  if (on && choice.kind === "person") onAssign(choice.id);
+                  if (!on || choice.kind !== "person") return;
+                  if (handingRef.current || disabled) return;
+                  handingRef.current = choice.id;
+                  setHanding(choice.id);
+                  onAssign(choice.id);
+                }}
+                onDismiss={() => {
+                  handingRef.current = null;
+                  setHanding(null);
                 }}
                 trigger={
                   <Button

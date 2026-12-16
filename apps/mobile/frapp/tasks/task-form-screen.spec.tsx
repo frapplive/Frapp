@@ -12,6 +12,8 @@ const state = vi.hoisted(() => ({
   createTask: vi.fn(),
   createOpenTask: vi.fn(),
   updateTask: vi.fn(),
+  updateOpenTask: vi.fn(),
+  postingPage: { status: "loading" } as unknown,
   toasts: [] as { line: string; lasting?: boolean }[],
   make: vi.fn(),
 }));
@@ -53,6 +55,11 @@ vi.mock("@repo/hooks", () => ({
   useCreateTask: () => ({ mutateAsync: state.createTask }),
   useCreateOpenTask: () => ({ mutateAsync: state.createOpenTask }),
   useUpdateTask: () => ({ mutateAsync: state.updateTask }),
+  useUpdateOpenTask: () => ({ mutateAsync: state.updateOpenTask }),
+}));
+vi.mock("@repo/hooks/posting-page", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/posting-page")>()),
+  usePostingPage: () => state.postingPage,
 }));
 vi.mock("@repo/hooks/use-who-directory", () => ({
   useWhoDirectory: () => ({
@@ -99,8 +106,10 @@ import { Beside } from "@/frapp/ui/beside";
 import { Sheet } from "@/frapp/ui/sheet";
 import { forgetCreateDrafts } from "@repo/hooks/create-drafts";
 import { toTaskRow } from "@repo/hooks/task-page";
+import { POSTING_PAGE_WORDS } from "@repo/hooks/posting-page";
 import {
   EditTaskScreen,
+  PostingEditScreen,
   NewTaskScreen,
   ActionItemTaskScreen,
   SuggestionTaskScreen,
@@ -543,6 +552,64 @@ describe("New task and Edit on the phone", () => {
       });
       expect(state.toasts).toContainEqual({ line: AI_SUGGESTION_COPY.created });
       expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  // A posting up for grabs's Edit (#7840): the same form, `posting` mode.
+  describe("a posting's Edit", () => {
+    const due = new Date();
+    due.setDate(due.getDate() + 3);
+    const day = `${due.getFullYear()}-${String(due.getMonth() + 1).padStart(2, "0")}-${String(due.getDate()).padStart(2, "0")}`;
+    const posting = {
+      id: "open-1",
+      title: "Stock the pantry",
+      description: null,
+      due_date: day,
+      due_at: null,
+      point_reward: 5,
+      proof_kind: "none",
+    };
+    const ready = (canManage: boolean) => ({
+      status: "ready",
+      posting,
+      canManage,
+    });
+
+    it("has no People and sends only what changed", async () => {
+      state.postingPage = ready(true);
+      state.updateOpenTask.mockImplementation(async () => ({}));
+      await draw(<PostingEditScreen postingId="open-1" onClose={onClose} />);
+      expect(screenText(tree!)).not.toContain(TASK_FORM_LABELS.people);
+      expect(named(TASK_FORM_LABELS.clearDue)).toBeUndefined();
+      await type(TASK_FORM_LABELS.name, "Stock the pantry shelves");
+      await press(TASK_FORM_LABELS.save);
+      expect(state.updateOpenTask).toHaveBeenCalledWith({
+        id: "open-1",
+        body: { title: "Stock the pantry shelves" },
+      });
+      expect(onClose).toHaveBeenCalled();
+    });
+
+    it("says a claim got there first, and goes back", async () => {
+      state.postingPage = ready(true);
+      state.updateOpenTask.mockRejectedValue({ status: 409 });
+      await draw(<PostingEditScreen postingId="open-1" onClose={onClose} />);
+      await type(TASK_FORM_LABELS.name, "Stock it");
+      await press(TASK_FORM_LABELS.save);
+      expect(state.toasts).toContainEqual({
+        line: POSTING_PAGE_WORDS.claimedFirst,
+      });
+      expect(onClose).toHaveBeenCalled();
+    });
+
+    it("shows no form to a member, or for a posting that's gone", async () => {
+      state.postingPage = ready(false);
+      await draw(<PostingEditScreen postingId="open-1" onClose={onClose} />);
+      expect(screenText(tree!)).toContain(POSTING_PAGE_WORDS.gone);
+      act(() => tree?.unmount());
+      state.postingPage = { status: "gone" };
+      await draw(<PostingEditScreen postingId="open-1" onClose={onClose} />);
+      expect(screenText(tree!)).toContain(POSTING_PAGE_WORDS.gone);
     });
   });
 });

@@ -8,6 +8,7 @@ import {
 } from "@repo/hooks";
 import {
   TASK_VIEW_WORDS,
+  claimProblem,
   isHeldPosting,
   shownTaskViewRows,
   type CalendarTaskViewData,
@@ -17,7 +18,7 @@ import {
   type TaskViewSection,
 } from "@repo/hooks/calendar-task-view";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { claimedTaskId, claimLost } from "@repo/hooks/open-task-lines";
+import { claimedTaskId } from "@repo/hooks/open-task-lines";
 import type { TaskRowModel } from "@repo/hooks/task-page";
 import { lingerInView, useTaskTicks } from "@repo/hooks/task-ticks";
 import { useNudgeTasks } from "@repo/hooks/use-task-nudges";
@@ -63,18 +64,21 @@ import { toast } from "../ui/toast";
  *
  * `posting` (`?posting=<id>`, #7713) is a posting up for grabs to hold: its
  * row is drawn on the held grey and named current, its section opens whole,
- * and the list scrolls it into view once.
+ * and the list scrolls it into view once. `openPosting` is the posting open
+ * beside the list now (#7840), its row held grey too.
  */
 export function TasksView({
   view,
   scope,
   onScope,
   posting,
+  openPosting,
 }: {
   view: CalendarTaskViewData;
   scope: TaskViewScope;
   onScope: (scope: TaskViewScope) => void;
   posting?: string;
+  openPosting?: string;
 }) {
   const ticks = useTaskTicks(toast);
   const sections = lingerInView(view.sections, ticks.lingering);
@@ -110,6 +114,7 @@ export function TasksView({
         section={section}
         sectionAt={sectionAt}
         posting={posting}
+        openPosting={openPosting}
         ticks={ticks}
       />
     ));
@@ -141,11 +146,13 @@ function TasksSection({
   section,
   sectionAt,
   posting,
+  openPosting,
   ticks,
 }: {
   section: TaskViewSection;
   sectionAt: number;
   posting?: string;
+  openPosting?: string;
   ticks: Ticks;
 }) {
   const [showAll, setShowAll] = useState(false);
@@ -188,7 +195,10 @@ function TasksSection({
           <TaskViewRowView
             key={row.key}
             row={row}
-            held={isHeldPosting(row, posting)}
+            held={
+              isHeldPosting(row, posting) ||
+              (openPosting !== undefined && isHeldPosting(row, openPosting))
+            }
             onTick={
               row.kind === "task"
                 ? (task) =>
@@ -436,12 +446,7 @@ function OpenRow({
                   const id = claimedTaskId(data);
                   if (id) router.push(taskPagePath(id));
                 },
-                onError: (error) =>
-                  toast({
-                    line: claimLost(error)
-                      ? TASK_VIEW_WORDS.claimLost
-                      : `${TASK_VIEW_WORDS.failed} ${errorCopy(error)}`,
-                  }),
+                onError: (error) => toast({ line: claimProblem(error) }),
               })
             }
           >

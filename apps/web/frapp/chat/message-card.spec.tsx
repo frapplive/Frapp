@@ -959,7 +959,7 @@ describe("every other card", () => {
     const row = screen.getByRole("listitem");
     expect(within(row).getByText("formal date")).toBeTruthy();
     expect(
-      within(row).queryByRole("radio", { name: /, \d+ votes?$/ }),
+      within(row).queryByRole("radio", { name: /, \d+ votes?, \d+%$/ }),
     ).toBeNull();
   });
 });

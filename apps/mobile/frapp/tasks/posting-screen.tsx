@@ -2,25 +2,19 @@ import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useClaimOpenTask, useMemberDisplayNames } from "@repo/hooks";
-import { TASK_VIEW_WORDS } from "@repo/hooks/calendar-task-view";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { claimProblem, TASK_VIEW_WORDS } from "@repo/hooks/calendar-task-view";
 import { useWhoChoices } from "@repo/hooks/event-who-choices";
-import { claimedTaskId, claimLost } from "@repo/hooks/open-task-lines";
+import { claimedTaskId } from "@repo/hooks/open-task-lines";
 import { useOpenTaskOfficer } from "@repo/hooks/open-task-officer";
 import {
   POSTING_PAGE_WORDS,
-  postingWhoPicked,
-  postingWhoToggle,
   usePostingPage,
+  usePostingWhoChoices,
+  usePostingWhoDraft,
   type PostingPage as PostingPageData,
 } from "@repo/hooks/posting-page";
 import type { TaskPageFact } from "@repo/hooks/use-task-page";
-import {
-  memberLabel,
-  openTaskWhoEdit,
-  taskWhoOf,
-  type TaskWho,
-} from "@repo/validation";
+import { memberLabel, openTaskWhoEdit, type TaskWho } from "@repo/validation";
 import { asRoute } from "@/lib/href";
 import { PickRow } from "../calendar/form-rows";
 import { WhoFinder } from "../calendar/who-finder";
@@ -123,12 +117,7 @@ export function PostingScreen({ postingId }: { postingId: string }) {
         toast({ line: TASK_VIEW_WORDS.claimed });
         openTask(claimedTaskId(data));
       },
-      onError: (error) =>
-        toast({
-          line: claimLost(error)
-            ? TASK_VIEW_WORDS.claimLost
-            : `${TASK_VIEW_WORDS.failed} ${errorCopy(error)}`,
-        }),
+      onError: (error) => toast({ line: claimProblem(error) }),
     });
 
   return (
@@ -177,6 +166,8 @@ export function PostingScreen({ postingId }: { postingId: string }) {
             if (edit) officer.changeWho(posting, edit);
           }}
           onAssign={(posting, userId) => officer.assign(posting, userId)}
+          hold={hold.hold}
+          busy={officer.busy}
         />
       </View>
       {ready ? (
@@ -199,11 +190,15 @@ function PostingScreenBody({
   onBack,
   onWho,
   onAssign,
+  hold,
+  busy,
 }: {
   page: PostingPageData;
   onBack: () => void;
   onWho: (posting: Ready["posting"], who: TaskWho | null) => void;
   onAssign: (posting: Ready["posting"], userId: string) => void;
+  hold: string | null;
+  busy: boolean;
 }) {
   switch (page.status) {
     case "loading":
@@ -239,6 +234,8 @@ function PostingScreenBody({
           {page.canManage ? (
             <WhoCanClaim
               page={page}
+              hold={hold}
+              busy={busy}
               onWho={(who) => onWho(page.posting, who)}
               onAssign={(userId) => onAssign(page.posting, userId)}
             />
@@ -292,32 +289,33 @@ function PostingHead({ page }: { page: Ready }) {
 
 /**
  * Who can claim it and Assign, for a manager, web's `WhoCanClaim`: each a
- * row whose finder opens under it. Who can claim is saved whole once its
+ * row whose finder opens under it. Who can claim is sent whole once its
  * bubble is put away (one person left there hands it to them); Assign's one
- * pick hands it over at once.
+ * pick hands it over at once. While the chapter's plan holds writes, either
+ * says why instead of sending; while a move is on its way, nothing more is
+ * sent.
  */
 function WhoCanClaim({
   page,
+  hold,
+  busy,
   onWho,
   onAssign,
 }: {
   page: Ready;
+  hold: string | null;
+  busy: boolean;
   onWho: (who: TaskWho | null) => void;
   onAssign: (userId: string) => void;
 }) {
-  const choices = useWhoChoices();
+  const choices = usePostingWhoChoices();
   const people = useWhoChoices({ roles: false });
-  const [draft, setDraft] = useState<TaskWho | null | undefined>(undefined);
-  const draftRef = useRef<TaskWho | null | undefined>(undefined);
-  const pick = (next: TaskWho | null | undefined) => {
-    draftRef.current = next;
-    setDraft(next);
-  };
-  const shown = draft === undefined ? taskWhoOf(page.posting) : draft;
-  const closed = () => {
-    const picked = draftRef.current;
-    pick(undefined);
-    if (picked !== undefined) onWho(picked);
+  const who = usePostingWhoDraft(page.posting, onWho);
+  // Read once the bubble is put away, which can follow a tick at once.
+  const picked = useRef(false);
+  const held = () => {
+    if (hold) toast({ line: hold });
+    return hold !== null || busy;
   };
 
   return (
@@ -327,14 +325,24 @@ function WhoCanClaim({
         <PickRow
           title={POSTING_PAGE_WORDS.whoCanClaim}
           value={page.who}
-          onClose={closed}
+          onClose={() => {
+            // The phone's bubble has no Done: putting it away sends the pick.
+            const sent = picked.current;
+            picked.current = false;
+            if (!sent) return;
+            if (held()) who.dismiss();
+            else who.done();
+          }}
         >
           <WhoFinder
             label={POSTING_PAGE_WORDS.whoCanClaim}
             choices={choices.choices}
             loading={choices.loading}
-            picked={(choice) => postingWhoPicked(shown, choice)}
-            onToggle={(choice, on) => pick(postingWhoToggle(shown, choice, on))}
+            picked={who.picked}
+            onToggle={(choice, on) => {
+              picked.current = true;
+              who.toggle(choice, on);
+            }}
           />
         </PickRow>
         <PickRow
@@ -352,6 +360,7 @@ function WhoCanClaim({
               onToggle={(choice, on) => {
                 if (!on || choice.kind !== "person") return;
                 close();
+                if (held()) return;
                 onAssign(choice.id);
               }}
             />

@@ -15,6 +15,7 @@ import {
   taskFormSave,
   postingFormDraftOf,
   postingFormSave,
+  postingFormStoredOf,
   withTaskFormDefaults,
   taskFormUnmet,
   taskFormSeriesLine,
@@ -571,14 +572,9 @@ export function EditPostingPane({
   const update = useUpdateOpenTask();
   const paid = usePaidWriteHold();
   // The posting as Edit opened it, so a refetch mid-edit changes nothing.
-  const [stored] = useState<PostingFormStored>(() => ({
-    title: posting.title,
-    description: posting.description,
-    due_date: posting.due_date,
-    due_at: posting.due_at,
-    point_reward: posting.point_reward,
-    proof_kind: posting.proof_kind,
-  }));
+  const [stored] = useState<PostingFormStored>(() =>
+    postingFormStoredOf(posting),
+  );
   const kept = useCreateDraft<TaskFormDraft>(
     { viewerId, channelId: `edit-posting:${posting.id}`, onDone: onClose },
     "task",

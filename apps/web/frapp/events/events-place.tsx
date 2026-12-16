@@ -237,7 +237,7 @@ export function EventsPlace() {
   return (
     <TaskPanelHost
       openTaskId={taskId}
-      postingOpen={postingId !== null}
+      openPostingId={postingId}
       keys={!editing}
     >
       <CalendarPage hidden={narrow && side !== null} />

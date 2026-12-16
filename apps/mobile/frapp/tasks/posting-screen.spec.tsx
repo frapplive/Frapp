@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
   remove: vi.fn(),
   toast: vi.fn(),
   sinks: null as OpenTaskOfficerSinks | null,
+  hold: null as string | null,
 }));
 
 vi.mock("react-native", async () => {
@@ -38,7 +39,7 @@ vi.mock("expo-router", () => ({
   }),
 }));
 vi.mock("@/frapp/chat/chapter-modules", () => ({
-  usePaidWriteHold: () => ({ hold: null, loading: false }),
+  usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
 }));
 vi.mock("@/frapp/ui/toast", () => ({ toast: state.toast }));
 vi.mock("@repo/hooks/posting-page", async () => {
@@ -61,13 +62,21 @@ vi.mock("@repo/hooks/open-task-officer", () => ({
 }));
 vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-who-choices")>()),
-  useWhoChoices: () => ({
-    choices: [],
-    memberCount: 0,
+  useWhoChoices: (options: { roles?: boolean } = {}) => ({
+    choices: [
+      ...(options.roles === false
+        ? []
+        : [{ kind: "role", id: "r1", name: "Philanthropy" }]),
+      { kind: "person", id: "u1", name: "Sam Lee" },
+    ],
+    memberCount: 1,
     nameOf: () => "",
     loading: false,
     failed: false,
   }),
+}));
+vi.mock("@repo/hooks/use-groups", () => ({
+  useGroups: () => ({ data: [], isLoading: false }),
 }));
 vi.mock("@repo/hooks", () => ({
   useChapterAccent: () => null,
@@ -84,6 +93,7 @@ import { TASK_VIEW_WORDS } from "@repo/hooks/calendar-task-view";
 import type { OpenTask } from "@repo/hooks";
 import { PostingScreen } from "@/frapp/tasks/posting-screen";
 import { FrappUi } from "@/frapp/ui/provider";
+import { CONTROL_WORDS } from "@repo/validation";
 import { screenText } from "@/test/screen-text";
 
 const posting = {
@@ -128,6 +138,7 @@ describe("a posting's screen on the phone", () => {
     state.replaced = [];
     state.page = { status: "loading" };
     state.sinks = null;
+    state.hold = null;
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -152,6 +163,23 @@ describe("a posting's screen on the phone", () => {
     )[0];
     if (!target) throw new Error(`Nothing to press named "${label}"`);
     await act(async () => target.props.onPress());
+  };
+  const pressRow = async (start: string) => {
+    const node = tree!.root
+      .findAll((each) => (each.type as unknown) === "Pressable")
+      .find((each) =>
+        (each.props.accessibilityLabel as string | undefined)?.startsWith(
+          `${start}, `,
+        ),
+      );
+    if (!node) throw new Error(`No row "${start}"`);
+    await act(async () => node.props.onPress());
+  };
+  const closeBubble = async () => {
+    const outside = tree!.root
+      .findAll((each) => (each.type as unknown) === "Pressable")
+      .find((each) => each.props.accessibilityLabel === CONTROL_WORDS.close);
+    if (outside) await act(async () => outside.props.onPress());
   };
   const pressable = (label: string) =>
     tree!.root.findAll(
@@ -232,5 +260,38 @@ describe("a posting's screen on the phone", () => {
     expect(state.remove).toHaveBeenCalledWith(posting);
     await act(async () => state.sinks!.onDeleted(posting));
     expect(state.back).toHaveBeenCalled();
+  });
+
+  it("changes who can claim it once the bubble is put away", async () => {
+    state.page = ready({ canManage: true, canClaim: false });
+    await draw();
+    await pressRow(POSTING_PAGE_WORDS.whoCanClaim);
+    await press("Philanthropy");
+    expect(state.changeWho).not.toHaveBeenCalled();
+    await closeBubble();
+    expect(state.changeWho).toHaveBeenCalledWith(posting, {
+      kind: "scope",
+      claimScope: { role_id: "r1" },
+    });
+  });
+
+  it("hands it over on Assign's one pick", async () => {
+    state.page = ready({ canManage: true, canClaim: false });
+    await draw();
+    await pressRow(POSTING_PAGE_WORDS.assign);
+    await press("Sam Lee");
+    expect(state.assign).toHaveBeenCalledWith(posting, "u1");
+  });
+
+  it("says the plan's hold instead of handing it over", async () => {
+    state.hold = "Plan paused";
+    state.page = ready({ canManage: true, canClaim: false });
+    await draw();
+    await pressRow(POSTING_PAGE_WORDS.assign);
+    await press("Sam Lee");
+    expect(state.assign).not.toHaveBeenCalled();
+    expect(state.toast).toHaveBeenCalledWith({
+      line: "Plan paused",
+    });
   });
 });

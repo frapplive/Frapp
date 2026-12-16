@@ -14,6 +14,7 @@ import {
   taskFormSave,
   postingFormDraftOf,
   postingFormSave,
+  postingFormStoredOf,
   withTaskFormDefaults,
   taskFormUnmet,
   taskFormSeriesLine,
@@ -598,6 +599,7 @@ export function PostingEditScreen({
         ) : page.status === "error" ? (
           <ErrorCard
             title={POSTING_PAGE_WORDS.cantLoad}
+            error={page.error}
             retrying={page.retrying}
             onRetry={page.retry}
           />
@@ -626,14 +628,9 @@ function EditPostingScreen({
   const viewerId = useViewerUserId();
   const update = useUpdateOpenTask();
   const paid = usePaidWriteHold();
-  const [stored] = useState<PostingFormStored>(() => ({
-    title: posting.title,
-    description: posting.description,
-    due_date: posting.due_date,
-    due_at: posting.due_at,
-    point_reward: posting.point_reward,
-    proof_kind: posting.proof_kind,
-  }));
+  const [stored] = useState<PostingFormStored>(() =>
+    postingFormStoredOf(posting),
+  );
   const kept = useCreateDraft<TaskFormDraft>(
     { viewerId, channelId: `edit-posting:${posting.id}`, onDone: onClose },
     "task",
