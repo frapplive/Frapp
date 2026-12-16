@@ -413,6 +413,26 @@ describe("the other invite cases (N-InviteStates)", () => {
     ).toBeInTheDocument();
   });
 
+  it("holds the panel's place while the invite is read, the main button at its size (#3436)", () => {
+    state.details = {
+      data: undefined,
+      isLoading: true,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    };
+    render(<InviteFlow token="tok-1" />);
+    const holding = screen.getByRole("status", {
+      name: JOIN_WORDS.noChapterEyebrow,
+    });
+    expect(holding).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByTestId("join-holding-button").className).toContain(
+      "fr:h-control",
+    );
+    // Nothing the visitor has, until the reads are in.
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   it("a link that isn't an invite says so and takes another", () => {
     state.details = {
       data: undefined,

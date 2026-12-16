@@ -28,11 +28,13 @@ import { AuthSyncInterceptor } from '../interceptors/auth-sync.interceptor';
 import {
   CurrentSchoolMember,
   CurrentUser,
+  CurrentVerifiedEmail,
 } from '../decorators/current-user.decorator';
 import type { RequestContext } from '../types/request-context.types';
 import {
   ConfirmSchoolVerificationDto,
   MySchoolDto,
+  SchoolChapterDto,
   SchoolSummaryDto,
   SearchSchoolsQueryDto,
   SentSchoolCodeDto,
@@ -74,6 +76,20 @@ export class SchoolController {
   @ApiOkResponse({ type: [MySchoolDto] })
   listMine(@CurrentUser('id') userId: string): Promise<MySchoolDto[]> {
     return this.schools.listMine(userId);
+  }
+
+  @Get('mine/chapters')
+  @ApiOperation({
+    summary: 'Chapters at your school',
+    description:
+      "Live chapters at the caller's school, most members first, at most 10, for the no-chapter page (#7767). The school is where the caller verified a school address; with none, the school whose verified email domain covers the caller's verified email. Empty when no school is found. Names, letters and member counts only: never a member's name.",
+  })
+  @ApiOkResponse({ type: [SchoolChapterDto] })
+  listMyChapters(
+    @CurrentUser('id') userId: string,
+    @CurrentVerifiedEmail() verifiedEmail: string | null,
+  ): Promise<SchoolChapterDto[]> {
+    return this.schools.listMyChapters(userId, verifiedEmail);
   }
 
   @Post(':schoolId/verification')

@@ -12,6 +12,7 @@ import type {
 import type {
   ConfirmSchoolVerificationResult,
   School,
+  SchoolChapterListing,
   SchoolEmailVerification,
   SchoolMember,
   SchoolSearchRow,
@@ -227,6 +228,145 @@ export class SupabaseSchoolRepository implements ISchoolRepository {
       { p_user_id: userId, p_verification_id: verificationId },
     );
     if (error) throw new SupabaseQueryError(error);
+  }
+
+  async findSchoolIdsForEmailDomain(domain: string): Promise<string[]> {
+    const host = domain.trim().toLowerCase();
+    if (!host) return [];
+    // The domain and every parent of it with a dot left: `cs.uni.edu`,
+    // `uni.edu`. A parent only counts when it includes subdomains.
+    const labels = host.split('.');
+    const candidates = labels
+      .slice(0, -1)
+      .map((_, index) => labels.slice(index).join('.'));
+    if (!candidates.length) return [];
+    const { data, error } = await this.supabase
+      .from('school_email_domains')
+      .select('school_id, domain, include_subdomains')
+      .in('domain', candidates)
+      .eq('status', 'verified');
+    if (error) throw new SupabaseQueryError(error);
+    const ids = (data ?? [])
+      .filter((row) => row.domain === host || row.include_subdomains)
+      .map((row) => row.school_id);
+    return [...new Set(ids)];
+  }
+
+  async findChaptersAtSchools(
+    schools: Pick<School, 'id' | 'directory_university'>[],
+    limit: number,
+  ): Promise<SchoolChapterListing[]> {
+    if (!schools.length || limit <= 0) return [];
+    const schoolIds = schools.map((school) => school.id);
+    const universities = schools
+      .map((school) => school.directory_university)
+      .filter((u): u is string => !!u);
+
+    const [links, directoryRows] = await Promise.all([
+      this.supabase
+        .from('school_chapters')
+        .select('chapter_id')
+        .in('school_id', schoolIds)
+        .eq('status', 'active'),
+      universities.length
+        ? this.supabase
+            .from('chapter_directory')
+            .select('id')
+            .in('university', universities)
+        : Promise.resolve({ data: [] as { id: string }[], error: null }),
+    ]);
+    if (links.error) throw new SupabaseQueryError(links.error);
+    if (directoryRows.error) throw new SupabaseQueryError(directoryRows.error);
+
+    const linkedIds = [...new Set((links.data ?? []).map((l) => l.chapter_id))];
+    const directoryIds = (directoryRows.data ?? []).map((row) => row.id);
+
+    // Only real chapters: never a council, never the deploy walk's made-up
+    // chapter (#7640).
+    const reads = [
+      ...chunkIds(linkedIds).map((chunk) =>
+        this.supabase
+          .from('chapters')
+          .select('id, name, directory_id')
+          .in('id', chunk)
+          .eq('kind', 'chapter')
+          .eq('synthetic', false),
+      ),
+      ...chunkIds(directoryIds).map((chunk) =>
+        this.supabase
+          .from('chapters')
+          .select('id, name, directory_id')
+          .in('directory_id', chunk)
+          .eq('kind', 'chapter')
+          .eq('synthetic', false),
+      ),
+    ];
+    const pages = await Promise.all(reads);
+    const chapters = new Map<
+      string,
+      { id: string; name: string; directory_id: string | null }
+    >();
+    for (const { data, error } of pages) {
+      if (error) throw new SupabaseQueryError(error);
+      for (const row of data ?? []) {
+        chapters.set(row.id, {
+          id: row.id,
+          name: row.name,
+          directory_id: row.directory_id ?? null,
+        });
+      }
+    }
+    if (!chapters.size) return [];
+
+    const letterIds = [
+      ...new Set(
+        [...chapters.values()]
+          .map((chapter) => chapter.directory_id)
+          .filter((id): id is string => !!id),
+      ),
+    ];
+    const [letterPages, counts] = await Promise.all([
+      Promise.all(
+        chunkIds(letterIds).map((chunk) =>
+          this.supabase
+            .from('chapter_directory')
+            .select('id, org_letters')
+            .in('id', chunk),
+        ),
+      ),
+      // A count per chapter, head only: no member row, and no name, is read.
+      Promise.all(
+        [...chapters.keys()].map(async (chapterId) => {
+          const { count, error } = await this.supabase
+            .from('members')
+            .select('id', { count: 'exact', head: true })
+            .eq('chapter_id', chapterId);
+          if (error) throw new SupabaseQueryError(error);
+          return [chapterId, count ?? 0] as const;
+        }),
+      ),
+    ]);
+    const letters = new Map<string, string>();
+    for (const { data, error } of letterPages) {
+      if (error) throw new SupabaseQueryError(error);
+      for (const row of data ?? []) letters.set(row.id, row.org_letters);
+    }
+    const memberCounts = new Map(counts);
+
+    return [...chapters.values()]
+      .map((chapter) => ({
+        id: chapter.id,
+        name: chapter.name,
+        org_letters: chapter.directory_id
+          ? (letters.get(chapter.directory_id) ?? null)
+          : null,
+        member_count: memberCounts.get(chapter.id) ?? 0,
+      }))
+      .sort(
+        (a, b) =>
+          b.member_count - a.member_count || a.name.localeCompare(b.name),
+      )
+      .slice(0, limit);
   }
 
   async findSchoolIdForDirectoryRow(

@@ -31,6 +31,7 @@ import { JoinHolding } from "./invite-flow";
 import { JoinFrame, JoinHeading } from "./join-frame";
 import { useJoinSession } from "./join-session";
 import { OtherLinkForm } from "./other-link-form";
+import { SchoolChapters } from "./school-chapters";
 
 /**
  * `/join` with no invite in hand (`N-InviteStates`' last, "Signed in, no
@@ -162,6 +163,7 @@ export function NoChapter() {
               ))}
             </ul>
           ) : null}
+          <SchoolChapters enabled={!current} onAsk={() => setPasting(true)} />
           {pasting ? (
             <OtherLinkForm autoFocus />
           ) : (

@@ -29,6 +29,7 @@ import { JoinFrame, JoinHeading, JoinHolding } from "./join-frame";
 import { FOUND_FLOW_PATH, joinFlowPath } from "./join-paths";
 import { endJoinFlow } from "./join-preview";
 import { OtherLinkForm } from "./other-link-form";
+import { SchoolChapters } from "./school-chapters";
 
 /** Today's council wizard: founding a council isn't in the new Frapp yet. */
 const CREATE_COUNCIL_PATH = "/create-chapter";
@@ -146,6 +147,7 @@ export function NoChapter() {
               ))}
             </Group>
           ) : null}
+          <SchoolChapters enabled={!current} onAsk={() => setPasting(true)} />
           {pasting ? (
             <OtherLinkForm autoFocus />
           ) : (

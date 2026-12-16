@@ -56,7 +56,7 @@ import { HOME_PATH } from "../../routes";
 import { useConfirmDropUploads } from "../../shell/confirm-drop-uploads";
 import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
-import { ErrorCard } from "../../ui/states";
+import { ErrorCard, Skeleton, SkeletonLine } from "../../ui/states";
 import { House } from "../house";
 import { JoinFrame, JoinHeading } from "./join-frame";
 import { useJoinSession } from "./join-session";
@@ -758,14 +758,32 @@ function JoinErrorLine({ error }: { error: string | null }) {
   ) : null;
 }
 
-/** The screen while the invite and the session are read: the outline, quiet. */
+/**
+ * The screen while the invite and the session are read: the outline, quiet,
+ * and the still shape of the panel at its usual height (a line, the main
+ * button, the Terms line), so the panel doesn't pop in beside or under the
+ * house when the reads are in (#3436). The phone's `JoinHolding`.
+ */
 export function JoinHolding() {
   return (
     <JoinFrame
       label={JOIN_WORDS.noChapterEyebrow}
       heading={null}
       house={(width) => <House state="outline" width={width} />}
-      panel={null}
+      panel={
+        <Skeleton
+          label={JOIN_WORDS.noChapterEyebrow}
+          className="fr:flex fr:flex-col fr:items-center fr:gap-3"
+        >
+          <SkeletonLine width="long" size="meta" />
+          <span
+            aria-hidden="true"
+            data-testid="join-holding-button"
+            className="fr:block fr:h-control fr:w-full fr:rounded-button fr:bg-fill-active"
+          />
+          <SkeletonLine width="medium" size="meta" />
+        </Skeleton>
+      }
     />
   );
 }

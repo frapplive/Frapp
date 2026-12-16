@@ -18,10 +18,11 @@ import { ARCHETYPES } from "@repo/org-archetypes";
 import { timing } from "@repo/theme/tokens";
 import { FOUND_WORDS } from "@repo/validation";
 import { Button } from "../../ui/button";
+import { cn } from "../../ui/cn";
 import { Face } from "../../ui/face";
 import { Field, SearchField, TextField } from "../../ui/field";
 import { Picker, type PickerOption } from "../../ui/picker";
-import { ErrorCard } from "../../ui/states";
+import { ErrorCard, Skeleton, SkeletonRow } from "../../ui/states";
 import { House } from "../house";
 import { JoinFrame, JoinHeading } from "../join/join-frame";
 import { OtherLinkForm } from "../join/other-link-form";
@@ -34,7 +35,6 @@ type Mode =
 const KIND_OPTIONS: readonly PickerOption<string>[] = Object.values(
   ARCHETYPES,
 ).map((archetype) => ({ value: archetype.key, label: archetype.label }));
-
 
 /**
  * Find your chapter (`M-Found` 1): Frapp speaking in gold over the house's
@@ -105,6 +105,13 @@ export function FindStep({
   );
 }
 
+/**
+ * The search and the directory's rows for what's typed, once it's long
+ * enough to ask. The skeleton shows only before the first answer: after
+ * that, typing more keeps the last answer on screen, dimmed in place while
+ * the next one is on its way (P4.2), so the list and Not listed under it
+ * never jump (#3436). The phone's `Results`.
+ */
 function SearchResults({
   query,
   onQuery,
@@ -121,6 +128,8 @@ function SearchResults({
   const trimmed = debounced.trim();
   const asked = trimmed.length >= DIRECTORY_MIN_QUERY_LENGTH;
   const rows = Array.isArray(search.data) ? search.data : [];
+  // An earlier query's answer, kept while this one's is out.
+  const stale = search.isPlaceholderData && search.isFetching;
 
   let results: React.ReactNode = null;
   if (asked && search.isError) {
@@ -134,13 +143,25 @@ function SearchResults({
     );
   } else if (asked && search.isPending) {
     results = (
-      <p className="fr:m-0 fr:text-meta fr:text-text-muted" aria-live="polite">
-        {FOUND_WORDS.searching}
-      </p>
+      <Skeleton
+        label={FOUND_WORDS.searching}
+        className="fr:overflow-hidden fr:rounded-group fr:border fr:border-line fr:bg-raised"
+      >
+        <div role="list" aria-hidden="true">
+          <SkeletonRow lead="thing" />
+          <SkeletonRow lead="thing" />
+        </div>
+      </Skeleton>
     );
   } else if (asked && rows.length === 0) {
     results = (
-      <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+      <p
+        aria-busy={stale}
+        className={cn(
+          "fr:m-0 fr:text-meta fr:text-text-muted",
+          stale && "fr:opacity-in-flight",
+        )}
+      >
         {FOUND_WORDS.nothingFound(trimmed)}
       </p>
     );
@@ -148,7 +169,11 @@ function SearchResults({
     results = (
       <ul
         aria-label={FOUND_WORDS.findTitle}
-        className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:max-h-picker-list fr:overflow-y-auto fr:rounded-group fr:border fr:border-line fr:bg-raised fr:p-0"
+        aria-busy={stale}
+        className={cn(
+          "fr:m-0 fr:flex fr:list-none fr:flex-col fr:max-h-picker-list fr:overflow-y-auto fr:rounded-group fr:border fr:border-line fr:bg-raised fr:p-0",
+          stale && "fr:opacity-in-flight",
+        )}
       >
         {rows.map((row) => {
           const name = directoryRowName(row);

@@ -17,7 +17,7 @@ import { ARCHETYPES, type ArchetypeKey } from "@repo/org-archetypes";
 import { FOUND_WORDS } from "@repo/validation";
 import { useHoldSwipeBack } from "@/lib/back-target";
 import { useBackToClose } from "@/lib/overlay";
-import { color, radius, size, space, text, timing } from "../../theme";
+import { color, opacity, radius, size, space, text, timing } from "../../theme";
 import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
 import { Field, SearchField, TextField } from "../../ui/field";
@@ -118,7 +118,12 @@ export function FindStep({
   );
 }
 
-/** The directory's rows for what's typed, once it's long enough to ask. */
+/**
+ * The directory's rows for what's typed, once it's long enough to ask. The
+ * skeleton shows only before the first answer: after that, typing more keeps
+ * the last answer on screen, dimmed in place while the next one is on its
+ * way (P4.2), so the list and Not listed under it never jump (#3436).
+ */
 function Results({
   query,
   onPick,
@@ -144,21 +149,30 @@ function Results({
   const rows = Array.isArray(search.data)
     ? (search.data as ChapterDirectoryResult[])
     : [];
-  if (rows.length === 0) {
-    return <EmptyLine line={FOUND_WORDS.nothingFound(settled.trim())} />;
-  }
+  // An earlier query's answer, kept while this one's is out.
+  const stale = search.isPlaceholderData && search.isFetching;
   return (
-    <Group>
-      {rows.map((row) => (
-        <Row
-          key={row.id}
-          lead={<Face name={directoryRowName(row)} shape="thing" />}
-          title={directoryRowName(row)}
-          meta={FOUND_WORDS.rowLine(row.university, row.on_frapp === true)}
-          onOpen={() => onPick(row)}
-        />
-      ))}
-    </Group>
+    <View
+      testID="found-results"
+      accessibilityState={{ busy: stale }}
+      style={stale && styles.stale}
+    >
+      {rows.length === 0 ? (
+        <EmptyLine line={FOUND_WORDS.nothingFound(settled.trim())} />
+      ) : (
+        <Group>
+          {rows.map((row) => (
+            <Row
+              key={row.id}
+              lead={<Face name={directoryRowName(row)} shape="thing" />}
+              title={directoryRowName(row)}
+              meta={FOUND_WORDS.rowLine(row.university, row.on_frapp === true)}
+              onOpen={() => onPick(row)}
+            />
+          ))}
+        </Group>
+      )}
+    </View>
   );
 }
 
@@ -309,6 +323,7 @@ function ByHand({
 
 const styles = StyleSheet.create({
   notListed: { alignItems: "flex-start" },
+  stale: { opacity: opacity.inFlight },
   panel: {
     gap: space[2],
     padding: size.panePad,

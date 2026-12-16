@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useFrappClient } from "./use-frapp-client";
 
 /** A row from `GET /v1/chapter-directory/search` (Chunk 02 endpoint). */
@@ -53,5 +53,12 @@ export function useChapterDirectorySearch(
     },
     enabled,
     staleTime: 60_000,
+    // Typing more keeps the last answer on screen until the next arrives
+    // (#3436): every keystroke is a new key, and without this the results
+    // fell back to a loading state and back, moving everything under them.
+    // `isPlaceholderData` says the rows are an earlier query's. Never while
+    // the search is off (too short a query), so a caller never reads an old
+    // answer for a query it didn't ask.
+    placeholderData: enabled ? keepPreviousData : undefined,
   });
 }

@@ -16,6 +16,7 @@ import type { IEmailProvider } from '#domain/adapters/email.interface';
 import type { ISchoolRepository } from '#domain/repositories/school.repository.interface';
 import type { School, SchoolMember } from '#domain/entities/school.entity';
 import {
+  SCHOOL_CHAPTERS_LIMIT,
   SchoolService,
   hashCodeIp,
   hashSchoolCode,
@@ -112,6 +113,8 @@ describe('SchoolService', () => {
       discardVerification: jest.fn().mockResolvedValue(undefined),
       findSchoolIdForDirectoryRow: jest.fn().mockResolvedValue(SCHOOL_ID),
       proposeChapterLink: jest.fn().mockResolvedValue(undefined),
+      findSchoolIdsForEmailDomain: jest.fn().mockResolvedValue([]),
+      findChaptersAtSchools: jest.fn().mockResolvedValue([]),
     };
     email = {
       sendInviteEmail: jest.fn().mockResolvedValue(true),
@@ -423,6 +426,56 @@ describe('SchoolService', () => {
 
       expect(repo.findLiveMembershipsByUser).toHaveBeenCalledWith(USER_ID);
       expect(mine.school).toMatchObject({ slug: 'rpi', verifiable: true });
+    });
+  });
+
+  describe('listMyChapters (#7767)', () => {
+    const WESTBROOK = {
+      id: 'ch-west',
+      name: 'Westbrook',
+      org_letters: null,
+      member_count: 38,
+    };
+
+    it("lists the chapters at the school where the caller verified, before the email's domain", async () => {
+      repo.findLiveMembershipsByUser.mockResolvedValue([membership()]);
+      repo.findChaptersAtSchools.mockResolvedValue([WESTBROOK]);
+
+      await expect(
+        service.listMyChapters(USER_ID, 'someone@other.edu'),
+      ).resolves.toEqual([WESTBROOK]);
+      expect(repo.findSchoolIdsForEmailDomain).not.toHaveBeenCalled();
+      expect(repo.findByIds).toHaveBeenCalledWith([SCHOOL_ID]);
+      expect(repo.findChaptersAtSchools).toHaveBeenCalledWith(
+        [school()],
+        SCHOOL_CHAPTERS_LIMIT,
+      );
+    });
+
+    it("falls back to the school whose verified domain covers the caller's email", async () => {
+      repo.findSchoolIdsForEmailDomain.mockResolvedValue([SCHOOL_ID]);
+      repo.findChaptersAtSchools.mockResolvedValue([WESTBROOK]);
+
+      await expect(
+        service.listMyChapters(USER_ID, 'student@cs.rpi.edu'),
+      ).resolves.toEqual([WESTBROOK]);
+      expect(repo.findSchoolIdsForEmailDomain).toHaveBeenCalledWith(
+        'cs.rpi.edu',
+      );
+    });
+
+    it('answers nothing, and reads no chapter, with no school and no verified email', async () => {
+      await expect(service.listMyChapters(USER_ID, null)).resolves.toEqual([]);
+      expect(repo.findSchoolIdsForEmailDomain).not.toHaveBeenCalled();
+      expect(repo.findChaptersAtSchools).not.toHaveBeenCalled();
+    });
+
+    it('lists nothing at a suspended school', async () => {
+      repo.findLiveMembershipsByUser.mockResolvedValue([membership()]);
+      repo.findByIds.mockResolvedValue([school({ status: 'suspended' })]);
+
+      await expect(service.listMyChapters(USER_ID, null)).resolves.toEqual([]);
+      expect(repo.findChaptersAtSchools).not.toHaveBeenCalled();
     });
   });
 

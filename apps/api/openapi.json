@@ -1546,6 +1546,47 @@
         ]
       }
     },
+    "/v1/schools/mine/chapters": {
+      "get": {
+        "description": "Live chapters at the caller's school, most members first, at most 10, for the no-chapter page (#7767). The school is where the caller verified a school address; with none, the school whose verified email domain covers the caller's verified email. Empty when no school is found. Names, letters and member counts only: never a member's name.",
+        "operationId": "SchoolController_listMyChapters_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SchoolChapterDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Chapters at your school",
+        "tags": [
+          "Schools"
+        ]
+      }
+    },
     "/v1/schools/{schoolId}/verification": {
       "post": {
         "description": "Emails a six-digit code to an address on one of the school's verified domains. 404 `school.not_found`; 409 `school.verification_unavailable` when the school can't verify students yet; 400 `school.email.invalid` for anything but a plain `local@domain` address, or `school.email.wrong_domain`; 429 `school.code.cooldown` within a minute of the last code, or `school.code.rate_limited` past the hourly ceilings per address, IP or account; 503 `school.code.send_failed`.",
@@ -32208,6 +32249,36 @@
           "status",
           "verified_email",
           "verified_at"
+        ]
+      },
+      "SchoolChapterDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Westbrook"
+          },
+          "org_letters": {
+            "type": "string",
+            "nullable": true,
+            "description": "The organization's Greek letters from the chapter directory, or null for a chapter with no directory row.",
+            "example": "ΣΧ"
+          },
+          "member_count": {
+            "type": "number",
+            "description": "How many members the chapter has now.",
+            "example": 38
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "org_letters",
+          "member_count"
         ]
       },
       "StartSchoolVerificationDto": {

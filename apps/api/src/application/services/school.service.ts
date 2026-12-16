@@ -37,6 +37,7 @@ import {
 } from '#domain/repositories/school.repository.interface';
 import type {
   School,
+  SchoolChapterListing,
   SchoolMember,
   SchoolMemberStatus,
 } from '#domain/entities/school.entity';
@@ -65,6 +66,9 @@ export interface SentSchoolCode {
   expires_at: string;
   resend_after_seconds: number;
 }
+
+/** The no-chapter page lists at most this many of a school's chapters. */
+export const SCHOOL_CHAPTERS_LIMIT = 10;
 
 /** Search answers at most this many schools. */
 export const SCHOOL_SEARCH_LIMIT = 20;
@@ -161,6 +165,35 @@ export class SchoolService {
       if (!school) return [];
       return [this.toMySchool(membership, school, slugs, domains)];
     });
+  }
+
+  /**
+   * The live chapters at the caller's school, for the no-chapter page
+   * (#7767), so nobody starts a second chapter where one is already on
+   * Frapp. The school is where the caller verified a school address; with
+   * none, the school whose verified domain covers the caller's Auth-verified
+   * email. Names, letters and member counts only, never a member's name.
+   */
+  async listMyChapters(
+    userId: string,
+    verifiedEmail: string | null,
+  ): Promise<SchoolChapterListing[]> {
+    const memberships = await this.schools.findLiveMembershipsByUser(userId);
+    let schoolIds = [...new Set(memberships.map((m) => m.school_id))];
+    if (!schoolIds.length && verifiedEmail) {
+      const at = verifiedEmail.lastIndexOf('@');
+      const domain = at >= 0 ? verifiedEmail.slice(at + 1) : '';
+      if (domain) {
+        schoolIds = await this.schools.findSchoolIdsForEmailDomain(domain);
+      }
+    }
+    if (!schoolIds.length) return [];
+    // A suspended school answers 404 everywhere else, so it lists nothing.
+    const schools = (await this.schools.findByIds(schoolIds)).filter(
+      (school) => school.status !== 'suspended',
+    );
+    if (!schools.length) return [];
+    return this.schools.findChaptersAtSchools(schools, SCHOOL_CHAPTERS_LIMIT);
   }
 
   /**

@@ -41,7 +41,10 @@ import {
   DAILY_LIMIT_WINDOW_MS,
 } from '#domain/constants/daily-send-limits';
 import { rollingWindowRoom, waitPhrase } from '#domain/utils/rolling-window';
-import { PG_CHAPTER_START_LIMIT } from '#domain/constants/postgres-error-codes';
+import {
+  isUniqueViolationOf,
+  PG_CHAPTER_START_LIMIT,
+} from '#domain/constants/postgres-error-codes';
 import {
   CHAPTER_DIRECTORY_REPOSITORY,
   type IChapterDirectoryRepository,
@@ -60,6 +63,24 @@ export const CHAPTER_START_LIMIT_CODE = 'chapter.start_daily_limit';
  * went stale, so nobody founds a second copy.
  */
 export const CHAPTER_ALREADY_ON_FRAPP_CODE = 'chapter.already_on_frapp';
+
+/**
+ * The unique index that holds one real chapter per directory row
+ * (`20261216052333_chapters_directory_id_unique.sql`, #7845), so a race past
+ * the read-first check gets the same 409.
+ */
+const CHAPTERS_DIRECTORY_ID_UNIQUE = 'chapters_directory_id_unique';
+
+function alreadyOnFrapp(): HttpException {
+  return new HttpException(
+    {
+      code: CHAPTER_ALREADY_ON_FRAPP_CODE,
+      message:
+        'This chapter is already on Frapp. Ask a member for their link to join it.',
+    },
+    HttpStatus.CONFLICT,
+  );
+}
 
 /**
  * What `onboard` needs from the wizard submit.
@@ -139,16 +160,7 @@ export class ChapterOnboardingService {
     if (refusal) throw refusal;
     if (dto.directory_id) {
       const linked = await this.directoryRepo.findLinkedIds([dto.directory_id]);
-      if (linked.has(dto.directory_id)) {
-        throw new HttpException(
-          {
-            code: CHAPTER_ALREADY_ON_FRAPP_CODE,
-            message:
-              'This chapter is already on Frapp. Ask a member for their link to join it.',
-          },
-          HttpStatus.CONFLICT,
-        );
-      }
+      if (linked.has(dto.directory_id)) throw alreadyOnFrapp();
     }
 
     // The same checkbox is also the founding officer's own acceptance (#2302),
@@ -208,6 +220,11 @@ export class ChapterOnboardingService {
         config,
       })
       .catch(async (error: unknown) => {
+        // Two founders of the same directory row at once both pass the read
+        // above; the unique index refuses the second create (#7845).
+        if (isUniqueViolationOf(error, CHAPTERS_DIRECTORY_ID_UNIQUE)) {
+          throw alreadyOnFrapp();
+        }
         // Submits that arrive together all pass the count above; the database
         // counts again under a lock on the starter and refuses the one past
         // the ceiling (`20261117172019_daily_limits_counted_under_lock.sql`).

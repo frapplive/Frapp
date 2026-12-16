@@ -311,3 +311,178 @@ describe("SupabaseSchoolRepository — chapter setup's school link", () => {
     ]);
   });
 });
+
+describe("SupabaseSchoolRepository — your school's chapters (#7767)", () => {
+  const SCHOOL = '00000000-0000-4000-8000-0000000000d1';
+  const OTHER_SCHOOL = '00000000-0000-4000-8000-0000000000d2';
+  const chapter = (id: string, name: string, extra: object = {}) => ({
+    id,
+    name,
+    kind: 'chapter',
+    synthetic: false,
+    directory_id: null,
+    ...extra,
+  });
+  const link = (chapterId: string, schoolId: string, status: string) => ({
+    id: `link-${chapterId}`,
+    school_id: schoolId,
+    chapter_id: chapterId,
+    status,
+  });
+  const member = (chapterId: string, n: number) => ({
+    id: `mem-${chapterId}-${n}`,
+    chapter_id: chapterId,
+    user_id: `user-${chapterId}-${n}`,
+  });
+
+  function harness() {
+    return createTenantHarness({
+      tables: {
+        school_email_domains: [
+          {
+            id: 'd-uni',
+            school_id: SCHOOL,
+            domain: 'westbrook.edu',
+            include_subdomains: true,
+            status: 'verified',
+          },
+          {
+            id: 'd-exact',
+            school_id: OTHER_SCHOOL,
+            domain: 'other.edu',
+            include_subdomains: false,
+            status: 'verified',
+          },
+          {
+            id: 'd-proposed',
+            school_id: OTHER_SCHOOL,
+            domain: 'proposed.edu',
+            include_subdomains: false,
+            status: 'proposed',
+          },
+        ],
+        school_chapters: [
+          link('ch-linked', SCHOOL, 'active'),
+          link('ch-proposed', SCHOOL, 'proposed'),
+          link('ch-ended', SCHOOL, 'ended'),
+          link('ch-walk', SCHOOL, 'active'),
+          link('ch-elsewhere', OTHER_SCHOOL, 'active'),
+        ],
+        chapter_directory: [
+          {
+            id: 'dir-1',
+            university: 'Westbrook University',
+            org_letters: 'ΣΧ',
+          },
+          { id: 'dir-2', university: 'Elsewhere College', org_letters: 'ΚΣ' },
+        ],
+        chapters: [
+          chapter('ch-linked', 'Westbrook'),
+          chapter('ch-dir', 'Westbrook Sigma', { directory_id: 'dir-1' }),
+          chapter('ch-proposed', 'Proposed'),
+          chapter('ch-ended', 'Ended'),
+          chapter('ch-walk', 'Deploy walk', { synthetic: true }),
+          chapter('ch-council', 'Westbrook IFC', {
+            kind: 'council',
+            directory_id: 'dir-1',
+          }),
+          chapter('ch-elsewhere', 'Elsewhere', { directory_id: 'dir-2' }),
+        ],
+        members: [
+          member('ch-linked', 1),
+          member('ch-linked', 2),
+          member('ch-dir', 1),
+          member('ch-elsewhere', 1),
+        ],
+      },
+      untenantedTables: [
+        'school_email_domains',
+        'school_chapters',
+        'chapter_directory',
+        'chapters',
+        'members',
+      ],
+    });
+  }
+
+  it("finds a school by the email's verified domain, or one above it that includes subdomains", async () => {
+    const repo = new SupabaseSchoolRepository(harness().client);
+
+    await expect(
+      repo.findSchoolIdsForEmailDomain('westbrook.edu'),
+    ).resolves.toEqual([SCHOOL]);
+    await expect(
+      repo.findSchoolIdsForEmailDomain('cs.westbrook.edu'),
+    ).resolves.toEqual([SCHOOL]);
+    await expect(
+      repo.findSchoolIdsForEmailDomain('other.edu'),
+    ).resolves.toEqual([OTHER_SCHOOL]);
+    // `other.edu` doesn't include subdomains, and a proposed domain is no one's.
+    await expect(
+      repo.findSchoolIdsForEmailDomain('mail.other.edu'),
+    ).resolves.toEqual([]);
+    await expect(
+      repo.findSchoolIdsForEmailDomain('proposed.edu'),
+    ).resolves.toEqual([]);
+    await expect(repo.findSchoolIdsForEmailDomain('edu')).resolves.toEqual([]);
+  });
+
+  it('lists active links and directory matches, never a synthetic chapter, a council, or another school’s', async () => {
+    const repo = new SupabaseSchoolRepository(harness().client);
+
+    const rows = await repo.findChaptersAtSchools(
+      [{ id: SCHOOL, directory_university: 'Westbrook University' }],
+      10,
+    );
+
+    expect(rows).toEqual([
+      {
+        id: 'ch-linked',
+        name: 'Westbrook',
+        org_letters: null,
+        member_count: 2,
+      },
+      {
+        id: 'ch-dir',
+        name: 'Westbrook Sigma',
+        org_letters: 'ΣΧ',
+        member_count: 1,
+      },
+    ]);
+  });
+
+  it('carries no member name: only id, name, letters and a count', async () => {
+    const h = harness();
+    const repo = new SupabaseSchoolRepository(h.client);
+
+    const rows = await repo.findChaptersAtSchools(
+      [{ id: SCHOOL, directory_university: 'Westbrook University' }],
+      10,
+    );
+
+    for (const row of rows) {
+      expect(Object.keys(row).sort()).toEqual([
+        'id',
+        'member_count',
+        'name',
+        'org_letters',
+      ]);
+    }
+    expect(JSON.stringify(rows)).not.toContain('user-');
+  });
+
+  it('keeps the most members first, up to the limit, and asks nothing for no school', async () => {
+    const h = harness();
+    const repo = new SupabaseSchoolRepository(h.client);
+
+    const rows = await repo.findChaptersAtSchools(
+      [{ id: SCHOOL, directory_university: 'Westbrook University' }],
+      1,
+    );
+    expect(rows.map((r) => r.id)).toEqual(['ch-linked']);
+
+    const before = h.ops.length;
+    await expect(repo.findChaptersAtSchools([], 10)).resolves.toEqual([]);
+    expect(h.ops).toHaveLength(before);
+  });
+});

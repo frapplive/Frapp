@@ -10,6 +10,8 @@ import { useFrappClient } from "./use-frapp-client";
 export type SchoolSummary = components["schemas"]["SchoolSummaryDto"];
 /** One of the caller's schools: where they proved a school address. */
 export type MySchool = components["schemas"]["MySchoolDto"];
+/** One of the chapters at the caller's school (#7767): no member's name. */
+export type SchoolChapter = components["schemas"]["SchoolChapterDto"];
 /** A code that went out. */
 export type SentSchoolCode = components["schemas"]["SentSchoolCodeDto"];
 
@@ -50,6 +52,30 @@ export function useMySchools(options?: { enabled?: boolean }) {
       return data ?? [];
     },
     enabled: options?.enabled ?? true,
+    staleTime: 60_000,
+  });
+}
+
+/**
+ * The live chapters at the caller's school, for the no-chapter page (#7767):
+ * where they verified a school address, or else the school their email's
+ * domain belongs to. Empty when no school is found. Under `MINE_KEY`, so a
+ * newly verified school refreshes it.
+ */
+export function useMySchoolChapters(options?: { enabled?: boolean }) {
+  const client = useFrappClient();
+  return useQuery({
+    queryKey: [...MINE_KEY, "chapters"],
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET("/v1/schools/mine/chapters", {
+        signal,
+      });
+      if (error) throw error;
+      return data ?? [];
+    },
+    enabled: options?.enabled ?? true,
+    // The page hides the group on a failure; nothing to retry for.
+    retry: false,
     staleTime: 60_000,
   });
 }

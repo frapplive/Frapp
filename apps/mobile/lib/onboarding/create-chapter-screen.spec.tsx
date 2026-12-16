@@ -82,6 +82,8 @@ vi.mock("@/lib/onboarding/chapter-wizard/chapter-logo", () => ({
 }));
 
 let directoryRows: ChapterDirectoryResult[] = [];
+// The directory search's state: settled unless a test says it's out.
+let directorySearch = { isFetching: false, isPending: false };
 const onboard = vi.fn();
 const createInvite = vi.fn();
 let inviteList: { token: string; used_at: string | null }[] = [];
@@ -105,7 +107,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useFrappAiChoice: () => aiChoice,
   useChapterDirectorySearch: () => ({
     data: directoryRows,
-    isFetching: false,
+    ...directorySearch,
     isError: false,
     refetch: vi.fn(),
   }),
@@ -333,6 +335,7 @@ beforeEach(() => {
   pushAvailable = false;
   permission = null;
   directoryRows = [FIJI_ROW, SIGEP_ROW];
+  directorySearch = { isFetching: false, isPending: false };
   currentChapter = { logo_url: null };
   selectChapter.mockReset().mockResolvedValue(true);
   onboard.mockReset().mockResolvedValue({ id: "chapter-new" });
@@ -766,6 +769,51 @@ describe("chapter setup — archetype", () => {
     await pickRow(root, "Sigma Phi Epsilon");
     expect(radios(root).length).toBeGreaterThan(1);
     expect(primary(root).props.disabled).toBe(true);
+  });
+});
+
+describe("chapter setup — find, while the directory loads (#3436)", () => {
+  /** The mark that turns at the search field's trailing edge. */
+  const searchingMark = (root: Node) =>
+    root
+      .findAllByType("ActivityIndicator" as never, { deep: true })
+      .filter((node) => node.props.accessibilityLabel === "Searching");
+
+  async function typeAndSettle(root: Node, value: string) {
+    typeInto(root, "Search the chapter directory", value);
+    // Past the field's 250ms debounce.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+  }
+
+  it("keeps the last results while the next search is out, with a mark at the field's edge", async () => {
+    directorySearch = { isFetching: true, isPending: false };
+    const { root } = await render();
+    await typeAndSettle(root, "Phi Gam");
+
+    const text = allText(root);
+    expect(text).toContain("Phi Gamma Delta");
+    expect(text).toContain("Sigma Phi Epsilon");
+    expect(text).toContain("Not in our directory?");
+    expect(text).not.toContain("Searching…");
+    expect(searchingMark(root)).toHaveLength(1);
+  });
+
+  it("drops the mark once the answer is in", async () => {
+    const { root } = await render();
+    await typeAndSettle(root, "Phi Gam");
+    expect(searchingMark(root)).toHaveLength(0);
+    expect(allText(root)).toContain("Phi Gamma Delta");
+  });
+
+  it("says no match only once an answer is in, never while the first is out", async () => {
+    directoryRows = [];
+    directorySearch = { isFetching: true, isPending: true };
+    const { root } = await render();
+    await typeAndSettle(root, "Zeta");
+    expect(allText(root)).not.toContain("No match for");
+    expect(searchingMark(root)).toHaveLength(1);
   });
 });
 

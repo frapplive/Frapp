@@ -291,10 +291,11 @@ export async function visibleEventOrNotFound<E extends EventAttendanceFields>(
 }
 
 /**
- * `events` narrowed to those `userId` may see, by {@link isEventVisibleWith}:
- * the list, the creator's list and search. The permission and member row are
- * read once for the whole list, and not at all when no event limits its
- * audience. A caller with no member row is read as holding no roles.
+ * `events` narrowed to those `userId` may see, by {@link isEventVisibleTo}'s
+ * rule: the list, the creator's list, Activity and search. The permission and
+ * member row are read once for the whole list, and not at all when no event
+ * limits its audience. A caller with no member row sees only the events that
+ * don't limit their audience, as the single-event read answers them (#7681).
  */
 export async function filterVisibleEvents<E extends EventAttendanceFields>(
   events: E[],
@@ -303,12 +304,10 @@ export async function filterVisibleEvents<E extends EventAttendanceFields>(
   lookups: EventViewerLookups,
 ): Promise<E[]> {
   if (!events.some(eventLimitsAudience)) return events;
-  const viewer = (await resolveEventViewer(chapterId, userId, lookups)) ?? {
-    permissions: NO_PERMISSIONS,
-    role_ids: [],
-    user_id: null,
-  };
-  return events.filter((event) => isEventVisibleWith(event, viewer));
+  const viewer = await resolveEventViewer(chapterId, userId, lookups);
+  return events.filter((event) =>
+    viewer ? isEventVisibleWith(event, viewer) : !eventLimitsAudience(event),
+  );
 }
 
 /**
