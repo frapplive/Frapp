@@ -60,7 +60,7 @@ on:
         type: string
         default: "8000"
       cpu_limit:
-        description: The most of one core the app's JS thread may use while idle on Chat home, in percent
+        description: The most of one core the app's JS thread (the whole process when no JS thread is found) may use while idle on Chat home, in percent
         type: string
         default: "30"
 
@@ -92,9 +92,11 @@ jobs:
       # healthy tree's opens ran 2.98 to 5.65 s (24 opens, 4 runs; Maestro's
       # own tap and reads are most of it), so 5 s flags a healthy tree.
       LIMIT_MS: ${{ inputs.limit_ms || '8000' }}
-      # The 2026-12-15 loop never let the JS thread rest on Chat home; a
-      # healthy tree read 1-2 % of a core there in the first rounds (#8066).
-      # The line sits well clear of both.
+      # Derived, not yet measured on a proven Chat home sample (#8066): the
+      # 2026-12-15 loop should keep the JS thread near a full core there, and
+      # the first rounds read 1-2 % of a core for the whole process, possibly
+      # on the channel screen. Set the line from the settled samples once
+      # both legs have them.
       CPU_LIMIT: ${{ inputs.cpu_limit || '30' }}
       RESULTS: ${{ github.workspace }}/proof-results
       # API 34 x86_64 with Google APIs (Play services for Google sign-in):

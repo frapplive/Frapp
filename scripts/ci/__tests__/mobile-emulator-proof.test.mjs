@@ -3,9 +3,11 @@
 // verdict fails a run that hung, crashed or measured nothing.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { CLEARTEXT_HOSTS, networkSecurityConfig, patchManifest } from "../android-proof-cleartext.mjs";
 import { idleCpu, idleOnIn, judge, opensIn, readRuns, threadTicks } from "../emulator-open-times.mjs";
 
@@ -152,6 +154,30 @@ describe("emulator-open-times", () => {
     ]);
     assert.equal(judge(runs.slice(0, 1), 5000, 6, 30).ok, true);
     assert.throws(() => judge(runs, 5000, 6, 0), /must be positive numbers/);
+  });
+
+  it("labels a sample not proven on Chat home as unknown in the summary", () => {
+    const run = { name: "run-1", exit: 0, opens: six(900), reachedChatHome: true, openTimedOut: false };
+    const summary = (idleOn) => judge([{ ...run, idleOn, idleCpu: { js: 99, total: 99 } }], 5000, 6, 30).summary;
+    assert.match(summary("unknown"), /\| unknown \(99% \/ 99%, not proven on Chat home\) \|/);
+    assert.match(summary("home"), /\| 99% \/ 99% \|/);
+  });
+
+  it("judges against the CPU line the command line gives", () => {
+    const dir = mkdtempSync(join(tmpdir(), "open-times-cli-"));
+    mkdirSync(join(dir, "run-1"));
+    writeFileSync(join(dir, "run-1", "exit"), "0\n");
+    writeFileSync(
+      join(dir, "run-1", "maestro.out"),
+      six(900).map((o) => `FRAPP_OPEN_MS ${o.channel} ${o.ms}`).join("\n") + "\nFRAPP_IDLE_ON home\n",
+    );
+    // The JS thread at 40 % of a core over the 10 s sample.
+    writeFileSync(join(dir, "run-1", "threads-before.txt"), `${stat(7, "mqt_v_js", 0, 0)}\n`);
+    writeFileSync(join(dir, "run-1", "threads-after.txt"), `${stat(7, "mqt_v_js", 400, 0)}\n`);
+    const script = join(dirname(fileURLToPath(import.meta.url)), "..", "emulator-open-times.mjs");
+    const run = (cpu) => spawnSync(process.execPath, [script, dir, "5000", "6", cpu], { encoding: "utf8", env: { ...process.env, GITHUB_STEP_SUMMARY: "" } });
+    assert.equal(run("50").status, 0);
+    assert.equal(run("30").status, 1);
   });
 
   it("reads one run's opens once when Maestro logged them in two files", () => {

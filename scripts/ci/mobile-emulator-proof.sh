@@ -83,25 +83,32 @@ for i in $(seq 1 "$REPEATS"); do
   # near zero. Back to Chat home (settle-home.yaml), let it settle, then
   # snapshot every thread's CPU ticks twice, 10 s apart
   # (/proc/<pid>/task/*/stat); emulator-open-times.mjs turns them into the
-  # JS thread's and the process's share of a core. The sample counts only
-  # when it is proven to be Chat home in the foreground: settle-home passed,
-  # the window in focus is the app's, and Chat home's channel filter is
-  # still on screen after the second snapshot. Anything else is "unknown",
-  # and an unknown sample never counts as a pass.
+  # JS thread's and the process's share of a core. The snapshots are taken
+  # whenever the app has a pid, even if settle-home failed (a busy JS thread
+  # can answer Back late), but the sample counts only when it is proven to
+  # be Chat home in the foreground: the window in focus is the app's, and
+  # Chat home's channel filter is on screen after the second snapshot.
+  # Anything else is "unknown", and an unknown sample never counts as a pass.
   set +e
   (cd "$run" && timeout 120 maestro test "$root/apps/mobile/.maestro/proof/settle-home.yaml" >"$run/settle.out" 2>&1)
   settled=$?
   set -e
-  pid="$(adb shell pidof live.frapp.mobile 2>/dev/null | tr -d '\r' | awk '{print $1}')"
+  # `|| true`: pidof exits 1 when the app is gone (a crash), which under
+  # pipefail would end the script before the verdict is written.
+  pid="$(adb shell pidof live.frapp.mobile 2>/dev/null | tr -d '\r' | awk '{print $1}' || true)"
   on=unknown
-  if [ "$settled" -eq 0 ] && [ -n "$pid" ]; then
+  echo "settle_exit=$settled" >"$run/settle-exit.txt"
+  if [ -n "$pid" ]; then
     sleep 5
     snapshot() { adb shell "cd /proc/$pid/task 2>/dev/null && for t in *; do echo \"\$t \$(cat \$t/stat 2>/dev/null)\"; done" | tr -d '\r'; }
     snapshot >"$run/threads-before.txt" || true
     sleep 10
     snapshot >"$run/threads-after.txt" || true
     adb exec-out screencap -p >"$run/idle-sample.png" || true
-    focus="$(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 -E 'mCurrentFocus|mFocusedApp' || true)"
+    # The resumed activity now, from the activity manager: the window
+    # manager's full dump opens with a saved copy from the last ANR, whose
+    # focus line can be stale.
+    focus="$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 -E 'topResumedActivity|mResumedActivity' || true)"
     echo "$focus" >"$run/idle-focus.txt"
     timeout 120 maestro hierarchy --compact >"$run/idle-hierarchy.csv" 2>/dev/null || true
     if printf '%s' "$focus" | grep -q 'live.frapp.mobile' && grep -q 'Filter channels' "$run/idle-hierarchy.csv"; then
