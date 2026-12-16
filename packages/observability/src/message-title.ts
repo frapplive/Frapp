@@ -18,8 +18,10 @@
  * - an event with more than one exception value, or whose value differs from
  *   the message.
  *
- * Grouping is unchanged for every caller that sets a fingerprint, which all
- * the apps' message reports do except the Drive picker's.
+ * Grouping is unchanged for every caller that sets a fingerprint, which every
+ * app message report does. The API reaches the same title another way,
+ * `attachStacktrace: false` (#3906); the clients keep the option on because
+ * a thrown non-Error needs the stack it attaches.
  */
 
 interface MessageEventFields {
