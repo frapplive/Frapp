@@ -42,6 +42,21 @@ tags:
       - hideKeyboard
       - takeScreenshot: proof-01-sign-in-filled
       - tapOn: "Sign in"
+# A fresh stack's demo president hasn't agreed to the current Terms, so the
+# app's Terms gate comes first; agree as a member does. The web walk agrees
+# in its sign-in too (apps/web/tests/visual/demo-sign-in.ts).
+- extendedWaitUntil:
+    visible:
+      text: "Agree to the Terms to continue|general(,.*)?"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: "Agree to the Terms to continue"
+    commands:
+      - takeScreenshot: proof-01b-terms
+      - tapOn:
+          id: "terms-checkbox"
+      - tapOn: "Agree and continue"
 - runFlow: ../subflows/dismiss-interstitials.yaml
 - extendedWaitUntil:
     visible: "general(,.*)?"
