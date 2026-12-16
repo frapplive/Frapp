@@ -22,6 +22,7 @@ import {
   withTaskFormAudience,
   taskFormRows,
   type TaskFormMode,
+  type TaskFormBody,
   type TaskFormDraft,
   type TaskFormEdit,
   type TaskFormField,
@@ -37,6 +38,12 @@ import {
   useActiveChapterId,
 } from "@repo/hooks";
 import { useCreateDraft } from "@repo/hooks/create-drafts";
+import type { MinutesTaskRow } from "@repo/hooks/event-minutes";
+import {
+  actionItemFormSeed,
+  actionItemTaskRefusal,
+  useMinutesItemTask,
+} from "@repo/hooks/minutes-tabs-view";
 import {
   suggestedTaskRefusal,
   suggestionEditsFromForm,
@@ -59,6 +66,7 @@ import {
   AI_SUGGESTION_COPY,
   can,
   CREATE_CARD_WORDS,
+  MINUTES_PAGE_COPY,
   TASK_SERIES_SCOPE_COPY,
   TASK_SUBTASK_TITLE_MAX_LENGTH,
   TASK_SUBTASKS_MAX,
@@ -258,6 +266,79 @@ export function SuggestionTaskScreen({
   /** Accepts the suggestion with these fields; throws when refused. */
   onCreate: (task: TaskSuggestionEdits) => Promise<void>;
 }) {
+  return (
+    <SeededTaskScreen
+      seed={seed}
+      mode="suggestion"
+      heading={AI_SUGGESTION_COPY.change}
+      save={async (body, draft) => {
+        await onCreate(suggestionEditsFromForm(body, draft));
+        return AI_SUGGESTION_COPY.created;
+      }}
+      refusal={suggestedTaskRefusal}
+      onClose={onClose}
+    />
+  );
+}
+
+/**
+ * Make a task, from a Not tasks row of posted minutes (#6062), as web's
+ * `ActionItemTaskPane`: New task's own form, opened on the action item (its
+ * name, the people the minutes named, their day), whose Create task makes
+ * it over the action-item route, so the task links to the minutes by id and
+ * an item never gets two.
+ */
+export function ActionItemTaskScreen({
+  meetingId,
+  row,
+  onClose,
+}: {
+  meetingId: string;
+  row: Pick<MinutesTaskRow, "index" | "item">;
+  onClose: () => void;
+}) {
+  const make = useMinutesItemTask(meetingId);
+  const [seed] = useState(() => actionItemFormSeed(row.item));
+  return (
+    <SeededTaskScreen
+      seed={seed}
+      mode="action-item"
+      heading={MINUTES_PAGE_COPY.tasks.makeTask}
+      save={(body, draft) =>
+        make.create(row, {
+          title: body.title,
+          assigneeIds: draft.assigneeIds,
+          due: body.due_date ?? null,
+        })
+      }
+      refusal={actionItemTaskRefusal}
+      onClose={onClose}
+    />
+  );
+}
+
+/**
+ * New task's form opened on what another place handed it, whose Create
+ * task is that place's own save: a suggestion's accept, or an action
+ * item's task. Nothing is kept as a draft: the place it came from still
+ * holds it.
+ */
+function SeededTaskScreen({
+  seed,
+  mode,
+  heading,
+  save,
+  refusal,
+  onClose,
+}: {
+  seed: TaskFormSeed;
+  mode: "suggestion" | "action-item";
+  heading: string;
+  /** Saves what the form holds; answers the toast's line, throws when refused. */
+  save: (body: TaskFormBody, draft: TaskFormDraft) => Promise<string>;
+  refusal: (error: unknown) => string;
+  onClose: () => void;
+}) {
   const paid = usePaidWriteHold();
   const [start] = useState<TaskFormDraft>(() => taskFormDraftOfSeed(seed));
   const [draft, setDraft] = useState(start);
@@ -266,7 +347,9 @@ export function SuggestionTaskScreen({
   const [failure, setFailure] = useState<string | null>(null);
 
   const submit = async (sent: TaskFormDraft = draft) => {
-    const checked = checkTaskForm(sent, new Date());
+    // The day it opened on stands even once it has passed: the minutes'
+    // own day for an older meeting, which the server takes (#6062).
+    const checked = checkTaskForm(sent, new Date(), start);
     if (!checked.ok) {
       setProblem({ field: checked.field, text: checked.problem });
       return;
@@ -274,13 +357,11 @@ export function SuggestionTaskScreen({
     setProblem(null);
     setFailure(null);
     setPending(true);
-    const body = checked.value;
     try {
-      await onCreate(suggestionEditsFromForm(body, sent));
-      toast({ line: AI_SUGGESTION_COPY.created });
+      toast({ line: await save(checked.value, sent) });
       onClose();
     } catch (error) {
-      setFailure(suggestedTaskRefusal(error));
+      setFailure(refusal(error));
     } finally {
       setPending(false);
     }
@@ -288,10 +369,10 @@ export function SuggestionTaskScreen({
 
   return (
     <TaskFormFrame
-      heading={AI_SUGGESTION_COPY.change}
+      heading={heading}
       actionLabel={AI_SUGGESTION_COPY.accept}
       draft={draft}
-      mode="suggestion"
+      mode={mode}
       update={(next) => {
         setProblem(null);
         setDraft(next);
@@ -656,13 +737,21 @@ function TaskFormFrame({
             title={TASK_FORM_LABELS.due}
             placeholder={TASK_FORM_LABELS.addDue}
             day={draft.due}
-            time={draft.dueTime}
+            time={rows.dueTime ? draft.dueTime : undefined}
             onDay={(due) => update(withTaskFormDue(draft, due))}
-            onTime={(dueTime) => update({ ...draft, dueTime })}
-            clearTime={{
-              label: TASK_FORM_LABELS.clearTime,
-              onPress: () => update({ ...draft, dueTime: null }),
-            }}
+            onTime={
+              rows.dueTime
+                ? (dueTime) => update({ ...draft, dueTime })
+                : undefined
+            }
+            clearTime={
+              rows.dueTime
+                ? {
+                    label: TASK_FORM_LABELS.clearTime,
+                    onPress: () => update({ ...draft, dueTime: null }),
+                  }
+                : undefined
+            }
             clear={
               draft.due
                 ? {
@@ -683,13 +772,16 @@ function TaskFormFrame({
           ) : null}
         </Group>
         <ProblemLine problem={problemOf("people", "due", "repeat")} />
+        {rows.proof || rows.points || rows.details ? (
         <Group>
-          <ChoiceRow<TaskProofKind>
-            title={TASK_FORM_LABELS.proof}
-            value={draft.proof}
-            options={TASK_FORM_PROOF_CHOICES}
-            onChange={(proof) => update({ ...draft, proof })}
-          />
+          {rows.proof ? (
+            <ChoiceRow<TaskProofKind>
+              title={TASK_FORM_LABELS.proof}
+              value={draft.proof}
+              options={TASK_FORM_PROOF_CHOICES}
+              onChange={(proof) => update({ ...draft, proof })}
+            />
+          ) : null}
           {rows.points ? (
             <TypeRow
               numeric
@@ -699,14 +791,17 @@ function TaskFormFrame({
               onChange={(pointsInput) => update({ ...draft, pointsInput })}
             />
           ) : null}
-          <TypeRow
-            long
-            title={TASK_FORM_LABELS.details}
-            placeholder={TASK_FORM_LABELS.detailsPlaceholder}
-            value={draft.description}
-            onChange={(description) => update({ ...draft, description })}
-          />
+          {rows.details ? (
+            <TypeRow
+              long
+              title={TASK_FORM_LABELS.details}
+              placeholder={TASK_FORM_LABELS.detailsPlaceholder}
+              value={draft.description}
+              onChange={(description) => update({ ...draft, description })}
+            />
+          ) : null}
         </Group>
+        ) : null}
         <ProblemLine problem={problemOf("points")} />
         {rows.steps || rows.from || rows.fixedDeadline || rows.upForGrabs ? (
           <Group>

@@ -20,6 +20,7 @@ import {
   minutesTopics,
   minutesActionMeta,
   minutesActionOwner,
+  minutesActionMakeable,
   minutesActionRows,
   minutesVoteOutcome,
   minutesYours,
@@ -56,6 +57,7 @@ import {
 import { useMemberDisplayNames, useMembers } from "./use-members";
 import { usePledgeClasses } from "./use-pledge-classes";
 import {
+  useCanManageTasks,
   useMeeting,
   useMeetingActionItemTasks,
   useMeetingDraft,
@@ -137,8 +139,20 @@ export interface MinutesTaskRow {
   faces: string[];
   /** The reader's own: what Mine keeps. */
   mine: boolean;
-  /** The task it became, when the reader may open it (`tasks:manage` only). */
+  /**
+   * The task it became, when the reader may open it: a reader with
+   * `tasks:manage`, or the member it went to (#6062).
+   */
   taskId: string | null;
+  /** The item as the minutes hold it: what Assign and Make a task send. */
+  item: MeetingActionItem;
+  /**
+   * Assign and Make a task are offered on it (#6062): an item never made a
+   * task, for a reader who may give tasks, and not a second item that reads
+   * the same as an earlier one or one with no words, which the server keys
+   * as another item or refuses (`minutesActionMakeable`).
+   */
+  makeable: boolean;
 }
 
 /** The Tasks tab's sections, in their order. */
@@ -331,8 +345,16 @@ export function minutesTasksOf(parts: {
   viewerId: string | null;
   nameOf: (userId: string) => string;
   now: Date;
+  /**
+   * Whether the reader may make them tasks (`useCanManageTasks`, the
+   * action-item route's own check): each row's `makeable` (#6062).
+   */
+  canMake?: boolean;
 }): MinutesTasks {
-  const { items, marks, viewerId, nameOf, now } = parts;
+  const { items, marks, viewerId, nameOf, now, canMake = false } = parts;
+  const makeable = canMake
+    ? minutesActionMakeable(items, marks)
+    : new Set<number>();
   const rows = minutesActionRows(items, viewerId, marks).map(
     (row): MinutesTaskRow => {
       const mark = marks?.get(row.index) ?? null;
@@ -368,6 +390,8 @@ export function minutesTasksOf(parts: {
                 : [],
           mine: row.mine,
           taskId: null,
+          item,
+          makeable: makeable.has(row.index),
         };
       }
       const owner = minutesActionOwner({
@@ -390,6 +414,8 @@ export function minutesTasksOf(parts: {
         faces: [...mark.who.assignee_ids],
         mine: row.mine,
         taskId: mark.task?.id ?? null,
+        item,
+        makeable: false,
       };
     },
   );
@@ -591,6 +617,7 @@ export function useEventMinutes(
   } = marks;
   const dates =
     withSummary && posted ? posted.content.dates : NO_DATES;
+  const canMake = useCanManageTasks();
   const { tracking } = useComingUpTracking(dates);
 
   const answer = useMemo((): PostedMinutes | null => {
@@ -651,6 +678,7 @@ export function useEventMinutes(
                 viewerId,
                 nameOf: (userId) => memberLabel(nameFor(userId), userId),
                 now,
+                canMake,
               }),
             }
           : marksFailed
@@ -673,6 +701,7 @@ export function useEventMinutes(
     tracking,
     nameFor,
     nowMs,
+    canMake,
   ]);
 
   // The draft as it stands on screen: what the tabs change shows at once.

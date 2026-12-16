@@ -4879,7 +4879,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Which action items of posted minutes became tasks, who has each and whether it is to do, overdue or done, for anyone who may read the minutes (#6245). Empty for a draft. A caller with `tasks:manage` also gets each task’s id (#6051) */
+        /** Which action items of posted minutes became tasks, who has each and whether it is to do, overdue or done, for anyone who may read the minutes (#6245). Empty for a draft. A caller with `tasks:manage` also gets each task’s id (#6051), and so does the one member a task went to (#6062) */
         get: operations["MeetingActionItemTasksController_list_v1"];
         put?: never;
         post?: never;
@@ -14904,7 +14904,7 @@ export interface components {
              * @enum {string}
              */
             status: "todo" | "overdue" | "done";
-            /** @description The task, for a caller with `tasks:manage`; null for everyone else, and for an item posted up for grabs that nobody has claimed yet (#5508), which has no task until it is claimed. */
+            /** @description The task, for a caller with `tasks:manage`, or for the one member a task for one member went to (#6062); null for everyone else, and for an item posted up for grabs that nobody has claimed yet (#5508), which has no task until it is claimed. */
             task: components["schemas"]["ActionItemTaskRefDto"] | null;
         };
         MakeActionItemTaskDto: {

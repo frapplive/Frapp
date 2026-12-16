@@ -1,4 +1,7 @@
-import { handedSuggestionChange } from "./suggestion-change";
+import {
+  handedActionItemTask,
+  handedSuggestionChange,
+} from "./suggestion-change";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventMinutes, MinutesPeople } from "@repo/hooks/event-minutes";
@@ -63,6 +66,8 @@ const state = vi.hoisted(() => ({
     { id: "ch2", name: "brothers", type: "TEXT", can_post: true },
   ] as Record<string, unknown>[],
   resolved: new Map<string, unknown>(),
+  /** A Not tasks row's Assign and Make a task (#6062). */
+  make: vi.fn(),
 }));
 
 vi.mock("@repo/hooks/use-frapp-links", () => ({
@@ -108,6 +113,10 @@ vi.mock("./event-recorder", () => ({
 vi.mock("@repo/hooks/meeting-capture", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/meeting-capture")>()),
   useMinutesBar: () => state.minutesBar,
+}));
+vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-meetings")>()),
+  useMakeActionItemTask: () => ({ mutateAsync: state.make, isPending: false }),
 }));
 vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../ui/toast")>()),
@@ -268,6 +277,7 @@ vi.mock("@repo/hooks", async () => {
 import { handedEventFormName } from "@repo/chat-core/event-form";
 import { takeStagedMinutes } from "@repo/chat-core/staged-minutes";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
+import { WHO_FINDER_WORDS } from "@repo/hooks/event-who-choices";
 import {
   MINUTES_BAR_WORDS,
   RECORDING_SCREEN_WORDS,
@@ -539,6 +549,19 @@ function card(overrides: Partial<SuggestedTaskCard> = {}): SuggestedTaskCard {
   };
 }
 
+/** Posted minutes read by an officer who may give tasks (#6062). */
+function makeable(): EventMinutes {
+  const answer = posted({});
+  if (answer.tasks.status !== "ready") return answer;
+  return {
+    ...answer,
+    tasks: {
+      ...answer.tasks,
+      notTasks: answer.tasks.notTasks.map((row) => ({ ...row, makeable: true })),
+    },
+  };
+}
+
 function task(
   index: number,
   title: string,
@@ -547,7 +570,17 @@ function task(
   mine = false,
   taskId: string | null = null,
 ) {
-  return { index, title, meta, status, faces: [], mine, taskId };
+  return {
+    index,
+    title,
+    meta,
+    status,
+    faces: [],
+    mine,
+    taskId,
+    item: { text: title, owner_user_id: null, due_date: null },
+    makeable: false,
+  };
 }
 
 function person(id: string, came = false, excused = false) {
@@ -1200,6 +1233,96 @@ describe("an event's screen on the phone", () => {
     await press("Send the budget, Cy · Overdue");
     expect(state.push).toHaveBeenCalledWith("/x/task?id=t3");
     expect(labelled("Book the DJ, Ada")).toEqual([]);
+  });
+
+  it("reads Not tasks rows only, for a member who can't give tasks (#6062)", async () => {
+    state.page = ready({ phase: "past" });
+    state.minutes = posted({});
+    await draw();
+    await pickTab("Tasks");
+    expect(screenText(tree!)).toContain("Think about spring");
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          node.props.label ===
+          MINUTES_PAGE_COPY.tasks.assignLabel("Think about spring"),
+      ),
+    ).toEqual([]);
+  });
+
+  it("assigns a Not tasks row to the people ticked once the finder closes (#6062)", async () => {
+    state.page = ready({ phase: "past" });
+    state.minutes = makeable();
+    state.make.mockResolvedValue({
+      index: 9,
+      task: { id: "t9", who: { assignee_ids: ["u3"] } },
+    });
+    await draw();
+    await pickTab("Tasks");
+    const label = MINUTES_PAGE_COPY.tasks.assignLabel("Think about spring");
+    await press(`${label}, ${MINUTES_PAGE_COPY.tasks.assign}`);
+    const sam = tree!.root.findAll(
+      (node) =>
+        typeof node.props.onCheckedChange === "function" &&
+        node.props.children === "Sam Whitlock",
+    );
+    await act(async () => sam[0]!.props.onCheckedChange(true));
+    // A tick alone sends nothing: several can be picked first.
+    expect(state.make).not.toHaveBeenCalled();
+    const done = tree!.root.find(
+      (node) =>
+        node.props.label === WHO_FINDER_WORDS.done &&
+        node.props.variant === "main",
+    );
+    await act(async () => done.props.onPress());
+    expect(state.make).toHaveBeenCalledWith({
+      meetingId: "m1",
+      index: 9,
+      body: { text: "Think about spring", assignee_ids: ["u3"] },
+    });
+    expect(state.toast).toHaveBeenCalledWith({
+      line: AI_SUGGESTION_COPY.created,
+    });
+  });
+
+  it("makes nothing when Assign is left without Done, and offers it only on Not tasks (#6062)", async () => {
+    state.page = ready({ phase: "past" });
+    state.minutes = makeable();
+    await draw();
+    await pickTab("Tasks");
+    // Rows already a task offer neither.
+    expect(
+      labelled(MINUTES_PAGE_COPY.tasks.makeTaskOf("Send the budget")),
+    ).toEqual([]);
+    const label = MINUTES_PAGE_COPY.tasks.assignLabel("Think about spring");
+    await press(`${label}, ${MINUTES_PAGE_COPY.tasks.assign}`);
+    const sam = tree!.root.findAll(
+      (node) =>
+        typeof node.props.onCheckedChange === "function" &&
+        node.props.children === "Sam Whitlock",
+    );
+    await act(async () => sam[0]!.props.onCheckedChange(true));
+    const bubble = tree!.root.find(
+      (node) =>
+        node.props.label === label &&
+        "at" in node.props &&
+        typeof node.props.onClose === "function",
+    );
+    await act(async () => bubble.props.onClose());
+    expect(state.make).not.toHaveBeenCalled();
+  });
+
+  it("opens Make a task from the row's button as New task's own screen (#6062)", async () => {
+    state.page = ready({ phase: "past" });
+    state.minutes = makeable();
+    await draw();
+    await pickTab("Tasks");
+    await press(MINUTES_PAGE_COPY.tasks.makeTaskOf("Think about spring"));
+    expect(state.push).toHaveBeenCalledWith("/x/task-new?item=1");
+    expect(handedActionItemTask()).toMatchObject({
+      meetingId: "m1",
+      row: { index: 9, item: { text: "Think about spring" } },
+    });
   });
 
   it("filters Tasks to Mine from the Filter button (3B3)", async () => {
