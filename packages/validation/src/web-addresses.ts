@@ -377,8 +377,29 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
       P.events.task,
       P.events.posting,
       P.events.duplicate,
+      P.events.meeting,
+      P.events.suggestion,
     ],
+    // A suggestion is opened from Calendar's Tasks, where the phone hands
+    // the form what it holds; a link names only the web's (#7811).
+    frappMissing: {
+      [P.events.suggestion]:
+        "This time last year's forms open from Calendar's Tasks, which lists the suggestion (#7811)",
+    },
     frapp: [
+      // A part of posted minutes with no event, and the minutes themselves,
+      // on their own screen (#7809).
+      {
+        when: [P.events.meeting, P.events.part],
+        pathname: "/x/minutes-part",
+        params: { [P.events.meeting]: "meeting", [P.events.part]: "part" },
+      },
+      {
+        when: [P.events.meeting],
+        pathname: "/x/meeting",
+        params: { [P.events.meeting]: "id" },
+        implied: [P.events.tab],
+      },
       // An event's Duplicate (#7897): New event filled in from it.
       {
         when: [P.events.duplicate],
