@@ -361,8 +361,9 @@ export const AUTH_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
   "/recruitment/confirm": HOME,
   // The gate draws No access yet in place of the page asked for, as the
   // phone's does (#6459), so the address goes to the app's first page,
-  // where the gate shows it, or the app to a member given a role since
-  // (`NO_ACCESS_HOME` in `preview.js`, behind the switch today).
+  // where the gate shows it, or the app to a member given a role since.
+  // Not behind the switch before the flip: today's shell still sends a
+  // locked-out member here, without the mark that keeps today's app.
   [NO_ACCESS_PATH]: redirect(HOME_PATH, {
     why: "the gate draws No access yet in place",
   }),

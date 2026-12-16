@@ -106,8 +106,8 @@ roles grant nothing gets tabs full of refusals), so the gate says what is true, 
 look again, since a role may have been given since, and Sign out
 (`apps/mobile/frapp/gate/app-gate.tsx`, and web's `apps/web/frapp/gate/no-access-page.tsx` since
 #6459, in the same words). Check again reads the permissions again, and the gate opens the page that
-was asked for once they grant something. With the switch on, today's `/no-access` address goes to the
-app's first page, where the gate draws it (`NO_ACCESS_HOME` in `apps/web/frapp/preview.js`). The gate hands the Terms to today's `/terms`, which hands the new look on to the new Terms
+was asked for once they grant something. The new gate sends no one to today's `/no-access`; the flip
+redirects that address to the app's first page, where the gate draws it (`AUTH_FLIP_MAP`). The gate hands the Terms to today's `/terms`, which hands the new look on to the new Terms
 prompt, `/x/terms` (Cutover 4.6, [#6564](https://github.com/frapplive/Frapp/issues/6564)).
 Today's root-level redirects (`useOnboardingRedirect`) still run over every phone route and send the
 same accounts to the same screens; the gate is what keeps a new screen from drawing first.

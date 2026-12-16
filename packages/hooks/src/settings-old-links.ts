@@ -436,7 +436,8 @@ const PHONE_ROUTE_PARAMS: Partial<
 /**
  * Where a phone route of today's settings opens in the new Settings, by its
  * route and params. One channel's settings (`/channel-settings`) is no page
- * of Settings: it opens the channel's details, the phone's own hand-off
+ * of Settings, so it answers today's screen here; the phone's hand-off and
+ * flip map open the channel's details for it instead
  * (`apps/mobile/lib/links/settings-handoff.tsx`, #6450).
  */
 export function oldPhoneSettingsLink(

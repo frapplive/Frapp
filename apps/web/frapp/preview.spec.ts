@@ -49,7 +49,6 @@ import {
   PREVIEW_ONLY_ROUTES,
   PUBLIC_ROUTES,
   CHAT_MOVES,
-  NO_ACCESS_HOME,
   currentAppAddress,
   currentAppPathFor,
   newFrappRedirects,
@@ -543,9 +542,8 @@ describe("new Frapp preview routing", () => {
       // Hours, Google Calendar's return and the ledger's member (#7713).
       3 +
       // A channel's settings, chat's New message and its chapter wizard
-      // (#6450), and today's no-access page (#6459).
+      // (#6450).
       3 +
-      1 +
       // `/preferences` on to Settings (3F10, #7452).
       1 +
       Object.keys(NEW_ADDRESS_ROUTES).length * 3 +
@@ -944,9 +942,13 @@ describe("addresses moved to the page that does their job (#7713)", () => {
     expect(at("/settings?tab=chat&page=chat-admin&channel=c1", "")).toBeNull();
   });
 
-  it("sends today's no-access page to the app's first page, where the gate draws it", () => {
-    expect(at(NO_ACCESS_HOME.from, ON)?.pathname).toBe(NO_ACCESS_HOME.to);
-    expect(at(NO_ACCESS_HOME.from, "")).toBeNull();
+  // Today's shell sends a locked-out member to a bare `/no-access` with
+  // `router.replace`, which drops `frapp_new`; a redirect behind the
+  // cookie would loop with the preview gate's way out (#6459 review). The
+  // new gate draws the page in place and sends no one there, so only the
+  // flip redirects it.
+  it("leaves today's no-access page alone behind the switch", () => {
+    expect(at("/no-access", ON)).toBeNull();
   });
 
   it("names Google Calendar's whole return among Events' moved parameters", () => {

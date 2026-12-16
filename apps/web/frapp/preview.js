@@ -119,18 +119,6 @@ export const FOUND_TODAY = Object.freeze({
 });
 
 /**
- * Today's no-access page (#3236): the new app's gate draws its own in place
- * of whatever page was asked for (`frapp/gate/no-access-page.tsx`, #6459),
- * so with the switch on the address goes to the app's first page
- * (`HOME_PATH`), where a member with no access gets it and one given a role
- * since gets the app. `preview.spec.ts` holds both ends to `routes.ts`.
- */
-export const NO_ACCESS_HOME = Object.freeze({
-  from: "/no-access",
-  to: "/messages",
-});
-
-/**
  * The new app's public pages (3G9, #7422): a chapter's interest form at
  * `/f/<slug>` and the withdraw link's page at `/withdraw`. (The bid
  * confirmation at `/recruitment/confirm` was one until #6561 served it to
@@ -754,13 +742,6 @@ export function newFrappRedirects() {
     ...movedActivityRedirects(),
     ...backworkRedirects(),
     ...movedAddressRedirects(),
-    {
-      source: NO_ACCESS_HOME.from,
-      has: ON,
-      missing: [{ type: "query", key: CURRENT_APP_PARAM }],
-      destination: NO_ACCESS_HOME.to,
-      permanent: false,
-    },
     {
       source: PREFERENCES_REDIRECT.from,
       has: ON,

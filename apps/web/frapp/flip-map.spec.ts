@@ -20,6 +20,7 @@ import {
   REPORTS_SETTINGS_PATH,
   STUDY_ZONES_SETTINGS_PATH,
 } from "@/lib/settings/settings-paths";
+import { HOME_PATH, NO_ACCESS_PATH } from "./routes";
 import {
   AUTH_FLIP_MAP,
   AUTH_STILL_BUILDING,
@@ -39,7 +40,6 @@ import {
   MOVED_ADDRESS_PARAMS,
   NEW_ADDRESS_ROUTES,
   NEW_FRAPP_ROUTES,
-  NO_ACCESS_HOME,
   OPEN_ROUTES,
   SIGN_IN_ROUTES,
   fitsAddress,
@@ -387,10 +387,10 @@ describe("every legacy web auth page has a home or a flip redirect", () => {
   // The gate draws No access yet in place (#6459): the old address goes to
   // the app's first page, as the switch sends it today.
   it("sends /no-access to the app's first page, where the gate draws it", () => {
-    expect(AUTH_FLIP_MAP["/no-access"]).toEqual(
-      expect.objectContaining({ kind: "redirect", to: NO_ACCESS_HOME.to }),
+    expect(AUTH_FLIP_MAP[NO_ACCESS_PATH]).toEqual(
+      expect.objectContaining({ kind: "redirect", to: HOME_PATH }),
     );
-    expect(NO_ACCESS_HOME.from).toBe("/no-access");
+    expect(NO_ACCESS_PATH).toBe("/no-access");
     expect(AUTH_STILL_BUILDING).not.toContain("/no-access");
   });
 
