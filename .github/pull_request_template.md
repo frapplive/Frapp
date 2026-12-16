@@ -29,8 +29,8 @@
 
 For a PR that changes `apps/web/frapp/**` or `apps/mobile/frapp/**`: how the change was run, and what was seen. Fill in the lines that apply; delete this section otherwise.
 
-- **Web:** the `web-app-walk` job link, or its summary line.
-- **Phone:** the `Emulator proof (healthy)` run link for this PR, or "not run on a phone" and why.
+- **Web:** the `web-app-walk` job link or its summary line, or "web walk not run" and why (a stacked PR runs no CI; a phone-only change skips it).
+- **Phone:** the `Emulator proof (healthy)` run link for this PR and its verdict (an `ADVISORY RED` leaves the job green, so read the summary), or "not run on a phone" and why.
 
 ## Checklist
 

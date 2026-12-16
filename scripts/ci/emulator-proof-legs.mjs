@@ -7,7 +7,9 @@
 //   (should fail). The second leg calibrates the judge; it says nothing about
 //   the pull request's own change.
 // - Any other pull request that changes `apps/mobile/**` runs the healthy leg
-//   only: does the app, with this change, still open channels in time.
+//   only: does the app, with this change, still open channels in time. That
+//   leg is advisory: a red verdict warns and the job stays green
+//   (mobile-emulator-proof.yml's header says why).
 //
 // Usage (the workflow's `legs` job): EVENT, PROOF_CHANGED ("true"/"false"),
 // REVERT and EXPECT in the environment; prints `matrix=<json>` for
@@ -20,15 +22,20 @@ export const HANG_FIX = "37c00e4";
 
 /**
  * @param {{ event: string, proofChanged: boolean, revert?: string, expect?: string }} input
- * @returns {Array<{ tree: string, revert: string, expect: string }>}
+ * @returns {Array<{ tree: string, revert: string, expect: string, advisory: boolean }>}
  */
 export function legs({ event, proofChanged, revert = "", expect = "pass" }) {
   if (event === "workflow_dispatch") {
-    return [{ tree: "dispatched", revert, expect: expect === "fail" ? "fail" : "pass" }];
+    return [{ tree: "dispatched", revert, expect: expect === "fail" ? "fail" : "pass", advisory: false }];
   }
-  const healthy = { tree: "healthy", revert: "", expect: "pass" };
-  if (!proofChanged) return [healthy];
-  return [healthy, { tree: "fix-reverted", revert: HANG_FIX, expect: "fail" }];
+  // Calibrating the judge is the proof's own business, so its legs stay red when they miss.
+  if (proofChanged) {
+    return [
+      { tree: "healthy", revert: "", expect: "pass", advisory: false },
+      { tree: "fix-reverted", revert: HANG_FIX, expect: "fail", advisory: false },
+    ];
+  }
+  return [{ tree: "healthy", revert: "", expect: "pass", advisory: true }];
 }
 
 if (isInvokedDirectly(import.meta.url)) {

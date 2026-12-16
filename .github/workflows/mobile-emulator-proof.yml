@@ -1,17 +1,21 @@
 name: Mobile emulator proof
 
-# A one-day proof (#8066, part of #8054): can a free GitHub runner build the
-# phone app, boot an Android emulator, open channels the way a member does,
-# and tell the 2026-12-15 channel hang (#8051, fixed by #8052) from a healthy
-# tree? It answers with numbers before anything is built on it.
+# The phone app's walk before merge (#8124, under #8054): a free GitHub runner
+# builds the phone app, boots an Android emulator, and opens channels the way a
+# member does. It began as a one-day proof (#8066) that it could tell the
+# 2026-12-15 channel hang (#8051, fixed by #8052) from a healthy tree.
 #
 # Advisory. It is not in CI_CHECKS (scripts/ci/lib/required-checks.mjs),
-# blocks nothing and runs on no schedule. It starts by hand, or on a pull
+# blocks nothing and runs on no schedule. On a phone pull request a red
+# verdict is a warning annotation and a line in the run's summary, and the
+# job stays green: the console and the agents read any failed check on a pull
+# request as a stop (apps/console/src/github-pulls.ts, checksOf), so a red job
+# would block where the rule says advisory. It starts by hand, or on a pull
 # request that changes the phone app (`apps/mobile/**`) or the proof's own
 # files (the paths below, which include Dependabot's action bumps of this
-# file). It joins the required roster once its healthy leg has run on pull
-# requests for 14 days with no false failure (#8124; the rule and its count:
-# docs/ci-cd/quality-gates.md, "The emulator walk"). A change to the demo
+# file), except the store records and Markdown under apps/mobile, which the
+# APK never reads. It becomes a required check by the rule in
+# docs/ci-cd/quality-gates.md, "The emulator walk" (#8124; counted on #8128). A change to the demo
 # seed, the stack script it shares with the web walk or the shared
 # dismiss-interstitials subflow, and nothing under apps/mobile, is left to a
 # dispatch. It holds no secret: the stack is a
@@ -36,6 +40,8 @@ on:
     paths:
       # The phone app: the healthy leg walks the change (#8124).
       - "apps/mobile/**"
+      - "!apps/mobile/store/**"
+      - "!apps/mobile/**/*.md"
       # The proof's own files: both legs, to calibrate the judge. Keep this
       # list the same as the `proof` filter in the `legs` job below.
       - ".github/workflows/mobile-emulator-proof.yml"
@@ -121,7 +127,13 @@ jobs:
           PROOF_CHANGED: ${{ steps.filter.outputs.proof || 'false' }}
           REVERT: ${{ inputs.revert }}
           EXPECT: ${{ inputs.expect }}
-        run: node scripts/ci/emulator-proof-legs.mjs | tee -a "$GITHUB_OUTPUT"
+        run: |
+          set -euo pipefail
+          line="$(node scripts/ci/emulator-proof-legs.mjs)"
+          case "$line" in
+            matrix=\[*) echo "$line" | tee -a "$GITHUB_OUTPUT" ;;
+            *) echo "::error::emulator-proof-legs.mjs printed no matrix: '$line'"; exit 1 ;;
+          esac
 
   proof:
     name: Emulator proof (${{ matrix.tree }})
@@ -139,6 +151,9 @@ jobs:
       REF: ${{ inputs.ref }}
       REVERT: ${{ matrix.revert }}
       EXPECT: ${{ matrix.expect }}
+      # True on a phone pull request's healthy leg: a red verdict warns and the
+      # job stays green (the header says why).
+      ADVISORY: ${{ matrix.advisory }}
       REPEATS: ${{ inputs.repeats || '4' }}
       # From the data, not the stall alarm's 5 s (#8066): on this emulator a
       # healthy tree's opens ran 2.98 to 5.65 s (24 opens, 4 runs; Maestro's
@@ -357,6 +372,11 @@ jobs:
               exit 1
             fi
             echo "Caught by: $catches" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "$got" != "$EXPECT" ] && [ "$ADVISORY" = "true" ]; then
+            echo "::warning title=Emulator walk (advisory)::the phone walk's verdict was $got, expected $EXPECT. Read this run's summary; a red when the app was fine is a false failure to log on #8128"
+            echo "ADVISORY RED: verdict $got, expected $EXPECT. The job stays green; see docs/ci-cd/quality-gates.md, The emulator walk." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
           [ "$got" = "$EXPECT" ] || { echo "::error::expected $EXPECT, got $got"; exit 1; }
 

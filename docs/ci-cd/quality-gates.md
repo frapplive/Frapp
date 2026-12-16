@@ -19,6 +19,7 @@ baseline story actually supports.
 | oasdiff against the PR base | `npm run check:api-breaking` | step in `api-contract-check` | **Advisory** | `apps/web` regenerates from this repo and deploys with the change |
 | `nestjs-typed` response schema | `npm run lint -w apps/api` | step in `lint-and-typecheck` | **`warn`** | A large undecorated-route backlog (count it, see below) and no ESLint baseline mechanism |
 | The app's own Android Kotlin compiles | `expo prebuild --platform android`, then `./gradlew :<module>:compileReleaseKotlin` per `apps/mobile/modules/*/android` | `android` in [`mobile-native-compile.yml`](../../.github/workflows/mobile-native-compile.yml), on PRs that change `apps/mobile/modules/`, `apps/mobile/package.json` or `package-lock.json` | **Advisory** | New with #6035, whose module extends expo-notifications' classes; nothing compiled that Kotlin before a merge, so a mistake surfaced as a red staging Android build. Compiles the modules only, not the app. Before it can be required it has to move into `ci.yml` behind the `changes` job: a required check from a `paths:`-filtered workflow waits forever on every PR that doesn't trigger it |
+| The phone app's walk | `.maestro/proof/channel-hang.yaml` on an Android emulator, judged by `scripts/ci/emulator-open-times.mjs` | `Emulator proof (healthy)` in [`mobile-emulator-proof.yml`](../../.github/workflows/mobile-emulator-proof.yml), on PRs that change `apps/mobile/**` | **Advisory** | Runs the change instead of reading it (#8124). A red verdict on a phone PR warns and leaves the job green. Becomes required by the rule in [§ The emulator walk](#the-emulator-walk) |
 | Stitch rules: lane, overlap and spec on a Stitch Loop pull request | `STITCH_RULES_DRY_RUN=1 PULL_NUMBER=<n> node scripts/ci/stitch-rules.mjs` (with `GITHUB_TOKEN` and `GITHUB_REPOSITORY`) | the `Stitch rules` check run, posted by [`stitch-rules.yml`](../../.github/workflows/stitch-rules.yml) on `stitch/…` pull requests only | **Advisory** | New with #7774 and not yet proven: whether Stitch fixes a red check that is not required is still to be seen on a live pull request, and a wrong required check would block every Stitch pull request. It runs after PR base guard, never in the merge queue, so making it required first needs a `merge_group` pass. Rules and how to change one: [`stitch-loop.md` § The Stitch rules check](stitch-loop.md#the-stitch-rules-check) |
 | Web and phone pairs: each registered pair's shells, contract specs and glyphs (#7629) | each pair's contract specs (the composer's: `npm run test -w apps/web -- frapp/chat/composer-files.spec.tsx` and `npm run test -w apps/mobile -- frapp/chat/composer.spec.tsx`); `npm run check:ui-rules` (lint probes plus [`ui-pairs.test.mjs`](../../scripts/ui-pairs.test.mjs)) | `web-tests`, `mobile-validate` and `mobile-tests-tokyo` run the contract specs; `lint-and-typecheck` runs `check:ui-rules` and the notice | **Required**; the one-side notice (`UI pairs (advisory)`) is advisory | Nothing to grandfather: the composer, the one registered pair, passed when it landed. A one-side change is only flagged (Paul, 2026-12-13) because a one-app fix is real and the contract catches drift itself. Register: [`ui-pairs.js`](../../packages/eslint-config/ui-pairs.js) |
 | jscpd duplication | `npm run check:duplication` | `duplicate-detection` | **Advisory** | No clone-level baseline exists; a repo-wide % is too coarse to block on |
@@ -109,16 +110,22 @@ Three guards keep it from passing having walked nothing. The spec runs only when
 
 ## The emulator walk
 
-`.github/workflows/mobile-emulator-proof.yml` builds the phone app, boots an Android emulator, and opens channels the way a member does ([`testing.md` § The emulator proof](../mobile/testing.md#the-emulator-proof-on-githubs-runners-8066)). Since #8124 its healthy leg, `Emulator proof (healthy)`, runs on every pull request that changes `apps/mobile/**`. It is **advisory**: it is not in `CI_CHECKS`, so a red run blocks nothing.
+`.github/workflows/mobile-emulator-proof.yml` builds the phone app, boots an Android emulator, and opens channels the way a member does ([`testing.md` § The emulator proof](../mobile/testing.md#the-emulator-proof-on-githubs-runners-8066)). Since #8124 its healthy leg, `Emulator proof (healthy)`, runs on every pull request that changes `apps/mobile/**`, except the store records and Markdown there. It is **advisory**: it is not in `CI_CHECKS`. On a phone pull request a red verdict is a warning annotation and an `ADVISORY RED` line in the run's summary, and the job stays green. The console and the agents read any failed check on a pull request as a stop (`checksOf` in `apps/console/src/github-pulls.ts`), so a red job would block. While it runs (about 35 minutes) the console still shows the pull request's checks as running.
 
-It joins `CI_CHECKS` in [`required-checks.mjs`](../../scripts/ci/lib/required-checks.mjs) once it has run on pull requests for **14 days with no false failure** (Paul, 2026-12-16, #8124):
+It becomes required once both of these hold (Paul, 2026-12-16, #8124):
 
-- A **false failure** is a red run when the app was fine: a flake, a slow runner, a line drawn too tight. One restarts the 14 days.
-- A red run that caught a real fault in the pull request's change is a catch. It neither counts as a false failure nor restarts the clock.
-- A job that died before its first repo step is Actions infra and counts neither way.
-- The fix-reverted leg calibrates the judge on the proof's own pull requests (#8103) and is not counted.
+- **14 days clean.** For 14 consecutive days, at least one phone pull request ran the healthy leg each day and none of those runs was a false failure. A **false failure** is a red verdict when the app was fine: a flake, a slow runner, or a line drawn too tight, such as the idle-CPU line, which isn't yet measured on a proven Chat home sample. One false failure restarts the 14 days. A red verdict that caught a real fault in the change is a catch, and doesn't restart the clock. A job that died before its first repo step is Actions infra and counts neither way.
+- **The judge still catches the hang.** The fix-reverted leg, which calibrates the judge on the proof's own pull requests, is green on its latest run: it went red because the hang came back. #8103 records that it stopped catching it. A green healthy leg means nothing while the judge can't fail.
 
-The count is kept on [#8128](https://github.com/frapplive/Frapp/issues/8128): its start date, each false failure with its run link, and each catch. The pull request that promotes the walk links that issue as its evidence.
+The count is kept on [#8128](https://github.com/frapplive/Frapp/issues/8128): its start date, each false failure with its run link, and each catch.
+
+**Promoting it is more than a roster line.** A required check from a workflow filtered by `paths:` waits forever on every pull request that doesn't start it, and the merge queue runs every required gate ([§ The gates](#the-gates-and-why-each-has-the-posture-it-does)). The promoting pull request does three things:
+
+1. It moves the job into `ci.yml` behind an `apps/mobile` output of the `changes` job, so it runs in the queue as well.
+2. It drops the advisory pass, so a red verdict fails the job.
+3. It adds the job's name to `CI_CHECKS` in [`required-checks.mjs`](../../scripts/ci/lib/required-checks.mjs).
+
+The Android Kotlin compile row above has the same requirement.
 
 ## Request budgets
 

@@ -223,24 +223,25 @@ describe("emulator-proof-legs (#8124)", () => {
   // The quoted paths in a YAML block, from its first line to the line that ends it.
   const quotedPaths = (from, to) => {
     const block = workflow.slice(workflow.indexOf(from), workflow.indexOf(to, workflow.indexOf(from)));
-    return [...block.matchAll(/^\s+- "([^"]+)"$/gm)].map((m) => m[1]);
+    // Every list item, quoted or not, so an unquoted path cannot slip past the parity check below.
+    return [...block.matchAll(/^\s+- (?!name:)(.+)$/gm)].map((m) => m[1].trim().replace(/^"(.*)"$/, "$1"));
   };
 
-  it("runs the healthy leg only on a phone pull request that leaves the proof alone", () => {
-    assert.deepEqual(legs({ event: "pull_request", proofChanged: false }), [{ tree: "healthy", revert: "", expect: "pass" }]);
+  it("runs the healthy leg only, advisory, on a phone pull request that leaves the proof alone", () => {
+    assert.deepEqual(legs({ event: "pull_request", proofChanged: false }), [{ tree: "healthy", revert: "", expect: "pass", advisory: true }]);
   });
 
   it("runs both legs, the second with the hang's fix reverted, when the proof's own files change", () => {
     assert.deepEqual(legs({ event: "pull_request", proofChanged: true }), [
-      { tree: "healthy", revert: "", expect: "pass" },
-      { tree: "fix-reverted", revert: HANG_FIX, expect: "fail" },
+      { tree: "healthy", revert: "", expect: "pass", advisory: false },
+      { tree: "fix-reverted", revert: HANG_FIX, expect: "fail", advisory: false },
     ]);
     assert.equal(HANG_FIX, "37c00e4");
   });
 
   it("runs one leg with the dispatch's inputs, never an expectation other than pass or fail", () => {
     assert.deepEqual(legs({ event: "workflow_dispatch", proofChanged: false, revert: "abc123", expect: "fail" }), [
-      { tree: "dispatched", revert: "abc123", expect: "fail" },
+      { tree: "dispatched", revert: "abc123", expect: "fail", advisory: false },
     ]);
     assert.equal(legs({ event: "workflow_dispatch", proofChanged: true, expect: "maybe" })[0].expect, "pass");
   });
@@ -254,15 +255,35 @@ describe("emulator-proof-legs (#8124)", () => {
     assert.equal(out.status, 0, out.stderr);
     const [key, json] = [out.stdout.slice(0, 7), out.stdout.slice(7).trim()];
     assert.equal(key, "matrix=");
-    assert.deepEqual(JSON.parse(json), [{ tree: "dispatched", revert: 'x"},{"tree":"y', expect: "pass" }]);
+    assert.deepEqual(JSON.parse(json), [{ tree: "dispatched", revert: 'x"},{"tree":"y', expect: "pass", advisory: false }]);
   });
 
   it("triggers on every phone change, and the `proof` filter names exactly the trigger's other paths", () => {
     const trigger = quotedPaths("  pull_request:\n", "  workflow_dispatch:");
     const filter = quotedPaths("            proof:\n", "      - name: Pick the legs");
-    assert.ok(trigger.includes("apps/mobile/**"), "a phone pull request must start the proof");
-    assert.deepEqual(filter, trigger.filter((path) => path !== "apps/mobile/**"));
+    const phone = ["apps/mobile/**", "!apps/mobile/store/**", "!apps/mobile/**/*.md"];
+    assert.deepEqual(trigger.slice(0, 3), phone, "a phone pull request starts the proof; the store records and Markdown do not");
+    assert.deepEqual(filter, trigger.slice(3));
     assert.ok(filter.includes("scripts/ci/emulator-proof-legs.mjs"));
+  });
+
+  it("keeps an advisory leg's job green on a red verdict, and fails every other leg that misses", () => {
+    const expectStep = workflow.slice(workflow.indexOf("      - name: Expect ${{ matrix.expect }}"), workflow.indexOf("      - name: Show the API log"));
+    assert.match(expectStep, /if \[ "\$got" != "\$EXPECT" \] && \[ "\$ADVISORY" = "true" \]; then\n\s+echo "::warning [^\n]+\n[^\n]+\n\s+exit 0/);
+    assert.match(expectStep, /\[ "\$got" = "\$EXPECT" \] \|\| \{ echo "::error::expected \$EXPECT, got \$got"; exit 1; \}/);
+    assert.match(workflow, /ADVISORY: \$\{\{ matrix\.advisory \}\}/);
+  });
+
+  it("fails the legs job when the script prints no matrix", () => {
+    const pick = workflow.slice(workflow.indexOf("      - name: Pick the legs"), workflow.indexOf("\n  proof:\n"));
+    assert.match(pick, /set -euo pipefail/);
+    assert.match(pick, /printed no matrix[^\n]*exit 1/);
+  });
+
+  it("feeds the filter's answer to the script, and runs the filter on every pull request", () => {
+    const pick = workflow.slice(workflow.indexOf("      - name: Did the proof's own files change"), workflow.indexOf("\n  proof:\n"));
+    assert.match(pick, /id: filter\n\s+if: github\.event_name == 'pull_request'\n/);
+    assert.match(pick, /PROOF_CHANGED: \$\{\{ steps\.filter\.outputs\.proof \|\| 'false' \}\}/);
   });
 
   it("takes its matrix from the legs job, and stays off the required roster", () => {
