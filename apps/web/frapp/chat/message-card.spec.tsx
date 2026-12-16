@@ -344,8 +344,9 @@ function vote(userId: string, optionId: string) {
   };
 }
 
-function option(label: string) {
-  return screen.getByRole("button", { name: new RegExp(`^${label}, `) });
+/** A pick-one poll's option is a radio, a pick-any poll's a checkbox. */
+function option(label: string, role: "radio" | "checkbox" = "radio") {
+  return screen.getByRole(role, { name: new RegExp(`^${label}, `) });
 }
 
 describe("the poll card", () => {
@@ -372,8 +373,67 @@ describe("the poll card", () => {
 
   it("groups the options under the question", () => {
     draw(message({ kind: "poll", payload: POLL_PAYLOAD }));
+    const group = screen.getByRole("radiogroup", { name: "formal date" });
+    expect(within(group).getAllByRole("radio")).toHaveLength(3);
+  });
+
+  it("marks a pick-one poll's options round, one ticked (#8070)", () => {
+    const { container } = draw(
+      message({
+        kind: "poll",
+        payload: POLL_PAYLOAD,
+        actions: POLL_VOTES,
+      } as Partial<ChatMessage>),
+    );
+    expect(screen.getByText("Poll")).toBeTruthy();
+    expect(screen.queryByText(/Pick any/)).toBeNull();
+    const marks = container.querySelectorAll("[data-shape]");
+    expect(marks).toHaveLength(3);
+    for (const mark of marks) {
+      expect(mark.getAttribute("data-shape")).toBe("round");
+    }
+    expect(container.querySelectorAll("[data-checked]")).toHaveLength(1);
+    expect(option("april 11").getAttribute("aria-checked")).toBe("true");
+    expect(option("april 18").getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("marks a pick-any poll's options square, keeping every pick ticked (#8070)", async () => {
+    const { act, container } = draw(
+      message({
+        kind: "poll",
+        payload: { ...POLL_PAYLOAD, choice_mode: "multi" },
+        actions: [
+          { ...vote(VIEWER, "a"), payload: { option_id: ["a", "c"] } },
+          { ...vote("u2", "b"), payload: { option_id: ["b"] } },
+        ],
+      } as Partial<ChatMessage>),
+    );
+    expect(screen.getByText("Poll · Pick any")).toBeTruthy();
+    expect(screen.queryByText(/Select one or more/)).toBeNull();
     const group = screen.getByRole("group", { name: "formal date" });
-    expect(within(group).getAllByRole("button")).toHaveLength(3);
+    expect(within(group).getAllByRole("checkbox")).toHaveLength(3);
+    const marks = container.querySelectorAll("[data-shape]");
+    expect(marks).toHaveLength(3);
+    for (const mark of marks) {
+      expect(mark.getAttribute("data-shape")).toBe("square");
+    }
+    expect(option("april 11", "checkbox").getAttribute("aria-checked")).toBe(
+      "true",
+    );
+    expect(option("april 18", "checkbox").getAttribute("aria-checked")).toBe(
+      "false",
+    );
+    expect(option("april 25", "checkbox").getAttribute("aria-checked")).toBe(
+      "true",
+    );
+    expect(container.querySelectorAll("[data-checked]")).toHaveLength(2);
+    // A press takes one back through the same vote path, keeping the other.
+    await userEvent.click(option("april 11", "checkbox"));
+    expect(act).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "m1" }),
+      "vote",
+      { option_id: ["c"] },
+    );
   });
 
   it("builds two quick presses on a multi-choice poll on each other", async () => {
@@ -383,8 +443,8 @@ describe("the poll card", () => {
         payload: { ...POLL_PAYLOAD, choice_mode: "multi" },
       } as Partial<ChatMessage>),
     );
-    await userEvent.click(option("april 11"));
-    await userEvent.click(option("april 18"));
+    await userEvent.click(option("april 11", "checkbox"));
+    await userEvent.click(option("april 18", "checkbox"));
     expect(act).toHaveBeenNthCalledWith(
       1,
       expect.objectContaining({ id: "m1" }),
@@ -421,14 +481,38 @@ describe("the poll card", () => {
         actions: POLL_VOTES,
       } as Partial<ChatMessage>),
     );
-    expect(option("april 11").getAttribute("aria-pressed")).toBe("true");
-    expect(option("april 18").getAttribute("aria-pressed")).toBe("false");
+    expect(option("april 11").getAttribute("aria-checked")).toBe("true");
+    expect(option("april 18").getAttribute("aria-checked")).toBe("false");
     await userEvent.click(option("april 18"));
     expect(act).toHaveBeenCalledWith(
       expect.objectContaining({ id: "m1" }),
       "vote",
       { option_id: "b" },
     );
+  });
+
+  it("keeps a closed pick-any poll's marks, dimmed, and stops asking to pick", () => {
+    const { container } = draw(
+      message({
+        kind: "poll",
+        payload: {
+          ...POLL_PAYLOAD,
+          choice_mode: "multi",
+          closed_at: "2026-11-30T10:00:00Z",
+        },
+        actions: [{ ...vote(VIEWER, "a"), payload: { option_id: ["a"] } }],
+      } as Partial<ChatMessage>),
+    );
+    expect(screen.queryByText(/Pick any/)).toBeNull();
+    expect(
+      screen.getByText(/^More than one choice was allowed · /),
+    ).toBeTruthy();
+    const marks = container.querySelectorAll("[data-shape]");
+    expect(marks).toHaveLength(3);
+    for (const mark of marks) {
+      expect(mark.className).toContain("fr:opacity-disabled");
+    }
+    expect(container.querySelectorAll("[data-checked]")).toHaveLength(1);
   });
 
   it("takes no vote once closed", async () => {
@@ -872,7 +956,7 @@ describe("every other card", () => {
     const row = screen.getByRole("listitem");
     expect(within(row).getByText("formal date")).toBeTruthy();
     expect(
-      within(row).queryByRole("button", { name: /, \d+ votes?$/ }),
+      within(row).queryByRole("radio", { name: /, \d+ votes?$/ }),
     ).toBeNull();
   });
 });

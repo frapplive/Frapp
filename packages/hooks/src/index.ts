@@ -16,7 +16,6 @@ export * from "./backwork-course-edit";
 export * from "./backwork-library";
 export * from "./backwork-upload";
 export * from "./backwork-view";
-export * from "./bid-house";
 export * from "./calendar-birthdays";
 export * from "./calendar-tasks";
 export * from "./calendar-time-grid";
@@ -73,7 +72,6 @@ export * from "./gone-record";
 export * from "./google-drive-line";
 export * from "./held-row-saves";
 export * from "./hide-conversation";
-export * from "./house-layout";
 export * from "./invite-card";
 export * from "./invite-role-choices";
 export * from "./join-errors";
@@ -288,3 +286,7 @@ export * from "./use-welcome-back";
 export * from "./use-who-can";
 export * from "./welcome-back";
 export * from "./whats-new-seen";
+// The house of rooms and the bid's house moved to @repo/validation so the
+// API's bid email draws the same house (#6566); still exported from here.
+export * from "@repo/validation/bid-house";
+export * from "@repo/validation/house-layout";

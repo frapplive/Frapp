@@ -676,14 +676,14 @@ describe("the thread pane", () => {
       heldRoot: message("root", "u2", "formal date", poll),
       tools: tools({ act }),
     });
-    const [first, reply] = screen.getAllByRole("group", {
+    const [first, reply] = screen.getAllByRole("radiogroup", {
       name: "formal date",
     });
     await userEvent.click(
-      within(first!).getByRole("button", { name: /^april 11, / }),
+      within(first!).getByRole("radio", { name: /^april 11, / }),
     );
     await userEvent.click(
-      within(reply!).getByRole("button", { name: /^april 18, / }),
+      within(reply!).getByRole("radio", { name: /^april 18, / }),
     );
     expect(act).toHaveBeenNthCalledWith(
       1,
@@ -716,7 +716,7 @@ describe("the thread pane", () => {
       } as Partial<ChatMessage>),
     ];
     pane({ tools: tools({ act: null }) });
-    expect(screen.getByRole("button", { name: /^april 11, / })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: /^april 11, / })).toBeDisabled();
   });
 
   it("says why a reply didn't send, and keeps it as a row to retry", async () => {

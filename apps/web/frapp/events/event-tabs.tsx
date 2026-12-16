@@ -6,6 +6,7 @@ import type { EventAgenda } from "@repo/hooks/event-agenda";
 import type {
   EventMinutes as EventMinutesData,
   MinutesPeople,
+  MinutesTaskRow,
 } from "@repo/hooks/event-minutes";
 import {
   EVENT_PAGE_TAB_WORDS,
@@ -40,12 +41,15 @@ export function EventTabs({
   minutesPeople,
   people,
   marking,
+  onMakeTask,
 }: {
   eventName: string;
   agenda: EventAgenda;
   minutes: EventMinutesData;
   /** The minutes' People (`useMinutesPeople`), once they say who came. */
   minutesPeople: MinutesPeople | null;
+  /** A Not tasks row's Make a task (#6062): the page opens the form. */
+  onMakeTask: (row: MinutesTaskRow) => void;
   /** The event's own people: People before the minutes say who came. */
   people: ReactNode;
   /**
@@ -61,6 +65,7 @@ export function EventTabs({
           minutes,
           people: minutesPeople,
           onOpenPart: (part) => pushAddress({ [PART_PARAM]: part }),
+          onMakeTask,
         })
       : null;
   const tabs = eventPageTabs({

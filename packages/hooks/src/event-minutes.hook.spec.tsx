@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
   drafting: null as unknown,
   draftingPending: false,
   update: vi.fn(),
+  canManageTasks: false,
 }));
 
 /** Stored minutes are read through their schema, which takes ids as UUIDs. */
@@ -58,6 +59,7 @@ vi.mock("./use-meetings", () => ({
   useMeeting: (id: string | null) =>
     query(id ? state.meeting : undefined, id ? state.meetingError : null),
   useMeetingActionItemTasks: () => query(state.marks),
+  useCanManageTasks: () => state.canManageTasks,
   useMeetingDraft: () =>
     state.draftingPending ? query(undefined) : query(state.drafting),
   useUpdateMeeting: () => ({ mutateAsync: state.update }),
@@ -107,6 +109,7 @@ function meeting(fields: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
+  state.canManageTasks = false;
   state.list = [{ id: "m1", status: "posted" }];
   state.listError = null;
   state.meeting = meeting();
@@ -287,6 +290,21 @@ describe("useEventMinutes", () => {
       { part: "announcements", label: "Announcements", count: "2" },
       { part: "discussion_log", label: "Discussion", count: "2 topics" },
     ]);
+  });
+
+  it("offers the Not tasks rows to a reader who may give tasks, and to nobody else (#6062)", () => {
+    state.marks = [];
+    const makeable = () => {
+      const answer = renderHook(() => useEventMinutes("e1")).result.current;
+      if (answer.status !== "posted" || answer.tasks.status !== "ready") {
+        throw new Error(answer.status);
+      }
+      return answer.tasks.notTasks.map((row) => row.makeable);
+    };
+    expect(makeable().length).toBeGreaterThan(0);
+    expect(makeable().some(Boolean)).toBe(false);
+    state.canManageTasks = true;
+    expect(makeable().every(Boolean)).toBe(true);
   });
 
   it("adds the transcript row, with no length: posting deleted the recording", () => {

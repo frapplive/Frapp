@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { BidAcceptedPayload } from "@repo/chat-core/bid-accepted";
-import { HOUSE_FLOOR_ROOMS_MAX } from "@repo/hooks/house-layout";
+import { HOUSE_FLOOR_ROOMS_MAX } from "@repo/validation/house-layout";
 import { BID_WORDS } from "@repo/validation";
 import { CHAT_PATH } from "../shell/pages";
 import { Button } from "../ui/button";

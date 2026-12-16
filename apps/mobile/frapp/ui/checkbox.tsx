@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text } from "react-native";
 import { selectionHaptic } from "@/lib/haptics";
-import { color, opacity, radius, size, space, text } from "../theme";
-import { Symbol } from "./symbol";
+import { color, opacity, size, space, text } from "../theme";
+import { ChoiceMark } from "./choice-mark";
 
 /**
  * A checkbox: one thing agreed to or picked, with its words beside it (the
@@ -56,11 +56,7 @@ export function Checkbox({
         pressed && styles.pressed,
       ]}
     >
-      <View style={[styles.box, checked ? styles.ticked : styles.empty]}>
-        {checked ? (
-          <Symbol name="check" size="small" tint={color.onMainButton} />
-        ) : null}
-      </View>
+      <ChoiceMark shape="square" checked={checked} />
       {lead}
       {wordless ? null : (
         <Text style={[styles.words, struck && styles.struck]}>{children}</Text>
@@ -78,16 +74,6 @@ const styles = StyleSheet.create({
   },
   off: { opacity: opacity.disabled },
   pressed: { opacity: opacity.pressed },
-  box: {
-    width: size.icon,
-    height: size.icon,
-    borderRadius: radius.mark,
-    borderWidth: 2,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  empty: { borderColor: color.controlMark },
-  ticked: { borderColor: color.mainButton, backgroundColor: color.mainButton },
   words: { ...text("body"), color: color.text, flexShrink: 1 },
   struck: { color: color.textMuted, textDecorationLine: "line-through" },
 });

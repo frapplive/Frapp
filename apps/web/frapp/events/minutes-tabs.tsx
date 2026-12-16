@@ -23,6 +23,7 @@ import {
   minutesTabsShown,
   minutesTasksView,
   useMinutesCanAddEvents,
+  useMinutesItemTask,
   useMinutesDecisionsOpened,
   useMinutesShownRows,
   withDraftActionItem,
@@ -44,6 +45,7 @@ import {
   withTellMessage,
   withTellRecipient,
   withoutTell,
+  type ActionItemWho,
   type MeetingActionItem,
   type MinutesDraftTaskRow,
   type MinutesDraftTellRow,
@@ -66,6 +68,9 @@ import { Choice, type SegmentOption } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
+import { toast } from "../ui/toast";
+import { IconButton } from "../ui/icon-button";
+import { toastLine } from "../root/toast-bridge";
 import { ActionItemWhoChip } from "./action-item-who";
 import { TellRecipientChip } from "./tell-recipient";
 
@@ -96,11 +101,14 @@ export function minutesTabPanels({
   minutes,
   people,
   onOpenPart,
+  onMakeTask,
 }: {
   minutes: TabbedEventMinutes;
   /** `null` where the chapter shows readers no attendance: no People tab. */
   people: MinutesPeople | null;
   onOpenPart: (part: MinutesPart) => void;
+  /** A Not tasks row's Make a task (#6062): the page opens the form. */
+  onMakeTask: (row: MinutesTaskRow) => void;
 }): {
   tabs: readonly MinutesTab[];
   /** Each tab's name, and a draft's Tasks count of what has nobody yet. */
@@ -118,7 +126,11 @@ export function minutesTabPanels({
       minutes.status === "draft" ? (
         <DraftTasksTab minutes={minutes} />
       ) : (
-        <MinutesTasksTab tasks={minutes.tasks} />
+        <MinutesTasksTab
+          meetingId={minutes.meeting.id}
+          tasks={minutes.tasks}
+          onMakeTask={onMakeTask}
+        />
       ),
     people: people ? (
       <MinutesPeopleTab people={people} />
@@ -412,7 +424,15 @@ function DecisionRow({
  * only; while Mine is on, a line over the list says so with its Show all.
  * Until the marks are read none of it shows: any item may already be a task.
  */
-function MinutesTasksTab({ tasks }: { tasks: PostedMinutes["tasks"] }) {
+function MinutesTasksTab({
+  meetingId,
+  tasks,
+  onMakeTask,
+}: {
+  meetingId: string;
+  tasks: PostedMinutes["tasks"];
+  onMakeTask: (row: MinutesTaskRow) => void;
+}) {
   const [filter, setFilter] = useState<MinutesTasksFilter>("all");
   const copy = MINUTES_PAGE_COPY.tasks;
   if (tasks.status === "loading") {
@@ -464,7 +484,18 @@ function MinutesTasksTab({ tasks }: { tasks: PostedMinutes["tasks"] }) {
             action={section.filterable ? filterButton : undefined}
             rows={section.rows}
             shown={MINUTES_TASKS_SHOWN}
-            render={(row) => <TaskRow key={row.index} row={row} />}
+            render={(row) =>
+              row.makeable ? (
+                <MakeableTaskRow
+                  key={row.index}
+                  meetingId={meetingId}
+                  row={row}
+                  onMakeTask={() => onMakeTask(row)}
+                />
+              ) : (
+                <TaskRow key={row.index} row={row} />
+              )
+            }
           />
         ) : null,
       )}
@@ -735,8 +766,8 @@ const FACES_SHOWN = 3;
 /**
  * One action item: where its task stands as its symbol (the task circle for
  * one never made a task), who and when on its line, the faces of whoever has
- * it. It opens its task only for a reader the marks give the task's id
- * (`tasks:manage`): a member's own row can't open its task yet (#6449).
+ * it. It opens its task for a reader the marks give the task's id: one with
+ * `tasks:manage`, or the member it went to (#6062).
  */
 function TaskRow({ row }: { row: MinutesTaskRow }) {
   const { avatarFor, avatarTintFor, nameFor } = useMemberDisplayNames();
@@ -766,6 +797,67 @@ function TaskRow({ row }: { row: MinutesTaskRow }) {
             ))}
           </FaceStack>
         ) : undefined
+      }
+    />
+  );
+}
+
+/**
+ * A Not tasks row, for a reader who may give tasks (#6062; Winston,
+ * 2026-11-25: "i want to be able to assign people to tasks from the
+ * minutes"): Assign, a people chip whose picks make the task theirs once
+ * the finder closes, and ⋯ (a right click too) with Make a task, New task's
+ * own form opened on the item. Either way the task is made over the
+ * action-item route, linked to the minutes, and the row turns into an Open
+ * task with its faces.
+ */
+function MakeableTaskRow({
+  meetingId,
+  row,
+  onMakeTask,
+}: {
+  meetingId: string;
+  row: MinutesTaskRow;
+  onMakeTask: () => void;
+}) {
+  const copy = MINUTES_PAGE_COPY.tasks;
+  const make = useMinutesItemTask(meetingId);
+  const [who, setWho] = useState<ActionItemWho>({ kind: "nobody" });
+  const send = async () => {
+    const outcome = await make.assign(row, who);
+    if (!outcome) return;
+    // A refusal keeps the picks, so trying again needs no picking again.
+    if (outcome.ok) setWho({ kind: "nobody" });
+    toast({
+      line: outcome.ok ? outcome.line : toastLine(outcome.line, outcome.detail),
+    });
+  };
+  return (
+    <Row
+      lead={<TaskCircle overdue={false} />}
+      title={row.title}
+      meta={row.meta}
+      trailing={
+        <span className="fr:flex fr:shrink-0 fr:items-center fr:gap-2">
+          <ActionItemWhoChip
+            label={copy.assignLabel(row.title)}
+            placeholder={copy.assign}
+            offerInvited={false}
+            who={who}
+            onChange={setWho}
+            onDone={() => void send()}
+            // Escape or a click away is a change of mind: nothing is made.
+            onDismiss={() => setWho({ kind: "nobody" })}
+          />
+          <IconButton
+            size="small"
+            label={copy.makeTaskOf(row.title)}
+            word={copy.makeTask}
+            onClick={onMakeTask}
+          >
+            <S.task aria-hidden="true" />
+          </IconButton>
+        </span>
       }
     />
   );

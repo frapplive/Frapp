@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { HOUSE_STATES, type HouseState } from "@repo/hooks/house-layout";
+import { HOUSE_STATES, type HouseState } from "@repo/validation/house-layout";
 import { northfieldHouse } from "@repo/hooks/house-fixtures";
 import { faceTint } from "@repo/theme/tokens";
 import { House } from "../onboarding/house";

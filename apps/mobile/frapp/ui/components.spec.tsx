@@ -1455,15 +1455,17 @@ describe("a toast", () => {
       </>,
     );
     const undo = vi.fn();
-    act(() =>
-      toast({ line: "Deleted", action: { label: "Undo", onAction: undo } }),
-    );
+    act(() => {
+      toast({ line: "Deleted", action: { label: "Undo", onAction: undo } });
+    });
     expect(texts()).toEqual(["The screen", "Deleted", "Undo"]);
     // A screen reader is told the action is there, not only the line.
     expect(AccessibilityInfo.announceForAccessibility).toHaveBeenLastCalledWith(
       "Deleted. Undo available.",
     );
-    act(() => toast({ line: "Moved to Minutes" }));
+    act(() => {
+      toast({ line: "Moved to Minutes" });
+    });
     expect(texts()).toEqual(["The screen", "Moved to Minutes"]);
     expect(AccessibilityInfo.announceForAccessibility).toHaveBeenLastCalledWith(
       "Moved to Minutes",
@@ -1485,9 +1487,9 @@ describe("a toast", () => {
         <Toaster />
       </>,
     );
-    act(() =>
-      toast({ line: "Posted, but not saved on this phone.", lasting: true }),
-    );
+    act(() => {
+      toast({ line: "Posted, but not saved on this phone.", lasting: true });
+    });
     act(() => {
       vi.advanceTimersByTime(60_000);
     });
@@ -1505,13 +1507,15 @@ describe("a toast", () => {
       </>,
     );
     const undo = vi.fn();
-    act(() =>
-      toast({ line: "Deleted", action: { label: "Undo", onAction: undo } }),
-    );
+    act(() => {
+      toast({ line: "Deleted", action: { label: "Undo", onAction: undo } });
+    });
     act(() => pressable("Undo").props.onPress());
     expect(undo).toHaveBeenCalledTimes(1);
     expect(texts()).toEqual(["The screen"]);
-    act(() => toast({ line: "Deleted" }));
+    act(() => {
+      toast({ line: "Deleted" });
+    });
     act(() => {
       vi.advanceTimersByTime(4900);
     });
@@ -1538,7 +1542,9 @@ describe("a toast", () => {
     it("one with an action stays until its action is pressed", async () => {
       await withScreenReader();
       const undo = vi.fn();
-      act(() => toast(deleted(undo)));
+      act(() => {
+      toast(deleted(undo));
+    });
       act(() => {
         vi.advanceTimersByTime(30_000);
       });
@@ -1551,10 +1557,14 @@ describe("a toast", () => {
     it("and goes on its Dismiss, or on VoiceOver's two-finger scrub", async () => {
       await withScreenReader();
       const undo = vi.fn();
-      act(() => toast(deleted(undo)));
+      act(() => {
+      toast(deleted(undo));
+    });
       act(() => pressable(CONTROL_WORDS.dismiss).props.onPress());
       expect(texts()).toEqual([]);
-      act(() => toast(deleted(undo)));
+      act(() => {
+      toast(deleted(undo));
+    });
       act(() =>
         tree!.root
           .findByProps({ testID: "toast" })
@@ -1567,7 +1577,9 @@ describe("a toast", () => {
     it("TalkBack is a screen reader too: Android's own timeout does not take it down", async () => {
       Platform.OS = "android";
       await withScreenReader();
-      await act(async () => toast(deleted()));
+      await act(async () => {
+      toast(deleted());
+    });
       act(() => {
         vi.advanceTimersByTime(30_000);
       });
@@ -1580,7 +1592,9 @@ describe("a toast", () => {
 
     it("one with no action still leaves after five seconds, with no Dismiss", async () => {
       await withScreenReader();
-      act(() => toast({ line: "Moved to Minutes" }));
+      act(() => {
+      toast({ line: "Moved to Minutes" });
+    });
       expect(pressables(CONTROL_WORDS.dismiss)).toHaveLength(0);
       act(() => {
         vi.advanceTimersByTime(5100);
@@ -1592,9 +1606,9 @@ describe("a toast", () => {
   it("a screen reader switched on under a toast with an action keeps it, and says nothing twice", async () => {
     vi.useFakeTimers();
     await draw(<Toaster />);
-    act(() =>
-      toast({ line: "Deleted", action: { label: "Undo", onAction: vi.fn() } }),
-    );
+    act(() => {
+      toast({ line: "Deleted", action: { label: "Undo", onAction: vi.fn() } });
+    });
     act(() => {
       vi.advanceTimersByTime(3000);
     });
@@ -1625,9 +1639,9 @@ describe("a toast", () => {
     ).mockResolvedValueOnce(30_000);
     vi.useFakeTimers();
     await draw(<Toaster />);
-    await act(async () =>
-      toast({ line: "Deleted", action: { label: "Undo", onAction: vi.fn() } }),
-    );
+    await act(async () => {
+      toast({ line: "Deleted", action: { label: "Undo", onAction: vi.fn() } });
+    });
     expect(
       AccessibilityInfo.getRecommendedTimeoutMillis,
     ).toHaveBeenLastCalledWith(5000);
@@ -1648,9 +1662,9 @@ describe("a toast", () => {
     ).mockRejectedValueOnce(new Error("no accessibility service"));
     vi.useFakeTimers();
     await draw(<Toaster />);
-    await act(async () =>
-      toast({ line: "Deleted", action: { label: "Undo", onAction: vi.fn() } }),
-    );
+    await act(async () => {
+      toast({ line: "Deleted", action: { label: "Undo", onAction: vi.fn() } });
+    });
     expect(texts()).toEqual(["Deleted", "Undo"]);
     act(() => {
       vi.advanceTimersByTime(5100);
@@ -1670,9 +1684,9 @@ describe("a toast", () => {
     );
     vi.useFakeTimers();
     await draw(<Toaster />);
-    await act(async () =>
-      toast({ line: "Deleted", action: { label: "Undo", onAction: vi.fn() } }),
-    );
+    await act(async () => {
+      toast({ line: "Deleted", action: { label: "Undo", onAction: vi.fn() } });
+    });
     const heard = vi
       .mocked(AccessibilityInfo.addEventListener)
       .mock.calls.findLast(
@@ -1693,7 +1707,9 @@ describe("where a toast lives", () => {
   // recorder's bar.
   it("comes down from the top of the screen, not up from its foot", async () => {
     await draw(<Toaster />);
-    act(() => toast({ line: "Note saved" }));
+    act(() => {
+      toast({ line: "Note saved" });
+    });
     const shown = tree!.root.findByProps({ testID: "toast" });
     const style = StyleSheet.flatten(shown.props.style);
     expect(style.top).toEqual(expect.any(Number));
@@ -1705,9 +1721,9 @@ describe("where a toast lives", () => {
   it("goes when the new Frapp goes, and never comes back with a stale Undo", async () => {
     const undo = vi.fn();
     await draw(<Toaster />);
-    act(() =>
-      toast({ line: "Deleted", action: { label: "Undo", onAction: undo } }),
-    );
+    act(() => {
+      toast({ line: "Deleted", action: { label: "Undo", onAction: undo } });
+    });
     expect(texts()).toContain("Deleted");
     act(() => tree!.unmount());
     tree = undefined;
@@ -1728,9 +1744,13 @@ describe("where a toast lives", () => {
       </>
     );
     await draw(screen(false));
-    act(() => toast({ line: "Deleted" }));
+    act(() => {
+      toast({ line: "Deleted" });
+    });
     await draw(screen(true));
-    act(() => toast({ line: "Moved to Minutes" }));
+    act(() => {
+      toast({ line: "Moved to Minutes" });
+    });
     const layers = tree!.root.findAll(
       (node) =>
         typeof node.type === "string" &&

@@ -21,11 +21,13 @@ vi.mock("@repo/hooks", () => ({
 vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: harness.reread }),
 }));
+vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
 vi.mock("./session", () => ({
   useMeetingRecorder: () => ({ state: harness.state.current, recorder: null }),
 }));
 
-const { useLiveRecordingBeat, LIVE_BEAT_MS } = await import("./live-beat");
+const { useLiveRecordingBeat, LIVE_BEAT_MS, beatWatched, STOP_TRIES } =
+  await import("./live-beat");
 
 const recording = (meetingId: string) => ({
   phase: "recording",
@@ -37,7 +39,7 @@ const recording = (meetingId: string) => ({
 beforeEach(() => {
   vi.useFakeTimers();
   harness.put.mockReset().mockResolvedValue({});
-  harness.del.mockReset().mockResolvedValue({});
+  harness.del.mockReset().mockResolvedValue({ response: { status: 204 } });
   harness.reread.mockReset().mockResolvedValue(undefined);
   harness.state.current = { phase: "idle", refusal: null };
 });
@@ -54,6 +56,7 @@ describe("useLiveRecordingBeat", () => {
     expect(harness.put).toHaveBeenCalledTimes(1);
     expect(harness.put.mock.calls[0][1]).toEqual({
       params: { path: { id: "mtg-1" } },
+      body: { watched: true },
     });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(LIVE_BEAT_MS * 2);
@@ -107,7 +110,10 @@ describe("useLiveRecordingBeat", () => {
   it("reads who is recording again after its first beat and after it stops", async () => {
     const order: string[] = [];
     harness.put.mockImplementation(async () => void order.push("beat"));
-    harness.del.mockImplementation(async () => void order.push("stopped"));
+    harness.del.mockImplementation(async () => {
+      order.push("stopped");
+      return { response: { status: 204 } };
+    });
     harness.reread.mockImplementation(async () => void order.push("reread"));
     const { rerender } = renderHook(() => useLiveRecordingBeat(true));
     harness.state.current = recording("mtg-1");
@@ -122,5 +128,53 @@ describe("useLiveRecordingBeat", () => {
     rerender();
     await act(async () => {});
     expect(order).toEqual(["beat", "reread", "stopped", "reread"]);
+  });
+
+  it("asks to be watched only while an iPhone records, and says so at once on a pause (#8045)", async () => {
+    harness.state.current = recording("mtg-1");
+    const { rerender } = renderHook(() => useLiveRecordingBeat(true));
+    await act(async () => {});
+    expect(harness.put.mock.calls.at(-1)![1].body).toEqual({ watched: true });
+    harness.state.current = { ...recording("mtg-1"), paused: "user" };
+    rerender();
+    await act(async () => {});
+    expect(harness.put).toHaveBeenCalledTimes(2);
+    expect(harness.put.mock.calls.at(-1)![1].body).toEqual({ watched: false });
+  });
+
+  it("is never watched on Android, while paused, ending or not recording", () => {
+    const live = recording("mtg-1") as Parameters<typeof beatWatched>[0];
+    expect(beatWatched(live, "ios")).toBe(true);
+    expect(beatWatched(live, "android")).toBe(false);
+    expect(beatWatched({ ...live, paused: "interrupted" } as never, "ios")).toBe(true);
+    expect(beatWatched({ ...live, paused: "user" } as never, "ios")).toBe(false);
+    expect(beatWatched({ ...live, paused: "ending" } as never, "ios")).toBe(false);
+    expect(beatWatched({ phase: "idle", refusal: null }, "ios")).toBe(false);
+  });
+
+  it("tries a stop the connection dropped again, a minute apart, until it lands", async () => {
+    harness.del
+      .mockRejectedValueOnce(new TypeError("Network request failed"))
+      .mockResolvedValueOnce({ response: { status: 503 } });
+    harness.state.current = recording("mtg-1");
+    const { rerender } = renderHook(() => useLiveRecordingBeat(true));
+    await act(async () => {});
+    harness.state.current = { phase: "idle", refusal: null };
+    rerender();
+    await act(async () => {});
+    expect(harness.del).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(LIVE_BEAT_MS);
+    });
+    expect(harness.del).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(LIVE_BEAT_MS);
+    });
+    expect(harness.del).toHaveBeenCalledTimes(3);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(LIVE_BEAT_MS * 3);
+    });
+    expect(harness.del).toHaveBeenCalledTimes(3);
+    expect(STOP_TRIES).toBeGreaterThan(3);
   });
 });

@@ -1,10 +1,11 @@
 import {
   blueprintHouseInput,
+  inviteResidentOf,
   type HouseInput,
   type HouseResident,
+  type AnonymousHouse,
 } from "./house-layout";
-import { classChannelName } from "@repo/validation";
-import { inviteResidentOf, type InviteHouse } from "./join-invite";
+import { classChannelName } from "./bid-words";
 
 /**
  * The house a bid draws (Cutover 4.3, #6561; `M-Bid` 2, `N-BidStates`): the
@@ -18,7 +19,7 @@ import { inviteResidentOf, type InviteHouse } from "./join-invite";
 
 /** The fields of a bid the house needs (`BidPreviewDto`, `MyBidDto`). */
 export type BidHouseFacts = {
-  house: InviteHouse | null;
+  house: AnonymousHouse | null;
   class: { id: string; name: string } | null;
   class_yes: number;
   class_out: number;
@@ -48,7 +49,7 @@ const placeholders = (
 
 /** The chapter's classes with the bid's class as the newest, the ground floor. */
 function classesWith(
-  house: InviteHouse,
+  house: AnonymousHouse,
   klass: { id: string; name: string } | null,
 ) {
   if (!klass) return house.classes;
@@ -133,7 +134,7 @@ export function bidArrivedInput(
  */
 export function bidNightInput(
   night: {
-    house: InviteHouse | null;
+    house: AnonymousHouse | null;
     class: { id: string; name: string } | null;
     yes: number;
     out: number;

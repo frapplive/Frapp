@@ -7,6 +7,7 @@ import {
   useMinutesPeople,
   type EventMinutes as EventMinutesData,
   type MinutesPeople,
+  type MinutesTaskRow,
 } from "@repo/hooks/event-minutes";
 import {
   EVENT_PAGE_WORDS,
@@ -47,6 +48,7 @@ import {
   useMinutesLeaveWarning,
 } from "../minutes/minutes-editor";
 import {
+  ActionItemTaskPane,
   SuggestionTaskPane,
   type SuggestionFormSeed,
 } from "../tasks/task-form";
@@ -137,6 +139,8 @@ export function EventPage({ eventId }: { eventId: string }) {
   });
   const [asking, setAsking] = useState(false);
   const [changing, setChanging] = useState<SuggestionFormSeed | null>(null);
+  // A Not tasks row's Make a task (#6062): New task's form on the item.
+  const [making, setMaking] = useState<MinutesTaskRow | null>(null);
   const [sending, setSending] = useState(false);
   const draft = minutes.status === "draft" ? minutes : null;
   const minutesMenu = useMinutesMenu({
@@ -183,6 +187,17 @@ export function EventPage({ eventId }: { eventId: string }) {
         back={{ to: title, onBack: () => setChanging(null) }}
         onClose={() => setChanging(null)}
         onCreated={() => setChanging(null)}
+      />
+    );
+  }
+  if (making && minutes.status === "posted") {
+    return (
+      <ActionItemTaskPane
+        meetingId={minutes.meeting.id}
+        row={making}
+        back={{ to: title, onBack: () => setMaking(null) }}
+        onClose={() => setMaking(null)}
+        onCreated={() => setMaking(null)}
       />
     );
   }
@@ -302,6 +317,7 @@ export function EventPage({ eventId }: { eventId: string }) {
           onAsk={() => setAsking(true)}
           onAttend={openPeople}
           onChangeSuggestion={setChanging}
+          onMakeTask={setMaking}
         />
       </PaneBody>
       {sending && minutes.status === "posted" ? (
@@ -332,6 +348,7 @@ function EventPageBody({
   onAsk,
   onAttend,
   onChangeSuggestion,
+  onMakeTask,
 }: {
   page: EventPageData;
   minutes: EventMinutesData;
@@ -339,6 +356,7 @@ function EventPageBody({
   onAsk: () => void;
   onAttend: () => void;
   onChangeSuggestion: (seed: SuggestionFormSeed) => void;
+  onMakeTask: (row: MinutesTaskRow) => void;
 }) {
   switch (page.status) {
     case "loading":
@@ -366,6 +384,7 @@ function EventPageBody({
           onAsk={onAsk}
           onAttend={onAttend}
           onChangeSuggestion={onChangeSuggestion}
+          onMakeTask={onMakeTask}
         />
       );
   }
@@ -378,6 +397,7 @@ function ReadyBody({
   onAsk,
   onAttend,
   onChangeSuggestion,
+  onMakeTask,
 }: {
   page: Ready;
   minutes: EventMinutesData;
@@ -385,6 +405,7 @@ function ReadyBody({
   onAsk: () => void;
   onAttend: () => void;
   onChangeSuggestion: (seed: SuggestionFormSeed) => void;
+  onMakeTask: (row: MinutesTaskRow) => void;
 }) {
   const agenda = useEventAgendaHere(page);
   // Posted minutes hold who came in their People tab, Edit attendance
@@ -465,6 +486,7 @@ function ReadyBody({
         agenda={agenda}
         minutes={minutes}
         minutesPeople={minutesPeople}
+        onMakeTask={onMakeTask}
         people={<EventPeople page={page} />}
         marking={
           page.attendanceAction ? (
