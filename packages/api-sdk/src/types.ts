@@ -803,7 +803,10 @@ export interface paths {
         /** List chapter channels */
         get: operations["ChatController_listChannels_v1"];
         put?: never;
-        /** Create a channel */
+        /**
+         * Create a channel
+         * @description Sending `who_can_see` or `who_can_post` also needs channels:manage (403 without it), the permission that sets those lists on `PATCH` (#7905). Left out, the new channel copies its category's lists.
+         */
         post: operations["ChatController_createChannel_v1"];
         delete?: never;
         options?: never;
