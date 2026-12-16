@@ -34,6 +34,7 @@ import {
   escapeFilterValue,
   fetchAllPages,
   fetchCountedPages,
+  inTextList,
 } from '../supabase.utils';
 
 /** Task ids per subtask read: 100 uuids keep the URL near 4 KB. */
@@ -178,9 +179,7 @@ export class SupabaseTaskRepository implements ITaskRepository {
       // Their own tasks, or one a tier, role or group they're in follows
       // (#5473). Entries hold a colon, so each is quoted.
       q = q.or(
-        `assignee_id.eq.${escapeFilterValue(query.assigneeId)},followed_by.in.(${query.orFollowedBy
-          .map(escapeFilterValue)
-          .join(',')})`,
+        `assignee_id.eq.${escapeFilterValue(query.assigneeId)},followed_by.in.${inTextList(query.orFollowedBy)}`,
       );
     } else if (query.assigneeId) {
       q = q.eq('assignee_id', query.assigneeId);

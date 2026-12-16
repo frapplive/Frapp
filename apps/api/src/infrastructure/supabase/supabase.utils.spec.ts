@@ -1,9 +1,13 @@
+import { inListCost } from '#domain/utils/chunk-ids';
+import { createClient } from '@supabase/supabase-js';
+import { parsePostgrestInList } from '#test/helpers/postgrest-in-list';
 import {
   escapeFilterValue,
   escapeLikePattern,
   fetchAllById,
   fetchAllPages,
   fetchCountedPages,
+  inTextList,
   omitColumns,
   type PagedQueryResult,
 } from './supabase.utils';
@@ -13,6 +17,84 @@ describe('escapeFilterValue', () => {
     expect(escapeFilterValue('plain')).toBe('"plain"');
     expect(escapeFilterValue('a"b')).toBe('"a\\"b"');
     expect(escapeFilterValue('a\\b')).toBe('"a\\\\b"');
+  });
+});
+
+/** The `folder` filter a real postgrest-js builder puts on the request. */
+function folderParam(build: (query: PostgrestQueryBuilder) => unknown) {
+  const query = createClient('http://supabase.test', 'test-key', {
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+    .from('chapter_documents')
+    .select('*');
+  build(query);
+  return new URL(
+    (query as unknown as { url: URL }).url.toString(),
+  ).searchParams.get('folder')!;
+}
+
+type PostgrestQueryBuilder = ReturnType<
+  ReturnType<ReturnType<typeof createClient>['from']>['select']
+>;
+
+describe('inTextList (#7133)', () => {
+  const awkward = [
+    'Rush, "Fall" 2024',
+    'A\\B',
+    'a"b',
+    'ends with \\',
+    'Budget (final)',
+    'one,two',
+    "it's ~done!",
+    '"',
+    '\\"',
+    'plain',
+  ];
+
+  it('round-trips quotes, backslashes, commas and brackets through PostgREST', () => {
+    const param = folderParam((query) =>
+      query.filter('folder', 'in', inTextList(awkward)),
+    );
+    expect(parsePostgrestInList(param)).toEqual(awkward);
+  });
+
+  it('round-trips the two folder names the issue names, each on its own', () => {
+    for (const name of ['Rush, "Fall" 2024', 'A\\B']) {
+      const param = folderParam((query) =>
+        query.filter('folder', 'in', inTextList([name])),
+      );
+      expect(parsePostgrestInList(param)).toEqual([name]);
+    }
+  });
+
+  it('is what `.in()` gets wrong: the same name through it is misread', () => {
+    // Against the local stack this `.in()` matched no row, where the helper's
+    // list matched the folder: PostgREST reads it unquoted, quotes and all.
+    const param = folderParam((query) =>
+      query.in('folder', ['Rush, "Fall" 2024']),
+    );
+    expect(parsePostgrestInList(param)).toEqual(['"Rush', ' "Fall" 2024"']);
+  });
+
+  it('costs on the request line what `chunkByEncodedLength` measures it at', () => {
+    const query = createClient('http://supabase.test', 'test-key', {
+      auth: { persistSession: false, autoRefreshToken: false },
+    })
+      .from('chapter_documents')
+      .select('*')
+      .filter('folder', 'in', inTextList(awkward));
+    const search = (query as unknown as { url: URL }).url.search;
+    const sent = /(?:^\?|&)(folder=[^&]*)/.exec(search)![1];
+    // `folder=in.` and the brackets (three characters each once encoded) are
+    // the list's frame; the measure counts a comma after the last value that
+    // the request doesn't carry.
+    const frame = 'folder=in.'.length + 3 + 3;
+    expect(inListCost(awkward) - 3).toBe(sent.length - frame);
+  });
+
+  it('drops repeats and keeps an empty list empty', () => {
+    expect(inTextList(['a', 'a', 'b'])).toBe('("a","b")');
+    expect(inTextList([])).toBe('()');
   });
 });
 

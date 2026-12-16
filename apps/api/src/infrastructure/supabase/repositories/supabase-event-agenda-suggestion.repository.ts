@@ -11,6 +11,7 @@ import type {
 import type { FrappSupabaseClient, TablesInsert } from '../database.types';
 import { SUPABASE_CLIENT } from '../supabase.provider';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { inTextList } from '../supabase.utils';
 
 /**
  * The insert's conflict target, `event_agenda_suggestions_event_key` in
@@ -119,7 +120,11 @@ export class SupabaseEventAgendaSuggestionRepository implements IEventAgendaSugg
         .select('dedupe_key')
         .eq('chapter_id', chapterId)
         .eq('status', 'added')
-        .in('dedupe_key', unique.slice(i, i + KEYS_PER_READ));
+        .filter(
+          'dedupe_key',
+          'in',
+          inTextList(unique.slice(i, i + KEYS_PER_READ)),
+        );
       if (error) throw new SupabaseQueryError(error);
       for (const row of data) found.add(row.dedupe_key);
     }
