@@ -164,43 +164,29 @@ describe("createMoveTimer (#7604)", () => {
     t.press();
     tick(100);
     t.responded();
-    t.movedOn(true); // a redirect: no later press, the first one still counts
+    t.movedOn(); // a redirect: no later press, the first one still counts
     tick(2_900);
     t.press(); // Back, out of a screen still loading
     tick(50);
-    t.movedOn(true);
+    t.movedOn();
     t.responded();
     tick(50);
     t.content("chat", { seenBefore: true, address: "/chat/home" });
     expect(moves[0]).toMatchObject({ to: "chat", responseMs: 50, contentMs: 100 });
   });
 
-  it("leaves the first press's clock running when a loading screen moves itself on long after a touch", () => {
+  it("starts over from a later press however long the page took to move on", () => {
     const { t, moves, tick } = timer();
     t.press();
     tick(100);
     t.responded();
-    tick(1_000);
-    t.press(); // a touch on the loading screen that moved nothing
-    tick(1_001);
-    t.movedOn(true); // the screen moved itself on: too late to be that touch
-    tick(99);
-    t.content("join/code", { seenBefore: false, address: "/join/code" });
-    expect(moves[0]).toMatchObject({ to: "join/code", contentMs: 2_200 });
-  });
-
-  it("starts over from any later press once the screen before had shown its content", () => {
-    const { t, moves, tick } = timer();
-    t.press();
-    tick(100);
-    t.responded(); // answered in place: the move stays open
     tick(3_000);
-    t.press(); // the row that opens the next screen, slow to answer
-    tick(1_500);
-    t.movedOn(false);
+    t.press(); // Back, answered seconds late by a thread too busy to draw
+    tick(4_000);
+    t.movedOn();
     tick(100);
-    t.content("events", { seenBefore: false, address: "/events" });
-    expect(moves[0]).toMatchObject({ to: "events", contentMs: 1_600 });
+    t.content("chat", { seenBefore: true, address: "/chat/home" });
+    expect(moves[0]).toMatchObject({ to: "chat", contentMs: 4_100 });
   });
 
   it("forgets the open move when the app goes away", () => {
@@ -575,19 +561,43 @@ describe("the stall watch (#8053)", () => {
     expect(stalls).toEqual([]);
   });
 
-  it("keeps one wait through a loading screen that moves itself on after a touch", () => {
+  // #8051's thread was too busy to answer anything on time, a Back press
+  // included: the stall must still name the screen that was backed out of.
+  it("names the stalled screen when Back out of it is answered seconds late", () => {
+    const { t, g, stalls, moves, open, starve, frame } = app();
+    g.arm("chat", "/chat");
+    frame();
+    const release = open("chat/channel", "/chat/a");
+    starve(7_000);
+    t.press(); // Back
+    starve(3_000); // the thread gets to it three seconds on
+    release();
+    g.arm("chat", "/chat");
+    frame();
+    expect(stalls).toEqual([
+      expect.objectContaining({ to: "chat/channel", outcome: "left", waitedMs: 10_000 }),
+    ]);
+    expect(moves).toEqual([]);
+  });
+
+  // The price of that rule, pinned: a touch on a loading screen that then
+  // moves itself on reads as a new wait, so a hang after it is reported from
+  // the second screen's own 5 s, not from the first press.
+  it("starts a new wait when a loading screen moves itself on after a touch", () => {
     const { t, g, stalls, open, tick } = app();
     open("join", "/join");
     tick(2_000);
     t.press(); // a touch on the loading screen that moved nothing
     tick(2_000);
-    g.arm("join/code", "/join/code"); // the page moved itself on, 2 s after that touch
-    tick(1_000);
+    g.arm("join/code", "/join/code"); // the page moved itself on
+    tick(MOVE_STALL_MS - 1);
+    expect(stalls).toEqual([]);
+    tick(1);
     expect(stalls).toEqual([
       expect.objectContaining({
         to: "join/code",
         outcome: "loading",
-        waitedMs: MOVE_STALL_MS,
+        waitedMs: 2_000 + MOVE_STALL_MS,
         lateMs: 0,
       }),
     ]);

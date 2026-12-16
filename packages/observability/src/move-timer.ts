@@ -44,14 +44,6 @@ export const MOVE_SLOW_LIMIT_MS = 60_000;
 /** At most this many stall reports in one run of the app. */
 export const MOVE_STALL_REPORTS_PER_RUN = 5;
 
-/**
- * A press this close before the page moves on is the press that moved it
- * (Back, another row). An older touch on a screen still loading was only a
- * touch, and a page that then moves itself on (a redirect once its read
- * lands) is still answering the first press.
- */
-const SAME_NAVIGATION_MS = 1_000;
-
 /** One finished move, as it is sent. */
 export interface MoveRecord {
   /** The screen the member was on (its marker's name), or `null` at launch. */
@@ -106,12 +98,14 @@ export interface MoveTimer {
    * page had answered the open move (Back out of a screen still loading, a
    * second row), that later press is the one this address answers, so the
    * move starts over from it: the wait on the screen they left is not
-   * counted into the one they went to. `unfinished` says the screen before
-   * this one never showed its content: then only a press just before this
-   * moment took them away, and an older touch leaves the first press's clock
-   * running (the page moved itself on).
+   * counted into the one they went to. Any later press counts, however long
+   * before the address changed: on a thread too busy to draw (#8051) a Back
+   * press is answered seconds late, and it must still end the wait it backed
+   * out of. The price is a loading screen that moves itself on after the
+   * member touched it (a redirect once its read lands): that reads as the
+   * touch having moved it, so the move is timed from the touch.
    */
-  movedOn: (unfinished: boolean) => void;
+  movedOn: () => void;
   /**
    * A screen is up and loading for the open move: it is a wait, not a press
    * that opened nothing, so it is kept past the abandon limit, up to
@@ -196,15 +190,13 @@ export function createMoveTimer(options: MoveTimerOptions): MoveTimer {
       const open = live();
       if (open && open.respondedAt === null) open.respondedAt = options.now();
     },
-    movedOn(unfinished) {
+    movedOn() {
       const open = live();
       // A press nothing answered yet: this address is its answer.
       if (!open || open.respondedAt === null) return;
-      if (lastPressAt === null || lastPressAt <= open.pressedAt) return;
-      if (unfinished && options.now() - lastPressAt > SAME_NAVIGATION_MS) {
-        return;
+      if (lastPressAt !== null && lastPressAt > open.pressedAt) {
+        start(lastPressAt);
       }
-      start(lastPressAt);
     },
     keep() {
       const open = live();
@@ -493,7 +485,7 @@ export function createContentGate(
     arm(screen, address) {
       if (address !== armedAddress) {
         const before = timer.open();
-        timer.movedOn(pending !== null);
+        timer.movedOn();
         if (timer.open()?.pressedAt !== before?.pressedAt) {
           // The member went elsewhere before the screen they opened showed
           // its content: that wait is reported if it was a stall, with the
