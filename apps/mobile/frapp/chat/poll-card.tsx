@@ -1,8 +1,9 @@
 import { useRef } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { pollCardFacts } from "@repo/chat-core/card-lines";
+import { pollCardFacts, pollCardType } from "@repo/chat-core/card-lines";
 import {
   castPollVote,
+  isMultiChoicePoll,
   pollCardVoting,
   pollOptionPercent,
   POLL_VOTE_ACTION_TYPE,
@@ -13,17 +14,17 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import { useNow } from "@repo/hooks";
 import { CHAT_CARD_WORDS } from "@repo/validation";
 import { color, radius, space, text } from "../theme";
+import { ChoiceMark } from "../ui/choice-mark";
 import { emojiText } from "../ui/emoji";
 import { LinkButton } from "../ui/section-header";
-import { Symbol } from "../ui/symbol";
 import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
 import { usePollsGate } from "./chapter-modules";
 import type { RowKit } from "./row-kit";
 
 /**
  * A poll in a conversation (R6Cards), web's `PollCard` on the phone: the
- * question, one row per option with its count and its share as a bar, your
- * pick checked, and under them how many of the conversation voted and when
+ * question, one row per option with its mark, its count and its share as a
+ * bar, and under them how many of the conversation voted and when
  * it closes. A tap on an option votes for it, or on a poll that takes more
  * than one, adds or takes it back.
  *
@@ -32,8 +33,11 @@ import type { RowKit } from "./row-kit";
  * build on each other (`castPollVote`). Nobody votes on a closed poll, a
  * message still sending, or while Polls is off for the chapter (or not yet
  * known to be on), which says why under the options (`pollCardVoting`,
- * one rule with web's). Each option's hint is the poll's question, so a
- * screen reader hears which poll it is in; the reason is the line read
+ * one rule with web's). Each option leads with its mark (#8070): round on a
+ * poll that takes one pick, square on one that takes any, ticked once
+ * picked, and the type line says "Poll · Pick any" on the second. Each
+ * option is a radio or a checkbox to a screen reader, its hint the poll's
+ * question so it hears which poll it is in; the reason is the line read
  * after the options. Closing one early comes with the message's
  * press-and-hold sheet (step 4b; web's menu row is #6804).
  */
@@ -61,10 +65,11 @@ export function PollCard({
     canAnswer: act !== null,
   });
   const mine = new Set(tally.myVotes);
+  const multi = isMultiChoicePoll(payload);
 
   return (
     <CardShell>
-      <CardType>{CHAT_CARD_WORDS.poll}</CardType>
+      <CardType>{pollCardType(payload)}</CardType>
       <CardTitle text={payload.question} />
       <View style={styles.options}>
         {payload.options.map((option) => {
@@ -75,10 +80,10 @@ export function PollCard({
             <Pressable
               key={option.id}
               testID="poll-option"
-              accessibilityRole="button"
+              accessibilityRole={multi ? "checkbox" : "radio"}
               accessibilityLabel={CHAT_CARD_WORDS.option(option.label, count)}
               accessibilityHint={payload.question}
-              accessibilityState={{ selected: picked, disabled: !canVote }}
+              accessibilityState={{ checked: picked, disabled: !canVote }}
               disabled={!canVote}
               onPress={() =>
                 act?.(
@@ -93,12 +98,17 @@ export function PollCard({
               ]}
             >
               <View style={styles.optionLine}>
-                <View style={styles.optionLabel}>
-                  <Text style={[styles.label, picked && styles.labelPicked]}>
-                    {emojiText(option.label, "label")}
-                  </Text>
-                  {picked ? <Symbol name="check" size="small" /> : null}
+                {/* The mark sits on the label's first line, however it wraps. */}
+                <View style={styles.markSlot}>
+                  <ChoiceMark
+                    shape={multi ? "square" : "round"}
+                    checked={picked}
+                    disabled={!canVote}
+                  />
                 </View>
+                <Text style={[styles.label, picked && styles.labelPicked]}>
+                  {emojiText(option.label, "label")}
+                </Text>
                 <Text style={styles.count}>{count}</Text>
               </View>
               <View style={styles.track}>
@@ -132,6 +142,8 @@ export function PollCard({
   );
 }
 
+const LABEL_LINE = text("label").lineHeight;
+
 const styles = StyleSheet.create({
   // Each option is a padded row pulled out by a margin as wide as its
   // padding, so its text lines up with the question while a press has room
@@ -148,15 +160,14 @@ const styles = StyleSheet.create({
   // A press fills the row faintly, as web's hover and press do (Paul,
   // 2026-12-07); the fill is see-through, so the bar's track still shows.
   optionPressed: { backgroundColor: color.fillActive },
-  optionLine: { flexDirection: "row", alignItems: "center", gap: space[2.5] },
-  optionLabel: {
-    flex: 1,
-    minWidth: 0,
+  optionLine: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: space[1.5],
+    alignItems: "flex-start",
+    gap: space[2.5],
   },
-  label: { ...text("label"), color: color.text, flexShrink: 1 },
+  // As tall as one line of the label, so the mark centres on its first line.
+  markSlot: { height: LABEL_LINE, justifyContent: "center" },
+  label: { ...text("label"), color: color.text, flex: 1, minWidth: 0 },
   labelPicked: text("label", "semibold"),
   count: {
     ...text("label"),

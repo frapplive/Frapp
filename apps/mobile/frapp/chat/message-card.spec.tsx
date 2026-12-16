@@ -360,8 +360,9 @@ function vote(userId: string, optionId: string) {
   };
 }
 
-function option(label: string) {
-  const [node] = controls("button", new RegExp(`^${label}, `));
+/** A pick-one poll's option is a radio, a pick-any poll's a checkbox. */
+function option(label: string, role: "radio" | "checkbox" = "radio") {
+  const [node] = controls(role, new RegExp(`^${label}, `));
   if (!node) throw new Error(`no option ${label}`);
   return node;
 }
@@ -388,9 +389,70 @@ describe("the poll card", () => {
     expect(text()).toMatch(/\n3 of 47 voted · Closes /);
   });
 
+  it("marks a pick-one poll's options round, one ticked (#8070)", () => {
+    draw(
+      message({
+        kind: "poll",
+        payload: POLL_PAYLOAD,
+        actions: POLL_VOTES,
+      } as Partial<ChatMessage>),
+    );
+    expect(text().split("\n")).toContain("Poll");
+    expect(text()).not.toMatch(/Pick any/);
+    expect(
+      tree!.root.findAllByProps({ testID: "choice-mark-round" }),
+    ).toHaveLength(2);
+    expect(
+      tree!.root.findAllByProps({ testID: "choice-mark-round-checked" }),
+    ).toHaveLength(1);
+    expect(
+      tree!.root.findAll((node) =>
+        /^choice-mark-square/.test(String(node.props.testID)),
+      ),
+    ).toHaveLength(0);
+  });
+
+  it("marks a pick-any poll's options square, keeping every pick ticked (#8070)", () => {
+    const { act: answer } = draw(
+      message({
+        kind: "poll",
+        payload: { ...POLL_PAYLOAD, choice_mode: "multi" },
+        actions: [
+          { ...vote(VIEWER, "a"), payload: { option_id: ["a", "c"] } },
+          { ...vote("u2", "b"), payload: { option_id: ["b"] } },
+        ],
+      } as Partial<ChatMessage>),
+    );
+    expect(text().split("\n")).toContain("Poll · Pick any");
+    expect(text()).not.toMatch(/Select one or more/);
+    expect(controls("checkbox", /, \d+ votes?$/)).toHaveLength(3);
+    expect(
+      option("april 11", "checkbox").props.accessibilityState.checked,
+    ).toBe(true);
+    expect(
+      option("april 18", "checkbox").props.accessibilityState.checked,
+    ).toBe(false);
+    expect(
+      option("april 25", "checkbox").props.accessibilityState.checked,
+    ).toBe(true);
+    expect(
+      tree!.root.findAllByProps({ testID: "choice-mark-square-checked" }),
+    ).toHaveLength(2);
+    expect(
+      tree!.root.findAllByProps({ testID: "choice-mark-square" }),
+    ).toHaveLength(1);
+    // A tap takes one back through the same vote path, keeping the other.
+    press(option("april 11", "checkbox"));
+    expect(answer).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "m1" }),
+      "vote",
+      { option_id: ["c"] },
+    );
+  });
+
   it("names each option's poll for a screen reader", () => {
     draw(message({ kind: "poll", payload: POLL_PAYLOAD }));
-    expect(controls("button", /, \d+ votes?$/)).toHaveLength(3);
+    expect(controls("radio", /, \d+ votes?$/)).toHaveLength(3);
     expect(option("april 11").props.accessibilityHint).toBe("formal date");
   });
 
@@ -401,8 +463,8 @@ describe("the poll card", () => {
         payload: { ...POLL_PAYLOAD, choice_mode: "multi" },
       } as Partial<ChatMessage>),
     );
-    press(option("april 11"));
-    press(option("april 18"));
+    press(option("april 11", "checkbox"));
+    press(option("april 18", "checkbox"));
     expect(answer).toHaveBeenNthCalledWith(
       1,
       expect.objectContaining({ id: "m1" }),
@@ -436,8 +498,8 @@ describe("the poll card", () => {
         actions: POLL_VOTES,
       } as Partial<ChatMessage>),
     );
-    expect(option("april 11").props.accessibilityState.selected).toBe(true);
-    expect(option("april 18").props.accessibilityState.selected).toBe(false);
+    expect(option("april 11").props.accessibilityState.checked).toBe(true);
+    expect(option("april 18").props.accessibilityState.checked).toBe(false);
     press(option("april 18"));
     expect(answer).toHaveBeenCalledWith(
       expect.objectContaining({ id: "m1" }),
@@ -800,7 +862,7 @@ describe("every other card", () => {
       } as Partial<ChatMessage>),
     );
     expect(text()).toContain("formal date");
-    expect(controls("button", /, \d+ votes?$/)).toHaveLength(0);
+    expect(controls("radio", /, \d+ votes?$/)).toHaveLength(0);
   });
 });
 
@@ -865,7 +927,7 @@ describe("a card in the row", () => {
     expect(row!.props.accessible).toBe(false);
     expect(row!.props.accessibilityLabel).toBeUndefined();
     expect(row!.props.accessibilityActions).toBeUndefined();
-    expect(controls("button", /, \d+ votes?$/)).toHaveLength(3);
+    expect(controls("radio", /, \d+ votes?$/)).toHaveLength(3);
   });
 
   it("gives a screen reader the row's sheet on a card row, before the card (#7036)", () => {
@@ -890,7 +952,7 @@ describe("a card in the row", () => {
     expect(carrier!.props.accessibilityLabel).toMatch(/^Elias Brandt, /);
     // Read before the card: it comes ahead of the card's own controls.
     const hosts = tree!.root.findAll((node) => typeof node.type === "string");
-    const [firstOption] = controls("button", /, \d+ votes?$/);
+    const [firstOption] = controls("radio", /, \d+ votes?$/);
     expect(hosts.indexOf(carrier!)).toBeGreaterThan(-1);
     expect(hosts.indexOf(carrier!)).toBeLessThan(hosts.indexOf(firstOption!));
     const names = (

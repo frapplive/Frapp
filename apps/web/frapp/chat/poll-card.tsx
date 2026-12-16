@@ -1,9 +1,10 @@
 "use client";
 
 import { useId, useRef } from "react";
-import { pollCardFacts } from "@repo/chat-core/card-lines";
+import { pollCardFacts, pollCardType } from "@repo/chat-core/card-lines";
 import {
   castPollVote,
+  isMultiChoicePoll,
   pollCardVoting,
   pollOptionPercent,
   POLL_VOTE_ACTION_TYPE,
@@ -13,12 +14,12 @@ import {
 import type { ChatMessage } from "@repo/chat-core/types";
 import { useNow } from "@repo/hooks";
 import { CHAT_CARD_WORDS } from "@repo/validation";
+import { ChoiceMark } from "../ui/choice-mark";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
 import { FOCUS_CLASS } from "../ui/focus";
 import { LinkButton } from "../ui/section-header";
 import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
-import { S } from "../ui/symbol";
 import { useChapterModules } from "./chapter-modules";
 import type { RowKit } from "./row-kit";
 
@@ -46,7 +47,7 @@ const FILL_OTHER_CLASS = "fr:bg-control-mark";
 
 /**
  * A poll in a conversation (R6Cards): the question, one row per option with
- * its count and its share as a bar, your pick checked, and under them how
+ * its mark, its count and its share as a bar, and under them how
  * many of the conversation voted and when it closes. Pressing an option
  * votes for it, or on a poll that takes more than one, adds or takes it
  * back.
@@ -56,8 +57,12 @@ const FILL_OTHER_CLASS = "fr:bg-control-mark";
  * multi-choice poll build on each other (`castPollVote`). Nobody votes on a
  * closed poll, a message still sending, or while Polls is off for the
  * chapter (or not yet known to be on), which says why under the options.
- * The options are a group named by the question, so a screen reader hears
- * which poll an option belongs to.
+ * Each option leads with its mark (#8070): round on a poll that takes one
+ * pick, square on one that takes any, ticked once picked, and the type line
+ * says "Poll · Pick any" on the second. The options are a radio group or a
+ * group of checkboxes named by the question, so a screen reader hears which
+ * poll an option belongs to and whether it is picked. Each option stays its
+ * own tab stop, with no arrow keys between them, because a press is a vote.
  * Closing one early is a row in the message's menu (#6804), as R6Menu keeps
  * the rest there.
  */
@@ -87,13 +92,14 @@ export function PollCard({
     canAnswer: act !== null,
   });
   const mine = new Set(tally.myVotes);
+  const multi = isMultiChoicePoll(payload);
 
   return (
     <CardShell>
-      <CardType>{CHAT_CARD_WORDS.poll}</CardType>
+      <CardType>{pollCardType(payload)}</CardType>
       <CardTitle id={questionId} text={payload.question} />
       <div
-        role="group"
+        role={multi ? "group" : "radiogroup"}
         aria-labelledby={questionId}
         className="fr:my-1.5 fr:flex fr:flex-col"
       >
@@ -105,7 +111,8 @@ export function PollCard({
             <button
               key={option.id}
               type="button"
-              aria-pressed={picked}
+              role={multi ? "checkbox" : "radio"}
+              aria-checked={picked}
               aria-label={CHAT_CARD_WORDS.option(option.label, count)}
               aria-describedby={reason ? reasonId : undefined}
               disabled={!canVote}
@@ -122,20 +129,22 @@ export function PollCard({
                 FOCUS_CLASS,
               )}
             >
-              <span className="fr:flex fr:items-center fr:gap-2.5">
+              <span className="fr:flex fr:items-start fr:gap-2.5">
+                {/* The mark sits on the label's first line, however it wraps. */}
+                <span className="fr:flex fr:h-lh fr:shrink-0 fr:items-center">
+                  <ChoiceMark
+                    shape={multi ? "square" : "round"}
+                    checked={picked}
+                    disabled={!canVote}
+                  />
+                </span>
                 <span
                   className={cn(
-                    "fr:flex fr:min-w-0 fr:flex-1 fr:items-center fr:gap-1.5 fr:break-words",
+                    "fr:min-w-0 fr:flex-1 fr:break-words",
                     picked && "fr:font-semibold",
                   )}
                 >
                   <EmojiText text={option.label} />
-                  {picked ? (
-                    <S.check
-                      aria-hidden="true"
-                      className="fr:size-icon-small fr:shrink-0"
-                    />
-                  ) : null}
                 </span>
                 <span className="fr:shrink-0 fr:text-text-muted fr:tabular-nums">
                   {count}

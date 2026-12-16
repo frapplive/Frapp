@@ -35,13 +35,10 @@ import type {
   RushPayload,
   TaskPayload,
 } from "./integrations/payloads";
-import {
-  readRolePickerPayload,
-  type RolePickerPayload,
-} from "./role-pickers";
+import { readRolePickerPayload, type RolePickerPayload } from "./role-pickers";
 import { readSignupPayload, type SignupPayload } from "./signups";
 import {
-  pollChoiceHint,
+  isMultiChoicePoll,
   readPollPayload,
   type PollPayload,
   type PollTally,
@@ -270,9 +267,19 @@ export function eventCardFacts(
 }
 
 /**
+ * A poll's type line: "Poll · Pick any" for one that takes more than one
+ * pick, else "Poll" (#8070). Its options' marks say the same by shape.
+ */
+export function pollCardType(payload: PollPayload): string {
+  return isMultiChoicePoll(payload)
+    ? CHAT_CARD_WORDS.typed(CHAT_CARD_WORDS.poll, CHAT_CARD_WORDS.pickAny)
+    : CHAT_CARD_WORDS.poll;
+}
+
+/**
  * The line under a poll's options: "24 of 47 voted · Closes Monday at 9:00
- * PM". A multi-choice poll leads with its hint ("Select one or more"), a
- * poll with no deadline says so, and a closed one says Closed. `members` is
+ * PM". A poll with no deadline says so, and a closed one says Closed. Pick
+ * any is said by the type line (`pollCardType`), not here (#8070). `members` is
  * how many can read the conversation, or `null` while that is unknown; a
  * count lower than the voters (members who left) isn't drawn.
  */
@@ -295,7 +302,7 @@ export function pollCardFacts(
     : payload.closes_at
       ? formatEndsLabel("Closes", payload.closes_at, new Date(now))
       : CHAT_CARD_WORDS.noEndDate;
-  return cardFacts(pollChoiceHint(payload, closed), voted, closing);
+  return cardFacts(voted, closing);
 }
 
 /**

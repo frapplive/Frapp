@@ -6,6 +6,7 @@ import {
   liveEventCard,
   minutesCardNote,
   pollCardFacts,
+  pollCardType,
   readDrawnCard,
   taskCardFacts,
 } from "./card-lines";
@@ -150,7 +151,7 @@ describe("the poll card's line", () => {
     ).toBe("1 of 5 voted · No end date");
   });
 
-  it("leads a multi-choice poll with its hint", () => {
+  it("leaves pick any to the type line on a multi-choice poll (#8070)", () => {
     expect(
       pollCardFacts(
         { ...POLL, choice_mode: "multi", closes_at: null },
@@ -158,7 +159,16 @@ describe("the poll card's line", () => {
         null,
         NOW.getTime(),
       ),
-    ).toBe("Select one or more · 2 voted · No end date");
+    ).toBe("2 voted · No end date");
+  });
+});
+
+describe("the poll card's type line", () => {
+  it("says Pick any only on a poll that takes more than one pick", () => {
+    expect(pollCardType(POLL)).toBe("Poll");
+    expect(pollCardType({ ...POLL, choice_mode: "multi" })).toBe(
+      "Poll · Pick any",
+    );
   });
 });
 
