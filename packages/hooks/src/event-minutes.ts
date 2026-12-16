@@ -20,6 +20,7 @@ import {
   minutesTopics,
   minutesActionMeta,
   minutesActionOwner,
+  minutesActionMakeable,
   minutesActionRows,
   minutesVoteOutcome,
   minutesYours,
@@ -145,6 +146,13 @@ export interface MinutesTaskRow {
   taskId: string | null;
   /** The item as the minutes hold it: what Assign and Make a task send. */
   item: MeetingActionItem;
+  /**
+   * Assign and Make a task are offered on it (#6062): an item never made a
+   * task, for a reader who may give tasks, and not a second item that reads
+   * the same as an earlier one or one with no words, which the server keys
+   * as another item or refuses (`minutesActionMakeable`).
+   */
+  makeable: boolean;
 }
 
 /** The Tasks tab's sections, in their order. */
@@ -159,12 +167,6 @@ export interface MinutesTasks {
   mine: number;
   /** Every action item, whatever its task (`minutesTasksCount`). */
   total: number;
-  /**
-   * Whether the reader may make the Not tasks rows tasks (#6062): Assign
-   * and Make a task, the action-item route's own check
-   * (`useCanManageTasks`). Anyone else reads the rows only.
-   */
-  canMake: boolean;
 }
 
 export type MinutesTasksFilter = "all" | "mine";
@@ -343,10 +345,16 @@ export function minutesTasksOf(parts: {
   viewerId: string | null;
   nameOf: (userId: string) => string;
   now: Date;
-  /** Whether the reader may make tasks of them (`useCanManageTasks`). */
+  /**
+   * Whether the reader may make them tasks (`useCanManageTasks`, the
+   * action-item route's own check): each row's `makeable` (#6062).
+   */
   canMake?: boolean;
 }): MinutesTasks {
   const { items, marks, viewerId, nameOf, now, canMake = false } = parts;
+  const makeable = canMake
+    ? minutesActionMakeable(items, marks)
+    : new Set<number>();
   const rows = minutesActionRows(items, viewerId, marks).map(
     (row): MinutesTaskRow => {
       const mark = marks?.get(row.index) ?? null;
@@ -383,6 +391,7 @@ export function minutesTasksOf(parts: {
           mine: row.mine,
           taskId: null,
           item,
+          makeable: makeable.has(row.index),
         };
       }
       const owner = minutesActionOwner({
@@ -406,6 +415,7 @@ export function minutesTasksOf(parts: {
         mine: row.mine,
         taskId: mark.task?.id ?? null,
         item,
+        makeable: false,
       };
     },
   );
@@ -423,7 +433,6 @@ export function minutesTasksOf(parts: {
     notTasks: rows.filter((row) => row.status === null),
     mine: rows.filter((row) => row.mine).length,
     total: minutesTasksCount({ action_items: items }),
-    canMake,
   };
 }
 
@@ -441,7 +450,6 @@ export function filterMinutesTasks(
     notTasks: tasks.notTasks.filter((row) => row.mine),
     mine: tasks.mine,
     total: tasks.total,
-    canMake: tasks.canMake,
   };
 }
 

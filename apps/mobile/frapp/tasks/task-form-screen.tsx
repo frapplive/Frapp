@@ -347,7 +347,9 @@ function SeededTaskScreen({
   const [failure, setFailure] = useState<string | null>(null);
 
   const submit = async (sent: TaskFormDraft = draft) => {
-    const checked = checkTaskForm(sent, new Date());
+    // The day it opened on stands even once it has passed: the minutes'
+    // own day for an older meeting, which the server takes (#6062).
+    const checked = checkTaskForm(sent, new Date(), start);
     if (!checked.ok) {
       setProblem({ field: checked.field, text: checked.problem });
       return;

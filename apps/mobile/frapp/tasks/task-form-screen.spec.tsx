@@ -13,6 +13,12 @@ const state = vi.hoisted(() => ({
   createOpenTask: vi.fn(),
   updateTask: vi.fn(),
   toasts: [] as { line: string; lasting?: boolean }[],
+  make: vi.fn(),
+}));
+// Make a task over the action-item route (#6062).
+vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-meetings")>()),
+  useMakeActionItemTask: () => ({ mutateAsync: state.make, isPending: false }),
 }));
 
 // The chapter's word for points (#7551): "points" unless a test sets its own.
@@ -96,6 +102,7 @@ import { toTaskRow } from "@repo/hooks/task-page";
 import {
   EditTaskScreen,
   NewTaskScreen,
+  ActionItemTaskScreen,
   SuggestionTaskScreen,
 } from "@/frapp/tasks/task-form-screen";
 import type { TaskSuggestionEdits } from "@repo/hooks/use-ai-suggestions";
@@ -496,6 +503,46 @@ describe("New task and Edit on the phone", () => {
         />,
       );
       expect(titleField().props.autoFocus).toBe(false);
+    });
+  });
+  describe("Make a task on a minutes row (#6062)", () => {
+    const row = {
+      index: 4,
+      item: {
+        text: "Book the bus for the retreat",
+        owner_user_id: "u2",
+        // Past: the minutes' own day stands as it opened.
+        due_date: "2020-12-10",
+      },
+    };
+
+    it("opens on the item with only a name, People and a day, and makes it through the minutes", async () => {
+      state.make.mockResolvedValue({
+        index: 4,
+        task: { id: "t9", who: { assignee_ids: ["u2"] } },
+      });
+      await draw(
+        <ActionItemTaskScreen meetingId="m1" row={row} onClose={onClose} />,
+      );
+      const text = screenText(tree!);
+      expect(text).toContain("Sam Ortiz");
+      expect(text).not.toContain(TASK_FORM_LABELS.proof);
+      expect(text).not.toContain(TASK_FORM_LABELS.details);
+      expect(text).not.toContain(TASK_FORM_LABELS.repeats);
+      await type(TASK_FORM_LABELS.name, "Book the retreat bus");
+      await press(AI_SUGGESTION_COPY.accept);
+      expect(state.make).toHaveBeenCalledWith({
+        meetingId: "m1",
+        index: 4,
+        body: {
+          text: "Book the bus for the retreat",
+          assignee_ids: ["u2"],
+          title: "Book the retreat bus",
+          due_date: "2020-12-10",
+        },
+      });
+      expect(state.toasts).toContainEqual({ line: AI_SUGGESTION_COPY.created });
+      expect(onClose).toHaveBeenCalledTimes(1);
     });
   });
 });

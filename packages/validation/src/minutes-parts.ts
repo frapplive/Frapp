@@ -62,9 +62,12 @@ export const MINUTES_PAGE_COPY = {
      */
     assign: "Assign",
     assignLabel: (title: string) => `Assign ${title}`,
-    /** The row's ⋯: New task's own form, opened on the item (#6062). */
+    /**
+     * The row's button beside Assign: New task's own form, opened on the
+     * item (#6062). One action is a button, never a menu of one.
+     */
     makeTask: "Make a task",
-    more: (title: string) => `More for ${title}`,
+    makeTaskOf: (title: string) => `Make a task of ${title}`,
     /**
      * Whose tasks the tab lists, under the section's Filter button (Paul,
      * 2026-11-24 and 12-01: no switcher over a list; the board's

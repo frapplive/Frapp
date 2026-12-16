@@ -21,7 +21,6 @@ import {
   minutesPeopleSections,
   minutesTabEntries,
   minutesTabsShown,
-  minutesRowMakeable,
   minutesTasksView,
   useMinutesCanAddEvents,
   useMinutesItemTask,
@@ -70,6 +69,8 @@ import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
+import { IconButton } from "../ui/icon-button";
+import { toastLine } from "../root/toast-bridge";
 import { ActionItemWhoChip } from "./action-item-who";
 import { TellRecipientChip } from "./tell-recipient";
 
@@ -484,7 +485,7 @@ function MinutesTasksTab({
             rows={section.rows}
             shown={MINUTES_TASKS_SHOWN}
             render={(row) =>
-              minutesRowMakeable(row, tasks) ? (
+              row.makeable ? (
                 <MakeableTaskRow
                   key={row.index}
                   meetingId={meetingId}
@@ -825,21 +826,17 @@ function MakeableTaskRow({
   const send = async () => {
     const outcome = await make.assign(row, who);
     if (!outcome) return;
-    setWho({ kind: "nobody" });
+    // A refusal keeps the picks, so trying again needs no picking again.
+    if (outcome.ok) setWho({ kind: "nobody" });
     toast({
-      line: outcome.ok ? outcome.line : `${outcome.line}. ${outcome.detail}`,
+      line: outcome.ok ? outcome.line : toastLine(outcome.line, outcome.detail),
     });
   };
-  const entries: MenuEntry[] = [
-    { label: copy.makeTask, icon: <S.task />, onSelect: onMakeTask },
-  ];
   return (
     <Row
       lead={<TaskCircle overdue={false} />}
       title={row.title}
       meta={row.meta}
-      menu={entries}
-      menuLabel={copy.more(row.title)}
       trailing={
         <span className="fr:flex fr:shrink-0 fr:items-center fr:gap-2">
           <ActionItemWhoChip
@@ -848,13 +845,18 @@ function MakeableTaskRow({
             offerInvited={false}
             who={who}
             onChange={setWho}
-            onClose={() => void send()}
+            onDone={() => void send()}
+            // Escape or a click away is a change of mind: nothing is made.
+            onDismiss={() => setWho({ kind: "nobody" })}
           />
-          <MoreMenu
+          <IconButton
             size="small"
-            label={copy.more(row.title)}
-            entries={entries}
-          />
+            label={copy.makeTaskOf(row.title)}
+            word={copy.makeTask}
+            onClick={onMakeTask}
+          >
+            <S.task aria-hidden="true" />
+          </IconButton>
         </span>
       }
     />

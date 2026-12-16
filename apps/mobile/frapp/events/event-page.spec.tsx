@@ -277,6 +277,7 @@ vi.mock("@repo/hooks", async () => {
 import { handedEventFormName } from "@repo/chat-core/event-form";
 import { takeStagedMinutes } from "@repo/chat-core/staged-minutes";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
+import { WHO_FINDER_WORDS } from "@repo/hooks/event-who-choices";
 import {
   MINUTES_BAR_WORDS,
   RECORDING_SCREEN_WORDS,
@@ -424,7 +425,6 @@ function postedAnswer(overrides: Partial<Posted>): Posted {
         task(9, "Think about spring", null, "Unassigned · Suggested"),
       ],
       mine: 2,
-      canMake: false,
     },
     ...overrides,
   };
@@ -553,7 +553,13 @@ function card(overrides: Partial<SuggestedTaskCard> = {}): SuggestedTaskCard {
 function makeable(): EventMinutes {
   const answer = posted({});
   if (answer.tasks.status !== "ready") return answer;
-  return { ...answer, tasks: { ...answer.tasks, canMake: true } };
+  return {
+    ...answer,
+    tasks: {
+      ...answer.tasks,
+      notTasks: answer.tasks.notTasks.map((row) => ({ ...row, makeable: true })),
+    },
+  };
 }
 
 function task(
@@ -573,6 +579,7 @@ function task(
     mine,
     taskId,
     item: { text: title, owner_user_id: null, due_date: null },
+    makeable: false,
   };
 }
 
@@ -1262,13 +1269,12 @@ describe("an event's screen on the phone", () => {
     await act(async () => sam[0]!.props.onCheckedChange(true));
     // A tick alone sends nothing: several can be picked first.
     expect(state.make).not.toHaveBeenCalled();
-    const finder = tree!.root.find(
+    const done = tree!.root.find(
       (node) =>
-        node.props.label === label &&
-        "at" in node.props &&
-        typeof node.props.onClose === "function",
+        node.props.label === WHO_FINDER_WORDS.done &&
+        node.props.variant === "main",
     );
-    await act(async () => finder.props.onClose());
+    await act(async () => done.props.onPress());
     expect(state.make).toHaveBeenCalledWith({
       meetingId: "m1",
       index: 9,
@@ -1279,20 +1285,39 @@ describe("an event's screen on the phone", () => {
     });
   });
 
-  it("opens Make a task from the row's ⋯ as New task's own screen (#6062)", async () => {
+  it("makes nothing when Assign is left without Done, and offers it only on Not tasks (#6062)", async () => {
     state.page = ready({ phase: "past" });
     state.minutes = makeable();
     await draw();
     await pickTab("Tasks");
-    const menu = tree!.root.find(
+    // Rows already a task offer neither.
+    expect(
+      labelled(MINUTES_PAGE_COPY.tasks.makeTaskOf("Send the budget")),
+    ).toEqual([]);
+    const label = MINUTES_PAGE_COPY.tasks.assignLabel("Think about spring");
+    await press(`${label}, ${MINUTES_PAGE_COPY.tasks.assign}`);
+    const sam = tree!.root.findAll(
       (node) =>
-        Array.isArray(node.props.menu) &&
-        node.props.title === "Think about spring",
+        typeof node.props.onCheckedChange === "function" &&
+        node.props.children === "Sam Whitlock",
     );
-    const make = (
-      menu.props.menu as { label?: string; onSelect?: () => void }[]
-    ).find((entry) => entry.label === MINUTES_PAGE_COPY.tasks.makeTask);
-    await act(async () => make!.onSelect!());
+    await act(async () => sam[0]!.props.onCheckedChange(true));
+    const bubble = tree!.root.find(
+      (node) =>
+        node.props.label === label &&
+        "at" in node.props &&
+        typeof node.props.onClose === "function",
+    );
+    await act(async () => bubble.props.onClose());
+    expect(state.make).not.toHaveBeenCalled();
+  });
+
+  it("opens Make a task from the row's button as New task's own screen (#6062)", async () => {
+    state.page = ready({ phase: "past" });
+    state.minutes = makeable();
+    await draw();
+    await pickTab("Tasks");
+    await press(MINUTES_PAGE_COPY.tasks.makeTaskOf("Think about spring"));
     expect(state.push).toHaveBeenCalledWith("/x/task-new?item=1");
     expect(handedActionItemTask()).toMatchObject({
       meetingId: "m1",

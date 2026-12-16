@@ -370,15 +370,16 @@ function SeededTaskPane({
   back?: { to: string; onBack: () => void };
 }) {
   const paid = usePaidWriteHold();
-  const [draft, setDraft] = useState<TaskFormDraft>(() =>
-    taskFormDraftOfSeed(seed),
-  );
+  const [start] = useState<TaskFormDraft>(() => taskFormDraftOfSeed(seed));
+  const [draft, setDraft] = useState<TaskFormDraft>(start);
   const [changed, setChanged] = useState(false);
   const [problem, setProblem] = useState<Problem>(null);
   const [failure, setFailure] = useState<string | null>(null);
 
   const submit = async () => {
-    const checked = checkTaskForm(draft, new Date());
+    // The day it opened on stands even once it has passed: the minutes'
+    // own day for an older meeting, which the server takes (#6062).
+    const checked = checkTaskForm(draft, new Date(), start);
     if (!checked.ok) {
       setProblem({ field: checked.field, text: checked.problem });
       return;

@@ -29,7 +29,8 @@ export function WhoFinder({
   onToggle,
   peopleOnly = false,
   defaultOpen = false,
-  onClose,
+  onDone,
+  onDismiss,
 }: {
   /** The button that opens it ("Add people or roles"); takes a ref. */
   trigger: ReactNode;
@@ -43,10 +44,12 @@ export function WhoFinder({
   /** Opens with the form, as a task's Reassign does (#8003). */
   defaultOpen?: boolean;
   /**
-   * It closed, by Done or by leaving it: where the picks are sent together
-   * rather than one tick at a time (a minutes row's Assign, #6062).
+   * Done was pressed: where the picks are sent together rather than one
+   * tick at a time (a minutes row's Assign, #6062).
    */
-  onClose?: () => void;
+  onDone?: () => void;
+  /** It closed any other way (Escape, a click outside): nothing is sent. */
+  onDismiss?: () => void;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const [query, setQuery] = useState("");
@@ -58,7 +61,7 @@ export function WhoFinder({
         setOpen(next);
         if (!next) {
           setQuery("");
-          onClose?.();
+          onDismiss?.();
         }
       }}
       label={label}
@@ -116,7 +119,7 @@ export function WhoFinder({
           onClick={() => {
             setOpen(false);
             setQuery("");
-            onClose?.();
+            onDone?.();
           }}
         >
           {WHO_FINDER_WORDS.done}

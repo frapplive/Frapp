@@ -456,8 +456,14 @@ function checkShared(
 export function checkTaskForm(
   draft: TaskFormDraft,
   now: Date,
+  /**
+   * The due a form opened on, from somewhere else (an action item's day,
+   * a suggestion's): kept as it was, it may have passed, as an edit keeps
+   * a stored due (#6062).
+   */
+  kept?: Pick<TaskFormDraft, "due" | "dueTime">,
 ): TaskFormCheck<TaskFormBody> {
-  const checked = checkShared(draft, now);
+  const checked = checkShared(draft, now, kept);
   if (!checked.ok) return checked;
   const { title, dueFields, rule, points } = checked.value;
   const body: TaskFormBody = { title, ...dueFields };

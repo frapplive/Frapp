@@ -90,8 +90,9 @@ export interface ActionItemTask {
   status: ActionItemTaskStatus;
   /**
    * The task itself, for an officer who manages tasks and so may read it
-   * (#6051): its id, for Open task. Null for everyone else. `who` repeats
-   * the field above for builds that read it here.
+   * (#6051), and for the one member a task for one member went to (#6062):
+   * its id, for Open task. Null for everyone else. `who` repeats the field
+   * above for builds that read it here.
    */
   task: { id: string; who: TaskDoneMark['who'] } | null;
 }

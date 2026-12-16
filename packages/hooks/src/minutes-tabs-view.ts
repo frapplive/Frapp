@@ -225,18 +225,6 @@ export function withDraftActionItem(
 }
 
 /**
- * Whether a Tasks row offers Assign and Make a task (#6062): an item that
- * never became a task, for a reader who may give tasks. A row already a
- * task, made here or accepted through Suggested tasks, has neither.
- */
-export function minutesRowMakeable(
-  row: Pick<MinutesTaskRow, "status">,
-  tasks: { canMake: boolean },
-): boolean {
-  return tasks.canMake && row.status === null;
-}
-
-/**
  * Make a task's form, opened on an action item (#6062): its words cut to a
  * name, the people the minutes named and the day they gave, each editable
  * before Create task.

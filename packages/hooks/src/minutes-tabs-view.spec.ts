@@ -12,7 +12,6 @@ import type {
 import {
   actionItemFormSeed,
   minutesComingUpMeta,
-  minutesRowMakeable,
   minutesTabEntries,
   minutesTabsShown,
   minutesTasksView,
@@ -36,6 +35,7 @@ const row = (
   mine: false,
   taskId: null,
   item: { text: `Item ${index}`, owner_user_id: null, due_date: null },
+  makeable: false,
   ...over,
 });
 
@@ -49,7 +49,6 @@ const tasks = (over: Partial<ReadyTasks> = {}): ReadyTasks => ({
   notTasks: [],
   mine: 1,
   total: 3,
-  canMake: false,
   ...over,
 });
 
@@ -144,23 +143,6 @@ describe("withDraftActionItem", () => {
     expect(
       withDraftActionItem(items, 0, () => null).map((item) => item.text),
     ).toEqual(["b", "c"]);
-  });
-});
-
-describe("minutesRowMakeable (#6062)", () => {
-  it("offers Assign and Make a task on an item never made a task, to whoever may give tasks", () => {
-    expect(minutesRowMakeable(row(9, { status: null }), { canMake: true })).toBe(
-      true,
-    );
-    // A member reads it only.
-    expect(
-      minutesRowMakeable(row(9, { status: null }), { canMake: false }),
-    ).toBe(false);
-    // Already a task, made here or accepted through Suggested tasks.
-    expect(minutesRowMakeable(row(2, { status: "done" }), { canMake: true })).toBe(
-      false,
-    );
-    expect(minutesRowMakeable(row(0), { canMake: true })).toBe(false);
   });
 });
 

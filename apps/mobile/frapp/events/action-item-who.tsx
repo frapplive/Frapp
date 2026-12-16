@@ -1,7 +1,10 @@
 import { useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useMemberDisplayNames } from "@repo/hooks";
-import { useWhoChoices } from "@repo/hooks/event-who-choices";
+import {
+  useWhoChoices,
+  WHO_FINDER_WORDS,
+} from "@repo/hooks/event-who-choices";
 import {
   MINUTES_DRAFT_COPY,
   actionItemWhoHas,
@@ -12,7 +15,9 @@ import {
 } from "@repo/validation";
 import { WhoFinder } from "../calendar/who-finder";
 import { Beside, type Box, openBeside } from "../ui/beside";
+import { Button } from "../ui/button";
 import { PickerPill, type PickerSize } from "../ui/picker";
+import { space } from "../theme";
 
 /**
  * Who an action item or a suggested task is for, as a chip that opens the
@@ -33,7 +38,8 @@ export function ActionItemWhoChip({
   offerInvited = true,
   dashed = false,
   warn = false,
-  onClose,
+  onDone,
+  onDismiss,
 }: {
   who: ActionItemWho;
   onChange: (who: ActionItemWho) => void;
@@ -51,8 +57,13 @@ export function ActionItemWhoChip({
   dashed?: boolean;
   /** The warning edge: a name the minutes said that matched no one. */
   warn?: boolean;
-  /** The finder closed: a minutes row's Assign sends its picks then (#6062). */
-  onClose?: () => void;
+  /**
+   * Done, drawn under the list only when given: a minutes row's Assign
+   * sends its picks then (#6062), as web's finder's Done does.
+   */
+  onDone?: () => void;
+  /** Closed without Done (a tap outside, Back): the picks are dropped. */
+  onDismiss?: () => void;
 }) {
   const pill = useRef<View>(null);
   const [at, setAt] = useState<Box | null>(null);
@@ -81,7 +92,7 @@ export function ActionItemWhoChip({
         label={label}
         onClose={() => {
           setAt(null);
-          onClose?.();
+          onDismiss?.();
         }}
       >
         <WhoFinder
@@ -112,6 +123,19 @@ export function ActionItemWhoChip({
             )
           }
         />
+        {onDone ? (
+          <View style={styles.done}>
+            <Button
+              variant="main"
+              size="base"
+              label={WHO_FINDER_WORDS.done}
+              onPress={() => {
+                setAt(null);
+                onDone();
+              }}
+            />
+          </View>
+        ) : null}
       </Beside>
     </>
   );
@@ -120,4 +144,5 @@ export function ActionItemWhoChip({
 const styles = StyleSheet.create({
   // The pill keeps its own width; the view only gives the bubble a place.
   anchor: { alignSelf: "flex-start" },
+  done: { alignSelf: "flex-end", paddingTop: space[3] },
 });

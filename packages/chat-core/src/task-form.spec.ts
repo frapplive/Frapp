@@ -147,6 +147,17 @@ describe("checkTaskForm", () => {
     });
   });
 
+  it("keeps a passed day the form opened on, and refuses one picked (#6062)", () => {
+    const opened = draft({ due: "2026-12-03" });
+    expect(checkTaskForm(opened, now, opened)).toMatchObject({
+      ok: true,
+      value: { due_date: "2026-12-03" },
+    });
+    expect(
+      checkTaskForm(draft({ due: "2026-12-02" }), now, opened),
+    ).toMatchObject({ field: "due", problem: TASK_FORM_WORDS.duePassed });
+  });
+
   it("gives several people a copy each, with the board's rows", () => {
     const checked = checkTaskForm(
       draft({

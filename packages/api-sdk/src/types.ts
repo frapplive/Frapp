@@ -14901,7 +14901,7 @@ export interface components {
              * @enum {string}
              */
             status: "todo" | "overdue" | "done";
-            /** @description The task, for a caller with `tasks:manage`; null for everyone else, and for an item posted up for grabs that nobody has claimed yet (#5508), which has no task until it is claimed. */
+            /** @description The task, for a caller with `tasks:manage`, or for the one member a task for one member went to (#6062); null for everyone else, and for an item posted up for grabs that nobody has claimed yet (#5508), which has no task until it is claimed. */
             task: components["schemas"]["ActionItemTaskRefDto"] | null;
         };
         MakeActionItemTaskDto: {

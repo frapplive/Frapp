@@ -286,6 +286,7 @@ function task(
     mine,
     taskId,
     item: { text: title, owner_user_id: null, due_date: null },
+    makeable: false,
   };
 }
 
@@ -300,8 +301,7 @@ function makeable(item: Partial<MeetingActionItem> = {}): EventMinutes {
     ...answer,
     tasks: {
       ...answer.tasks,
-      notTasks: [{ ...row, item: { ...row.item, ...item } }],
-      canMake: true,
+      notTasks: [{ ...row, item: { ...row.item, ...item }, makeable: true }],
     },
   };
 }
@@ -402,7 +402,6 @@ function postedAnswer(overrides: Partial<PostedMinutes> = {}): EventMinutes {
         task(9, "Think about spring", null, "Unassigned · Suggested"),
       ],
       mine: 2,
-      canMake: false,
     },
     ...overrides,
   } as EventMinutes;
@@ -742,8 +741,28 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
       screen.queryByRole("button", { name: /Assign Think about spring/ }),
     ).toBeNull();
     expect(
-      screen.queryByRole("button", { name: "More for Think about spring" }),
+      screen.queryByRole("button", { name: "Make a task of Think about spring" }),
     ).toBeNull();
+  });
+
+  it("makes nothing when Assign is left without Done (#6062)", async () => {
+    state.minutes = makeable();
+    state.params = new URLSearchParams("event=e1&tab=tasks");
+    render(<EventPage eventId="e1" />);
+    await userEvent.click(
+      screen.getByRole("button", { name: /Assign Think about spring/ }),
+    );
+    await userEvent.click(screen.getByRole("checkbox", { name: "Tess Vaughn" }));
+    await userEvent.keyboard("{Escape}");
+    expect(state.make).not.toHaveBeenCalled();
+    // The picks went with it: Done now has nobody to send.
+    await userEvent.click(
+      screen.getByRole("button", { name: /Assign Think about spring/ }),
+    );
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Done" }),
+    );
+    expect(state.make).not.toHaveBeenCalled();
   });
 
   it("assigns a Not tasks row to the people ticked once the finder closes (#6062)", async () => {
@@ -801,8 +820,9 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
     );
   });
 
-  it("makes a task from the row's ⋯ on New task's form, saved through the minutes (#6062)", async () => {
-    state.minutes = makeable({ owner_user_id: "sam", due_date: "2026-12-18" });
+  it("makes a task from the row's button on New task's form, saved through the minutes (#6062)", async () => {
+    // The minutes' day stands even once it has passed (2020: always past).
+    state.minutes = makeable({ owner_user_id: "sam", due_date: "2020-12-18" });
     state.params = new URLSearchParams("event=e1&tab=tasks");
     state.make.mockResolvedValue({
       index: 9,
@@ -810,9 +830,8 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
     });
     render(<EventPage eventId="e1" />);
     await userEvent.click(
-      screen.getByRole("button", { name: "More for Think about spring" }),
+      screen.getByRole("button", { name: "Make a task of Think about spring" }),
     );
-    await userEvent.click(screen.getByRole("menuitem", { name: "Make a task" }));
     expect(screen.getByRole("heading", { name: "Make a task" })).toBeTruthy();
     expect(
       (screen.getByRole("textbox", { name: "Task name" }) as HTMLInputElement)
@@ -830,7 +849,7 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
           text: "Think about spring",
           assignee_ids: ["sam"],
           title: "Think about spring",
-          due_date: "2026-12-18",
+          due_date: "2020-12-18",
         },
       }),
     );

@@ -115,6 +115,43 @@ describe("minutesTasksOf", () => {
   });
 });
 
+describe("minutesTasksOf's makeable rows (#6062)", () => {
+  const items = [
+    item("Book the bus", { owner_user_id: YOU }),
+    item("Order shirts"),
+    // Reads the same as the first: the server keys it as that item.
+    item("book the bus."),
+    // No words to key: the route refuses it.
+    item("—"),
+  ];
+  const marks = new Map([[0, mark(0, "todo", { assignee_ids: [YOU] })]]);
+
+  it("offers Assign and Make a task only on items the route makes a task of", () => {
+    const tasks = minutesTasksOf({
+      items,
+      marks,
+      viewerId: ME,
+      nameOf,
+      now,
+      canMake: true,
+    });
+    expect(
+      tasks.notTasks.map((row) => [row.title, row.makeable]),
+    ).toEqual([
+      ["Order shirts", true],
+      ["book the bus.", false],
+      ["—", false],
+    ]);
+    // Already a task: never offered again.
+    expect(tasks.open.every((row) => !row.makeable)).toBe(true);
+  });
+
+  it("offers nothing to a reader who can't give tasks", () => {
+    const tasks = minutesTasksOf({ items, marks, viewerId: ME, nameOf, now });
+    expect(tasks.notTasks.some((row) => row.makeable)).toBe(false);
+  });
+});
+
 describe("minutesTasksOf's order and faces", () => {
   it("puts overdue first even when its day is later, and draws the task's people", () => {
     const tasks = minutesTasksOf({

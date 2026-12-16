@@ -58,8 +58,9 @@ type Waiting = AiSuggestion & { task: NonNullable<AiSuggestion["task"]> };
  * a suggestion that turned up meanwhile rather than make a second task.
  *
  * The server lists a suggestion only to someone who could accept it, and
- * names an item's task only to someone who manages tasks, so a member's
- * rows have no menu at all.
+ * names an item's task only to someone who manages tasks or the one member
+ * it went to (#6062), so a member's rows have no menu but Open task on
+ * their own.
  */
 export function useActionItemTaskMenu({
   meetingId,

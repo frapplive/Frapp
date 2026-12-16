@@ -19,7 +19,6 @@ import {
   minutesPeopleSections,
   minutesTabEntries,
   minutesTabsShown,
-  minutesRowMakeable,
   minutesTasksView,
   useMinutesItemTask,
   useMinutesCanAddEvents,
@@ -59,7 +58,7 @@ import {
   taskPath,
 } from "../shell/places";
 import { color, radius, size, space, text } from "../theme";
-import { Button } from "../ui/button";
+import { Button, IconButton } from "../ui/button";
 import { DateField } from "../ui/date-field";
 import { TaskCircle } from "../ui/day-list";
 import { Face, FaceStack } from "../ui/face";
@@ -502,7 +501,7 @@ function MinutesTasksTab({
             rows={section.rows}
             shown={MINUTES_TASKS_SHOWN}
             render={(row) =>
-              minutesRowMakeable(row, tasks) ? (
+              row.makeable ? (
                 <MakeableTaskRow
                   key={row.index}
                   meetingId={meetingId}
@@ -836,7 +835,8 @@ function MakeableTaskRow({
   const send = async () => {
     const outcome = await make.assign(row, who);
     if (!outcome) return;
-    setWho({ kind: "nobody" });
+    // A refusal keeps the picks, so trying again needs no picking again.
+    if (outcome.ok) setWho({ kind: "nobody" });
     toast({
       line: outcome.ok ? outcome.line : toastLine(outcome.line, outcome.detail),
     });
@@ -847,17 +847,25 @@ function MakeableTaskRow({
       lead={<TaskCircle overdue={false} />}
       title={row.title}
       meta={row.meta}
-      menu={[{ label: copy.makeTask, icon: "task", onSelect: onMakeTask }]}
-      more
       trailing={
-        <ActionItemWhoChip
-          label={copy.assignLabel(row.title)}
-          placeholder={copy.assign}
-          offerInvited={false}
-          who={who}
-          onChange={setWho}
-          onClose={() => void send()}
-        />
+        <View style={styles.makeable}>
+          <ActionItemWhoChip
+            label={copy.assignLabel(row.title)}
+            placeholder={copy.assign}
+            offerInvited={false}
+            who={who}
+            onChange={setWho}
+            onDone={() => void send()}
+            // A tap away or Back is a change of mind: nothing is made.
+            onDismiss={() => setWho({ kind: "nobody" })}
+          />
+          <IconButton
+            symbol="task"
+            size="base"
+            label={copy.makeTaskOf(row.title)}
+            onPress={onMakeTask}
+          />
+        </View>
       }
     />
   );
@@ -911,6 +919,7 @@ function MinutesPeopleTab({ people }: { people: MinutesPeople }) {
 
 const styles = StyleSheet.create({
   tab: { gap: space[5] },
+  makeable: { flexDirection: "row", alignItems: "center", gap: space[2] },
   block: {
     marginHorizontal: size.screenInset,
     borderRadius: radius.pane,
