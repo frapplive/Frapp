@@ -87,6 +87,7 @@ vi.mock("./chat-hint-line", async () => {
 });
 import { MessageRow, type RowKit } from "./message-row";
 import { OverBackgroundContext } from "./over-background";
+import { CONVERSATION_QUIET_INK } from "@/frapp/ui/on-wash";
 
 const ROLE_COLOR = "role-colour";
 const READY_NO_BLOCKS: BlockState = {
@@ -672,18 +673,18 @@ describe("a message on the phone, in the new look", () => {
       }
     };
 
-    it("keeps its faint words faint, on plain and over a background", () => {
+    it("keeps its quiet words in the on-wash ink, on plain and over a background (#6909)", () => {
       for (const drawFor of [draw, over]) {
         const deleted = drawFor(message("**gone**", { is_deleted: true }));
-        expect(styleOf(deleted, at).color).toBe(color.textFaint);
+        expect(styleOf(deleted, at).color).toBe(CONVERSATION_QUIET_INK);
         expect(styleOf(deleted, MESSAGE_WORDS.deleted).color).toBe(
-          color.textFaint,
+          CONVERSATION_QUIET_INK,
         );
         const edited = drawFor(
           message("moved to 7", { edited_at: "2026-12-04T18:02:00Z" }),
         );
         expect(styleOf(edited, ` ${MESSAGE_WORDS.edited}`).color).toBe(
-          color.textFaint,
+          CONVERSATION_QUIET_INK,
         );
       }
     });

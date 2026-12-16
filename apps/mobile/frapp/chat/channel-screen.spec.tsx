@@ -686,6 +686,7 @@ import {
 } from "@repo/validation";
 import { albumPath, askAboutPath } from "@/frapp/shell/places";
 import { ChannelScreen } from "@/frapp/chat/channel-screen";
+import { CONVERSATION_QUIET_INK } from "@/frapp/ui/on-wash";
 import { requestJump, resetJumpRequests } from "@/frapp/chat/jump-request";
 import {
   channelPath,
@@ -2675,10 +2676,10 @@ describe("a channel on the phone", () => {
     };
     const DAY = dayDividerLabel("2026-12-04T18:00:00Z");
 
-    it("draws none on plain, and the day's line stays faint", async () => {
+    it("draws none on plain, and the day's line keeps the on-wash ink (#6909)", async () => {
       await draw();
       expect(behind("chat-background-midnight")).toHaveLength(0);
-      expect(colourOf(DAY)).toBe(color.textFaint);
+      expect(colourOf(DAY)).toBe(CONVERSATION_QUIET_INK);
     });
 
     it("sits behind the messages, which run under the floating composer (#7834)", async () => {
@@ -2713,14 +2714,18 @@ describe("a channel on the phone", () => {
       expect(order[0]?.props.testID).toBe("chat-background-midnight");
     });
 
-    it("keeps faint words faint over it: the paints are dim enough (#6971)", async () => {
+    it("keeps the quiet words in the on-wash ink over it too (#6971, #6909)", async () => {
       state.background = { ch1: { paint: "holiday", photo_url: null } };
       state.held = 2;
       state.chat = { ...state.chat, hasOlder: true, olderError: true };
       await draw();
-      expect(colourOf(DAY)).toBe(color.textFaint);
-      expect(colourOf(MESSAGE_WORDS.hiddenCount(2))).toBe(color.textFaint);
-      expect(colourOf(CHANNEL_VIEW_WORDS.olderFailed)).toBe(color.textFaint);
+      expect(colourOf(DAY)).toBe(CONVERSATION_QUIET_INK);
+      expect(colourOf(MESSAGE_WORDS.hiddenCount(2))).toBe(
+        CONVERSATION_QUIET_INK,
+      );
+      expect(colourOf(CHANNEL_VIEW_WORDS.olderFailed)).toBe(
+        CONVERSATION_QUIET_INK,
+      );
     });
   });
 

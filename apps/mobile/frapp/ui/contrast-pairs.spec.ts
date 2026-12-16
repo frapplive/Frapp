@@ -7,6 +7,7 @@ import {
   PHONE_CONTRAST_PAIRS,
   type PhoneContrastPair,
 } from "./contrast-pairs";
+import { CONVERSATION_ON_WASH_FILES } from "./on-wash";
 
 /**
  * #6679: the phone's text over the wash and over glass clears 4.5:1,
@@ -93,4 +94,16 @@ describe("every text colour a phone component uses is measured", () => {
       expect(used.has(name)).toBe(true);
     },
   );
+});
+
+// #6909: a conversation's words sit straight on its wash, where faint text
+// measures under 4.5:1. The files that draw there name no `textFaint`.
+describe("a conversation's words on the wash are never faint", () => {
+  it.each(CONVERSATION_ON_WASH_FILES)("%s", (file) => {
+    const source = readFileSync(path.join(__dirname, "..", file), "utf8");
+    expect(
+      source.match(/\bcolor\.textFaint\b/g) ?? [],
+      `${file} draws on the conversation's wash: use CONVERSATION_QUIET_INK (on-wash.ts) or a solid surface.`,
+    ).toEqual([]);
+  });
 });

@@ -47,6 +47,7 @@ import {
   type SeeReactions,
 } from "@/lib/chat/see-reactions";
 import { color, opacity, radius, size, space, text } from "../theme";
+import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { Emoji, emojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { Symbol } from "../ui/symbol";
@@ -1301,10 +1302,10 @@ const styles = StyleSheet.create({
   bylineOwn: { justifyContent: "flex-end" },
   name: { ...text("body", "semibold"), color: color.text, flexShrink: 1 },
   leadName: { ...text("title", "bold"), color: color.text },
-  time: { ...text("small"), color: color.textFaint },
+  time: { ...text("small"), color: CONVERSATION_QUIET_INK },
   body: text("body"),
-  quiet: { color: color.textFaint },
-  edited: { ...text("small"), color: color.textFaint },
+  quiet: { color: CONVERSATION_QUIET_INK },
+  edited: { ...text("small"), color: CONVERSATION_QUIET_INK },
   // Web's quote over a reply: a rule down its side, one line.
   quote: {
     borderLeftWidth: 2,
