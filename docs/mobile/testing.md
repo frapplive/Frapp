@@ -263,15 +263,18 @@ fail a spec on that class of bug (#8114):
   never finishes. Nothing to join.
 - **Screens that join.** `expectSettles(element)` from `test/settles.tsx`
   mounts the element under React's `Profiler`, lets it settle for a few rounds
-  of microtasks and timers, then fails if it commits again over a few more, or
-  draws past a small ceiling in all. It catches a loop that hops through a
-  timer, a promise or a frame, which React's warning never counts. A screen
-  joins with one test in the spec that already draws it with its fakes:
-  `it("goes quiet once drawn (#8114)", () => expectSettles(<FrappUi><Screen /></FrappUi>))`.
-  Joined: Chat home whole (`frapp/shell/chat-tab.spec.tsx`, with the real
-  channel list and unread pills, which `shell.spec.tsx` stands in), Messages,
-  Calendar, Profile and a channel. A new tab root or a screen on the way into
-  a channel joins the same way.
+  of microtasks and timers, then fails if it commits again over a few more.
+  Past 30 commits in all it throws from the commit itself, which ends a loop
+  through a promise that would otherwise never let the mount return. It
+  catches a loop that hops through a timer or a promise, which React's
+  warning never counts, and a synchronous one before React's limit of 50. A
+  screen joins with one test in the spec that already draws it with its
+  fakes: `it("goes quiet once drawn (#8114)", () => expectSettles(<FrappUi><Screen /></FrappUi>))`.
+  Joined: Chat home whole (`frapp/shell/chat-tab.spec.tsx`: the real list,
+  unread pills, cards, launch jump and swipe back, which `shell.spec.tsx`
+  stands in), Messages with conversations, Calendar, Profile and a channel.
+  A new tab root or a screen on the way into a channel joins the same way,
+  drawn with data in it: a loop in the rows never starts on an empty list.
 
 What neither sees, so a green suite doesn't mean hangs are covered:
 
@@ -283,7 +286,12 @@ What neither sees, so a green suite doesn't mean hangs are covered:
 - Native hangs: the bridge, Reanimated worklets, the UI thread, Hermes. Specs
   run on `react-native-web` under Node.
 - What a spec stubs out. The first net only sees the tree a spec mounts, and
-  a spec that replaces `console.error` with its own spy swallows the warning.
+  a spec that replaces `console.error` with its own no-op swallows the
+  warning: `components/route-error.spec.tsx` and
+  `frapp/root/frapp-error.spec.tsx` do, to quiet the errors they throw on
+  purpose.
+- A loop through a frame: specs run in Node, with no
+  `requestAnimationFrame` to call.
 - Release builds: the warning is development-only, which the suite always is
   (`__DEV__: true`).
 

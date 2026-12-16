@@ -448,13 +448,6 @@ describe("the phone's Messages starts a new message", () => {
   const pencil = (label: string) =>
     labelled(label).filter((node) => node.props.accessibilityRole === "button");
 
-  it("goes quiet once drawn (#8114)", () =>
-    expectSettles(
-      <FrappUi>
-        <MessagesTab />
-      </FrappUi>,
-    ));
-
   it("opens New message from the pencil in its header", async () => {
     await draw();
     const [button] = pencil(NEW_MESSAGE_TITLE);
@@ -555,6 +548,15 @@ describe("the phone's Messages swipes back to the last conversation", () => {
     );
   const resumed = (channelId: string) =>
     channelPath(channelId, undefined, { resume: true, landing: false });
+
+  it("goes quiet once drawn with conversations, one of them unread (#8114)", () => {
+    state.unread = [{ channel_id: "dm-1", unread_count: 2, mention_count: 1 }];
+    return expectSettles(
+      <FrappUi>
+        <MessagesTab />
+      </FrappUi>,
+    );
+  });
 
   it("opens the last conversation at the member's place on a swipe left", async () => {
     await draw();

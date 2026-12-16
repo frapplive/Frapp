@@ -1,9 +1,10 @@
 import { beforeEach, describe, it, vi } from "vitest";
 
 /**
- * Chat home drawn whole (#8114): the real `ChatTab`, the real `ChannelList`
- * and the real unread pills' hook (`useUnreadJump`), wired as the app wires
- * them, with only the data faked. `shell.spec.tsx` stands the list and the
+ * Chat home drawn whole (#8114): the real `ChatTab`, its real `ChannelList`,
+ * unread pills (`useUnreadJump`), away and up-next cards, launch jump and
+ * swipe back, wired as the app wires them, with only the data faked (and a
+ * channel's own menu, which reaches the chapter's writes). `shell.spec.tsx` stands the list and the
  * pills in, so it never drew the pair that hung on 2026-12-15: the list named
  * new unread targets each draw, Chat home kept them in state, and each drew
  * the other forever (#8052).
@@ -12,28 +13,16 @@ import { beforeEach, describe, it, vi } from "vitest";
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@repo/hooks", async () => {
+vi.mock("@repo/hooks", async (importOriginal) => {
   const { channelListHooks, chatList } = await import("@/test/chat-list-fakes");
-  const pages = await vi.importActual<
-    typeof import("@repo/hooks/settings-pages")
-  >("@repo/hooks/settings-pages");
-  // The pills' rule is web's too; only where each row sits is the phone's.
-  const jump = await vi.importActual<typeof import("@repo/hooks/unread-jump")>(
-    "@repo/hooks/unread-jump",
-  );
+  const { settingsPagesHooks } = await import("@/test/settings-pages-fake");
+  const now = new Date("2026-12-15T18:00:00Z");
+  // The shared rules real (the pills', the sidebar's, the landing's); the
+  // reads faked, each as a fixed answer.
   return {
+    ...(await importOriginal<typeof import("@repo/hooks")>()),
     ...(await channelListHooks()),
-    ...jump,
-    chapterSettingsPages: pages.chapterSettingsPages,
-    useSettingsPages: () => {
-      const context = {
-        permissions: chatList.permissions,
-        platform: "phone" as const,
-        aiAvailable: true,
-        isModuleEnabled: () => true,
-      };
-      return { pages: pages.settingsPagesFor(context), context, ready: true };
-    },
+    ...(await settingsPagesHooks(() => chatList.permissions)),
     useCurrentChapter: () => ({
       data: {
         id: "c1",
@@ -45,8 +34,15 @@ vi.mock("@repo/hooks", async () => {
     useMyPermissions: () => ({
       data: { permissions: chatList.permissions },
     }),
+    useActiveChapterId: () => "c1",
+    useViewerUserId: () => "u1",
     useListChapters: () => ({ data: [] }),
     useNotifications: () => ({ data: [] }),
+    useMemberDisplayNames: () => ({ nameFor: () => null, byId: new Map() }),
+    useChannelLatestMessages: () => ({ data: [] }),
+    useEvents: () => ({ data: [] }),
+    useTasks: () => ({ data: [] }),
+    useNowDate: () => now,
   };
 });
 vi.mock("@/lib/auth-session", () => ({
@@ -55,20 +51,8 @@ vi.mock("@/lib/auth-session", () => ({
 vi.mock("@/lib/select-chapter", () => ({
   useSelectChapter: () => vi.fn(async () => true),
 }));
-// Each of these has its own spec; here they only must not stand in the way.
-vi.mock("@/frapp/chat/home-cards", () => ({
-  AwayCard: () => null,
-  UpNext: () => null,
-}));
-vi.mock("@/frapp/chat/launch-channel", () => ({
-  useNewFrappLaunchChannel: () => false,
-}));
-vi.mock("@/frapp/chat/swipe-to-last", () => ({
-  useSwipeToLast: () => ({
-    returnTo: null,
-    area: (children: React.ReactNode) => children,
-  }),
-}));
+// A channel's own menu reaches the chapter's writes; it has its own spec,
+// and builds no state Chat home keeps.
 vi.mock("@/frapp/chat/channel-row-menu", () => ({
   useChannelRowMenus: () => ({
     entriesFor: () => [],

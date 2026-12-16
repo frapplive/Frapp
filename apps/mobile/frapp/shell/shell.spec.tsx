@@ -46,21 +46,10 @@ vi.mock("@/lib/chat/use-unread-jump", () => ({
 }));
 
 vi.mock("@repo/hooks", async () => {
-  const pages = await vi.importActual<
-    typeof import("@repo/hooks/settings-pages")
-  >("@repo/hooks/settings-pages");
+  const { settingsPagesHooks } = await import("@/test/settings-pages-fake");
   return {
-    chapterSettingsPages: pages.chapterSettingsPages,
     // The Settings lists' rule, read from this spec's permissions (#6456).
-    useSettingsPages: () => {
-      const context = {
-        permissions: state.permissions,
-        platform: "phone" as const,
-        aiAvailable: true,
-        isModuleEnabled: () => true,
-      };
-      return { pages: pages.settingsPagesFor(context), context, ready: true };
-    },
+    ...(await settingsPagesHooks(() => state.permissions)),
     useChapterAccent: () => null,
     useCurrentChapter: () => ({ data: state.chapter }),
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),

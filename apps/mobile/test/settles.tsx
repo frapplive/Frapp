@@ -9,13 +9,13 @@ import { expect, vi } from "vitest";
  *
  * The suite already fails a test where React warns "Maximum update depth
  * exceeded" (`vitest.setup.ts`), but React counts only updates nested in one
- * synchronous flush. A loop that hops through a timer, a promise or a frame,
- * or one that stops short of React's 50, passes that net and is caught here.
+ * synchronous flush. A loop that hops through a timer or a promise, or one
+ * that stops short of React's 50, passes that net and is caught here.
  *
- * A screen joins with one line in the spec that already draws it with its
- * fakes: `await expectSettles(<FrappUi><Screen /></FrappUi>)`. It mounts and
- * unmounts its own tree, so it sits beside the spec's other tests. What it
- * cannot see: docs/mobile/testing.md § Redraw loops.
+ * A screen joins with one test in the spec that already draws it with its
+ * fakes: `it("goes quiet once drawn (#8114)", () => expectSettles(<Screen />))`
+ * inside its providers. It mounts and unmounts its own tree. What it cannot
+ * see: docs/mobile/testing.md § Redraw loops.
  */
 export async function expectSettles(
   element: ReactElement,
@@ -33,18 +33,25 @@ export async function expectSettles(
   } = {},
 ): Promise<void> {
   let commits = 0;
+  // A loop through a promise never lets `act` return: React drains each
+  // update the promise queues before it does. Past the ceiling the commit
+  // itself throws, which unmounts the tree and ends the `act` with this.
   const count = () => {
     commits += 1;
+    if (commits > maxCommits)
+      throw new Error(
+        `A screen keeps redrawing itself: ${commits} commits, past the ceiling of ${maxCommits}`,
+      );
   };
   let tree: ReturnType<typeof create> | undefined;
-  await act(async () => {
-    tree = create(
-      <Profiler id="settles" onRender={count}>
-        {element}
-      </Profiler>,
-    );
-  });
   try {
+    await act(async () => {
+      tree = create(
+        <Profiler id="settles" onRender={count}>
+          {element}
+        </Profiler>,
+      );
+    });
     for (let round = 0; round < settleRounds; round += 1) await flush();
     const settled = commits;
     for (let round = 0; round < quietRounds; round += 1) await flush();
@@ -52,22 +59,22 @@ export async function expectSettles(
       commits - settled,
       `still drawing after ${settleRounds} rounds to settle: ${commits - settled} more commits in ${quietRounds} quiet rounds`,
     ).toBe(0);
-    expect(
-      commits,
-      `drew ${commits} times to settle, past the ceiling of ${maxCommits}`,
-    ).toBeLessThanOrEqual(maxCommits);
   } finally {
     act(() => tree?.unmount());
   }
 }
 
+// Taken before any spec fakes the clock, so a round always waits real time.
+const realSetTimeout = globalThis.setTimeout;
+
 /**
- * One round: what microtasks, timers and frames are due run, and what they
- * set draws. Under fake timers the clock is moved; otherwise it waits.
+ * One round: what microtasks and timers are due run, and what they set
+ * draws. Under fake timers the clock is moved as well; a spec may fake only
+ * `Date`, so the real wait comes either way.
  */
 async function flush() {
   await act(async () => {
     if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(50);
-    else await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((resolve) => realSetTimeout(resolve, 50));
   });
 }
