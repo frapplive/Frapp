@@ -1,0 +1,108 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { WORKFLOW_DIR, workflowJobs, workflowSteps } from "./helpers/workflow-yaml.mjs";
+import { CI_CHECKS } from "../lib/required-checks.mjs";
+
+// Pins `web-app-walk` (#8054): the one check that runs the web app for real
+// before a change merges. It is worth nothing the day it can't go red, and
+// there are three quiet ways to get there: the job made advisory, the walk
+// skipped (its spec runs only when APP_WALK is set), or the job no longer run
+// on the changes that can break what it walks.
+
+const CI_YML = join(WORKFLOW_DIR, "ci.yml");
+const STACK = fileURLToPath(new URL("../web-walk-stack.sh", import.meta.url));
+const JOB = "web-app-walk";
+
+/** A step's one-line `run:` command, or "" when it has none. */
+const command = (step) => /^\s*(?:- )?run:\s*(\S.*)$/m.exec(step.body)?.[1].trim() ?? "";
+
+describe(`${JOB}: the app walked on a real stack`, () => {
+  const job = workflowJobs(CI_YML).find((j) => j.jobId === JOB);
+  const steps = workflowSteps(CI_YML).filter((step) => step.jobId === JOB);
+  const walk = steps.filter((step) => /web-walk-stack\.sh/.test(command(step)));
+
+  it("is a required check that can fail", () => {
+    assert.ok(job, `${JOB} job not found`);
+    assert.ok(CI_CHECKS.includes(JOB), `${JOB} is a required check`);
+    assert.doesNotMatch(String(job.keys.get("continue-on-error") ?? ""), /true/);
+    assert.equal(walk.length, 1, "one step runs the walk");
+    assert.equal(command(walk[0]), "bash scripts/ci/web-walk-stack.sh app-walk");
+    assert.equal(walk[0].if, null, "the walk runs whenever the job does");
+    assert.doesNotMatch(walk[0].body, /continue-on-error/);
+  });
+
+  it("runs on a web change and on an API change, the two halves of what it walks", () => {
+    assert.equal(
+      job.if,
+      "${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name == 'push' || needs.changes.outputs.web == 'true' || needs.changes.outputs.api == 'true') }}",
+    );
+  });
+
+  it("leaves the counts to the advisory walk, on the same stack", () => {
+    const budget = workflowSteps(CI_YML).filter(
+      (step) => step.jobId === "web-request-budget" && /web-walk-stack\.sh/.test(command(step)),
+    );
+    assert.equal(budget.length, 1);
+    assert.equal(command(budget[0]), "bash scripts/ci/web-walk-stack.sh request-budget");
+    assert.ok(!CI_CHECKS.includes("web-request-budget"), "its counts still differ by one between runs (#7901, #7971)");
+  });
+});
+
+describe("web-walk-stack.sh", () => {
+  const text = readFileSync(STACK, "utf8");
+
+  it("sets the variable each walk's spec waits for", () => {
+    assert.match(text, /^\s*app-walk\) gate=APP_WALK ;;$/m);
+    assert.match(text, /^\s*request-budget\) gate=REQUEST_BUDGET ;;$/m);
+    assert.match(text, /"\$\{gate\}=1"/);
+    const spec = (name) =>
+      readFileSync(join(WORKFLOW_DIR, "..", "..", "apps", "web", "tests", "visual", `${name}.spec.ts`), "utf8");
+    assert.match(spec("app-walk"), /process\.env\.APP_WALK === "1"/);
+    assert.match(spec("request-budget"), /process\.env\.REQUEST_BUDGET/);
+  });
+
+  it("refuses a walk it does not know before bringing anything up", () => {
+    for (const args of [[], ["floor"]]) {
+      const res = spawnSync("bash", [STACK, ...args], { encoding: "utf8" });
+      assert.equal(res.status, 2, res.stdout + res.stderr);
+      assert.match(res.stdout, /::error::usage: web-walk-stack\.sh <app-walk\|request-budget>/);
+    }
+  });
+
+  it("fails a walk that skipped, which Playwright itself passes", (t) => {
+    // The guard is the script's last command: run it alone on a report.
+    const guard = /\nnode -e '\n([\s\S]+?)\n' "\$report" "\$walk"\n/.exec(text);
+    assert.ok(guard, "the skipped-walk guard is the script's last command");
+    const dir = mkdtempSync(join(tmpdir(), "web-walk-"));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const judge = (stats) => {
+      const report = join(dir, "report.json");
+      writeFileSync(report, JSON.stringify({ stats }));
+      return spawnSync("node", ["-e", guard[1], report, "app-walk"], { encoding: "utf8" });
+    };
+    assert.equal(judge({ expected: 2, flaky: 0, skipped: 0, unexpected: 0 }).status, 0);
+    // Passed on its retry: it ran.
+    assert.equal(judge({ expected: 1, flaky: 1, skipped: 0, unexpected: 0 }).status, 0);
+    const skipped = judge({ expected: 0, flaky: 0, skipped: 2, unexpected: 0 });
+    assert.equal(skipped.status, 1);
+    assert.match(skipped.stderr, /::error::app-walk ran 0 test\(s\) and skipped 2/);
+    assert.equal(judge({ expected: 1, flaky: 0, skipped: 1, unexpected: 0 }).status, 1, "half a walk");
+    // The screens showed and the message was lost: red whatever ran before it.
+    const failed = judge({ expected: 1, flaky: 0, skipped: 0, unexpected: 1 });
+    assert.equal(failed.status, 1);
+    assert.match(failed.stderr, /::error::app-walk: 1 test\(s\) failed/);
+  });
+
+  it("stops at a failed walk: nothing swallows Playwright's exit", () => {
+    assert.match(text, /^set -euo pipefail$/m);
+    const run = /\n(env PLAYWRIGHT_BASE_URL[\s\S]+?npx playwright test [^\n]+)\n/.exec(text);
+    assert.ok(run, "the script runs Playwright");
+    assert.doesNotMatch(run[1], /\|\||;\s*(true|exit\s+0)\b|set\s+\+e/);
+  });
+});

@@ -1,7 +1,8 @@
 # Dashboard browser suite
 
 Playwright tests that drive the app's routes against a real `next dev`. Nine
-suites, all in the **required** `web-responsive-floor` job:
+suites, all in the **required** `web-responsive-floor` job, and after them two
+walks that run signed in on a real stack, each in a job of its own:
 
 | Suite | Covers |
 | --- | --- |
@@ -14,6 +15,13 @@ suites, all in the **required** `web-responsive-floor` job:
 | `picker-scroll.spec.ts` | a picker's list takes the wheel in New event's pane and inside a dialog, where it opens above the dialog's scrim (#7685); signed in only, so CI skips it, and its header says how to run it against the demo seed |
 | `beside-chat-floor.spec.ts` | every tool page (the dashboard routes but `/chat` and `/messages`, which are chat's own, and `/settings`, which takes the whole width and hides chat, plus Chat admin and the Alumni tab) holds 375px beside chat in a 1440px window (#4033); its header says how to run it signed in against the demo seed |
 | `settings-switch.spec.ts` | a switch between Settings pages in the new look makes no document or `_rsc` request, across the nine pages #7605 timed, and Back, Forward, a reload, a deep link and an unknown page still work (#7605); signed in only, so CI skips it, and its header says how to run it against the demo seed |
+
+| Walk | Covers |
+| --- | --- |
+| `app-walk.spec.ts` | signed in to the demo chapter on a disposable Supabase, the API and a production build: eighteen screens of the new look show their content, with no error and inside the app's 5 s stall line, and a sent message is there for a second browser (#8054). **Required**, in `web-app-walk` (`scripts/ci/web-walk-stack.sh app-walk`); skips everywhere else. What it covers and what it cannot see: [`quality-gates.md` § The app walk](../../../../docs/ci-cd/quality-gates.md#the-app-walk) |
+| `request-budget.spec.ts` | on the same stack, what each move asks of the network, against `scripts/request-budgets.json` (#7604). Advisory, in `web-request-budget`: [`quality-gates.md` § Request budgets](../../../../docs/ci-cd/quality-gates.md#request-budgets) |
+
+`moves.ts` holds what the two walks share: the sign-in, and reading a move from the app's own timer.
 
 The floor suites and `document-fit.spec.ts` read `routes.ts`. Add a screen
 there and those specs pick it up. `nav-fit.spec.ts` measures one route, because the sidebar is the
@@ -131,7 +139,7 @@ config widens the inferred type past what the package exports. It is not in
 
 ## What the harness does and does not exercise
 
-Every spec here runs in CI with **no session and no active chapter**, with five exceptions. `beside-chat-floor.spec.ts`, `menu-floor.spec.ts`, `settings-switch.spec.ts` and `picker-scroll.spec.ts` have signed-in local modes, `BESIDE_CHAT_SIGN_IN=1`, `MENU_FLOOR_SIGN_IN=1`, `SETTINGS_SWITCH_SIGN_IN=1` and `PICKER_SCROLL_SIGN_IN=1`, that CI doesn't run; all four sign in through `demo-sign-in.ts`, and `settings-switch.spec.ts` and `picker-scroll.spec.ts` skip entirely without their flags. `nav-fit.spec.ts` seeds an active chapter and stubs the permission read with an owner's `*` while holding the chapter read unanswered, because the nav's permission gate fails closed until that read answers (#3854) and a sessionless page would draw no gated row. Otherwise Playwright opens
+Every spec here runs in CI with **no session and no active chapter**, with five exceptions, and the two walks in the table above, which CI runs signed in on a real stack and `web-responsive-floor` skips. `beside-chat-floor.spec.ts`, `menu-floor.spec.ts`, `settings-switch.spec.ts` and `picker-scroll.spec.ts` have signed-in local modes, `BESIDE_CHAT_SIGN_IN=1`, `MENU_FLOOR_SIGN_IN=1`, `SETTINGS_SWITCH_SIGN_IN=1` and `PICKER_SCROLL_SIGN_IN=1`, that CI doesn't run; all four sign in through `demo-sign-in.ts`, and `settings-switch.spec.ts` and `picker-scroll.spec.ts` skip entirely without their flags. `nav-fit.spec.ts` seeds an active chapter and stubs the permission read with an owner's `*` while holding the chapter read unanswered, because the nav's permission gate fails closed until that read answers (#3854) and a sessionless page would draw no gated row. Otherwise Playwright opens
 a fresh context with empty `localStorage`, so the persisted
 `frapp-active-chapter` key is missing and `useChapterStore.activeChapterId` is
 `null` (`apps/web/lib/stores/chapter-store.ts`). Several routes therefore render

@@ -105,6 +105,17 @@ export const CI_CHECKS = [
   // the reveals (apps/landing/playwright.config.ts). Same no-baseline lane as
   // web-responsive-floor. ROLLOUT: same caveat as secret-scan.
   "landing-fold",
+  // The web app walked signed in on a real stack (a disposable Supabase, the
+  // API, a production build): the sidebar's three pages, three channels, the
+  // three pages under More and nine Settings pages show their content with
+  // no error and inside the app's own 5 s stall line, the page throws
+  // nothing, the API answers no 5xx, and a sent message is there for a
+  // second, fresh browser. Those screens and no others: the lists are in
+  // apps/web/tests/visual/app-walk.spec.ts (#8054). It counts nothing, so it
+  // has no baseline; `web-request-budget` holds the counts and stays advisory.
+  // Path-gated on `changes.web` or `changes.api`. ROLLOUT: same caveat as
+  // secret-scan.
+  "web-app-walk",
   // Architectural boundaries (dependency-cruiser) against the shrink-only
   // baseline in scripts/dependency-cruiser-known-violations.json
   // (docs/ci-cd/quality-gates.md § dependency-cruiser). ROLLOUT: same caveat as

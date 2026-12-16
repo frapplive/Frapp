@@ -104,10 +104,11 @@ describe("queue runs take the path and diff arms", () => {
         if (job.if === null || !/needs\.changes\.outputs\.(?!(?:queue_tested|skip_suite)\b)/.test(job.if)) continue;
         // ci.yml ANDs `skip_suite` in front (#5084, #5141; queue-tested.test.mjs
         // and docs-only-skip.test.mjs); the path arm keeps this exact form
-        // inside its parentheses.
+        // inside its parentheses. A job that walks more than one area ORs a
+        // filter for each (`web-app-walk`: web or API, #8054).
         assert.match(
           job.if,
-          /^\$\{\{ (needs\.changes\.outputs\.(?:queue_tested|skip_suite) != 'true' && \()?github\.event_name == 'push' \|\| needs\.changes\.outputs\.\w+ == 'true'(\))? \}\}$/,
+          /^\$\{\{ (needs\.changes\.outputs\.(?:queue_tested|skip_suite) != 'true' && \()?github\.event_name == 'push'(?: \|\| needs\.changes\.outputs\.\w+ == 'true')+(\))? \}\}$/,
           `${file.name} ${job.jobId}`,
         );
         assert.equal(/queue_tested|skip_suite/.test(job.if), /\)\s*\}\}$/.test(job.if), `${file.name} ${job.jobId}: parenthesize the path arm`);

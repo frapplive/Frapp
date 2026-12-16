@@ -11,7 +11,7 @@ import {
   workflowSteps,
 } from "./helpers/workflow-yaml.mjs";
 
-// Pins how the two required Playwright jobs get Chromium's OS packages, in
+// Pins how the three required Playwright jobs get Chromium's OS packages, in
 // .github/actions/playwright-os-deps. The Ubuntu apt mirrors have failed
 // these jobs three ways: Hash Sum mismatches on Google's unused chrome source
 // (#2015), a two-hour hang (#3129), and a DNS outage on 2026-11-11 that held
@@ -28,6 +28,7 @@ const HASH_CHECK_DISABLE =
 const JOBS = {
   "web-responsive-floor": "npm run test:floor -w apps/web",
   "landing-fold": "npm run test:fold -w apps/landing",
+  "web-app-walk": "bash scripts/ci/web-walk-stack.sh app-walk",
 };
 
 function at(text, needle, from = 0) {
