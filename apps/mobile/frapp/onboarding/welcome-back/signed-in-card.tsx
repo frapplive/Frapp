@@ -1,17 +1,15 @@
-import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useViewerUserId } from "@repo/hooks/use-user";
-import {
-  useSignedInDevices,
-  useSignOutDevice,
-} from "@repo/hooks/signed-in-devices";
-import { otherSignedInPhone, thisDevice } from "@repo/hooks/welcome-back";
+import { useSignedInCard } from "@repo/hooks/welcome-back-gate";
 import { SIGNED_IN_CARD_WORDS } from "@repo/validation";
 import { useConversationRoom } from "../../chat/screen-channel";
 import { color, elevation, radius, size, space, text } from "../../theme";
 import { Button, IconButton } from "../../ui/button";
 import { toast } from "../../ui/toast";
-import { settleSignedInCard, useWelcomeBackMemory } from "./welcome-back-memory";
+import {
+  settleSignedInCard,
+  useWelcomeBackMemory,
+} from "./welcome-back-memory";
 
 /**
  * "Signed in on this iPhone" (Cutover 4.6, #6564; `M-Phone` 5): the card the
@@ -32,16 +30,13 @@ export function SignedInCard({ hidden }: { hidden: boolean }) {
 }
 
 function OwedCard({ cardFor, hidden }: { cardFor: string; hidden: boolean }) {
-  const userId = useViewerUserId();
-  const owed = userId === cardFor;
-  const devices = useSignedInDevices({ enabled: owed });
-  const signOut = useSignOutDevice();
   const chrome = useConversationRoom();
-  const [failed, setFailed] = useState(false);
-
-  if (!owed || hidden || !devices.data) return null;
-  const here = thisDevice(devices.data);
-  const other = otherSignedInPhone(devices.data);
+  const card = useSignedInCard(cardFor, useViewerUserId(), (label) => {
+    toast({ line: SIGNED_IN_CARD_WORDS.signedOut(label) });
+    settleSignedInCard();
+  });
+  if (hidden || !card.ready) return null;
+  const { here, other, failed } = card;
 
   return (
     <View
@@ -67,17 +62,8 @@ function OwedCard({ cardFor, hidden }: { cardFor: string; hidden: boolean }) {
             <View style={styles.actions}>
               <Button
                 label={SIGNED_IN_CARD_WORDS.signOut}
-                pending={signOut.isPending}
-                onPress={() => {
-                  setFailed(false);
-                  signOut.mutate(other.session_id, {
-                    onSuccess: () => {
-                      toast({ line: SIGNED_IN_CARD_WORDS.signedOut(other.label) });
-                      settleSignedInCard();
-                    },
-                    onError: () => setFailed(true),
-                  });
-                }}
+                pending={card.signingOut}
+                onPress={card.signOutOther}
               />
             </View>
           ) : null}

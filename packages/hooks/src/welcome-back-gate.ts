@@ -1,10 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useSignedInDevices } from "./signed-in-devices";
+import { useEffect, useMemo, useState } from "react";
+import {
+  houseBuildDuration,
+  layoutHouse,
+  type HouseGeometry,
+  type HouseInput,
+  type HouseState,
+} from "./house-layout";
+import { useSignedInDevices, useSignOutDevice } from "./signed-in-devices";
 import { currentUserIdOf, useCurrentUser } from "./use-user";
 import {
   WELCOME_BACK_WAIT_MS,
+  otherSignedInPhone,
+  thisDevice,
   welcomeBackDecision,
   type WelcomeBackGate,
 } from "./welcome-back";
@@ -70,4 +79,74 @@ export function useWelcomeBackDecision({
   }, [decision.remember, userId, remember]);
 
   return gaveUp || decision.gaveUp ? "not-due" : decision.gate;
+}
+
+/**
+ * The "Signed in on this phone" card's state (Cutover 4.6, #6564), for both
+ * apps' `signed-in-card.tsx`: whether the card is owed to the viewer, this
+ * device and another phone still signed in, and Sign it out, which tells
+ * `onSignedOut` the old phone's label once it is out. The card itself only
+ * draws.
+ */
+export function useSignedInCard(
+  cardFor: string,
+  viewerId: string | null,
+  onSignedOut: (label: string) => void,
+) {
+  const owed = viewerId === cardFor;
+  const devices = useSignedInDevices({ enabled: owed });
+  const signOut = useSignOutDevice();
+  const [failed, setFailed] = useState(false);
+  const list = owed ? devices.data : undefined;
+  const here = thisDevice(list);
+  const other = otherSignedInPhone(list);
+  return {
+    /** False until the viewer is known to be owed the card and the list is in. */
+    ready: list !== undefined,
+    here,
+    other,
+    failed,
+    signingOut: signOut.isPending,
+    signOutOther: () => {
+      if (!other) return;
+      setFailed(false);
+      signOut.mutate(other.session_id, {
+        onSuccess: () => onSignedOut(other.label),
+        onError: () => setFailed(true),
+      });
+    },
+  };
+}
+
+/**
+ * Welcome back's house (Cutover 4.6, #6564), for both apps' screens: it
+ * builds room by room, then settles on your room ringed (`arriving`), or on
+ * the new faces ringed when back after a long time (`newFaces`). Reduce
+ * Motion gets the end state at once. `geometry` is the app's house tokens and
+ * `lead` the context fade before the rooms start, so the timing matches what
+ * the app draws.
+ */
+export function useWelcomeBackHouse(
+  input: HouseInput | null,
+  longAway: boolean,
+  reduced: boolean,
+  geometry: HouseGeometry & { stagger: number; flicker: number },
+  lead: number,
+): HouseState {
+  const last: HouseState = longAway ? "newFaces" : "arriving";
+  // The house whose rooms have all lit; a new house lights again.
+  const [lit, setLit] = useState<HouseInput | null>(null);
+  const span = useMemo(
+    () =>
+      input
+        ? lead + houseBuildDuration(layoutHouse(input, geometry), geometry)
+        : 0,
+    [input, geometry, lead],
+  );
+  useEffect(() => {
+    if (!input || reduced) return;
+    const timer = setTimeout(() => setLit(input), span);
+    return () => clearTimeout(timer);
+  }, [input, reduced, span]);
+  return reduced || (input !== null && lit === input) ? last : "building";
 }

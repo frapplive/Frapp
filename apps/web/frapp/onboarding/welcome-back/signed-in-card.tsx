@@ -1,18 +1,16 @@
 "use client";
 
-import { useState } from "react";
-import {
-  useSignedInDevices,
-  useSignOutDevice,
-} from "@repo/hooks/signed-in-devices";
 import { useViewerUserId } from "@repo/hooks/use-user";
-import { otherSignedInPhone } from "@repo/hooks/welcome-back";
+import { useSignedInCard } from "@repo/hooks/welcome-back-gate";
 import { SIGNED_IN_CARD_WORDS } from "@repo/validation";
 import { Button } from "../../ui/button";
 import { IconButton } from "../../ui/icon-button";
 import { S } from "../../ui/symbol";
 import { toast } from "../../ui/toast";
-import { settleSignedInCard, useWelcomeBackMemory } from "./welcome-back-memory";
+import {
+  settleSignedInCard,
+  useWelcomeBackMemory,
+} from "./welcome-back-memory";
 
 /**
  * "Signed in on this browser" (Cutover 4.6, #6564; `M-Phone` 5): the card
@@ -33,14 +31,12 @@ export function SignedInCard({ hidden }: { hidden: boolean }) {
 }
 
 function OwedCard({ cardFor, hidden }: { cardFor: string; hidden: boolean }) {
-  const userId = useViewerUserId();
-  const owed = userId === cardFor;
-  const devices = useSignedInDevices({ enabled: owed });
-  const signOut = useSignOutDevice();
-  const [failed, setFailed] = useState(false);
-
-  if (!owed || hidden || !devices.data) return null;
-  const other = otherSignedInPhone(devices.data);
+  const card = useSignedInCard(cardFor, useViewerUserId(), (label) => {
+    toast({ line: SIGNED_IN_CARD_WORDS.signedOut(label) });
+    settleSignedInCard();
+  });
+  if (hidden || !card.ready) return null;
+  const { other, failed } = card;
 
   return (
     <div className="fr:relative fr:z-sticky">
@@ -68,19 +64,8 @@ function OwedCard({ cardFor, hidden }: { cardFor: string; hidden: boolean }) {
               <div className="fr:mt-1 fr:flex">
                 <Button
                   size="small"
-                  pending={signOut.isPending}
-                  onClick={() => {
-                    setFailed(false);
-                    signOut.mutate(other.session_id, {
-                      onSuccess: () => {
-                        toast({
-                          line: SIGNED_IN_CARD_WORDS.signedOut(other.label),
-                        });
-                        settleSignedInCard();
-                      },
-                      onError: () => setFailed(true),
-                    });
-                  }}
+                  pending={card.signingOut}
+                  onClick={card.signOutOther}
                 >
                   {SIGNED_IN_CARD_WORDS.signOut}
                 </Button>

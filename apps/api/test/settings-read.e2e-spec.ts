@@ -5,9 +5,6 @@ import { NotificationController } from '../src/interface/controllers/notificatio
 import { NotificationService } from '../src/application/services/notification.service';
 import { NotificationActionService } from '../src/application/services/notification-action.service';
 import { AuthService } from '../src/application/services/auth.service';
-import { TimeZoneSyncService } from '../src/application/services/time-zone-sync.service';
-import { AppSeenService } from '../src/application/services/app-seen.service';
-import { MemberDeviceService } from '../src/application/services/member-device.service';
 import { ChatBlockService } from '../src/application/services/chat-block.service';
 import { SupabaseAuthGuard } from '../src/interface/guards/supabase-auth.guard';
 import { ChapterGuard } from '../src/interface/guards/chapter.guard';
@@ -22,6 +19,7 @@ import {
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import { NOTIFICATION_PROVIDER } from '#domain/adapters/notification.interface';
 import { AllowAllGuard, createGuardStubs } from './helpers/guard-stubs.factory';
+import { authSyncProviders } from './helpers/auth-sync-providers';
 
 const V1 = '/v1';
 
@@ -71,13 +69,7 @@ describe('GET /v1/settings — a member with no settings row (#2885)', () => {
         { provide: MEMBER_REPOSITORY, useValue: {} },
         { provide: NOTIFICATION_PROVIDER, useValue: {} },
         { provide: ChatBlockService, useValue: {} },
-        {
-          provide: AuthService,
-          useValue: { syncUser: jest.fn().mockResolvedValue({ id: 'user-1' }) },
-        },
-        { provide: TimeZoneSyncService, useValue: { record: jest.fn() } },
-        { provide: AppSeenService, useValue: { record: jest.fn() } },
-        { provide: MemberDeviceService, useValue: { record: jest.fn() } },
+        ...authSyncProviders(),
       ],
     })
       .overrideGuard(SupabaseAuthGuard)

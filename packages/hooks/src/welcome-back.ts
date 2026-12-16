@@ -21,6 +21,7 @@
 import type { SignedInDevice } from "./signed-in-devices";
 import { formatDayWord, formatDueDate, selectNextTask } from "./up-next";
 import { records } from "./narrow";
+import { WELCOME_BACK_WORDS } from "@repo/validation";
 
 /** How recent this device's sign-in must be for Welcome back to show. */
 export const WELCOME_BACK_FRESH_MS = 24 * 60 * 60 * 1000;
@@ -210,7 +211,8 @@ export function newFacesSince(
 }
 
 /** What came with the member, one chip each (`M-Phone` 3). */
-export type WelcomeBackChip = "profile" | "photo-less-profile" | "channels" | "settings";
+export type WelcomeBackChip =
+  "profile" | "photo-less-profile" | "channels" | "settings";
 
 /** The chips, in the board's order, each only when there is something in it. */
 export function welcomeBackChips({
@@ -236,6 +238,23 @@ export type CatchUpRow =
   | { kind: "announcements"; count: number; latest: string | null }
   | { kind: "events"; count: number; next: string | null }
   | { kind: "tasks"; count: number; due: string | null };
+
+/**
+ * A missed-things row's words and its aside, the same on both apps:
+ * "6 announcements" with "Latest: Formal tickets", "2 events this week"
+ * with the first one's day, "1 task for you" with the nearest due date.
+ */
+export function catchUpRowWords(row: CatchUpRow): [string, string | null] {
+  if (row.kind === "announcements") {
+    return [
+      WELCOME_BACK_WORDS.announcements(row.count),
+      row.latest ? WELCOME_BACK_WORDS.latest(row.latest) : null,
+    ];
+  }
+  return row.kind === "events"
+    ? [WELCOME_BACK_WORDS.events(row.count), row.next]
+    : [WELCOME_BACK_WORDS.tasks(row.count), row.due];
+}
 
 function str(row: Record<string, unknown>, key: string): string | null {
   const raw = row[key];
@@ -272,7 +291,10 @@ export function catchUpRows({
 
   const start = now.getTime();
   const week = records(events)
-    .map((row) => ({ name: str(row, "name"), at: Date.parse(str(row, "start_time") ?? "") }))
+    .map((row) => ({
+      name: str(row, "name"),
+      at: Date.parse(str(row, "start_time") ?? ""),
+    }))
     .filter(
       (event) =>
         event.name !== null &&

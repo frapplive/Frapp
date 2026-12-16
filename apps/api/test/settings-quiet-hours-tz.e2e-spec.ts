@@ -9,14 +9,12 @@ import { NotificationController } from '../src/interface/controllers/notificatio
 import { NotificationService } from '../src/application/services/notification.service';
 import { NotificationActionService } from '../src/application/services/notification-action.service';
 import { AuthService } from '../src/application/services/auth.service';
-import { TimeZoneSyncService } from '../src/application/services/time-zone-sync.service';
-import { AppSeenService } from '../src/application/services/app-seen.service';
-import { MemberDeviceService } from '../src/application/services/member-device.service';
 import { SupabaseAuthGuard } from '../src/interface/guards/supabase-auth.guard';
 import { ChapterGuard } from '../src/interface/guards/chapter.guard';
 import { PermissionsGuard } from '../src/interface/guards/permissions.guard';
 import { configureApp } from '../src/bootstrap';
 import { AllowAllGuard } from './helpers/guard-stubs.factory';
+import { authSyncProviders } from './helpers/auth-sync-providers';
 
 const V1 = '/v1';
 
@@ -75,13 +73,7 @@ describe('PATCH /v1/settings — quiet_hours_tz validation (#687)', () => {
         { provide: NotificationActionService, useValue: {} },
         // The controller's AuthSyncInterceptor upserts the Supabase user into
         // `appUser`; here it just has to hand back the id @CurrentUser reads.
-        {
-          provide: AuthService,
-          useValue: { syncUser: jest.fn().mockResolvedValue({ id: 'user-1' }) },
-        },
-        { provide: TimeZoneSyncService, useValue: { record: jest.fn() } },
-        { provide: AppSeenService, useValue: { record: jest.fn() } },
-        { provide: MemberDeviceService, useValue: { record: jest.fn() } },
+        ...authSyncProviders(),
       ],
     })
       .overrideGuard(SupabaseAuthGuard)

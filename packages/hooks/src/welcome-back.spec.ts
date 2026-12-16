@@ -159,7 +159,11 @@ describe("welcomeBackDecision and the gate (#6564)", () => {
 
   it("never holds the app when the viewer's own read fails (#6564 review)", () => {
     const decision = decide({ userId: null, userFailed: true });
-    expect(decision).toEqual({ gate: "not-due", remember: false, gaveUp: true });
+    expect(decision).toEqual({
+      gate: "not-due",
+      remember: false,
+      gaveUp: true,
+    });
     expect(gate({ welcomeBack: decision.gate })).toBe("open");
   });
 
@@ -170,7 +174,11 @@ describe("welcomeBackDecision and the gate (#6564)", () => {
       { devices: undefined },
     ]) {
       const decision = decide({ ...over, waited: true });
-      expect(decision).toEqual({ gate: "not-due", remember: false, gaveUp: true });
+      expect(decision).toEqual({
+        gate: "not-due",
+        remember: false,
+        gaveUp: true,
+      });
       expect(gate({ welcomeBack: decision.gate })).toBe("open");
     }
     // An answer already in hand is kept, the wait aside.
@@ -253,9 +261,27 @@ describe("the long-away card (#6564)", () => {
         { id: "e4", name: "Past", start_time: inDays(-1) },
       ],
       tasks: [
-        { id: "t1", title: "Dues", assignee_id: "u1", status: "TODO", due_date: "2026-12-18" },
-        { id: "t2", title: "Done", assignee_id: "u1", status: "COMPLETED", due_date: "2026-12-17" },
-        { id: "t3", title: "Theirs", assignee_id: "u2", status: "TODO", due_date: "2026-12-17" },
+        {
+          id: "t1",
+          title: "Dues",
+          assignee_id: "u1",
+          status: "TODO",
+          due_date: "2026-12-18",
+        },
+        {
+          id: "t2",
+          title: "Done",
+          assignee_id: "u1",
+          status: "COMPLETED",
+          due_date: "2026-12-17",
+        },
+        {
+          id: "t3",
+          title: "Theirs",
+          assignee_id: "u2",
+          status: "TODO",
+          due_date: "2026-12-17",
+        },
       ],
       viewerUserId: "u1",
       now,
@@ -292,8 +318,16 @@ describe("the long-away card (#6564)", () => {
 
 describe("the other phone still signed in (#6564)", () => {
   it("is the most recently used phone that isn't this one", () => {
-    const older = device({ session_id: "older", label: "iPhone 11", last_seen_at: daysAgo(200) });
-    const laptop = device({ app: "web", label: "Chrome on Windows", last_seen_at: daysAgo(1) });
+    const older = device({
+      session_id: "older",
+      label: "iPhone 11",
+      last_seen_at: daysAgo(200),
+    });
+    const laptop = device({
+      app: "web",
+      label: "Chrome on Windows",
+      last_seen_at: daysAgo(1),
+    });
     expect(otherSignedInPhone([newPhone, older, oldPhone, laptop])?.label).toBe(
       "iPhone 13",
     );

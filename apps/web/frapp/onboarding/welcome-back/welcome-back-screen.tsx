@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
+import { type HouseInput, type HouseState } from "@repo/hooks/house-layout";
 import {
-  houseBuildDuration,
-  layoutHouse,
-  type HouseInput,
-  type HouseState,
-} from "@repo/hooks/house-layout";
-import type { CatchUpRow, WelcomeBackChip } from "@repo/hooks/welcome-back";
+  catchUpRowWords,
+  type CatchUpRow,
+  type WelcomeBackChip,
+} from "@repo/hooks/welcome-back";
+import { useWelcomeBackHouse } from "@repo/hooks/welcome-back-gate";
 import { house, motion } from "@repo/theme/tokens";
 import { JOIN_WORDS, WELCOME_BACK_WORDS } from "@repo/validation";
 import { Button } from "../../ui/button";
@@ -21,28 +21,17 @@ import { JoinFrame, JoinHeading } from "../join/join-frame";
  * time, the faces who joined since are ringed (`newFaces`). Reduce Motion
  * shows the last beat still. The phone's `useWelcomeBackHouse` likewise.
  */
-export function useWelcomeBackHouse(
+export function useLitHouse(
   input: HouseInput | null,
   longAway: boolean,
 ): HouseState {
-  const reduced = usePrefersReducedMotion();
-  const last: HouseState = longAway ? "newFaces" : "arriving";
-  // The house whose rooms have all lit; a new house lights again.
-  const [lit, setLit] = useState<HouseInput | null>(null);
-  const span = useMemo(
-    () =>
-      input
-        ? motion.context.duration +
-          houseBuildDuration(layoutHouse(input, house), house)
-        : 0,
-    [input],
+  return useWelcomeBackHouse(
+    input,
+    longAway,
+    usePrefersReducedMotion(),
+    house,
+    motion.context.duration,
   );
-  useEffect(() => {
-    if (!input || reduced) return;
-    const timer = window.setTimeout(() => setLit(input), span);
-    return () => window.clearTimeout(timer);
-  }, [input, reduced, span]);
-  return reduced || (input !== null && lit === input) ? last : "building";
 }
 
 /**
@@ -88,7 +77,7 @@ export function WelcomeBackScreen({
   onCatchUp: () => void;
   onSkip: () => void;
 }) {
-  const state = useWelcomeBackHouse(houseInput, away !== null);
+  const state = useLitHouse(houseInput, away !== null);
   const title = WELCOME_BACK_WORDS.title(name);
   return (
     <JoinFrame
@@ -99,9 +88,7 @@ export function WelcomeBackScreen({
           eyebrow={JOIN_WORDS.eyebrow(chapter.name, chapter.university)}
           title={title}
           line={
-            away
-              ? WELCOME_BACK_WORDS.awayLine(away.days, away.newFaces)
-              : null
+            away ? WELCOME_BACK_WORDS.awayLine(away.days, away.newFaces) : null
           }
         />
       }
@@ -162,15 +149,7 @@ export function WelcomeBackScreen({
 }
 
 function MissedRow({ row }: { row: CatchUpRow }) {
-  const [words, aside] =
-    row.kind === "announcements"
-      ? [
-          WELCOME_BACK_WORDS.announcements(row.count),
-          row.latest ? WELCOME_BACK_WORDS.latest(row.latest) : null,
-        ]
-      : row.kind === "events"
-        ? [WELCOME_BACK_WORDS.events(row.count), row.next]
-        : [WELCOME_BACK_WORDS.tasks(row.count), row.due];
+  const [words, aside] = catchUpRowWords(row);
   return (
     <li
       data-missed={row.kind}
