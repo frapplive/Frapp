@@ -1,7 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { type HouseInput, type HouseState } from "@repo/hooks/house-layout";
+import { type HouseInput, type HouseState } from "@repo/validation/house-layout";
 import {
   catchUpRowWords,
   type CatchUpRow,

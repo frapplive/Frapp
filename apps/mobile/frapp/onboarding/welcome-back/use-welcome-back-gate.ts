@@ -1,17 +1,14 @@
 import { useWelcomeBackDecision } from "@repo/hooks/welcome-back-gate";
-import type { WelcomeBackGate } from "@repo/hooks/welcome-back";
-import { rememberHeldAccount, useWelcomeBackMemory } from "./welcome-back-memory";
+import {
+  rememberHeldAccount,
+  useWelcomeBackMemory,
+} from "./welcome-back-memory";
 
 /**
- * The gate's Welcome back question on the phone (Cutover 4.6, #6564), read
- * against this phone's memory. The rule, the reads and the wait that keeps
- * it from ever blocking entry (offline, the phone's queries pause) are
- * `useWelcomeBackDecision`'s, which web's twin
- * (`apps/web/frapp/onboarding/welcome-back/use-welcome-back-gate.ts`) reads too.
+ * The gate's Welcome back question (#6564), against this phone's memory;
+ * `useWelcomeBackDecision` keeps it from ever blocking entry, offline too.
  */
-export function useWelcomeBackGate(
-  chapterCreatedAt: string | null | undefined,
-): WelcomeBackGate {
+export function useWelcomeBackGate(chapterCreatedAt?: string | null) {
   const { held } = useWelcomeBackMemory();
   return useWelcomeBackDecision({
     held,

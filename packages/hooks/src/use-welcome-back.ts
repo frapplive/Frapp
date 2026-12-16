@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { announcementsChannelOf } from "./chapter-chat-model";
-import type { HouseInput } from "./house-layout";
+import type { HouseInput } from "@repo/validation/house-layout";
 import { houseInputFrom, useHouse } from "./use-house";
 import { useCurrentChapter } from "./use-chapters";
 import {

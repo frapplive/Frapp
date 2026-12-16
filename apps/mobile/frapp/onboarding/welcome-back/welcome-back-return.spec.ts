@@ -8,7 +8,9 @@ import { welcomeBackHref, welcomeBackReturn } from "./welcome-back-return";
 describe("Welcome back's return (#6564)", () => {
   it("carries a page the member asked for, with its params", () => {
     const href = welcomeBackHref("/x/event", { id: "e1" });
-    expect(href).toBe(`/x/welcome-back?to=${encodeURIComponent("/x/event?id=e1")}`);
+    expect(href).toBe(
+      `/x/welcome-back?to=${encodeURIComponent("/x/event?id=e1")}`,
+    );
     const to = new URLSearchParams(href.split("?")[1]).get("to");
     expect(welcomeBackReturn(to)).toBe("/x/event?id=e1");
   });

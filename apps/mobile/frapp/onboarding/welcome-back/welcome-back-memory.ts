@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { readHeldAccounts, withHeldAccount } from "@repo/hooks/welcome-back";
+import { changeListeners } from "@repo/hooks/change-listeners";
 
 /**
  * What this phone remembers for Welcome back (Cutover 4.6, #6564): the
@@ -18,18 +19,7 @@ const CARD_KEY = "frapp.mobile.signed-in-card";
 let held: string[] | undefined;
 let cardFor: string | null = null;
 let hydration: Promise<void> | null = null;
-const listeners = new Set<() => void>();
-
-function changed(): void {
-  for (const listener of listeners) listener();
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+const { changed, subscribe } = changeListeners();
 
 /** Reads what a past run left, once per run. */
 export function hydrateWelcomeBackMemory(): Promise<void> {

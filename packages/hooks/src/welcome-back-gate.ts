@@ -7,7 +7,7 @@ import {
   type HouseGeometry,
   type HouseInput,
   type HouseState,
-} from "./house-layout";
+} from "@repo/validation/house-layout";
 import { useSignedInDevices, useSignOutDevice } from "./signed-in-devices";
 import { currentUserIdOf, useCurrentUser } from "./use-user";
 import {

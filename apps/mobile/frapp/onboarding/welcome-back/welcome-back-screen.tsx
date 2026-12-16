@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
-import { type HouseInput, type HouseState } from "@repo/hooks/house-layout";
+import { type HouseInput, type HouseState } from "@repo/validation/house-layout";
 import {
   catchUpRowWords,
   type CatchUpRow,

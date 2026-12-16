@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { readHeldAccounts, withHeldAccount } from "@repo/hooks/welcome-back";
+import { changeListeners } from "@repo/hooks/change-listeners";
 
 /**
  * What this browser remembers for Welcome back (Cutover 4.6, #6564): the
@@ -18,7 +19,7 @@ const CARD_KEY = "frapp.web.signed-in-card";
 
 let held: string[] | undefined;
 let cardFor: string | null = null;
-const listeners = new Set<() => void>();
+const { changed, subscribe } = changeListeners();
 
 function read(): void {
   if (held !== undefined) return;
@@ -41,17 +42,6 @@ function write(key: string, value: string | null): void {
   } catch {
     // Memory still holds it for this visit.
   }
-}
-
-function changed(): void {
-  for (const listener of listeners) listener();
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
 }
 
 /** This browser has held `userId`: Welcome back never shows for it here again. */
