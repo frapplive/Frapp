@@ -524,8 +524,10 @@ function SentMessageBody({
   // Bubbles' chips ride the bubble's lower corner, overlapping it by 8
   // (§11 § Bubbles, #8029), when they come straight under its words; under
   // a card, files or a line they sit below, as in Cozy.
+  const drawn = drawnReactions(message, kit);
   const chipsOnBubble =
     bubbles &&
+    drawn.entries.length + drawn.imported.length > 0 &&
     hasBubbleWords(message) &&
     !card &&
     !bidCard &&
@@ -1192,6 +1194,24 @@ function QuickReactions({
   );
 }
 
+/**
+ * The reaction chips a row draws. Keyed by the stored action (`reaction:` and
+ * the emoji), as today's chips read them, after the viewer's block list: a
+ * blocked member's reaction is neither counted nor named (#2632). An imported
+ * message's reactions (Discord, #7870) are totals only, as today's chat draws
+ * them, since who reacted came over as a count.
+ */
+function drawnReactions(message: ChatMessage, kit: RowKit) {
+  const entries = Object.entries(kit.reactionsOf(message)).flatMap(
+    ([action, users]) => {
+      const emoji = emojiFromActionType(action);
+      return emoji && users.length > 0 ? [[emoji, users] as const] : [];
+    },
+  );
+  const imported = selectImportedReactions(message.kind, message.payload);
+  return { entries, imported };
+}
+
 /** The reactions under a message (R6Chat): tap one to add yours or take it back. */
 function Reactions({
   message,
@@ -1214,18 +1234,7 @@ function Reactions({
    */
   overlap?: boolean;
 }) {
-  // Keyed by the stored action (`reaction:` and the emoji), as today's chips
-  // read them, after the viewer's block list: a blocked member's reaction is
-  // neither counted nor named (#2632).
-  const entries = Object.entries(kit.reactionsOf(message)).flatMap(
-    ([action, users]) => {
-      const emoji = emojiFromActionType(action);
-      return emoji && users.length > 0 ? [[emoji, users] as const] : [];
-    },
-  );
-  // An imported message's reactions (Discord, #7870): totals only, as
-  // today's chat draws them, since who reacted came over as a count.
-  const imported = selectImportedReactions(message.kind, message.payload);
+  const { entries, imported } = drawnReactions(message, kit);
   if (entries.length === 0 && imported.length === 0) return null;
   const onBase = (key: string, chip: ReactNode) =>
     overlap ? (

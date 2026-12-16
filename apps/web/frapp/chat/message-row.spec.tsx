@@ -837,6 +837,13 @@ describe("what today's chat draws on a row (#7590)", () => {
       }
     });
 
+    it("adds no room under a bubble with no reactions to draw", () => {
+      draw(message({ sender_id: VIEWER } as Partial<ChatMessage>), {
+        density: "bubbles",
+      });
+      expect(bubble("own")!.className).not.toContain("fr:pb-3.5");
+    });
+
     it("keeps the reactions under the words in Cozy", () => {
       draw(
         message({
