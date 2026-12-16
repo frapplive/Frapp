@@ -34,6 +34,7 @@ import {
   handedEventFormName,
   EVENT_FORM_ZONE_WORDS,
   eventFormDraftDuplicate,
+  eventFormDraftLastYear,
   eventFormRequiredEntries,
   eventFormRequiredMixed,
   eventFormTiming,
@@ -945,6 +946,44 @@ describe("parity with today's editor (#7897)", () => {
         { lat: "2", lng: "2" },
       ]),
     ).toEqual({ ok: false, problem: EVENT_FORM_ZONE_WORDS.badPoint(2) });
+  });
+
+  it("Add to calendar from last year lands on the same weekday this year, its year moved on (#7811)", () => {
+    const lastYear = {
+      ...mixed,
+      name: "Winter Formal 2025",
+      start_time: new Date(2025, 11, 14, 18, 0).toISOString(),
+      end_time: new Date(2025, 11, 14, 22, 0).toISOString(),
+    };
+    const draft = eventFormDraftLastYear(lastYear, now);
+    expect(draft).toMatchObject({
+      name: "Winter Formal 2026",
+      startTime: "18:00",
+      endTime: "22:00",
+    });
+    // A Sunday last year, a Sunday this year, a year on less a day.
+    expect(new Date(`${draft.date}T12:00:00`).getDay()).toBe(0);
+    expect(draft.date.startsWith("2026-12-")).toBe(true);
+    expect(draft.repeat.preset).toBe("NONE");
+  });
+
+  it("Add to calendar from last year moves an all-day event by its own days, last day and year too (#7811)", () => {
+    const kickoff = {
+      ...mixed,
+      name: "Kickoff 2025",
+      timing: "all_day",
+      start_date: "2025-12-31",
+      end_date: "2026-01-01",
+      // Its stored midnight, east of here: the day before in some zones.
+      start_time: "2025-12-31T05:00:00.000Z",
+      end_time: "2026-01-01T05:00:00.000Z",
+    } as EventEditStored;
+    const draft = eventFormDraftLastYear(kickoff, now);
+    expect(draft.allDay).toBe(true);
+    expect(draft.name).toBe("Kickoff 2026");
+    expect(draft.date.startsWith("2026-12-")).toBe(true);
+    expect(draft.lastDay).not.toBeNull();
+    expect(draft.lastDay! > draft.date).toBe(true);
   });
 
   it("Duplicate moves an event of years ago to the next same weekday", () => {

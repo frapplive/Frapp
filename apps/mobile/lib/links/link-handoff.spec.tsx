@@ -183,9 +183,14 @@ describe("minutes pushed or linked from outside the app (3B12, #7290)", () => {
     expect(minutesHandoff("m1", "transcript", draft)?.path).toBe(
       "/x/minutes?id=m1",
     );
-    expect(
-      minutesHandoff("m1", "minutes", { event_id: null, status: "posted" }),
-    ).toBeNull();
+    // Posted with no event: their own screen, the transcript over it (#7809).
+    const noEvent = { event_id: null, status: "posted" as const };
+    expect(minutesHandoff("m1", "minutes", noEvent)?.path).toBe(
+      "/x/meeting?id=m1",
+    );
+    expect(minutesHandoff("m1", "transcript", noEvent)?.path).toBe(
+      "/x/minutes-part?meeting=m1&part=transcript",
+    );
   });
 
   it("holds while the minutes are read, then opens their meeting", () => {
@@ -205,13 +210,8 @@ describe("minutes pushed or linked from outside the app (3B12, #7290)", () => {
     expect(world.replaced).toEqual(["/x/minutes-part?id=e1&part=transcript"]);
   });
 
-  it("keeps today's screen for minutes with no event, or that don't read here", () => {
+  it("keeps today's screen for minutes that don't read here", () => {
     world.preview = ON;
-    world.meeting = {
-      isPending: false,
-      data: { event_id: null, status: "posted" },
-    };
-    expect(render(<MinutesRoute byLink id="m1" />)).toBe("today");
     world.meeting = { isPending: false, isError: true };
     expect(render(<MinutesRoute byLink id="m1" />)).toBe("today");
     expect(world.replaced).toEqual([]);

@@ -1,9 +1,14 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useMemberDisplayNames } from "@repo/hooks";
 import {
+  minutesOpening,
+  minutesOpeningWebHref,
+  useMemberDisplayNames,
+} from "@repo/hooks";
+import {
+  useMeetingMinutesPart,
   useMinutesPart,
   type MinutesPartPage as MinutesPartData,
   type TranscriptSpeaker,
@@ -40,19 +45,57 @@ const PART_PARAM = WEB_ADDRESS_PARAMS.events.part;
  * A part of a meeting's posted minutes on its own page (cutover 3B4, #7287;
  * R15Meetings, "The transcript"): Announcements, Discussion by topic, a
  * chapter's officer reports or business, or the transcript with its find.
- * At `/events?event=<id>&part=<part>`, pushed from its Notes row, so the
+ * At `/events?event=<id>&part=<part>` (or `?meeting=<id>&part=` for
+ * minutes with no event, #7809), pushed from its Notes row, so the
  * back arrow (to the meeting) and Back go to the tab it was opened from.
  * The phone's `apps/mobile/frapp/events/minutes-part.tsx` mirrors it.
  */
-export function MinutesPartPage({
-  eventId,
+export function MinutesPartPage(
+  props: { part: MinutesPart } & (
+    | { eventId: string; meetingId?: never }
+    | { meetingId: string; eventId?: never }
+  ),
+) {
+  return props.meetingId !== undefined ? (
+    <MeetingPart meetingId={props.meetingId} part={props.part} />
+  ) : (
+    <EventPart eventId={props.eventId} part={props.part} />
+  );
+}
+
+function EventPart({ eventId, part }: { eventId: string; part: MinutesPart }) {
+  return <PartPane page={useMinutesPart(eventId, part)} />;
+}
+
+/**
+ * Minutes with no event (#7809): `/events?meeting=<id>&part=<part>`.
+ * Minutes that have an event now, or are a draft, take the part on to
+ * where they open, as their page does.
+ */
+function MeetingPart({
+  meetingId,
   part,
 }: {
-  eventId: string;
+  meetingId: string;
   part: MinutesPart;
 }) {
   const router = useRouter();
-  const page = useMinutesPart(eventId, part);
+  const { page, elsewhere } = useMeetingMinutesPart(meetingId, part);
+  useEffect(() => {
+    if (!elsewhere) return;
+    const opening = minutesOpening(elsewhere.id, elsewhere);
+    const href = minutesOpeningWebHref(opening);
+    router.replace(
+      opening.kind === "event"
+        ? `${href}&${new URLSearchParams({ [PART_PARAM]: part }).toString()}`
+        : href,
+    );
+  }, [router, elsewhere, part]);
+  return <PartPane page={page} />;
+}
+
+function PartPane({ page }: { page: MinutesPartData }) {
+  const router = useRouter();
   const calendar = shellPage(PLACE_PATHS.calendar);
   const back = () => closeAddress([PART_PARAM]);
   return (

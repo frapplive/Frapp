@@ -21,6 +21,7 @@ import {
   type NotificationBadgeGlyph,
   type NotificationKind,
   type NotificationNoticeGlyph,
+  suggestionsNoticeSource,
 } from "@repo/hooks/notification-rows";
 import { NOTIFICATIONS_WORDS, SHELL_WORDS } from "@repo/validation";
 import { color, radius, size, space, text } from "../theme";
@@ -33,7 +34,12 @@ import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { CHAT_REPORTS_HOME } from "@repo/hooks/settings-old-links";
-import { notificationTargetPath, settingsPageRoute } from "./places";
+import { minutesArrivalRoute } from "../resources/open-file";
+import {
+  CALENDAR_TASKS_PATH,
+  notificationTargetPath,
+  settingsPageRoute,
+} from "./places";
 import { useShellAccess } from "./use-shell-access";
 import { useShellNav } from "./use-shell-nav";
 import { usePointWords } from "@repo/hooks/use-point-words";
@@ -163,15 +169,22 @@ export function NotificationsScreen() {
             const when = notificationWhen(row.created_at, now);
             const unread = entry.unreadIds.length > 0;
             // A new report opens the report queue in Settings (3F10, #7452).
+            // Suggested tasks open their minutes, read first so they land
+            // where `minutesOpening` places them, or Calendar's Tasks for
+            // last year's (#7811), as the push and web's bell do.
+            const suggestions = suggestionsNoticeSource(row);
+            const page = notificationTargetPath(
+              notificationTarget(row, (id) => Object.hasOwn(names.byId, id)),
+              places,
+            );
             const path =
               look.kind === "reports"
                 ? REPORT_QUEUE_PATH
-                : notificationTargetPath(
-                    notificationTarget(row, (id) =>
-                      Object.hasOwn(names.byId, id),
-                    ),
-                    places,
-                  );
+                : suggestions && page
+                  ? suggestions.meetingId
+                    ? minutesArrivalRoute(suggestions.meetingId)
+                    : CALENDAR_TASKS_PATH
+                  : page;
             const kind = notificationKindLabel(look.kind, words);
             return (
               <Row

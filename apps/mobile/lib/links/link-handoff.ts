@@ -11,7 +11,13 @@ import {
 } from "@repo/hooks";
 import { asRoute } from "@/lib/href";
 import { useLaunchHold } from "@/lib/launch/launch-gate";
-import { eventPath, minutesPartPath, minutesPath } from "@/frapp/shell/places";
+import {
+  eventPath,
+  meetingMinutesPartPath,
+  meetingMinutesPath,
+  minutesPartPath,
+  minutesPath,
+} from "@/frapp/shell/places";
 import type { Handoff } from "./link-arrival";
 
 type SwitchRead = Parameters<typeof newFrappHandoff>[0];
@@ -71,8 +77,9 @@ export type MinutesArrivalScreen = "minutes" | "transcript";
  * #7290), by the rule every press on minutes reads (`minutesOpening`):
  * posted minutes on their meeting's screen, the transcript on its own
  * screen over it (`/x/minutes-part`, 3B4), a draft in the one-page editor
- * (3B6), whose recording's transcript is there too. Minutes with no event
- * answer `null` and keep today's screen, which can still show them.
+ * (3B6), whose recording's transcript is there too, and posted minutes
+ * with no event on their own screen (#7809). Minutes not read answer
+ * `null` and keep today's screen.
  */
 export function minutesHandoff(
   meetingId: string,
@@ -91,6 +98,14 @@ export function minutesHandoff(
             : eventPath(opening.eventId),
         subject: { event: opening.eventId },
       };
+    case "meeting":
+      return {
+        path:
+          screen === "transcript"
+            ? meetingMinutesPartPath(meetingId, "transcript")
+            : meetingMinutesPath(meetingId),
+        subject: null,
+      };
     case "today":
       return null;
   }
@@ -101,8 +116,8 @@ export function minutesHandoff(
  * `minutes-transcript`): a push ("Minutes posted", the minutes' reminders)
  * or a link names the minutes, not their meeting, so the minutes are read
  * in the active chapter first, and where they open is worked out from them
- * (`minutesHandoff`). Minutes that are gone, in another chapter, or with no
- * event keep today's screen, as an event's link does.
+ * (`minutesHandoff`). Minutes that are gone or in another chapter keep
+ * today's screen, as an event's link does.
  */
 export function useMinutesLinkHandoff(
   meetingId: string | null,

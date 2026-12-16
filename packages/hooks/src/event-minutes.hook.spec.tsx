@@ -7,7 +7,12 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_MEETING_CONTENT } from "@repo/validation";
-import { useEventMinutes, useMinutesPart } from "./event-minutes";
+import {
+  useEventMinutes,
+  useMeetingMinutes,
+  useMeetingMinutesPart,
+  useMinutesPart,
+} from "./event-minutes";
 
 const state = vi.hoisted(() => ({
   list: undefined as unknown[] | undefined,
@@ -17,6 +22,7 @@ const state = vi.hoisted(() => ({
   marks: [] as unknown[],
   tracking: [] as unknown[],
   on: true,
+  chapterRead: true,
   enabled: [] as boolean[],
   drafting: null as unknown,
   draftingPending: false,
@@ -46,6 +52,10 @@ vi.mock("./use-members", () => ({
   }),
 }));
 vi.mock("./chapter-gates", () => ({ useMeetingsOn: () => state.on }));
+vi.mock("./use-chapters", () => ({
+  useCurrentChapter: () =>
+    query(state.chapterRead ? { id: "c1" } : undefined),
+}));
 vi.mock("./coming-up-tracking", () => ({
   useComingUpTracking: () => ({ tracking: state.tracking }),
 }));
@@ -117,6 +127,7 @@ beforeEach(() => {
   state.marks = [];
   state.tracking = [{ event: { id: "e2" }, tasks: [] }, { event: null, tasks: [] }];
   state.on = true;
+  state.chapterRead = true;
   state.enabled = [];
   state.drafting = null;
   state.draftingPending = false;
@@ -404,5 +415,68 @@ describe("useMinutesPart", () => {
     expect(
       renderHook(() => useMinutesPart("e1", "transcript")).result.current,
     ).toEqual({ status: "gone" });
+  });
+});
+
+describe("useMeetingMinutes (#7809)", () => {
+  it("reads posted minutes with no event under their own title, as the event page's tabs", () => {
+    state.meeting = meeting({ event_id: null, event_name: "Retreat planning" });
+    const read = renderHook(() => useMeetingMinutes("m1")).result.current;
+    expect(read.status).toBe("posted");
+    if (read.status !== "posted") return;
+    expect(read.title).toMatch(/^Retreat planning · /);
+    expect(read.postedLine).toContain("Elias Brandt");
+    expect(read.summary.inShort?.lines.length).toBeGreaterThan(0);
+    expect(read.tabs).toContain("notes");
+  });
+
+  it("sends minutes with an event, or a draft, elsewhere", () => {
+    const withEvent = renderHook(() => useMeetingMinutes("m1")).result.current;
+    expect(withEvent.status).toBe("elsewhere");
+    state.meeting = meeting({ event_id: null, status: "draft" });
+    expect(renderHook(() => useMeetingMinutes("m1")).result.current.status).toBe(
+      "elsewhere",
+    );
+  });
+
+  it("says minutes that are gone are gone, and a failed read can be tried again", () => {
+    state.meeting = undefined;
+    state.meetingError = { status: 404 };
+    expect(renderHook(() => useMeetingMinutes("m1")).result.current.status).toBe(
+      "none",
+    );
+    state.meetingError = { status: 500 };
+    expect(renderHook(() => useMeetingMinutes("m1")).result.current.status).toBe(
+      "error",
+    );
+    state.meetingError = null;
+    expect(renderHook(() => useMeetingMinutes("m1")).result.current.status).toBe(
+      "loading",
+    );
+    state.on = false;
+    expect(renderHook(() => useMeetingMinutes("m1")).result.current.status).toBe(
+      "none",
+    );
+    // The chapter not read yet is not meetings off: it waits, never "gone".
+    state.chapterRead = false;
+    expect(renderHook(() => useMeetingMinutes("m1")).result.current.status).toBe(
+      "loading",
+    );
+  });
+
+  it("opens a part of them on its own page, and hands one of minutes with an event on", () => {
+    state.meeting = meeting({ event_id: null });
+    const read = renderHook(() =>
+      useMeetingMinutesPart("m1", "announcements"),
+    ).result.current;
+    expect(read.page.status).toBe("ready");
+    expect(read.elsewhere).toBeNull();
+    // Minutes with an event now: the page takes the part on to them.
+    state.meeting = meeting();
+    const moved = renderHook(() =>
+      useMeetingMinutesPart("m1", "announcements"),
+    ).result.current;
+    expect(moved.page.status).toBe("loading");
+    expect(moved.elsewhere?.event_id).toBe("e1");
   });
 });

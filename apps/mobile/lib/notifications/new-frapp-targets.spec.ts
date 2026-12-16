@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { newFrappTargetOf, openNewFrappTarget } from "./new-frapp-targets";
+import {
+  minutesIdOf,
+  newFrappTargetOf,
+  openNewFrappTarget,
+} from "./new-frapp-targets";
 import { resolveNotificationTarget } from "./targets";
 
 /** What a push with this target and these extras resolves to today. */
@@ -23,6 +27,25 @@ describe("newFrappTargetOf", () => {
     [{ screen: "ai_suggestions" }, "/x/calendar?view=tasks"],
   ])("opens %o at %s", (target, path) => {
     expect(newFrappTargetOf(resolved(target))).toEqual({ path });
+  });
+
+  it("opens the suggestions push on the minutes it names, once read (#7811)", () => {
+    const fromMinutes = resolved({
+      screen: "ai_suggestions",
+      sourceType: "meeting",
+      sourceId: "m1",
+    });
+    expect(minutesIdOf(fromMinutes)).toBe("m1");
+    expect(
+      newFrappTargetOf(fromMinutes, { event_id: "e1", status: "posted" }),
+    ).toEqual({ path: "/x/event?id=e1" });
+    expect(
+      newFrappTargetOf(fromMinutes, { event_id: null, status: "posted" }),
+    ).toEqual({ path: "/x/meeting?id=m1" });
+    // Minutes that didn't read: Calendar's Tasks, where Suggested lists them.
+    expect(newFrappTargetOf(fromMinutes)).toEqual({
+      path: "/x/calendar?view=tasks",
+    });
   });
 
   it("opens a chat push at the message it quotes", () => {
@@ -73,10 +96,10 @@ describe("newFrappTargetOf", () => {
     expect(
       newFrappTargetOf(minutes, { event_id: "e1", status: "posted" }),
     ).toEqual({ path: "/x/event?id=e1" });
-    // Minutes with no meeting keep today's screen, which can show them.
+    // Minutes with no event open on their own screen (#7809).
     expect(
       newFrappTargetOf(minutes, { event_id: null, status: "posted" }),
-    ).toBeNull();
+    ).toEqual({ path: "/x/meeting?id=m1" });
   });
 
   it("leaves the recorder's own minutes screen to today's", () => {

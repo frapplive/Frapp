@@ -8,6 +8,7 @@ import {
   can,
   eventWebHref,
   guessMeetingType,
+  meetingMinutesWebHref,
   minutesEditorWebHref,
   minutesRowTags,
   minutesStateWho,
@@ -109,6 +110,8 @@ export type MinutesListRow =
       meetingId: string;
       /** The meeting's event, when it has one this member can see. */
       eventId: string | null;
+      /** The minutes are read and have no event: their own page (#7809). */
+      noEvent: boolean;
       type: MeetingType;
       title: string;
       meta: string;
@@ -307,6 +310,7 @@ export function minutesList({
       doc,
       meetingId,
       eventId: meeting?.event_id ?? null,
+      noEvent: !!meeting && !meeting.event_id,
       type: minutes.meeting_type,
       title: minutesListTitle(
         minutes.event_name,
@@ -438,7 +442,12 @@ export type MinutesOpening =
   | { kind: "event"; eventId: string }
   /** A draft: the one-page editor (3B6). */
   | { kind: "editor"; meetingId: string }
-  /** Minutes whose meeting is gone, or not read yet: today's page. */
+  /**
+   * Posted minutes with no event: their own page in the new look, the
+   * event page's tabs and suggested-task card under their title (#7809).
+   */
+  | { kind: "meeting"; meetingId: string }
+  /** Minutes not read yet, or whose read failed: today's page. */
   | { kind: "today"; meetingId: string };
 
 export function minutesOpening(
@@ -447,6 +456,7 @@ export function minutesOpening(
 ): MinutesOpening {
   if (meeting?.status === "draft") return { kind: "editor", meetingId };
   if (meeting?.event_id) return { kind: "event", eventId: meeting.event_id };
+  if (meeting?.status === "posted") return { kind: "meeting", meetingId };
   return { kind: "today", meetingId };
 }
 
@@ -463,6 +473,8 @@ export function minutesOpeningWebHref(opening: MinutesOpening): string {
       return eventWebHref(opening.eventId);
     case "editor":
       return minutesEditorWebHref(opening.meetingId);
+    case "meeting":
+      return meetingMinutesWebHref(opening.meetingId);
     case "today":
       return minutesWebHref(opening.meetingId);
   }
@@ -473,8 +485,9 @@ export function minutesRowOpening(
   row: Exclude<MinutesListRow, { kind: "to-write" }>,
 ): MinutesOpening {
   if (row.kind === "draft") return { kind: "editor", meetingId: row.meetingId };
-  return row.eventId
-    ? { kind: "event", eventId: row.eventId }
+  if (row.eventId) return { kind: "event", eventId: row.eventId };
+  return row.noEvent
+    ? { kind: "meeting", meetingId: row.meetingId }
     : { kind: "today", meetingId: row.meetingId };
 }
 

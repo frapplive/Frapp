@@ -10,6 +10,9 @@ import type { MinutesPartPage } from "@repo/hooks/event-minutes";
  */
 const state = vi.hoisted(() => ({
   page: { status: "loading" } as MinutesPartPage,
+  meetingPage: { status: "loading" } as MinutesPartPage,
+  elsewhere: null as unknown,
+  replace: vi.fn(),
 }));
 
 vi.mock("react-native", async () => {
@@ -20,17 +23,25 @@ vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock("expo-router", () => ({
-  useRouter: () => ({ back: vi.fn(), push: vi.fn() }),
+  useRouter: () => ({ back: vi.fn(), push: vi.fn(), replace: state.replace }),
 }));
 vi.mock("@repo/hooks/event-minutes", () => ({
   useMinutesPart: () => state.page,
+  useMeetingMinutesPart: () => ({
+    page: state.meetingPage,
+    elsewhere: state.elsewhere,
+  }),
 }));
 vi.mock("@repo/hooks", async () => {
   const names = await vi.importActual<
     typeof import("@repo/hooks/display-names")
   >("@repo/hooks/display-names");
+  const minutes = await vi.importActual<
+    typeof import("@repo/hooks/resources-minutes")
+  >("@repo/hooks/resources-minutes");
   return {
     ...names,
+    minutesOpening: minutes.minutesOpening,
     useChapterAccent: () => null,
     useCurrentChapter: () => ({ data: undefined }),
     useMemberDisplayNames: () => ({ avatarTintFor: () => null }),
@@ -175,5 +186,36 @@ describe("a part of the minutes on the phone", () => {
     state.page = { status: "gone" };
     await draw();
     expect(screenText(tree!)).toContain(MINUTES_PAGE_COPY.partGone);
+  });
+
+  it("draws a part of minutes with no event by their own id (#7809)", async () => {
+    state.page = { status: "gone" };
+    state.meetingPage = ready(
+      { kind: "lines", lines: [{ kind: "line", head: null, text: "Retreat is in March." }] },
+      "Announcements",
+    );
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <MinutesPartScreen meetingId="m1" part="announcements" />
+        </FrappUi>,
+      );
+    });
+    expect(screenText(tree!)).toContain("Retreat is in March.");
+  });
+
+  it("takes a part of minutes that have an event now on to it (#7809)", async () => {
+    state.elsewhere = { id: "m1", event_id: "e1", status: "posted" };
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <MinutesPartScreen meetingId="m1" part="transcript" />
+        </FrappUi>,
+      );
+    });
+    expect(state.replace).toHaveBeenCalledWith(
+      "/x/minutes-part?id=e1&part=transcript",
+    );
+    state.elsewhere = null;
   });
 });

@@ -1,7 +1,12 @@
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
+import { useRouter } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
-import { useMemberDisplayNames } from "@repo/hooks";
+import { minutesOpening, useMemberDisplayNames } from "@repo/hooks";
+import { asRoute } from "@/lib/href";
+import { minutesOpeningRoute } from "../resources/open-file";
+import { minutesPartPath } from "../shell/places";
 import {
+  useMeetingMinutesPart,
   useMinutesPart,
   type MinutesPartPage as MinutesPartData,
   type TranscriptSpeaker,
@@ -39,14 +44,52 @@ import {
  * `/x/minutes-part?id=<event>&part=<part>` (`minutesPartPath`) from its
  * Notes row, so back goes to the meeting.
  */
-export function MinutesPartScreen({
-  eventId,
+export function MinutesPartScreen(
+  props: { part: MinutesPart } & (
+    | { eventId: string; meetingId?: never }
+    | { meetingId: string; eventId?: never }
+  ),
+) {
+  return props.meetingId !== undefined ? (
+    <MeetingPart meetingId={props.meetingId} part={props.part} />
+  ) : (
+    <EventPart eventId={props.eventId} part={props.part} />
+  );
+}
+
+function EventPart({ eventId, part }: { eventId: string; part: MinutesPart }) {
+  return <PartScreen page={useMinutesPart(eventId, part)} />;
+}
+
+/**
+ * Minutes with no event (#7809): `/x/minutes-part?meeting=<id>&part=`.
+ * Minutes that have an event now, or are a draft, take the part on to
+ * where they open, in this screen's place, as their screen does.
+ */
+function MeetingPart({
+  meetingId,
   part,
 }: {
-  eventId: string;
+  meetingId: string;
   part: MinutesPart;
 }) {
-  const page = useMinutesPart(eventId, part);
+  const router = useRouter();
+  const { page, elsewhere } = useMeetingMinutesPart(meetingId, part);
+  useEffect(() => {
+    if (!elsewhere) return;
+    const opening = minutesOpening(elsewhere.id, elsewhere);
+    router.replace(
+      asRoute(
+        opening.kind === "event"
+          ? minutesPartPath(opening.eventId, part)
+          : minutesOpeningRoute(opening),
+      ),
+    );
+  }, [router, elsewhere, part]);
+  return <PartScreen page={page} />;
+}
+
+function PartScreen({ page }: { page: MinutesPartData }) {
   return (
     <Screen
       header={

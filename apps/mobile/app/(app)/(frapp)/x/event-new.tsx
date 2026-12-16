@@ -13,10 +13,12 @@ import { editableEventOf } from "@repo/hooks/event-edit-target";
 import { handedFindTimeSchedule } from "@repo/chat-core/find-time-schedule";
 import { ScheduledNewEventScreen } from "@/frapp/chat/find-time-schedule-screen";
 import { NewEventScreen } from "@/frapp/events/event-form-screen";
+import { LastYearEventScreen } from "@/frapp/calendar/last-year";
 import { toast } from "@/frapp/ui/toast";
 import {
   EVENT_DAY_PARAM,
   EVENT_DUPLICATE_PARAM,
+  EVENT_LAST_YEAR_PARAM,
   EVENT_SCHEDULE_PARAM,
   TABS,
   eventPath,
@@ -33,7 +35,9 @@ import { firstParam } from "@/lib/route-params";
  * (`ScheduledNewEventScreen`); a key nothing was handed under (the app was
  * reopened on it) opens the form empty. Or `?duplicate=<id>`, an event's
  * Duplicate (#7897): filled in from that event once it is read
- * (`eventFormDraftDuplicate`), as web's `?new=1&duplicate=`. A made event
+ * (`eventFormDraftDuplicate`), as web's `?new=1&duplicate=`. Or
+ * `?suggestion=<id>`, This time last year's Add to calendar (#7811),
+ * filled in from last year's event (`LastYearEventScreen`). A made event
  * opens its screen in the form's place.
  */
 export default function NewFrappEventNew() {
@@ -42,7 +46,9 @@ export default function NewFrappEventNew() {
     [EVENT_DAY_PARAM]?: string | string[];
     [EVENT_SCHEDULE_PARAM]?: string | string[];
     [EVENT_DUPLICATE_PARAM]?: string | string[];
+    [EVENT_LAST_YEAR_PARAM]?: string | string[];
   }>();
+  const lastYear = firstParam(params[EVENT_LAST_YEAR_PARAM]) ?? null;
   const duplicateOf = firstParam(params[EVENT_DUPLICATE_PARAM]) ?? null;
   const read = useEvent(duplicateOf ?? "");
   const granted = useMyPermissions().data?.permissions as
@@ -75,7 +81,13 @@ export default function NewFrappEventNew() {
       allowed={(granted) => canAll(EVENT_CREATE_PERMISSIONS, granted)}
       fallback={TABS.calendar.path}
     >
-      {duplicateOf ? (
+      {lastYear ? (
+        <LastYearEventScreen
+          suggestionId={lastYear}
+          onLeave={leave}
+          onMade={(id) => router.replace(asRoute(eventPath(id)))}
+        />
+      ) : duplicateOf ? (
         original ? (
           <NewEventScreen
             key={duplicateOf}

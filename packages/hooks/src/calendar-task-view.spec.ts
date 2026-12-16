@@ -383,7 +383,8 @@ describe("Calendar's Tasks view (#7004)", () => {
             kind: "suggested",
             key: "suggested:m2",
             meetingId: "m2",
-            opening: { kind: "today", meetingId: "m2" },
+            // No event: the minutes' own page (#7809).
+            opening: { kind: "meeting", meetingId: "m2" },
             title: "Meeting m2",
             meta: "December 2 · 1 suggested task",
           },
@@ -463,6 +464,107 @@ describe("Calendar's Tasks view (#7004)", () => {
         now: NOW,
       });
       expect(none).toEqual([]);
+    });
+  });
+
+  describe("This time last year (#7811)", () => {
+    const lastYear = [
+      {
+        id: "ly-event",
+        kind: "event",
+        status: "pending",
+        source: { type: "event", id: "ev-2025" },
+        task: null,
+        event: {
+          name: "Winter Formal",
+          last_year_at: new Date(2025, 11, 14, 18).toISOString(),
+          last_year_date: null,
+          times: 1,
+        },
+      },
+      {
+        id: "ly-task",
+        kind: "task",
+        status: "pending",
+        source: { type: "task", id: "t-2025" },
+        task: {
+          title: "Book the formal venue",
+          last_year_on: "2025-12-10",
+          due_date: "2026-12-20",
+          assignee_id: "tess",
+        },
+      },
+      {
+        id: "minutes",
+        kind: "task",
+        status: "pending",
+        source: { type: "meeting", id: "m1" },
+        task: { title: "From the minutes", last_year_on: null },
+      },
+    ] as unknown as AiSuggestion[];
+    const view = (canManage: boolean) =>
+      calendarTaskView({
+        tasks: [],
+        open: [],
+        suggestions: lastYear,
+        meetings: [],
+        scope: "mine",
+        viewerId: "me",
+        canManage,
+        nameOf: (id) => id,
+        now: NOW,
+      });
+
+    it("lists last year's events, then its tasks, under Suggested, for an officer", () => {
+      const sections = view(true);
+      expect(sections.map((s) => s.key)).toEqual(["suggested", "last-year"]);
+      const section = sections[1]!;
+      expect(section.title).toBe("This time last year");
+      expect(section.count).toBe("2");
+      expect(section.rows).toEqual([
+        {
+          kind: "last-year",
+          what: "event",
+          key: "last-year:ly-event",
+          suggestionId: "ly-event",
+          title: "Winter Formal",
+          meta: "Held on December 14, 2025. I don’t see it on this year’s calendar.",
+          seed: null,
+        },
+        {
+          kind: "last-year",
+          what: "task",
+          key: "last-year:ly-task",
+          suggestionId: "ly-task",
+          title: "Book the formal venue",
+          meta: "This time last year: done by December 10, 2025. I don’t see it on this year’s board. Correct me if it’s already handled.",
+          seed: expect.objectContaining({
+            suggestionId: "ly-task",
+            title: "Book the formal venue",
+            due: "2026-12-20",
+          }),
+        },
+      ]);
+    });
+
+    it("shows an event editor who doesn't manage tasks what the server lists them, without Suggested", () => {
+      // The server lists only what this viewer may decide (#4549).
+      expect(view(false).map((s) => s.key)).toEqual(["last-year"]);
+    });
+
+    it("shows none when nothing of last year's waits", () => {
+      const sections = calendarTaskView({
+        tasks: [],
+        open: [],
+        suggestions: [],
+        meetings: [],
+        scope: "mine",
+        viewerId: "me",
+        canManage: true,
+        nameOf: (id) => id,
+        now: NOW,
+      });
+      expect(sections.some((s) => s.key === "last-year")).toBe(false);
     });
   });
 

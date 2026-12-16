@@ -82,6 +82,7 @@ function RowFrame({
   target,
   meta,
   metaId,
+  detail,
   trailing,
   size,
   pressable,
@@ -97,6 +98,8 @@ function RowFrame({
   target: ReactNode;
   meta?: ReactNode;
   metaId?: string;
+  /** A second muted line under the meta (`Row`'s `detail`). */
+  detail?: ReactNode;
   trailing?: ReactNode;
   size: RowSize;
   /** A press anywhere on the row does something, so it shows hover and press. */
@@ -144,6 +147,11 @@ function RowFrame({
             {meta}
           </div>
         ) : null}
+        {detail ? (
+          <div className="fr:truncate fr:text-meta fr:text-text-muted">
+            {detail}
+          </div>
+        ) : null}
       </div>
       {trailing ? (
         <div className="fr:relative fr:flex fr:shrink-0 fr:items-center fr:gap-2">
@@ -167,6 +175,7 @@ export function Row({
   lead,
   title,
   meta,
+  detail,
   trailing,
   size = "base",
   emphasis = "normal",
@@ -184,6 +193,12 @@ export function Row({
   title: ReactNode;
   /** One line: the facts people decide by, in the same order on both apps. */
   meta?: ReactNode;
+  /**
+   * A planned second line under the meta, cut to one line: what a meeting's
+   * minutes said (#5680). It is a line of its own, never a wrapped meta, so
+   * P5.1 holds. Most rows have none.
+   */
+  detail?: ReactNode;
   trailing?: ReactNode;
   size?: RowSize;
   emphasis?: RowEmphasis;
@@ -227,6 +242,7 @@ export function Row({
       menu={menu ? { entries: menu, label: menuLabel ?? "" } : undefined}
       lead={lead}
       meta={meta}
+      detail={detail}
       trailing={trailing}
       size={size}
       pressable={Boolean(onOpen ?? href)}

@@ -22,6 +22,22 @@ export const LAST_YEAR_COPY = {
   /** Last year's event could not be read to fill the form in. */
   openFailed:
     "Couldn’t open last year’s event. It may have been deleted. Try again in a moment.",
+  /** Calendar › Tasks' row for a task from last year (#7811): its form. */
+  createTask: "Create task",
+  /** Said once Already planned is saved (#7811). */
+  noted: "Noted, it's already planned",
+  /** Said once Not this year is saved (#7811). */
+  dismissed: "Not suggested again this year",
+  /** Already planned or Not this year didn't save. */
+  decideFailed: "Couldn’t save that",
+  /** A row's ⋯ (#7811). */
+  more: (name: string) => `More for ${name}`,
+  /** A form's skeleton while it reads the suggestion. */
+  loading: "Loading last year’s suggestion",
+  /** The waiting suggestions couldn't be read to open one. */
+  cantLoad: "Couldn’t load last year’s suggestion. Try again in a moment.",
+  /** The suggestion is no longer waiting: someone decided it. */
+  gone: "That suggestion was already decided.",
   /** The phone's one row on Events, leading to the list. */
   waiting: (count: number) =>
     count === 1

@@ -37,6 +37,9 @@ import { EventsPlace } from "./events-place";
 const state = vi.hoisted(() => ({
   page: { status: "loading" } as unknown,
   minutes: { status: "none" } as unknown,
+  meetingMinutes: { status: "loading" } as unknown,
+  meetingPart: { status: "loading" } as unknown,
+  partElsewhere: null as unknown,
   people: null as unknown,
   part: { status: "loading" } as unknown,
   params: new URLSearchParams(),
@@ -44,6 +47,7 @@ const state = vi.hoisted(() => ({
   push: vi.fn(),
   close: vi.fn(),
   routerPush: vi.fn(),
+  routerReplace: vi.fn(),
   assign: vi.fn(),
   pushHref: vi.fn(),
   canCreateEvents: false,
@@ -74,7 +78,7 @@ vi.mock("@repo/hooks/use-point-words", () => ({
 }));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: state.routerPush }),
+  useRouter: () => ({ push: state.routerPush, replace: state.routerReplace }),
   useSearchParams: () => state.params,
 }));
 vi.mock("@/lib/address/address", () => ({
@@ -92,6 +96,11 @@ vi.mock("@repo/hooks/event-minutes", async (importOriginal) => ({
   useEventMinutes: () => state.minutes,
   useMinutesPeople: () => state.people,
   useMinutesPart: () => state.part,
+  useMeetingMinutes: () => state.meetingMinutes,
+  useMeetingMinutesPart: () => ({
+    page: state.meetingPart,
+    elsewhere: state.partElsewhere,
+  }),
 }));
 // The agenda is `event-agenda.spec.tsx`'s; these events draw none.
 vi.mock("@repo/hooks/event-agenda", async (importOriginal) => ({
@@ -422,6 +431,7 @@ beforeEach(() => {
     state.push,
     state.close,
     state.routerPush,
+    state.routerReplace,
     state.assign,
     state.pushHref,
   ]) {
@@ -1505,5 +1515,107 @@ describe("the suggested-task card on posted minutes (3B7)", () => {
       screen.getByRole("button", { name: "Create anyway" }),
     );
     expect(shown.notTwin).toHaveBeenCalled();
+  });
+});
+
+describe("posted minutes with no event, on their own page (#7809)", () => {
+  const noEvent = () => {
+    const answer = posted();
+    if (answer.status !== "posted") throw new Error("posted");
+    return {
+      ...answer,
+      status: "posted" as const,
+      title: "Retreat planning · Sunday, November 29",
+      meeting: {
+        ...answer.meeting,
+        event_id: null,
+        event_name: "Retreat planning",
+        event_start_time: "2026-11-29T19:00:00Z",
+      },
+    };
+  };
+
+  beforeEach(() => {
+    state.params = new URLSearchParams("meeting=m1");
+    state.meetingMinutes = { status: "loading" };
+  });
+
+  it("opens at /events?meeting=, with its title, who posted them and the tabs, no People", () => {
+    state.meetingMinutes = noEvent();
+    render(<EventsPlace />);
+    expect(
+      screen.getAllByText("Retreat planning · Sunday, November 29").length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getByText("Minutes posted by Elias Brandt at 10:05 PM"),
+    ).toBeTruthy();
+    expect(
+      within(screen.getByRole("tablist", { name: "Minutes of Retreat planning" }))
+        .getAllByRole("tab")
+        .map((tab) => tab.textContent),
+    ).toEqual(["Summary", "Notes", "Tasks"]);
+    expect(screen.getByText("Submit your spring housing form")).toBeTruthy();
+  });
+
+  it("draws the suggested-task card, as an event's page does", () => {
+    state.card = card();
+    state.meetingMinutes = noEvent();
+    render(<EventsPlace />);
+    expect(
+      screen.getByRole("region", { name: "Suggested tasks" }),
+    ).toBeTruthy();
+  });
+
+  it("sends minutes with an event, or a draft, on to where they open", async () => {
+    state.meetingMinutes = {
+      status: "elsewhere",
+      meeting: { id: "m1", event_id: "e1", status: "posted" },
+    };
+    render(<EventsPlace />);
+    await waitFor(() =>
+      expect(state.routerReplace).toHaveBeenCalledWith("/events?event=e1"),
+    );
+    cleanup();
+    state.meetingMinutes = {
+      status: "elsewhere",
+      meeting: { id: "m1", event_id: null, status: "draft" },
+    };
+    render(<EventsPlace />);
+    await waitFor(() =>
+      expect(state.routerReplace).toHaveBeenCalledWith("/events?minutes=m1"),
+    );
+  });
+
+  it("says minutes that are gone are gone, and goes back to Calendar", async () => {
+    state.meetingMinutes = { status: "none" };
+    render(<EventsPlace />);
+    expect(screen.getByText("These minutes aren't here.")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: /Back to Calendar/ }));
+    expect(state.routerPush).toHaveBeenCalledWith("/events");
+  });
+
+  it("opens a Notes row's part on its own page by the minutes' id", async () => {
+    state.meetingMinutes = noEvent();
+    state.params = new URLSearchParams("meeting=m1&part=transcript");
+    // The event's read says nothing here: only the minutes' own is drawn.
+    state.part = { status: "gone" };
+    state.meetingPart = transcript("Speaker 1: Welcome.");
+    state.partElsewhere = null;
+    render(<EventsPlace />);
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.getByRole("searchbox")).toBeTruthy();
+  });
+
+  it("takes a part of minutes that have an event now on to their event's page", async () => {
+    state.params = new URLSearchParams("meeting=m1&part=transcript");
+    state.meetingPart = { status: "loading" };
+    state.partElsewhere = { id: "m1", event_id: "e1", status: "posted" };
+    render(<EventsPlace />);
+    await waitFor(() =>
+      expect(state.routerReplace).toHaveBeenCalledWith(
+        "/events?event=e1&part=transcript",
+      ),
+    );
+    state.partElsewhere = null;
   });
 });

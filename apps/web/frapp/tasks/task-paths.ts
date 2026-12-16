@@ -79,6 +79,19 @@ export function duplicateEventPath(eventId: string): string {
 }
 
 /**
+ * This time last year's Add to calendar or Create task (#7811):
+ * `/events?new=1&suggestion=<id>` for an event, `?new=task&suggestion=<id>`
+ * for a task, the form filled in from the suggestion.
+ */
+export function lastYearFormPath(
+  what: "event" | "task",
+  suggestionId: string,
+): string {
+  const intent = what === "task" ? NEW_TASK_INTENT : "1";
+  return `${PLACE_PATHS.calendar}?${ONE_SHOT_ADDRESS_PARAMS.new}=${intent}&${P.suggestion}=${encodeURIComponent(suggestionId)}`;
+}
+
+/**
  * `/events?new=task&duplicate=<id>`: New task filled in from that task, a
  * task's Duplicate (#7897), as `duplicateEventPath` is an event's.
  */

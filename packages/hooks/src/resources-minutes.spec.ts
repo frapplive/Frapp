@@ -364,11 +364,15 @@ describe("where minutes open", () => {
       kind: "event",
       eventId: "event-m-29",
     });
-    // Its event is gone: today's minutes page.
+    // It has no event: its own page in the new look (#7809).
     expect(minutesRowOpening(nov17 as never)).toEqual({
-      kind: "today",
+      kind: "meeting",
       meetingId: "m-17",
     });
+    // Not read yet: today's minutes page.
+    expect(
+      minutesRowOpening({ ...nov17, noEvent: false } as never),
+    ).toEqual({ kind: "today", meetingId: "m-17" });
     const draft = list("Minutes").notPosted.find((row) => row.kind === "draft");
     expect(minutesRowOpening(draft as never)).toEqual({
       kind: "editor",
@@ -389,6 +393,16 @@ describe("where minutes open", () => {
       kind: "today",
       meetingId: "m-29",
     });
+    // Posted with no event: their own page (#7809).
+    expect(
+      minutesOpening("m-17", { event_id: null, status: "posted" }),
+    ).toEqual({ kind: "meeting", meetingId: "m-17" });
+  });
+
+  it("gives minutes with no event their own address on the web (#7809)", () => {
+    expect(minutesOpeningWebHref({ kind: "meeting", meetingId: "m-17" })).toBe(
+      "/events?meeting=m-17",
+    );
   });
 });
 
