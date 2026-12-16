@@ -1027,7 +1027,7 @@ describe("a thread on the phone", () => {
     };
     await draw((state.thread.root as ChatMessage).id);
     expect(screenText(tree!)).toContain("1 of 47 voted");
-    await press(CHAT_CARD_WORDS.option("april 18", 0));
+    await press(CHAT_CARD_WORDS.option("april 18", 0, 0));
     const rootId = (state.thread.root as ChatMessage).id;
     expect(actOnCard).toHaveBeenCalledWith(rootId, "vote", {
       option_id: "b",
@@ -1097,7 +1097,7 @@ describe("a thread on the phone", () => {
       .find(
         (each) =>
           each.props.accessibilityLabel ===
-          CHAT_CARD_WORDS.option("april 11", 0),
+          CHAT_CARD_WORDS.option("april 11", 0, 0),
       );
     expect(option?.props.disabled).toBe(true);
     expect(actOnCard).not.toHaveBeenCalled();

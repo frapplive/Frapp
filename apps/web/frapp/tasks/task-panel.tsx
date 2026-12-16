@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { PLACE_PATHS } from "../shell/pages";
+import { CALENDAR_POSTING_PARAM } from "./task-paths";
 import { scrollWithin } from "../ui/scroll-within";
 import { isTextEntry } from "../ui/text-entry";
 
@@ -39,22 +40,52 @@ export const TASK_LIST_MARK = "data-task-list";
 /** Marks the panel, whose own arrows (a menu, a list) stay its own. */
 export const TASK_PANEL_MARK = "data-task-panel";
 
+/** What is open beside Calendar's list: a task, a posting (#7840), or nothing. */
+type PanelOpen =
+  | { task: string }
+  | { posting: string; edit?: boolean }
+  | null;
+
 /**
- * Calendar's address with `taskId` open beside the list, or with none open:
+ * Calendar's address with `open` beside the list, or with nothing open:
  * the day, view and scope it had are kept, so the list stays as it was.
  */
-export function taskPanelAddress(
+function panelAddress(
   params: Pick<URLSearchParams, "get">,
-  taskId: string | null,
+  open: PanelOpen,
 ): string {
   const next = new URLSearchParams();
   for (const key of KEPT) {
     const value = params.get(key);
     if (value !== null) next.set(key, value);
   }
-  if (taskId) next.set(P.task, taskId);
+  if (open && "task" in open) next.set(P.task, open.task);
+  if (open && "posting" in open) {
+    next.set(CALENDAR_POSTING_PARAM, open.posting);
+    if (open.edit) next.set(P.edit, "1");
+  }
   const query = next.toString();
   return query ? `${PLACE_PATHS.calendar}?${query}` : PLACE_PATHS.calendar;
+}
+
+/** Calendar's address with `taskId` open beside the list, or none open. */
+export function taskPanelAddress(
+  params: Pick<URLSearchParams, "get">,
+  taskId: string | null,
+): string {
+  return panelAddress(params, taskId ? { task: taskId } : null);
+}
+
+/**
+ * Calendar's address with a posting up for grabs open beside the list
+ * (#7840), and its Edit with `edit`.
+ */
+export function postingPanelAddress(
+  params: Pick<URLSearchParams, "get">,
+  postingId: string,
+  options: { edit?: boolean } = {},
+): string {
+  return panelAddress(params, { posting: postingId, edit: options.edit });
 }
 
 /** The task Up or Down opens from `current`, or `null` at an end. */
@@ -101,6 +132,26 @@ function rowOf(taskId: string): HTMLElement | null {
   return listLinks().find((link) => taskOfLink(link) === taskId) ?? null;
 }
 
+/** A posting's row link in the list, if it is drawn (#7840). */
+function postingRowOf(postingId: string): HTMLElement | null {
+  return (
+    Array.from(
+      document.querySelectorAll<HTMLElement>(
+        `[${TASK_LIST_MARK}] a[href*="${CALENDAR_POSTING_PARAM}="]`,
+      ),
+    ).find((link) => {
+      const href = link.getAttribute("href") ?? "";
+      const query = href.indexOf("?");
+      return (
+        query >= 0 &&
+        new URLSearchParams(href.slice(query + 1)).get(
+          CALENDAR_POSTING_PARAM,
+        ) === postingId
+      );
+    }) ?? null
+  );
+}
+
 /**
  * Whether a menu, a dialog or a toast is open over the page: it keeps its
  * keys, so Escape closes it and not the task.
@@ -121,19 +172,27 @@ function somethingOver(): boolean {
  */
 export function TaskPanelHost({
   openTaskId,
+  openPostingId = null,
   keys = true,
   children,
 }: {
   openTaskId: string | null;
+  /**
+   * A posting up for grabs open beside the list (#7840): Escape closes it
+   * as it closes a task, and focus goes back to its row. Up and Down step
+   * through tasks only.
+   */
+  openPostingId?: string | null;
   /** Up, Down and Escape; off while the task's Edit is open beside it. */
   keys?: boolean;
   children: ReactNode;
 }) {
   const router = useRouter();
   const params = useSearchParams();
+  const anyOpen = openTaskId !== null || openPostingId !== null;
 
   useEffect(() => {
-    if (!openTaskId || !keys) return;
+    if (!anyOpen || !keys) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
@@ -145,6 +204,7 @@ export function TaskPanelHost({
         router.push(taskPanelAddress(params, null));
         return;
       }
+      if (!openTaskId) return;
       const step =
         event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : null;
       if (step === null) return;
@@ -162,21 +222,29 @@ export function TaskPanelHost({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [openTaskId, keys, router, params]);
+  }, [anyOpen, openTaskId, keys, router, params]);
 
   // The open row stays in sight as Up and Down move through the list; on
   // close, focus goes back to the row it was opened from when it fell off.
-  const lastOpen = useRef<string | null>(null);
+  const lastOpen = useRef<{ task: string } | { posting: string } | null>(
+    null,
+  );
   useEffect(() => {
     if (openTaskId) {
       scrollWithin(rowOf(openTaskId));
-    } else if (lastOpen.current) {
-      const row = rowOf(lastOpen.current);
+    } else if (!openPostingId && lastOpen.current) {
+      const was = lastOpen.current;
+      const row =
+        "task" in was ? rowOf(was.task) : postingRowOf(was.posting);
       const active = document.activeElement;
       if (row && (active === null || active === document.body)) row.focus();
     }
-    lastOpen.current = openTaskId;
-  }, [openTaskId]);
+    lastOpen.current = openTaskId
+      ? { task: openTaskId }
+      : openPostingId
+        ? { posting: openPostingId }
+        : null;
+  }, [openTaskId, openPostingId]);
 
   return (
     <TaskPanelContext.Provider value={openTaskId}>
@@ -197,6 +265,18 @@ export function useTaskPanel(): string | null {
 export function useTaskPanelHref(): (taskId: string) => string {
   const params = useSearchParams();
   return useCallback((taskId) => taskPanelAddress(params, taskId), [params]);
+}
+
+/**
+ * Where an Up for grabs row opens its posting (#7840): beside the list,
+ * keeping the day, view and scope Calendar's address has.
+ */
+export function usePostingPanelHref(): (postingId: string) => string {
+  const params = useSearchParams();
+  return useCallback(
+    (postingId) => postingPanelAddress(params, postingId),
+    [params],
+  );
 }
 
 /** The panel's close: Calendar's list, as it was. */

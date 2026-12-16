@@ -71,9 +71,6 @@ export type FlipEntry =
 /** The pages outside `app/(dashboard)` a member reaches from inside the app. */
 export const EXTRA_ROUTES = ["/check-in"] as const;
 
-/** A posting up for grabs opened to manage it (#7840). */
-const MANAGE_POSTING = 7840;
-
 /**
  * One channel's settings (`?channel=<id>`) opens that channel with its
  * details beside it (#6450), where whoever may manage channels changes it
@@ -177,12 +174,9 @@ export const SETTINGS_REDIRECTS = {
 export const WEB_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
   // Root goes to Messages (#6458's inventory); today's goes to `/chat`.
   "/": redirect(HOME_PATH),
-  // Today's opened a posting in a manager's panel; its row in Calendar's
-  // Tasks has no way to open it yet.
-  "/activity": redirect("/events?view=tasks", {
-    by: ACTIVITY_BY,
-    lacks: { "managing a posting": MANAGE_POSTING },
-  }),
+  // Today's opened a posting in a manager's panel; Calendar's Tasks opens
+  // it beside the list, with the same jobs (#7840).
+  "/activity": redirect("/events?view=tasks", { by: ACTIVITY_BY }),
   // Today's sends `task`, `group` and `new` on to `/activity`; the flip
   // sends a posting too, which today's drops.
   "/tasks": redirect("/events?view=tasks", { by: ACTIVITY_BY }),

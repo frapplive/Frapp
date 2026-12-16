@@ -30,14 +30,17 @@ import { LastYearEventPlace, LastYearTaskPlace } from "../calendar/last-year";
 import { MinutesEditorPage } from "../minutes/minutes-editor";
 import { PLACE_PATHS } from "../shell/pages";
 import { useWindowForm } from "../shell/use-window-form";
-import { EditTaskPane, NewTaskPane } from "../tasks/task-form";
+import { EditPostingPane, EditTaskPane, NewTaskPane } from "../tasks/task-form";
+import { PostingPage } from "../tasks/posting-page";
+import { usePostingPage } from "@repo/hooks/posting-page";
 import {
+  CALENDAR_POSTING_PARAM,
   CALENDAR_TASKS_PATH,
   NEW_TASK_INTENT,
   taskFullPagePath,
   taskPagePath,
 } from "../tasks/task-paths";
-import { TaskPanelHost } from "../tasks/task-panel";
+import { postingPanelAddress, TaskPanelHost } from "../tasks/task-panel";
 import { TaskPage } from "../tasks/task-page";
 import { toast } from "../ui/toast";
 import { EditEventPane, NewEventPane } from "./event-form";
@@ -205,7 +208,10 @@ export function EventsPlace() {
   // A task opens beside the list (#8003), and its Edit there too; in a
   // narrow window it takes the list's place, which stays as it was under it.
   // Calendar is drawn in the same place either way, so opening and closing
-  // a task keeps its view, its scope and where it was scrolled.
+  // a task keeps its view, its scope and where it was scrolled. A posting
+  // up for grabs opens there the same way (`&posting=<id>`, #7840), and so
+  // does its Edit, for a manager.
+  const postingId = taskId ? null : params.get(CALENDAR_POSTING_PARAM);
   const side = taskId ? (
     editing ? (
       <EditTaskPlace
@@ -217,9 +223,23 @@ export function EventsPlace() {
     ) : (
       <TaskPage key={taskId} taskId={taskId} side narrow={narrow} />
     )
+  ) : postingId ? (
+    editing ? (
+      <EditPostingPlace
+        key={`${postingId}:edit`}
+        postingId={postingId}
+        narrow={narrow}
+      />
+    ) : (
+      <PostingPage key={postingId} postingId={postingId} narrow={narrow} />
+    )
   ) : null;
   return (
-    <TaskPanelHost openTaskId={taskId} keys={!editing}>
+    <TaskPanelHost
+      openTaskId={taskId}
+      openPostingId={postingId}
+      keys={!editing}
+    >
       <CalendarPage hidden={narrow && side !== null} />
       {side}
     </TaskPanelHost>
@@ -303,6 +323,32 @@ function EditTaskPlace({
       onClose={back}
       openWho={openWho}
       width={side && !narrow ? "side" : "fill"}
+    />
+  );
+}
+
+/**
+ * A posting's Edit (#7840), once its page has read it and for a manager;
+ * back to the page after. Anyone else, or while it reads, gets the page.
+ */
+function EditPostingPlace({
+  postingId,
+  narrow,
+}: {
+  postingId: string;
+  narrow: boolean;
+}) {
+  const router = useRouter();
+  const params = useSearchParams();
+  const page = usePostingPage(postingId);
+  if (page.status !== "ready" || !page.canManage) {
+    return <PostingPage postingId={postingId} narrow={narrow} />;
+  }
+  return (
+    <EditPostingPane
+      posting={page.posting}
+      onClose={() => router.push(postingPanelAddress(params, postingId))}
+      width={narrow ? "fill" : "side"}
     />
   );
 }

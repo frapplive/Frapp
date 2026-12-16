@@ -382,12 +382,15 @@ describe("the poll card", () => {
     expect(text().split("\n")).toContain("Poll");
     expect(text()).toContain("formal date");
     expect(option("april 11").props.accessibilityLabel).toBe(
-      CHAT_CARD_WORDS.option("april 11", 2),
+      CHAT_CARD_WORDS.option("april 11", 2, 67),
     );
     expect(option("april 25").props.accessibilityLabel).toBe(
-      CHAT_CARD_WORDS.option("april 25", 0),
+      CHAT_CARD_WORDS.option("april 25", 0, 0),
     );
     expect(text()).toMatch(/\n3 of 47 voted · Closes /);
+    // Each option writes its share beside its count, as today's card (#8075).
+    expect(text()).toContain(CHAT_CARD_WORDS.tally(2, 67));
+    expect(text()).toContain(CHAT_CARD_WORDS.tally(0, 0));
   });
 
   it("marks a pick-one poll's options round, one ticked (#8070)", () => {
@@ -426,7 +429,7 @@ describe("the poll card", () => {
     );
     expect(text().split("\n")).toContain("Poll · Pick any");
     expect(text()).not.toMatch(/Select one or more/);
-    expect(controls("checkbox", /, \d+ votes?$/)).toHaveLength(3);
+    expect(controls("checkbox", /, \d+ votes?, \d+%$/)).toHaveLength(3);
     expect(
       option("april 11", "checkbox").props.accessibilityState.checked,
     ).toBe(true);
@@ -453,7 +456,7 @@ describe("the poll card", () => {
 
   it("names each option's poll for a screen reader", () => {
     draw(message({ kind: "poll", payload: POLL_PAYLOAD }));
-    expect(controls("radio", /, \d+ votes?$/)).toHaveLength(3);
+    expect(controls("radio", /, \d+ votes?, \d+%$/)).toHaveLength(3);
     expect(option("april 11").props.accessibilityHint).toBe("formal date");
   });
 
@@ -890,7 +893,7 @@ describe("every other card", () => {
       } as Partial<ChatMessage>),
     );
     expect(text()).toContain("formal date");
-    expect(controls("radio", /, \d+ votes?$/)).toHaveLength(0);
+    expect(controls("radio", /, \d+ votes?, \d+%$/)).toHaveLength(0);
   });
 });
 
@@ -955,7 +958,7 @@ describe("a card in the row", () => {
     expect(row!.props.accessible).toBe(false);
     expect(row!.props.accessibilityLabel).toBeUndefined();
     expect(row!.props.accessibilityActions).toBeUndefined();
-    expect(controls("radio", /, \d+ votes?$/)).toHaveLength(3);
+    expect(controls("radio", /, \d+ votes?, \d+%$/)).toHaveLength(3);
   });
 
   it("gives a screen reader the row's sheet on a card row, before the card (#7036)", () => {
@@ -980,7 +983,7 @@ describe("a card in the row", () => {
     expect(carrier!.props.accessibilityLabel).toMatch(/^Elias Brandt, /);
     // Read before the card: it comes ahead of the card's own controls.
     const hosts = tree!.root.findAll((node) => typeof node.type === "string");
-    const [firstOption] = controls("radio", /, \d+ votes?$/);
+    const [firstOption] = controls("radio", /, \d+ votes?, \d+%$/);
     expect(hosts.indexOf(carrier!)).toBeGreaterThan(-1);
     expect(hosts.indexOf(carrier!)).toBeLessThan(hosts.indexOf(firstOption!));
     const names = (

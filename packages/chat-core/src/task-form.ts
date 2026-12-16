@@ -741,9 +741,18 @@ export function taskFormUnmet(draft: TaskFormDraft): string | null {
  * - `edit`: a task's Edit, which gives it to one person.
  * - `suggestion`: Change before creating, on a suggested task from minutes.
  * - `action-item`: Make a task, on an action item of posted minutes.
+ * - `posting`: Edit on a task up for grabs (#7840), whose who-may-claim is
+ *   changed on its page, not here.
  */
 export type TaskFormMode =
   | "new"
+  /**
+   * Edit on a task up for grabs (#7840): `PATCH /v1/open-tasks/:id` takes
+   * its name, due, points, proof and details. Who may claim it is the
+   * posting page's own row, and it keeps a due day (whoever claims it gets
+   * it by then).
+   */
+  | "posting"
   | "chat"
   | "edit"
   | "suggestion"
@@ -754,8 +763,12 @@ export type TaskFormMode =
    */
   | "action-item";
 
-/** The rows a task form shows beyond its name, People and Due's day. */
+/** The rows a task form shows beyond its name and Due's day. */
 export interface TaskFormRows {
+  /** People: not on a posting, whose who-may-claim is its page's. */
+  people: boolean;
+  /** Due's clear: a posting keeps a due day. */
+  clearDue: boolean;
   /** Up for grabs is on: the task goes to whoever claims it first. */
   grabs: boolean;
   /** Due's time beside its day. */
@@ -785,6 +798,9 @@ export interface TaskFormRows {
  *   to yet. Fixed deadline needs a due day.
  * - An action item's task (#6062) is a name, people and a due day only:
  *   what its route takes. The rest is set on the task once it is made.
+ * - A posting's Edit (#7840) has no People (its page changes who may claim
+ *   it) and no way to clear Due, and none of what a claim decides: Repeats,
+ *   Steps, From, Fixed deadline.
  */
 export function taskFormRows(
   mode: TaskFormMode,
@@ -798,16 +814,121 @@ export function taskFormRows(
   const grabs = mode === "new" && draft.upForGrabs;
   const suggestion = mode === "suggestion";
   const item = mode === "action-item";
+  const posting = mode === "posting";
   return {
+    people: !posting,
+    clearDue: !posting,
     grabs,
     dueTime: !item,
     proof: !item,
     details: !item,
-    repeat: allowed.repeatEditable && !grabs && !item,
+    repeat: allowed.repeatEditable && !grabs && !item && !posting,
     points: allowed.managesTasks && !item,
     steps: creating,
-    from: !grabs && !suggestion && !item,
-    fixedDeadline: !!draft.due && !grabs && !suggestion && !item,
+    from: !grabs && !suggestion && !item && !posting,
+    fixedDeadline: !!draft.due && !grabs && !suggestion && !item && !posting,
     upForGrabs: mode === "new" && allowed.managesTasks,
   };
+}
+
+/** A task up for grabs as stored, for its Edit (#7840) to read back. */
+export interface PostingFormStored {
+  title: string;
+  description: string | null;
+  due_date: string;
+  due_at: string | null;
+  point_reward: number | null;
+  proof_kind: TaskProofKind;
+}
+
+/**
+ * A posting as `GET /v1/open-tasks` reads it, kept to what its Edit reads
+ * back, so both apps snapshot the same fields when Edit opens.
+ */
+export function postingFormStoredOf(
+  posting: PostingFormStored,
+): PostingFormStored {
+  return {
+    title: posting.title,
+    description: posting.description,
+    due_date: posting.due_date,
+    due_at: posting.due_at,
+    point_reward: posting.point_reward,
+    proof_kind: posting.proof_kind,
+  };
+}
+
+/** What a posting's Edit sends: only what changed (`PATCH /v1/open-tasks/:id`). */
+export interface PostingFormEdit {
+  title?: string;
+  description?: string | null;
+  due_date?: string;
+  due_at?: string | null;
+  point_reward?: number | null;
+  proof_kind?: TaskProofKind;
+}
+
+/** A posting read into the form's draft, its due on this device's clock. */
+export function postingFormDraftOf(posting: PostingFormStored): TaskFormDraft {
+  // Up for grabs: Save needs a name, not someone it's for (`taskFormReady`).
+  return { ...taskFormDraftOf(postingTaskStored(posting)), upForGrabs: true };
+}
+
+function postingTaskStored(posting: PostingFormStored): TaskFormStored {
+  return {
+    title: posting.title,
+    description: posting.description,
+    assignee_id: null,
+    due_date: posting.due_date,
+    due_at: posting.due_at,
+    point_reward: posting.point_reward,
+    proof_kind: posting.proof_kind,
+    recurrence_rule: null,
+  };
+}
+
+/**
+ * A posting's Edit save (#7840), on web and the phone alike: only what
+ * changed against the posting as Edit opened it, checked as a task's Edit
+ * is (`taskFormEdit`) as a task up for grabs, so it is refused without a
+ * due day (whoever claims it gets it by then).
+ */
+export function postingFormSave(
+  opened: PostingFormStored,
+  draft: TaskFormDraft,
+  now: Date,
+):
+  | { kind: "refused"; field: TaskFormField; problem: string }
+  | { kind: "unchanged" }
+  | { kind: "save"; body: PostingFormEdit } {
+  const edit = taskFormEdit(
+    postingTaskStored(opened),
+    // A posting's form has no Repeats, People, From or Fixed deadline row;
+    // up for grabs, it needs nobody picked and does need a due day.
+    {
+      ...draft,
+      upForGrabs: true,
+      assigneeIds: [],
+      repeat: noTaskRepeatDraft(),
+      followedBy: null,
+      fixedDeadline: false,
+    },
+    now,
+  );
+  if (!edit.ok) {
+    return { kind: "refused", field: edit.field, problem: edit.problem };
+  }
+  const { title, description, due_date, due_at, point_reward, proof_kind } =
+    edit.value.body;
+  const body: PostingFormEdit = {};
+  if (title !== undefined) body.title = title;
+  if (description !== undefined) body.description = description;
+  if (due_date) {
+    body.due_date = due_date;
+    body.due_at = due_at ?? null;
+  }
+  if (point_reward !== undefined) body.point_reward = point_reward;
+  if (proof_kind !== undefined) body.proof_kind = proof_kind;
+  if (Object.keys(body).length === 0) return { kind: "unchanged" };
+  return { kind: "save", body };
 }
