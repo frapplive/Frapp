@@ -175,6 +175,20 @@ production and post there. Export the two variables in your shell (Maestro reads
 maestro test .maestro
 ```
 
+### The emulator proof on GitHub's runners (#8066)
+
+`.github/workflows/mobile-emulator-proof.yml` is an advisory trial, started by hand or by a pull request that changes it, of running the
+app on GitHub's free runners instead of Expo's: it builds a release APK on the runner (`expo
+prebuild`, then Gradle, no Expo account), boots an Android emulator, and runs
+`.maestro/proof/channel-hang.yaml` against a throwaway local stack (`scripts/ci/demo-stack.sh`,
+the same one the web walk uses) as the demo chapter's president, never against staging. The flow
+opens channels from Chat home six times and logs each open's time from tap to messages;
+`scripts/ci/emulator-open-times.mjs` judges them. The only build change is a cleartext allowance
+for the loopback names, written into the generated Android project by
+`scripts/ci/android-proof-cleartext.mjs`, so no store or OTA build has it. The flow lives
+outside `flows/`, so the device smoke run above never picks it up. What it measured, and whether
+it becomes a check: [#8066](https://github.com/frapplive/Frapp/issues/8066).
+
 ## Unit tests
 
 The `apps/mobile` workspace is configured with Vitest. `vitest.setup.ts` mocks

@@ -1,0 +1,313 @@
+name: Mobile emulator proof
+
+# A one-day proof (#8066, part of #8054): can a free GitHub runner build the
+# phone app, boot an Android emulator, open channels the way a member does,
+# and tell the 2026-12-15 channel hang (#8051, fixed by #8052) from a healthy
+# tree? It answers with numbers before anything is built on it.
+#
+# Advisory. It is not in CI_CHECKS (scripts/ci/lib/required-checks.mjs),
+# blocks nothing, runs on no schedule, and starts only by hand or on a pull
+# request that changes it or what it runs (the paths below, which include the
+# stack script the web walk shares and Dependabot's action bumps of this file), and holds no secret: the stack is a
+# throwaway local Supabase with the demo chapter (scripts/ci/demo-stack.sh,
+# shared with the web walk), never staging or production, and the APK is
+# built on the runner with no Expo account or paid service, then thrown away.
+#
+# Two legs on its own pull request: the tree as it is, which should pass, and
+# the same tree with #8052's fix reverted in the workspace (never pushed to a
+# branch), which should fail. Each leg's job is green when its verdict is the
+# one expected, so a green run means the proof caught the hang. A dispatch
+# runs one leg on any branch or tag, optionally with a commit reverted.
+#
+# The flow and how its times are judged: apps/mobile/.maestro/proof/ and
+# scripts/ci/emulator-open-times.mjs.
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/mobile-emulator-proof.yml"
+      - "apps/mobile/.maestro/proof/**"
+      # The subflow it reuses, and the seed whose messages it waits for.
+      - "apps/mobile/.maestro/subflows/dismiss-interstitials.yaml"
+      - "scripts/demo/**"
+      - "scripts/ci/demo-stack.sh"
+      - "scripts/ci/mobile-emulator-proof.sh"
+      - "scripts/ci/android-proof-cleartext.mjs"
+      - "scripts/ci/emulator-open-times.mjs"
+  workflow_dispatch:
+    # The workflow and its local actions load from the dispatch's "Use
+    # workflow from" branch; `ref` (any branch, tag or commit) is checked out
+    # after them, so the tree tested can be one no branch names.
+    inputs:
+      ref:
+        description: Commit, branch or tag to build and walk (empty for the dispatch branch)
+        type: string
+        default: ""
+      revert:
+        description: A commit to revert in the workspace first (optional), e.g. 37c00e4 for the hang
+        type: string
+        default: ""
+      expect:
+        description: The verdict this run should give
+        type: choice
+        options: [pass, fail]
+        default: pass
+      repeats:
+        description: How many times to run the flow on one emulator
+        type: string
+        default: "4"
+      limit_ms:
+        description: The longest a channel may take from tap to messages
+        type: string
+        default: "5000"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-emulator-proof-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  proof:
+    name: Emulator proof (${{ matrix.tree }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('[{{"tree":"dispatched","revert":"{0}","expect":"{1}"}}]', inputs.revert, inputs.expect) || '[{"tree":"healthy","revert":"","expect":"pass"},{"tree":"fix-reverted","revert":"37c00e4","expect":"fail"}]') }}
+    env:
+      CI: "1"
+      EXPO_NO_TELEMETRY: "1"
+      MAESTRO_CLI_NO_ANALYTICS: "1"
+      REF: ${{ inputs.ref }}
+      REVERT: ${{ matrix.revert }}
+      EXPECT: ${{ matrix.expect }}
+      REPEATS: ${{ inputs.repeats || '4' }}
+      LIMIT_MS: ${{ inputs.limit_ms || '5000' }}
+      RESULTS: ${{ github.workspace }}/proof-results
+      # API 34 x86_64 with Google APIs (Play services for Google sign-in):
+      # a recent image, not the floor (the app inherits React Native's
+      # minSdk 24). Chosen, not measured against older ones.
+      API_LEVEL: "34"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # A revert needs the commit and its parent.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Record the start
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
+      # Hardware acceleration for the emulator (GitHub, 2024-04-02).
+      - name: Let the emulator use KVM
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      # Supabase's images, Gradle's caches and an emulator image don't fit in
+      # the runner's free disk beside each other; these toolchains are unused.
+      - name: Free disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h /
+
+      - name: Use Java 17 and give Gradle the memory the runner has
+        run: |
+          set -euo pipefail
+          if [ -n "${JAVA_HOME_17_X64:-}" ]; then
+            echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          fi
+          mkdir -p "$HOME/.gradle"
+          echo "org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" >> "$HOME/.gradle/gradle.properties"
+
+      - name: Setup Node and install dependencies
+        uses: ./.github/actions/node-setup
+        with:
+          install: ci
+
+      - name: Build shared packages
+        uses: ./.github/actions/turbo-packages-build
+
+      - name: Setup Supabase CLI
+        uses: ./.github/actions/supabase-cli
+
+      # After every local action, so none loads from the tree tested. The
+      # proof's own scripts then run from that tree, so a revert may not
+      # touch them: the verdict would be decided by the reverted judge.
+      - name: Move to the ref and revert a commit in the workspace
+        if: env.REF != '' || env.REVERT != ''
+        run: |
+          set -euo pipefail
+          for value in "$REF" "$REVERT"; do
+            if [ -n "$value" ] && ! printf '%s' "$value" | grep -Eq '^[A-Za-z0-9._/-]+$'; then
+              echo "::error::'$value' is not a ref or a commit"
+              exit 1
+            fi
+          done
+          if [ -n "$REF" ]; then
+            git fetch --no-tags origin "$REF" 2>/dev/null || true
+            git checkout --force --detach "$(git rev-parse --verify "${REF}^{commit}" 2>/dev/null || git rev-parse --verify FETCH_HEAD)"
+            git log -1 --oneline
+          fi
+          if [ -n "$REVERT" ]; then
+            if git diff --name-only "${REVERT}^" "$REVERT" | grep -Eq '^(scripts/ci/|scripts/demo/|apps/mobile/\.maestro/|\.github/)'; then
+              echo "::error::$REVERT touches the proof's own scripts or flow; revert it on a branch instead"
+              exit 1
+            fi
+            git -c user.name=proof -c user.email=proof@invalid revert --no-commit "$REVERT"
+            git diff --cached --stat
+          fi
+
+      - name: Bring up the throwaway stack
+        run: |
+          set -euo pipefail
+          started=$(date +%s)
+          source scripts/ci/demo-stack.sh
+          # The phone reaches the stack on its own localhost through
+          # `adb reverse`, so the build gets loopback URLs.
+          {
+            echo "EXPO_PUBLIC_API_URL=http://localhost:3001"
+            echo "EXPO_PUBLIC_SUPABASE_URL=${url/127.0.0.1/localhost}"
+            echo "EXPO_PUBLIC_SUPABASE_ANON_KEY=${anon}"
+          } >> "$GITHUB_ENV"
+          echo "stack_s=$(( $(date +%s) - started ))" | tee -a "$RUNNER_TEMP/timings.txt"
+
+      - name: Cache Gradle
+        id: gradle-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: emulator-proof-gradle-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: emulator-proof-gradle-${{ runner.os }}-
+
+      - name: Generate the Android project (expo prebuild)
+        working-directory: apps/mobile
+        run: npx expo prebuild --no-install --clean --platform android
+
+      - name: Allow plain HTTP to the loopback stack, in this build only
+        run: node scripts/ci/android-proof-cleartext.mjs apps/mobile/android
+
+      # A release build: the JS bundled with Hermes as a member's phone runs
+      # it, not a dev build reading Metro. Signed with the template's debug
+      # key, which only an emulator accepts. One ABI, the emulator's.
+      - name: Build the release APK
+        working-directory: apps/mobile/android
+        env:
+          # No Sentry token here: the release build would fail on its
+          # source-map upload, as the token-less builds in _mobile-build.yml do.
+          SENTRY_DISABLE_AUTO_UPLOAD: "true"
+        run: |
+          set -euo pipefail
+          started=$(date +%s)
+          ./gradlew --no-daemon assembleRelease -PreactNativeArchitectures=x86_64
+          echo "build_s=$(( $(date +%s) - started )) gradle_cache_hit=${{ steps.gradle-cache.outputs.cache-hit || 'false' }}" | tee -a "$RUNNER_TEMP/timings.txt"
+          ls -l app/build/outputs/apk/release/
+          echo "APK=$PWD/app/build/outputs/apk/release/app-release.apk" >> "$GITHUB_ENV"
+
+      # Maestro's CLI from its GitHub release, pinned and checked against
+      # the SHA-256 read on 2026-12-16 (cli-2.9.0, tagged 2026-08-26).
+      - name: Install Maestro
+        env:
+          MAESTRO_VERSION: "2.9.0"
+          MAESTRO_SHA256: 855bb2ce1399d82f4f4a73d84a4d945f70b0d43eb86127e027af82809f63f0bd
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/maestro.zip" \
+            "https://github.com/mobile-dev-inc/maestro/releases/download/cli-${MAESTRO_VERSION}/maestro.zip"
+          echo "${MAESTRO_SHA256}  $RUNNER_TEMP/maestro.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Cache the emulator snapshot
+        id: avd-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: emulator-proof-avd-${{ env.API_LEVEL }}-google_apis-x86_64
+
+      - name: Make the emulator snapshot
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ env.API_LEVEL }}
+          target: google_apis
+          arch: x86_64
+          cores: 3
+          ram-size: 4096M
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Snapshot made."
+
+      - name: Boot the emulator and run the flow
+        id: run
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        continue-on-error: true
+        with:
+          api-level: ${{ env.API_LEVEL }}
+          target: google_apis
+          arch: x86_64
+          cores: 3
+          ram-size: 4096M
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          pre-emulator-launch-script: echo "emulator_launch_at=$(date +%s)" >> "$RUNNER_TEMP/timings.txt"
+          script: |
+            echo "emulator_ready_at=$(date +%s) accel=$("$ANDROID_HOME/emulator/emulator" -accel-check 2>&1 | tr '\n' ' ')" >> "$RUNNER_TEMP/timings.txt"
+            bash scripts/ci/mobile-emulator-proof.sh
+
+      # Green when the verdict is the one this leg expects: the healthy tree
+      # passes, the tree with the fix reverted fails.
+      - name: Expect ${{ matrix.expect }}
+        if: always()
+        env:
+          OUTCOME: ${{ steps.run.outcome }}
+        run: |
+          set -euo pipefail
+          now=$(date +%s)
+          echo "job_s=$(( now - JOB_START ))" >> "$RUNNER_TEMP/timings.txt"
+          cat "$RUNNER_TEMP/timings.txt" "$RESULTS/timings.txt" 2>/dev/null | tee -a "$GITHUB_STEP_SUMMARY" || true
+          if [ "$OUTCOME" = "success" ]; then got=pass; elif [ "$OUTCOME" = "failure" ]; then got=fail; else got="$OUTCOME"; fi
+          echo "Verdict: $got, expected: $EXPECT" | tee -a "$GITHUB_STEP_SUMMARY"
+          # An expected failure counts only as a catch: a run that reached Chat
+          # home and then lost an open to the line or to the wait for messages
+          # (emulator-open-times.mjs writes which runs did). A failure at the
+          # build, the boot, sign-in or the send caught nothing.
+          if [ "$got" = fail ] && [ "$EXPECT" = fail ]; then
+            catches="$(node -e 'try { console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).catches.join(" ")) } catch { console.log("") }' "$RESULTS/verdict.json")"
+            if [ -z "$catches" ]; then
+              echo "::error::the run failed, but no run reached Chat home and then lost an open: that is no catch"
+              exit 1
+            fi
+            echo "Caught by: $catches" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          [ "$got" = "$EXPECT" ] || { echo "::error::expected $EXPECT, got $got"; exit 1; }
+
+      - name: Show the API log
+        if: always()
+        run: tail -n 60 /tmp/web-walk-api.log || true
+
+      - name: Upload what the runs left
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: emulator-proof-${{ matrix.tree }}
+          path: |
+            proof-results/
+            ${{ runner.temp }}/timings.txt
+          if-no-files-found: warn
+          # Maestro's own folders start with a dot.
+          include-hidden-files: true
+          retention-days: 14
