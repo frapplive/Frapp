@@ -29,6 +29,7 @@ import {
   space,
   text,
 } from "../theme";
+import { touchReach } from "../ui/touch";
 
 /**
  * The glass test (#3545, for #6444): can this phone blur what scrolls under
@@ -194,7 +195,7 @@ export function GlassTest() {
         <Pressable
           accessibilityRole="button"
           onPress={() => router.back()}
-          hitSlop={space[2]}
+          hitSlop={touchReach(text("label", "semibold").lineHeight)}
           disabled={running}
         >
           <Text style={styles.link}>Back</Text>

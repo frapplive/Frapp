@@ -23,6 +23,7 @@ import {
   text,
   timing,
 } from "../theme";
+import { touchReach } from "./touch";
 import { hoverWordFailure } from "@repo/validation";
 import { Layer } from "./layer";
 
@@ -150,6 +151,16 @@ export function useHoverWord(): {
   return { anchor: setView, show, hide, node };
 }
 
+/**
+ * What a hover word's control answers a touch across: its child is a status
+ * symbol or a small mark drawn in a `size.statusButton` (28) box, brought up
+ * to 44 every way (#6939). A child drawn smaller still answers 44 only if
+ * it is held in that box.
+ */
+const HOVER_WORD_REACH = touchReach(size.statusButton, {
+  width: size.statusButton,
+});
+
 type HoverWordProps = {
   /** What the control is or what the status says. */
   word: string;
@@ -198,7 +209,7 @@ export function HoverWord({
         ref={anchor}
         accessibilityRole="button"
         accessibilityLabel={name ?? (detail ? `${word}. ${detail}` : word)}
-        hitSlop={space[2]}
+        hitSlop={HOVER_WORD_REACH}
         onPress={() => show(word, detail)}
         style={style}
       >

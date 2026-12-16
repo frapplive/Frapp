@@ -255,6 +255,46 @@ describe("a message on the phone, in the new look", () => {
     expect(flat).toContain('"Delete"');
   });
 
+  it("gives Retry and Delete a touch 44 tall whose reaches don't meet (#6939)", () => {
+    const drawn = draw(
+      message("Formal venue?", {
+        sender_id: "u2",
+        _status: "failed",
+        _error: "Offline",
+      }),
+    );
+    const buttons = drawn.root.findAll(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        [MESSAGE_WORDS.retry, MESSAGE_WORDS.discard].includes(
+          node.props.accessibilityLabel,
+        ),
+    );
+    expect(buttons).toHaveLength(2);
+    const gap = Object.assign(
+      {},
+      ...[buttons[0]!.parent!.props.style].flat().filter(Boolean),
+    ).gap as number;
+    for (const button of buttons) {
+      const words = button.findAll(
+        (node) => (node.type as unknown) === "Text",
+      )[0]!;
+      const line = Object.assign(
+        {},
+        ...[words.props.style].flat().filter(Boolean),
+      ).lineHeight as number;
+      const reach = button.props.hitSlop as {
+        top: number;
+        bottom: number;
+        left: number;
+        right: number;
+      };
+      expect(line + reach.top + reach.bottom).toBeGreaterThanOrEqual(44);
+      // Sideways, the two reaches together stay inside the gap between.
+      expect(reach.left + reach.right).toBeLessThanOrEqual(gap);
+    }
+  });
+
   it("draws bold, italic and both together in the face that carries them", () => {
     const drawn = draw(message("**loud** *slanted* ***both*** plain"));
     expect(styleOf(drawn, "loud").fontFamily).toBe(font.bold);

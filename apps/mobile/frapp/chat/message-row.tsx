@@ -546,7 +546,7 @@ const SentRow = memo(function SentRow({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={MESSAGE_WORDS.retry}
-          hitSlop={space[2]}
+          hitSlop={FAILED_REACH}
           onPress={() => kit.retry(message)}
         >
           <Text style={styles.failedAction}>{MESSAGE_WORDS.retry}</Text>
@@ -555,7 +555,7 @@ const SentRow = memo(function SentRow({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={MESSAGE_WORDS.discard}
-        hitSlop={space[2]}
+        hitSlop={FAILED_REACH}
         onPress={() => kit.discard(message)}
       >
         <Text style={styles.failedAction}>{MESSAGE_WORDS.discard}</Text>
@@ -1110,6 +1110,16 @@ function runReactionAction(
  * side so neighbours don't steal each other's taps.
  */
 const CHIP_REACH = touchReach(size.chip, { sideways: space[0.5] });
+
+/**
+ * A failed message's Retry and Discard are a line of small words; a touch
+ * answers across 44 (#6939), and sideways only half the 12 between them, so
+ * neither takes the other's press.
+ */
+export const FAILED_REACH = touchReach(
+  text("small", "semibold").lineHeight,
+  { sideways: space[1.5] },
+);
 
 /** The summary is drawn a small control tall; a touch answers across 44. */
 const SUMMARY_REACH = touchReach(size.controlSmall);
