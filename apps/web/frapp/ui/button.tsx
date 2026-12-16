@@ -3,8 +3,6 @@
 import { Slot } from "@radix-ui/react-slot";
 import {
   useId,
-  useRef,
-  useState,
   type ComponentPropsWithRef,
   type MouseEvent,
   type PointerEvent,
@@ -15,6 +13,7 @@ import type { ControlSize } from "./control-size";
 import { FOCUS_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
 import { usePaneHeaderFold } from "./narrow";
+import { useGreyedReason } from "./use-greyed-reason";
 
 /**
  * A button, sized to its words: never stretched across a pane (principle 12).
@@ -149,27 +148,10 @@ export function Button({
       : glyphWord
     : undefined;
   const reasonId = useId();
-  // Whether the word shows. It is ours, not the tooltip's, so a press can
-  // open it: a tap in Safari brings no hover and no focus, only a click.
-  const [saying, setSaying] = useState(false);
-  // Met, then unmet again later: the old press doesn't show the new reason,
-  // and a reason met closes. A folded button's own word is shown on hover
-  // as an icon button's is, so it closes only when its reason comes or goes.
-  const [sayingFor, setSayingFor] = useState(unmet);
-  if (sayingFor !== unmet) {
-    setSayingFor(unmet);
-    if (saying) setSaying(false);
-  }
-  if (saying && !unmet && !foldedWord) setSaying(false);
-
-  // The tooltip closes on a press; a press on a greyed button is asking for
-  // the reason, so that one close is not taken. Only the close the press
-  // itself makes, in the same event, is skipped.
-  const pressing = useRef(false);
-  const sayingChange = (next: boolean) => {
-    if (!next && pressing.current) return;
-    setSaying(next);
-  };
+  // Whether the word shows: on a press too (#6972). A folded button's own
+  // word is shown on hover as an icon button's is, so it closes only when
+  // its reason comes or goes.
+  const saying = useGreyedReason(unmet, Boolean(foldedWord));
   // One description at a time: while the word shows, the tooltip names
   // itself as the description (Radix's Slot joins the two, which would read
   // the reason twice); while it doesn't, the hidden reason does. A caller's
@@ -179,8 +161,8 @@ export function Button({
     <>
       <HoverWord
         word={unmet ?? foldedWord}
-        open={saying}
-        onOpenChange={sayingChange}
+        open={saying.open}
+        onOpenChange={saying.onOpenChange}
         // A button that can be greyed keeps one tree, met or not; one that
         // never can carries no tooltip at all.
         // A button that can fold keeps one tree too, so crossing the fold
@@ -192,7 +174,7 @@ export function Button({
           aria-disabled={unmet ? true : undefined}
           // Not only while the word shows, so a screen reader moving by its
           // own cursor or by touch hears the reason too.
-          aria-describedby={unmet && saying ? undefined : reason}
+          aria-describedby={unmet && saying.open ? undefined : reason}
           aria-busy={pending ? true : undefined}
           className={cn(
             BUTTON_BASE_CLASS,
@@ -209,16 +191,12 @@ export function Button({
           )}
           onPointerDown={(event: PointerEvent<HTMLButtonElement>) => {
             onPointerDown?.(event);
-            if (!unmet) return;
-            pressing.current = true;
-            queueMicrotask(() => {
-              pressing.current = false;
-            });
+            saying.pressed();
           }}
           onClick={(event: MouseEvent<HTMLButtonElement>) => {
             if (held) {
               event.preventDefault();
-              if (unmet) setSaying(true);
+              saying.say();
               return;
             }
             onClick?.(event);

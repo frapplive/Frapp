@@ -5,6 +5,7 @@ import { COMPOSER_GLYPH } from "./composer-glyphs";
 import { cn } from "./cn";
 import { FOCUS_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
+import { useGreyedReason } from "./use-greyed-reason";
 
 /**
  * Send, in the composer and in Ask's field: one shape wherever it is drawn,
@@ -13,9 +14,11 @@ import { HoverWord } from "./hover-word";
  * button's fill and glyph colour while ready, `fill-active` and `text-off`
  * while grey. `send-button.spec.tsx` holds these classes to the anatomy.
  * Round and concentric with the box it sits flush in (`rounded-send`,
- * #7599), grey with its reason on hover while there is nothing to send
- * (Paul, 2026-11-28), the main button when it is ready, and a check while
- * it saves an edit. `aria-disabled`, not `disabled`, so it keeps the focus.
+ * #7599), grey with its reason on hover, focus and a tap while there is
+ * nothing to send (Paul, 2026-11-28; a tap, #6972), the main button when it
+ * is ready, and a check while it saves an edit. `aria-disabled`, not
+ * `disabled`, so it keeps the focus. A press while grey still reaches
+ * `onClick`, so its owner can say more (the composer's line over the box).
  */
 export function SendButton({
   label,
@@ -28,7 +31,10 @@ export function SendButton({
 }: {
   label: string;
   blocked: boolean;
-  /** Why it is grey, shown on hover and read with it; null when it isn't. */
+  /**
+   * Why it is grey, shown on hover, focus and a tap and read with it; null
+   * when it isn't.
+   */
   reason: string | null;
   /** The id of the element that holds `reason` for a screen reader. */
   reasonId: string;
@@ -42,15 +48,30 @@ export function SendButton({
   onClick: () => void;
 }) {
   const Glyph = COMPOSER_GLYPH[composerAnatomy.glyph[glyph]];
+  const word = reasonShown ? null : reason;
+  // Ours, not the tooltip's, so a tap can open it: Safari on a phone sends
+  // a tap as a bare click, with no hover and no focus (#6972).
+  const saying = useGreyedReason(word);
   return (
-    <HoverWord word={reasonShown ? null : reason} steady>
+    <HoverWord
+      word={word}
+      open={saying.open}
+      onOpenChange={saying.onOpenChange}
+      steady
+    >
       <button
         type="button"
         aria-label={label}
         aria-disabled={blocked}
-        aria-describedby={reason ? reasonId : undefined}
+        // While the word shows, the tooltip describes it (Radix joins the
+        // two, which would read the reason twice); otherwise the hidden one.
+        aria-describedby={reason && !saying.open ? reasonId : undefined}
         data-glyph={composerAnatomy.glyph[glyph]}
-        onClick={onClick}
+        onPointerDown={saying.pressed}
+        onClick={() => {
+          if (blocked) saying.say();
+          onClick();
+        }}
         className={cn(
           "fr:grid fr:size-control fr:shrink-0 fr:place-items-center fr:rounded-send fr:border-0 fr:p-0",
           blocked
