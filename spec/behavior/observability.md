@@ -562,6 +562,33 @@ Mobile asks for notification permission only after the member taps "Turn on", on
 
 Neither property is content. The allow rate is a Trends insight: events with `answer = allowed` over all `push-prompt-answered` events, broken down by `surface`.
 
+## Recorder Telemetry
+
+The phone's meeting recorder ([`meetings.md` § Recording in the app](meetings.md#recording-in-the-app)) runs for an hour or two with nobody looking at it, and until 2026-12-15 it told nothing once it had started: a meeting that recorded 1:38 of its 18 minutes left no trace in Sentry or PostHog ([#8045](https://github.com/frapplive/Frapp/issues/8045)). The controller (`apps/mobile/lib/minutes/recorder/controller.ts`) now reports each thing below as it happens, and `report.ts` beside it sends each report two ways.
+
+**To Sentry**, every report is a breadcrumb under the category `recorder`, so any later event from that phone carries the recording's history. Four are events of their own, tagged `area:recorder` and `recorder_step`: a start that was refused, threw or never finished (#7947, #7990), a clock that never moved after Start, a microphone still taken a minute after it went (`interruption_long`, a warning), and a recorder that says it is recording while its clock has stood still for ten seconds (`clock_stuck`, an error).
+
+**To PostHog**, six client events go through `AnalyticsContext` `track` like the outbox events, named once in `RECORDER_EVENTS` (`report.ts`). Each also carries `platform` (`ios` or `android`).
+
+| Event name                 | Recorded when                                                                          | Extra properties                                                                                                    |
+| -------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `recorder-started`         | The clock starts after a tap on Start recording                                        | `total_ms`, and `<step>_ms` for each step the start told (`mic_answered_ms`, `prepared_ms`, `saved_ms` and the rest) |
+| `recorder-start-refused`   | A start ends without recording                                                         | `kind` (`microphone_denied`, `low_storage`, `start_hung`, `start_failed`, ...), `last_step`, `ms`                    |
+| `recorder-interrupted`     | The recorder stops and nobody here paused it: a call, or another app took the microphone | `recorded_seconds`, `wall_seconds`                                                                                  |
+| `recorder-recording-again` | It records again after that                                                            | `by` (`itself` when the phone handed it back, `member` for a tap on Resume), `gap_seconds`, `tries`                 |
+| `recorder-clock-stuck`     | It says it is recording and its clock has not moved for ten seconds                    | `recorded_seconds`                                                                                                  |
+| `recorder-finished`        | The recording ends, however it ends                                                    | `end`, `recorded_seconds`, `wall_seconds`, `interrupted_seconds`, `paused_seconds`, `interruptions`                 |
+
+Every `_ms` on `recorder-started` is counted from the tap, so the time one step took is its mark less the one before. `tries` counts how often the recorder was asked to carry on during that interruption: the phone asks by itself every five seconds, and each tap on Resume is one more. `end` is why the recording stopped (`stopped`, `on_phone`, `max_reached`, `storage`, `outside`), or `too_short` or `lost` when nothing was kept. A Resume the phone accepted while the microphone was still taken reads as `recorder-recording-again` and, a second later, `recorder-interrupted` again, so a run of short gaps `by` `member` is someone tapping Resume during a call.
+
+No property names the meeting, its event or anyone in the room, and none is audio or derived from it: lengths, counts and the step names above only. `report.spec.ts` runs every event through `assertContentFreeProperties`, the API's own gate. Android keeps writing silence through a call instead of stopping, so it sends no `recorder-interrupted` for one.
+
+### Reading a meeting that lost audio
+
+- **How much was lost**: on `recorder-finished`, `interrupted_seconds` against `wall_seconds`. A healthy meeting has `recorded_seconds + paused_seconds` close to `wall_seconds`; the difference that `interrupted_seconds` doesn't explain is time the phone's clock was held (Android with the screen off) or the app was not running.
+- **Why**: the Sentry breadcrumbs around `interrupted` show what the app was doing when the microphone went, and `tries` on `recorder-recording-again` shows whether asking for it back ever worked.
+- **Slow starts**: a Trends insight on `recorder-started`, median of `total_ms`, then of each `<step>_ms`, broken down by `platform`.
+
 ## AI call telemetry
 
 Every model call goes through the API's AI gateway (`AiGatewayService`, [ADR-28](../architecture/adr/adr-28.md) decisions 1 and 12), and each call that reaches a provider leaves two records. Neither holds any text of the prompt, the sources or the answer.

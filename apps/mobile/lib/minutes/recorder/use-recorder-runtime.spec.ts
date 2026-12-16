@@ -28,6 +28,16 @@ const session = vi.hoisted(() => ({
   recorder: { setApi: vi.fn(), setReporter: vi.fn(), tick: vi.fn() },
 }));
 vi.mock("./session", () => ({ bindMeetingRecorder: session.bind }));
+const analytics = vi.hoisted(() => ({ track: vi.fn() }));
+vi.mock("@/lib/use-latest-track", () => ({
+  useLatestTrack: () => analytics.track,
+}));
+const sentry = vi.hoisted(() => ({
+  addBreadcrumb: vi.fn(),
+  captureMessage: vi.fn(),
+  captureException: vi.fn(),
+}));
+vi.mock("@sentry/react-native", () => sentry);
 // The beat has its own spec (`live-beat.spec.ts`).
 vi.mock("./live-beat", () => ({ useLiveRecordingBeat: () => undefined }));
 const betaOff = vi.hoisted(() => ({ keys: [] as string[] }));
@@ -36,7 +46,7 @@ vi.mock("@repo/validation", async (importOriginal) => ({
   isBetaOffModule: (key: string) => betaOff.keys.includes(key),
 }));
 
-import type { RecorderApi } from "./controller";
+import type { RecorderApi, RecorderReporter } from "./controller";
 import {
   describeRecordingRefusal,
   useMeetingRecorderRuntime,
@@ -63,6 +73,34 @@ describe("useMeetingRecorderRuntime", () => {
     expect(session.recorder.setApi).toHaveBeenCalledTimes(1);
     // Each step of a start reaches Sentry (#7947).
     expect(session.recorder.setReporter).toHaveBeenCalledTimes(1);
+  });
+
+  it("tells a recording's reports to Sentry, and the ones that count as product events", () => {
+    renderHook(() => useMeetingRecorderRuntime());
+    const report = session.recorder.setReporter.mock.calls.at(-1)?.[0] as RecorderReporter;
+    report({ step: "mic_asked" });
+    expect(sentry.addBreadcrumb).toHaveBeenCalledTimes(1);
+    // A start's own steps are breadcrumbs only.
+    expect(analytics.track).not.toHaveBeenCalled();
+
+    report({ step: "interrupted", seconds: 98, wallSeconds: 100 });
+    expect(sentry.addBreadcrumb).toHaveBeenCalledTimes(2);
+    expect(analytics.track).toHaveBeenCalledWith("recorder-interrupted", {
+      recorded_seconds: 98,
+      wall_seconds: 100,
+      platform: expect.any(String),
+    });
+  });
+
+  it("keeps recording when a report can't be sent", () => {
+    renderHook(() => useMeetingRecorderRuntime());
+    const report = session.recorder.setReporter.mock.calls.at(-1)?.[0] as RecorderReporter;
+    analytics.track.mockImplementationOnce(() => {
+      throw new Error("offline");
+    });
+    expect(() =>
+      report({ step: "clock_stuck", seconds: 120 }),
+    ).not.toThrow();
   });
 
   it("binds none, and loads no audio module, when nobody is signed in to a chapter", () => {

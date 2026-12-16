@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 import { codeOf } from "@repo/api-sdk";
 import {
   useConfirmMeetingRecording,
@@ -13,10 +13,11 @@ import {
   isBetaOffModule,
 } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
+import { useLatestTrack } from "@/lib/use-latest-track";
 import type { RecorderApi } from "./controller";
 import { meetingRecorderDevice } from "./device";
 import { useLiveRecordingBeat } from "./live-beat";
-import { reportRecorder } from "./report";
+import { recorderEvent, reportRecorder } from "./report";
 import { bindMeetingRecorder } from "./session";
 import { recorderStore } from "./store";
 
@@ -78,6 +79,9 @@ export function useMeetingRecorderRuntime(): void {
     [startRecording, confirmRecording, removeRecording],
   );
 
+  // Read when each report is sent: a recording outlives the chapter's
+  // opt-out answer arriving, and a captured `track` would be the no-op.
+  const track = useLatestTrack();
   const off = isBetaOffModule("meetings");
   useLiveRecordingBeat(!off);
   useEffect(() => {
@@ -88,7 +92,16 @@ export function useMeetingRecorderRuntime(): void {
       recorderStore,
     );
     recorder?.setApi(api);
-    recorder?.setReporter(reportRecorder);
+    recorder?.setReporter((report) => {
+      reportRecorder(report);
+      const event = recorderEvent(report);
+      if (!event) return;
+      try {
+        track(event.name, { ...event.properties, platform: Platform.OS });
+      } catch {
+        // Reporting never stops a recording.
+      }
+    });
     // Back from the background: read the recorder at once, so a call that
     // paused it shows as paused before the next second passes, let a
     // recording kept on the phone go once its days have passed (#5289), and
@@ -101,5 +114,5 @@ export function useMeetingRecorderRuntime(): void {
       });
     });
     return () => subscription.remove();
-  }, [off, userId, chapterId, api]);
+  }, [off, userId, chapterId, api, track]);
 }
