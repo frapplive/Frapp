@@ -140,6 +140,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Task notifications now say they are about a task: \"Task due in 1 hour\", \"New task from …\".",
       "Take attendance steps aside on an event once everyone invited has been marked.",
       "A meeting being recorded shows a red Recording mark on its page for everyone there.",
+      "Assign an action item or make it a task right from the minutes' Tasks tab.",
     ],
     web: [
       "In the new look, Ctrl+Z, or Cmd+Z on a Mac, takes back the last change that offered Undo.",
@@ -156,6 +157,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Recording a meeting: the note box grows as you type and saves with its arrow.",
       "Recording a meeting sits in a small bar at the bottom of its page and starts as soon as you tap Record.",
       "Confirmations such as Deleted, with their Undo, now come down from the top of the screen.",
+      "Ending a meeting recording now gives you five seconds to Undo, and a paused recording tells you.",
     ],
   },
   {

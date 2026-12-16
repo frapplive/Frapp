@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { extractInviteToken, JOIN_WORDS } from "@repo/validation";
 import { JOIN_PATH } from "../../routes";
@@ -10,12 +10,24 @@ import { Field, TextField } from "../../ui/field";
 /**
  * Paste a link: another invite opened right here. It only opens the link,
  * so it works signed out too; the invite does the rest. A pasted raw token
- * or a whole join link both work (`extractInviteToken`).
+ * or a whole join link both work (`extractInviteToken`). Each new
+ * `focusRequest` puts the cursor back in the field, for a page whose other
+ * rows lead here while it's already open.
  */
-export function OtherLinkForm({ autoFocus = false }: { autoFocus?: boolean }) {
+export function OtherLinkForm({
+  autoFocus = false,
+  focusRequest = 0,
+}: {
+  autoFocus?: boolean;
+  focusRequest?: number;
+}) {
   const router = useRouter();
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (focusRequest > 0) field.current?.focus();
+  }, [focusRequest]);
   return (
     <form
       noValidate
@@ -32,6 +44,7 @@ export function OtherLinkForm({ autoFocus = false }: { autoFocus?: boolean }) {
     >
       <Field label={JOIN_WORDS.pasteLabel} error={error}>
         <TextField
+          ref={field}
           value={value}
           autoFocus={autoFocus}
           placeholder={JOIN_WORDS.pastePlaceholder}

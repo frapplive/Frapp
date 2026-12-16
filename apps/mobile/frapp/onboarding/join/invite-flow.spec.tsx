@@ -2,6 +2,7 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useRouter } from "expo-router";
 import * as ExpoLinking from "expo-linking";
+import { StyleSheet } from "react-native";
 
 type Read = {
   data: unknown;
@@ -86,6 +87,7 @@ import {
 } from "@/lib/onboarding/invite-token";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
+import { size } from "../../theme";
 import { FrappUi } from "../../ui/provider";
 import { InviteFlow } from "./invite-flow";
 
@@ -191,6 +193,21 @@ describe("the phone's join from an invite", () => {
     const words = draw();
     expect(busy()).toBe(true);
     expect(words).not.toContain(JOIN_WORDS.apple);
+  });
+
+  it("holds the panel's place while the invite is read, the main button at its size (#3436)", () => {
+    state.details = read(undefined);
+    draw();
+    const [panel] = tree!.root.findAll(
+      (node) => node.props.testID === "join-holding-panel",
+    );
+    expect(panel).toBeDefined();
+    // Hidden from a screen reader: the heading's skeleton says it's loading.
+    expect(panel!.props.importantForAccessibility).toBe("no-hide-descendants");
+    const heights = panel!
+      .findAll((node) => typeof node.type === "string")
+      .map((node) => StyleSheet.flatten(node.props.style)?.height);
+    expect(heights).toContain(size.controlLarge);
   });
 
   it("holds a signed-in visitor until their chapters are in, so a member never sees Join first", () => {

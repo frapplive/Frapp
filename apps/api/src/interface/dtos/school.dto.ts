@@ -110,3 +110,27 @@ export class SentSchoolCodeDto {
   })
   resend_after_seconds: number;
 }
+
+/** One of the chapters at the caller's school (#7767). Never a member's name. */
+export class SchoolChapterDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty({ example: 'Westbrook' })
+  name: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      "The organization's Greek letters from the chapter directory, or null for a chapter with no directory row.",
+    example: 'ΣΧ',
+  })
+  org_letters: string | null;
+
+  @ApiProperty({
+    description: 'How many members the chapter has now.',
+    example: 38,
+  })
+  member_count: number;
+}

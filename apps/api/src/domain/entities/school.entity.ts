@@ -102,6 +102,18 @@ export interface SchoolChapter {
 
 export type SchoolChapterStatus = 'proposed' | 'active' | 'declined' | 'ended';
 
+/**
+ * A live chapter at a school, as the no-chapter page lists it (#7767): what a
+ * person with no chapter yet may see of it. Never a member's name.
+ */
+export interface SchoolChapterListing {
+  id: string;
+  name: string;
+  /** The directory row's Greek letters, or null for a chapter with none. */
+  org_letters: string | null;
+  member_count: number;
+}
+
 /** A row `search_schools` returns. */
 export interface SchoolSearchRow {
   id: string;
