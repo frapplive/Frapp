@@ -21,6 +21,7 @@ import { createHash } from 'node:crypto';
 import { decodeJwtSegment } from '#domain/utils/jwt-segment';
 import { isAuthOutage, lookupUnavailable } from './guard-lookup';
 import { InFlightLookups } from '../../infrastructure/supabase/in-flight-lookups';
+import { sessionIsAlive } from '../../infrastructure/supabase/session-alive';
 import {
   requestReadsActive,
   sharesBurstLookups,
@@ -308,10 +309,29 @@ export class SupabaseAuthGuard implements CanActivate {
     if (claims.sub !== request.throttlerVerifiedClaims?.sub) {
       throw refuse('sub_mismatch');
     }
+    // Auth never sees this token, so it can't say the session was signed
+    // out from another device (#6564): ask whether it still exists. A lookup
+    // that fails lets the read through on its verified token, as before
+    // #6564, rather than refusing every member while the database is slow.
+    if (
+      typeof claims.session_id === 'string' &&
+      !(await this.sessionStillLive(claims.session_id))
+    ) {
+      throw refuse('session_ended');
+    }
 
     request.locallyVerifiedAuthId = claims.sub as string;
     request.jwtClaims = data.claims;
     return true;
+  }
+
+  /** `sessionIsAlive`, failing open: see the call in `verifyLocally`. */
+  private async sessionStillLive(sessionId: string): Promise<boolean> {
+    try {
+      return await sessionIsAlive(this.supabase, sessionId);
+    } catch {
+      return true;
+    }
   }
 
   /**

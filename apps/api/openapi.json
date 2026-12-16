@@ -7801,6 +7801,122 @@
         ]
       }
     },
+    "/v1/users/me/devices": {
+      "get": {
+        "description": "One row per live Auth session: the device asking first (`current: true`), then the most recently used. Each says which app, what to call it and when it was last used. No location and no IP address.",
+        "operationId": "MemberDeviceController_list_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberDevicesDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the devices the caller is signed in on",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/v1/users/me/devices/sign-out-others": {
+      "post": {
+        "description": "Ends every other Auth session of the caller: their refresh tokens stop working at once and the API refuses their next request. The device asking stays signed in.",
+        "operationId": "MemberDeviceController_signOutOthers_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedOutDevicesDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Sign out every device but this one",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/v1/users/me/devices/{sessionId}": {
+      "delete": {
+        "description": "Ends that Auth session: its refresh token stops working at once and the API refuses its next request. 404 when it is not one of the caller’s live sessions; 400 for the device asking, which signs out from its own menu.",
+        "operationId": "MemberDeviceController_signOut_v1",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Sign out one of the caller’s other devices",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
     "/v1/members": {
       "get": {
         "operationId": "MemberController_list_v1",
@@ -36630,6 +36746,88 @@
             ]
           }
         }
+      },
+      "MemberDeviceDto": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Auth session this device is signed in with: what `DELETE /v1/users/me/devices/{sessionId}` takes."
+          },
+          "app": {
+            "type": "string",
+            "enum": [
+              "web",
+              "mobile",
+              "desktop"
+            ],
+            "nullable": true,
+            "description": "Which app: the web dashboard, the phone app or the desktop app. Null for a session the API has not seen since signed-in devices began (#6564)."
+          },
+          "platform": {
+            "type": "string",
+            "nullable": true,
+            "description": "`ios` / `android` for the phone app, `mac` / `windows` / `linux` for the desktop app, null for the web and unknown sessions."
+          },
+          "label": {
+            "type": "string",
+            "description": "What to call it, never empty: the phone's model (\"iPhone 17\"), \"Frapp desktop on Mac\", the browser and system (\"Chrome on Windows\"), or \"Unknown device\". Never a location or an address.",
+            "example": "iPhone 17"
+          },
+          "current": {
+            "type": "boolean",
+            "description": "True for the device making this request. It is listed first and cannot be signed out from the list."
+          },
+          "signed_in_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When this session signed in."
+          },
+          "last_seen_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When it was last used: the API's last request from it, or Auth's last refresh, whichever is later. Moves at most every few minutes."
+          }
+        },
+        "required": [
+          "session_id",
+          "app",
+          "platform",
+          "label",
+          "current",
+          "signed_in_at",
+          "last_seen_at"
+        ]
+      },
+      "MemberDevicesDto": {
+        "type": "object",
+        "properties": {
+          "devices": {
+            "description": "The device asking first, then most recently used first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberDeviceDto"
+            }
+          }
+        },
+        "required": [
+          "devices"
+        ]
+      },
+      "SignedOutDevicesDto": {
+        "type": "object",
+        "properties": {
+          "signed_out": {
+            "type": "number",
+            "description": "How many devices were signed out."
+          }
+        },
+        "required": [
+          "signed_out"
+        ]
       },
       "MemberCustomFieldValueDto": {
         "type": "object",

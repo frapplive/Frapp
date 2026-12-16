@@ -3,6 +3,7 @@ import { failureOf } from "./api-error";
 import {
   CLIENT_APP_HEADER,
   CLIENT_BUILD_HEADER,
+  CLIENT_DEVICE_HEADER,
   CLIENT_HIDDEN_HEADER,
   CLIENT_VERSION_HEADER,
   TIME_ZONE_HEADER,
@@ -49,6 +50,12 @@ export interface FrappClientConfig {
    * and the desktop app name theirs in `clientVersion` instead.
    */
   clientBuild?: string;
+  /**
+   * The phone's model ("iPhone 17"), sent as {@link CLIENT_DEVICE_HEADER} so
+   * Signed-in devices can name this phone (#6564). The phone app sets it;
+   * the web and the desktop app leave it unset.
+   */
+  clientDevice?: string;
   /**
    * Called when the API answers a request that carried a bearer token with a
    * 401: the API no longer accepts this session. The usual cause is an
@@ -393,6 +400,10 @@ export const createFrappClient = (config: FrappClientConfig) => {
 
       if (config.clientBuild) {
         request.headers.set(CLIENT_BUILD_HEADER, config.clientBuild);
+      }
+
+      if (config.clientDevice) {
+        request.headers.set(CLIENT_DEVICE_HEADER, config.clientDevice);
       }
 
       // A browser tab says whether it is hidden as it calls, for the speed

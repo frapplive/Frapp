@@ -10,7 +10,8 @@ import { tap } from 'rxjs/operators';
 import { AuthService } from '../../application/services/auth.service';
 import { TimeZoneSyncService } from '../../application/services/time-zone-sync.service';
 import { AppSeenService } from '../../application/services/app-seen.service';
-import { requestAppSeen } from '../http/request-app';
+import { MemberDeviceService } from '../../application/services/member-device.service';
+import { requestAppSeen, requestDevice } from '../http/request-app';
 import { rememberBounded } from '#domain/utils/bounded-memo';
 import { TIME_ZONE_HEADER } from '#domain/constants/time-zone-header';
 import { InFlightLookups } from '../../infrastructure/supabase/in-flight-lookups';
@@ -78,6 +79,7 @@ export class AuthSyncInterceptor implements NestInterceptor {
     private readonly authService: AuthService,
     private readonly timeZones: TimeZoneSyncService,
     private readonly appsSeen: AppSeenService,
+    private readonly devices: MemberDeviceService,
   ) {}
 
   async intercept(
@@ -139,12 +141,14 @@ export class AuthSyncInterceptor implements NestInterceptor {
 
   /**
    * Fire-and-forget, and never on a DELETE (the callers check): the zone
-   * the device reports, and which app it is, on which version, today
-   * (#6611). The request waits on neither.
+   * the device reports, which app it is, on which version, today (#6611),
+   * and which signed-in device this session is (#6564). The request waits
+   * on none of them.
    */
   private recordClient(userId: string, request: RequestContext): void {
     this.timeZones.record(userId, request.headers?.[TIME_ZONE_HEADER]);
     this.appsSeen.record(userId, requestAppSeen(request));
+    this.devices.record(userId, requestSessionId(request), requestDevice(request));
   }
 
   private syncInBackground(
@@ -203,4 +207,17 @@ function signatureOf(
   metadata: Record<string, unknown> | null | undefined,
 ): string {
   return JSON.stringify([email, metadata ?? null]);
+}
+
+/**
+ * The Auth session this request's token belongs to (its `session_id` claim),
+ * from the claims the guard read, or the throttler's verified claims when the
+ * guard's own read failed. Undefined for a token that carries none.
+ */
+export function requestSessionId(
+  request: Pick<RequestContext, 'jwtClaims' | 'throttlerVerifiedClaims'>,
+): string | undefined {
+  const claims = request.jwtClaims ?? request.throttlerVerifiedClaims;
+  const id = (claims as Record<string, unknown> | undefined)?.session_id;
+  return typeof id === 'string' ? id : undefined;
 }

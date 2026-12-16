@@ -5,6 +5,7 @@ import { Reflector } from '@nestjs/core';
 import { createClient } from '@supabase/supabase-js';
 import { webcrypto } from 'node:crypto';
 import { SupabaseAuthGuard, failedClaimCheck } from './supabase-auth.guard';
+import { forgetAllSessions } from '../../infrastructure/supabase/session-alive';
 import { ChapterGuard } from './chapter.guard';
 import { AuthRejectedException } from './auth-rejected.exception';
 import { VERIFY_SESSION_LOCALLY_KEY } from '../decorators/session-check.decorator';
@@ -96,6 +97,7 @@ describe('SupabaseAuthGuard: reads verified locally (#5043)', () => {
   let otherKey: KeyPair;
   let jwksAnswer: () => Promise<Response>;
   let userAnswer: () => Promise<Response>;
+  let sessionAnswer: () => Promise<Response>;
   let calls: string[];
   let guard: SupabaseAuthGuard;
 
@@ -106,6 +108,8 @@ describe('SupabaseAuthGuard: reads verified locally (#5043)', () => {
 
   beforeEach(() => {
     calls = [];
+    forgetAllSessions();
+    sessionAnswer = () => Promise.resolve(Response.json(true));
     jwksAnswer = () =>
       Promise.resolve(
         Response.json({
@@ -131,6 +135,10 @@ describe('SupabaseAuthGuard: reads verified locally (#5043)', () => {
       if (url.endsWith('/auth/v1/user')) {
         calls.push('getUser');
         return userAnswer();
+      }
+      if (url.endsWith('/rest/v1/rpc/member_session_alive')) {
+        calls.push('member_session_alive');
+        return sessionAnswer();
       }
       if (url.endsWith('/rest/v1/rpc/get_request_context')) {
         calls.push('get_request_context');
@@ -227,6 +235,41 @@ describe('SupabaseAuthGuard: reads verified locally (#5043)', () => {
     const { ctx } = context(await projectToken(), { method: 'HEAD' });
     await expect(guard.canActivate(ctx)).resolves.toBe(true);
     expect(calls).not.toContain('getUser');
+  });
+
+  // #6564: a device signed out from Signed-in devices is refused at once,
+  // though its token is still valid, because Auth never sees this read.
+  describe('a token whose session was signed out', () => {
+    const SESSION = '0b6a3f2c-9d41-4e8a-b7c5-1f2e3d4c5b6a';
+
+    it('is accepted while its session is live, and asked about once', async () => {
+      const token = await projectToken({ session_id: SESSION });
+      await expect(guard.canActivate(context(token).ctx)).resolves.toBe(true);
+      await expect(guard.canActivate(context(token).ctx)).resolves.toBe(true);
+      expect(calls.filter((c) => c === 'member_session_alive')).toHaveLength(1);
+      expect(calls).not.toContain('getUser');
+    });
+
+    it('is refused once its session is gone', async () => {
+      sessionAnswer = () => Promise.resolve(Response.json(false));
+      const error = await refusal(
+        context(await projectToken({ session_id: SESSION })).ctx,
+      );
+      expect(error).toBeInstanceOf(AuthRejectedException);
+      expect((error as AuthRejectedException).getStatus()).toBe(401);
+      expect((error as AuthRejectedException).detail).toMatchObject({
+        authErrorCode: 'session_ended',
+      });
+    });
+
+    it('is let through on its verified token when the lookup fails', async () => {
+      sessionAnswer = () =>
+        Promise.resolve(
+          Response.json({ message: 'boom', code: 'XX000' }, { status: 500 }),
+        );
+      const token = await projectToken({ session_id: SESSION });
+      await expect(guard.canActivate(context(token).ctx)).resolves.toBe(true);
+    });
   });
 
   describe('refuses on a read, without asking Auth', () => {
