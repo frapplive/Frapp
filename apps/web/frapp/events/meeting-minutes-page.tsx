@@ -122,6 +122,8 @@ export function MeetingMinutesPage({ meetingId }: { meetingId: string }) {
       <PaneHeader
         title={title}
         back={{
+          // Calendar, where minutes live in the new look, as an event's
+          // page goes back to it wherever it was opened from.
           to: MINUTES_PAGE_COPY.back,
           onBack: () => router.push(PLACE_PATHS.calendar),
         }}

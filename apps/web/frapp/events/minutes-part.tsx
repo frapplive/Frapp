@@ -1,8 +1,12 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useMemberDisplayNames } from "@repo/hooks";
+import {
+  minutesOpening,
+  minutesOpeningWebHref,
+  useMemberDisplayNames,
+} from "@repo/hooks";
 import {
   useMeetingMinutesPart,
   useMinutesPart,
@@ -63,7 +67,11 @@ function EventPart({ eventId, part }: { eventId: string; part: MinutesPart }) {
   return <PartPane page={useMinutesPart(eventId, part)} />;
 }
 
-/** Minutes with no event (#7809): `/events?meeting=<id>&part=<part>`. */
+/**
+ * Minutes with no event (#7809): `/events?meeting=<id>&part=<part>`.
+ * Minutes that have an event now, or are a draft, take the part on to
+ * where they open, as their page does.
+ */
 function MeetingPart({
   meetingId,
   part,
@@ -71,7 +79,19 @@ function MeetingPart({
   meetingId: string;
   part: MinutesPart;
 }) {
-  return <PartPane page={useMeetingMinutesPart(meetingId, part)} />;
+  const router = useRouter();
+  const { page, elsewhere } = useMeetingMinutesPart(meetingId, part);
+  useEffect(() => {
+    if (!elsewhere) return;
+    const opening = minutesOpening(elsewhere.id, elsewhere);
+    const href = minutesOpeningWebHref(opening);
+    router.replace(
+      opening.kind === "event"
+        ? `${href}&${new URLSearchParams({ [PART_PARAM]: part }).toString()}`
+        : href,
+    );
+  }, [router, elsewhere, part]);
+  return <PartPane page={page} />;
 }
 
 function PartPane({ page }: { page: MinutesPartData }) {

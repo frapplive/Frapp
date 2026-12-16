@@ -286,6 +286,10 @@ export const LEARNED_ADDRESS_PARAMS = Object.freeze({
     "who",
     // A task's page on its own, not beside Calendar's list (#8003).
     "full",
+    // Posted minutes with no event on their own page (#7809).
+    "meeting",
+    // This time last year's Add to calendar or Create task (#7811).
+    "suggestion",
   ]),
   // Resources stands in a folder (3C2, #7294): `folder` names it by its
   // place's key, or, on a link from before, by its full name; and opens a

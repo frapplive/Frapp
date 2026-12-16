@@ -1,29 +1,27 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import {
-  eventFormDraftLastYear,
-  type EventFormTemplateOpening,
-} from "@repo/chat-core/event-form";
-import {
-  useAcceptAiSuggestion,
-  useEvent,
-  useMyPermissions,
-} from "@repo/hooks";
+import { useMyPermissions } from "@repo/hooks";
 import type { TaskViewRow } from "@repo/hooks/calendar-task-view";
-import { editableEventOf } from "@repo/hooks/event-edit-target";
 import {
   lastYearTaskSeed,
   useLastYearDecide,
+  useLastYearEventForm,
   useLastYearSuggestion,
 } from "@repo/hooks/last-year-suggestions";
-import { can, LAST_YEAR_COPY } from "@repo/validation";
+import {
+  canAll,
+  EVENT_CREATE_PERMISSIONS,
+  LAST_YEAR_COPY,
+} from "@repo/validation";
 import { NewEventPane } from "../events/event-form";
 import { SuggestionTaskPane } from "../tasks/task-form";
 import { lastYearFormPath } from "../tasks/task-paths";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { Pane, PaneBody } from "../ui/pane";
 import { Row } from "../ui/row";
+import { Skeleton, SkeletonLine, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
@@ -31,8 +29,10 @@ import { toast } from "../ui/toast";
  * A row of This time last year (#7811) in Calendar's Tasks view: last
  * year's event or task, with the line saying when it was. The row opens
  * the form filled in from it (Add to calendar, Create task); its ⋯ has
- * Already planned and Not this year, each saved at once with a toast. The
- * phone's `apps/mobile/frapp/calendar/last-year.tsx` draws the same.
+ * Already planned and Not this year, each saved at once with a toast. An
+ * event's row offers Add to calendar only to who may create events (an
+ * officer may edit events without it); the rest still decide it from the
+ * ⋯. The phone's `apps/mobile/frapp/calendar/last-year.tsx` draws the same.
  */
 export function LastYearRowView({
   row,
@@ -41,15 +41,25 @@ export function LastYearRowView({
 }) {
   const router = useRouter();
   const decide = useLastYearDecide();
-  const form = lastYearFormPath(row.what, row.suggestionId);
+  const granted = useMyPermissions().data?.permissions;
+  const opens =
+    row.what === "task" || canAll(EVENT_CREATE_PERMISSIONS, granted);
+  const form = opens ? lastYearFormPath(row.what, row.suggestionId) : null;
   const say = async (outcome: Promise<{ line: string }>) =>
     toast({ line: (await outcome).line });
   const entries: MenuEntry[] = [
-    {
-      label: row.what === "event" ? LAST_YEAR_COPY.addEvent : LAST_YEAR_COPY.createTask,
-      icon: row.what === "event" ? <S.calendar /> : <S.plus />,
-      onSelect: () => router.push(form),
-    },
+    ...(form
+      ? [
+          {
+            label:
+              row.what === "event"
+                ? LAST_YEAR_COPY.addEvent
+                : LAST_YEAR_COPY.createTask,
+            icon: row.what === "event" ? <S.calendar /> : <S.plus />,
+            onSelect: () => router.push(form),
+          },
+        ]
+      : []),
     {
       label: LAST_YEAR_COPY.alreadyDoing,
       icon: <S.check />,
@@ -73,7 +83,7 @@ export function LastYearRowView({
       }
       title={row.title}
       meta={row.meta}
-      href={form}
+      href={form ?? undefined}
       menu={entries}
       menuLabel={LAST_YEAR_COPY.more(row.title)}
       trailing={
@@ -87,72 +97,61 @@ export function LastYearRowView({
   );
 }
 
-/**
- * Add to calendar (#7811, `?new=1&suggestion=<id>`): New event filled in
- * from last year's event (`eventFormDraftLastYear`), once the suggestion
- * and the event are read. Made, the suggestion records the new event and
- * is no longer offered; if that doesn't land, the weekly check sees the
- * event and takes the suggestion back. A suggestion no longer waiting, or
- * an event that can't be read, says so and leaves.
- */
-export function LastYearEventPlace({
-  suggestionId,
-  onLeave,
-  waiting,
-}: {
-  suggestionId: string;
-  /** Drawn while it reads: Calendar, as Duplicate's is. */
-  waiting: ReactNode;
-  onLeave: (createdId: string | null) => void;
-}) {
-  const suggestion = useLastYearSuggestion(suggestionId);
-  const item = suggestion.status === "ready" ? suggestion.item : null;
-  const read = useEvent(item?.kind === "event" ? item.source.id : "");
-  const granted = useMyPermissions().data?.permissions;
-  const accept = useAcceptAiSuggestion();
-  const event = editableEventOf(read.data);
-  const failed =
-    suggestion.status === "gone" ||
-    (item !== null && item.kind !== "event") ||
-    (!event && read.isError);
+/** What shows while a form reads its suggestion: the form's own frame. */
+function FormLoading() {
+  return (
+    <Pane>
+      <PaneBody>
+        <Skeleton label={LAST_YEAR_COPY.loading}>
+          <SkeletonLine />
+          <SkeletonRow />
+          <SkeletonRow />
+        </Skeleton>
+      </PaneBody>
+    </Pane>
+  );
+}
+
+/** Says why a form can't open, once, and leaves. */
+function useLeaveOnFailure(line: string | null, onLeave: () => void) {
   const leave = useRef(onLeave);
   useEffect(() => {
     leave.current = onLeave;
   });
   useEffect(() => {
-    if (!failed) return;
-    toast({
-      line:
-        suggestion.status === "gone"
-          ? LAST_YEAR_COPY.gone
-          : LAST_YEAR_COPY.openFailed,
-    });
-    leave.current(null);
-  }, [failed, suggestion.status]);
-  if (!event || !item) return <>{waiting}</>;
-  const template: EventFormTemplateOpening = {
-    key: `last-year:${suggestionId}`,
-    draft: eventFormDraftLastYear(
-      event,
-      new Date(),
-      can("events:update", granted),
-    ),
-    channelId: null,
-    // No conversation: nothing is posted, so nothing is tracked.
-    track: () => {
-      throw new Error("Last year's event posts no card.");
-    },
-  };
+    if (!line) return;
+    toast({ line });
+    leave.current();
+  }, [line]);
+}
+
+/**
+ * Add to calendar (#7811, `?new=1&suggestion=<id>`): New event filled in
+ * from last year's event, once it is read (`useLastYearEventForm`). Made,
+ * the suggestion records the new event and the new event's page opens. A
+ * suggestion no longer waiting, or an event that can't be read, says so
+ * and leaves.
+ */
+export function LastYearEventPlace({
+  suggestionId,
+  onLeave,
+}: {
+  suggestionId: string;
+  onLeave: (createdId: string | null) => void;
+}) {
+  const form = useLastYearEventForm(suggestionId);
+  useLeaveOnFailure(form.status === "failed" ? form.line : null, () =>
+    onLeave(null),
+  );
+  if (form.status !== "ready") return <FormLoading />;
   return (
     <NewEventPane
       width="fill"
-      template={template}
+      template={form.template}
       onClose={() => onLeave(null)}
       onCreated={(id) => {
         if (id) {
-          void accept
-            .mutateAsync({ id: suggestionId, eventId: id })
-            .catch(() => undefined);
+          form.made(id);
           toast({ line: LAST_YEAR_COPY.eventAdded });
         }
         onLeave(id);
@@ -169,29 +168,21 @@ export function LastYearEventPlace({
 export function LastYearTaskPlace({
   suggestionId,
   onLeave,
-  waiting,
 }: {
   suggestionId: string;
-  /** Drawn while it reads: Calendar. */
-  waiting: ReactNode;
   onLeave: () => void;
 }) {
   const suggestion = useLastYearSuggestion(suggestionId);
   const seed =
     suggestion.status === "ready" ? lastYearTaskSeed(suggestion.item) : null;
-  const failed =
-    suggestion.status === "gone" ||
-    (suggestion.status === "ready" && !seed);
-  const leave = useRef(onLeave);
-  useEffect(() => {
-    leave.current = onLeave;
-  });
-  useEffect(() => {
-    if (!failed) return;
-    toast({ line: LAST_YEAR_COPY.gone });
-    leave.current();
-  }, [failed]);
-  if (!seed) return <>{waiting}</>;
+  const failure =
+    suggestion.status === "gone" || (suggestion.status === "ready" && !seed)
+      ? LAST_YEAR_COPY.gone
+      : suggestion.status === "error"
+        ? LAST_YEAR_COPY.cantLoad
+        : null;
+  useLeaveOnFailure(failure, onLeave);
+  if (!seed) return <FormLoading />;
   return (
     <SuggestionTaskPane seed={seed} onClose={onLeave} onCreated={onLeave} />
   );

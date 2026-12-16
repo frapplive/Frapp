@@ -22,6 +22,7 @@ const state = vi.hoisted(() => ({
   marks: [] as unknown[],
   tracking: [] as unknown[],
   on: true,
+  chapterRead: true,
   enabled: [] as boolean[],
   drafting: null as unknown,
   draftingPending: false,
@@ -51,6 +52,10 @@ vi.mock("./use-members", () => ({
   }),
 }));
 vi.mock("./chapter-gates", () => ({ useMeetingsOn: () => state.on }));
+vi.mock("./use-chapters", () => ({
+  useCurrentChapter: () =>
+    query(state.chapterRead ? { id: "c1" } : undefined),
+}));
 vi.mock("./coming-up-tracking", () => ({
   useComingUpTracking: () => ({ tracking: state.tracking }),
 }));
@@ -122,6 +127,7 @@ beforeEach(() => {
   state.marks = [];
   state.tracking = [{ event: { id: "e2" }, tasks: [] }, { event: null, tasks: [] }];
   state.on = true;
+  state.chapterRead = true;
   state.enabled = [];
   state.drafting = null;
   state.draftingPending = false;
@@ -451,18 +457,26 @@ describe("useMeetingMinutes (#7809)", () => {
     expect(renderHook(() => useMeetingMinutes("m1")).result.current.status).toBe(
       "none",
     );
+    // The chapter not read yet is not meetings off: it waits, never "gone".
+    state.chapterRead = false;
+    expect(renderHook(() => useMeetingMinutes("m1")).result.current.status).toBe(
+      "loading",
+    );
   });
 
-  it("opens a part of them on its own page, and none of minutes with an event", () => {
+  it("opens a part of them on its own page, and hands one of minutes with an event on", () => {
     state.meeting = meeting({ event_id: null });
-    const page = renderHook(() =>
+    const read = renderHook(() =>
       useMeetingMinutesPart("m1", "announcements"),
     ).result.current;
-    expect(page.status).toBe("ready");
+    expect(read.page.status).toBe("ready");
+    expect(read.elsewhere).toBeNull();
+    // Minutes with an event now: the page takes the part on to them.
     state.meeting = meeting();
-    expect(
-      renderHook(() => useMeetingMinutesPart("m1", "announcements")).result
-        .current.status,
-    ).toBe("gone");
+    const moved = renderHook(() =>
+      useMeetingMinutesPart("m1", "announcements"),
+    ).result.current;
+    expect(moved.page.status).toBe("loading");
+    expect(moved.elsewhere?.event_id).toBe("e1");
   });
 });

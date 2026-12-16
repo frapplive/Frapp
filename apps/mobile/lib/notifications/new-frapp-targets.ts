@@ -75,17 +75,18 @@ function flippedPath(pathname: string): string | null {
   return entry?.kind === "opens" ? entry.to : null;
 }
 
-/** Today's two minutes screens, and which part each opens. */
 /** Today's list of suggested tasks, which the suggestions push opens. */
 const SUGGESTED_TASKS = "/suggested-tasks";
 
+/** Today's two minutes screens, and which part each opens. */
 const MINUTES_SCREENS: Readonly<Record<string, "minutes" | "transcript">> = {
   "/minutes-details": "minutes",
   "/minutes-transcript": "transcript",
 };
 
 /**
- * The minutes a target names, when it opens one of today's minutes screens:
+ * The minutes a target names, when it opens one of today's minutes screens
+ * or the suggestions push names the minutes its tasks came from (#7811):
  * where they open in the new Frapp follows the minutes themselves (a draft
  * in the editor, posted minutes on their meeting), so they are read first
  * (`usePushRuntime`). The recorder's own `record=1` stays on today's screen,
@@ -115,7 +116,8 @@ const one = (path: string | null | undefined): NewFrappTarget | null =>
  * them (`minutes`, read first: without them this answers `null`), a new
  * report's queue in Settings, points and service hours on Profile, You's
  * billing notice on the Profile tab, the Directory, a prospect, and the
- * officer's suggested tasks on Calendar's Tasks (#7811). The rules are the
+ * officer's suggested tasks on their minutes, or on Calendar's Tasks for
+ * last year's (#7811). The rules are the
  * hand-offs' own (`link-arrival.ts`, `link-handoff.ts`,
  * `settings-handoff.tsx`), so a route's push and its link open alike.
  *

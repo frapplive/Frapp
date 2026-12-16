@@ -391,6 +391,8 @@ describe("new Frapp preview routing", () => {
         "duplicate",
         "who",
         "full",
+        "meeting",
+        "suggestion",
       ],
       "/documents": [
         "folder",

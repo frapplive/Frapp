@@ -131,7 +131,6 @@ export function EventsPlace() {
         <LastYearTaskPlace
           key={fromSuggestion}
           suggestionId={fromSuggestion}
-          waiting={<CalendarPage />}
           onLeave={() => router.replace(CALENDAR_TASKS_PATH)}
         />
       );
@@ -165,7 +164,6 @@ export function EventsPlace() {
         <LastYearEventPlace
           key={fromSuggestion}
           suggestionId={fromSuggestion}
-          waiting={<CalendarPage />}
           onLeave={(id) =>
             router.replace(id ? eventWebHref(id) : CALENDAR_TASKS_PATH)
           }

@@ -38,6 +38,8 @@ const state = vi.hoisted(() => ({
   page: { status: "loading" } as unknown,
   minutes: { status: "none" } as unknown,
   meetingMinutes: { status: "loading" } as unknown,
+  meetingPart: { status: "loading" } as unknown,
+  partElsewhere: null as unknown,
   people: null as unknown,
   part: { status: "loading" } as unknown,
   params: new URLSearchParams(),
@@ -95,7 +97,10 @@ vi.mock("@repo/hooks/event-minutes", async (importOriginal) => ({
   useMinutesPeople: () => state.people,
   useMinutesPart: () => state.part,
   useMeetingMinutes: () => state.meetingMinutes,
-  useMeetingMinutesPart: () => state.part,
+  useMeetingMinutesPart: () => ({
+    page: state.meetingPart,
+    elsewhere: state.partElsewhere,
+  }),
 }));
 // The agenda is `event-agenda.spec.tsx`'s; these events draw none.
 vi.mock("@repo/hooks/event-agenda", async (importOriginal) => ({
@@ -1592,9 +1597,25 @@ describe("posted minutes with no event, on their own page (#7809)", () => {
   it("opens a Notes row's part on its own page by the minutes' id", async () => {
     state.meetingMinutes = noEvent();
     state.params = new URLSearchParams("meeting=m1&part=transcript");
-    state.part = transcript("Speaker 1: Welcome.");
+    // The event's read says nothing here: only the minutes' own is drawn.
+    state.part = { status: "gone" };
+    state.meetingPart = transcript("Speaker 1: Welcome.");
+    state.partElsewhere = null;
     render(<EventsPlace />);
     expect(screen.queryByRole("tablist")).toBeNull();
     expect(screen.getByRole("searchbox")).toBeTruthy();
+  });
+
+  it("takes a part of minutes that have an event now on to their event's page", async () => {
+    state.params = new URLSearchParams("meeting=m1&part=transcript");
+    state.meetingPart = { status: "loading" };
+    state.partElsewhere = { id: "m1", event_id: "e1", status: "posted" };
+    render(<EventsPlace />);
+    await waitFor(() =>
+      expect(state.routerReplace).toHaveBeenCalledWith(
+        "/events?event=e1&part=transcript",
+      ),
+    );
+    state.partElsewhere = null;
   });
 });

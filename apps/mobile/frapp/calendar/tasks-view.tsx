@@ -44,12 +44,14 @@ function openTask(taskId: string) {
 /**
  * Calendar's Tasks view on the phone (3A5, #7004; R2Tasks, R2Given), web's
  * `calendar/tasks-view.tsx` with its words in its order: whose tasks, then
- * for an officer Suggested (#7460) and Waiting on you, the sections, and Up
- * for grabs last. What
+ * for an officer Suggested (#7460), This time last year (#7811) and
+ * Waiting on you, the sections, and Up for grabs last. What
  * each scope lists is `calendarTaskView` (`@repo/hooks/calendar-task-view`).
  * A row opens the task's screen and keeps at most one action: the tick on
  * one's own task that asks for no proof, or Claim. A Suggested row opens
- * its minutes' event, where the suggestion card decides each one.
+ * its minutes' event, where the suggestion card decides each one; a This
+ * time last year row opens the form filled in from it, its "..." dismissing
+ * it (`last-year.tsx`).
  *
  * `posting` (`?posting=<id>`, #7713) is a posting up for grabs to hold, as
  * web's: its row is drawn on the held grey and selected, its section opens
@@ -315,8 +317,8 @@ function TaskViewRowView({
 
 /**
  * Minutes whose suggested tasks wait (#7460): opens the event's screen,
- * whose minutes carry the suggestion card; minutes whose event was deleted
- * open on today's minutes screen, which lists them (#7809).
+ * whose minutes carry the suggestion card; minutes with no event open on
+ * their own screen, which carries the same card (#7809).
  */
 function SuggestedRow({
   row,

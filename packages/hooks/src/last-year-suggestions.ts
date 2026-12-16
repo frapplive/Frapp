@@ -1,4 +1,9 @@
+import { useState } from "react";
 import { codeOf } from "@repo/api-sdk";
+import {
+  eventFormDraftLastYear,
+  type EventFormTemplateOpening,
+} from "@repo/chat-core/event-form";
 import type { TaskFormSeed } from "@repo/chat-core/task-form";
 import {
   lastYearBareDay,
@@ -7,13 +12,18 @@ import {
 import {
   LAST_YEAR_COPY,
   aiSuggestionRefusalLine,
+  can,
   lastYearEventLine,
   lastYearTaskLine,
   taskWhoOf,
 } from "@repo/validation";
 import { errorCopy } from "./error-copy";
+import { editableEventOf } from "./event-edit-target";
+import { useEvent } from "./use-events";
+import { useMyPermissions } from "./use-user";
 import {
   isWaitingTask,
+  useAcceptAiSuggestion,
   useAiSuggestions,
   useDismissAiSuggestion,
   type AiSuggestion,
@@ -107,25 +117,95 @@ export function lastYearTaskSeed(item: AiSuggestion): LastYearTaskSeed | null {
   };
 }
 
+export type LastYearSuggestionRead =
+  | { status: "loading" }
+  | { status: "gone" }
+  | { status: "error" }
+  | { status: "ready"; item: AiSuggestion };
+
 /**
  * One of last year's suggestions by its id, from the officer's waiting
- * list, for the form a row opens (`?lastYear=<id>`): `gone` once it is no
- * longer waiting (decided elsewhere, or never this officer's).
+ * list, for the form a row opens (`?suggestion=<id>`): `gone` when it is
+ * not waiting as the form opens (decided elsewhere, or never this
+ * officer's), `error` when the list couldn't be read. Once found it is
+ * kept: the form's own Create takes it off the list, and that must not
+ * read as someone else deciding it.
  */
 export function useLastYearSuggestion(
   suggestionId: string | null,
-):
-  | { status: "loading" }
-  | { status: "gone" }
-  | { status: "ready"; item: AiSuggestion } {
+): LastYearSuggestionRead {
   const list = useAiSuggestions({ enabled: !!suggestionId });
+  const [found, setFound] = useState<AiSuggestion | null>(null);
+  const item = suggestionId
+    ? list.data?.items.find(
+        (entry) => entry.id === suggestionId && isLastYearSuggestion(entry),
+      )
+    : undefined;
+  // Kept once seen, so the form's own Create taking it off the list never
+  // reads as gone (React's state-from-render pattern).
+  if (item && item !== found) setFound(item);
   if (!suggestionId) return { status: "gone" };
-  const items = list.data?.items;
-  if (!items) return list.isError ? { status: "gone" } : { status: "loading" };
-  const item = items.find(
-    (entry) => entry.id === suggestionId && isLastYearSuggestion(entry),
-  );
-  return item ? { status: "ready", item } : { status: "gone" };
+  const kept = item ?? (found?.id === suggestionId ? found : null);
+  if (kept) return { status: "ready", item: kept };
+  if (!list.data) return list.isError ? { status: "error" } : { status: "loading" };
+  return { status: "gone" };
+}
+
+/**
+ * Add to calendar's form on both apps (#7811): New event filled in from
+ * last year's event (`eventFormDraftLastYear`), once the suggestion and the
+ * event are read; `failed` with the line to say when either can't be.
+ * `made` records the new event against the suggestion, so it is no longer
+ * offered; if that doesn't land, the weekly check sees the event and takes
+ * the suggestion back, so it is not the officer's to fix.
+ */
+export function useLastYearEventForm(suggestionId: string):
+  | { status: "loading" }
+  | { status: "failed"; line: string }
+  | {
+      status: "ready";
+      template: EventFormTemplateOpening;
+      made: (eventId: string) => void;
+    } {
+  const suggestion = useLastYearSuggestion(suggestionId);
+  const item = suggestion.status === "ready" ? suggestion.item : null;
+  const read = useEvent(item?.kind === "event" ? item.source.id : "");
+  const granted = useMyPermissions().data?.permissions;
+  const accept = useAcceptAiSuggestion();
+  const event = editableEventOf(read.data);
+  const [now] = useState(() => new Date());
+  if (suggestion.status === "gone") {
+    return { status: "failed", line: LAST_YEAR_COPY.gone };
+  }
+  if (
+    suggestion.status === "error" ||
+    (item && item.kind !== "event") ||
+    (item && !event && read.isError)
+  ) {
+    return { status: "failed", line: LAST_YEAR_COPY.openFailed };
+  }
+  if (!item || !event) return { status: "loading" };
+  return {
+    status: "ready",
+    template: {
+      key: `last-year:${suggestionId}`,
+      draft: eventFormDraftLastYear(
+        event,
+        now,
+        can("events:update", granted as readonly string[] | undefined),
+      ),
+      channelId: null,
+      // No conversation: nothing is posted, so nothing is tracked.
+      track: () => {
+        throw new Error("Last year's event posts no card.");
+      },
+    },
+    made: (eventId) => {
+      void accept
+        .mutateAsync({ id: suggestionId, eventId })
+        .catch(() => undefined);
+    },
+  };
 }
 
 /** What an answer to a row came to, for the toast. */

@@ -32,6 +32,10 @@ export const LAST_YEAR_COPY = {
   decideFailed: "Couldn’t save that",
   /** A row's ⋯ (#7811). */
   more: (name: string) => `More for ${name}`,
+  /** A form's skeleton while it reads the suggestion. */
+  loading: "Loading last year’s suggestion",
+  /** The waiting suggestions couldn't be read to open one. */
+  cantLoad: "Couldn’t load last year’s suggestion. Try again in a moment.",
   /** The suggestion is no longer waiting: someone decided it. */
   gone: "That suggestion was already decided.",
   /** The phone's one row on Events, leading to the list. */

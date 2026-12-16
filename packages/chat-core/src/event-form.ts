@@ -430,10 +430,13 @@ export function eventFormDraftLastYear(
     if (!days) return draft;
     const moved = withEventFormDate(draft, days.startDate);
     const start = new Date(`${days.startDate}T12:00:00`);
+    // Its year is its own day's, never the stored midnight's, which reads
+    // as the day before west of where it was saved (#6098).
+    const held = `${draft.date}T12:00:00`;
     return {
       ...moved,
       lastDay: days.lastDay,
-      name: nameForThisYear(draft.name, event.start_time, start),
+      name: nameForThisYear(draft.name, held, start),
     };
   }
   const start = sameWeekdayThisYear(event.start_time, now);

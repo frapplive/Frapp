@@ -43,6 +43,7 @@ import {
   type MinutesDraftTasks,
 } from "@repo/validation";
 import { useMeetingsOn } from "./chapter-gates";
+import { useCurrentChapter } from "./use-chapters";
 import type { EventPage } from "./event-page";
 import { useComingUpTracking } from "./coming-up-tracking";
 import {
@@ -834,6 +835,10 @@ export function useMeetingMinutes(
   const viewerId = useViewerUserId();
   const { nameFor } = useMemberDisplayNames();
   const on = useMeetingsOn();
+  // The chapter not read yet is not meetings off: this page waits for it
+  // rather than saying the minutes are gone.
+  const chapter = useCurrentChapter();
+  const chapterRead = chapter.data !== undefined;
   const read = useMeeting(on ? meetingId : null);
   const meeting = read.data;
   const posted =
@@ -844,6 +849,16 @@ export function useMeetingMinutes(
     viewerId,
     nameFor,
   });
+  if (!chapterRead) {
+    return chapter.isError
+      ? {
+          status: "error",
+          error: chapter.error,
+          retrying: chapter.isFetching,
+          retry: () => void chapter.refetch(),
+        }
+      : { status: "loading" };
+  }
   if (!on) return { status: "none" };
   if (answer && posted) {
     return {
@@ -925,12 +940,23 @@ export function useMinutesPart(
 export function useMeetingMinutesPart(
   meetingId: string,
   part: MinutesPart,
-): MinutesPartPage {
+): {
+  page: MinutesPartPage;
+  /**
+   * The minutes, once read, when they open elsewhere: they have an event
+   * now, or are a draft. The page sends the part on to where they are.
+   */
+  elsewhere: MeetingMinutes | null;
+} {
   const minutes = useMeetingMinutes(meetingId, { summary: false });
-  return useMinutesPartOf(
-    minutes.status === "elsewhere" ? { status: "none" } : minutes,
+  const page = useMinutesPartOf(
+    minutes.status === "elsewhere" ? { status: "loading" } : minutes,
     part,
   );
+  return {
+    page,
+    elsewhere: minutes.status === "elsewhere" ? minutes.meeting : null,
+  };
 }
 
 /** A part's page from the minutes as read, by their event or their id. */

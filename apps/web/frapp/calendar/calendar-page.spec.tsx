@@ -886,7 +886,12 @@ describe("Tasks (#7004)", () => {
   });
 
   it("lists This time last year under Suggested, each opening its form, its ⋯ dismissing it (#7811)", async () => {
-    state.permissions = ["members:view", "tasks:manage", "events:update"];
+    state.permissions = [
+      "members:view",
+      "tasks:manage",
+      "events:update",
+      "events:create",
+    ];
     state.suggestions = [
       {
         id: "ly-event",

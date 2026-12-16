@@ -967,6 +967,25 @@ describe("parity with today's editor (#7897)", () => {
     expect(draft.repeat.preset).toBe("NONE");
   });
 
+  it("Add to calendar from last year moves an all-day event by its own days, last day and year too (#7811)", () => {
+    const kickoff = {
+      ...mixed,
+      name: "Kickoff 2025",
+      timing: "all_day",
+      start_date: "2025-12-31",
+      end_date: "2026-01-01",
+      // Its stored midnight, east of here: the day before in some zones.
+      start_time: "2025-12-31T05:00:00.000Z",
+      end_time: "2026-01-01T05:00:00.000Z",
+    } as EventEditStored;
+    const draft = eventFormDraftLastYear(kickoff, now);
+    expect(draft.allDay).toBe(true);
+    expect(draft.name).toBe("Kickoff 2026");
+    expect(draft.date.startsWith("2026-12-")).toBe(true);
+    expect(draft.lastDay).not.toBeNull();
+    expect(draft.lastDay! > draft.date).toBe(true);
+  });
+
   it("Duplicate moves an event of years ago to the next same weekday", () => {
     const old = {
       ...mixed,

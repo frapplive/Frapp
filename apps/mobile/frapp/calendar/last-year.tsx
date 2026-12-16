@@ -1,19 +1,24 @@
 import { router } from "expo-router";
 import { useEffect, useRef } from "react";
-import { eventFormDraftLastYear } from "@repo/chat-core/event-form";
-import { useAcceptAiSuggestion, useEvent, useMyPermissions } from "@repo/hooks";
+import { useAcceptAiSuggestion, useMyPermissions } from "@repo/hooks";
 import type { TaskViewRow } from "@repo/hooks/calendar-task-view";
-import { editableEventOf } from "@repo/hooks/event-edit-target";
 import {
   useLastYearDecide,
-  useLastYearSuggestion,
+  useLastYearEventForm,
 } from "@repo/hooks/last-year-suggestions";
-import { can, LAST_YEAR_COPY } from "@repo/validation";
+import {
+  canAll,
+  EVENT_CREATE_PERMISSIONS,
+  LAST_YEAR_COPY,
+} from "@repo/validation";
 import { asRoute } from "@/lib/href";
 import { NewEventScreen } from "../events/event-form-screen";
 import { handSuggestionChange } from "../events/suggestion-change";
 import { changeSuggestionPath, lastYearEventPath } from "../shell/places";
 import { accent } from "../theme";
+import { Header } from "../ui/header";
+import { Screen } from "../ui/screen";
+import { Skeleton, SkeletonLine, SkeletonRow } from "../ui/states";
 import type { MenuEntry } from "../ui/menu";
 import { Row } from "../ui/row";
 import { Symbol } from "../ui/symbol";
@@ -34,6 +39,13 @@ export function LastYearRowView({
 }) {
   const accept = useAcceptAiSuggestion();
   const decide = useLastYearDecide();
+  const granted = useMyPermissions().data?.permissions as
+    | readonly string[]
+    | undefined;
+  // Add to calendar only for who may create events (an officer may edit
+  // events without it); the rest still decide it from the "...".
+  const opens =
+    row.what === "task" || canAll(EVENT_CREATE_PERMISSIONS, granted);
   const say = async (outcome: Promise<{ line: string }>) =>
     toast({ line: (await outcome).line });
   const open = () => {
@@ -54,14 +66,18 @@ export function LastYearRowView({
     router.push(asRoute(changeSuggestionPath()));
   };
   const menu: MenuEntry[] = [
-    {
-      label:
-        row.what === "event"
-          ? LAST_YEAR_COPY.addEvent
-          : LAST_YEAR_COPY.createTask,
-      icon: row.what === "event" ? "addToCalendar" : "plus",
-      onSelect: open,
-    },
+    ...(opens
+      ? [
+          {
+            label:
+              row.what === "event"
+                ? LAST_YEAR_COPY.addEvent
+                : LAST_YEAR_COPY.createTask,
+            icon: row.what === "event" ? ("addToCalendar" as const) : ("plus" as const),
+            onSelect: open,
+          },
+        ]
+      : []),
     {
       label: LAST_YEAR_COPY.alreadyDoing,
       icon: "check",
@@ -81,7 +97,7 @@ export function LastYearRowView({
       lead={<Symbol name="history" tint={accent.text} />}
       title={row.title}
       meta={row.meta}
-      onOpen={open}
+      onOpen={opens ? open : undefined}
       menu={menu}
       more
     />
@@ -90,11 +106,10 @@ export function LastYearRowView({
 
 /**
  * Add to calendar (#7811), `/x/event-new?suggestion=<id>`: New event filled
- * in from last year's event (`eventFormDraftLastYear`), once the suggestion
- * and the event are read. Made, the suggestion records the new event and
- * is no longer offered; if that doesn't land, the weekly check sees the
- * event and takes the suggestion back. One no longer waiting, or an event
- * that can't be read, says so and goes back.
+ * in from last year's event once it is read (`useLastYearEventForm`, which
+ * web's form reads too), the screen's own frame and a skeleton until then.
+ * Made, the suggestion records the new event and its screen opens. One no
+ * longer waiting, or an event that can't be read, says so and goes back.
  */
 export function LastYearEventScreen({
   suggestionId,
@@ -105,54 +120,36 @@ export function LastYearEventScreen({
   onLeave: () => void;
   onMade: (eventId: string) => void;
 }) {
-  const suggestion = useLastYearSuggestion(suggestionId);
-  const item = suggestion.status === "ready" ? suggestion.item : null;
-  const read = useEvent(item?.kind === "event" ? item.source.id : "");
-  const granted = useMyPermissions().data?.permissions as
-    readonly string[] | undefined;
-  const accept = useAcceptAiSuggestion();
-  const event = editableEventOf(read.data);
-  const failed =
-    suggestion.status === "gone" ||
-    (item !== null && item.kind !== "event") ||
-    (!event && read.isError);
+  const form = useLastYearEventForm(suggestionId);
   const leave = useRef(onLeave);
   useEffect(() => {
     leave.current = onLeave;
   });
+  const failure = form.status === "failed" ? form.line : null;
   useEffect(() => {
-    if (!failed) return;
-    toast({
-      line:
-        suggestion.status === "gone"
-          ? LAST_YEAR_COPY.gone
-          : LAST_YEAR_COPY.openFailed,
-    });
+    if (!failure) return;
+    toast({ line: failure });
     leave.current();
-  }, [failed, suggestion.status]);
-  if (!event || !item) return null;
+  }, [failure]);
+  if (form.status !== "ready") {
+    return (
+      <Screen header={<Header lead="back" onLead={onLeave} />}>
+        <Skeleton label={LAST_YEAR_COPY.loading}>
+          <SkeletonLine />
+          <SkeletonRow />
+          <SkeletonRow />
+        </Skeleton>
+      </Screen>
+    );
+  }
   return (
     <NewEventScreen
       key={suggestionId}
-      template={{
-        key: `last-year:${suggestionId}`,
-        draft: eventFormDraftLastYear(
-          event,
-          new Date(),
-          can("events:update", granted),
-        ),
-        channelId: null,
-        // No conversation: nothing is posted, so nothing is tracked.
-        track: () => {
-          throw new Error("Last year's event posts no card.");
-        },
-      }}
+      template={form.template}
       onClose={onLeave}
       onCreated={(id) => {
         if (!id) return onLeave();
-        void accept
-          .mutateAsync({ id: suggestionId, eventId: id })
-          .catch(() => undefined);
+        form.made(id);
         toast({ line: LAST_YEAR_COPY.eventAdded });
         onMade(id);
       }}

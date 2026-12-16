@@ -95,7 +95,6 @@ export function MeetingMinutesScreen({ meetingId }: { meetingId: string }) {
       header={
         <Header
           lead="back"
-          backTo={MINUTES_PAGE_COPY.back}
           thing={posted ? posted.title : undefined}
           more={more}
         />

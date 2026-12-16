@@ -20,6 +20,7 @@ import {
   notificationTitle,
   notificationWhen,
   splitNotificationsByDay,
+  suggestionsNoticeSource,
   titleAroundName,
   type NotificationEntry,
   type NotificationFilter,
@@ -61,7 +62,6 @@ import {
 } from "@repo/hooks/settings-old-links";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { serviceReviewWebPath } from "@repo/hooks/settings-pages";
-import { AI_SUGGESTIONS_NOTIFICATION_SCREEN } from "@repo/hooks/use-ai-suggestions";
 import { S, type SymbolIcon } from "../ui/symbol";
 
 /** A notification, as far as the panel reads it. */
@@ -169,15 +169,16 @@ export function entryAddress(
       ? kindPage(look.kind, places)
       : targetAddress(notificationTarget(row, isMember), places);
   // Minutes (posted, asked for, a date to fix) open on their meeting's page
-  // in Calendar, where the new look keeps them (3B12, #7290), never today's
-  // `/meetings/<id>`. One that names no event opens Calendar.
+  // in Calendar, where the new look keeps them (3B12, #7290).
   const event = minutesEventOf(row.data);
   if (event && page === PLACE_PATHS.calendar) return eventWebHref(event);
-  // Suggested tasks (#7811): from minutes, on those minutes, where the
-  // card decides them (their address hands them to their event's page or
-  // their own); last year's and any other, Calendar's Tasks, where
-  // Suggested and This time last year are listed.
-  const suggestions = suggestionsSourceOf(row.data);
+  // Minutes that name no event, and suggested tasks from minutes (#7811):
+  // the minutes' own address, which hands them to their event's page or
+  // their own (#7809). Last year's suggestions and any other: Calendar's
+  // Tasks, where Suggested and This time last year are listed.
+  const minutes = minutesOnlyOf(row.data);
+  if (minutes && page === PLACE_PATHS.calendar) return minutesWebHref(minutes);
+  const suggestions = suggestionsNoticeSource(row);
   if (suggestions && page === PLACE_PATHS.calendar) {
     return suggestions.meetingId
       ? minutesWebHref(suggestions.meetingId)
@@ -186,21 +187,18 @@ export function entryAddress(
   return page;
 }
 
-/** The minutes a suggestions notice names, when it is one (#7811). */
-function suggestionsSourceOf(
-  data: unknown,
-): { meetingId: string | null } | null {
-  if (typeof data !== "object" || data === null) return null;
+/** The minutes an `events` notice names when it names no event (#7809). */
+function minutesOnlyOf(data: unknown): string | null {
+  if (!data || typeof data !== "object") return null;
   const target = (data as { target?: unknown }).target;
-  if (typeof target !== "object" || target === null) return null;
-  const { screen, sourceType, sourceId } = target as Record<string, unknown>;
-  if (screen !== AI_SUGGESTIONS_NOTIFICATION_SCREEN) return null;
-  return {
-    meetingId:
-      sourceType === "meeting" && typeof sourceId === "string" && sourceId
-        ? sourceId
-        : null,
-  };
+  if (!target || typeof target !== "object") return null;
+  const { screen, meetingId, eventId } = target as Record<string, unknown>;
+  return screen === "events" &&
+    typeof meetingId === "string" &&
+    meetingId &&
+    !eventId
+    ? meetingId
+    : null;
 }
 
 /**

@@ -498,7 +498,9 @@ describe("entryAddress", () => {
       "/events?event=e1",
     );
     // No event named, or an event notice that isn't about minutes.
-    expect(minutes({ meetingId: "m1" })).toBe("/events");
+    // Minutes that name no event: their own address, which hands them on
+    // to their own page (#7809).
+    expect(minutes({ meetingId: "m1" })).toBe("/meetings/m1");
     expect(minutes({ eventId: "e1" })).toBe("/events");
     // Calendar off: nowhere, as any Calendar notice.
     expect(minutes({ eventId: "e1", meetingId: "m1" }, new Set())).toBeNull();
