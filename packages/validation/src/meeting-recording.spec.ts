@@ -218,18 +218,21 @@ describe("the phone's recorder", () => {
   });
 
   it("says each state in whole words: no emoji, no abbreviations, no internals", () => {
-    const lines = Object.values(MEETING_RECORDER_COPY).flatMap((value) =>
-      typeof value === "function"
-        ? [
-            (value as (a: never, b: never) => string)(
-              1_048_576 as never,
-              (28 * 1_048_576) as never,
-            ),
-          ]
-        : typeof value === "object"
-          ? Object.values(value as Record<string, string>)
-          : [value],
-    );
+    // A line that names the meeting is said with a name; every other one
+    // with the byte counts and percents the recorder passes.
+    const said = (value: unknown): string[] => {
+      if (typeof value === "function") {
+        const line = value as (a: never, b: never) => string;
+        return value === MEETING_RECORDER_COPY.pausedNoticeBody
+          ? [line("Chapter meeting" as never, undefined as never)]
+          : [line(1_048_576 as never, (28 * 1_048_576) as never)];
+      }
+      if (value && typeof value === "object") {
+        return Object.values(value as Record<string, unknown>).flatMap(said);
+      }
+      return [String(value)];
+    };
+    const lines = Object.values(MEETING_RECORDER_COPY).flatMap(said);
     for (const line of lines) {
       expect(line).not.toMatch(/\p{Extended_Pictographic}/u);
       expect(line).not.toMatch(
