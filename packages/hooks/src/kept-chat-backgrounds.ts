@@ -27,10 +27,12 @@ import { useClientScopeIfAny } from "./use-frapp-client";
  *   opened, per member and chapter. Not aged: it is a guess, and the
  *   channel's own read, started at the same moment, corrects it.
  * - **Where**: each app hands its storage in (`configureKeptChatBackgrounds`).
- *   Web reads `localStorage` synchronously; the phone reads AsyncStorage with
- *   the rest of its first-paint cache before the launch logo lifts and hands
- *   it in (`hydrateKeptChatBackgrounds`). Both drop it with that cache at
- *   sign-out and account swap.
+ *   Web reads `localStorage` synchronously; the phone reads AsyncStorage at
+ *   launch, in the same read as the rest of its first-paint cache, and hands
+ *   it in (`hydrateKeptChatBackgrounds`); a waiting screen drawn before that
+ *   read answers draws it when it does. Both drop it at sign-out and
+ *   on another account, and keep it across a chapter switch (it is kept per
+ *   chapter).
  */
 export const KEPT_CHAT_BACKGROUNDS_LIMIT = 20;
 
@@ -40,6 +42,14 @@ export type KeptChatBackground = [channelId: string, paint: string];
 export interface KeptChatBackgroundStorage {
   /** What this device kept for a member and chapter, read at once (web). */
   read?: (userId: string, chapterId: string | null) => KeptChatBackground[];
+  /**
+   * Everything this device kept, whoever it was kept for (web): read on the
+   * first frames before the sign-in has said who is signed in, which on web
+   * is an effect after the first render. Safe because web keeps one account's
+   * entries at a time (they go at sign-out and on another account), and a
+   * channel id names one channel.
+   */
+  readAny?: () => KeptChatBackground[];
   write: (
     userId: string,
     chapterId: string | null,
@@ -68,6 +78,20 @@ function scopeOf(userId: string, chapterId: string | null): string {
   return `${userId}\u0000${chapterId ?? "none"}`;
 }
 
+/** The kept entries in `value`, read back from storage: pairs of strings. */
+export function keptChatBackgroundEntries(
+  value: unknown,
+): KeptChatBackground[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(
+    (entry): entry is KeptChatBackground =>
+      Array.isArray(entry) &&
+      entry.length === 2 &&
+      typeof entry[0] === "string" &&
+      typeof entry[1] === "string",
+  );
+}
+
 /** Each app's storage, set once where it starts. */
 export function configureKeptChatBackgrounds(
   next: KeptChatBackgroundStorage | null,
@@ -75,17 +99,21 @@ export function configureKeptChatBackgrounds(
   storage = next;
 }
 
-/** What the phone read from disk for this scope, before anything renders. */
+/**
+ * What the phone read from disk for this scope. Answers the merged list, for
+ * the caller to write back: a channel kept while the disk was being read is
+ * newer than the disk and has not been written yet.
+ */
 export function hydrateKeptChatBackgrounds(
   userId: string,
   chapterId: string | null,
   entries: readonly KeptChatBackground[],
-): void {
+): KeptChatBackground[] {
   const key = scopeOf(userId, chapterId);
-  // A channel opened while the disk was being read is newer than the disk.
-  const live = scopes.get(key) ?? [];
-  scopes.set(key, merged(live, entries));
+  const next = merged(scopes.get(key) ?? [], entries);
+  scopes.set(key, next);
   changed();
+  return next;
 }
 
 function merged(
@@ -104,10 +132,9 @@ function entriesOf(userId: string, chapterId: string | null) {
   let entries = scopes.get(key);
   if (entries === undefined) {
     try {
-      entries = (storage?.read?.(userId, chapterId) ?? []).slice(
-        0,
-        KEPT_CHAT_BACKGROUNDS_LIMIT,
-      );
+      entries = keptChatBackgroundEntries(
+        storage?.read?.(userId, chapterId),
+      ).slice(0, KEPT_CHAT_BACKGROUNDS_LIMIT);
     } catch {
       entries = [];
     }
@@ -116,13 +143,25 @@ function entriesOf(userId: string, chapterId: string | null) {
   return entries;
 }
 
-/** The paint key `channelId` last resolved to here, if it was kept. */
+/**
+ * The paint key `channelId` last resolved to here, if it was kept. With no
+ * member known yet, what the device kept for whoever it was (`readAny`).
+ */
 export function keptChatBackground(
-  userId: string,
+  userId: string | null,
   chapterId: string | null,
   channelId: string,
 ): string | undefined {
-  return entriesOf(userId, chapterId).find(([id]) => id === channelId)?.[1];
+  const entries = userId ? entriesOf(userId, chapterId) : anyEntries();
+  return entries.find(([id]) => id === channelId)?.[1];
+}
+
+function anyEntries(): KeptChatBackground[] {
+  try {
+    return keptChatBackgroundEntries(storage?.readAny?.());
+  } catch {
+    return [];
+  }
 }
 
 /** A channel's read answered: keep it, first. */
@@ -167,12 +206,10 @@ export function useKeepChatBackground(
  * read rather than after it, under the key the conversation reads too); until
  * then what this channel resolved to last time on this device; else plain.
  * It never guesses the chapter's default, so a direct conversation never
- * flashes a channel's background. `direct` is for a screen that knows it
- * shows a direct conversation (web's Messages), which is always plain.
+ * flashes a channel's background.
  */
 export function useWaitingBackground(
   channelId: string | null,
-  direct = false,
 ): ConversationBackground | null {
   const { userId, chapterId } = useClientScopeIfAny();
   useSyncExternalStore(
@@ -180,19 +217,16 @@ export function useWaitingBackground(
     () => version,
     () => version,
   );
-  const asked = direct ? null : channelId;
-  const { data } = useChatBackground(asked);
-  useKeepChatBackground(asked, data?.paint);
-  if (!asked) return null;
+  const { data } = useChatBackground(channelId);
+  useKeepChatBackground(channelId, data?.paint);
+  if (!channelId) return null;
   if (data) {
     return conversationBackgroundOf({
       paint: data.paint,
       photo_url: data.photo_url,
     });
   }
-  const kept = userId
-    ? keptChatBackground(userId, chapterId, asked)
-    : undefined;
+  const kept = keptChatBackground(userId, chapterId, channelId);
   if (kept === undefined || kept === CHAT_BACKGROUND_PHOTO) return null;
   return conversationBackgroundOf({ paint: kept });
 }

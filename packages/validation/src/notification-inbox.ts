@@ -1,6 +1,7 @@
 /**
- * The inbox's first page: how many notifications a client reads when it opens
- * the inbox without naming a `limit` (#4962).
+ * The inbox's first page: the `limit` a client sends when it opens the inbox
+ * without naming one (#4962). The API reads that many chat rows and, apart,
+ * that many of every other kind, so the page holds up to twice it (#7080).
  *
  * Every place that names the page reads it from here:
  * - `useNotifications` (`@repo/hooks`) asks `GET /v1/notifications` for this

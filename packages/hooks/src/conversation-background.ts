@@ -100,8 +100,7 @@ function useSamePhotoAddress(
   address: string | null | undefined,
 ): string | null | undefined {
   const [kept, setKept] = useState(address);
-  const same =
-    !!address && !!kept && photoFile(address) === photoFile(kept);
+  const same = !!address && !!kept && photoFile(address) === photoFile(kept);
   if (!same && address !== kept) setKept(address);
   return same ? kept : address;
 }

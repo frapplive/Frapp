@@ -99,7 +99,6 @@ function dropCacheWhenIdentityChanges(
   void wipeFirstChunkCache();
   clearCachedAccent();
   clearShellCache();
-  clearKeptChatBackgrounds();
   // Kept form drafts carry the chapter in their keys already; this drops
   // another account's or chapter's from memory too (#4593).
   dropAllKeptDrafts();
@@ -243,6 +242,9 @@ export function FrappProvider({
     // Every batch but the new account's: the page may already have made one
     // for it in this commit, and that one stays.
     if (previous && previous !== authUserId) {
+      // Kept per member and chapter, so a chapter switch keeps them (#8037),
+      // as the phone does; another account or a sign-out drops them.
+      clearKeptChatBackgrounds();
       onAccountSwapRef.current?.(authUserId ?? null);
       useRolePreviewStore.getState().stop();
     }

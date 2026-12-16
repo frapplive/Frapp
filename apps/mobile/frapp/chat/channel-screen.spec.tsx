@@ -73,6 +73,8 @@ const state = vi.hoisted(() => ({
   cardKits: [] as Array<Record<string, unknown>>,
   /** What `useChatBackground` resolved for the channel, by channel id. */
   background: {} as Record<string, { paint: string; photo_url: null }>,
+  /** The chapter default's read, while a guess asks for it. */
+  chapterDefault: undefined as { paint: string; photo_url: null } | undefined,
   /** A direct conversation's menu (#6981). */
   pinnedIds: new Set<string>(),
   pinToTop: vi.fn(),
@@ -221,7 +223,9 @@ vi.mock("@repo/hooks/use-chat-background", async () => ({
     "@repo/hooks/use-chat-background",
   )),
   // A loading conversation's chapter default: not read here.
-  useChapterChatBackgroundWhile: () => ({ data: undefined }),
+  useChapterChatBackgroundWhile: (needed: boolean) => ({
+    data: needed ? state.chapterDefault : undefined,
+  }),
   useChatBackground: (channelId: string | null) => ({
     data: channelId ? state.background[channelId] : undefined,
   }),
@@ -789,6 +793,7 @@ describe("a channel on the phone", () => {
     takeStagedMinutes("nowhere");
     state.setReminder.mockReset();
     state.background = {};
+    state.chapterDefault = undefined;
     state.pickerMembers = [];
     state.pinnedIds = new Set();
     state.members = undefined;
@@ -2819,8 +2824,9 @@ describe("a channel on the phone", () => {
       expect(drawn("chat-background-letters")).toHaveLength(1);
     });
 
-    it("draws nothing before the read, so a direct conversation never flashes a background", async () => {
+    it("draws nothing before the read, so a direct conversation never flashes the chapter default", async () => {
       state.channels = undefined;
+      state.chapterDefault = { paint: "letters", photo_url: null };
       await draw();
       expect(
         tree!.root.findAll(

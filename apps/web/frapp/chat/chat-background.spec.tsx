@@ -69,10 +69,7 @@ const stored = (paint: string, over: Partial<Stored> = {}): Stored => ({
 /** The open channel, following the chapter's default. */
 const OPEN: BackgroundChannel = { id: "ch-1", type: "PUBLIC" };
 
-function draw(
-  data: Stored | undefined,
-  channel: BackgroundChannel = OPEN,
-) {
+function draw(data: Stored | undefined, channel: BackgroundChannel = OPEN) {
   state.data = data;
   return render(<Behind channel={channel} />).container;
 }
@@ -155,8 +152,9 @@ describe("ChatBackground on web", () => {
 
   it("keeps the chapter photo's first address when the channel's read signs the same file again (#8028)", () => {
     const photoOf = (container: HTMLElement) =>
-      container.querySelector<HTMLElement>('[data-slot="chat-background-image"]')
-        ?.style.backgroundImage ?? "";
+      container.querySelector<HTMLElement>(
+        '[data-slot="chat-background-image"]',
+      )?.style.backgroundImage ?? "";
     state.chapterDefault = {
       paint: "photo",
       photo_url: "https://files.test/bg/chapter.jpg?token=first",
@@ -271,12 +269,12 @@ describe("the waiting pane's background (#8037)", () => {
   function Waiting({ channelId }: { channelId: string }) {
     return <ChatBackground background={useWaitingBackground(channelId)} />;
   }
-  const signedIn = (channelId: string) =>
+  const signedIn = (channelId: string, userId: string | null = "user-1") =>
     render(
       <FrappClientProvider
         client={{} as never}
         chapterId="chapter-1"
-        userId="user-1"
+        userId={userId}
       >
         <Waiting channelId={channelId} />
       </FrappClientProvider>,
@@ -295,6 +293,15 @@ describe("the waiting pane's background (#8037)", () => {
       JSON.stringify([["ch-letters", "letters"]]),
     );
     const drawn = signedIn("ch-letters").firstElementChild;
+    expect(drawn?.getAttribute("data-chat-background")).toBe("letters");
+  });
+
+  it("draws it before the sign-in has named the account, which on web is after the first render", () => {
+    window.localStorage.setItem(
+      "frapp.chat-backgrounds.user-1.chapter-1",
+      JSON.stringify([["ch-letters", "letters"]]),
+    );
+    const drawn = signedIn("ch-letters", null).firstElementChild;
     expect(drawn?.getAttribute("data-chat-background")).toBe("letters");
   });
 

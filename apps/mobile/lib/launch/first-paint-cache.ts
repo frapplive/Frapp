@@ -16,6 +16,7 @@ import {
 import { CHANNEL_LIST_KEY } from "@repo/hooks";
 import {
   forgetKeptChatBackgrounds,
+  keptChatBackgroundEntries,
   type KeptChatBackground,
 } from "@repo/hooks/kept-chat-backgrounds";
 import { sessionStorageAdapter } from "@/lib/supabase";
@@ -38,7 +39,7 @@ import { holdBlockFloor } from "./kept-block-floor";
  *
  * Not a query-cache persister. `caching.md` rules that out because a persister
  * restores keys that carry no identity (`["user","me"]`, `["settings"]`) to
- * whoever signs in next. This keeps four named things and nothing else, each
+ * whoever signs in next. This keeps five named things and nothing else, each
  * filed under the **Supabase auth uid** it was read for (and the chapter, for
  * chapter-scoped ones), and reads them back only for the identity the live
  * session names.
@@ -59,6 +60,11 @@ import { holdBlockFloor } from "./kept-block-floor";
  * - **Message tails**: the newest confirmed rows of the last few channels the
  *   member opened, in the wire shape at {@link TAIL_ROW_FORMAT}, rehydrated
  *   through `mergeServerRows`.
+ * - **Each recently opened channel's background**: its paint key (never a
+ *   signed photo address), for a conversation opened before the channel list
+ *   (#8037, `@repo/hooks/kept-chat-backgrounds`). Never seeded into a query;
+ *   handed to that module at launch. Not aged: the channel's own read
+ *   corrects it.
  * - **The block list's floor**: the ids the last ready read named, never
  *   seeded into the block list's query (that would report a list nobody read
  *   as `ready`, `applyConfirmedBlockChange`'s warning in `@repo/hooks`), but
@@ -91,12 +97,7 @@ export const FIRST_PAINT_FORMAT = 2;
  * prefix so `forgetFirstPaint` drops them with the rest.
  */
 type ScopedPart =
-  | "channels"
-  | "blocks"
-  | "tails"
-  | "backgrounds"
-  | "roster"
-  | "events";
+  "channels" | "blocks" | "tails" | "backgrounds" | "roster" | "events";
 
 export interface KeptAnswer<T> {
   cachedAt: number;
@@ -230,17 +231,9 @@ function readTails(raw: string | null | undefined, now: number): KeptTail[] {
   );
 }
 
-function readBackgrounds(
-  raw: string | null | undefined,
-): KeptChatBackground[] {
+function readBackgrounds(raw: string | null | undefined): KeptChatBackground[] {
   const row = parse(raw);
-  if (!current(row) || !Array.isArray(row.entries)) return [];
-  return row.entries.filter(
-    (entry): entry is KeptChatBackground =>
-      Array.isArray(entry) &&
-      typeof entry[0] === "string" &&
-      typeof entry[1] === "string",
-  );
+  return current(row) ? keptChatBackgroundEntries(row.entries) : [];
 }
 
 /** Everything kept for this member and chapter, or nothing. */

@@ -80,12 +80,14 @@ export class SupabaseNotificationRepository implements INotificationRepository {
       'data->target->>screen',
       'chat',
     );
+    const notFrom = withheld.length > 0 ? senderNotIn(withheld) : null;
     const [others, chat] = await Promise.all([
       newestRows(this.rowsOf(userId, chapterId).or(NOT_CHAT), limit),
-      newestRows(
-        withheld.length > 0 ? chatRows.or(notChatFrom(withheld)) : chatRows,
-        limit,
-      ),
+      // A block list too long for one URL withholds every chat row, so
+      // there is nothing to read.
+      notFrom === WITHHOLD_ALL
+        ? Promise.resolve([])
+        : newestRows(notFrom ? chatRows.or(notFrom) : chatRows, limit),
     ]);
     return [...others, ...chat].sort(newestFirst);
   }
@@ -327,8 +329,9 @@ async function newestRows(
 }
 
 /**
- * Every row that isn't a chat row: one with no `target` or no `screen` too,
- * since a bare `neq.chat` is NULL on those (see `notChatFrom`).
+ * Every row that isn't a chat row. Three-valued logic does the work, so read
+ * it before simplifying it: a row with no `target`, or no `screen`, is kept by
+ * `is.null`, because a bare `neq.chat` is NULL on it and NULL does not match.
  */
 const NOT_CHAT = 'data->target->>screen.is.null,data->target->>screen.neq.chat';
 
@@ -340,34 +343,32 @@ function newestFirst(a: Notification, b: Notification): number {
   return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
 }
 
+/** `senderNotIn`'s answer when the list can't be sent: no chat row is served. */
+const WITHHOLD_ALL = Symbol('withhold every chat row');
+
 /**
- * The PostgREST `.or()` filter that keeps a row unless it is a chat row from one
- * of `senderIds` or a chat row with no recorded sender (#2715).
+ * The PostgREST `.or()` filter, for the chat read, that leaves out a chat row
+ * from one of `senderIds` and a chat row with no recorded sender (#2715).
  *
- * Three-valued logic does the work, so read it before simplifying it:
- * - a row with no `target`, or no `screen`, is kept by `is.null`: a bare
- *   `neq.chat` is NULL on it, and NULL does not match;
- * - a non-chat row is kept by `neq.chat`;
- * - a chat row is kept only by the `not.in`, which is true for a sender outside
- *   the list and NULL, so not a match, for a row with no `senderId`. Every chat
- *   row written before the worker recorded senders is therefore withheld from a
- *   member who has blocked anyone in the chapter. Its sender can't be resolved
- *   (the row names the channel, not the message), and a list that can't be
- *   evaluated is not an empty one.
+ * `not.in` is true for a sender outside the list and NULL, so not a match,
+ * for a row with no `senderId`. Every chat row written before the worker
+ * recorded senders is therefore withheld from a member who has blocked anyone
+ * in the chapter. Its sender can't be resolved (the row names the channel, not
+ * the message), and a list that can't be evaluated is not an empty one.
  *
  * The ids are block-list rows, never client input; they are quoted anyway, as
  * every `.or()` string in this layer is.
  */
-function notChatFrom(senderIds: readonly string[]): string {
-  const keepNonChat = [NOT_CHAT];
+function senderNotIn(
+  senderIds: readonly string[],
+): string | typeof WITHHOLD_ALL {
   const quoted = senderIds.map(escapeFilterValue).join(',');
   // One ordered, limited query can't be chunked, and a list past the budget
   // would make the URL too long and fail the whole read (`chunk-ids.ts` has the
-  // measurement). That takes a block list of about 80 members, so past it the
-  // list withholds every chat row instead: the fail-closed side, and still a
-  // history.
+  // measurement). That takes a block list of about 80 members, so past it every
+  // chat row is withheld instead: the fail-closed side, and still a history.
   if (encodeURIComponent(quoted).length > IN_FILTER_CHAR_BUDGET) {
-    return keepNonChat.join(',');
+    return WITHHOLD_ALL;
   }
-  return [...keepNonChat, `data->>senderId.not.in.(${quoted})`].join(',');
+  return `data->>senderId.not.in.(${quoted})`;
 }

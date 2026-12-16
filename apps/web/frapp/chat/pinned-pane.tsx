@@ -113,7 +113,12 @@ export function PinnedPane({
         onClose={back ? undefined : onClose}
       />
       {pins.isError && !pins.data ? (
-        <div className={cn("fr:flex fr:flex-1 fr:items-center fr:justify-center", edgeClass)}>
+        <div
+          className={cn(
+            "fr:flex fr:flex-1 fr:items-center fr:justify-center",
+            edgeClass,
+          )}
+        >
           <ErrorCard
             title={SIDE_PANE_WORDS.pinnedFailed}
             error={pins.error}
@@ -129,7 +134,13 @@ export function PinnedPane({
           <SkeletonRow lead="person" />
         </Skeleton>
       ) : (
-        <div data-scroll-gutter className={cn("fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:pb-4", edgeClass)}>
+        <div
+          data-scroll-gutter
+          className={cn(
+            "fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:pb-4",
+            edgeClass,
+          )}
+        >
           <div className="fr:flex fr:flex-col fr:gap-2.5">
             {shown.length === 0 && hidden === 0 ? (
               <EmptyLine>{SIDE_PANE_WORDS.noPins}</EmptyLine>

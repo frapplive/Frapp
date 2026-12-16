@@ -300,7 +300,7 @@ function payloadFor(
  * Whether the in-app list withholds this row from a caller with `blocked`: a
  * chat row from one of them, or a chat row that records no sender while they
  * have blocked anyone (#2715). The list applies the same rule in its query
- * (`notChatFrom` in the Supabase notification repository); this is the rule for
+ * (`senderNotIn` in the Supabase notification repository); this is the rule for
  * a row already in hand.
  */
 function isWithheldChatRow(

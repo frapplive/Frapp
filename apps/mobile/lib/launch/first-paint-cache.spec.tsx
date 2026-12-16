@@ -61,6 +61,7 @@ import {
   seedFirstPaint,
   withTail,
   withoutTail,
+  writeKeptBackgrounds,
   writeKeptChannels,
   type FirstPaint,
   type KeptTail,
@@ -109,7 +110,7 @@ function tail(channelId: string, rows: RawChatMessage[] = []): KeptTail {
 }
 
 function put(
-  part: "channels" | "blocks" | "tails",
+  part: "channels" | "blocks" | "tails" | "backgrounds",
   value: unknown,
   user = "auth-1",
   chapter: string | null = "chapter-1",
@@ -206,6 +207,36 @@ describe("readFirstPaint", () => {
       (await readFirstPaint("auth-1", "chapter-1", Date.now() + 365 * 864e5))
         .blockFloor,
     ).toEqual(["blocked-1"]);
+  });
+
+  it("reads back each channel's kept background however old, for its own member and chapter (#8037)", async () => {
+    writeKeptBackgrounds(firstPaintGeneration(), "auth-1", "chapter-1", [
+      ["c-letters", "letters"],
+      ["c-dm", "plain"],
+    ]);
+    await settled();
+    put(
+      "backgrounds",
+      {
+        format: FIRST_PAINT_FORMAT,
+        entries: [["c-other", "midnight"]],
+      },
+      "auth-2",
+    );
+
+    const kept = await readFirstPaint(
+      "auth-1",
+      "chapter-1",
+      Date.now() + 365 * 864e5,
+    );
+
+    expect(kept.backgrounds).toEqual([
+      ["c-letters", "letters"],
+      ["c-dm", "plain"],
+    ]);
+    expect((await readFirstPaint("auth-1", "chapter-2")).backgrounds).toEqual(
+      [],
+    );
   });
 
   it("reads as nothing when storage fails", async () => {

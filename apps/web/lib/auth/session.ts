@@ -6,6 +6,7 @@ import {
   closeShellCache,
   reopenShellCache,
 } from "@/lib/shell-cache/shell-cache-clear";
+import { clearKeptChatBackgrounds } from "@/lib/chat/kept-chat-backgrounds";
 
 /**
  * When this tab last started signing itself out. A global sign-out revokes
@@ -33,6 +34,8 @@ export async function signOutCurrentSession(
   // that follows outruns the identity-change effect, and closed, so an answer
   // landing during the round trip isn't written back (#5049).
   closeShellCache();
+  // The same race for the chat backgrounds this browser keeps (#8037).
+  clearKeptChatBackgrounds();
   try {
     const supabase = createSupabaseBrowserClient();
     await supabase.auth.signOut(
