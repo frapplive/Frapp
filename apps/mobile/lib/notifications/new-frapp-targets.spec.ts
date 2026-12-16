@@ -102,15 +102,6 @@ describe("newFrappTargetOf", () => {
     ).toEqual({ path: "/x/meeting?id=m1" });
   });
 
-  it("leaves the recorder's own minutes screen to today's", () => {
-    expect(
-      newFrappTargetOf(
-        { pathname: "/minutes-details", params: { id: "m1", record: "1" } },
-        { event_id: "e1", status: "draft" },
-      ),
-    ).toBeNull();
-  });
-
   it.each([[{ screen: "something_new" }], [{ screen: "discord_import" }]])(
     "leaves %o on the notification list it falls back to",
     (target) => {

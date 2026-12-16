@@ -43,6 +43,11 @@ const state = vi.hoisted(() => ({
   liveRecordings: [] as { event_id: string; user_id: string }[],
   liveRecordingsRead: [] as boolean[],
   toast: vi.fn(),
+  /** Upload a meeting transcript from Start minutes (#8045 step 5). */
+  meetingNotes: true,
+  startMinutes: vi.fn(),
+  sendTranscript: vi.fn(),
+  picked: null as null | { ok: true; text: string } | { ok: false; problem: string },
   startNow: vi.fn(),
   ask: vi.fn(),
   page: { status: "loading" } as EventPage,
@@ -124,12 +129,18 @@ vi.mock("../ui/toast", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks/start-minutes", () => ({
   MinutesStartError: class extends Error {},
-  useStartMinutes: () => ({ start: vi.fn(), isPending: false }),
+  useStartMinutes: () => ({ start: state.startMinutes, isPending: false }),
 }));
-// Upload a meeting transcript (#8045) is `minutes-bar.tsx`'s, proven in
-// `minutes-not-yet.spec.tsx` and the hook's own spec.
+// Upload a meeting transcript (#8045): what it sends is the hook's own
+// spec's; here, that the menu picks, starts the minutes and hands it on.
 vi.mock("@repo/hooks/meeting-transcript", () => ({
-  useSendMeetingTranscript: () => ({ send: vi.fn(), pending: false }),
+  useSendMeetingTranscript: () => ({ send: state.sendTranscript, pending: false }),
+}));
+vi.mock("@/frapp/minutes/transcript-file", () => ({
+  pickMeetingTranscript: async () => state.picked,
+}));
+vi.mock("@/lib/ai/availability", () => ({
+  useAiSurfaces: () => ({ meetingNotes: state.meetingNotes, ready: true }),
 }));
 // The agenda is `event-agenda.spec.tsx`'s; these events draw none.
 vi.mock("@repo/hooks/event-agenda", async (importOriginal) => ({
@@ -291,6 +302,7 @@ import {
   AI_REPORT_COPY,
   AI_SUGGESTION_COPY,
   EMPTY_MEETING_CONTENT,
+  MEETING_TRANSCRIPT_COPY,
   MINUTES_CARD_WORDS,
   MINUTES_DRAFT_COPY,
   MINUTES_PAGE_COPY,
@@ -1681,6 +1693,48 @@ describe("an event's screen on the phone", () => {
       [MINUTES_BAR_WORDS.ownNotes, null],
       [MINUTES_BAR_WORDS.uploadTranscript, null],
     ]);
+    state.minutesBar = null;
+  });
+
+  it("starts the minutes for a picked transcript and hands its words on to be drafted (#8045)", async () => {
+    state.page = ready({ phase: "live", attendanceAction: "Take attendance" });
+    state.minutesBar = { line: null, draftId: null };
+    state.startMinutes.mockResolvedValue({ id: "m9", eventName: "Chapter", existing: false });
+    state.sendTranscript.mockResolvedValue({ ok: true });
+    state.picked = { ok: true, text: "Tess: Call to order" };
+    await draw();
+    const [menu] = tree!.root.findAll((node) => Array.isArray(node.props.entries));
+    const upload = (menu!.props.entries as { label: string; onSelect: () => void }[]).find(
+      (entry) => entry.label === MINUTES_BAR_WORDS.uploadTranscript,
+    )!;
+    await act(async () => upload.onSelect());
+    expect(state.startMinutes).toHaveBeenCalled();
+    expect(state.sendTranscript).toHaveBeenCalledWith(
+      expect.objectContaining({ meetingId: "m9", transcript: "Tess: Call to order" }),
+    );
+    expect(state.toast).toHaveBeenCalledWith({ line: MEETING_TRANSCRIPT_COPY.sent });
+
+    // A file it can't read is said, and nothing is started or sent.
+    state.startMinutes.mockClear();
+    state.sendTranscript.mockClear();
+    state.picked = { ok: false, problem: MEETING_TRANSCRIPT_COPY.wrongType };
+    await act(async () => upload.onSelect());
+    expect(state.toast).toHaveBeenCalledWith({ line: MEETING_TRANSCRIPT_COPY.wrongType });
+    expect(state.startMinutes).not.toHaveBeenCalled();
+    expect(state.sendTranscript).not.toHaveBeenCalled();
+    state.minutesBar = null;
+  });
+
+  it("offers no Upload a meeting transcript where drafting is off (#8045)", async () => {
+    state.page = ready({ phase: "live", attendanceAction: "Take attendance" });
+    state.minutesBar = { line: null, draftId: null };
+    state.meetingNotes = false;
+    await draw();
+    const [menu] = tree!.root.findAll((node) => Array.isArray(node.props.entries));
+    expect(
+      (menu!.props.entries as { label: string }[]).map((entry) => entry.label),
+    ).toEqual([MINUTES_BAR_WORDS.record, MINUTES_BAR_WORDS.ownNotes]);
+    state.meetingNotes = true;
     state.minutesBar = null;
   });
 

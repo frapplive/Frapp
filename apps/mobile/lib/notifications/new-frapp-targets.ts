@@ -89,14 +89,13 @@ const MINUTES_SCREENS: Readonly<Record<string, "minutes" | "transcript">> = {
  * or the suggestions push names the minutes its tasks came from (#7811):
  * where they open in the new Frapp follows the minutes themselves (a draft
  * in the editor, posted minutes on their meeting), so they are read first
- * (`usePushRuntime`). The recorder's own `record=1` stays on today's screen,
- * which draws the recorder.
+ * (`usePushRuntime`). Until #8045 step 5 the old look's recorder kept its own
+ * `record=1` on today's screen; that recorder is gone.
  */
 export function minutesIdOf(target: NotificationTarget): string | null {
   // The suggestions push names the minutes its tasks came from (#7811).
   if (target.pathname === SUGGESTED_TASKS) return param(target, "meetingId");
   if (!MINUTES_SCREENS[target.pathname]) return null;
-  if (param(target, "record") === "1") return null;
   return param(target, "id");
 }
 

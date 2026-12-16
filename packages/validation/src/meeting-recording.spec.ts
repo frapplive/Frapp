@@ -23,7 +23,6 @@ import {
   meetingRecordingLengthLabel,
   meetingRecordingMimeType,
   recordingLengthInWords,
-  recordingSpeakersLabel,
   transcriptTurns,
   recordingSentLabel,
 } from "./meeting-recording";
@@ -269,13 +268,6 @@ describe("transcriptTurns", () => {
 describe("a recording's length and speakers, inside a sentence", () => {
   it("writes the length in lower case", () => {
     expect(recordingLengthInWords(72 * 60)).toBe("1 hour 12 minutes");
-  });
-
-  it("counts the speakers, or says nothing when none were counted", () => {
-    expect(recordingSpeakersLabel(null)).toBe("");
-    expect(recordingSpeakersLabel(0)).toBe("");
-    expect(recordingSpeakersLabel(1)).toBe(", one speaker");
-    expect(recordingSpeakersLabel(4)).toBe(", 4 speakers");
   });
 });
 

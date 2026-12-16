@@ -384,11 +384,17 @@ describe("Record, on New minutes", () => {
     );
   });
 
-  it("offers no Record with no meeting, since a recording runs on the meeting's page (#8045)", () => {
+  it("starts the minutes with no meeting, opens their own page in the new look and starts the recorder (#8045)", async () => {
     render();
-    act(() => latest.newMinutes());
-    expect(data.startButton).not.toBeNull();
-    expect(data.recordButton).toBeNull();
+    await record();
+    await act(async () => data.noticeProps?.onStart());
+    // Nothing on now: No meeting, linked later (Paul, 2026-11-20).
+    expect(data.start).toHaveBeenCalledWith({ meeting_type: "other" });
+    expect(router().push).toHaveBeenCalledWith("/x/minutes?id=m-new");
+    expect(data.recorderStart).toHaveBeenCalledWith(
+      { meetingId: "m-new", eventName: "Minutes", maxSeconds: 3600 },
+      true,
+    );
   });
 
   it("starts the recorder for the meeting on now and opens its page in the new look (#8045)", async () => {

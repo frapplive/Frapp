@@ -9,7 +9,7 @@ import {
 } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { eventPath } from "@/frapp/shell/places";
+import { eventPath, minutesPath } from "@/frapp/shell/places";
 import { asRoute } from "@/lib/href";
 import { BottomSheetModal } from "@gorhom/bottom-sheet";
 import {
@@ -279,14 +279,11 @@ export function useMeetingQuickActions({
       return;
     }
     // The old look's recorder is gone (Paul, 2026-12-15, "Delete now",
-    // #8045): a recording runs on the meeting's page in the new look, where
-    // the recorder bar is. Record is offered only with a meeting picked.
+    // #8045): a recording runs on the meeting's page in the new look, or on
+    // the minutes' own page when there is no meeting, where the recorder bar is.
     const eventId = picked.kind === "event" ? picked.event.id : null;
-    if (!eventId) {
-      router.push({ pathname: "/minutes-details", params: { id: minutes.id } });
-      return;
-    }
-    const open = () => router.push(asRoute(eventPath(eventId)));
+    const open = () =>
+      router.push(asRoute(eventId ? eventPath(eventId) : minutesPath(minutes.id)));
     if (minutes.existing && !(await freeToRecord(minutes.id))) {
       open();
       confirm(MEETING_START_COPY.hasRecording(minutes.eventName));
@@ -297,7 +294,7 @@ export function useMeetingQuickActions({
     await recorder.start(
       {
         meetingId: minutes.id,
-        eventId,
+        ...(eventId ? { eventId } : {}),
         eventName: minutes.eventName,
         maxSeconds,
         ...(onPhone ? { keepOnPhone: true as const } : {}),
@@ -355,13 +352,7 @@ export function useMeetingQuickActions({
           pick={pick}
           canStart={choice !== null}
           onStart={async () => (choice ? startMinutes(choice) : null)}
-          // A recording runs on the meeting's page (#8045), so minutes with
-          // no meeting are started, not recorded.
-          onRecord={
-            recordable && !heldId && choice?.kind === "event"
-              ? recordFromSheet
-              : null
-          }
+          onRecord={recordable && !heldId ? recordFromSheet : null}
         />
       ) : null}
     </>

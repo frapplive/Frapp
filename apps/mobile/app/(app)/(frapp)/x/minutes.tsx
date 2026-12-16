@@ -7,7 +7,7 @@ import { firstParam } from "@/lib/route-params";
 
 /**
  * One set of minutes in the one-page editor (#7288): `/x/minutes?id=<id>`,
- * pushed from a draft's Open or Write them by hand on its event's screen,
+ * pushed from a draft's Open or Own notes only on its event's screen,
  * and from posted minutes' Edit minutes.
  */
 export default function NewFrappMinutes() {

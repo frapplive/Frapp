@@ -6,11 +6,13 @@ import type { EventPage } from "@repo/hooks/event-page";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { MinutesStartError, useStartMinutes } from "@repo/hooks/start-minutes";
 import { useSendMeetingTranscript } from "@repo/hooks/meeting-transcript";
+import { useAiSurfaces } from "@repo/hooks/use-ai-surfaces";
 import { MEETING_TRANSCRIPT_COPY } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { openMinutesEditor } from "./minutes-not-yet";
+import { useShellAccess } from "../shell/use-shell-access";
 import { useTranscriptPicker } from "./transcript-upload";
 
 type Ready = Extract<EventPage, { status: "ready" }>;
@@ -34,6 +36,11 @@ export function useMinutesStartButton(page: Ready | null): {
   const minutes = useStartMinutes();
   const [starting, setStarting] = useState(false);
   const transcript = useSendMeetingTranscript();
+  // A transcript is drafted from, so it is offered where drafting is on: the
+  // server has AI and the president has meeting notes on.
+  const drafts = useAiSurfaces({
+    council: useShellAccess().access.kind === "council",
+  }).meetingNotes;
 
   async function minutesId(): Promise<string | null> {
     if (bar?.draftId) return bar.draftId;
@@ -83,11 +90,15 @@ export function useMinutesStartButton(page: Ready | null): {
           if (id) openMinutesEditor(id);
         }),
     },
-    {
-      label: MINUTES_BAR_WORDS.uploadTranscript,
-      icon: "upload",
-      onSelect: picker.open,
-    },
+    ...(drafts
+      ? [
+          {
+            label: MINUTES_BAR_WORDS.uploadTranscript,
+            icon: "upload" as const,
+            onSelect: picker.open,
+          },
+        ]
+      : []),
   ];
 
   return {

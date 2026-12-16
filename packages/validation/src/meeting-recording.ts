@@ -44,9 +44,6 @@ export const MEETING_RECORDING_MIME_TYPES: readonly string[] = [
   ...new Set(RECORDING_FORMATS.flatMap((format) => [...format.types])),
 ];
 
-export const MEETING_RECORDING_EXTENSIONS: readonly string[] =
-  RECORDING_FORMATS.map((format) => format.extension);
-
 export const MEETING_RECORDING_FORMATS_LABEL =
   "M4A, MP3, WAV, AAC, OGG or FLAC";
 
@@ -353,12 +350,6 @@ export const MEETING_RECORDER_NOTICE = {
 /** "1 hour 12 minutes" inside a sentence. */
 export function recordingLengthInWords(seconds: number): string {
   return meetingRecordingLengthLabel(seconds).toLowerCase();
-}
-
-/** ", 4 speakers" after a transcript's length; nothing when none were counted. */
-export function recordingSpeakersLabel(count: number | null): string {
-  if (!count) return "";
-  return count === 1 ? ", one speaker" : `, ${count} speakers`;
 }
 
 /** "58 MB" or "640 KB", for the upload line. */

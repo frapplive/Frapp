@@ -346,7 +346,17 @@ function StartCard({
           <Button
             size="base"
             label={MINUTES_NOT_YET_COPY.uploadTranscript}
-            pending={card.drafting}
+            // Held while the notes load or a draft runs; grey with Draft's
+            // word when the chapter has drafting off.
+            pending={card.addingTranscript || card.drafting || card.loadingNotes}
+            unmet={
+              card.canAddTranscript ||
+              card.addingTranscript ||
+              card.drafting ||
+              card.loadingNotes
+                ? null
+                : MEETING_DRAFT_OFF_WORD
+            }
             onPress={() => void uploadTranscript()}
           />
           <View style={styles.fill} />

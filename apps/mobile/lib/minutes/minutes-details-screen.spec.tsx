@@ -381,12 +381,7 @@ describe("a link from outside the app (3B12, #7290)", () => {
     expect(asked({ id: "m1", from: "link" })).toEqual(["m1", "minutes", true]);
   });
 
-  it("keeps the recorder's own record=1, and today's own opens, on this screen", () => {
-    expect(asked({ id: "m1", from: "link", record: "1" })).toEqual([
-      "m1",
-      "minutes",
-      false,
-    ]);
+  it("keeps today's own opens on this screen", () => {
     expect(asked({ id: "m1" })).toEqual(["m1", "minutes", false]);
   });
 
@@ -439,6 +434,31 @@ describe("Recording on the minutes screen", () => {
     expect(button(tree, "Link a meeting")).toBeDefined();
   });
 
+  it("records on the phone where transcription isn't set up, from the new page (#5289, #8045)", () => {
+    state.recording = { ...available, available: false };
+    state.meeting = meeting({ content: EMPTY });
+    const tree = render();
+    expect(button(tree, MEETING_RECORDER_COPY.record)).toBeDefined();
+    expect(state.notesProps).toMatchObject({ recording: null });
+  });
+
+  it("opens the minutes' own page for Record when they have no meeting (#8045)", () => {
+    state.recording = available;
+    state.meeting = meeting({ content: EMPTY, event_id: null });
+    const tree = render();
+    act(() => button(tree, MEETING_RECORDER_COPY.record).props.onPress());
+    expect(vi.mocked(expoRouter.useRouter)().push).toHaveBeenCalledWith(
+      "/x/minutes?id=m1",
+    );
+  });
+
+  it("says where a recording stands while it is sent and written out (#8045)", () => {
+    state.recording = { ...available, status: "transcribing" };
+    state.meeting = meeting({ content: EMPTY });
+    const tree = render();
+    expect(screenText(tree)).toContain(MEETING_RECORDER_COPY.status.drafting);
+  });
+
   it("puts Post at the bottom, not Record, once the minutes have words", () => {
     state.recording = available;
     const tree = render();
@@ -447,7 +467,7 @@ describe("Recording on the minutes screen", () => {
   });
 
   it.each([
-    ["transcription isn't set up", () => (state.recording = { ...available, available: false })],
+    ["the server already holds a recording", () => (state.recording = { ...available, status: "transcribing" })],
     ["a member can't edit them", () => (state.meeting = meeting({ content: EMPTY, can_edit: false }))],
     [
       "they're posted",
@@ -458,11 +478,10 @@ describe("Recording on the minutes screen", () => {
           posted_at: "2026-11-10T02:00:00Z",
         })),
     ],
-    ["drafting is off", () => (state.surfaces = { available: true, meetingNotes: false, ready: true })],
+    ["the AI reads are out, with drafting off", () => (state.surfaces = { available: true, meetingNotes: false, ready: false })],
     ["the server's answer is out", () => (state.recordingPending = true)],
     ["the server's answer failed", () => (state.recordingFailed = true)],
     ["the editor lacks meetings:record", () => (state.permissions = ["meetings:edit"])],
-    ["there is no meeting to record on", () => (state.meeting = meeting({ content: EMPTY, event_id: null }))],
   ])("offers no Record when %s", (_why, set) => {
     state.recording = available;
     state.meeting = meeting({ content: EMPTY });

@@ -2,7 +2,11 @@ import { createElement, type ReactNode } from "react";
 import { act, renderHook } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { MEETING_DRAFT_FAILURE_COPY } from "@repo/validation";
+import {
+  MEETING_DRAFT_FAILURE_COPY,
+  MEETING_NOTES_COPY,
+  MEETING_NOTES_MAX_LENGTH,
+} from "@repo/validation";
 
 const api = vi.hoisted(() => ({
   GET: vi.fn(),
@@ -95,5 +99,20 @@ describe("useSendMeetingTranscript", () => {
       problem: MEETING_DRAFT_FAILURE_COPY.consent_required,
     });
     expect(api.PUT).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses notes and transcript past the limit, saving and drafting nothing", async () => {
+    const long = "a".repeat(MEETING_NOTES_MAX_LENGTH);
+    api.GET.mockImplementation(async () => ({
+      data: { mine: { notes: long }, takers: [] },
+      error: undefined,
+    }));
+    const joined = long.length + 2 + "Tess: Call to order".length;
+    expect(await send()).toEqual({
+      ok: false,
+      problem: MEETING_NOTES_COPY.tooLong(MEETING_NOTES_MAX_LENGTH, joined),
+    });
+    expect(api.PUT).not.toHaveBeenCalled();
+    expect(api.POST).not.toHaveBeenCalled();
   });
 });

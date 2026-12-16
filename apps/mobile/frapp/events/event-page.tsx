@@ -105,7 +105,8 @@ type RecorderParts = {
  * there is no bar: people open it to read, and People still marks it
  * (#7976). While the meeting is on, a note-taker gets Start minutes
  * (`minutes-bar.tsx`, #7282) as the bar's white button, Take attendance
- * beside it, which asks Record or Write by hand. Record makes the bar the
+ * beside it, which asks Record, Own notes only or Upload a meeting
+ * transcript (#8045). Record makes the bar the
  * recorder until the recording stops (`event-recorder.tsx`,
  * `minutes/recorder-bar.tsx`, #8045); the header keeps the event's name.
  * While any phone records the meeting, the head says Recording beside who

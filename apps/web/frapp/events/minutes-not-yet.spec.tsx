@@ -26,6 +26,7 @@ const state = vi.hoisted(() => ({
   card: null as unknown,
   pushHref: vi.fn(),
   toast: vi.fn(),
+  recording: null as null | { status: string; failure_message?: string | null },
 }));
 
 vi.mock("@/lib/address/address", () => ({
@@ -35,6 +36,9 @@ vi.mock("../ui/toast", () => ({ toast: state.toast }));
 vi.mock("@repo/hooks/minutes-not-yet", () => ({
   useMinutesNotYet: () => state.notYet,
   useMinutesStartCard: () => state.card,
+}));
+vi.mock("@repo/hooks/use-meetings", () => ({
+  useMeetingRecording: () => ({ data: state.recording }),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -60,6 +64,8 @@ function card(overrides: Partial<MinutesStartCard> = {}): MinutesStartCard {
     drafting: false,
     draft: vi.fn(async () => {}),
     addTranscript: vi.fn(async () => {}),
+    canAddTranscript: true,
+    addingTranscript: false,
     byHand: vi.fn(async () => "m9"),
     others: [],
     noteTakersLine: "Only you",
@@ -84,6 +90,7 @@ beforeEach(() => {
   state.card = card();
   state.pushHref.mockReset();
   state.toast.mockReset();
+  state.recording = null;
 });
 afterEach(cleanup);
 
@@ -250,6 +257,17 @@ describe("the start card", () => {
     await waitFor(() =>
       expect(taking.addTranscript).toHaveBeenCalledWith("Tess: Call to order"),
     );
+  });
+
+  it("says where a recording the phone made stands, and why it failed (#8045)", () => {
+    state.card = card({ meetingId: "m1" });
+    state.recording = { status: "transcribing" };
+    const { unmount } = show(start);
+    expect(screen.getByText(/Drafting minutes/)).toBeTruthy();
+    unmount();
+    state.recording = { status: "failed", failure_message: "The audio couldn't be read." };
+    show(start);
+    expect(screen.getByText("The audio couldn't be read.")).toBeTruthy();
   });
 
   it("refuses a file it can't read as a transcript, and drafts nothing", async () => {

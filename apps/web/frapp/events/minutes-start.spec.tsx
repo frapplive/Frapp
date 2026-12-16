@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   openEditor: vi.fn(),
   send: vi.fn(),
   toast: vi.fn(),
+  meetingNotes: true,
 }));
 
 vi.mock("@repo/hooks/meeting-capture", async (importOriginal) => ({
@@ -32,6 +33,12 @@ vi.mock("@repo/hooks/meeting-transcript", () => ({
   useSendMeetingTranscript: () => ({ send: state.send, pending: false }),
 }));
 vi.mock("../ui/toast", () => ({ toast: state.toast }));
+vi.mock("@repo/hooks/use-ai-surfaces", () => ({
+  useAiSurfaces: () => ({ meetingNotes: state.meetingNotes }),
+}));
+vi.mock("../shell/use-shell-access", () => ({
+  useShellAccess: () => ({ access: { kind: "chapter" } }),
+}));
 
 import { useMinutesStartButton } from "./minutes-start";
 
@@ -52,6 +59,7 @@ beforeEach(() => {
   state.openEditor.mockReset();
   state.send.mockReset();
   state.toast.mockReset();
+  state.meetingNotes = true;
 });
 afterEach(cleanup);
 
@@ -122,5 +130,15 @@ describe("Start minutes on the web", () => {
       expect(state.toast).toHaveBeenCalledWith({ line: "Turn on Frapp Intelligence first" }),
     );
     expect(state.start).not.toHaveBeenCalled();
+  });
+
+  it("offers Own notes only alone where drafting is off (#8045)", async () => {
+    state.bar = { line: null, draftId: null };
+    state.meetingNotes = false;
+    const user = userEvent.setup();
+    render(<Host />);
+    await user.click(screen.getByRole("button", { name: "Start minutes" }));
+    expect(await screen.findAllByRole("menuitem")).toHaveLength(1);
+    screen.getByRole("menuitem", { name: "Own notes only" });
   });
 });

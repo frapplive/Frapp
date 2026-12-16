@@ -61,6 +61,7 @@ vi.mock("@repo/hooks", () => ({
 }));
 
 import {
+  MEETING_DRAFT_OFF_WORD,
   MEETING_NOTES_COPY,
   MEETING_RECORDER_COPY,
   MEETING_TRANSCRIPT_COPY,
@@ -82,6 +83,8 @@ function card(overrides: Partial<MinutesStartCard> = {}): MinutesStartCard {
     drafting: false,
     draft: vi.fn(async () => undefined),
     addTranscript: vi.fn(async () => undefined),
+    canAddTranscript: true,
+    addingTranscript: false,
     byHand: vi.fn(async () => "m1"),
     others: [],
     noteTakersLine: "Only you",
@@ -384,6 +387,18 @@ describe("a meeting with no minutes yet, on the phone", () => {
     await press(MINUTES_NOT_YET_COPY.uploadTranscript);
     expect(state.toast).toHaveBeenCalledWith({ line: MEETING_TRANSCRIPT_COPY.wrongType });
     expect(state.card.addTranscript).toHaveBeenCalledTimes(1);
+  });
+
+  it("holds Upload a meeting transcript grey with Draft's word when drafting is off", async () => {
+    state.slot = { status: "start", meetingId: "m1", role: "author", authorName: null };
+    state.card = card({ canAddTranscript: false });
+    await draw();
+    const [upload] = tree!.root.findAll(
+      (node) =>
+        node.props.label === MINUTES_NOT_YET_COPY.uploadTranscript &&
+        node.props.unmet !== undefined,
+    );
+    expect(upload!.props.unmet).toBe(MEETING_DRAFT_OFF_WORD);
   });
 
   it("opens the member's own draft from its row", async () => {

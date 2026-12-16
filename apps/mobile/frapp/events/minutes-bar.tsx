@@ -8,6 +8,7 @@ import { errorCopy } from "@repo/hooks/error-copy";
 import { useSendMeetingTranscript } from "@repo/hooks/meeting-transcript";
 import { MEETING_TRANSCRIPT_COPY } from "@repo/validation";
 import { pickMeetingTranscript } from "../minutes/transcript-file";
+import { useAiSurfaces } from "@/lib/ai/availability";
 import { minutesPath } from "../shell/places";
 import { Menu, useMenu } from "../ui/menu";
 import { toast } from "../ui/toast";
@@ -47,7 +48,8 @@ export interface MinutesStart {
  *
  * Each starts the minutes on this meeting, or opens the draft already on it
  * that this officer may write in. With no `onRecord` (another phone is
- * recording the meeting) Record is left out and the other two stay.
+ * recording the meeting) Record is left out and the other two stay; Upload
+ * a meeting transcript is left out where drafting is off.
  */
 export function useMinutesStart(
   page: Ready | null,
@@ -58,6 +60,9 @@ export function useMinutesStart(
   const minutes = useStartMinutes();
   const menu = useMenu();
   const transcript = useSendMeetingTranscript();
+  // A transcript is drafted from, so it is offered where drafting is on: the
+  // server has AI and the president has meeting notes on.
+  const drafts = useAiSurfaces().meetingNotes;
   const [going, setGoing] = useState(false);
   if (!page || !bar) return null;
 
@@ -143,11 +148,15 @@ export function useMinutesStart(
             icon: "edit",
             onSelect: () => void go("write"),
           },
-          {
-            label: MINUTES_BAR_WORDS.uploadTranscript,
-            icon: "upload",
-            onSelect: () => void upload(),
-          },
+          ...(drafts
+            ? [
+                {
+                  label: MINUTES_BAR_WORDS.uploadTranscript,
+                  icon: "upload" as const,
+                  onSelect: () => void upload(),
+                },
+              ]
+            : []),
         ]}
       />
     ),

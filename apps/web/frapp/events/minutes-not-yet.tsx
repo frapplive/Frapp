@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { memberLabel, useMemberDisplayNames, useViewerUserId } from "@repo/hooks";
+import { useMeetingRecording } from "@repo/hooks/use-meetings";
 import {
   useMinutesNotYet,
   useMinutesStartCard,
@@ -22,6 +23,7 @@ import {
   MINUTES_REQUEST_COPY,
   minutesEditorWebHref,
   MEETING_RECORDER_COPY,
+  MEETING_RECORDING_FAILURE_COPY,
   notesSaveStatusLine,
 } from "@repo/validation";
 import { pushAddressHref } from "@/lib/address/address";
@@ -260,6 +262,11 @@ function StartCard({
   });
   const author = role === "author";
   const transcript = useTranscriptPicker((text) => void card.addTranscript(text));
+  // A recording the phone made for these minutes, while it is sent and
+  // written out, or why it failed: the line Upload a recording drew before it
+  // was removed (#8045 step 5).
+  const recordingRead = useMeetingRecording(card.meetingId, { enabled: author });
+  const recordingLine = recordingStatusLine(recordingRead.data ?? null);
   const box = useRef<HTMLTextAreaElement | null>(null);
   useLayoutEffect(() => growField(box.current), [card.notes]);
 
@@ -324,7 +331,21 @@ function StartCard({
           >
             {COPY.draft}
           </Button>
-          <Button size="small" disabled={card.drafting} onClick={transcript.open}>
+          <Button
+            size="small"
+            // Held while the notes load or a draft runs; grey with Draft's
+            // word when the chapter has drafting off.
+            pending={card.addingTranscript || card.drafting || card.loadingNotes}
+            unmet={
+              card.canAddTranscript ||
+              card.addingTranscript ||
+              card.drafting ||
+              card.loadingNotes
+                ? null
+                : MEETING_DRAFT_OFF_WORD
+            }
+            onClick={transcript.open}
+          >
             {COPY.uploadTranscript}
           </Button>
           <LinkButton
@@ -345,9 +366,31 @@ function StartCard({
         </p>
       ) : null}
       {author ? <NoteTakers card={card} /> : null}
+      {author && recordingLine ? (
+        <p aria-live="polite" className="fr:m-0 fr:text-meta fr:text-text-muted">
+          {recordingLine}
+        </p>
+      ) : null}
       {author ? transcript.input : null}
     </section>
   );
+}
+
+/** Where a server recording stands, in the phone recorder's status words. */
+function recordingStatusLine(
+  recording: { status: string; failure_message?: string | null } | null,
+): string | null {
+  const words = MEETING_RECORDER_COPY.status;
+  switch (recording?.status) {
+    case "uploading":
+      return words.sending(null);
+    case "transcribing":
+      return `${words.drafting}. ${words.draftingNote}`;
+    case "failed":
+      return recording.failure_message ?? MEETING_RECORDING_FAILURE_COPY.failed;
+    default:
+      return null;
+  }
 }
 
 /** Note-takers · Only you, and Add a note-taker for whoever may. */

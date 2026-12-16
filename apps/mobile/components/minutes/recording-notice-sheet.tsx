@@ -25,7 +25,7 @@ import { BottomSheetScrollView } from "@/lib/sheet-scrollables";
  * any other way: Record on the minutes screen opens this, and only Start
  * recording here, with the box ticked, opens the microphone.
  *
- * It is the upload step's notice (`recording-upload.tsx` on the web) said
+ * It is the notice the web's upload step said (removed in #8045 step 5)
  * before the fact: the same rule, the same script to read aloud, the same
  * Standards line, and one tick. Otter and the iPhone's own call recording
  * both announce a recording to the room before it starts; here the officer

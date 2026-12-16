@@ -4,7 +4,7 @@
  */
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { EMPTY_MEETING_CONTENT } from "@repo/validation";
+import { EMPTY_MEETING_CONTENT, MEETING_NOTES_MAX_LENGTH } from "@repo/validation";
 import { useMinutesNotYet, useMinutesStartCard } from "./minutes-not-yet";
 
 const state = vi.hoisted(() => ({
@@ -22,6 +22,7 @@ const state = vi.hoisted(() => ({
   start: vi.fn(),
   save: vi.fn(),
   invalidate: vi.fn(),
+  requestDraft: vi.fn(),
 }));
 
 const query = (data: unknown, error: unknown = null) => ({
@@ -31,7 +32,7 @@ const query = (data: unknown, error: unknown = null) => ({
   isPending: data === undefined && error === null,
   isSuccess: data !== undefined && error === null,
   isFetching: false,
-  refetch: vi.fn(),
+  refetch: vi.fn(async () => ({ data })),
 });
 
 vi.mock("./chapter-gates", () => ({ useMeetingsOn: () => state.on }));
@@ -75,7 +76,7 @@ vi.mock("./use-meetings", () => ({
   useMeetingNotes: () => query(undefined),
   useMeetingRecording: () => query(state.recording),
   useAddMeetingNoteTaker: () => ({ mutateAsync: vi.fn() }),
-  useRequestMeetingDraft: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useRequestMeetingDraft: () => ({ mutateAsync: state.requestDraft, isPending: false }),
   useSaveMeetingNotes: () => ({ mutateAsync: state.save }),
 }));
 
@@ -276,5 +277,73 @@ describe("useMinutesStartCard, starting the minutes", () => {
     expect(state.start).toHaveBeenCalledTimes(1);
     expect(state.invalidate).toHaveBeenCalledWith({ queryKey: ["meetings", "c1"] });
     expect(card.result.current.problem).toMatch(/Someone else started minutes/);
+  });
+});
+
+describe("useMinutesStartCard, Upload a meeting transcript (#8045 step 5)", () => {
+  const mount = (meetingId: string | null = null) =>
+    renderHook(() =>
+      useMinutesStartCard({
+        eventId: "e1",
+        eventName: "Chapter",
+        eventStart: "2026-11-29T23:48:00Z",
+        meetingId,
+        role: "author",
+      }),
+    );
+
+  beforeEach(() => {
+    state.requestDraft.mockReset();
+    state.requestDraft.mockResolvedValue({ status: "drafting" });
+    state.start.mockResolvedValue({ id: "m1", eventName: "Chapter", existing: false });
+    state.save.mockResolvedValue({});
+    state.meeting = { id: "m1", updated_at: "v1", content: EMPTY_MEETING_CONTENT };
+  });
+
+  it("puts the transcript under the notes in the box and drafts from both", async () => {
+    const card = mount();
+    // The first keystroke starts the minutes; the card has their id after.
+    await act(async () => card.result.current.change("Dues talk"));
+    expect(card.result.current.meetingId).toBe("m1");
+    expect(card.result.current.canAddTranscript).toBe(true);
+    await act(async () => card.result.current.addTranscript("Tess: Call to order"));
+    const joined = "Dues talk\n\nTess: Call to order";
+    expect(card.result.current.notes).toBe(joined);
+    expect(state.requestDraft).toHaveBeenCalledWith({
+      id: "m1",
+      body: expect.objectContaining({ notes: joined, expected_updated_at: "v1" }),
+    });
+  });
+
+  it("refuses notes and transcript past the limit, leaving the box as it was", async () => {
+    const card = mount();
+    act(() => card.result.current.change("Dues talk"));
+    await act(async () =>
+      card.result.current.addTranscript("a".repeat(MEETING_NOTES_MAX_LENGTH)),
+    );
+    expect(card.result.current.notes).toBe("Dues talk");
+    expect(card.result.current.problem).toMatch(/up to 160,000 characters/);
+    expect(state.requestDraft).not.toHaveBeenCalled();
+  });
+
+  it("holds while saved notes are still being read, so nothing is written over them", async () => {
+    // Started minutes whose notes and draft reads haven't answered: the box
+    // isn't seeded.
+    state.draft = undefined as unknown as null;
+    const card = mount("m1");
+    expect(card.result.current.loadingNotes).toBe(true);
+    expect(card.result.current.canAddTranscript).toBe(false);
+    await act(async () => card.result.current.addTranscript("Tess: Hi"));
+    expect(card.result.current.notes).toBe("");
+    expect(state.save).not.toHaveBeenCalled();
+    expect(state.requestDraft).not.toHaveBeenCalled();
+    state.draft = null;
+  });
+
+  it("is grey on Draft's terms when the chapter has drafting off", () => {
+    state.draft = { status: "none", blocked: "chapter_off" };
+    const card = mount("m1");
+    expect(card.result.current.canAddTranscript).toBe(false);
+    state.draft = null;
   });
 });

@@ -5,9 +5,10 @@ import { MEETING_NOTES_MAX_LENGTH } from "./meeting-draft";
  * either, record with the add your own notes option underneath, or own notes
  * only, or upload a meeting transcript"): a transcript the person already
  * has, such as the one a video call exports, read on the device and handed
- * to the drafter as the officer's notes. The notes path already knows a
- * transcript when it sees one (`notesLookLikeTranscript`), so the draft says
- * "Drafted from your transcript". No endpoint of its own.
+ * to the drafter as the officer's notes. No endpoint of its own. A long one
+ * reads as a pasted transcript (`notesLookLikeTranscript`: past 3,000
+ * characters, since the timings are dropped), folded into its card, and the
+ * draft says "Drafted from your transcript"; a short one drafts as notes.
  *
  * Zoom, Teams and Meet export `.vtt` (WebVTT) or `.txt`; other tools give
  * `.srt` or `.md`. Word and PDF are not read: their text needs a parser this
@@ -15,16 +16,10 @@ import { MEETING_NOTES_MAX_LENGTH } from "./meeting-draft";
  */
 export const MEETING_TRANSCRIPT_EXTENSIONS = [".txt", ".vtt", ".srt", ".md"] as const;
 
-/** The file picker's filter on web, and the types the phone's picker asks for. */
-export const MEETING_TRANSCRIPT_ACCEPT = [
-  ...MEETING_TRANSCRIPT_EXTENSIONS,
-  "text/plain",
-  "text/vtt",
-  "text/markdown",
-  "application/x-subrip",
-].join(",");
-
-/** The phone's picker asks for these types; the name's ending is checked after. */
+/**
+ * The types the pickers ask for: the phone's picker by these, the web's
+ * `accept` by these and the endings. The name's ending is checked after.
+ */
 export const MEETING_TRANSCRIPT_MIME_TYPES = [
   "text/plain",
   "text/vtt",
@@ -36,6 +31,12 @@ export const MEETING_TRANSCRIPT_MIME_TYPES = [
   "application/octet-stream",
 ] as const;
 
+/** The web file picker's `accept`: every ending and every type. */
+export const MEETING_TRANSCRIPT_ACCEPT = [
+  ...MEETING_TRANSCRIPT_EXTENSIONS,
+  ...MEETING_TRANSCRIPT_MIME_TYPES,
+].join(",");
+
 /**
  * The most a file may weigh before it is read at all: four times the notes'
  * limit, since cue timings and numbers are dropped from a caption file.
@@ -43,7 +44,7 @@ export const MEETING_TRANSCRIPT_MIME_TYPES = [
 export const MEETING_TRANSCRIPT_MAX_BYTES = MEETING_NOTES_MAX_LENGTH * 4;
 
 export const MEETING_TRANSCRIPT_COPY = {
-  wrongType: "Use a .txt, .vtt or .srt file",
+  wrongType: "Use a .txt, .vtt, .srt or .md file",
   empty: "That file has no words in it",
   tooBig: "That file is too big to be a transcript",
   unreadable: "Couldn't read that file",
@@ -72,6 +73,32 @@ const VTT_BLOCK = /^(?:WEBVTT|NOTE|STYLE|REGION)(?:\s|$)/u;
 /** `<v Tess Vaughn>Hello` → `Tess Vaughn: Hello`. */
 const VOICE_TAG = /^<v(?:\.[^\s>]+)*\s+([^>]+)>/u;
 const TAG = /<[^>]+>/gu;
+/** The character references WebVTT escapes cue text with, and the common named ones. */
+const NAMED: Record<string, string> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: " ",
+  lrm: "",
+  rlm: "",
+};
+const ENTITY = /&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));/giu;
+
+/** `Q&amp;A &lt;$50&gt;` → `Q&A <$50>`; an unknown name is left as written. */
+function decodeEntities(text: string): string {
+  return text.replace(ENTITY, (whole, dec?: string, hex?: string, name?: string) => {
+    if (dec || hex) {
+      const code = dec ? Number(dec) : Number.parseInt(hex!, 16);
+      return Number.isFinite(code) && code > 0 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : whole;
+    }
+    const known = NAMED[name!.toLowerCase()];
+    return known === undefined ? whole : known;
+  });
+}
 
 /**
  * A caption file's speech, one cue a line: the header, cue numbers, timings
@@ -101,8 +128,8 @@ export function meetingTranscriptText(name: string, raw: string): string {
       .filter((line) => !CUE_TIMING.test(line))
       .map((line) => {
         const voice = VOICE_TAG.exec(line);
-        const said = line.replace(TAG, "").trim();
-        return voice ? `${voice[1]!.trim()}: ${said}` : said;
+        const said = decodeEntities(line.replace(TAG, "")).trim();
+        return voice ? `${decodeEntities(voice[1]!).trim()}: ${said}` : said;
       })
       .filter((line) => line && !(timing === -1 && CUE_NUMBER.test(line)));
     if (speech.length > 0) cues.push(speech.join(" "));

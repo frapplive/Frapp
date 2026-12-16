@@ -89,7 +89,7 @@ import {
   TrashGlyph,
 } from "@/components/control-glyphs";
 import { HeaderButton } from "@/components/header-button";
-import { eventPath } from "@/frapp/shell/places";
+import { eventPath, minutesPath } from "@/frapp/shell/places";
 import { asRoute } from "@/lib/href";
 import {
   useItemMenu,
@@ -129,6 +129,7 @@ import { confirmAlert } from "@/lib/minutes/meetings-on";
 import { recorderMeetingId } from "@/lib/minutes/recorder/machine";
 import {
   recorderBusy,
+  recordingStatus,
   writeOutSettled,
 } from "@/lib/minutes/recorder/row-view";
 import { seriesRows } from "@/lib/minutes/series";
@@ -185,8 +186,8 @@ export default function MinutesDetailsScreen() {
  * A push or a link from outside the app (`lib/links/link-handoff.ts`) opens
  * the minutes where the new Frapp keeps them, for an account whose preview
  * switch answers on (3B12, #7290): posted on their meeting's screen, a
- * draft in the editor. Today's own pushes never carry the mark, nor does
- * the recorder's `record=1`, so they keep this screen. While the hand-off
+ * draft in the editor. Today's own pushes never carry the mark, so they keep
+ * this screen. While the hand-off
  * waits, the loading skeleton shows.
  */
 function MinutesDetailsRoute() {
@@ -196,7 +197,7 @@ function MinutesDetailsRoute() {
   const held = useMinutesLinkHandoff(
     firstParam(params.id) || null,
     "minutes",
-    arrivedByLink(params.from) && firstParam(params.record) !== "1",
+    arrivedByLink(params.from),
   );
   if (!held) return <MinutesDetailsScreenBody />;
   return (
@@ -207,10 +208,7 @@ function MinutesDetailsRoute() {
 }
 
 function MinutesDetailsScreenBody() {
-  const params = useLocalSearchParams<{
-    id?: string | string[];
-    record?: string | string[];
-  }>();
+  const params = useLocalSearchParams<{ id?: string | string[] }>();
   const id = Array.isArray(params.id) ? params.id[0] : (params.id ?? "");
   const meetingQuery = useMeeting(id || null);
   // Named from a minutes list already read (an event's row, a series) while
@@ -374,19 +372,37 @@ function LoadedMinutes({
   const { state: recorderState, recorder: phoneRecorder } =
     useMeetingRecorder();
   const heldHere = recorderMeetingId(recorderState) === meeting.id;
-  // A recording kept on the phone to listen back to never holds the bottom.
-  const liveHere = heldHere && recorderState.phase !== "kept";
+  // Only an open microphone holds the bottom: a recording being saved or sent
+  // says so in the status line, and one kept on the phone keeps the pill at
+  // the top (`components/minutes/recording-bar.tsx`).
+  const liveHere =
+    heldHere &&
+    (recorderState.phase === "starting" || recorderState.phase === "recording");
+  // Record where the new page could: this member records minutes, the
+  // reads have answered, and the server holds no recording for them yet. A
+  // server that can't write it out still records on the phone (#5289).
   const recordable =
     finishing &&
+    !heldHere &&
     mayRecordMinutes &&
-    recorderOffered &&
     writeOutSettled(ai, notesOffered ? recordingQuery : null) &&
-    (recordingState?.status === "none" || recordingState?.status === "failed");
+    (!recordingState ||
+      recordingState.status === "none" ||
+      recordingState.status === "failed");
   const eventId = meeting.event_id;
+  // The meeting's page, or the minutes' own page when they have no event.
   const openRecorder =
-    eventId && (liveHere || recordable)
-      ? () => router.push(asRoute(eventPath(eventId)))
+    liveHere || recordable
+      ? () =>
+          router.push(
+            asRoute(eventId ? eventPath(eventId) : minutesPath(meeting.id)),
+          )
       : null;
+  // "Sending recording", then "Drafting minutes" while it is written out.
+  const recordingLine = recordingStatus(meeting.id, recorderState, recordingState, {
+    drafting,
+    offline: false,
+  });
   const busy = recorderBusy(meeting.id, recorderState, recordingState);
   const transcript =
     recordingState?.status === "ready" ? recordingState.transcript : null;
@@ -1097,6 +1113,16 @@ function LoadedMinutes({
               />
             </View>
           </StickyHeader>
+        ) : null}
+
+        {recordingLine ? (
+          <Text accessibilityLiveRegion="polite" style={styles.meta}>
+            {recordingLine.kind === "sending"
+              ? MEETING_RECORDER_COPY.status.sending(recordingLine.percent)
+              : recordingLine.kind === "drafting"
+                ? `${MEETING_RECORDER_COPY.status.drafting}. ${MEETING_RECORDER_COPY.status.draftingNote}`
+                : MEETING_RECORDER_COPY.status.offline}
+          </Text>
         ) : null}
 
         {/* The start box's question, as on web: nothing is written yet. */}

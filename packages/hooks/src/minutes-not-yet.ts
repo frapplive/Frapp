@@ -202,6 +202,10 @@ export interface MinutesStartCard {
    * it. A refusal leaves it in the box and says why.
    */
   addTranscript: (transcript: string) => Promise<void>;
+  /** Upload a meeting transcript can be pressed: grey on Draft's terms and while the notes load. */
+  canAddTranscript: boolean;
+  /** From the pick until the draft request answers. */
+  addingTranscript: boolean;
   /** Start the minutes if they aren't, then answer their id for the editor. */
   byHand: () => Promise<string | null>;
   /** The others taking notes, by name. */
@@ -222,7 +226,8 @@ export interface MinutesStartCard {
 
 /**
  * The start card's work (R15Meetings, "The same meeting, for whoever takes
- * the minutes"): the notes box, Draft the minutes, Write them by hand, and
+ * the minutes"): the notes box, Draft the minutes, Upload a meeting
+ * transcript, Own notes only, and
  * the note-takers. The first keystroke, by-hand press or added note-taker
  * starts the minutes (`useStartMinutes`), then carries on. A note-taker
  * someone added writes notes only.
@@ -276,11 +281,13 @@ export function useMinutesStartCard({
   const addTaker = useAddMeetingNoteTaker();
   const names = useMemberDisplayNames();
   const [problem, setProblem] = useState<string | null>(null);
+  const [addingTranscript, setAddingTranscript] = useState(false);
   const [startPromise, setStartPromise] = useState<Promise<string | null> | null>(
     null,
   );
   // A start that failed isn't tried again on every keystroke: only a press
-  // (Draft, Write them by hand, Upload, Add a note-taker) tries again.
+  // (Draft, Own notes only, Upload a meeting transcript, Add a note-taker)
+  // tries again.
   const [startFailed, setStartFailed] = useState(false);
   const queryClient = useQueryClient();
   const chapterId = useActiveChapterId();
@@ -333,6 +340,15 @@ export function useMinutesStartCard({
         MEETING_DRAFT_FAILURE_COPY[draftState.failure])
       : null;
 
+  // Offered on the terms Draft the minutes is (`canDraft`), once the box
+  // holds the notes already saved.
+  const canAddTranscript =
+    role === "author" &&
+    seeded &&
+    draftState?.blocked !== "chapter_off" &&
+    !drafting &&
+    !addingTranscript;
+
   async function draftFrom(typed: string): Promise<void> {
       const text = typed.trim();
       if (!text && !recordingReady) {
@@ -382,11 +398,25 @@ export function useMinutesStartCard({
       !drafting,
     drafting,
     draft: () => draftFrom(autosave.text),
+    canAddTranscript,
+    addingTranscript,
     addTranscript: async (transcript) => {
+      // Built on the notes the box holds: before they are read it would
+      // write the transcript over them.
+      if (!canAddTranscript) return;
       const notes = notesWithTranscript(autosave.text, transcript);
+      if (notes.length > MEETING_NOTES_MAX_LENGTH) {
+        setProblem(MEETING_NOTES_COPY.tooLong(MEETING_NOTES_MAX_LENGTH, notes.length));
+        return;
+      }
       setProblem(null);
-      autosave.change(notes);
-      await draftFrom(notes);
+      setAddingTranscript(true);
+      try {
+        autosave.change(notes);
+        await draftFrom(notes);
+      } finally {
+        setAddingTranscript(false);
+      }
     },
     byHand: async () => {
       const id = await ensureStarted();

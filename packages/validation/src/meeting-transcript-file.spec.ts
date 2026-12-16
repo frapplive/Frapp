@@ -60,6 +60,13 @@ describe("meetingTranscriptText", () => {
     );
   });
 
+  it("decodes the character references WebVTT escapes cue text with", () => {
+    const vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n<v Smith &amp; Co>Q&amp;A after dues &lt;$50&gt;&#33; &bogus;\n";
+    expect(meetingTranscriptText("call.vtt", vtt)).toBe(
+      "Smith & Co: Q&A after dues <$50>! &bogus;",
+    );
+  });
+
   it("reads a .txt holding captions as captions", () => {
     const txt = "00:00:01.000 --> 00:00:02.000\nHello there\n";
     expect(meetingTranscriptText("export.txt", txt)).toBe("Hello there");
@@ -68,6 +75,7 @@ describe("meetingTranscriptText", () => {
 
 describe("readMeetingTranscriptFile", () => {
   it("takes the kinds video calls export, in any case", () => {
+    expect(MEETING_TRANSCRIPT_COPY.wrongType).toContain(".md");
     for (const name of ["a.txt", "a.VTT", "a.srt", "a.md"]) {
       expect(isMeetingTranscriptName(name)).toBe(true);
     }
