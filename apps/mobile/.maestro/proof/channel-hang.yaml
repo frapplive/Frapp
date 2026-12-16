@@ -1,0 +1,97 @@
+# The emulator proof's flow (#8066): the path the 2026-12-15 channel hang
+# took (#8051, fixed by #8052). Signs in as the local demo chapter's
+# president, lands on Chat home in the new look, then opens a channel, goes
+# back, and opens the next: six opens across three channels, and one
+# message sent.
+#
+# Each open logs its time from tap to the channel's newest message as
+# `FRAPP_OPEN_MS <channel> <ms>`. The flow waits up to 30 s rather than
+# asserting a line itself; scripts/ci/emulator-open-times.mjs judges the
+# times against a line set from the healthy tree's spread (Paul's review
+# note on #8066), defaulting to the stall alarm's 5 s.
+#
+# Runs only from .github/workflows/mobile-emulator-proof.yml, against the
+# throwaway stack it brings up; never staging. It sits outside flows/, so
+# the device smoke run (.maestro/config.yaml) never picks it up. The login is
+# the local demo seed's (scripts/demo/setup-demo.sh), passed with -e, and
+# works only on a loopback stack.
+appId: live.frapp.mobile
+name: "Channels open from Chat home without hanging"
+tags:
+  - proof
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      text: "Continue with email|Chat"
+    timeout: 90000
+- takeScreenshot: proof-00-launched
+# The sign-in form's own steps, as subflows/sign-in.yaml takes them. That
+# subflow can't be reused whole: it waits for the old tab bar's `tab-index`
+# id, which the new look's tab bar doesn't carry.
+- runFlow:
+    when:
+      visible: "Continue with email"
+    commands:
+      - tapOn: "Continue with email"
+      - tapOn: "you@university.edu"
+      - inputText: ${PROOF_EMAIL}
+      - pressKey: Enter
+      - inputText: ${PROOF_PASSWORD}
+      - hideKeyboard
+      - takeScreenshot: proof-01-sign-in-filled
+      - tapOn: "Sign in"
+- runFlow: ../subflows/dismiss-interstitials.yaml
+- extendedWaitUntil:
+    visible: "general(,.*)?"
+    timeout: 60000
+- takeScreenshot: proof-02-chat-home
+- runFlow:
+    file: open-channel.yaml
+    env:
+      CHANNEL: general
+      NEWEST: ".*i have it in my trunk already.*"
+- runFlow:
+    file: open-channel.yaml
+    env:
+      CHANNEL: philanthropy
+      NEWEST: ".*Registration is at 412 runners.*"
+- runFlow:
+    file: open-channel.yaml
+    env:
+      CHANNEL: intramurals
+      NEWEST: ".*Undefeated season on the line.*"
+- runFlow:
+    file: open-channel.yaml
+    env:
+      CHANNEL: general
+      NEWEST: ".*i have it in my trunk already.*"
+- runFlow:
+    file: open-channel.yaml
+    env:
+      CHANNEL: philanthropy
+      NEWEST: ".*Registration is at 412 runners.*"
+- runFlow:
+    file: open-channel.yaml
+    env:
+      CHANNEL: intramurals
+      NEWEST: ".*Undefeated season on the line.*"
+# One message, in the last channel opened: it reaches the stack and stays
+# sent (a failed send leaves a retry control on the row).
+- tapOn: "intramurals(,.*)?"
+- extendedWaitUntil:
+    visible: ".*Undefeated season on the line.*"
+    timeout: 30000
+- evalScript: ${output.stamp = 'Emulator proof ' + Date.now()}
+- tapOn:
+    id: "composer-field"
+- inputText: ${output.stamp}
+- tapOn: "Send"
+- extendedWaitUntil:
+    visible: ${output.stamp}
+    timeout: 15000
+- extendedWaitUntil:
+    notVisible: "Retry sending this message"
+    timeout: 15000
+- takeScreenshot: proof-04-sent

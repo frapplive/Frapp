@@ -35,6 +35,7 @@ const FLOORS = {
   "infisical/secrets-action": { floor: "v1.0.16", checked: "v1.0.15 node20, v1.0.16 node24" },
   "lycheeverse/lychee-action": { floor: "v2", checked: "composite at v2, nesting no action" },
   "supabase/setup-cli": { floor: "v2.1.2", checked: "composite at v2.1.2, nesting oven-sh/setup-bun@0c5077e (node24)" },
+  "reactivecircus/android-emulator-runner": { floor: "v2.37.0", checked: "v2.37.0 and v2.38.0 node24 (#8066); older not read" },
 };
 
 const VERSION_RE = /^v\d+(?:\.\d+)*$/;

@@ -1,0 +1,88 @@
+// The emulator proof's helpers (#8066): the release build's cleartext
+// allowance reaches the loopback stack and nothing else, and the open-times
+// verdict fails a run that hung, crashed or measured nothing.
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { CLEARTEXT_HOSTS, networkSecurityConfig, patchManifest } from "../android-proof-cleartext.mjs";
+import { judge, opensIn, readRuns } from "../emulator-open-times.mjs";
+
+const MANIFEST = `<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application android:name=".MainApplication" android:label="@string/app_name">
+    <activity android:name=".MainActivity"/>
+  </application>
+</manifest>`;
+
+describe("android-proof-cleartext", () => {
+  it("allows cleartext to the loopback names only, denying it by default", () => {
+    const xml = networkSecurityConfig();
+    assert.match(xml, /<base-config cleartextTrafficPermitted="false"/);
+    for (const host of CLEARTEXT_HOSTS) assert.match(xml, new RegExp(`>${host.replace(/\./g, "\\.")}<`));
+    assert.deepEqual(CLEARTEXT_HOSTS, ["localhost", "127.0.0.1", "10.0.2.2"]);
+  });
+
+  it("points <application> at the config and leaves the rest alone", () => {
+    const out = patchManifest(MANIFEST);
+    assert.match(out, /<application android:networkSecurityConfig="@xml\/proof_network_security_config" android:name="\.MainApplication"/);
+    assert.equal(out.replace(' android:networkSecurityConfig="@xml/proof_network_security_config"', ""), MANIFEST);
+  });
+
+  it("refuses a manifest that already sets its own network policy", () => {
+    assert.throws(() => patchManifest(patchManifest(MANIFEST)), /already names a networkSecurityConfig/);
+    assert.throws(
+      () => patchManifest(MANIFEST.replace("<application ", '<application android:usesCleartextTraffic="true" ')),
+      /already allows cleartext everywhere/,
+    );
+  });
+});
+
+describe("emulator-open-times", () => {
+  const six = (ms) => ["general", "philanthropy", "intramurals", "general", "philanthropy", "intramurals"].map((channel) => ({ channel, ms }));
+
+  it("passes when every run exited 0 and every open came in under the line", () => {
+    const verdict = judge([{ name: "run-1", exit: 0, opens: six(900) }], 5000, 6);
+    assert.equal(verdict.ok, true);
+    assert.equal(verdict.stats.median, 900);
+  });
+
+  it("fails an open over the line, a run that crashed, and a run that measured nothing", () => {
+    const runs = [
+      { name: "run-1", exit: 0, opens: [...six(900).slice(0, 5), { channel: "intramurals", ms: 12_000 }] },
+      { name: "run-2", exit: 1, opens: six(800) },
+      { name: "run-3", exit: 0, opens: [] },
+    ];
+    const verdict = judge(runs, 5000, 6);
+    assert.equal(verdict.ok, false);
+    assert.equal(verdict.problems.length, 3);
+    assert.match(verdict.problems[0], /run-1: open 6 \(intramurals\) took 12000 ms/);
+    assert.match(verdict.problems[1], /run-2: Maestro exited 1/);
+    assert.match(verdict.problems[2], /run-3: logged 0 of 6 opens/);
+  });
+
+  it("fails when no run was recorded at all", () => {
+    assert.equal(judge([], 5000, 6).ok, false);
+  });
+
+  it("reads one run's opens once when Maestro logged them in two files", () => {
+    const text = "x FRAPP_OPEN_MS general 812\ny FRAPP_OPEN_MS philanthropy 1022\n";
+    assert.deepEqual(opensIn([text, text, "FRAPP_OPEN_MS general 812"]), [
+      { channel: "general", ms: 812 },
+      { channel: "philanthropy", ms: 1022 },
+    ]);
+  });
+
+  it("reads runs from their folders in order, with a missing exit as a failure", () => {
+    const dir = mkdtempSync(join(tmpdir(), "open-times-"));
+    for (const [n, exit] of [[2, "0"], [10, null], [1, "0"]]) {
+      mkdirSync(join(dir, `run-${n}`, "debug"), { recursive: true });
+      if (exit !== null) writeFileSync(join(dir, `run-${n}`, "exit"), `${exit}\n`);
+      writeFileSync(join(dir, `run-${n}`, "debug", "maestro.log"), `FRAPP_OPEN_MS general ${n * 100}\n`);
+    }
+    const runs = readRuns(dir);
+    assert.deepEqual(runs.map((r) => r.name), ["run-1", "run-2", "run-10"]);
+    assert.ok(Number.isNaN(runs[2].exit));
+    assert.equal(judge(runs, 5000, 1).problems.length, 1);
+  });
+});

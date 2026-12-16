@@ -1,0 +1,21 @@
+# One open for channel-hang.yaml: from Chat home, tap CHANNEL's row, wait for
+# its NEWEST message, log the time from the tap, and come back. A row reads
+# its name, or "name, N unread ..." while it has unread messages.
+appId: live.frapp.mobile
+---
+- scrollUntilVisible:
+    element:
+      text: "${CHANNEL}(,.*)?"
+    direction: DOWN
+    timeout: 15000
+- evalScript: ${output.openedAt = Date.now()}
+- tapOn: "${CHANNEL}(,.*)?"
+- extendedWaitUntil:
+    visible: ${NEWEST}
+    timeout: 30000
+- evalScript: ${console.log('FRAPP_OPEN_MS ' + CHANNEL + ' ' + (Date.now() - output.openedAt))}
+- takeScreenshot: proof-03-open-${CHANNEL}
+- back
+- extendedWaitUntil:
+    visible: "${CHANNEL}(,.*)?"
+    timeout: 30000
