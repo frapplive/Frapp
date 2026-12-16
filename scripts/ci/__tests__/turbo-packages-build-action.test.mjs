@@ -154,6 +154,7 @@ const CONSUMERS = [
   "mobile-validate",
   "web-responsive-floor",
   "landing-fold",
+  "web-app-walk",
   "web-request-budget",
 ];
 const PRODUCER = "packages-build";

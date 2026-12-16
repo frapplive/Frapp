@@ -222,6 +222,8 @@ Why neither review setting is enabled: [`CONTRIBUTING.md` § PR review requireme
 | `pglite-migrations` | Required (path-gated; added by [#2538](https://github.com/pdcarlson/Frapp/issues/2538)) |
 | `web-responsive-floor` | Required (path-gated; no-baseline Playwright floor) |
 | `landing-fold` | Required (path-gated; no-baseline Playwright fold) |
+| `web-app-walk` | Required (path-gated on web or API changes; the web app walked on a real stack, no baseline, [#8054](https://github.com/frapplive/Frapp/issues/8054)) |
+| `web-request-budget` | Not required (advisory; its counts still differ between runs) |
 | `duplicate-detection` | Not required (advisory, PR/push only) |
 | `migration-lock-safety` | Not required (advisory, PR/push only) |
 | `console-machine` | Not required (path-gated on `changes.console`, Ubuntu 24.04 machine script check) |

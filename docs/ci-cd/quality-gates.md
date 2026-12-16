@@ -27,6 +27,7 @@ baseline story actually supports.
 | Applied migrations are never edited | `npm run check:migration-safety -- --base <base> --head <head>` | step in `migration-safety` | **Required** | `supabase db push` skips a version a hosted database already applied, so an edit to the SQL of a migration already on `main` reaches no hosted database while every replay in CI runs it (#2751). Nothing to grandfather: it judges only the migrations a PR changes, paired by version so a rename counts. Executable SQL is compared with comments and whitespace outside literals stripped, so a comment fix passes; a removed version fails. A reviewed exception is an `EDITED_MIGRATION_EXCEPTIONS` entry in the script carrying its reason, pinned to the edited content's hash or marked `removed` |
 | The owner's hold | `node scripts/ci/pr-hold-guard.mjs` (in CI only: it reads the run's pull request) | first step in `ci-scripts-tests`, on a PR and in the merge queue | **Required** | Nothing to grandfather: it is red only while the pull request, or an open issue its body names with `Fixes`, `Closes`, `Resolves` or `Part of`, carries `parked` (#7035, after #7029 was queued and merged past a hold that existed only in a chat). Only the owner releases it, by removing the label; then the job is re-run. `Refs #N` is not read. It reaches every parked issue, so a PR that fixes a parked suggestion or is `Part of` a parked epic is red too. Labels are read when the step runs and `ci.yml` does not run on a label change, so a PR held after its last run stays green until a push, a re-run or the queue; the queue's run is what refuses the merge. A queue entry whose run passed before the hold was set is not taken out. A read GitHub does not answer in three attempts fails the job |
 | 375px responsive floor | `npm run test:floor -w apps/web` | `web-responsive-floor` | **Required** | No baseline at all — it reads one integer per route. Nothing to grandfather and nothing to drift |
+| The web app walked on a real stack | `PLAYWRIGHT_BASE_URL=http://localhost:3000 APP_WALK=1 npx playwright test app-walk` from `apps/web`, against a production build and the demo seed ([§ The app walk](#the-app-walk)) | `web-app-walk` (web or API changes) | **Required** (#8054), once Paul applies the roster | Nothing to grandfather and no baseline: a screen shows its content or it does not, and a sent message is there after a reload or it is not. Passing when it landed |
 | Request budgets for the new look's moves | `PLAYWRIGHT_BASE_URL=http://localhost:3000 REQUEST_BUDGET=1 npx playwright test request-budget` from `apps/web`, against a production build and the demo seed ([§ Request budgets](#request-budgets)) | `web-request-budget` (`continue-on-error`, web changes only, not an API-only one) | **Advisory** until Paul makes it required (#7604) | Its baseline is the budget file itself, so it starts green; a move over the budget names its issue instead of failing |
 | Vercel-parity production build | `npm ci --omit=dev` + `turbo run build --filter=web --filter=landing` | `web-production-build` | **Required** | Nothing to grandfather: the build either succeeds on a pruned tree or it does not, and it was already succeeding when the job landed. Advisory was never on the table — the two failures it catches (#1331, #1372) both reached production precisely because nothing blocked on them |
 
@@ -77,6 +78,34 @@ only: it lives in the pre-auth spec, and nothing guards that spec. Deleting or r
 
 ---
 
+## The app walk
+
+The one check that runs the app before a change merges (#8054; Paul, 2026-12-15: "every change I made in the last 48 hours has just broken something"). [`apps/web/tests/visual/app-walk.spec.ts`](../../apps/web/tests/visual/app-walk.spec.ts) signs in as the demo president with the new look on, against a disposable Supabase, the API and a production build of the web app ([`scripts/ci/web-walk-stack.sh app-walk`](../../scripts/ci/web-walk-stack.sh)), and does two things:
+
+1. Opens the sidebar's three pages, three channels and four Settings pages, reading each move from the app's own timer (`window.__frappMoves`), the one staging reports from.
+2. Sends a message in a channel, reloads the page, and looks for it.
+
+It is red when:
+
+- a press opens the wrong screen, or no screen shows its content within 15 s;
+- a screen shows an error card where its content should be;
+- a screen stalls: its content comes 5 s or more after the page answered the press, the app's own stall line ([`observability.md` § Click to content](../../spec/behavior/observability.md#click-to-content));
+- the page throws, or the API answers any request with a 5xx;
+- the sent message is not there after the reload.
+
+Each of those was checked by breaking a running app on purpose on 2026-12-16, one fault a run, with the browser changing what the API answered: a read held 7 s, a read never answered, a read answered 500, a read answered 404, an error thrown on the page, and a message the API stored with other words than the page was told. All six runs failed, each at the line above that names its fault, and the same walk passed with no fault.
+
+What it cannot see, so nobody reads a green run as more than it is:
+
+- **The phone app.** Both hangs of 2026-12-15 were in `apps/mobile`. No CI job runs it yet; #8054's next step is a one-day proof of an Android emulator on GitHub's runners.
+- **A break that needs a sequence it doesn't walk.** It opens each screen once. The 2026-12-15 channel hang took several opens of a list.
+- **A screen that renders wrong content**, a look, or anything not on its ten screens and one channel.
+- **A break that only shows sometimes.** Playwright retries a failed test once in CI (`retries: 1`), so a fault that passes on its second try merges, reported as flaky in the job's log.
+
+Why it can block where `web-request-budget` cannot: it counts nothing. The budget walk's counts still differ by one between runs (#7901, #7971); nothing here is a number near its limit. In CI a walked move takes under half a second against the 5 s line. The stack under it ran 134 times for `web-request-budget` between 2026-12-14 and 2026-12-16: 130 green in 3.3 to 5.0 minutes, one red on a count, and three red before any walk, when the runner refused the database's port on `supabase start`. [`supabase-start-disposable.sh`](../../scripts/ci/supabase-start-disposable.sh) now retries that, after a clean stop; the retry is tested, and has not yet been seen to save a real run.
+
+Two guards keep it from passing having walked nothing. The spec runs only when `APP_WALK=1`, so `web-walk-stack.sh` fails a run that skipped any test or ran none, and [`web-app-walk.test.mjs`](../../scripts/ci/__tests__/web-app-walk.test.mjs) pins that the job can fail, runs on a web or an API change, and is on the required roster. The floor gate's two guards (`forbidOnly`, and Playwright's exit 1 on no tests) apply here too.
+
 ## Request budgets
 
 What each move in the new look asks of the network before its content shows ([`observability.md` § Click to content](../../spec/behavior/observability.md#click-to-content)), held in [`scripts/request-budgets.json`](../../scripts/request-budgets.json). The walk, [`apps/web/tests/visual/request-budget.spec.ts`](../../apps/web/tests/visual/request-budget.spec.ts), signs in as the demo president with the new look on, walks the sidebar and the Settings window twice (the second time inside the 30 s the read cache keeps an answer), and reads each move's counts from the app's own timer (`window.__frappMoves`), so CI and staging count the same thing. [`scripts/ci/request-budgets.mjs`](../../scripts/ci/request-budgets.mjs) checks them:
@@ -87,7 +116,7 @@ What each move in the new look asks of the network before its content shows ([`o
 - A move missing from the file fails, and so does an entry over the budget that names no issue: 0 page requests and 3 reads on a first visit, 0 and 0 on a second visit inside the read cache's 30 s.
 - A second visit later than 28 s after its walk began fails as a slow runner, not as a regression. The walk's start counts, not the page's first visit, because the screen a walk starts on was read before its first move.
 
-To record, run the walk with `REQUEST_BUDGET_RECORD=1`: each entry keeps the higher of what the file held and what the run saw, its issue is kept, and a new move over the budget gets #7607 (page requests) or #7606 (reads). After a fix, `REQUEST_BUDGET_RECORD=lower` writes the run's counts to bring the file down. Use `localhost`, not `127.0.0.1`: the API allows the dashboard origin `http://localhost:3000` in development. CI's job, [`scripts/ci/request-budget-stack.sh`](../../scripts/ci/request-budget-stack.sh), brings up a disposable local Supabase, seeds the demo chapter, starts the API and a production build of the web app, then walks. The phone's moves send the same counts to Sentry; they are read there, not walked in CI.
+To record, run the walk with `REQUEST_BUDGET_RECORD=1`: each entry keeps the higher of what the file held and what the run saw, its issue is kept, and a new move over the budget gets #7607 (page requests) or #7606 (reads). After a fix, `REQUEST_BUDGET_RECORD=lower` writes the run's counts to bring the file down. Use `localhost`, not `127.0.0.1`: the API allows the dashboard origin `http://localhost:3000` in development. CI's job runs [`scripts/ci/web-walk-stack.sh request-budget`](../../scripts/ci/web-walk-stack.sh), which brings up a disposable local Supabase, seeds the demo chapter, starts the API and a production build of the web app, then walks; [`web-app-walk`](#the-app-walk) runs its own walk on the same stack. The phone's moves send the same counts to Sentry; they are read there, not walked in CI.
 
 ## dependency-cruiser — architectural boundaries
 

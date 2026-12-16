@@ -39,6 +39,17 @@ const RECOVERED_THEN_BROKEN = [
   "Try rerunning the command with --debug to troubleshoot the error.",
 ].join("\n");
 
+// How `start` ended in `web-request-budget` on 2026-12-16 (job 153032422864):
+// the pulls finish, the database is the first container started, and the host
+// refuses its port. Nothing else on the runner had started a container.
+const PORT_REFUSED = [
+  "Starting database...",
+  "Stopping containers...",
+  'failed to start docker container "supabase_db_Frapp": Error response from daemon: failed to set up container networking: driver failed programming external connectivity on endpoint supabase_db_Frapp (aab32fec75ef): failed to bind host port 0.0.0.0:54322/tcp: address already in use',
+  "failed to start containers: 2c6e128b615f",
+  "Try rerunning the command with --debug to troubleshoot the error.",
+].join("\n");
+
 /**
  * Run the script with a stub `supabase` that answers each `start` from
  * `outcomes` in turn: `"ok"` succeeds, anything else is printed and fails.
@@ -71,7 +82,11 @@ function run(outcomes, { delay = "0" } = {}) {
     chmodSync(sleep, 0o755);
     const env = { ...process.env, PATH: `${dir}:${process.env.PATH}` };
     delete env.SUPABASE_START_RETRY_DELAY;
-    if (delay !== null) env.SUPABASE_START_RETRY_DELAY = delay;
+    delete env.SUPABASE_START_PORT_RETRY_DELAY;
+    if (delay !== null) {
+      env.SUPABASE_START_RETRY_DELAY = delay;
+      env.SUPABASE_START_PORT_RETRY_DELAY = delay;
+    }
     const res = spawnSync("bash", [SCRIPT], { encoding: "utf8", env });
     const lines = (name) => {
       try {
@@ -126,6 +141,23 @@ describe("supabase-start-disposable.sh", () => {
     assert.equal(status, 1);
     assert.deepEqual(calls, [`start ${EXCLUDED}`]);
     assert.match(output, /::error::supabase start failed \(attempt 1\/4\), not on a registry rate limit/);
+  });
+
+  // The runner's state, not the commit's: 3 of web-request-budget's 134 runs
+  // ended here, and web-app-walk is a required check on the same start (#8054).
+  it("retries a port the runner refused, after a clean stop and a short wait", () => {
+    const { status, calls, sleeps, output } = run([PORT_REFUSED, "ok"], { delay: null });
+    assert.equal(status, 0, output);
+    assert.deepEqual(calls, [`start ${EXCLUDED}`, "stop --no-backup", `start ${EXCLUDED}`]);
+    assert.deepEqual(sleeps, ["10"], "no registry to back off from");
+    assert.match(output, /::warning::the runner refused one of the stack's ports \(attempt 1\/4\)/);
+  });
+
+  it("gives up on a port refused four times, and says so", () => {
+    const { status, calls, output } = run([PORT_REFUSED, PORT_REFUSED, PORT_REFUSED, PORT_REFUSED]);
+    assert.equal(status, 1);
+    assert.equal(calls.filter((c) => c.startsWith("start")).length, 4);
+    assert.match(output, /::error::the runner still refused one of the stack's ports after 4 attempts/);
   });
 
   // A whole-log grep would retry this, and a broken migration would cost a
