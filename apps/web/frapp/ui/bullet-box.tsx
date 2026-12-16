@@ -14,6 +14,11 @@ import {
   bulletTextOf,
 } from "@repo/validation";
 import { cn } from "./cn";
+import {
+  FILLED_FIELD_CLASS,
+  FILLED_FOCUS_WITHIN_CLASS,
+  FILLED_HOVER_WITHIN_CLASS,
+} from "./filled-field";
 import { growField } from "./grow-field";
 
 /**
@@ -133,7 +138,10 @@ export function BulletBox({
     <ul
       aria-label={label}
       className={cn(
-        "fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-1 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-3 fr:transition-colors fr:focus-within:border-accent-text fr:focus-within:ring-3 fr:focus-within:ring-accent-subtle-bg",
+        "fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-1 fr:px-control-inset fr:py-3",
+        FILLED_FIELD_CLASS,
+        FILLED_HOVER_WITHIN_CLASS,
+        FILLED_FOCUS_WITHIN_CLASS,
         className,
       )}
     >

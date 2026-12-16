@@ -23,6 +23,11 @@ import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
 import { copyText } from "../ui/copy";
 import { Dialog } from "../ui/dialog";
+import {
+  FILLED_FIELD_CLASS,
+  FILLED_FOCUS_WITHIN_CLASS,
+  FILLED_HOVER_WITHIN_CLASS,
+} from "../ui/filled-field";
 import { Picker } from "../ui/picker";
 import { toast } from "../ui/toast";
 
@@ -141,7 +146,10 @@ export function InviteDialog({
       <div className="fr:flex fr:flex-col fr:gap-4">
         <div
           className={cn(
-            "fr:flex fr:min-h-control-large fr:flex-wrap fr:items-center fr:gap-1.5 fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5 fr:rounded-control fr:border fr:border-field-edge fr:bg-fill-field fr:px-control-inset fr:py-1.5 fr:transition-colors fr:focus-within:border-accent-text",
+            "fr:flex fr:min-h-control-large fr:flex-wrap fr:items-center fr:gap-1.5 fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5 fr:px-control-inset fr:py-1.5",
+            FILLED_FIELD_CLASS,
+            FILLED_HOVER_WITHIN_CLASS,
+            FILLED_FOCUS_WITHIN_CLASS,
           )}
         >
           {emails.map((email) => {

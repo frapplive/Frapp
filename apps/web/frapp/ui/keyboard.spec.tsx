@@ -60,13 +60,13 @@ function panesAre(width: number) {
 const FOCUSABLE =
   'button, a[href], input, textarea, [tabindex]:not([tabindex="-1"])';
 
-/** The classes that draw a focus mark: the white ring, or a field's edge. */
-const FOCUS_MARK = /fr:(after:)?focus(-visible)?:(after:)?(outline-focus|border-accent-text)/;
+/** The classes that draw a focus mark: the white ring, or a field's line in the chapter's colour. */
+const FOCUS_MARK = /fr:(after:)?focus(-visible)?:(after:)?(outline-focus|border-accent-primary)/;
 /**
  * A search field draws its mark on the pill around its input; the bullet
  * box on the box around its lines, two levels up.
  */
-const FOCUS_WITHIN_MARK = /fr:focus-within:border-accent-text/;
+const FOCUS_WITHIN_MARK = /fr:focus-within:border-accent-primary/;
 
 function marksFocus(node: HTMLElement): boolean {
   if (FOCUS_MARK.test(node.getAttribute("class") ?? "")) return true;

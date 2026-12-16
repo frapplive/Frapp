@@ -41,6 +41,11 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
+import {
+  FILLED_FIELD_CLASS,
+  FILLED_FOCUS_WITHIN_CLASS,
+  FILLED_HOVER_WITHIN_CLASS,
+} from "../ui/filled-field";
 import { Face } from "../ui/face";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
@@ -332,7 +337,12 @@ export function NewMessagePane({
             reaches, or a reach and the field, from overlapping (#6940). */}
         <div
           onClick={() => input.current?.focus()}
-          className="fr:flex fr:min-h-control-large fr:cursor-text fr:flex-wrap fr:items-center fr:gap-1.5 fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5 fr:rounded-control fr:border fr:border-field-edge fr:bg-fill-field fr:px-3 fr:py-1.5 fr:transition-colors fr:hover:border-control-mark fr:focus-within:border-accent-text fr:focus-within:ring-3 fr:focus-within:ring-accent-subtle-bg"
+          className={cn(
+            "fr:flex fr:min-h-control-large fr:cursor-text fr:flex-wrap fr:items-center fr:gap-1.5 fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5 fr:px-3 fr:py-1.5",
+            FILLED_FIELD_CLASS,
+            FILLED_HOVER_WITHIN_CLASS,
+            FILLED_FOCUS_WITHIN_CLASS,
+          )}
         >
           <span
             aria-hidden="true"

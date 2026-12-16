@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { cn } from "./cn";
+import { FILLED_SHAPE_CLASS } from "./filled-field";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { growField } from "./grow-field";
 import { HoverWord } from "./hover-word";
@@ -22,12 +23,15 @@ type LucideIcon = (typeof S)[keyof typeof S];
  * drawn: the same inset and edges whether it reads or is being typed in, so
  * starting to type moves no word (Paul, 2026-12-16: "I don't want to watch
  * my app redraw the whole screen just to edit the title"). It is a filled
- * field, as Material 3 draws one: a tint with rounded top corners and a line
- * under it, never an outline (Paul, 2026-12-16: "clicking on it shows the
+ * field, as Material 3 draws one and as every field here does
+ * (`filled-field.ts`): a tint with rounded top corners and a line under it,
+ * never an outline (Paul, 2026-12-16: "clicking on it shows the
  * box in a different tint and a line under it in the chapter's accent").
  */
-const BOX_CLASS =
-  "fr:-mx-2 fr:flex fr:items-start fr:gap-2 fr:rounded-t-chip fr:rounded-b-none fr:border-0 fr:border-b-2 fr:px-2 fr:py-0.5 fr:text-left fr:font-sans";
+const BOX_CLASS = cn(
+  "fr:-mx-2 fr:flex fr:items-start fr:gap-2 fr:px-2 fr:py-0.5 fr:text-left fr:font-sans",
+  FILLED_SHAPE_CLASS,
+);
 
 /**
  * While it reads: a hover tints it, draws a faint line under it and shows
