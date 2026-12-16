@@ -167,6 +167,7 @@ These cause most of the iterations, so they come first.
 - **Edit a thing where you're looking at it.** Roles from the member card; who-can chips on the module's
   page; no "go back to Roles" detours, and never the same setting in two places. Roles have one Settings
   page (manual groups were removed, #6290); Directory only reads. (11-07, 11-11, 11-19, P3.7)
+  *Paul, 2026-12-16: a record's own words are changed where they are read, never by swapping the page for a form ("I don't want to watch my app redraw the whole screen just to edit the title"), and a hover or a press must show they can be: a fill, a pencil and the part's word (the event page's head, `InPlaceText` on web).*
 - **Scope a panel to what opened it.** Chat admin opened on a channel is about that channel, with no
   list of every channel, and reports at the bottom. (11-11)
 - **Create forms are a borderless title plus property rows** (Type, When, Repeat, Location, Who's coming,
