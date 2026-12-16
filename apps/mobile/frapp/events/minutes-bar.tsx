@@ -34,11 +34,12 @@ export interface MinutesStart {
  *
  * Either starts the minutes on this meeting, or opens the draft already on
  * it that this officer may write in. Write by hand opens the one-page editor
- * (3B6, #7288; 3B12, #7290); Record records here, on the meeting's page.
+ * (3B6, #7288; 3B12, #7290); Record records here, on the meeting's page,
+ * and is handed the minutes while they start, so its notice never waits.
  */
 export function useMinutesStart(
   page: Ready | null,
-  { onRecord }: { onRecord: (meetingId: string) => void },
+  { onRecord }: { onRecord: (minutes: Promise<string | null>) => void },
 ): MinutesStart | null {
   const router = useRouter();
   const bar = useMinutesBar(page);
@@ -68,11 +69,12 @@ export function useMinutesStart(
 
   async function go(how: "write" | "record") {
     setGoing(true);
-    const id = await minutesId();
+    const minutes = minutesId();
+    // Record's notice opens at the press, while the minutes start (#8045).
+    if (how === "record") onRecord(minutes);
+    const id = await minutes;
     setGoing(false);
-    if (!id) return;
-    if (how === "record") onRecord(id);
-    else router.push(minutesPath(id));
+    if (id && how === "write") router.push(minutesPath(id));
   }
 
   return {

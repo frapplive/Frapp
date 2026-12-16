@@ -58,6 +58,9 @@ function isStored(value: unknown): value is StoredRecording {
     typeof row.subject.maxSeconds === "number" &&
     (row.subject.keepOnPhone === undefined ||
       row.subject.keepOnPhone === true) &&
+    (row.subject.eventId === undefined ||
+      row.subject.eventId === null ||
+      typeof row.subject.eventId === "string") &&
     (row.upload === undefined || isUpload(row.upload))
   );
 }

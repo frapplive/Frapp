@@ -26,9 +26,9 @@ import { useMeetingRecorder } from "./session";
  * (`spec/behavior/meetings.md` § Recording in the app): what the recorder
  * offers for this meeting, and what each of its buttons does. Both apps'
  * trees draw it: today's minutes screen (`components/minutes/recorder.tsx`,
- * `useMeetingRecorderRow`) and the new recording screen
- * (`frapp/minutes/recording.tsx`, cutover 3B8, #7282), which moved it here
- * out of today's component so both of the phone's trees read the same rules.
+ * `useMeetingRecorderRow`) and the new look's recorder on the meeting's
+ * page (`frapp/events/event-recorder.tsx`, #8045), so both of the phone's
+ * trees read the same rules.
  *
  * Record asks the recording notice first. The notice is the screen's to
  * draw (a sheet in each tree), so Record only counts up `notice.asked`,
@@ -74,6 +74,7 @@ const NO_RECORD = {
 
 export function useRecorderRow({
   meetingId,
+  eventId,
   eventName,
   server,
   mayRecord,
@@ -82,6 +83,12 @@ export function useRecorderRow({
   openOther,
 }: {
   meetingId: string;
+  /**
+   * The meeting's event, whose page holds the recorder in the new look
+   * (#8045); null for minutes with none. Today's minutes screen leaves it
+   * out, and its recordings open by their minutes.
+   */
+  eventId?: string | null;
   eventName: string;
   /**
    * The server's record of this meeting's recording, or null when it has
@@ -273,6 +280,7 @@ export function useRecorderRow({
               void recorder.start(
                 {
                   meetingId,
+                  ...(eventId !== undefined ? { eventId } : {}),
                   eventName,
                   maxSeconds,
                   ...(onPhone ? { keepOnPhone: true as const } : {}),

@@ -14,6 +14,10 @@ import {
 } from "@repo/hooks/meeting-capture";
 import { can } from "@repo/validation";
 import { useAiSurfaces } from "@/lib/ai/availability";
+import {
+  recorderBarLive,
+  recorderBarView,
+} from "@/lib/minutes/recorder/bar-view";
 import { recorderMeetingId } from "@/lib/minutes/recorder/machine";
 import {
   recorderLine,
@@ -28,74 +32,103 @@ import {
 import { color, size, space, text } from "../theme";
 import { useMeetGate } from "../ask/meet-sheet";
 import { RecordingNotes } from "../minutes/notes";
-import { Level, LiveDot, NoticeSheet, Steps } from "../minutes/recorder-parts";
-import { recordingPath } from "../shell/places";
-import { Button, IconButton } from "../ui/button";
+import { NoteComposer, RecorderBar } from "../minutes/recorder-bar";
+import { RecordAsk, Steps } from "../minutes/recorder-parts";
+import { eventPath, minutesPath } from "../shell/places";
+import { AudioRow } from "../ui/audio-row";
+import { Button } from "../ui/button";
+import { LinkButton } from "../ui/section-header";
+import { toast } from "../ui/toast";
 
 export interface EventRecorder {
   /**
-   * The recorder, in the header's title slot while this phone records the
-   * meeting or sends its recording: the meeting's name is already on the
-   * page under it (Paul, 2026-12-15). Undefined otherwise.
+   * The page's bar while the recorder holds it: the recorder itself from
+   * the press on Record until the recording stops, or the note box over the
+   * keyboard. Undefined otherwise, and the page's own bar shows.
    */
-  header: ReactNode | undefined;
-  /** This phone is recording the meeting, or sending its recording. */
+  bar: ReactNode | undefined;
+  /**
+   * This phone is starting, recording, saving or sending this meeting's
+   * recording: nothing else starts its minutes meanwhile.
+   */
   holding: boolean;
+  /** This phone is recording the meeting now. */
+  recording: boolean;
   /**
    * The notes taken with the recording, for the Notes tab: while it
    * records, and after it while something in them isn't saved.
    */
   notes: ReactNode | undefined;
   /**
-   * Above the tabs: the steps from Save to the draft, a problem with the
-   * microphone, or a recording kept on the phone with its way on.
+   * Above the tabs, once the recording has stopped: the steps from there to
+   * the draft, a recording kept on the phone with its way on, or why a
+   * start was refused.
    */
   status: ReactNode | undefined;
   /** The notice and the AI question Record asks, drawn on the page. */
   sheets: ReactNode;
-  /** Record this meeting here: the notice, then the recorder in the header. */
-  record: (meetingId: string) => void;
+  /**
+   * Record this meeting here. The notice opens at the press; `minutes` is
+   * the meeting's minutes being started or found meanwhile (null when they
+   * couldn't be, which whoever started them has said).
+   */
+  record: (minutes: Promise<string | null>) => void;
 }
 
 /**
  * Recording a meeting from its own page (Paul, 2026-12-15: recording lives
- * on the event page, not a screen of its own). The recorder takes the
- * header's title slot (Voice Memos' and Otter's live bar): a breathing dot,
- * the clock, the room's level and one Pause; paused, the level goes and
- * Resume and Save take its room; once saved, how much is sent. Notes taken
- * meanwhile sit in the Notes tab under a box that grows as it is typed in
- * and saves with its arrow (`RecordingNotes`, #8045); they stay after the
- * recording stops while a typed note or one that didn't save is left.
+ * on the event page, not a screen of its own; #8045: and at its foot, not
+ * in its header). The recorder is the page's bar (`RecorderBar`) from the
+ * press on Record: grey while the microphone opens, then the clock, the
+ * room's level, a note and Pause; paused, Resume and End meeting. Notes
+ * are typed in a box that takes the bar's place over the keyboard
+ * (`NoteComposer`) and land in the Notes tab; they stay there after the
+ * recording stops while a typed note or one that didn't save is left. Once
+ * it has stopped the bar is the page's again, and the steps to the draft
+ * show above the tabs.
  *
- * The rules are `useRecorderRow`'s, the same the recording screen draws, so
- * both read one recorder: a recording started here and one started
- * elsewhere are the same recording.
+ * Record never waits unseen. The notice opens at the press; its Record is
+ * grey until the minutes exist and the meeting's reads say whether the
+ * recording is written out or kept on this phone (#5289). A meeting that
+ * can't be recorded from here closes the notice and says why.
+ *
+ * The same hook serves minutes with no event, on their own page
+ * (`minutes-editor.tsx`), so a recording always has its controls where its
+ * mark leads. The rules are `useRecorderRow`'s, which today's minutes
+ * screen draws too: a recording started here and one started there are the
+ * same recording.
  */
 export function useEventRecorder({
   eventId,
   eventName,
   draftId,
+  notesShown,
+  onViewNotes,
 }: {
-  eventId: string;
+  /** The meeting's event, or null for minutes that have none. */
+  eventId: string | null;
   eventName: string;
   /** The viewer's own minutes on this meeting, once there are any. */
   draftId: string | null;
+  /** Whether the page is showing the recording's notes now. */
+  notesShown: () => boolean;
+  /** Shows them: where a note saved from another tab leads. */
+  onViewNotes: () => void;
 }): EventRecorder {
   const router = useRouter();
-  const { state } = useMeetingRecorder();
+  const { state, recorder } = useMeetingRecorder();
   const [asked, setAsked] = useState<string | null>(null);
   // The viewer's own draft on this meeting, even an empty one, so the
-  // recorder is back in the header when the page is opened again.
-  const own = useMeetings({ eventId, enabled: !!eventId }).data?.find(
-    (row) => row.status === "draft",
-  );
+  // recorder is back on the page when it is opened again.
+  const own = useMeetings({
+    eventId: eventId ?? undefined,
+    enabled: !!eventId,
+  }).data?.find((row) => row.status === "draft");
   const meetingId = asked ?? draftId ?? own?.id ?? null;
   const heldId = recorderMeetingId(state);
   const heldHere = heldId !== null && heldId === meetingId;
   const ours = heldHere && state.phase !== "idle" ? state : null;
-  const live = ours?.phase === "recording" ? ours : null;
-  const paused = live?.paused != null;
-  const uploading = ours?.phase === "uploading" ? ours : null;
+  const view = recorderBarView(state, meetingId);
 
   const meeting = useMeeting(meetingId);
   const permissions = useMyPermissions().data?.permissions as
@@ -103,26 +136,32 @@ export function useEventRecorder({
     | undefined;
   const ai = useAiSurfaces();
   const draft = meeting.data?.status === "draft" && meeting.data.can_edit;
-  const recordingRead = useMeetingRecording(meetingId, {
-    enabled: !!draft && ai.meetingNotes,
-  });
-  const server = (draft && ai.meetingNotes ? recordingRead.data : null) ?? null;
-  const { ensureConsent, consentSheet } = useMeetGate();
+  const reads = !!draft && ai.meetingNotes;
+  const recordingRead = useMeetingRecording(meetingId, { enabled: reads });
+  const server = (reads ? recordingRead.data : null) ?? null;
+  const { ensureConsent, consentSheet, asking } = useMeetGate();
   const row = useRecorderRow({
     meetingId: meetingId ?? "",
+    eventId,
     eventName,
     server,
     mayRecord:
       !!draft &&
       can("meetings:record", permissions) &&
-      writeOutSettled(ai, ai.meetingNotes ? recordingRead : null),
+      writeOutSettled(ai, reads ? recordingRead : null),
     ensureConsent,
-    openOther: (other) => router.push(recordingPath(other, null)),
+    // Another meeting's recording is on that meeting's page.
+    openOther: (other) =>
+      router.push(
+        state.phase !== "idle" && state.subject.eventId
+          ? eventPath(state.subject.eventId)
+          : minutesPath(other),
+      ),
   });
-  const levels = useRecorderLevels(!!live && !paused);
-  const screen = useRecordingScreen(meetingId ?? "", null);
+  const levels = useRecorderLevels(recorderBarLive(view));
+  const screen = useRecordingScreen(meetingId ?? "");
   const draftRead = useMeetingDraft(meetingId ?? "", {
-    enabled: !!draft && ai.meetingNotes && server?.status === "ready",
+    enabled: reads && server?.status === "ready",
   });
   const steps = meetingId
     ? recordingPipeline(meetingId, state, server, {
@@ -130,74 +169,170 @@ export function useEventRecorder({
       })
     : null;
 
-  // Record asks the notice once the meeting's reads say it may: a press
-  // waits for its minutes to start and load, then asks. Where it can't be
-  // recorded from here, its recording screen says why.
-  const wanted = useRef(false);
+  // Record: the notice is open from the press. `press` names the press it
+  // is open for, so an answer that comes back after Not now, or after a
+  // second press, is dropped. `decide` is that press waiting for the
+  // meeting's reads: the effect below answers it with why the meeting can't
+  // be recorded from here, or null when it can. `settled` says its
+  // recording is settled (written out or kept here), which is when the
+  // notice's Record is live.
+  const press = useRef(0);
+  const decide = useRef<((refusal: string | null) => void) | null>(null);
+  const [open, setOpen] = useState(false);
+  const [settled, setSettled] = useState(false);
   const [presses, setPresses] = useState(0);
+  const close = () => {
+    press.current += 1;
+    decide.current = null;
+    setOpen(false);
+    setSettled(false);
+  };
   const primary = row.primary?.does ?? null;
-  const loaded = !!meetingId && meeting.isSuccess;
+  // Every read Record depends on has answered, either way.
+  const answered =
+    !!meetingId &&
+    !meeting.isPending &&
+    permissions !== undefined &&
+    ai.ready &&
+    (!reads || !recordingRead.isPending);
+  const why = row.view.text;
+  // The row as the latest reads make it: the press's own closure is from
+  // before the meeting was known.
+  const run = useRef(row.run);
   useEffect(() => {
-    if (!wanted.current || !meetingId) return;
+    run.current = row.run;
+  });
+  useEffect(() => {
+    const answer = decide.current;
+    if (!answer || !meetingId) return;
     if (primary === "record") {
-      wanted.current = false;
-      void row.run("record");
-    } else if (loaded && primary !== null) {
-      wanted.current = false;
-      router.push(recordingPath(meetingId, eventId));
+      decide.current = null;
+      answer(null);
+    } else if (answered) {
+      // It can't be recorded from here (another meeting is being recorded,
+      // a recording is already kept, the minutes are posted, no permission).
+      decide.current = null;
+      answer(why || RECORDING_SCREEN_WORDS.cantRecord);
     }
-    // row.run reads the latest reads through its closure.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [presses, meetingId, primary, loaded]);
+  }, [presses, meetingId, primary, answered, why]);
+  const record = async (minutes: Promise<string | null>) => {
+    press.current += 1;
+    const mine = press.current;
+    decide.current = null;
+    setSettled(false);
+    setOpen(true);
+    const id = await minutes.catch(() => null);
+    if (press.current !== mine) return;
+    if (!id) {
+      close();
+      return;
+    }
+    const refusal = await new Promise<string | null>((resolve) => {
+      decide.current = resolve;
+      setAsked(id);
+      setPresses((count) => count + 1);
+    });
+    if (press.current !== mine) return;
+    if (refusal !== null) {
+      close();
+      toast({ line: refusal });
+      return;
+    }
+    await run.current("record");
+    if (press.current !== mine) return;
+    setSettled(true);
+  };
 
-  const header = live ? (
-    <View style={styles.recorder}>
-      <LiveDot paused={paused} />
-      <Text accessibilityRole="timer" style={styles.clock}>
-        {row.view.clock}
-      </Text>
-      {paused ? null : <Level samples={levels} compact />}
-      <IconButton
-        size="base"
-        symbol={paused ? "play" : "pause"}
-        label={
-          paused ? RECORDING_SCREEN_WORDS.resume : RECORDING_SCREEN_WORDS.pause
-        }
-        onPress={() => void row.run(paused ? "resume" : "pause")}
+  // A note saved while another tab is open says so, with the way to it. One
+  // that didn't save says so on its own row, and to a screen reader.
+  const telling = useRef(false);
+  useEffect(() => {
+    if (!telling.current) return;
+    if (
+      screen.notes.some(
+        (note) => note.state === "failed" || note.state === "refused",
+      )
+    ) {
+      telling.current = false;
+      return;
+    }
+    if (screen.notes.some((note) => note.state === "waiting")) return;
+    telling.current = false;
+    toast({
+      line: RECORDING_SCREEN_WORDS.noteSaved,
+      action: { label: RECORDING_SCREEN_WORDS.viewNote, onAction: onViewNotes },
+    });
+  });
+
+  // The note box, over the keyboard, in the bar's place.
+  const [composing, setComposing] = useState(false);
+  const canNote = screen.canNote;
+  const compose = canNote ? () => setComposing(true) : undefined;
+
+  // A refused microphone leaves with the page: the bar that said so is not
+  // the only way to the meeting's minutes the next time it is opened.
+  const refused = useRef(false);
+  const micOff = view?.kind === "mic_off";
+  useEffect(() => {
+    refused.current = micOff;
+  }, [micOff]);
+  useEffect(
+    () => () => {
+      if (refused.current) recorder?.clearRefusal();
+    },
+    [recorder],
+  );
+
+  const bar =
+    composing && canNote ? (
+      <NoteComposer
+        screen={screen}
+        view={view}
+        levels={levels}
+        onAdded={() => {
+          if (!notesShown()) telling.current = true;
+        }}
+        onClose={() => setComposing(false)}
       />
-      {paused ? (
-        <Button
-          size="base"
-          variant="main"
-          label={RECORDING_SCREEN_WORDS.save}
-          onPress={() => void row.finish()}
-        />
-      ) : null}
-    </View>
-  ) : uploading ? (
-    <View style={styles.recorder}>
-      <Text
-        accessibilityLiveRegion="polite"
-        style={styles.clock}
-        numberOfLines={1}
-      >
-        {RECORDING_SCREEN_WORDS.sending(
-          uploading.total > 0
-            ? Math.floor((uploading.sent / uploading.total) * 100)
-            : 0,
-        )}
-      </Text>
-    </View>
-  ) : undefined;
+    ) : view ? (
+      <RecorderBar
+        view={view}
+        levels={levels}
+        onNote={compose}
+        onPause={() => void row.run("pause")}
+        onResume={() => void row.run("resume")}
+        onEnd={() => void row.finish()}
+        onSettings={() => {
+          // Back from Settings the bar is Start minutes again, and Record
+          // asks the phone once more.
+          recorder?.clearRefusal();
+          void row.run("open_settings");
+        }}
+      />
+    ) : undefined;
 
+  // Why a start was refused, when the bar doesn't say it (no room, no
+  // notification permission, the recorder didn't open).
   const line = recorderLine(state, meetingId, row.view);
-  const problem = line?.problem ? line.text : null;
-  const getting = line && !line.problem ? line.text : null;
-  // A recording kept on this phone, or one that didn't go: its line and its
-  // way on (Try again, Write it out), as the recording screen gives them.
+  const problem = line?.problem && !view ? line.text : null;
+  // A recording kept on this phone, or one that didn't go: its line, its
+  // sound where it stays on the phone, and its ways on (Try again, Write it
+  // out, Delete), each asking first where it can't be undone.
   const kept = heldHere && ours?.phase === "kept";
+  // Record is Start minutes' own; another meeting's recording is said when
+  // Record is pressed.
+  const button =
+    (kept || problem) && row.primary && row.primary.does !== "record"
+      ? row.primary
+      : null;
+  const quiet =
+    !view && (heldHere || steps)
+      ? row.actions.filter(
+          (action) => action.does !== "record" && action.does !== "open_other",
+        )
+      : [];
   const status =
-    steps || problem || getting || kept ? (
+    steps || problem || kept || quiet.length > 0 ? (
       <View style={styles.status}>
         {steps ? (
           <Steps
@@ -214,71 +349,89 @@ export function useEventRecorder({
             {problem}
           </Text>
         ) : null}
-        {getting ? (
-          <Text accessibilityLiveRegion="polite" style={styles.line}>
-            {getting}
-          </Text>
-        ) : null}
         {kept && row.view.text ? (
           <Text style={styles.line}>{row.view.text}</Text>
         ) : null}
-        {kept && row.primary ? (
+        {kept && row.keptFile ? (
+          <AudioRow
+            url={row.keptFile.uri}
+            durationSeconds={row.keptFile.seconds}
+          />
+        ) : null}
+        {button || quiet.length > 0 ? (
           <View style={styles.actions}>
-            <Button
-              size="base"
-              label={row.primary.label}
-              pending={row.busy}
-              onPress={() => void row.run(row.primary!.does)}
-            />
+            {button ? (
+              <Button
+                size="base"
+                label={button.label}
+                pending={row.busy}
+                onPress={() => void row.run(button.does)}
+              />
+            ) : null}
+            {quiet.map((action) => (
+              <LinkButton
+                key={action.does}
+                label={
+                  action.does === "cancel_upload"
+                    ? RECORDING_SCREEN_WORDS.stopSending
+                    : action.label
+                }
+                disabled={row.busy}
+                onPress={() => void row.run(action.does)}
+              />
+            ))}
           </View>
         ) : null}
       </View>
     ) : undefined;
 
+  const live = ours?.phase === "recording";
   const notes =
-    (live && screen.canNote) ||
-    (screen.unsaved && (screen.canNote || screen.notes.length > 0)) ? (
-      <RecordingNotes screen={screen} />
+    (live && canNote) ||
+    (screen.unsaved && (canNote || screen.notes.length > 0)) ? (
+      <RecordingNotes screen={screen} onAdd={compose} />
     ) : undefined;
 
   return {
-    header,
-    holding: !!live || !!uploading || ours?.phase === "saving",
+    bar,
+    holding:
+      !!ours &&
+      (ours.phase === "starting" ||
+        ours.phase === "recording" ||
+        ours.phase === "saving" ||
+        ours.phase === "uploading"),
+    recording: !!live,
     notes,
     status,
     sheets: (
       <>
-        <NoticeSheet notice={row.notice} />
+        <RecordAsk
+          // The AI question is a sheet of its own: the notice steps aside
+          // for it, and is back with the answer.
+          open={open && !asking}
+          onClose={close}
+          notice={settled ? row.notice : null}
+        />
         {consentSheet}
       </>
     ),
-    record: (id) => {
-      // A start for this meeting is already under way: a second press
-      // would wait unseen and open the notice by itself once that start
-      // ends (#7990).
-      if (state.phase === "starting" && heldId === id) return;
-      wanted.current = true;
-      setAsked(id);
-      setPresses((count) => count + 1);
+    record: (minutes) => {
+      // A start is already under way: a second press would only wait
+      // behind it (#7990).
+      if (state.phase === "starting") return;
+      void record(minutes);
     },
   };
 }
 
 const styles = StyleSheet.create({
-  recorder: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: space[2],
-    minHeight: size.control,
-  },
-  clock: {
-    ...text("label", "semibold"),
-    color: color.text,
-    fontVariant: ["tabular-nums"],
-  },
-  status: { gap: space[2] },
+  status: { gap: space[2], paddingHorizontal: size.screenInset },
   problem: { ...text("body"), color: color.bad },
   line: { ...text("meta"), color: color.textMuted },
-  actions: { flexDirection: "row" },
+  actions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: space[4],
+  },
 });

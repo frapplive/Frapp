@@ -4,13 +4,10 @@ import {
   RECORDING_SCREEN_WORDS,
   type useRecordingScreen,
 } from "@repo/hooks/meeting-capture";
-import { MEETING_NOTES_MAX_LENGTH } from "@repo/validation";
 import { color, size, space, text } from "../theme";
-import { IconButton } from "../ui/button";
+import { Button, IconButton } from "../ui/button";
 import { copyText } from "../ui/copy";
-import { SendButton } from "../ui/send-button";
 import { Sortable } from "../ui/sortable";
-import { WriteBox } from "../ui/write-box";
 
 /**
  * The notes taken with a recording, and the box that adds one (#8045;
@@ -26,16 +23,20 @@ import { WriteBox } from "../ui/write-box";
  * A note that doesn't save is said to a screen reader, which nothing on
  * the row would otherwise tell.
  *
- * The box grows with what is typed. Return is a new line; the arrow saves
- * the note, and is grey while the box is empty. It shows only where notes
- * can be taken (`canNote`); the list of what didn't save stays either way.
+ * Add a note opens the note box over the keyboard (`NoteComposer`,
+ * `recorder-bar.tsx`), which the recorder's bar opens too, so there is one
+ * box however a note is started. It is offered only where notes can be
+ * taken (`canNote`) and the page has a box to open; the list of what
+ * didn't save stays either way.
  */
 export function RecordingNotes({
   screen,
+  onAdd,
 }: {
   screen: ReturnType<typeof useRecordingScreen>;
+  /** Opens the note box. */
+  onAdd?: () => void;
 }) {
-  const ready = screen.draft.trim().length > 0;
   const unsaved = screen.notes.filter(
     (note) => note.state === "failed" || note.state === "refused",
   );
@@ -113,26 +114,13 @@ export function RecordingNotes({
           })}
         />
       ) : null}
-      {screen.canNote ? (
-        <View style={styles.box}>
-          <WriteBox
-            layout="row"
-            value={screen.draft}
-            onChange={screen.write}
-            placeholder={RECORDING_SCREEN_WORDS.addNote}
-            label={RECORDING_SCREEN_WORDS.addNoteLabel}
-            maxLength={MEETING_NOTES_MAX_LENGTH}
-            send={
-              <SendButton
-                testID="save-note"
-                label={RECORDING_SCREEN_WORDS.saveNote}
-                ready={ready}
-                why={null}
-                glyph="send"
-                inert={!ready}
-                onPress={() => screen.add()}
-              />
-            }
+      {screen.canNote && onAdd ? (
+        <View style={styles.add}>
+          <Button
+            size="base"
+            symbol="plus"
+            label={RECORDING_SCREEN_WORDS.addNote}
+            onPress={onAdd}
           />
         </View>
       ) : null}
@@ -142,8 +130,9 @@ export function RecordingNotes({
 
 const styles = StyleSheet.create({
   notes: { gap: space[3] },
-  // The list is a group inside the screen's inset; the box lines up with it.
-  box: { marginHorizontal: size.screenInset },
+  // The list is a group inside the screen's inset; the button lines up
+  // with it, sized to its words.
+  add: { flexDirection: "row", marginHorizontal: size.screenInset },
   time: {
     ...text("label", "semibold"),
     color: color.text,

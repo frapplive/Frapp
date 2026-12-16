@@ -32,7 +32,7 @@ import { HeaderMarks, useHeaderHostsMarks } from "../ui/header-marks";
 import { useAccent } from "../ui/provider";
 import { StatusMark } from "../ui/status-mark";
 import { Symbol, type SymbolName } from "../ui/symbol";
-import { RECORDING_MEETING_PARAM, recordingPath, SHELL_PATHS } from "./places";
+import { eventPath, minutesPath, SHELL_PATHS } from "./places";
 import { PresidencyClaimSheet } from "./presidency-claim";
 import { RolePreviewBar } from "./role-preview-bar";
 
@@ -45,7 +45,8 @@ type Marks = {
   recording: {
     description: string;
     live: boolean;
-    meetingId: string;
+    /** Where its controls are: the meeting's page, or its minutes. */
+    path: string;
   } | null;
   presidency: ReturnType<typeof usePresidencyClaim>;
   update: ReturnType<typeof useRestartToUpdate>;
@@ -62,10 +63,7 @@ type Marks = {
  */
 function useMarks(): Marks {
   const pathname = usePathname();
-  const params = useGlobalSearchParams<{
-    id?: string | string[];
-    [RECORDING_MEETING_PARAM]?: string | string[];
-  }>();
+  const params = useGlobalSearchParams<{ id?: string | string[] }>();
   const { state } = useMeetingRecorder();
   const connection = connectionIndicator(
     useConnection().state,
@@ -75,14 +73,24 @@ function useMarks(): Marks {
   const meetingId = recorderMeetingId(state);
   const first = (value: string | string[] | undefined) =>
     Array.isArray(value) ? value[0] : value;
+  // The event whose page holds the recorder (#8045); minutes with no
+  // event, and a recording begun before the page held it, open by their
+  // minutes, whose own page holds it then.
+  const eventId =
+    state.phase !== "idle" ? (state.subject.eventId ?? null) : null;
   // The mark steps aside where that meeting's own controls are on screen.
   const onItsScreen =
     (pathname === LEGACY_MINUTES_PATH && first(params.id) === meetingId) ||
-    (pathname === SHELL_PATHS.recording &&
-      first(params[RECORDING_MEETING_PARAM]) === meetingId);
+    (eventId !== null
+      ? pathname === SHELL_PATHS.event && first(params.id) === eventId
+      : pathname === SHELL_PATHS.minutes && first(params.id) === meetingId);
   const recording =
     view !== null && meetingId !== null && !onItsScreen
-      ? { description: view.description, live: view.dot === "live", meetingId }
+      ? {
+          description: view.description,
+          live: view.dot === "live",
+          path: eventId !== null ? eventPath(eventId) : minutesPath(meetingId),
+        }
       : null;
   return {
     connection,
@@ -170,7 +178,7 @@ export function StatusMarkSlot() {
       hint: MEETING_RECORDER_COPY.barHint,
       go: () => {
         setAt(null);
-        router.push(recordingPath(recording.meetingId, null));
+        router.push(recording.path);
       },
     });
   if (connection)

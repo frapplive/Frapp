@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
+import { useMeetingRecorder } from "@/lib/minutes/recorder/session";
 import { useMemberDisplayNames, useViewerUserId } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
@@ -28,6 +29,7 @@ import {
 } from "@repo/validation";
 import { PLACE_PATHS, eventPath } from "../shell/places";
 import { color, size, space, text } from "../theme";
+import { type EventRecorder, useEventRecorder } from "../events/event-recorder";
 import { ActionBar } from "../ui/action-bar";
 import { BulletBox } from "../ui/bullet-box";
 import { Button, IconButton } from "../ui/button";
@@ -145,7 +147,46 @@ export function useMinutesFailureToast(
   }, [failure]);
 }
 
+/**
+ * The editor, with the recorder where this phone holds a recording for
+ * these minutes whose page this is (#8045): minutes with no event, and a
+ * recording begun before a meeting's own page held it. The recording's mark
+ * leads here for those, so its controls are here: the page's bar is the
+ * recorder until the recording stops, as on a meeting's page. A meeting's
+ * recording is on the meeting's page, and the mark leads there.
+ */
 function Editor({ editor }: { editor: MinutesEditor }) {
+  const { state } = useMeetingRecorder();
+  const here =
+    state.phase !== "idle" &&
+    state.subject.meetingId === editor.meeting.id &&
+    !state.subject.eventId;
+  return here ? (
+    <EditorWithRecorder editor={editor} />
+  ) : (
+    <EditorBody editor={editor} recorder={null} />
+  );
+}
+
+function EditorWithRecorder({ editor }: { editor: MinutesEditor }) {
+  const recorder = useEventRecorder({
+    eventId: null,
+    eventName: editor.meeting.event_name,
+    draftId: editor.meeting.id,
+    // Its notes are on this page, under the head: nothing leads to them.
+    notesShown: () => true,
+    onViewNotes: () => undefined,
+  });
+  return <EditorBody editor={editor} recorder={recorder} />;
+}
+
+function EditorBody({
+  editor,
+  recorder,
+}: {
+  editor: MinutesEditor;
+  recorder: EventRecorder | null;
+}) {
   const router = useRouter();
   const viewerId = useViewerUserId();
   const names = useMemberDisplayNames();
@@ -306,7 +347,7 @@ function Editor({ editor }: { editor: MinutesEditor }) {
           more={lone ? undefined : more}
         />
       }
-      bar={bar}
+      bar={recorder?.bar ?? bar}
     >
       <View style={styles.body}>
         <View style={[styles.inset, styles.head]}>
@@ -331,6 +372,8 @@ function Editor({ editor }: { editor: MinutesEditor }) {
             saveReaders={isDraft ? editor.saveReaders : undefined}
           />
         </View>
+        {recorder?.status}
+        {recorder?.notes}
 
         {editor.stale ? (
           <ErrorCard
@@ -472,6 +515,7 @@ function Editor({ editor }: { editor: MinutesEditor }) {
       />
       {guard.dialog}
       {minutesMenu.dialogs}
+      {recorder?.sheets}
     </Screen>
   );
 }

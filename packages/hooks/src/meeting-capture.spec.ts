@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  RECORDING_SCREEN_WORDS,
   noteRowsOf,
   noteText,
   timedNoteLine,
@@ -52,11 +51,5 @@ describe("timed notes", () => {
   it("adds a line at the end, keeping what is there", () => {
     expect(withTimedNote("", "7:02 PM A")).toBe("7:02 PM A");
     expect(withTimedNote("Roll call\n\n", "7:02 PM A")).toBe("Roll call\n7:02 PM A");
-  });
-
-  it("says who is shown the recording mark", () => {
-    expect(RECORDING_SCREEN_WORDS.shownTo(50)).toBe(
-      "Shown as being recorded to all 50 invited",
-    );
   });
 });

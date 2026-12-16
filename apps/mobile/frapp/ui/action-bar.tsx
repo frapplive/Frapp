@@ -42,28 +42,64 @@ type ActionBarProps = {
  * stray buttons. A pause is a round icon option, the commit stays a pill.
  */
 export function ActionBar({ main, summary, options }: ActionBarProps) {
+  return (
+    <FloatingBar>
+      {summary ? <BarSummary {...summary} /> : null}
+      {options ? <View style={styles.options}>{options}</View> : null}
+      <Button variant="main" {...main} />
+    </FloatingBar>
+  );
+}
+
+/**
+ * The floating glass capsule itself, docked at the screen's foot: the
+ * action bar's, and the recorder's while a meeting is recorded
+ * (`minutes/recorder-bar.tsx`, #8045), so the two are one shape in one
+ * place. `tone="warn"` edges it in the warning colour, for a bar that says
+ * something is wrong.
+ */
+export function FloatingBar({
+  tone,
+  label,
+  children,
+}: {
+  tone?: "warn";
+  /** What the bar is, for a screen reader, when its controls don't say. */
+  label?: string;
+  children: ReactNode;
+}) {
   const bottom = useFloatingBarBottom();
   return (
     <View pointerEvents="box-none" style={[styles.dock, { bottom }]}>
-      <View style={styles.bar} accessibilityRole="toolbar">
+      <View
+        style={styles.bar}
+        accessibilityRole="toolbar"
+        accessibilityLabel={label}
+      >
         {/* The glass is its own clipped layer, so the greyed button's reason
             can rise above the bar. */}
         <Glass style={styles.glass} />
-        {summary ? (
-          <View style={styles.summary}>
-            <Text style={styles.title} numberOfLines={1}>
-              {summary.title}
-            </Text>
-            {summary.meta ? (
-              <Text style={styles.meta} numberOfLines={1}>
-                {summary.meta}
-              </Text>
-            ) : null}
-          </View>
+        {tone === "warn" ? (
+          <View pointerEvents="none" style={[styles.glass, styles.warn]} />
         ) : null}
-        {options ? <View style={styles.options}>{options}</View> : null}
-        <Button variant="main" {...main} />
+        {children}
       </View>
+    </View>
+  );
+}
+
+/** A fact in a floating bar: a bold line, and a quiet one under it. */
+function BarSummary({ title, meta }: { title: string; meta?: string }) {
+  return (
+    <View style={styles.summary}>
+      <Text style={styles.title} numberOfLines={1}>
+        {title}
+      </Text>
+      {meta ? (
+        <Text style={styles.meta} numberOfLines={1}>
+          {meta}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -92,6 +128,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     borderRadius: radius.full,
   },
+  warn: { borderWidth: 1, borderColor: color.warnEdge },
   summary: { flexShrink: 1, paddingLeft: space[3], paddingRight: space[1] },
   title: { ...text("body", "semibold"), color: color.text },
   meta: { ...text("meta"), color: color.textMuted },

@@ -403,6 +403,14 @@ export type EventPage =
        * #7006). `null` for anyone else, and before it opens.
        */
       attendanceAction: string | null;
+      /**
+       * Everyone invited has a mark (here, late, excused or absent), so
+       * there is nobody left to mark: the page's Take attendance button steps aside (Paul,
+       * 2026-12-15: "Take attendance should go away once taken"). People
+       * still marks it, for a mark that needs changing. False while the
+       * list is on its way, and for anyone who doesn't take it.
+       */
+      attendanceComplete: boolean;
       /** After it, for whoever takes it: "9 of 11 came", beside Edit attendance. */
       cameLine: string | null;
       /**
@@ -515,6 +523,23 @@ export function myExcuseCard(
     canEdit: view.canEdit,
     canWithdraw: view.canWithdraw,
   };
+}
+
+/**
+ * Whether everyone invited has been marked, whatever the mark. A list with
+ * nobody invited has nobody to mark, and one still loading isn't known to
+ * be done.
+ */
+export function attendanceComplete(
+  rows:
+    | readonly { invited?: boolean; status?: string | null }[]
+    | null,
+): boolean {
+  const invited = (rows ?? []).filter((row) => row.invited);
+  return (
+    invited.length > 0 &&
+    invited.every((row) => !!row.status && row.status !== "UNRECORDED")
+  );
 }
 
 /** The organizer's live line: "38 of 50 here", "Until 7:48 PM · 1 excused". */
@@ -837,6 +862,8 @@ export function useEventPage(eventId: string): EventPage {
         ? EVENT_PAGE_WORDS.editAttendance
         : EVENT_PAGE_WORDS.takeAttendance
       : null,
+    attendanceComplete:
+      showsRoster && attendanceComplete(roster.data?.rows ?? null),
     cameLine: came,
     startNow: eventStartNow(event, phase, canUpdateEvents, now),
     live,

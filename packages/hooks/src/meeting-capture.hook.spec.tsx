@@ -4,7 +4,7 @@ import type { EventPage } from "./event-page";
 import type { MeetingNotesState } from "./use-meetings";
 
 /**
- * The Minutes bar's gate and the recording screen's notes (#7282), with
+ * The Minutes bar's gate and the notes taken while recording (#7282), with
  * their reads stood in for at their own paths.
  */
 const notesState = vi.hoisted(
@@ -185,9 +185,9 @@ describe("the Minutes bar", () => {
   });
 });
 
-describe("the recording screen's notes", () => {
+describe("notes taken while recording", () => {
   const at = new Date(2026, 10, 29, 19, 2);
-  const screen = () => renderHook(() => useRecordingScreen("m1", null));
+  const screen = () => renderHook(() => useRecordingScreen("m1"));
   type Screen = ReturnType<typeof screen>["result"];
   /** Types a note into the box and presses its arrow. */
   const note = (result: Screen, text: string, when: Date = at) =>
@@ -520,7 +520,7 @@ describe("the recording screen's notes", () => {
   it("keeps one meeting's box and notes apart from another's", async () => {
     const one = screen();
     await act(async () => one.result.current.write("For the chapter meeting"));
-    const other = renderHook(() => useRecordingScreen("m2", null));
+    const other = renderHook(() => useRecordingScreen("m2"));
     expect(other.result.current.draft).toBe("");
     expect(other.result.current.notes).toEqual([]);
   });

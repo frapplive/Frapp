@@ -19,7 +19,7 @@ import {
   memberLabel,
   notesSaveStatusLine,
 } from "@repo/validation";
-import { minutesPath, recordingPath } from "../shell/places";
+import { minutesPath } from "../shell/places";
 import { color, radius, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { TextArea } from "../ui/field";
@@ -50,12 +50,18 @@ export function MinutesNotYet({
   eventName,
   eventStart,
   onUnsavedNotes,
+  onRecord,
   startElsewhere = false,
 }: {
   eventId: string;
   eventName: string;
   eventStart: string;
   onUnsavedNotes?: (unsaved: boolean) => void;
+  /**
+   * Record: the page records it in place (#8045), handed the minutes while
+   * they start. Without it the card offers no Record.
+   */
+  onRecord?: (minutes: Promise<string | null>) => void;
   /**
    * The page starts the minutes from its bar while the meeting is on, or
    * is recording them: no start card beside it (Paul, 2026-12-15: one way
@@ -74,6 +80,7 @@ export function MinutesNotYet({
       eventName={eventName}
       eventStart={eventStart}
       onUnsavedNotes={onUnsavedNotes}
+      onRecord={onRecord}
     />
   );
 }
@@ -84,12 +91,14 @@ function MinutesNotYetSlot({
   eventName,
   eventStart,
   onUnsavedNotes,
+  onRecord,
 }: {
   state: MinutesNotYetState;
   eventId: string;
   eventName: string;
   eventStart: string;
   onUnsavedNotes?: (unsaved: boolean) => void;
+  onRecord?: (minutes: Promise<string | null>) => void;
 }) {
   const router = useRouter();
   switch (state.status) {
@@ -145,6 +154,7 @@ function MinutesNotYetSlot({
           role={state.role}
           authorName={state.authorName}
           onUnsavedNotes={onUnsavedNotes}
+          onRecord={onRecord}
         />
       );
   }
@@ -270,6 +280,7 @@ function StartCard({
   role,
   authorName,
   onUnsavedNotes,
+  onRecord,
 }: {
   eventId: string;
   eventName: string;
@@ -278,6 +289,7 @@ function StartCard({
   role: "author" | "note_taker";
   authorName: string | null;
   onUnsavedNotes?: (unsaved: boolean) => void;
+  onRecord?: (minutes: Promise<string | null>) => void;
 }) {
   const router = useRouter();
   const card = useMinutesStartCard({
@@ -314,12 +326,9 @@ function StartCard({
     const id = await card.byHand();
     if (id) router.push(minutesPath(id));
   };
-  const record = async () => {
-    const id = await card.byHand();
-    // The new recording screen (3B8), asking the recording notice at once,
-    // as the Minutes bar's Record does (3B12, #7290).
-    if (id) router.push(recordingPath(id, eventId, { record: true }));
-  };
+  // The page records it in place, its notice open from the press while
+  // the minutes start, as the Minutes bar's Record does (#8045).
+  const record = () => onRecord?.(card.byHand());
 
   return (
     <View style={styles.card}>
@@ -354,12 +363,12 @@ function StartCard({
             pending={card.drafting}
             onPress={() => void card.draft()}
           />
-          {recordable ? (
+          {recordable && onRecord ? (
             <Button
               size="base"
               label={MINUTES_NOT_YET_COPY.record}
               pending={card.starting}
-              onPress={() => void record()}
+              onPress={record}
             />
           ) : null}
           <View style={styles.fill} />
