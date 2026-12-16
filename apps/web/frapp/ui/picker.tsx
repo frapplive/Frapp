@@ -13,7 +13,7 @@ import { CONTROL_WORDS, nothingMatchesLine } from "@repo/validation";
 import { cn } from "./cn";
 import type { ControlSize } from "./control-size";
 import { useFieldControl } from "./field";
-import { FOCUS_CLASS } from "./focus";
+import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { Popover } from "./popover";
 import { S } from "./symbol";
 
@@ -82,6 +82,7 @@ export function PickerPill({
         "fr:border-field-edge fr:bg-fill-field",
         empty ? "fr:border-dashed fr:text-text-muted" : "fr:text-text",
         FOCUS_CLASS,
+        REACH_CLASS,
         className,
       )}
       {...props}

@@ -143,7 +143,7 @@ export function RepeatPicker({
           <div
             role="group"
             aria-label={REPEAT_PANEL_WORDS.on}
-            className="fr:flex fr:flex-wrap fr:gap-1.5"
+            className="fr:flex fr:flex-wrap fr:gap-1.5 fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5"
           >
             {repeatDayChips(draft, start).map((chip) => (
               <Chip
@@ -168,7 +168,7 @@ export function RepeatPicker({
           />
         ) : null}
         {repeats ? (
-          <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
+          <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2 fr:pointer-coarse:gap-y-4.5">
             <span className="fr:text-label fr:text-text-muted">
               {REPEAT_PANEL_WORDS.ends}
             </span>

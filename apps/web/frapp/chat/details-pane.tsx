@@ -61,7 +61,8 @@ import { AboutMark } from "../ui/about-mark";
 import { Button } from "../ui/button";
 import { EmojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
-import { Pane } from "../ui/pane";
+import { cn } from "../ui/cn";
+import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Menu } from "../ui/menu";
 import { Picker, PickerPill } from "../ui/picker";
@@ -82,7 +83,7 @@ const FACES_SHOWN = 6;
 const SETTING_ROW_CLASS =
   "fr:flex fr:min-h-row fr:items-center fr:justify-between fr:gap-3 fr:border-t fr:border-line fr:px-4 fr:py-2 fr:first:border-t-0";
 const SECTION_CLASS =
-  "fr:m-0 fr:flex fr:items-baseline fr:gap-1.5 fr:px-1 fr:text-label fr:font-semibold fr:text-text-muted";
+  "fr:m-0 fr:flex fr:items-baseline fr:gap-1.5 fr:text-label fr:font-semibold fr:text-text-muted";
 
 /**
  * A channel's details (R15Messages), from the three dots in its header, a
@@ -227,6 +228,8 @@ export function DetailsPane({
   };
   const links = onSeeList ? () => onSeeList("links") : null;
 
+  // The pane's one edge: its own in a side pane, `panePad` when it fills (#6769).
+  const edgeClass = paneEdgeClass(back ? "fill" : "side");
   return (
     <Pane width={back ? "fill" : "side"} aria-label={SIDE_PANE_WORDS.details}>
       <PaneHeader
@@ -235,10 +238,10 @@ export function DetailsPane({
         back={back}
         onClose={back ? undefined : onClose}
       />
-      <div data-scroll-gutter className="fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:px-3.5 fr:pb-4">
+      <div data-scroll-gutter className={cn("fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:pb-4", edgeClass)}>
         <div className="fr:flex fr:flex-col fr:gap-3">
           {editing ? (
-            <div className="fr:flex fr:flex-col fr:gap-2 fr:px-1">
+            <div className="fr:flex fr:flex-col fr:gap-2">
               <SavedField
                 label={CHANNEL_SETTINGS_COPY.name}
                 value={edit.shown("name")}
@@ -263,7 +266,7 @@ export function DetailsPane({
               />
             </div>
           ) : channel.description ? (
-            <p className="fr:m-0 fr:px-1 fr:text-label fr:break-words fr:text-text">
+            <p className="fr:m-0 fr:text-label fr:break-words fr:text-text">
               <EmojiText text={channel.description} />
             </p>
           ) : null}
@@ -413,7 +416,7 @@ export function DetailsPane({
                   {people.length}
                 </span>
               </h2>
-              <div className="fr:flex fr:items-center fr:gap-3 fr:px-1">
+              <div className="fr:flex fr:items-center fr:gap-3">
                 <span className="fr:flex fr:-space-x-1.5" aria-hidden="true">
                   {people.slice(0, FACES_SHOWN).map((member) => (
                     <Face

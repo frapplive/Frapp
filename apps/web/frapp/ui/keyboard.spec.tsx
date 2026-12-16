@@ -2,7 +2,7 @@ import { act, cleanup, render, screen, waitFor, within } from "@testing-library/
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { STATUS_SYMBOLS, STATUS_WORDS } from "@repo/validation";
+import { CONTROL_WORDS, STATUS_SYMBOLS, STATUS_WORDS } from "@repo/validation";
 import { Gallery } from "../gallery/gallery";
 import { Button } from "./button";
 import { Dialog } from "./dialog";
@@ -808,6 +808,26 @@ describe("floating layers mount inside the Window, where the chapter's colour is
     expect(screen.queryByText("Link copied")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Undo" }));
     expect(onAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("a screen reader hears it in the phone's words, once (#6897)", async () => {
+    render(<Window>{null}</Window>);
+    act(() => toast({ line: "Deleted", action: { label: "Undo", onAction: () => {} } }));
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        /^Notification Deleted\. Undo available\.$/,
+      ),
+    );
+  });
+
+  it("a lasting toast stays until its Dismiss is pressed (#6897)", async () => {
+    const user = userEvent.setup();
+    render(<Window>{null}</Window>);
+    act(() => toast({ line: "Couldn't confirm the event was created", lasting: true }));
+    await user.click(await screen.findByRole("button", { name: CONTROL_WORDS.dismiss }));
+    await waitFor(() =>
+      expect(screen.queryByText("Couldn't confirm the event was created")).toBeNull(),
+    );
   });
 });
 

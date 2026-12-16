@@ -4,6 +4,11 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { useCreateGeofence, useUpdateGeofence } from "@repo/hooks";
 import { useKeptFormDraft } from "@repo/hooks/kept-drafts";
+import {
+  keepZoneEditsOver,
+  zoneDraftName,
+  type KeptZoneDraft,
+} from "@repo/hooks/points-tools";
 import { KeptDraftNote } from "@/components/shared/kept-draft-note";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -95,19 +100,11 @@ const RULES: readonly {
   },
 ];
 
-/** One zone's kept draft (`@repo/hooks/kept-drafts`, #4593); null is New. */
-export function zoneDraftName(zoneId: string | null): string {
-  return zoneId ? `study-zone-edit:${zoneId}` : "study-zone-create";
-}
-
 type ZoneFields = {
   name: string;
   shape: ZoneDraft;
   rules: Record<RuleKey, string>;
 };
-
-/** What is kept: the fields, and for an edit the zone as it opened. */
-type ZoneFormDraft = ZoneFields & { base: ZoneFields | null };
 
 function fieldsOf(zone: StudyZone | null): ZoneFields {
   return {
@@ -121,25 +118,6 @@ function fieldsOf(zone: StudyZone | null): ZoneFields {
           pause_grace_minutes: String(zone.pause_grace_minutes ?? 5),
         }
       : RULE_DEFAULTS,
-  };
-}
-
-/**
- * An edit's kept draft laid over the zone as it is now: only what the officer
- * changed from the zone they opened, so another officer's change to the rest
- * isn't undone (the Events editor's `keepEditsOver`).
- */
-function keepZoneEditsOver(kept: ZoneFormDraft, now: ZoneFields): ZoneFields {
-  const base = kept.base;
-  if (!base) return { name: kept.name, shape: kept.shape, rules: kept.rules };
-  const rules = { ...now.rules };
-  for (const key of Object.keys(RULE_MIN) as RuleKey[]) {
-    if (kept.rules[key] !== base.rules[key]) rules[key] = kept.rules[key];
-  }
-  return {
-    name: kept.name !== base.name ? kept.name : now.name,
-    shape: sameShape(kept.shape, base.shape) ? now.shape : kept.shape,
-    rules,
   };
 }
 
@@ -204,7 +182,7 @@ export function StudyZoneEditor({
   const [rulesError, setRulesError] = useState<string | null>(null);
   // The zone as this editor opened on it, kept with an edit's draft.
   const [openedBase, setOpenedBase] = useState<ZoneFields | null>(null);
-  const kept = useKeptFormDraft<ZoneFormDraft>(
+  const kept = useKeptFormDraft<KeptZoneDraft>(
     zoneDraftName(zone?.id ?? null),
     open,
     { name, shape, rules, base: openedBase },
@@ -212,7 +190,7 @@ export function StudyZoneEditor({
   );
 
   /** Fill the form: the kept draft over the zone, or the zone (or a blank). */
-  function fill(draft: ZoneFormDraft | undefined) {
+  function fill(draft: KeptZoneDraft | undefined) {
     const opened = fieldsOf(zone);
     const fields = draft ? keepZoneEditsOver(draft, opened) : opened;
     setName(fields.name);

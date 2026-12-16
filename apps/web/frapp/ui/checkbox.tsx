@@ -8,7 +8,7 @@ import {
   MarkTick,
 } from "./choice-mark";
 import { cn } from "./cn";
-import { FOCUS_CLASS } from "./focus";
+import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 
 /**
  * A checkbox: one thing agreed to or picked, with its words beside it (the
@@ -54,6 +54,7 @@ export function Checkbox({
             BOX_BASE_CLASS,
             checked ? MARK_TICKED_CLASS : MARK_EMPTY_CLASS,
             FOCUS_CLASS,
+            REACH_CLASS,
           )}
         />
         {checked ? (

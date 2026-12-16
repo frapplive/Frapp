@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { cn } from "./cn";
-import { FOCUS_CLASS } from "./focus";
+import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
 
 /**
@@ -37,6 +37,7 @@ export function FactSymbol({
           "fr:inline-flex fr:h-status-button fr:shrink-0 fr:cursor-default fr:items-center fr:gap-1 fr:rounded-full fr:border-0 fr:bg-transparent fr:p-0 fr:text-label fr:text-text-muted fr:[&_svg]:size-icon",
           label ? "fr:px-1" : "fr:w-status-button fr:justify-center",
           FOCUS_CLASS,
+          REACH_CLASS,
           className,
         )}
       >

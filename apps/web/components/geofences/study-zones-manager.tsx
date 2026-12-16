@@ -48,9 +48,9 @@ import {
   useDeadAddressParam,
   useGoneAfterRecheck,
 } from "@/lib/address/use-address-params";
+import { zoneDraftName } from "@repo/hooks/points-tools";
 import {
   StudyZoneEditor,
-  zoneDraftName,
   type StudyZone,
 } from "@/components/geofences/study-zone-editor";
 

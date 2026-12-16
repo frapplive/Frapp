@@ -95,7 +95,7 @@ export function OpenScreen({
       panel={
         <>
           {chips.chips.length > 0 ? (
-            <ul className="fr:m-0 fr:flex fr:list-none fr:flex-wrap fr:justify-center fr:gap-2 fr:p-0">
+            <ul className="fr:m-0 fr:flex fr:list-none fr:flex-wrap fr:justify-center fr:gap-2 fr:pointer-coarse:gap-y-4.5 fr:p-0">
               {chips.chips.map((name) => (
                 <li key={name}>
                   <Chip>{`# ${name}`}</Chip>

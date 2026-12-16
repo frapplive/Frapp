@@ -54,7 +54,7 @@ Where a board draws a heading a few points inside its group, this ruling postdat
   On the phone it is `screenInset`: the gutter, the `Header`'s title or its back button, a `SectionHeader`, a `Field`'s label and error, a hint line, and the border of every group, field, button, switch and bar.
   A sheet's edge is the same inset from the sheet's side, and its title, its search line and its rows start there.
   On web a pane's edge is `panePad`, and a `SectionHeader` starts on it with no inset of its own.
-  A compact `PaneHeader` still starts 16 in; putting it on the pane's edge is [#6769](https://github.com/frapplive/Frapp/issues/6769).
+  A side pane's edge is its own `sidePanePad` (16), because at 364 wide its rows need the room; it fills and takes `panePad` again when a narrow window gives it the whole width. A `PaneHeader`, compact or not, starts its title on its pane's edge, and `PaneBody` and every body a pane draws itself start there too (`paneEdgeClass`, `usePaneEdge`, and `usePaneBleed` for a picture that bleeds to the sides, in `ui/pane.tsx`). The one exception is a header folded tight (#7670), whose title starts 16 in to keep its letters ([#6769](https://github.com/frapplive/Frapp/issues/6769), 2026-12-16).
   A dialog's edge is its own padding.
 - **One inset inside a box.**
   `controlInset` is where the text, or the symbol before it, starts in a `TextField`, a `TextArea`, a `SearchField`, a `Picker`'s pill and a `Row` (and the empty line, the error card and the skeleton that stand in for rows), at every size, on both apps.
@@ -64,7 +64,7 @@ Where a board draws a heading a few points inside its group, this ruling postdat
   The composer (48) and the tab bar's plus (the bar's own 62) are sized by what they sit in, not by this scale.
   A `ViewSwitch`, a `Choice` and `Tabs` take the outer height of the `Button` of the same size on the same app: the track is the control, and its segments fill it.
   A field and a search box are 44, or 36 in a dialog; a picker's pill is 32, or 26 in a dense row.
-  On the phone a shared component (`apps/mobile/frapp/ui/`) drawn under 44 still answers a touch across `touch` 44: it takes its reach from `touchReach` (`touch.ts` there), not a hand-written `hitSlop`, and `touch.spec.tsx` fails any control in the gallery that answers a touch across less than 44 up and down, or side to side where it is a narrow one. On web a picked chip's X, drawn 20, answers across `controlSmall` 32, and across 44 under a coarse pointer (#6674).
+  On the phone a shared component (`apps/mobile/frapp/ui/`) drawn under 44 still answers a touch across `touch` 44: it takes its reach from `touchReach` (`touch.ts` there), not a hand-written `hitSlop`, and `touch.spec.tsx` fails any control in the gallery that answers a touch across less than 44 up and down, or side to side where it is a narrow one. On web a control drawn under 44 takes `REACH_CLASS` (`apps/web/frapp/ui/focus.ts`, beside `FOCUS_CLASS`): under a coarse pointer an invisible `::before` box centred on it answers across `touch` 44, so nothing moves or looks different (GitHub Primer's coarse-pointer target; Apple's 44 and Material's 48 minimums). `Button`, `IconButton`, `Segments`, the picker's pill, a chip (its toggle and a picked chip's X, which also answers across `controlSmall` 32 for a mouse), `Switch`, `Checkbox` and a field's own buttons take it. A row of small controls opens its gaps under a coarse pointer so no reach covers its neighbour: a wrapping row of chips takes `pointer-coarse:gap-x-2` and `pointer-coarse:gap-y-4.5` (the New message "To" line, active filters, invites, a form's Who, the weekday picker), and the quick reactions open to `gap-3`. A control whose words truncate keeps the clip off itself, on a span inside it or beside it, because `overflow: hidden` would cut its reach. `reach.spec.ts` fails any control in `apps/web/frapp/ui/` with neither the reach nor a 44 size, unless its list names it with a reason (a row's full-width target, the month grid's 36 days) (#6940; first on the chip's X, #6674).
   One word names each height: every sized control on both apps takes its `size` from one vocabulary (`ControlSize` in each app's `frapp/ui/control-size.ts`), so the same word is the same height in every component ([#6825](https://github.com/frapplive/Frapp/issues/6825), 2026-12-06).
   Each component takes only the words it draws, and its default (in bold) is the height it drew before the words were one:
 
@@ -456,12 +456,12 @@ A change that can show where it happened shows there, not in a toast (P4.7).
 On web it sits at the foot of the window. On the phone it comes down from the top, under the status bar, since the foot of a phone holds the keyboard, the composer and the floating bars (Paul, 2026-12-15, #8045: "a toast that maybe comes down from the top on mobile"; he picked "Everywhere on the phone").
 
 It leaves by itself after five seconds.
-On web it waits while it is under the pointer or focused, and a `lasting` one stays until its Close is pressed: for an outcome nobody could piece together later.
+On web it waits while it is under the pointer or focused.
+On both apps a `lasting` one stays until its Dismiss is pressed, and shows that Dismiss to everyone: for an outcome nobody could piece together later.
 
-On the phone a screen reader is told its line and that its action is there: "Deleted. Undo available."
-Web's announcement is its toast library's own, the line and then the action's name.
+A screen reader is told its line and that its action is there, in one sentence both apps build the same way (`toastSpokenLine` in `@repo/validation`): "Deleted. Undo available."
 On the phone, with VoiceOver or TalkBack on, a toast that has an action does not leave by itself: it stays until its action is pressed, it is dismissed, or a new toast replaces it, and it carries a Dismiss control (and answers VoiceOver's two-finger scrub) for that.
-It stays through a move to another screen too, so a screen that offers an action in a toast makes sure the action still makes sense from anywhere, or takes its toast down when it leaves.
+It stays through one move to another screen, so delete and then back to the list still offers Undo, and comes down on the second move after it appeared, so its action never runs from an unrelated screen long after (#6898). The bound is the moves, not a time limit, since a time limit is what a screen reader user can't beat (WCAG 2.2.1). A `lasting` toast stays through any number of moves.
 Without a screen reader the phone shows no Dismiss; on Android a toast with an action stays as long as the person's "Time to take action" setting asks, and never less than five seconds.
 
 ## Onboarding

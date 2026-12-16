@@ -105,7 +105,9 @@ export function Button({
   const ink = held
     ? filled
       ? color.onMainButton
-      : color.textOff
+      : // Faint, not off: a held quiet button is still read, so its label
+        // clears 4.5:1 (#6924); its `lineStrong` edge sets it apart.
+        color.textFaint
     : variant === "quiet"
       ? color.text
       : variant === "quietDanger"

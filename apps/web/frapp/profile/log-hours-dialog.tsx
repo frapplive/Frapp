@@ -244,7 +244,7 @@ function LogHoursDialog({
               <dt className="fr:w-16 fr:shrink-0 fr:text-meta fr:text-text-muted">
                 {WORDS.howLong}
               </dt>
-              <dd className="fr:m-0 fr:flex fr:flex-wrap fr:gap-2">
+              <dd className="fr:m-0 fr:flex fr:flex-wrap fr:gap-2 fr:pointer-coarse:gap-y-4.5">
                 <Picker
                   label={WORDS.hours}
                   value={String(draft.hours)}
@@ -269,7 +269,7 @@ function LogHoursDialog({
               <dt className="fr:w-16 fr:shrink-0 fr:text-meta fr:text-text-muted">
                 {WORDS.proof}
               </dt>
-              <dd className="fr:m-0 fr:flex fr:min-w-0 fr:flex-wrap fr:items-center fr:gap-2">
+              <dd className="fr:m-0 fr:flex fr:min-w-0 fr:flex-wrap fr:items-center fr:gap-2 fr:pointer-coarse:gap-y-4.5">
                 {proof ? (
                   <Chip
                     onRemove={sending ? undefined : () => onProof(null)}

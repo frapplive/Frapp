@@ -603,7 +603,7 @@ function EventFormFrame({
             <div
               role="group"
               aria-label={EVENT_FORM_LABELS.types}
-              className="fr:flex fr:flex-wrap fr:gap-1.5"
+              className="fr:flex fr:flex-wrap fr:gap-1.5 fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5"
             >
               {types.map((type) => {
                 const dot = eventColorOf(type.color_key);

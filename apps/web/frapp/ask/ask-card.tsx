@@ -634,7 +634,7 @@ function FactRow({
         <Icon aria-hidden="true" className="fr:size-icon-small fr:shrink-0" />
         {label}
       </span>
-      <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-wrap fr:items-center fr:gap-1.5 fr:text-label fr:text-text">
+      <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-wrap fr:items-center fr:gap-1.5 fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5 fr:text-label fr:text-text">
         {children}
       </div>
     </div>
@@ -1297,7 +1297,7 @@ function EventCard({
     >
       <div className="fr:flex fr:flex-col fr:gap-1">
         <CardTitle>{event.name}</CardTitle>
-        <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
+        <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2 fr:pointer-coarse:gap-y-4.5">
           {when ? (
             <p className="fr:m-0 fr:text-label fr:font-semibold fr:text-text">
               {noTime ? when.date : `${when.date} · ${when.times}`}

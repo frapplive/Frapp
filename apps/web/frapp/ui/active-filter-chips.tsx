@@ -68,7 +68,7 @@ export function ActiveFilterChips({
     <div
       role="group"
       aria-label={FILTER_CHIP_WORDS.group}
-      className="fr:flex fr:flex-wrap fr:items-center fr:gap-1.5"
+      className="fr:flex fr:flex-wrap fr:items-center fr:gap-1.5 fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5"
     >
       {on.map((filter) => {
         const value = filterValueLabel(filter);

@@ -13,7 +13,7 @@ import {
 import { CONTROL_WORDS } from "@repo/validation";
 import { cn } from "./cn";
 import type { ControlSize } from "./control-size";
-import { FOCUS_CLASS } from "./focus";
+import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { S } from "./symbol";
 
 /**
@@ -305,6 +305,7 @@ export function SearchField({
             "fr:grid fr:shrink-0 fr:cursor-pointer fr:place-items-center fr:rounded-button fr:border-0 fr:bg-transparent fr:p-0 fr:text-text-muted fr:transition-colors fr:hover:bg-fill-hover fr:hover:text-text fr:active:bg-fill-active",
             size === "base" ? "fr:size-7" : "fr:size-control-small",
             FOCUS_CLASS,
+            REACH_CLASS,
           )}
         >
           <S.close aria-hidden="true" className="fr:size-4.5" />

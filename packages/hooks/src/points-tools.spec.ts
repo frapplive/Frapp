@@ -30,8 +30,10 @@ import {
   zoneRadiusFeet,
   zoneRadiusFromFeet,
   cardOffersReview,
+  keepZoneEditsOver,
   ledgerExportRows,
   pendingEntries,
+  zoneDraftName,
 } from "./points-tools";
 
 const POINTS = { point: "point", points: "points" };
@@ -317,6 +319,64 @@ describe("study zones", () => {
     expect(studyZoneOutlineAddress(null)).toBe(
       "/settings/chapter/points?tab=study&view=study-zones&item=new",
     );
+  });
+});
+
+describe("a study zone's kept draft (#7841)", () => {
+  const base = {
+    ...newStudyZoneDraft(),
+    name: "Main library",
+    shape: {
+      ...newStudyZoneDraft().shape,
+      center: { lat: 42.7298, lng: -73.6826 },
+    },
+  };
+
+  it("keys an edit by its zone and a new zone by itself", () => {
+    expect(zoneDraftName("z1")).toBe("study-zone-edit:z1");
+    expect(zoneDraftName(null)).toBe("study-zone-create");
+  });
+
+  it("lays only what the officer changed over the zone as it is now", () => {
+    const kept = {
+      ...base,
+      rules: { ...base.rules, minutes_per_point: "60" },
+      base,
+    };
+    // Someone else renamed it and moved it since.
+    const now = {
+      ...base,
+      name: "Folsom library",
+      shape: { ...base.shape, center: { lat: 1, lng: 2 } },
+      rules: { ...base.rules, min_session_minutes: "0" },
+    };
+    expect(keepZoneEditsOver(kept, now)).toEqual({
+      name: "Folsom library",
+      shape: now.shape,
+      rules: {
+        ...base.rules,
+        minutes_per_point: "60",
+        min_session_minutes: "0",
+      },
+    });
+    const renamedAndMoved = {
+      ...kept,
+      name: "Science library",
+      shape: { ...base.shape, radius_m: 120 },
+    };
+    expect(keepZoneEditsOver(renamedAndMoved, now)).toMatchObject({
+      name: "Science library",
+      shape: renamedAndMoved.shape,
+    });
+  });
+
+  it("brings a new zone's draft back whole", () => {
+    const kept = { ...base, name: "Folsom", base: null };
+    expect(keepZoneEditsOver(kept, newStudyZoneDraft())).toEqual({
+      name: "Folsom",
+      shape: base.shape,
+      rules: base.rules,
+    });
   });
 });
 
