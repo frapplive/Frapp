@@ -92,7 +92,11 @@ export function PollCard({
               key={option.id}
               testID="poll-option"
               accessibilityRole={multi ? "checkbox" : "radio"}
-              accessibilityLabel={CHAT_CARD_WORDS.option(option.label, count)}
+              accessibilityLabel={CHAT_CARD_WORDS.option(
+                option.label,
+                count,
+                share,
+              )}
               accessibilityHint={payload.question}
               accessibilityState={{ checked: picked, disabled: !canVote }}
               disabled={!canVote}
@@ -120,7 +124,9 @@ export function PollCard({
                 <Text style={[styles.label, picked && styles.labelPicked]}>
                   {emojiText(option.label, "label")}
                 </Text>
-                <Text style={styles.count}>{count}</Text>
+                <Text style={styles.count}>
+                  {CHAT_CARD_WORDS.tally(count, share)}
+                </Text>
               </View>
               <View style={styles.track}>
                 <View

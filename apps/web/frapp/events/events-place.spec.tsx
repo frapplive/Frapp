@@ -56,11 +56,28 @@ vi.mock("./event-form", () => ({
 vi.mock("../tasks/task-form", () => ({
   NewTaskPane: () => <p>New task form</p>,
   EditTaskPane: () => <p>Edit task form</p>,
+  EditPostingPane: () => <p>Edit posting form</p>,
+}));
+vi.mock("../tasks/posting-page", () => ({
+  PostingPage: () => <p>Posting beside</p>,
+}));
+vi.mock("@repo/hooks/posting-page", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/posting-page")>()),
+  usePostingPage: () => ({
+    status: "ready",
+    posting: { id: "p1", title: "Stock the pantry" },
+    canManage: state.permissions.includes("tasks:manage"),
+  }),
 }));
 
 afterEach(cleanup);
 
-const OFFICER = ["events:create", "events:update", "members:view", "tasks:manage"];
+const OFFICER = [
+  "events:create",
+  "events:update",
+  "members:view",
+  "tasks:manage",
+];
 
 describe("/events' forms", () => {
   it.each([
@@ -156,5 +173,43 @@ describe("a task beside Calendar's list", () => {
     fireEvent.keyDown(window, { key: "ArrowDown" });
     expect(state.push).not.toHaveBeenCalled();
     expect(state.replace).not.toHaveBeenCalled();
+  });
+});
+
+// A posting up for grabs opens beside the list as a task does (#7840).
+describe("a posting beside Calendar's list", () => {
+  it("keeps the list and docks the posting beside it", () => {
+    state.params = new URLSearchParams("view=tasks&whose=chapter&posting=p1");
+    state.form = "wide";
+    render(<EventsPlace />);
+    expect(screen.getByText("Calendar")).toBeTruthy();
+    expect(screen.getByText("Posting beside")).toBeTruthy();
+  });
+
+  it.each([
+    [OFFICER, "Edit posting form"],
+    [["members:view"], "Posting beside"],
+  ])("opens its Edit only for a task manager (%j)", (permissions, shown) => {
+    state.params = new URLSearchParams("view=tasks&posting=p1&edit=1");
+    state.permissions = permissions;
+    render(<EventsPlace />);
+    expect(screen.getByText(shown)).toBeTruthy();
+  });
+
+  it("lets a task's address win over a posting's", () => {
+    state.params = new URLSearchParams("posting=p1&task=t1");
+    render(<EventsPlace />);
+    expect(screen.getByText("Task beside")).toBeTruthy();
+    expect(screen.queryByText("Posting beside")).toBeNull();
+  });
+
+  it("closes with Escape, keeping the list's view and scope", () => {
+    state.params = new URLSearchParams("view=tasks&whose=chapter&posting=p1");
+    state.push.mockClear();
+    render(<EventsPlace />);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(state.push).toHaveBeenLastCalledWith(
+      "/events?view=tasks&whose=chapter",
+    );
   });
 });

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { taskPanelAddress, taskPanelStep } from "./task-panel";
+import {
+  postingPanelAddress,
+  taskPanelAddress,
+  taskPanelStep,
+} from "./task-panel";
 
 describe("taskPanelStep (#8003)", () => {
   it("steps to the task above or below, and stops at either end", () => {
@@ -24,5 +28,19 @@ describe("taskPanelAddress (#8003)", () => {
       "/events?day=2026-12-15&view=tasks&whose=chapter",
     );
     expect(taskPanelAddress(new URLSearchParams(), null)).toBe("/events");
+  });
+});
+
+describe("postingPanelAddress (#7840)", () => {
+  it("opens a posting, or its Edit, keeping the list's day, view and scope", () => {
+    const params = new URLSearchParams(
+      "view=tasks&whose=chapter&day=2026-12-15&task=a&posting=old",
+    );
+    expect(postingPanelAddress(params, "p1")).toBe(
+      "/events?day=2026-12-15&view=tasks&whose=chapter&posting=p1",
+    );
+    expect(postingPanelAddress(params, "p1", { edit: true })).toBe(
+      "/events?day=2026-12-15&view=tasks&whose=chapter&posting=p1&edit=1",
+    );
   });
 });

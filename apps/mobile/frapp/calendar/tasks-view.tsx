@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { useClaimOpenTask, useMemberDisplayNames } from "@repo/hooks";
 import {
   TASK_VIEW_WORDS,
+  claimProblem,
   isHeldPosting,
   shownTaskViewRows,
   type CalendarTaskViewData,
@@ -13,7 +14,7 @@ import {
   type TaskViewSection,
 } from "@repo/hooks/calendar-task-view";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { claimedTaskId, claimLost } from "@repo/hooks/open-task-lines";
+import { claimedTaskId } from "@repo/hooks/open-task-lines";
 import type { TaskRowModel } from "@repo/hooks/task-page";
 import { lingerInView, useTaskTicks } from "@repo/hooks/task-ticks";
 import { useNudgeTasks } from "@repo/hooks/use-task-nudges";
@@ -22,7 +23,7 @@ import { asRoute } from "@/lib/href";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { minutesOpeningRoute } from "../resources/open-file";
 import { LastYearRowView } from "./last-year";
-import { taskPath } from "../shell/places";
+import { postingPath, taskPath } from "../shell/places";
 import { useTaskRowMenu } from "../tasks/task-menu";
 import { ConfirmStep } from "../tasks/task-sheets";
 import { accent, size, space } from "../theme";
@@ -405,6 +406,9 @@ function OpenRow({ row, held = false }: { row: OpenTaskRow; held?: boolean }) {
       title={row.title}
       meta={row.meta}
       current={held}
+      // Its own screen (#7840), where a manager hands it to someone,
+      // changes who may claim it, edits it or takes it down.
+      onOpen={() => router.push(asRoute(postingPath(row.openTaskId)))}
       trailing={
         row.canClaim ? (
           <Button
@@ -417,12 +421,7 @@ function OpenRow({ row, held = false }: { row: OpenTaskRow; held?: boolean }) {
                   const id = claimedTaskId(data);
                   if (id) openTask(id);
                 },
-                onError: (error) =>
-                  toast({
-                    line: claimLost(error)
-                      ? TASK_VIEW_WORDS.claimLost
-                      : `${TASK_VIEW_WORDS.failed} ${errorCopy(error)}`,
-                  }),
+                onError: (error) => toast({ line: claimProblem(error) }),
               })
             }
           />
