@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   HttpCode,
   InternalServerErrorException,
@@ -359,7 +360,11 @@ export class ChatController {
 
   @Post()
   @RequirePermissions(SystemPermissions.CHANNELS_CREATE)
-  @ApiOperation({ summary: 'Create a channel' })
+  @ApiOperation({
+    summary: 'Create a channel',
+    description:
+      "Sending `who_can_see` or `who_can_post` also needs channels:manage (403 without it), the permission that sets those lists on `PATCH` (#7905). Left out, the new channel copies its category's lists.",
+  })
   @FeatureEvent(
     'channel-created',
     ({ result }: FeatureEventInput<CreateChannelDto, ChatChannel>) => ({
@@ -373,6 +378,21 @@ export class ChatController {
     @CurrentUser('id') userId: string,
     @Body() dto: CreateChannelDto,
   ) {
+    // Who can see and post are set by `channels:manage` everywhere else
+    // (`PATCH /v1/channels/:id`, `access-options`), so a caller holding only
+    // `channels:create` may make a channel but not pick its lists: left out,
+    // the channel copies its category's (#7905). `null` is a list too (it
+    // means everyone), so only `undefined` counts as left out.
+    if (
+      (dto.who_can_see !== undefined || dto.who_can_post !== undefined) &&
+      !(await this.rbacService.memberHasAnyPermission(chapterId, userId, [
+        SystemPermissions.CHANNELS_MANAGE,
+      ]))
+    ) {
+      throw new ForbiddenException(
+        "Setting a channel's who can see or who can post needs channels:manage",
+      );
+    }
     return this.chatService.createChannel(
       {
         chapter_id: chapterId,
