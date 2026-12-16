@@ -134,8 +134,19 @@ describe('who may change an event', () => {
   });
 
   describe('a series edit', () => {
-    const head = { ...theirs, id: 'head-1', recurrence_rule: 'FREQ=WEEKLY' };
-    const child = { ...theirs, id: 'child-1', parent_event_id: 'head-1' };
+    const upcoming = '2027-03-01T18:00:00.000Z';
+    const head = {
+      ...theirs,
+      id: 'head-1',
+      recurrence_rule: 'FREQ=WEEKLY',
+      start_time: upcoming,
+    };
+    const child = {
+      ...theirs,
+      id: 'child-1',
+      parent_event_id: 'head-1',
+      start_time: upcoming,
+    };
 
     it("checks every meeting it writes, so an officer's Required on one holds", async () => {
       fixture.mockEventRepo.findById.mockImplementation(async (id: string) =>
@@ -190,6 +201,30 @@ describe('who may change an event', () => {
           'ch-1',
           'creator-1',
           { name: 'Renamed' },
+          'series',
+        ),
+      ).resolves.toBeUndefined();
+    });
+
+    it("leaves out a meeting that has begun, which a series edit doesn't write", async () => {
+      fixture.mockEventRepo.findById.mockResolvedValue(head);
+      fixture.mockEventRepo.findChildren.mockResolvedValue([
+        // Last month's meeting, which an officer made required.
+        {
+          ...theirs,
+          id: 'past-1',
+          parent_event_id: 'head-1',
+          is_mandatory: true,
+        },
+        child,
+      ]);
+      fixture.mockMemberRepo.findByUserAndChapter.mockResolvedValue(member);
+      await expect(
+        fixture.service.assertMayUpdate(
+          'head-1',
+          'ch-1',
+          'creator-1',
+          { start_time: '2027-03-01T19:00:00.000Z' },
           'series',
         ),
       ).resolves.toBeUndefined();
@@ -250,10 +285,22 @@ describe('who may change an event', () => {
     });
 
     it("refuses deleting a series when any of its meetings carries an officer's settings", async () => {
-      const head = { ...theirs, id: 'head-1', recurrence_rule: 'FREQ=WEEKLY' };
+      const upcoming = '2027-03-01T18:00:00.000Z';
+      const head = {
+        ...theirs,
+        id: 'head-1',
+        recurrence_rule: 'FREQ=WEEKLY',
+        start_time: upcoming,
+      };
       fixture.mockEventRepo.findById.mockResolvedValue(head);
       fixture.mockEventRepo.findChildren.mockResolvedValue([
-        { ...theirs, id: 'child-1', parent_event_id: 'head-1', point_value: 5 },
+        {
+          ...theirs,
+          id: 'child-1',
+          parent_event_id: 'head-1',
+          point_value: 5,
+          start_time: upcoming,
+        },
       ]);
       fixture.mockMemberRepo.findByUserAndChapter.mockResolvedValue(member);
       await refusedWith(

@@ -776,7 +776,7 @@ export class EventService {
    * `event.edit_not_yours`, so the answer never confirms that a
    * role-limited event exists.
    *
-   * A series edit writes the head and its upcoming meetings
+   * A series edit writes the head and its meetings not yet begun
    * (`EventSeriesService.updateSeries`), so each of those rows is checked,
    * and one that moves the series' times, which rebuilds its upcoming
    * meetings, is refused while any of them carries an officer's settings.
@@ -821,7 +821,7 @@ export class EventService {
    * {@link assertMayUpdate} does for an edit. The creator can't delete an
    * event an officer gave points or made people required (403
    * `event.delete_officers_only`), since deleting it erases its attendance;
-   * for `scope` series, no row of the series may carry them. An
+   * for `scope` series, no row the delete removes may carry them. An
    * `events:delete` holder deleting an id that isn't there still gets the
    * no-op success.
    */
@@ -842,7 +842,7 @@ export class EventService {
     if (!event) throw eventEditRefusal('deleteNotYours');
     const rows =
       scope === 'series'
-        ? await this.seriesRowsOf(event, chapterId, actorId)
+        ? await this.seriesRowsOf(event, chapterId, actorId, true)
         : [event];
     if (!rows) throw eventEditRefusal('deleteNotYours');
     if (rows.some(eventCarriesOfficerSettings)) {
@@ -866,23 +866,32 @@ export class EventService {
   }
 
   /**
-   * Every row a series write may reach from `event`: its head and the
-   * head's meetings, or null when `actorId` didn't make the head (every
-   * meeting copies the head's `created_by`, so that means the series isn't
-   * theirs).
+   * Every row a series write may reach from `event`, as
+   * `EventSeriesService` picks them: the head, and the head's meetings not
+   * yet begun (a series write never touches one that has, so an officer's
+   * Required on a past meeting doesn't hold the series back). A series
+   * delete keeps a head that has begun, so `forDelete` leaves it out then.
+   * Null when `actorId` didn't make the head: every meeting copies the
+   * head's `created_by`, so the series isn't theirs.
    */
   private async seriesRowsOf(
     event: Event,
     chapterId: string,
     actorId: string,
+    forDelete = false,
   ): Promise<Event[] | null> {
     const head = event.parent_event_id
       ? ((await this.eventRepo.findById(event.parent_event_id, chapterId)) ??
         event)
       : event;
     if (head.created_by !== actorId) return null;
+    const now = Date.now();
+    const upcoming = (row: Event) => new Date(row.start_time).getTime() > now;
     const children = await this.eventRepo.findChildren(head.id, chapterId);
-    return [head, ...children.filter((child) => child.id !== head.id)];
+    return [
+      ...(forDelete && !upcoming(head) ? [] : [head]),
+      ...children.filter((child) => child.id !== head.id && upcoming(child)),
+    ];
   }
 
   async update(

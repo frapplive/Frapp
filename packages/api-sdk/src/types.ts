@@ -3071,14 +3071,14 @@ export interface paths {
         post?: never;
         /**
          * Delete an event, or cancel a recurring series from now forward
-         * @description An `events:delete` holder deletes any event, and whoever made the event deletes it while they are still a member who can see it, unless an officer gave it (or, for `scope` series, any of its meetings) points or made people required (403 `event.delete_officers_only`). Anyone else gets 403 `event.delete_not_yours`, the same for an event that isn't there or that they can't see.
+         * @description An `events:delete` holder deletes any event, and whoever made the event deletes it while they are still a member who can see it, unless an officer gave it (or, for `scope` series, any meeting the delete removes) points or made people required (403 `event.delete_officers_only`). Anyone else gets 403 `event.delete_not_yours`, the same for an event that isn't there or that they can't see.
          */
         delete: operations["EventController_delete_v1"];
         options?: never;
         head?: never;
         /**
          * Update an event
-         * @description An `events:update` holder edits any event. Whoever made the event edits it too while they are still a member who can see it, but without `events:update` they can't change its points, whether everyone must come, the roles or people it requires, or turn on On the calendar only for an event with points or required for everyone (403 `event.requirements_officers_only`), or change or clear the channel it shows in (403 `event.shows_in_officers_only`). Once an officer has given the event (or, for `scope` series, any of its meetings) points or made people required, they also can't change who else is invited, On the calendar only, or a series' times (403 `event.officer_settings_locked`). Anyone else gets 403 `event.edit_not_yours`, the same for an event that isn't there or that they can't see.
+         * @description An `events:update` holder edits any event. Whoever made the event edits it too while they are still a member who can see it, but without `events:update` they can't change its points, whether everyone must come, the roles or people it requires, or turn on On the calendar only for an event with points or required for everyone (403 `event.requirements_officers_only`), or change or clear the channel it shows in (403 `event.shows_in_officers_only`). Once an officer has given the event (or, for `scope` series, the head or any meeting not yet begun) points or made people required, they also can't change who else is invited, On the calendar only, or a series' times (403 `event.officer_settings_locked`). Anyone else gets 403 `event.edit_not_yours`, the same for an event that isn't there or that they can't see.
          */
         patch: operations["EventController_update_v1"];
         trace?: never;
