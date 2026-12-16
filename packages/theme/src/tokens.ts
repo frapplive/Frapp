@@ -376,6 +376,12 @@ export const size = {
   /** A pane's header, and the compact one over a file or a thread. */
   paneHeader: 68,
   paneHeaderCompact: 56,
+  /**
+   * The least a pane header's title is given, about six letters: the
+   * controls fold, and at a phone's width go behind one "...", before the
+   * title goes below it (#6763).
+   */
+  paneTitleFloor: 96,
   /** The web sidebar. */
   sidebar: 268,
   /**

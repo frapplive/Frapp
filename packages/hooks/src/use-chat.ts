@@ -366,6 +366,47 @@ export function useCategories() {
   });
 }
 
+/**
+ * The channels that follow a category (#7906), so move with it when its
+ * lists change: by name where the caller can read them, a count for the
+ * rest. Asks `channels:manage`, so only the category's who-can-see-and-post
+ * editor reads it. Keyed under `["channels", "categories"]`, so the
+ * category saves in `useUpdateCategory` and the channel-set writes
+ * (`invalidateChannelSet`) refresh it; a channel drag refreshes it through
+ * {@link invalidateCategoryFollowers}. Never fresh: the editor reads it again
+ * each time it opens, since what follows is what a save is about to move.
+ */
+export function useCategoryFollowers(categoryId: string) {
+  const client = useFrappClient();
+  const scope = useChapterScope();
+  return useQuery({
+    queryKey: ["channels", "categories", categoryId, "followers"],
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET(
+        "/v1/channels/categories/{id}/followers",
+        { params: { path: { id: categoryId } }, signal },
+      );
+      if (error) throw error;
+      return data;
+    },
+    staleTime: 0,
+    enabled: scope === "chapter",
+  });
+}
+
+/**
+ * Re-read every category's followers (`useCategoryFollowers`) and nothing
+ * else under `["channels", "categories"]`: for a write that moves a channel
+ * between categories without touching the rest of the channel set.
+ */
+export function invalidateCategoryFollowers(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({
+    queryKey: ["channels", "categories"],
+    predicate: (query) =>
+      query.queryKey.length === 4 && query.queryKey[3] === "followers",
+  });
+}
+
 /** Per-channel notification level. `off` is what the UI calls "muted". */
 export type { ChatNotificationLevel } from "@repo/validation";
 
@@ -1958,6 +1999,9 @@ export function useReorderChannels() {
         queryKey: CHANNEL_LIST_KEY,
         exact: true,
       });
+      // A drag into another section changes the channel's category, so
+      // which channels follow a category (#7906).
+      invalidateCategoryFollowers(queryClient);
     },
   });
 }

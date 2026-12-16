@@ -37,6 +37,7 @@ import { SeeReactionsContext } from "@/lib/chat/see-reactions";
 import { useConnection } from "@/lib/connection/use-connection";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { color, size, space, text } from "../theme";
+import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { Button } from "../ui/button";
 import { Header, TitleMark } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
@@ -660,12 +661,12 @@ const styles = StyleSheet.create({
     height: StyleSheet.hairlineWidth,
     backgroundColor: color.line,
   },
-  replyCount: { ...text("small", "semibold"), color: color.textFaint },
+  replyCount: { ...text("small", "semibold"), color: CONVERSATION_QUIET_INK },
   earlier: { alignItems: "center", gap: space[1], paddingVertical: space[1] },
   earlierFailed: { ...text("meta"), color: color.bad },
   held: {
     ...text("meta"),
-    color: color.textFaint,
+    color: CONVERSATION_QUIET_INK,
     textAlign: "center",
     paddingVertical: space[2],
   },

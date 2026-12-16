@@ -3615,6 +3615,52 @@
         ]
       }
     },
+    "/v1/channels/categories/{id}/followers": {
+      "get": {
+        "operationId": "ChatController_getCategoryFollowers_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryFollowersDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the channels that follow a category and move with it when its lists change",
+        "tags": [
+          "Chat"
+        ]
+      }
+    },
     "/v1/channels/{id}/messages": {
       "get": {
         "operationId": "ChatController_getMessages_v1",
@@ -33539,6 +33585,43 @@
             }
           }
         }
+      },
+      "CategoryFollowerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "CategoryFollowersDto": {
+        "type": "object",
+        "properties": {
+          "channels": {
+            "description": "The following channels the caller can read, by name, in the order the channel list draws them: by place in the category (unplaced last), then name.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CategoryFollowerDto"
+            }
+          },
+          "hidden_count": {
+            "type": "number",
+            "minimum": 0,
+            "description": "How many following channels the caller cannot read. They move with the category too."
+          }
+        },
+        "required": [
+          "channels",
+          "hidden_count"
+        ]
       },
       "ChatThreadLastReplyDto": {
         "type": "object",

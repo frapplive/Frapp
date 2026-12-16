@@ -1,6 +1,7 @@
 import { mixHex, type ContrastPair, type Paint } from "@repo/color";
 import { accent, color, glass, size, space, wash } from "../theme";
 import {
+  CONVERSATION_QUIET_INK,
   SEARCH_FLOOR_ON_WASH,
   SECTION_HEADER_INK,
   WASH_FADE_STOPS,
@@ -132,6 +133,15 @@ for (const [depth, points] of Object.entries(WASH_DEPTHS)) {
     );
     // A section header's action, in the default chapter colour.
     add("A section header's link", "accentText", accent.text, on, backdrop);
+    // A conversation's times, marks and day line (#6909): its oldest rows
+    // scroll up under the floating header, where the wash is strongest.
+    add(
+      "A conversation's time, mark or day line",
+      tokenOf(CONVERSATION_QUIET_INK),
+      CONVERSATION_QUIET_INK,
+      on,
+      backdrop,
+    );
   }
 }
 

@@ -47,6 +47,7 @@ import {
   type SeeReactions,
 } from "@/lib/chat/see-reactions";
 import { color, opacity, radius, size, space, text } from "../theme";
+import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { Emoji, emojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { Symbol } from "../ui/symbol";
@@ -545,7 +546,7 @@ const SentRow = memo(function SentRow({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={MESSAGE_WORDS.retry}
-          hitSlop={space[2]}
+          hitSlop={FAILED_REACH}
           onPress={() => kit.retry(message)}
         >
           <Text style={styles.failedAction}>{MESSAGE_WORDS.retry}</Text>
@@ -554,7 +555,7 @@ const SentRow = memo(function SentRow({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={MESSAGE_WORDS.discard}
-        hitSlop={space[2]}
+        hitSlop={FAILED_REACH}
         onPress={() => kit.discard(message)}
       >
         <Text style={styles.failedAction}>{MESSAGE_WORDS.discard}</Text>
@@ -569,9 +570,10 @@ const SentRow = memo(function SentRow({
         end={own}
       />
     ) : null;
-  const reactionRow =
+  const reactionRowFor = (overlap: boolean) =>
     reactions.length > 0 ? (
       <ReactionChips
+        overlap={overlap}
         message={message}
         entries={reactions}
         kit={kit}
@@ -768,6 +770,19 @@ const SentRow = memo(function SentRow({
     />
   ) : null;
 
+  // Bubbles' chips ride the bubble's lower corner (§11 § Bubbles, #8029)
+  // when they come straight under it; under a card, files or a line they
+  // sit below as in Cozy.
+  const chipsOnBubble =
+    bubbles &&
+    reactions.length > 0 &&
+    !!drawn &&
+    !cardNode &&
+    !extras &&
+    !filesNode &&
+    !gifNode &&
+    !offerLine &&
+    !markLine;
   let content: ReactNode;
   if (bubbles) {
     content = (
@@ -794,6 +809,7 @@ const SentRow = memo(function SentRow({
                 tucked(own, startsRun, endsRun),
                 // A send in flight dims the bubble, not the row (§11).
                 sending && styles.bubbleSending,
+                chipsOnBubble && styles.bubbleUnderChips,
               ]}
             >
               {drawn}
@@ -805,7 +821,7 @@ const SentRow = memo(function SentRow({
           {gifNode}
           {offerLine}
           {markLine}
-          {reactionRow}
+          {reactionRowFor(chipsOnBubble)}
           {summary}
           {failedLine}
           {hintLine}
@@ -832,7 +848,7 @@ const SentRow = memo(function SentRow({
           {gifNode}
           {offerLine}
           {markLine}
-          {reactionRow}
+          {reactionRowFor(false)}
           {summary}
           {failedLine}
           {hintLine}
@@ -1095,6 +1111,16 @@ function runReactionAction(
  */
 const CHIP_REACH = touchReach(size.chip, { sideways: space[0.5] });
 
+/**
+ * A failed message's Retry and Discard are a line of small words; a touch
+ * answers across 44 (#6939), and sideways only half the 12 between them, so
+ * neither takes the other's press.
+ */
+export const FAILED_REACH = touchReach(
+  text("small", "semibold").lineHeight ?? 0,
+  { sideways: space[1.5] },
+);
+
 /** The summary is drawn a small control tall; a touch answers across 44. */
 const SUMMARY_REACH = touchReach(size.controlSmall);
 
@@ -1112,26 +1138,47 @@ function ReactionChips({
   enabled,
   seeReactions,
   pickReaction,
+  overlap = false,
 }: {
   message: ChatMessage;
   entries: readonly ReactionEntry[];
   kit: RowKit;
   /** The viewer's own bubble: a wrapped line of chips sits right too. */
   own: boolean;
+  /**
+   * Bubbles, straight under the bubble: the chips ride its lower corner on
+   * the speaker's side, overlapping it by 8 (§11 § Bubbles, #8029), each on
+   * an opaque base so the bubble doesn't show through its tint.
+   */
+  overlap?: boolean;
   enabled: boolean;
   seeReactions: SeeReactions | null;
   /** Opens the emoji picker from the + after the chips; none when null. */
   pickReaction: PickReaction | null;
 }) {
   const accent = useAccent();
+  // Over the bubble a chip's tint sits on an opaque base of its own.
+  const onBase = (key: string, chip: ReactNode) =>
+    overlap ? (
+      <View key={key} style={styles.chipBase}>
+        {chip}
+      </View>
+    ) : (
+      chip
+    );
   return (
     <View
       testID="reaction-chips"
-      style={[styles.reactions, own && styles.reactionsOwn]}
+      style={[
+        styles.reactions,
+        own && styles.reactionsOwn,
+        overlap && styles.reactionsOverlap,
+      ]}
     >
       {entries.map(({ emoji, action, users }) => {
         const mine = !!kit.viewerId && users.includes(kit.viewerId);
-        return (
+        return onBase(
+          action,
           <Pressable
             key={action}
             testID="reaction-chip"
@@ -1180,28 +1227,31 @@ function ReactionChips({
               <Emoji emoji={emoji} role="meta" />
               {` ${users.length}`}
             </Text>
-          </Pressable>
+          </Pressable>,
         );
       })}
-      {pickReaction ? (
-        // Web's + after the chips (`SmilePlus`); Slack and WhatsApp on the
-        // phone end the chips the same way. Left out, not held still, where
-        // the member can't react, as web's is.
-        <Pressable
-          testID="reaction-add"
-          accessibilityRole="button"
-          accessibilityLabel={MESSAGE_MENU_WORDS.react}
-          hitSlop={CHIP_REACH}
-          onPress={() => pickReaction(message.id)}
-          style={({ pressed }) => [
-            styles.chip,
-            styles.chipOff,
-            pressed && styles.chipDown,
-          ]}
-        >
-          <Symbol name="react" size="small" tint={color.textMuted} />
-        </Pressable>
-      ) : null}
+      {pickReaction
+        ? // Web's + after the chips (`SmilePlus`); Slack and WhatsApp on the
+          // phone end the chips the same way. Left out, not held still, where
+          // the member can't react, as web's is.
+          onBase(
+            "reaction-add",
+            <Pressable
+              testID="reaction-add"
+              accessibilityRole="button"
+              accessibilityLabel={MESSAGE_MENU_WORDS.react}
+              hitSlop={CHIP_REACH}
+              onPress={() => pickReaction(message.id)}
+              style={({ pressed }) => [
+                styles.chip,
+                styles.chipOff,
+                pressed && styles.chipDown,
+              ]}
+            >
+              <Symbol name="react" size="small" tint={color.textMuted} />
+            </Pressable>,
+          )
+        : null}
     </View>
   );
 }
@@ -1262,10 +1312,10 @@ const styles = StyleSheet.create({
   bylineOwn: { justifyContent: "flex-end" },
   name: { ...text("body", "semibold"), color: color.text, flexShrink: 1 },
   leadName: { ...text("title", "bold"), color: color.text },
-  time: { ...text("small"), color: color.textFaint },
+  time: { ...text("small"), color: CONVERSATION_QUIET_INK },
   body: text("body"),
-  quiet: { color: color.textFaint },
-  edited: { ...text("small"), color: color.textFaint },
+  quiet: { color: CONVERSATION_QUIET_INK },
+  edited: { ...text("small"), color: CONVERSATION_QUIET_INK },
   // Web's quote over a reply: a rule down its side, one line.
   quote: {
     borderLeftWidth: 2,
@@ -1310,6 +1360,16 @@ const styles = StyleSheet.create({
     marginTop: space[1.5],
   },
   reactionsOwn: { justifyContent: "flex-end" },
+  // §11 § Bubbles: on the bubble's lower corner, overlapping it by 8, set in
+  // from the corner's curve on the speaker's side.
+  reactionsOverlap: {
+    marginTop: -space[2],
+    paddingHorizontal: space[2],
+    maxWidth: "80%",
+  },
+  chipBase: { borderRadius: radius.full, backgroundColor: color.raised },
+  // Room under the words for the chips riding the bubble's corner.
+  bubbleUnderChips: { paddingBottom: space[1.5] + space[2] },
   chip: {
     flexDirection: "row",
     alignItems: "center",

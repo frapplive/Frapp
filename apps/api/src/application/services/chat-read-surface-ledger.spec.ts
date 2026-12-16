@@ -204,6 +204,7 @@ const HTTP_LEDGER: Record<string, Entry> = {
   ChatController_createCategory_v1: CHANNEL_METADATA,
   ChatController_updateCategory_v1: CHANNEL_METADATA,
   ChatController_deleteCategory_v1: CHANNEL_METADATA,
+  ChatController_getCategoryFollowers_v1: CHANNEL_METADATA,
   // What a who-can-see or who-can-post list can name (#3722): tiers, roles
   // and the user ids each reaches, to a `channels:manage` holder. Who holds
   // a role is not hidden by a block, as the Directory shows it.

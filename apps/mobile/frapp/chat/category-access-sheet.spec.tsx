@@ -9,7 +9,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   update: vi.fn(),
   categories: [] as unknown[],
-  channels: [] as unknown[],
+  followers: undefined as unknown,
+  followersFailed: false,
+  refetchFollowers: vi.fn(),
 }));
 const toast = vi.hoisted(() => vi.fn());
 
@@ -23,7 +25,13 @@ vi.mock("@/frapp/ui/toast", () => ({ toast }));
 vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
   useCategories: () => ({ data: state.categories }),
-  useChannels: () => ({ data: state.channels }),
+  useCategoryFollowers: () => ({
+    data: state.followers,
+    isError: state.followersFailed,
+    error: state.followersFailed ? { status: 503 } : null,
+    isFetching: false,
+    refetch: state.refetchFollowers,
+  }),
   useChannelAccessOptions: () => ({
     data: [
       { entry: "tier:t1", kind: "tier", id: "t1", name: "Actives" },
@@ -58,24 +66,14 @@ describe("a category's who can see and post on the phone", () => {
   beforeEach(() => {
     state.update = vi.fn().mockResolvedValue({});
     state.categories = [RUSH];
-    state.channels = [
-      {
-        id: "c1",
-        name: "rush-week",
-        type: "ROLE_GATED",
-        category_id: "k1",
-        who_can_see: ["tier:t1"],
-        who_can_post: null,
-      },
-      {
-        id: "c2",
-        name: "bids",
-        type: "ROLE_GATED",
-        category_id: "k1",
-        who_can_see: ["role:r1"],
-        who_can_post: null,
-      },
-    ];
+    // #7906: what the server says follows, including what the caller
+    // can't read.
+    state.followers = {
+      channels: [{ id: "c1", name: "rush-week" }],
+      hidden_count: 0,
+    };
+    state.followersFailed = false;
+    state.refetchFollowers = vi.fn();
     toast.mockReset();
   });
   afterEach(() => {
@@ -111,8 +109,36 @@ describe("a category's who can see and post on the phone", () => {
     expect(text).toContain(CATEGORY_ACCESS_WORDS.titleFor("Rush"));
     expect(text).toContain("Actives");
     expect(text).toContain("Everyone who can see it");
+    expect(text).toContain(CATEGORY_ACCESS_WORDS.following);
     expect(text).toContain("#rush-week");
-    expect(text).not.toContain("#bids");
+  });
+
+  it("counts the followers the officer can't read (#7906)", async () => {
+    state.followers = { channels: [], hidden_count: 2 };
+    await draw();
+    expect(screenText(tree!)).toContain("2 channels you can't see");
+  });
+
+  it("says when the followers failed to load, and no None while they load", async () => {
+    state.followers = undefined;
+    await draw();
+    expect(screenText(tree!)).not.toContain(
+      CATEGORY_ACCESS_WORDS.noneFollowing,
+    );
+    act(() => tree?.unmount());
+
+    state.followersFailed = true;
+    await draw();
+    expect(screenText(tree!)).toContain(CATEGORY_ACCESS_WORDS.followingFailed);
+    expect(screenText(tree!)).toContain("Actives");
+  });
+
+  it("tries the followers again from the failed card", async () => {
+    state.followers = undefined;
+    state.followersFailed = true;
+    await draw();
+    await act(async () => pressable("Try again").props.onPress());
+    expect(state.refetchFollowers).toHaveBeenCalled();
   });
 
   it("saves a list at once, only that list, with no Undo (it would move channels set differently)", async () => {

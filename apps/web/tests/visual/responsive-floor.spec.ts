@@ -1,5 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
+import { dismissNewAppDialogs, signInAsDemoPresident } from "./demo-sign-in";
 import { DASHBOARD_ROUTES } from "./routes";
 
 /**
@@ -124,5 +125,183 @@ test.describe("dashboard routes hold the 375px floor", () => {
             "min-content width, which was six of the seven routes in #1142.",
       ).toBeLessThanOrEqual(FLOOR);
     });
+  }
+});
+
+/**
+ * A page header keeps its title at a phone's width (#6763).
+ *
+ * At 375 and 390 the new look's conversation header showed only "26
+ * members" and its symbols, Recruitment's title measured 0px with its count
+ * running under the Board menu, and the Directory's controls ran past the
+ * right edge. `PaneHeader` now gives the title a floor and, below 472,
+ * puts the panes' symbols and then the views behind one "..." while they
+ * still crowd it.
+ * This asserts what a person sees: the title is at least 64px wide (or
+ * whole, when it is shorter), and no item in the header overlaps another or
+ * runs past the header's edge.
+ *
+ * The new look sits behind a signed-in account previewing it, which the
+ * sessionless harness above can't be, so this runs against the local demo:
+ * start the stack, seed it (`scripts/demo/setup-demo.sh`), boot the API and
+ * `next dev`, then from `apps/web`
+ *
+ *   PLAYWRIGHT_BASE_URL=http://localhost:3000 PANE_HEADER_SIGN_IN=1 \
+ *     npx playwright test responsive-floor
+ *
+ * Deliberately NOT a screenshot: it compares rectangles.
+ */
+const PANE_HEADER_SIGN_IN = process.env.PANE_HEADER_SIGN_IN === "1";
+
+const PHONE_WIDTHS = [375, 390] as const;
+
+/** The least a title that doesn't fit is drawn at: about four letters. */
+const TITLE_LEAST = 64;
+
+/** Each page with a wide header, and how to reach it. */
+const WIDE_HEADERS: ReadonlyArray<{
+  name: string;
+  open: (page: Page) => Promise<void>;
+}> = [
+  {
+    name: "a channel's conversation",
+    open: async (page) => {
+      // Opened from the sidebar at desktop width, where it is a row, then
+      // reloaded at the phone's width on the conversation's own address.
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto("/chat");
+      await page.waitForLoadState("networkidle");
+      await dismissNewAppDialogs(page);
+      await page
+        .getByRole("navigation")
+        .first()
+        .getByRole("button", { name: /^general\b/ })
+        .click();
+      await expect(
+        page.getByRole("heading", { level: 1, name: "# general" }),
+      ).toBeVisible({ timeout: 15_000 });
+    },
+  },
+  { name: "Recruitment", open: (page) => page.goto("/rush").then(() => {}) },
+  { name: "the Directory", open: (page) => page.goto("/members").then(() => {}) },
+];
+
+test.describe("a page header keeps its title at a phone's width", () => {
+  test.skip(
+    !PANE_HEADER_SIGN_IN,
+    "needs a signed-in chapter on the new look: PANE_HEADER_SIGN_IN=1",
+  );
+
+  // One sign-in for the whole run, as `beside-chat-floor.spec.ts` does: a
+  // password sign-in per test spends the local auth server's rate limit.
+  let signedIn: Awaited<ReturnType<BrowserContext["storageState"]>> | null =
+    null;
+
+  test.beforeAll(async ({ browser, baseURL }) => {
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+    });
+    await signInAsDemoPresident(await context.newPage());
+    // The cookie that serves the new look (`moves.ts`).
+    await context.addCookies([
+      { name: "frapp_new", value: "1", url: baseURL ?? "http://localhost:3000" },
+    ]);
+    signedIn = await context.storageState();
+    await context.close();
+  });
+
+  test.beforeEach(async ({ context }) => {
+    if (!signedIn) return;
+    await context.addCookies(signedIn.cookies);
+    const origins = signedIn.origins;
+    await context.addInitScript((saved) => {
+      for (const origin of saved) {
+        if (origin.origin !== window.location.origin) continue;
+        for (const { name, value } of origin.localStorage) {
+          window.localStorage.setItem(name, value);
+        }
+      }
+    }, origins);
+  });
+
+  for (const width of PHONE_WIDTHS) {
+    for (const { name, open } of WIDE_HEADERS) {
+      test(`${name}'s header at ${width}px`, async ({ page }) => {
+        await open(page);
+        await page.setViewportSize({ width, height: 844 });
+        await page.reload();
+        await page.waitForLoadState("networkidle");
+        await dismissNewAppDialogs(page);
+        const header = page.locator("header:has(h1)").first();
+        await expect(header).toBeVisible({ timeout: 15_000 });
+
+        const measured = await header.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          const title = el.querySelector("h1");
+          const titleBox = title?.getBoundingClientRect();
+          // A title drawn for screen readers only (a page under another,
+          // whose crumb stands in for it) is a pixel: its crumb is measured.
+          const shown =
+            title && titleBox && titleBox.width > 1
+              ? title
+              : el.querySelector<HTMLElement>("button[aria-hidden='true']");
+          const shownBox = shown?.getBoundingClientRect();
+          // A slot's box of no box (`display: contents`) puts its controls
+          // in the row itself: they are measured, not it.
+          const rowItems = (parent: Element): Element[] =>
+            [...parent.children].flatMap((child) =>
+              getComputedStyle(child).display === "contents"
+                ? rowItems(child)
+                : [child],
+            );
+          const items = rowItems(el)
+            .map((child) => ({
+              tag: child.tagName.toLowerCase(),
+              label:
+                child.getAttribute("aria-label") ??
+                (child.textContent ?? "").trim().slice(0, 24),
+              rect: child.getBoundingClientRect(),
+            }))
+            .filter(({ rect }) => rect.width > 1 && rect.height > 1);
+          const overlaps: string[] = [];
+          items.forEach((a, i) => {
+            for (const b of items.slice(i + 1)) {
+              const across =
+                Math.min(a.rect.right, b.rect.right) -
+                Math.max(a.rect.left, b.rect.left);
+              const down =
+                Math.min(a.rect.bottom, b.rect.bottom) -
+                Math.max(a.rect.top, b.rect.top);
+              if (across > 0.5 && down > 0.5) {
+                overlaps.push(`<${a.tag}> "${a.label}" and <${b.tag}> "${b.label}"`);
+              }
+            }
+          });
+          const past = items
+            .filter(
+              ({ rect }) =>
+                rect.left < box.left - 0.5 || rect.right > box.right + 0.5,
+            )
+            .map(({ tag, label }) => `<${tag}> "${label}"`);
+          return {
+            title: (shown?.textContent ?? "").trim(),
+            titleWidth: shownBox?.width ?? 0,
+            // The title's whole width, so a short one isn't held to the floor.
+            titleWhole: shown?.scrollWidth ?? 0,
+            overlaps,
+            past,
+          };
+        });
+
+        expect(
+          measured.titleWidth,
+          `the title "${measured.title}" is ${Math.round(measured.titleWidth)}px wide`,
+        ).toBeGreaterThanOrEqual(
+          Math.min(TITLE_LEAST, measured.titleWhole) - 0.5,
+        );
+        expect(measured.overlaps, "header items that overlap").toEqual([]);
+        expect(measured.past, "header items past its edge").toEqual([]);
+      });
+    }
   }
 });

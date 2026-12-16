@@ -52,6 +52,7 @@ import {
   space,
   text,
 } from "../theme";
+import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { Button, IconButton } from "../ui/button";
 import { Symbol } from "../ui/symbol";
 import { placeInSeen, useHeldInView } from "./held-in-view";
@@ -762,7 +763,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: space[3],
   },
-  faint: { ...text("meta"), color: color.textFaint },
+  faint: { ...text("meta"), color: CONVERSATION_QUIET_INK },
   centred: { textAlign: "center" },
   line: {
     flexDirection: "row",
@@ -778,7 +779,7 @@ const styles = StyleSheet.create({
     backgroundColor: color.line,
   },
   ruleStrong: { backgroundColor: color.lineStrong },
-  lineWords: { ...text("small", "semibold"), color: color.textFaint },
+  lineWords: { ...text("small", "semibold"), color: CONVERSATION_QUIET_INK },
   lineNew: { color: color.text },
   pill: {
     position: "absolute",

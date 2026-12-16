@@ -1,9 +1,7 @@
 import { useMemo } from "react";
 import { SIDE_PANE_WORDS, sameChannelAccessList } from "@repo/validation";
 import {
-  matchesCategoryAccess,
   selectChannelAccessOptions,
-  takesChannelAccessLists,
   type ChannelAccessQuestion,
 } from "./channel-access";
 import {
@@ -16,8 +14,8 @@ import { asRows, type ChapterCategoryRow } from "./chapter-channels";
 import { useHeldRowSaves } from "./held-row-saves";
 import {
   useCategories,
+  useCategoryFollowers,
   useChannelAccessOptions,
-  useChannels,
   useUpdateCategory,
 } from "./use-chat";
 
@@ -33,19 +31,11 @@ import {
  * fields, and Details' way of saving: each change saves at once and offers
  * Undo (Paul's pick for Details, 12-13). The server moves every channel in
  * the category that matched it in the same write, so the sheet names those
- * channels as a fact row, as today's editor did before Save.
+ * channels as a fact row, as today's editor did before Save. It reads them
+ * from `GET /v1/channels/categories/{id}/followers` (#7906), which counts
+ * the ones the officer can't read too: `GET /v1/channels` leaves those out,
+ * and they move all the same.
  */
-
-/** A `GET /v1/channels` row, as far as this reads it. */
-type ChannelRow = {
-  id: string;
-  name: string;
-  type: string;
-  category_id?: string | null;
-  is_audit_log?: boolean;
-  who_can_see?: string[] | null;
-  who_can_post?: string[] | null;
-};
 
 export const CATEGORY_ACCESS_WORDS = {
   /** The menu row that opens it, and its title. */
@@ -55,10 +45,9 @@ export const CATEGORY_ACCESS_WORDS = {
   whoCanSee: SIDE_PANE_WORDS.whoCanSee,
   whoCanPost: SIDE_PANE_WORDS.whoCanPost,
   /** The fact row naming the channels a change also moves. */
-  // Only the channels the viewer can read: `GET /v1/channels` leaves out the
-  // rest, which still move with the category (#7899 review).
-  following: "Channels you can see that follow it",
+  following: "Channels that follow it",
   noneFollowing: "None",
+  followingFailed: "Couldn't load the channels that follow it.",
   done: "Done",
   loadFailed: "Couldn't load the roles.",
 } as const;
@@ -69,35 +58,32 @@ const FIELD_WORDS = {
   who_can_post: SIDE_PANE_WORDS.whoCanPost,
 } as const;
 
-/**
- * The channels in a category that follow it: those that take lists (not a
- * private channel, not the audit log) and whose two lists equal the
- * category's. A change to the category moves exactly these.
- */
-export function categoryFollowers(
-  channels: readonly ChannelRow[],
-  category: Pick<ChapterCategoryRow, "id" | "who_can_see" | "who_can_post">,
-): string[] {
-  return channels
-    .filter(
-      (channel) =>
-        channel.category_id === category.id &&
-        takesChannelAccessLists(channel) &&
-        matchesCategoryAccess(
-          channel.who_can_see ?? null,
-          channel.who_can_post ?? null,
-          category,
-        ),
-    )
-    .map((channel) => channel.name)
-    .sort((a, b) => a.localeCompare(b));
-}
+/** What `GET /v1/channels/categories/{id}/followers` answers. */
+export type CategoryFollowers = {
+  channels: readonly { id: string; name: string }[];
+  hidden_count: number;
+};
 
-/** "#general, #rush", or the none word. */
-export function categoryFollowersLine(names: readonly string[]): string {
-  return names.length === 0
-    ? CATEGORY_ACCESS_WORDS.noneFollowing
-    : names.map((name) => `#${name}`).join(", ");
+/**
+ * "#rush, #formal", "#rush, #formal, and 1 you can't see",
+ * "2 channels you can't see", or the none word. Names keep the server's
+ * order, which is the channel list's, so the line reads as the rail does.
+ */
+export function categoryFollowersLine(followers: CategoryFollowers): string {
+  const names = followers.channels.map((channel) => `#${channel.name}`);
+  const hidden = followers.hidden_count;
+  if (hidden === 0) {
+    return names.length === 0
+      ? CATEGORY_ACCESS_WORDS.noneFollowing
+      : names.join(", ");
+  }
+  if (names.length === 0) {
+    return `${hidden} ${hidden === 1 ? "channel" : "channels"} you can't see`;
+  }
+  const unseen = `${hidden} you can't see`;
+  return names.length === 1
+    ? `${names[0]} and ${unseen}`
+    : `${names.join(", ")}, and ${unseen}`;
 }
 
 /**
@@ -111,7 +97,7 @@ export function useCategoryAccessEdit(
   notify: (notice: ChannelEditNotice) => void,
 ) {
   const categoriesQuery = useCategories();
-  const channelsQuery = useChannels();
+  const followersQuery = useCategoryFollowers(category.id);
   const optionsQuery = useChannelAccessOptions(true);
   const update = useUpdateCategory();
 
@@ -128,10 +114,11 @@ export function useCategoryAccessEdit(
     () => selectChannelAccessOptions(optionsQuery.data),
     [optionsQuery.data],
   );
-  const following = useMemo(
-    () => categoryFollowers(asRows<ChannelRow>(channelsQuery.data), current),
-    [channelsQuery.data, current],
-  );
+  // `null` until it answers, so the row draws a line's shape (or the error
+  // card), never "None".
+  const following = followersQuery.data
+    ? categoryFollowersLine(followersQuery.data)
+    : null;
 
   const see = rows.shown<string[] | null>("who_can_see");
   const post = rows.shown<string[] | null>("who_can_post");
@@ -178,7 +165,16 @@ export function useCategoryAccessEdit(
     known: optionsQuery.data !== undefined,
     failed: optionsQuery.isError && optionsQuery.data === undefined,
     retry: () => void optionsQuery.refetch(),
+    /** The followers line; `null` until it answers. */
     following,
+    /**
+     * The followers read failed with nothing to show: the row draws the
+     * error card with Try again, as the roles' failure does.
+     */
+    followingFailed: followersQuery.isError && following === null,
+    followingError: followersQuery.error,
+    retryFollowing: () => void followersQuery.refetch(),
+    retryingFollowing: followersQuery.isFetching,
     busy: rows.busy,
     change,
   };

@@ -115,6 +115,17 @@ export interface IChatChannelRepository {
   ): Promise<{ id: string; required_permissions: string[] }[]>;
   findDm(chapterId: string, memberIds: string[]): Promise<ChatChannel | null>;
   /**
+   * The channels in a category that can follow it (#7906): its PUBLIC and
+   * ROLE_GATED channels other than the audit log, in the order the channel
+   * list draws them (its place in the section, unplaced last, then name).
+   * Whether each one's lists equal the category's is the caller's check
+   * (`set_chat_category_access` is the rule).
+   */
+  findInCategoryTakingLists(
+    chapterId: string,
+    categoryId: string,
+  ): Promise<ChatChannel[]>;
+  /**
    * The push worker's routing columns for one channel, or null when it is
    * gone. Keyed by id alone, because the Realtime `chat_messages` INSERT that
    * triggers the read carries no chapter; the worker scopes everything after

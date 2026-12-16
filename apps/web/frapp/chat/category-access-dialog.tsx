@@ -2,7 +2,6 @@
 
 import {
   CATEGORY_ACCESS_WORDS as WORDS,
-  categoryFollowersLine,
   useCategoryAccessEdit,
 } from "@repo/hooks/category-access";
 import type { ChapterCategoryRow } from "@repo/hooks";
@@ -21,7 +20,8 @@ import { Fact } from "./fact";
  * admin edits it under the category's row (`chat-admin-page.tsx`); here it
  * is Details' pills (`RolePills`) in a dialog: each change saves at once with
  * Undo, as Details does, and the channels that follow the category (and so
- * move with it) are named under them as a fact.
+ * move with it) are named under them as a fact, with a count for the ones
+ * the officer can't read (#7906).
  *
  * The phone's `CategoryAccessSheet` (`apps/mobile/frapp/chat/
  * category-access-sheet.tsx`) is the same, in a sheet. `category` is `null`
@@ -79,16 +79,33 @@ function CategoryAccess({ category }: { category: ChapterCategoryRow }) {
     );
   };
   return (
-    <Group role="group" aria-label={WORDS.title}>
-      <dl className="fr:m-0">
-        <Fact label={WORDS.whoCanSee}>{pills("see")}</Fact>
-        <Fact label={WORDS.whoCanPost}>{pills("post")}</Fact>
-        <Fact label={WORDS.following}>
-          <span className="fr:text-label">
-            {categoryFollowersLine(edit.following)}
-          </span>
-        </Fact>
-      </dl>
-    </Group>
+    <>
+      <Group role="group" aria-label={WORDS.title}>
+        <dl className="fr:m-0">
+          <Fact label={WORDS.whoCanSee}>{pills("see")}</Fact>
+          <Fact label={WORDS.whoCanPost}>{pills("post")}</Fact>
+          {edit.followingFailed ? null : (
+            <Fact label={WORDS.following}>
+              {edit.following === null ? (
+                <Skeleton label={WORDS.following}>
+                  <SkeletonLine width="medium" />
+                </Skeleton>
+              ) : (
+                <span className="fr:text-label">{edit.following}</span>
+              )}
+            </Fact>
+          )}
+        </dl>
+      </Group>
+      {edit.followingFailed ? (
+        <ErrorCard
+          className="fr:mt-3"
+          title={WORDS.followingFailed}
+          error={edit.followingError}
+          onRetry={edit.retryFollowing}
+          retrying={edit.retryingFollowing}
+        />
+      ) : null}
+    </>
   );
 }

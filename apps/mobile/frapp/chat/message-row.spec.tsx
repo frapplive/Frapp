@@ -87,6 +87,7 @@ vi.mock("./chat-hint-line", async () => {
 });
 import { MessageRow, type RowKit } from "./message-row";
 import { OverBackgroundContext } from "./over-background";
+import { CONVERSATION_QUIET_INK } from "@/frapp/ui/on-wash";
 
 const ROLE_COLOR = "role-colour";
 const READY_NO_BLOCKS: BlockState = {
@@ -252,6 +253,46 @@ describe("a message on the phone, in the new look", () => {
     expect(flat).toContain('"Not sent"');
     expect(flat).toContain('"Retry"');
     expect(flat).toContain('"Delete"');
+  });
+
+  it("gives Retry and Delete a touch 44 tall whose reaches don't meet (#6939)", () => {
+    const drawn = draw(
+      message("Formal venue?", {
+        sender_id: "u2",
+        _status: "failed",
+        _error: "Offline",
+      }),
+    );
+    const buttons = drawn.root.findAll(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        [MESSAGE_WORDS.retry, MESSAGE_WORDS.discard].includes(
+          node.props.accessibilityLabel,
+        ),
+    );
+    expect(buttons).toHaveLength(2);
+    const gap = Object.assign(
+      {},
+      ...[buttons[0]!.parent!.props.style].flat().filter(Boolean),
+    ).gap as number;
+    for (const button of buttons) {
+      const words = button.findAll(
+        (node) => (node.type as unknown) === "Text",
+      )[0]!;
+      const line = Object.assign(
+        {},
+        ...[words.props.style].flat().filter(Boolean),
+      ).lineHeight as number;
+      const reach = button.props.hitSlop as {
+        top: number;
+        bottom: number;
+        left: number;
+        right: number;
+      };
+      expect(line + reach.top + reach.bottom).toBeGreaterThanOrEqual(44);
+      // Sideways, the two reaches together stay inside the gap between.
+      expect(reach.left + reach.right).toBeLessThanOrEqual(gap);
+    }
   });
 
   it("draws bold, italic and both together in the face that carries them", () => {
@@ -672,18 +713,18 @@ describe("a message on the phone, in the new look", () => {
       }
     };
 
-    it("keeps its faint words faint, on plain and over a background", () => {
+    it("keeps its quiet words in the on-wash ink, on plain and over a background (#6909)", () => {
       for (const drawFor of [draw, over]) {
         const deleted = drawFor(message("**gone**", { is_deleted: true }));
-        expect(styleOf(deleted, at).color).toBe(color.textFaint);
+        expect(styleOf(deleted, at).color).toBe(CONVERSATION_QUIET_INK);
         expect(styleOf(deleted, MESSAGE_WORDS.deleted).color).toBe(
-          color.textFaint,
+          CONVERSATION_QUIET_INK,
         );
         const edited = drawFor(
           message("moved to 7", { edited_at: "2026-12-04T18:02:00Z" }),
         );
         expect(styleOf(edited, ` ${MESSAGE_WORDS.edited}`).color).toBe(
-          color.textFaint,
+          CONVERSATION_QUIET_INK,
         );
       }
     });
@@ -1309,15 +1350,45 @@ describe("a message on the phone, in the new look", () => {
       expect(style(theirs).justifyContent).toBeUndefined();
     });
 
-    it("sits under the bubble in Bubbles", () => {
-      const drawn = draw(message("Dues", { reactions: reacted }), {
-        density: "bubbles",
-      });
-      const bubble = drawn.root.findByProps({ testID: "bubble-theirs" });
-      expect(bubble.findAllByProps({ testID: "reaction-chips" })).toHaveLength(
-        0,
-      );
-      expect(chipsOf(drawn)).toHaveLength(2);
+    it("overlaps the bubble's lower corner by 8 on the speaker's side in Bubbles (#8029)", () => {
+      const flat = (node: { props: { style?: unknown } }) =>
+        Object.assign(
+          {},
+          ...[node.props.style].flat(3).filter(Boolean),
+        ) as Record<string, unknown>;
+      for (const sender of ["u1", "u2"]) {
+        const own = sender === "u2";
+        const drawn = draw(
+          message("Dues", { reactions: reacted, sender_id: sender }),
+          { density: "bubbles" },
+        );
+        const bubble = drawn.root.findByProps({
+          testID: own ? "bubble-own" : "bubble-theirs",
+        });
+        // Not inside the bubble: after it, pulled up over its foot.
+        expect(
+          bubble.findAllByProps({ testID: "reaction-chips" }),
+        ).toHaveLength(0);
+        const chips = flat(
+          drawn.root.findByProps({ testID: "reaction-chips" }),
+        );
+        expect(chips.marginTop).toBe(-8);
+        expect(chips.justifyContent).toBe(own ? "flex-end" : undefined);
+        // The bubble makes room under its words for the chips' 8.
+        expect(flat(bubble).paddingBottom).toBe(space[1.5] + 8);
+        expect(chipsOf(drawn)).toHaveLength(2);
+      }
+    });
+
+    it("sits under the words, not over them, in Cozy", () => {
+      const drawn = draw(message("Dues", { reactions: reacted }));
+      const style = Object.assign(
+        {},
+        ...[drawn.root.findByProps({ testID: "reaction-chips" }).props.style]
+          .flat()
+          .filter(Boolean),
+      ) as Record<string, unknown>;
+      expect(style.marginTop).toBe(space[1.5]);
     });
   });
 });

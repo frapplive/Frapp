@@ -1,13 +1,22 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useElementWidth } from "./element-width";
+import { titleCrowded } from "./header-fit";
 import { size } from "@repo/theme/tokens";
 import {
   backLabel,
   closeLabel,
   CONTROL_WORDS,
   filterButtonLabel,
+  moreControlsLabel,
   moreLabel,
   newThingLabel,
 } from "@repo/validation";
@@ -17,7 +26,7 @@ import { EmojiText } from "./emoji";
 import { SearchField } from "./field";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { IconButton } from "./icon-button";
-import { MoreMenu, type MenuEntry } from "./menu";
+import { MoreMenu, MoreTray, type MenuEntry } from "./menu";
 import {
   PaneHeaderFoldContext,
   usePaneHeaderNarrow,
@@ -46,8 +55,19 @@ import { S } from "./symbol";
  * side pane in a narrow window (#7670), a switch of two views folds to the
  * picker too, the main action drops to its glyph, and the controls sit
  * closer. The quiet line beside the title gives way before the title does,
- * and tight it is left out; the title truncates last, never below a few
- * letters (rulebook § 2, 11-24). No control ever leaves the header.
+ * and tight it is left out, beside the title or under it; the title
+ * truncates last, never below a few letters (rulebook § 2, 11-24).
+ *
+ * Tight (below 472, a phone's window or a pane beside a side pane), when
+ * the controls still crowd the title (the row runs past the edge, or the
+ * title is at its floor and cut), the side panes' symbols and then the
+ * views move behind one "..." with the page's own "..." last among them
+ * (#6763), as Slack's and Discord's phone web keep a conversation's name and
+ * put the rest behind one overflow button. Only what crowds folds: a lone
+ * control beside a title that fits stays put. Search, Filter (whose colour
+ * and count say filters are on), the main action and Close stay in the row,
+ * a pane's symbol that is on (a kept draft) is never folded, and a slot that
+ * draws nothing is never folded into an empty "...".
  *
  * The header draws the search field itself, so a folded search can never
  * hide a query that is still filtering the page: while there is text the
@@ -77,6 +97,87 @@ const FOLD_WIDTH = size.paneNarrow + size.row * 2;
  */
 const TIGHT_WIDTH = size.paneNarrow - size.row * 2;
 
+/**
+ * The title's floor (#6763): it takes the room the controls leave and never
+ * goes below about six letters, so no control can squeeze it to nothing. The
+ * controls fold first (`useFold`), and tight they go behind one "...".
+ */
+const TITLE_FLOOR_CLASS = "fr:min-w-pane-title-floor fr:flex-1";
+
+/** What a tight header can fold behind its "...", in the order it folds. */
+type Folded = "panes" | "views";
+
+/**
+ * Whether a slot can go behind the "...": it draws something (a slot whose
+ * element renders nothing must not leave an empty row), and nothing in it is
+ * on, which would be hidden there.
+ */
+function foldable(holder: HTMLElement | null): boolean {
+  return Boolean(
+    holder &&
+      holder.childElementCount > 0 &&
+      !holder.querySelector('[data-tone="on"]'),
+  );
+}
+
+/**
+ * The tight header's fold behind "..." (#6763): a slot at a time, each only
+ * while the controls crowd the title, measured after the row is drawn and
+ * before it is painted. Each step keeps the width it was taken at, and gives
+ * way once the header is wider than that, to be measured again.
+ */
+function useTray({
+  tight,
+  width,
+  shape,
+}: {
+  tight: boolean;
+  width: number | null;
+  /** Which slots are given: a change measures the row afresh. */
+  shape: string;
+}) {
+  type Step = { what: Folded; at: number };
+  const [steps, setSteps] = useState<readonly Step[]>([]);
+  const title = useRef<HTMLElement | null>(null);
+  const holders = useRef<Record<Folded, HTMLElement | null>>({
+    panes: null,
+    views: null,
+  });
+  const setTitle = useCallback((node: HTMLElement | null) => {
+    title.current = node;
+  }, []);
+  const setPanes = useCallback((node: HTMLElement | null) => {
+    holders.current.panes = node;
+  }, []);
+  const setViews = useCallback((node: HTMLElement | null) => {
+    holders.current.views = node;
+  }, []);
+  const measuredShape = useRef(shape);
+  useLayoutEffect(() => {
+    const reshaped = measuredShape.current !== shape;
+    measuredShape.current = shape;
+    const next = ((): readonly Step[] => {
+      if (!tight || reshaped) return [];
+      const at = width ?? 0;
+      const last = steps.at(-1);
+      // Wider than where the last step was taken: give it back, and the
+      // row is measured again on the next pass.
+      if (last && at > last.at) return steps.slice(0, -1);
+      if (!title.current || !titleCrowded(title.current)) return steps;
+      const done = new Set(steps.map((step) => step.what));
+      const what = (["panes", "views"] as const).find(
+        (slot) => !done.has(slot) && foldable(holders.current[slot]),
+      );
+      return what ? [...steps, { what, at }] : steps;
+    })();
+    if (next !== steps && (next.length > 0 || steps.length > 0)) {
+      setSteps(next);
+    }
+  }, [tight, width, shape, steps]);
+  const folded = new Set(steps.map((step) => step.what));
+  return { folded, setTitle, setPanes, setViews };
+}
+
 function useFold<T extends HTMLElement>() {
   const { ref, width } = useElementWidth<T>();
   const paneWidth = usePaneWidth();
@@ -87,7 +188,13 @@ function useFold<T extends HTMLElement>() {
       : width >= TIGHT_WIDTH || !fills
         ? "narrow"
         : "tight";
-  return { ref, fold, narrow: fold !== "wide", side: paneWidth === "side" };
+  return {
+    ref,
+    fold,
+    narrow: fold !== "wide",
+    width,
+    side: paneWidth === "side",
+  };
 }
 
 export function PaneHeader({
@@ -169,10 +276,18 @@ export function PaneHeader({
   titleHidden?: boolean;
   className?: string;
 }) {
-  const { ref, fold, narrow, side } = useFold<HTMLElement>();
+  const { ref, fold, narrow, width, side } = useFold<HTMLElement>();
+  const tight = fold === "tight";
+  // Tight, the controls that crowd the title go behind one "...".
+  const { folded: trayFolded, setTitle, setPanes, setViews } = useTray({
+    tight,
+    width,
+    shape: [views, panes, more].map((slot) => (slot ? 1 : 0)).join(""),
+  });
+  const trayed = trayFolded.size > 0;
   // Tight, a meta line's link is a row in More, after the page's own rare
   // actions, so "N closed" is still one step away (#7817).
-  const linkInMore = fold === "tight" && meta && metaLink && !stacked && !lead;
+  const linkInMore = tight && meta && metaLink && !stacked && !lead;
   const moreEntries: readonly MenuEntry[] | undefined = linkInMore
     ? [
         ...(more?.length ? [...more, "separator" as const] : []),
@@ -197,6 +312,14 @@ export function PaneHeader({
     returnFocus.current = true;
   };
 
+  const moreMenu = moreEntries ? (
+    <MoreMenu
+      label={moreIsSettings?.label ?? moreLabel(title)}
+      entries={moreEntries}
+      symbol={moreIsSettings ? "settings" : "more"}
+    />
+  ) : null;
+
   useEffect(() => {
     if (searchOpen || !returnFocus.current) return;
     returnFocus.current = false;
@@ -212,7 +335,7 @@ export function PaneHeader({
           // Tight, the controls sit closer and nearer the right edge, and the
           // title starts nearer the left, so the title keeps its letters
           // with a More for the meta line's link beside it (#7817).
-          fold === "tight" ? "fr:gap-1 fr:pr-2" : "fr:gap-2.5 fr:pr-4",
+          tight ? "fr:gap-1 fr:pr-2" : "fr:gap-2.5 fr:pr-4",
           compact ? "fr:h-pane-header-compact" : "fr:h-pane-header",
           // The title starts on the pane's edge, where its body starts
           // (#6769): a side pane's own, or `panePad`. Folded tight it starts
@@ -220,7 +343,7 @@ export function PaneHeader({
           // (#7670): the one place the two part.
           side
             ? "fr:pl-side-pane-pad"
-            : fold === "tight"
+            : tight
               ? "fr:pl-4"
               : "fr:pl-pane-pad",
           className,
@@ -257,12 +380,14 @@ export function PaneHeader({
                 </IconButton>
                 <h1 className="fr:sr-only">{title}</h1>
                 <button
+                  ref={setTitle}
                   type="button"
                   onClick={back.onBack}
                   tabIndex={-1}
                   aria-hidden="true"
                   className={cn(
-                    "fr:min-w-0 fr:flex-1 fr:cursor-pointer fr:truncate fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:text-label fr:font-semibold fr:text-text-muted fr:hover:text-text",
+                    TITLE_FLOOR_CLASS,
+                    "fr:cursor-pointer fr:truncate fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:text-label fr:font-semibold fr:text-text-muted fr:hover:text-text",
                     FOCUS_CLASS,
                   )}
                 >
@@ -270,7 +395,13 @@ export function PaneHeader({
                 </button>
               </>
             ) : path ? (
-              <div className="fr:flex fr:min-w-16 fr:flex-1 fr:items-center fr:gap-2">
+              <div
+                ref={setTitle}
+                className={cn(
+                  TITLE_FLOOR_CLASS,
+                  "fr:flex fr:items-center fr:gap-2",
+                )}
+              >
                 <button
                   type="button"
                   onClick={path.onBack}
@@ -300,21 +431,44 @@ export function PaneHeader({
                 </h1>
               </div>
             ) : lead || (stacked && meta) ? (
-              <div className="fr:flex fr:min-w-16 fr:flex-1 fr:items-center fr:gap-3">
-                {lead}
-                <div className="fr:min-w-0">
+              // The face and the title are the header's own items, not a box
+              // of their own: a box would take the whole title's width as its
+              // least and push the controls off the edge, or squeeze its
+              // title to nothing (#6763).
+              <>
+                {lead ? (
+                  // The face (and a back arrow) keep their size, 12 from
+                  // the title however close the controls sit.
+                  <div
+                    className={cn(
+                      "fr:flex fr:shrink-0 fr:items-center fr:gap-3",
+                      tight ? "fr:mr-2" : "fr:mr-0.5",
+                    )}
+                  >
+                    {lead}
+                  </div>
+                ) : null}
+                <div ref={setTitle} className={TITLE_FLOOR_CLASS}>
                   <h1 className="fr:m-0 fr:truncate fr:text-title">
                     <EmojiText text={title} />
                   </h1>
-                  {meta ? (
+                  {/* Tight, the line under the title is left out as the one
+                      beside it is: the title keeps the room. */}
+                  {meta && !tight ? (
                     <p className="fr:m-0 fr:truncate fr:text-meta fr:text-text-muted">
                       <EmojiText text={meta} />
                     </p>
                   ) : null}
                 </div>
-              </div>
+              </>
             ) : meta ? (
-              <div className="fr:flex fr:min-w-16 fr:flex-1 fr:items-baseline fr:gap-3">
+              <div
+                ref={setTitle}
+                className={cn(
+                  TITLE_FLOOR_CLASS,
+                  "fr:flex fr:items-baseline fr:gap-3",
+                )}
+              >
                 <h1
                   className={cn(
                     // The quiet line gives way first: the title keeps every
@@ -326,7 +480,7 @@ export function PaneHeader({
                 >
                   <EmojiText text={title} />
                 </h1>
-                {fold === "tight" ? null : (
+                {tight ? null : (
                   // Tight, the quiet line is left out: squeezed it shows a
                   // letter and an ellipsis and costs the title its room
                   // (#7670). Its link moves into More (#7817).
@@ -348,20 +502,28 @@ export function PaneHeader({
                 )}
               </div>
             ) : titleHidden ? (
-              <div className="fr:min-w-16 fr:flex-1">
+              <div ref={setTitle} className={TITLE_FLOOR_CLASS}>
                 <h1 className="fr:sr-only">{title}</h1>
               </div>
             ) : (
               <h1
+                ref={setTitle}
                 className={cn(
-                  "fr:m-0 fr:min-w-16 fr:flex-1 fr:truncate",
+                  TITLE_FLOOR_CLASS,
+                  "fr:m-0 fr:truncate",
                   compact ? "fr:text-title" : "fr:text-display",
                 )}
               >
                 <EmojiText text={title} />
               </h1>
             )}
-            {views}
+            {trayFolded.has("views") ? null : (
+              // A box of no box: its controls are the row's own items, and
+              // the fold reads whether it draws anything.
+              <div ref={setViews} className="fr:contents">
+                {views}
+              </div>
+            )}
             {search ? (
               folded ? (
                 <IconButton
@@ -382,15 +544,21 @@ export function PaneHeader({
               )
             ) : null}
             {filter}
-            {panes}
+            {trayFolded.has("panes") ? null : (
+              <div ref={setPanes} className="fr:contents">
+                {panes}
+              </div>
+            )}
             {action}
-            {moreEntries ? (
-              <MoreMenu
-                label={moreIsSettings?.label ?? moreLabel(title)}
-                entries={moreEntries}
-                symbol={moreIsSettings ? "settings" : "more"}
-              />
-            ) : null}
+            {trayed ? (
+              <MoreTray label={moreControlsLabel(title)}>
+                {trayFolded.has("views") ? views : null}
+                {trayFolded.has("panes") ? panes : null}
+                {moreMenu}
+              </MoreTray>
+            ) : (
+              moreMenu
+            )}
             {onClose ? (
               <IconButton
                 label={closeLabel(title)}

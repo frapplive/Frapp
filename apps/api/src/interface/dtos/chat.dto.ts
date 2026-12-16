@@ -439,6 +439,36 @@ export class NameGroupConversationDto {
   name: string | null;
 }
 
+/** One channel in {@link CategoryFollowersDto}: one the caller can read. */
+export class CategoryFollowerDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty()
+  name: string;
+}
+
+/**
+ * `GET /v1/channels/categories/:id/followers` (#7906): every channel that
+ * follows the category, so moves with it when its lists change.
+ */
+export class CategoryFollowersDto {
+  @ApiProperty({
+    type: [CategoryFollowerDto],
+    description:
+      'The following channels the caller can read, by name, in the order the channel list draws them: by place in the category (unplaced last), then name.',
+  })
+  channels: CategoryFollowerDto[];
+
+  @ApiProperty({
+    type: Number,
+    minimum: 0,
+    description:
+      'How many following channels the caller cannot read. They move with the category too.',
+  })
+  hidden_count: number;
+}
+
 export class CreateCategoryDto {
   @ApiProperty()
   @IsString()

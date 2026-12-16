@@ -16,6 +16,7 @@ import {
 import { chatPhotoCacheKey } from "@/lib/chat/photo-cache";
 import { PhotoImage } from "@/lib/photo-image";
 import { color, radius, space, text } from "../theme";
+import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { Button, IconButton } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
@@ -307,7 +308,7 @@ const styles = StyleSheet.create({
   lineEnd: { justifyContent: "flex-end" },
   actionBox: { flexShrink: 1 },
   action: { ...text("meta", "semibold"), color: color.text },
-  actionPending: { color: color.textFaint },
+  actionPending: { color: CONVERSATION_QUIET_INK },
   body: { gap: space[3] },
   tiles: { flexDirection: "row", gap: space[1.5] },
   tile: {

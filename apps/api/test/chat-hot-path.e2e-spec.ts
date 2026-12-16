@@ -159,6 +159,7 @@ describe('Chat hot path (e2e)', () => {
     delete: jest.fn(),
     leaveGroupDm: jest.fn(),
     findRoleGates: jest.fn(),
+    findInCategoryTakingLists: jest.fn(),
     addPrivateChannelMember: jest.fn(),
     removePrivateChannelMember: jest.fn(),
     removeUserFromPrivateChannels: jest.fn(),

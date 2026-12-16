@@ -3,7 +3,6 @@ import { StyleSheet, View } from "react-native";
 import type { ChapterCategoryRow } from "@repo/hooks";
 import {
   CATEGORY_ACCESS_WORDS as WORDS,
-  categoryFollowersLine,
   useCategoryAccessEdit,
 } from "@repo/hooks/category-access";
 import type { ChannelAccessQuestion } from "@repo/hooks/channel-access";
@@ -21,7 +20,8 @@ import { Fact } from "./fact";
  * category-access-dialog.tsx`): from the category heading's menu, for
  * whoever may manage channels. Details' pills (`RolePills`), each change
  * saved at once with Undo, and the channels that follow the category named
- * under them as a fact. Done closes it. `category` is `null` while it's
+ * under them as a fact, with a count for the ones the officer can't read
+ * (#7906). Done closes it. `category` is `null` while it's
  * closed.
  */
 export function CategoryAccessSheet({
@@ -70,18 +70,41 @@ function CategoryAccess({ category }: { category: ChapterCategoryRow }) {
         />
       );
     };
-    const following = categoryFollowersLine(edit.following);
     body = (
       <Group>
         <Fact label={WORDS.whoCanSee}>{pills("see")}</Fact>
         <Fact label={WORDS.whoCanPost}>{pills("post")}</Fact>
-        <Fact label={WORDS.following} value={following} />
+        {edit.followingFailed ? null : edit.following === null ? (
+          <Fact label={WORDS.following}>
+            <Skeleton label={WORDS.following}>
+              <SkeletonLine width="medium" />
+            </Skeleton>
+          </Fact>
+        ) : (
+          <Fact label={WORDS.following} value={edit.following} />
+        )}
       </Group>
     );
+    if (edit.followingFailed) {
+      // Where the row would have been, with Try again (P5.9), as the roles'
+      // failure is drawn.
+      body = (
+        <View style={styles.stack}>
+          {body}
+          <ErrorCard
+            title={WORDS.followingFailed}
+            error={edit.followingError}
+            onRetry={edit.retryFollowing}
+            retrying={edit.retryingFollowing}
+          />
+        </View>
+      );
+    }
   }
   return <View style={styles.body}>{body}</View>;
 }
 
 const styles = StyleSheet.create({
   body: { paddingHorizontal: space[4], paddingBottom: space[4] },
+  stack: { gap: space[3] },
 });

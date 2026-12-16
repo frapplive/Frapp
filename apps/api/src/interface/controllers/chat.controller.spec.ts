@@ -50,7 +50,10 @@ describe('ChatController', () => {
     Pick<ChatAttachmentService, 'requestChatUploadUrl'>
   >;
   let categories: jest.Mocked<
-    Pick<ChatCategoryService, 'updateCategory' | 'deleteCategory'>
+    Pick<
+      ChatCategoryService,
+      'updateCategory' | 'deleteCategory' | 'getFollowers'
+    >
   >;
   let reactions: jest.Mocked<Pick<ChatReactionService, 'recordMessageAction'>>;
   let rbacService: jest.Mocked<Pick<RbacService, 'memberHasAnyPermission'>>;
@@ -65,7 +68,11 @@ describe('ChatController', () => {
     findTimes = { schedule: jest.fn() };
     rbacService = { memberHasAnyPermission: jest.fn() };
     attachments = { requestChatUploadUrl: jest.fn() };
-    categories = { updateCategory: jest.fn(), deleteCategory: jest.fn() };
+    categories = {
+      updateCategory: jest.fn(),
+      deleteCategory: jest.fn(),
+      getFollowers: jest.fn(),
+    };
     reactions = { recordMessageAction: jest.fn() };
     service = {
       deleteMessage: jest.fn(),
@@ -610,6 +617,38 @@ describe('ChatController', () => {
         name: 'Renamed',
       });
       expect(categories.deleteCategory).toHaveBeenCalledWith('cat-1', 'ch-1');
+    });
+  });
+
+  // #7906: the followers route names channels the caller may not read
+  // (as a count), so it is an officer route like the category writes.
+  describe('category followers (#7906)', () => {
+    it('requires channels:manage on top of the class floor', () => {
+      expect(
+        Reflect.getMetadata(
+          PERMISSIONS_KEY,
+          controller.getCategoryFollowers as object,
+        ),
+      ).toEqual([SystemPermissions.CHANNELS_MANAGE]);
+    });
+
+    it('threads the category, chapter and caller to the service', async () => {
+      categories.getFollowers.mockResolvedValue({
+        channels: [{ id: 'chan-1', name: 'officers' }],
+        hidden_count: 1,
+      });
+
+      await expect(
+        controller.getCategoryFollowers('cat-1', 'ch-1', 'user-1'),
+      ).resolves.toEqual({
+        channels: [{ id: 'chan-1', name: 'officers' }],
+        hidden_count: 1,
+      });
+      expect(categories.getFollowers).toHaveBeenCalledWith(
+        'cat-1',
+        'ch-1',
+        'user-1',
+      );
     });
   });
 

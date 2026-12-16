@@ -311,6 +311,7 @@ const LAYOUT_SIZES = new Set([
   "sidePanePad",
   "paneHeader",
   "paneHeaderCompact",
+  "paneTitleFloor",
   "sidebar",
   "sidebarRail",
   "windowNarrow",

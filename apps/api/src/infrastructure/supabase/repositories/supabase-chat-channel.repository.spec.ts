@@ -96,6 +96,64 @@ describe('SupabaseChatChannelRepository — tenant scope', () => {
     expect(created.map((r) => r.chapter_id)).toEqual([CHAPTER_B, CHAPTER_B]);
   });
 
+  // #7906: the category editor's followers read, narrowed in the query.
+  describe('findInCategoryTakingLists', () => {
+    const CATEGORY = '0b000000-0000-4000-8000-0000000000c1';
+    // Each row in both chapters, the same but for its id, so only the
+    // tenant filter tells them apart.
+    const twins = (name: string, overrides: Record<string, unknown> = {}) => {
+      const columns = {
+        name,
+        description: null,
+        type: 'PUBLIC',
+        required_permissions: [],
+        member_ids: [],
+        category_id: CATEGORY,
+        is_read_only: false,
+        is_audit_log: false,
+        display_order: null,
+        created_at: '2026-01-01T00:00:00.000Z',
+        ...overrides,
+      };
+      return [
+        inA({ ...columns, id: `a-${name}` }),
+        inB({ ...columns, id: `b-${name}` }),
+      ];
+    };
+
+    beforeEach(() => {
+      harness = createTenantHarness({
+        tables: {
+          chat_channels: [
+            ...seed().chat_channels,
+            ...twins('unplaced-b'),
+            ...twins('unplaced-a'),
+            ...twins('second', { display_order: 1, type: 'ROLE_GATED' }),
+            ...twins('first', { display_order: 0 }),
+            ...twins('private', { type: 'PRIVATE' }),
+            ...twins('dm', { type: 'DM' }),
+            ...twins('audit', { is_audit_log: true }),
+            ...twins('elsewhere', { category_id: null }),
+          ],
+        },
+      });
+      repo = new SupabaseChatChannelRepository(harness.client);
+    });
+
+    it('reads only the category channels that take lists, in the list order', async () => {
+      const channels = await harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.findInCategoryTakingLists(CHAPTER_B, CATEGORY),
+      );
+
+      expect(channels.map((c) => c.id)).toEqual([
+        'b-first',
+        'b-second',
+        'b-unplaced-a',
+        'b-unplaced-b',
+      ]);
+    });
+  });
+
   describe('findByIds', () => {
     it('drops ids belonging to another chapter', async () => {
       // `filterAccessibleChannelIds` treats membership in CHAPTER_B as

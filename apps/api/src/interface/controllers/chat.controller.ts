@@ -74,6 +74,7 @@ import {
   NameGroupConversationDto,
   AddChannelMemberDto,
   ChannelMemberDto,
+  CategoryFollowersDto,
   CreateCategoryDto,
   UpdateCategoryDto,
   SendMessageDto,
@@ -681,6 +682,27 @@ export class ChatController {
     @Body() dto: UpdateCategoryDto,
   ) {
     return this.categories.updateCategory(id, chapterId, dto);
+  }
+
+  /**
+   * Every channel that follows the category (#7906), including ones the
+   * caller can't read, which come back as a count: the who-can-see-and-post
+   * editor names what a save will move, and `GET /v1/channels` lists only
+   * what the caller reads.
+   */
+  @Get('categories/:id/followers')
+  @RequirePermissions(SystemPermissions.CHANNELS_MANAGE)
+  @ApiOperation({
+    summary:
+      'List the channels that follow a category and move with it when its lists change',
+  })
+  @ApiOkResponse({ type: CategoryFollowersDto })
+  async getCategoryFollowers(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<CategoryFollowersDto> {
+    return this.categories.getFollowers(id, chapterId, userId);
   }
 
   @Delete('categories/:id')
