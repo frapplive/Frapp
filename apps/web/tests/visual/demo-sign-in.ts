@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 
 /*
  * The local demo seed's login and chapter, for the signed-in local modes of
@@ -24,6 +24,7 @@ const SENT_ON = /ERR_ABORTED|interrupted by another navigation/;
  * timeout allows a dev server's first compile of the redirect's route.
  */
 export async function signInAsDemoPresident(page: Page) {
+  await rememberDemoAccount(page.context());
   await page.goto("/sign-in", { waitUntil: "networkidle" });
   await page.fill("#email", DEMO_EMAIL);
   await page.fill("#password", DEMO_PASSWORD);
@@ -37,7 +38,7 @@ export async function signInAsDemoPresident(page: Page) {
   // writes, so a fresh sign-in leaves every chapter query disabled
   // (`scripts/demo/capture-screenshots.mjs` says more).
   await page.evaluate(
-    ({ chapterId, userId }) => {
+    ({ chapterId }) => {
       localStorage.setItem(
         "frapp-active-chapter",
         JSON.stringify({
@@ -45,13 +46,8 @@ export async function signInAsDemoPresident(page: Page) {
           version: 0,
         }),
       );
-      // This browser has held the account before, so the new look's Welcome
-      // back (#6564), which a fresh browser would show once, stays out of the
-      // way of what these tests look at. `passWelcomeBack` covers a page that
-      // shows it anyway.
-      localStorage.setItem("frapp.web.accounts-held", JSON.stringify([userId]));
     },
-    { chapterId: DEMO_CHAPTER_ID, userId: DEMO_USER_ID },
+    { chapterId: DEMO_CHAPTER_ID },
   );
   // Seeded logins have accepted no Terms (#2302). The prompt is the
   // dashboard's, so it mounts on a dashboard route, not on the sign-in redirect.
@@ -102,4 +98,24 @@ export async function passWelcomeBack(page: Page) {
   if (!(await heading.isVisible().catch(() => false))) return;
   await page.getByRole("button", { name: "Continue" }).click();
   await heading.waitFor({ state: "detached" });
+}
+
+/**
+ * Marks every page of `context` as a browser that has held the demo account,
+ * before any of the app's code runs, so the new look's Welcome back (#6564),
+ * which a browser new to an account shows once, stays out of the way of what
+ * a test looks at. A test that wants a browser new to the account leaves this
+ * out and meets Welcome back (`passWelcomeBack`).
+ */
+export async function rememberDemoAccount(context: BrowserContext) {
+  await context.addInitScript((userId) => {
+    try {
+      window.localStorage.setItem(
+        "frapp.web.accounts-held",
+        JSON.stringify([userId]),
+      );
+    } catch {
+      // A page without storage meets Welcome back instead.
+    }
+  }, DEMO_USER_ID);
 }

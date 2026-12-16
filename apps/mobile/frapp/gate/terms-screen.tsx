@@ -92,6 +92,7 @@ export function TermsScreen() {
             </Text>
           </View>
           <Checkbox
+            testID="terms-checkbox"
             checked={accepted}
             disabled={busy}
             onCheckedChange={(next) => {

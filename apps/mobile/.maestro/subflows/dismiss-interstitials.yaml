@@ -10,6 +10,19 @@ appId: live.frapp.mobile
       visible: "Welcome back.*"
     commands:
       - tapOn: "Continue"
+      # Then the push step (a build that can push), and the chapter's channel
+      # with the one-time "Signed in" card, whose Dismiss the steps below tap.
+      - extendedWaitUntil:
+          visible: "Not now|Dismiss|Back to [Cc]hat"
+          timeout: 20000
+      - runFlow:
+          when:
+            visible: "Not now"
+          commands:
+            - tapOn: "Not now"
+            - extendedWaitUntil:
+                visible: "Dismiss|Back to [Cc]hat"
+                timeout: 20000
 - runFlow:
     when:
       visible: "Close the welcome card"
