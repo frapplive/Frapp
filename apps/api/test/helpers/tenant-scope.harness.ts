@@ -1,3 +1,4 @@
+import { parsePostgrestInList } from './postgrest-in-list';
 import type { FrappSupabaseClient } from '../../src/infrastructure/supabase/database.types';
 
 /**
@@ -387,8 +388,15 @@ function applyFilter(row: Row, filter: Filter): boolean {
       );
     case 'is':
       return actual === expected || (expected === null && actual === undefined);
-    case 'in':
-      return (expected as unknown[]).includes(actual);
+    case 'in': {
+      // `.in(column, values)` hands over an array; `.filter(column, 'in',
+      // inTextList(values))` the list as PostgREST reads it (#7133).
+      const list: unknown[] =
+        typeof expected === 'string'
+          ? parsePostgrestInList(expected)
+          : (expected as unknown[]);
+      return list.includes(actual);
+    }
     case 'gt':
       return actual != null && compare(actual, expected) > 0;
     case 'gte':

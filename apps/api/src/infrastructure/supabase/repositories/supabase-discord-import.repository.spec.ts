@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { SupabaseDiscordImportRepository } from './supabase-discord-import.repository';
 import { ArchiveQuotaExceededError } from '#domain/repositories/discord-import.repository.interface';
 import { ID_CHUNK_SIZE } from '#domain/utils/chunk-ids';
+import { parsePostgrestInList } from '#test/helpers/postgrest-in-list';
 import {
   CHAPTER_A,
   CHAPTER_B,
@@ -286,9 +287,10 @@ describe('SupabaseDiscordImportRepository — tenant scope', () => {
         `chapters/${CHAPTER_B}/chat-archive/imports/${IMPORT_B}/media/${i}/attachment-${i}.png`,
     );
     await repo.markFilesUploaded(IMPORT_B, CHAPTER_B, paths, 'now');
-    const lists = harness.ops.map(
-      (op) =>
-        op.filters.find((f) => f.column === 'storage_path')?.value as string[],
+    const lists = harness.ops.map((op) =>
+      parsePostgrestInList(
+        op.filters.find((f) => f.column === 'storage_path')?.value as string,
+      ),
     );
     expect(lists.length).toBeGreaterThan(1);
     expect(lists.flat()).toEqual(paths);

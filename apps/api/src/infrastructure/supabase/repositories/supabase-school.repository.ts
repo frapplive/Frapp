@@ -3,6 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { SUPABASE_CLIENT } from '../supabase.provider';
 import type { FrappSupabaseClient } from '../database.types';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { inTextList } from '../supabase.utils';
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
 import type {
   ConfirmSchoolVerificationInput,
@@ -274,7 +275,7 @@ export class SupabaseSchoolRepository implements ISchoolRepository {
         ? this.supabase
             .from('chapter_directory')
             .select('id, university')
-            .in('university', universities)
+            .filter('university', 'in', inTextList(universities))
         : Promise.resolve({
             data: [] as { id: string; university: string }[],
             error: null,

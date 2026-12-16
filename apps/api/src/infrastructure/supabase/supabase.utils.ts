@@ -11,6 +11,24 @@ export function escapeFilterValue(value: string): string {
 }
 
 /**
+ * The value of an `in` filter over free text, for
+ * `query.filter(column, 'in', inTextList(values))` (#7133).
+ *
+ * postgrest-js `.in()` quotes a value only when it holds `,`, `(` or `)`, and
+ * never escapes `"` or `\` inside it, while PostgREST reads both as quoting
+ * and escapes in an `in.(...)` list. So a folder named `Rush, "Fall" 2024`
+ * went through `.in()` misread and matched nothing on the local stack, and
+ * `A\B` came through only while it held no `,()` to get it quoted. Here
+ * every value is quoted and escaped by {@link escapeFilterValue}, whatever it
+ * holds. Ids, enums and constants keep `.in()`; any column of member- or
+ * import-written text uses this. Repeats are dropped, as `.in()` does, so a
+ * caller's batch costs what its distinct values cost.
+ */
+export function inTextList(values: readonly string[]): string {
+  return `(${[...new Set(values)].map(escapeFilterValue).join(',')})`;
+}
+
+/**
  * Escapes a user-supplied string for use inside a `like`/`ilike` pattern.
  *
  * `%` and `_` are wildcards to Postgres, so an unescaped search for `50%`

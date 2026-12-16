@@ -15,7 +15,11 @@ import type {
   MinutesRowLists,
 } from '#domain/entities/chapter-document.entity';
 import { chunkIds } from '#domain/utils/chunk-ids';
-import { escapeLikePattern, fetchAllById } from '../supabase.utils';
+import {
+  escapeLikePattern,
+  fetchAllById,
+  inTextList,
+} from '../supabase.utils';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
 
@@ -277,7 +281,7 @@ export class SupabaseChapterDocumentRepository implements IChapterDocumentReposi
         .from('chapter_documents')
         .select('*')
         .eq('chapter_id', chapterId)
-        .in('folder', names);
+        .filter('folder', 'in', inTextList(names));
       if (after !== null) query = query.gt('id', after);
       return query.order('id', { ascending: true }).limit(PAGE_SIZE);
     });

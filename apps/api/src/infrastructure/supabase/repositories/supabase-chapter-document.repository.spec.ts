@@ -236,6 +236,45 @@ describe('SupabaseChapterDocumentRepository — tenant scope', () => {
     await expect(repo.findInFolders(CHAPTER_A, [])).resolves.toEqual([]);
   });
 
+  // #7133: a folder name holding a quote, a comma or a backslash reaches
+  // PostgREST as itself, so each folder matches its own document only.
+  it('findInFolders matches folder names with quotes, commas and backslashes', async () => {
+    const awkward = ['Rush, "Fall" 2024', 'A\\B', 'Rush', 'AB'];
+    harness = createTenantHarness({
+      tables: {
+        chapter_documents: awkward.flatMap((folder, i) =>
+          (['a', 'b'] as const).map((side) =>
+            (side === 'a' ? inA : inB)({
+              id: `0${side}000000-0000-4000-8000-0000000001a${i}`,
+              title: `Doc ${i}`,
+              description: null,
+              folder,
+              storage_path: `${side}/doc-${i}.pdf`,
+              uploaded_by: USER_SHARED,
+              created_at: '2026-01-01T00:00:00.000Z',
+            }),
+          ),
+        ),
+      },
+      collisionExempt: { chapter_documents: ['storage_path'] },
+    });
+    repo = new SupabaseChapterDocumentRepository(harness.client);
+
+    for (const [i, folder] of awkward.slice(0, 2).entries()) {
+      const found = await harness.expectTenantScoped(CHAPTER_A, () =>
+        repo.findInFolders(CHAPTER_A, [folder]),
+      );
+      expect(found.map((doc) => doc.folder)).toEqual([folder]);
+      expect(found.map((doc) => doc.id)).toEqual([
+        `0a000000-0000-4000-8000-0000000001a${i}`,
+      ]);
+    }
+    const both = await repo.findInFolders(CHAPTER_A, awkward.slice(0, 2));
+    expect(both.map((doc) => doc.folder).sort()).toEqual(
+      awkward.slice(0, 2).sort(),
+    );
+  });
+
   it('findByChapter leaves out the rows that file minutes when asked for files only', async () => {
     harness = createTenantHarness({
       tables: {
