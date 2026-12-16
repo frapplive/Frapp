@@ -14,7 +14,6 @@ import {
 import {
   MEETING_DRAFT_OFF_WORD,
   MEETING_NOTES_COPY,
-  MEETING_TRANSCRIPT_COPY,
   MINUTES_NOT_YET_COPY,
   MINUTES_REQUEST_COPY,
   memberLabel,
@@ -31,7 +30,7 @@ import { Sheet } from "../ui/sheet";
 import { Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
 import { StatusRow } from "../minutes/recorder-parts";
-import { pickMeetingTranscript } from "../minutes/transcript-file";
+import { pickTranscriptText } from "../minutes/pick-transcript";
 
 /**
  * A meeting with no posted minutes, on its event's screen (cutover 3B5,
@@ -290,16 +289,8 @@ function StartCard({
   // the minutes start, as the Minutes bar's Record does (#8045).
   const record = () => onRecord?.(card.byHand());
   const uploadTranscript = async () => {
-    const picked = await pickMeetingTranscript().catch(() => ({
-      ok: false as const,
-      problem: MEETING_TRANSCRIPT_COPY.unreadable,
-    }));
-    if (!picked) return;
-    if (!picked.ok) {
-      toast({ line: picked.problem });
-      return;
-    }
-    await card.addTranscript(picked.text);
+    const text = await pickTranscriptText();
+    if (text) await card.addTranscript(text);
   };
 
   return (

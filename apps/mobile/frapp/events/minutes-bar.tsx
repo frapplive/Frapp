@@ -7,7 +7,7 @@ import { MinutesStartError, useStartMinutes } from "@repo/hooks/start-minutes";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { useSendMeetingTranscript } from "@repo/hooks/meeting-transcript";
 import { MEETING_TRANSCRIPT_COPY } from "@repo/validation";
-import { pickMeetingTranscript } from "../minutes/transcript-file";
+import { pickTranscriptText } from "../minutes/pick-transcript";
 import { useAiSurfaces } from "@/lib/ai/availability";
 import { minutesPath } from "../shell/places";
 import { Menu, useMenu } from "../ui/menu";
@@ -96,22 +96,15 @@ export function useMinutesStart(
   }
 
   async function upload() {
-    const picked = await pickMeetingTranscript().catch(() => ({
-      ok: false as const,
-      problem: MEETING_TRANSCRIPT_COPY.unreadable,
-    }));
-    if (!picked) return;
-    if (!picked.ok) {
-      toast({ line: picked.problem });
-      return;
-    }
+    const text = await pickTranscriptText();
+    if (!text) return;
     setGoing(true);
     const id = await minutesId();
     const sent = id
       ? await transcript.send({
           meetingId: id,
           eventStart: page!.event.start_time,
-          transcript: picked.text,
+          transcript: text,
         })
       : null;
     setGoing(false);

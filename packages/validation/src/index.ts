@@ -210,10 +210,10 @@ export * from "./meeting-copy";
 // states and the words each failure shows.
 export * from "./meeting-draft";
 export * from "./meeting-recording";
-// Upload a meeting transcript: a caption or text file read as notes (#8045).
-export * from "./meeting-transcript-file";
 // Which meeting new minutes start on: web's New minutes and the phone's + (#5287).
 export * from "./meeting-start";
+// Upload a meeting transcript: a caption or text file read as notes (#8045).
+export * from "./meeting-transcript-file";
 // ── Meeting minutes (#4312) ──────────────────────────────────────────────────
 export * from "./meetings";
 // Copying a member's email or phone from their profile, web and phone.
