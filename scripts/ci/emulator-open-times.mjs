@@ -30,7 +30,10 @@ import { appendFileSync, existsSync, readdirSync, readFileSync, statSync, writeF
 import { join } from "node:path";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 
-const LINE = /FRAPP_OPEN_MS\s+(\S+)\s+(\d+)/g;
+// The flow's console line ends its log line. Maestro also echoes it inside
+// each command's metadata (`logMessages=[FRAPP_OPEN_MS general 3158]`),
+// which the end-of-line anchor leaves out, so each open counts once.
+const LINE = /FRAPP_OPEN_MS[ \t]+(\S+)[ \t]+(\d+)[ \t]*$/gm;
 
 /** Every open a run's files logged, deduplicated by its order in the run. */
 export function opensIn(texts) {
@@ -62,6 +65,33 @@ function filesUnder(dir) {
  */
 const OPEN_WAIT_FAILED = /(trunk already|412 runners|Undefeated season)[^\n]*(is visible|visible)|(is visible|visible)[^\n]*(trunk already|412 runners|Undefeated season)/;
 
+/**
+ * The app's CPU, in percent of one core, over 10 s idle on Chat home after
+ * the run (mobile-emulator-proof.sh's `FRAPP_IDLE_CPU <pct>`); null when not
+ * read. Reported beside the open times, not judged: whether it tells a
+ * hanging tree from a healthy one is what the proof is measuring (#8066).
+ */
+export function idleCpuIn(texts) {
+  for (const text of texts) {
+    const m = text.match(/^FRAPP_IDLE_CPU[ \t]+(\d+)[ \t]*$/m);
+    if (m) return Number(m[1]);
+  }
+  return null;
+}
+
+/**
+ * Whether the screen at the failure (mobile-emulator-proof.sh's
+ * `hierarchy.csv`) was still Chat home, by its channel filter. A wait for a
+ * channel's messages that ran out there means the tap never opened the
+ * channel (it missed, or something covered the row), not that the channel
+ * hung: a hang leaves the channel's own loading screen up.
+ */
+const CHAT_HOME_MARK = /Filter channels/;
+function onChatHome(dir) {
+  const file = join(dir, "hierarchy.csv");
+  return existsSync(file) && CHAT_HOME_MARK.test(readFileSync(file, "utf8"));
+}
+
 function hasFile(dir, pattern) {
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
@@ -85,6 +115,8 @@ export function readRuns(resultsDir) {
         opens: opensIn(texts),
         reachedChatHome: hasFile(dir, /^proof-02-chat-home.*\.png$/),
         openTimedOut: texts.some((text) => OPEN_WAIT_FAILED.test(text)),
+        leftOnChatHome: onChatHome(dir),
+        idleCpu: idleCpuIn(texts),
       };
     });
 }
@@ -113,9 +145,15 @@ export function judge(runs, limitMs, opensPerRun) {
   }
   // What an expected failure needs to count as a catch: a run that got to
   // Chat home, so sign-in and the stack worked, and then lost an open to the
-  // line or to the wait for messages. Any other failure caught nothing.
+  // line, or to the wait for messages with the channel itself on screen. Any
+  // other failure caught nothing: a tap that never opened the channel left
+  // Chat home up, and the healthy tree fails that way too.
   const catches = runs
-    .filter((run) => run.reachedChatHome && (run.opens.some((o) => o.ms > limitMs) || (run.exit !== 0 && run.openTimedOut)))
+    .filter(
+      (run) =>
+        run.reachedChatHome &&
+        (run.opens.some((o) => o.ms > limitMs) || (run.exit !== 0 && run.openTimedOut && !run.leftOnChatHome)),
+    )
     .map((run) => run.name);
   const all = runs.flatMap((run) => run.opens.map((o) => o.ms)).sort((a, b) => a - b);
   const stats = {
@@ -128,9 +166,12 @@ export function judge(runs, limitMs, opensPerRun) {
   const lines = [
     `### Channel opens, tap to messages (line ${limitMs} ms)`,
     "",
-    "| Run | Maestro exit | Opens (ms) |",
-    "| --- | --- | --- |",
-    ...runs.map((run) => `| ${run.name} | ${run.exit} | ${run.opens.map((o) => `${o.channel} ${o.ms}`).join(", ") || "none logged"} |`),
+    "| Run | Maestro exit | Opens (ms) | Idle CPU on Chat home |",
+    "| --- | --- | --- | --- |",
+    ...runs.map(
+      (run) =>
+        `| ${run.name} | ${run.exit} | ${run.opens.map((o) => `${o.channel} ${o.ms}`).join(", ") || "none logged"} | ${run.idleCpu === null || run.idleCpu === undefined ? "not read" : `${run.idleCpu}%`} |`,
+    ),
     "",
     `Opens: ${stats.opens}. Min ${stats.min} ms, median ${stats.median} ms, p90 ${stats.p90} ms, max ${stats.max} ms.`,
     "",
@@ -140,7 +181,7 @@ export function judge(runs, limitMs, opensPerRun) {
       ? `**Pass**: ${runs.length} of ${runs.length} runs passed.`
       : `**Fail**: ${runs.filter((r) => r.exit === 0).length} of ${runs.length} runs passed Maestro.\n\n${problems.map((p) => `- ${p}`).join("\n")}`,
   ];
-  return { ok: problems.length === 0, problems, catches, stats, summary: lines.join("\n") };
+  return { ok: problems.length === 0, problems, catches, stats, idleCpu: runs.map((run) => run.idleCpu ?? null), summary: lines.join("\n") };
 }
 
 function main([dir, limit = "5000", perRun = "6"]) {
@@ -152,7 +193,7 @@ function main([dir, limit = "5000", perRun = "6"]) {
   console.log(verdict.summary);
   // The workflow's Expect step reads this: a leg expected to fail is green
   // only when a run caught the hang, not when anything at all failed.
-  writeFileSync(join(dir, "verdict.json"), `${JSON.stringify({ ok: verdict.ok, catches: verdict.catches, problems: verdict.problems, stats: verdict.stats }, null, 2)}\n`);
+  writeFileSync(join(dir, "verdict.json"), `${JSON.stringify({ ok: verdict.ok, catches: verdict.catches, problems: verdict.problems, stats: verdict.stats, idleCpu: verdict.idleCpu }, null, 2)}\n`);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${verdict.summary}\n`);
   if (!verdict.ok) {
     console.error(`::error::emulator proof: ${verdict.problems.length} problem(s); first: ${verdict.problems[0]}`);
