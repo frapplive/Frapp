@@ -1117,7 +1117,7 @@ const CHIP_REACH = touchReach(size.chip, { sideways: space[0.5] });
  * neither takes the other's press.
  */
 export const FAILED_REACH = touchReach(
-  text("small", "semibold").lineHeight,
+  text("small", "semibold").lineHeight ?? 0,
   { sideways: space[1.5] },
 );
 
@@ -1230,28 +1230,28 @@ function ReactionChips({
           </Pressable>,
         );
       })}
-      {pickReaction ? (
-        // Web's + after the chips (`SmilePlus`); Slack and WhatsApp on the
-        // phone end the chips the same way. Left out, not held still, where
-        // the member can't react, as web's is.
-        onBase(
-          "reaction-add",
-          <Pressable
-          testID="reaction-add"
-          accessibilityRole="button"
-          accessibilityLabel={MESSAGE_MENU_WORDS.react}
-          hitSlop={CHIP_REACH}
-          onPress={() => pickReaction(message.id)}
-          style={({ pressed }) => [
-            styles.chip,
-            styles.chipOff,
-            pressed && styles.chipDown,
-          ]}
-        >
-          <Symbol name="react" size="small" tint={color.textMuted} />
-        </Pressable>,
-        )
-      ) : null}
+      {pickReaction
+        ? // Web's + after the chips (`SmilePlus`); Slack and WhatsApp on the
+          // phone end the chips the same way. Left out, not held still, where
+          // the member can't react, as web's is.
+          onBase(
+            "reaction-add",
+            <Pressable
+              testID="reaction-add"
+              accessibilityRole="button"
+              accessibilityLabel={MESSAGE_MENU_WORDS.react}
+              hitSlop={CHIP_REACH}
+              onPress={() => pickReaction(message.id)}
+              style={({ pressed }) => [
+                styles.chip,
+                styles.chipOff,
+                pressed && styles.chipDown,
+              ]}
+            >
+              <Symbol name="react" size="small" tint={color.textMuted} />
+            </Pressable>,
+          )
+        : null}
     </View>
   );
 }

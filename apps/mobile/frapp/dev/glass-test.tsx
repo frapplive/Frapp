@@ -195,7 +195,7 @@ export function GlassTest() {
         <Pressable
           accessibilityRole="button"
           onPress={() => router.back()}
-          hitSlop={touchReach(text("label", "semibold").lineHeight)}
+          hitSlop={touchReach(text("label", "semibold").lineHeight ?? 0)}
           disabled={running}
         >
           <Text style={styles.link}>Back</Text>

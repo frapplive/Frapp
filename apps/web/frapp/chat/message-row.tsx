@@ -1245,9 +1245,7 @@ function Reactions({
       data-overlap={overlap || undefined}
       className={cn(
         "fr:flex fr:flex-wrap fr:items-center fr:gap-1.5",
-        overlap
-          ? "fr:relative fr:-mt-2 fr:max-w-bubble fr:px-2"
-          : "fr:mt-1.5",
+        overlap ? "fr:relative fr:-mt-2 fr:max-w-bubble fr:px-2" : "fr:mt-1.5",
         own && "fr:justify-end",
       )}
     >
@@ -1304,18 +1302,18 @@ function Reactions({
         ? onBase(
             "react",
             <EmojiPicker
-          open={picking}
-          onOpenChange={onPickingChange}
-          side="bottom"
-          align="start"
-          countsPick={false}
-          onPick={(emoji) => reactWith(kit, message, emoji)}
-          trigger={
-            <IconButton label={MESSAGE_MENU_WORDS.react} size="small">
-              <S.react aria-hidden="true" />
-            </IconButton>
-          }
-        />,
+              open={picking}
+              onOpenChange={onPickingChange}
+              side="bottom"
+              align="start"
+              countsPick={false}
+              onPick={(emoji) => reactWith(kit, message, emoji)}
+              trigger={
+                <IconButton label={MESSAGE_MENU_WORDS.react} size="small">
+                  <S.react aria-hidden="true" />
+                </IconButton>
+              }
+            />,
           )
         : null}
     </div>

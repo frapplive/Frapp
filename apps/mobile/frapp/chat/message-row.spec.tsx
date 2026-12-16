@@ -1351,7 +1351,7 @@ describe("a message on the phone, in the new look", () => {
     });
 
     it("overlaps the bubble's lower corner by 8 on the speaker's side in Bubbles (#8029)", () => {
-      const flat = (node: { props: { style: unknown } }) =>
+      const flat = (node: { props: { style?: unknown } }) =>
         Object.assign(
           {},
           ...[node.props.style].flat(3).filter(Boolean),

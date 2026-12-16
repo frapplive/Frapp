@@ -742,10 +742,15 @@ describe("an answer to what this member just asked stays in view (#8076)", () =>
 
   const turn = (id: string) => ({
     id,
-    origin: { channelId: "general", at: "2026-12-03T10:05:00Z", after: "client-a" },
+    origin: {
+      channelId: "general",
+      at: "2026-12-03T10:05:00Z",
+      after: "client-a",
+    },
   });
   const scroller = () => screen.getByRole("list").parentElement as HTMLElement;
-  const jumpPill = () => screen.queryByRole("button", { name: /jump to latest/i });
+  const jumpPill = () =>
+    screen.queryByRole("button", { name: /jump to latest/i });
   const messages = [message("a", "10:00"), message("b", "10:10")];
 
   it("a turn just asked takes the timeline to the bottom and draws no Jump pill", () => {

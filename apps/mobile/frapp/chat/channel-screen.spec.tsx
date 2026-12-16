@@ -885,7 +885,9 @@ describe("a channel on the phone", () => {
           node.props.ask !== null &&
           typeof node.props.ask.send === "function",
       )[0]!;
-      await act(async () => composer.props.ask.send("When is the next meeting?"));
+      await act(async () =>
+        composer.props.ask.send("When is the next meeting?"),
+      );
       expect(asked).toHaveBeenCalledTimes(1);
       expect(asked.mock.calls[0]![0]).toBe("When is the next meeting?");
       expect(timeline().props.follow).toBe(before + 1);

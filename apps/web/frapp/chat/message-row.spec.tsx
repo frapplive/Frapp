@@ -827,7 +827,9 @@ describe("what today's chat draws on a row (#7590)", () => {
         expect(reactions.className.includes("fr:justify-end")).toBe(own);
         // The bubble makes room under its words for the chips' 8, and each
         // chip sits on an opaque base so the bubble doesn't show through.
-        expect(bubble(own ? "own" : "theirs")!.className).toContain("fr:pb-3.5");
+        expect(bubble(own ? "own" : "theirs")!.className).toContain(
+          "fr:pb-3.5",
+        );
         expect(
           reactions.querySelectorAll('[data-slot="chip-base"]').length,
         ).toBeGreaterThan(0);
