@@ -54,8 +54,8 @@ export const SEARCH_FLOOR_ON_WASH = color.pane;
 /**
  * A conversation's quiet words (#6909): a message's time and "edited" or
  * "pinned" mark, a deleted message's words, the day line, the timeline's
- * "couldn't load older" and held-back count, a thread's reply count, and a
- * photo offer's pending action. They sit straight on the wash (the
+ * "couldn't load older" and held-back count, a thread's reply count, a
+ * photo offer's pending action and a file chip's size. They sit straight on the wash (the
  * conversation and its threads draw `<Wash />` under the timeline), so they
  * are muted, not faint: `textFaint` measured under 4.5:1 there.
  * `contrast-pairs.ts` measures this, and its spec fails a file listed in
@@ -73,4 +73,6 @@ export const CONVERSATION_ON_WASH_FILES = [
   "chat/timeline.tsx",
   "chat/thread-screen.tsx",
   "chat/album-offer.tsx",
+  // A file chip's 5% fill is no solid surface: its size line is on the wash.
+  "chat/message-files.tsx",
 ] as const;

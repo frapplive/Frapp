@@ -22,6 +22,7 @@ import { useGifPlayback } from "@/lib/chat/gif-animation";
 import { chatPhotoCacheKey } from "@/lib/chat/photo-cache";
 import { PhotoImage, type PhotoSource } from "@/lib/photo-image";
 import { color, radius, size, space, text } from "../theme";
+import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
@@ -469,7 +470,8 @@ const styles = StyleSheet.create({
   },
   fileDown: { backgroundColor: color.fillActive },
   fileName: { ...text("label"), color: color.text, flexShrink: 1 },
-  fileSize: { ...text("small"), color: color.textFaint },
+  // On a 5% fill, near enough the wash: the conversation's quiet ink (#6909).
+  fileSize: { ...text("small"), color: CONVERSATION_QUIET_INK },
   failed: { ...text("meta"), color: color.bad, marginTop: space[1] },
   badge: {
     position: "absolute",

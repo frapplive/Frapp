@@ -68,14 +68,19 @@ describe("a locked value", () => {
     await draw(<LockMark />);
     const [lock] = pressables(LOCKED_WORDS.why);
     const drawn = flat(lock!.props.style);
-    const reach = lock!.props.hitSlop as number;
+    const reach = lock!.props.hitSlop as {
+      top: number;
+      bottom: number;
+      left: number;
+      right: number;
+    };
     expect(drawn.width).toBe(size.statusButton);
-    expect((drawn.width as number) + 2 * reach).toBeGreaterThanOrEqual(
-      size.touch,
-    );
-    expect((drawn.height as number) + 2 * reach).toBeGreaterThanOrEqual(
-      size.touch,
-    );
+    expect(
+      (drawn.width as number) + reach.left + reach.right,
+    ).toBeGreaterThanOrEqual(size.touch);
+    expect(
+      (drawn.height as number) + reach.top + reach.bottom,
+    ).toBeGreaterThanOrEqual(size.touch);
   });
 
   it("marks a part the viewer can only read as View only, with the lock", async () => {
