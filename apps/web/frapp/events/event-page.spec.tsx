@@ -1158,3 +1158,37 @@ describe("the agenda in its own tab (Paul, 2026-12-14)", () => {
     expect(within(panel).queryByRole("heading", { name: "Agenda" })).toBeNull();
   });
 });
+
+// Paul, 2026-12-16: "I'd like to be able to open events in the sidebar next
+// to the main calendar page" (#8138).
+describe("beside Calendar's list (#8138)", () => {
+  it("has an expand to its own page and an X, and no back arrow", async () => {
+    state.page = ready();
+    state.params = new URLSearchParams("day=2026-12-06&event=e1");
+    render(<EventPage eventId="e1" side />);
+    expect(screen.queryByRole("button", { name: /^Back/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Full page" }));
+    expect(state.push).toHaveBeenLastCalledWith("/events?event=e1&full=1");
+    await userEvent.click(screen.getByRole("button", { name: /^Close/ }));
+    // Closing keeps the list's day.
+    expect(state.push).toHaveBeenLastCalledWith("/events?day=2026-12-06");
+  });
+
+  it("takes the list's place in a narrow window, with a back arrow to it", async () => {
+    state.page = ready();
+    state.params = new URLSearchParams("event=e1");
+    render(<EventPage eventId="e1" side narrow />);
+    expect(screen.queryByRole("button", { name: "Full page" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /Calendar/ }));
+    expect(state.push).toHaveBeenLastCalledWith("/events");
+  });
+
+  it("stacks the head: who came goes under where, not at its right", () => {
+    state.page = ready({ phase: "past", cameLine: "9 of 11 came" });
+    render(<EventPage eventId="e1" side />);
+    expect(screen.getByText(/9 of 11 came/)).toHaveClass("fr:text-label");
+    cleanup();
+    render(<EventPage eventId="e1" />);
+    expect(screen.getByText("9 of 11 came")).toHaveClass("fr:text-body");
+  });
+});

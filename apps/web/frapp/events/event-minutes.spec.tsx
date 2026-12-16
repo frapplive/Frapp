@@ -1070,7 +1070,7 @@ describe("the reader's own draft under the tabs (3B7)", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: /^More/ }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Edit event" }));
-    expect(state.routerPush).toHaveBeenCalledWith("/events?event=e1&edit=1");
+    expect(state.routerPush).toHaveBeenCalledWith("/events?event=e1&edit=1&full=1");
     state.page = page;
   });
 

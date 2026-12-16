@@ -31,6 +31,7 @@ import {
   minutesTabAddressValue,
 } from "@repo/validation";
 import { replaceAddress } from "@/lib/address/address";
+import { PANEL_MARK, useClosePanel } from "../calendar/calendar-panel";
 import { SeriesQuestion } from "../calendar/series-question";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
@@ -40,7 +41,7 @@ import { FactSymbol } from "../ui/fact-symbol";
 import { InPlaceLine, InPlaceText } from "../ui/in-place";
 import type { MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
-import { Pane, PaneBody } from "../ui/pane";
+import { Pane, PaneBody, usePaneWidth } from "../ui/pane";
 import {
   EmptyLine,
   ErrorCard,
@@ -75,7 +76,7 @@ import { scrollWithin } from "../ui/scroll-within";
 import { S } from "../ui/symbol";
 import { SendMinutesPicker } from "./send-minutes-picker";
 import { EventPeople } from "./event-people";
-import { loneEntry, useEventMenu } from "./event-menu";
+import { eventFullPagePath, loneEntry, useEventMenu } from "./event-menu";
 import { IconButton } from "../ui/icon-button";
 import { WhenInPlace, type EventHeadEditing } from "./event-head-edit";
 
@@ -131,8 +132,28 @@ function openPeople() {
  * Edit moves to the ⋯. A suggested task's Change before creating opens New
  * task's form on it in the page's place, and Back comes here again.
  */
-export function EventPage({ eventId }: { eventId: string }) {
+export function EventPage({
+  eventId,
+  side = false,
+  narrow = false,
+}: {
+  eventId: string;
+  /**
+   * Beside Calendar's list (#8138), as a task opens (#8003): the side pane,
+   * with X and an expand to its own page; in a narrow window it takes the
+   * list's place, with a back arrow to it. Without it, the event's own page
+   * (`&full=1`).
+   */
+  side?: boolean;
+  narrow?: boolean;
+}) {
   const router = useRouter();
+  const docked = side && !narrow;
+  // Beside the list, leaving closes the panel over the list as it was; the
+  // event's own page goes back to Calendar.
+  const closePanel = useClosePanel();
+  const leave = () =>
+    side ? closePanel() : router.push(PLACE_PATHS.calendar);
   const params = useSearchParams();
   const page = useEventPage(eventId);
   const minutes = useEventMinutes(eventId);
@@ -144,15 +165,13 @@ export function EventPage({ eventId }: { eventId: string }) {
   );
   const hold = usePaidWriteHold();
   const calendar = shellPage(PLACE_PATHS.calendar);
-  const menu = useEventMenu({
-    onDeleted: () => router.push(PLACE_PATHS.calendar),
-  });
+  const menu = useEventMenu({ onDeleted: leave, full: !side });
   // The head's name, when, where and details change where they are read
   // (Paul, 2026-12-16); a series save that rebuilds this meeting leaves for
   // Calendar, as Edit's does.
   const mayEdit = page.status === "ready" && page.canEdit;
   const headEdit = useEventHeadEdit(eventId, {
-    onLeave: () => router.push(PLACE_PATHS.calendar),
+    onLeave: leave,
     enabled: mayEdit,
   });
   const editsInPlace = mayEdit && !hold.hold && headEdit.ready;
@@ -274,17 +293,44 @@ export function EventPage({ eventId }: { eventId: string }) {
       {lone.icon}
     </IconButton>
   ) : null;
+  // Docked, the expand to the event's own page leads the header's buttons.
+  const expand = docked ? (
+    <IconButton
+      label={EVENT_PAGE_WORDS.fullPage}
+      onClick={() => router.push(eventFullPagePath(eventId))}
+    >
+      <S.expandPane />
+    </IconButton>
+  ) : null;
   return (
-    <Pane>
+    <Pane
+      width={docked ? "side" : "fill"}
+      aria-label={
+        side
+          ? page.status === "ready"
+            ? page.event.name
+            : EVENT_PAGE_WORDS.eyebrow
+          : undefined
+      }
+      {...(side ? { [PANEL_MARK]: "" } : {})}
+    >
       <PaneHeader
-        title={title}
-        back={{
-          to: EVENT_PAGE_WORDS.back,
-          onBack: () => router.push(PLACE_PATHS.calendar),
-        }}
+        compact={docked}
+        // Docked, the head under it says the name large (the side pane's
+        // own way, as a task's); its X names it.
+        titleHidden={docked}
+        title={
+          page.status === "ready"
+            ? title
+            : side
+              ? EVENT_PAGE_WORDS.eyebrow
+              : title
+        }
+        back={docked ? undefined : { to: EVENT_PAGE_WORDS.back, onBack: leave }}
         action={
           page.status === "ready" && draft ? (
             <div className="fr:flex fr:items-center fr:gap-2">
+              {expand}
               {loneButton}
               <Button
                 // A change from the tabs still waiting to save goes first, so
@@ -317,15 +363,25 @@ export function EventPage({ eventId }: { eventId: string }) {
             </div>
           ) : heldEdit ? (
             <div className="fr:flex fr:items-center fr:gap-2">
+              {expand}
               {loneButton}
               <Button unmet={heldEdit}>{EVENT_PAGE_WORDS.edit}</Button>
             </div>
-          ) : (
-            (loneButton ?? undefined)
-          )
+          ) : expand || loneButton ? (
+            <>
+              {expand}
+              {loneButton}
+            </>
+          ) : undefined
         }
         more={lone ? undefined : more}
-        onClose={calendar.closes ? () => router.push(CHAT_PATH) : undefined}
+        onClose={
+          docked
+            ? leave
+            : !side && calendar.closes
+              ? () => router.push(CHAT_PATH)
+              : undefined
+        }
       />
       <PaneBody>
         <EventPageBody
@@ -466,8 +522,11 @@ function ReadyBody({
     recording ||
     (page.phase === "live" && !!attendAction) ||
     start.shown;
-  // How many came sits at the head's right once it is over.
+  // How many came sits at the head's right once it is over, except in the
+  // side pane, where the head stacks and it goes under where (#8138).
+  const tight = usePaneWidth() === "side";
   const cameAside =
+    !tight &&
     !liveSide &&
     !page.startNow &&
     page.phase === "past" &&

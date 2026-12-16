@@ -27,7 +27,7 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { LastYearRowView } from "./last-year";
 import { ConfirmDialog } from "../tasks/task-dialogs";
 import { TaskMenuHost, useTaskRowMenu } from "../tasks/task-menu";
-import { useTaskPanel, useTaskPanelHref } from "../tasks/task-panel";
+import { useTaskPanel, useTaskPanelHref } from "./calendar-panel";
 import { taskPagePath } from "../tasks/task-paths";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";

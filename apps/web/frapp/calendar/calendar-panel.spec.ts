@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import { panelAddress, panelStep, type PanelItem } from "./calendar-panel";
+
+const task = (id: string): PanelItem => ({ kind: "task", id });
+const event = (id: string): PanelItem => ({ kind: "event", id });
+
+describe("panelStep (#8003, #8138)", () => {
+  it("steps to the row above or below, task or event, and stops at either end", () => {
+    const order = [task("a"), event("b"), task("c")];
+    expect(panelStep(order, event("b"), 1)).toEqual(task("c"));
+    expect(panelStep(order, event("b"), -1)).toEqual(task("a"));
+    expect(panelStep(order, task("c"), 1)).toBeNull();
+    expect(panelStep(order, task("a"), -1)).toBeNull();
+    expect(panelStep(order, task("gone"), 1)).toBeNull();
+    // A task and an event may share an id; the kind tells them apart.
+    expect(panelStep(order, event("a"), 1)).toBeNull();
+  });
+});
+
+describe("panelAddress (#8003, #8138)", () => {
+  it("keeps the list's day, view and scope, and nothing else", () => {
+    const params = new URLSearchParams(
+      "view=tasks&whose=chapter&day=2026-12-15&task=a&edit=1&who=1&posting=p",
+    );
+    expect(panelAddress(params, task("b"))).toBe(
+      "/events?day=2026-12-15&view=tasks&whose=chapter&task=b",
+    );
+    expect(panelAddress(params, null)).toBe(
+      "/events?day=2026-12-15&view=tasks&whose=chapter",
+    );
+    expect(panelAddress(new URLSearchParams(), null)).toBe("/events");
+  });
+
+  it("opens one at a time: an event closes the task, and the other way", () => {
+    expect(
+      panelAddress(new URLSearchParams("day=2026-12-18&task=a"), event("e")),
+    ).toBe("/events?day=2026-12-18&event=e");
+    expect(
+      panelAddress(new URLSearchParams("event=e&tab=notes"), task("a")),
+    ).toBe("/events?task=a");
+  });
+});

@@ -9,6 +9,7 @@ import {
 import { monthCellSummary } from "@repo/hooks/month-cell";
 import { formatWeekdayDay, parseBareDateLocalNoon } from "@repo/formatting";
 import { eventWebHref, moreLabel } from "@repo/validation";
+import { useEventPanel, useEventPanelHref } from "./calendar-panel";
 import { useEventMenu } from "../events/event-menu";
 import type { EventColor } from "../ui/chip";
 import { MonthGrid, type MonthGridCell } from "../ui/month-grid";
@@ -108,6 +109,9 @@ export function MonthView({
 }) {
   const grid = useCalendarMonth(data, now, month);
   const menu = useEventMenu();
+  // An event opens beside the month, as from Schedule (#8138).
+  const openEventId = useEventPanel();
+  const eventHref = useEventPanelHref();
   return (
     <>
       <MonthGrid
@@ -127,6 +131,8 @@ export function MonthView({
                 return event
                   ? {
                       ...chip,
+                      href: eventHref(event.id),
+                      current: event.id === openEventId,
                       menu: {
                         entries: () => menu.entriesFor(event),
                         label: moreLabel(event.name),

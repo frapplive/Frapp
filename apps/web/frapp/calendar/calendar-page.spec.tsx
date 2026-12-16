@@ -19,6 +19,7 @@ import {
 import type { RequiredEvent } from "@repo/hooks/use-activity-required-events";
 import type { TaskViewScope } from "@repo/hooks/calendar-task-view";
 import { calendarPostingPath } from "../tasks/task-paths";
+import { CalendarPanelHost } from "./calendar-panel";
 import { CalendarPage } from "./calendar-page";
 
 /**
@@ -347,13 +348,28 @@ describe("Schedule", () => {
     ).toBeTruthy();
   });
 
-  it("opens an event on its page", () => {
+  it("opens an event beside the list, keeping its day (#8138)", () => {
+    state.params = new URLSearchParams("day=2026-12-18");
     draw();
     expect(
       screen
         .getByRole("link", { name: "Power Point Night" })
         .getAttribute("href"),
-    ).toBe("/events?event=power");
+    ).toBe("/events?day=2026-12-18&event=power");
+  });
+
+  it("holds the open event's row grey, as a task's (#8138)", () => {
+    view = render(
+      <CalendarPanelHost open={{ kind: "event", id: "power" }}>
+        <CalendarPage />
+      </CalendarPanelHost>,
+    );
+    const held = screen
+      .getAllByRole("listitem")
+      .filter((row) => row.getAttribute("aria-current") === "true");
+    expect(held.map((row) => row.textContent)).toEqual([
+      expect.stringContaining("Power Point Night"),
+    ]);
   });
 
   it("opens the event's own menu on a right click (#7897)", async () => {
@@ -439,6 +455,21 @@ describe("Required", () => {
 });
 
 describe("Month", () => {
+  it("opens an event beside the month and holds its chip (#8138)", async () => {
+    view = render(
+      <CalendarPanelHost open={{ kind: "event", id: "power" }}>
+        <CalendarPage />
+      </CalendarPanelHost>,
+    );
+    await userEvent.click(screen.getByRole("tab", { name: "Month" }));
+    const chip = within(screen.getByRole("grid", { name: "December" })).getByRole(
+      "link",
+      { name: "Power Point Night" },
+    );
+    expect(chip).toHaveAttribute("href", "/events?event=power");
+    expect(chip).toHaveAttribute("aria-current", "true");
+  });
+
   it("draws the month with each day's events and tasks, and a day opens it in Schedule", async () => {
     draw();
     await userEvent.click(screen.getByRole("tab", { name: "Month" }));

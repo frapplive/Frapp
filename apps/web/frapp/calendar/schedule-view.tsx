@@ -11,11 +11,16 @@ import {
 } from "@repo/hooks";
 import { localIsoDate } from "@repo/formatting";
 import { calendarTaskMenuTarget } from "@repo/hooks/calendar-tasks";
-import { eventWebHref, moreLabel } from "@repo/validation";
+import { moreLabel } from "@repo/validation";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
 import { useEventMenu } from "../events/event-menu";
 import { TaskMenuHost, useTaskRowMenu } from "../tasks/task-menu";
-import { useTaskPanel, useTaskPanelHref } from "../tasks/task-panel";
+import {
+  useEventPanel,
+  useEventPanelHref,
+  useTaskPanel,
+  useTaskPanelHref,
+} from "./calendar-panel";
 import { FactSymbol } from "../ui/fact-symbol";
 import {
   DayGroup,
@@ -60,6 +65,9 @@ export function ScheduleView({
   const names = useMemberDisplayNames();
   // An event row's right click is the event's own ⋯ (#7897).
   const menu = useEventMenu();
+  // An event opens beside the list, as a task does (#8138).
+  const openEventId = useEventPanel();
+  const eventHref = useEventPanelHref();
 
   useEffect(() => {
     if (!day) return;
@@ -77,7 +85,8 @@ export function ScheduleView({
           color={row.color}
           title={row.event.name}
           meta={row.meta}
-          href={eventWebHref(row.event.id)}
+          href={eventHref(row.event.id)}
+          current={row.event.id === openEventId}
           menu={() => menu.entriesFor(row.event)}
           menuLabel={moreLabel(row.event.name)}
           outline={row.now}

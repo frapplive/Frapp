@@ -25,6 +25,10 @@ import {
   WEB_ADDRESS_PARAMS,
   isMinutesPart,
 } from "@repo/validation";
+import {
+  CalendarPanelHost,
+  type PanelItem,
+} from "../calendar/calendar-panel";
 import { CalendarPage } from "../calendar/calendar-page";
 import { LastYearEventPlace, LastYearTaskPlace } from "../calendar/last-year";
 import { MinutesEditorPage } from "../minutes/minutes-editor";
@@ -37,10 +41,10 @@ import {
   taskFullPagePath,
   taskPagePath,
 } from "../tasks/task-paths";
-import { TaskPanelHost } from "../tasks/task-panel";
 import { TaskPage } from "../tasks/task-page";
 import { toast } from "../ui/toast";
 import { EditEventPane, NewEventPane } from "./event-form";
+import { eventFullPagePath } from "./event-menu";
 import { EventPage } from "./event-page";
 import { MeetingMinutesPage } from "./meeting-minutes-page";
 import { MinutesPartPage } from "./minutes-part";
@@ -50,7 +54,8 @@ import { MinutesPartPage } from "./minutes-part";
  * (`?minutes=<id>`, #7288), posted minutes with no event on their own page
  * (`?meeting=<id>`, #7809), a part of an event's minutes on its own page
  * (`&part=transcript`, #7287), an event's or a task's Edit (`&edit=1`, 3A9
- * #7008), the event its address names (`?event=<id>`), the task it names
+ * #7008), the event its address names (`?event=<id>`; beside Calendar's
+ * list, #8138, or on its own page with `&full=1`), the task it names
  * (`?task=<id>`, 3A8 #7007; beside Calendar's list, #8003, or on its own
  * page with `&full=1`), New event (`?new=1`, with `&day=` for its
  * day) or New task (`?new=task`), or Calendar (Schedule #7002, Month
@@ -89,6 +94,8 @@ export function EventsPlace() {
     }
     return <MeetingMinutesPage key={meetingId} meetingId={meetingId} />;
   }
+  // `&full=1` is the event or task on its own page, the panel's expand.
+  const full = params.get(WEB_ADDRESS_PARAMS.events.full) !== null;
   if (eventId) {
     if (isMinutesPart(part)) {
       return (
@@ -100,7 +107,7 @@ export function EventsPlace() {
       );
     }
     if (editing && can("events:update", granted)) {
-      const page = eventWebHref(eventId);
+      const page = full ? eventFullPagePath(eventId) : eventWebHref(eventId);
       return (
         <EditEventPane
           key={eventId}
@@ -112,11 +119,11 @@ export function EventsPlace() {
       );
     }
     // A new event or task starts its page afresh: no dialog carries over.
-    return <EventPage key={eventId} eventId={eventId} />;
+    if (full) return <EventPage key={eventId} eventId={eventId} />;
   }
   const openWho = params.get(WEB_ADDRESS_PARAMS.events.who) !== null;
   // `&full=1` is the task on its own page (#8003, the panel's expand).
-  if (taskId && params.get(WEB_ADDRESS_PARAMS.events.full) !== null) {
+  if (taskId && full) {
     if (editing) {
       return (
         <EditTaskPlace key={taskId} taskId={taskId} openWho={openWho} full />
@@ -202,11 +209,19 @@ export function EventsPlace() {
       />
     );
   }
-  // A task opens beside the list (#8003), and its Edit there too; in a
-  // narrow window it takes the list's place, which stays as it was under it.
-  // Calendar is drawn in the same place either way, so opening and closing
-  // a task keeps its view, its scope and where it was scrolled.
-  const side = taskId ? (
+  // A task opens beside the list (#8003), and its Edit there too, and so
+  // does an event (#8138), one at a time; in a narrow window it takes the
+  // list's place, which stays as it was under it. Calendar is drawn in the
+  // same place either way, so opening and closing one keeps its view, its
+  // scope and where it was scrolled.
+  const open: PanelItem | null = eventId
+    ? { kind: "event", id: eventId }
+    : taskId
+      ? { kind: "task", id: taskId }
+      : null;
+  const side = eventId ? (
+    <EventPage key={eventId} eventId={eventId} side narrow={narrow} />
+  ) : taskId ? (
     editing ? (
       <EditTaskPlace
         key={`${taskId}:edit`}
@@ -219,10 +234,10 @@ export function EventsPlace() {
     )
   ) : null;
   return (
-    <TaskPanelHost openTaskId={taskId} keys={!editing}>
+    <CalendarPanelHost open={open} keys={!editing}>
       <CalendarPage hidden={narrow && side !== null} />
       {side}
-    </TaskPanelHost>
+    </CalendarPanelHost>
   );
 }
 
