@@ -15,20 +15,29 @@ import {
   type EventPage as EventPageData,
   type EventPageFact,
 } from "@repo/hooks/event-page";
+import {
+  EVENT_HEAD_EDIT_WORDS,
+  useEventHeadEdit,
+} from "@repo/hooks/event-head-edit";
 import { RECORDING_SCREEN_WORDS } from "@repo/hooks/meeting-capture";
 import { useEventRecordingNow } from "@repo/hooks/use-meetings";
 import {
+  EVENT_DESCRIPTION_MAX_LENGTH,
+  EVENT_LOCATION_MAX_LENGTH,
+  EVENT_NAME_MAX_LENGTH,
   MINUTES_CARD_WORDS,
   MINUTES_DRAFT_COPY,
   WEB_ADDRESS_PARAMS,
   minutesTabAddressValue,
 } from "@repo/validation";
 import { replaceAddress } from "@/lib/address/address";
+import { SeriesQuestion } from "../calendar/series-question";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { Button } from "../ui/button";
 import { EventDot, eventColorOf } from "../ui/chip";
 import { FactSymbol } from "../ui/fact-symbol";
+import { InPlaceText } from "../ui/in-place";
 import type { MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
@@ -66,8 +75,9 @@ import { scrollWithin } from "../ui/scroll-within";
 import { S } from "../ui/symbol";
 import { SendMinutesPicker } from "./send-minutes-picker";
 import { EventPeople } from "./event-people";
-import { eventEditorPath, loneEntry, useEventMenu } from "./event-menu";
+import { loneEntry, useEventMenu } from "./event-menu";
 import { IconButton } from "../ui/icon-button";
+import { WhenInPlace, type EventHeadEditing } from "./event-head-edit";
 
 /** The one-shot mark a link uses to open Ask to be excused (`?excuse=1`). */
 const EXCUSE_PARAM = WEB_ADDRESS_PARAMS.events.excuse;
@@ -137,6 +147,14 @@ export function EventPage({ eventId }: { eventId: string }) {
   const menu = useEventMenu({
     onDeleted: () => router.push(PLACE_PATHS.calendar),
   });
+  // The head's name, when, where and details change where they are read
+  // (Paul, 2026-12-16); a series save that rebuilds this meeting leaves for
+  // Calendar, as Edit's does.
+  const headEdit = useEventHeadEdit(eventId, {
+    onLeave: () => router.push(PLACE_PATHS.calendar),
+  });
+  const editsInPlace =
+    page.status === "ready" && page.canEdit && !hold.hold && headEdit.ready;
   const [asking, setAsking] = useState(false);
   const [changing, setChanging] = useState<SuggestionFormSeed | null>(null);
   // A Not tasks row's Make a task (#6062): New task's form on the item.
@@ -201,10 +219,6 @@ export function EventPage({ eventId }: { eventId: string }) {
       />
     );
   }
-  const editEvent =
-    page.status === "ready" && page.canEdit
-      ? () => router.push(eventEditorPath(eventId))
-      : null;
   // The minutes' rows fold into the event's ⋯ (#7897): Send to a channel
   // on posted minutes, for anyone who reads them, then the minutes' own
   // (`minutesMenuKeys`: Edit details, Edit minutes, Copy minutes link,
@@ -232,13 +246,14 @@ export function EventPage({ eventId }: { eventId: string }) {
       : []),
     ...minutesParts.rows,
   ];
-  // The event's Edit is the header's button, except while the reader's
-  // draft holds the header: then it is the ⋯'s first row, as on the phone
-  // (#5564).
+  // The event's Edit, its whole form, is the ⋯'s first row: the name,
+  // when, where and details change in place on the page itself (Paul,
+  // 2026-12-16), so the rest is a rare action, never a loud button
+  // (rulebook § 3, 11-30).
   const more =
     page.status === "ready"
       ? menu.entriesFor(page.event, {
-          withEdit: !!draft,
+          withEdit: true,
           extra: minutesRows,
           last: minutesParts.last,
         })
@@ -295,16 +310,9 @@ export function EventPage({ eventId }: { eventId: string }) {
                   : MINUTES_DRAFT_COPY.post}
               </Button>
             </div>
-          ) : editEvent || loneButton ? (
-            <div className="fr:flex fr:items-center fr:gap-2">
-              {loneButton}
-              {editEvent ? (
-                <Button unmet={hold.hold} onClick={editEvent}>
-                  {EVENT_PAGE_WORDS.edit}
-                </Button>
-              ) : null}
-            </div>
-          ) : undefined
+          ) : (
+            (loneButton ?? undefined)
+          )
         }
         more={lone ? undefined : more}
         onClose={calendar.closes ? () => router.push(CHAT_PATH) : undefined}
@@ -314,6 +322,7 @@ export function EventPage({ eventId }: { eventId: string }) {
           page={page}
           minutes={minutes}
           minutesPeople={minutesPeople}
+          editing={editsInPlace ? headEdit : null}
           onAsk={() => setAsking(true)}
           onAttend={openPeople}
           onChangeSuggestion={setChanging}
@@ -328,6 +337,13 @@ export function EventPage({ eventId }: { eventId: string }) {
       ) : null}
       {menu.dialogs}
       {minutesMenu.dialogs}
+      <SeriesQuestion
+        open={headEdit.asking !== null}
+        line={headEdit.asking?.line ?? ""}
+        thisDay={headEdit.asking?.thisDay ?? ""}
+        onCancel={headEdit.cancel}
+        onPick={headEdit.answer}
+      />
       {page.status === "ready" ? (
         <AskExcuseDialog
           eventId={eventId}
@@ -345,6 +361,7 @@ function EventPageBody({
   page,
   minutes,
   minutesPeople,
+  editing,
   onAsk,
   onAttend,
   onChangeSuggestion,
@@ -353,6 +370,8 @@ function EventPageBody({
   page: EventPageData;
   minutes: EventMinutesData;
   minutesPeople: MinutesPeople | null;
+  /** Whoever may edit it changes the head in place; `null` for anyone else. */
+  editing: EventHeadEditing | null;
   onAsk: () => void;
   onAttend: () => void;
   onChangeSuggestion: (seed: SuggestionFormSeed) => void;
@@ -381,6 +400,7 @@ function EventPageBody({
           page={page}
           minutes={minutes}
           minutesPeople={minutesPeople}
+          editing={editing}
           onAsk={onAsk}
           onAttend={onAttend}
           onChangeSuggestion={onChangeSuggestion}
@@ -394,6 +414,7 @@ function ReadyBody({
   page,
   minutes,
   minutesPeople,
+  editing,
   onAsk,
   onAttend,
   onChangeSuggestion,
@@ -402,6 +423,7 @@ function ReadyBody({
   page: Ready;
   minutes: EventMinutesData;
   minutesPeople: MinutesPeople | null;
+  editing: EventHeadEditing | null;
   onAsk: () => void;
   onAttend: () => void;
   onChangeSuggestion: (seed: SuggestionFormSeed) => void;
@@ -429,17 +451,27 @@ function ReadyBody({
     page.phase === "live" && page.attendanceComplete
       ? null
       : page.attendanceAction;
+  const liveSide =
+    !!page.live ||
+    recording ||
+    (page.phase === "live" && !!attendAction) ||
+    start.shown;
+  // How many came sits at the head's right once it is over.
+  const cameAside =
+    !liveSide &&
+    !page.startNow &&
+    page.phase === "past" &&
+    !!page.cameLine &&
+    !editInTab;
   return (
     <>
       <EventHead
         page={page}
+        editing={editing}
         posted={minutes.status === "posted" ? minutes.postedLine : null}
         readersMeeting={minutes.status === "posted" ? minutes.meeting : null}
         side={
-          page.live ||
-          recording ||
-          (page.phase === "live" && attendAction) ||
-          start.shown ? (
+          liveSide ? (
             <LiveSide
               live={page.live}
               recording={recording}
@@ -449,7 +481,7 @@ function ReadyBody({
             />
           ) : page.startNow ? (
             <StartNow page={page} />
-          ) : page.phase === "past" && page.cameLine && !editInTab ? (
+          ) : cameAside ? (
             <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
               {page.cameLine}
             </p>
@@ -504,21 +536,46 @@ function ReadyBody({
  * header's `h1` too, read aloud there, so here it is drawn only. While it
  * is on, "Now" leads the time and who is here sits at the right with Take
  * attendance; once it is over, how many came sits there (Paul, 2026-12-14).
+ *
+ * For whoever may edit it, the name, when, where and details are changed
+ * where they are read (Paul, 2026-12-16): each fills and shows the pencil
+ * on hover, and a press makes it a field in place (`InPlaceText`) or, for
+ * when, opens When's controls under it (`WhenInPlace`). The rest of the
+ * page stays as it is while one saves.
  */
 function EventHead({
   page,
+  editing,
   posted,
   readersMeeting,
   side,
 }: {
   page: Ready;
+  editing: EventHeadEditing | null;
   posted: string | null;
   /** Posted minutes: the lock chip naming who can read them (#7891). */
   readersMeeting: Pick<MeetingMinutes, "id"> | null;
   side: ReactNode;
 }) {
   const color = eventColorOf(page.type?.color ?? null);
-  const meta = [posted, page.meta].filter(Boolean).join(" · ");
+  // Whoever changes where has it on a line of its own, so it can be
+  // pressed apart from who posted the minutes and how many came.
+  const meta = (editing ? [posted, page.cameLine] : [posted, page.meta])
+    .filter(Boolean)
+    .join(" · ");
+  const problemOf = (field: "name" | "where" | "details") =>
+    editing?.problem?.field === field ? editing.problem.text : null;
+  const when = page.when ? (
+    <>
+      {page.phase === "live" ? (
+        <>
+          <span className="fr:text-ok">{EVENT_PAGE_WORDS.now}</span>
+          {" · "}
+        </>
+      ) : null}
+      {page.when}
+    </>
+  ) : null;
   return (
     <div className="fr:flex fr:flex-wrap fr:items-start fr:justify-between fr:gap-x-6 fr:gap-y-3">
       <div className="fr:flex fr:min-w-0 fr:flex-1 fr:basis-1/2 fr:flex-col fr:gap-1">
@@ -547,24 +604,70 @@ function EventHead({
             ) : null}
           </div>
         ) : null}
-        <p aria-hidden="true" className="fr:m-0 fr:text-display fr:text-text">
-          {page.event.name}
-        </p>
-        {page.when ? (
-          <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
-            {page.phase === "live" ? (
-              <>
-                <span className="fr:text-ok">{EVENT_PAGE_WORDS.now}</span>
-                {" · "}
-              </>
-            ) : null}
-            {page.when}
+        {editing ? (
+          <InPlaceText
+            value={page.event.name}
+            label={EVENT_HEAD_EDIT_WORDS.editName}
+            maxLength={EVENT_NAME_MAX_LENGTH}
+            textClassName="fr:text-display fr:text-text"
+            problem={problemOf("name")}
+            onOpen={editing.clearProblem}
+            onCommit={(name) =>
+              editing.save("name", (draft) => ({ ...draft, name }))
+            }
+          />
+        ) : (
+          <p aria-hidden="true" className="fr:m-0 fr:text-display fr:text-text">
+            {page.event.name}
           </p>
+        )}
+        {when && editing ? (
+          <WhenInPlace
+            editing={editing}
+            whenText={page.when ?? ""}
+            textClassName="fr:text-body fr:font-semibold fr:text-text"
+          >
+            {when}
+          </WhenInPlace>
+        ) : when ? (
+          <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
+            {when}
+          </p>
+        ) : null}
+        {editing ? (
+          <InPlaceText
+            value={page.event.location ?? ""}
+            label={EVENT_HEAD_EDIT_WORDS.editWhere}
+            placeholder={EVENT_HEAD_EDIT_WORDS.addWhere}
+            maxLength={EVENT_LOCATION_MAX_LENGTH}
+            textClassName="fr:text-label fr:text-text-muted"
+            problem={problemOf("where")}
+            onOpen={editing.clearProblem}
+            onCommit={(location) =>
+              editing.save("where", (draft) => ({ ...draft, location }))
+            }
+          />
         ) : null}
         {meta ? (
           <p className="fr:m-0 fr:text-label fr:text-text-muted">{meta}</p>
         ) : null}
-        {page.description ? (
+        {editing ? (
+          <div className="fr:mt-2">
+            <InPlaceText
+              multiline
+              value={page.event.description ?? ""}
+              label={EVENT_HEAD_EDIT_WORDS.editDetails}
+              placeholder={EVENT_HEAD_EDIT_WORDS.addDetails}
+              maxLength={EVENT_DESCRIPTION_MAX_LENGTH}
+              textClassName="fr:text-body fr:text-text"
+              problem={problemOf("details")}
+              onOpen={editing.clearProblem}
+              onCommit={(description) =>
+                editing.save("details", (draft) => ({ ...draft, description }))
+              }
+            />
+          </div>
+        ) : page.description ? (
           <p className="fr:m-0 fr:mt-2 fr:whitespace-pre-wrap fr:text-body fr:text-text">
             {page.description}
           </p>

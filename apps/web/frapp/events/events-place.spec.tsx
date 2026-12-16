@@ -14,6 +14,22 @@ const state = vi.hoisted(() => ({
   form: "wide" as "wide" | "narrow",
 }));
 
+// The head's in-place editing is `event-page.spec.tsx`'s; it reads nothing
+// here, so the page draws the head as a member reads it.
+vi.mock("@repo/hooks/event-head-edit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/event-head-edit")>()),
+  useEventHeadEdit: () => ({
+    ready: false,
+    draft: null,
+    problem: null,
+    pending: null,
+    asking: null,
+    save: async () => false,
+    answer: () => undefined,
+    cancel: () => undefined,
+    clearProblem: () => undefined,
+  }),
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push, replace: state.replace }),
   useSearchParams: () => state.params,

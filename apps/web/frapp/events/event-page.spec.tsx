@@ -32,6 +32,10 @@ const state = vi.hoisted(() => ({
   liveRecordingsAsked: null as null | { enabled?: boolean },
   startNow: vi.fn(),
   startNowPending: false,
+  /** The head's in-place saves (`useEventHeadEdit`, its own spec in hooks). */
+  headSave: vi.fn(),
+  headProblem: null as null | { field: string; text: string },
+  headDraft: null as unknown,
 }));
 
 // Start minutes is `minutes-start.spec.tsx`'s; it doesn't show here.
@@ -113,6 +117,20 @@ vi.mock("../chat/forward-picker", () => ({
 vi.mock("@repo/hooks/event-agenda", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-agenda")>()),
   useEventAgenda: () => state.agenda,
+}));
+vi.mock("@repo/hooks/event-head-edit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/event-head-edit")>()),
+  useEventHeadEdit: () => ({
+    ready: true,
+    draft: state.headDraft,
+    problem: state.headProblem,
+    pending: null,
+    asking: null,
+    save: state.headSave,
+    answer: vi.fn(),
+    cancel: vi.fn(),
+    clearProblem: vi.fn(),
+  }),
 }));
 vi.mock("@repo/hooks/event-page", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-page")>()),
@@ -209,6 +227,10 @@ beforeEach(() => {
   state.liveRecordingsAsked = null;
   eventMenuState.permissions = [];
   state.minutes = { status: "none" };
+  state.headProblem = null;
+  state.headDraft = null;
+  state.headSave.mockReset();
+  state.headSave.mockResolvedValue(true);
   state.go.mockReset();
   takeStagedMinutes("none");
   for (const fn of [
@@ -367,7 +389,8 @@ describe("the event page", () => {
     // People, where attendance is marked (Paul, 2026-12-14).
     await user.click(screen.getByRole("button", { name: "Take attendance" }));
     expect(state.replace).toHaveBeenCalledWith({ tab: "people" });
-    expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
+    // The organizer changes the name where it is read (Paul, 2026-12-16).
+    expect(screen.getByRole("button", { name: "Rename: Chapter" })).toBeTruthy();
     expect(
       screen.queryByRole("button", { name: "Ask to be excused" }),
     ).toBeNull();
@@ -717,7 +740,7 @@ describe("the event's ⋯ (#7897)", () => {
     expect(screen.queryByRole("button", { name: /^More/ })).toBeNull();
   });
 
-  it("gives an exec Duplicate, Copy link, then Delete last, with Edit as the header's button", async () => {
+  it("gives an exec Edit, Duplicate, Copy link, then Delete last, with no Edit button in the header (Paul, 2026-12-16)", async () => {
     eventMenuState.permissions = ["*"];
     state.page = ready({
       canEdit: true,
@@ -728,9 +751,14 @@ describe("the event's ⋯ (#7897)", () => {
       } as Ready["event"],
     });
     render(<EventPage eventId="e1" />);
-    expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: /^More/ }));
-    expect(rowsOf()).toEqual(["Duplicate", "Copy link", "Delete event"]);
+    expect(rowsOf()).toEqual([
+      "Edit event",
+      "Duplicate",
+      "Copy link",
+      "Delete event",
+    ]);
     await userEvent.click(screen.getByRole("menuitem", { name: "Duplicate" }));
     expect(state.push).toHaveBeenCalledWith("/events?new=1&duplicate=e1");
   });
@@ -859,6 +887,172 @@ describe("the event's ⋯ (#7897)", () => {
     state.page = ready();
     render(<EventPage eventId="e1" />);
     expect(screen.queryByRole("region", { name: "Attachments" })).toBeNull();
+  });
+});
+
+describe("changing the head in place (Paul, 2026-12-16)", () => {
+  const editable = (overrides: Partial<Ready> = {}) =>
+    ready({
+      canEdit: true,
+      event: {
+        id: "e1",
+        name: "Chapter",
+        location: "Third Floor Lounge",
+        description: null,
+        start_time: "2030-12-06T23:48:00Z",
+      } as unknown as Ready["event"],
+      ...overrides,
+    });
+
+  it("gives a member the head to read, with nothing to press", () => {
+    state.page = ready({
+      description: "Bring dues.",
+      event: {
+        id: "e1",
+        name: "Chapter",
+        location: "Third Floor Lounge",
+      } as Ready["event"],
+    });
+    render(<EventPage eventId="e1" />);
+    expect(screen.queryByRole("button", { name: /^Rename/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Change when/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Change where/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Edit details/ })).toBeNull();
+    expect(screen.getByText("Third Floor Lounge")).toBeTruthy();
+    expect(screen.getByText("Bring dues.")).toBeTruthy();
+  });
+
+  it("renames it where the name is, saving on Enter", async () => {
+    state.page = editable();
+    const user = userEvent.setup();
+    render(<EventPage eventId="e1" />);
+    await user.click(screen.getByRole("button", { name: "Rename: Chapter" }));
+    const field = screen.getByRole("textbox", { name: "Rename" });
+    expect(field).toHaveProperty("value", "Chapter");
+    await user.clear(field);
+    await user.type(field, "Chapter meeting{Enter}");
+    expect(state.headSave).toHaveBeenCalledTimes(1);
+    const [part, change] = state.headSave.mock.calls[0]!;
+    expect(part).toBe("name");
+    expect(change({ name: "Chapter", location: "x" })).toEqual({
+      name: "Chapter meeting",
+      location: "x",
+    });
+    // The field closes, back to the words: nothing else on the page moved.
+    expect(screen.queryByRole("textbox", { name: "Rename" })).toBeNull();
+  });
+
+  it("puts the name back on Escape, saving nothing", async () => {
+    state.page = editable();
+    const user = userEvent.setup();
+    render(<EventPage eventId="e1" />);
+    await user.click(screen.getByRole("button", { name: "Rename: Chapter" }));
+    await user.type(screen.getByRole("textbox", { name: "Rename" }), " x");
+    await user.keyboard("{Escape}");
+    expect(state.headSave).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Rename: Chapter" })).toBeTruthy();
+  });
+
+  it("keeps the field open on what was typed when the save is refused", async () => {
+    state.page = editable();
+    state.headSave.mockResolvedValue(false);
+    state.headProblem = { field: "name", text: "Add a name" };
+    const user = userEvent.setup();
+    render(<EventPage eventId="e1" />);
+    await user.click(screen.getByRole("button", { name: "Rename: Chapter" }));
+    const field = screen.getByRole("textbox", { name: "Rename" });
+    await user.clear(field);
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("textbox", { name: "Rename" })).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe("Add a name");
+  });
+
+  it("changes where in place, and offers Add where and Add details when empty", async () => {
+    state.page = editable({
+      event: {
+        id: "e1",
+        name: "Chapter",
+        location: null,
+        description: null,
+      } as unknown as Ready["event"],
+    });
+    const user = userEvent.setup();
+    render(<EventPage eventId="e1" />);
+    expect(screen.getByRole("button", { name: "Add details" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Add where" }));
+    await user.type(
+      screen.getByRole("textbox", { name: "Change where" }),
+      "Library{Enter}",
+    );
+    const [part, change] = state.headSave.mock.calls[0]!;
+    expect(part).toBe("where");
+    expect(change({ location: "" })).toEqual({ location: "Library" });
+  });
+
+  it("saves the details on leaving the field, Enter making a new line", async () => {
+    state.page = editable();
+    const user = userEvent.setup();
+    render(<EventPage eventId="e1" />);
+    await user.click(screen.getByRole("button", { name: "Add details" }));
+    const field = screen.getByRole("textbox", { name: "Edit details" });
+    await user.type(field, "Bring dues.{Enter}Wear the pin.");
+    expect(state.headSave).not.toHaveBeenCalled();
+    await user.tab();
+    const [part, change] = state.headSave.mock.calls[0]!;
+    expect(part).toBe("details");
+    expect(change({ description: "" })).toEqual({
+      description: "Bring dues.\nWear the pin.",
+    });
+  });
+
+  it("opens When's controls under the when, and saves the picked shape with Save", async () => {
+    state.page = editable();
+    state.headDraft = {
+      name: "Chapter",
+      date: "2030-12-06",
+      endDate: "2030-12-06",
+      startTime: "18:48",
+      endTime: "19:48",
+      allDay: false,
+      timeTbd: false,
+      lastDay: null,
+    };
+    const user = userEvent.setup();
+    render(<EventPage eventId="e1" />);
+    await user.click(
+      screen.getByRole("button", {
+        name: "Change when: Sunday, December 6 · 6:48 – 7:48 PM",
+      }),
+    );
+    const panel = screen.getByRole("dialog", { name: "When" });
+    expect(within(panel).getByRole("button", { name: /^Day/ })).toBeTruthy();
+    expect(within(panel).getByRole("button", { name: /^Starts/ })).toBeTruthy();
+    await user.click(within(panel).getByRole("button", { name: "Save" }));
+    const [part, change] = state.headSave.mock.calls[0]!;
+    expect(part).toBe("when");
+    expect(change({})).toMatchObject({ startTime: "18:48", endTime: "19:48" });
+    expect(screen.queryByRole("dialog", { name: "When" })).toBeNull();
+  });
+
+  it("leaves the when as it was on Escape", async () => {
+    state.page = editable();
+    state.headDraft = {
+      name: "Chapter",
+      date: "2030-12-06",
+      endDate: "2030-12-06",
+      startTime: "18:48",
+      endTime: "19:48",
+      allDay: false,
+      timeTbd: false,
+      lastDay: null,
+    };
+    const user = userEvent.setup();
+    render(<EventPage eventId="e1" />);
+    await user.click(screen.getByRole("button", { name: /^Change when/ }));
+    expect(screen.getByRole("dialog", { name: "When" })).toBeTruthy();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "When" })).toBeNull();
+    expect(state.headSave).not.toHaveBeenCalled();
   });
 });
 
