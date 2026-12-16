@@ -33,7 +33,7 @@ import {
 } from '../dtos/member-device.dto';
 
 /**
- * Signed-in devices (#6564; `spec/behavior/auth.md` § Signed-in devices):
+ * Signed-in devices (#6564; `spec/behavior/onboarding.md` § Signed-in devices):
  * the devices the caller is signed in on, and signing one out from another.
  *
  * Per account, not per chapter, like `/v1/users/me`. Free tier: signing a

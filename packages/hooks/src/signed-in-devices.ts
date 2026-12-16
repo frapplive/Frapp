@@ -10,7 +10,7 @@ import type { components } from "@repo/api-sdk";
 import { useFrappClient, type FrappClient } from "./use-frapp-client";
 
 /**
- * Signed-in devices (#6564; `spec/behavior/auth.md` § Signed-in devices),
+ * Signed-in devices (#6564; `spec/behavior/onboarding.md` § Signed-in devices),
  * for both apps' Settings page and the phone's "Signed in on this iPhone"
  * card: the devices the viewer is signed in on, and signing one out.
  */

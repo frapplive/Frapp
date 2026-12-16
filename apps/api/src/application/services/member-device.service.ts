@@ -40,7 +40,7 @@ export interface MemberDevice {
 }
 
 /**
- * Signed-in devices (#6564; `spec/behavior/auth.md` § Signed-in devices):
+ * Signed-in devices (#6564; `spec/behavior/onboarding.md` § Signed-in devices):
  * which Auth sessions a member has, what each one is, and signing one out.
  *
  * `record` runs from `AuthSyncInterceptor` on every request that carries a
