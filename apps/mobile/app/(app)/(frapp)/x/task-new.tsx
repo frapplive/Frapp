@@ -3,10 +3,13 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { canAll, TASK_CREATE_PERMISSIONS } from "@repo/validation";
 import { FormGate } from "@/frapp/calendar/form-gate";
 import {
+  handActionItemTask,
+  handedActionItemTask,
   handedSuggestionChange,
   handSuggestionChange,
 } from "@/frapp/events/suggestion-change";
 import {
+  ActionItemTaskScreen,
   DuplicateTaskScreen,
   NewTaskScreen,
   SuggestionTaskScreen,
@@ -14,6 +17,7 @@ import {
 import {
   CALENDAR_TASKS_PATH,
   EVENT_DUPLICATE_PARAM,
+  TASK_ITEM_PARAM,
   TASK_SUGGESTION_PARAM,
 } from "@/frapp/shell/places";
 import { asRoute } from "@/lib/href";
@@ -26,13 +30,15 @@ import { firstParam } from "@/lib/route-params";
  * `?new=task&duplicate=`. Or `?suggestion=1`, a suggested task's Change
  * before creating (#7976), pushed over its meeting so Back returns there:
  * opened on what the card handed, and gone back from when nothing was
- * handed (the app reopened on this address).
+ * handed (the app reopened on this address). Or `?item=1`, a minutes
+ * row's Make a task (#6062), the same way over its action item.
  */
 export default function NewFrappTaskNew() {
   const router = useRouter();
   const params = useLocalSearchParams<{
     [EVENT_DUPLICATE_PARAM]?: string | string[];
     [TASK_SUGGESTION_PARAM]?: string | string[];
+    [TASK_ITEM_PARAM]?: string | string[];
   }>();
   const duplicateOf = firstParam(params[EVENT_DUPLICATE_PARAM]) ?? null;
   const suggesting = !!firstParam(params[TASK_SUGGESTION_PARAM]);
@@ -48,6 +54,14 @@ export default function NewFrappTaskNew() {
     },
     [suggesting],
   );
+  const making = !suggesting && !!firstParam(params[TASK_ITEM_PARAM]);
+  const [item] = useState(() => (making ? handedActionItemTask() : null));
+  useEffect(
+    () => () => {
+      if (making) handActionItemTask(null);
+    },
+    [making],
+  );
   const close = () => {
     if (router.canGoBack()) router.back();
     else router.replace(asRoute(CALENDAR_TASKS_PATH));
@@ -59,6 +73,19 @@ export default function NewFrappTaskNew() {
       <SuggestionTaskScreen
         seed={suggestion.seed}
         onCreate={suggestion.create}
+        onClose={close}
+      />
+    ) : (
+      <GoBack onBack={close} />
+    );
+  }
+  if (making) {
+    // The row offers it only to someone who may give tasks, and the route
+    // holds them to it.
+    return item ? (
+      <ActionItemTaskScreen
+        meetingId={item.meetingId}
+        row={item.row}
         onClose={close}
       />
     ) : (

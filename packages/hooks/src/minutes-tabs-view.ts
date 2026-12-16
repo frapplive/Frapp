@@ -1,11 +1,19 @@
 import { useState } from "react";
+import { codeOf } from "@repo/api-sdk";
+import type { TaskFormSeed } from "@repo/chat-core/task-form";
 import {
+  AI_SUGGESTION_COPY,
   MINUTES_PAGE_COPY,
   MINUTES_TAB_COPY,
+  actionItemTaskRefusalLine,
+  actionItemTaskSeed,
+  actionItemWhoOf,
   minutesPreviewCuts,
+  type ActionItemWho,
   type MeetingActionItem,
   type MinutesTab,
 } from "@repo/validation";
+import { actionItemTaskIsFor, useMakeActionItemTask } from "./use-meetings";
 import { useShownRows } from "./shown-rows";
 import { useComingUpTracking } from "./coming-up-tracking";
 import {
@@ -214,4 +222,112 @@ export function withDraftActionItem(
     const changed = update(item);
     return changed ? [changed] : [];
   });
+}
+
+/**
+ * Whether a Tasks row offers Assign and Make a task (#6062): an item that
+ * never became a task, for a reader who may give tasks. A row already a
+ * task, made here or accepted through Suggested tasks, has neither.
+ */
+export function minutesRowMakeable(
+  row: Pick<MinutesTaskRow, "status">,
+  tasks: { canMake: boolean },
+): boolean {
+  return tasks.canMake && row.status === null;
+}
+
+/**
+ * Make a task's form, opened on an action item (#6062): its words cut to a
+ * name, the people the minutes named and the day they gave, each editable
+ * before Create task.
+ */
+export function actionItemFormSeed(item: MeetingActionItem): TaskFormSeed {
+  const seed = actionItemTaskSeed(item);
+  const who = actionItemWhoOf(item);
+  return {
+    title: seed.title,
+    description: null,
+    assigneeIds: who.kind === "people" ? [...who.userIds] : [],
+    due: seed.dueDay,
+  };
+}
+
+/** Why making an item a task was refused, in words an officer can act on. */
+export function actionItemTaskRefusal(error: unknown): string {
+  return (
+    actionItemTaskRefusalLine(codeOf(error)) ?? AI_SUGGESTION_COPY.tryAgain
+  );
+}
+
+/** What making an item a task came to, for the app to say. */
+export type MinutesItemTaskOutcome =
+  | { ok: true; line: string }
+  | { ok: false; line: string; detail: string };
+
+/**
+ * Assign and Make a task on posted minutes' Tasks rows (#6062), over the
+ * action-item route (`useMakeActionItemTask`), so the task links to the
+ * minutes by id and an item gets one task however it got it: one with a
+ * suggestion waiting accepts that suggestion, and one already a task is
+ * answered with it, said as such. The row turns into an Open task at once.
+ */
+export function useMinutesItemTask(meetingId: string) {
+  const make = useMakeActionItemTask();
+  const send = async (
+    row: Pick<MinutesTaskRow, "index" | "item">,
+    fields: { assigneeIds: string[]; title?: string; due?: string | null },
+  ): Promise<string> => {
+    const mark = await make.mutateAsync({
+      meetingId,
+      index: row.index,
+      body: {
+        text: row.item.text,
+        assignee_ids: fields.assigneeIds,
+        ...(fields.title !== undefined ? { title: fields.title } : {}),
+        // Left out, the server keeps the day the minutes named.
+        ...(fields.due !== undefined ? { due_date: fields.due } : {}),
+      },
+    });
+    // An item already a task is answered with that task, unchanged.
+    return actionItemTaskIsFor(mark, fields.assigneeIds)
+      ? AI_SUGGESTION_COPY.created
+      : (actionItemTaskRefusalLine("meeting.action_item.already_task") ??
+          AI_SUGGESTION_COPY.created);
+  };
+  return {
+    pending: make.isPending,
+    /**
+     * The row's Assign: a task for the people picked, on the minutes' day.
+     * Nothing while nobody is picked, or while one is being made.
+     */
+    assign: async (
+      row: Pick<MinutesTaskRow, "index" | "item">,
+      who: ActionItemWho,
+    ): Promise<MinutesItemTaskOutcome | null> => {
+      const assigneeIds = who.kind === "people" ? [...who.userIds] : [];
+      if (assigneeIds.length === 0 || make.isPending) return null;
+      try {
+        return { ok: true, line: await send(row, { assigneeIds }) };
+      } catch (error) {
+        return {
+          ok: false,
+          line: AI_SUGGESTION_COPY.acceptFailed,
+          detail: actionItemTaskRefusal(error),
+        };
+      }
+    },
+    /**
+     * Make a task's Create task, with what the form holds; throws when
+     * refused (`actionItemTaskRefusal` words it), answers the toast's line.
+     */
+    create: (
+      row: Pick<MinutesTaskRow, "index" | "item">,
+      form: { title: string; assigneeIds: string[]; due: string | null },
+    ): Promise<string> =>
+      send(row, {
+        assigneeIds: form.assigneeIds,
+        title: form.title,
+        due: form.due,
+      }),
+  };
 }

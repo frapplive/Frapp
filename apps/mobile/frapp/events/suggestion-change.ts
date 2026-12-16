@@ -1,3 +1,4 @@
+import type { MinutesTaskRow } from "@repo/hooks/event-minutes";
 import type { SuggestionChange } from "./suggested-task-card";
 
 /**
@@ -21,4 +22,26 @@ export function handSuggestionChange(change: SuggestionChange | null): void {
 /** What the card handed, while it stands. */
 export function handedSuggestionChange(): SuggestionChange | null {
   return handed;
+}
+
+/** Make a task's form, opened on a Not tasks row of posted minutes (#6062). */
+export type ActionItemTaskHandoff = {
+  meetingId: string;
+  row: Pick<MinutesTaskRow, "index" | "item">;
+};
+
+/**
+ * Make a task's hand-off (#6062), as Change before creating's: the row
+ * hands its item here and pushes New task's screen (`makeTaskOfItemPath`),
+ * so Back comes to the meeting again. In memory only, for the same reason.
+ */
+let handedItem: ActionItemTaskHandoff | null = null;
+
+export function handActionItemTask(item: ActionItemTaskHandoff | null): void {
+  handedItem = item;
+}
+
+/** What the row handed, while it stands. */
+export function handedActionItemTask(): ActionItemTaskHandoff | null {
+  return handedItem;
 }

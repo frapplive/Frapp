@@ -50,6 +50,7 @@ const state = vi.hoisted(() => ({
   card: null as unknown,
   toast: vi.fn(),
   permissions: [] as string[],
+  make: vi.fn(),
 }));
 
 // Opening today's pages (a task, the minutes editor) replaces the document;
@@ -109,6 +110,8 @@ vi.mock("@repo/hooks/use-who-directory", () => ({
 vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-meetings")>()),
   useEventRecordingNow: () => false,
+  // A Not tasks row's Assign and Make a task (#6062).
+  useMakeActionItemTask: () => ({ mutateAsync: state.make, isPending: false }),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -274,7 +277,33 @@ function task(
   mine = false,
   taskId: string | null = null,
 ) {
-  return { index, title, meta, status, faces: [], mine, taskId };
+  return {
+    index,
+    title,
+    meta,
+    status,
+    faces: [],
+    mine,
+    taskId,
+    item: { text: title, owner_user_id: null, due_date: null },
+  };
+}
+
+/** Posted minutes read by an officer who may give tasks (#6062). */
+function makeable(item: Partial<MeetingActionItem> = {}): EventMinutes {
+  const answer = posted();
+  if (answer.status !== "posted" || answer.tasks.status !== "ready") {
+    return answer;
+  }
+  const row = task(9, "Think about spring", null, "Unassigned · Suggested");
+  return {
+    ...answer,
+    tasks: {
+      ...answer.tasks,
+      notTasks: [{ ...row, item: { ...row.item, ...item } }],
+      canMake: true,
+    },
+  };
 }
 
 function posted(overrides: Partial<PostedMinutes> = {}): EventMinutes {
@@ -373,6 +402,7 @@ function postedAnswer(overrides: Partial<PostedMinutes> = {}): EventMinutes {
         task(9, "Think about spring", null, "Unassigned · Suggested"),
       ],
       mine: 2,
+      canMake: false,
     },
     ...overrides,
   } as EventMinutes;
@@ -380,6 +410,7 @@ function postedAnswer(overrides: Partial<PostedMinutes> = {}): EventMinutes {
 
 beforeEach(() => {
   state.card = null;
+  state.make.mockReset();
   state.permissions = [];
   state.toast.mockReset();
   state.page = page;
@@ -700,6 +731,113 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Show all 7" }));
     expect(screen.queryByText("Only yours")).toBeNull();
     expect(screen.getByText("Book the hall")).toBeTruthy();
+  });
+
+  it("reads Not tasks rows only, for a member who can't give tasks (#6062)", () => {
+    state.minutes = posted();
+    state.params = new URLSearchParams("event=e1&tab=tasks");
+    render(<EventPage eventId="e1" />);
+    expect(screen.getByText("Think about spring")).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: /Assign Think about spring/ }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "More for Think about spring" }),
+    ).toBeNull();
+  });
+
+  it("assigns a Not tasks row to the people ticked once the finder closes (#6062)", async () => {
+    state.minutes = makeable();
+    state.params = new URLSearchParams("event=e1&tab=tasks");
+    state.make.mockResolvedValue({
+      index: 9,
+      task: { id: "t9", who: { assignee_ids: ["tess"] } },
+    });
+    render(<EventPage eventId="e1" />);
+    // Only the row never made a task offers it.
+    expect(
+      screen.queryByRole("button", { name: /Assign Send the budget/ }),
+    ).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: /Assign Think about spring/ }),
+    );
+    await userEvent.click(screen.getByRole("checkbox", { name: "Tess Vaughn" }));
+    // A tick alone sends nothing: several can be picked first.
+    expect(state.make).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Done" }),
+    );
+    await waitFor(() =>
+      expect(state.make).toHaveBeenCalledWith({
+        meetingId: "m1",
+        index: 9,
+        body: { text: "Think about spring", assignee_ids: ["tess"] },
+      }),
+    );
+    await waitFor(() =>
+      expect(state.toast).toHaveBeenCalledWith({ line: "Task created" }),
+    );
+  });
+
+  it("says when the item was already a task for someone else (#6062)", async () => {
+    state.minutes = makeable();
+    state.params = new URLSearchParams("event=e1&tab=tasks");
+    state.make.mockResolvedValue({
+      index: 9,
+      task: { id: "t9", who: { assignee_ids: ["sam"] } },
+    });
+    render(<EventPage eventId="e1" />);
+    await userEvent.click(
+      screen.getByRole("button", { name: /Assign Think about spring/ }),
+    );
+    await userEvent.click(screen.getByRole("checkbox", { name: "Tess Vaughn" }));
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Done" }),
+    );
+    await waitFor(() =>
+      expect(state.toast).toHaveBeenCalledWith({
+        line: "This action item is already a task.",
+      }),
+    );
+  });
+
+  it("makes a task from the row's ⋯ on New task's form, saved through the minutes (#6062)", async () => {
+    state.minutes = makeable({ owner_user_id: "sam", due_date: "2026-12-18" });
+    state.params = new URLSearchParams("event=e1&tab=tasks");
+    state.make.mockResolvedValue({
+      index: 9,
+      task: { id: "t9", who: { assignee_ids: ["sam"] } },
+    });
+    render(<EventPage eventId="e1" />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Think about spring" }),
+    );
+    await userEvent.click(screen.getByRole("menuitem", { name: "Make a task" }));
+    expect(screen.getByRole("heading", { name: "Make a task" })).toBeTruthy();
+    expect(
+      (screen.getByRole("textbox", { name: "Task name" }) as HTMLInputElement)
+        .value,
+    ).toBe("Think about spring");
+    // Only what the route carries: no Proof, Repeats or Details.
+    expect(screen.queryByText("Proof")).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Details" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Create task" }));
+    await waitFor(() =>
+      expect(state.make).toHaveBeenCalledWith({
+        meetingId: "m1",
+        index: 9,
+        body: {
+          text: "Think about spring",
+          assignee_ids: ["sam"],
+          title: "Think about spring",
+          due_date: "2026-12-18",
+        },
+      }),
+    );
+    // Back on the meeting.
+    await waitFor(() =>
+      expect(screen.queryByRole("heading", { name: "Make a task" })).toBeNull(),
+    );
   });
 
   it("shows a reader who came and who didn't", () => {

@@ -37,6 +37,7 @@ export function ActionItemWhoChip({
   placeholder = MINUTES_DRAFT_COPY.addSomeone,
   offerInvited = true,
   className,
+  onClose,
 }: {
   who: ActionItemWho;
   onChange: (who: ActionItemWho) => void;
@@ -51,6 +52,8 @@ export function ActionItemWhoChip({
   offerInvited?: boolean;
   /** The pill's own look: dashed for Frapp's guess, the warning edge. */
   className?: string;
+  /** The finder closed: a minutes row's Assign sends its picks then (#6062). */
+  onClose?: () => void;
 }) {
   const people = useWhoChoices({ roles: false });
   const { nameFor } = useMemberDisplayNames();
@@ -64,6 +67,7 @@ export function ActionItemWhoChip({
   return (
     <WhoFinder
       label={label}
+      onClose={onClose}
       peopleOnly
       choices={offerInvited ? [INVITED, ...people.choices] : people.choices}
       loading={people.loading}

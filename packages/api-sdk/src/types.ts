@@ -4876,7 +4876,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Which action items of posted minutes became tasks, who has each and whether it is to do, overdue or done, for anyone who may read the minutes (#6245). Empty for a draft. A caller with `tasks:manage` also gets each task’s id (#6051) */
+        /** Which action items of posted minutes became tasks, who has each and whether it is to do, overdue or done, for anyone who may read the minutes (#6245). Empty for a draft. A caller with `tasks:manage` also gets each task’s id (#6051), and so does the one member a task went to (#6062) */
         get: operations["MeetingActionItemTasksController_list_v1"];
         put?: never;
         post?: never;

@@ -56,6 +56,7 @@ import {
 import { useMemberDisplayNames, useMembers } from "./use-members";
 import { usePledgeClasses } from "./use-pledge-classes";
 import {
+  useCanManageTasks,
   useMeeting,
   useMeetingActionItemTasks,
   useMeetingDraft,
@@ -137,8 +138,13 @@ export interface MinutesTaskRow {
   faces: string[];
   /** The reader's own: what Mine keeps. */
   mine: boolean;
-  /** The task it became, when the reader may open it (`tasks:manage` only). */
+  /**
+   * The task it became, when the reader may open it: a reader with
+   * `tasks:manage`, or the member it went to (#6062).
+   */
   taskId: string | null;
+  /** The item as the minutes hold it: what Assign and Make a task send. */
+  item: MeetingActionItem;
 }
 
 /** The Tasks tab's sections, in their order. */
@@ -153,6 +159,12 @@ export interface MinutesTasks {
   mine: number;
   /** Every action item, whatever its task (`minutesTasksCount`). */
   total: number;
+  /**
+   * Whether the reader may make the Not tasks rows tasks (#6062): Assign
+   * and Make a task, the action-item route's own check
+   * (`useCanManageTasks`). Anyone else reads the rows only.
+   */
+  canMake: boolean;
 }
 
 export type MinutesTasksFilter = "all" | "mine";
@@ -331,8 +343,10 @@ export function minutesTasksOf(parts: {
   viewerId: string | null;
   nameOf: (userId: string) => string;
   now: Date;
+  /** Whether the reader may make tasks of them (`useCanManageTasks`). */
+  canMake?: boolean;
 }): MinutesTasks {
-  const { items, marks, viewerId, nameOf, now } = parts;
+  const { items, marks, viewerId, nameOf, now, canMake = false } = parts;
   const rows = minutesActionRows(items, viewerId, marks).map(
     (row): MinutesTaskRow => {
       const mark = marks?.get(row.index) ?? null;
@@ -368,6 +382,7 @@ export function minutesTasksOf(parts: {
                 : [],
           mine: row.mine,
           taskId: null,
+          item,
         };
       }
       const owner = minutesActionOwner({
@@ -390,6 +405,7 @@ export function minutesTasksOf(parts: {
         faces: [...mark.who.assignee_ids],
         mine: row.mine,
         taskId: mark.task?.id ?? null,
+        item,
       };
     },
   );
@@ -407,6 +423,7 @@ export function minutesTasksOf(parts: {
     notTasks: rows.filter((row) => row.status === null),
     mine: rows.filter((row) => row.mine).length,
     total: minutesTasksCount({ action_items: items }),
+    canMake,
   };
 }
 
@@ -424,6 +441,7 @@ export function filterMinutesTasks(
     notTasks: tasks.notTasks.filter((row) => row.mine),
     mine: tasks.mine,
     total: tasks.total,
+    canMake: tasks.canMake,
   };
 }
 
@@ -591,6 +609,7 @@ export function useEventMinutes(
   } = marks;
   const dates =
     withSummary && posted ? posted.content.dates : NO_DATES;
+  const canMake = useCanManageTasks();
   const { tracking } = useComingUpTracking(dates);
 
   const answer = useMemo((): PostedMinutes | null => {
@@ -651,6 +670,7 @@ export function useEventMinutes(
                 viewerId,
                 nameOf: (userId) => memberLabel(nameFor(userId), userId),
                 now,
+                canMake,
               }),
             }
           : marksFailed
@@ -673,6 +693,7 @@ export function useEventMinutes(
     tracking,
     nameFor,
     nowMs,
+    canMake,
   ]);
 
   // The draft as it stands on screen: what the tabs change shows at once.

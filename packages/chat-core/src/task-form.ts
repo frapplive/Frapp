@@ -726,7 +726,7 @@ export function taskFormUnmet(draft: TaskFormDraft): string | null {
 }
 
 /**
- * Which of the task form's jobs this is. One form serves all four, on web
+ * Which of the task form's jobs this is. One form serves them all, on web
  * and the phone alike (Paul, 2026-12-14: "they should all be the same
  * component ... and just have different props passed"):
  *
@@ -734,13 +734,28 @@ export function taskFormUnmet(draft: TaskFormDraft): string | null {
  * - `chat`: New task from a conversation's plus, which posts the task's card.
  * - `edit`: a task's Edit, which gives it to one person.
  * - `suggestion`: Change before creating, on a suggested task from minutes.
+ * - `action-item`: Make a task, on an action item of posted minutes.
  */
-export type TaskFormMode = "new" | "chat" | "edit" | "suggestion";
+export type TaskFormMode =
+  | "new"
+  | "chat"
+  | "edit"
+  | "suggestion"
+  /**
+   * Make a task from an action item of posted minutes (#6062): its route
+   * (`POST /v1/meetings/:id/action-items/:index/task`) carries the name,
+   * the people and a due day, so the form shows only those.
+   */
+  | "action-item";
 
-/** The rows a task form shows beyond its name, People, Due, Proof and Details. */
+/** The rows a task form shows beyond its name, People and Due's day. */
 export interface TaskFormRows {
   /** Up for grabs is on: the task goes to whoever claims it first. */
   grabs: boolean;
+  /** Due's time beside its day. */
+  dueTime: boolean;
+  proof: boolean;
+  details: boolean;
   repeat: boolean;
   points: boolean;
   steps: boolean;
@@ -762,6 +777,8 @@ export interface TaskFormRows {
  * - From and Fixed deadline: a suggestion's accept carries neither field
  *   (`TaskSuggestionEditsDto`), and a task up for grabs has no one to answer
  *   to yet. Fixed deadline needs a due day.
+ * - An action item's task (#6062) is a name, people and a due day only:
+ *   what its route takes. The rest is set on the task once it is made.
  */
 export function taskFormRows(
   mode: TaskFormMode,
@@ -774,13 +791,17 @@ export function taskFormRows(
   // the rows follow the draft, not the switch's own gate.
   const grabs = mode === "new" && draft.upForGrabs;
   const suggestion = mode === "suggestion";
+  const item = mode === "action-item";
   return {
     grabs,
-    repeat: allowed.repeatEditable && !grabs,
-    points: allowed.managesTasks,
+    dueTime: !item,
+    proof: !item,
+    details: !item,
+    repeat: allowed.repeatEditable && !grabs && !item,
+    points: allowed.managesTasks && !item,
     steps: creating,
-    from: !grabs && !suggestion,
-    fixedDeadline: !!draft.due && !grabs && !suggestion,
+    from: !grabs && !suggestion && !item,
+    fixedDeadline: !!draft.due && !grabs && !suggestion && !item,
     upForGrabs: mode === "new" && allowed.managesTasks,
   };
 }

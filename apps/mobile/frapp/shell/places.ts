@@ -561,6 +561,17 @@ export function changeSuggestionPath(): string {
   return `${SHELL_PATHS.taskNew}?${TASK_SUGGESTION_PARAM}=1`;
 }
 
+/** New task's address for Make a task on a minutes row (#6062). */
+export const TASK_ITEM_PARAM = "item";
+
+/**
+ * Make a task (#6062), `/x/task-new?item=1`: New task's screen, opened on
+ * the action item the row handed (`handActionItemTask`).
+ */
+export function makeTaskOfItemPath(): string {
+  return `${SHELL_PATHS.taskNew}?${TASK_ITEM_PARAM}=1`;
+}
+
 /** A task's Edit, `/x/task-edit?id=<id>` (3A9, #7008). */
 export function taskEditPath(taskId: string): string {
   return `${SHELL_PATHS.taskEdit}?${TASK_ID_PARAM}=${encodeURIComponent(taskId)}`;

@@ -96,6 +96,21 @@ export interface ActionItemTask {
   task: { id: string; who: TaskDoneMark['who'] } | null;
 }
 
+/**
+ * Whether a mark's task is the viewer's own: a task for one member, and that
+ * member is the viewer. A copy of a task for several is not the task the
+ * mark names (#6062).
+ */
+function taskIsTheViewers(mark: ActionItemTask, viewerId: string): boolean {
+  const ids = mark.task?.who.assignee_ids ?? [];
+  return (
+    !mark.group &&
+    !mark.task?.who.audience &&
+    ids.length === 1 &&
+    ids[0] === viewerId
+  );
+}
+
 /** Where an action item's task stands, as the minutes say it (#6245). */
 export const ACTION_ITEM_TASK_STATUSES = ['todo', 'overdue', 'done'] as const;
 export type ActionItemTaskStatus = (typeof ACTION_ITEM_TASK_STATUSES)[number];
@@ -174,7 +189,10 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
    * may read the minutes without being able to read the task (`tasks.md`
    * § Visibility records this exception). An officer who manages tasks, who
    * may read every task, also gets each task's id (`withTask`, #6051), so
-   * the item's row can open it.
+   * the item's row can open it. So does the one member a task went to,
+   * since it is theirs to read (#6062, moved from #6449): their row opens
+   * it. A task for several or for everyone is a copy each, and the mark
+   * names one task, so a member there gets none.
    */
   async actionItemTasks(
     chapterId: string,
@@ -187,7 +205,10 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     const marks = await this.marksFor(chapterId, meeting);
     return options.withTask
       ? marks
-      : marks.map((mark) => ({ ...mark, task: null }));
+      : marks.map((mark) => ({
+          ...mark,
+          task: taskIsTheViewers(mark, viewerId) ? mark.task : null,
+        }));
   }
 
   /**

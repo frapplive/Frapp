@@ -493,6 +493,9 @@ describe("taskFormRows: one form, every job (#7976)", () => {
   it("shows a new task every row a manager may fill", () => {
     expect(taskFormRows("new", draft({ due: "2026-12-18" }), manager)).toEqual({
       grabs: false,
+      dueTime: true,
+      proof: true,
+      details: true,
       repeat: true,
       points: true,
       steps: true,
@@ -506,6 +509,23 @@ describe("taskFormRows: one form, every job (#7976)", () => {
     const rows = taskFormRows("suggestion", draft({ due: "2026-12-18" }), manager);
     expect(rows).toMatchObject({ from: false, fixedDeadline: false, steps: false });
     expect(rows).toMatchObject({ repeat: true, points: true });
+  });
+
+  it("keeps an action item's task to a name, people and a due day (#6062)", () => {
+    expect(
+      taskFormRows("action-item", draft({ due: "2026-12-18" }), manager),
+    ).toEqual({
+      grabs: false,
+      dueTime: false,
+      proof: false,
+      details: false,
+      repeat: false,
+      points: false,
+      steps: false,
+      from: false,
+      fixedDeadline: false,
+      upForGrabs: false,
+    });
   });
 
   it("drops Repeats, From and Fixed deadline for a task up for grabs", () => {

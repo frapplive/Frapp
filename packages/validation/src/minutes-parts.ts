@@ -55,6 +55,17 @@ export const MINUTES_PAGE_COPY = {
     notTasks: "Not tasks",
     notATask: "Suggested",
     /**
+     * A Not tasks row's people chip, for whoever may give tasks (#6062;
+     * Winston, 2026-11-25: "i want to be able to assign people to tasks
+     * from the minutes"): tick people, and closing the finder makes the
+     * task theirs.
+     */
+    assign: "Assign",
+    assignLabel: (title: string) => `Assign ${title}`,
+    /** The row's ⋯: New task's own form, opened on the item (#6062). */
+    makeTask: "Make a task",
+    more: (title: string) => `More for ${title}`,
+    /**
      * Whose tasks the tab lists, under the section's Filter button (Paul,
      * 2026-11-24 and 12-01: no switcher over a list; the board's
      * "Mine | All" predates the ruling).

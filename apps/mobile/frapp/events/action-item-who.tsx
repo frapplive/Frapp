@@ -33,6 +33,7 @@ export function ActionItemWhoChip({
   offerInvited = true,
   dashed = false,
   warn = false,
+  onClose,
 }: {
   who: ActionItemWho;
   onChange: (who: ActionItemWho) => void;
@@ -50,6 +51,8 @@ export function ActionItemWhoChip({
   dashed?: boolean;
   /** The warning edge: a name the minutes said that matched no one. */
   warn?: boolean;
+  /** The finder closed: a minutes row's Assign sends its picks then (#6062). */
+  onClose?: () => void;
 }) {
   const pill = useRef<View>(null);
   const [at, setAt] = useState<Box | null>(null);
@@ -72,7 +75,15 @@ export function ActionItemWhoChip({
           onPress={() => openBeside(pill.current, setAt)}
         />
       </View>
-      <Beside wide at={at} label={label} onClose={() => setAt(null)}>
+      <Beside
+        wide
+        at={at}
+        label={label}
+        onClose={() => {
+          setAt(null);
+          onClose?.();
+        }}
+      >
         <WhoFinder
           label={label}
           peopleOnly

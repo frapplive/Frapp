@@ -58,6 +58,7 @@ vi.mock("./use-meetings", () => ({
   useMeeting: (id: string | null) =>
     query(id ? state.meeting : undefined, id ? state.meetingError : null),
   useMeetingActionItemTasks: () => query(state.marks),
+  useCanManageTasks: () => false,
   useMeetingDraft: () =>
     state.draftingPending ? query(undefined) : query(state.drafting),
   useUpdateMeeting: () => ({ mutateAsync: state.update }),
