@@ -1444,6 +1444,25 @@ export interface Database {
         }[];
       };
       /**
+       * `20261216031932` (#6564). The signed-in devices: record a request
+       * from an Auth session, list the member's live sessions, sign one or
+       * all others out, and whether a session is still live. Each takes the
+       * member's `users.id` and touches only their own sessions; service
+       * role only.
+       */
+      list_member_devices: {
+        Args: { p_user_id: string };
+        Returns: {
+          session_id: string;
+          app: string | null;
+          platform: string | null;
+          label: string | null;
+          user_agent: string | null;
+          signed_in_at: string | null;
+          last_seen_at: string | null;
+        }[];
+      };
+      /**
        * `20261202135954` (#6449). "Mark all here": `set_event_attendance_mark`
        * as PRESENT for each listed member who has no mark yet, in one
        * transaction; the ids marked now.
@@ -1497,6 +1516,11 @@ export interface Database {
           p_end: boolean;
         };
         Returns: Task[];
+      };
+      /** `20261216031932` (#6564), signed-in devices; service role only. */
+      member_session_alive: {
+        Args: { p_session_id: string };
+        Returns: boolean;
       };
       /** `20261124223705` (#5974) — `returns jsonb`: `PnmMergeResult`. */
       merge_pnms: {
@@ -1612,47 +1636,6 @@ export interface Database {
         }[];
       };
       /**
-       * `20261216031932` (#6564). The signed-in devices: record a request
-       * from an Auth session, list the member's live sessions, sign one or
-       * all others out, and whether a session is still live. Each takes the
-       * member's `users.id` and touches only their own sessions; service
-       * role only.
-       */
-      record_member_device: {
-        Args: {
-          p_user_id: string;
-          p_session_id: string;
-          p_app: string;
-          p_platform: string | null;
-          p_label: string | null;
-        };
-        Returns: boolean;
-      };
-      list_member_devices: {
-        Args: { p_user_id: string };
-        Returns: {
-          session_id: string;
-          app: string | null;
-          platform: string | null;
-          label: string | null;
-          user_agent: string | null;
-          signed_in_at: string | null;
-          last_seen_at: string | null;
-        }[];
-      };
-      sign_out_member_device: {
-        Args: { p_user_id: string; p_session_id: string };
-        Returns: boolean;
-      };
-      sign_out_other_member_devices: {
-        Args: { p_user_id: string; p_keep_session_id: string };
-        Returns: number;
-      };
-      member_session_alive: {
-        Args: { p_session_id: string };
-        Returns: boolean;
-      };
-      /**
        * `20261205014255` (#6611). Records a member's use of an app today, or
        * answers false when the row already says so; service role only.
        */
@@ -1663,6 +1646,17 @@ export interface Database {
           p_platform: string | null;
           p_version: string | null;
           p_build: number | null;
+        };
+        Returns: boolean;
+      };
+      /** `20261216031932` (#6564), signed-in devices; service role only. */
+      record_member_device: {
+        Args: {
+          p_user_id: string;
+          p_session_id: string;
+          p_app: string;
+          p_platform: string | null;
+          p_label: string | null;
         };
         Returns: boolean;
       };
@@ -2212,6 +2206,16 @@ export interface Database {
           p_audio_seconds?: number;
         };
         Returns: string;
+      };
+      /** `20261216031932` (#6564), signed-in devices; service role only. */
+      sign_out_member_device: {
+        Args: { p_user_id: string; p_session_id: string };
+        Returns: boolean;
+      };
+      /** `20261216031932` (#6564), signed-in devices; service role only. */
+      sign_out_other_member_devices: {
+        Args: { p_user_id: string; p_keep_session_id: string };
+        Returns: number;
       };
       /** `20261125005308` (#5977). Records an interest form's code under its ceilings. */
       start_interest_form_code: {

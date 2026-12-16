@@ -124,6 +124,12 @@ const USER_ROUTES: Record<string, string> = {
   'AnalyticsController.getIdentity':
     'Analytics identity for the caller; a chapter is optional (OptionalChapterId).',
   'AnalyticsController.track': 'Events the caller sends about themselves.',
+  'MemberDeviceController.list':
+    "The caller's own signed-in devices (#6564); the SQL reads only their own Auth sessions.",
+  'MemberDeviceController.signOut':
+    "Signs out one of the caller's own sessions (#6564); the SQL deletes only a session of the caller's Auth user.",
+  'MemberDeviceController.signOutOthers':
+    "Signs out the caller's own other sessions (#6564), keeping the one asking.",
   'ChapterDirectoryController.search':
     'The public chapter directory, searched before the caller belongs to a chapter.',
   'ChapterController.onboard': 'Creates a chapter; the caller is in none yet.',
