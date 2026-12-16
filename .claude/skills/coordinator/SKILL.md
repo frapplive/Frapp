@@ -79,7 +79,7 @@ work nobody watches: the worker goes on to the next step itself instead of offer
 isn't reading its chat. The first chains (2026-11-25 to 11-27) stalled four ways:
 
 - **A merge woke nothing.** Workers unsubscribed once a PR was green with auto-merge on, as
-  [`AGENTS.md`](../../../AGENTS.md#autonomous-pr-lifecycle-cloud-sessions) step 5 says, so when Paul
+  [`pr-babysitting.md` § The pull request lifecycle](../../../docs/ci-cd/pr-babysitting.md#the-pull-request-lifecycle) step 5 says, so when Paul
   merged it nothing was listening for the merge that would have woken them
   ([wake coverage](../../../docs/ci-cd/pr-babysitting.md#wake-coverage)).
 - **Work died unpushed.** Workers that hit the usage limit mid-step lost everything they hadn't
@@ -90,8 +90,8 @@ isn't reading its chat. The first chains (2026-11-25 to 11-27) stalled four ways
 
 Paste this block into a chain's brief, after its steps:
 
-> **Chain rules.** These replace `handoff` § Keep the work moving's offer to the user, and AGENTS.md
-> step 5's unsubscribe-and-end, for this chain.
+> **Chain rules.** These replace `handoff` § Keep the work moving's offer to the user, and
+> [`pr-babysitting.md` § The pull request lifecycle](../../../docs/ci-cd/pr-babysitting.md#the-pull-request-lifecycle) step 5's unsubscribe-and-end, for this chain.
 > 1. **Ledger first.** Before step 1, post one "Chain status" comment on the epic: each step's
 >    issue, branch, PR, what it waits on, and its state. Keep that one comment current with
 >    `update_issue_comment` (the GitHub MCP edits comments; checked 2026-11-27). It is the handoff:

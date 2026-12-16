@@ -114,7 +114,7 @@ export function PollCard({
               type="button"
               role={multi ? "checkbox" : "radio"}
               aria-checked={picked}
-              aria-label={CHAT_CARD_WORDS.option(option.label, count)}
+              aria-label={CHAT_CARD_WORDS.option(option.label, count, share)}
               aria-describedby={reason ? reasonId : undefined}
               disabled={!canVote}
               onClick={() =>
@@ -148,7 +148,7 @@ export function PollCard({
                   <EmojiText text={option.label} />
                 </span>
                 <span className="fr:shrink-0 fr:text-text-muted fr:tabular-nums">
-                  {count}
+                  {CHAT_CARD_WORDS.tally(count, share)}
                 </span>
               </span>
               <span className="fr:block fr:h-1 fr:overflow-hidden fr:rounded-bar fr:bg-fill-active">
