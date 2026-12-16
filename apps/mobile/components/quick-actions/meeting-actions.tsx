@@ -9,6 +9,8 @@ import {
 } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
+import { eventPath, minutesPath } from "@/frapp/shell/places";
+import { asRoute } from "@/lib/href";
 import { BottomSheetModal } from "@gorhom/bottom-sheet";
 import {
   useEvents,
@@ -276,8 +278,12 @@ export function useMeetingQuickActions({
       confirm(minutes);
       return;
     }
+    // The old look's recorder is gone (Paul, 2026-12-15, "Delete now",
+    // #8045): a recording runs on the meeting's page in the new look, or on
+    // the minutes' own page when there is no meeting, where the recorder bar is.
+    const eventId = picked.kind === "event" ? picked.event.id : null;
     const open = () =>
-      router.push({ pathname: "/minutes-details", params: { id: minutes.id } });
+      router.push(asRoute(eventId ? eventPath(eventId) : minutesPath(minutes.id)));
     if (minutes.existing && !(await freeToRecord(minutes.id))) {
       open();
       confirm(MEETING_START_COPY.hasRecording(minutes.eventName));
@@ -288,6 +294,7 @@ export function useMeetingQuickActions({
     await recorder.start(
       {
         meetingId: minutes.id,
+        ...(eventId ? { eventId } : {}),
         eventName: minutes.eventName,
         maxSeconds,
         ...(onPhone ? { keepOnPhone: true as const } : {}),

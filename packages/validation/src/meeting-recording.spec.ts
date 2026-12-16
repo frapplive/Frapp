@@ -8,7 +8,6 @@ import {
   MEETING_RECORDER_KEEP_DAYS,
   MEETING_RECORDER_NOTICE,
   MEETING_RECORDER_STOP_FREE_BYTES,
-  MEETING_RECORDING_ACCEPT,
   MEETING_RECORDING_FAILURES,
   MEETING_RECORDING_FAILURE_COPY,
   MEETING_RECORDING_MIME_TYPES,
@@ -24,7 +23,6 @@ import {
   meetingRecordingLengthLabel,
   meetingRecordingMimeType,
   recordingLengthInWords,
-  recordingSpeakersLabel,
   transcriptTurns,
   recordingSentLabel,
 } from "./meeting-recording";
@@ -65,12 +63,10 @@ describe("meetingRecordingMimeType", () => {
     expect(meetingRecordingMimeType("recording.amr", "audio/amr")).toBeNull();
   });
 
-  it("stores every type under an extension, and offers every one in the picker", () => {
+  it("stores every type under an extension", () => {
     for (const type of MEETING_RECORDING_MIME_TYPES) {
       expect(meetingRecordingExtension(type)).not.toBe("bin");
-      expect(MEETING_RECORDING_ACCEPT.split(",")).toContain(type);
     }
-    expect(MEETING_RECORDING_ACCEPT.split(",")).toContain(".m4a");
     expect(meetingRecordingExtension("text/plain")).toBe("bin");
   });
 });
@@ -272,13 +268,6 @@ describe("transcriptTurns", () => {
 describe("a recording's length and speakers, inside a sentence", () => {
   it("writes the length in lower case", () => {
     expect(recordingLengthInWords(72 * 60)).toBe("1 hour 12 minutes");
-  });
-
-  it("counts the speakers, or says nothing when none were counted", () => {
-    expect(recordingSpeakersLabel(null)).toBe("");
-    expect(recordingSpeakersLabel(0)).toBe("");
-    expect(recordingSpeakersLabel(1)).toBe(", one speaker");
-    expect(recordingSpeakersLabel(4)).toBe(", 4 speakers");
   });
 });
 

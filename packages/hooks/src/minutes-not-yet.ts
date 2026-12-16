@@ -2,27 +2,23 @@
 
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { codeOf } from "@repo/api-sdk";
-import { formatClockShort } from "@repo/formatting";
 import {
   MEETING_DRAFT_FAILURE_COPY,
   MEETING_NOTES_COPY,
   MEETING_NOTES_MAX_LENGTH,
   MINUTES_NOT_YET_COPY,
-  STANDARDS_MEETING_NOTE,
   can,
   isMeetingContentEmpty,
   isMeetingDraftFailure,
   liveRecordingLine,
   meetingLocalDay,
-  minutesDraftSteps,
   minutesDraftStateLabel,
   minutesStateWho,
+  notesWithTranscript,
   readMeetingContent,
-  type MinutesDraftStep,
 } from "@repo/validation";
 import { useMeetingsOn } from "./chapter-gates";
-import { errorCopy } from "./error-copy";
+import { meetingDraftRefusal } from "./meeting-transcript";
 import { useActiveChapterId } from "./use-frapp-client";
 import { useNotesAutosave } from "./notes-autosave";
 import { MinutesStartError, useStartMinutes } from "./start-minutes";
@@ -53,7 +49,7 @@ import { usePermissionList, useViewerUserId } from "./use-user";
  *   is nothing this member may do or know.
  * - `loading`: someone who records minutes always gets a row, so it holds
  *   its place while the reads answer.
- * - `drafting`: the member's own minutes are being drafted: the steps.
+ * - `drafting`: the member's own minutes are being drafted: one status row.
  * - `draft`: the member's own minutes have words in them: open the editor.
  * - `start`: the start card, for whoever records minutes on an event with
  *   none (`meetingId` null until the first keystroke starts them), on their
@@ -70,9 +66,6 @@ export type MinutesNotYet =
   | {
       status: "drafting";
       meetingId: string;
-      /** "Started at 7:52 PM", or null when the start is unknown. */
-      startedLine: string | null;
-      steps: MinutesDraftStep[];
     }
   | { status: "draft"; meetingId: string }
   | {
@@ -141,16 +134,7 @@ export function useMinutesNotYet(eventId: string): MinutesNotYet {
     }
     const draft = draftRead.data;
     if (draft?.status === "drafting") {
-      return {
-        status: "drafting",
-        meetingId: ownDraft.id,
-        startedLine: draft.requested_at
-          ? MINUTES_NOT_YET_COPY.startedAt(
-              formatClockShort(new Date(draft.requested_at)),
-            )
-          : null,
-        steps: minutesDraftSteps("notes"),
-      };
+      return { status: "drafting", meetingId: ownDraft.id };
     }
     // A meeting that can't be read (gone, or no longer theirs) shows no
     // row, rather than a loading one that never ends (#7604: it also held
@@ -212,6 +196,16 @@ export interface MinutesStartCard {
   canDraft: boolean;
   drafting: boolean;
   draft: () => Promise<void>;
+  /**
+   * Upload a meeting transcript (#8045 step 5): the transcript goes under
+   * what is in the box, after a blank line, and the minutes are drafted from
+   * it. A refusal leaves it in the box and says why.
+   */
+  addTranscript: (transcript: string) => Promise<void>;
+  /** Upload a meeting transcript can be pressed: grey on Draft's terms and while the notes load. */
+  canAddTranscript: boolean;
+  /** From the pick until the draft request answers. */
+  addingTranscript: boolean;
   /** Start the minutes if they aren't, then answer their id for the editor. */
   byHand: () => Promise<string | null>;
   /** The others taking notes, by name. */
@@ -232,7 +226,8 @@ export interface MinutesStartCard {
 
 /**
  * The start card's work (R15Meetings, "The same meeting, for whoever takes
- * the minutes"): the notes box, Draft the minutes, Write them by hand, and
+ * the minutes"): the notes box, Draft the minutes, Upload a meeting
+ * transcript, Own notes only, and
  * the note-takers. The first keystroke, by-hand press or added note-taker
  * starts the minutes (`useStartMinutes`), then carries on. A note-taker
  * someone added writes notes only.
@@ -286,11 +281,13 @@ export function useMinutesStartCard({
   const addTaker = useAddMeetingNoteTaker();
   const names = useMemberDisplayNames();
   const [problem, setProblem] = useState<string | null>(null);
+  const [addingTranscript, setAddingTranscript] = useState(false);
   const [startPromise, setStartPromise] = useState<Promise<string | null> | null>(
     null,
   );
   // A start that failed isn't tried again on every keystroke: only a press
-  // (Draft, Write them by hand, Upload, Add a note-taker) tries again.
+  // (Draft, Own notes only, Upload a meeting transcript, Add a note-taker)
+  // tries again.
   const [startFailed, setStartFailed] = useState(false);
   const queryClient = useQueryClient();
   const chapterId = useActiveChapterId();
@@ -343,23 +340,17 @@ export function useMinutesStartCard({
         MEETING_DRAFT_FAILURE_COPY[draftState.failure])
       : null;
 
-  return {
-    notes: autosave.text,
-    saveStatus: autosave.status,
-    unsaved: autosave.unsaved,
-    loadingNotes: !seeded,
-    change: (text) => {
-      autosave.change(text);
-      if (!meetingId && !startFailed && text.trim()) void ensureStarted();
-    },
-    canDraft:
-      role === "author" &&
-      (autosave.text.trim().length > 0 || recordingReady) &&
-      draftState?.blocked !== "chapter_off" &&
-      !drafting,
-    drafting,
-    draft: async () => {
-      const text = autosave.text.trim();
+  // Offered on the terms Draft the minutes is (`canDraft`), once the box
+  // holds the notes already saved.
+  const canAddTranscript =
+    role === "author" &&
+    seeded &&
+    draftState?.blocked !== "chapter_off" &&
+    !drafting &&
+    !addingTranscript;
+
+  async function draftFrom(typed: string): Promise<void> {
+      const text = typed.trim();
       if (!text && !recordingReady) {
         setProblem(MEETING_NOTES_COPY.empty);
         return;
@@ -387,16 +378,44 @@ export function useMinutesStartCard({
           },
         });
       } catch (error) {
-        const code = codeOf(error);
-        setProblem(
-          code === "meeting.standards_refused"
-            ? STANDARDS_MEETING_NOTE
-            : code === "ai.consent.required"
-              ? MEETING_DRAFT_FAILURE_COPY.consent_required
-              : code === "ai.chapter_off"
-                ? MEETING_DRAFT_FAILURE_COPY.chapter_off
-                : errorCopy(error, MEETING_NOTES_COPY.startFailed),
-        );
+        setProblem(meetingDraftRefusal(error));
+      }
+  }
+
+  return {
+    notes: autosave.text,
+    saveStatus: autosave.status,
+    unsaved: autosave.unsaved,
+    loadingNotes: !seeded,
+    change: (text) => {
+      autosave.change(text);
+      if (!meetingId && !startFailed && text.trim()) void ensureStarted();
+    },
+    canDraft:
+      role === "author" &&
+      (autosave.text.trim().length > 0 || recordingReady) &&
+      draftState?.blocked !== "chapter_off" &&
+      !drafting,
+    drafting,
+    draft: () => draftFrom(autosave.text),
+    canAddTranscript,
+    addingTranscript,
+    addTranscript: async (transcript) => {
+      // Built on the notes the box holds: before they are read it would
+      // write the transcript over them.
+      if (!canAddTranscript) return;
+      const notes = notesWithTranscript(autosave.text, transcript);
+      if (notes.length > MEETING_NOTES_MAX_LENGTH) {
+        setProblem(MEETING_NOTES_COPY.tooLong(MEETING_NOTES_MAX_LENGTH, notes.length));
+        return;
+      }
+      setProblem(null);
+      setAddingTranscript(true);
+      try {
+        autosave.change(notes);
+        await draftFrom(notes);
+      } finally {
+        setAddingTranscript(false);
       }
     },
     byHand: async () => {

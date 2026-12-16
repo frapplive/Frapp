@@ -5,6 +5,10 @@ import { MINUTES_BAR_WORDS, useMinutesBar } from "@repo/hooks/meeting-capture";
 import type { EventPage } from "@repo/hooks/event-page";
 import { MinutesStartError, useStartMinutes } from "@repo/hooks/start-minutes";
 import { errorCopy } from "@repo/hooks/error-copy";
+import { useSendMeetingTranscript } from "@repo/hooks/meeting-transcript";
+import { MEETING_TRANSCRIPT_COPY } from "@repo/validation";
+import { pickTranscriptText } from "../minutes/pick-transcript";
+import { useAiSurfaces } from "@/lib/ai/availability";
 import { minutesPath } from "../shell/places";
 import { Menu, useMenu } from "../ui/menu";
 import { toast } from "../ui/toast";
@@ -17,10 +21,7 @@ export interface MinutesStart {
   /** Who is writing them, when someone is. */
   line: string | null;
   pending: boolean;
-  /**
-   * Opens Record and Write by hand at the press; where Record isn't
-   * offered, goes straight to writing.
-   */
+  /** Opens the ways to start at the press. */
   onPress: (event: GestureResponderEvent) => void;
   /** Record is one of its ways. */
   records: boolean;
@@ -31,18 +32,24 @@ export interface MinutesStart {
 }
 
 /**
- * One way to start a meeting's minutes while it is on (Paul, 2026-12-15:
- * "one Start that then offers Record or Write by hand"; cutover 3B8, #7282):
- * a press opens the two at the button, as Granola's and Otter's start
+ * One way to start a meeting's minutes while it is on (cutover 3B8, #7282):
+ * a press opens the ways at the button, as Granola's and Otter's start
  * choices do. `useMinutesBar` (`@repo/hooks/meeting-capture`) says when it
- * shows.
+ * shows. The ways are Paul's (2026-12-15, #8045: "record with the add your
+ * own notes option underneath, or own notes only, or upload a meeting
+ * transcript"):
  *
- * Either starts the minutes on this meeting, or opens the draft already on
- * it that this officer may write in. Write by hand opens the one-page editor
- * (3B6, #7288; 3B12, #7290); Record records here, on the meeting's page,
- * and is handed the minutes while they start, so its notice never waits.
- * With no `onRecord` (another phone is recording the meeting) writing is
- * the one way left, so the button does it at the press.
+ * - Record, with "Add your own notes" under it: records here, on the
+ *   meeting's page, handed the minutes while they start, so its notice never
+ *   waits; the recorder bar's pencil takes the notes.
+ * - Own notes only: the one-page editor (3B6, #7288; 3B12, #7290).
+ * - Upload a meeting transcript: a file a video call exported, drafted from
+ *   as the officer's notes (`useSendMeetingTranscript`).
+ *
+ * Each starts the minutes on this meeting, or opens the draft already on it
+ * that this officer may write in. With no `onRecord` (another phone is
+ * recording the meeting) Record is left out and the other two stay; Upload
+ * a meeting transcript is left out where drafting is off.
  */
 export function useMinutesStart(
   page: Ready | null,
@@ -52,6 +59,10 @@ export function useMinutesStart(
   const bar = useMinutesBar(page);
   const minutes = useStartMinutes();
   const menu = useMenu();
+  const transcript = useSendMeetingTranscript();
+  // A transcript is drafted from, so it is offered where drafting is on: the
+  // server has AI and the president has meeting notes on.
+  const drafts = useAiSurfaces().meetingNotes;
   const [going, setGoing] = useState(false);
   if (!page || !bar) return null;
 
@@ -84,32 +95,63 @@ export function useMinutesStart(
     if (id && how === "write") router.push(minutesPath(id));
   }
 
+  async function upload() {
+    const text = await pickTranscriptText();
+    if (!text) return;
+    setGoing(true);
+    const id = await minutesId();
+    const sent = id
+      ? await transcript.send({
+          meetingId: id,
+          eventStart: page!.event.start_time,
+          transcript: text,
+        })
+      : null;
+    setGoing(false);
+    // The page's minutes slot shows Drafting minutes once the draft is in.
+    if (sent) toast({ line: sent.ok ? MEETING_TRANSCRIPT_COPY.sent : sent.problem });
+  }
+
   return {
     label: bar.draftId ? MINUTES_BAR_WORDS.open : MINUTES_BAR_WORDS.start,
     line: bar.line,
     pending: going,
-    onPress: onRecord ? menu.openAt : () => void go("write"),
+    onPress: menu.openAt,
     records: !!onRecord,
     draftId: bar.draftId,
-    menu: onRecord ? (
+    menu: (
       <Menu
         at={menu.at}
         side="above"
         label={MINUTES_BAR_WORDS.title}
         onClose={menu.close}
         entries={[
+          ...(onRecord
+            ? [
+                {
+                  label: MINUTES_BAR_WORDS.record,
+                  detail: MINUTES_BAR_WORDS.recordDetail,
+                  icon: "mic" as const,
+                  onSelect: () => void go("record"),
+                },
+              ]
+            : []),
           {
-            label: MINUTES_BAR_WORDS.record,
-            icon: "mic",
-            onSelect: () => void go("record"),
-          },
-          {
-            label: MINUTES_BAR_WORDS.writeByHand,
+            label: MINUTES_BAR_WORDS.ownNotes,
             icon: "edit",
             onSelect: () => void go("write"),
           },
+          ...(drafts
+            ? [
+                {
+                  label: MINUTES_BAR_WORDS.uploadTranscript,
+                  icon: "upload" as const,
+                  onSelect: () => void upload(),
+                },
+              ]
+            : []),
         ]}
       />
-    ) : null,
+    ),
   };
 }

@@ -5,21 +5,24 @@ import { MINUTES_BAR_WORDS, useMinutesBar } from "@repo/hooks/meeting-capture";
 import type { EventPage } from "@repo/hooks/event-page";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { MinutesStartError, useStartMinutes } from "@repo/hooks/start-minutes";
-import { MINUTES_NOT_YET_COPY } from "@repo/validation";
+import { useSendMeetingTranscript } from "@repo/hooks/meeting-transcript";
+import { useAiSurfaces } from "@repo/hooks/use-ai-surfaces";
+import { MEETING_TRANSCRIPT_COPY } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { openMinutesEditor } from "./minutes-not-yet";
-import { useRecordingUpload } from "./recording-upload";
+import { useShellAccess } from "../shell/use-shell-access";
+import { useTranscriptPicker } from "./transcript-upload";
 
 type Ready = Extract<EventPage, { status: "ready" }>;
 
 /**
  * The one way to start a meeting's minutes while it is on, at the head's
- * right beside Take attendance (Paul, 2026-12-15: "one Start that then
- * offers Record or Write by hand"), the phone's Start minutes
- * (`apps/mobile/frapp/events/minutes-bar.tsx`). On the web it asks Write by
- * hand or Upload a recording; the web doesn't record from the browser yet.
+ * right beside Take attendance, the phone's Start minutes
+ * (`apps/mobile/frapp/events/minutes-bar.tsx`). Paul's ways (2026-12-15,
+ * #8045) are Record, Own notes only and Upload a meeting transcript; the web
+ * doesn't record from the browser yet (#8011), so it asks the other two.
  * `useMinutesBar` says when it shows: while the meeting is on, for whoever
  * records minutes, until they are posted. On the officer's own draft it
  * reads Minutes.
@@ -32,6 +35,12 @@ export function useMinutesStartButton(page: Ready | null): {
   const bar = useMinutesBar(page);
   const minutes = useStartMinutes();
   const [starting, setStarting] = useState(false);
+  const transcript = useSendMeetingTranscript();
+  // A transcript is drafted from, so it is offered where drafting is on: the
+  // server has AI and the president has meeting notes on.
+  const drafts = useAiSurfaces({
+    council: useShellAccess().access.kind === "council",
+  }).meetingNotes;
 
   async function minutesId(): Promise<string | null> {
     if (bar?.draftId) return bar.draftId;
@@ -56,27 +65,37 @@ export function useMinutesStartButton(page: Ready | null): {
     }
   }
 
-  const upload = useRecordingUpload({
-    meetingId: bar?.draftId ?? null,
-    start: minutesId,
-  });
+  async function sendTranscript(text: string) {
+    if (!page) return;
+    const id = await minutesId();
+    if (!id) return;
+    const sent = await transcript.send({
+      meetingId: id,
+      eventStart: page.event.start_time,
+      transcript: text,
+    });
+    // The page's minutes slot shows Drafting minutes once the draft is in.
+    toast({ line: sent.ok ? MEETING_TRANSCRIPT_COPY.sent : sent.problem });
+  }
+  const picker = useTranscriptPicker((text) => void sendTranscript(text));
+
   if (!page || !bar) return { shown: false, node: null };
 
   const entries: MenuEntry[] = [
     {
-      label: MINUTES_BAR_WORDS.writeByHand,
+      label: MINUTES_BAR_WORDS.ownNotes,
       icon: "edit",
       onSelect: () =>
         void minutesId().then((id) => {
           if (id) openMinutesEditor(id);
         }),
     },
-    ...(upload.offered
+    ...(drafts
       ? [
           {
-            label: MINUTES_NOT_YET_COPY.upload,
+            label: MINUTES_BAR_WORDS.uploadTranscript,
             icon: "upload" as const,
-            onSelect: upload.open,
+            onSelect: picker.open,
           },
         ]
       : []),
@@ -90,13 +109,12 @@ export function useMinutesStartButton(page: Ready | null): {
           label={MINUTES_BAR_WORDS.title}
           entries={entries}
           trigger={
-            <Button pending={starting}>
+            <Button pending={starting || transcript.pending}>
               {bar.draftId ? MINUTES_BAR_WORDS.open : MINUTES_BAR_WORDS.start}
             </Button>
           }
         />
-        {upload.line}
-        {upload.dialogs}
+        {picker.input}
       </>
     ),
   };

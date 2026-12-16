@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { useGlobalSearchParams, usePathname, useRouter } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import { SignetTokens } from "@repo/theme/signet";
@@ -10,6 +10,8 @@ import { recorderMeetingId } from "@/lib/minutes/recorder/machine";
 import { useMeetingRecorder } from "@/lib/minutes/recorder/session";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 import { isNewFrappPath } from "@/components/new-frapp-row";
+import { eventPath, minutesPath } from "@/frapp/shell/places";
+import { asRoute } from "@/lib/href";
 
 /**
  * The recording indicator on every screen but the one that owns it
@@ -20,9 +22,11 @@ import { isNewFrappPath } from "@/components/new-frapp-row";
  * holding a recording that hasn't been uploaded, a pill floats at the top of
  * the window: a red dot and "Recording 1:02:33". A recording kept on the
  * phone because it can't be written out (#5289) keeps a pill too, "Recording
- * on this phone", since it holds Record on every other meeting. A tap opens that meeting's
- * minutes, where the controls are. On the minutes screen itself the row
- * says all of this, so the pill steps aside. It is the in-app twin of what
+ * on this phone", since it holds Record on every other meeting. A tap opens
+ * the meeting's page in the new look, or the minutes' own page when they have
+ * no event, where the recorder bar is: the old look's recorder is gone (Paul,
+ * 2026-12-15, "Delete now", #8045), so the pill shows on every old-look
+ * screen, today's minutes screen included. It is the in-app twin of what
  * the system already shows (iOS's orange microphone dot, Android's
  * recording notification), the way a call in progress keeps a pill at the
  * top of every app.
@@ -40,7 +44,6 @@ export function RecordingBar() {
   const styles = createStyles(tokens);
   const router = useRouter();
   const pathname = usePathname();
-  const params = useGlobalSearchParams<{ id?: string | string[] }>();
   const { state } = useMeetingRecorder();
   const connection = connectionIndicator(
     useConnection().state,
@@ -50,8 +53,6 @@ export function RecordingBar() {
   const view = recordingBarView(state);
   const meetingId = recorderMeetingId(state);
   if (!view || !meetingId) return null;
-  const openId = Array.isArray(params.id) ? params.id[0] : params.id;
-  if (pathname === "/minutes-details" && openId === meetingId) return null;
   // The new Frapp draws its own (`frapp/shell/status-marks.tsx`, #6447).
   if (isNewFrappPath(pathname)) return null;
 
@@ -70,12 +71,10 @@ export function RecordingBar() {
         accessibilityRole="button"
         accessibilityLabel={view.description}
         accessibilityHint={MEETING_RECORDER_COPY.barHint}
-        onPress={() =>
-          router.push({
-            pathname: "/minutes-details",
-            params: { id: meetingId },
-          })
-        }
+        onPress={() => {
+          const eventId = state.phase === "idle" ? null : state.subject.eventId;
+          router.push(asRoute(eventId ? eventPath(eventId) : minutesPath(meetingId)));
+        }}
         style={({ pressed }) => [styles.pill, pressed ? styles.pressed : null]}
       >
         <View style={[styles.dot, { backgroundColor: dot }]} />

@@ -14,6 +14,8 @@ import {
   Text,
   View,
   type ScrollView,
+  type StyleProp,
+  type TextStyle,
 } from "react-native";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import * as Clipboard from "expo-clipboard";
@@ -34,6 +36,7 @@ import {
   useMeetingDraft,
   useMeetingRecording,
   useMemberDisplayNames,
+  useMinutesDraftClock,
   usePermissionList,
   usePostMeeting,
   type MeetingMinutes,
@@ -86,14 +89,12 @@ import {
   TrashGlyph,
 } from "@/components/control-glyphs";
 import { HeaderButton } from "@/components/header-button";
+import { eventPath, minutesPath } from "@/frapp/shell/places";
+import { asRoute } from "@/lib/href";
 import {
   useItemMenu,
   type ItemMenuAction,
 } from "@/components/item-actions-menu";
-import {
-  DraftingClockLine,
-  DraftingSteps,
-} from "@/components/minutes/drafting-steps";
 import { MarkAttendanceSheet } from "@/components/minutes/mark-attendance-sheet";
 import { UploadedMinutes } from "@/components/minutes/uploaded-minutes";
 import { MinutesBody, MinutesJumpBar } from "@/components/minutes/minutes-body";
@@ -110,16 +111,9 @@ import {
 } from "@/components/minutes/notes-panel";
 import { TextAction } from "@/components/minutes/recorder-controls";
 import {
-  RecorderControls,
-  RecorderStage,
-  useMeetingRecorderRow,
-} from "@/components/minutes/recorder";
-import { RecordingPlayer } from "@/components/minutes/recording-player";
-import {
   SummaryNote,
   type SummaryNoteHandle,
 } from "@/components/minutes/summary-note";
-import { useAiConsentGate } from "@/components/ai/meet-frapp-ai";
 import { useRefetchAll } from "@/components/pull-to-refresh";
 import { ScreenShell, StickyHeader } from "@/components/screen-shell";
 import { SheetPrimaryButton } from "@/components/sheet-scaffold";
@@ -135,7 +129,7 @@ import { confirmAlert } from "@/lib/minutes/meetings-on";
 import { recorderMeetingId } from "@/lib/minutes/recorder/machine";
 import {
   recorderBusy,
-  recordingPipeline,
+  recordingStatus,
   writeOutSettled,
 } from "@/lib/minutes/recorder/row-view";
 import { seriesRows } from "@/lib/minutes/series";
@@ -192,8 +186,8 @@ export default function MinutesDetailsScreen() {
  * A push or a link from outside the app (`lib/links/link-handoff.ts`) opens
  * the minutes where the new Frapp keeps them, for an account whose preview
  * switch answers on (3B12, #7290): posted on their meeting's screen, a
- * draft in the editor. Today's own pushes never carry the mark, nor does
- * the recorder's `record=1`, so they keep this screen. While the hand-off
+ * draft in the editor. Today's own pushes never carry the mark, so they keep
+ * this screen. While the hand-off
  * waits, the loading skeleton shows.
  */
 function MinutesDetailsRoute() {
@@ -203,7 +197,7 @@ function MinutesDetailsRoute() {
   const held = useMinutesLinkHandoff(
     firstParam(params.id) || null,
     "minutes",
-    arrivedByLink(params.from) && firstParam(params.record) !== "1",
+    arrivedByLink(params.from),
   );
   if (!held) return <MinutesDetailsScreenBody />;
   return (
@@ -214,13 +208,8 @@ function MinutesDetailsRoute() {
 }
 
 function MinutesDetailsScreenBody() {
-  const params = useLocalSearchParams<{
-    id?: string | string[];
-    record?: string | string[];
-  }>();
+  const params = useLocalSearchParams<{ id?: string | string[] }>();
   const id = Array.isArray(params.id) ? params.id[0] : (params.id ?? "");
-  const record =
-    (Array.isArray(params.record) ? params.record[0] : params.record) === "1";
   const meetingQuery = useMeeting(id || null);
   // Named from a minutes list already read (an event's row, a series) while
   // the minutes load, so a tap never opens on a blank screen (Paul,
@@ -269,7 +258,6 @@ function MinutesDetailsScreenBody() {
   return (
     <LoadedMinutes
       meeting={meetingQuery.data}
-      autoRecord={record}
       // A read that fails answers null, not the copy already held: a version
       // read for a save, a post or Load their version must be the server's.
       refetch={async () => {
@@ -280,17 +268,35 @@ function MinutesDetailsScreenBody() {
   );
 }
 
+/**
+ * "Drafting · 1:05" on the bar at the bottom of the screen. Its own component
+ * so the clock's tick redraws this line, not the whole minutes screen.
+ */
+function DraftingClockLine({
+  requestedAt,
+  style,
+}: {
+  requestedAt: string | null;
+  style: StyleProp<TextStyle>;
+}) {
+  const clock = useMinutesDraftClock(requestedAt);
+  return (
+    <Text accessibilityLiveRegion="polite" style={style}>
+      {clock
+        ? `${MINUTES_FLOW_COPY.drafting.badge} · ${clock}`
+        : MINUTES_FLOW_COPY.drafting.badge}
+    </Text>
+  );
+}
+
 /** No suggestions read yet, kept one array so the matching stays memoized. */
 const EMPTY_SUGGESTIONS: never[] = [];
 
 function LoadedMinutes({
   meeting,
-  autoRecord,
   refetch,
 }: {
   meeting: MeetingMinutes;
-  /** Opened by the event's or the +'s Record: ask to record straight away. */
-  autoRecord: boolean;
   refetch: () => Promise<MeetingMinutes | null>;
 }) {
   const { tokens } = useFrappTheme();
@@ -360,33 +366,46 @@ function LoadedMinutes({
   // Recording takes `meetings:record`, as starting minutes any way does
   // (§ Permissions): editing a draft (`can_edit`) isn't enough.
   const mayRecordMinutes = can("meetings:record", usePermissionList());
-  const { ensureConsent, consentSheet } = useAiConsentGate();
-  const recorder = useMeetingRecorderRow({
-    meetingId: meeting.id,
-    eventName: meeting.event_name,
-    server: recordingState,
-    mayRecord:
-      finishing &&
-      mayRecordMinutes &&
-      writeOutSettled(ai, notesOffered ? recordingQuery : null),
-    ensureConsent,
-    autoRecord,
-  });
-  // A recording this phone holds for this meeting always has its controls
-  // here, whatever the server says or hasn't said yet: the pill steps aside
-  // on this screen, so without them an open microphone would have no Stop.
+  // The old look's recorder is gone (Paul, 2026-12-15, "Delete now",
+  // #8045): Record, and a recording this phone holds for these minutes, open
+  // the meeting's page in the new look, where the recorder bar is.
   const { state: recorderState, recorder: phoneRecorder } =
     useMeetingRecorder();
   const heldHere = recorderMeetingId(recorderState) === meeting.id;
-  // On a draft the row says what it can (Record, or another meeting's
-  // recording to finish first); on posted minutes only this meeting's own.
-  const recorderShown = recorder.shown && (finishing || heldHere);
+  // Only an open microphone holds the bottom: a recording being saved or sent
+  // says so in the status line, and one kept on the phone keeps the pill at
+  // the top (`components/minutes/recording-bar.tsx`).
+  const liveHere =
+    heldHere &&
+    (recorderState.phase === "starting" || recorderState.phase === "recording");
+  // Record where the new page could: this member records minutes, the
+  // reads have answered, and the server holds no recording for them yet. A
+  // server that can't write it out still records on the phone (#5289).
+  const recordable =
+    finishing &&
+    !heldHere &&
+    mayRecordMinutes &&
+    writeOutSettled(ai, notesOffered ? recordingQuery : null) &&
+    (!recordingState ||
+      recordingState.status === "none" ||
+      recordingState.status === "failed");
+  const eventId = meeting.event_id;
+  // The meeting's page, or the minutes' own page when they have no event.
+  const openRecorder =
+    liveHere || recordable
+      ? () =>
+          router.push(
+            asRoute(eventId ? eventPath(eventId) : minutesPath(meeting.id)),
+          )
+      : null;
+  // "Sending recording", then "Drafting minutes" while it is written out.
+  const recordingLine = recordingStatus(meeting.id, recorderState, recordingState, {
+    drafting,
+    offline: false,
+  });
   const busy = recorderBusy(meeting.id, recorderState, recordingState);
   const transcript =
     recordingState?.status === "ready" ? recordingState.transcript : null;
-  const steps = recordingPipeline(meeting.id, recorderState, recordingState, {
-    drafting,
-  });
   const { takersWrote, transcriptReady } = useOtherSources(
     meeting.id,
     recordingState,
@@ -805,21 +824,21 @@ function LoadedMinutes({
       .handleFor({ title: meeting.event_name, actions: menuActions() })
       ?.open();
 
-  // The one thing at the bottom (Paul, 2026-11-17): the recorder's controls
-  // while it records or needs the officer, else Post once the minutes have
-  // words, else Draft minutes once there is something to draft from, else
-  // the recorder's quieter steps (Record, Open Settings after a refusal),
-  // which never stand in the way of posting.
-  const recorderFooter =
-    recorderShown && (recorder.view.live || recorder.primary) ? (
-      <RecorderControls row={recorder} />
-    ) : null;
-  const recordLeads = recorder.primary?.does === "record";
-  const recorderLeads =
-    !!recorder.view.live ||
-    (!!recorder.primary &&
-      recorder.primary.does !== "record" &&
-      recorder.primary.does !== "open_settings");
+  // The one thing at the bottom (Paul, 2026-11-17): the recording this
+  // phone holds, which opens the meeting's page, else Post once the minutes
+  // have words, else Draft minutes once there is something to draft from,
+  // else Record, which opens the meeting's page too (#8045).
+  const recorderFooter = openRecorder ? (
+    <SheetPrimaryButton
+      label={
+        liveHere ? MEETING_RECORDER_COPY.recording : MEETING_RECORDER_COPY.record
+      }
+      onPress={openRecorder}
+      accent={accent}
+      onAccent={accentOnPrimary}
+    />
+  ) : null;
+  const recorderLeads = liveHere && !!recorderFooter;
   // Words in the editor count as something to post, saved or not yet.
   const postable = editing
     ? !isMeetingContentEmpty(cleanMeetingContent(editor.draft.content))
@@ -958,7 +977,7 @@ function LoadedMinutes({
   // The minutes to review. While the recorder works and nothing is written
   // there is nothing to show, so the note has the screen.
   const bodyHidden =
-    (empty && finishing && (busy || recordLeads || drafting)) ||
+    (empty && finishing && (busy || drafting)) ||
     // Typed on the note, or nothing written yet: the note is the page.
     (summaryShown && isMeetingContentEmpty(rest)) ||
     (finishing && empty && !!notes);
@@ -1096,15 +1115,14 @@ function LoadedMinutes({
           </StickyHeader>
         ) : null}
 
-        {recorderShown ? <RecorderStage row={recorder} steps={steps} /> : null}
-
-        {/* A draft from notes or a paste: its steps and clock. A recording's
-            draft shows the recorder's four steps above instead. */}
-        {finishing && drafting && !steps ? (
-          <DraftingSteps
-            source={source}
-            requestedAt={draftState?.requested_at ?? null}
-          />
+        {recordingLine ? (
+          <Text accessibilityLiveRegion="polite" style={styles.meta}>
+            {recordingLine.kind === "sending"
+              ? MEETING_RECORDER_COPY.status.sending(recordingLine.percent)
+              : recordingLine.kind === "drafting"
+                ? `${MEETING_RECORDER_COPY.status.drafting}. ${MEETING_RECORDER_COPY.status.draftingNote}`
+                : MEETING_RECORDER_COPY.status.offline}
+          </Text>
         ) : null}
 
         {/* The start box's question, as on web: nothing is written yet. */}
@@ -1112,7 +1130,6 @@ function LoadedMinutes({
         empty &&
         !editing &&
         !drafting &&
-        !steps &&
         notes &&
         !busy ? (
           <View style={styles.start}>
@@ -1188,12 +1205,6 @@ function LoadedMinutes({
 
         {!editing && transcript && recordingState ? (
           <View style={styles.transcript}>
-            {recordingState.audio_url ? (
-              <RecordingPlayer
-                url={recordingState.audio_url}
-                durationSeconds={recordingState.duration_seconds ?? 0}
-              />
-            ) : null}
             <ListSection>
               <ListRow
                 label={MEETING_RECORDER_COPY.transcriptRow(
@@ -1256,8 +1267,6 @@ function LoadedMinutes({
           </ListSection>
         ) : null}
       </ScreenShell>
-      {recorder.sheets}
-      {consentSheet}
       {menu.element}
       {actionItemTask.sheet}
       {meeting.can_edit ? (

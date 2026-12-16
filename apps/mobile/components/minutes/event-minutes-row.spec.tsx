@@ -229,17 +229,14 @@ describe("EventMinutesRow", () => {
     expect(vi.mocked(useRouter)().push).not.toHaveBeenCalled();
   });
 
-  it("records where this phone can: starts them and opens them asking to record", async () => {
+  it("records where this phone can: starts them and opens the meeting's page, where the recorder bar is (#8045)", async () => {
     state.recorder = {};
     state.start.mockResolvedValue({ id: "m9" });
     const tree = render();
     expect(screenText(tree)).toContain(MEETING_ENTRY_COPY.record);
     expect(screenText(tree)).not.toContain(MEETING_ENTRY_COPY.write);
     await act(async () => rows(tree)[0].props.onPress());
-    expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith({
-      pathname: "/minutes-details",
-      params: { id: "m9", record: "1" },
-    });
+    expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith("/x/event?id=e1");
   });
 
   it("offers Write, not a second recording, while the phone already records", () => {

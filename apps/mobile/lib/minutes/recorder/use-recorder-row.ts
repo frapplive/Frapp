@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Linking } from "react-native";
-import { useRouter } from "expo-router";
 import {
   useRemoveMeetingRecording,
   type MeetingRecordingState,
@@ -24,11 +23,9 @@ import { useMeetingRecorder } from "./session";
 /**
  * Recording one meeting from the phone, with no look of its own
  * (`spec/behavior/meetings.md` § Recording in the app): what the recorder
- * offers for this meeting, and what each of its buttons does. Both apps'
- * trees draw it: today's minutes screen (`components/minutes/recorder.tsx`,
- * `useMeetingRecorderRow`) and the new look's recorder on the meeting's
- * page (`frapp/events/event-recorder.tsx`, #8045), so both of the phone's
- * trees read the same rules.
+ * offers for this meeting, and what each of its buttons does, for the new
+ * look's recorder on the meeting's page (`frapp/events/event-recorder.tsx`,
+ * #8045). The old look's recorder was deleted in step 5 of #8045.
  *
  * Record asks the recording notice first. The notice is the screen's to
  * draw (a sheet in each tree), so Record only counts up `notice.asked`,
@@ -83,7 +80,6 @@ export function useRecorderRow({
   server,
   mayRecord,
   ensureConsent,
-  autoRecord = false,
   openOther,
 }: {
   meetingId: string;
@@ -108,15 +104,9 @@ export function useRecorderRow({
   mayRecord: boolean;
   /** Asks the AI question when the officer hasn't answered it. */
   ensureConsent: () => Promise<boolean>;
-  /** Ask to record as soon as it can, once. */
-  autoRecord?: boolean;
-  /**
-   * Opens the meeting another recording is for ("Recording another
-   * meeting"): today's minutes screen unless the caller says otherwise.
-   */
-  openOther?: (meetingId: string) => void;
+  /** Opens the meeting another recording is for ("Recording another meeting"). */
+  openOther: (meetingId: string) => void;
 }): RecorderRow {
-  const router = useRouter();
   const { state, recorder } = useMeetingRecorder();
   const remove = useRemoveMeetingRecording();
   const writable = canWriteOut(server);
@@ -148,16 +138,6 @@ export function useRecorderRow({
   useEffect(() => {
     if (keptPhase) void recorder?.expire();
   }, [keptPhase, recorder]);
-
-  const autoAsked = useRef(false);
-  const autoReady = autoRecord && canRecord && primary?.does === "record";
-  useEffect(() => {
-    if (!autoReady || autoAsked.current) return;
-    autoAsked.current = true;
-    void record();
-    // record() reads the latest server state through the closure.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoReady]);
 
   /** The AI question, when it is owed: whether the officer said yes. */
   async function consented(): Promise<boolean> {
@@ -236,13 +216,7 @@ export function useRecorderRow({
         return void Linking.openSettings().catch(() => undefined);
       case "open_other":
         if (state.phase !== "idle") {
-          if (openOther) openOther(state.subject.meetingId);
-          else {
-            router.push({
-              pathname: "/minutes-details",
-              params: { id: state.subject.meetingId },
-            });
-          }
+          openOther(state.subject.meetingId);
         }
         return;
       case "stop_transcribing": {

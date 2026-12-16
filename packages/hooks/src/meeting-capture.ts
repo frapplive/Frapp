@@ -32,7 +32,12 @@ export const MINUTES_BAR_WORDS = {
   /** The same button on the viewer's own draft. */
   open: "Minutes",
   record: "Record",
-  writeByHand: "Write by hand",
+  /** Under Record: the recorder bar's pencil takes notes as it records (Paul, 2026-12-15). */
+  recordDetail: "Add your own notes",
+  /** The one-page editor, no recording (was "Write by hand"; Paul, 2026-12-15). */
+  ownNotes: "Own notes only",
+  /** A transcript a video call exported, drafted from (#8045 step 5). */
+  uploadTranscript: "Upload a meeting transcript",
 } as const;
 
 export const RECORDING_SCREEN_WORDS = {

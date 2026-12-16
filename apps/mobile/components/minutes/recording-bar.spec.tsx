@@ -88,21 +88,27 @@ describe("RecordingBar", () => {
     expect(screenText(tree)).toBe("Paused 1:02:03");
   });
 
-  it("opens the meeting's minutes on a tap", () => {
+  it("opens the minutes' own page in the new look on a tap, where the recorder bar is (#8045)", () => {
     const tree = render(RECORDING);
     act(() => pill(tree).props.onPress());
-    expect(vi.mocked(expoRouter.useRouter)().push).toHaveBeenCalledWith({
-      pathname: "/minutes-details",
-      params: { id: "m1" },
-    });
+    expect(vi.mocked(expoRouter.useRouter)().push).toHaveBeenCalledWith(
+      "/x/minutes?id=m1",
+    );
   });
 
-  it("steps aside on that meeting's own minutes, where the row says it", () => {
+  it("opens the meeting's page when the recording has an event (#8045)", () => {
+    const tree = render({
+      ...RECORDING,
+      subject: { ...RECORDING.subject, eventId: "e1" },
+    } as RecorderState);
+    act(() => pill(tree).props.onPress());
+    expect(vi.mocked(expoRouter.useRouter)().push).toHaveBeenCalledWith(
+      "/x/event?id=e1",
+    );
+  });
+
+  it("shows on today's minutes screen too, which has no recorder of its own now (#8045)", () => {
     vi.mocked(expoRouter.usePathname).mockReturnValue("/minutes-details");
-    vi.mocked(expoRouter.useGlobalSearchParams).mockReturnValue({ id: "m1" });
-    expect(render(RECORDING).toJSON()).toBeNull();
-    // Another meeting's minutes still show it.
-    vi.mocked(expoRouter.useGlobalSearchParams).mockReturnValue({ id: "m2" });
     expect(render(RECORDING).toJSON()).not.toBeNull();
   });
 

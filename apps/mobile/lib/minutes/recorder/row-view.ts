@@ -492,60 +492,6 @@ export function recordingBarView(
   }
 }
 
-/** One step from the end of a recording to its draft, as the screen draws it. */
-export interface PipelineStep {
-  key: "recorded" | "uploaded" | "transcribed" | "drafted";
-  label: string;
-  state: "done" | "active" | "waiting";
-  /** 0 to 1 for an active step that knows how far it is (the upload). */
-  progress: number | null;
-}
-
-/**
- * What happens after Stop, drawn as four steps that tick off (Paul,
- * 2026-11-17: "I thought that it lost my minutes because there's no clear
- * indicator that the whole thing worked ... Show me, not tell me"): recorded,
- * uploaded, transcribed, drafted. Null when nothing is on its way: before a
- * recording, while one is live, and once the draft is in (the screen then
- * shows the minutes themselves).
- */
-export function recordingPipeline(
-  meetingId: string,
-  local: RecorderState,
-  server: Pick<ServerRecording, "status"> | null,
-  draft: { drafting: boolean },
-): PipelineStep[] | null {
-  const mine = local.phase !== "idle" && local.subject.meetingId === meetingId;
-  // A recording kept on the phone is never sent: no steps to an upload
-  // (#5289).
-  if (mine && local.subject.keepOnPhone && local.phase !== "uploading") {
-    return null;
-  }
-  const status = server?.status ?? "none";
-  let at: number;
-  let uploadProgress: number | null = null;
-  if (mine && local.phase === "saving") at = 0;
-  else if (mine && local.phase === "uploading") {
-    at = 1;
-    uploadProgress = local.total > 0 ? local.sent / local.total : 0;
-  } else if (mine) return null;
-  else if (status === "uploading") at = 1;
-  else if (status === "transcribing") at = 2;
-  else if (status === "ready" && draft.drafting) at = 3;
-  else return null;
-
-  const keys = ["recorded", "uploaded", "transcribed", "drafted"] as const;
-  return keys.map((key, index) => ({
-    key,
-    label:
-      index === at
-        ? MEETING_RECORDER_COPY.stepsRunning[key]
-        : MEETING_RECORDER_COPY.steps[key],
-    state: index < at ? "done" : index === at ? "active" : "waiting",
-    progress: index === at && key === "uploaded" ? uploadProgress : null,
-  }));
-}
-
 /** Where a stopped recording stands, as the new look's status row says it. */
 export type RecordingStatus =
   | { kind: "sending"; percent: number | null }
@@ -554,8 +500,7 @@ export type RecordingStatus =
 
 /**
  * The new look's one status row after a recording stops (#8045), in place
- * of `recordingPipeline`'s four steps (which today's minutes screen keeps
- * until it goes): "Sending recording 52%", then "Drafting minutes" through
+ * of the four steps the old look drew: "Sending recording 52%", then "Drafting minutes" through
  * the transcript and the draft, or "Waiting for a connection · Saved on this
  * phone" while a recording that sends by itself has no connection to go
  * on. Null while recording, before, once the draft is in, for a recording

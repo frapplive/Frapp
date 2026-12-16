@@ -26,7 +26,6 @@ export const MINUTES_FLOW_COPY = {
   start: {
     heading: "How did the meeting go?",
     hint: "Paste your notes or a transcript. Rough is fine.",
-    upload: "Upload a recording",
     byHand: "Write the minutes by hand",
   },
   drafting: {

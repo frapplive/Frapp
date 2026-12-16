@@ -19,6 +19,11 @@ const state = vi.hoisted(() => ({
   push: vi.fn(),
   toast: vi.fn(),
   onRecord: vi.fn<(minutes: Promise<string | null>) => void>(),
+  picked: null as null | { ok: true; text: string } | { ok: false; problem: string },
+}));
+
+vi.mock("@/frapp/minutes/transcript-file", () => ({
+  pickMeetingTranscript: async () => state.picked,
 }));
 
 vi.mock("react-native", async () => {
@@ -56,7 +61,10 @@ vi.mock("@repo/hooks", () => ({
 }));
 
 import {
+  MEETING_DRAFT_OFF_WORD,
   MEETING_NOTES_COPY,
+  MEETING_RECORDER_COPY,
+  MEETING_TRANSCRIPT_COPY,
   MINUTES_NOT_YET_COPY,
   MINUTES_REQUEST_COPY,
 } from "@repo/validation";
@@ -74,6 +82,9 @@ function card(overrides: Partial<MinutesStartCard> = {}): MinutesStartCard {
     canDraft: false,
     drafting: false,
     draft: vi.fn(async () => undefined),
+    addTranscript: vi.fn(async () => undefined),
+    canAddTranscript: true,
+    addingTranscript: false,
     byHand: vi.fn(async () => "m1"),
     others: [],
     noteTakersLine: "Only you",
@@ -266,7 +277,6 @@ describe("a meeting with no minutes yet, on the phone", () => {
     };
     await draw();
     expect(labelled(MINUTES_NOT_YET_COPY.record)).toHaveLength(0);
-    expect(screenText(tree!)).not.toContain(MINUTES_NOT_YET_COPY.upload);
     act(() => tree!.unmount());
     state.recorder = { available: true, blocked: "chapter_off" };
     await draw();
@@ -354,34 +364,41 @@ describe("a meeting with no minutes yet, on the phone", () => {
     expect(told).toHaveBeenLastCalledWith(true);
   });
 
-  it("shows the drafting steps while the minutes are drafted", async () => {
-    state.slot = {
-      status: "drafting",
-      meetingId: "m1",
-      startedLine: "Started at 7:52 PM",
-      steps: [
-        { label: "Read your notes", state: "done" },
-        { label: "Writing the minutes", state: "now" },
-        { label: "Ready for you to check", state: "next" },
-      ],
-    };
+  it("shows one status row while the minutes are drafted (#8045)", async () => {
+    state.slot = { status: "drafting", meetingId: "m1" };
     await draw();
-    const lines = screenText(tree!).split("\n");
-    expect(lines).toContain(MINUTES_NOT_YET_COPY.drafting);
-    expect(lines).toContain("Started at 7:52 PM");
-    expect(lines.indexOf("Read your notes")).toBeLessThan(
-      lines.indexOf("Writing the minutes"),
+    const text = screenText(tree!);
+    expect(text).toContain(MEETING_RECORDER_COPY.status.drafting);
+    expect(text).toContain(MEETING_RECORDER_COPY.status.draftingNote);
+  });
+
+  it("uploads a meeting transcript into the card, and says why a file is refused (#8045)", async () => {
+    state.slot = {
+      status: "start",
+      meetingId: null,
+      role: "author",
+      authorName: null,
+    };
+    state.picked = { ok: true, text: "Tess: Call to order" };
+    await draw();
+    await press(MINUTES_NOT_YET_COPY.uploadTranscript);
+    expect(state.card.addTranscript).toHaveBeenCalledWith("Tess: Call to order");
+    state.picked = { ok: false, problem: MEETING_TRANSCRIPT_COPY.wrongType };
+    await press(MINUTES_NOT_YET_COPY.uploadTranscript);
+    expect(state.toast).toHaveBeenCalledWith({ line: MEETING_TRANSCRIPT_COPY.wrongType });
+    expect(state.card.addTranscript).toHaveBeenCalledTimes(1);
+  });
+
+  it("holds Upload a meeting transcript grey with Draft's word when drafting is off", async () => {
+    state.slot = { status: "start", meetingId: "m1", role: "author", authorName: null };
+    state.card = card({ canAddTranscript: false });
+    await draw();
+    const [upload] = tree!.root.findAll(
+      (node) =>
+        node.props.label === MINUTES_NOT_YET_COPY.uploadTranscript &&
+        node.props.unmet !== undefined,
     );
-    expect(lines.indexOf("Writing the minutes")).toBeLessThan(
-      lines.indexOf("Ready for you to check"),
-    );
-    expect(
-      tree!.root.findAll(
-        (node) =>
-          node.props.accessibilityLabel ===
-          `Writing the minutes, ${MINUTES_NOT_YET_COPY.stepNow}`,
-      ).length,
-    ).toBeGreaterThan(0);
+    expect(upload!.props.unmet).toBe(MEETING_DRAFT_OFF_WORD);
   });
 
   it("opens the member's own draft from its row", async () => {

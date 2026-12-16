@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
@@ -6,16 +6,17 @@ import type {
   MinutesStartCard,
 } from "@repo/hooks/minutes-not-yet";
 import {
+  MEETING_RECORDER_COPY,
+  MEETING_TRANSCRIPT_COPY,
   MINUTES_NOT_YET_COPY,
   MINUTES_REQUEST_COPY,
-  minutesDraftSteps,
 } from "@repo/validation";
 import { MinutesNotYet } from "./minutes-not-yet";
 
 /**
  * The minutes' slot on an event's page while nothing is posted (3B5,
  * #7281): the member's Ask for them, someone else's line, the start card,
- * the drafting steps and the draft's row. What each state is, and when, is
+ * the drafting row and the draft's row. What each state is, and when, is
  * `useMinutesNotYet`'s (`minutes-not-yet.hook.spec.tsx` in `@repo/hooks`);
  * this proves the page draws each and does what its buttons say.
  */
@@ -25,16 +26,7 @@ const state = vi.hoisted(() => ({
   card: null as unknown,
   pushHref: vi.fn(),
   toast: vi.fn(),
-  blocked: null as string | null,
-  ensureConsent: vi.fn(),
-}));
-
-vi.mock("../ask/meet-dialog", () => ({
-  useMeetGate: () => ({
-    ensureConsent: state.ensureConsent,
-    // Drawn, so the spec proves the upload mounts the question.
-    consentDialog: "Meet Frapp Intelligence dialog",
-  }),
+  recording: null as null | { status: string; failure_message?: string | null },
 }));
 
 vi.mock("@/lib/address/address", () => ({
@@ -45,23 +37,9 @@ vi.mock("@repo/hooks/minutes-not-yet", () => ({
   useMinutesNotYet: () => state.notYet,
   useMinutesStartCard: () => state.card,
 }));
-vi.mock("@repo/hooks/use-meetings", () => {
-  const mutation = () => ({ mutateAsync: vi.fn(), isPending: false });
-  return {
-    useMeetingRecorderAvailability: () => ({
-      data: {
-        available: true,
-        blocked: state.blocked,
-        max_bytes: 500_000_000,
-        max_seconds: 14_400,
-      },
-    }),
-    useMeetingRecording: () => ({ data: null }),
-    useStartMeetingRecording: mutation,
-    useConfirmMeetingRecording: mutation,
-    useRemoveMeetingRecording: mutation,
-  };
-});
+vi.mock("@repo/hooks/use-meetings", () => ({
+  useMeetingRecording: () => ({ data: state.recording }),
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useViewerUserId: () => "u1",
@@ -85,6 +63,9 @@ function card(overrides: Partial<MinutesStartCard> = {}): MinutesStartCard {
     canDraft: false,
     drafting: false,
     draft: vi.fn(async () => {}),
+    addTranscript: vi.fn(async () => {}),
+    canAddTranscript: true,
+    addingTranscript: false,
     byHand: vi.fn(async () => "m9"),
     others: [],
     noteTakersLine: "Only you",
@@ -109,8 +90,7 @@ beforeEach(() => {
   state.card = card();
   state.pushHref.mockReset();
   state.toast.mockReset();
-  state.blocked = null;
-  state.ensureConsent.mockReset();
+  state.recording = null;
 });
 afterEach(cleanup);
 
@@ -201,23 +181,11 @@ describe("a meeting with no posted minutes", () => {
     expect(state.pushHref).toHaveBeenCalledWith("/events?minutes=m1");
   });
 
-  it("shows the drafting steps, and no time left", () => {
-    show({
-      status: "drafting",
-      meetingId: "m1",
-      startedLine: "Started at 7:52 PM",
-      steps: minutesDraftSteps("notes"),
-    });
-    expect(screen.getByText("Drafting the minutes")).toBeTruthy();
-    expect(screen.getByText("Started at 7:52 PM")).toBeTruthy();
-    const steps = screen.getAllByRole("listitem");
-    expect(steps.map((step) => step.textContent)).toEqual([
-      "Saved your notesDone",
-      "Writing the minutesUnder way",
-      "Ready for you to readNext",
-    ]);
-    expect(steps[1]?.getAttribute("aria-current")).toBe("step");
-    expect(screen.queryByText(/left/)).toBeNull();
+  it("shows one status row while the minutes are drafted (#8045)", () => {
+    show({ status: "drafting", meetingId: "m1" });
+    expect(screen.getByText(MEETING_RECORDER_COPY.status.drafting)).toBeTruthy();
+    expect(screen.getByText(MEETING_RECORDER_COPY.status.draftingNote)).toBeTruthy();
+    expect(screen.queryAllByRole("listitem")).toHaveLength(0);
   });
 });
 
@@ -258,41 +226,63 @@ describe("the start card", () => {
     expect(screen.getByText("Saved")).toBeTruthy();
   });
 
-  it("starts the minutes and opens the editor for Write them by hand", async () => {
+  it("starts the minutes and opens the editor for Own notes only", async () => {
     const byHand = card();
     state.card = byHand;
     show(start);
-    await userEvent.click(screen.getByRole("button", { name: "Write them by hand" }));
+    await userEvent.click(screen.getByRole("button", { name: "Own notes only" }));
     expect(byHand.byHand).toHaveBeenCalled();
     expect(state.pushHref).toHaveBeenCalledWith("/events?minutes=m9");
   });
 
-  it("offers Upload a recording, and names the note-takers", () => {
+  it("offers Upload a meeting transcript, and names the note-takers", () => {
     state.card = card({ noteTakersLine: "You and Tess Vaughn" });
     show(start);
-    expect(screen.getByRole("button", { name: "Upload a recording" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Upload a meeting transcript" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Upload a recording" })).toBeNull();
     expect(screen.getByText("You and Tess Vaughn")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Add a note-taker" })).toBeTruthy();
   });
 
-  it("asks Meet Frapp Intelligence before an upload, and carries on on a yes (#7569)", async () => {
-    state.blocked = "consent_required";
-    state.card = card({ meetingId: "m1" });
-    state.ensureConsent.mockResolvedValueOnce(false);
+  it("hands a picked transcript's words to the card, cleaned of its timings (#8045)", async () => {
+    const taking = card();
+    state.card = taking;
     show(start);
-    expect(screen.getByText("Meet Frapp Intelligence dialog")).toBeTruthy();
-    const upload = screen.getByRole("button", { name: "Upload a recording" });
-    await userEvent.click(upload);
-    expect(state.ensureConsent).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(
-      screen.queryByText("Turn on Frapp Intelligence to transcribe the recording."),
-    ).toBeNull();
+    const vtt = "WEBVTT\n\n1\n00:00:01.000 --> 00:00:03.000\n<v Tess>Call to order\n";
+    fireEvent.change(screen.getByTestId("transcript-file"), {
+      target: { files: [new File([vtt], "call.vtt", { type: "text/vtt" })] },
+    });
+    await waitFor(() =>
+      expect(taking.addTranscript).toHaveBeenCalledWith("Tess: Call to order"),
+    );
+  });
 
-    state.ensureConsent.mockResolvedValueOnce(true);
-    await userEvent.click(upload);
-    expect(state.ensureConsent).toHaveBeenCalledTimes(2);
-    expect(await screen.findByRole("dialog")).toBeTruthy();
+  it("says where a recording the phone made stands, and why it failed (#8045)", () => {
+    state.card = card({ meetingId: "m1" });
+    state.recording = { status: "transcribing" };
+    const { unmount } = show(start);
+    expect(screen.getByText(/Drafting minutes/)).toBeTruthy();
+    unmount();
+    state.recording = { status: "failed", failure_message: "The audio couldn't be read." };
+    show(start);
+    expect(screen.getByText("The audio couldn't be read.")).toBeTruthy();
+  });
+
+  it("refuses a file it can't read as a transcript, and drafts nothing", async () => {
+    const taking = card();
+    state.card = taking;
+    show(start);
+    fireEvent.change(screen.getByTestId("transcript-file"), {
+      target: { files: [new File(["x"], "minutes.docx")] },
+    });
+    await waitFor(() =>
+      expect(state.toast).toHaveBeenCalledWith({
+        line: MEETING_TRANSCRIPT_COPY.wrongType,
+      }),
+    );
+    expect(taking.addTranscript).not.toHaveBeenCalled();
   });
 
   it("adds a note-taker from the chapter's members", async () => {
@@ -325,7 +315,9 @@ describe("the start card", () => {
     });
     expect(screen.getByText("Notes for Elias Brandt's minutes")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Draft the minutes" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Upload a recording" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Upload a meeting transcript" }),
+    ).toBeNull();
     expect(screen.queryByText("Note-takers")).toBeNull();
   });
 });

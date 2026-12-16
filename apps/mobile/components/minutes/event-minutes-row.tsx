@@ -1,6 +1,8 @@
 import { useRef, useState } from "react";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { useRouter } from "expo-router";
+import { eventPath } from "@/frapp/shell/places";
+import { asRoute } from "@/lib/href";
 import {
   useLiveMeetingRecordings,
   useMeetingNoteTaking,
@@ -140,11 +142,12 @@ export function EventMinutesRow({
   if (askable) return <RequestMinutesRow state={askable} />;
   if (!minutes && !canRecord) return null;
 
+  // Record opens the meeting's page in the new look, where the recorder bar
+  // is: the old look's recorder is gone (Paul, 2026-12-15, "Delete now", #8045).
   const open = (id: string, record = false) =>
-    router.push({
-      pathname: "/minutes-details",
-      params: record ? { id, record: "1" } : { id },
-    });
+    record
+      ? router.push(asRoute(eventPath(eventId)))
+      : router.push({ pathname: "/minutes-details", params: { id } });
 
   async function write() {
     setProblem(null);

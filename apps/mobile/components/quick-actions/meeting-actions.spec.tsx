@@ -286,6 +286,13 @@ beforeEach(() => {
   });
 });
 
+/** A meeting on now, so the + picks it and offers Record (#8045). */
+function onNow() {
+  data.events = [
+    { id: "e1", name: "Exec Meeting", start_time: iso(-10), end_time: iso(50) },
+  ];
+}
+
 /** +, New minutes, then Record on its sheet. */
 async function record() {
   act(() => latest.newMinutes());
@@ -327,6 +334,7 @@ describe("Record, on New minutes", () => {
     "records on the phone with %s, with the on-phone notice (#5289)",
     async (_why, set) => {
       set();
+      onNow();
       render();
       await record();
       expect(data.consent).not.toHaveBeenCalled();
@@ -354,6 +362,7 @@ describe("Record, on New minutes", () => {
 
   it("asks the AI question first, then shows the notice", async () => {
     data.blocked = "consent_required";
+    onNow();
     render();
     await record();
     expect(data.consent).toHaveBeenCalled();
@@ -363,6 +372,7 @@ describe("Record, on New minutes", () => {
   it("records on the phone after a No on the AI question (#5289)", async () => {
     data.blocked = "consent_required";
     data.consent.mockResolvedValue(false);
+    onNow();
     render();
     await record();
     expect(data.noticePresent).toHaveBeenCalledTimes(1);
@@ -374,19 +384,29 @@ describe("Record, on New minutes", () => {
     );
   });
 
-  it("starts the minutes with no meeting, opens them and starts the recorder on Start", async () => {
+  it("starts the minutes with no meeting, opens their own page in the new look and starts the recorder (#8045)", async () => {
+    render();
+    await record();
+    await act(async () => data.noticeProps?.onStart());
+    // Nothing on now: No meeting, linked later (Paul, 2026-11-20).
+    expect(data.start).toHaveBeenCalledWith({ meeting_type: "other" });
+    expect(router().push).toHaveBeenCalledWith("/x/minutes?id=m-new");
+    expect(data.recorderStart).toHaveBeenCalledWith(
+      { meetingId: "m-new", eventName: "Minutes", maxSeconds: 3600 },
+      true,
+    );
+  });
+
+  it("starts the recorder for the meeting on now and opens its page in the new look (#8045)", async () => {
+    onNow();
+    data.start.mockResolvedValue({ id: "m-new", eventName: "Exec Meeting" });
     render();
     await record();
     expect(data.noticeProps?.maxSeconds).toBe(3600);
     await act(async () => data.noticeProps?.onStart());
-    // Nothing on now: No meeting, linked later (Paul, 2026-11-20).
-    expect(data.start).toHaveBeenCalledWith({ meeting_type: "other" });
-    expect(router().push).toHaveBeenCalledWith({
-      pathname: "/minutes-details",
-      params: { id: "m-new" },
-    });
+    expect(router().push).toHaveBeenCalledWith("/x/event?id=e1");
     expect(data.recorderStart).toHaveBeenCalledWith(
-      { meetingId: "m-new", eventName: "Minutes", maxSeconds: 3600 },
+      { meetingId: "m-new", eventId: "e1", eventName: "Exec Meeting", maxSeconds: 3600 },
       true,
     );
   });
@@ -457,10 +477,7 @@ describe("Record, on New minutes", () => {
       await record();
       await act(async () => data.noticeProps?.onStart());
       expect(data.recorderStart).not.toHaveBeenCalled();
-      expect(router().push).toHaveBeenCalledWith({
-        pathname: "/minutes-details",
-        params: { id: "m-mine" },
-      });
+      expect(router().push).toHaveBeenCalledWith("/x/event?id=e1");
       expect(confirm).toHaveBeenCalledWith(
         expect.stringContaining("already has a recording"),
       );

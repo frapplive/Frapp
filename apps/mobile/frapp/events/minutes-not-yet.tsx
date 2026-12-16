@@ -28,8 +28,9 @@ import { Group, Row } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
 import { Skeleton, SkeletonRow } from "../ui/states";
-import { Symbol, type SymbolName } from "../ui/symbol";
 import { toast } from "../ui/toast";
+import { StatusRow } from "../minutes/recorder-parts";
+import { pickTranscriptText } from "../minutes/pick-transcript";
 
 /**
  * A meeting with no posted minutes, on its event's screen (cutover 3B5,
@@ -38,9 +39,9 @@ import { toast } from "../ui/toast";
  * order and words. Which state shows, and for whom, is `useMinutesNotYet`
  * (`@repo/hooks/minutes-not-yet`), which web reads too.
  *
- * The phone's start card offers Record where web offers Upload a recording,
- * and only where a recording made now could be written out; otherwise
- * Write them by hand is the way.
+ * The phone's start card offers Record where a recording made now could be
+ * written out, which web can't yet (#8011); both offer Upload a meeting
+ * transcript and Own notes only (Paul, 2026-12-15, #8045).
  *
  * `onUnsavedNotes` tells the screen while notes typed in the start card wait
  * to be stored, so its way back can ask first.
@@ -138,7 +139,7 @@ function MinutesNotYetSlot({
         </Group>
       );
     case "drafting":
-      return <DraftingCard state={state} />;
+      return <DraftingCard />;
     case "start":
       return (
         <StartCard
@@ -210,58 +211,15 @@ function AskRow({
   );
 }
 
-const STEP_SYMBOL: Record<"done" | "now" | "next", SymbolName> = {
-  done: "done",
-  now: "waiting",
-  next: "unread",
-};
-
-const STEP_WORD = {
-  done: MINUTES_NOT_YET_COPY.stepDone,
-  now: MINUTES_NOT_YET_COPY.stepNow,
-  next: MINUTES_NOT_YET_COPY.stepNext,
-} as const;
-
-/** Drafting the minutes: when it started, and the steps (R7Phones 7). */
-function DraftingCard({
-  state,
-}: {
-  state: Extract<MinutesNotYetState, { status: "drafting" }>;
-}) {
+/**
+ * Drafting the minutes, as one row (#8045): the recorder's status row, so a
+ * draft from notes or a transcript reads like one from a recording. A draft
+ * that failed returns to the start card, which says why and keeps the notes.
+ */
+function DraftingCard() {
   return (
     <View style={styles.card}>
-      <View>
-        <Text accessibilityRole="header" style={styles.heading}>
-          {MINUTES_NOT_YET_COPY.drafting}
-        </Text>
-        {state.startedLine ? (
-          <Text style={styles.meta}>{state.startedLine}</Text>
-        ) : null}
-      </View>
-      <View style={styles.steps}>
-        {state.steps.map((step) => (
-          <View
-            key={step.label}
-            accessible
-            accessibilityLabel={`${step.label}, ${STEP_WORD[step.state]}`}
-            style={styles.step}
-          >
-            <Symbol
-              name={STEP_SYMBOL[step.state]}
-              size="small"
-              tint={step.state === "done" ? color.ok : color.textMuted}
-            />
-            <Text
-              style={[
-                styles.stepLabel,
-                step.state === "next" && styles.stepNext,
-              ]}
-            >
-              {step.label}
-            </Text>
-          </View>
-        ))}
-      </View>
+      <StatusRow status={{ kind: "drafting" }} />
     </View>
   );
 }
@@ -269,7 +227,8 @@ function DraftingCard({
 /**
  * The start card (R15Meetings, "The same meeting, for whoever takes the
  * minutes"): the notes box, Draft the minutes (grey until there are notes),
- * Record, Write them by hand, and the note-takers. A note-taker someone
+ * Record, Upload a meeting transcript (it goes under the notes and drafts,
+ * #8045), Own notes only, and the note-takers. A note-taker someone
  * added gets the notes box only.
  */
 function StartCard({
@@ -329,6 +288,10 @@ function StartCard({
   // The page records it in place, its notice open from the press while
   // the minutes start, as the Minutes bar's Record does (#8045).
   const record = () => onRecord?.(card.byHand());
+  const uploadTranscript = async () => {
+    const text = await pickTranscriptText();
+    if (text) await card.addTranscript(text);
+  };
 
   return (
     <View style={styles.card}>
@@ -371,6 +334,22 @@ function StartCard({
               onPress={record}
             />
           ) : null}
+          <Button
+            size="base"
+            label={MINUTES_NOT_YET_COPY.uploadTranscript}
+            // Held while the notes load or a draft runs; grey with Draft's
+            // word when the chapter has drafting off.
+            pending={card.addingTranscript || card.drafting || card.loadingNotes}
+            unmet={
+              card.canAddTranscript ||
+              card.addingTranscript ||
+              card.drafting ||
+              card.loadingNotes
+                ? null
+                : MEETING_DRAFT_OFF_WORD
+            }
+            onPress={() => void uploadTranscript()}
+          />
           <View style={styles.fill} />
           <LinkButton
             label={MINUTES_NOT_YET_COPY.byHand}
@@ -476,8 +455,4 @@ const styles = StyleSheet.create({
     gap: space[2],
     justifyContent: "space-between",
   },
-  steps: { gap: space[1.5] },
-  step: { flexDirection: "row", alignItems: "center", gap: space[2] },
-  stepLabel: { ...text("label"), color: color.text },
-  stepNext: { color: color.textMuted },
 });

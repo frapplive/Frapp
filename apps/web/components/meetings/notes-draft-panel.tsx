@@ -42,7 +42,6 @@ import type {
 } from "@/components/shared/confirm-dialog";
 import { useAiConsentGate } from "@/components/ai/meet-frapp-ai";
 import { ReportAiButton } from "@/components/ai/report-ai";
-import { RecordingUpload } from "@/components/meetings/recording-upload";
 import {
   NoteTakersList,
   useNotesAutosave,
@@ -495,8 +494,6 @@ export function NotesDraftPanel({
   // something to draft from.
   const starting = !folded && !drafting;
   const canDraft = notes.trim().length > 0 || othersWrote;
-  const recordingShown =
-    !!recording?.available && recording.blocked !== "chapter_off";
   const takersShown =
     !!notesState &&
     (notesState.takers.length > 0 ||
@@ -659,28 +656,6 @@ export function NotesDraftPanel({
           >
             {MEETING_NOTES_COPY.useDraft}
           </Button>
-        ) : null}
-        {/* One upload row for the whole flow, never swapped for another:
-            an upload under way lives in it. In the start box it is only its
-            button; with an upload it takes its own line above the buttons,
-            and it is hidden, not dropped, behind the banner or while the
-            draft is written. */}
-        {recordingShown && recording ? (
-          <div
-            className={cn(
-              (folded && !open) || drafting ? "hidden" : "contents",
-            )}
-          >
-            <RecordingUpload
-              compact={starting}
-              className="order-first basis-full"
-              meetingId={meetingId}
-              state={recording}
-              disabled={drafting || disabled}
-              ensureConsent={ensureConsent}
-              confirm={confirm}
-            />
-          </div>
         ) : null}
         {starting && notesState?.can_add && !takersShown ? (
           <Button

@@ -4,7 +4,6 @@ import { IDLE, type RecorderState, type RecordingSubject } from "./machine";
 import {
   recorderBusy,
   recordingBarView,
-  recordingPipeline,
   recorderLine,
   recordingRowView,
   recordingStatus,
@@ -448,31 +447,6 @@ describe("kept on the phone where it can't be written out (#5289)", () => {
     expect(recordingBarView(local("upload_failed"))?.label).toBe(
       MEETING_RECORDER_COPY.barKept,
     );
-  });
-
-  it("draws no steps to an upload while its file closes, and the steps for a Write it out", () => {
-    expect(
-      recordingPipeline(
-        "meeting-1",
-        { phase: "saving", subject: onPhone, seconds: 60 },
-        null,
-        { drafting: false },
-      ),
-    ).toBeNull();
-    expect(
-      recordingPipeline(
-        "meeting-1",
-        {
-          phase: "uploading",
-          subject: onPhone,
-          seconds: 60,
-          sent: 1,
-          total: 2,
-        },
-        null,
-        { drafting: false },
-      ),
-    ).not.toBeNull();
   });
 });
 
