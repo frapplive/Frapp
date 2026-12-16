@@ -20,18 +20,6 @@ What it does by itself, and how we know:
 | Reads the workspace skill below when it writes code | Observed 2026-12-12: #7791 and #7793, the first two pull requests opened after the skill was saved, both begin with `Lane: Fast` and carry its self-review section. Stitch's docs don't say how a skill reaches a coding task, so the `Lane:` line stays the check: a body that does not begin with one did not read it, and the [Stitch rules check](#the-stitch-rules-check) fails it |
 | Closing a queued pull request removes it from the merge queue, and reopening restores the pull request without its queue entry; converting it to draft alone did not remove it (still queued 58 seconds later). A session can therefore take a pull request out of the queue by closing and reopening it, and does so only on the owner's word | Observed on #7816 and #7832, 2026-12-13 |
 
-## Working with Stitch pull requests
-
-The short rule is in [`AGENTS.md` § Pull requests from Stitch Loop](../../AGENTS.md#pull-requests-from-stitch-loop). This is its full text and history, moved word for word from `AGENTS.md` (#8125).
-
-Since 2026-12-11 Paul is trying Google's Stitch Loop, a hosted agent that opens pull requests from `google-labs-stitch[bot]` on `stitch/…` branches when he presses Start on one of its suggestions. It is not a session: it reads no issue, runs no `/diff-review`, and follows only the rules pasted into its own workspace. Lanes by path and the console review workflow live in [`stitch-review.md`](stitch-review.md); how its rules are kept, its pace and what is known about how it behaves live in [`stitch-loop.md`](stitch-loop.md).
-
-- Never push to a `stitch/…` branch. Ask for a change in a comment on its pull request; it answers a commenter who has write access with a fix commit.
-- A Stitch pull request has no session to queue it. The review runs from the console's Work page ([`stitch-review.md`](stitch-review.md)); the session Paul asks to look after Stitch's pull requests reads each verdict and queues a pull request once the console's review is `clean` at its current head, or once that review asked for changes and the session has read that the later pushes make only those changes; a push that does more gets a new console review. Either way its checks are green and it carries no `parked` label (Paul, 2026-12-11: "start merging whichever PRs look good"). No other session queues one.
-  - Confirmed 2026-12-13 by Paul: the console's review counts as the review; the reviewing session still queues. A fix round that only makes the changes the review asked for is read by that session and needs no second console review.
-- Review before queueing: a queued pull request can't be fixed while in the queue, because Stitch can't push to a queued branch, and taking one out of the queue (by closing and reopening it) happens only on the owner's word ([`stitch-loop.md`](stitch-loop.md)).
-- A Stitch change that alters who may do what (a guard, a role check, a cache on either) is not merged from Stitch whatever its lane. Pass its finding to the issue that owns the area ([`stitch-review.md` § The lanes](stitch-review.md#the-lanes)).
-
 ## The rules Stitch is given
 
 Stitch's workspace has a Skills tab. The skill `frapp-pull-request-rules`, attached to every loop, carries this repo's rules for a pull request. Its text is kept under version control in [`stitch-skill-frapp-pull-request-rules.md`](stitch-skill-frapp-pull-request-rules.md): change the rules there, in a pull request, then paste the file into the skill in Stitch (Skills, the skill, Edit). Nothing syncs the two, so a change made only in Stitch is lost to the repo and one made only here never reaches Stitch.
