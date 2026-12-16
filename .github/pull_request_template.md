@@ -25,6 +25,13 @@
 - [ ] `npm run check:migration-safety` (if schema/migration changes)
 - [ ] Manual smoke test notes (if applicable)
 
+## How it ran (screen PRs)
+
+For a PR that changes `apps/web/frapp/**` or `apps/mobile/frapp/**`: how the change was run, and what was seen. Fill in the lines that apply; delete this section otherwise.
+
+- **Web:** the `web-app-walk` job link, or its summary line.
+- **Phone:** the `Emulator proof (healthy)` run link for this PR, or "not run on a phone" and why.
+
 ## Checklist
 
 - [ ] Any spec/code disagreement this PR finds is fixed here or filed (`AGENTS.md` § Spec vs code).

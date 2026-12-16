@@ -38,6 +38,7 @@ Put the lane on the first line of the pull request body, exactly `Lane: Fast`, `
    - a performance claim: the before and after query or request counts, read from the code.
 4. Search `spec/` and `docs/` for the functions and features you changed. If a page describes the old behavior, change that page in the same pull request. Never write "Spec impact: None" without having searched. When you searched and a page that mentions what you changed still holds, name that page's path on the Spec impact line ("Spec impact: None; read docs/security/authorization-model.md, still holds"): the `Stitch rules` check fails a None body that leaves such a page unnamed.
 5. The repo is public. The title says what the change does, never which weakness production still has. No real names anywhere.
+6. A pull request that changes `apps/web/frapp/**` or `apps/mobile/frapp/**` fills the template's "How it ran" section: the `web-app-walk` job's result, and the `Emulator proof (healthy)` run link, or "not run on a phone" and why.
 
 ## After the pull request is open
 

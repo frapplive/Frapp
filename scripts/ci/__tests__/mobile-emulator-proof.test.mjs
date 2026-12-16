@@ -4,12 +4,13 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CLEARTEXT_HOSTS, networkSecurityConfig, patchManifest } from "../android-proof-cleartext.mjs";
 import { idleCpu, idleOnIn, judge, opensIn, readRuns, threadTicks } from "../emulator-open-times.mjs";
+import { HANG_FIX, legs } from "../emulator-proof-legs.mjs";
 
 const MANIFEST = `<manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <application android:name=".MainApplication" android:label="@string/app_name">
@@ -213,5 +214,60 @@ describe("emulator-open-times", () => {
     const again = readRuns(dir);
     assert.equal(again[0].idleOn, "home");
     assert.deepEqual(again[0].idleCpu, { js: 2, total: 2 });
+  });
+});
+
+describe("emulator-proof-legs (#8124)", () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const workflow = readFileSync(join(here, "../../../.github/workflows/mobile-emulator-proof.yml"), "utf8");
+  // The quoted paths in a YAML block, from its first line to the line that ends it.
+  const quotedPaths = (from, to) => {
+    const block = workflow.slice(workflow.indexOf(from), workflow.indexOf(to, workflow.indexOf(from)));
+    return [...block.matchAll(/^\s+- "([^"]+)"$/gm)].map((m) => m[1]);
+  };
+
+  it("runs the healthy leg only on a phone pull request that leaves the proof alone", () => {
+    assert.deepEqual(legs({ event: "pull_request", proofChanged: false }), [{ tree: "healthy", revert: "", expect: "pass" }]);
+  });
+
+  it("runs both legs, the second with the hang's fix reverted, when the proof's own files change", () => {
+    assert.deepEqual(legs({ event: "pull_request", proofChanged: true }), [
+      { tree: "healthy", revert: "", expect: "pass" },
+      { tree: "fix-reverted", revert: HANG_FIX, expect: "fail" },
+    ]);
+    assert.equal(HANG_FIX, "37c00e4");
+  });
+
+  it("runs one leg with the dispatch's inputs, never an expectation other than pass or fail", () => {
+    assert.deepEqual(legs({ event: "workflow_dispatch", proofChanged: false, revert: "abc123", expect: "fail" }), [
+      { tree: "dispatched", revert: "abc123", expect: "fail" },
+    ]);
+    assert.equal(legs({ event: "workflow_dispatch", proofChanged: true, expect: "maybe" })[0].expect, "pass");
+  });
+
+  it("prints a matrix line the workflow can read, with a dispatch's input kept as data", () => {
+    const script = join(here, "../emulator-proof-legs.mjs");
+    const out = spawnSync(process.execPath, [script], {
+      env: { ...process.env, EVENT: "workflow_dispatch", PROOF_CHANGED: "false", REVERT: 'x"},{"tree":"y', EXPECT: "pass" },
+      encoding: "utf8",
+    });
+    assert.equal(out.status, 0, out.stderr);
+    const [key, json] = [out.stdout.slice(0, 7), out.stdout.slice(7).trim()];
+    assert.equal(key, "matrix=");
+    assert.deepEqual(JSON.parse(json), [{ tree: "dispatched", revert: 'x"},{"tree":"y', expect: "pass" }]);
+  });
+
+  it("triggers on every phone change, and the `proof` filter names exactly the trigger's other paths", () => {
+    const trigger = quotedPaths("  pull_request:\n", "  workflow_dispatch:");
+    const filter = quotedPaths("            proof:\n", "      - name: Pick the legs");
+    assert.ok(trigger.includes("apps/mobile/**"), "a phone pull request must start the proof");
+    assert.deepEqual(filter, trigger.filter((path) => path !== "apps/mobile/**"));
+    assert.ok(filter.includes("scripts/ci/emulator-proof-legs.mjs"));
+  });
+
+  it("takes its matrix from the legs job, and stays off the required roster", () => {
+    assert.match(workflow, /include: \$\{\{ fromJSON\(needs\.legs\.outputs\.matrix\) \}\}/);
+    const roster = readFileSync(join(here, "../lib/required-checks.mjs"), "utf8");
+    assert.doesNotMatch(roster, /Emulator proof/i);
   });
 });

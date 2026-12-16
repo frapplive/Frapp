@@ -97,7 +97,7 @@ What was checked, on 2026-12-16, against the app running locally on the same kin
 
 What it cannot see, so nobody reads a green run as more than it is:
 
-- **The phone app.** Both hangs of 2026-12-15 were in `apps/mobile`. No required job runs it. An advisory proof builds it and opens channels on an Android emulator on GitHub's runners ([`testing.md` § The emulator proof](../mobile/testing.md#the-emulator-proof-on-githubs-runners-8066), #8066); whether it becomes a check waits on its numbers.
+- **The phone app.** Both hangs of 2026-12-15 were in `apps/mobile`. No required job runs it. An advisory walk builds it and opens channels on an Android emulator on GitHub's runners, on every pull request that changes `apps/mobile/**` ([§ The emulator walk](#the-emulator-walk)); it becomes required by the rule there.
 - **A break that needs a sequence it doesn't walk.** It opens each screen once, from one place. The 2026-12-15 channel hang took several opens of a list.
 - **A screen that renders wrong content**, a look, or any screen not in its lists: the rest of Settings' pages, an event, a member, a document, the composer's menus.
 - **A break that only shows sometimes.** Playwright retries a failed test once in CI (`retries: 1`), so a fault that passes on its second try merges, reported as flaky in the job's log.
@@ -106,6 +106,19 @@ What it cannot see, so nobody reads a green run as more than it is:
 Why it can block where `web-request-budget` cannot: it counts nothing. The budget walk's counts still differ by one between runs (#7901, #7971); nothing here is a number near its limit. On the budget walk's CI runs a move takes under half a second, against the 5 s line. The stack under both ran 134 times for `web-request-budget` between 2026-12-14 and 2026-12-16: 130 green in 3.3 to 5.0 minutes, one red on a count, and three red before any walk, when the runner refused the database's port on `supabase start`. [`supabase-start-disposable.sh`](../../scripts/ci/supabase-start-disposable.sh) now retries that after a clean stop; the retry is tested, and has not yet been seen to save a real run. This walk itself had not run in CI when this was written: its first runs are on the pull request that added it.
 
 Three guards keep it from passing having walked nothing. The spec runs only when `APP_WALK=1`, so `web-walk-stack.sh` reads Playwright's report and fails a run in which any test failed or was skipped, or none ran. [`web-app-walk.test.mjs`](../../scripts/ci/__tests__/web-app-walk.test.mjs) pins that verdict, that the job can fail, that it runs on a web or an API change, and that it is on the required roster. And the floor gate's two (`forbidOnly`, and Playwright's exit 1 on no tests) apply here too.
+
+## The emulator walk
+
+`.github/workflows/mobile-emulator-proof.yml` builds the phone app, boots an Android emulator, and opens channels the way a member does ([`testing.md` § The emulator proof](../mobile/testing.md#the-emulator-proof-on-githubs-runners-8066)). Since #8124 its healthy leg, `Emulator proof (healthy)`, runs on every pull request that changes `apps/mobile/**`. It is **advisory**: it is not in `CI_CHECKS`, so a red run blocks nothing.
+
+It joins `CI_CHECKS` in [`required-checks.mjs`](../../scripts/ci/lib/required-checks.mjs) once it has run on pull requests for **14 days with no false failure** (Paul, 2026-12-16, #8124):
+
+- A **false failure** is a red run when the app was fine: a flake, a slow runner, a line drawn too tight. One restarts the 14 days.
+- A red run that caught a real fault in the pull request's change is a catch. It neither counts as a false failure nor restarts the clock.
+- A job that died before its first repo step is Actions infra and counts neither way.
+- The fix-reverted leg calibrates the judge on the proof's own pull requests (#8103) and is not counted.
+
+The count is kept on [#8128](https://github.com/frapplive/Frapp/issues/8128): its start date, each false failure with its run link, and each catch. The pull request that promotes the walk links that issue as its evidence.
 
 ## Request budgets
 

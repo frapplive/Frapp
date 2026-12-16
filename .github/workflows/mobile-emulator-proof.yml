@@ -6,21 +6,27 @@ name: Mobile emulator proof
 # tree? It answers with numbers before anything is built on it.
 #
 # Advisory. It is not in CI_CHECKS (scripts/ci/lib/required-checks.mjs),
-# blocks nothing, runs on no schedule, and starts only by hand or on a pull
-# request that changes its own files (the paths below, which include
-# Dependabot's action bumps of this file). The demo seed, the stack script it
-# shares with the web walk and the shared dismiss-interstitials subflow are
-# left to a dispatch: until the proof has caught the hang it says nothing
-# about another pull request's change (#8066). It holds no secret: the stack is a
+# blocks nothing and runs on no schedule. It starts by hand, or on a pull
+# request that changes the phone app (`apps/mobile/**`) or the proof's own
+# files (the paths below, which include Dependabot's action bumps of this
+# file). It joins the required roster once its healthy leg has run on pull
+# requests for 14 days with no false failure (#8124; the rule and its count:
+# docs/ci-cd/quality-gates.md, "The emulator walk"). A change to the demo
+# seed, the stack script it shares with the web walk or the shared
+# dismiss-interstitials subflow, and nothing under apps/mobile, is left to a
+# dispatch. It holds no secret: the stack is a
 # throwaway local Supabase with the demo chapter (scripts/ci/demo-stack.sh,
 # shared with the web walk), never staging or production, and the APK is
 # built on the runner with no Expo account or paid service, then thrown away.
 #
-# Two legs on its own pull request: the tree as it is, which should pass, and
-# the same tree with #8052's fix reverted in the workspace (never pushed to a
-# branch), which should fail. Each leg's job is green when its verdict is the
-# one expected, so a green run means the proof caught the hang. A dispatch
-# runs one leg on any branch or tag, optionally with a commit reverted.
+# Which legs run is the `legs` job's call (scripts/ci/emulator-proof-legs.mjs).
+# A phone pull request runs one: the tree as it is, which should pass. A pull
+# request that changes the proof's own files also runs the same tree with
+# #8052's fix reverted in the workspace (never pushed to a branch), which
+# should fail: that leg calibrates the judge and says nothing about another
+# change. Each leg's job is green when its verdict is the one expected, so a
+# green calibration run means the proof caught the hang. A dispatch runs one
+# leg on any branch or tag, optionally with a commit reverted.
 #
 # The flow and how its times are judged: apps/mobile/.maestro/proof/ and
 # scripts/ci/emulator-open-times.mjs.
@@ -28,11 +34,16 @@ name: Mobile emulator proof
 on:
   pull_request:
     paths:
+      # The phone app: the healthy leg walks the change (#8124).
+      - "apps/mobile/**"
+      # The proof's own files: both legs, to calibrate the judge. Keep this
+      # list the same as the `proof` filter in the `legs` job below.
       - ".github/workflows/mobile-emulator-proof.yml"
       - "apps/mobile/.maestro/proof/**"
       - "scripts/ci/mobile-emulator-proof.sh"
       - "scripts/ci/android-proof-cleartext.mjs"
       - "scripts/ci/emulator-open-times.mjs"
+      - "scripts/ci/emulator-proof-legs.mjs"
   workflow_dispatch:
     # The workflow and its local actions load from the dispatch's "Use
     # workflow from" branch; `ref` (any branch, tag or commit) is checked out
@@ -72,14 +83,55 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  legs:
+    name: Emulator proof legs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # paths-filter lists a pull request's files through the API.
+      pull-requests: read
+    outputs:
+      matrix: ${{ steps.legs.outputs.matrix }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci
+
+      - name: Did the proof's own files change
+        id: filter
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: |
+            proof:
+              - ".github/workflows/mobile-emulator-proof.yml"
+              - "apps/mobile/.maestro/proof/**"
+              - "scripts/ci/mobile-emulator-proof.sh"
+              - "scripts/ci/android-proof-cleartext.mjs"
+              - "scripts/ci/emulator-open-times.mjs"
+              - "scripts/ci/emulator-proof-legs.mjs"
+
+      - name: Pick the legs
+        id: legs
+        env:
+          EVENT: ${{ github.event_name }}
+          PROOF_CHANGED: ${{ steps.filter.outputs.proof || 'false' }}
+          REVERT: ${{ inputs.revert }}
+          EXPECT: ${{ inputs.expect }}
+        run: node scripts/ci/emulator-proof-legs.mjs | tee -a "$GITHUB_OUTPUT"
+
   proof:
     name: Emulator proof (${{ matrix.tree }})
+    needs: legs
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('[{{"tree":"dispatched","revert":"{0}","expect":"{1}"}}]', inputs.revert, inputs.expect) || '[{"tree":"healthy","revert":"","expect":"pass"},{"tree":"fix-reverted","revert":"37c00e4","expect":"fail"}]') }}
+        include: ${{ fromJSON(needs.legs.outputs.matrix) }}
     env:
       CI: "1"
       EXPO_NO_TELEMETRY: "1"
