@@ -48,8 +48,8 @@ node scripts/diff-review-scope.mjs        # --full forces a full review
 It prints one JSON line: `mode`, `review`, `base`, `head`, `branchBase`, `reviewed`, `root`,
 `files`, `changedLines`, `dirty`, `ui`, `sensitive`. `ui` is true when the diff touches a screen (the apps' UI
 or the shared packages that shape one), which brings in the UI and UX angle. `sensitive` is true
-when it touches the API, `supabase/`, the console's server, `packages/validation`, CI workflows or
-secrets tooling, which brings in the invariants finder. Use its SHAs as given and never re-resolve `origin/main`: a
+unless the diff is only screens, prose and tests: anything else (the API, `supabase/`, the console's
+server, CI, hooks, scripts, config) brings in the invariants finder. Use its SHAs as given and never re-resolve `origin/main`: a
 background fetch can move it mid-review. State the scope in one line, then:
 
 | `mode` / `review` | Means | Do |
@@ -67,8 +67,8 @@ holds your fix commits and anything a merge commit changed by hand, but none of 
 
 If you must review a dirty tree (`dirty: true`), say so. An explicit `<target>` (a ref or range)
 replaces the script: review exactly that as in §2, passing `{ mode: 'full', base, head, ui, sensitive }` with
-pinned SHAs (`ui: true` when the range touches a screen, `sensitive: false` only when it touches no
-sensitive path), and write no marker, because it isn't the commit a push publishes.
+pinned SHAs (`ui: true` when the range touches a screen, `sensitive: false` only when it is screens,
+prose and tests alone), and write no marker, because it isn't the commit a push publishes.
 
 ## 2. Workflow round
 

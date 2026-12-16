@@ -72,6 +72,48 @@ test("kept findings come back group first: criteria, correctness, one home", asy
   assert.deepEqual(out.groups, { criteria: 2, correctness: 1, "one-home": 1 });
 });
 
+test("within a group CONFIRMED sorts above PLAUSIBLE, and a mis-tagged angle still finds its group", async () => {
+  const cand = (file, angle) => ({ file, line: 1, angle, summary: file, failure_scenario: "x" });
+  const { out } = await run(scope({ changedLines: 20, sensitive: false }), (prompt, opts) => {
+    if (opts.label === "find:correctness") return { candidates: [cand("maybe.ts", "Hunk scan"), cand("sure.ts", "Removed behavior"), cand("twin.ts", "one home."), cand("odd.ts", "Something else")] };
+    if (opts.label === "find:criteria") return { candidates: [cand("crit.ts", "acceptance criteria")] };
+    if (opts.label.startsWith("find:")) return { candidates: [] };
+    const verdict = /maybe\.ts/.test(prompt) ? "PLAUSIBLE" : "CONFIRMED";
+    return { verdicts: [{ finding: 1, verdict, evidence: "e", confidence: "high" }] };
+  });
+  assert.deepEqual(out.kept.map((k) => [k.file, k.group]), [
+    ["crit.ts", "criteria"],
+    ["sure.ts", "correctness"],
+    ["odd.ts", "correctness"],
+    ["maybe.ts", "correctness"],
+    ["twin.ts", "one-home"],
+  ]);
+});
+
+test("a criteria finding's verifier is told unshown is unmet; a correctness one is not; the schema pins angles", async () => {
+  const prompts = {};
+  const schemas = {};
+  await run(scope({ changedLines: 20, sensitive: false }), (prompt, opts) => {
+    prompts[opts.label] = prompt;
+    schemas[opts.label] = opts.schema;
+    if (opts.label === "find:criteria") return { candidates: [{ file: "c.ts", line: 1, angle: "How it ran", summary: "s", failure_scenario: "x" }] };
+    if (opts.label === "find:correctness") return { candidates: [{ file: "b.ts", line: 1, angle: "Hunk scan", summary: "s", failure_scenario: "x" }] };
+    return { verdicts: [{ finding: 1, verdict: "CONFIRMED", evidence: "e", confidence: "high" }] };
+  });
+  assert.match(prompts["verify:c.ts:1"], /refute it only when the diff both meets it and shows it/);
+  assert.doesNotMatch(prompts["verify:b.ts:1"], /meets it and shows it/);
+  assert.deepEqual(schemas["find:criteria"].properties.candidates.items.properties.angle.enum, ["Acceptance criteria", "How it ran", "Test adequacy", "Verification honesty"]);
+});
+
+test("a dirty review tells the worktree finder where the uncommitted changes are", async () => {
+  const prompts = {};
+  await run(scope({ changedLines: 20, sensitive: false, dirty: true }), (prompt, opts) => {
+    prompts[opts.label] = prompt;
+    return { candidates: [] };
+  });
+  assert.match(prompts["find:criteria"], /git -C \/repo diff HEAD/);
+});
+
 test("args: an explicit target needs no branchBase, a delta does, and only full or delta run", async () => {
   await run({ mode: "full", base: SHA("a"), head: SHA("c") });
   await assert.rejects(run(scope({ mode: "delta", branchBase: undefined })), /needs branchBase/);

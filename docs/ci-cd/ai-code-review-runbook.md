@@ -144,8 +144,8 @@ commits since, inline, unless they are large enough to count as new work (`INLIN
 `scripts/diff-review-scope.mjs`; shape and reasons:
 [ADR-23](../../spec/architecture/adr/adr-23.md)). It also encodes Frapp's own invariants as
 correctness angles: `chapter_id` scoping and chapter-scoped role lookups, permission decorators, the
-PGlite migration gate, secrets and the tracker rule (GitHub Issues), held by their own finder only
-when the diff touches the API, the database, the console's server, CI or secrets tooling; broken doc
+PGlite migration gate, secrets and the tracker rule (GitHub Issues), held by their own finder unless
+the diff is only screens, prose and tests; broken doc
 pointers; and, under criteria, verification honesty. A diff that touches a screen also gets a UI and
 UX finder, which uses the changed screens as a member would and reports as criteria ([`angles.md` § UI and UX](../../.claude/skills/diff-review/angles.md#ui-and-ux)). The first round's per-candidate verifier pass is what makes an agent-run review
 trustworthy rather than the agent agreeing with its own work — do not weaken it.

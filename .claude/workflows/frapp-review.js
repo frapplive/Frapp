@@ -53,7 +53,19 @@ const GROUP_OF = new Map([
   ['UI and UX', 'criteria'],
   ...[...CHANGES, ...DEPENDENTS, ...INVARIANTS].map((a) => [a, 'correctness']),
   ...ONE_HOME.map((a) => [a, 'one-home']),
-])
+].map(([a, g]) => [angleKey(a), g]))
+// The schema pins `angle` to the bundle's names; this also forgives a stray case or full stop.
+function angleKey(a) {
+  return String(a || '').toLowerCase().replace(/[^a-z/]+/g, ' ').trim()
+}
+// An angle the map doesn't know falls to its bundle's one group, or, in a mixed bundle, to
+// correctness: a mis-tagged finding is still verified and reported, never dropped.
+function groupOf(angle, b) {
+  const g = GROUP_OF.get(angleKey(angle))
+  if (g) return g
+  const own = new Set(b.angles.map((a) => GROUP_OF.get(angleKey(a))))
+  return own.size === 1 ? [...own][0] : 'correctness'
+}
 
 const BUNDLES = SMALL
   ? [{ key: 'correctness', angles: [...CHANGES, ...DEPENDENTS, ...ONE_HOME], cap: 6 }]
@@ -84,7 +96,7 @@ const EFFORT = { finder: 'high', verifier: 'medium', escalation: 'high' }
 // args.model pins the model of every agent() call; without it nothing is passed and agents inherit.
 const MODEL = typeof A.model === 'string' && A.model ? A.model : null
 
-const candidatesSchema = (cap) => ({
+const candidatesSchema = (cap, angles) => ({
   type: 'object',
   properties: {
     candidates: {
@@ -95,7 +107,7 @@ const candidatesSchema = (cap) => ({
         properties: {
           file: { type: 'string' },
           line: { type: 'integer' },
-          angle: { type: 'string' },
+          angle: { type: 'string', enum: angles },
           summary: { type: 'string' },
           failure_scenario: { type: 'string' },
         },
@@ -134,7 +146,11 @@ function finderPrompt(b) {
     ? `You run in your own git worktree, which starts at origin/main, not at the reviewed commit. First note \`git rev-parse HEAD\`, then run ` +
       `\`git checkout -q --detach ${A.head}\` and confirm HEAD is ${A.head}; if you can't, set \`problem\` and return no candidates. ` +
       'You may mutate source there to prove whether a test bites. Before you return, revert every mutation and check out the HEAD you noted, so the harness can remove the worktree. ' +
-      `Report paths relative to the repo root.${A.dirty ? ' Your worktree has only committed code; the uncommitted changes are not in it.' : ''}`
+      `Report paths relative to the repo root.${
+        A.dirty
+          ? ` Your worktree has only committed code. Read the uncommitted changes with \`git -C ${A.root || '<the main checkout>'} diff HEAD\`, and check their claims and criteria too.`
+          : ''
+      }`
     : 'You share the working tree with other agents: never edit, stash, check out, or reset anything.'
   const criteria = b.worktree
     ? (A.acceptance
@@ -183,7 +199,7 @@ log(`${A.mode} review: ${BUNDLES.length} finders${SMALL ? ' (small)' : ''}`)
 phase('Find')
 const found = await parallel(
   BUNDLES.map((b) => () => {
-    const opts = { agentType: 'diff-finder', effort: EFFORT.finder, schema: candidatesSchema(b.cap), phase: 'Find', label: `find:${b.key}` }
+    const opts = { agentType: 'diff-finder', effort: EFFORT.finder, schema: candidatesSchema(b.cap, b.angles), phase: 'Find', label: `find:${b.key}` }
     if (b.worktree) opts.isolation = 'worktree'
     return safeAgent(finderPrompt(b), opts)
   }),
@@ -206,7 +222,7 @@ BUNDLES.forEach((b, i) => {
     log(`${source} hit its cap of ${b.cap}; it may have had more`)
   }
   for (const c of res.candidates) {
-    const f = { ...c, file: norm(c.file), source, group: GROUP_OF.get(c.angle) || GROUP_OF.get(b.angles[0]) }
+    const f = { ...c, file: norm(c.file), source, group: groupOf(c.angle, b) }
     const key = `${f.file}:${f.line}`
     lines.set(key, [...(lines.get(key) || []), f])
   }

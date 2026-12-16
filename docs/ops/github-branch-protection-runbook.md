@@ -259,8 +259,8 @@ Why neither review setting is enabled: [`CONTRIBUTING.md` § PR review requireme
 > "Expected — Waiting for status to be reported" forever; if a stale live config still carries
 > `doc-paths`, clear it via **Stale required check reference** under **Troubleshooting** below.
 > What replaced the gates is the standard in
-> [`DOCUMENTATION_CONVENTIONS.md`](../internal/DOCUMENTATION_CONVENTIONS.md) plus the docs angle in
-> [`diff-review`](../../.claude/skills/diff-review/angles.md); the reasoning, and what is now
+> [`DOCUMENTATION_CONVENTIONS.md`](../internal/DOCUMENTATION_CONVENTIONS.md) plus the docs references angle in
+> [`diff-review`](../../.claude/skills/diff-review/angles.md) (references a diff breaks; not placement); the reasoning, and what is now
 > checked by nothing, are in [`docs-ci.md`](../ci-cd/docs-ci.md).
 
 **Migration checks (from `.github/workflows/migration-drift-gate.yml`):**

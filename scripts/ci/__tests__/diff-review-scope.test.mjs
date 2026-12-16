@@ -335,7 +335,7 @@ test("an uncommitted screen edit makes ui true while the tree is dirty", (t) => 
   assert.equal(resolveScope({ cwd: r.dir }).ui, true);
 });
 
-test("sensitive is true only when the diff touches the API, database, CI or secrets, not their prose", (t) => {
+test("sensitive is false only when the diff is screens, prose and tests", (t) => {
   const r = repo();
   t.after(r.cleanup);
   r.commit("apps/web/frapp/a.tsx", "x\n");
@@ -347,6 +347,18 @@ test("sensitive is true only when the diff touches the API, database, CI or secr
   assert.equal(resolveScope({ cwd: r.dir }).sensitive, true);
 });
 
+test("an uncommitted sensitive edit makes sensitive true while the tree is dirty", (t) => {
+  const r = repo();
+  t.after(r.cleanup);
+  r.commit("apps/api/src/a.ts", "x\n");
+  r.commit("apps/web/frapp/a.tsx", "x\n");
+  r.mark(r.commit("apps/web/frapp/a.tsx", "y\n"));
+  r.commit("apps/web/frapp/a.tsx", "z\n");
+  assert.equal(resolveScope({ cwd: r.dir }).sensitive, false, "the delta since the review is a screen");
+  writeFileSync(path.join(r.dir, "apps/api/src/a.ts"), "y\n");
+  assert.equal(resolveScope({ cwd: r.dir }).sensitive, true);
+});
+
 test("touchesSensitive covers the API, migrations, console server, validation, CI and secrets tooling", () => {
   for (const file of [
     "apps/api/src/main.ts",
@@ -354,10 +366,16 @@ test("touchesSensitive covers the API, migrations, console server, validation, C
     "apps/console/src/agent-mcp.ts",
     "packages/validation/src/limits.ts",
     ".github/workflows/ci.yml",
+    ".github/actions/infisical-secrets/action.yml",
+    ".githooks/pre-commit",
+    ".gitleaks.toml",
     ".infisical.json",
     "scripts/scan-secrets.mjs",
+    "scripts/ci/deploy-cloud-run.mjs",
+    "apps/web/lib/assert-production-public-env.js",
+    "apps/web/app/api/health/route.ts",
   ]) assert.equal(touchesSensitive(file), true, file);
-  for (const file of ["apps/console/web/src/work.tsx", "apps/web/frapp/tasks/task-page.tsx", "apps/api/README.md", "docs/ci-cd/quality-gates.md", "scripts/diff-review-scope.mjs"])
+  for (const file of ["apps/console/web/src/work.tsx", "apps/web/frapp/tasks/task-page.tsx", "apps/mobile/frapp/chat/composer.tsx", "apps/api/README.md", "docs/ci-cd/quality-gates.md", "apps/api/src/a.spec.ts"])
     assert.equal(touchesSensitive(file), false, file);
 });
 

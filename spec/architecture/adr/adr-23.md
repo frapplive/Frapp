@@ -15,7 +15,7 @@
   workflow round adds the acceptance-and-tests finder, and a fix-round re-review has no finders
   (amendment 1).
   **Corrected 2026-12-16:** 2 correctness finders (1 under 150 lines) plus the criteria finder, and
-  the invariants finder only on a sensitive diff
+  the invariants finder unless the diff is only screens, prose and tests
   ([amendment 5](#amendment-5-2026-12-16-review-against-the-brief-skip-style)).
 - **One verifier per deduped candidate, a second only on REFUTED.** The first `claim-verifier`
   checks whether the failure scenario reproduces. Only if it says `REFUTED` does a second one, on a
@@ -126,11 +126,15 @@ small round is reviewed inline.
 
 - **First round (`mode: full`):** one shape, with no effort levels, no ultracode variant and no cap
   on reported findings. It runs 4 bundled finders (2 under 150 changed lines) and the
-  acceptance-and-tests finder in its own worktree. Each flagged line then gets one `claim-verifier`,
+  acceptance-and-tests finder in its own worktree. **Corrected 2026-12-16:** 2 correctness finders
+  (1 under 150), the criteria finder, and the invariants finder unless the diff is only screens,
+  prose and tests ([amendment 5](#amendment-5-2026-12-16-review-against-the-brief-skip-style)). Each flagged line then gets one `claim-verifier`,
   and a second lens only on REFUTED. The gap sweep, which ran only at `xhigh`, is gone.
 - **Later rounds (`mode: delta`):** under 300 changed lines since the last reviewed commit, the agent
   reviews the delta inline against the same angles, with no subagents. At 300 lines or more it is new
-  work, and it gets the workflow with 2 finders plus the acceptance-and-tests finder.
+  work, and it gets the workflow with 2 finders plus the acceptance-and-tests finder. **Corrected
+  2026-12-16:** 1 correctness finder plus the criteria finder, and the invariants finder as above
+  (amendment 5).
   `package-lock.json` and `openapi.json` don't count toward the 300. The number lives in
   `INLINE_MAX_LINES` in `scripts/diff-review-scope.mjs`.
 - **Clean merges of `main` carry the review.** The delta is HEAD against the last reviewed commit
@@ -273,21 +277,33 @@ behaviour against what the issue asked, not style.
 - **Fan-out.** At 150 changed lines or more: 2 correctness finders and the criteria finder, 3 where
   there were 5. Under 150, and in a delta round: 1 correctness finder and the criteria finder, 2
   where there were 3. The invariants finder (tenant isolation, permissions, migrations, secrets) is
-  added only when `scripts/diff-review-scope.mjs` says `sensitive: true`; the UI finder still only on
-  `ui: true`. Candidate caps drop from 8 to 6. The verify rule, efforts, the `model: 'opus'` pin on
+  left out only when `scripts/diff-review-scope.mjs` says `sensitive: false`, which it does for a diff
+  of screens, prose and tests alone. An allowlist of sensitive paths was tried first and dropped in
+  this PR's own review: it missed `.github/actions/`, hooks, deploy scripts and service-role
+  backfills. The UI finder still runs only on `ui: true`. Candidate caps drop from 8 to 6. The verify rule, efforts, the `model: 'opus'` pin on
   Fable, `INLINE_MAX_LINES` and the hook are unchanged.
 - **Report.** `kept` comes back sorted by group, each finding carrying `group`, and an empty group is
   said in one line.
 
 **Cost.** Derived from the shape, not measured: Paul chose to skip the before-and-after rerun on 12-16
-under his rule to ask before multi-agent reviews. On a large diff that touches no sensitive path or
-screen, finders go from 5 to 3 and the most candidates that can reach a verifier from 38 to 18; on
-a small one, from 3 to 2 finders and 22 to 12 candidates. A sensitive diff adds one finder and up to
-6 candidates back. At the per-agent cost in the table above (the 36-agent review averaged about
-53k tokens an agent at `xhigh`, so this is an upper bound), a large non-sensitive review's ceiling
-falls from about 43 agents and 2.3M tokens to about 21 agents and 1.1M.
+under his rule to ask before multi-agent reviews. The counts below are of finders and candidates;
+each candidate gets one verifier, and a second only when the first refutes it, so the hard ceiling
+on agents is finders + 2 × candidates.
 
-**What this gives up.** A diff outside the sensitive paths gets no tenant-isolation or permission
-reviewer; a helper in an unlisted path that builds a query is reviewed only for correctness. A doc
+| Diff | Before: finders, most candidates | After | Agents, one verifier each (ceiling) |
+|---|---|---|---|
+| ≥150 lines, code | 5, 38 | 4, 24 | 43 → 28 (81 → 52) |
+| ≥150 lines, screens, prose and tests only | 5, 38 | 3, 18 | 43 → 21 (81 → 39) |
+| <150 lines or delta, code | 3, 22 | 3, 18 | 25 → 21 (47 → 39) |
+| <150 lines or delta, screens, prose and tests only | 3, 22 | 2, 12 | 25 → 14 (47 → 26) |
+| + touches a screen | +1, +8 | +1, +6 | |
+
+At the per-agent cost in the table above (the 36-agent review averaged about 53k tokens an agent at
+`xhigh`, so a high estimate for agents at `high` and `medium`), a large code review falls from about
+2.3M tokens to about 1.5M with one verifier per candidate. Most reviews return fewer candidates than
+the caps; this PR's own review (3 finders) returned 15 and cost about 250k finder tokens.
+
+**What this gives up.** A screen-only diff gets no tenant-isolation or permission reviewer, so a
+query or a guard written inside a screen file is reviewed only for correctness. A doc
 placed in the wrong home, or a rewrite that loses a dated stamp, is no longer flagged. The trigger
 to revisit is the one above: a defect the old shape would have caught.

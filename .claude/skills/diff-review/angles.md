@@ -157,9 +157,10 @@ failed check, or a lost behavior.
 
 ### Sensitive invariants
 
-Correctness findings, held by their own finder only when the diff touches the API, the database,
-the console's server, shared validation, CI workflows or secrets tooling (`sensitive: true` from
-`scripts/diff-review-scope.mjs`); an inline review checks them when the delta does. They encode
+Correctness findings, held by their own finder unless the diff is only screens, prose and tests
+(`sensitive: true` from `scripts/diff-review-scope.mjs` for anything else: the API, the database,
+the console's server, CI, actions, hooks, scripts, config); an inline review checks them when the
+delta does. They encode
 invariants the codebase can't enforce for itself.
 
 - **Tenant isolation.** RLS is on for every base table with no permissive policies (the chat hot
