@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { GifService } from '../../application/services/gif.service';
 import { ChatLinkPreviewService } from '../../application/services/chat-link-preview.service';
 import { TestingModule } from '@nestjs/testing';
@@ -508,6 +508,61 @@ describe('ChatController', () => {
         expect.objectContaining({ chapter_id: 'ch-1', type: 'PRIVATE' }),
         'user-1',
       );
+    });
+
+    // #7905: the lists are `channels:manage`'s, as on PATCH. Without it a
+    // caller still creates the channel, which copies its category's lists.
+    describe('who can see and post', () => {
+      it.each([
+        ['who_can_see', { who_can_see: ['role:r-1'] }],
+        ['who_can_post', { who_can_post: ['role:r-1'] }],
+        ['an explicit null (everyone)', { who_can_see: null }],
+      ])(
+        'refuses %s without channels:manage, and creates nothing',
+        async (_label, lists) => {
+          rbacService.memberHasAnyPermission.mockResolvedValue(false);
+          await expect(
+            controller.createChannel('ch-1', 'user-1', {
+              name: 'general-2',
+              type: 'PUBLIC',
+              ...lists,
+            }),
+          ).rejects.toBeInstanceOf(ForbiddenException);
+          expect(rbacService.memberHasAnyPermission).toHaveBeenCalledWith(
+            'ch-1',
+            'user-1',
+            [SystemPermissions.CHANNELS_MANAGE],
+          );
+          expect(service.createChannel).not.toHaveBeenCalled();
+        },
+      );
+
+      it('passes the lists through for a channels:manage holder', async () => {
+        rbacService.memberHasAnyPermission.mockResolvedValue(true);
+        await controller.createChannel('ch-1', 'user-1', {
+          name: 'exec',
+          type: 'PUBLIC',
+          who_can_see: ['role:r-1'],
+          who_can_post: null,
+        });
+        expect(service.createChannel).toHaveBeenCalledWith(
+          expect.objectContaining({
+            who_can_see: ['role:r-1'],
+            who_can_post: null,
+          }),
+          'user-1',
+        );
+      });
+
+      it('asks nothing when no list is sent', async () => {
+        await controller.createChannel('ch-1', 'user-1', {
+          name: 'general-2',
+          type: 'PUBLIC',
+          category_id: 'cat-1',
+        });
+        expect(rbacService.memberHasAnyPermission).not.toHaveBeenCalled();
+        expect(service.createChannel).toHaveBeenCalled();
+      });
     });
   });
 
