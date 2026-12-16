@@ -2341,9 +2341,7 @@ export class ChapterDocumentService {
       await this.starRepo.add(userId, chapterId, target);
     } catch (error) {
       if (isForeignKeyViolation(error)) {
-        throw noun === 'Document'
-          ? documentNotFound()
-          : folderNotFound();
+        throw noun === 'Document' ? documentNotFound() : folderNotFound();
       }
       throw error;
     }

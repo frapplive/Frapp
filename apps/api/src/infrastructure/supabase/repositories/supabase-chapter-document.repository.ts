@@ -15,11 +15,7 @@ import type {
   MinutesRowLists,
 } from '#domain/entities/chapter-document.entity';
 import { chunkIds } from '#domain/utils/chunk-ids';
-import {
-  escapeLikePattern,
-  fetchAllById,
-  inTextList,
-} from '../supabase.utils';
+import { escapeLikePattern, fetchAllById, inTextList } from '../supabase.utils';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
 
