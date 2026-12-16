@@ -382,7 +382,7 @@ contents, as they are, into the template's Source.
 - Confirm signup, subject `Confirm your Frapp account`: [`supabase/templates/confirmation.html`](../../../supabase/templates/confirmation.html)
 
 Neither file is edited by hand. Both are written by
-`npm run email:preview -w apps/api -- --write-supabase` from
+`npm run test -w apps/api -- supabase-auth -u` from
 `apps/api/src/infrastructure/email/templates/supabase-auth.email.ts`, and
 `supabase-auth.email.spec.ts` fails when a file and the layout disagree. They still print
 `{{ .Token }}` and make no link: `scripts/ci/__tests__/staging-conformance.test.mjs` runs
