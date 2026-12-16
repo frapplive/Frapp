@@ -132,6 +132,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Tasks in Calendar lists last year's events and tasks under This time last year.",
       "A role page now lists the channels that role can see, and adds or removes them in place.",
       "Settings pages you can only read now show each value with \"View only\", like study zones and birthday posts.",
+      "In a channel, an @Frapp answer now stays in view above the composer instead of landing under Jump to latest.",
+      "A category's chat settings now name every channel that moves with it, with a count for ones you can't see.",
     ],
     phone: [
       "On Android, linking Discord in Settings now brings you back to Linked apps.",
