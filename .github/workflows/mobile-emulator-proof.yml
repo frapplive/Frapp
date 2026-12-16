@@ -7,8 +7,11 @@ name: Mobile emulator proof
 #
 # Advisory. It is not in CI_CHECKS (scripts/ci/lib/required-checks.mjs),
 # blocks nothing, runs on no schedule, and starts only by hand or on a pull
-# request that changes it or what it runs (the paths below, which include the
-# stack script the web walk shares and Dependabot's action bumps of this file), and holds no secret: the stack is a
+# request that changes its own files (the paths below, which include
+# Dependabot's action bumps of this file). The demo seed, the stack script it
+# shares with the web walk and the shared dismiss-interstitials subflow are
+# left to a dispatch: until the proof has caught the hang it says nothing
+# about another pull request's change (#8066). It holds no secret: the stack is a
 # throwaway local Supabase with the demo chapter (scripts/ci/demo-stack.sh,
 # shared with the web walk), never staging or production, and the APK is
 # built on the runner with no Expo account or paid service, then thrown away.
@@ -27,10 +30,6 @@ on:
     paths:
       - ".github/workflows/mobile-emulator-proof.yml"
       - "apps/mobile/.maestro/proof/**"
-      # The subflow it reuses, and the seed whose messages it waits for.
-      - "apps/mobile/.maestro/subflows/dismiss-interstitials.yaml"
-      - "scripts/demo/**"
-      - "scripts/ci/demo-stack.sh"
       - "scripts/ci/mobile-emulator-proof.sh"
       - "scripts/ci/android-proof-cleartext.mjs"
       - "scripts/ci/emulator-open-times.mjs"
@@ -60,6 +59,10 @@ on:
         description: The longest a channel may take from tap to messages
         type: string
         default: "8000"
+      cpu_limit:
+        description: The most of one core the app's JS thread may use while idle on Chat home, in percent
+        type: string
+        default: "30"
 
 permissions:
   contents: read
@@ -89,6 +92,10 @@ jobs:
       # healthy tree's opens ran 2.98 to 5.65 s (24 opens, 4 runs; Maestro's
       # own tap and reads are most of it), so 5 s flags a healthy tree.
       LIMIT_MS: ${{ inputs.limit_ms || '8000' }}
+      # The 2026-12-15 loop never let the JS thread rest on Chat home; a
+      # healthy tree read 1-2 % of a core there in the first rounds (#8066).
+      # The line sits well clear of both.
+      CPU_LIMIT: ${{ inputs.cpu_limit || '30' }}
       RESULTS: ${{ github.workspace }}/proof-results
       # API 34 x86_64 with Google APIs (Play services for Google sign-in):
       # a recent image, not the floor (the app inherits React Native's
@@ -285,9 +292,10 @@ jobs:
           if [ "$OUTCOME" = "success" ]; then got=pass; elif [ "$OUTCOME" = "failure" ]; then got=fail; else got="$OUTCOME"; fi
           echo "Verdict: $got, expected: $EXPECT" | tee -a "$GITHUB_STEP_SUMMARY"
           # An expected failure counts only as a catch: a run that reached Chat
-          # home and then lost an open to the line or to the wait for messages
-          # (emulator-open-times.mjs writes which runs did). A failure at the
-          # build, the boot, sign-in or the send caught nothing.
+          # home and then lost an open to the line or to the wait for messages,
+          # or sat busy there over the CPU line (emulator-open-times.mjs writes
+          # which runs did). A failure at the build, the boot, sign-in or the
+          # send, or an idle sample not proven on Chat home, caught nothing.
           if [ "$got" = fail ] && [ "$EXPECT" = fail ]; then
             catches="$(node -e 'try { console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).catches.join(" ")) } catch { console.log("") }' "$RESULTS/verdict.json")"
             if [ -z "$catches" ]; then

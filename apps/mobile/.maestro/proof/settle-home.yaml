@@ -1,0 +1,24 @@
+# After one run of channel-hang.yaml (#8066): back to Chat home and nothing
+# else, so mobile-emulator-proof.sh can read the app's CPU while it sits
+# there. The run ends in a channel with the keyboard up after the send, so a
+# single Back only closes the keyboard and the sample would be taken on the
+# channel (the first rounds' 1-2 % readings may have been that). Each Back
+# here is taken only while Chat home's channel filter is not on screen, so
+# none can leave the app.
+appId: live.frapp.mobile
+---
+- hideKeyboard:
+    optional: true
+- runFlow:
+    when:
+      notVisible: "Filter channels"
+    commands:
+      - back
+- runFlow:
+    when:
+      notVisible: "Filter channels"
+    commands:
+      - back
+- extendedWaitUntil:
+    visible: "Filter channels"
+    timeout: 30000
