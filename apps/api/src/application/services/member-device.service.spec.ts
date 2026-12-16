@@ -1,6 +1,7 @@
 import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
 import type { IMemberDeviceRepository } from '#domain/repositories/member-device.repository.interface';
 import type { MemberDeviceRow } from '#domain/entities';
+import { forgetSession } from '../../infrastructure/supabase/session-alive';
 import {
   DEVICE_RECORD_EVERY_MS,
   MemberDeviceService,
@@ -24,11 +25,16 @@ function row(overrides: Partial<MemberDeviceRow>): MemberDeviceRow {
   };
 }
 
+jest.mock('../../infrastructure/supabase/session-alive', () => ({
+  forgetSession: jest.fn(),
+}));
+
 describe('MemberDeviceService (#6564)', () => {
   let repo: jest.Mocked<IMemberDeviceRepository>;
   let service: MemberDeviceService;
 
   beforeEach(() => {
+    jest.mocked(forgetSession).mockClear();
     repo = {
       record: jest.fn().mockResolvedValue(true),
       list: jest.fn().mockResolvedValue([]),
@@ -105,6 +111,8 @@ describe('MemberDeviceService (#6564)', () => {
     it('ends another of the member’s sessions', async () => {
       await service.signOut(USER, OLD_PHONE, HERE);
       expect(repo.signOut).toHaveBeenCalledWith(USER, OLD_PHONE);
+      // So this instance refuses its locally verified reads at once.
+      expect(forgetSession).toHaveBeenCalledWith(OLD_PHONE);
     });
 
     it('refuses to sign out the device asking', async () => {
@@ -124,8 +132,17 @@ describe('MemberDeviceService (#6564)', () => {
 
   describe('signOutOthers', () => {
     it('keeps the device asking', async () => {
+      repo.list.mockResolvedValue([
+        row({ session_id: HERE }),
+        row({ session_id: OLD_PHONE }),
+        row({ session_id: LAPTOP }),
+      ]);
       await expect(service.signOutOthers(USER, HERE)).resolves.toBe(2);
       expect(repo.signOutOthers).toHaveBeenCalledWith(USER, HERE);
+      expect(jest.mocked(forgetSession).mock.calls.map(([id]) => id)).toEqual(
+        expect.arrayContaining([OLD_PHONE, LAPTOP]),
+      );
+      expect(forgetSession).not.toHaveBeenCalledWith(HERE);
     });
 
     it('refuses without the caller’s own session id', async () => {

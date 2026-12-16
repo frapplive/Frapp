@@ -4,11 +4,29 @@ import { useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { useChapterAccent, useWelcomeBackData } from "@repo/hooks";
 import { chapterAccentVars } from "@repo/chapter-theme/accent-vars";
+import { WELCOME_BACK_WORDS } from "@repo/validation";
+import { realPathFor } from "../../preview.js";
 import { HOME_PATH } from "../../routes";
 import { CHAT_PATH } from "../../shell/pages";
-import { Window } from "../../ui/window";
+import { Skeleton, SkeletonLine } from "../../ui/states";
+import { House } from "../house";
+import { JoinFrame } from "../join/join-frame";
 import { owesSignedInCard, rememberHeldAccount } from "./welcome-back-memory";
 import { WelcomeBackScreen } from "./welcome-back-screen";
+
+/**
+ * Whether the address the member came to names somewhere of its own (an
+ * emailed event, a message's link), rather than the app's own landing
+ * (`/`, Messages, or Chat with nothing named). The gate draws Welcome back
+ * in place of that page, so Continue then stays on it instead of opening
+ * the chapter's channel, and the link carried through sign-in is kept.
+ */
+export function asksForSomewhere(pathname: string, search: string): boolean {
+  const real = realPathFor(pathname);
+  if (real === "/") return false;
+  if (real === HOME_PATH || real === CHAT_PATH) return search.length > 1;
+  return true;
+}
 
 /**
  * Back in a new browser (Cutover 4.6, #6564): the gate draws this in place
@@ -32,7 +50,8 @@ export function WelcomeBackPage() {
     ? (chapterAccentVars(accent) as CSSProperties)
     : undefined;
 
-  function leave(to: string) {
+  /** `to` null: stay on the page asked for, which the gate now opens. */
+  function leave(to: string | null) {
     if (left.current) return;
     left.current = true;
     setLeaving(true);
@@ -40,10 +59,28 @@ export function WelcomeBackPage() {
       owesSignedInCard(data.userId);
       rememberHeldAccount(data.userId);
     }
-    router.replace(to);
+    if (to !== null) router.replace(to);
   }
 
-  if (!data.ready) return <Window accent={style}>{null}</Window>;
+  if (!data.ready) {
+    // The phone's still shape (`welcome-back-flow.tsx`): the heading's
+    // lines and the house's blueprint, until the account and chapter read.
+    const title = WELCOME_BACK_WORDS.title(null);
+    return (
+      <JoinFrame
+        label={title}
+        accent={style}
+        heading={
+          <Skeleton label={title}>
+            <SkeletonLine width="medium" />
+            <SkeletonLine width="long" className="fr:mt-3" />
+          </Skeleton>
+        }
+        house={(width) => <House state="blueprint" width={width * 0.8} />}
+        panel={null}
+      />
+    );
+  }
 
   return (
     <WelcomeBackScreen
@@ -55,7 +92,13 @@ export function WelcomeBackPage() {
       rows={data.rows}
       accent={style}
       pending={leaving}
-      onContinue={() => leave(CHAT_PATH)}
+      onContinue={() =>
+        leave(
+          asksForSomewhere(window.location.pathname, window.location.search)
+            ? null
+            : CHAT_PATH,
+        )
+      }
       onCatchUp={() =>
         leave(
           data.announcementsId

@@ -1,5 +1,12 @@
-import { useEffect, useState } from "react";
-import { BackHandler, Platform, StyleSheet, Text, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import {
+  BackHandler,
+  Platform,
+  StyleSheet,
+  Text,
+  type TextInput,
+  View,
+} from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import type { RecordInviteStep } from "@repo/hooks";
 import {
@@ -276,6 +283,9 @@ function EmailWays({
   const [secret, setSecret] = useState("");
   const [sent, setSentState] = useState<CodeSent | null>(null);
   const [busy, setBusy] = useState(false);
+  // The code step's own check or resend, so Android's back waits for it.
+  const [codeBusy, setCodeBusy] = useState(false);
+  const passwordField = useRef<TextInput>(null);
   const [error, setError] = useState<string | null>(null);
 
   const setSent = (next: CodeSent | null) => {
@@ -291,7 +301,7 @@ function EmailWays({
     const subscription = BackHandler.addEventListener(
       "hardwareBackPress",
       () => {
-        if (busy) return true;
+        if (busy || codeBusy) return true;
         if (sent) setSent(null);
         else onBack();
         return true;
@@ -370,6 +380,7 @@ function EmailWays({
         screen={screen}
         record={record}
         onBack={() => setSent(null)}
+        onBusy={setCodeBusy}
         disabled={disabled}
       />
     );
@@ -392,12 +403,17 @@ function EmailWays({
             setEmail(next);
             setError(null);
           }}
-          onSubmitEditing={withPassword ? undefined : submit}
+          // With a password, Next moves on to it, as today's sign-in did.
+          submitBehavior={withPassword ? "submit" : undefined}
+          onSubmitEditing={
+            withPassword ? () => passwordField.current?.focus() : submit
+          }
         />
       </Field>
       {withPassword ? (
         <Field label={SIGN_IN_WORDS.passwordLabel} error={error}>
           <TextField
+            ref={passwordField}
             value={secret}
             autoCapitalize="none"
             autoComplete="current-password"
@@ -443,6 +459,7 @@ function CodeStep({
   screen,
   record,
   onBack,
+  onBusy,
   disabled,
 }: {
   sent: CodeSent;
@@ -450,6 +467,8 @@ function CodeStep({
   screen: string;
   record?: RecordInviteStep;
   onBack: () => void;
+  /** Told while a check or a resend is in flight. */
+  onBusy?: (busy: boolean) => void;
   disabled: boolean;
 }) {
   const { resendConfirmation, sendEmailCode, verifyEmailCode } =
@@ -458,6 +477,9 @@ function CodeStep({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState(sent.notice);
+  useEffect(() => {
+    onBusy?.(busy);
+  }, [busy, onBusy]);
   const wait = useSendAgainCountdown(sent.cooldown);
 
   async function verify(value: string) {

@@ -153,7 +153,28 @@ describe("welcomeBackDecision and the gate (#6564)", () => {
     expect(decide({ devices: undefined, devicesFailed: true })).toEqual({
       gate: "not-due",
       remember: false,
+      gaveUp: true,
     });
+  });
+
+  it("never holds the app when the viewer's own read fails (#6564 review)", () => {
+    const decision = decide({ userId: null, userFailed: true });
+    expect(decision).toEqual({ gate: "not-due", remember: false, gaveUp: true });
+    expect(gate({ welcomeBack: decision.gate })).toBe("open");
+  });
+
+  it("stops waiting on any read once the wait is over (#6564 review)", () => {
+    for (const over of [
+      { held: undefined },
+      { userId: null },
+      { devices: undefined },
+    ]) {
+      const decision = decide({ ...over, waited: true });
+      expect(decision).toEqual({ gate: "not-due", remember: false, gaveUp: true });
+      expect(gate({ welcomeBack: decision.gate })).toBe("open");
+    }
+    // An answer already in hand is kept, the wait aside.
+    expect(decide({ waited: true }).gate).toBe("due");
   });
 
   it("leaves Settings alone, as joining's welcome does", () => {

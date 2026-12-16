@@ -41,7 +41,9 @@ vi.mock("../../ui/reduced-motion", () => ({
 const { SIGNED_IN_CARD_WORDS, WELCOME_BACK_WORDS } = await import(
   "@repo/validation"
 );
-const { WelcomeBackPage } = await import("./welcome-back-page");
+const { WelcomeBackPage, asksForSomewhere } = await import(
+  "./welcome-back-page"
+);
 const { SignedInCard } = await import("./signed-in-card");
 const memory = await import("./welcome-back-memory");
 
@@ -55,6 +57,7 @@ const base: WelcomeBackData = {
   away: null,
   rows: [],
   announcementsId: "ch-announce",
+  landingId: "ch-general",
 };
 
 const device = (over: Partial<SignedInDevice>): SignedInDevice => ({
@@ -107,6 +110,44 @@ describe("Welcome back on the web (#6564)", () => {
     expect(window.localStorage.getItem("frapp.web.signed-in-card")).toBe(
       "u-jordan",
     );
+  });
+
+  it("Continue stays on a page the member was headed to, the link kept (#6564 review)", async () => {
+    window.history.replaceState(null, "", "/events?event=e1");
+    try {
+      render(<WelcomeBackPage />);
+      await userEvent.click(
+        screen.getByRole("button", { name: WELCOME_BACK_WORDS.next }),
+      );
+      // The gate opens the page it drew this over once the browser holds
+      // the account: nothing replaces the address.
+      expect(state.replace).not.toHaveBeenCalled();
+      expect(window.localStorage.getItem("frapp.web.accounts-held")).toBe(
+        JSON.stringify(["u-jordan"]),
+      );
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
+  it("tells a page asked for from the app's own landing", () => {
+    expect(asksForSomewhere("/", "")).toBe(false);
+    expect(asksForSomewhere("/x", "")).toBe(false);
+    expect(asksForSomewhere("/messages", "")).toBe(false);
+    expect(asksForSomewhere("/x/chat", "")).toBe(false);
+    expect(asksForSomewhere("/chat", "?channel=c1")).toBe(true);
+    expect(asksForSomewhere("/x/events", "")).toBe(true);
+  });
+
+  it("draws the phone's still shape while the account and chapter read (#6564 review)", () => {
+    state.data = { ...base, ready: false };
+    render(<WelcomeBackPage />);
+    expect(
+      screen.getByRole("status", { name: WELCOME_BACK_WORDS.title(null) }),
+    ).toBeInTheDocument();
+    expect(
+      document.querySelector('[data-house-state="blueprint"]'),
+    ).not.toBeNull();
   });
 
   it("back after a long time: the days, the new faces and what was missed", async () => {
@@ -257,6 +298,22 @@ describe("the browser's memory (#6564)", () => {
     } finally {
       setItem.mockRestore();
     }
+  });
+
+  it("never drops an account another tab added since this one read (#6564 review)", () => {
+    memory.resetWelcomeBackMemoryForTests();
+    memory.rememberHeldAccount("u-here");
+    // Another tab remembers its own account in the meantime.
+    window.localStorage.setItem(
+      "frapp.web.accounts-held",
+      JSON.stringify(["u-here", "u-other-tab"]),
+    );
+    memory.rememberHeldAccount("u-next");
+    const written = JSON.parse(
+      window.localStorage.getItem("frapp.web.accounts-held") ?? "[]",
+    ) as string[];
+    expect([...written].sort()).toEqual(["u-here", "u-next", "u-other-tab"]);
+    expect(written.at(-1)).toBe("u-next");
   });
 
   it("reads what an earlier visit left", () => {

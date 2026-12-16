@@ -18,7 +18,7 @@ import { MODULE_SETTINGS } from "./module-settings";
  * (`find-results.ts`).
  *
  * **Every entry has a home** in the new Settings (cutover 3F, #6456): one of
- * its twenty pages and, on a feature page, its tab. `settings-pages.ts`
+ * its pages and, on a feature page, its tab. `settings-pages.ts`
  * holds the pages and decides who has which from these entries, and
  * `settings-registry.spec.ts` holds every stored setting key to an entry.
  *
@@ -179,7 +179,7 @@ export type SettingEntry = {
   /** Other words for it: synonyms, what it does, what people call it. */
   keywords: readonly string[];
   /**
-   * Where it lives in the new Settings (3F, #6456): one of the twenty
+   * Where it lives in the new Settings (3F, #6456): one of its
    * pages, and the tab on a feature page (`settings-pages.ts`). Every entry
    * has one, so no setting is left without a page.
    */

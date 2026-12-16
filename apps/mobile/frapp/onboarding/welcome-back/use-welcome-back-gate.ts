@@ -1,36 +1,21 @@
-import { useEffect } from "react";
-import { useSignedInDevices } from "@repo/hooks/signed-in-devices";
-import { useViewerUserId } from "@repo/hooks/use-user";
-import {
-  welcomeBackDecision,
-  type WelcomeBackGate,
-} from "@repo/hooks/welcome-back";
+import { useWelcomeBackDecision } from "@repo/hooks/welcome-back-gate";
+import type { WelcomeBackGate } from "@repo/hooks/welcome-back";
 import { rememberHeldAccount, useWelcomeBackMemory } from "./welcome-back-memory";
 
 /**
- * The gate's Welcome back question on the phone (Cutover 4.6, #6564): an
- * account this phone has never held, on a sign-in made today
- * (`welcomeBackDecision`). The devices list is read only while that is still
- * the question, so once per account per install; an answer that settles it
- * for good is written to the phone's memory at once. Web's twin is
- * `apps/web/frapp/onboarding/welcome-back/use-welcome-back-gate.ts`.
+ * The gate's Welcome back question on the phone (Cutover 4.6, #6564), read
+ * against this phone's memory. The rule, the reads and the wait that keeps
+ * it from ever blocking entry (offline, the phone's queries pause) are
+ * `useWelcomeBackDecision`'s, which web's twin
+ * (`apps/web/frapp/onboarding/welcome-back/use-welcome-back-gate.ts`) reads too.
  */
 export function useWelcomeBackGate(
   chapterCreatedAt: string | null | undefined,
 ): WelcomeBackGate {
-  const userId = useViewerUserId();
   const { held } = useWelcomeBackMemory();
-  const asking = held !== undefined && !!userId && !held.includes(userId);
-  const devices = useSignedInDevices({ enabled: asking });
-  const decision = welcomeBackDecision({
+  return useWelcomeBackDecision({
     held,
-    userId,
-    devices: devices.data,
-    devicesFailed: devices.isError,
     chapterCreatedAt,
+    remember: rememberHeldAccount,
   });
-  useEffect(() => {
-    if (decision.remember && userId) rememberHeldAccount(userId);
-  }, [decision.remember, userId]);
-  return decision.gate;
 }

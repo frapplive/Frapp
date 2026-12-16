@@ -156,7 +156,7 @@ describe("the new Settings' pages", () => {
     ).toEqual(USER);
   });
 
-  it("gives an exec all twenty (R12You)", () => {
+  it("gives an exec every page (R12You)", () => {
     expect(ids(as(["*"]))).toEqual(SETTINGS_PAGES.map((page) => page.id));
   });
 

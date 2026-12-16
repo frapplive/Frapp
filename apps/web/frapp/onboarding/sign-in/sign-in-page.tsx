@@ -20,6 +20,7 @@ import {
 } from "@/lib/auth/rejected-session";
 import { clearShellCache } from "@/lib/shell-cache/shell-cache-clear";
 import { Button } from "../../ui/button";
+import { LinkButton } from "../../ui/section-header";
 import { toast } from "../../ui/toast";
 import { House } from "../house";
 import { JoinFrame, JoinHeading } from "../join/join-frame";
@@ -35,7 +36,7 @@ function signInPlace(): SignInPlace {
 /**
  * Sign-in in the new Frapp (Cutover 4.6, #6564; `M-Phone` 1 at web size,
  * the sign-in half of `N-WebDesktop`'s desktop first launch), served at
- * `/sign-in` and `/sign-up` to a browser previewing the new app. Frapp
+ * `/sign-in` to a browser previewing the new app. Frapp
  * doesn't know the chapter yet, so it is Frapp's gold: the house is the
  * dashed gold outline and the eyebrow is gold. The ways in are the invite's
  * (`SignInWays`), so Apple, Google and the email code sign in or create the
@@ -149,6 +150,23 @@ export function SignInFrame({
             <p className="fr:text-meta fr:text-text-muted">
               {OAUTH_MEMBERSHIP_HINT}
             </p>
+          ) : null}
+          {/* Today's password sign-up stays on its own page until Paul says
+              whether it goes (#6564; `AUTH_FLIP_MAP`), so it stays reachable. */}
+          {stage.kind === "ways" ? (
+            <LinkButton
+              size="meta"
+              className="fr:self-center"
+              onClick={() =>
+                window.location.assign(
+                  redirectTo && redirectTo !== "/"
+                    ? `/sign-up?redirectTo=${encodeURIComponent(redirectTo)}`
+                    : "/sign-up",
+                )
+              }
+            >
+              {SIGN_IN_WORDS.passwordSignUp}
+            </LinkButton>
           ) : null}
         </>
       }

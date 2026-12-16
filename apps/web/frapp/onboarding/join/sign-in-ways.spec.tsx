@@ -150,7 +150,35 @@ describe("SignInWays", () => {
       await screen.findByText(EMAIL_CODE_COPY.wrongCode),
     ).toBeInTheDocument();
     expect(await firstBox()).toHaveValue("");
+    // Back in the first box, so the member can just retype.
+    await waitFor(async () => expect(await firstBox()).toHaveFocus());
     expect(given.onSignedIn).not.toHaveBeenCalled();
+  });
+
+  it("keeps the digits after a failed check and offers Try again", async () => {
+    state.verify
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce({ error: null });
+    const given = props();
+    render(<SignInWays {...given} />);
+    await userEvent.click(
+      screen.getByRole("button", { name: JOIN_WORDS.email }),
+    );
+    await userEvent.type(
+      screen.getByRole("textbox", { name: JOIN_WORDS.emailLabel }),
+      "jordan@state.edu",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: EMAIL_CODE_COPY.sendLabel }),
+    );
+    await enterCode("482913");
+    await userEvent.click(
+      await screen.findByRole("button", { name: SIGN_IN_WORDS.tryAgain }),
+    );
+    await waitFor(() => expect(given.onSignedIn).toHaveBeenCalled());
+    expect(state.verify).toHaveBeenLastCalledWith(
+      expect.objectContaining({ token: "482913" }),
+    );
   });
 
   it("draws six boxes for the code, the last filled one glowing gold, offered from Mail", async () => {

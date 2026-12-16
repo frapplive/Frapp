@@ -7,7 +7,10 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EMAIL_CODE_COPY } from "@repo/hooks/auth-error-copy";
+import {
+  EMAIL_CODE_COPY,
+  OAUTH_MEMBERSHIP_HINT,
+} from "@repo/hooks/auth-error-copy";
 import { SIGN_IN_WORDS } from "@repo/hooks/sign-in";
 import { JOIN_WORDS } from "@repo/validation";
 
@@ -89,7 +92,10 @@ describe("SignInPage", () => {
       JOIN_WORDS.google,
       JOIN_WORDS.email,
       SIGN_IN_WORDS.havePassword,
+      // Today's password sign-up stays reachable until Paul decides (#6564).
+      SIGN_IN_WORDS.passwordSignUp,
     ]);
+    expect(screen.getByText(OAUTH_MEMBERSHIP_HINT)).toBeInTheDocument();
     expect(screen.getByText(SIGN_IN_WORDS.joining)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Terms" })).toBeInTheDocument();
     expect(screen.queryByText(/old phone/i)).toBeNull();

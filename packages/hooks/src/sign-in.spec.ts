@@ -65,4 +65,15 @@ describe("useSendAgainCountdown", () => {
     act(() => result.current.restart(60));
     expect(result.current.seconds).toBe(60);
   });
+
+  it("counts time that passed while no timer ran (an app in the background)", () => {
+    let clock = 1_000_000;
+    const now = () => clock;
+    const { result } = renderHook(() => useSendAgainCountdown(60, now));
+    expect(result.current.seconds).toBe(60);
+    // Suspended in Mail for 55 seconds: no tick fired, then one does.
+    clock += 55_000;
+    act(() => vi.advanceTimersByTime(1000));
+    expect(result.current.seconds).toBe(5);
+  });
 });

@@ -543,6 +543,19 @@ function CodeStep({
           {error}
         </p>
       ) : null}
+      {/* A check that failed for any other reason than a wrong code (the
+          network, the server) keeps the six digits: one press sends them
+          again, as today's form did on Enter. */}
+      {error && !busy && code.length === EMAIL_CODE_LENGTH ? (
+        <Button
+          variant="quiet"
+          size="small"
+          className="fr:self-center"
+          onClick={() => void verify(code)}
+        >
+          {SIGN_IN_WORDS.tryAgain}
+        </Button>
+      ) : null}
       {wait.seconds > 0 ? (
         <p className="fr:m-0 fr:text-center fr:text-meta fr:text-text-faint">
           {SIGN_IN_WORDS.sendAgainIn(wait.seconds)}

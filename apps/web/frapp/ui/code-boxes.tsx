@@ -76,6 +76,15 @@ export function CodeBoxes({
     box?.select();
   };
 
+  // Back to the first box when the code is cleared and the boxes answer
+  // again (a wrong code), so the member can retype at once: disabling the
+  // focused box while it was checked dropped the focus (#6564 review).
+  useEffect(() => {
+    if (autoFocus && !disabled && value === "") focus(0);
+    // `focus` reads only refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoFocus, disabled, value]);
+
   const write = (next: string, focusAt: number) => {
     const digits = codeDigits(next, length);
     written.current = digits;

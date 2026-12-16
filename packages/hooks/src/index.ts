@@ -140,7 +140,7 @@ export * from "./settings-chapter-profile";
 export * from "./settings-feature-page";
 // The new Settings' Notifications and Chat pages (3F2, #7444).
 export * from "./settings-notifications";
-// The new Settings' twenty pages and who has which (3F, #6456).
+// The new Settings' pages and who has which (3F, #6456).
 export * from "./settings-page-reads";
 export * from "./settings-pages";
 export * from "./settings-search";

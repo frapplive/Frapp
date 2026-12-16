@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useCurrentUser } from "@repo/hooks";
+import { settingsPageById, useCurrentUser } from "@repo/hooks";
 import { settingMark } from "@repo/hooks/settings-search";
 import {
   DEVICES_PAGE_WORDS,
@@ -52,7 +52,7 @@ export function DevicesPage() {
 
   if (devices.isPending) {
     return (
-      <Skeleton label={DEVICES_PAGE_WORDS.loadFailed}>
+      <Skeleton label={settingsPageById("devices").title}>
         <div className="fr:flex fr:flex-col fr:gap-6">
           <Group>
             <SkeletonRow lead="person" />

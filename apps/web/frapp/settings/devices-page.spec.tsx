@@ -43,6 +43,7 @@ vi.mock("@repo/hooks/signed-in-devices", async () => {
   };
 });
 
+import { settingsPageById } from "@repo/hooks";
 import { DevicesPage } from "./devices-page";
 
 const NOV_2 = new Date(2026, 10, 2, 12).toISOString();
@@ -167,6 +168,13 @@ describe("Signed-in devices on web (#6564)", () => {
     state.devices = { ...state.devices, data: undefined, isPending: true };
     const { unmount } = render(<DevicesPage />);
     expect(screen.queryByText("Jordan Reyes")).toBeNull();
+    // Named by the page, as the phone's is, never by its failure line.
+    expect(
+      screen.getByRole("status", { name: settingsPageById("devices").title }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("status", { name: "Couldn't load your devices" }),
+    ).toBeNull();
     unmount();
     state.devices = {
       ...state.devices,

@@ -1,4 +1,5 @@
 import {
+  CLIENT_DEVICE_HEADER,
   PRODUCTION_APP_ORIGIN,
   type ClientAnalyticsApp,
 } from '@repo/validation';
@@ -124,9 +125,6 @@ export function requestAppSeen(
   }
   return null;
 }
-
-/** Lower-case, as Node exposes it; `@repo/validation` names it for the SDK. */
-const CLIENT_DEVICE_HEADER = 'x-client-device';
 
 /**
  * What this request says about its device, for `member_devices` (#6564), or

@@ -57,7 +57,14 @@ export function joinPreviewOf(input: {
 }
 
 /** Whether joining opens in the new Frapp: `hold` while that isn't known. */
-export function useJoinPreview({ enabled = true } = {}): JoinPreview {
+export function useJoinPreview({
+  enabled = true,
+  latch = true,
+}: {
+  enabled?: boolean;
+  /** Whether a `new` answer here latches the flow (`latchesJoinFlow` in `join-paths.ts`). */
+  latch?: boolean;
+} = {}): JoinPreview {
   const { status } = useAuthSession();
   const signedIn = status === "authenticated";
   const preview = useNewFrappPreview({ enabled: enabled && signedIn });
@@ -75,7 +82,7 @@ export function useJoinPreview({ enabled = true } = {}): JoinPreview {
   });
   const answer = enabled ? decided : "today";
   useEffect(() => {
-    if (answer === "new") latchJoinFlow();
-  }, [answer]);
+    if (latch && answer === "new") latchJoinFlow();
+  }, [answer, latch]);
   return answer;
 }

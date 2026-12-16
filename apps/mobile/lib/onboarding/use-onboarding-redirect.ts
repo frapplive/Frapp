@@ -6,6 +6,7 @@ import {
   isBidFlowPath,
   isJoinFlowPath,
   JOIN_FLOW_PATH,
+  TERMS_FLOW_PATH,
 } from "@/frapp/onboarding/join/join-paths";
 import { useAuthGateDestination } from "./use-auth-gate";
 
@@ -50,6 +51,9 @@ export function useOnboardingRedirect(): void {
     if (
       destination === "terms" &&
       pathname !== "/terms" &&
+      // The new Frapp's Terms prompt (Cutover 4.6, #6564), where today's
+      // `/terms` hands the new look: sending it back would loop.
+      pathname !== TERMS_FLOW_PATH &&
       pathname !== "/create-chapter" &&
       pathname !== FOUND_FLOW_PATH
     ) {

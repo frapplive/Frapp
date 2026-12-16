@@ -11,6 +11,7 @@ import {
   useChannels,
 } from "./use-chat";
 import { useEvents } from "./use-events";
+import { landingChannelId, type LandingChannel } from "./landing-channel";
 import { useActiveChapterId } from "./use-frapp-client";
 import { useNotificationPreferences } from "./use-notifications";
 import { useTasks } from "./use-tasks";
@@ -50,6 +51,12 @@ export type WelcomeBackData = {
   rows: CatchUpRow[];
   /** The announcements channel, for Catch me up; null when there is none. */
   announcementsId: string | null;
+  /**
+   * The channel Continue opens, where the signed-in card waits: the
+   * chapter's landing channel (`landingChannelId`; a new device has no last
+   * channel, so the default, else `#general`, …). Null with no channel.
+   */
+  landingId: string | null;
 };
 
 /**
@@ -151,5 +158,6 @@ export function useWelcomeBackData(now: Date = new Date()): WelcomeBackData {
         })
       : [],
     announcementsId: announcements?.id ?? null,
+    landingId: landingChannelId(channelList as LandingChannel[], null),
   };
 }

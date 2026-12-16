@@ -1,7 +1,7 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Text } from "react-native";
-import { usePathname, useRouter } from "expo-router";
+import { useGlobalSearchParams, usePathname, useRouter } from "expo-router";
 
 type Read<T> = {
   data: T | undefined;
@@ -86,6 +86,7 @@ describe("the new Frapp's gate on the phone", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(usePathname).mockReturnValue("/x/chat");
+    vi.mocked(useGlobalSearchParams).mockReturnValue({});
     state.chapterId = "c1";
     state.isChapterResolving = false;
     state.chapters = read([member("c1")]);
@@ -261,6 +262,16 @@ describe("the new Frapp's gate on the phone", () => {
     draw();
     expect(state.createdAt.at(-1)).toBe("2024-01-01T00:00:00Z");
     expect(showsApp()).toBe(true);
+  });
+
+  it("keeps the page a member was headed to when it hands them to Welcome back (#6564 review)", () => {
+    vi.mocked(usePathname).mockReturnValue("/x/event");
+    vi.mocked(useGlobalSearchParams).mockReturnValue({ id: "e1" });
+    state.welcomeBack = "due";
+    draw();
+    expect(vi.mocked(router.replace).mock.calls).toEqual([
+      [`/x/welcome-back?to=${encodeURIComponent("/x/event?id=e1")}`],
+    ]);
   });
 
   it("a member who hasn't finished joining gets joining's welcome, not Welcome back (#6564)", () => {

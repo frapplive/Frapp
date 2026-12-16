@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useWelcomeBackData } from "@repo/hooks";
 import { WELCOME_BACK_WORDS } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
-import { channelPath, HOME_PATH } from "../../shell/places";
+import { channelPath, HOME_PATH, TABS } from "../../shell/places";
 import { Skeleton, SkeletonLine } from "../../ui/states";
 import { endJoinFlow } from "../join/join-preview";
 import { JoinFrame } from "../join/join-frame";
 import { NotificationsStep } from "../join/notifications-step";
 import { House } from "../house";
 import { owesSignedInCard, rememberHeldAccount } from "./welcome-back-memory";
+import {
+  WELCOME_BACK_TO_PARAM,
+  welcomeBackReturn,
+} from "./welcome-back-return";
 import { WelcomeBackScreen } from "./welcome-back-screen";
 
 /** Notifications is the one question asked here: the first of one. */
@@ -24,9 +28,12 @@ const SIGN_IN_PATH = "/sign-in";
  * gate sends a member whose account this phone has never held
  * (`welcomeBackDecision`): Welcome back, then 4.2's Notifications step
  * (each phone asks for itself; it finishes nothing, since this member
- * finished joining long ago), then the chapter's channel, where the
- * "Signed in on this iPhone" card waits once (`signed-in-card.tsx`).
- * Back after a long time, Catch me up opens Announcements instead.
+ * finished joining long ago), then the chapter's landing channel
+ * (`landingChannelId`), where the "Signed in on this iPhone" card waits
+ * once (`signed-in-card.tsx`), or the page the member was headed to when
+ * the gate sent them here (`to`, `welcome-back-return.ts`). Back after a
+ * long time, Catch me up opens Announcements instead, and Go to Messages
+ * opens the Messages tab, as on the web.
  *
  * Leaving marks the account held on this phone, so the gate lets it in and
  * Welcome back never shows here again.
@@ -35,6 +42,8 @@ export function WelcomeBackFlow() {
   const router = useRouter();
   const { status } = useAuthSession();
   const data = useWelcomeBackData();
+  const params = useLocalSearchParams<{ [WELCOME_BACK_TO_PARAM]?: string }>();
+  const asked = welcomeBackReturn(params[WELCOME_BACK_TO_PARAM]);
   const [step, setStep] = useState<"welcome" | "notifications">("welcome");
   const target = useRef<string>(HOME_PATH);
   const left = useRef(false);
@@ -95,13 +104,18 @@ export function WelcomeBackFlow() {
       chips={data.chips}
       away={data.away}
       rows={data.rows}
-      onContinue={() => onward(HOME_PATH)}
+      onContinue={() =>
+        onward(
+          asked ??
+            (data.landingId ? channelPath(data.landingId) : HOME_PATH),
+        )
+      }
       onCatchUp={() =>
         onward(
           data.announcementsId ? channelPath(data.announcementsId) : HOME_PATH,
         )
       }
-      onSkip={() => onward(HOME_PATH)}
+      onSkip={() => onward(TABS.messages.path)}
     />
   );
 }

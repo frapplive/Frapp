@@ -18,6 +18,22 @@ export const SIGN_IN_FLOW_PATH = "/x/sign-in";
 export const TERMS_FLOW_PATH = "/x/terms";
 
 /**
+ * Whether an answer of `new` on `pathname` latches the flow. Sign-in and the
+ * Terms prompt (today's and the new Frapp's) do not (#6564 review): they are
+ * not joining, and a latch set there would keep an account whose switch is
+ * off in the new join and welcome for the rest of the run, since only
+ * reaching a chapter ends it. A flow that was already joining stays latched.
+ */
+export function latchesJoinFlow(pathname: string): boolean {
+  return ![
+    "/sign-in",
+    "/terms",
+    SIGN_IN_FLOW_PATH,
+    TERMS_FLOW_PATH,
+  ].includes(pathname);
+}
+
+/**
  * The founder's path on the phone (Cutover 4.4, #6562): one route, its five
  * screens as state (`FOUND_STEPS` in `@repo/hooks/founding`). Founding flips
  * the account's membership count to 1 mid-flow, so every gate spares this

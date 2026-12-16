@@ -44,23 +44,30 @@ export function hydrateWelcomeBackMemory(): Promise<void> {
     } catch {
       // Unreadable: nothing held, the same as a fresh install.
     }
-    // Anything written in this run is newer than what was stored.
+    // Anything added in this run is newer than what was stored, and goes
+    // last; the list is capped as every write caps it.
     const stored = readHeldAccounts(rawHeld);
-    held = held ? [...new Set([...stored, ...held])] : stored;
+    held = (held ?? []).reduce(withHeldAccount, stored);
     cardFor ??= rawCard || null;
     changed();
   })();
   return hydration;
 }
 
-/** This phone has held `userId`: Welcome back never shows for it here again. */
+/**
+ * This phone has held `userId`: Welcome back never shows for it here again.
+ * Held in memory at once; written only once what a past run stored has been
+ * read and merged in, so a remember before the first read (joining's
+ * welcome on a cold launch, ahead of the gate) never overwrites the list.
+ */
 export function rememberHeldAccount(userId: string): void {
-  const next = withHeldAccount(held ?? [], userId);
-  held = next;
-  void AsyncStorage.setItem(HELD_KEY, JSON.stringify(next)).catch(() => {
-    // Memory still holds it for this run.
-  });
+  held = withHeldAccount(held ?? [], userId);
   changed();
+  void hydrateWelcomeBackMemory()
+    .then(() => AsyncStorage.setItem(HELD_KEY, JSON.stringify(held ?? [])))
+    .catch(() => {
+      // Memory still holds it for this run.
+    });
 }
 
 /** The first channel after Welcome back owes `userId` the signed-in card. */

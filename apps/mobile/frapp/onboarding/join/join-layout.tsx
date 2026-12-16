@@ -21,6 +21,7 @@ import {
   BID_FLOW_PATH,
   CHOOSE_CHAPTER_PATH,
   FOUND_FLOW_PATH,
+  latchesJoinFlow,
   SIGN_IN_FLOW_PATH,
   TERMS_FLOW_PATH,
   WELCOME_BACK_PATH,
@@ -71,7 +72,7 @@ export function JoinLayout() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useGlobalSearchParams<InviteParams>();
-  const preview = useJoinPreview();
+  const preview = useJoinPreview({ latch: latchesJoinFlow(pathname) });
   const token = inviteFromParams(params);
   const bidToken = typeof params.token === "string" ? params.token : null;
 

@@ -77,8 +77,9 @@ export type AppGateInput = {
   /** The page asked for is one this space does not serve. */
   outsideSpace?: boolean;
   /**
-   * Welcome back on a new device (`welcomeBackDecision`): `deciding` holds,
-   * `due` shows it. Left out, it never shows.
+   * Welcome back on a new device (`welcomeBackDecision`): `deciding` holds
+   * (never past `WELCOME_BACK_WAIT_MS`: `useWelcomeBackDecision` then answers
+   * `not-due`), `due` shows it. Left out, it never shows.
    */
   welcomeBack?: "deciding" | "due" | "not-due";
 };

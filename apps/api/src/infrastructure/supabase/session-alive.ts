@@ -16,6 +16,13 @@ const REMEMBERED = 20_000;
 /** Session id → when it was last found live. Process-wide. */
 const alive = new Map<string, number>();
 
+/**
+ * Session id → when this process signed it out. A lookup that began before
+ * then may still answer "live" from a read taken before the delete, and must
+ * not put the session back in `alive` (#6564 review).
+ */
+const forgotten = new Map<string, number>();
+
 /** One lookup per session across a burst of reads. */
 const lookups = new InFlightLookups<boolean>();
 
@@ -36,6 +43,7 @@ export async function sessionIsAlive(
 ): Promise<boolean> {
   const at = alive.get(sessionId);
   if (at !== undefined && now() - at < SESSION_ALIVE_FOR_MS) return true;
+  const asked = now();
   const live = await lookups.run(sessionId, async () => {
     const { data, error } = await supabase.rpc('member_session_alive', {
       p_session_id: sessionId,
@@ -43,17 +51,28 @@ export async function sessionIsAlive(
     if (error) throw new SupabaseQueryError(error);
     return data === true;
   });
+  const signedOut = forgotten.get(sessionId);
+  if (signedOut !== undefined && signedOut >= asked) {
+    // Signed out here while the lookup ran: its answer predates the delete.
+    alive.delete(sessionId);
+    return false;
+  }
   if (live) rememberBounded(alive, sessionId, now(), REMEMBERED);
   else alive.delete(sessionId);
   return live;
 }
 
 /** Drop what this process remembers of a session it just signed out. */
-export function forgetSession(sessionId: string): void {
+export function forgetSession(
+  sessionId: string,
+  now: () => number = Date.now,
+): void {
   alive.delete(sessionId);
+  rememberBounded(forgotten, sessionId, now(), REMEMBERED);
 }
 
 /** For specs: forget every session. */
 export function forgetAllSessions(): void {
   alive.clear();
+  forgotten.clear();
 }

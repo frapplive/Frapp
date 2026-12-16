@@ -28,6 +28,15 @@ export const WELCOME_BACK_FRESH_MS = 24 * 60 * 60 * 1000;
 /** Away this many days or more: the long-away variant ("Back after 41 days"). */
 export const LONG_AWAY_DAYS = 30;
 
+/**
+ * How long the gate waits on the reads Welcome back needs (the viewer's
+ * `users.id`, the devices list) before it lets the member in without it,
+ * as What's new waits on the account (`WHATS_NEW_ACCOUNT_WAIT_MS`). Welcome
+ * back never blocks entry: a member it gave up on is asked again on the
+ * next launch.
+ */
+export const WELCOME_BACK_WAIT_MS = 4000;
+
 /** How many accounts a device remembers having held; the oldest drop off. */
 export const HELD_ACCOUNTS_MAX = 20;
 
@@ -58,7 +67,8 @@ export function withHeldAccount(
 
 /**
  * What the gate makes of Welcome back:
- * - `deciding`: a read it needs has not answered. The gate holds.
+ * - `deciding`: a read it needs has not answered yet. The gate holds, for
+ *   `WELCOME_BACK_WAIT_MS` at most.
  * - `due`: show it before the app.
  * - `not-due`: straight in.
  */
@@ -72,6 +82,20 @@ export type WelcomeBackDecision = {
    * a chapter the member founded on this sign-in).
    */
   remember: boolean;
+  /**
+   * Not-due only because a read failed, went offline or took too long: the
+   * member goes in now and is asked again next launch. Once given up, the
+   * gate keeps the answer for the visit, so a read that answers late never
+   * pulls the member out of the app.
+   */
+  gaveUp?: true;
+};
+
+const DECIDING: WelcomeBackDecision = { gate: "deciding", remember: false };
+const GAVE_UP: WelcomeBackDecision = {
+  gate: "not-due",
+  remember: false,
+  gaveUp: true,
 };
 
 /** This device's own row in the devices list. */
@@ -89,8 +113,10 @@ export function thisDevice(
 export function welcomeBackDecision({
   held,
   userId,
+  userFailed = false,
   devices,
   devicesFailed,
+  waited = false,
   chapterCreatedAt,
   now = new Date(),
 }: {
@@ -98,20 +124,25 @@ export function welcomeBackDecision({
   held: readonly string[] | undefined;
   /** The viewer's `users.id`; null until it is known. */
   userId: string | null;
+  /** The `/v1/users/me` read failed or is paused offline. */
+  userFailed?: boolean;
   /** `useSignedInDevices`' answer. */
   devices: readonly SignedInDevice[] | undefined;
+  /** The devices read failed or is paused offline. */
   devicesFailed: boolean;
+  /** `WELCOME_BACK_WAIT_MS` has passed with a read still unanswered. */
+  waited?: boolean;
   /** When the chapter being opened was created. */
   chapterCreatedAt: string | null | undefined;
   now?: Date;
 }): WelcomeBackDecision {
-  if (held === undefined || !userId) return { gate: "deciding", remember: false };
+  // A read that fails, is paused offline or is slow never holds the app:
+  // straight in, asked again next launch.
+  if (held === undefined) return waited ? GAVE_UP : DECIDING;
+  if (!userId) return waited || userFailed ? GAVE_UP : DECIDING;
   if (held.includes(userId)) return { gate: "not-due", remember: false };
   if (devices === undefined) {
-    // A failed read never holds the app: straight in, asked again next time.
-    return devicesFailed
-      ? { gate: "not-due", remember: false }
-      : { gate: "deciding", remember: false };
+    return waited || devicesFailed ? GAVE_UP : DECIDING;
   }
   const signedInAt = Date.parse(thisDevice(devices)?.signed_in_at ?? "");
   // No sign-in time (a session from before signed-in devices began) or an

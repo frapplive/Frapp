@@ -24,6 +24,7 @@ import {
   isBidFlowPath,
   isJoinFlowPath,
   joinFlowPath,
+  latchesJoinFlow,
 } from "@/frapp/onboarding/join/join-paths";
 import { useJoinPreview } from "@/frapp/onboarding/join/join-preview";
 
@@ -98,7 +99,12 @@ export default function AuthLayout() {
   const authHandOff = HANDED_TO_NEW_AUTH[pathname];
   const handsOff =
     HANDED_TO_NEW_JOIN.includes(pathname) || authHandOff !== undefined;
-  const joinPreview = useJoinPreview({ enabled: handsOff });
+  // Sign-in and the Terms prompt read the switch without latching the join
+  // flow (`latchesJoinFlow`).
+  const joinPreview = useJoinPreview({
+    enabled: handsOff,
+    latch: latchesJoinFlow(pathname),
+  });
 
   if (destination === "hold") {
     return null;

@@ -13,13 +13,15 @@ const gate = vi.hoisted(() => ({
   destination: "tabs" as string,
   joinPreview: "today" as string,
   previewAsked: [] as boolean[],
+  latched: [] as boolean[],
 }));
 vi.mock("@/lib/onboarding/use-auth-gate", () => ({
   useAuthGateDestination: () => gate.destination,
 }));
 vi.mock("@/frapp/onboarding/join/join-preview", () => ({
-  useJoinPreview: ({ enabled }: { enabled: boolean }) => {
+  useJoinPreview: ({ enabled, latch }: { enabled: boolean; latch: boolean }) => {
     gate.previewAsked.push(enabled);
+    gate.latched.push(latch);
     return enabled ? gate.joinPreview : "today";
   },
 }));
@@ -45,6 +47,7 @@ beforeEach(() => {
   gate.destination = "tabs";
   gate.joinPreview = "today";
   gate.previewAsked = [];
+  gate.latched = [];
   vi.mocked(usePathname).mockReturnValue("/");
   vi.mocked(useGlobalSearchParams).mockReturnValue({});
 });
@@ -243,5 +246,27 @@ describe("(auth) layout and the new Frapp's sign-in and Terms", () => {
     const tree = render();
     expect(redirectTarget(tree)).toBe("/join");
     act(() => tree.unmount());
+  });
+});
+
+describe("(auth) layout and the join flow's latch (#6564 review)", () => {
+  it.each(["/sign-in", "/terms"])(
+    "reads the switch on %s without latching the join flow",
+    (path) => {
+      vi.mocked(usePathname).mockReturnValue(path);
+      gate.destination = path === "/terms" ? "terms" : "sign-in";
+      gate.joinPreview = "new";
+      render();
+      expect(gate.previewAsked.at(-1)).toBe(true);
+      expect(gate.latched.every((latch) => !latch)).toBe(true);
+    },
+  );
+
+  it("still latches on today's joining screens", () => {
+    vi.mocked(usePathname).mockReturnValue("/join");
+    gate.destination = "join";
+    gate.joinPreview = "new";
+    render();
+    expect(gate.latched.at(-1)).toBe(true);
   });
 });

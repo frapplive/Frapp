@@ -675,9 +675,10 @@ bid night is here too: `/bid-night`, the projector page a recruitment chair puts
 Today's app has no page there, so it is also in `NEW_ADDRESS_ROUTES`, and leaving the preview, or
 the address opened without the cookie, lands on Recruitment (`/rush`). Since Cutover 4.6
 ([#6564](https://github.com/frapplive/Frapp/issues/6564)) sign-in is here too, at `/x/sign-in`,
-served at today's `/sign-in` and `/sign-up` with the cookie on (`SIGN_IN_ROUTES` in
-`frapp/preview.js`). Those two are signed-out addresses the proxy never gates, so they stay out of
-`NEW_FRAPP_ROUTES`, and a browser that has never had a member signed in keeps today's sign-in until
+served at today's `/sign-in` with the cookie on (`SIGN_IN_ROUTES` in `frapp/preview.js`).
+`/sign-up` stays on today's page, which the new sign-in links to, until Paul decides whether
+password sign-up goes (`AUTH_FLIP_MAP` in `frapp/flip-map.ts`). `/sign-in` is a signed-out address
+the proxy never gates, so it stays out of `NEW_FRAPP_ROUTES`, and a browser that has never had a member signed in keeps today's sign-in until
 the flip. The other pages here join through
 `NEW_FRAPP_ROUTES`, but have no line in
 `SHELL_PAGES`: the way-back walk names them in `NEW_TREE_OWES`, and the address walk in
@@ -947,9 +948,12 @@ On Paul's go. Everything that decides which app a member gets changes here, and 
    their specs walk every route there, and the PR can't land while either map's `STILL_BUILDING`
    lists a route or its `STILL_OWED` an address today's page still answers, or a job its new page
    lacks (`lacks`, such as managing a posting, #7840). The web map's `by` rules
-   are the finer redirects `preview.js` holds behind the switch today, which step 3 deletes. The
-   maps don't cover the auth, onboarding and public routes (web `(auth)` other than `/check-in`,
-   `(public)` and `/dashboard`, the phone's `(auth)`), which Stage 4 (#6459) and `PUBLIC_ROUTES` own.
+   are the finer redirects `preview.js` holds behind the switch today, which step 3 deletes. Since
+   Cutover 4.6 (#6564) each map also has an `AUTH_FLIP_MAP` for the signed-out pages (web `(auth)`
+   other than `/check-in`, the phone's `(auth)`), and the PR can't land while web's
+   `AUTH_STILL_BUILDING` lists one either (today `/sign-up`, waiting on Paul's call on password
+   sign-up, `/desktop-sign-in` and `/no-access`). The maps don't cover `(public)` and `/dashboard`,
+   which `PUBLIC_ROUTES` owns.
 3. The preview machinery goes, since it would now misroute everyone: the rewrites and redirects in
    `apps/web/frapp/preview.js` and their use in `next.config.js`, the `frapp_new` cookie, the `x/`
    gates (web's `PreviewGate`, `NewFrappPrefetch`'s preview check, and the phone's `x/_layout.tsx`), the switch rows on both apps, the

@@ -29,6 +29,11 @@ export const SIGN_IN_WORDS = {
   otherWays: "Other ways to sign in",
   /** Today's password accounts, tucked under the ways in. */
   havePassword: "Have a password?",
+  /**
+   * Today's password sign-up, kept reachable from the new sign-in until
+   * Paul decides whether it goes (#6564).
+   */
+  passwordSignUp: "Create an account with a password",
   passwordLabel: "Password",
   signIn: "Sign in",
 
@@ -41,6 +46,8 @@ export const SIGN_IN_WORDS = {
   confirmLine: (masked: string) => EMAIL_CODE_COPY.unconfirmed(masked),
   sendAgainIn: (seconds: number) => `Send again in ${countdownClock(seconds)}`,
   sendAgain: "Send again",
+  /** After a check that failed for a reason other than a wrong code. */
+  tryAgain: "Try again",
 
   /** The API stopped taking the session (an account deleted elsewhere). */
   sessionEnded:
@@ -87,23 +94,32 @@ export function countdownClock(seconds: number): string {
 }
 
 /**
- * The seconds before Send again is offered, counting down once a second
- * from `initial`, and `restart` for after a new email goes out (GoTrue
- * allows one a minute). Zero means it can be sent.
+ * The seconds before Send again is offered, counting down from `initial`,
+ * and `restart` for after a new email goes out (GoTrue allows one a minute).
+ * Zero means it can be sent. Counted from a deadline, not by ticks, so time
+ * spent in Mail (an app in the background, a suspended tab) still counts.
  */
-export function useSendAgainCountdown(initial: number): {
+export function useSendAgainCountdown(
+  initial: number,
+  now: () => number = Date.now,
+): {
   seconds: number;
   restart: (seconds: number) => void;
 } {
-  const [seconds, setSeconds] = useState(() => Math.max(0, initial));
+  const [until, setUntil] = useState(() => now() + Math.max(0, initial) * 1000);
+  // A tick only makes the hook read the clock again; the seconds are always
+  // what is left until the deadline.
+  const [, setTick] = useState(0);
+  const seconds = Math.max(0, Math.ceil((until - now()) / 1000));
+  const waiting = seconds > 0;
   useEffect(() => {
-    if (seconds <= 0) return undefined;
-    const timer = setTimeout(() => setSeconds((left) => left - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [seconds]);
+    if (!waiting) return undefined;
+    const timer = setInterval(() => setTick((tick) => tick + 1), 1000);
+    return () => clearInterval(timer);
+  }, [waiting, until]);
   const restart = useCallback(
-    (next: number) => setSeconds(Math.max(0, next)),
-    [],
+    (next: number) => setUntil(now() + Math.max(0, next) * 1000),
+    [now],
   );
   return { seconds, restart };
 }

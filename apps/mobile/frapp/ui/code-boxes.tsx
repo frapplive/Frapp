@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Platform,
   Pressable,
@@ -63,6 +63,12 @@ export function CodeBoxes({
   const lit = glow === "gold" && value.length > 0 ? value.length - 1 : null;
   // The box the next digit goes into.
   const next = Math.min(value.length, length - 1);
+  // Back into the field when the code is cleared and it answers again (a
+  // wrong code), so the keyboard returns without a tap: making the field
+  // not editable while it was checked dropped it (#6564 review).
+  useEffect(() => {
+    if (autoFocus && !disabled && value === "") field.current?.focus();
+  }, [autoFocus, disabled, value]);
 
   return (
     <Pressable

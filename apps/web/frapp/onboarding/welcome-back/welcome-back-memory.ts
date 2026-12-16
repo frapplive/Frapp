@@ -57,7 +57,16 @@ function subscribe(listener: () => void): () => void {
 /** This browser has held `userId`: Welcome back never shows for it here again. */
 export function rememberHeldAccount(userId: string): void {
   read();
-  held = withHeldAccount(held ?? [], userId);
+  // Read again before writing: another tab may have added an account since
+  // this one first read, and a write from what this tab read would drop it.
+  let stored: string[] = [];
+  try {
+    stored = readHeldAccounts(window.localStorage.getItem(HELD_KEY));
+  } catch {
+    // Refused: this visit's memory is all there is.
+  }
+  const merged = (held ?? []).reduce(withHeldAccount, stored);
+  held = withHeldAccount(merged, userId);
   write(HELD_KEY, JSON.stringify(held));
   changed();
 }

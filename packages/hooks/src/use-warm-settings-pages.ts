@@ -46,7 +46,7 @@ export function useWarmSettingsPages(
 /**
  * How many of a list's first pages start their reads as Settings opens
  * (#7605), beside the page it opens on: the ones a member most often opens
- * next, without asking for all twenty. Web's window and the phone's lists
+ * next, without asking for all of them. Web's window and the phone's lists
  * both read it here.
  */
 export const WARM_ON_OPEN = 3;

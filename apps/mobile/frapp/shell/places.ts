@@ -722,7 +722,7 @@ export function serviceReviewPath(): string {
 
 /**
  * One page of the phone's two Settings lists (3F, #6456),
- * `/x/settings-page?page=<id>`: the same twenty pages as web's window.
+ * `/x/settings-page?page=<id>`: the same pages as web's window.
  */
 export function settingsPageRoute(
   page: { id: string },

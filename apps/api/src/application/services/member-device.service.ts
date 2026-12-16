@@ -103,9 +103,6 @@ export class MemberDeviceService {
     sessionId: string,
     currentSessionId: string | undefined,
   ): Promise<void> {
-    if (!UUID_PATTERN.test(sessionId)) {
-      throw new NotFoundError('That device is not signed in');
-    }
     if (sessionId === currentSessionId) {
       throw new InvalidInputError(
         'This device signs out from its own menu, not from the devices list',

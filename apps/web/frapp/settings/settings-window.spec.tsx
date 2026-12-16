@@ -253,7 +253,7 @@ describe("the Settings window", () => {
     state.permissions = ["*"];
     state.council = true;
     render(<SettingsWindow area="personal" />);
-    // The six under User, then the council's three: what its routes serve.
+    // The User pages, then the council's three: what its routes serve.
     expect(
       list()
         .getAllByRole("button")

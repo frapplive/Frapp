@@ -1,6 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useReducedMotion } from "react-native-reanimated";
 import type { WelcomeBackData } from "@repo/hooks";
 
@@ -39,6 +39,7 @@ vi.mock("@/lib/notifications/use-push-primer", () => ({
 import { JOIN_WORDS, WELCOME_BACK_WORDS } from "@repo/validation";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
+import { channelPath, HOME_PATH, TABS } from "../../shell/places";
 import { FrappUi } from "../../ui/provider";
 import { WelcomeBackFlow } from "./welcome-back-flow";
 import {
@@ -56,6 +57,7 @@ const base: WelcomeBackData = {
   away: null,
   rows: [],
   announcementsId: "ch-announce",
+  landingId: "ch-general",
 };
 
 /**
@@ -78,6 +80,7 @@ describe("the phone's Welcome back flow (#6564)", () => {
     resetWelcomeBackMemoryForTests();
     vi.mocked(useReducedMotion).mockReturnValue(true);
     state.data = { ...base };
+    vi.mocked(useLocalSearchParams).mockReturnValue({});
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -102,12 +105,13 @@ describe("the phone's Welcome back flow (#6564)", () => {
     expect(words).not.toContain("Welcome back, Jordan.");
   });
 
-  it("Continue asks for notifications on this phone, then opens the chapter", async () => {
+  it("Continue asks for notifications on this phone, then opens the chapter's landing channel", async () => {
     draw();
     await press.press(WELCOME_BACK_WORDS.next);
     expect(screenText(tree!)).toContain(JOIN_WORDS.turnOnNotifications);
     await press.press(JOIN_WORDS.notNow);
-    expect(router.replace).toHaveBeenCalledWith("/x/chat");
+    // A channel, where the signed-in card is mounted, not the list.
+    expect(router.replace).toHaveBeenCalledWith(channelPath("ch-general"));
     // Joining was finished long ago: Notifications finishes nothing.
     expect(state.updateOnboarding).not.toHaveBeenCalled();
     expect(memory?.held).toContain("u-jordan");
@@ -128,11 +132,54 @@ describe("the phone's Welcome back flow (#6564)", () => {
     );
   });
 
-  it("Go to Messages skips to the chapter", async () => {
+  it("Go to Messages opens the Messages tab, as on the web", async () => {
     state.data = { ...base, away: { days: 41, newFaces: 0 } };
     draw();
     await press.press(WELCOME_BACK_WORDS.skip);
     await press.press(JOIN_WORDS.notNow);
-    expect(router.replace).toHaveBeenCalledWith("/x/chat");
+    expect(router.replace).toHaveBeenCalledWith(TABS.messages.path);
+  });
+
+  it("Continue opens Chat when the chapter has no channel to land in", async () => {
+    state.data = { ...base, landingId: null };
+    draw();
+    await press.press(WELCOME_BACK_WORDS.next);
+    await press.press(JOIN_WORDS.notNow);
+    expect(router.replace).toHaveBeenCalledWith(HOME_PATH);
+  });
+
+  it("Continue finishes on the page the member was headed to (#6564 review)", async () => {
+    vi.mocked(useLocalSearchParams).mockReturnValue({
+      to: "/x/event?id=e1",
+    });
+    draw();
+    await press.press(WELCOME_BACK_WORDS.next);
+    await press.press(JOIN_WORDS.notNow);
+    expect(router.replace).toHaveBeenCalledWith("/x/event?id=e1");
+  });
+
+  it("never follows a `to` outside the new Frapp", async () => {
+    vi.mocked(useLocalSearchParams).mockReturnValue({
+      to: "https://elsewhere.example/x/",
+    });
+    draw();
+    await press.press(WELCOME_BACK_WORDS.next);
+    await press.press(JOIN_WORDS.notNow);
+    expect(router.replace).toHaveBeenCalledWith(channelPath("ch-general"));
+  });
+
+  it("Catch me up still opens Announcements when a page was asked for", async () => {
+    vi.mocked(useLocalSearchParams).mockReturnValue({
+      to: "/x/event?id=e1",
+    });
+    state.data = {
+      ...base,
+      away: { days: 41, newFaces: 0 },
+      rows: [{ kind: "announcements", count: 6, latest: "Formal tickets" }],
+    };
+    draw();
+    await press.press(WELCOME_BACK_WORDS.catchUp);
+    await press.press(JOIN_WORDS.notNow);
+    expect(router.replace).toHaveBeenCalledWith(channelPath("ch-announce"));
   });
 });
