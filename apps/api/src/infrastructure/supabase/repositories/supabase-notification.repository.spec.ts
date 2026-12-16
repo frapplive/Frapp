@@ -737,9 +737,11 @@ describe('SupabaseNotificationRepository — withholding blocked senders', () =>
   });
 
   it('counts the limit over the rows it serves, not the rows it withholds', async () => {
+    // One chat row and one other row (#7080): the newest chat row served is
+    // past the two withheld ones.
     const rows = await harness.expectTenantScoped(CHAPTER_B, () =>
       repo.findByUser(USER_SHARED, CHAPTER_B, {
-        limit: 2,
+        limit: 1,
         withholdChatFrom: [BLOCKED],
       }),
     );
@@ -774,6 +776,49 @@ describe('SupabaseNotificationRepository — withholding blocked senders', () =>
     );
 
     expect(rows).toHaveLength(6);
+  });
+});
+
+describe('SupabaseNotificationRepository.findByUser — chat rows keep to their own page (#7080)', () => {
+  /** 60 chat rows newer than one task row, with twins in the other chapter. */
+  const rows = [inA, inB].flatMap((scope, side) => {
+    const prefix = side === 0 ? '0a' : '0b';
+    const chat = Array.from({ length: 60 }, (_, index) =>
+      scope({
+        id: `${prefix}000000-0000-4000-9300-${String(index).padStart(12, '0')}`,
+        user_id: USER_SHARED,
+        title: 'Chat',
+        body: `message ${index}`,
+        data: { target: { screen: 'chat', channelId: 'channel-1' } },
+        read_at: null,
+        created_at: `2026-04-01T00:${String(index).padStart(2, '0')}:00.000Z`,
+      }),
+    );
+    const task = scope({
+      id: `${prefix}000000-0000-4000-9300-999999999999`,
+      user_id: USER_SHARED,
+      title: 'New task',
+      body: 'Set up for rush',
+      data: { target: { screen: 'tasks', taskId: 'task-1' } },
+      read_at: null,
+      created_at: '2026-03-31T00:00:00.000Z',
+    });
+    return [...chat, task];
+  });
+
+  it('still serves an older unread task row under 60 newer chat rows', async () => {
+    const harness = createTenantHarness({ tables: { notifications: rows } });
+    const repo = new SupabaseNotificationRepository(harness.client);
+
+    const served = await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.findByUser(USER_SHARED, CHAPTER_B, { limit: 50 }),
+    );
+
+    // 50 chat rows and the task row, newest first across both reads: the
+    // task row is the oldest, so last.
+    expect(served).toHaveLength(51);
+    expect(served[0]?.body).toBe('message 59');
+    expect(served.at(-1)?.id).toBe('0b000000-0000-4000-9300-999999999999');
   });
 });
 

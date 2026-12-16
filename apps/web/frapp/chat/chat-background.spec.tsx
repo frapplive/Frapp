@@ -41,6 +41,12 @@ import {
   useConversationBackground,
   type BackgroundChannel,
 } from "@repo/hooks/conversation-background";
+import { FrappClientProvider } from "@repo/hooks";
+import { useWaitingBackground } from "@repo/hooks/kept-chat-backgrounds";
+import {
+  clearKeptChatBackgrounds,
+  keepChatBackgroundsInThisBrowser,
+} from "@/lib/chat/kept-chat-backgrounds";
 import { ChatBackground } from "./chat-background";
 
 /**
@@ -63,10 +69,7 @@ const stored = (paint: string, over: Partial<Stored> = {}): Stored => ({
 /** The open channel, following the chapter's default. */
 const OPEN: BackgroundChannel = { id: "ch-1", type: "PUBLIC" };
 
-function draw(
-  data: Stored | undefined,
-  channel: BackgroundChannel = OPEN,
-) {
+function draw(data: Stored | undefined, channel: BackgroundChannel = OPEN) {
   state.data = data;
   return render(<Behind channel={channel} />).container;
 }
@@ -149,8 +152,9 @@ describe("ChatBackground on web", () => {
 
   it("keeps the chapter photo's first address when the channel's read signs the same file again (#8028)", () => {
     const photoOf = (container: HTMLElement) =>
-      container.querySelector<HTMLElement>('[data-slot="chat-background-image"]')
-        ?.style.backgroundImage ?? "";
+      container.querySelector<HTMLElement>(
+        '[data-slot="chat-background-image"]',
+      )?.style.backgroundImage ?? "";
     state.chapterDefault = {
       paint: "photo",
       photo_url: "https://files.test/bg/chapter.jpg?token=first",
@@ -258,5 +262,67 @@ describe("ChatBackground on web", () => {
 
   it("draws plain for a photo with no address", () => {
     expect(draw(stored("photo")).firstChild).toBeNull();
+  });
+});
+
+describe("the waiting pane's background (#8037)", () => {
+  function Waiting({ channelId }: { channelId: string }) {
+    return <ChatBackground background={useWaitingBackground(channelId)} />;
+  }
+  const signedIn = (channelId: string, userId: string | null = "user-1") =>
+    render(
+      <FrappClientProvider
+        client={{} as never}
+        chapterId="chapter-1"
+        userId={userId}
+      >
+        <Waiting channelId={channelId} />
+      </FrappClientProvider>,
+    ).container;
+
+  beforeEach(() => {
+    keepChatBackgroundsInThisBrowser();
+  });
+  afterEach(() => {
+    clearKeptChatBackgrounds();
+  });
+
+  it("draws what a channel last resolved to in this browser, from the first frame, after a reload", () => {
+    window.localStorage.setItem(
+      "frapp.chat-backgrounds.user-1.chapter-1",
+      JSON.stringify([["ch-letters", "letters"]]),
+    );
+    const drawn = signedIn("ch-letters").firstElementChild;
+    expect(drawn?.getAttribute("data-chat-background")).toBe("letters");
+  });
+
+  it("draws it before the sign-in has named the account, which on web is after the first render", () => {
+    window.localStorage.setItem(
+      "frapp.chat-backgrounds.user-1.chapter-1",
+      JSON.stringify([["ch-letters", "letters"]]),
+    );
+    const drawn = signedIn("ch-letters", null).firstElementChild;
+    expect(drawn?.getAttribute("data-chat-background")).toBe("letters");
+  });
+
+  it("keeps a direct conversation plain, and guesses nothing for a channel never opened here", () => {
+    window.localStorage.setItem(
+      "frapp.chat-backgrounds.user-1.chapter-1",
+      JSON.stringify([["ch-dm", "plain"]]),
+    );
+    expect(signedIn("ch-dm").firstChild).toBeNull();
+    expect(signedIn("ch-new").firstChild).toBeNull();
+  });
+
+  it("keeps an answered read for the next reload, and forgets it at sign-out", () => {
+    state.data = stored("letters");
+    signedIn("ch-open");
+    expect(
+      window.localStorage.getItem("frapp.chat-backgrounds.user-1.chapter-1"),
+    ).toBe(JSON.stringify([["ch-open", "letters"]]));
+    clearKeptChatBackgrounds();
+    expect(
+      window.localStorage.getItem("frapp.chat-backgrounds.user-1.chapter-1"),
+    ).toBeNull();
   });
 });

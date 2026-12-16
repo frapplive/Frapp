@@ -233,7 +233,9 @@ const READS = {
   chat_sidebar_preferences: 1,
   events: 1,
   new_frapp_preview: 1,
-  notifications: 1,
+  // The inbox's first page: its chat rows and its other rows, read apart so
+  // chat can't push a task off the page (#7080).
+  notifications: 2,
   role_tiers: 1,
   roles: 1,
   'rpc/get_channel_unread_counts': 1,

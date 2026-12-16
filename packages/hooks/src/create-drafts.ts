@@ -7,6 +7,13 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import {
+  dropAllKeptDrafts,
+  hasKeptDraft,
+  onDropAllKeptDrafts,
+  readKeptDraft,
+  writeKeptDraft,
+} from "./kept-drafts";
 
 /**
  * A form the new chat's plus opens (R6Composer; web #6450 step 3c, the
@@ -26,25 +33,30 @@ export type CreateKind = "poll" | "event" | "task";
  *
  * A form owns its fields while it is open and reports each edit here; only
  * which forms hold a draft is read back as state, for the plus's Draft mark.
+ *
+ * They live in the one form-draft store (`kept-drafts.ts`, #7092), so the
+ * sign-out, account swap and chapter switch that drop every kept draft drop
+ * these too, and the Draft marks go with them.
  */
-const drafts = new Map<string, unknown>();
 const listeners = new Set<() => void>();
 let version = 0;
 
 const keyOf = (viewerId: string | null, channelId: string, kind: CreateKind) =>
-  `${viewerId ?? ""}\u0000${channelId}\u0000${kind}`;
+  `draft:create\u0000${viewerId ?? ""}\u0000${channelId}\u0000${kind}`;
 
 function changed() {
   version += 1;
   for (const listener of listeners) listener();
 }
 
+onDropAllKeptDrafts(changed);
+
 export function keptCreateDraft<T>(
   viewerId: string | null,
   channelId: string,
   kind: CreateKind,
 ): T | undefined {
-  return drafts.get(keyOf(viewerId, channelId, kind)) as T | undefined;
+  return readKeptDraft<T>(keyOf(viewerId, channelId, kind));
 }
 
 /** Keeps `draft`, or drops the kept one when `draft` is `undefined`. */
@@ -55,11 +67,10 @@ export function keepCreateDraft(
   draft: unknown,
 ): void {
   const key = keyOf(viewerId, channelId, kind);
-  const had = drafts.has(key);
-  if (draft === undefined) drafts.delete(key);
-  else drafts.set(key, draft);
+  const had = hasKeptDraft(key);
+  writeKeptDraft(key, draft);
   // Only whether one is kept is state: typing doesn't re-render the chat.
-  if (had !== drafts.has(key)) changed();
+  if (had !== hasKeptDraft(key)) changed();
 }
 
 function subscribe(listener: () => void) {
@@ -80,15 +91,14 @@ export function useKeptCreateKinds(
   );
   const kinds = new Set<CreateKind>();
   for (const kind of ["poll", "event", "task"] as const) {
-    if (drafts.has(keyOf(viewerId, channelId, kind))) kinds.add(kind);
+    if (hasKeptDraft(keyOf(viewerId, channelId, kind))) kinds.add(kind);
   }
   return kinds;
 }
 
-/** Forgets every kept draft: for tests. */
+/** Forgets every kept create draft: for tests. */
 export function forgetCreateDrafts(): void {
-  drafts.clear();
-  changed();
+  dropAllKeptDrafts();
 }
 
 /**

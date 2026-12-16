@@ -118,12 +118,29 @@ export function readKeptSend<T>(key: string): T | undefined {
   return sends.get(key) as T | undefined;
 }
 
-/** Sign-out, another account, another chapter. Also the test seam. */
+/**
+ * Told when every draft goes at once, so a reader that shows which drafts
+ * are kept (the chat plus's Draft marks, `create-drafts.ts`) shows none.
+ */
+const dropAllListeners = new Set<() => void>();
+
+export function onDropAllKeptDrafts(listener: () => void): () => void {
+  dropAllListeners.add(listener);
+  return () => {
+    dropAllListeners.delete(listener);
+  };
+}
+
+/**
+ * Sign-out, another account, another chapter. Also the test seam. The chat
+ * plus's create drafts live in this store too (#7092), so they go with it.
+ */
 export function dropAllKeptDrafts(): void {
   drafts.clear();
   panels.clear();
   sends.clear();
   sendOutcomes.clear();
+  dropAllListeners.forEach((listener) => listener());
 }
 
 /**

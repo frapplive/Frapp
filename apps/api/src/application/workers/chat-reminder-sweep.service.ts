@@ -147,7 +147,7 @@ export class ChatReminderSweepService {
           reminder: true,
           // The inbox withholds a chat row whose sender the member blocked,
           // and every chat row with no sender once they block anyone
-          // (`notChatFrom`), so the row names one: the author, or for an
+          // (`senderNotIn`), so the row names one: the author, or for an
           // imported author with no account, the member themselves, whom
           // they can't block.
           senderId: message.sender_id ?? reminder.user_id,

@@ -24824,7 +24824,7 @@ export interface operations {
     NotificationController_listNotifications_v1: {
         parameters: {
             query?: {
-                /** @description Max notifications to return. Integers outside 1–200 are rejected; omitted defaults to 50 after clamp. */
+                /** @description Max notifications of each kind to return: up to this many chat notifications and, apart, up to this many of every other kind, merged newest first, so the page can hold twice this many (#7080). Integers outside 1–200 are rejected; omitted defaults to 50 after clamp. */
                 limit?: number;
             };
             header?: never;

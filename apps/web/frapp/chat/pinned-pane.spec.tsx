@@ -67,7 +67,7 @@ function pane(props: Partial<Parameters<typeof PinnedPane>[0]> = {}) {
     <PinnedPane
       channelId="c1"
       loadedPins=""
-      canUnpin={false}
+      canManage={false}
       {...handlers}
       {...props}
     />,
@@ -170,7 +170,7 @@ describe("the pinned pane", () => {
 
   it("gives an officer the menu, Go to message and Unpin, and a press on the pin does nothing", async () => {
     pins.data = [pin("a")];
-    const { onGo } = pane({ canUnpin: true });
+    const { onGo } = pane({ canManage: true });
     await userEvent.click(screen.getByRole("article"));
     expect(onGo).not.toHaveBeenCalled();
     await userEvent.click(
@@ -189,7 +189,7 @@ describe("the pinned pane", () => {
 
   it("unpins for someone who can pin", async () => {
     pins.data = [pin("a")];
-    const { onUnpin } = pane({ canUnpin: true });
+    const { onUnpin } = pane({ canManage: true });
     await userEvent.click(
       screen.getByRole("button", {
         name: moreLabel(SIDE_PANE_WORDS.pinOf("Person u2")),
@@ -199,6 +199,30 @@ describe("the pinned pane", () => {
       screen.getByRole("menuitem", { name: MESSAGE_MENU_WORDS.unpin }),
     );
     expect(onUnpin).toHaveBeenCalledWith("a");
+  });
+
+  it("still lets an officer unpin in the audit log, where nobody can pin (#7042)", async () => {
+    pins.data = [pin("a", { is_pinned: true })];
+    const { onUnpin } = pane({ canManage: true, isAuditLog: true });
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: moreLabel(SIDE_PANE_WORDS.pinOf("Person u2")),
+      }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: MESSAGE_MENU_WORDS.unpin }),
+    );
+    expect(onUnpin).toHaveBeenCalledWith("a");
+  });
+
+  it("gives a member no Unpin in the audit log", () => {
+    pins.data = [pin("a", { is_pinned: true })];
+    pane({ canManage: false, isAuditLog: true });
+    expect(
+      screen.queryByRole("button", {
+        name: moreLabel(SIDE_PANE_WORDS.pinOf("Person u2")),
+      }),
+    ).toBeNull();
   });
 
   it("leaves out a blocked member's pin and a deleted one, and counts only the first", () => {
@@ -226,7 +250,7 @@ describe("the pinned pane", () => {
       <PinnedPane
         channelId="c1"
         loadedPins="a,b"
-        canUnpin={false}
+        canManage={false}
         onGo={onGo}
         onUnpin={onUnpin}
         onClose={onClose}

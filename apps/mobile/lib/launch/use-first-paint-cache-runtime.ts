@@ -9,6 +9,10 @@ import {
   type ChannelCache,
 } from "@repo/chat-core/types";
 import { CHANNEL_LIST_KEY, chatBlockKeys } from "@repo/hooks";
+import {
+  configureKeptChatBackgrounds,
+  hydrateKeptChatBackgrounds,
+} from "@repo/hooks/kept-chat-backgrounds";
 import { useAuthSession } from "@/lib/auth-session";
 import {
   firstPaintGeneration,
@@ -16,6 +20,7 @@ import {
   seedFirstPaint,
   withTail,
   withoutTail,
+  writeKeptBackgrounds,
   writeKeptBlockFloor,
   writeKeptChannels,
   writeKeptMe,
@@ -95,6 +100,24 @@ export function useFirstPaintCacheRuntime(): void {
       tailsRead = true;
       seedFirstPaint(queryClient, kept);
       holdBlockFloor(kept.blockFloor);
+      // Each channel's last background, for one opened before the list
+      // (#8037); written from here on under this scope's generation.
+      const backgrounds = hydrateKeptChatBackgrounds(
+        user,
+        chapter,
+        kept.backgrounds,
+      );
+      // One kept while the disk was read is in memory only: write it now,
+      // since keeping the same channel again writes nothing.
+      if (backgrounds.length > 0) {
+        writeKeptBackgrounds(generation, user, chapter, backgrounds);
+      }
+      configureKeptChatBackgrounds({
+        write: (userId, chapterId, entries) => {
+          if (userId !== user || chapterId !== chapter) return;
+          writeKeptBackgrounds(generation, user, chapter, entries);
+        },
+      });
       // A timeline that loaded (or was refused) before the disk answered is
       // written now, in front of the kept ones.
       if (dirtyTails.size > 0 || droppedTails.size > 0) scheduleTails(true);
@@ -203,6 +226,7 @@ export function useFirstPaintCacheRuntime(): void {
       if (tailTimer) clearTimeout(tailTimer);
       unsubscribe();
       holdBlockFloor(null);
+      configureKeptChatBackgrounds(null);
     };
   }, [queryClient, scopeUser, chapterId]);
 }

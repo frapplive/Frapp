@@ -37,6 +37,7 @@ import {
   type ChapterCategoryRow,
 } from "@repo/hooks";
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
+import { useWaitingBackground } from "@repo/hooks/kept-chat-backgrounds";
 import {
   CHANNEL_LIST_WORDS,
   CHANNEL_VIEW_WORDS,
@@ -78,6 +79,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { toast } from "../ui/toast";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ChatBackground } from "./chat-background";
 import { ConversationSkeleton } from "./conversation-skeleton";
 import { Conversation } from "./conversation";
 import {
@@ -125,7 +127,9 @@ export function ChatPage() {
   if (state.kind === "open") {
     return <Conversation key={state.channel.id} channel={state.channel} />;
   }
-  return <ConversationWaiting state={state.kind} />;
+  return (
+    <ConversationWaiting state={state.kind} channelId={state.waitingFor} />
+  );
 }
 
 /**
@@ -602,7 +606,10 @@ function useNamedConversation(
   loaded: boolean,
   refetch: () => Promise<unknown>,
   land = true,
-): ConversationState {
+): ConversationState & {
+  /** The conversation being waited for, when one is known (#8037). */
+  waitingFor: string | null;
+} {
   const params = useSearchParams();
   const go = useGoToConversation();
   const named = params.get(CHANNEL_PARAM);
@@ -672,28 +679,48 @@ function useNamedConversation(
     if (id && viewerId) writeLastChannel(viewerId, chapterId, id, view);
   }, [id, viewerId, chapterId, view]);
 
-  return state;
+  return { ...state, waitingFor: prefetchId };
 }
 
-/** The pane while a conversation is found, or when there is none to show. */
-function ConversationWaiting({ state }: { state: ConversationState["kind"] }) {
-  const line =
-    state === "gone"
-      ? CHANNEL_VIEW_WORDS.gone
-      : state === "none"
-        ? CHANNEL_LIST_WORDS.none
-        : null;
+/**
+ * The pane while a conversation is found, or when there is none to show.
+ * While it loads it draws the background the conversation will (#8037):
+ * what that channel resolved to last time on this device, then its own read
+ * (`useWaitingBackground`), never a guess at the chapter's default, which a
+ * direct conversation would flash.
+ */
+function ConversationWaiting({
+  state,
+  channelId,
+}: {
+  state: ConversationState["kind"];
+  channelId: string | null;
+}) {
+  const background = useWaitingBackground(line(state) ? null : channelId);
+  const said = line(state);
   return (
     <Pane>
-      {line ? (
+      {said ? (
         <PaneBody className="fr:items-center fr:justify-center">
-          <EmptyLine>{line}</EmptyLine>
+          <EmptyLine>{said}</EmptyLine>
         </PaneBody>
       ) : (
-        <PaneBody className="fr:px-0 fr:pt-0 fr:pb-0">
-          <ConversationSkeleton />
+        <PaneBody className="fr:relative fr:px-0 fr:pt-0 fr:pb-0">
+          <ChatBackground background={background} />
+          <div className="fr:relative fr:flex fr:min-h-0 fr:flex-1 fr:flex-col">
+            <ConversationSkeleton />
+          </div>
         </PaneBody>
       )}
     </Pane>
   );
+}
+
+/** What the waiting pane says instead of loading, if anything. */
+function line(state: ConversationState["kind"]): string | null {
+  return state === "gone"
+    ? CHANNEL_VIEW_WORDS.gone
+    : state === "none"
+      ? CHANNEL_LIST_WORDS.none
+      : null;
 }

@@ -1376,7 +1376,8 @@ export function Conversation({
       <PinnedPane
         channelId={channelId}
         loadedPins={loadedPins}
-        canUnpin={canManage && !isAuditLog}
+        canManage={canManage}
+        isAuditLog={isAuditLog}
         onGo={goTo}
         onUnpin={(messageId) =>
           void setPinned(messageId, false)

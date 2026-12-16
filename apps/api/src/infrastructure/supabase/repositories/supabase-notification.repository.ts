@@ -74,26 +74,34 @@ export class SupabaseNotificationRepository implements INotificationRepository {
     chapterId: string,
     options: { limit: number; withholdChatFrom?: readonly string[] },
   ): Promise<Notification[]> {
-    let query = this.supabase
+    const limit = clampListLimit(options.limit);
+    const withheld = options.withholdChatFrom ?? [];
+    // Two bounded reads, merged newest first (#7080): a busy chat writes a row
+    // per message, and one read of the newest `limit` rows let those push a
+    // task assignment or a reminder off the page, where neither the inbox nor
+    // the badge could see it. Each kind now gets its own `limit`.
+    const chatRows = this.rowsOf(userId, chapterId).eq(
+      'data->target->>screen',
+      'chat',
+    );
+    const notFrom = withheld.length > 0 ? senderNotIn(withheld) : null;
+    const [others, chat] = await Promise.all([
+      newestRows(this.rowsOf(userId, chapterId).or(NOT_CHAT), limit),
+      // A block list too long for one URL withholds every chat row, so
+      // there is nothing to read.
+      notFrom === WITHHOLD_ALL
+        ? Promise.resolve([])
+        : newestRows(notFrom ? chatRows.or(notFrom) : chatRows, limit),
+    ]);
+    return [...others, ...chat].sort(newestFirst);
+  }
+
+  private rowsOf(userId: string, chapterId: string) {
+    return this.supabase
       .from('notifications')
       .select('*')
       .eq('user_id', userId)
       .eq('chapter_id', chapterId);
-
-    const withheld = options.withholdChatFrom ?? [];
-    if (withheld.length > 0) {
-      query = query.or(notChatFrom(withheld));
-    }
-
-    // Always bounded (#4410): the history only grows, and a read with no limit
-    // is cut at PostgREST's cap with no error. `id` breaks ties between rows
-    // one statement wrote with the same `now()`, so the cut is stable.
-    const { data, error } = await query
-      .order('created_at', { ascending: false })
-      .order('id', { ascending: false })
-      .limit(clampListLimit(options.limit));
-    if (error) throw new SupabaseQueryError(error);
-    return data ?? [];
   }
 
   async findById(id: string, chapterId: string): Promise<Notification | null> {
@@ -307,36 +315,64 @@ export class SupabaseNotificationRepository implements INotificationRepository {
 }
 
 /**
- * The PostgREST `.or()` filter that keeps a row unless it is a chat row from one
- * of `senderIds` or a chat row with no recorded sender (#2715).
+ * The newest `limit` rows a read names. Always bounded (#4410): the history
+ * only grows, and a read with no limit is cut at PostgREST's cap with no
+ * error. `id` breaks ties between rows one statement wrote with the same
+ * `now()`, so the cut is stable.
+ */
+async function newestRows(
+  query: ReturnType<SupabaseNotificationRepository['rowsOf']>,
+  limit: number,
+): Promise<Notification[]> {
+  const { data, error } = await query
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(limit);
+  if (error) throw new SupabaseQueryError(error);
+  return data ?? [];
+}
+
+/**
+ * Every row that isn't a chat row. Three-valued logic does the work, so read
+ * it before simplifying it: a row with no `target`, or no `screen`, is kept by
+ * `is.null`, because a bare `neq.chat` is NULL on it and NULL does not match.
+ */
+const NOT_CHAT = 'data->target->>screen.is.null,data->target->>screen.neq.chat';
+
+/** Newest first, `id` breaking ties as each read orders them. */
+function newestFirst(a: Notification, b: Notification): number {
+  if (a.created_at !== b.created_at) {
+    return a.created_at < b.created_at ? 1 : -1;
+  }
+  return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
+}
+
+/** `senderNotIn`'s answer when the list can't be sent: no chat row is served. */
+const WITHHOLD_ALL = Symbol('withhold every chat row');
+
+/**
+ * The PostgREST `.or()` filter, for the chat read, that leaves out a chat row
+ * from one of `senderIds` and a chat row with no recorded sender (#2715).
  *
- * Three-valued logic does the work, so read it before simplifying it:
- * - a row with no `target`, or no `screen`, is kept by `is.null`: a bare
- *   `neq.chat` is NULL on it, and NULL does not match;
- * - a non-chat row is kept by `neq.chat`;
- * - a chat row is kept only by the `not.in`, which is true for a sender outside
- *   the list and NULL, so not a match, for a row with no `senderId`. Every chat
- *   row written before the worker recorded senders is therefore withheld from a
- *   member who has blocked anyone in the chapter. Its sender can't be resolved
- *   (the row names the channel, not the message), and a list that can't be
- *   evaluated is not an empty one.
+ * `not.in` is true for a sender outside the list and NULL, so not a match,
+ * for a row with no `senderId`. Every chat row written before the worker
+ * recorded senders is therefore withheld from a member who has blocked anyone
+ * in the chapter. Its sender can't be resolved (the row names the channel, not
+ * the message), and a list that can't be evaluated is not an empty one.
  *
  * The ids are block-list rows, never client input; they are quoted anyway, as
  * every `.or()` string in this layer is.
  */
-function notChatFrom(senderIds: readonly string[]): string {
-  const keepNonChat = [
-    'data->target->>screen.is.null',
-    'data->target->>screen.neq.chat',
-  ];
+function senderNotIn(
+  senderIds: readonly string[],
+): string | typeof WITHHOLD_ALL {
   const list = inTextList(senderIds);
   // One ordered, limited query can't be chunked, and a list past the budget
   // would make the URL too long and fail the whole read (`chunk-ids.ts` has the
-  // measurement). That takes a block list of about 80 members, so past it the
-  // list withholds every chat row instead: the fail-closed side, and still a
-  // history.
+  // measurement). That takes a block list of about 80 members, so past it every
+  // chat row is withheld instead: the fail-closed side, and still a history.
   if (inListCost(senderIds) > IN_FILTER_CHAR_BUDGET) {
-    return keepNonChat.join(',');
+    return WITHHOLD_ALL;
   }
-  return [...keepNonChat, `data->>senderId.not.in.${list}`].join(',');
+  return `data->>senderId.not.in.${list}`;
 }

@@ -22,7 +22,10 @@ export interface INotificationRepository {
   create(data: Partial<Notification>): Promise<Notification | null>;
   createMany(data: Partial<Notification>[]): Promise<Notification[]>;
   /**
-   * The member's newest in-app rows in this chapter.
+   * The member's newest in-app rows in this chapter: up to `limit` chat rows
+   * (`data.target.screen` is `chat`) and, apart, up to `limit` rows of every
+   * other kind, merged newest first (#7080), so a busy chat never pushes a
+   * task or a reminder off the page. The answer can hold `2 × limit` rows.
    *
    * `withholdChatFrom`, when non-empty, leaves out every chat row (`data.target
    * .screen` is `chat`) whose `data.senderId` is one of those users, and every

@@ -24,6 +24,10 @@ import {
 import { useRolePreviewStore } from "@/lib/stores/role-preview-store";
 import { useClaimChapterSync } from "@/lib/auth/use-claim-chapter-sync";
 import { wipeFirstChunkCache } from "@/lib/chat/first-chunk-wipe";
+import {
+  clearKeptChatBackgrounds,
+  keepChatBackgroundsInThisBrowser,
+} from "@/lib/chat/kept-chat-backgrounds";
 import { clearCachedAccent } from "@/lib/theme/accent-cache";
 import { clearShellCache } from "@/lib/shell-cache/shell-cache-clear";
 import { ShellCacheSync } from "@/lib/shell-cache/shell-cache-sync";
@@ -31,6 +35,8 @@ import {
   handleRejectedSession,
   leaveWhenSignedOutElsewhere,
 } from "@/lib/auth/rejected-session";
+
+keepChatBackgroundsInThisBrowser();
 
 /**
  * First value and same-value updates must not clear: those are hydrate /
@@ -236,6 +242,9 @@ export function FrappProvider({
     // Every batch but the new account's: the page may already have made one
     // for it in this commit, and that one stays.
     if (previous && previous !== authUserId) {
+      // Kept per member and chapter, so a chapter switch keeps them (#8037),
+      // as the phone does; another account or a sign-out drops them.
+      clearKeptChatBackgrounds();
       onAccountSwapRef.current?.(authUserId ?? null);
       useRolePreviewStore.getState().stop();
     }

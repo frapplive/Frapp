@@ -672,12 +672,27 @@ vi.mock("./more-panes", () => ({
     <div data-testid="pane">links {channelId}</div>
   ),
 }));
+// What the pinned pane was handed, for who may unpin (#7042).
+const pinnedProps = vi.hoisted(() => ({
+  last: null as null | { canManage: boolean; isAuditLog?: boolean },
+}));
 vi.mock("./pinned-pane", () => ({
-  PinnedPane: ({ onGo }: { onGo: (id: string) => void }) => (
-    <div data-testid="pane">
-      pinned<button onClick={() => onGo("m1")}>go</button>
-    </div>
-  ),
+  PinnedPane: ({
+    onGo,
+    canManage,
+    isAuditLog,
+  }: {
+    onGo: (id: string) => void;
+    canManage: boolean;
+    isAuditLog?: boolean;
+  }) => {
+    pinnedProps.last = { canManage, isAuditLog };
+    return (
+      <div data-testid="pane">
+        pinned<button onClick={() => onGo("m1")}>go</button>
+      </div>
+    );
+  },
 }));
 vi.mock("./search-pane", () => ({
   SearchPane: ({
@@ -1064,6 +1079,18 @@ describe("a pane the sidebar asks for (#7833, #7899)", () => {
     expect(pane()).toContain("details");
     await press("ask pinned");
     expect(pane()).toContain("pinned");
+  });
+
+  it("hands the audit log's pinned list who may unpin, so an officer still can (#7042)", async () => {
+    page.permissions = ["channels:manage"];
+    render(
+      <OpenChannelProvider>
+        <Ask channelId="c1" pane="pinned" />
+        <Conversation channel={{ ...CHANNEL, is_audit_log: true }} />
+      </OpenChannelProvider>,
+    );
+    await press("ask pinned");
+    expect(pinnedProps.last).toEqual({ canManage: true, isAuditLog: true });
   });
 
   it("opens no details in a direct conversation, which has none", async () => {

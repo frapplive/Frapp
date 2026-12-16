@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
+import { canChangeMessagePin } from "@repo/chat-core/message-actions";
 import { pinnedByName } from "@repo/chat-core/pins";
 import { normalizeRow, type ChatMessage } from "@repo/chat-core/types";
 import { formatDay, formatTimestampFull } from "@repo/formatting";
@@ -50,7 +51,8 @@ import { Words } from "./message-row";
 export function PinnedPane({
   channelId,
   loadedPins,
-  canUnpin,
+  canManage,
+  isAuditLog = false,
   onGo,
   onUnpin,
   onClose,
@@ -63,7 +65,12 @@ export function PinnedPane({
    */
   loadedPins: string;
   /** `channels:manage`: the viewer may pin and unpin here. */
-  canUnpin: boolean;
+  canManage: boolean;
+  /**
+   * The chapter's audit log, where a pin may still be taken off though none
+   * may be added (`canChangeMessagePin`, the message menu's rule, #7042).
+   */
+  isAuditLog?: boolean;
   onGo: (messageId: string) => void;
   onUnpin: (messageId: string) => void;
   onClose: () => void;
@@ -106,7 +113,12 @@ export function PinnedPane({
         onClose={back ? undefined : onClose}
       />
       {pins.isError && !pins.data ? (
-        <div className={cn("fr:flex fr:flex-1 fr:items-center fr:justify-center", edgeClass)}>
+        <div
+          className={cn(
+            "fr:flex fr:flex-1 fr:items-center fr:justify-center",
+            edgeClass,
+          )}
+        >
           <ErrorCard
             title={SIDE_PANE_WORDS.pinnedFailed}
             error={pins.error}
@@ -122,7 +134,13 @@ export function PinnedPane({
           <SkeletonRow lead="person" />
         </Skeleton>
       ) : (
-        <div data-scroll-gutter className={cn("fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:pb-4", edgeClass)}>
+        <div
+          data-scroll-gutter
+          className={cn(
+            "fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:pb-4",
+            edgeClass,
+          )}
+        >
           <div className="fr:flex fr:flex-col fr:gap-2.5">
             {shown.length === 0 && hidden === 0 ? (
               <EmptyLine>{SIDE_PANE_WORDS.noPins}</EmptyLine>
@@ -131,7 +149,7 @@ export function PinnedPane({
               <PinnedMessage
                 key={message.id}
                 message={message}
-                canUnpin={canUnpin}
+                canUnpin={canChangeMessagePin(message, canManage, isAuditLog)}
                 onGo={onGo}
                 onUnpin={onUnpin}
               />
