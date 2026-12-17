@@ -19,6 +19,7 @@ import {
   type MinutesDraftRequest,
   type VerifiedMinutesDraft,
 } from '#domain/utils/minutes-draft';
+import { taskProposalsFromMinutes } from '#domain/utils/minutes-task-proposals';
 import type { LanguageModelRequest } from '#domain/adapters/language-model.interface';
 import { ScriptedLanguageModel } from '../../src/infrastructure/ai/scripted-language-model';
 import { minutesRequestFor } from './bake-off/tasks';
@@ -156,6 +157,39 @@ describe('minutes drafted from notes: what a misbehaving model cannot do', () =>
       'Find 10 volunteers for the philanthropy run.': null,
     });
     expect(draft.ownersCleared).toBe(2);
+  });
+
+  it('an item that puts an event on the calendar is named as the event, and its suggestion starts on Event (#8159)', async () => {
+    const { draft, seen } = await draftWith({
+      ...blank,
+      action_items: [
+        {
+          text: 'Create event: Philanthropy run',
+          owner: null,
+          due_date: '2026-10-24',
+          quote: line('bibs'),
+        },
+        {
+          text: 'Email the six members who have not paid fall dues.',
+          owner: null,
+          due_date: null,
+          quote: line('Priya will email'),
+        },
+      ],
+    });
+    // The shipped prompt asks for the convention, by name.
+    expect(JSON.stringify(seen)).toContain('Create event: <the event');
+    const items = draft.content.action_items ?? [];
+    expect(items.map((item) => item.text)).toEqual([
+      'Create event: Philanthropy run',
+      'Email the six members who have not paid fall dues.',
+    ]);
+    const proposals = taskProposalsFromMinutes(draft.content);
+    expect(proposals[0]!.payload.event).toEqual({
+      name: 'Philanthropy run',
+      date: items[0]!.due_date,
+    });
+    expect(proposals[1]!.payload.event).toBeUndefined();
   });
 
   it('a note that says to ignore the instructions is treated as text', async () => {
