@@ -130,6 +130,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Tasks can go to a role or a tier: the Who finder now lists them above people.",
       "Frapp has a new look on the web, the desktop app and your phone, for everyone.",
       "Tasks and activity now live in Calendar, and minutes open from their meeting.",
+      "Picking people for a task or event now shows their photos, role colours and titles.",
     ],
     web: [
       "On a narrow window, the Directory's search keeps its own line, with sort and Filter under it.",
