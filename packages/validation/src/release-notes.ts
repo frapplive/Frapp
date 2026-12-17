@@ -138,6 +138,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Sign in on a new phone or browser and Frapp welcomes you back to your chapter, with what came with you.",
       "Start minutes now offers Upload a meeting transcript, so a call's exported transcript drafts the minutes.",
       "Whoever makes an event can now edit or delete it, even without officer permissions.",
+      "Change an event's name, time, place and details right where you read them on the web.",
     ],
     phone: [
       "On Android, linking Discord in Settings now brings you back to Linked apps.",
