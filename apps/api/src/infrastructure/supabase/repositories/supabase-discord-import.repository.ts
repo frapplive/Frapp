@@ -646,9 +646,7 @@ export class SupabaseDiscordImportRepository implements IDiscordImportRepository
     externalMessageIds: string[],
   ): Promise<Map<string, string>> {
     const found = new Map<string, string>();
-    for (let i = 0; i < externalMessageIds.length; i += MESSAGE_BATCH_SIZE) {
-      const slice = externalMessageIds.slice(i, i + MESSAGE_BATCH_SIZE);
-      if (slice.length === 0) continue;
+    for (const slice of chunkIds(externalMessageIds, MESSAGE_BATCH_SIZE)) {
       const { data, error } = await this.supabase
         .from('chat_messages')
         .select('id, external_message_id')

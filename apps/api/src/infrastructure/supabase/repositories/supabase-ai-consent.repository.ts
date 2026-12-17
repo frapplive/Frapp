@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { SUPABASE_CLIENT } from '../supabase.provider';
 import type { FrappSupabaseClient, TablesInsert } from '../database.types';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { chunkIds } from '#domain/utils/chunk-ids';
 import { fetchAllPages } from '../supabase.utils';
 import type {
   ChapterAiSettings,
@@ -15,7 +16,6 @@ import type {
 const SETTINGS_SELECT =
   'chapter_id, ask_enabled, meeting_notes_enabled, chat_source_enabled, nudges_enabled, updated_by, updated_at';
 const CONSENT_SELECT = 'user_id, sheet_version, accepted, answered_at';
-const ID_BATCH = 200;
 
 /**
  * `chapter_ai_settings` and `user_ai_consents` through the service role
@@ -172,13 +172,13 @@ export class SupabaseAiConsentRepository implements IAiConsentRepository {
     const accepted: string[] = [];
     // In batches, so a channel with hundreds of authors never builds a
     // request URL PostgREST or a proxy refuses.
-    for (let start = 0; start < unique.length; start += ID_BATCH) {
+    for (const batch of chunkIds(unique)) {
       const { data, error } = await this.supabase
         .from('user_ai_consents')
         .select('user_id')
         .eq('sheet_version', sheetVersion)
         .eq('accepted', true)
-        .in('user_id', unique.slice(start, start + ID_BATCH));
+        .in('user_id', batch);
       if (error) throw new SupabaseQueryError(error);
       for (const row of data ?? []) accepted.push(row.user_id);
     }

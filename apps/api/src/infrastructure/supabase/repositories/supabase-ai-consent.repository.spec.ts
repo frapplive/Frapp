@@ -146,6 +146,26 @@ describe('SupabaseAiConsentRepository — tenant scope', () => {
       ).resolves.toEqual([USER_A]);
       await expect(repo.findAcceptedUserIds([], 2)).resolves.toEqual([]);
     });
+
+    it('findAcceptedUserIds reads a long author list in batches of 100', async () => {
+      const others = Array.from(
+        { length: 150 },
+        (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+      );
+      await expect(
+        repo.findAcceptedUserIds([...others, USER_A], 2),
+      ).resolves.toEqual([USER_A]);
+      const reads = harness.ops.filter(
+        (op) => op.table === 'user_ai_consents' && op.mode === 'select',
+      );
+      expect(
+        reads.map(
+          (op) =>
+            (op.filters.find((f) => f.column === 'user_id')?.value as string[])
+              .length,
+        ),
+      ).toEqual([100, 51]);
+    });
   });
 
   // A cross-chapter listing for the daily sweep (#3930), so it reads every
