@@ -12,6 +12,7 @@ import {
   TASK_SUBTASKS_MAX,
   TASK_SUGGESTION_AUDIENCES,
   TASK_TITLE_MAX_LENGTH,
+  EVENT_NAME_MAX_LENGTH,
   isTaskRepeatRule,
   taskRepeatRuleOnDay,
   type TaskProofKind,
@@ -35,6 +36,7 @@ import type {
 import { TaskService } from './task.service';
 import { OpenTaskService } from './open-task.service';
 import { MeetingService } from './meeting.service';
+import { EventService } from './event.service';
 import type { TaskAudienceTarget } from './task-audience.service';
 
 /** A drafted description longer than this is cut, not refused. */
@@ -112,6 +114,21 @@ export interface TaskSuggestionPayload {
    * when set.
    */
   recurrence_rule?: string;
+  /**
+   * Set only on a suggestion from minutes whose action item describes an
+   * event to hold (#8159): the event's own name ("Rush postering night",
+   * not "Create the event for…") and its day when the minutes said one.
+   * The card's Task / Event switch then starts on Event. Present only when
+   * set, so an older suggestion reads as a task.
+   */
+  event?: TaskSuggestionEventHint;
+}
+
+/** What an action item says about the event it describes (#8159). */
+export interface TaskSuggestionEventHint {
+  name: string;
+  /** `YYYY-MM-DD`, or null when the minutes named no day. */
+  date: string | null;
 }
 
 /** Where a proposal came from, as the kind is told. */
@@ -228,7 +245,19 @@ export function readTaskPayload(
       followed_by: followerOrNull(payload.followed_by),
     }),
     ...repeatOf(payload.recurrence_rule),
+    ...eventHint(payload.event),
   };
+}
+
+/**
+ * An action item's event hint (#8159), cleaned: a name, cut to an event
+ * name's length, and a day or null. Anything else is no hint.
+ */
+function eventHint(value: unknown): { event?: TaskSuggestionEventHint } {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const input = value as Record<string, unknown>;
+  const name = text(input.name, EVENT_NAME_MAX_LENGTH);
+  return name ? { event: { name, date: dateOrNull(input.date) } } : {};
 }
 
 /** The fields that say who a suggested task is for. */
@@ -436,6 +465,20 @@ function existingTaskIdOf(payload: AiSuggestionPayload): string | null {
 }
 
 /**
+ * The event an accept says this suggestion became (#8159): one the officer
+ * just made in New event from the card's Event side, or one the chapter
+ * already had (Same event). Like `existing_task_id`, only an officer's
+ * accept sets it, and nothing is made.
+ */
+export function existingEventIdOf(
+  // A row read with only some columns (a test's, or a narrow select) has
+  // none: it names no event.
+  payload: AiSuggestionPayload | null | undefined,
+): string | null {
+  return uuidOrNull(payload?.existing_event_id);
+}
+
+/**
  * Suggested tasks (#4313 is the first producer: tasks from minutes). Accepting
  * one creates the task through {@link TaskService.create} as the officer who
  * accepted, so it is their task exactly as if they had typed it: the assignee
@@ -464,8 +507,20 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
     fields: TASK_CHANGE_FIELDS,
     view: taskChangeView,
     withGuess: taskWithGuess,
-    linksExisting: (payload) => existingTaskIdOf(payload) !== null,
+    linksExisting: (payload) =>
+      existingTaskIdOf(payload) !== null || existingEventIdOf(payload) !== null,
     readSaved: async ({ chapterId, payload }) => {
+      const eventId = existingEventIdOf(payload);
+      if (eventId) {
+        // The event, in the fields one task shows: its name as the title,
+        // and its first day as the day.
+        const event = await this.events.findById(eventId, chapterId);
+        return {
+          title: event.name,
+          description: event.description,
+          due_date: event.start_date ?? event.start_time.slice(0, 10),
+        };
+      }
       const existingId = existingTaskIdOf(payload);
       if (!existingId) return null;
       const task = await this.tasks.findById(existingId, chapterId);
@@ -485,6 +540,7 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
     private readonly tasks: TaskService,
     private readonly openTasks: OpenTaskService,
     private readonly meetings: MeetingService,
+    private readonly events: EventService,
   ) {}
 
   describeBatch(count: number): string {
@@ -538,6 +594,11 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
             : followerOrNull(input.followed_by),
       }),
       ...repeat,
+      // Only minutes carry an event hint: it is the drafter's reading of an
+      // action item (#8159).
+      ...(context.sourceType === MEETING_SOURCE_TYPE
+        ? eventHint(input.event)
+        : {}),
     });
   }
 
@@ -546,6 +607,15 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
     edits: Record<string, unknown>,
   ): AiSuggestionPayload {
     const next = readTaskPayload(payload);
+    if (edits.existing_event_id !== undefined) {
+      const event = uuidOrNull(edits.existing_event_id);
+      if (!event) throw new BadRequestException('Name the event.');
+      if (edits.existing_task_id !== undefined) {
+        throw new BadRequestException('Name a task or an event, not both.');
+      }
+      // Nothing is made here either: the event exists.
+      return { ...toPayload(next), existing_event_id: event };
+    }
     if (edits.existing_task_id !== undefined) {
       const existing = uuidOrNull(edits.existing_task_id);
       if (!existing) throw new BadRequestException('Name the existing task.');
@@ -656,7 +726,7 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
   }
 
   assertAcceptable(payload: AiSuggestionPayload): void {
-    if (existingTaskIdOf(payload)) return;
+    if (existingTaskIdOf(payload) || existingEventIdOf(payload)) return;
     const task = readTaskPayload(payload);
     if (!task.title) {
       throw new BadRequestException({
@@ -709,6 +779,17 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
     payload: AiSuggestionPayload;
     source?: { type: string; id: string };
   }): Promise<{ resultId: string }> {
+    const eventId = existingEventIdOf(input.payload);
+    if (eventId) {
+      // Missing, another chapter's, or one this officer can't see answers
+      // 404, as the event route does, so naming it confirms nothing.
+      const event = await this.events.findById(
+        eventId,
+        input.chapterId,
+        input.userId,
+      );
+      return { resultId: event.id };
+    }
     const existingId = existingTaskIdOf(input.payload);
     if (existingId) {
       // Missing or another chapter's answers 404, as the task route does.

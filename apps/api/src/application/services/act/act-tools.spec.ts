@@ -919,6 +919,7 @@ describe('CreateTaskActTool', () => {
       { create } as never,
       {} as never,
       {} as never,
+      {} as never,
     );
     const payload = kind.normalizeProposal(
       (drafted as { payload: Record<string, unknown> }).payload,

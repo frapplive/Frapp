@@ -71,6 +71,18 @@ export class ActionItemTaskRefDto {
   who!: ActionItemTaskWhoDto;
 }
 
+/** The event an action item's suggestion became (#8159), for its chip. */
+export class ActionItemEventDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({ format: 'date-time' })
+  start_time!: string;
+}
+
 /**
  * Where an action item of posted minutes stands as a task, for the minutes'
  * row. Every minutes reader is told who has it and whether it is to do,
@@ -119,6 +131,14 @@ export class MeetingActionItemTaskDto {
   })
   task!: ActionItemTaskRefDto | null;
 
+  @ApiProperty({
+    type: ActionItemEventDto,
+    nullable: true,
+    description:
+      "The event the item's suggestion became (#8159: Create event or Same event), for a viewer who may see that event; null otherwise. Such an item is `done`, given to nobody, with `task` null.",
+  })
+  event!: ActionItemEventDto | null;
+
   static from(mark: ActionItemTask): MeetingActionItemTaskDto {
     return {
       index: mark.index,
@@ -138,6 +158,13 @@ export class MeetingActionItemTaskDto {
               audience_name: mark.task.who.audience_name,
               assignee_ids: mark.task.who.assignee_ids,
             },
+          }
+        : null,
+      event: mark.event
+        ? {
+            id: mark.event.id,
+            name: mark.event.name,
+            start_time: mark.event.start_time,
           }
         : null,
     };

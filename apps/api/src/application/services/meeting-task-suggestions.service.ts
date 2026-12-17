@@ -42,6 +42,8 @@ import {
 } from './ai-suggestion.service';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { MeetingService } from './meeting.service';
+import { EventService } from './event.service';
+import { existingEventIdOf } from './ai-suggestion-task-kind';
 import { assertModuleEnabled, type EnabledModules } from './module-gate';
 import { RbacService } from './rbac.service';
 import {
@@ -51,8 +53,11 @@ import {
 } from './task.service';
 import { isRefusal } from '#domain/errors/domain-error';
 
-/** What an action item's box follows: its task, or an unclaimed posting's mark. */
-type ItemTarget = PostingFollow;
+/**
+ * What an action item's box follows: its task, an unclaimed posting's mark,
+ * or the event its suggestion became (#8159).
+ */
+type ItemTarget = PostingFollow | { eventId: string };
 
 /**
  * How long a claim on an item may stand empty before another officer takes
@@ -95,7 +100,28 @@ export interface ActionItemTask {
    * above for builds that read it here.
    */
   task: { id: string; who: TaskDoneMark['who'] } | null;
+  /**
+   * The event the item's suggestion became (#8159: Create event, or Same
+   * event), for a viewer who may see that event; null otherwise, and for
+   * every item that became a task. An item that became an event is done:
+   * it asked for the event, and the event is on the calendar.
+   */
+  event: ActionItemEvent | null;
 }
+
+/** An action item's event (#8159), as its chip names it. */
+export interface ActionItemEvent {
+  id: string;
+  name: string;
+  start_time: string;
+}
+
+/** Who an event mark names: nobody, since an event is not given to anyone. */
+const NOBODY_HAS_IT: TaskDoneMark['who'] = {
+  audience: null,
+  audience_name: null,
+  assignee_ids: [],
+};
 
 /**
  * Whether a mark's task is the viewer's own: a task for one member, and that
@@ -174,6 +200,7 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     private readonly itemTasks: IMeetingActionItemTaskRepository,
     private readonly rbac: RbacService,
     private readonly messages: MinutesMessagesService,
+    private readonly events: EventService,
   ) {}
 
   /**
@@ -203,7 +230,7 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
   ): Promise<ActionItemTask[]> {
     // Throws for minutes the viewer may not read, as the minutes' own read.
     const { meeting } = await this.meetings.get(chapterId, meetingId, viewerId);
-    const marks = await this.marksFor(chapterId, meeting);
+    const marks = await this.marksFor(chapterId, meeting, viewerId);
     return options.withTask
       ? marks
       : marks.map((mark) => ({
@@ -239,7 +266,7 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
       const items = readMeetingContent(meeting.content).action_items;
       if (items.length === 0) continue;
       const marks = new Map(
-        (await this.marksFor(chapterId, meeting)).map((mark) => [
+        (await this.marksFor(chapterId, meeting, viewerId)).map((mark) => [
           mark.index,
           mark,
         ]),
@@ -617,6 +644,9 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     const target = (await this.targetsByKey(chapterId, rows, links)).get(key);
     if (!target) return null;
     if ('open' in target) return this.openMark(target.open);
+    // An item that became an event is not free to be a task (#8159). Its
+    // event isn't named here: only that it has one.
+    if ('eventId' in target) return this.eventMark(null);
     const mark = (await this.tasks.doneMarks(chapterId, [target.taskId])).get(
       target.taskId,
     );
@@ -633,6 +663,21 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
       who: mark.who,
       status: statusOf(mark),
       task: { id: taskId, who: mark.who },
+      event: null,
+    };
+  }
+
+  /** An item whose suggestion became an event (#8159): done, given to nobody. */
+  private eventMark(
+    event: ActionItemEvent | null,
+  ): Omit<ActionItemTask, 'index'> {
+    return {
+      done: true,
+      group: null,
+      who: NOBODY_HAS_IT,
+      status: 'done',
+      task: null,
+      event,
     };
   }
 
@@ -644,6 +689,7 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
       who: mark.who,
       status: statusOf(mark),
       task: null,
+      event: null,
     };
   }
 
@@ -676,11 +722,23 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     links: MeetingActionItemTaskLink[],
   ): Promise<Map<string, ItemTarget>> {
     const targetOf = new Map<string, ItemTarget>();
-    const accepted = rows.flatMap((row) =>
+    const decided = rows.flatMap((row) =>
       row.status === 'accepted' && row.result_id && row.dedupe_key
-        ? [{ key: row.dedupe_key, id: row.result_id }]
+        ? [
+            {
+              key: row.dedupe_key,
+              id: row.result_id,
+              event: existingEventIdOf(row.payload) !== null,
+            },
+          ]
         : [],
     );
+    // An accept that became an event (#8159) follows the event, never a
+    // task or a posting.
+    for (const row of decided) {
+      if (row.event) targetOf.set(row.key, { eventId: row.id });
+    }
+    const accepted = decided.filter((row) => !row.event);
     const orphaned = links.flatMap((link) =>
       !link.task_id && link.task_group_id ? [link.task_group_id] : [],
     );
@@ -712,6 +770,7 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
   private async marksFor(
     chapterId: string,
     meeting: Meeting,
+    viewerId: string,
   ): Promise<ActionItemTask[]> {
     if (meeting.status !== 'posted') return [];
     const items = readMeetingContent(meeting.content).action_items;
@@ -734,13 +793,38 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     const taskIds = wanted.flatMap(({ target }) =>
       'taskId' in target ? [target.taskId] : [],
     );
-    const marks =
+    const eventIds = wanted.flatMap(({ target }) =>
+      'eventId' in target ? [target.eventId] : [],
+    );
+    const [marks, events] = await Promise.all([
       taskIds.length > 0
-        ? await this.tasks.doneMarks(chapterId, taskIds)
-        : new Map<string, TaskDoneMark>();
+        ? this.tasks.doneMarks(chapterId, taskIds)
+        : new Map<string, TaskDoneMark>(),
+      // Only events the viewer may see are named; one deleted since, or
+      // hidden from them, leaves its item as if it had none.
+      eventIds.length > 0
+        ? this.events.findVisibleByIds(eventIds, chapterId, viewerId)
+        : [],
+    ]);
+    const eventById = new Map(events.map((event) => [event.id, event]));
     // A task deleted since leaves its item with nothing to follow.
     return wanted.flatMap(({ index, target }) => {
       if ('open' in target) return [{ index, ...this.openMark(target.open) }];
+      if ('eventId' in target) {
+        const event = eventById.get(target.eventId);
+        return event
+          ? [
+              {
+                index,
+                ...this.eventMark({
+                  id: event.id,
+                  name: event.name,
+                  start_time: event.start_time,
+                }),
+              },
+            ]
+          : [];
+      }
       const mark = marks.get(target.taskId);
       return mark ? [{ index, ...this.toMark(target.taskId, mark) }] : [];
     });

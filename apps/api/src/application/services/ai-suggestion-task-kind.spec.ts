@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { TASK_PEOPLE_MAX } from '@repo/validation';
 import {
   TASK_SUGGESTION_DESCRIPTION_MAX_LENGTH,
@@ -11,7 +11,12 @@ import {
 const MEMBER = '44444444-4444-4444-8444-444444444444';
 
 describe('TaskSuggestionKind (#4309)', () => {
-  const kind = new TaskSuggestionKind({} as never, {} as never, {} as never);
+  const kind = new TaskSuggestionKind(
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+  );
 
   it('normalizes a proposal: trims, caps, and keeps an owner only when it is a member id', () => {
     const payload = kind.normalizeProposal({
@@ -70,6 +75,7 @@ describe('TaskSuggestionKind (#4309)', () => {
     const create = jest.fn().mockResolvedValue({ id: 'copy-1' });
     const groupKind = new TaskSuggestionKind(
       { create } as never,
+      {} as never,
       {} as never,
       {} as never,
     );
@@ -243,6 +249,7 @@ describe('TaskSuggestionKind (#4309)', () => {
         { create } as never,
         { create: post } as never,
         {} as never,
+        {} as never,
       );
       const payload = accepting.normalizeProposal({
         title: 'Table at the fair',
@@ -404,6 +411,7 @@ describe('TaskSuggestionKind (#4309)', () => {
         { create, activeAmong } as never,
         {} as never,
         { invitedMemberIdsOf } as never,
+        {} as never,
       );
       return { handler, create, invitedMemberIdsOf };
     };
@@ -614,6 +622,7 @@ describe('TaskSuggestionKind (#4309)', () => {
         { create } as never,
         {} as never,
         {} as never,
+        {} as never,
       );
       const payload = making.normalizeProposal(
         {
@@ -645,6 +654,7 @@ describe('TaskSuggestionKind (#4309)', () => {
       const posting = new TaskSuggestionKind(
         {} as never,
         { create: post } as never,
+        {} as never,
         {} as never,
       );
       const payload = posting.normalizeProposal(
@@ -775,6 +785,7 @@ describe('TaskSuggestionKind (#4309)', () => {
         { create } as never,
         {} as never,
         {} as never,
+        {} as never,
       );
       const payload = making.normalizeProposal(weekly, ask)!;
       making.assertAcceptable(payload);
@@ -799,6 +810,7 @@ describe('TaskSuggestionKind (#4309)', () => {
       const linking = new TaskSuggestionKind(
         { findById, create } as never,
         { create: post } as never,
+        {} as never,
         {} as never,
       );
       const before = linking.normalizeProposal({ title: 'Book the hall' })!;
@@ -836,6 +848,156 @@ describe('TaskSuggestionKind (#4309)', () => {
         kind.countsAsEdited(before, kind.applyEdits(before, { title: 'B' })),
       ).toBe(true);
       expect(kind.countsAsEdited(before, before)).toBe(false);
+    });
+  });
+
+  describe('an event it became (#8159, Create event and Same event)', () => {
+    const EVENT = '66666666-6666-4666-8666-666666666666';
+
+    it('records the event and makes nothing', async () => {
+      const findEvent = jest
+        .fn()
+        .mockResolvedValue({ id: EVENT, name: 'Rush postering night' });
+      const create = jest.fn();
+      const linking = new TaskSuggestionKind(
+        { create } as never,
+        {} as never,
+        {} as never,
+        { findById: findEvent } as never,
+      );
+      const before = linking.normalizeProposal(
+        { title: 'Create the event for the rush postering night' },
+        { sourceType: 'meeting' },
+      )!;
+      const payload = linking.applyEdits(before, { existing_event_id: EVENT });
+      expect(payload.existing_event_id).toBe(EVENT);
+      expect(() => linking.assertAcceptable(payload)).not.toThrow();
+      expect(linking.countsAsEdited(before, payload)).toBe(false);
+      expect(linking.changeLog.linksExisting!(payload)).toBe(true);
+      await expect(
+        linking.commit({
+          chapterId: 'chapter-1',
+          userId: 'officer-1',
+          payload,
+          source: { type: 'meeting', id: 'meeting-1' },
+        }),
+      ).resolves.toEqual({ resultId: EVENT });
+      // Read as the officer, so one they can't see is not found.
+      expect(findEvent).toHaveBeenCalledWith(EVENT, 'chapter-1', 'officer-1');
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it("answers not found for an event the officer can't see or another chapter's", async () => {
+      const linking = new TaskSuggestionKind(
+        {} as never,
+        {} as never,
+        {} as never,
+        {
+          findById: jest
+            .fn()
+            .mockRejectedValue(new NotFoundException('Event not found')),
+        } as never,
+      );
+      const payload = linking.applyEdits(
+        linking.normalizeProposal({ title: 'A' })!,
+        { existing_event_id: EVENT },
+      );
+      await expect(
+        linking.commit({
+          chapterId: 'chapter-1',
+          userId: 'officer-1',
+          payload,
+        }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('refuses an event that is not an id, or a task and an event at once', () => {
+      const base = kind.normalizeProposal({ title: 'A' })!;
+      expect(() =>
+        kind.applyEdits(base, { existing_event_id: 'nope' }),
+      ).toThrow(BadRequestException);
+      expect(() =>
+        kind.applyEdits(base, {
+          existing_event_id: EVENT,
+          existing_task_id: EVENT,
+        }),
+      ).toThrow(BadRequestException);
+    });
+
+    it("reads the event's name, description and day for the change log", async () => {
+      const linking = new TaskSuggestionKind(
+        {} as never,
+        {} as never,
+        {} as never,
+        {
+          findById: jest.fn().mockResolvedValue({
+            id: EVENT,
+            name: 'Rush postering night',
+            description: 'From the minutes',
+            start_date: null,
+            start_time: '2026-12-12T23:00:00.000Z',
+          }),
+        } as never,
+      );
+      await expect(
+        linking.changeLog.readSaved!({
+          chapterId: 'chapter-1',
+          payload: { existing_event_id: EVENT },
+          resultId: EVENT,
+        }),
+      ).resolves.toEqual({
+        title: 'Rush postering night',
+        description: 'From the minutes',
+        due_date: '2026-12-12',
+      });
+    });
+  });
+
+  describe("an action item's event hint (#8159)", () => {
+    it('keeps it from minutes only, cleaned', () => {
+      const raw = {
+        title: 'Create the event for the rush postering night',
+        event: { name: '  Rush postering night ', date: '2026-12-12' },
+      };
+      expect(
+        kind.normalizeProposal(raw, { sourceType: 'meeting' })!.event,
+      ).toEqual({
+        name: 'Rush postering night',
+        date: '2026-12-12',
+      });
+      expect(
+        kind.normalizeProposal(raw, { sourceType: 'request' })!.event,
+      ).toBeUndefined();
+      expect(
+        kind.normalizeProposal(
+          { ...raw, event: { name: '', date: null } },
+          { sourceType: 'meeting' },
+        )!.event,
+      ).toBeUndefined();
+      expect(
+        kind.normalizeProposal(
+          { ...raw, event: { name: 'Formal', date: 'soon' } },
+          { sourceType: 'meeting' },
+        )!.event,
+      ).toEqual({ name: 'Formal', date: null });
+    });
+
+    it('survives an edit, and reads as it was stored', () => {
+      const before = kind.normalizeProposal(
+        { title: 'Plan formal', event: { name: 'Formal', date: null } },
+        { sourceType: 'meeting' },
+      )!;
+      expect(
+        kind.applyEdits(before, { title: 'Plan the formal' }).event,
+      ).toEqual({
+        name: 'Formal',
+        date: null,
+      });
+      expect(readTaskPayload(before).event).toEqual({
+        name: 'Formal',
+        date: null,
+      });
+      expect(readTaskPayload({ title: 'Old' }).event).toBeUndefined();
     });
   });
 
