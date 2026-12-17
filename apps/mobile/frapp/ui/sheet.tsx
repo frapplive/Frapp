@@ -1,6 +1,5 @@
 import { type ReactNode, useEffect, useState } from "react";
 import {
-  type GestureResponderEvent,
   Keyboard,
   Pressable,
   ScrollView,
@@ -24,6 +23,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { color, motion, radius, scrollbar, size, space, text } from "../theme";
+import type { MainAction } from "./action-bar";
 import { Button } from "./button";
 import { EdgeTaken } from "./edge";
 import { Layer } from "./layer";
@@ -37,17 +37,11 @@ import { PHONE_WORDS } from "./words";
 const CLOSE_DISTANCE = size.floatingBar;
 const CLOSE_VELOCITY = 900;
 
-/** A sheet's commit: the form's one main action, as `ActionBar`'s. */
-export type SheetCommit = {
-  label: string;
-  onPress: (event: GestureResponderEvent) => void;
-  symbol?: SymbolName;
-  /** Why it can't be done yet; the button is greyed and a press says so. */
-  unmet?: string | null;
-  pending?: boolean;
-  /** The commit destroys something (Remove, Report): filled red. */
-  danger?: boolean;
-};
+/**
+ * A sheet's commit: the form's one main action, the same shape as the
+ * action bar's on a screen, and red where it destroys (Remove).
+ */
+export type SheetCommit = MainAction & { danger?: boolean };
 
 type SheetProps = {
   open: boolean;
@@ -273,7 +267,7 @@ export function Sheet({
                         {title}
                       </Text>
                       {meta ? (
-                        <Text style={styles.meta} numberOfLines={1}>
+                        <Text style={styles.meta} numberOfLines={2}>
                           {meta}
                         </Text>
                       ) : null}
@@ -299,7 +293,11 @@ export function Sheet({
             ) : (
               <View
                 testID="sheet-body"
-                style={[styles.fixedBody, inset && styles.inset]}
+                style={[
+                  styles.fixedBody,
+                  height !== "fit" && styles.filling,
+                  inset && styles.inset,
+                ]}
               >
                 {body}
               </View>
@@ -402,7 +400,10 @@ const styles = StyleSheet.create({
   body: { flexGrow: 0, flexShrink: 1 },
   // A body that scrolls by itself still shrinks under the 85%, and a sheet
   // of a fixed height gives it what the head and the foot leave.
-  fixedBody: { flexShrink: 1 },
+  fixedBody: { flexShrink: 1, minHeight: 0 },
+  // A sheet of a set height gives its list all the room under the head, so
+  // a list that fills (`flex: 1`) has a height to fill.
+  filling: { flexGrow: 1 },
   inset: { paddingHorizontal: size.screenInset },
   head: {
     flexDirection: "row",

@@ -19,8 +19,7 @@ const state = vi.hoisted(() => ({
   push: vi.fn(),
   toast: vi.fn(),
   onRecord: vi.fn<(minutes: Promise<string | null>) => void>(),
-  picked: null as
-    null | { ok: true; text: string } | { ok: false; problem: string },
+  picked: null as null | { ok: true; text: string } | { ok: false; problem: string },
 }));
 
 vi.mock("@/frapp/minutes/transcript-file", () => ({
@@ -303,16 +302,14 @@ describe("a meeting with no minutes yet, on the phone", () => {
     };
     await draw();
     await press(MINUTES_NOT_YET_COPY.addNoteTaker);
-    // A short list draws its rows in place, one radio each.
-    const rows = tree!.root.findAll(
-      (node) =>
-        typeof node.props.onPress === "function" &&
-        node.props.accessibilityRole === "radio",
+    // The stand-in list draws no rows: read what it is handed.
+    const list = tree!.root.find(
+      (node) => (node.type as unknown) === "FlatList",
     );
-    expect(rows.map((row) => row.props.accessibilityLabel)).toEqual([
-      "Tess Vaughn. Secretary",
-    ]);
-    await act(async () => rows[0]!.props.onPress());
+    const options = list.props.data as { value: string; label: string }[];
+    expect(options.map((option) => option.label)).toEqual(["Tess Vaughn"]);
+    const row = list.props.renderItem({ item: options[0] });
+    await act(async () => row.props.onPress());
     expect(state.card.addNoteTaker).toHaveBeenCalledWith("u2");
   });
 
@@ -385,24 +382,15 @@ describe("a meeting with no minutes yet, on the phone", () => {
     state.picked = { ok: true, text: "Tess: Call to order" };
     await draw();
     await press(MINUTES_NOT_YET_COPY.uploadTranscript);
-    expect(state.card.addTranscript).toHaveBeenCalledWith(
-      "Tess: Call to order",
-    );
+    expect(state.card.addTranscript).toHaveBeenCalledWith("Tess: Call to order");
     state.picked = { ok: false, problem: MEETING_TRANSCRIPT_COPY.wrongType };
     await press(MINUTES_NOT_YET_COPY.uploadTranscript);
-    expect(state.toast).toHaveBeenCalledWith({
-      line: MEETING_TRANSCRIPT_COPY.wrongType,
-    });
+    expect(state.toast).toHaveBeenCalledWith({ line: MEETING_TRANSCRIPT_COPY.wrongType });
     expect(state.card.addTranscript).toHaveBeenCalledTimes(1);
   });
 
   it("holds Upload a meeting transcript grey with Draft's word when drafting is off", async () => {
-    state.slot = {
-      status: "start",
-      meetingId: "m1",
-      role: "author",
-      authorName: null,
-    };
+    state.slot = { status: "start", meetingId: "m1", role: "author", authorName: null };
     state.card = card({ canAddTranscript: false });
     await draw();
     const [upload] = tree!.root.findAll(

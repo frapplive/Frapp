@@ -11,16 +11,19 @@ import { Glass } from "./glass";
 import { useFloatingBarBottom } from "./glass-tab-bar";
 import type { SymbolName } from "./symbol";
 
+/** A commit: the one main action of a screen, or of a sheet's foot. */
+export type MainAction = {
+  label: string;
+  onPress: (event: GestureResponderEvent) => void;
+  symbol?: SymbolName;
+  /** Why it can't be done yet; the button is greyed and a press says so. */
+  unmet?: string | null;
+  pending?: boolean;
+};
+
 type ActionBarProps = {
   /** The screen's one main action: the commit (principle 13). */
-  main: {
-    label: string;
-    onPress: (event: GestureResponderEvent) => void;
-    symbol?: SymbolName;
-    /** Why it can't be done yet; the button is greyed and a press says so. */
-    unmet?: string | null;
-    pending?: boolean;
-  };
+  main: MainAction;
   /** A fact beside the commit: "38 of 50 here", "Until 7:48 PM". */
   summary?: { title: string; meta?: string };
   /**

@@ -94,6 +94,7 @@ function StatusBody({ onClose }: { onClose: () => void }) {
     >
       <View style={styles.body}>
         <PickerList
+          inline
           value={own.status}
           options={OWN_STATUSES.map((status) => ({
             value: status,
@@ -110,6 +111,7 @@ function StatusBody({ onClose }: { onClose: () => void }) {
                 : WORDS.howLong}
             </Text>
             <PickerList
+              inline
               value={null}
               options={dndChoices(new Date()).map((choice) => ({
                 value: choice.duration ?? NEVER,

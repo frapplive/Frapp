@@ -33,6 +33,7 @@ import { TextField } from "../ui/field";
 import { Picker } from "../ui/picker";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
+import { DraftRestored } from "../ui/unsaved-guard";
 
 /** A photo picked on this visit, and where its bytes went once they're up. */
 type Proof = { image: PickedImage; path: string | null };
@@ -47,18 +48,30 @@ type Proof = { image: PickedImage; path: string | null };
  *
  * Proof is a photo, through today's pick and signed upload
  * (`lib/more/service-proof.ts`), sent up on Send and kept for a retry. A
- * close keeps the draft for the next open, so the sheet asks nothing.
+ * close keeps the draft for the next open, so the sheet asks nothing; the
+ * next open says "Draft restored" with Discard beside it.
  */
 export function useLogHoursSheet() {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<LogHoursDraft>(() => emptyLogDraft());
   const [proof, setProof] = useState<Proof | null>(null);
+  // Opened on what an earlier visit left: it says so, with the one way to
+  // throw it away (`DraftRestored`), since a close keeps it.
+  const [restored, setRestored] = useState(false);
+  const empty = () => {
+    setDraft(emptyLogDraft());
+    setProof(null);
+    setRestored(false);
+  };
   return {
     /** Opens the sheet, on `from` when it is a new start ("Log it again"). */
     open: (from?: LogHoursDraft) => {
       if (from) {
         setDraft(from);
         setProof(null);
+        setRestored(false);
+      } else {
+        setRestored(draft.description.trim() !== "" || proof !== null);
       }
       setOpen(true);
     },
@@ -70,10 +83,11 @@ export function useLogHoursSheet() {
         onDraft={setDraft}
         proof={proof}
         onProof={setProof}
+        restored={restored}
+        onDiscard={empty}
         onDone={() => {
           setOpen(false);
-          setDraft(emptyLogDraft());
-          setProof(null);
+          empty();
         }}
       />
     ),
@@ -87,6 +101,8 @@ function LogHoursSheet({
   onDraft,
   proof,
   onProof,
+  restored,
+  onDiscard,
   onDone,
 }: {
   open: boolean;
@@ -95,6 +111,9 @@ function LogHoursSheet({
   onDraft: (draft: LogHoursDraft) => void;
   proof: Proof | null;
   onProof: (proof: Proof | null) => void;
+  /** It opened on a kept draft: offer to throw it away. */
+  restored: boolean;
+  onDiscard: () => void;
   onDone: () => void;
 }) {
   const permissions = usePermissionList();
@@ -179,6 +198,7 @@ function LogHoursSheet({
       }}
     >
       <View style={styles.sheet}>
+        {restored ? <DraftRestored onDiscard={onDiscard} /> : null}
         <View style={styles.field}>
           <Text style={styles.label}>{WORDS.what}</Text>
           <TextField

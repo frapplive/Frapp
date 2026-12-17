@@ -252,15 +252,13 @@ describe("Sheet's slots", () => {
       )
       .map(
         (node) =>
-          [node.props.style]
-            .flat(9)
-            .reduce(
-              (all: Record<string, unknown>, part) => ({
-                ...all,
-                ...(part ?? {}),
-              }),
-              {},
-            ).marginHorizontal,
+          [node.props.style].flat(9).reduce(
+            (all: Record<string, unknown>, part) => ({
+              ...all,
+              ...(part ?? {}),
+            }),
+            {},
+          ).marginHorizontal,
       );
 
   it("darkens the screen once under two sheets, and a tap on it closes the top one", async () => {
@@ -340,15 +338,47 @@ describe("Sheet's slots", () => {
     expect(margin()).toEqual([size.screenInset]);
   });
 
-  it("lets a drag anywhere on its head pull it, title and all", async () => {
+  it("lets a drag anywhere on its head pull it, title and all, and a far one close it", async () => {
+    const onClose = vi.fn();
     await draw(
-      <Sheet open onClose={vi.fn()} title="Sort by">
+      <Sheet open onClose={onClose} title="Sort by">
         <Text>Body</Text>
       </Sheet>,
     );
-    const head = tree!.root.findByProps({ testID: "sheet-head" });
+    const detector = tree!.root.find(
+      (node) => (node.type as unknown) === "GestureDetector",
+    );
+    // The detector holds the whole head: the grabber and the title.
+    const head = detector.findByProps({ testID: "sheet-head" });
     expect(
       head.findAll((node) => node.props.accessibilityRole === "header"),
+    ).not.toHaveLength(0);
+    const pan = detector.props.gesture as {
+      handlers: Record<string, (event: object) => void>;
+    };
+    // A short drag springs back.
+    act(() => pan.handlers.onEnd!({ translationY: 10, velocityY: 0 }));
+    expect(onClose).not.toHaveBeenCalled();
+    act(() => pan.handlers.onEnd!({ translationY: 200, velocityY: 0 }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks before a far drag throws away a changed form", async () => {
+    const onClose = vi.fn();
+    await draw(
+      <Sheet open onClose={onClose} title="Edit" changed>
+        <Text>Body</Text>
+      </Sheet>,
+    );
+    const pan = tree!.root.find(
+      (node) => (node.type as unknown) === "GestureDetector",
+    ).props.gesture as { handlers: Record<string, (event: object) => void> };
+    act(() => pan.handlers.onEnd!({ translationY: 200, velocityY: 0 }));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(
+      tree!.root.findAll(
+        (node) => node.props.label === UNSAVED_CHANGES_WORDS.discard,
+      ),
     ).not.toHaveLength(0);
   });
 });

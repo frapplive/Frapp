@@ -10,13 +10,15 @@ import { Sheet } from "../../ui/sheet";
  * Saying no (`N-BidStates`, "Saying no"; Cutover 4.3, #6561): a sheet over
  * the house, not a new screen, so the house stays behind it. "Say no to
  * Northfield?", who will see the answer, a note only the chair reads (up to
- * `RUSH_BID_DECLINE_NOTE_MAX`, and optional), then Say no at the sheet's
- * foot with Keep it open beside it.
+ * `RUSH_BID_DECLINE_NOTE_MAX`, and optional), then Say no and Keep it open.
  *
- * Say no is the sheet's commit, not a red one: saying no to a bid is a fair
- * answer, not a mistake (the board's note). Keep it open, a tap outside or
- * a drag down closes the sheet and changes nothing (asking first once a
- * note is typed).
+ * Both are quiet buttons in the body, not the sheet's filled commit: saying
+ * no to a bid is a fair answer but not one to nudge toward, and Keep it open
+ * is the easy way out (the board's note: "Kind and quiet: no red button").
+ * The join flow's stacked wide buttons are the one place they are allowed
+ * (principle 12). Keep it open, a tap outside or a drag down closes the
+ * sheet and changes nothing, asking first once a note is typed; the note
+ * goes with the close.
  */
 export function SayNoSheet({
   open,
@@ -36,25 +38,18 @@ export function SayNoSheet({
   onClose: () => void;
 }) {
   const [note, setNote] = useState("");
+  // Closing throws the note away (after asking, when there is one), so the
+  // next Say no starts empty rather than sending what was discarded.
+  const close = () => {
+    setNote("");
+    onClose();
+  };
   return (
     <Sheet
       open={open}
-      onClose={onClose}
+      onClose={close}
       title={BID_WORDS.sayNoTitle(chapter)}
       changed={note.trim().length > 0}
-      commit={{
-        label: BID_WORDS.sayNo,
-        pending,
-        onPress: () => onSayNo(note.trim() ? note.trim() : null),
-      }}
-      options={
-        <Button
-          size="base"
-          label={BID_WORDS.keepOpen}
-          pending={pending}
-          onPress={onClose}
-        />
-      }
     >
       <View style={styles.body}>
         <Text style={styles.line}>{BID_WORDS.sayNoLine(extender)}</Text>
@@ -66,6 +61,20 @@ export function SayNoSheet({
             onChangeText={setNote}
           />
         </Field>
+        <Button
+          wide
+          variant="quiet"
+          label={BID_WORDS.sayNo}
+          pending={pending}
+          onPress={() => onSayNo(note.trim() ? note.trim() : null)}
+        />
+        <Button
+          wide
+          variant="quiet"
+          label={BID_WORDS.keepOpen}
+          pending={pending}
+          onPress={close}
+        />
       </View>
     </Sheet>
   );

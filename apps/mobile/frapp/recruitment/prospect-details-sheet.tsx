@@ -490,6 +490,8 @@ function TagSheet({
       onClose={onClose}
       title={WORDS.tags}
       label={`${WORDS.tags}, ${name}`}
+      // The tag rows reach the sheet's sides; the search line keeps the edge.
+      edge="flush"
     >
       <View style={styles.search}>
         <SearchField
@@ -575,11 +577,7 @@ function SignUpForm({ candidateId }: { candidateId: string }) {
 }
 
 const styles = StyleSheet.create({
-  body: {
-    gap: space[5],
-    paddingHorizontal: size.screenInset,
-    paddingBottom: space[4],
-  },
+  body: { gap: space[5], paddingBottom: space[4] },
   rows: { gap: space[1] },
   section: { gap: space[1] },
   property: {

@@ -117,7 +117,12 @@ export function ShareSheet({
   return (
     <Sheet
       open={open}
-      onClose={onClose}
+      onClose={() => {
+        // Closing throws an edit away (after asking), so the next open
+        // starts from the chapter's own message, not the discarded one.
+        setMessage(FOUND_WORDS.message);
+        onClose();
+      }}
       title={FOUND_WORDS.shareTitle}
       changed={message !== FOUND_WORDS.message}
       commit={{

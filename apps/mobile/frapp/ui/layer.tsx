@@ -125,8 +125,9 @@ export function LayerHost({
               {entry.node}
             </View>
           );
+          // The dim goes under its layer, and from a screen reader with it.
           return index === dimmed && dim
-            ? [<Dim key="dim" onPress={dim} />, layer]
+            ? [<Dim key="dim" onPress={dim} hidden={under} />, layer]
             : [layer];
         })}
         {over ? (
@@ -144,10 +145,19 @@ export function LayerHost({
 }
 
 /** The host's one dim: a tap on it is a tap outside the top layer. */
-function Dim({ onPress }: { onPress: () => void }) {
+function Dim({
+  onPress,
+  hidden = false,
+}: {
+  onPress: () => void;
+  /** Under a layer that takes the screen (a menu over a sheet). */
+  hidden?: boolean;
+}) {
   return (
     <Animated.View
       style={styles.dim}
+      accessibilityElementsHidden={hidden}
+      importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}
       entering={FadeIn.duration(motion.standard.duration)}
       exiting={FadeOut.duration(motion.standard.duration)}
       testID="layer-dim"
