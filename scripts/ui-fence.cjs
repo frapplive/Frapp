@@ -23,6 +23,15 @@ const { WEB_PLUMBING_MODULES } = require("./web-plumbing-modules.cjs");
 const NEW_TREE = "^(frapp/|app/.*\\(frapp\\)/)";
 
 /**
+ * The phone's routes since the flip (#6460): its route groups `(app)` and
+ * `(auth)` hold only the new tree's screens, since the flip deleted every
+ * legacy screen file and moved the new ones out of `(frapp)/x`. The root
+ * files beside them (`_layout.tsx`, `+native-intent.tsx`, `+not-found.tsx`,
+ * `index.tsx`) are the app's root, as web's `app/layout.tsx` is.
+ */
+const PHONE_ROUTES = "^app/\\((app|auth)\\)/";
+
+/**
  * Tests may reach across, and only tests: a spec never ships. By filename
  * only, not the config's `NOT_SHIPPED_CODE`: that also matches `*.config.ts`
  * and anything under `test/`, `e2e/` or `__mocks__/`, and a shipped new-tree
@@ -90,11 +99,12 @@ const WEB_PLUMBING = `^lib/(${WEB_PLUMBING_MODULES.map((name) =>
 function uiFence(workspace) {
   if (workspace !== "apps/web" && workspace !== "apps/mobile") return null;
   const isWeb = workspace === "apps/web";
+  const newTree = isWeb ? NEW_TREE : `${NEW_TREE}|${PHONE_ROUTES}`;
   return {
-    newTree: NEW_TREE,
+    newTree,
     newTreeTests: NEW_TREE_TESTS,
     fenced: `${isWeb ? WEB_LEGACY : PHONE_LEGACY}|${THEME_PACKAGE}`,
-    open: [NEW_TREE, THEME_PACKAGE_OPEN, ...(isWeb ? [WEB_PLUMBING] : [])],
+    open: [newTree, THEME_PACKAGE_OPEN, ...(isWeb ? [WEB_PLUMBING] : [])],
   };
 }
 

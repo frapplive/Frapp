@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "@testing-library/react";
 
-import AuthLayout from "@/app/(auth)/layout";
 import { AuthFrame } from "./auth-frame";
 
 afterEach(() => {
@@ -25,12 +24,12 @@ function mockWideScreen() {
 }
 
 describe("AuthFrame", () => {
-  it("is what the (auth) layout mounts, so the panel survives a hop between its routes", () => {
+  it("draws the form beside the product panel", () => {
     mockWideScreen();
     const { container } = render(
-      <AuthLayout>
+      <AuthFrame>
         <p>form</p>
-      </AuthLayout>,
+      </AuthFrame>,
     );
     expect(container.querySelector("main")?.textContent).toContain("form");
     expect(container.querySelector("aside[aria-hidden='true']")).not.toBeNull();

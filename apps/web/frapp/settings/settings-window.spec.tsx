@@ -55,16 +55,6 @@ vi.mock("@repo/hooks", async () => {
   };
 });
 
-// The way back (#8023): its own spec turns the switch off.
-const preview = vi.hoisted(() => ({ on: true, leave: vi.fn() }));
-vi.mock("../shell/use-leave-preview", () => ({
-  useLeavePreview: () => ({
-    on: preview.on,
-    leave: preview.leave,
-    leaving: false,
-  }),
-}));
-
 // The built pages read the API; their own specs draw them. Here each is a
 // stand-in that says which page is open.
 vi.mock("./notifications-page", () => ({
@@ -165,7 +155,6 @@ describe("the Settings window", () => {
       "Frapp Intelligence",
       "Account",
       "Signed-in devices",
-      "Use the previous look",
     ]);
     expect(
       list().getByRole("heading", {
@@ -180,23 +169,6 @@ describe("the Settings window", () => {
     expect(
       list().getByRole("button", { name: "Notifications" }),
     ).toHaveAttribute("aria-current", "page");
-  });
-
-  it("ends Your settings with the way back the notice names, which leaves the new look (#8023)", () => {
-    render(<SettingsWindow area="personal" />);
-    fireEvent.click(
-      list().getByRole("button", { name: "Use the previous look" }),
-    );
-    expect(preview.leave).toHaveBeenCalledTimes(1);
-  });
-
-  it("draws no way back when the account isn't on the new look", () => {
-    preview.on = false;
-    render(<SettingsWindow area="personal" />);
-    expect(
-      list().queryByRole("button", { name: "Use the previous look" }),
-    ).toBeNull();
-    preview.on = true;
   });
 
   it("draws Linked apps, Frapp Intelligence and Account in the new look (3F3, #7445)", () => {
@@ -266,7 +238,6 @@ describe("the Settings window", () => {
       "Frapp Intelligence",
       "Account",
       "Signed-in devices",
-      "Use the previous look",
       "Council profile",
       "Roles and permissions",
       "Logs",
@@ -333,11 +304,10 @@ describe("the Settings window", () => {
     const { container } = render(
       <SettingsWindow area="chapter" slug="points" />,
     );
-    // The twenty-one pages, beside the way back (#8023).
+    // The twenty-one pages.
     const rows = list()
       .getAllByRole("button")
-      .map((row) => row.textContent)
-      .filter((row) => row !== "Use the previous look");
+      .map((row) => row.textContent);
     expect(rows).toHaveLength(21);
     expect(new Set(rows).size).toBe(21);
     expect(container.ownerDocument.querySelectorAll("nav hr")).toHaveLength(0);

@@ -83,7 +83,7 @@ const NOTE_ACTION_SYMBOLS: Record<RushNoteAction["action"], SymbolName> = {
 /**
  * One prospect on the phone (R14Prospect, #6457 step 3G8, #7501), web's
  * `apps/web/frapp/recruitment/prospect-pane.tsx` as a pushed screen at
- * `/x/prospect?prospect=<id>`. A prospect the pipeline in hand doesn't hold
+ * `/prospect?prospect=<id>`. A prospect the pipeline in hand doesn't hold
  * is read again once before the screen says they're gone (#4084's rule,
  * `useGoneAfterRecheck`), as web's page does.
  *

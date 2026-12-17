@@ -55,16 +55,16 @@ async function draw(loading: boolean) {
 
 /** From Chat home, a touch that opens a channel still on its skeleton. */
 async function openChannelLoading(channel: string) {
-  vi.mocked(useSegments).mockReturnValue(["(app)", "(frapp)", "x", "(tabs)"] as never);
-  vi.mocked(usePathname).mockReturnValue("/x");
+  vi.mocked(useSegments).mockReturnValue(["(app)", "(tabs)"] as never);
+  vi.mocked(usePathname).mockReturnValue("/chat");
   vi.mocked(useGlobalSearchParams).mockReturnValue({});
   await draw(false);
   const root = tree!.root.findAll(
     (node) => typeof node.props.onStartShouldSetResponderCapture === "function",
   )[0]!;
   root.props.onStartShouldSetResponderCapture();
-  vi.mocked(useSegments).mockReturnValue(["(app)", "(frapp)", "x", "channel"] as never);
-  vi.mocked(usePathname).mockReturnValue("/x/channel");
+  vi.mocked(useSegments).mockReturnValue(["(app)", "channel"] as never);
+  vi.mocked(usePathname).mockReturnValue("/channel");
   vi.mocked(useGlobalSearchParams).mockReturnValue({ channel });
   await draw(true);
 }
@@ -76,8 +76,8 @@ function appStateChanges(to: string) {
 
 describe("click to content on the phone (#7604)", () => {
   it("times a touch to the next route's content, waiting out its skeleton", async () => {
-    vi.mocked(useSegments).mockReturnValue(["(app)", "(frapp)", "x", "(tabs)"] as never);
-    vi.mocked(usePathname).mockReturnValue("/x");
+    vi.mocked(useSegments).mockReturnValue(["(app)", "(tabs)"] as never);
+    vi.mocked(usePathname).mockReturnValue("/chat");
     vi.mocked(useGlobalSearchParams).mockReturnValue({});
     await draw(false);
     const root = tree!.root.findAll(
@@ -85,8 +85,8 @@ describe("click to content on the phone (#7604)", () => {
     )[0]!;
     // The touch is watched, never taken.
     expect(root.props.onStartShouldSetResponderCapture()).toBe(false);
-    vi.mocked(useSegments).mockReturnValue(["(app)", "(frapp)", "x", "channel"] as never);
-    vi.mocked(usePathname).mockReturnValue("/x/channel");
+    vi.mocked(useSegments).mockReturnValue(["(app)", "channel"] as never);
+    vi.mocked(usePathname).mockReturnValue("/channel");
     vi.mocked(useGlobalSearchParams).mockReturnValue({ channel: "5f0c" });
     await draw(true);
     expect(movesSent()).toEqual([]);

@@ -2,7 +2,7 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 /**
- * The plus's form route (#7037, #7090): `/x/channel-create?channel=<id>&kind=`
+ * The plus's form route (#7037, #7090): `/channel-create?channel=<id>&kind=`
  * opens Poll, Event or Task over its conversation, and anything else says the
  * conversation is gone.
  */
@@ -30,7 +30,7 @@ declare module "react" {
 }
 
 import { useLocalSearchParams } from "expo-router";
-import NewFrappChannelCreate from "@/app/(app)/(frapp)/x/channel-create";
+import NewFrappChannelCreate from "@/app/(app)/channel-create";
 import { isCreateKind } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
 

@@ -97,6 +97,6 @@ describe("the phone's Terms prompt in the new look", () => {
     const redirect = tree!.root.findAll(
       (node) => (node.type as unknown) === "Redirect",
     );
-    expect(redirect[0]?.props.href).toBe("/x/sign-in");
+    expect(redirect[0]?.props.href).toBe("/sign-in");
   });
 });

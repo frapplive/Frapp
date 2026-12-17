@@ -189,7 +189,7 @@ describe("the phone's Chapter › Resources", () => {
         String(each.props.accessibilityLabel ?? "").startsWith("Who sees its files"),
     )[0];
     await act(async () => row!.props.onPress());
-    expect(router.push).toHaveBeenCalledWith("/x/resource-access?id=folder-9");
+    expect(router.push).toHaveBeenCalledWith("/resource-access?id=folder-9");
   });
 
   it("leaves Who sees its files out until the viewer can manage the folder", async () => {

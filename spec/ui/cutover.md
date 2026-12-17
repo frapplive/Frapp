@@ -7,14 +7,28 @@ and how the flip and the sweep after it move it into place. Why and in what orde
 (`.claude/skills/ui-cutover/SKILL.md`); what the new look is, the reference boards
 (`spec/ui/reference/`). Written by Stage 0 ([#6443](https://github.com/frapplive/Frapp/issues/6443)).
 
+**Since the flip** ([#6460](https://github.com/frapplive/Frapp/issues/6460), 2026-12-17) the new tree
+is the app: every member gets it at the real addresses, with no `/x` prefix, no preview switch, no
+cookie, no first-time notice and no way back. Web's pages are `app/(frapp)/(shell)/<route>/page.tsx`
+(and the `(standalone)`, `(open)`, `(public)` and `(handoff)` groups beside it); the phone's screens are
+`app/(app)/<route>.tsx`, its tabs `app/(app)/(tabs)/`, and its signed-out screens `app/(auth)/`. Every
+old address and route name lands on its new page through one map per app: web's
+`apps/web/frapp/flip-map.js`, which `next.config.js` serves as redirects (and a `/x/...` address
+copied during the preview goes to the same page without the prefix), and the phone's
+`apps/mobile/frapp/flip-map.ts`, which `+native-intent.tsx` (`lib/links/system-link.ts`) and the push
+runtime read. Each map's spec walks every old address. Legacy components, hooks and specs stay until
+the sweep PR ([#6461](https://github.com/frapplive/Frapp/issues/6461)), but nothing routes to them.
+The sections below that describe `/x`, the switch and the preview's route lists record how the preview
+ran before the flip; the sweep rewrites or deletes them.
+
 ## Where the new tree lives
 
 |                                           | Web (`apps/web`)                                                                              | Phone (`apps/mobile`)                          |
 | ----------------------------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------- |
 | Screens, shell, components                | `frapp/`                                                                                      | `frapp/`                                       |
-| Routes                                    | `app/(frapp)/x/<route>/page.tsx`                                                              | `app/(app)/(frapp)/x/<route>.tsx`              |
+| Routes (since the flip)                   | `app/(frapp)/(shell)/<route>/page.tsx`                                                        | `app/(app)/<route>.tsx`                        |
 | Tokens                                    | `@repo/theme/frapp.css`, loaded by `frapp/frapp.css` (Tailwind 4, every class `fr:`-prefixed) | `@repo/theme/tokens`, through `frapp/theme.ts` |
-| What a member's address bar or link shows | `/<route>`, the same as today                                                                 | `/x/<route>` inside the app                    |
+| What a member's address bar or link shows | `/<route>`                                                                                    | `/<route>` inside the app                      |
 
 The tokens have one source for both apps and the desktop frame, `packages/theme/src/tokens.ts`
 ([`design-system/tokens.md`](design-system/tokens.md)); neither app writes a value of its own. The
@@ -147,118 +161,22 @@ apps from one reader, `readBidAcceptedPayload` in `@repo/chat-core/bid-accepted`
 
 ## The preview switch
 
-Every signed-in account sees the switch and can go back and forth between today's app and the new
-Frapp until the flip (Paul, 2026-12-10: "I want everybody to be able to go back and forth so that I
-can gather feedback on the new content before I do a full cut"). Screens the new Frapp hasn't built
-yet keep their "coming soon" placeholders. Until then only accounts added by hand to an allowlist
-could, and the API refused everyone else (`403 new_frapp.not_allowed`). The API still answers
-`allowed`, now always true, because shipped phone builds draw the switch only when it is.
+Gone since the flip ([#6460](https://github.com/frapplive/Frapp/issues/6460), 2026-12-17). Until then
+every signed-in account could go back and forth between today's app and the new Frapp, and from
+2026-12-15 ([#8023](https://github.com/frapplive/Frapp/issues/8023)) the new look was every account's
+default, with a way back in Settings and a one-time notice that the look had changed. The flip removed
+the switch rows, the notice, the way back, web's `frapp_new` cookie and its rewrites, the phone's
+launch redirect and its memory of the look, and both apps' read of the switch.
 
-**The new look is the default** (Paul, 2026-12-15, [#8023](https://github.com/frapplive/Frapp/issues/8023):
-"Put everybody on the new UI ... Make it the default, and give people the option to go back if they
-need to"), on the phone and on web, ahead of the flip ([#6460](https://github.com/frapplive/Frapp/issues/6460)),
-which it doesn't replace. Every account is on the new look unless it picked the previous one, existing
-accounts included, whatever their switch said before. Fixes go to the new look only.
-
-- **`new_look`** is the account's pick since the default flipped: a nullable column beside
-  `switched_on`, where null (or no row) reads as the new look. The API answers it as `new_look`, and
-  keeps answering `on` from `switched_on` (off until turned on) for the phone builds already
-  installed, so they move only once they take the update. Every press (`PUT` with `on`) sets both to
-  the pick (a column already reading it isn't written), so the latest pick holds in every build and
-  on both apps. Both apps read the answer
-  through one place, `withNewLookDefault` in `@repo/hooks`, which sets `on` from `new_look` (an API
-  from before answers no `new_look`, and its `on` stands), so every gate, hand-off and the web cookie
-  sync below follow the new default unchanged. On web, today's app's cookie sync sets `frapp_new`
-  and reloads into the new look on its next page load.
-- **The way back:** **Use the previous look**, at the end of Your settings in the new Settings on
-  both apps (`PREVIEW_WORDS.previousLook`), leaves the way **Back to the current Frapp** does, and so
-  does Settings › Account's switch. Today's **New Frapp** row is the way forward again.
-- **The phone remembers the look** on the device (`frapp/onboarding/join/new-frapp-memory.ts`),
-  written from every answer the API gives. A phone with nothing stored remembers the new look. At
-  launch a phone that remembers the new look opens it at once, without waiting for the API, and
-  `x/_layout.tsx` draws it from the memory until the API answers, offline too; an answer of the
-  previous look sends it back. A phone that remembers the previous look waits for the API, as before,
-  so an account the default moved over still lands in the new look.
-- **Notifications open the new look:** for an account on it, a tapped push, from the background or
-  while the app runs, opens the new Frapp's screen (`newFrappTargetOf` in
-  `apps/mobile/lib/notifications/new-frapp-targets.ts`): a channel at its message, a thread over its
-  channel, points and service hours on Profile, a billing notice on the Profile tab, the Directory, a
-  prospect, and suggested tasks on the minutes they came from, or on Calendar's Tasks, where
-  Suggested and This time last year list them
-  ([#7811](https://github.com/frapplive/Frapp/issues/7811)). Since
-  [#8046](https://github.com/frapplive/Frapp/issues/8046) it also opens the new screen straight for
-  the routes that used to hand an arrival on from today's screen (an event, a task, a task posting,
-  Activity, a day, Documents, settings, a new report's list): on device a
-  "Minutes drafted" tap stayed on today's minutes screen. Minutes are read first, so a draft opens
-  in the minutes editor and posted minutes open their event; minutes that don't read, and a target
-  the new look has no screen for (check-in), still go through today's screen with its hand-off mark
-  (`HANDED_OFF_PATHNAMES`).
-- **Links from other apps open the new look:** on a phone that remembers the new look,
-  `app/+native-intent.tsx` opens a link from another app on the new Frapp's screen
-  (`apps/mobile/lib/links/new-frapp-link.ts`, #8046): an https dashboard link by its address row's
-  new-look path (`frapp` in `packages/validation/src/web-addresses.ts`), and a `frapp://` or `exp://`
-  link, or an address with no such row, through the same `newFrappTargetOf` (a member and an album
-  too). The look comes from the phone's memory, not the account's answer, so a link opened on a phone
-  that remembers the new look by an account that picked the previous one elsewhere is sent back by
-  `x/_layout.tsx` once the API answers, to Chat. Check-in and minutes links keep today's screen and
-  its hand-off.
-
-- **The switch** is the table `public.new_frapp_preview`: an account's row holds its `switched_on`.
-  RLS is on with no policy, so no client reads or writes it; the API does, through the service role,
-  at `GET` and `PUT /v1/users/me/new-frapp` (`{ allowed, on, notice_seen, new_look,
-announcement_seen }`). An account with no row reads `on` as off and `new_look` as on; its first
-  press adds the row, and a press that changes neither column writes nothing. A deleted account's
-  row goes with it.
-- **The row** reads **New Frapp** with a neutral **Beta** tag after it, the same words on both apps
-  (`NEW_FRAPP_ROW_WORDS` in `@repo/validation`; [#6484](https://github.com/frapplive/Frapp/issues/6484)).
-- **The notice:** the first time an account arrives in the new look, the new shell shows a short
-  dialog, once per account, not once per device, in the words Paul approved on 2026-12-15 (#8023):
-  "Frapp has a new look" / "We've updated Frapp's design and we'd love your feedback. If you need
-  to, you can switch back in Settings → Use the previous look." / **Got it**
-  (`NEW_FRAPP_NOTICE_WORDS`). In-app only, with no push. It replaced the "still being built" notice
-  (#6484), so an account that closed that one sees this once more. Got it, Escape or a click on the
-  dim (web), and a tap outside, Android's back or a screen reader's escape (phone) all close it.
-  Closing it records `announcement_seen_at` on the account's row (`PUT` with
-  `announcement_seen: true`, which never changes the look), so seeing it on one app means the other
-  never shows it. (`notice_seen_at` was #6484's, kept for builds from before.) A record that fails
-  still closes it, and it shows again the next time the switch is read from the API (a new session,
-  or a write that re-reads it). It is drawn by the new shell, not by the row, so every way in shows
-  it. What's new waits while it is up, so the two never stack.
-- **Turning it on, web:** the account menu (your name at the foot of the sidebar) shows **New Frapp**. Pressing it turns the switch on and opens `/messages` in the new app. The
-  new sidebar's **Back to the current Frapp** turns it off.
-- **Turning it on, phone:** You shows **New Frapp** under Settings. Pressing
-  it turns the switch on and opens the new Frapp on its Chat tab. **Back to the current Frapp**, in
-  the Profile tab's gear menu, turns it off. While it is on, the app opens in the new Frapp when it would have opened on Chat home,
-  from the phone's memory of the look or, when it remembers the previous one, if the switch is read within the launch window (10 seconds from app start, the same window as the
-  jump to the last channel); a notification or a link still opens the screen it names. The new Frapp
-  opens over today's tabs, so back from the new Frapp's tabs lands on them. The jump to the last
-  channel moves with the launch: the new Frapp's Chat tab opens it, landing with no slide, and both
-  Frapps keep the same per-device last channel, so one opened in either is the one launch opens
-  ([#7153](https://github.com/frapplive/Frapp/issues/7153); `apps/mobile/frapp/chat/launch-channel.ts`).
-- **The API is the truth.** Web keeps a `frapp_new` cookie only so the server can pick the tree before
-  the page loads; the new tree's gate draws nothing until the API says the switch is on, and if it is
-  off, the account isn't allowed or the first read fails, clears the cookie and reloads the same
-  address in today's app. Once the account has answered, a later read that fails changes nothing: the
-  last answer decides, so an unreachable API doesn't throw a switched-on tester out. It reloads once a tab at most, and only when it can see the cookie is gone; a cookie
-  it can't clear (set by hand with another path or domain) is left by an address no rewrite takes,
-  the same address with `frapp_new=0` in its query. That key keeps any address on today's app,
-  whatever the cookie says (`CURRENT_APP_PARAM` in `apps/web/frapp/preview.js`). A switch write that
-  fails says so in plain words, the same on both apps (`newFrappFailureCopy` in `@repo/hooks`), and
-  the app reads the switch again. Only a write the network or the server may have lost says to check
-  the connection; an account the API refuses is told it can't preview the new Frapp. Signing out keeps
-  the cookie since #8023, so the next account on the browser opens in the new look without first
-  drawing today's app; the gate sends one on the previous look back. (It cleared it before.) The phone
-  launches from its memory of the look and the API's answer corrects it (above).
+The API still answers `GET` and `PUT /v1/users/me/new-frapp` from `public.new_frapp_preview`, because
+phone builds already installed read it at launch; no client of this repo calls it any more. The sweep
+removes the API's side and a later PR drops the table ([§ How the flip moves routes](#how-the-flip-moves-routes),
+steps 6 and 7).
 
 ### Seeing who has it on
 
-On staging, in the Supabase SQL editor:
-`select u.email, p.switched_on, p.new_look, p.new_look_at, p.announcement_seen_at from public.new_frapp_preview p join public.users u on u.id = p.user_id;`
-lists every account that has pressed the switch or closed the notice, its pick (`new_look` null is
-the default, the new look), and when it closed the "new look" notice. An account with no row is on
-the new look. Nothing needs adding: an account
-presses **New Frapp** (the account menu on web, You on the phone) and its row is written then. The
-local stack works the same way, so a seeded demo account turns it on with the same press.
+Nothing to see since the flip: every account has the new look. The table's rows from the preview
+stay until it is dropped (step 7).
 
 ## The fence
 
@@ -278,7 +196,9 @@ import, and for a chain a walk of the same cruise's graph in `scripts/check-dep-
 `npm run check:dep-cruiser:rules` proves each line.
 
 **Checked:** every file under `frapp/` or a route group named `(frapp)`, in `apps/web` and
-`apps/mobile`. Only a test is exempt, by its filename (`*.spec.*`, `*.test.*`, `*.e2e-spec.*`): a spec
+`apps/mobile`, and since the flip the phone's route groups `(app)` and `(auth)`, which hold only the
+new tree's screens (`PHONE_ROUTES` in `scripts/ui-fence.cjs`; the phone's root files beside them are
+the app's root, as web's `app/layout.tsx` is). Only a test is exempt, by its filename (`*.spec.*`, `*.test.*`, `*.e2e-spec.*`): a spec
 never ships, so it may reach across to set a test up. A `*.config.ts` or a helper under `test/` inside
 the new tree is checked like any other file, because a shipped file can import it.
 

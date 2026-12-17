@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { AuthApiError, AuthRetryableFetchError } from "@supabase/supabase-js";
+import { AuthApiError } from "@supabase/supabase-js";
 
 /**
  * What the auth screens send to Sentry when a signed-out flow fails (#3832),
@@ -38,7 +38,6 @@ vi.mock("@/lib/supabase/client", () => ({
 }));
 vi.mock("@/lib/hooks/use-toast", () => ({ useToast: () => ({ toast }) }));
 
-import SignUpPage from "@/app/(auth)/sign-up/page";
 import { SignInScreen } from "./sign-in-screen";
 
 const EMAIL = "new.member@example.com";
@@ -128,38 +127,6 @@ describe("signed-out auth failures reach Sentry", () => {
     expectNoMemberInput(captured);
   });
 
-  it("reports a dead request on sign-up at error while the browser reads online", async () => {
-    auth.signUp.mockResolvedValue({
-      data: { session: null, user: null },
-      error: new AuthRetryableFetchError("Failed to fetch", 0),
-    });
-    render(<SignUpPage />);
-    fill(/email/i, EMAIL);
-    fill(/password/i, PASSWORD);
-    await submit(/create account/i);
-
-    const captured = lastCapture();
-    expect(captured[1].level).toBe("error");
-    expect(captured[1].fingerprint).toEqual(["signed-out-auth", "sign_up", "network"]);
-    expectNoMemberInput(captured);
-  });
-
-  it("counts a taken address on sign-up, which GoTrue answers as a success", async () => {
-    auth.signUp.mockResolvedValue({
-      data: { session: null, user: { id: "u1", identities: [] } },
-      error: null,
-    });
-    render(<SignUpPage />);
-    fill(/email/i, EMAIL);
-    fill(/password/i, PASSWORD);
-    await submit(/create account/i);
-
-    const captured = lastCapture();
-    expect(captured[1].level).toBe("info");
-    expect(captured[1].tags.auth_error_code).toBe("user_already_exists");
-    expectNoMemberInput(captured);
-  });
-
   it("leaves a failed link to /auth/callback, which reported it, so a reload or a typed authError counts nothing", () => {
     for (const authError of ["otp_expired", "made_up_value"]) {
       searchParams.value = new URLSearchParams({ redirectTo: INVITE, authError });
@@ -183,22 +150,6 @@ describe("signed-out auth failures reach Sentry", () => {
       auth_error_code: "validation_failed",
     });
     expectNoMemberInput(captured);
-  });
-
-  it("reports a provider that is switched off on sign-up as an unexpected oauth_start", async () => {
-    auth.signInWithOAuth.mockResolvedValue({
-      data: { url: null, provider: "apple" },
-      error: new AuthApiError("Provider is disabled", 400, "provider_disabled"),
-    });
-    render(<SignUpPage />);
-    await submit(/apple/i);
-
-    const captured = lastCapture();
-    expect(captured[1]).toMatchObject({
-      level: "error",
-      fingerprint: ["signed-out-auth", "oauth_start", "provider_disabled"],
-      tags: { auth_screen: "/sign-up" },
-    });
   });
 
   it("reports a refused confirmation resend, without the address", async () => {

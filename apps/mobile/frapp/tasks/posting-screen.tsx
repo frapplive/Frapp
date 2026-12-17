@@ -41,7 +41,7 @@ import { TaskHeadView } from "./task-head";
 type Ready = Extract<PostingPageData, { status: "ready" }>;
 
 /**
- * A task up for grabs on its own screen (#7840), `/x/posting?posting=<id>`,
+ * A task up for grabs on its own screen (#7840), `/posting?posting=<id>`,
  * pushed from Calendar's Tasks' Up for grabs row: web's
  * `tasks/posting-page.tsx` with its words in its order. Its head is a task's
  * head; Claim for whoever may take it; for a manager (`tasks:manage`), Who

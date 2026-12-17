@@ -4,7 +4,6 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { useChannels, useEvent, useTask } from "@repo/hooks";
 import { WEB_ADDRESS_PARAMS, isDirectChannel } from "@repo/validation";
-import { realPathFor } from "../preview.js";
 import { useOpenChannel } from "../shell/open-channel";
 import { PAGE_PATHS, PLACE_PATHS, shellPageFor } from "../shell/pages";
 import { useAskHost } from "./ask-host";
@@ -19,7 +18,7 @@ const EVENTS = WEB_ADDRESS_PARAMS.events;
  * server reads none, so it has no chip.
  */
 export function useAskPageFrom(): AskPageFrom | null {
-  const path = realPathFor(usePathname());
+  const path = usePathname();
   const search = useSearchParams();
   const { channelId } = useOpenChannel();
   const onCalendar = path === PLACE_PATHS.calendar;
@@ -95,7 +94,7 @@ export function AskPanel({ over }: { over: boolean }) {
 function AskPanelBody({ over }: { over: boolean }) {
   const router = useRouter();
   const host = useAskHost();
-  const path = realPathFor(usePathname());
+  const path = usePathname();
   const pageFrom = useAskPageFrom();
   const close = () => host?.setPanel(false);
   return (

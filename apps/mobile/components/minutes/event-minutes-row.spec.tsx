@@ -236,7 +236,7 @@ describe("EventMinutesRow", () => {
     expect(screenText(tree)).toContain(MEETING_ENTRY_COPY.record);
     expect(screenText(tree)).not.toContain(MEETING_ENTRY_COPY.write);
     await act(async () => rows(tree)[0].props.onPress());
-    expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith("/x/event?id=e1");
+    expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith("/event?id=e1");
   });
 
   it("offers Write, not a second recording, while the phone already records", () => {

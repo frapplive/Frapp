@@ -51,7 +51,7 @@ describe("ChapterAccentStyle", () => {
   });
 });
 
-describe("it is rendered under (dashboard) and nowhere else", () => {
+describe("it is rendered nowhere a pre-auth screen could take it", () => {
   /**
    * `spec/ui/brand-identity.md` §2 forbids the mark ever taking a chapter
    * accent, and `spec/ui/web-dashboard/README.md` puts every pre-auth screen on
@@ -83,12 +83,13 @@ describe("it is rendered under (dashboard) and nowhere else", () => {
     return found;
   }
 
-  it("is imported by the dashboard layout only", () => {
+  it("is imported by no route file since the flip deleted (dashboard)", () => {
+    // Its one importer was `(dashboard)/layout.tsx`, which the flip PR
+    // (#6460) deleted with the rest of the legacy routes; the component waits
+    // for the sweep PR. Until then nothing may hoist it anywhere else.
     const importers = sourceFiles(APP).filter((path) =>
       /\bChapterAccentStyle\b/.test(readFileSync(path, "utf8")),
     );
-    expect(importers.map((path) => path.slice(APP.length + 1))).toEqual([
-      join("(dashboard)", "layout.tsx"),
-    ]);
+    expect(importers.map((path) => path.slice(APP.length + 1))).toEqual([]);
   });
 });

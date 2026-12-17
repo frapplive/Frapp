@@ -31,7 +31,7 @@ function gate() {
     tree = create(
       <FormGate
         allowed={(granted) => granted.includes("events:update")}
-        fallback="/x/event?id=e1"
+        fallback="/event?id=e1"
       >
         <Text>Edit form</Text>
       </FormGate>,
@@ -56,7 +56,7 @@ describe("a form's gate (#7008)", () => {
     state.permissions = ["members:view"];
     act(() => {
       tree = create(
-        <FormGate allowed={() => undefined} fallback="/x/event?id=e1">
+        <FormGate allowed={() => undefined} fallback="/event?id=e1">
           <Text>Edit form</Text>
         </FormGate>,
       );
@@ -68,6 +68,6 @@ describe("a form's gate (#7008)", () => {
   it("sends anyone else to the page underneath", () => {
     state.permissions = ["members:view"];
     expect(gate()).toBe("null");
-    expect(state.replace).toHaveBeenCalledWith("/x/event?id=e1");
+    expect(state.replace).toHaveBeenCalledWith("/event?id=e1");
   });
 });

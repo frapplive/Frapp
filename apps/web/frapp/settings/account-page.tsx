@@ -17,28 +17,21 @@ import {
 } from "@repo/hooks";
 import { settingMark } from "@repo/hooks/settings-search";
 import { describeIdentityLinkError } from "@repo/hooks/auth-error-copy";
-import {
-  CONTROL_WORDS,
-  NEW_FRAPP_ROW_WORDS,
-  TERMS_PROMPT_COPY,
-} from "@repo/validation";
+import { CONTROL_WORDS, TERMS_PROMPT_COPY } from "@repo/validation";
 import { startWebLink } from "@/lib/auth/link-identity";
 import { desktopBridge } from "@/lib/desktop/bridge";
 import { useSignInLinkReturn } from "@/lib/linked-apps/returns";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useLeaveAccount } from "../gate/use-leave-account";
 import { useConfirmDropUploads } from "../shell/confirm-drop-uploads";
-import { useLeavePreview } from "../shell/use-leave-preview";
 import { BrandMark } from "../ui/brand-marks";
 import { Button } from "../ui/button";
-import { Chip } from "../ui/chip";
 import { Dialog } from "../ui/dialog";
 import { MoreMenu } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
-import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { RowValue } from "./notifications-page";
@@ -46,8 +39,7 @@ import { RowValue } from "./notifications-page";
 /**
  * Settings › Account in the new Frapp (3F3, #7445; R15Settings): how you
  * sign in, each way with its mark, then the two ways out, Sign out and
- * Delete account; and the New Frapp switch while the preview runs. (My
- * invoices was taken out with dues, Paul 2026-12-14, #7928.)
+ * Delete account. (My invoices was taken out with dues, Paul 2026-12-14, #7928.)
  *
  * Google and Apple link and unlink here (#2223), as GitHub's sign-in
  * methods and Google's "Ways you sign in" do: Link on one you haven't added
@@ -72,7 +64,6 @@ export function AccountPage() {
         <SectionHeader title={ACCOUNT_PAGE_WORDS.session} />
         <SessionRows />
       </section>
-      <NewFrappRow />
     </div>
   );
 }
@@ -302,38 +293,5 @@ function SessionRows() {
       {leave.confirmDialog}
       {dropDialog}
     </>
-  );
-}
-
-/**
- * New Frapp (Beta): on, since this page is only seen in it. Turning it off
- * leaves the preview the way your menu's "Back to the current Frapp" does.
- * Goes with the preview switch at the flip.
- */
-function NewFrappRow() {
-  const preview = useLeavePreview();
-  if (!preview.on) return null;
-  return (
-    <Group>
-      <Row
-        size="compact"
-        title={
-          <span className="fr:inline-flex fr:items-center fr:gap-2">
-            {NEW_FRAPP_ROW_WORDS.label}
-            <Chip>{NEW_FRAPP_ROW_WORDS.beta}</Chip>
-          </span>
-        }
-        trailing={
-          <Switch
-            label={NEW_FRAPP_ROW_WORDS.label}
-            checked
-            disabled={preview.leaving}
-            onCheckedChange={(next) => {
-              if (!next) preview.leave();
-            }}
-          />
-        }
-      />
-    </Group>
   );
 }

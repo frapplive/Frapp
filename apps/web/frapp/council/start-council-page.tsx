@@ -26,8 +26,7 @@ import {
 } from "@repo/validation";
 import { useSelectChapter } from "@/lib/auth/select-chapter";
 import { AcceptanceLabel } from "../gate/terms-page";
-import { currentAppAddress } from "../preview.js";
-import { HOME_PATH, JOIN_PATH, START_COUNCIL_PATH } from "../routes";
+import { HOME_PATH, JOIN_PATH } from "../routes";
 import { useConfirmDropUploads } from "../shell/confirm-drop-uploads";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
@@ -130,19 +129,14 @@ export function StartCouncilPage() {
   }
 
   const mine = schools.data ?? [];
+  // The school step was the old app's page at this address, gone since the
+  // flip (#6460); the new look has none yet, so this says what it takes.
   if (mine.length === 0) {
     return frame(
       <div className="fr:flex fr:flex-col fr:gap-4">
         <p className="fr:m-0 fr:text-body fr:text-text-muted">
           {COPY.noSchool}
         </p>
-        <div>
-          <Button asChild variant="main">
-            <a href={currentAppAddress(START_COUNCIL_PATH, "")}>
-              {COPY.verifySchool}
-            </a>
-          </Button>
-        </div>
       </div>,
     );
   }

@@ -26,7 +26,7 @@ import {
 import { JOIN_FLOW_PATH } from "../join/join-paths";
 import { SignInWays } from "../join/sign-in-ways";
 
-/** `/x/bid-confirm?token=…`: the paper bid's confirm link on the phone. */
+/** `/bid-confirm?token=…`: the paper bid's confirm link on the phone. */
 export function BidConfirmScreen() {
   const params = useGlobalSearchParams<{ token?: string | string[] }>();
   const token = firstParam(params.token);

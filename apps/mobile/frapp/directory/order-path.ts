@@ -13,7 +13,7 @@ export const DIRECTORY_SORT_PARAM = "sort";
 /** The sort that draws the order view. */
 export const ORDER_SORT = DIRECTORY_ORDER_SORT;
 
-/** `/x/directory?sort=order%3Aasc`. */
+/** `/directory?sort=order%3Aasc`. */
 export function directoryOrderPath(): string {
   return `${directoryPath()}?${DIRECTORY_SORT_PARAM}=${encodeURIComponent(ORDER_SORT)}`;
 }

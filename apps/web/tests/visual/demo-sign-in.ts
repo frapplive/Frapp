@@ -19,15 +19,17 @@ const SENT_ON = /ERR_ABORTED|interrupted by another navigation/;
 
 /**
  * Signs in as the demo president, makes the demo chapter active and agrees
- * to the Terms, leaving the page on Directory, or on the new app's home for
- * an account previewing the new Frapp, which is sent on from Directory. The
+ * to the Terms, leaving the page on Directory. The
  * timeout allows a dev server's first compile of the redirect's route.
  */
 export async function signInAsDemoPresident(page: Page) {
   await rememberDemoAccount(page.context());
   await page.goto("/sign-in", { waitUntil: "networkidle" });
-  await page.fill("#email", DEMO_EMAIL);
-  await page.fill("#password", DEMO_PASSWORD);
+  // The demo accounts have passwords: the new sign-in tucks that way in
+  // behind "Have a password?" (`SignInWays`, #6460).
+  await page.getByRole("button", { name: "Have a password?" }).click();
+  await page.fill('input[type="email"]', DEMO_EMAIL);
+  await page.fill('input[type="password"]', DEMO_PASSWORD);
   await Promise.all([
     page.waitForURL((url) => !url.pathname.startsWith("/sign-in"), {
       timeout: 60_000,
@@ -70,7 +72,7 @@ export async function signInAsDemoPresident(page: Page) {
 
 /**
  * Clears what the new app raises over a page on its own: its Terms prompt
- * (agreed to, as above), the preview notice and What's new.
+ * (agreed to, as above) and What's new.
  */
 export async function dismissNewAppDialogs(page: Page) {
   await passWelcomeBack(page);

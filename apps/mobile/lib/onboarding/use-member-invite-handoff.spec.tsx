@@ -42,19 +42,17 @@ beforeEach(() => {
 });
 
 describe("useMemberInviteHandoff (#4002, #4341)", () => {
-  it("opens a member's invite link on the second-chapter card, once", () => {
+  it("opens a member's invite link on joining's card, once", () => {
     const view = renderHook(() => useMemberInviteHandoff());
     view.rerender();
-    expect(state.pushed).toEqual([
-      { pathname: "/join-another", params: { token: `tok${n}` } },
-    ]);
+    expect(state.pushed).toEqual([`/join?token=tok${n}`]);
     // Remembered until the card joins it or the member backs out.
     expect(peekRememberedInviteToken()).toBe(`tok${n}`);
   });
 
   it("doesn't reopen the card a member swiped away, until a link opens it again", () => {
     const view = renderHook(() => useMemberInviteHandoff());
-    state.pathname = "/join-another";
+    state.pathname = "/join";
     view.rerender();
     // iOS's edge swipe back to the tabs, the invite still remembered.
     state.pathname = "/";
@@ -65,8 +63,8 @@ describe("useMemberInviteHandoff (#4002, #4341)", () => {
     state.url = `https://app.frapp.live/join?token=tok${n}`;
     view.rerender();
     expect(state.pushed).toEqual([
-      { pathname: "/join-another", params: { token: `tok${n - 1}` } },
-      { pathname: "/join-another", params: { token: `tok${n}` } },
+      `/join?token=tok${n - 1}`,
+      `/join?token=tok${n}`,
     ]);
   });
 
@@ -77,23 +75,13 @@ describe("useMemberInviteHandoff (#4002, #4341)", () => {
     expect(peekRememberedInviteToken()).toBe(`tok${n}`);
     state.destination = "tabs";
     view.rerender();
-    expect(state.pushed).toEqual([
-      { pathname: "/join-another", params: { token: `tok${n}` } },
-    ]);
+    expect(state.pushed).toEqual([`/join?token=tok${n}`]);
   });
 
-  it("leaves a link on /join to the (auth) layout, and the open card alone", () => {
+  it("leaves joining alone, which holds the invite itself (#6560)", () => {
     state.pathname = "/join";
     renderHook(() => useMemberInviteHandoff());
-    state.pathname = "/join-another";
-    renderHook(() => useMemberInviteHandoff());
-    expect(state.pushed).toEqual([]);
-  });
-
-  it("leaves the new Frapp's join flow alone, which holds the invite itself (#6560)", () => {
-    state.pathname = "/x/join";
-    renderHook(() => useMemberInviteHandoff());
-    state.pathname = "/x/welcome";
+    state.pathname = "/welcome";
     renderHook(() => useMemberInviteHandoff());
     expect(state.pushed).toEqual([]);
   });
@@ -102,9 +90,7 @@ describe("useMemberInviteHandoff (#4002, #4341)", () => {
     state.url = null;
     rememberInviteToken("remembered");
     renderHook(() => useMemberInviteHandoff());
-    expect(state.pushed).toEqual([
-      { pathname: "/join-another", params: { token: "remembered" } },
-    ]);
+    expect(state.pushed).toEqual(["/join?token=remembered"]);
   });
 
   it("leaves the invite to s02 for an account with no chapter, or an unread list", () => {

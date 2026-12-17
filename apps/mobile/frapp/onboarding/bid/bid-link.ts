@@ -8,7 +8,7 @@ import { bidConfirmPath, bidFlowPath } from "../join/join-paths";
  * The bid email's button is `<web origin>/bid#<token>`, and the paper bid's
  * confirm is `<web origin>/recruitment/confirm#<token>`: the token rides in
  * the fragment, which no server sees. The phone's routes carry it as a
- * search parameter instead (`/x/bid?token=…`, as `/x/join` does), since a
+ * search parameter instead (`/bid?token=…`, as `/join` does), since a
  * route's fragment isn't one of its params. `/bid` with no token is the
  * projector's link: the bids waiting for the signed-in account.
  *
@@ -54,17 +54,4 @@ function decodeToken(raw: string): string | null {
     return null;
   }
   return value.length > 0 ? value : null;
-}
-
-/**
- * The same bid on the web, for a phone whose new Frapp isn't on: today's
- * phone has no bid screen, so the browser answers it.
- */
-export function webBidUrl(
-  kind: "bid" | "confirm",
-  token: string | null,
-  origin: string = webAppOrigin(),
-): string {
-  const path = kind === "bid" ? BID_PATH : BID_CONFIRM_PATH;
-  return `${origin}${path}${token ? `#${encodeURIComponent(token)}` : ""}`;
 }

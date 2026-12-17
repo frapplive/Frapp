@@ -1695,7 +1695,7 @@ describe("a channel on the phone", () => {
       await holdOn("Who's driving Friday?");
       await press(MESSAGE_MENU_WORDS.replyInThread);
       expect(vi.mocked(expoRouter.useRouter)().push).toHaveBeenCalledWith(
-        "/x/thread?channel=ch1&thread=m1",
+        "/thread?channel=ch1&thread=m1",
       );
       act(() => tree?.unmount());
       state.channels = [{ id: "ch1", name: "Sam Rivera", type: "DM" }];
@@ -2925,7 +2925,7 @@ describe("a channel on the phone", () => {
     await draw();
     await press(SIDE_PANE_WORDS.detailsOf("# general"));
     expect(vi.mocked(expoRouter.useRouter)().push).toHaveBeenCalledWith(
-      "/x/channel-details?channel=ch1",
+      "/channel-details?channel=ch1",
     );
     act(() => tree!.unmount());
     state.channels = [{ id: "ch1", name: "Sam Rivera", type: "DM" }];
@@ -2955,7 +2955,7 @@ describe("a channel on the phone", () => {
     expect(screenText(tree!)).toContain(MESSAGE_WORDS.replies(3));
     await act(async () => summary.props.onPress());
     expect(vi.mocked(expoRouter.useRouter)().push).toHaveBeenCalledWith(
-      `/x/thread?channel=ch1&thread=${asked.id}`,
+      `/thread?channel=ch1&thread=${asked.id}`,
     );
   });
 
@@ -3166,7 +3166,7 @@ describe("a channel on the phone", () => {
       );
       await press(HIDE_CONVERSATION_CONFIRM_ACTION);
       expect(state.leave).toHaveBeenCalledWith("ch1", expect.anything());
-      expect(useRouter().dismissTo).toHaveBeenCalledWith("/x/messages");
+      expect(useRouter().dismissTo).toHaveBeenCalledWith("/messages");
     });
 
     it("picks how it notifies from a sheet of the levels", async () => {

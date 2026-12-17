@@ -232,7 +232,7 @@ describe("who reacted", () => {
     expect(mine.length).toBeGreaterThan(0);
     await act(async () => mine[0]!.props.onPress());
     expect(vi.mocked(router.useRouter().dismissTo)).toHaveBeenCalledWith(
-      "/x/profile",
+      "/profile",
     );
     expect(vi.mocked(router.useRouter().push)).not.toHaveBeenCalled();
   });
@@ -248,7 +248,7 @@ describe("who reacted", () => {
     );
     await act(async () => row.props.onPress());
     expect(vi.mocked(router.useRouter().push)).toHaveBeenCalledWith(
-      "/x/member?member=u2",
+      "/member?member=u2",
     );
     // The page is in front: the sheet stepped aside.
     expect(isOpen()).toBe(false);

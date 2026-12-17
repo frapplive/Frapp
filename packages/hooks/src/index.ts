@@ -90,7 +90,6 @@ export * from "./member-threads";
 export * from "./members-settings";
 export * from "./name-conversation";
 // The new Frapp preview switch (cutover Stage 0, #6443).
-export * from "./new-frapp-preview";
 export * from "./new-messages";
 export * from "./new-minutes";
 export * from "./open-chat-transport";

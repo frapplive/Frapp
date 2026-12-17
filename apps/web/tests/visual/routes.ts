@@ -25,17 +25,17 @@ export const DASHBOARD_ROUTES = [
   // `/discord-import` and `/chat-admin`, which redirect to their pages in
   // Chapter settings (#3837). `/points`, `/service` and `/study` redirect to
   // the member's own panels on `/profile` (#5950), which is listed. `/tasks`
-  // redirects to `/activity` (#5948), which is listed.
-  "/activity",
+  // and `/activity` redirect to the Events screen's Tasks view since the flip
+  // (#6460), which `/events` covers.
   "/events",
   "/rush",
+  // `/backwork` redirects to Resources' Backwork view since the flip (#6460).
   "/documents",
-  "/backwork",
   "/chat",
   // The Messages page (#5946): chat's panel with the conversation list.
   "/messages",
   "/profile",
-  "/preferences",
+  // `/preferences` redirects to `/settings` since the flip (#6460).
   "/settings",
 ] as const;
 
@@ -65,6 +65,6 @@ export const PRE_AUTH_ROUTES = [
   // `/` is a gate since 2026-11-05: signed out, it redirects to the form.
   { route: "/", expectUrl: /\/sign-in$/ },
   { route: "/sign-in", expectUrl: /\/sign-in$/ },
-  { route: "/sign-up", expectUrl: /\/sign-up$/ },
-  { route: "/no-access", expectUrl: /\/no-access$/ },
+  // `/sign-up` and `/no-access` redirect since the flip (#6460): the first
+  // to `/sign-in`, which is listed; the second into the app.
 ] as const;

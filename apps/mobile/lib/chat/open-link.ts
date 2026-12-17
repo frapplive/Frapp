@@ -2,9 +2,10 @@ import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import { router } from "expo-router";
 import { isOpenableHref } from "@repo/chat-core/links";
-import { currentReplaceablePathname } from "@/lib/current-pathname";
+import { arrivalOf } from "@/frapp/flip-map";
+import { currentPathname } from "@/lib/current-pathname";
 import { webLinkTarget } from "@/lib/links/web-address-link";
-import { openNotificationTarget } from "@/lib/notifications/targets";
+import { openArrival } from "@/lib/notifications/open-arrival";
 import { appAlert } from "@/lib/ask";
 
 /** The alert a link that would not open shows. */
@@ -29,8 +30,10 @@ export const LINK_OPEN_FAILED_BODY =
  * message, as Discord and Slack open their message links in place, and an
  * event, task or member link opens that record. Only a message body passes it: a
  * proof-link chip sits in a sheet, over which a pushed screen would open out
- * of sight, so its links keep the browser its label promises. Through
- * `openHref`, so a link tapped in an open channel replaces it rather than
+ * of sight, so its links keep the browser its label promises. The table
+ * names the phone's routes from before the flip (#6460), so the link opens
+ * where the flip map sends that route (`arrivalOf`), the way a push does
+ * (`openArrival`): a link tapped in an open channel replaces it rather than
  * stacking a second, and a thread opens over its channel.
  */
 export async function openMessageLink(
@@ -39,8 +42,9 @@ export async function openMessageLink(
 ): Promise<void> {
   if (!isOpenableHref(href)) return;
   const target = options.dashboardLinksInApp ? webLinkTarget(href) : null;
-  if (target) {
-    openNotificationTarget(router, target, currentReplaceablePathname());
+  const arrival = target ? arrivalOf(target) : null;
+  if (arrival) {
+    openArrival(router, arrival, currentPathname());
     return;
   }
   try {

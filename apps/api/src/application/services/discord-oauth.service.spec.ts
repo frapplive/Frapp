@@ -1522,21 +1522,27 @@ describe('DiscordOAuthService — a member linking from the phone (#5414)', () =
     );
   });
 
-  it("stores the new look's Linked apps address as the return (#7555)", async () => {
-    const service = await build();
-    const back = 'frapp://x/settings-page?page=linked-apps';
-    await service.beginAuthorLink(CHAPTER, USER, back);
+  it.each([
+    ['since the flip (#6460)', 'frapp://settings-page?page=linked-apps'],
+    ['on the preview address', 'frapp://x/settings-page?page=linked-apps'],
+  ])(
+    "stores the new look's Linked apps address as the return (#7555), %s",
+    async (_label, back) => {
+      const service = await build();
+      await service.beginAuthorLink(CHAPTER, USER, back);
 
-    expect(repo.createState).toHaveBeenCalledWith(
-      expect.objectContaining({ purpose: 'author_link', return_path: back }),
-    );
-  });
+      expect(repo.createState).toHaveBeenCalledWith(
+        expect.objectContaining({ purpose: 'author_link', return_path: back }),
+      );
+    },
+  );
 
   it.each([
     ['a web address', 'https://evil.example/preferences'],
     ['another app screen', 'frapp://chat'],
     ['another new-look screen', 'frapp://x/chat'],
     ['a path past the new Settings', 'frapp://x/settings-page/../chat'],
+    ['a path past Settings since the flip', 'frapp://settings-page/../chat'],
     ['a path past Settings', 'frapp://preferences/../chat'],
     ['an empty address', ''],
     ['a fragment', 'frapp://preferences#x'],

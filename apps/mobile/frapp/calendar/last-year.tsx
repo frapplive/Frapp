@@ -105,7 +105,7 @@ export function LastYearRowView({
 }
 
 /**
- * Add to calendar (#7811), `/x/event-new?suggestion=<id>`: New event filled
+ * Add to calendar (#7811), `/event-new?suggestion=<id>`: New event filled
  * in from last year's event once it is read (`useLastYearEventForm`, which
  * web's form reads too), the screen's own frame and a skeleton until then.
  * Made, the suggestion records the new event and its screen opens. One no

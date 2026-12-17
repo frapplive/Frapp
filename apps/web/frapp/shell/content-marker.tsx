@@ -2,7 +2,6 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
-import { realPathFor } from "../preview.js";
 import { useContentReady } from "../ui/content-ready";
 import { moveScreenFor } from "./move-screen";
 import { MoveTimerHost } from "./move-timer";
@@ -29,7 +28,7 @@ export function MoveTiming() {
 }
 
 function AddressMarker() {
-  const pathname = realPathFor(usePathname());
+  const pathname = usePathname();
   const search = useSearchParams();
   const { screen, of } = moveScreenFor(pathname, search.toString());
   useContentReady(screen, of);

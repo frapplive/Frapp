@@ -36,14 +36,6 @@ export default [
     },
   },
   {
-    // Loaded by next.config.js in Node and by the switch in the browser: the
-    // cookie helpers touch `document` only when they're called there.
-    files: ["frapp/preview.js"],
-    languageOptions: {
-      globals: { document: "readonly", window: "readonly" },
-    },
-  },
-  {
     files: ["components/ui/**/*.tsx"],
     rules: {
       "react/prop-types": "off",

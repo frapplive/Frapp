@@ -1,19 +1,20 @@
-import { Redirect, useLocalSearchParams } from "expo-router";
-import { arrivedByLink } from "@/lib/links/link-arrival";
-import { minutesDocumentsHref } from "@/lib/more/document-links";
+import { useLocalSearchParams } from "expo-router";
+import { MINUTES_PAGE_EDITOR_COPY } from "@repo/validation";
+import { MinutesEditorScreen } from "@/frapp/minutes/minutes-editor";
+import { MINUTES_ID_PARAM } from "@/frapp/shell/places";
+import { EmptyLine } from "@/frapp/ui/states";
+import { firstParam } from "@/lib/route-params";
 
 /**
- * The Minutes list's old address (#4415, #5290). Since #5949 a meeting's
- * posted minutes are filed as documents, so the list is gone and this route
- * forwards to Documents opened on the Minutes file type, as web's `/meetings`
- * lands on `/documents?type=minutes` (`spec/ui/mobile/screens.md` § Minutes).
- * It stays because the stack layout registers it and a link or push already
- * sent may name it. `Redirect` replaces it, so going back from Documents
- * doesn't stop on this empty route. An arrival from outside carries its
- * mark on, so Documents hands it to the new Resources' Minutes for an
- * account whose preview switch answers on (3C13, #7305).
+ * One set of minutes in the one-page editor (#7288): `/minutes?id=<id>`,
+ * pushed from a draft's Open or Own notes only on its event's screen,
+ * and from posted minutes' Edit minutes.
  */
-export default function MinutesRoute() {
-  const params = useLocalSearchParams<{ from?: string | string[] }>();
-  return <Redirect href={minutesDocumentsHref(arrivedByLink(params.from))} />;
+export default function NewFrappMinutes() {
+  const params = useLocalSearchParams<{
+    [MINUTES_ID_PARAM]?: string | string[];
+  }>();
+  const id = firstParam(params[MINUTES_ID_PARAM]);
+  if (!id) return <EmptyLine line={MINUTES_PAGE_EDITOR_COPY.gone} />;
+  return <MinutesEditorScreen key={id} meetingId={id} />;
 }

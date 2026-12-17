@@ -362,10 +362,8 @@ describe("settingsAddress", () => {
     });
   });
 
-  it("reads the same through the preview's /x address", () => {
-    expect(settingsAddress("/x/settings/chapter/roles")).toEqual(
-      settingsAddress("/settings/chapter/roles"),
-    );
+  it("reads no other address", () => {
+    expect(settingsAddress("/x/settings/chapter/roles")).toBeUndefined();
   });
 
   it("keeps a known view, and an item only on a Chapter page", () => {

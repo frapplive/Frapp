@@ -197,7 +197,7 @@ describe("useDesktopRuntime", () => {
 
   it("opens the address the mounting shell names, and only brings the window forward when it names none (#6723)", () => {
     const linkFor = vi.fn((row: { id: string }) =>
-      row.id === "n-1" ? "/x/chat/c-1" : null,
+      row.id === "n-1" ? "/chat/c-1" : null,
     );
     state.notifications = [];
     const { rerender } = renderHook(() => useDesktopRuntime(linkFor));
@@ -205,7 +205,7 @@ describe("useDesktopRuntime", () => {
     rerender();
 
     shown[0]!.onclick?.();
-    expect(state.push).toHaveBeenLastCalledWith("/x/chat/c-1");
+    expect(state.push).toHaveBeenLastCalledWith("/chat/c-1");
 
     state.push.mockClear();
     shown[1]!.onclick?.();

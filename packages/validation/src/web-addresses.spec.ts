@@ -235,30 +235,30 @@ describe("new-look phone screens (#7609)", () => {
   });
 
   it.each([
-    [`/documents?document=${ID}`, `/x/resource-file?id=${ID}`],
-    [`/documents?folder=f1&document=${ID}`, `/x/resource-file?id=${ID}`],
-    [`/documents?folder=${ID}`, `/x/resources?folder=${ID}`],
-    [`/documents?folder=f1&access=${ID}`, `/x/resource-access?id=${ID}`],
-    ["/documents?folder=+", "/x/resources?folder=%20"],
-    [`/events?event=${ID}`, `/x/event?id=${ID}`],
-    [`/events?event=${ID}&excuse=1`, `/x/event?id=${ID}&excuse=1`],
-    [`/events?minutes=${ID}`, `/x/minutes?id=${ID}`],
-    [`/events?task=${ID}`, `/x/task?id=${ID}`],
-    [`/activity?task=${ID}`, `/x/task?id=${ID}`],
-    [`/activity?review=${ID}`, `/x/task?id=${ID}`],
-    [`/activity?extension=${ID}`, `/x/task?id=${ID}`],
-    [`/members?member=${ID}`, `/x/member?member=${ID}`],
-    [`/members?tab=alumni&member=${ID}`, `/x/member?member=${ID}`],
-    [`/rush?prospect=${ID}`, `/x/prospect?prospect=${ID}`],
-    ["/profile", "/x/profile"],
-    ["/profile?open=points", "/x/profile?open=points"],
-    ["/profile?open=service", "/x/profile?open=service"],
-    [`/photos?album=${ID}`, `/x/photo-album?id=${ID}`],
-    [`/chat?channel=c1`, "/x/channel?channel=c1"],
-    [`/chat?channel=c1&utm_source=slack`, "/x/channel?channel=c1"],
-    [`/events?view=tasks&event=${ID}`, `/x/event?id=${ID}`],
-    [`/chat?channel=c1&message=m1`, "/x/channel?channel=c1&message=m1"],
-    [`/messages?channel=c1&thread=t1`, "/x/thread?channel=c1&thread=t1"],
+    [`/documents?document=${ID}`, `/resource-file?id=${ID}`],
+    [`/documents?folder=f1&document=${ID}`, `/resource-file?id=${ID}`],
+    [`/documents?folder=${ID}`, `/resources?folder=${ID}`],
+    [`/documents?folder=f1&access=${ID}`, `/resource-access?id=${ID}`],
+    ["/documents?folder=+", "/resources?folder=%20"],
+    [`/events?event=${ID}`, `/event?id=${ID}`],
+    [`/events?event=${ID}&excuse=1`, `/event?id=${ID}&excuse=1`],
+    [`/events?minutes=${ID}`, `/minutes?id=${ID}`],
+    [`/events?task=${ID}`, `/task?id=${ID}`],
+    [`/activity?task=${ID}`, `/task?id=${ID}`],
+    [`/activity?review=${ID}`, `/task?id=${ID}`],
+    [`/activity?extension=${ID}`, `/task?id=${ID}`],
+    [`/members?member=${ID}`, `/member?member=${ID}`],
+    [`/members?tab=alumni&member=${ID}`, `/member?member=${ID}`],
+    [`/rush?prospect=${ID}`, `/prospect?prospect=${ID}`],
+    ["/profile", "/profile"],
+    ["/profile?open=points", "/profile?open=points"],
+    ["/profile?open=service", "/profile?open=service"],
+    [`/photos?album=${ID}`, `/photo-album?id=${ID}`],
+    [`/chat?channel=c1`, "/channel?channel=c1"],
+    [`/chat?channel=c1&utm_source=slack`, "/channel?channel=c1"],
+    [`/events?view=tasks&event=${ID}`, `/event?id=${ID}`],
+    [`/chat?channel=c1&message=m1`, "/channel?channel=c1&message=m1"],
+    [`/messages?channel=c1&thread=t1`, "/thread?channel=c1&thread=t1"],
   ])("opens %s at %s", (address, path) => {
     expect(frappPathForLink(`${OWN}${address}`, [OWN])).toBe(path);
   });
@@ -285,7 +285,7 @@ describe("new-look phone screens (#7609)", () => {
       ["/activity", "?posting=p1"],
     ] as const) {
       expect(frappAddressFor(path, search)).toEqual({
-        pathname: "/x/calendar",
+        pathname: "/calendar",
         params: { posting: "p1" },
       });
     }
@@ -299,7 +299,7 @@ describe("new-look phone screens (#7609)", () => {
     ).toBeNull();
     expect(frappPathForLink("not a link", [OWN])).toBeNull();
     expect(frappAddressFor("/documents", `?document=${ID}`)).toEqual({
-      pathname: "/x/resource-file",
+      pathname: "/resource-file",
       params: { id: ID },
     });
   });
@@ -307,7 +307,7 @@ describe("new-look phone screens (#7609)", () => {
   // One channel's settings are its details in the new look (#6450).
   it("opens a link to one channel's settings as its details", () => {
     const details = {
-      pathname: "/x/channel-details",
+      pathname: "/channel-details",
       params: { channel: "c1" },
     };
     expect(

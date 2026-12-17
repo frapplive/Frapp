@@ -6,7 +6,7 @@ import {
 } from "@repo/observability/next/sentry-build-config.js";
 import { assertProductionWebPublicEnv } from "./lib/assert-production-public-env.js";
 import { contentSecurityPolicyHeaders } from "./lib/content-security-policy.js";
-import { newFrappRedirects, newFrappRewrites } from "./frapp/preview.js";
+import { flipRedirects } from "./frapp/flip-map.js";
 
 // Vercel Production (`VERCEL_ENV=production`) inlines NEXT_PUBLIC_* into the
 // dashboard. Unset/staging/localhost would ship FrappProvider's
@@ -52,14 +52,10 @@ const nextConfig = {
       },
     ];
   },
-  // The new Frapp preview (#6443, `frapp/preview.js`): with the account's
-  // `frapp_new` cookie on, the URLs the new app has are served from its `/x`
-  // pages; without it, `/x` goes back to the real URL.
-  async rewrites() {
-    return { beforeFiles: newFrappRewrites(), afterFiles: [], fallback: [] };
-  },
+  // The old app's addresses since the flip (#6460, `frapp/flip-map.js`):
+  // each goes to the page of the new Frapp that does its job.
   async redirects() {
-    return newFrappRedirects();
+    return flipRedirects();
   },
   experimental: {
     // Next 16 defaults this to true and then looks for `typescript/bin/tsc`.

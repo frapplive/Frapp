@@ -197,15 +197,11 @@ test.describe("a page header keeps its title at a phone's width", () => {
   let signedIn: Awaited<ReturnType<BrowserContext["storageState"]>> | null =
     null;
 
-  test.beforeAll(async ({ browser, baseURL }) => {
+  test.beforeAll(async ({ browser }) => {
     const context = await browser.newContext({
       viewport: { width: 1440, height: 900 },
     });
     await signInAsDemoPresident(await context.newPage());
-    // The cookie that serves the new look (`moves.ts`).
-    await context.addCookies([
-      { name: "frapp_new", value: "1", url: baseURL ?? "http://localhost:3000" },
-    ]);
     signedIn = await context.storageState();
     await context.close();
   });

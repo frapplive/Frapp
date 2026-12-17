@@ -2,8 +2,12 @@ import { useEffect, useRef } from "react";
 import * as Linking from "expo-linking";
 import { usePathname, useRouter } from "expo-router";
 import { useListChapters } from "@repo/hooks";
-import { isJoinFlowPath } from "@/frapp/onboarding/join/join-paths";
+import {
+  isJoinFlowPath,
+  joinFlowPath,
+} from "@/frapp/onboarding/join/join-paths";
 import { useAuthSession } from "@/lib/auth-session";
+import { asRoute } from "@/lib/href";
 import {
   peekRememberedInviteToken,
   rememberInviteToken,
@@ -12,22 +16,19 @@ import {
 import { isMemberInviteMoment } from "@/lib/onboarding/member-invite";
 import { useAuthGateDestination } from "@/lib/onboarding/use-auth-gate";
 
-/** The second-chapter invite card (#4341). */
-export const JOIN_ANOTHER_PATH = "/join-another";
-
 /**
  * Mounted app-wide (`components/app-runtime.tsx`). Brings a member's invite
- * to the second-chapter card (`app/(auth)/join-another.tsx`, #4341), where
+ * to joining (`/join`), whose card offers a member Open or Join (#4341), so
  * they join in the app with the session they have.
  *
  * It takes the invite from the link that opened the app, marking that link
  * handled so s02 never replays it, and remembers it; or it reads the invite
  * s02 remembered across a signed-out bounce to sign-in (a member who was
  * signed out when they tapped it). The card opens once the gate reaches the
- * tabs, so a member held on the Terms prompt or s03 meets it after them. A
- * link that lands on `/join` with the tabs open is sent to the card by the
- * `(auth)` layout itself, so this leaves that one to it. The invite stays
- * remembered until the card joins it or the member backs out.
+ * tabs, so a member held on the Terms prompt or the welcome meets it after
+ * them. A link that lands on `/join` is joining's already, so this leaves
+ * that one to it. The invite stays remembered until the card joins it or
+ * the member backs out.
  */
 export function useMemberInviteHandoff(): void {
   const destination = useAuthGateDestination();
@@ -56,18 +57,12 @@ export function useMemberInviteHandoff(): void {
       sent.current = null;
     }
     if (destination !== "tabs") return;
-    // On the card already, or on the way there from `/join`; or in the new
-    // Frapp's join flow (Cutover 4.2, #6560), which holds the invite itself.
-    if (
-      pathname === JOIN_ANOTHER_PATH ||
-      pathname === "/join" ||
-      isJoinFlowPath(pathname)
-    ) {
-      return;
-    }
+    // In the join flow already (Cutover 4.2, #6560), which holds the
+    // invite itself.
+    if (isJoinFlowPath(pathname)) return;
     const token = peekRememberedInviteToken();
     if (!token || sent.current === token) return;
     sent.current = token;
-    router.push({ pathname: JOIN_ANOTHER_PATH, params: { token } });
+    router.push(asRoute(joinFlowPath(token)));
   }, [destination, memberMoment, pathname, router, url]);
 }

@@ -29,7 +29,7 @@ import { useShellAccess } from "./use-shell-access";
  * arranged in the current app (`lib/quick-actions`), or its first six.
  *
  * The ask line is a door, not a field: it opens Frapp Intelligence's page
- * (`/x/ask`, 3E5), which takes the words, so nothing is typed here
+ * (`/ask`, 3E5), which takes the words, so nothing is typed here
  * (principle 21). It is drawn only for someone who may ask.
  *
  * Where each tile opens is `newActionPath`. Not built: arranging the set

@@ -86,7 +86,7 @@ function useAccessibilitySetting(setting: keyof typeof SETTINGS): boolean {
 
 /**
  * The new Frapp's provider on the phone: mounted once, over every new
- * route (`app/(app)/(frapp)/x/_layout.tsx`). It hands the components the
+ * route (`app/(app)/_layout.tsx`). It hands the components the
  * chapter's colour and the member's accessibility settings, mounts the new
  * tree's own face paint (#6515), and holds the layer every sheet, menu,
  * dialog and toast draws in.

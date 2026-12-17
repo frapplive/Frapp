@@ -2,6 +2,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { arrivalOf, isOldRoute } from "@/frapp/flip-map";
+import { TAB_KEYS } from "@/frapp/shell/places";
 
 /**
  * Route-literal guard.
@@ -130,9 +132,21 @@ describe("route literals", () => {
     expect(routeFiles.length).toBeGreaterThan(10);
   });
 
+  /**
+   * `app/` and the new tree (`frapp/`) name only real routes. Today's code
+   * in `lib/` and `components/` still names the routes from before the flip
+   * (#6460): those are let through when the flip map opens them, which is
+   * how a push target or a link naming one lands (`frapp/flip-map.ts`);
+   * what is dead of today's code goes with the sweep (#6461).
+   */
   it("resolves every in-app route literal to a real route file", () => {
     const broken = collectUsages().filter(
-      (usage) => !validHrefs.has(usage.href),
+      (usage) =>
+        !validHrefs.has(usage.href) &&
+        !(
+          /^\.\.\/(lib|components)\//.test(usage.file) &&
+          isOldRoute(usage.href.replace(/\/\([^)]+\)/g, "") || "/")
+        ),
     );
 
     expect(
@@ -147,11 +161,16 @@ describe("route literals", () => {
 
   /**
    * `frapp://event-details` is baked into every `.ics` file already exported to
-   * a member's device calendar, so this filename is a contract with data we do
-   * not control (spec/ui/mobile/navigation.md, screens.md).
+   * a member's device calendar, so the route is a contract with data we do
+   * not control (spec/ui/mobile/navigation.md, screens.md). Since the flip
+   * (#6460) the flip map keeps it, opening the event's screen.
    */
-  it("keeps the event-details filename contract", () => {
-    expect(validHrefs.has("/event-details")).toBe(true);
+  it("keeps the event-details contract", () => {
+    expect(validHrefs.has("/event-details")).toBe(false);
+    expect(
+      arrivalOf({ pathname: "/event-details", params: { id: "e-1" } })?.path,
+    ).toBe("/event?id=e-1");
+    expect(validHrefs.has("/event")).toBe(true);
   });
 });
 
@@ -231,38 +250,18 @@ function routesDirectlyIn(dir: string): string[] {
 
 describe("tab bar", () => {
   const tabsDir = path.join(appDir, "(app)", "(tabs)");
-  const registrations = registrationsIn(
-    path.join(tabsDir, "_layout.tsx"),
-    "Tabs.Screen",
-  );
 
-  it("registers exactly the four locked tabs, all visible", () => {
-    // spec/ui/mobile/navigation.md — 4 tabs, locked, in this order (Chat,
-    // Activity, Messages, You since #4610, #3839 and #5310). Nothing
-    // hides in the tab bar any more (`href: null`): a screen reached by
-    // navigation is pushed on the stack above it, so it can be swiped back.
-    expect(registrations.map((r) => r.name)).toEqual([
-      "index",
-      "activity",
-      "messages",
-      "you",
-    ]);
-    expect(registrations.filter((r) => /href:\s*null/.test(r.options))).toEqual(
-      [],
+  it("holds a route file for each of the four tabs, and no other", () => {
+    // spec/ui/mobile/navigation.md: Chat, Calendar, Messages, Profile
+    // (R10Phones), registered from `TAB_KEYS`. expo-router's Tabs renders
+    // every child route, registered or not (`TabsClient` leaves
+    // `useOnlyUserDefinedScreens` false), so a fifth file here is a fifth
+    // visible tab. A new screen goes in `app/(app)/`, on the stack.
+    expect([...TAB_KEYS]).toEqual(["chat", "calendar", "messages", "profile"]);
+    expect(routesDirectlyIn(tabsDir).sort()).toEqual([...TAB_KEYS].sort());
+    expect(readFileSync(path.join(tabsDir, "_layout.tsx"), "utf8")).toMatch(
+      /TAB_KEYS\.map\(\(key\) => \(\s*<Tabs\.Screen key=\{key\} name=\{key\} \/>/,
     );
-  });
-
-  it("holds no route file but the four tabs", () => {
-    // expo-router's Tabs renders every child route, registered or not
-    // (`TabsClient` leaves `useOnlyUserDefinedScreens` false), so a fifth file
-    // here is a fifth visible tab. A new screen goes in `app/(app)/`, on the
-    // stack.
-    expect(routesDirectlyIn(tabsDir).sort()).toEqual([
-      "activity",
-      "index",
-      "messages",
-      "you",
-    ]);
   });
 });
 
@@ -276,10 +275,11 @@ describe("app stack", () => {
   const layout = path.join(appGroupDir, "_layout.tsx");
   const registrations = registrationsIn(layout, "Stack.Screen");
 
-  it("registers the tabs and every pushed screen, each with a real route", () => {
-    const names = registrations.map((r) => r.name);
-    expect(names[0]).toBe("(tabs)");
-    expect(names.slice(1).sort()).toEqual(routesDirectlyIn(appGroupDir).sort());
+  it("gives options only to real routes", () => {
+    expect(registrations.length).toBeGreaterThan(0);
+    for (const { name } of registrations) {
+      expect(routesDirectlyIn(appGroupDir)).toContain(name);
+    }
   });
 
   it("never turns the back gesture off in the layout", () => {

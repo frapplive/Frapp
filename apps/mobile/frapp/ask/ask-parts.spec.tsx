@@ -188,7 +188,7 @@ const source = (target: AskSource["target"]): AskSource =>
     target,
   }) as AskSource;
 
-/** Where a source opens in the new tree, else today's screen (null). */
+/** Where a source opens, or null for one with no page (dues). */
 describe("askSourcePath", () => {
   it("opens a message in its conversation, at the message", () => {
     expect(
@@ -198,18 +198,24 @@ describe("askSourcePath", () => {
     ).toBe(channelPath("c1", "m1"));
   });
 
-  it("opens the new tree's places for members and tasks, and leaves the rest to today's screens", () => {
+  it("opens each page's place, and minutes not placed yet on their own screen", () => {
     expect(askSourcePath(source({ type: "page", page: "members" }))).toBe(
       PLACE_PATHS.directory,
     );
     expect(askSourcePath(source({ type: "page", page: "tasks" }))).toBe(
       CALENDAR_TASKS_PATH,
     );
-    expect(askSourcePath(source({ type: "page", page: "points" }))).toBeNull();
-    // Minutes not placed yet (their list on its way, or failed): today's
-    // address marked as a link's arrival, whose route hands them on.
+    expect(askSourcePath(source({ type: "page", page: "points" }))).toBe(
+      "/profile?open=points",
+    );
+    expect(askSourcePath(source({ type: "page", page: "standings" }))).toBe(
+      PLACE_PATHS.directory,
+    );
+    expect(askSourcePath(source({ type: "page", page: "dues" }))).toBeNull();
+    // Minutes not placed yet (their list on its way, or failed): their own
+    // screen, which reads them and hands them on.
     expect(askSourcePath(source({ type: "meeting", meeting_id: "m1" }))).toBe(
-      "/minutes-details?id=m1&from=link",
+      "/meeting?id=m1",
     );
   });
 
@@ -218,14 +224,14 @@ describe("askSourcePath", () => {
     const minutes = (event_id: string | null, status: "draft" | "posted") =>
       new Map([["m1", { event_id, status }]]);
     expect(askSourcePath(meeting, minutes("e1", "posted"))).toBe(
-      "/x/event?id=e1",
+      "/event?id=e1",
     );
     expect(askSourcePath(meeting, minutes("e1", "draft"))).toBe(
-      "/x/minutes?id=m1",
+      "/minutes?id=m1",
     );
     // No event: their own screen (#7809).
     expect(askSourcePath(meeting, minutes(null, "posted"))).toBe(
-      "/x/meeting?id=m1",
+      "/meeting?id=m1",
     );
   });
 });

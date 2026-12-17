@@ -14,7 +14,6 @@ const state = vi.hoisted(() => ({
     (id: string, options?: { onRefused?: () => void }) => Promise<boolean>
   >(async () => true),
   signOut: vi.fn(async () => undefined),
-  endJoinFlow: vi.fn(),
   chapterId: null as string | null,
   street: {} as Record<string, unknown>,
 }));
@@ -37,12 +36,6 @@ vi.mock("@/lib/auth-session", () => ({
     signOut: state.signOut,
   }),
 }));
-vi.mock("../onboarding/join/join-preview", async () => {
-  const actual = await vi.importActual<
-    typeof import("../onboarding/join/join-preview")
-  >("../onboarding/join/join-preview");
-  return { ...actual, endJoinFlow: state.endJoinFlow };
-});
 vi.mock("@/lib/select-chapter", () => ({
   useSelectChapter: () => state.select,
 }));
@@ -124,25 +117,7 @@ describe("the phone's chapter list, Your chapters (#6562, #6564)", () => {
     expect(state.select).not.toHaveBeenCalled();
     await press.press("Open Ridge");
     expect(state.select).toHaveBeenCalledWith("c-ridge", expect.anything());
-    expect(router.replace).toHaveBeenCalledWith("/x/chat");
-  });
-
-  it("ends the join layout's latch once the switch takes, before the app", async () => {
-    state.chapterId = "c-ridge";
-    draw();
-    await press.press("Open Ridge");
-    expect(state.endJoinFlow).toHaveBeenCalledTimes(1);
-    expect(state.endJoinFlow.mock.invocationCallOrder[0]).toBeLessThan(
-      vi.mocked(router.replace).mock.invocationCallOrder[0]!,
-    );
-  });
-
-  it("keeps the latch when the switch fails", async () => {
-    state.select.mockImplementation(async () => false);
-    state.chapterId = "c-ridge";
-    draw();
-    await press.press("Open Ridge");
-    expect(state.endJoinFlow).not.toHaveBeenCalled();
+    expect(router.replace).toHaveBeenCalledWith("/chat");
   });
 
   it("reads the list again when the server refuses the switch, and says so", async () => {
@@ -184,7 +159,7 @@ describe("the phone's chapter list, Your chapters (#6562, #6564)", () => {
   it("Join another chapter opens joining", async () => {
     draw();
     await press.press(CHAPTER_STREET_WORDS.another);
-    expect(router.push).toHaveBeenCalledWith("/x/join");
+    expect(router.push).toHaveBeenCalledWith("/join");
   });
 
   it("offers to look again when the list can't be read", () => {

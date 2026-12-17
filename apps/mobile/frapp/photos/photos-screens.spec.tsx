@@ -191,7 +191,7 @@ describe("Photos on the phone", () => {
   it("opens an album when it is pressed", async () => {
     await draw(<PhotosScreen />);
     await press("Rush week, 12 photos");
-    expect(router().push).toHaveBeenCalledWith("/x/photo-album?id=a-rush");
+    expect(router().push).toHaveBeenCalledWith("/photo-album?id=a-rush");
   });
 
   it("holds the grid's place while the albums load", async () => {
@@ -264,7 +264,7 @@ describe("Photos on the phone", () => {
     await act(async () => field.props.onChangeText("Homecoming"));
     await press(PHOTOS_COPY.createAlbum);
     expect(h.create).toHaveBeenCalledWith("Homecoming");
-    expect(router().push).toHaveBeenCalledWith("/x/photo-album?id=a-new&add=1");
+    expect(router().push).toHaveBeenCalledWith("/photo-album?id=a-new&add=1");
   });
 
   it("says why a new album wasn't made, under its field", async () => {

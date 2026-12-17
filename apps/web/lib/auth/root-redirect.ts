@@ -31,11 +31,12 @@ export function authLinkTarget(query: URLSearchParams): string | null {
 }
 
 /**
- * With a session, chat (`spec/ui/web-dashboard/README.md` §Gating & routing
- * semantics); without one, the sign-in form, keeping the query so a
+ * With a session, the app's first page, Messages (`HOME_PATH` in
+ * `frapp/routes.ts`, the flip map's `/`; `frapp/flip-map.spec.ts` holds the
+ * three together); without one, the sign-in form, keeping the query so a
  * `/?redirectTo=…` still reaches the form that reads it.
  */
 export function rootTarget(query: URLSearchParams, signedIn: boolean): string {
-  if (signedIn) return "/chat";
+  if (signedIn) return "/messages";
   return query.size > 0 ? `/sign-in?${query}` : "/sign-in";
 }

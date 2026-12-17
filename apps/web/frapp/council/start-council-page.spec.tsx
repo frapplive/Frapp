@@ -79,15 +79,18 @@ async function pick(label: string, option: string) {
 const startButton = () => screen.getByRole("button", { name: "Start council" });
 
 describe("Start a council", () => {
-  it("with no verified school, says so and hands the school step to today's page", () => {
+  // The school step was the old app's page at this address, gone since
+  // the flip (#6460); the new look has no school step yet, so the page says
+  // what it takes and offers no link back to itself.
+  it("with no verified school, says so", () => {
     state.schools.data = [];
     render(<StartCouncilPage />);
     expect(
       screen.getByText("Starting a council takes a verified school email."),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: "Verify your school email" }),
-    ).toHaveAttribute("href", expect.stringMatching(/^\/start-council\?/));
+      screen.queryByRole("link", { name: "Verify your school email" }),
+    ).toBeNull();
   });
 
   it("names the council after its type until the founder types one", async () => {

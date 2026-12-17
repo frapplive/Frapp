@@ -2,102 +2,37 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { SCREENLESS_ROUTES } from "./screenless-routes";
 
 /**
  * Every pushed screen has a visible way back (rulebook § 8, Paul 2026-11-20:
- * "no way for me to x out or to go back"). Swipe back is a shortcut; the back
- * row or a close glyph is what people see. This walks every route in
- * `app/(app)` outside the tabs and fails a new one until the route file, or a
- * component it imports, draws one: `ScreenShell`'s `back`, a back row, the
- * glass close button, or the back and close glyphs.
+ * "no way for me to x out or to go back"). Swipe back is a shortcut; the
+ * header's back arrow or close is what people see. This walks every route
+ * in `app/(app)` and fails a new one until the screen it draws (a component
+ * under `frapp/` that its route file imports) hands its `Screen` a `Header`
+ * whose `lead` is a back arrow or a close. A route that can't pass that way
+ * is named here with what it owes this rule, or fails.
+ *
+ * The tabs (`(tabs)/`, #6447) are the bottom of the stack: nothing is under
+ * a tab to go back to, so a tab owes no way back and is passed by its
+ * folder. A tab's screen that draws one anyway fails, since its arrow would
+ * lead out of the tabs.
  */
-
 const APP = path.resolve(__dirname, "../app/(app)");
 const ROOT = path.resolve(__dirname, "..");
 
-const BACK_CONTROL =
-  /\bback=\{|PinnedBackRow|<BackRow\b|GlassCloseButton|BackGlyph|CloseGlyph/;
+const TABS = "(tabs)/";
 
-/** Routes that draw no screen of their own, and why. */
-const NO_SCREEN = SCREENLESS_ROUTES;
-
-function importedComponents(source: string): string[] {
-  const files: string[] = [];
-  for (const [, spec] of source.matchAll(/from "@\/(components\/[^"]+)"/g)) {
-    for (const ext of [".tsx", ".ts", "/index.tsx"]) {
-      const file = path.join(ROOT, `${spec}${ext}`);
-      if (existsSync(file)) {
-        files.push(file);
-        break;
-      }
-    }
-  }
-  return files;
-}
-
-const SCREENS = readdirSync(APP)
-  .filter((name) => name.endsWith(".tsx") && !name.startsWith("_"))
-  .map((name) => name.replace(/\.tsx$/, ""))
-  .filter((name) => !(name in NO_SCREEN));
-
-describe("every pushed phone screen has a way back", () => {
-  it("finds the screens", () => {
-    expect(SCREENS.length).toBeGreaterThan(20);
-  });
-
-  // An exemption holds only while the route really draws nothing: a route
-  // listed above that grows a screen (`ScreenShell`) is checked like any
-  // other, so a forgotten entry can't hide a screen with no way back.
-  it.each(Object.keys(NO_SCREEN))("%s still draws no screen", (name) => {
-    const source = readFileSync(path.join(APP, `${name}.tsx`), "utf8");
-    expect(source).not.toMatch(/\bScreenShell\b/);
-  });
-
-  it.each(SCREENS)("%s draws a back row or a close", (name) => {
-    const source = readFileSync(path.join(APP, `${name}.tsx`), "utf8");
-    const drawn =
-      BACK_CONTROL.test(source) ||
-      importedComponents(source).some((file) =>
-        BACK_CONTROL.test(readFileSync(file, "utf8")),
-      );
-    expect(drawn).toBe(true);
-  });
-});
-
-/**
- * The new tree's routes (`app/(app)/(frapp)`, the UI cutover) are not walked
- * above: that walk reads one folder, and looks for the current app's back
- * row and close button, which a new screen can't import
- * (`spec/ui/cutover.md` § The fence). Since Stage 1 (#6446) the new tree has
- * its own: the `Header` component's `lead`, a back arrow or a close. A new
- * route passes when the screen it draws (a component under `frapp/` that its
- * route file imports) hands its `Screen` a `Header` with one. A route that can't pass that
- * way is named here with what its stage owes this rule, or fails.
- *
- * The new tree's tabs (`x/(tabs)/`, #6447) are the bottom of its stack, as
- * `TAB_ROOTS` are of the current app's: nothing is under a tab to go back
- * to, so a tab owes no way back and is passed by its folder. A tab's screen
- * that draws one anyway fails, since its arrow would lead out of the tabs.
- */
-const NEW_TREE = path.join(APP, "(frapp)");
-
-const NEW_TREE_TABS = "x/(tabs)/";
-
-const NEW_TREE_OWES: Readonly<Record<string, string>> = {
-  "x/glass-test":
+const OWES: Readonly<Record<string, string>> = {
+  "glass-test":
     "The glass test (#3545): a temporary screen with its own Back in its " +
     "glass header. Deleted once #3545 has its answer, and this line with it.",
 };
 
-/** Each route file under the new tree, as its path without the extension. */
-function newTreeRoutes(dir: string = NEW_TREE, prefix = ""): string[] {
+/** Each route file under `app/(app)`, as its path without the extension. */
+function routesUnder(dir: string = APP, prefix = ""): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     if (entry.isDirectory()) {
-      return newTreeRoutes(
-        path.join(dir, entry.name),
-        `${prefix}${entry.name}/`,
-      );
+      return routesUnder(path.join(dir, entry.name), `${prefix}${entry.name}/`);
     }
     return entry.name.endsWith(".tsx") && !entry.name.startsWith("_")
       ? [`${prefix}${entry.name.replace(/\.tsx$/, "")}`]
@@ -105,7 +40,7 @@ function newTreeRoutes(dir: string = NEW_TREE, prefix = ""): string[] {
   });
 }
 
-const NEW_TREE_ROUTES = newTreeRoutes();
+const ROUTES = routesUnder();
 
 /**
  * Whether a source file hands a `Screen` a `Header` with a way back: the
@@ -154,56 +89,52 @@ function handsScreenAWayBack(source: string): boolean {
   return found;
 }
 
-/** Whether a new route's screen, a `frapp/` component it imports, draws one. */
-function drawsNewBackControl(route: string): boolean {
-  const source = readFileSync(path.join(NEW_TREE, `${route}.tsx`), "utf8");
+/** Whether a route's screen, a `frapp/` component it imports, draws one. */
+function drawsBackControl(route: string): boolean {
+  const source = readFileSync(path.join(APP, `${route}.tsx`), "utf8");
   return [...source.matchAll(/from "@\/(frapp\/[^"]+)"/g)].some(([, spec]) => {
     const file = path.join(ROOT, `${spec}.tsx`);
     return existsSync(file) && handsScreenAWayBack(readFileSync(file, "utf8"));
   });
 }
 
-describe("every new-tree phone screen is walked, or named with what it owes", () => {
-  it("finds the new tree's routes", () => {
-    expect(NEW_TREE_ROUTES.length).toBeGreaterThan(0);
+describe("every phone screen is walked, or named with what it owes", () => {
+  it("finds the routes", () => {
+    expect(ROUTES.length).toBeGreaterThan(40);
   });
 
   it("finds the four tabs", () => {
-    expect(
-      NEW_TREE_ROUTES.filter((route) => route.startsWith(NEW_TREE_TABS)).sort(),
-    ).toEqual(
-      ["calendar", "chat", "messages", "profile"].map(
-        (tab) => `${NEW_TREE_TABS}${tab}`,
-      ),
+    expect(ROUTES.filter((route) => route.startsWith(TABS)).sort()).toEqual(
+      ["calendar", "chat", "messages", "profile"].map((tab) => `${TABS}${tab}`),
     );
   });
 
-  it.each(NEW_TREE_ROUTES.filter((route) => route.startsWith(NEW_TREE_TABS)))(
+  it.each(ROUTES.filter((route) => route.startsWith(TABS)))(
     "%s is a tab, with nothing under it to go back to",
     (route) => {
-      expect(drawsNewBackControl(route)).toBe(false);
+      expect(drawsBackControl(route)).toBe(false);
     },
   );
 
-  it.each(NEW_TREE_ROUTES.filter((route) => !route.startsWith(NEW_TREE_TABS)))(
-    "%s draws a header with a way back, or is named with what its stage owes",
+  it.each(ROUTES.filter((route) => !route.startsWith(TABS)))(
+    "%s draws a header with a way back, or is named with what it owes",
     (route) => {
       expect(
-        drawsNewBackControl(route) || Boolean(NEW_TREE_OWES[route]),
-        `${route} is a new-tree route whose screen gives its Header no ` +
+        drawsBackControl(route) || Boolean(OWES[route]),
+        `${route} is a route whose screen gives its Header no ` +
           'lead="back", "close" or "cancel". Give it one, or name the route in ' +
-          "NEW_TREE_OWES with what its stage must add.",
+          "OWES with what it must add.",
       ).toBe(true);
     },
   );
 
   it("passes the gallery by its header, not by a line here", () => {
-    expect(drawsNewBackControl("x/gallery")).toBe(true);
-    expect(NEW_TREE_OWES).not.toHaveProperty("x/gallery");
+    expect(drawsBackControl("gallery")).toBe(true);
+    expect(OWES).not.toHaveProperty("gallery");
   });
 
   it("does not pass a screen whose header has no way back", () => {
-    expect(drawsNewBackControl("x/(tabs)/messages")).toBe(false);
+    expect(drawsBackControl("(tabs)/messages")).toBe(false);
   });
 
   it("reads the screen's own header, whatever order its props come in", () => {
@@ -231,7 +162,7 @@ describe("every new-tree phone screen is walked, or named with what it owes", ()
     ).toBe(false);
   });
 
-  it.each(Object.keys(NEW_TREE_OWES))("%s is still a route", (route) => {
-    expect(NEW_TREE_ROUTES).toContain(route);
+  it.each(Object.keys(OWES))("%s is still a route", (route) => {
+    expect(ROUTES).toContain(route);
   });
 });

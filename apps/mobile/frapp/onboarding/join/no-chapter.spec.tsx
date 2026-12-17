@@ -116,7 +116,7 @@ describe("the phone's join with no invite in hand", () => {
     const words = draw();
     expect(words).toContain(JOIN_WORDS.inviteFrom("Marcus H."));
     await press.press(JOIN_WORDS.joinInvite);
-    expect(router.push).toHaveBeenCalledWith("/x/join?token=tok-north");
+    expect(router.push).toHaveBeenCalledWith("/join?token=tok-north");
   });
 
   it("holds while the account's chapters are read", () => {
@@ -140,7 +140,7 @@ describe("the phone's join with no invite in hand", () => {
   it("Start a chapter opens the founder's house in the new Frapp (#6562)", async () => {
     draw();
     await press.press(JOIN_WORDS.startChapter);
-    expect(router.push).toHaveBeenCalledWith("/x/found");
+    expect(router.push).toHaveBeenCalledWith("/found");
   });
   it("Start a council sits beside Start a chapter (#5933)", async () => {
     draw();
@@ -210,7 +210,7 @@ describe("the phone's join with no invite in hand", () => {
     it("Start a chapter stays the founder's house", async () => {
       draw();
       await press.press(JOIN_WORDS.startChapter);
-      expect(router.push).toHaveBeenCalledWith("/x/found");
+      expect(router.push).toHaveBeenCalledWith("/found");
     });
 
     it("shows an invite waiting for the account instead", () => {

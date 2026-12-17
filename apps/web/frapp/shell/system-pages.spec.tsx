@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const state = vi.hoisted(() => ({ push: vi.fn(), pathname: "/x/events" }));
+const state = vi.hoisted(() => ({ push: vi.fn(), pathname: "/events" }));
 
 vi.mock("next/navigation", () => ({
   usePathname: () => state.pathname,
@@ -25,14 +25,14 @@ describe("FrappNotFound", () => {
 
 describe("FrappLoading", () => {
   it("names the page the address belongs to over the still shape of its rows", () => {
-    state.pathname = "/x/events";
+    state.pathname = "/events";
     render(<FrappLoading />);
     expect(screen.getByRole("heading", { name: "Calendar" })).toBeInTheDocument();
     expect(screen.getByLabelText("Loading Calendar")).toBeInTheDocument();
   });
 
   it("draws no header where the shell doesn't know the page", () => {
-    state.pathname = "/x/nowhere";
+    state.pathname = "/nowhere";
     render(<FrappLoading />);
     expect(screen.queryByRole("heading")).toBeNull();
     expect(screen.getByLabelText("Loading")).toBeInTheDocument();

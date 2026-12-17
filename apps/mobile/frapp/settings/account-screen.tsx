@@ -12,15 +12,13 @@ import {
   signInMethodsQueryKey,
   type SignInMethod,
 } from "@repo/hooks";
-import { NEW_FRAPP_ROW_WORDS, TERMS_PROMPT_COPY } from "@repo/validation";
+import { TERMS_PROMPT_COPY } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { useSignInMethodLinking } from "@/lib/settings/sign-in-link";
 import { getSupabaseClient } from "@/lib/supabase";
-import { useLeavePreview } from "../shell/use-leave-preview";
 import { color, space } from "../theme";
 import { BrandMark } from "../ui/brand-marks";
 import { Button } from "../ui/button";
-import { Chip } from "../ui/chip";
 import { Header } from "../ui/header";
 import { MenuSheet } from "../ui/menu";
 import { Group, Row } from "../ui/row";
@@ -28,7 +26,6 @@ import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
-import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { useDeleteAccountDialog } from "./delete-account-dialog";
@@ -43,12 +40,11 @@ type Method = SignInMethod<UserIdentity>;
  * Link where it can be added, and a press on one that can be taken away
  * opens a sheet with Unlink, offered only while another way in is left
  * (`canUnlink`). Then the two ways out, Sign out and Delete account, which
- * asks first. Then the New Frapp switch, while the new Frapp is a preview.
+ * asks first.
  * (My invoices was taken out with dues, Paul 2026-12-14, #7928.)
  */
 export function AccountScreen() {
   const { signOut } = useAuthSession();
-  const { leave, leaving } = useLeavePreview();
 
   const out = () =>
     signOut().catch(() => toast({ line: TERMS_PROMPT_COPY.signOutFailed }));
@@ -85,25 +81,6 @@ export function AccountScreen() {
             />
           </Group>
         </View>
-        <Group>
-          <Row
-            size="compact"
-            title={NEW_FRAPP_ROW_WORDS.label}
-            trailing={
-              <View style={styles.trailing}>
-                <Chip label={NEW_FRAPP_ROW_WORDS.beta} />
-                <Switch
-                  label={NEW_FRAPP_ROW_WORDS.label}
-                  checked
-                  disabled={leaving}
-                  onCheckedChange={(on) => {
-                    if (!on) leave();
-                  }}
-                />
-              </View>
-            }
-          />
-        </Group>
       </View>
       {deleting.dialog}
     </Screen>
@@ -227,5 +204,4 @@ function SignInGroup() {
 
 const styles = StyleSheet.create({
   groups: { gap: space[4] },
-  trailing: { flexDirection: "row", alignItems: "center", gap: space[2] },
 });

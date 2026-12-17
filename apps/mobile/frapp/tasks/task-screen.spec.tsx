@@ -346,7 +346,7 @@ describe("a task's screen on the phone", () => {
       danger: true,
     });
     await act(async () => rows[0]!.props.onOpen());
-    expect(state.pushed).toEqual(["/x/task?id=t-2"]);
+    expect(state.pushed).toEqual(["/task?id=t-2"]);
   });
 
   it("nudges one person of a task given to many from their row's menu (#8003)", async () => {
@@ -555,7 +555,7 @@ describe("a task's screen on the phone", () => {
     state.page = ready({}, {}, { viewerId: "me", canManage: true });
     await draw();
     await press(TASK_PAGE_WORDS.edit);
-    expect(state.pushed).toContain("/x/task-edit?id=t-1");
+    expect(state.pushed).toContain("/task-edit?id=t-1");
   });
 
   it("says a stored link that won't open as its text", async () => {

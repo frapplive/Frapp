@@ -35,7 +35,6 @@ import {
 import { useSelectChapter } from "@/lib/select-chapter";
 import { HOME_PATH, channelPath } from "../../shell/places";
 import { toast } from "../../ui/toast";
-import { endJoinFlow } from "../join/join-preview";
 import { ColourStep } from "./colour-step";
 import { FindStep } from "./find-step";
 import { MovingStep } from "./moving-step";
@@ -56,7 +55,7 @@ const OPEN_FAILED =
  * `found-page.tsx`, on the same steps (`FOUND_STEPS`).
  *
  * One route, the steps as state: `POST /v1/chapters/onboard` flips the
- * membership count to 1 mid-flow, and every gate spares `/x/found` by its
+ * membership count to 1 mid-flow, and every gate spares `/found` by its
  * exact name (`FOUND_FLOW_PATH`), as it spares today's `/create-chapter`.
  * Open <chapter> makes the chapter, makes it the active one, then sends the
  * logo picked on the colour step (the logo routes act on the active
@@ -68,7 +67,7 @@ const OPEN_FAILED =
  * (it would pop the whole flow and drop the choice) and Android's back steps
  * through them instead: the colour step back to Find, as its Back does. Once
  * the chapter exists there is no before to go back to, so back goes into
- * the app at it, as Later does, ending the join latch on the way; with Bring
+ * the app at it, as Later does; with Bring
  * them in up, back closes the sheet (the sheet's own).
  */
 export function FoundFlow() {
@@ -116,10 +115,9 @@ export function FoundFlow() {
     if (status === "unauthenticated") router.replace(SIGN_IN_PATH);
   }, [status, router]);
 
-  /** Into the app, at the chapter: the flow's latch ends there. */
+  /** Into the app, at the chapter. */
   const intoApp = useCallback(
     (path?: string) => {
-      endJoinFlow();
       router.replace(HOME_PATH);
       if (path) router.push(path);
     },

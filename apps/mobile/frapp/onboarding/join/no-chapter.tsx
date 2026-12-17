@@ -29,7 +29,6 @@ import { toast } from "../../ui/toast";
 import { House } from "../house";
 import { JoinFrame, JoinHeading, JoinHolding } from "./join-frame";
 import { FOUND_FLOW_PATH, joinFlowPath } from "./join-paths";
-import { endJoinFlow } from "./join-preview";
 import { OtherLinkForm } from "./other-link-form";
 import { SchoolChapters, useSchoolChaptersPending } from "./school-chapters";
 
@@ -39,7 +38,7 @@ const CREATE_COUNCIL_PATH = "/create-chapter";
 const SIGN_IN_PATH = "/sign-in";
 
 /**
- * `/x/join` with no invite in hand, on the phone (`N-InviteStates`' last,
+ * `/join` with no invite in hand, on the phone (`N-InviteStates`' last,
  * "Signed in, no chapter"): web's `no-chapter.tsx`. Frapp is speaking, so
  * the house is the gold outline. Any invite sent to the account's verified
  * email shows first, each opening its own house; then Paste a link; then a
@@ -262,7 +261,6 @@ export function NoChapter() {
               wide
               label={JOIN_WORDS.open(current)}
               onPress={() => {
-                endJoinFlow();
                 router.replace(HOME_PATH);
               }}
             />
@@ -271,8 +269,7 @@ export function NoChapter() {
               <Button
                 wide
                 label={JOIN_WORDS.startChapter}
-                // The founder's house (Cutover 4.4, #6562), in the new
-                // Frapp: the flow stays latched there until the chapter.
+                // The founder's house (Cutover 4.4, #6562).
                 onPress={() => router.push(FOUND_FLOW_PATH)}
               />
               {/* A council's officer starts it the same way (#5933). */}
@@ -280,7 +277,6 @@ export function NoChapter() {
                 wide
                 label={START_COUNCIL_ENTRY.action}
                 onPress={() => {
-                  endJoinFlow();
                   router.push({
                     pathname: CREATE_COUNCIL_PATH,
                     params: { kind: "council" },

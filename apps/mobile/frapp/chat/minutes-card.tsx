@@ -25,7 +25,7 @@ import { openBodyLink } from "./open-link";
  * (`minutesCardLine`).
  *
  * Open pushes the event's screen the way an event card's Open event does
- * (`openBodyLink` with the event's mention, `/x/event?id=…`); the minutes
+ * (`openBodyLink` with the event's mention, `/event?id=…`); the minutes
  * are on its tabs. A member the meeting didn't invite lands on that screen's
  * own "isn't available". Minutes whose event was already deleted when they
  * were sent draw no Open.

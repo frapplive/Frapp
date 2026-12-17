@@ -52,8 +52,7 @@ const TOOL_ROUTES = [
     (route) =>
       route !== "/chat" &&
       route !== "/messages" &&
-      route !== "/settings" &&
-      route !== "/preferences",
+      route !== "/settings",
   ),
   "/members?tab=alumni",
 ];

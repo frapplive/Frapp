@@ -20,7 +20,6 @@ import { useSelectChapter } from "@/lib/select-chapter";
 import { House } from "../onboarding/house";
 import { JoinFrame, JoinHeading } from "../onboarding/join/join-frame";
 import { JOIN_FLOW_PATH } from "../onboarding/join/join-paths";
-import { endJoinFlow } from "../onboarding/join/join-preview";
 import { HOME_PATH } from "../shell/places";
 import { color, radius, space, text } from "../theme";
 import { Button } from "../ui/button";
@@ -38,7 +37,7 @@ type Membership = ChapterMembershipSummary & {
 };
 
 /**
- * "Your chapters" (`/x/chapters`; Cutover 4.4, #6562, restyled in 4.6,
+ * "Your chapters" (`/chapters`; Cutover 4.4, #6562, restyled in 4.6,
  * #6564 after `N-PhoneStates` "Two chapters"): web's `ChooseChapterPage`.
  * The new Frapp's gate sends a member of several chapters with none chosen
  * here (`choose-chapter`), which happens at sign-in; after that the app opens
@@ -49,9 +48,7 @@ type Membership = ChapterMembershipSummary & {
  * one chapter switch (`lib/select-chapter.ts`), then the app, whose gate
  * carries on with that chapter's own questions (Welcome back among them).
  *
- * `/x/chapters` sits under the join layout, which latches the join flow, so
- * a switch that takes ends it (`endJoinFlow`) before the app. A switch that
- * fails says so and leaves the street up; one the server refuses (the
+ * A switch that fails says so and leaves the street up; one the server refuses (the
  * member was removed from that chapter) reads the list again, which drops
  * it, and says to pick another. Join another chapter opens joining, and
  * Sign out is always there, never held by a switch in flight: a member whose
@@ -97,8 +94,6 @@ export function ChooseChapterScreen() {
     });
     setOpening(null);
     if (opened) {
-      // The join layout's latch ends at the chapter, as the flow's does.
-      endJoinFlow();
       router.replace(HOME_PATH);
       return;
     }

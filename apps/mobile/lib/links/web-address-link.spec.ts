@@ -3,7 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { WEB_ADDRESSES } from "@repo/validation";
-import { systemLinkPath } from "./new-frapp-link";
+import { isOldRoute } from "@/frapp/flip-map";
+import { systemLinkPath } from "./system-link";
 import { systemPathForWebLink, webLinkTarget } from "./web-address-link";
 
 const ORIGIN = "https://app.frapp.live";
@@ -14,17 +15,22 @@ const appDir = path.join(here, "..", "..", "app");
 function routeExists(pathname: string): boolean {
   const name = pathname === "/" ? "index" : pathname.slice(1);
   return [
+    path.join(appDir, `${name}.tsx`),
     path.join(appDir, "(app)", `${name}.tsx`),
     path.join(appDir, "(app)", "(tabs)", `${name}.tsx`),
+    path.join(appDir, "(auth)", `${name}.tsx`),
   ].some((file) => existsSync(file));
 }
 
 describe("a web address opens its phone screen (#6050)", () => {
-  it("names a route file that exists for every phone screen in the table", () => {
+  // The table names today's routes; since the flip (#6460) each is a
+  // screen file or a route the flip map opens elsewhere (`flip-map.spec.ts`
+  // holds where).
+  it("names a route file, or a route the flip map opens, for every phone screen in the table", () => {
     for (const row of WEB_ADDRESSES) {
       for (const screen of row.phone ?? []) {
         expect(
-          routeExists(screen.pathname),
+          routeExists(screen.pathname) || isOldRoute(screen.pathname),
           `${row.path} → ${screen.pathname}`,
         ).toBe(true);
       }
@@ -51,7 +57,7 @@ describe("a web address opens its phone screen (#6050)", () => {
             "x1",
           );
         }
-        const out = systemLinkPath(link, false);
+        const out = systemLinkPath(link, [ORIGIN]);
         expect(routeExists(out.split("?")[0]!), `${link} → ${out}`).toBe(true);
       }
     }
@@ -187,26 +193,23 @@ describe("a web address opens its phone screen (#6050)", () => {
       `${ORIGIN}/backwork`,
       `${ORIGIN}/settings?tab=roles`,
       "https://example.com/events?event=e1",
-      "frapp://chat?channelId=c1",
       "not a url",
     ]) {
-      expect(systemLinkPath(link, false), link).toBe(link);
+      expect(systemLinkPath(link, [ORIGIN]), link).toBe(link);
     }
   });
 
-  // An event's or a check-in's route opened from outside the app is marked,
-  // so it can hand off to the new Frapp's event page (#7412).
-  it("marks an event or check-in link as arriving from outside", () => {
+  // Today's routes, from outside the app, open where the flip map sends
+  // them (#6460): an event's and a check-in's on the event's screen.
+  it("opens an event or check-in link on the event's screen", () => {
     for (const [link, out] of [
-      [
-        `${ORIGIN}/check-in?event=e1&t=x`,
-        `${ORIGIN}/check-in?event=e1&t=x&from=link`,
-      ],
-      ["frapp://event-details?id=e1", "frapp://event-details?id=e1&from=link"],
-      ["/event-details?id=e1", "/event-details?id=e1&from=link"],
-      [`${ORIGIN}/events?event=e1`, "/event-details?id=e1&from=link"],
+      [`${ORIGIN}/check-in?event=e1&t=x`, "/event?id=e1&t=x"],
+      ["frapp://event-details?id=e1", "/event?id=e1"],
+      ["/event-details?id=e1", "/event?id=e1"],
+      [`${ORIGIN}/events?event=e1`, "/event?id=e1"],
+      ["frapp://chat?channelId=c1", "/chat"],
     ] as const) {
-      expect(systemLinkPath(link, false), link).toBe(out);
+      expect(systemLinkPath(link, [ORIGIN]), link).toBe(out);
     }
   });
 });

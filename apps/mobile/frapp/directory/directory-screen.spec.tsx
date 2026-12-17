@@ -266,7 +266,7 @@ describe("the Directory on the phone", () => {
     await draw();
     await press(/^Aaron Blake/);
     expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
-      "/x/member?member=u1",
+      "/member?member=u1",
     );
   });
 
@@ -275,7 +275,7 @@ describe("the Directory on the phone", () => {
     await draw();
     await press(/^Aaron Blake/);
     expect(vi.mocked(useRouter)().dismissTo).toHaveBeenCalledWith(
-      "/x/profile",
+      "/profile",
     );
     expect(vi.mocked(useRouter)().push).not.toHaveBeenCalled();
   });
@@ -340,7 +340,7 @@ describe("the Directory on the phone", () => {
     expect(text()).toContain(WORDS.nobodyYet);
     await press(/^President/);
     expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
-      "/x/member?member=u9",
+      "/member?member=u9",
     );
     await press(/^Recruitment Committee/);
     expect(state.showRole).toHaveBeenCalledWith("rec");
@@ -691,7 +691,7 @@ describe("a Directory row's long press (#7898 row 7)", () => {
     };
     await act(async () => done.onSuccess({ id: "dm1" }));
     expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
-      "/x/channel?channel=dm1",
+      "/channel?channel=dm1",
     );
   });
 

@@ -18361,7 +18361,7 @@ export interface components {
              */
             client?: "web" | "mobile";
             /**
-             * @description For `mobile`: the app’s Settings address, `frapp://preferences`, or the new Settings’ Linked apps, `frapp://x/settings-page?page=linked-apps` (outside production, the staging app’s `frapp-staging://` of either too). Any other address is refused, Expo Go’s included.
+             * @description For `mobile`: the app’s Settings address, `frapp://preferences`, or the new Settings’ Linked apps, `frapp://settings-page?page=linked-apps` (`frapp://x/settings-page?page=linked-apps` before the flip; outside production, the staging app’s `frapp-staging://` of either too). Any other address is refused, Expo Go’s included.
              * @example frapp://preferences
              */
             return_url?: string;

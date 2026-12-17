@@ -1,7 +1,6 @@
 "use client";
 
 import { useContext, useEffect } from "react";
-import { usePathname } from "next/navigation";
 import { QueryClientContext, useQueryClient } from "@tanstack/react-query";
 import {
   accessibleChaptersQuery,
@@ -10,27 +9,23 @@ import {
   chapterRosterQuery,
   currentChapterQuery,
   currentUserQuery,
-  isUnderRoute,
   legalAcceptanceQuery,
   myPermissionsQuery,
   notificationsQuery,
   useFrappClient,
   useFrappClientIfAny,
-  useNewFrappPreview,
   whatsNewSeenQuery,
 } from "@repo/hooks";
 import { useChapterStore } from "@/lib/stores/chapter-store";
-import { PUBLIC_ROUTES, realPathFor } from "./preview.js";
 
 /**
- * Co-fires `AppGate` and `FrappShell` bootstrap reads in the same initial
- * render frame as `PreviewGate`'s `useNewFrappPreview`, so all of them enter
- * the first 12 ms `FIRST_SCREEN_BATCH_WINDOW_MS` wave instead of serializing
- * across sequential round trips.
+ * Co-fires `AppGate`'s and `FrappShell`'s bootstrap reads in the shell's
+ * first render frame, so all of them enter the first 12 ms
+ * `FIRST_SCREEN_BATCH_WINDOW_MS` wave instead of serializing across
+ * sequential round trips.
  *
- * Renders `null` (zero DOM): `PreviewGate` and `AppGate` remain fail-closed
- * and draw nothing of the shell or page until `known?.on === true` and
- * `resolveAppGate` returns `"open"`.
+ * Renders `null` (zero DOM): `AppGate` remains fail-closed and draws nothing
+ * of the shell or page until `resolveAppGate` returns `"open"`.
  *
  * Conversation `/open` prefetching deliberately runs after both gates resolve
  * (inside `useNamedConversation` in `chat-pages.tsx`), so we never spend an
@@ -38,31 +33,21 @@ import { PUBLIC_ROUTES, realPathFor } from "./preview.js";
  * `viewerId`, and never let `CHANNEL_OPEN_HOLD_MS` expire during slow gates.
  */
 export function NewFrappPrefetch() {
-  const pathname = usePathname();
   const client = useFrappClientIfAny();
   const queryClient = useContext(QueryClientContext);
 
-  if (!pathname || !client || !queryClient) return null;
+  if (!client || !queryClient) return null;
 
-  return <NewFrappPrefetchActive pathname={pathname} />;
+  return <NewFrappPrefetchActive />;
 }
 
-function NewFrappPrefetchActive({ pathname }: { pathname: string }) {
-  const realPath = realPathFor(pathname);
-  const isPublic = PUBLIC_ROUTES.some((route) => isUnderRoute(realPath, route));
-
+function NewFrappPrefetchActive() {
   const client = useFrappClient();
   const queryClient = useQueryClient();
   const activeChapterId = useChapterStore((s) => s.activeChapterId);
-  // Read-only observer: never triggers duplicate fetches on its own, while
-  // letting us skip prefetches when preview is already known off.
-  const preview = useNewFrappPreview({ enabled: false });
-  const previewRefused = preview.data ? !preview.data.on : preview.isError;
 
   useEffect(() => {
-    if (isPublic || previewRefused) return;
-
-    // User-scoped AppGate reads: always co-fire with `useNewFrappPreview`.
+    // User-scoped AppGate reads.
     void queryClient.prefetchQuery(accessibleChaptersQuery(client));
     void queryClient.prefetchQuery(legalAcceptanceQuery(client));
 
@@ -86,7 +71,7 @@ function NewFrappPrefetchActive({ pathname }: { pathname: string }) {
     void queryClient.prefetchQuery(
       notificationsQuery(client, activeChapterId, undefined),
     );
-  }, [isPublic, previewRefused, activeChapterId, client, queryClient]);
+  }, [activeChapterId, client, queryClient]);
 
   return null;
 }

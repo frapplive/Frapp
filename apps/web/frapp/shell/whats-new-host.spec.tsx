@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RELEASE_NOTES, releaseNoteVersion } from "@repo/validation";
 
 const state = vi.hoisted(() => ({
-  pathname: "/x/messages",
+  pathname: "/messages",
   record: vi.fn(),
   accountSeen: undefined as string | null | undefined,
 }));
@@ -56,7 +56,7 @@ describe("WhatsNewHost", () => {
     vi.useFakeTimers();
     window.localStorage.clear();
     resetWhatsNewForTests();
-    state.pathname = "/x/messages";
+    state.pathname = "/messages";
     state.accountSeen = undefined;
     state.record.mockReset();
   });
@@ -85,7 +85,7 @@ describe("WhatsNewHost", () => {
   });
 
   it("stands down on the notes themselves, and leaves What's new marked", async () => {
-    state.pathname = "/x/whats-new";
+    state.pathname = "/whats-new";
     render(
       <>
         <WhatsNewHost />

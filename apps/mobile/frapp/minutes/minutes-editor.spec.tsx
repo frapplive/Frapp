@@ -453,7 +453,7 @@ describe("the minutes editor on the phone", () => {
     state.read = ready({}, { event_id: null });
     await draw();
     await press("Back to Calendar");
-    expect(state.replace).toHaveBeenCalledWith("/x/calendar");
+    expect(state.replace).toHaveBeenCalledWith("/calendar");
     expect(state.back).not.toHaveBeenCalled();
   });
 

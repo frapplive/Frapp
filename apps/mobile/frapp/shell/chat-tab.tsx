@@ -11,7 +11,7 @@ import {
 } from "@repo/validation";
 import { ChannelList } from "../chat/channel-list";
 import { AwayCard, UpNext } from "../chat/home-cards";
-import { useNewFrappLaunchChannel } from "../chat/launch-channel";
+import { useLaunchChannel } from "../chat/launch-channel";
 import { useSwipeToLast } from "../chat/swipe-to-last";
 import { UnreadPill } from "../chat/unread-pill";
 import { space } from "../theme";
@@ -52,7 +52,7 @@ export function ChatTab() {
   const { chapter, places } = useShellAccess();
   const memberships = useListChapters().data;
   const name = chapter?.name?.trim() || SHELL_WORDS.chat;
-  const holding = useNewFrappLaunchChannel((channelId) =>
+  const holding = useLaunchChannel((channelId) =>
     open(channelPath(channelId, undefined, { landing: true })),
   );
   const { reduceMotion } = useUi();

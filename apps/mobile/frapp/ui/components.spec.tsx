@@ -1613,13 +1613,13 @@ describe("a toast", () => {
       });
 
       it("so delete, then back to the list, still offers Undo", async () => {
-        vi.mocked(usePathname).mockReturnValue("/x/tasks/t1");
+        vi.mocked(usePathname).mockReturnValue("/tasks/t1");
         await withScreenReader();
         const undo = vi.fn();
         act(() => {
           toast(deleted(undo));
         });
-        await goTo("/x/tasks");
+        await goTo("/tasks");
         act(() => {
           vi.advanceTimersByTime(60_000);
         });
@@ -1629,23 +1629,23 @@ describe("a toast", () => {
       });
 
       it("and its action can't be pressed from an unrelated screen after", async () => {
-        vi.mocked(usePathname).mockReturnValue("/x/tasks/t1");
+        vi.mocked(usePathname).mockReturnValue("/tasks/t1");
         await withScreenReader();
         const undo = vi.fn();
         act(() => {
           toast(deleted(undo));
         });
-        await goTo("/x/tasks");
-        await goTo("/x/chat");
+        await goTo("/tasks");
+        await goTo("/chat");
         expect(texts()).toEqual([]);
         expect(pressables("Undo")).toHaveLength(0);
         expect(undo).not.toHaveBeenCalled();
       });
 
       it("counts a move made in the same render as the toast as the first", async () => {
-        vi.mocked(usePathname).mockReturnValue("/x/tasks/t1");
+        vi.mocked(usePathname).mockReturnValue("/tasks/t1");
         await withScreenReader();
-        vi.mocked(usePathname).mockReturnValue("/x/tasks");
+        vi.mocked(usePathname).mockReturnValue("/tasks");
         await act(async () => {
           toast(deleted());
           tree!.update(
@@ -1655,7 +1655,7 @@ describe("a toast", () => {
           );
         });
         expect(texts()).toEqual(["Deleted", "Undo"]);
-        await goTo("/x/chat");
+        await goTo("/chat");
         expect(texts()).toEqual([]);
       });
 
@@ -1664,9 +1664,9 @@ describe("a toast", () => {
         act(() => {
           toast({ ...deleted(), lasting: true });
         });
-        await goTo("/x/tasks");
-        await goTo("/x/chat");
-        await goTo("/x/calendar");
+        await goTo("/tasks");
+        await goTo("/chat");
+        await goTo("/calendar");
         expect(texts()).toEqual(["Deleted", "Undo"]);
       });
     });

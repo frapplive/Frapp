@@ -19,7 +19,7 @@ const read = <T,>(data: T | undefined, isError = false): Read<T> => ({
 });
 
 const state = vi.hoisted(() => ({
-  pathname: "/x/messages",
+  pathname: "/messages",
   activeChapterId: "c1" as string | null,
   hasHydrated: true,
   previewing: false,
@@ -107,7 +107,7 @@ const member = { chapter_id: "c1", has_completed_onboarding: true };
 
 /** A member of one chapter who owes nothing. */
 function settle() {
-  state.pathname = "/x/messages";
+  state.pathname = "/messages";
   state.activeChapterId = "c1";
   state.hasHydrated = true;
   state.previewing = false;
@@ -210,7 +210,7 @@ describe("AppGate", () => {
     state.chapters = read([
       { chapter_id: "c1", has_completed_onboarding: false },
     ]);
-    state.pathname = "/x/settings";
+    state.pathname = "/settings";
     drawGate();
     expect(pageShows()).toBe(true);
     expect(replace).not.toHaveBeenCalled();
@@ -284,7 +284,7 @@ describe("AppGate", () => {
 
   it("turns a council away from a page its space does not serve, inside the app", () => {
     state.current = read({ kind: "council" });
-    state.pathname = "/x/events";
+    state.pathname = "/events";
     drawGate();
     expect(pageShows()).toBe(false);
     expect(state.routerReplace).toHaveBeenCalledWith("/messages");
@@ -293,7 +293,7 @@ describe("AppGate", () => {
 
   it("opens a council's Chapters for a council, and sends a chapter home from it (#7695)", () => {
     state.current = read({ kind: "council" });
-    state.pathname = "/x/chapters";
+    state.pathname = "/chapters";
     const view = drawGate();
     expect(pageShows()).toBe(true);
     view.unmount();

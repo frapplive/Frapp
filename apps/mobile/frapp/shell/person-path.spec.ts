@@ -21,9 +21,9 @@ describe("personPath", () => {
 
 describe("profilePath", () => {
   it("names the tab, and New's Log hours, on the Profile tab", () => {
-    expect(profilePath("points")).toBe("/x/profile?open=points");
+    expect(profilePath("points")).toBe("/profile?open=points");
     expect(profilePath("service", { logHours: true })).toBe(
-      "/x/profile?open=service&new=1",
+      "/profile?open=service&new=1",
     );
     expect(isTabPath(profilePath("study"))).toBe(true);
   });

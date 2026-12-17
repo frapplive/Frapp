@@ -5,8 +5,8 @@ import { authLinkTarget, rootTarget } from "@/lib/auth/root-redirect";
 /**
  * The signed-out entry point, which is now only a gate.
  *
- * With a session it redirects to `/chat` (`spec/ui/web-dashboard/README.md`
- * §Gating & routing semantics); without one it redirects to `/sign-in`.
+ * With a session it redirects to Messages, the app's first page (the flip
+ * map's `/`, #6460); without one it redirects to `/sign-in`.
  *
  * Until 2026-11-05 it was a screen of its own: mark, wordmark, tagline and two
  * buttons, "Sign in" and "Create an account", each leading to a second page.

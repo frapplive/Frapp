@@ -10,7 +10,7 @@ import { useShellNav } from "./use-shell-nav";
 /**
  * The shell's tab bar (R10Phones): Chat, Calendar, Messages and Profile on
  * the glass pill, and the plus beside it. It is the tab navigator's own bar
- * (`app/(app)/(frapp)/x/(tabs)/_layout.tsx`), so it stays where it is from
+ * (`app/(app)/(tabs)/_layout.tsx`), so it stays where it is from
  * tab to tab (P4.4) and a pushed screen covers it.
  *
  * A tab is drawn only for someone who has its place (`shellPlaces`): a

@@ -29,9 +29,6 @@ import type { SymbolName } from "../ui/symbol";
  * The phone shell's one table of where things open (#6447), as web's
  * `PLACE_PATHS` and `SHELL_PAGES` are for web: a tab, a row, a notification
  * and the gate all read a path from here, so none of them types one.
- *
- * Every route is under `/x`, the new tree's prefix
- * (`spec/ui/cutover.md` § Where the new tree lives).
  */
 export const TAB_KEYS = ["chat", "calendar", "messages", "profile"] as const;
 
@@ -43,25 +40,25 @@ export const TABS: Record<
   { path: string; label: string; symbol: SymbolName; place: ShellPlace | null }
 > = {
   chat: {
-    path: "/x/chat",
+    path: "/chat",
     label: SHELL_WORDS.chat,
     symbol: "chat",
     place: null,
   },
   calendar: {
-    path: "/x/calendar",
+    path: "/calendar",
     label: SHELL_PLACE_NAMES.calendar,
     symbol: "calendar",
     place: "calendar",
   },
   messages: {
-    path: "/x/messages",
+    path: "/messages",
     label: SHELL_PLACE_NAMES.messages,
     symbol: "messages",
     place: "messages",
   },
   profile: {
-    path: "/x/profile",
+    path: "/profile",
     label: SHELL_WORDS.profile,
     symbol: "profile",
     place: null,
@@ -75,11 +72,11 @@ export const HOME_PATH = TABS.chat.path;
 export const PLACE_PATHS: Record<ShellPlace, string> = {
   messages: TABS.messages.path,
   calendar: TABS.calendar.path,
-  resources: "/x/resources",
-  directory: "/x/directory",
-  recruitment: "/x/recruitment",
-  photos: "/x/photos",
-  chapterSettings: "/x/chapter-settings",
+  resources: "/resources",
+  directory: "/directory",
+  recruitment: "/recruitment",
+  photos: "/photos",
+  chapterSettings: "/chapter-settings",
 };
 
 /** Each place's symbol on the chapter's page. */
@@ -95,90 +92,90 @@ export const PLACE_SYMBOLS: Record<ShellPlace, SymbolName> = {
 
 /** The shell's own pushed screens. */
 export const SHELL_PATHS = {
-  chapter: "/x/chapter",
-  search: "/x/search",
+  chapter: "/chapter",
+  search: "/search",
   /** One channel, pushed over Chat (#6851): `channelPath` names which. */
-  channel: "/x/channel",
+  channel: "/channel",
   /** A thread, pushed over its channel (#6979): `threadPath` names which. */
-  thread: "/x/thread",
+  thread: "/thread",
   /** A channel's members, pushed over its details (#6979): `membersPath`. */
-  members: "/x/members",
+  members: "/members",
   /** A channel's details, pushed over it (#7899): `channelDetailsPath`. */
-  channelDetails: "/x/channel-details",
+  channelDetails: "/channel-details",
   /** A member's page, pushed over the Directory or a list of people (3D3, #7435): `memberPath`. */
-  member: "/x/member",
+  member: "/member",
   /** A search inside a conversation, pushed over it (#6993). */
-  channelSearch: "/x/channel-search",
+  channelSearch: "/channel-search",
   /** A conversation's pinned messages, pushed over it (#6993). */
-  channelPinned: "/x/channel-pinned",
+  channelPinned: "/channel-pinned",
   /** A channel's Links, pushed over its details (#7871): `channelLinksPath`. */
-  channelLinks: "/x/channel-links",
+  channelLinks: "/channel-links",
   /** Your saved messages, pushed over Chat from its ⋯ (#7871). */
-  saved: "/x/saved",
+  saved: "/saved",
   /** Your threads, pushed over Chat from its ⋯ (#7871). */
-  threads: "/x/threads",
+  threads: "/threads",
   /** A form a chat card opened, to answer or its Responses (#7590): `formPath`. */
-  form: "/x/form",
+  form: "/form",
   /** Arrange channels, pushed over Chat or Settings (3H step 4, #7696). */
-  arrangeChannels: "/x/arrange-channels",
+  arrangeChannels: "/arrange-channels",
   /** One event, pushed over Calendar or a chat card (#7005): `eventPath`. */
-  event: "/x/event",
+  event: "/event",
   /** A part of an event's minutes, pushed over it (#7287): `minutesPartPath`. */
-  minutesPart: "/x/minutes-part",
+  minutesPart: "/minutes-part",
   /** One set of minutes in the one-page editor (#7288): `minutesPath`. */
-  minutes: "/x/minutes",
+  minutes: "/minutes",
   /** Posted minutes with no event, read on their own (#7809): `meetingMinutesPath`. */
-  meeting: "/x/meeting",
+  meeting: "/meeting",
   /** One task, pushed over Calendar or a chat card (#7007): `taskPath`. */
-  task: "/x/task",
+  task: "/task",
   /** New event, pushed over Calendar or a posted meeting (#7008): `newEventPath`. */
-  eventNew: "/x/event-new",
+  eventNew: "/event-new",
   /** An event's Edit, pushed over its screen (#7008): `eventEditPath`. */
-  eventEdit: "/x/event-edit",
+  eventEdit: "/event-edit",
   /** New task, pushed over Calendar's Tasks (#7008). */
-  taskNew: "/x/task-new",
+  taskNew: "/task-new",
   /** Upload over Resources (3C6, #7298): `resourceUploadPath`. */
-  resourceUpload: "/x/resource-upload",
+  resourceUpload: "/resource-upload",
   /** Who can see and edit, over Resources (3C9, #7301): `resourceAccessPath`. */
-  resourceAccess: "/x/resource-access",
+  resourceAccess: "/resource-access",
   /** A file opened, over Resources (3C8, #7300): `resourceFilePath`. */
-  resourceFile: "/x/resource-file",
+  resourceFile: "/resource-file",
   /** A task's Edit, pushed over its screen (#7008): `taskEditPath`. */
-  taskEdit: "/x/task-edit",
+  taskEdit: "/task-edit",
   /** A posting up for grabs, pushed over Calendar's Tasks (#7840): `postingPath`. */
-  posting: "/x/posting",
+  posting: "/posting",
   /** A plus form (a new poll), pushed over its conversation (#7037). */
-  channelCreate: "/x/channel-create",
+  channelCreate: "/channel-create",
   /** A new message, pushed from Messages' pencil or the plus's tile (#6989). */
-  newMessage: "/x/new-message",
-  notifications: "/x/notifications",
-  ask: "/x/ask",
+  newMessage: "/new-message",
+  notifications: "/notifications",
+  ask: "/ask",
   /** Ask's History, pushed over Ask by its header's button (#7369). */
-  askHistory: "/x/ask-history",
-  settings: "/x/settings",
+  askHistory: "/ask-history",
+  settings: "/settings",
   /** One page of Settings or Chapter settings (#6456): `settingsPageRoute`. */
-  settingsPage: "/x/settings-page",
+  settingsPage: "/settings-page",
   /** Edit profile, pushed over your Profile (3D5, #7437): `editProfilePath`. */
-  editProfile: "/x/edit-profile",
+  editProfile: "/edit-profile",
   /** One of your service entries, pushed over Profile's Hours (3D6, #7438): `serviceEntryPath`. */
-  serviceEntry: "/x/service-entry",
+  serviceEntry: "/service-entry",
   /** One prospect, pushed over Recruitment's list (3G8, #7501): `prospectPath`. */
-  prospect: "/x/prospect",
+  prospect: "/prospect",
   /** One album, pushed over Photos (#7694): `albumPath`. */
-  photoAlbum: "/x/photo-album",
+  photoAlbum: "/photo-album",
   /** Recruitment's sign-up codes at the table, pushed over its list (3G10, #7502). */
-  recruitmentSignups: "/x/recruitment-signups",
-  whatsNew: "/x/whats-new",
+  recruitmentSignups: "/recruitment-signups",
+  whatsNew: "/whats-new",
   /** What a tile of the plus sheet opens until its family builds it. */
-  newThing: "/x/new",
-  gallery: "/x/gallery",
-  glassTest: "/x/glass-test",
+  newThing: "/new",
+  gallery: "/gallery",
+  glassTest: "/glass-test",
   /** The ring proof (#7638): one tester's channel switch, deleted with its proof. */
-  ringProof: "/x/ring-proof",
+  ringProof: "/ring-proof",
 } as const;
 
 /**
- * The path of one channel's conversation, `/x/channel?channel=<id>`, named
+ * The path of one channel's conversation, `/channel?channel=<id>`, named
  * by the parameter a chat link carries. The Chat tab's rows open it, and so
  * does a chat link tapped in a message there (`frapp/chat/open-link.ts`); a
  * chat link opened anywhere else (a notification, the system) still opens
@@ -219,7 +216,7 @@ export const RESUME_PARAM = "resume";
 export const CHAT_THREAD_PARAM = "thread";
 
 /**
- * The path of one thread, `/x/thread?channel=<id>&thread=<first message>`,
+ * The path of one thread, `/thread?channel=<id>&thread=<first message>`,
  * pushed over its channel (#6979): the phone has no room beside the
  * conversation for web's pane, so the thread is its own screen.
  */
@@ -233,7 +230,7 @@ export const FORM_VIEW_PARAM = "view";
 
 /**
  * The path of a form a chat card opened (#7590),
- * `/x/form?channel=<id>&message=<card>`, with `&view=responses` for its
+ * `/form?channel=<id>&message=<card>`, with `&view=responses` for its
  * creator's Responses; without it, the form to answer.
  */
 export function formPath(
@@ -245,13 +242,13 @@ export function formPath(
   return view === "responses" ? `${path}&${FORM_VIEW_PARAM}=responses` : path;
 }
 
-/** The path of one channel's members, `/x/members?channel=<id>` (#6979). */
+/** The path of one channel's members, `/members?channel=<id>` (#6979). */
 export function membersPath(channelId: string): string {
   return `${SHELL_PATHS.members}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;
 }
 
 /**
- * The path of one channel's details, `/x/channel-details?channel=<id>`
+ * The path of one channel's details, `/channel-details?channel=<id>`
  * (#7899): its own screen, pushed from the channel's title, its row's long
  * press and Settings › Chat › Channels, as web opens its Details pane.
  */
@@ -272,7 +269,7 @@ export function editProfilePath(focus: string | null = null): string {
 /** A service entry's page's name for which entry it is. */
 export const ENTRY_PARAM = "entry";
 
-/** One of your service entries, `/x/service-entry?entry=<id>` (3D6, #7438). */
+/** One of your service entries, `/service-entry?entry=<id>` (3D6, #7438). */
 export function serviceEntryPath(entryId: string): string {
   return `${SHELL_PATHS.serviceEntry}?${ENTRY_PARAM}=${encodeURIComponent(entryId)}`;
 }
@@ -281,7 +278,7 @@ export function serviceEntryPath(entryId: string): string {
 export const MEMBER_PARAM = "member";
 
 /**
- * The path of one member's page, `/x/member?member=<userId>` (3D3, #7435):
+ * The path of one member's page, `/member?member=<userId>` (3D3, #7435):
  * pushed from a Directory row, a channel's members and who reacted.
  */
 export function memberPath(userId: string): string {
@@ -304,7 +301,7 @@ export function personPath(
 }
 
 /**
- * Your Profile on a tab, `/x/profile?open=points|service|study` (3D7,
+ * Your Profile on a tab, `/profile?open=points|service|study` (3D7,
  * #7439), as web's `/profile?open=`; with `logHours`, New's Log hours too
  * (`&new=1`). A tab path: opened by going down to the tabs (`isTabPath`).
  */
@@ -319,7 +316,7 @@ export function profilePath(
 /** The prospect screen's name for who it shows: their candidate id, as web's `?prospect=`. */
 export const PROSPECT_PARAM = "prospect";
 
-/** One prospect's screen, `/x/prospect?prospect=<id>` (3G8, #7501), pushed from Recruitment. */
+/** One prospect's screen, `/prospect?prospect=<id>` (3G8, #7501), pushed from Recruitment. */
 export function prospectPath(candidateId: string): string {
   return `${SHELL_PATHS.prospect}?${PROSPECT_PARAM}=${encodeURIComponent(candidateId)}`;
 }
@@ -332,7 +329,7 @@ export function prospectPath(candidateId: string): string {
 export const ALBUM_PARAM = "id";
 export const ALBUM_ADD_PARAM = "add";
 
-/** One album, `/x/photo-album?id=<id>` (#7694), pushed from Photos; `add` opens Add photos once. */
+/** One album, `/photo-album?id=<id>` (#7694), pushed from Photos; `add` opens Add photos once. */
 export function albumPath(albumId: string, { add = false } = {}): string {
   const path = `${SHELL_PATHS.photoAlbum}?${ALBUM_PARAM}=${encodeURIComponent(albumId)}`;
   return add ? `${path}&${ALBUM_ADD_PARAM}=1` : path;
@@ -342,8 +339,8 @@ export function albumPath(albumId: string, { add = false } = {}): string {
 export const DIRECTORY_LIST_PARAM = "list";
 
 /**
- * The Directory, `/x/directory`, or opened on Invited
- * (`/x/directory?list=invited`), as Members and invites' "Invited, not
+ * The Directory, `/directory`, or opened on Invited
+ * (`/directory?list=invited`), as Members and invites' "Invited, not
  * joined yet" opens it, the way web's opens `/members?tab=invited`.
  */
 export function directoryPath(list?: "invited"): string {
@@ -356,7 +353,7 @@ export function directoryPath(list?: "invited"): string {
 export const RESOURCES_FOLDER_PARAM = "folder";
 
 /**
- * The path of Resources standing in a place, `/x/resources?folder=<key>`,
+ * The path of Resources standing in a place, `/resources?folder=<key>`,
  * or the top with no key. A place is keyed as `buildResourceIndex` keys it
  * (a folder's id, or `gap:<id>` for the "…" row), as web's `?folder=` is.
  */
@@ -409,7 +406,7 @@ export const EVENT_EXCUSE_PARAM = "excuse";
 export const EVENT_TAB_PARAM = "tab";
 
 /**
- * The path of one event's screen, `/x/event?id=<id>` (#7005), with
+ * The path of one event's screen, `/event?id=<id>` (#7005), with
  * `excuse=1` to open Ask to be excused as it opens (a link's Can't make it),
  * or `tab=people` to open on People, where attendance is marked (#7006;
  * Paul, 2026-12-14).
@@ -424,12 +421,20 @@ export function eventPath(
   return path;
 }
 
+/**
+ * A check-in code's token, carried on the event's address when a check-in
+ * link opens it (`/event?id=…&t=…`, the flip map), so the sign-in gate keeps
+ * one scanned while signed out (#4767). The event screen doesn't read it:
+ * member check-in is cut (Paul, 2026-11-30).
+ */
+export const CHECK_IN_TOKEN_PARAM = "t";
+
 /** The minutes part screen's name for which part, beside the event's `id`. */
 export const MINUTES_PART_PARAM = "part";
 
 /**
  * The path of one part of an event's posted minutes,
- * `/x/minutes-part?id=<event>&part=<part>` (#7287): Announcements,
+ * `/minutes-part?id=<event>&part=<part>` (#7287): Announcements,
  * Discussion, the transcript, pushed from its Notes row.
  */
 export function minutesPartPath(eventId: string, part: string): string {
@@ -441,7 +446,7 @@ export const MINUTES_MEETING_PARAM = "meeting";
 
 /**
  * A part of posted minutes with no event (#7809),
- * `/x/minutes-part?meeting=<minutes>&part=<part>`.
+ * `/minutes-part?meeting=<minutes>&part=<part>`.
  */
 export function meetingMinutesPartPath(meetingId: string, part: string): string {
   return `${SHELL_PATHS.minutesPart}?${MINUTES_MEETING_PARAM}=${encodeURIComponent(meetingId)}&${MINUTES_PART_PARAM}=${encodeURIComponent(part)}`;
@@ -449,7 +454,7 @@ export function meetingMinutesPartPath(meetingId: string, part: string): string 
 
 /**
  * Posted minutes with no event, read on their own screen (#7809),
- * `/x/meeting?id=<minutes>`.
+ * `/meeting?id=<minutes>`.
  */
 export function meetingMinutesPath(meetingId: string): string {
   return `${SHELL_PATHS.meeting}?${MINUTES_ID_PARAM}=${encodeURIComponent(meetingId)}`;
@@ -459,7 +464,7 @@ export function meetingMinutesPath(meetingId: string): string {
 export const MINUTES_ID_PARAM = "id";
 
 /**
- * The path of the one-page minutes editor, `/x/minutes?id=<minutes>`
+ * The path of the one-page minutes editor, `/minutes?id=<minutes>`
  * (#7288): a draft written by hand, or posted minutes' Edit minutes.
  */
 export function minutesPath(meetingId: string): string {
@@ -473,7 +478,7 @@ export const CALENDAR_VIEW_PARAM = "view";
 export const CALENDAR_DAY_PARAM = "day";
 
 /**
- * Calendar on one day, `/x/calendar?day=<YYYY-MM-DD>` (3A10, #7009): Month
+ * Calendar on one day, `/calendar?day=<YYYY-MM-DD>` (3A10, #7009): Month
  * with that day picked, where an old day's link (today's `calendar-day`,
  * web's `/events?day=`) lands.
  */
@@ -492,7 +497,7 @@ export const CALENDAR_POSTING_PARAM = "posting";
 
 /**
  * Calendar's Tasks view on Whole chapter with one posting up for grabs
- * scrolled to and held, `/x/calendar?view=tasks&posting=<id>` (#7713):
+ * scrolled to and held, `/calendar?view=tasks&posting=<id>` (#7713):
  * where today's Activity posting link (`/activity?posting=`) lands.
  */
 export function calendarPostingPath(postingId: string): string {
@@ -501,7 +506,7 @@ export function calendarPostingPath(postingId: string): string {
 
 /**
  * Ask's names for the record it opens with attached (#7997): the screen whose
- * ⋯ pushed it, `/x/ask?event=<id>`, as web's panel attaches the page beside.
+ * ⋯ pushed it, `/ask?event=<id>`, as web's panel attaches the page beside.
  */
 export const ASK_FROM_PARAMS = {
   event: "event",
@@ -519,16 +524,16 @@ export function askAboutPath(kind: AskFromKind, id: string): string {
 /** The address's name for the task a task's screen shows. */
 export const TASK_ID_PARAM = "id";
 
-/** The path of one task's screen, `/x/task?id=<id>` (#7007). */
+/** The path of one task's screen, `/task?id=<id>` (#7007). */
 export function taskPath(taskId: string): string {
   return `${SHELL_PATHS.task}?${TASK_ID_PARAM}=${encodeURIComponent(taskId)}`;
 }
 
-/** New event's name for the day it opens on (`/x/event-new?day=`). */
+/** New event's name for the day it opens on (`/event-new?day=`). */
 export const EVENT_DAY_PARAM = "day";
 
 /**
- * New event, `/x/event-new`, or `/x/event-new?day=<YYYY-MM-DD>` on a day
+ * New event, `/event-new`, or `/event-new?day=<YYYY-MM-DD>` on a day
  * (3A9, #7008): web's `/events?new=1&day=`.
  */
 export function newEventPath(day?: string): string {
@@ -542,7 +547,7 @@ export const EVENT_SCHEDULE_PARAM = "schedule";
 
 /**
  * New event filled in from a Find a time's time (#7590),
- * `/x/event-new?schedule=<key>`: the key of the Schedule the card handed
+ * `/event-new?schedule=<key>`: the key of the Schedule the card handed
  * (`handFindTimeSchedule`), which the screen reads back.
  */
 export function scheduleEventPath(key: string): string {
@@ -553,7 +558,7 @@ export function scheduleEventPath(key: string): string {
 export const EVENT_DUPLICATE_PARAM = "duplicate";
 
 /**
- * An event's Duplicate (#7897), `/x/event-new?duplicate=<id>`: web's
+ * An event's Duplicate (#7897), `/event-new?duplicate=<id>`: web's
  * `/events?new=1&duplicate=<id>`.
  */
 export function duplicateEventPath(eventId: string): string {
@@ -565,19 +570,19 @@ export const EVENT_LAST_YEAR_PARAM = "suggestion";
 
 /**
  * This time last year's Add to calendar (#7811),
- * `/x/event-new?suggestion=<id>`: web's `/events?new=1&suggestion=<id>`.
+ * `/event-new?suggestion=<id>`: web's `/events?new=1&suggestion=<id>`.
  */
 export function lastYearEventPath(suggestionId: string): string {
   return `${SHELL_PATHS.eventNew}?${EVENT_LAST_YEAR_PARAM}=${encodeURIComponent(suggestionId)}`;
 }
 
-/** An event's Edit, `/x/event-edit?id=<id>` (3A9, #7008). */
+/** An event's Edit, `/event-edit?id=<id>` (3A9, #7008). */
 export function eventEditPath(eventId: string): string {
   return `${SHELL_PATHS.eventEdit}?${EVENT_ID_PARAM}=${encodeURIComponent(eventId)}`;
 }
 
 /**
- * A task's Duplicate (#7897), `/x/task-new?duplicate=<id>`: web's
+ * A task's Duplicate (#7897), `/task-new?duplicate=<id>`: web's
  * `/events?new=task&duplicate=<id>`.
  */
 export function duplicateTaskPath(taskId: string): string {
@@ -588,7 +593,7 @@ export function duplicateTaskPath(taskId: string): string {
 export const TASK_SUGGESTION_PARAM = "suggestion";
 
 /**
- * Change before creating (#7976), `/x/task-new?suggestion=1`: New task's
+ * Change before creating (#7976), `/task-new?suggestion=1`: New task's
  * screen, opened on what the card handed (`handSuggestionChange`).
  */
 export function changeSuggestionPath(): string {
@@ -599,14 +604,14 @@ export function changeSuggestionPath(): string {
 export const TASK_ITEM_PARAM = "item";
 
 /**
- * Make a task (#6062), `/x/task-new?item=1`: New task's screen, opened on
+ * Make a task (#6062), `/task-new?item=1`: New task's screen, opened on
  * the action item the row handed (`handActionItemTask`).
  */
 export function makeTaskOfItemPath(): string {
   return `${SHELL_PATHS.taskNew}?${TASK_ITEM_PARAM}=1`;
 }
 
-/** A task's Edit, `/x/task-edit?id=<id>` (3A9, #7008). */
+/** A task's Edit, `/task-edit?id=<id>` (3A9, #7008). */
 export function taskEditPath(taskId: string): string {
   return `${SHELL_PATHS.taskEdit}?${TASK_ID_PARAM}=${encodeURIComponent(taskId)}`;
 }
@@ -614,13 +619,13 @@ export function taskEditPath(taskId: string): string {
 /** The address's name for the posting a posting's screen or its Edit shows. */
 export const POSTING_ID_PARAM = "posting";
 
-/** A posting up for grabs on its own screen, `/x/posting?posting=<id>` (#7840). */
+/** A posting up for grabs on its own screen, `/posting?posting=<id>` (#7840). */
 export function postingPath(postingId: string): string {
   return `${SHELL_PATHS.posting}?${POSTING_ID_PARAM}=${encodeURIComponent(postingId)}`;
 }
 
 /**
- * A posting's Edit, `/x/task-edit?posting=<id>` (#7840): the task form in
+ * A posting's Edit, `/task-edit?posting=<id>` (#7840): the task form in
  * its `posting` mode, as web's `&posting=<id>&edit=1`.
  */
 export function postingEditPath(postingId: string): string {
@@ -654,7 +659,7 @@ export function isCreateKind(
 
 /**
  * The path of one plus form,
- * `/x/channel-create?channel=<id>&kind=poll|event|task` (#7037, #7090): a
+ * `/channel-create?channel=<id>&kind=poll|event|task` (#7037, #7090): a
  * form with several sections to fill in is a pushed screen, not a sheet
  * (`frapp-ui.md` § Sheet).
  */
@@ -783,7 +788,7 @@ export function serviceReviewPath(): string {
 
 /**
  * One page of the phone's two Settings lists (3F, #6456),
- * `/x/settings-page?page=<id>`: the same pages as web's window.
+ * `/settings-page?page=<id>`: the same pages as web's window.
  */
 export function settingsPageRoute(
   page: { id: string },

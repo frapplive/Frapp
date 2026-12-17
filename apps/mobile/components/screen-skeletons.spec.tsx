@@ -7,7 +7,6 @@ import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { signetDarkTokens } from "@repo/theme/signet";
 import { FrappThemeProvider } from "@/lib/theme";
-import { screenText } from "@/test/screen-text";
 
 vi.mock("@/lib/chapter-branding", () => ({
   useChapterBranding: () => ({
@@ -48,11 +47,6 @@ import { ThreadSkeleton } from "./chat/thread-skeleton";
 import { ChannelListSkeleton } from "./chat/channel-row";
 import { JoinedChannelsSkeleton } from "./onboarding/joined-channels-card";
 import { EventsCalendarSkeleton } from "@/components/events/events-calendar";
-import { EventDetailSkeleton } from "@/app/(app)/event-details";
-import {
-  NotificationListRow,
-  NotificationListSkeleton,
-} from "@/app/(app)/notifications";
 import { ProfileSkeleton } from "@/components/you/profile-sections";
 import {
   AlbumGridSkeleton,
@@ -249,8 +243,6 @@ describe("Every skeleton draws its shapes with SkeletonBlock", () => {
     ["ChannelListSkeleton", <ChannelListSkeleton key="ch" />],
     ["JoinedChannelsSkeleton", <JoinedChannelsSkeleton key="j" />],
     ["EventsCalendarSkeleton", <EventsCalendarSkeleton key="e" />],
-    ["EventDetailSkeleton", <EventDetailSkeleton key="ed" />],
-    ["NotificationListSkeleton", <NotificationListSkeleton key="n" />],
     ["ProfileSkeleton", <ProfileSkeleton key="p" />],
     ["AlbumGridSkeleton", <AlbumGridSkeleton key="ag" />],
     ["PhotoGridSkeleton", <PhotoGridSkeleton key="pg" />],
@@ -296,7 +288,6 @@ describe("Skeleton bars take the step above their own ground", () => {
     ["ThreadSkeleton", <ThreadSkeleton key="t" />],
     ["ChannelListSkeleton", <ChannelListSkeleton key="ch" />],
     ["EventsCalendarSkeleton", <EventsCalendarSkeleton key="e" />],
-    ["NotificationListSkeleton", <NotificationListSkeleton key="n" />],
     ["ProfileSkeleton", <ProfileSkeleton key="p" />],
     ["TaskListSkeleton", <TaskListSkeleton key="tl" />],
     ["TaskDetailSkeleton", <TaskDetailSkeleton key="td" />],
@@ -357,46 +348,6 @@ describe("Screen skeletons sit on their screen's frames", () => {
         .findAllByType(SkeletonBlock)
         .filter((block) => block.props.width === 18),
     ).toHaveLength(35);
-  });
-
-  it("Event details: the check-in card's frame, and no section an event may not carry", () => {
-    const tree = render(<EventDetailSkeleton />);
-    // The sections an event may not carry are not drawn at all, so the
-    // skeleton holds no text.
-    expect(screenText(tree)).toBe("");
-    expect(
-      views(tree).filter(
-        (style) =>
-          style.borderRadius === tokens.radius.card &&
-          style.padding === tokens.spacing.lg,
-      ),
-    ).toHaveLength(1);
-  });
-
-  it("Notifications: rows on the row's frame, with 20pt title and body lines", () => {
-    const real = render(
-      <NotificationListRow
-        row={
-          {
-            id: "n-1",
-            title: "Points awarded",
-            body: "You earned 5 points.",
-            data: { target: { screen: "points" } },
-            time: "9:41 PM",
-            isUnread: false,
-            target: { pathname: "/points" },
-          } as never
-        }
-        onPress={() => {}}
-      />,
-    );
-    const skeleton = render(<NotificationListSkeleton rows={1} />);
-    const row = views(skeleton).find((style) => style.minHeight !== undefined)!;
-
-    expect(frame(row)).toEqual(frame(firstStyle(real, "Pressable")));
-    expect(views(skeleton).filter((style) => style.height === 20)).toHaveLength(
-      2,
-    );
   });
 
   // The You tab's head (#3839): its rows draw at once, and Details waits for

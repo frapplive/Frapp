@@ -1,9 +1,5 @@
 import type { MinutesOpening } from "@repo/hooks";
 import { previewKind } from "@repo/hooks/preview-kind";
-import {
-  LINK_ARRIVAL_PARAM,
-  LINK_ARRIVAL_VALUE,
-} from "@/lib/links/link-arrival";
 import { MAX_VIEWER_BYTES } from "@/lib/pdf-viewer/read-file";
 import { eventPath, meetingMinutesPath, minutesPath } from "../shell/places";
 
@@ -51,7 +47,9 @@ export function fileOpening(
  * Where a tap on minutes goes on the phone (3C10, #7302;
  * `minutesOpening`): posted minutes on their meeting's screen (3B2), a
  * draft in the one-page editor (3B6), posted minutes with no event on their
- * own screen (#7809), and minutes not read yet on today's minutes screen.
+ * own screen (#7809), and minutes not read yet on that same screen, which
+ * reads them and goes on to their meeting or the editor in its own place
+ * (`MeetingMinutesScreen`).
  */
 export function minutesOpeningRoute(opening: MinutesOpening): string {
   switch (opening.kind) {
@@ -62,17 +60,16 @@ export function minutesOpeningRoute(opening: MinutesOpening): string {
     case "meeting":
       return meetingMinutesPath(opening.meetingId);
     case "today":
-      return `/minutes-details?id=${encodeURIComponent(opening.meetingId)}`;
+      return meetingMinutesPath(opening.meetingId);
   }
 }
 
 /**
  * Minutes known only by their id, not yet placed (an Ask source while the
- * minutes list is on its way, an event's attachment): today's address
- * marked as arriving by link, so its route reads them and hands them on to
- * their meeting's screen or the editor (`useMinutesLinkHandoff`), keeping
- * today's screen only for minutes with nowhere else to open.
+ * minutes list is on its way, an event's attachment): the minutes' own
+ * screen, which reads them and goes on to their meeting's screen or the
+ * editor in its place.
  */
 export function minutesArrivalRoute(meetingId: string): string {
-  return `${minutesOpeningRoute({ kind: "today", meetingId })}&${LINK_ARRIVAL_PARAM}=${LINK_ARRIVAL_VALUE}`;
+  return minutesOpeningRoute({ kind: "today", meetingId });
 }

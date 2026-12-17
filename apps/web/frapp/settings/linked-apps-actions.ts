@@ -36,8 +36,8 @@ import { toast } from "../ui/toast";
  * (`components/linked-apps/*`, `lib/events/*`), said in the new tree's
  * toasts, with their words from `@repo/hooks` (`settings-user-pages.ts`).
  *
- * Both sign-ins come back to `/preferences?section=apps`, which the preview
- * serves from this page (`PREFERENCES_RETURNS` in `frapp/preview.js`), and
+ * Both sign-ins come back to `/preferences?section=apps`, which is sent to
+ * this page with its query (`PREFERENCES_RETURNS` in `frapp/flip-map.js`), and
  * finish on arrival through the returns both trees share
  * (`lib/linked-apps/returns.ts`).
  */

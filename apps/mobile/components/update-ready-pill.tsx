@@ -1,5 +1,4 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { usePathname } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import { SignetTokens } from "@repo/theme/signet";
@@ -15,7 +14,6 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
 import { useRestartToUpdate } from "@/lib/updates/update-ready";
 import { CloseGlyph, RetryGlyph } from "@/components/control-glyphs";
 import { IconButton } from "@/components/icon-button";
-import { isNewFrappPath } from "@/components/new-frapp-row";
 
 /**
  * Restart to update: once an over-the-air update has downloaded, a pill at
@@ -39,7 +37,6 @@ export function UpdateReadyPill() {
   const { tokens } = useFrappTheme();
   const insets = useSafeAreaInsets();
   const styles = createStyles(tokens);
-  const pathname = usePathname();
   const { shown, restart, dismiss } = useRestartToUpdate();
   const connection = connectionIndicator(
     useConnection().state,
@@ -47,7 +44,7 @@ export function UpdateReadyPill() {
   );
   const recording = recordingBarView(useMeetingRecorder().state);
 
-  if (!shown || isNewFrappPath(pathname)) return null;
+  if (!shown) return null;
   if (connection !== null || recording !== null) return null;
 
   return (

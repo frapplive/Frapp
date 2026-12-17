@@ -1,8 +1,8 @@
 /**
  * The new Frapp's addresses, as the shell and the gate read them. A page
- * joins the new tree by its folder under `app/(frapp)/x/` and its line in
- * `NEW_FRAPP_ROUTES` (`preview.js`); this file says which of them a council's
- * space serves and which the welcome rule leaves alone.
+ * joins the app by its folder under `app/(frapp)/` (the shell's under
+ * `(shell)/`); this file says which of them a council's space serves and
+ * which the welcome rule leaves alone.
  */
 
 /** Where the app opens, and where a page the space doesn't serve sends you. */
@@ -23,12 +23,6 @@ export const COUNCIL_ROUTES = [
   "/ask",
   "/members",
   "/settings",
-  // Today's own settings, where an outside sign-in comes back to the new
-  // Settings' Linked apps and Account (`PREFERENCES_RETURNS` in
-  // `preview.js`, 3F3 #7445): the gate reads the browser's address, not the
-  // page the rewrite serves, so without this a council account is sent home
-  // before the page spends the return.
-  "/preferences",
   "/profile",
   "/whats-new",
   "/gallery",
@@ -54,7 +48,7 @@ export const WELCOME_QUIET_ROUTES = ["/settings"] as const;
  * since 4.4 (#6562), outside the shell and its gate, so none needs a line
  * in `COUNCIL_ROUTES` or `WELCOME_QUIET_ROUTES`. Sign-in (`/sign-in`,
  * Cutover 4.6, #6564) is the new tree's too, outside the shell on the same
- * terms (`SIGN_IN_ROUTES` in `preview.js`). No one is handed to `/no-access`
+ * terms. No one is handed to `/no-access`
  * any more: the gate draws No access yet in place (#6459), and the flip
  * redirects today's address (`AUTH_FLIP_MAP`).
  */

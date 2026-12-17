@@ -233,10 +233,16 @@ export const TEST_FILES = ["**/*.spec.{ts,tsx}", "**/*.test.{ts,tsx}"];
 // of it. They apply only to the new tree's paths (`NEW_TREE_FILES`); legacy
 // keeps its own rules until the flip deletes it.
 
-/** The new tree's paths, the same in both apps. */
+/**
+ * The new tree's paths, the same in both apps. Since the flip (#6460) the
+ * phone's route groups `(app)` and `(auth)` hold only new screens (web has
+ * neither group); `scripts/ui-fence.cjs` names them the same way.
+ */
 export const NEW_TREE_FILES = [
   "frapp/**/*.{js,jsx,ts,tsx}",
   "app/**/(frapp)/**/*.{js,jsx,ts,tsx}",
+  "app/(app)/**/*.{js,jsx,ts,tsx}",
+  "app/(auth)/**/*.{js,jsx,ts,tsx}",
 ];
 
 const FENCE = "(spec/ui/cutover.md § The fence)";

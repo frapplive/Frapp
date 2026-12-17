@@ -81,11 +81,6 @@ describe("every page of today's app still gets its stylesheet", () => {
         "error.tsx",
         "global-error.tsx",
         "dashboard/page.tsx",
-        "(auth)/layout.tsx",
-        "(dashboard)/layout.tsx",
-        "(public)/layout.tsx",
-        "(auth)/sign-in/page.tsx",
-        "(dashboard)/chat/page.tsx",
       ]),
     );
     expect(ROUTE_FILES.some((file) => file.includes(NEW_TREE))).toBe(false);
@@ -199,7 +194,7 @@ describe("every page of today's app still gets its providers", () => {
   });
 
   it("stands aside for the new Frapp, which mounts its own root", () => {
-    expect(mounted([NEW_TREE, "x", "messages"])).toEqual({
+    expect(mounted([NEW_TREE, "(shell)", "messages"])).toEqual({
       page: true,
       providers: false,
       pill: false,
@@ -212,14 +207,14 @@ describe("every page of today's app still gets its providers", () => {
     const reload = vi.fn();
     vi.stubGlobal("location", { ...window.location, reload });
     try {
-      segments.current = ["(dashboard)", "welcome"];
+      segments.current = ["dashboard"];
       const view = render(
         <CurrentAppRoot>
           <p data-testid="page" />
         </CurrentAppRoot>,
       );
       expect(reload).not.toHaveBeenCalled();
-      segments.current = [NEW_TREE, "x", "chat"];
+      segments.current = [NEW_TREE, "(shell)", "chat"];
       view.rerender(
         <CurrentAppRoot>
           <p data-testid="page" />

@@ -176,7 +176,7 @@ describe("the phone's Semester settings", () => {
     await draw();
     await press("Start a new semester");
     expect(router.push).toHaveBeenCalledWith(
-      "/x/settings-page?page=semester&view=new-semester",
+      "/settings-page?page=semester&view=new-semester",
     );
   });
 
@@ -212,9 +212,7 @@ describe("the phone's Semester settings", () => {
       line: "New semester started. Fall 2026 is archived, and every New Member is now a full member.",
     });
     // Opened by a link, with nothing under it: the page takes its place.
-    expect(router.replace).toHaveBeenCalledWith(
-      "/x/settings-page?page=semester",
-    );
+    expect(router.replace).toHaveBeenCalledWith("/settings-page?page=semester");
     expect(nameValue()).toBe("");
   });
 

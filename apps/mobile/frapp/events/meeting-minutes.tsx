@@ -36,12 +36,12 @@ import { handSuggestionChange } from "./suggestion-change";
 /**
  * Posted minutes with no event on their own screen (#7809), web's
  * `MeetingMinutesPage` (`apps/web/frapp/events/meeting-minutes-page.tsx`):
- * pushed at `/x/meeting?id=<minutes>` where `minutesOpening` sends them.
+ * pushed at `/meeting?id=<minutes>` where `minutesOpening` sends them.
  * What an event's screen draws for its minutes, with nothing of an event:
  * the minutes' title and day, who posted them, the suggested-task card,
  * and the Summary, Notes and Tasks tabs. People is left out, as on web:
  * with no event there is no attendance to show. A Notes row pushes its
- * part (`/x/minutes-part?meeting=`).
+ * part (`/minutes-part?meeting=`).
  *
  * Minutes that turn out to have an event, or to be a draft, go on to where
  * `minutesOpening` says, in this screen's place; minutes that are gone say

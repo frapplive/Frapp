@@ -32,9 +32,8 @@ import { PublicNotice } from "./public-header";
  * lands, sent the moment a member records an acceptance
  * (`ifc-recruitment.md` § Bids). No account.
  *
- * Served to every browser, the preview switch or not (`OPEN_ROUTES` in
- * `frapp/preview.js`, #6561): today's page promises an invite email the
- * seat no longer sends.
+ * Served to every browser since #6561, ahead of the flip: the old app's
+ * page promised an invite email the seat no longer sends.
  *
  * Opening the page reads only, so a mail scanner that follows the link
  * confirms nothing; the button confirms. The token stays in the address

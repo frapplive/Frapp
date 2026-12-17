@@ -16,7 +16,6 @@ import { APP_GATE_WORDS, isTenantKind } from "@repo/validation";
 import { useSelectChapter } from "@/lib/auth/select-chapter";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 import { useRolePreviewStore } from "@/lib/stores/role-preview-store";
-import { realPathFor } from "../preview.js";
 import {
   COUNCIL_ONLY_ROUTES,
   COUNCIL_ROUTES,
@@ -59,7 +58,7 @@ const LEAVES_TO: Partial<Record<AppGateVerdict, string>> = {
  * shows.
  */
 export function AppGate({ children }: { children: ReactNode }) {
-  const pathname = realPathFor(usePathname());
+  const pathname = usePathname();
   const router = useRouter();
   const activeChapterId = useChapterStore((s) => s.activeChapterId);
   const storeRead = useChapterStore((s) => s.hasHydrated);

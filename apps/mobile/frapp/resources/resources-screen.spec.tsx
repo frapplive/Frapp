@@ -250,7 +250,7 @@ describe("the phone's Resources", () => {
   it("steps into a folder, pushed so Back steps out", async () => {
     await draw();
     await press("House");
-    expect(router.push).toHaveBeenCalledWith("/x/resources?folder=folder-3");
+    expect(router.push).toHaveBeenCalledWith("/resources?folder=folder-3");
   });
 
   it("titles a folder by its name, with the path under it as links", async () => {
@@ -261,7 +261,7 @@ describe("the phone's Resources", () => {
     expect(text).toContain("Rush budget");
     expect(text).toContain("PDF · October 2025");
     await press("Documents");
-    expect(router.dismissTo).toHaveBeenCalledWith("/x/resources");
+    expect(router.dismissTo).toHaveBeenCalledWith("/resources");
   });
 
   it("offers a member nothing on day one", async () => {
@@ -373,7 +373,7 @@ describe("the phone's Resources", () => {
     });
     await draw("folder-3");
     await press("Formal photo");
-    expect(router.push).toHaveBeenCalledWith("/x/resource-file?id=doc-8");
+    expect(router.push).toHaveBeenCalledWith("/resource-file?id=doc-8");
     expect(shareDocumentFile).not.toHaveBeenCalled();
   });
 
@@ -389,7 +389,7 @@ describe("the phone's Resources", () => {
   it("offers Upload in the header, over the place it stands in (3C6)", async () => {
     await draw("folder-3");
     await press("Upload");
-    expect(router.push).toHaveBeenCalledWith("/x/resource-upload?folder=House");
+    expect(router.push).toHaveBeenCalledWith("/resource-upload?folder=House");
   });
 
   it("moves a file to the folder picked in the sheet (3C6)", async () => {
@@ -432,7 +432,7 @@ describe("the phone's Resources", () => {
       { name: "Rush" },
       expect.anything(),
     );
-    expect(router.push).toHaveBeenCalledWith("/x/resource-access?id=folder-new");
+    expect(router.push).toHaveBeenCalledWith("/resource-access?id=folder-new");
   });
 
   it("opens no access editor for a top-level folder its maker doesn't manage (#7891)", async () => {
@@ -444,7 +444,7 @@ describe("the phone's Resources", () => {
       expect.anything(),
     );
     expect(router.push).not.toHaveBeenCalledWith(
-      "/x/resource-access?id=folder-new",
+      "/resource-access?id=folder-new",
     );
   });
 
@@ -459,7 +459,7 @@ describe("the phone's Resources", () => {
     });
     expect(state.createFolder).toHaveBeenCalled();
     expect(router.push).not.toHaveBeenCalledWith(
-      "/x/resource-access?id=folder-new",
+      "/resource-access?id=folder-new",
     );
   });
 
@@ -474,7 +474,7 @@ describe("the phone's Resources", () => {
     await draw("folder-3");
     await press("More");
     await press("Who can see and edit");
-    expect(router.push).toHaveBeenCalledWith("/x/resource-access?id=folder-3");
+    expect(router.push).toHaveBeenCalledWith("/resource-access?id=folder-3");
   });
 
   describe("Backwork (3C12)", () => {
@@ -624,9 +624,9 @@ describe("the phone's Resources", () => {
     it("opens posted minutes at their meeting and a draft in the editor", async () => {
       await draw("folder-1");
       await press("Chapter, Sunday, November 29");
-      expect(router.push).toHaveBeenCalledWith("/x/event?id=event-m-29");
+      expect(router.push).toHaveBeenCalledWith("/event?id=event-m-29");
       await press("Cabinet Meeting, Monday, November 30");
-      expect(router.push).toHaveBeenCalledWith("/x/minutes?id=m-30");
+      expect(router.push).toHaveBeenCalledWith("/minutes?id=m-30");
     });
 
     it("opens posted minutes' sheet from the row's visible \"...\" (#7900)", async () => {
@@ -650,7 +650,7 @@ describe("the phone's Resources", () => {
         kind: "event",
         event: { id: "event-dec-1", name: "Recruitment Committee" },
       });
-      expect(router.push).toHaveBeenCalledWith("/x/minutes?id=m-new");
+      expect(router.push).toHaveBeenCalledWith("/minutes?id=m-new");
     });
 
     it("filters by meeting type from the header's Filter", async () => {

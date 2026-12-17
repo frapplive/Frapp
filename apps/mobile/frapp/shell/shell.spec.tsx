@@ -100,7 +100,7 @@ vi.mock("@/frapp/chat/channel-list", () => ({ ChannelList: "ChannelList" }));
 // When the launch jump fires has its own spec
 // (`frapp/chat/launch-channel.spec.tsx`); here, where it goes.
 vi.mock("@/frapp/chat/launch-channel", () => ({
-  useNewFrappLaunchChannel: (open: (channelId: string) => void) => {
+  useLaunchChannel: (open: (channelId: string) => void) => {
     launchJump.open = open;
     return launchJump.holding;
   },
@@ -200,13 +200,13 @@ describe("the phone shell's table of where things open", () => {
       ...Object.values(PLACE_PATHS),
       ...Object.values(SHELL_PATHS),
     ];
-    for (const path of paths) expect(path.startsWith("/x/")).toBe(true);
+    for (const path of paths) expect(path.startsWith("/")).toBe(true);
     // Calendar and Messages are a tab and a place: one route each.
     expect(new Set(paths).size).toBe(paths.length - 2);
   });
 
   it("opens on Chat, and knows a tab from a pushed screen", () => {
-    expect(HOME_PATH).toBe("/x/chat");
+    expect(HOME_PATH).toBe("/chat");
     expect(TAB_KEYS.every((key) => isTabPath(TABS[key].path))).toBe(true);
     expect(isTabPath(SHELL_PATHS.notifications)).toBe(false);
     expect(isTabPath(PLACE_PATHS.directory)).toBe(false);
@@ -244,14 +244,14 @@ describe("the phone shell's table of where things open", () => {
 
   it("gives a notification nowhere to go when this member's shell lacks its place", () => {
     const all = ["messages", "calendar", "directory"] as const;
-    expect(notificationPath("calendar", all)).toBe("/x/calendar");
-    expect(notificationPath("directory", all)).toBe("/x/directory");
+    expect(notificationPath("calendar", all)).toBe("/calendar");
+    expect(notificationPath("directory", all)).toBe("/directory");
     // The chapter turned Calendar off, or the member can't see the roster.
     expect(notificationPath("calendar", ["messages"])).toBeNull();
     expect(notificationPath("directory", ["messages"])).toBeNull();
     // Chat and Profile are every member's; a kind with no place has none.
-    expect(notificationPath("chat", [])).toBe("/x/chat");
-    expect(notificationPath("profile", [])).toBe("/x/profile");
+    expect(notificationPath("chat", [])).toBe("/chat");
+    expect(notificationPath("profile", [])).toBe("/profile");
     expect(notificationPath(null, all)).toBeNull();
   });
 
@@ -444,7 +444,7 @@ describe("the phone's shell", () => {
       await bar();
       await press("New");
       await press("Search");
-      expect(vi.mocked(router.push).mock.calls).toEqual([["/x/search"]]);
+      expect(vi.mocked(router.push).mock.calls).toEqual([["/search"]]);
       // The sheet closed with the press.
       expect(labels("button")).not.toContain("New event");
 
@@ -453,7 +453,7 @@ describe("the phone's shell", () => {
       await bar();
       await press("New");
       await press("New event");
-      expect(vi.mocked(router.push).mock.calls).toEqual([["/x/event-new"]]);
+      expect(vi.mocked(router.push).mock.calls).toEqual([["/event-new"]]);
     });
 
     it("opens New message from its Message tile (#6989)", async () => {
@@ -482,7 +482,7 @@ describe("the phone's shell", () => {
       const list = tree!.root.findByType("ChannelList" as never);
       act(() => list.props.onArrange());
       expect(vi.mocked(router.push).mock.calls).toContainEqual([
-        "/x/arrange-channels",
+        "/arrange-channels",
       ]);
     });
 
@@ -494,7 +494,7 @@ describe("the phone's shell", () => {
       );
       act(() => launchJump.open?.("ch1"));
       expect(vi.mocked(router.push).mock.calls).toEqual([
-        ["/x/channel?channel=ch1&landing=1"],
+        ["/channel?channel=ch1&landing=1"],
       ]);
       launchJump.holding = false;
     });
@@ -508,7 +508,7 @@ describe("the phone's shell", () => {
       );
       act(() => swipeBack.open?.("ch1"));
       expect(vi.mocked(router.push).mock.calls).toEqual([
-        ["/x/channel?channel=ch1&resume=1"],
+        ["/channel?channel=ch1&resume=1"],
       ]);
       swipeBack.returnTo = null;
     });
@@ -519,7 +519,7 @@ describe("the phone's shell", () => {
         await draw(<ChatTab />);
         act(() => swipeBack.open?.("ch1"));
         expect(vi.mocked(router.push).mock.calls).toEqual([
-          ["/x/channel?channel=ch1&landing=1&resume=1"],
+          ["/channel?channel=ch1&landing=1&resume=1"],
         ]);
       } finally {
         reduceMotion.value = false;
@@ -529,7 +529,7 @@ describe("the phone's shell", () => {
     it("opens the chapter's page from the chapter's name", async () => {
       await draw(<ChatTab />);
       await press("Northfield, the chapter's page");
-      expect(vi.mocked(router.push).mock.calls).toEqual([["/x/chapter"]]);
+      expect(vi.mocked(router.push).mock.calls).toEqual([["/chapter"]]);
     });
 
     it("draws the name as a plain title when the page would be empty", async () => {
@@ -547,7 +547,7 @@ describe("the phone's shell", () => {
       await press("Notifications, 1 unread");
       // One push a visit: a second press before the first screen covers
       // this one would stack a second copy.
-      expect(vi.mocked(router.push).mock.calls).toEqual([["/x/search"]]);
+      expect(vi.mocked(router.push).mock.calls).toEqual([["/search"]]);
     });
 
     it("wears the bell's dot only while something is unread", async () => {
@@ -588,13 +588,13 @@ describe("the phone's shell", () => {
         "Chapter settings",
       ]);
       await press("Recruitment");
-      expect(vi.mocked(router.push).mock.calls).toEqual([["/x/recruitment"]]);
+      expect(vi.mocked(router.push).mock.calls).toEqual([["/recruitment"]]);
     });
 
     it("opens Photos from its row (#7694)", async () => {
       await draw(<ChapterPage />);
       await press("Photos");
-      expect(vi.mocked(router.push).mock.calls).toEqual([["/x/photos"]]);
+      expect(vi.mocked(router.push).mock.calls).toEqual([["/photos"]]);
     });
 
     it("draws only what a plain member has", async () => {
@@ -614,7 +614,7 @@ describe("the phone's shell", () => {
       await press("Switch chapter");
       await press("Eastbrook");
       expect(state.selectChapter.mock.calls).toEqual([["c2"]]);
-      expect(vi.mocked(router.dismissTo).mock.calls).toEqual([["/x/chat"]]);
+      expect(vi.mocked(router.dismissTo).mock.calls).toEqual([["/chat"]]);
       expect(state.toast).not.toHaveBeenCalled();
     });
 

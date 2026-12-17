@@ -203,7 +203,7 @@ describe("the phone's notifications", () => {
     await open("Chapter meeting moved");
     expect(state.markRead.mock.calls).toEqual([["a"]]);
     // Calendar is a tab: reached by going down to the tabs, never pushed.
-    expect(vi.mocked(router.dismissTo).mock.calls).toEqual([["/x/calendar"]]);
+    expect(vi.mocked(router.dismissTo).mock.calls).toEqual([["/calendar"]]);
     expect(router.push).not.toHaveBeenCalled();
   });
 
@@ -215,9 +215,7 @@ describe("the phone's notifications", () => {
       }),
     ]);
     await open("joined");
-    expect(vi.mocked(router.push).mock.calls).toEqual([
-      ["/x/member?member=u2"],
-    ]);
+    expect(vi.mocked(router.push).mock.calls).toEqual([["/member?member=u2"]]);
   });
 
   it("pushes the Directory for someone who isn't a member yet", async () => {
@@ -228,7 +226,7 @@ describe("the phone's notifications", () => {
       }),
     ]);
     await open("asked for a new invite");
-    expect(vi.mocked(router.push).mock.calls).toEqual([["/x/directory"]]);
+    expect(vi.mocked(router.push).mock.calls).toEqual([["/directory"]]);
   });
 
   it("goes down to your Profile on Points or Hours (3D7, #7439)", async () => {
@@ -245,8 +243,8 @@ describe("the phone's notifications", () => {
     await open("You earned 10 points");
     await open("Your hours were approved");
     expect(vi.mocked(router.dismissTo).mock.calls).toEqual([
-      ["/x/profile?open=points"],
-      ["/x/profile?open=service"],
+      ["/profile?open=points"],
+      ["/profile?open=service"],
     ]);
     expect(router.push).not.toHaveBeenCalled();
   });
@@ -261,7 +259,7 @@ describe("the phone's notifications", () => {
     await open("New report in chat");
     expect(state.markRead.mock.calls).toEqual([["a"]]);
     expect(vi.mocked(router.push).mock.calls).toEqual([
-      ["/x/settings-page?page=chapter-chat&view=reports&tab=chat"],
+      ["/settings-page?page=chapter-chat&view=reports&tab=chat"],
     ]);
   });
 

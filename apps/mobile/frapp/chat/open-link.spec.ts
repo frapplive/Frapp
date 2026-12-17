@@ -56,7 +56,7 @@ describe("a link in a message, on the phone's new chat", () => {
     expect(
       frappLinkPath("https://app.frapp.live/messages?channel=c1&message=m1"),
     ).toBe(AT_MESSAGE);
-    route.pathname = "/x/messages";
+    route.pathname = "/messages";
     openBodyLink("https://app.frapp.live/messages?channel=c1");
     expect(router.push).toHaveBeenCalledWith(CHANNEL);
     expect(WebBrowser.openBrowserAsync).not.toHaveBeenCalled();
@@ -78,7 +78,7 @@ describe("a link in a message, on the phone's new chat", () => {
   });
 
   it("pushes the channel over whatever is in front", () => {
-    route.pathname = "/x/search";
+    route.pathname = "/search";
     openBodyLink("https://app.frapp.live/chat?channel=c1&message=m1");
     expect(router.push).toHaveBeenCalledWith(AT_MESSAGE);
     expect(router.replace).not.toHaveBeenCalled();
@@ -95,12 +95,12 @@ describe("a link in a message, on the phone's new chat", () => {
   // Events are the first dashboard page the new look has a screen for.
   it("pushes an event's screen for a link to it or a mention of it (#7005)", () => {
     openBodyLink("https://app.frapp.live/events?event=e1");
-    expect(router.push).toHaveBeenLastCalledWith("/x/event?id=e1");
+    expect(router.push).toHaveBeenLastCalledWith("/event?id=e1");
     openBodyLink("https://app.frapp.live/events?event=e1&excuse=1");
-    expect(router.push).toHaveBeenLastCalledWith("/x/event?id=e1&excuse=1");
+    expect(router.push).toHaveBeenLastCalledWith("/event?id=e1&excuse=1");
     // The chat card's Open event and a record pill: a mention of the event.
     openBodyLink(recordMentionToken("event", "e2"));
-    expect(router.push).toHaveBeenLastCalledWith("/x/event?id=e2");
+    expect(router.push).toHaveBeenLastCalledWith("/event?id=e2");
     expect(WebBrowser.openBrowserAsync).not.toHaveBeenCalled();
   });
 
@@ -113,7 +113,7 @@ describe("a link in a message, on the phone's new chat", () => {
       recordMentionToken("task", "t1"),
     ]) {
       openBodyLink(href);
-      expect(router.push).toHaveBeenLastCalledWith("/x/task?id=t1");
+      expect(router.push).toHaveBeenLastCalledWith("/task?id=t1");
     }
     expect(WebBrowser.openBrowserAsync).not.toHaveBeenCalled();
   });
@@ -164,14 +164,14 @@ describe("a record's link, on the phone's new chat (#7609)", () => {
   });
 
   it.each([
-    [`/documents?document=${ID}`, `/x/resource-file?id=${ID}`],
-    [`/documents?folder=${ID}`, `/x/resources?folder=${ID}`],
-    [`/events?minutes=${ID}`, `/x/minutes?id=${ID}`],
-    [`/members?member=${ID}`, `/x/member?member=${ID}`],
-    [`/rush?prospect=${ID}`, `/x/prospect?prospect=${ID}`],
-    [`/photos?album=${ID}`, `/x/photo-album?id=${ID}`],
-    [`/events?event=${ID}`, `/x/event?id=${ID}`],
-    [`/activity?task=${ID}`, `/x/task?id=${ID}`],
+    [`/documents?document=${ID}`, `/resource-file?id=${ID}`],
+    [`/documents?folder=${ID}`, `/resources?folder=${ID}`],
+    [`/events?minutes=${ID}`, `/minutes?id=${ID}`],
+    [`/members?member=${ID}`, `/member?member=${ID}`],
+    [`/rush?prospect=${ID}`, `/prospect?prospect=${ID}`],
+    [`/photos?album=${ID}`, `/photo-album?id=${ID}`],
+    [`/events?event=${ID}`, `/event?id=${ID}`],
+    [`/activity?task=${ID}`, `/task?id=${ID}`],
   ])("pushes %s's screen over the chat", (address, path) => {
     process.env.EXPO_PUBLIC_APP_URL = STAGING;
     route.pathname = SHELL_PATHS.channel;
@@ -186,17 +186,17 @@ describe("a record's link, on the phone's new chat (#7609)", () => {
     route.pathname = SHELL_PATHS.channel;
     vi.mocked(router.dismissTo).mockClear();
     openBodyLink(`${STAGING}/profile?open=points`);
-    expect(router.dismissTo).toHaveBeenCalledWith("/x/profile?open=points");
+    expect(router.dismissTo).toHaveBeenCalledWith("/profile?open=points");
     expect(router.push).not.toHaveBeenCalled();
   });
 
   it("opens a document's mention on its file screen, on production's origin or the build's own", () => {
     process.env.EXPO_PUBLIC_APP_URL = STAGING;
     expect(frappLinkPath(recordMentionToken("document", ID))).toBe(
-      `/x/resource-file?id=${ID}`,
+      `/resource-file?id=${ID}`,
     );
     expect(frappLinkPath(`${STAGING}/documents?document=${ID}`)).toBe(
-      `/x/resource-file?id=${ID}`,
+      `/resource-file?id=${ID}`,
     );
   });
 

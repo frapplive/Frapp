@@ -1,8 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { usePathname, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { BottomSheetModal } from "@gorhom/bottom-sheet";
-import { useNewFrappPreview } from "@repo/hooks";
 import {
   formatReleaseNoteDate,
   releaseNoteChangesByDate,
@@ -20,7 +19,6 @@ import {
   useTallSheetProps,
 } from "@/components/sheet-scaffold";
 import { SectionHeader } from "@/components/list-section";
-import { isNewFrappPath } from "@/components/new-frapp-row";
 import { ReleaseNoteChangeCard } from "@/components/whats-new/release-note-change-card";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import { typeRole, useFrappTheme } from "@/lib/theme";
@@ -69,19 +67,7 @@ export function WhatsNewHost() {
   const router = useRouter();
   const { accent } = useChapterBranding();
   const fresh = useFreshReleaseLines();
-  // This layout stays mounted under the new Frapp's routes, whose shell
-  // opens What's new in its own look (`frapp/shell/whats-new-host.tsx`):
-  // there this one doesn't check at all. Nor does it while the preview
-  // switch is being read or is on: a switched-on account's launch moves into
-  // the new Frapp, which shows the entry there (#6697). A failed read
-  // counts as off here; the launch then goes by the phone's memory of the
-  // look (#8023), and if that opens the new Frapp, its shell shows the entry.
-  const inNewFrapp = isNewFrappPath(usePathname());
-  const newFrapp = useNewFrappPreview();
-  const previewHolds = newFrapp.isPending || newFrapp.data?.on === true;
-  const { shown, presented, close } = useWhatsNewDecision({
-    enabled: !inNewFrapp && !previewHolds,
-  });
+  const { shown, presented, close } = useWhatsNewDecision();
 
   useEffect(() => {
     if (!shown || !sheet.current) return;

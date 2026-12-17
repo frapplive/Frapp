@@ -239,7 +239,7 @@ describe("the phone's Members and invites", () => {
   it("opens the Directory on Invited for the Invited row, as web's does", async () => {
     await draw(<MembersPageScreen />);
     await press("Invited");
-    expect(router.push).toHaveBeenCalledWith("/x/directory?list=invited");
+    expect(router.push).toHaveBeenCalledWith("/directory?list=invited");
   });
 
   it("counts an empty Invited list as 0, and counts nothing before it is read", async () => {
@@ -282,7 +282,7 @@ describe("the phone's Members and invites", () => {
     await draw(<MembersPageScreen />);
     await press("Member fields");
     expect(router.push).toHaveBeenCalledWith(
-      "/x/settings-page?page=members&view=fields",
+      "/settings-page?page=members&view=fields",
     );
   });
 
@@ -328,7 +328,7 @@ describe("the phone's Members and invites", () => {
     expect(screenText(tree!)).toContain("Text · Whole chapter");
     await press("Hometown");
     expect(router.push).toHaveBeenCalledWith(
-      "/x/settings-page?page=members&view=fields&item=f1",
+      "/settings-page?page=members&view=fields&item=f1",
     );
   });
 
@@ -370,7 +370,7 @@ describe("the phone's Members and invites", () => {
       expect.objectContaining({ label: "Major" }),
     );
     expect(router.replace).toHaveBeenCalledWith(
-      "/x/settings-page?page=members&view=fields&item=f3",
+      "/settings-page?page=members&view=fields&item=f3",
     );
   });
 
@@ -403,7 +403,7 @@ describe("the phone's Members and invites", () => {
     expect(said).not.toContain("Add Pledge class");
     expect(said).not.toContain("Add a member");
     await press("Order and classes are in the Directory");
-    expect(router.push).toHaveBeenCalledWith("/x/directory?sort=order%3Aasc");
+    expect(router.push).toHaveBeenCalledWith("/directory?sort=order%3Aasc");
   });
 
   it("opens an old link to one class on the list", async () => {

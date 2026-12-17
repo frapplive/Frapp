@@ -1,59 +1,21 @@
-import { useCallback, useEffect, useRef } from "react";
-import { useFocusEffect, useRouter } from "expo-router";
-import type { BottomSheetModal } from "@gorhom/bottom-sheet";
-import { AskSheet } from "@/components/ask/ask-sheet";
-import { useAiSurfaces } from "@/lib/ai/availability";
+import { useLocalSearchParams } from "expo-router";
+import { AskScreen } from "@/frapp/ask/ask-screen";
+import { ASK_FROM_PARAMS, type AskFromKind } from "@/frapp/shell/places";
+import { firstParam } from "@/lib/route-params";
 
 /**
- * s17, Ask (`spec/ui/mobile/screens.md` s17).
- *
- * **Ask is a sheet, not a screen.** Its entry is the Frapp Intelligence field at
- * the top of the tab bar's + panel (`ask-entry.tsx`;
- * `spec/ui/mobile/navigation.md` § Global entries).
- * This route hosts no UI of its own: it exists so a `frapp://ask` link lands
- * somewhere real, and presents the same `AskSheet`.
- *
- * ## A member without Ask goes to Chat home
- *
- * Whether a member has Ask is the server's answer (`useAiSurfaces`): AI is
- * on, the president has Ask on, and the member's role may use it. When any of
- * those is no there is no Ask anywhere in the app (#2259), so this pops down
- * to Chat home (`dismissTo`, never `<Redirect>`, which would stack a second
- * tab navigator: `navigation.md` § Going back). Until the server has
- * answered, the screen is empty and untitled, and closing the sheet goes to
- * Chat home too, so the bare shell is never a place a member is left.
+ * Frapp Intelligence (3E5, #7366): the plus's ask line and Search's "Ask
+ * about…" push it. An event's, task's or channel's ⋯ pushes it with that
+ * record attached (#7997): `?event=<id>`, `?task=<id>` or `?channel=<id>`.
  */
-export default function AskScreen() {
-  const router = useRouter();
-  const { ask, ready } = useAiSurfaces();
-  const toChatHome = useCallback(() => router.dismissTo("/"), [router]);
-
-  useEffect(() => {
-    if (ready && !ask) toChatHome();
-  }, [ask, ready, toChatHome]);
-
-  // A source's screen is pushed over this one when the member opens it; going
-  // to Chat home then would pop that screen straight back off. Coming back
-  // from the source lands here, which presents the sheet and its answer again.
-  const onClosed = useCallback(
-    (leftForSource: boolean) => {
-      if (!leftForSource) toChatHome();
-    },
-    [toChatHome],
+export default function NewFrappAsk() {
+  const params =
+    useLocalSearchParams<
+      Partial<Record<(typeof ASK_FROM_PARAMS)[AskFromKind], string | string[]>>
+    >();
+  const kind = (Object.keys(ASK_FROM_PARAMS) as AskFromKind[]).find(
+    (key) => !!firstParam(params[ASK_FROM_PARAMS[key]]),
   );
-
-  return ask ? <AskRoute onClosed={onClosed} /> : null;
-}
-
-function AskRoute({
-  onClosed,
-}: {
-  onClosed: (leftForSource: boolean) => void;
-}) {
-  const sheetRef = useRef<BottomSheetModal>(null);
-  const present = useCallback(() => sheetRef.current?.present(), []);
-  // On every arrival: `present()` is a no-op on a sheet already up.
-  useFocusEffect(present);
-
-  return <AskSheet ref={sheetRef} onClosed={onClosed} />;
+  const id = kind ? firstParam(params[ASK_FROM_PARAMS[kind]]) : null;
+  return <AskScreen opened={kind && id ? { kind, id } : null} />;
 }

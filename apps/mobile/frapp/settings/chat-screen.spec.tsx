@@ -166,7 +166,7 @@ describe("the phone's Chat settings", () => {
     await draw(<ChatScreen />);
     await press("Blocked members");
     expect(router.push).toHaveBeenCalledWith(
-      "/x/settings-page?page=chat&view=blocked",
+      "/settings-page?page=chat&view=blocked",
     );
   });
 

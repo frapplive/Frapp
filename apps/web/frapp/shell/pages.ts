@@ -32,7 +32,7 @@ export type ShellRowId =
   "messages" | "chapters" | "calendar" | "resources" | "more";
 
 export type ShellPage = {
-  /** The address a member sees, without the `/x` the new tree lives under. */
+  /** The address a member sees. */
   path: string;
   /** The page's name: its header, its tab's title, its sidebar row. */
   title: string;
