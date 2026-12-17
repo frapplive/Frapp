@@ -20,8 +20,6 @@ const ROW_SYMBOL: Record<MessageMenuRowId, SymbolName> = {
   replyInThread: "thread",
   copyText: "copy",
   savePhotos: "download",
-  save: "save",
-  unsave: "unsave",
   closePoll: "lock",
   closeSignup: "lock",
   closeForm: "lock",

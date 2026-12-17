@@ -35,6 +35,10 @@ export const chatList = {
   writeErrors: [] as { hook: "filter" | "fold"; onError: () => void }[],
   refetch: vi.fn(),
   permissions: [] as string[],
+  /** `GET /v1/threads`, for the rows under each channel (#5277). */
+  threads: [] as unknown[],
+  /** When the threads were read, fixed as TanStack Query keeps it. */
+  threadsAt: 0,
 };
 
 export const fakeChannel = (
@@ -58,6 +62,8 @@ export function resetChatList() {
   chatList.filters = { unreadOnly: false, hideMuted: false };
   chatList.writeErrors = [];
   chatList.permissions = [];
+  chatList.threads = [];
+  chatList.threadsAt = Date.now();
 }
 resetChatList();
 
@@ -95,6 +101,10 @@ export async function channelListHooks() {
       refetch: chatList.refetch,
     }),
     useCategories: () => ({ data: chatList.categories }),
+    useMemberThreads: () => ({
+      data: chatList.threads,
+      dataUpdatedAt: chatList.threadsAt,
+    }),
     useChannelUnreadCounts: () => ({ data: chatList.unread, isError: false }),
     useChannelNotificationPreferences: () => ({
       data: chatList.levels,

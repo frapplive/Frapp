@@ -36,10 +36,15 @@ const state = vi.hoisted(() => ({
   pick: vi.fn(),
   markRead: vi.fn(),
   reorder: vi.fn(),
+  threads: [] as unknown[],
+  push: vi.fn(),
 }));
 const toast = vi.hoisted(() => vi.fn());
 
 vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: state.push, replace: vi.fn() }),
+}));
 
 // The row menu's model reads these inside `@repo/hooks`, so they are mocked
 // where it imports them from too.
@@ -103,6 +108,11 @@ vi.mock("@repo/hooks", async () => {
       refetch: vi.fn(),
     }),
     useCategories: () => ({ data: state.categories }),
+    // The threads under each channel (#5277), read as of now.
+    useMemberThreads: () => ({
+      data: state.threads,
+      dataUpdatedAt: Date.now(),
+    }),
     useChannelUnreadCounts: () => ({ data: state.unread, isError: false }),
     useChannelNotificationPreferences: () => ({
       data: state.levels,
@@ -223,6 +233,8 @@ describe("the channel list", () => {
     state.reorder.mockReset();
     state.reorder.mockResolvedValue(undefined);
     toast.mockReset();
+    state.threads = [];
+    state.push.mockReset();
   });
 
   it("puts a chapter's first two channels under one heading on day one", () => {
@@ -777,6 +789,97 @@ describe("the channel list", () => {
       state.unread = [{ channel_id: "a", unread_count: 1, mention_count: 0 }];
       render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
       expect(screen.queryByRole("button", { name: /^Reorder / })).toBeNull();
+    });
+  });
+
+  /** Threads under their channel, as Discord lists them (#5277, #8210). */
+  describe("threads", () => {
+    const thread = (
+      id: string,
+      channelId: string,
+      words: string,
+      extra: Record<string, unknown> = {},
+    ) => ({
+      thread_root_id: id,
+      channel_id: channelId,
+      unread_count: 0,
+      state: "following",
+      last_reply_at: new Date().toISOString(),
+      root: {
+        id,
+        channel_id: channelId,
+        sender_id: "u1",
+        content: words,
+        kind: "text",
+        created_at: new Date().toISOString(),
+      },
+      ...extra,
+    });
+
+    it("lists a channel's active threads under it, and none under one with none", () => {
+      state.channels = [
+        channel("a", "announcements"),
+        channel("b", "everyone"),
+      ];
+      state.threads = [thread("t1", "b", "grill is in my garage")];
+      render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+      const list = screen.getByRole("list", {
+        name: CHANNEL_LIST_WORDS.threadsIn("#everyone"),
+      });
+      expect(
+        within(list).getByRole("button", {
+          name: "Thread: grill is in my garage, in #everyone",
+        }),
+      ).toHaveTextContent("grill is in my garage");
+      expect(
+        screen.queryByRole("list", {
+          name: CHANNEL_LIST_WORDS.threadsIn("#announcements"),
+        }),
+      ).toBeNull();
+    });
+
+    it("opens the thread beside its channel", async () => {
+      state.channels = [channel("b", "everyone")];
+      state.threads = [thread("t1", "b", "grill is in my garage")];
+      render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+      await userEvent
+        .setup()
+        .click(screen.getByRole("button", { name: /^Thread: grill/ }));
+      expect(state.push).toHaveBeenCalledWith("/chat?channel=b&thread=t1");
+    });
+
+    it("reads a thread with new replies as unread, and keeps its channel on Unread only", () => {
+      state.channels = [
+        channel("a", "announcements"),
+        channel("b", "everyone"),
+      ];
+      state.filters = { unreadOnly: true, hideMuted: false };
+      state.threads = [
+        thread("t1", "b", "grill is in my garage", { unread_count: 2 }),
+      ];
+      render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+      expect(
+        screen.getByRole("button", {
+          name: "Thread: grill is in my garage, in #everyone, 2 new",
+        }),
+      ).toHaveClass("fr:font-bold");
+      expect(screen.getByRole("button", { name: "everyone" })).toBeVisible();
+      expect(
+        screen.queryByRole("button", { name: "announcements" }),
+      ).toBeNull();
+    });
+
+    it("reads a muted thread as faint", () => {
+      state.channels = [channel("b", "everyone")];
+      state.threads = [
+        thread("t1", "b", "grill is in my garage", { state: "muted" }),
+      ];
+      render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+      expect(
+        screen.getByRole("button", {
+          name: "Thread: grill is in my garage, in #everyone, muted",
+        }),
+      ).toHaveClass("fr:text-text-faint");
     });
   });
 });

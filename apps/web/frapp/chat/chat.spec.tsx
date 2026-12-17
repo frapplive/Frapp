@@ -89,7 +89,6 @@ function menu(overrides: Partial<MessageMenuInput> = {}): MenuEntry[] {
     thread: vi.fn(),
     edit: vi.fn(),
     copyText: vi.fn(),
-    toggleSaved: vi.fn(),
     togglePinned: vi.fn(),
     markUnread: vi.fn(),
     copyLink: vi.fn(),
@@ -104,7 +103,6 @@ function menu(overrides: Partial<MessageMenuInput> = {}): MenuEntry[] {
     own: false,
     actions: ALL,
     copyText: "tailgate starts at 11",
-    saved: false,
     canPin: false,
     pinned: false,
     canMarkUnread: true,
@@ -142,7 +140,7 @@ describe("Download photo (#7567)", () => {
     expect(rows(menu({ photos: [photo(1)] })).slice(1, 4)).toEqual([
       MESSAGE_MENU_WORDS.copyText,
       "Download photo",
-      MESSAGE_MENU_WORDS.save,
+      "-",
     ]);
     expect(rows(menu({ photos: [photo(1), photo(2)] }))).toContain(
       "Download 2 photos",
@@ -267,7 +265,6 @@ describe("Remind me (R6Menu)", () => {
       own: false,
       actions: ALL,
       copyText: null,
-      saved: false,
       canPin: false,
       pinned: false,
       canMarkUnread: false,
@@ -281,7 +278,6 @@ describe("Remind me (R6Menu)", () => {
         thread: vi.fn(),
         edit: vi.fn(),
         copyText: vi.fn(),
-        toggleSaved: vi.fn(),
         togglePinned: vi.fn(),
         markUnread: vi.fn(),
         copyLink: vi.fn(),
@@ -332,7 +328,6 @@ describe("the message menu", () => {
     expect(rows(menu())).toEqual([
       MESSAGE_MENU_WORDS.reply,
       MESSAGE_MENU_WORDS.copyText,
-      MESSAGE_MENU_WORDS.save,
       "-",
       CONTROL_WORDS.more,
       `> ${MESSAGE_MENU_WORDS.markUnread}`,
@@ -370,12 +365,11 @@ describe("the message menu", () => {
         canCopyLink: false,
       }),
     );
-    expect(bare).toEqual([MESSAGE_MENU_WORDS.save]);
+    expect(bare).toEqual([]);
   });
 
-  it("a saved or pinned message offers the way back", () => {
-    const entries = rows(menu({ saved: true, canPin: true, pinned: true }));
-    expect(entries).toContain(MESSAGE_MENU_WORDS.saved);
+  it("a pinned message offers the way back", () => {
+    const entries = rows(menu({ canPin: true, pinned: true }));
     expect(entries).toContain(`> ${MESSAGE_MENU_WORDS.unpin}`);
     expect(rows(menu({ canPin: true }))).toContain(
       `> ${MESSAGE_MENU_WORDS.pin}`,
@@ -997,7 +991,6 @@ describe("the menu rows as a screen reader meets them", () => {
     ).toEqual([
       MESSAGE_MENU_WORDS.reply,
       MESSAGE_MENU_WORDS.copyText,
-      MESSAGE_MENU_WORDS.save,
       CONTROL_WORDS.more,
     ]);
   });

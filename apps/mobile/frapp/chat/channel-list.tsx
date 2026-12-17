@@ -8,6 +8,7 @@ import {
   UNREAD_ONLY_LABEL,
   addressedCount,
   arrangeChannelSidebar,
+  channelsWithUnreadThreads,
   channelListFilterMenu,
   countsLookUnread,
   groupChannelsByCategory,
@@ -26,6 +27,7 @@ import {
   useSetSidebarSectionCollapsed,
   useSidebarPreferences,
   usePermissionList,
+  withUnreadThreadChannels,
   CHAPTER_CHANNELS_WORDS,
   type ChannelListFilterKind,
   type ChapterCategoryRow,
@@ -52,6 +54,7 @@ import { toast } from "../ui/toast";
 import { channelPinnedPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { useChannelRowMenus } from "./channel-row-menu";
+import { ThreadRows, useSidebarThreads } from "./thread-rows";
 import { UnreadCount, UnreadDot } from "./unread-marks";
 
 /**
@@ -218,6 +221,11 @@ export function ChannelList({
     [listed, categoriesQuery.data],
   );
 
+  // A channel's active threads sit under it (#5277). Their replies never
+  // count toward the channel, so a channel with an unread thread is
+  // arranged as unread (Unread only keeps it, a fold keeps it in view)
+  // while its own dot still reads the server's counts.
+  const threadsByChannel = useSidebarThreads();
   const arranged = useMemo(
     () =>
       arrangeChannelSidebar({
@@ -227,11 +235,14 @@ export function ChannelList({
         filters: preferences.filters,
         activeChannelId: null,
         titleOf: (channel) => channel.name,
-        unreadByChannelId: unread,
+        unreadByChannelId: withUnreadThreadChannels(
+          unread,
+          channelsWithUnreadThreads(threadsByChannel),
+        ),
         mutedChannelIds: muted,
         quietsPlainUnread: quiets,
       }),
-    [inputSections, preferences, unread, muted, quiets],
+    [inputSections, preferences, unread, threadsByChannel, muted, quiets],
   );
 
   const targets = useMemo(
@@ -404,6 +415,12 @@ export function ChannelList({
           spokenActions={spoken}
         />
       );
+      const threads = (
+        <ThreadRows
+          threads={threadsByChannel.get(channel.id)}
+          channelLabel={`#${channel.name}`}
+        />
+      );
       // Measured by the screen while it is unread; lit a moment after a pill
       // lands on it.
       return unreadJump ? (
@@ -414,9 +431,13 @@ export function ChannelList({
           style={unreadJump.litKey === jumpKey ? styles.lit : undefined}
         >
           {row}
+          {threads}
         </View>
       ) : (
-        <Fragment key={`${section.key}-${channel.id}`}>{row}</Fragment>
+        <Fragment key={`${section.key}-${channel.id}`}>
+          {row}
+          {threads}
+        </Fragment>
       );
     });
     // Unread only is one flat list: its headings would be all it kept.

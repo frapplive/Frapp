@@ -16,6 +16,7 @@ import {
   UNREAD_ONLY_LABEL,
   addressedCount,
   arrangeChannelSidebar,
+  channelsWithUnreadThreads,
   channelListFilterMenu,
   countsLookUnread,
   MANAGE_CHANNELS_PERMISSION,
@@ -37,6 +38,7 @@ import {
   useSetSidebarSectionCollapsed,
   useSidebarPreferences,
   usePermissionList,
+  withUnreadThreadChannels,
   CHAPTER_CHANNELS_WORDS,
   type ArrangeCategoryInput,
   type ArrangeChannelInput,
@@ -63,7 +65,7 @@ import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { useChannelRowMenus } from "./channel-menu";
 import { useOpenChannel } from "./open-channel";
-import { YourLists } from "./your-lists";
+import { ThreadRows, useSidebarThreads } from "./thread-rows";
 import { Count, UnreadDot } from "./count";
 import {
   RAIL_LEAD_UNDER_GRIP_CLASS,
@@ -127,6 +129,13 @@ const SECTION_BUTTON_CLASS =
  * A row shows a count only where something addresses the member (a
  * mention), a dot where there is something new, and nothing where the
  * counts could not be read: unknown is never drawn as read (P5.9).
+ *
+ * Under a channel sit its active threads, as Discord's list draws them
+ * (`ThreadRows`, #5277; Paul, 2026-12-17). A thread's replies never count
+ * toward its channel, so a channel whose thread has new replies is arranged
+ * as unread (`withUnreadThreadChannels`): Unread only keeps it and its
+ * thread rows, and a folded category keeps it in view. Its own dot still
+ * reads the server's counts.
  * Direct messages are not here; they are the Messages page.
  *
  * Unread only, Hide muted and Fold all are under the filter symbol at the
@@ -160,6 +169,7 @@ export function ChannelList({
   // on it rather than plain while its messages load (#8028).
   useChapterChatBackgroundWhile(true);
   const unread = sidebarUnreadCounts(useChannelUnreadCounts());
+  const threadsByChannel = useSidebarThreads();
   const levels = useChannelNotificationPreferences();
   // Hide muted reads `muted` (nothing hidden on missing levels); unread
   // styling, Unread only and folds read `quiets` (plain unread quiet on
@@ -203,11 +213,22 @@ export function ChannelList({
       filters: preferences.filters,
       activeChannelId: openChannelId,
       titleOf: (channel) => channel.name,
-      unreadByChannelId: unread,
+      unreadByChannelId: withUnreadThreadChannels(
+        unread,
+        channelsWithUnreadThreads(threadsByChannel),
+      ),
       mutedChannelIds: muted,
       quietsPlainUnread: quiets,
     });
-  }, [inputSections, preferences, openChannelId, unread, muted, quiets]);
+  }, [
+    inputSections,
+    preferences,
+    openChannelId,
+    unread,
+    threadsByChannel,
+    muted,
+    quiets,
+  ]);
 
   // Each row's own menu on right click (#7833): the rows' unread state is
   // read when a menu opens, as the row draws it.
@@ -403,42 +424,51 @@ export function ChannelList({
           index,
           `${section.key}-${channel.id}`,
           channel.name,
-          <ContextMenu
-            entries={() => menus.entriesFor(channel)}
-            label={channel.name}
-          >
-            <button
-              type="button"
-              aria-current={current ? "page" : undefined}
-              data-unread={looksUnread && !current ? "true" : undefined}
-              onClick={() => onOpen(channel.id)}
-              className={cn(
-                CHANNEL_ROW_BASE_CLASS,
-                CHANNEL_ROW_CLASSES[state],
-                FOCUS_CLASS,
-              )}
+          <>
+            <ContextMenu
+              entries={() => menus.entriesFor(channel)}
+              label={channel.name}
             >
-              <S.channel
-                aria-hidden="true"
+              <button
+                type="button"
+                aria-current={current ? "page" : undefined}
+                data-unread={looksUnread && !current ? "true" : undefined}
+                onClick={() => onOpen(channel.id)}
                 className={cn(
-                  "fr:size-icon-small fr:shrink-0",
-                  current ? "fr:text-accent-text" : "fr:text-text-faint",
-                  drag.grips(index) && RAIL_LEAD_UNDER_GRIP_CLASS,
+                  CHANNEL_ROW_BASE_CLASS,
+                  CHANNEL_ROW_CLASSES[state],
+                  FOCUS_CLASS,
                 )}
-              />
-              <span className="fr:min-w-0 fr:flex-1 fr:truncate">
-                <EmojiText text={channel.name} />
-              </span>
-              {counts && looksUnread ? (
-                <span className="fr:sr-only">{unreadAnnouncement(counts)}</span>
-              ) : null}
-              {addressed > 0 ? (
-                <Count count={addressed} size="small" />
-              ) : looksUnread ? (
-                <UnreadDot className="fr:mr-1.5" />
-              ) : null}
-            </button>
-          </ContextMenu>,
+              >
+                <S.channel
+                  aria-hidden="true"
+                  className={cn(
+                    "fr:size-icon-small fr:shrink-0",
+                    current ? "fr:text-accent-text" : "fr:text-text-faint",
+                    drag.grips(index) && RAIL_LEAD_UNDER_GRIP_CLASS,
+                  )}
+                />
+                <span className="fr:min-w-0 fr:flex-1 fr:truncate">
+                  <EmojiText text={channel.name} />
+                </span>
+                {counts && looksUnread ? (
+                  <span className="fr:sr-only">
+                    {unreadAnnouncement(counts)}
+                  </span>
+                ) : null}
+                {addressed > 0 ? (
+                  <Count count={addressed} size="small" />
+                ) : looksUnread ? (
+                  <UnreadDot className="fr:mr-1.5" />
+                ) : null}
+              </button>
+            </ContextMenu>
+            <ThreadRows
+              threads={threadsByChannel.get(channel.id)}
+              channelLabel={`#${channel.name}`}
+              view="channels"
+            />
+          </>,
         ),
       );
     }
@@ -449,7 +479,6 @@ export function ChannelList({
       {head}
       {menus.dialogs}
       <ChannelScroller menu={listMenu} label={CHANNEL_LIST_WORDS.list}>
-        <YourLists channelId={openChannelId} />
         {rows}
         {drag.live}
         {listed.length === 0 ? (

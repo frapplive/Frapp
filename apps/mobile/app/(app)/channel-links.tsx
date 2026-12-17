@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from "expo-router";
 import { CHANNEL_VIEW_WORDS, CHAT_LINK_CHANNEL_PARAM } from "@repo/validation";
-import { LinksScreen } from "@/frapp/chat/your-lists-screens";
+import { LinksScreen } from "@/frapp/chat/links-screen";
 import { EmptyLine } from "@/frapp/ui/states";
 import { firstParam } from "@/lib/route-params";
 

@@ -34,14 +34,11 @@ import {
 import { reactionPick } from "@repo/chat-core/reaction-spelling";
 import type { ChatMessage } from "@repo/chat-core/types";
 import {
-  useBookmarkMessage,
-  useBookmarkedMessageIds,
   useGifAvailability,
   useGifFavorites,
   resolveAuthorName,
   useMessageAttachments,
   useToggleMessageGifFavorite,
-  useUnbookmarkMessage,
 } from "@repo/hooks";
 import {
   canAddMessageToAgenda,
@@ -304,9 +301,6 @@ export function useMessageActions(input: MessageActionsInput): {
       ),
     [setReminder],
   );
-  const saved = useBookmarkedMessageIds();
-  const bookmark = useBookmarkMessage().mutateAsync;
-  const unbookmark = useUnbookmarkMessage().mutateAsync;
 
   const find = useCallback(
     (id: string | null) =>
@@ -346,7 +340,6 @@ export function useMessageActions(input: MessageActionsInput): {
       canManageChannel: canManage,
       inAuditLog: isAuditLog,
       blockState,
-      saved: saved.has(acting.id),
       threads: !!openThread,
       // The phone's place for it: after Reply in thread (R6Phones).
       forwardIn: "main",
@@ -400,9 +393,6 @@ export function useMessageActions(input: MessageActionsInput): {
         ? () => copy(copyText, MESSAGE_MENU_WORDS.copied)
         : undefined,
       savePhotos: () => void savePhotosOf(acting, actingPhotos),
-      save: () => void bookmark(id).catch(failed(MESSAGE_ACTION_FAILED.save)),
-      unsave: () =>
-        void unbookmark(id).catch(failed(MESSAGE_ACTION_FAILED.unsave)),
       pin: () =>
         void setPinned?.(id, true).catch(failed(MESSAGE_ACTION_FAILED.pin)),
       unpin: () =>
@@ -470,9 +460,6 @@ export function useMessageActions(input: MessageActionsInput): {
     canManage,
     isAuditLog,
     blockState,
-    saved,
-    bookmark,
-    unbookmark,
     setPinned,
     markUnread,
     openThread,
@@ -724,8 +711,6 @@ async function savePhotosNow(
 
 /** What a toast says when a row's write is refused, then the reason. */
 const MESSAGE_ACTION_FAILED = {
-  save: "Couldn't save message",
-  unsave: "Couldn't remove from Saved",
   pin: "Couldn't pin message",
   unpin: "Couldn't unpin message",
   flag: "Couldn't change the flag",

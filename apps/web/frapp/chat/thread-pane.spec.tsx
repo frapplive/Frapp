@@ -196,8 +196,6 @@ function tools(overrides: Partial<ThreadTools> = {}): ThreadTools {
     canReply: true,
     canPost: true,
     isAuditLog: false,
-    saved: new Set(),
-    toggleSaved: vi.fn(),
     react: vi.fn(async () => undefined),
     unreact: vi.fn(async () => undefined),
     edit: vi.fn(async () => undefined),

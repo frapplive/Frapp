@@ -579,11 +579,17 @@ export function memberThreadPreview(
       : (({ name, text }) => ({ name, text }))(
           threadPreviewParts(last, viewerId, names),
         );
-  return {
-    root,
-    rootText: root.sender_blocked ? TOMBSTONE_TEXT : replyPreviewText(root),
-    reply,
-  };
+  return { root, rootText: sidebarThreadTitle(rawRoot), reply };
+}
+
+/**
+ * A thread row's words under its channel (#5277): its parent's, as a quote
+ * of it reads, or the tombstone for a member the viewer blocked, as the
+ * channel draws them.
+ */
+export function sidebarThreadTitle(rawRoot: RawChatMessage): string {
+  const root = normalizeRow(rawRoot);
+  return root.sender_blocked ? TOMBSTONE_TEXT : replyPreviewText(root);
 }
 
 /**

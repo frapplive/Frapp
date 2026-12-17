@@ -110,10 +110,6 @@ export const SHELL_PATHS = {
   channelPinned: "/channel-pinned",
   /** A channel's Links, pushed over its details (#7871): `channelLinksPath`. */
   channelLinks: "/channel-links",
-  /** Your saved messages, pushed over Chat from its ⋯ (#7871). */
-  saved: "/saved",
-  /** Your threads, pushed over Chat from its ⋯ (#7871). */
-  threads: "/threads",
   /** A form a chat card opened, to answer or its Responses (#7590): `formPath`. */
   form: "/form",
   /** Arrange channels, pushed over Chat or Settings (3H step 4, #7696). */
