@@ -1,6 +1,6 @@
 > **LEGACY since 2026-12-01.**
 > This page is the legacy phone app's screen inventory.
-> It binds legacy code only, which the UI cutover (epic [#6440](https://github.com/frapplive/Frapp/issues/6440)) freezes to bug fixes and then deletes; nothing new is designed from it.
+> It binds legacy code only, which nothing has routed to since the UI cutover's flip (#6460, 2026-12-17) and which its sweep deletes (epic [#6440](https://github.com/frapplive/Frapp/issues/6440)); nothing new is designed from it.
 > Each screen family's PR writes that family's own spec for web and phone together, and the sweep ([#6461](https://github.com/frapplive/Frapp/issues/6461)) deletes this page.
 >
 > **TARGET SPEC (partially built).**

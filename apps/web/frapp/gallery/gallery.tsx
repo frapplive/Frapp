@@ -17,8 +17,8 @@ import { Sheet, SheetIndex } from "./sheet/sheet";
 /**
  * The new Frapp's component gallery (cutover Stage 1.2, #6445): every web
  * component of the new tree in every state it has, in the window it will be
- * used in. Served at `/gallery` to an account previewing the new app, and to
- * nobody else (`spec/ui/cutover.md`).
+ * used in. Served at `/gallery`, since the flip (#6460) to any signed-in
+ * member; #8191 closes it to members.
  *
  * Two widths, by the header's own view switch: the pane at the window's full
  * room (1440 is the boards' window), and the pane at 576 with a conversation
