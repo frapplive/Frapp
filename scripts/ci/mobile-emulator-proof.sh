@@ -76,6 +76,12 @@ for i in $(seq 1 "$REPEATS"); do
     echo "::group::${run##*/}: text on screen at the failure"
     grep -oE '(text|accessibilityText|resource-id)=[^;,]+' "$run/hierarchy.csv" | grep -vE '=$' | head -n 80 || true
     echo "::endgroup::"
+    # A long timeline pushes the header past those 80 lines; its controls
+    # (the back, its label naming where it goes) are what say which screen
+    # is under this one.
+    echo "::group::${run##*/}: controls on screen at the failure"
+    grep -oE 'accessibilityText=[^;,]+' "$run/hierarchy.csv" | grep -E '=(Back|Close|Filter|More|Open|Search)' | sort -u || true
+    echo "::endgroup::"
   fi
   # The hang of 2026-12-15 was Chat home and its channel list drawing each
   # other forever (#8052): the JS thread never rested. Its direct mark is the
