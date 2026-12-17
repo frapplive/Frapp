@@ -67,12 +67,7 @@ export function MembersPane({
         onClose={back ? undefined : onClose}
       />
       {members.isError && !members.data ? (
-        <div
-          className={cn(
-            "fr:flex fr:flex-1 fr:items-center fr:justify-center",
-            edgeClass,
-          )}
-        >
+        <div className={cn("fr:flex fr:flex-1 fr:items-center fr:justify-center", edgeClass)}>
           <ErrorCard
             title={SIDE_PANE_WORDS.membersFailed}
             error={members.error}
@@ -91,13 +86,7 @@ export function MembersPane({
       ) : (
         // A block that scrolls around a column that doesn't: a flex column
         // that scrolled would squeeze its search field and groups to fit.
-        <div
-          data-scroll-gutter
-          className={cn(
-            "fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:pb-4",
-            edgeClass,
-          )}
-        >
+        <div data-scroll-gutter className={cn("fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:pb-4", edgeClass)}>
           <div className="fr:flex fr:flex-col fr:gap-3">
             {searchable ? (
               <SearchField

@@ -189,7 +189,8 @@ export function Popover({
             FLOAT_ENTER_CLASS,
             FLOAT_ROOM_CLASS,
             POPOVER_WIDTH_CLASSES[width],
-            padded && "fr:flex fr:flex-col fr:gap-3 fr:px-4 fr:pt-3.5 fr:pb-4",
+            padded &&
+              "fr:flex fr:flex-col fr:gap-3 fr:px-4 fr:pt-3.5 fr:pb-4",
             className,
           )}
         >

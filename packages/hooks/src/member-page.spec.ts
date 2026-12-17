@@ -238,7 +238,9 @@ describe("memberJoinFacts (R8Exec)", () => {
   });
 
   it("names the chapter link for one who joined by the reusable link", () => {
-    expect(facts(member(), [invite({ reusable: true, email: null })])).toEqual([
+    expect(
+      facts(member(), [invite({ reusable: true, email: null })]),
+    ).toEqual([
       ["joined", "Joined", formatWeekdayDay("2026-12-02T15:00:00Z")],
       ["invitedBy", "Invited by", "The chapter link"],
     ]);

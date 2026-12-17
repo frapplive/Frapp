@@ -100,11 +100,7 @@ vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks/use-points", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-points")>()),
-  useMemberPoints: (
-    _id: string,
-    _window: string,
-    options: { enabled: boolean },
-  ) => ({
+  useMemberPoints: (_id: string, _window: string, options: { enabled: boolean }) => ({
     data: options.enabled ? state.memberPoints : undefined,
     isError: false,
     isFetching: false,
@@ -148,10 +144,7 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
     isPending: false,
   }),
   // The Roles list's take (`useTakeRole`).
-  useUpdateMemberRoles: () => ({
-    mutateAsync: state.setRoles,
-    isPending: false,
-  }),
+  useUpdateMemberRoles: () => ({ mutateAsync: state.setRoles, isPending: false }),
   useRemoveMember: () => ({ mutate: state.remove, isPending: false }),
   // The members Adjust can pick from.
   useMembers: () => ({ data: [state.member].filter(Boolean) }),
@@ -201,12 +194,7 @@ function dir(overrides: Record<string, unknown> = {}) {
     chapterName: "Northfield",
     classWord: "Pledge class",
     orderWord: "Bond number",
-    pointWords: {
-      point: "point",
-      points: "points",
-      Point: "Point",
-      Points: "Points",
-    },
+    pointWords: { point: "point", points: "points", Point: "Point", Points: "Points" },
     classNameOf: (id: string | null) => (id === "c1" ? "Fall 2024" : null),
     placeOf: () => 7,
     counts: { actives: 47, alumni: 212, invited: 0 },
@@ -297,7 +285,9 @@ describe("MemberPane", () => {
     expect(facts).toHaveTextContent("Member sinceSeptember 2025");
     expect(screen.queryByText(/number 7/)).toBeNull();
     expect(screen.getByText("March 4")).toBeInTheDocument();
-    expect(screen.getByText("Runs the spring rush table.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Runs the spring rush table."),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Copy email" }),
     ).toBeInTheDocument();
@@ -436,7 +426,7 @@ describe("MemberPane", () => {
     expect(screen.getAllByRole("separator")).toHaveLength(1);
   });
 
-  it('orders an exec\'s "..." as the shared model does, with Adjust in it and not on the page', async () => {
+  it("orders an exec's \"...\" as the shared model does, with Adjust in it and not on the page", async () => {
     state.permissions = ["points:view_all", "points:adjust", "roles:manage"];
     state.member = {
       ...COLE,
@@ -562,7 +552,7 @@ describe("MemberPane", () => {
     expect(screen.getByRole("dialog", { name: "Roles" })).toBeInTheDocument();
   });
 
-  it('restores extension requests from "..." for whoever manages tasks', async () => {
+  it("restores extension requests from \"...\" for whoever manages tasks", async () => {
     state.permissions = ["tasks:manage"];
     state.blockedFromExtensions = [{ user_id: COLE.user_id }];
     state.restore.mockImplementation(
@@ -616,7 +606,7 @@ describe("MemberPane", () => {
     ).toBeNull();
   });
 
-  it('offers nothing behind "..." on your own page', () => {
+  it("offers nothing behind \"...\" on your own page", () => {
     open({ viewerId: COLE.user_id });
     expect(
       screen.queryByRole("button", { name: "More for Cole Hartman" }),
@@ -809,9 +799,7 @@ describe("MemberPane", () => {
         name: "Mute Cole Hartman in all channels",
       });
       expect(within(dialog).queryByText("Where")).toBeNull();
-      await userEvent.click(
-        within(dialog).getByRole("button", { name: "Mute" }),
-      );
+      await userEvent.click(within(dialog).getByRole("button", { name: "Mute" }));
       expect(state.mute).toHaveBeenCalledWith({
         memberId: "m-cole",
         channelId: null,
@@ -871,13 +859,12 @@ describe("MemberPane", () => {
       await userEvent.click(
         screen.getByRole("menuitem", { name: "Block Cole Hartman" }),
       );
-      const dialog = screen.getByRole("dialog", {
-        name: "Block Cole Hartman?",
-      });
-      await userEvent.click(
-        within(dialog).getByRole("button", { name: "Block" }),
+      const dialog = screen.getByRole("dialog", { name: "Block Cole Hartman?" });
+      await userEvent.click(within(dialog).getByRole("button", { name: "Block" }));
+      expect(state.block).toHaveBeenCalledWith(
+        COLE.user_id,
+        expect.anything(),
       );
-      expect(state.block).toHaveBeenCalledWith(COLE.user_id, expect.anything());
       expect(state.toast).toHaveBeenCalledWith({
         line: "Cole Hartman is blocked",
       });
@@ -957,7 +944,7 @@ describe("MemberPane", () => {
       );
     });
 
-    it('opens Adjust on them from "..." for an officer who may adjust', async () => {
+    it("opens Adjust on them from \"...\" for an officer who may adjust", async () => {
       state.permissions = ["points:view_all", "points:adjust"];
       state.memberPoints = LEDGER;
       open();

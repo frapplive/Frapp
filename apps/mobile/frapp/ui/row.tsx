@@ -215,7 +215,8 @@ function RowView({
 }: RowProps & { radio?: boolean }) {
   const [pressed, setPressed] = useState(false);
   const bare = useContext(GroupLook) === "bare";
-  const named = label ?? [title, meta, detail].filter(Boolean).join(", ");
+  const named =
+    label ?? [title, meta, detail].filter(Boolean).join(", ");
   const words = (
     <>
       {lead ? <View style={styles.lead}>{lead}</View> : null}

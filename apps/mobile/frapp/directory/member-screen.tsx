@@ -120,7 +120,8 @@ export function MemberScreen({ userId }: { userId: string }) {
     tasksOn: modules.status === "ready" && modules.isEnabled("tasks"),
     say: MEMBER_SAY,
     plain: {
-      message: messaging.state.kind === "ready" ? messaging.message : undefined,
+      message:
+        messaging.state.kind === "ready" ? messaging.message : undefined,
       copy: contact ?? undefined,
     },
   });
@@ -134,10 +135,7 @@ export function MemberScreen({ userId }: { userId: string }) {
   const unmuteTarget = page.unmuting
     ? {
         ...target,
-        channel: {
-          id: page.unmuting.channelId,
-          name: page.unmuting.channelName,
-        },
+        channel: { id: page.unmuting.channelId, name: page.unmuting.channelName },
       }
     : null;
   const lift = useLiftTimeoutAsk(askedFor("liftTimeout"), memberId);
@@ -250,7 +248,11 @@ export function MemberScreen({ userId }: { userId: string }) {
         }
         onClose={closeAsk}
       />
-      <AskFirst open={asking === "unblock"} onClose={closeAsk} {...unblock} />
+      <AskFirst
+        open={asking === "unblock"}
+        onClose={closeAsk}
+        {...unblock}
+      />
     </Screen>
   );
 }
@@ -287,14 +289,8 @@ function useContactCopy(
   const value = phone ?? email;
   if (!value) return null;
   const words = phone
-    ? {
-        label: MEMBER_CONTACT_COPY.copyPhone,
-        failed: MEMBER_CONTACT_COPY.copyPhoneFailed,
-      }
-    : {
-        label: MEMBER_CONTACT_COPY.copyEmail,
-        failed: MEMBER_CONTACT_COPY.copyEmailFailed,
-      };
+    ? { label: MEMBER_CONTACT_COPY.copyPhone, failed: MEMBER_CONTACT_COPY.copyPhoneFailed }
+    : { label: MEMBER_CONTACT_COPY.copyEmail, failed: MEMBER_CONTACT_COPY.copyEmailFailed };
   return {
     label: words.label,
     onSelect: () => {
@@ -343,7 +339,11 @@ export function MemberBody({
   const sheet = layout === "sheet";
   const facts = sheet ? body.cardFacts : body.facts;
   const surface = sheet ? color.raised : color.pane;
-  const { state: messageState, pending: messagePending, message } = messaging;
+  const {
+    state: messageState,
+    pending: messagePending,
+    message,
+  } = messaging;
   const open = (address: string) =>
     void Linking.openURL(address).catch(() => undefined);
 

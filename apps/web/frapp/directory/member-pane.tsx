@@ -180,10 +180,7 @@ export function MemberPane({
   const unmuteTarget = page.unmuting
     ? {
         ...target,
-        channel: {
-          id: page.unmuting.channelId,
-          name: page.unmuting.channelName,
-        },
+        channel: { id: page.unmuting.channelId, name: page.unmuting.channelName },
       }
     : null;
   const lift = useLiftTimeoutAsk(askedFor("liftTimeout"), memberId);
@@ -318,7 +315,11 @@ export function MemberPane({
         onClose={closeAsk}
         onNotAMember={closeAsk}
       />
-      <AskFirst open={asking === "unblock"} onClose={closeAsk} {...unblock} />
+      <AskFirst
+        open={asking === "unblock"}
+        onClose={closeAsk}
+        {...unblock}
+      />
     </>
   );
 
@@ -398,7 +399,11 @@ function MemberBody({
     />
   );
   const custom = presence.lineOf(userId);
-  const { state: messageState, pending: messagePending, message } = messaging;
+  const {
+    state: messageState,
+    pending: messagePending,
+    message,
+  } = messaging;
 
   const content = (
     <div
@@ -660,7 +665,13 @@ function PointsTotal({
  * own Points tab draws yours (`useMemberPointsHistory`). Adjust is in the
  * page's "..." (#7898 row 6). Nothing for anyone else.
  */
-function PointsHistory({ userId, shows }: { userId: string; shows: boolean }) {
+function PointsHistory({
+  userId,
+  shows,
+}: {
+  userId: string;
+  shows: boolean;
+}) {
   const history = useMemberPointsHistory(userId, shows);
   const words = usePointWords();
   if (!history.shown) return null;
@@ -753,11 +764,7 @@ function FactRow({
         {value}
       </span>
       {copy ? (
-        <CopyButton
-          value={raw ?? value}
-          label={copy.label}
-          failed={copy.failed}
-        />
+        <CopyButton value={raw ?? value} label={copy.label} failed={copy.failed} />
       ) : null}
     </div>
   );
