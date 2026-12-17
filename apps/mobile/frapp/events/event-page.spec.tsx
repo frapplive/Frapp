@@ -28,6 +28,7 @@ const state = vi.hoisted(() => ({
   recorder: {
     bar: undefined as ReactNode,
     holding: false,
+    underWay: false,
     recording: false,
     notes: undefined as ReactNode,
     status: undefined as ReactNode,
@@ -1655,21 +1656,56 @@ describe("an event's screen on the phone", () => {
     });
   });
 
-  it("keeps Start minutes on the bar while it is on, even over a draft, with Take attendance beside it (3B7, #8045)", async () => {
+  // Paul, 2026-12-16 (#7990): with the minutes already under way the bar
+  // still offered Minutes, whose menu asked Record again. "Get rid of the
+  // options if there's not something to do."
+  it("offers nothing to start over the officer's own draft while it is on: Take attendance alone, never Post (#7990)", async () => {
     state.page = ready({ phase: "live", attendanceAction: "Take attendance" });
     state.minutes = draftMinutes();
     state.minutesBar = { line: MINUTES_BAR_WORDS.you, draftId: "m1" };
     await draw();
     const bar = tree!.root.find((node) => node.props.main !== undefined);
-    // The officer's own draft: Minutes, with no microphone on it.
-    expect(bar.props.main.label).toBe(MINUTES_BAR_WORDS.open);
-    expect(bar.props.main.symbol).toBeUndefined();
-    expect(bar.props.options.props.label).toBe("Take attendance");
+    expect(bar.props.main.label).toBe("Take attendance");
+    expect(bar.props.options).toBeUndefined();
+    expect(
+      tree!.root.findAll((node) => Array.isArray(node.props.entries) && node.props.label === MINUTES_BAR_WORDS.title),
+    ).toHaveLength(0);
     const text = screenText(tree!);
+    expect(text).not.toContain(MINUTES_BAR_WORDS.open);
+    expect(text).not.toContain(MINUTES_BAR_WORDS.start);
     expect(text).not.toContain(MINUTES_BAR_WORDS.record);
-    expect(text).not.toContain("Nobody yet");
     expect(text).not.toContain(MINUTES_DRAFT_COPY.post);
     state.minutesBar = null;
+  });
+
+  it("leaves no bar over the officer's own draft once everyone is marked, while it is on (#7990)", async () => {
+    state.page = ready({
+      phase: "live",
+      attendanceAction: "Take attendance",
+      attendanceComplete: true,
+    });
+    state.minutes = draftMinutes();
+    state.minutesBar = { line: MINUTES_BAR_WORDS.you, draftId: "m1" };
+    await draw();
+    expect(
+      tree!.root.findAll((node) => node.props.main !== undefined),
+    ).toHaveLength(0);
+    state.minutesBar = null;
+  });
+
+  it("offers nothing to start while the recording is on its way to a draft, before the draft is listed (#7990)", async () => {
+    state.page = ready({ phase: "live", attendanceAction: "Take attendance" });
+    // The meetings list hasn't caught up: no draft of the officer's yet.
+    state.minutesBar = { line: null, draftId: null };
+    state.recorder = { ...state.recorder, underWay: true };
+    await draw();
+    const bar = tree!.root.find((node) => node.props.main !== undefined);
+    expect(bar.props.main.label).toBe("Take attendance");
+    const text = screenText(tree!);
+    expect(text).not.toContain(MINUTES_BAR_WORDS.start);
+    expect(text).not.toContain(MINUTES_BAR_WORDS.record);
+    state.minutesBar = null;
+    state.recorder = { ...state.recorder, underWay: false };
   });
 
   it("makes Start minutes the white button, a microphone on it, and Take attendance the plain one beside it (#8045)", async () => {
@@ -1780,6 +1816,7 @@ describe("an event's screen on the phone", () => {
       ...state.recorder,
       bar: <Text>Recorder here</Text>,
       holding: true,
+      underWay: true,
       recording: true,
       notes: <Text>Notes taken now</Text>,
     };
@@ -1810,6 +1847,7 @@ describe("an event's screen on the phone", () => {
       ...state.recorder,
       bar: undefined,
       holding: false,
+      underWay: false,
       recording: false,
       notes: undefined,
     };
@@ -1818,14 +1856,14 @@ describe("an event's screen on the phone", () => {
   it("keeps Take attendance alone on the bar while the recording is saved and sent, if it is still owed", async () => {
     state.page = ready({ phase: "live", attendanceAction: "Take attendance" });
     state.minutesBar = { line: MINUTES_BAR_WORDS.you, draftId: "m1" };
-    state.recorder = { ...state.recorder, holding: true };
+    state.recorder = { ...state.recorder, holding: true, underWay: true };
     await draw();
     const bar = tree!.root.find((node) => node.props.main !== undefined);
     expect(bar.props.main.label).toBe("Take attendance");
     expect(bar.props.options).toBeUndefined();
     expect(screenText(tree!)).not.toContain(MINUTES_BAR_WORDS.open);
     state.minutesBar = null;
-    state.recorder = { ...state.recorder, holding: false };
+    state.recorder = { ...state.recorder, holding: false, underWay: false };
   });
 
   // The review of #8045's bar: hiding Start minutes while another phone
@@ -1855,14 +1893,14 @@ describe("an event's screen on the phone", () => {
     ).toEqual([MINUTES_BAR_WORDS.ownNotes, MINUTES_BAR_WORDS.uploadTranscript]);
   });
 
-  it("keeps an officer's own draft on Minutes, never Post, while another phone records the meeting", async () => {
+  it("keeps an officer's own draft off Post while another phone records the meeting", async () => {
     state.page = ready({ phase: "live", attendanceAction: "Take attendance" });
     state.minutes = draftMinutes();
     state.minutesBar = { line: MINUTES_BAR_WORDS.you, draftId: "m1" };
     state.liveRecordings = [{ event_id: "e1", user_id: "u2" }];
     await draw();
     const bar = tree!.root.find((node) => node.props.main !== undefined);
-    expect(bar.props.main.label).toBe(MINUTES_BAR_WORDS.open);
+    expect(bar.props.main.label).toBe("Take attendance");
     expect(screenText(tree!)).not.toContain(MINUTES_DRAFT_COPY.post);
   });
 

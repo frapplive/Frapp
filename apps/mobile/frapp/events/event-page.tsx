@@ -251,6 +251,12 @@ export function EventScreen({
   const minutesStart = useMinutesStart(page.status === "ready" ? page : null, {
     onRecord: record,
   });
+  // Once this reader's minutes are under way (their own draft, or this
+  // meeting's recording on its way to one) there is nothing left to start,
+  // so the bar offers no Start minutes or Minutes, only Take attendance while
+  // it is owed; Edit minutes is in the ⋯ (Paul, 2026-12-16, #7990: "get rid
+  // of the option to have anything there in the bottom").
+  const minutesUnderWay = recorder.underWay || !!minutesStart?.draftId;
 
   // Before it starts, in the two hours ahead: Start now, for whoever may
   // edit it.
@@ -303,18 +309,19 @@ export function EventScreen({
       bar={
         // The recorder holds the bar from the press on Record until the
         // recording stops (or its note box does, over the keyboard). While
-        // the recording is saved and sent the bar is Take attendance alone,
-        // if it is still owed. Otherwise, while the meeting is on, Start
-        // minutes is the white button, even once the draft has words (Post
-        // waits for the meeting to end), with Take attendance beside it
-        // until everyone invited is marked; while another phone records the
-        // meeting it only writes by hand. After it, a draft's bar is
+        // the recording is saved, sent and drafted, and whenever the reader
+        // has their own draft while the meeting is on, the bar is Take
+        // attendance alone, if it is still owed (Post waits for the meeting
+        // to end). Otherwise, while the meeting is on, Start minutes is the
+        // white button, with Take attendance beside it until everyone
+        // invited is marked; while another phone records the meeting it
+        // only writes by hand. After it, a draft's bar is
         // Post minutes alone. A meeting that is over has no bar at all:
         // people open it to read its minutes, so Edit attendance, rarely
         // needed by then, is a row in its ⋯ (Paul, 2026-12-14, #7976). In
         // the two hours before, whoever may edit it gets Start now.
         recorder.bar ??
-        (recorder.holding ? (
+        (minutesUnderWay ? (
           attendLabel ? (
             <ActionBar main={{ label: attendLabel, onPress: openPeople }} />
           ) : undefined
@@ -322,9 +329,9 @@ export function EventScreen({
           <>
             <ActionBar
               summary={
-                // Only who else is writing them: the officer's own Minutes
-                // button already says they are (no narration, 2026-12-15).
-                minutesStart.line && !minutesStart.draftId
+                // Only who else is writing them: with the reader's own
+                // draft the bar offers no Start minutes at all (#7990).
+                minutesStart.line
                   ? { title: MINUTES_BAR_WORDS.title, meta: minutesStart.line }
                   : undefined
               }
@@ -335,10 +342,7 @@ export function EventScreen({
               }
               main={{
                 label: minutesStart.label,
-                symbol:
-                  minutesStart.records && !minutesStart.draftId
-                    ? "mic"
-                    : undefined,
+                symbol: minutesStart.records ? "mic" : undefined,
                 pending: minutesStart.pending,
                 onPress: minutesStart.onPress,
               }}
@@ -435,7 +439,7 @@ export function EventScreen({
           recorder={{
             notes: recorder.notes,
             status: recorder.status,
-            startsMinutes: !!minutesStart || recorder.holding,
+            startsMinutes: !!minutesStart || recorder.underWay,
             recording: recorder.recording || recordingNow,
             record,
           }}

@@ -46,8 +46,10 @@ export interface MinutesStart {
  * - Upload a meeting transcript: a file a video call exported, drafted from
  *   as the officer's notes (`useSendMeetingTranscript`).
  *
- * Each starts the minutes on this meeting, or opens the draft already on it
- * that this officer may write in. With no `onRecord` (another phone is
+ * Each starts the minutes on this meeting. Once this officer has their own
+ * draft on it (`draftId`), the event page offers none of them: their minutes
+ * are under way, and Edit minutes is in the page's ⋯ (Paul, 2026-12-16,
+ * #7990). With no `onRecord` (another phone is
  * recording the meeting) Record is left out and the other two stay; Upload
  * a meeting transcript is left out where drafting is off.
  */
@@ -113,7 +115,8 @@ export function useMinutesStart(
   }
 
   return {
-    label: bar.draftId ? MINUTES_BAR_WORDS.open : MINUTES_BAR_WORDS.start,
+    // Over the officer's own draft the page draws none of this (#7990).
+    label: MINUTES_BAR_WORDS.start,
     line: bar.line,
     pending: going,
     onPress: menu.openAt,
