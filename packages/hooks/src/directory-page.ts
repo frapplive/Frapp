@@ -744,7 +744,6 @@ export const DIRECTORY_WORDS = {
   /** "Search 18 brothers": a list's count and its name, lower-cased. */
   searchList: (count: number, label: string) =>
     `Search ${count} ${label.toLowerCase()}`,
-  searchActives: (count: number) => `Search ${count} actives`,
   searchAlumni: (count: number) => `Search ${count} alumni`,
   searchPeople: (count: number) => `Search ${count} people`,
   /** The wide list's column headings (picked 12-17: columns on a wide screen). */
