@@ -1678,6 +1678,35 @@ describe("an event's screen on the phone", () => {
     state.minutesBar = null;
   });
 
+  // The review of #7990: a Record that didn't go ahead (Not now, a refused
+  // microphone) or Own notes only left with nothing written leaves an
+  // empty draft, and Minutes is the one way back to it and to Record.
+  it("keeps Minutes, Record behind it, over the officer's own empty draft while it is on (#7990)", async () => {
+    state.page = ready({ phase: "live", attendanceAction: "Take attendance" });
+    state.minutesBar = { line: MINUTES_BAR_WORDS.you, draftId: "m1" };
+    await draw();
+    const bar = tree!.root.find((node) => node.props.main !== undefined);
+    expect(bar.props.main.label).toBe(MINUTES_BAR_WORDS.open);
+    const [menu] = tree!.root.findAll((node) => Array.isArray(node.props.entries));
+    expect(
+      (menu!.props.entries as { label: string }[]).map((entry) => entry.label),
+    ).toContain(MINUTES_BAR_WORDS.record);
+    state.minutesBar = null;
+  });
+
+  it("gives a draft's bar Post minutes once the meeting is over, even with a recording kept on this phone (#7990)", async () => {
+    state.page = ready({
+      phase: "past",
+      attendanceAction: EVENT_PAGE_WORDS.editAttendance,
+    });
+    state.minutes = draftMinutes();
+    state.recorder = { ...state.recorder, underWay: true };
+    await draw();
+    const bar = tree!.root.find((node) => node.props.main !== undefined);
+    expect(bar.props.main.label).toBe(MINUTES_DRAFT_COPY.post);
+    state.recorder = { ...state.recorder, underWay: false };
+  });
+
   it("leaves no bar over the officer's own draft once everyone is marked, while it is on (#7990)", async () => {
     state.page = ready({
       phase: "live",
