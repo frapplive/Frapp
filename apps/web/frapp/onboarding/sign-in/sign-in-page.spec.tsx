@@ -92,9 +92,9 @@ describe("SignInPage", () => {
       JOIN_WORDS.google,
       JOIN_WORDS.email,
       SIGN_IN_WORDS.havePassword,
-      // Today's password sign-up stays reachable until Paul decides (#6564).
-      SIGN_IN_WORDS.passwordSignUp,
     ]);
+    // Password sign-up is gone (Paul, 2026-12-17, #6460).
+    expect(screen.queryByText(/with a password/i)).toBeNull();
     expect(screen.getByText(OAUTH_MEMBERSHIP_HINT)).toBeInTheDocument();
     expect(screen.getByText(SIGN_IN_WORDS.joining)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Terms" })).toBeInTheDocument();

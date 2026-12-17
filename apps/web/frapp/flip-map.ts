@@ -313,18 +313,15 @@ export const STILL_OWED: Readonly<Record<string, number>> = Object.fromEntries(
   ),
 );
 
-/** Sign-in in the new tree (Cutover 4.6, #6564). */
-const SIGN_IN = 6564;
-
 /**
  * Where each of today's pages under `app/(auth)` goes at the flip (Cutover
  * 4.6, #6564: "Legacy sign-in, sign-up and terms screens have their
  * replacements in the new tree"), in `WEB_FLIP_MAP`'s shape. `/check-in`
  * is `WEB_FLIP_MAP`'s (`EXTRA_ROUTES`). A `home` is served by the new tree
  * at its own address today (`NEW_FRAPP_ROUTES`, `SIGN_IN_ROUTES` or
- * `OPEN_ROUTES` in `preview.js`). `/sign-up` stays on today's page for now:
- * folding it into sign-in would drop password sign-up, and removing a
- * feature is Paul's call (#6564's PR asks him). The Terms
+ * `OPEN_ROUTES` in `preview.js`). `/sign-up` goes to sign-in: Paul dropped
+ * password sign-up (2026-12-17, #6460), since the new sign-in's Apple,
+ * Google and email code create an account too. The Terms
  * prompt has no page here: the new gate draws it in place
  * (`gate/terms-page.tsx`), and so it does No access yet
  * (`gate/no-access-page.tsx`, #6459), whose old address redirects to a
@@ -333,22 +330,17 @@ const SIGN_IN = 6564;
  */
 export const AUTH_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
   "/sign-in": HOME,
-  // Today's page keeps password sign-up until Paul says whether the new
-  // sign-in, where Apple, Google and the email code create the account,
-  // replaces it.
-  "/sign-up": {
-    kind: "building",
-    issue: SIGN_IN,
-    waits: "Paul's call on dropping password sign-up",
-    then: "/sign-in",
-  },
+  // Password sign-up is dropped (Paul, 2026-12-17, #6460): Apple, Google
+  // and the email code create the account at sign-in. Accounts that have a
+  // password keep signing in with it there ("Have a password?").
+  // Its return (an invite's `/join?token=…`) rides along.
+  "/sign-up": redirect("/sign-in", {
+    by: { redirectTo: "/sign-in?redirectTo=:redirectTo" },
+    why: "password sign-up is dropped; sign-in creates the account",
+  }),
   // The browser page a desktop app's Google or Apple sign-in ends on: it
-  // opens the app with the code. Not redrawn yet.
-  "/desktop-sign-in": {
-    kind: "building",
-    issue: SIGN_IN,
-    waits: "the desktop hand-off page in the new look",
-  },
+  // opens the app with the code.
+  "/desktop-sign-in": HOME,
   "/join": HOME,
   "/welcome": HOME,
   "/start-council": HOME,

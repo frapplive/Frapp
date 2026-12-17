@@ -93,16 +93,22 @@ export const NEW_FRAPP_ROUTES = Object.freeze([
  * Sign-in (Cutover 4.6, #6564): today's `/sign-in`, served from the new
  * tree's sign-in page (`app/(frapp)/(standalone)/x/sign-in/`), where Apple,
  * Google and the email code sign in and create an account alike. `/sign-up`
- * stays on today's page, which the new sign-in links to, until Paul decides
- * whether password sign-up goes (`AUTH_FLIP_MAP` in `flip-map.ts`). Kept
+ * stays on today's page until the flip, which sends it to sign-in: Paul
+ * dropped password sign-up (`AUTH_FLIP_MAP` in `flip-map.ts`). Kept
  * apart from `NEW_FRAPP_ROUTES`: a signed-out address the proxy never gates
  * (`AUTH_ROUTES` in `proxy.ts`), and only the address itself is taken,
  * nothing under it. With the cookie on, as every other page; a browser that
  * has never had a member signed in keeps today's sign-in until the flip
  * (#6460). Leaving the preview needs no rule: today's app has a page there.
+ *
+ * And `/desktop-sign-in`, the browser page a desktop app's Google or Apple
+ * sign-in ends on, which opens the app with the code (#4841), from
+ * `app/(frapp)/(handoff)/x/desktop-sign-in/`, behind no gate. It isn't in
+ * the proxy's matcher at all, so it is reached signed out as sign-in is.
  */
 export const SIGN_IN_ROUTES = Object.freeze({
   "/sign-in": "/sign-in",
+  "/desktop-sign-in": "/desktop-sign-in",
 });
 
 /**

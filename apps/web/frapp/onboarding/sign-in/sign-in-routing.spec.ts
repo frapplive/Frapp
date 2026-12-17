@@ -17,15 +17,15 @@ import { AUTH_ROUTES } from "../../../proxy";
 describe("sign-in's routing", () => {
   const on = [{ type: "cookie", key: NEW_FRAPP_COOKIE, value: "1" }];
 
-  it.each(Object.keys(SIGN_IN_ROUTES))(
-    "serves %s from /x/sign-in with the cookie, unless marked for today's app",
-    (source) => {
+  it.each(Object.entries(SIGN_IN_ROUTES))(
+    "serves %s from /x%s with the cookie, unless marked for today's app",
+    (source, page) => {
       const rule = newFrappRewrites().find((each) => each.source === source);
       expect(rule).toEqual({
         source,
         has: on,
         missing: [{ type: "query", key: CURRENT_APP_PARAM }],
-        destination: "/x/sign-in",
+        destination: `/x${page}`,
       });
     },
   );
@@ -34,13 +34,14 @@ describe("sign-in's routing", () => {
     const sources = newFrappRewrites().map((rule) => rule.source);
     expect(sources).not.toContain("/sign-in/:path+");
     expect(sources).not.toContain("/sign-up/:path+");
+    expect(sources).not.toContain("/desktop-sign-in/:path+");
   });
 
   it("keeps sign-in out of the gated routes: the proxy never signs it in first", () => {
     for (const route of Object.keys(SIGN_IN_ROUTES)) {
       expect(NEW_FRAPP_ROUTES).not.toContain(route);
-      expect(AUTH_ROUTES).toContain(route);
     }
+    expect(AUTH_ROUTES).toContain("/sign-in");
   });
 
   it("sends /x/sign-in without the cookie to today's sign-in", () => {

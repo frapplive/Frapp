@@ -394,12 +394,23 @@ describe("every legacy web auth page has a home or a flip redirect", () => {
     expect(AUTH_STILL_BUILDING).not.toContain("/no-access");
   });
 
-  it("serves sign-in from the new tree's sign-in page; sign-up waits on Paul", () => {
-    expect(SIGN_IN_ROUTES).toEqual({ "/sign-in": "/sign-in" });
-    expect(
-      existsSync(path.join(APP, "(frapp)/(standalone)/x/sign-in/page.tsx")),
-    ).toBe(true);
-    expect(AUTH_STILL_BUILDING).not.toContain("/sign-in");
-    expect(AUTH_STILL_BUILDING).toContain("/sign-up");
+  it("serves sign-in from the new tree; sign-up goes to it", () => {
+    expect(SIGN_IN_ROUTES).toEqual({
+      "/sign-in": "/sign-in",
+      "/desktop-sign-in": "/desktop-sign-in",
+    });
+    for (const page of Object.values(SIGN_IN_ROUTES)) {
+      expect(
+        ["(standalone)", "(handoff)"].some((group) =>
+          existsSync(path.join(APP, `(frapp)/${group}/x${page}/page.tsx`)),
+        ),
+      ).toBe(true);
+      expect(AUTH_STILL_BUILDING).not.toContain(page);
+    }
+    // Paul dropped password sign-up (2026-12-17, #6460).
+    expect(AUTH_FLIP_MAP["/sign-up"]).toEqual(
+      expect.objectContaining({ kind: "redirect", to: "/sign-in" }),
+    );
+    expect(AUTH_STILL_BUILDING).toEqual([]);
   });
 });

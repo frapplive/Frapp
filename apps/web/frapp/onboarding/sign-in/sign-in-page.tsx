@@ -19,7 +19,6 @@ import {
 } from "@/lib/auth/rejected-session";
 import { clearShellCache } from "@/lib/shell-cache/shell-cache-clear";
 import { Button } from "../../ui/button";
-import { LinkButton } from "../../ui/section-header";
 import { toast } from "../../ui/toast";
 import { House } from "../house";
 import { JoinFrame, JoinHeading } from "../join/join-frame";
@@ -40,6 +39,8 @@ function signInPlace(): SignInPlace {
  * dashed gold outline and the eyebrow is gold. The ways in are the invite's
  * (`SignInWays`), so Apple, Google and the email code sign in or create the
  * account alike; today's password accounts are a quiet "Have a password?".
+ * Nothing makes a password account any more (Paul, 2026-12-17, #6460):
+ * today's `/sign-up` comes here at the flip.
  * Joining a chapter? opens a pasted invite. The old phone's code (`M-Phone`,
  * `N-PhoneStates` 2 and 3) waits on #6565 and is not drawn.
  *
@@ -144,23 +145,6 @@ export function SignInFrame({
             <p className="fr:text-meta fr:text-text-muted">
               {OAUTH_MEMBERSHIP_HINT}
             </p>
-          ) : null}
-          {/* Today's password sign-up stays on its own page until Paul says
-              whether it goes (#6564; `AUTH_FLIP_MAP`), so it stays reachable. */}
-          {stage.kind === "ways" ? (
-            <LinkButton
-              size="meta"
-              className="fr:self-center"
-              onClick={() =>
-                window.location.assign(
-                  redirectTo && redirectTo !== "/"
-                    ? `/sign-up?redirectTo=${encodeURIComponent(redirectTo)}`
-                    : "/sign-up",
-                )
-              }
-            >
-              {SIGN_IN_WORDS.passwordSignUp}
-            </LinkButton>
           ) : null}
         </>
       }
