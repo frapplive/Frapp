@@ -92,8 +92,8 @@ type AuthSessionContextValue = {
   status: AuthStatus;
   email: string | null;
   /**
-   * Supabase auth uid. Changes on the same render as a magic-link account
-   * swap — chapter claim already keys on this. Observability identity must
+   * Supabase auth uid. Changes on the same render as an in-app account
+   * switch — chapter claim already keys on this. Observability identity must
    * too; `useViewerUserId` can still hold the previous `["user","me"]` row.
    */
   userId: string | null;
@@ -116,9 +116,8 @@ type AuthSessionContextValue = {
   /** False when `EXPO_PUBLIC_SUPABASE_*` are missing — sign-in cannot work. */
   isConfigured: boolean;
   /**
-   * Why the last email link or provider return failed, if it did. Cleared on
-   * retry. Email links are gone since #6134, bar the one production's
-   * transition-era template still prints beside the code.
+   * Why the last Google or Apple return failed, if it did. Cleared on
+   * retry. No Auth email carries a link (#6136).
    */
   callbackError: string | null;
   signInWithPassword: (input: {
@@ -177,29 +176,12 @@ const NOT_CONFIGURED_MESSAGE =
  *
  * Supabase returns implicit-flow tokens in the URL *fragment* and PKCE codes in
  * the query string, so both halves are checked. `Linking.parse` only reads the
- * query string and would silently miss every magic-link callback.
+ * query string and would silently miss every implicit-flow return.
  */
-const EMAIL_OTP_TYPES = [
-  "signup",
-  "invite",
-  "magiclink",
-  "recovery",
-  "email_change",
-  "email",
-] as const;
-
-type EmailOtpType = (typeof EMAIL_OTP_TYPES)[number];
-
-function isEmailOtpType(value: string): value is EmailOtpType {
-  return (EMAIL_OTP_TYPES as readonly string[]).includes(value);
-}
-
 function readAuthParams(url: string): {
   accessToken: string | null;
   refreshToken: string | null;
   code: string | null;
-  tokenHash: string | null;
-  otpType: string | null;
   errorDescription: string | null;
   errorCode: string | null;
   /** The bare `error` identifier (`access_denied`), kept apart from the sentence. */
@@ -223,8 +205,6 @@ function readAuthParams(url: string): {
     accessToken: read("access_token"),
     refreshToken: read("refresh_token"),
     code: read("code"),
-    tokenHash: read("token_hash"),
-    otpType: read("type"),
     // URLSearchParams already decodes '+' to a space and %2B to a literal '+',
     // so no extra unescaping here — doing it again would turn an encoded plus
     // sign in the provider's message into a space.
@@ -235,13 +215,11 @@ function readAuthParams(url: string): {
 }
 
 /**
- * Where a provider return sends the member back into the app, and the link
- * production's transition-era templates still print beside the code
- * (#6134): those append `&token_hash=…&type=magiclink` onto
- * `{{ .RedirectTo }}`, so this URL must carry `?` or the `&` produces
- * `frapp:///&token_hash=`. Once production's templates are code-only, email
- * sends need no redirect at all, and #6136, which deletes the link
- * handling here, drops it from them.
+ * Where a Google or Apple return (the OAuth browser fallback) and Settings →
+ * Account's link return send the member back into the app. It keeps a `?` so
+ * GoTrue's appended parameters stay a query (`frapp:///?…`), the shape both
+ * hosted projects' redirect allow lists admit. No Auth email names a
+ * redirect: every one carries a 6-digit code and no link (#6136).
  */
 function appRedirectTo(): string {
   const redirectTo = Linking.createURL("/");
@@ -283,12 +261,13 @@ async function finishLinkReturn(
 }
 
 /**
- * Exchanges a magic-link callback for a session.
+ * Exchanges a Google or Apple return (the OAuth browser fallback) for a
+ * session.
  *
- * Returns a message when the link itself was rejected. Magic links are
- * single-use and expire, so a dead link is routine — reporting nothing would
- * drop the member back on the sign-in screen with no way to tell a broken link
- * from a link they never tapped.
+ * Returns a message when the return itself was refused, so the member isn't
+ * dropped back on the sign-in screen with no way to tell a failed sign-in from
+ * one they never finished. Email sign-in never comes through here: every Auth
+ * email carries a 6-digit code and no link (#6136).
  */
 async function createSessionFromUrl(
   supabase: SupabaseClient,
@@ -298,13 +277,11 @@ async function createSessionFromUrl(
     accessToken,
     refreshToken,
     code,
-    tokenHash,
-    otpType,
     errorDescription,
     errorCode,
     error: errorIdentifier,
   } = readAuthParams(url);
-  // A link or provider return that didn't become a session (#3832). Only the
+  // A provider return that didn't become a session (#3832). Only the
   // code is read, never the URL, which holds the code or token itself.
   const reportCallback = (error: unknown, linkCode?: string) =>
     reportAuthFailure({
@@ -323,28 +300,14 @@ async function createSessionFromUrl(
       code: errorCode ?? undefined,
     });
   }
-  if (!accessToken && !refreshToken && !code && !tokenHash) return null;
+  if (!accessToken && !refreshToken && !code) return null;
 
   try {
     if (accessToken && refreshToken) {
-      // The implicit flow's return, and the one a new address's link takes
-      // today: the hosted Confirm signup template still links
-      // `ConfirmationURL` (#1925), which lands tokens in the fragment.
+      // The implicit flow's return: tokens in the fragment.
       const { error } = await supabase.auth.setSession({
         access_token: accessToken,
         refresh_token: refreshToken,
-      });
-      if (error) reportCallback(error);
-      return error ? describeAuthReturnError(error) : null;
-    }
-    if (tokenHash) {
-      if (!otpType || !isEmailOtpType(otpType)) {
-        reportCallback(undefined, "verify_failed");
-        return FINISH_FAILED_COPY;
-      }
-      const { error } = await supabase.auth.verifyOtp({
-        token_hash: tokenHash,
-        type: otpType,
       });
       if (error) reportCallback(error);
       return error ? describeAuthReturnError(error) : null;
@@ -377,7 +340,7 @@ export function AuthSessionProvider({
   /**
    * Last auth uid observed in `applySession`.
    *
-   * A magic-link swap stays `authenticated` and can keep the same chapter, so
+   * An in-app account switch stays `authenticated` and can keep the same chapter, so
    * the chapter-keyed `FrappProvider` clear is not the product-cache owner.
    * Comparing uid here — after the in-process Bearer write, before
    * `setSession` — drops `["user","me"]` / `["settings"]` before the next
@@ -402,7 +365,7 @@ export function AuthSessionProvider({
   const accessToken = session?.access_token ?? null;
   const userId = session?.user?.id ?? null;
   /**
-   * Derived from the token on every render, so a magic-link account swap or a
+   * Derived from the token on every render, so an in-app account switch or a
    * chapter switch's refreshed token changes the chapter on the same render as
    * the session, with no read to wait on and nothing of the previous member's
    * to retain.
@@ -577,7 +540,7 @@ export function AuthSessionProvider({
     };
   }, [supabase]);
 
-  // Magic-link and OAuth callbacks: the link opens the app with tokens attached.
+  // OAuth browser-fallback returns: the return opens the app with tokens attached.
   useEffect(() => {
     if (!supabase || !url) return;
     if (lastHandledCallbackUrl.current === url) return;
@@ -628,17 +591,12 @@ export function AuthSessionProvider({
       screen?: string;
     }) => {
       if (!supabase) throw new Error(NOT_CONFIGURED_MESSAGE);
-      // A fresh request supersedes whatever the last dead link reported.
+      // A fresh request supersedes whatever the last failed return reported.
       setCallbackError(null);
-      const { error } = await supabase.auth.signInWithOtp({
-        email,
-        options: { emailRedirectTo: appRedirectTo() },
-      });
+      const { error } = await supabase.auth.signInWithOtp({ email });
       if (error) {
-        // Named for the magic link this email carried until #6134, so one
-        // series spans the builds still installed.
         reportAuthFailure({
-          flow: "magic_link_send",
+          flow: "email_code_send",
           screen,
           error,
         });
@@ -684,11 +642,7 @@ export function AuthSessionProvider({
     async ({ email }: { email: string }) => {
       if (!supabase) throw new Error(NOT_CONFIGURED_MESSAGE);
       setCallbackError(null);
-      const { error } = await supabase.auth.resend({
-        type: "signup",
-        email,
-        options: { emailRedirectTo: appRedirectTo() },
-      });
+      const { error } = await supabase.auth.resend({ type: "signup", email });
       if (error) {
         reportAuthFailure({
           flow: "confirmation_resend",

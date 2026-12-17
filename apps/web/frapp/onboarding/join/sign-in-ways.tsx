@@ -26,7 +26,6 @@ import {
   startWebOAuth,
   type OAuthProvider,
 } from "@/lib/auth/oauth";
-import { buildAuthCallbackUrl } from "@/lib/auth/redirect";
 import { reportAuthFailure } from "@/lib/sentry/auth-failures";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { PRIVACY_URL, TERMS_URL } from "../../legal-links";
@@ -126,7 +125,6 @@ export function SignInWays({
     return (
       <EmailWays
         initial={stage}
-        returnTo={returnTo}
         onSending={onStart}
         onSignedIn={onSignedIn}
         record={record}
@@ -234,7 +232,6 @@ type CodeSent = {
  */
 function EmailWays({
   initial,
-  returnTo,
   onSending,
   onSignedIn,
   record,
@@ -245,7 +242,6 @@ function EmailWays({
   disabled,
 }: {
   initial: Exclude<SignInStage, { kind: "ways" }>;
-  returnTo: string;
   onSending: () => void;
   onSignedIn: () => void;
   record?: RecordInviteStep;
@@ -281,7 +277,7 @@ function EmailWays({
     setError(null);
     try {
       onSending();
-      await requestEmailCode(address, returnTo);
+      await requestEmailCode(address);
       record?.({ step: "email-code-sent" });
       setSent({
         email: address,
@@ -290,7 +286,7 @@ function EmailWays({
         notice: null,
       });
     } catch (caught) {
-      reportAuthFailure({ flow: "magic_link_send", screen, error: caught });
+      reportAuthFailure({ flow: "email_code_send", screen, error: caught });
       const wait = emailCooldownSeconds(caught);
       if (wait !== undefined) {
         // One went out under a minute ago; its code still works.
@@ -344,7 +340,6 @@ function EmailWays({
       <CodeStep
         key={`${sent.confirm ? "confirm" : "code"}:${sent.email}`}
         sent={sent}
-        returnTo={returnTo}
         headed={headed}
         screen={screen}
         record={record}
@@ -420,7 +415,6 @@ function EmailWays({
  */
 function CodeStep({
   sent,
-  returnTo,
   headed,
   screen,
   record,
@@ -429,7 +423,6 @@ function CodeStep({
   disabled,
 }: {
   sent: CodeSent;
-  returnTo: string;
   headed: boolean;
   screen: string;
   record?: RecordInviteStep;
@@ -476,23 +469,16 @@ function CodeStep({
           await createSupabaseBrowserClient().auth.resend({
             type: "signup",
             email: sent.email,
-            options: {
-              emailRedirectTo: buildAuthCallbackUrl(
-                window.location.origin,
-                returnTo,
-                { intent: "confirm" },
-              ),
-            },
           });
         if (refused) throw refused;
       } else {
-        await requestEmailCode(sent.email, returnTo);
+        await requestEmailCode(sent.email);
       }
       setNotice(EMAIL_CODE_COPY.resent(maskEmail(sent.email)));
       wait.restart(EMAIL_RESEND_COOLDOWN_SECONDS);
     } catch (caught) {
       reportAuthFailure({
-        flow: sent.confirm ? "confirmation_resend" : "magic_link_send",
+        flow: sent.confirm ? "confirmation_resend" : "email_code_send",
         screen,
         error: caught,
       });

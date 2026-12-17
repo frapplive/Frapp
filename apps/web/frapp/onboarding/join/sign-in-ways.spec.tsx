@@ -119,7 +119,7 @@ describe("SignInWays", () => {
     await userEvent.click(
       screen.getByRole("button", { name: EMAIL_CODE_COPY.sendLabel }),
     );
-    expect(state.send).toHaveBeenCalledWith("jordan@state.edu", given.returnTo);
+    expect(state.send).toHaveBeenCalledWith("jordan@state.edu");
     await enterCode("123456");
     await waitFor(() => expect(given.onSignedIn).toHaveBeenCalled());
     expect(state.verify).toHaveBeenCalledWith({
@@ -293,8 +293,7 @@ describe("SignInWays", () => {
     await userEvent.click(
       screen.getByRole("button", { name: SIGN_IN_WORDS.sendAgain }),
     );
-    expect(state.resend).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "signup", email: "jordan@state.edu" }),
-    );
+    // Exactly this: no emailRedirectTo, since the email carries no link (#6136).
+    expect(state.resend).toHaveBeenCalledWith({ type: "signup", email: "jordan@state.edu" });
   });
 });

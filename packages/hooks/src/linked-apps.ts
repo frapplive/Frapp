@@ -120,7 +120,7 @@ export interface SignInIdentity {
 }
 
 const SIGN_IN_METHODS: readonly { key: SignInMethodKey; label: string }[] = [
-  // "Email", not "Email and password": Supabase gives a magic-link account
+  // "Email", not "Email and password": Supabase gives a sign-in-code account
   // the same `email` identity as a password one, and which it has can't be
   // read from the identity.
   { key: "email", label: "Email" },

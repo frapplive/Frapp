@@ -66,10 +66,10 @@
 //   are checked both ways.
 // - The rest of app.json's `updates` block: apps/mobile/app.config.spec.ts.
 // - `/event-details` resolves to a route file: apps/mobile/lib/routes.spec.ts.
-// - The magic-link callback (`frapp:///?`) needs `frapp://**` on both hosted
-//   projects' redirect allow lists: staging and production Auth conformance
-//   check it daily. From the binary's side it needs only the scheme, pinned
-//   below. The staging variant's `frapp-staging://**` entry is not checked
+// - The OAuth browser fallback's return (`frapp:///?`) needs `frapp://**` on
+//   both hosted projects' redirect allow lists: staging and production Auth
+//   conformance check it daily. From the binary's side it needs only the
+//   scheme, pinned below. The staging variant's `frapp-staging://**` entry is not checked
 //   anywhere yet (#4917).
 //
 // THE PROVIDER HOSTNAMES THAT STAY. A binary can't avoid baking some provider

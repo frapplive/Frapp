@@ -223,7 +223,7 @@ export function applyAnalyticsIdentity(
   if (!adapter) return;
   const distinct = validatedDistinctId(identity);
   if (!distinct) {
-    // Missing/invalid hex must not keep a prior identify (magic-link swap
+    // Missing/invalid hex must not keep a prior identify (account switch
     // whose next GET fails, or a settled `enabled: false` payload).
     resetKeepingOptOut(adapter);
     return;

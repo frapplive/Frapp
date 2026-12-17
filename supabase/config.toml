@@ -20,8 +20,8 @@ port = 54323
 enabled = true
 site_url = "http://localhost:3000"
 # Each entry is a glob, and a bare origin matches only itself — the web app's
-# email links land on `http://localhost:3000/auth/callback?next=…`, which needs
-# the `/**` entry. Hosted projects carry the same shape (docs/ops/deployment/supabase.md § Auth).
+# Google and Apple returns land on `http://localhost:3000/auth/callback?next=…`,
+# which needs the `/**` entry. Hosted projects carry the same shape (docs/ops/deployment/supabase.md § Auth).
 additional_redirect_urls = ["http://localhost:3000", "http://localhost:3000/**", "http://localhost:3001", "exp://localhost:8081"]
 jwt_expiry = 3600
 enable_signup = true
@@ -37,12 +37,13 @@ enable_confirmations = false
 
 # Every Auth email carries only the 6-digit code (#6134), as the hosted
 # templates do (docs/ops/deployment/supabase.md § Auth email templates: a
-# 6-digit code, no link). Local confirmations are off, so Magic Link is the
-# template a sign-in sends here; Confirm signup is set too, for a local run
+# 6-digit code, no link). Local confirmations are off, so Magic Link
+# (Supabase's name for the sign-in code email) is the template a sign-in
+# sends here; Confirm signup is set too, for a local run
 # with `enable_confirmations = true`.
 [auth.email.template.magic_link]
 subject = "Sign in to Frapp"
-content_path = "./supabase/templates/magic-link.html"
+content_path = "./supabase/templates/sign-in-code.html"
 
 [auth.email.template.confirmation]
 subject = "Confirm your Frapp account"

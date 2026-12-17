@@ -181,7 +181,7 @@ vi.mock("./supabase", async () => {
 });
 
 import { AuthSessionProvider, useAuthSession } from "./auth-session";
-import { DEAD_LINK_COPY, FINISH_FAILED_COPY } from "./auth-providers";
+import { RETURN_FAILED_COPY } from "./auth-providers";
 import { AUTH_TOKEN_STORAGE_KEY, readAuthToken } from "./auth-token";
 import { useIsApiAuthenticated } from "./use-is-api-authenticated";
 import {
@@ -236,7 +236,7 @@ const TOKEN_2 = jwt({
   active_chapter_id: "chapter-uuid-1",
   n: 2,
 });
-/** Another account in the same chapter: a magic-link swap. */
+/** Another account in the same chapter: an in-app account switch. */
 const TOKEN_2_OTHER_USER = jwt({
   sub: "user-2",
   active_chapter_id: "chapter-uuid-1",
@@ -709,7 +709,7 @@ describe("AuthSessionProvider — chapter context", () => {
     );
     expect(result.current.userId).toBe("user-1");
 
-    // A magic link can swap accounts with no sign-out in between. The next
+    // A sign-in code can switch accounts with no sign-out in between. The next
     // member's token names no chapter, so they must not inherit this one.
     await act(async () => {
       emitAuthChange({
@@ -1095,7 +1095,7 @@ describe("AuthSessionProvider — sign-in", () => {
     expect(JSON.stringify(input)).not.toContain("wrong");
   });
 
-  it("sends a magic link without creating a session", async () => {
+  it("sends a sign-in code without creating a session", async () => {
     const { result } = renderHook(() => useAuthSession(), { wrapper });
     await waitFor(() => expect(result.current.status).toBe("unauthenticated"));
 
@@ -1103,13 +1103,9 @@ describe("AuthSessionProvider — sign-in", () => {
       await result.current.sendEmailCode({ email: "officer@university.edu" });
     });
 
-    // The redirect must be a deep link back into the app, or the emailed link
-    // opens a browser page that can never hand the session to the device.
+    // No redirect: the email carries a 6-digit code and no link (#6136).
     expect(mockState.signInWithOtpCalls).toEqual([
-      {
-        email: "officer@university.edu",
-        options: { emailRedirectTo: "frapp:///?" },
-      },
+      { email: "officer@university.edu" },
     ]);
     expect(result.current.status).toBe("unauthenticated");
     expect(mockState.secureStore.has(AUTH_TOKEN_STORAGE_KEY)).toBe(false);
@@ -1117,7 +1113,7 @@ describe("AuthSessionProvider — sign-in", () => {
 });
 
 describe("AuthSessionProvider — confirmation resend (#3833)", () => {
-  it("resends the sign-up confirmation back into the app", async () => {
+  it("resends the sign-up confirmation code", async () => {
     const { result } = renderHook(() => useAuthSession(), { wrapper });
     await waitFor(() => expect(result.current.status).toBe("unauthenticated"));
 
@@ -1127,13 +1123,9 @@ describe("AuthSessionProvider — confirmation resend (#3833)", () => {
       });
     });
 
-    // The magic link's redirect, so the link opens this app, not a browser.
+    // No redirect: the email carries a 6-digit code and no link (#6136).
     expect(mockState.resendCalls).toEqual([
-      {
-        type: "signup",
-        email: "officer@university.edu",
-        options: { emailRedirectTo: "frapp:///?" },
-      },
+      { type: "signup", email: "officer@university.edu" },
     ]);
   });
 
@@ -1157,7 +1149,7 @@ describe("AuthSessionProvider — confirmation resend (#3833)", () => {
   });
 });
 
-describe("AuthSessionProvider — magic-link callback", () => {
+describe("AuthSessionProvider — OAuth browser-fallback return", () => {
   it("exchanges tokens from the URL fragment", async () => {
     mockState.deepLinkUrl =
       "frapp://#access_token=deep-link-token&refresh_token=deep-refresh";
@@ -1176,16 +1168,15 @@ describe("AuthSessionProvider — magic-link callback", () => {
     expect(result.current.callbackError).toBeNull();
   });
 
-  it("surfaces the reason an expired link failed instead of failing silently", async () => {
-    // GoTrue's redirect for a dead email link, as it sends it.
+  it("surfaces the reason a refused return failed instead of failing silently", async () => {
     mockState.deepLinkUrl =
-      "frapp://#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired";
+      "frapp://#error=access_denied&error_description=User+cancelled+the+sign-in";
 
     const { result } = renderHook(() => useAuthSession(), { wrapper });
 
-    // In Frapp's words, read from the code; never GoTrue's sentence (#3833).
+    // In Frapp's words; never the provider's sentence (#3833).
     await waitFor(() =>
-      expect(result.current.callbackError).toBe(DEAD_LINK_COPY),
+      expect(result.current.callbackError).toBe(RETURN_FAILED_COPY),
     );
     expect(result.current.status).toBe("unauthenticated");
 
@@ -1206,12 +1197,12 @@ describe("AuthSessionProvider — magic-link callback", () => {
     );
   });
 
-  it("clears a stale callback error when a new link is requested", async () => {
+  it("clears a stale callback error when a new code is requested", async () => {
     mockState.deepLinkUrl = "frapp://#error=access_denied";
 
     const { result } = renderHook(() => useAuthSession(), { wrapper });
     await waitFor(() =>
-      expect(result.current.callbackError).toBe(FINISH_FAILED_COPY),
+      expect(result.current.callbackError).toBe(RETURN_FAILED_COPY),
     );
 
     await act(async () => {
@@ -1228,7 +1219,7 @@ describe("AuthSessionProvider — magic-link callback", () => {
     const { result } = renderHook(() => useAuthSession(), { wrapper });
 
     await waitFor(() =>
-      expect(result.current.callbackError).toBe(FINISH_FAILED_COPY),
+      expect(result.current.callbackError).toBe(RETURN_FAILED_COPY),
     );
   });
 
@@ -1237,7 +1228,7 @@ describe("AuthSessionProvider — magic-link callback", () => {
 
     const { result } = renderHook(() => useAuthSession(), { wrapper });
     await waitFor(() =>
-      expect(result.current.callbackError).toBe(FINISH_FAILED_COPY),
+      expect(result.current.callbackError).toBe(RETURN_FAILED_COPY),
     );
 
     await act(async () => {
@@ -1263,7 +1254,20 @@ describe("AuthSessionProvider — magic-link callback", () => {
     expect(result.current.callbackError).toBeNull();
   });
 
-  it("verifies a token_hash on the app scheme without going through supabase.co", async () => {
+  it("points an old emailed link GoTrue refused at the email code (#6136)", async () => {
+    // A link from before #6136 still in an inbox, opened after it expired.
+    mockState.deepLinkUrl =
+      "frapp://#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired";
+
+    const { result } = renderHook(() => useAuthSession(), { wrapper });
+
+    await waitFor(() =>
+      expect(result.current.callbackError).toBe(RETURN_FAILED_COPY),
+    );
+    expect(RETURN_FAILED_COPY).toMatch(/Continue with email/);
+  });
+
+  it("no longer verifies an email link's token_hash (#6136)", async () => {
     mockState.deepLinkUrl = "frapp:///?token_hash=pkce_hash&type=magiclink";
 
     const { result } = renderHook(() => useAuthSession(), { wrapper });
@@ -1271,20 +1275,15 @@ describe("AuthSessionProvider — magic-link callback", () => {
 
     const { getSupabaseClient } = await import("./supabase");
     const client = vi.mocked(getSupabaseClient)();
-    await waitFor(() =>
-      expect(client!.auth.verifyOtp).toHaveBeenCalledWith({
-        token_hash: "pkce_hash",
-        type: "magiclink",
-      }),
-    );
+    expect(client!.auth.verifyOtp).not.toHaveBeenCalled();
     expect(client!.auth.exchangeCodeForSession).not.toHaveBeenCalled();
     expect(result.current.callbackError).toBeNull();
   });
 
-  it("reports a dead link by its code, never its URL (#3832)", async () => {
+  it("reports a refused return by its code, never its URL (#3832)", async () => {
     reportAuthFailure.mockClear();
     mockState.deepLinkUrl =
-      "frapp://#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired";
+      "frapp://#error=invalid_request&error_code=bad_oauth_state&error_description=OAuth+state+parameter+is+invalid";
 
     const { result } = renderHook(() => useAuthSession(), { wrapper });
     await waitFor(() => expect(result.current.callbackError).not.toBeNull());
@@ -1293,7 +1292,7 @@ describe("AuthSessionProvider — magic-link callback", () => {
       flow: "auth_callback",
       screen: "/sign-in",
       error: undefined,
-      code: "otp_expired",
+      code: "bad_oauth_state",
     });
     expect(JSON.stringify(reportAuthFailure.mock.calls)).not.toContain(
       "frapp:",
@@ -1365,7 +1364,7 @@ describe("AuthSessionProvider — magic-link callback", () => {
 });
 
 describe("AuthSessionProvider — OAuth", () => {
-  it("kicks off Google toward the magic-link redirect URL", async () => {
+  it("kicks off Google toward the app's redirect URL", async () => {
     const { result } = renderHook(() => useAuthSession(), { wrapper });
     await waitFor(() => expect(result.current.status).toBe("unauthenticated"));
 
@@ -1458,7 +1457,7 @@ describe("AuthSessionProvider — OAuth", () => {
     expect(mockState.signInWithOAuthCalls).toEqual([]);
   });
 
-  it("maps a colliding Google identity to password/magic-link copy", async () => {
+  it("maps a colliding Google identity to password/email-code copy", async () => {
     mockState.signInWithOAuthResult = {
       data: { url: null },
       error: {
@@ -1642,7 +1641,7 @@ describe("AuthSessionProvider — OAuth", () => {
     reportAuthFailure.mockClear();
     mockState.authSessionResult = {
       type: "success",
-      url: "frapp:///#error=access_denied&error_code=otp_expired&error_description=Expired",
+      url: "frapp:///#error=invalid_request&error_code=bad_oauth_state&error_description=Expired",
     };
     const { result } = renderHook(() => useAuthSession(), { wrapper });
     await waitFor(() => expect(result.current.status).toBe("unauthenticated"));
@@ -1655,7 +1654,7 @@ describe("AuthSessionProvider — OAuth", () => {
     expect(reportAuthFailure).toHaveBeenCalledTimes(1);
     expect(reportAuthFailure.mock.calls[0]![0]).toMatchObject({
       flow: "auth_callback",
-      code: "otp_expired",
+      code: "bad_oauth_state",
     });
   });
 

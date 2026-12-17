@@ -3,7 +3,7 @@ import type { User as SupabaseAuthUser } from '@supabase/supabase-js';
 /**
  * How the caller signed in, as a closed set for analytics: the provider
  * Supabase Auth recorded for the session's user (`app_metadata.provider`).
- * A magic link and a password are both `email`. Anything else (a provider
+ * A sign-in code and a password are both `email`. Anything else (a provider
  * added later) is `other`, and no user at all is `null`.
  */
 export type SignInMethod = 'apple' | 'google' | 'email' | 'other';

@@ -281,7 +281,7 @@ describe("FrappProvider — chapter-switch cache drop", () => {
   });
 
   it("drops the cache when the chapter falls away to null", () => {
-    // A magic-link account swap re-keys the claim store, so `chapterId` derives
+    // An in-app account switch re-keys the claim store, so `chapterId` derives
     // to null on the same render as the new session. The outgoing chapter's rows
     // must not outlive it.
     const { rerender } = renderAt("chapter-a");

@@ -130,8 +130,7 @@ describe("sign-in and sign-up are one page with different fields", () => {
 describe("the redirect chain survives the rebuild", () => {
   it("carries redirectTo across the sign-in → sign-up hop", () => {
     // `spec/ui/web-dashboard/README.md` §Gating & routing semantics: the value
-    // "survives the sign-in ↔ sign-up hop and is reused as the magic-link
-    // `emailRedirectTo`". A rebuilt screen that drops it sends a member to
+    // "survives the sign-in ↔ sign-up hop". A rebuilt screen that drops it sends a member to
     // `/chat` instead of the deep link they opened.
     searchParams.value = new URLSearchParams("redirectTo=%2Fevents");
     render(<SignInScreen />);
@@ -151,12 +150,12 @@ describe("the redirect chain survives the rebuild", () => {
     render(<SignInScreen />);
     const apple = screen.getByRole("button", { name: "Continue with Apple" });
     const google = screen.getByRole("button", { name: "Continue with Google" });
-    const magic = screen.getByRole("button", { name: "Email me a code instead" });
+    const emailCode = screen.getByRole("button", { name: "Email me a code instead" });
     expect(apple.className).toBe(google.className);
     // A text link, not a third full-width button (Paul, 2026-11-05).
-    expect(magic.className).not.toMatch(/\bw-full\b/);
-    expect(magic.className).toMatch(/\btext-accent-text\b/);
-    expect(magic.className).not.toMatch(/\bborder-input\b/);
+    expect(emailCode.className).not.toMatch(/\bw-full\b/);
+    expect(emailCode.className).toMatch(/\btext-accent-text\b/);
+    expect(emailCode.className).not.toMatch(/\bborder-input\b/);
     // The labels sit inside the fields and still name them.
     expect(screen.getByLabelText("Email")).toHaveAttribute("type", "email");
     expect(screen.getByLabelText("Password")).toHaveAttribute("type", "password");
@@ -165,9 +164,9 @@ describe("the redirect chain survives the rebuild", () => {
   it("puts Continue before the email code in tab order", () => {
     render(<SignInScreen />);
     const submit = screen.getByRole("button", { name: "Continue" });
-    const magic = screen.getByRole("button", { name: "Email me a code instead" });
+    const emailCode = screen.getByRole("button", { name: "Email me a code instead" });
     expect(
-      submit.compareDocumentPosition(magic) & Node.DOCUMENT_POSITION_FOLLOWING,
+      submit.compareDocumentPosition(emailCode) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
 

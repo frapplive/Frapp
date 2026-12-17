@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { OFFLINE_COPY, STATUS_ERROR_COPY } from "@repo/validation";
 import {
   AUTH_FALLBACK_COPY,
-  EMAIL_LINKS_OFF_COPY,
+  EMAIL_CODES_OFF_COPY,
   EMAIL_SEND_CAPPED_COPY,
   UNCONFIRMED_EMAIL_COPY,
   WRONG_CREDENTIALS_COPY,
@@ -111,7 +111,7 @@ describe("email links switched off", () => {
       describeEmailSendError(
         authApiError("Signups not allowed for otp", 422, "otp_disabled"),
       ),
-    ).toBe(EMAIL_LINKS_OFF_COPY);
+    ).toBe(EMAIL_CODES_OFF_COPY);
   });
 });
 
@@ -206,7 +206,6 @@ describe("describeOAuthError", () => {
   const copy = {
     identityCollision: COLLISION,
     providerUnavailable: "Unavailable.",
-    deadLink: "Dead link.",
     fallback: "Couldn't start.",
   };
 
@@ -221,16 +220,6 @@ describe("describeOAuthError", () => {
     expect(
       describeOAuthError(authApiError("x", 400, "provider_disabled"), copy),
     ).toBe("Unavailable.");
-    expect(
-      describeOAuthError(
-        authApiError(
-          "Email link is invalid or has expired",
-          403,
-          "otp_expired",
-        ),
-        copy,
-      ),
-    ).toBe("Dead link.");
   });
 
   it("says a stale Google or Apple return expired, never a link (#5939)", () => {

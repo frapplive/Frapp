@@ -26,9 +26,9 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
  * same way). A new address works too: Auth makes the account on the first
  * code. Every Auth email carries only the code since #6134.
  *
- * `onSending` runs before the email goes, so the card can remember what the
- * member came to do should the link production's transition-era template
- * still prints bring them back instead.
+ * `onSending` runs before the email goes, so the card remembers what the
+ * member came to do: once the code signs in, the auth gate reads that mark to
+ * carry on with the join.
  */
 export function EmailCodeSignIn({
   onSending,

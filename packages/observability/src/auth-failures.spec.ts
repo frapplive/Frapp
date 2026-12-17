@@ -83,14 +83,14 @@ describe("buildAuthFailureReport", () => {
 
   it("reports a 5xx as an error, even with an expected code", () => {
     const r = buildAuthFailureReport({
-      flow: "magic_link_send",
+      flow: "email_code_send",
       screen: "/sign-in",
       error: authApiError("over_email_send_rate_limit", 500, "after 3 seconds"),
     });
     expect(r!.level).toBe("error");
     expect(r!.error.name).toBe("AuthFailure");
     expect(r!.tags.auth_failure_kind).toBe("server");
-    expect(r!.error.message).toBe("magic_link_send failed (over_email_send_rate_limit, 500)");
+    expect(r!.error.message).toBe("email_code_send failed (over_email_send_rate_limit, 500)");
   });
 
   it("reports a code it does not know as an error, so a misconfigured provider surfaces", () => {
@@ -137,7 +137,7 @@ describe("buildAuthFailureReport", () => {
 
   it("splits the project's hourly email cap from the per-address cooldown", () => {
     const cooldown = buildAuthFailureReport({
-      flow: "magic_link_send",
+      flow: "email_code_send",
       screen: "/sign-in",
       error: authApiError(
         "over_email_send_rate_limit",
@@ -149,13 +149,13 @@ describe("buildAuthFailureReport", () => {
     expect(cooldown!.tags.auth_error_code).toBe("over_email_send_rate_limit");
 
     const capped = buildAuthFailureReport({
-      flow: "magic_link_send",
+      flow: "email_code_send",
       screen: "/sign-in",
       error: authApiError("over_email_send_rate_limit", 429, "Email rate limit exceeded"),
     });
     expect(capped!.level).toBe("error");
     expect(capped!.tags.auth_error_code).toBe(EMAIL_SEND_CAPPED_CODE);
-    expect(capped!.fingerprint).toEqual(["signed-out-auth", "magic_link_send", EMAIL_SEND_CAPPED_CODE]);
+    expect(capped!.fingerprint).toEqual(["signed-out-auth", "email_code_send", EMAIL_SEND_CAPPED_CODE]);
     // The sentence decided the split and is still never sent.
     expect(JSON.stringify(capped)).not.toContain("rate limit exceeded");
   });

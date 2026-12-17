@@ -11,13 +11,12 @@ name: Staging conformance
 # Unit tests: scripts/ci/__tests__/staging-conformance.test.mjs (`npm run test:ci-scripts`).
 #
 # Scope is frapp-staging ONLY. Production Auth hook, redirect allow list,
-# ACTIVE_HEALTHY, SMTP, the Magic Link template, leaked-password
+# ACTIVE_HEALTHY, SMTP, the Auth email templates, leaked-password
 # protection and required email confirmations are a sibling: production-auth-conformance.yml, own alert
 # title, 07:45 UTC. Empty production SMTP fails there as it does here, and so
-# does the burned apex From. Here the Magic Link and Confirm signup templates
-# must print the 6-digit code and no link (#6134); production requires the code
-# too, but allows a token_hash link beside it until Paul pastes the code-only
-# templates there. Infisical /
+# does the burned apex From. Both projects' Magic Link (Supabase's name for the
+# sign-in code email) and Confirm signup templates must print the 6-digit code
+# and no link (#6134, #6136). Infisical /
 # smoke stay production-unwatched. Remaining parity moved from #1384 to #2505.
 # The API's host is not checked here: it runs on Cloud Run since #5228, and
 # Deploy staging checks each revision before it takes traffic. Doc pointer:

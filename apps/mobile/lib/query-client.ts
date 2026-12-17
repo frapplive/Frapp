@@ -225,7 +225,7 @@ export function noteRefreshedSignInToken(): void {
  * Drop every cached query for the current product session.
  *
  * `signOut` and an in-place auth-uid change both call this. Several keys are
- * not account-scoped (`["settings"]`, `["user","me"]`), so a magic-link swap
+ * not account-scoped (`["settings"]`, `["user","me"]`), so an account switch
  * that stays `authenticated` would otherwise keep the previous member's rows.
  */
 export function clearProductQueryCache(): void {

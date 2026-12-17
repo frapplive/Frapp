@@ -115,7 +115,7 @@ describe("loadSignInMethods", () => {
     ).rejects.toThrow("x");
   });
 
-  it("labels the email method Email, since a magic-link account has it too", async () => {
+  it("labels the email method Email, since a sign-in-code account has it too", async () => {
     const rows = await loadSignInMethods({
       getUserIdentities: async () => ({
         data: { identities: [{ provider: "email", identity_data: {} }] },

@@ -42,7 +42,7 @@ export function JoinSignIn({
 }: {
   /** Where every way in lands once signed in (already open-redirect safe). */
   returnTo: string;
-  /** A way in was tapped: the card notes it, so its return may carry on. */
+  /** Google or Apple was tapped: the card notes it, so its return may carry on. */
   onStart: () => void;
   /** The email code signed this tab in without leaving it. */
   onSignedIn: () => void;
@@ -86,8 +86,6 @@ export function JoinSignIn({
   if (emailOpen) {
     return (
       <EmailCodeSignIn
-        redirectTo={returnTo}
-        onSending={onStart}
         onSignedIn={onSignedIn}
         onCodeSent={() => record?.({ step: "email-code-sent" })}
         onCodeVerified={() => record?.({ step: "email-code-verified" })}

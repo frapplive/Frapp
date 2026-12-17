@@ -15,7 +15,7 @@ const EMAIL_PROVIDER_LOG_CONTEXT = 'EmailProvider';
  * The sender when nothing can be derived: production's. Must be a local-part
  * on a Resend-verified sending domain (`mail.frapp.live`). The apex
  * `invites@frapp.live` is retired: Gmail trained it as spam on the first
- * hosted Magic Link sends, and Resend's guidance is not to send From the root
+ * hosted Supabase Auth email sends, and Resend's guidance is not to send From the root
  * domain.
  */
 const DEFAULT_FROM_ADDRESS = 'Frapp <invites@mail.frapp.live>';

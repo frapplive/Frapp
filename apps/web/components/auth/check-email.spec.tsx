@@ -2,27 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AuthApiError } from "@supabase/supabase-js";
 
-const { resend, verifyOtp, getSession, onAuthStateChange, authListener, captureException } =
-  vi.hoisted(() => {
-    const authListener: { current: ((event: string, session: unknown) => void) | null } = {
-      current: null,
-    };
-    return {
-      resend: vi.fn(async () => ({ data: {}, error: null as unknown })),
-      verifyOtp: vi.fn(async () => ({ data: {}, error: null as unknown })),
-      getSession: vi.fn(async () => ({ data: { session: null as unknown } })),
-      onAuthStateChange: vi.fn((callback: (event: string, session: unknown) => void) => {
-        authListener.current = callback;
-        return { data: { subscription: { unsubscribe: vi.fn() } } };
-      }),
-      authListener,
-      captureException: vi.fn(),
-    };
-  });
+const { resend, verifyOtp, captureException } = vi.hoisted(() => ({
+  resend: vi.fn(async () => ({ data: {}, error: null as unknown })),
+  verifyOtp: vi.fn(async () => ({ data: {}, error: null as unknown })),
+  captureException: vi.fn(),
+}));
 
 vi.mock("@/lib/supabase/client", () => ({
   createSupabaseBrowserClient: () => ({
-    auth: { resend, verifyOtp, getSession, onAuthStateChange },
+    auth: { resend, verifyOtp },
   }),
 }));
 
@@ -41,7 +29,6 @@ function renderPanel(
   render(
     <CheckEmail
       email={EMAIL}
-      redirectTo="/join?token=inv-1"
       screen="/sign-up"
       lead={options.lead}
       initialCooldownSeconds={options.cooldown ?? 0}
@@ -62,8 +49,6 @@ describe("CheckEmail: the confirmation code (#6134)", () => {
     resend.mockReset().mockResolvedValue({ data: {}, error: null });
     verifyOtp.mockReset().mockResolvedValue({ data: {}, error: null });
     captureException.mockReset();
-    getSession.mockReset().mockResolvedValue({ data: { session: null } });
-    authListener.current = null;
     vi.stubGlobal("location", { ...window.location, origin: "https://app.frapp.live" });
   });
 
@@ -130,9 +115,8 @@ describe("CheckEmail: the confirmation code (#6134)", () => {
     renderPanel();
     fireEvent.click(screen.getByRole("button", { name: "Send a new code" }));
     expect(await screen.findByText(`We sent a new code to ${EMAIL}.`)).toBeInTheDocument();
-    expect(resend).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "signup", email: EMAIL }),
-    );
+    // Exactly this: no emailRedirectTo, since the email carries no link (#6136).
+    expect(resend).toHaveBeenCalledWith({ type: "signup", email: EMAIL });
     expect(screen.getByRole("button", { name: /Send again in \d+s/ })).toBeDisabled();
   });
 
@@ -186,19 +170,7 @@ describe("CheckEmail: the confirmation code (#6134)", () => {
     expect(screen.getByText("Confirm it first.")).toBeInTheDocument();
   });
 
-  it("carries on once a transition-era link signs this browser in elsewhere, only once", async () => {
-    const { onConfirmed } = renderPanel();
-    act(() => {
-      authListener.current?.("SIGNED_IN", { access_token: "t" });
-    });
-    getSession.mockResolvedValue({ data: { session: { access_token: "t" } } });
-    await act(async () => {
-      window.dispatchEvent(new Event("focus"));
-    });
-    expect(onConfirmed).toHaveBeenCalledTimes(1);
-  });
-
-  it("stays put when the member comes back still signed out", async () => {
+  it("carries on only from the code, not from a session found on focus (#6136)", async () => {
     const { onConfirmed } = renderPanel();
     await act(async () => {
       window.dispatchEvent(new Event("focus"));
