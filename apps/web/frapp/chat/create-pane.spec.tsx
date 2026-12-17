@@ -82,6 +82,24 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 
 const createEvent = vi.hoisted(() => vi.fn(async () => ({ id: "e1" })));
 const createTask = vi.hoisted(() => vi.fn(async () => ({ id: "t1" })));
+// The task finder's chapter (2026-12-17): its people, read as the app reads them.
+vi.mock("@repo/hooks/task-who-finder", async (importOriginal) => {
+  const real =
+    await importOriginal<typeof import("@repo/hooks/task-who-finder")>();
+  const { buildWhoDirectory } = await import("@repo/hooks/task-who-picker");
+  const directory = buildWhoDirectory({
+    viewerUserId: null,
+    members: [
+      { user_id: "u1", display_name: "Elias Brandt", role_ids: [] },
+      { user_id: "u2", display_name: "Maya Kim", role_ids: [] },
+    ],
+  });
+  return {
+    ...real,
+    useTaskWhoChoices: (options: { sets?: boolean; chapter?: boolean } = {}) =>
+      real.taskWhoChoicesIn(directory, options),
+  };
+});
 vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-who-choices")>()),
   useWhoChoices: () => ({

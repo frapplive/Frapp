@@ -26,6 +26,15 @@ import { useFloatLayerClass, useLayerHost } from "./layer-host";
 export const FLOAT_SURFACE_CLASS =
   "fr:rounded-group fr:border fr:border-line-strong fr:bg-float fr:font-sans fr:text-label fr:text-text fr:shadow-float fr:outline-none";
 
+/**
+ * A float never runs past the window: it is no taller than the room Radix
+ * measures between its trigger and the window's edge (less `float.edge`),
+ * and scrolls past that. A popover whose list can give way (the finder)
+ * shrinks its list first, so its search and Done stay in view (2026-12-17:
+ * a long finder opened above its chip ran off the window's top).
+ */
+export const FLOAT_ROOM_CLASS = "fr:max-h-float-room fr:overflow-y-auto";
+
 /** How a floating layer arrives: a short fade, cut for reduced motion. */
 export const FLOAT_ENTER_CLASS =
   "fr:transition-opacity fr:duration-micro fr:starting:opacity-hidden fr:motion-reduce:transition-none";
@@ -165,8 +174,10 @@ export function Popover({
             FLOAT_SURFACE_CLASS,
             layerClass,
             FLOAT_ENTER_CLASS,
+            FLOAT_ROOM_CLASS,
             POPOVER_WIDTH_CLASSES[width],
-            padded && "fr:grid fr:gap-3 fr:px-4 fr:pt-3.5 fr:pb-4",
+            padded &&
+              "fr:flex fr:flex-col fr:gap-3 fr:px-4 fr:pt-3.5 fr:pb-4",
             className,
           )}
         >

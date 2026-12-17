@@ -356,6 +356,9 @@
   --color-accent-border: var(--accent-border, #5f522c);
   --color-accent-text: var(--accent-text, #e7c86b);
   --color-accent-on-primary: var(--accent-on-primary, #292109);
+
+  /* The room a float has: read on the float itself */
+  --spacing-float-room: var(--radix-popper-available-height);
 }
 
 @layer base {

@@ -18,10 +18,9 @@ import {
   withTaskFormDefaults,
   taskFormUnmet,
   taskFormSeriesLine,
+  taskFormSet,
   withoutTaskFormAudience,
-  withoutTaskFormPerson,
   withTaskFormDue,
-  withTaskFormPerson,
   withTaskFormAudience,
   taskFormRows,
   type TaskFormMode,
@@ -58,7 +57,15 @@ import {
 } from "@repo/hooks/suggested-task-card";
 import type { TaskSuggestionEdits } from "@repo/hooks/use-ai-suggestions";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { useWhoChoices } from "@repo/hooks/event-who-choices";
+import {
+  TASK_WHO_FINDER_WORDS,
+  taskFormKeep,
+  taskFormWhoPicked,
+  taskWhoSetHint,
+  taskWhoSetLabel,
+  toggleTaskFormWho,
+  useTaskWhoChoices,
+} from "@repo/hooks/task-who-finder";
 import {
   taskDuplicateSeed,
   taskFormStoredOfRow,
@@ -747,7 +754,6 @@ function TaskFormFrame({
   const words = usePointWords();
   const guard = useUnsavedGuard({ changed });
   const permissions = useMyPermissions().data?.permissions;
-  const people = useWhoChoices({ roles: false });
   const followers = useWhoDirectory().followers;
   const unmet = hold ?? taskFormUnmet(draft);
   // A refused points field says so in the chapter's word (#7551).
@@ -766,13 +772,22 @@ function TaskFormFrame({
     managesTasks: can("tasks:manage", permissions),
     repeatEditable,
   });
+  // People's finder: the chapter, its tiers, roles and classes, then its
+  // people, where the task can go to a set (2026-12-17), as on web.
+  const people = useTaskWhoChoices({
+    sets: rows.peopleSets,
+    keep: taskFormKeep(draft),
+  });
+  const set = taskFormSet(draft);
   const invited = draft.audience === "invited";
-  const names = draft.assigneeIds.map((id) => people.nameOf("person", id));
+  const names = draft.assigneeIds.map(people.personName);
   const who = invited
     ? TASK_FORM_LABELS.everyoneInvited
-    : names.length > 0
-      ? names.join(", ")
-      : null;
+    : set
+      ? taskWhoSetLabel(set, people.directory, rows.grabs)
+      : names.length > 0
+        ? names.join(", ")
+        : null;
   // The cursor starts in the name only on a blank new task: a form opened
   // on something already written is opened to change one thing in it.
   const blank = (mode === "new" || mode === "chat") && !draft.title.trim();
@@ -841,7 +856,15 @@ function TaskFormFrame({
             placeholder={TASK_FORM_LABELS.addPeople}
           >
             <WhoFinder
-              peopleOnly
+              peopleOnly={!rows.peopleSets}
+              words={
+                rows.peopleSets
+                  ? {
+                      search: TASK_WHO_FINDER_WORDS.search,
+                      none: TASK_WHO_FINDER_WORDS.none,
+                    }
+                  : undefined
+              }
               label={TASK_FORM_LABELS.people}
               choices={people.choices}
               loading={people.loading}
@@ -861,16 +884,10 @@ function TaskFormFrame({
                     }
                   : undefined
               }
-              picked={(choice) => draft.assigneeIds.includes(choice.id)}
-              onToggle={(choice, on) => {
-                if (!on) return update(withoutTaskFormPerson(draft, choice.id));
-                // An edit gives the task to one person: a new pick replaces them.
-                update(
-                  mode === "edit"
-                    ? { ...draft, assigneeIds: [choice.id] }
-                    : withTaskFormPerson(draft, choice.id),
-                );
-              }}
+              picked={(choice) => taskFormWhoPicked(draft, choice)}
+              onToggle={(choice, on) =>
+                update(toggleTaskFormWho(draft, choice, on, mode === "edit"))
+              }
             />
           </PickRow>
           ) : null}
@@ -989,9 +1006,12 @@ function TaskFormFrame({
             ) : null}
           </Group>
         ) : null}
-        {rows.grabs ? (
+        {rows.grabs || set ? (
+          // Who may claim it, or how many copies go out for a set.
           <Text style={styles.hint}>
-            {TASK_FORM_LABELS.upForGrabsHint(draft.assigneeIds.length)}
+            {set
+              ? taskWhoSetHint(set, people.directory, rows.grabs)
+              : TASK_FORM_LABELS.upForGrabsHint(draft.assigneeIds.length)}
           </Text>
         ) : null}
         <ProblemLine problem={problemOf("steps")} />

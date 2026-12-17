@@ -12,15 +12,19 @@ import {
   type TaskWho,
   type TaskWhoTarget,
 } from "@repo/validation";
-import { useWhoChoices, type WhoChoice } from "./event-who-choices";
+import type { WhoChoice } from "./event-who-choices";
 import { openTaskWho } from "./open-task-lines";
 import { taskDueLine } from "./task-card";
 import { useMemberDisplayNames } from "./use-members";
 import { useMeeting } from "./use-meetings";
 import { useNow } from "./use-now";
-import { useGroups } from "./use-groups";
 import { useOpenTasks, type OpenTask } from "./use-open-tasks";
 import { usePointWords } from "./use-point-words";
+import {
+  taskWhoSetOf,
+  useTaskWhoChoices,
+  type TaskWhoKeepIds,
+} from "./task-who-finder";
 import { taskPageFacts, type TaskPageFact } from "./use-task-page";
 import { useMyPermissions } from "./use-user";
 
@@ -53,8 +57,6 @@ export const POSTING_PAGE_WORDS = {
     count === 1 ? "1 member can claim it" : `${count} members can claim it`,
   from: (meeting: string) => `From ${meeting}`,
   whoCanClaim: TASK_AUDIENCE_COPY.whoCanClaim,
-  /** A chapter group's line in the finder. */
-  group: "Group",
   assign: "Assign",
   /** The phone's Assign row while nothing is picked. */
   assignPick: "Pick a member",
@@ -193,53 +195,33 @@ export function usePostingPage(postingId: string): PostingPage {
   );
 }
 
-/** A chapter group's line in the Who can claim finder: `group:<id>`. */
-const GROUP_PREFIX = "group:";
-
 function targetOfChoice(choice: WhoChoice): TaskWhoTarget {
-  if (choice.kind === "person") {
-    return { kind: "people", userIds: [choice.id] };
-  }
-  if (choice.id.startsWith("tier:")) {
-    return { kind: "tier", id: choice.id.slice("tier:".length) };
-  }
-  if (choice.id.startsWith(GROUP_PREFIX)) {
-    return { kind: "group", id: choice.id.slice(GROUP_PREFIX.length) };
-  }
-  return { kind: "role", id: choice.id };
+  return (
+    taskWhoSetOf(choice) ?? { kind: "people", userIds: [choice.id] }
+  );
 }
 
 /**
- * The chapter's groups (a pledge class, class year or major) as finder
- * lines, after its tiers and roles and before its people (pure, for the
- * specs): a posting may be open to one, as today's picker allows.
+ * The Who can claim finder's lines: the task finder's tiers, roles,
+ * classes and people (`taskWhoChoicesOf`), with no chapter line, since
+ * nothing picked is the whole chapter. The posting's own answer stays
+ * listed, even a tier of one role or a role nobody active holds now.
  */
-export function postingWhoChoicesOf(
-  choices: readonly WhoChoice[],
-  groups: readonly { id: string; name: string }[] | undefined,
-): WhoChoice[] {
-  const sets = choices.filter((choice) => choice.kind === "role");
-  const people = choices.filter((choice) => choice.kind === "person");
-  const groupLines: WhoChoice[] = (groups ?? []).map((group) => ({
-    kind: "role",
-    id: `${GROUP_PREFIX}${group.id}`,
-    name: group.name,
-    detail: POSTING_PAGE_WORDS.group,
-  }));
-  return [...sets, ...groupLines, ...people];
+export function usePostingWhoChoices(posting: OpenTask) {
+  const { choices, loading } = useTaskWhoChoices({
+    chapter: false,
+    keep: postingWhoKeep(taskWhoOf(posting)),
+  });
+  return { choices, loading };
 }
 
-/** The Who can claim finder's lines: tiers, roles, groups, then people. */
-export function usePostingWhoChoices() {
-  const who = useWhoChoices();
-  const groups = useGroups();
-  const data = groups.data as
-    readonly { id: string; name: string }[] | undefined;
-  const choices = useMemo(
-    () => postingWhoChoicesOf(who.choices, data),
-    [who.choices, data],
-  );
-  return { choices, loading: who.loading || groups.isLoading };
+/** What Who can claim keeps listed: its set, or its people. */
+export function postingWhoKeep(who: TaskWho | null): TaskWhoKeepIds {
+  if (!who) return {};
+  if (who.kind === "person") return { userIds: [who.userId] };
+  const { target } = who;
+  if (target.kind === "people") return { userIds: target.userIds };
+  return { sets: [target] };
 }
 
 /**

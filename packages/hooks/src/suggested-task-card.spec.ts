@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  suggestedTaskFormWho,
   suggestedTaskAccept,
   suggestedTaskGuess,
   suggestedTaskValues,
@@ -140,6 +141,27 @@ describe("Create task", () => {
     });
   });
 
+  it("sends a role, tier or class picked on the card as a copy each (2026-12-17)", () => {
+    const sent = suggestedTaskAccept(
+      suggestion({ assignee_ids: [JAKE, SAM] }),
+      { who: { kind: "tier", id: "t-exec" } },
+      noGuess,
+    );
+    expect(sent?.task).toMatchObject({
+      assignee_id: null,
+      assignee_ids: null,
+      audience: "everyone",
+      audience_tier_id: "t-exec",
+    });
+    expect(
+      suggestedTaskValues(
+        suggestion({}),
+        { who: { kind: "role", id: "r-rush" } },
+        noGuess,
+      ).who,
+    ).toEqual({ kind: "set", set: { kind: "role", id: "r-rush" } });
+  });
+
   it("sends Frapp's guess as the card showed it, and says it was a guess", () => {
     const guess = { userId: JAKE, due: "2026-12-06" };
     expect(suggestedTaskAccept(suggestion({}), undefined, guess)).toEqual({
@@ -196,9 +218,40 @@ describe("Change before creating", () => {
     }
   });
 
+  it("sends a set the form holds in place of people", () => {
+    expect(
+      suggestionEditsFromForm(body, {
+        assigneeIds: [],
+        audience: { kind: "role", id: "r-rush" },
+      }),
+    ).toMatchObject({
+      assignee_id: null,
+      assignee_ids: null,
+      audience: "everyone",
+      audience_role_id: "r-rush",
+    });
+  });
+
   it("sends the people the form holds once someone is picked", () => {
     expect(
       suggestionEditsFromForm(body, { assigneeIds: [SAM], audience: null }),
     ).toMatchObject({ assignee_id: SAM, assignee_ids: null, audience: null });
+  });
+});
+
+describe("suggestedTaskFormWho", () => {
+  it("opens the form with the card's people, Everyone invited or set", () => {
+    expect(suggestedTaskFormWho(null)).toEqual({ assigneeIds: [], audience: null });
+    expect(suggestedTaskFormWho({ kind: "people", userIds: ["u1"] })).toEqual({
+      assigneeIds: ["u1"],
+      audience: null,
+    });
+    expect(suggestedTaskFormWho({ kind: "invited" })).toEqual({
+      assigneeIds: [],
+      audience: "invited",
+    });
+    expect(
+      suggestedTaskFormWho({ kind: "set", set: { kind: "role", id: "r1" } }),
+    ).toEqual({ assigneeIds: [], audience: { kind: "role", id: "r1" } });
   });
 });

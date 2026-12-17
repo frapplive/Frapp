@@ -19,10 +19,10 @@ import {
   withTaskFormDefaults,
   taskFormUnmet,
   taskFormSeriesLine,
+  taskFormSet,
   withoutTaskFormAudience,
   withoutTaskFormPerson,
   withTaskFormDue,
-  withTaskFormPerson,
   type TaskFormBody,
   type PostingFormStored,
   type TaskFormDraft,
@@ -60,7 +60,15 @@ import {
   useMinutesItemTask,
 } from "@repo/hooks/minutes-tabs-view";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { useWhoChoices } from "@repo/hooks/event-who-choices";
+import {
+  TASK_WHO_FINDER_WORDS,
+  taskFormKeep,
+  taskFormWhoPicked,
+  taskWhoSetHint,
+  taskWhoSetLabel,
+  toggleTaskFormWho,
+  useTaskWhoChoices,
+} from "@repo/hooks/task-who-finder";
 import { taskFormStoredOfRow, type TaskRowModel } from "@repo/hooks/task-page";
 import {
   fromPickerOptions,
@@ -695,7 +703,18 @@ function TaskFormFrame({
     (mode === "new" || mode === "chat") && !draft.title.trim(),
   );
   const permissions = useMyPermissions().data?.permissions;
-  const people = useWhoChoices({ roles: false });
+  const rows = taskFormRows(mode, draft, {
+    managesTasks: can("tasks:manage", permissions),
+    repeatEditable,
+  });
+  const grabs = rows.grabs;
+  // People's finder: the chapter, its tiers, roles and classes, then its
+  // people, where the task can go to a set (2026-12-17).
+  const who = useTaskWhoChoices({
+    sets: rows.peopleSets,
+    keep: taskFormKeep(draft),
+  });
+  const set = taskFormSet(draft);
   const followers = useWhoDirectory().followers;
   const { avatarFor, avatarTintFor } = useMemberDisplayNames();
   const unmet = hold ?? taskFormUnmet(draft);
@@ -709,11 +728,6 @@ function TaskFormFrame({
           draft.repeat.timeZone,
         )
       : null) ?? new Date();
-  const rows = taskFormRows(mode, draft, {
-    managesTasks: can("tasks:manage", permissions),
-    repeatEditable,
-  });
-  const grabs = rows.grabs;
 
   return (
     <FormPane
@@ -778,8 +792,19 @@ function TaskFormFrame({
             {TASK_FORM_LABELS.everyoneInvited}
           </Chip>
         ) : null}
+        {set ? (
+          // A set in place of people: the chapter, a tier, a role or a class.
+          <Chip
+            onRemove={() => update(withoutTaskFormAudience(draft))}
+            removeLabel={TASK_FORM_LABELS.removePerson(
+              taskWhoSetLabel(set, who.directory, grabs),
+            )}
+          >
+            {taskWhoSetLabel(set, who.directory, grabs)}
+          </Chip>
+        ) : null}
         {draft.assigneeIds.map((id) => {
-          const name = people.nameOf("person", id);
+          const name = who.personName(id);
           return (
             <Chip
               key={id}
@@ -800,22 +825,30 @@ function TaskFormFrame({
         })}
         <WhoFinder
           defaultOpen={openWho}
-          peopleOnly
+          peopleOnly={!rows.peopleSets}
+          words={
+            rows.peopleSets
+              ? {
+                  search: TASK_WHO_FINDER_WORDS.search,
+                  none: TASK_WHO_FINDER_WORDS.none,
+                }
+              : undefined
+          }
           label={TASK_FORM_LABELS.people}
-          choices={people.choices}
-          loading={people.loading}
-          picked={(choice) => draft.assigneeIds.includes(choice.id)}
-          onToggle={(choice, on) => {
-            if (!on) return update(withoutTaskFormPerson(draft, choice.id));
-            // An edit gives the task to one person: a new pick replaces them.
-            update(
-              mode === "edit"
-                ? { ...draft, assigneeIds: [choice.id] }
-                : withTaskFormPerson(draft, choice.id),
-            );
-          }}
+          choices={who.choices}
+          loading={who.loading}
+          picked={(choice) => taskFormWhoPicked(draft, choice)}
+          onToggle={(choice, on) =>
+            update(toggleTaskFormWho(draft, choice, on, mode === "edit"))
+          }
           trigger={<Button size="small">{TASK_FORM_LABELS.addPeople}</Button>}
         />
+        {set && !grabs ? (
+          // How many copies go out, before Give task sends them.
+          <p className="fr:m-0 fr:basis-full fr:text-right fr:text-meta fr:text-text-muted">
+            {taskWhoSetHint(set, who.directory, false)}
+          </p>
+        ) : null}
       </PropertyRow>
       ) : null}
       <PropertyRow label={TASK_FORM_LABELS.due} problem={problemOf("due")}>
@@ -946,7 +979,9 @@ function TaskFormFrame({
           />
           {grabs ? (
             <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-              {TASK_FORM_LABELS.upForGrabsHint(draft.assigneeIds.length)}
+              {set
+                ? taskWhoSetHint(set, who.directory, true)
+                : TASK_FORM_LABELS.upForGrabsHint(draft.assigneeIds.length)}
             </p>
           ) : null}
         </PropertyRow>

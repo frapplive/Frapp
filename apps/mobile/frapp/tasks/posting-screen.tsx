@@ -3,6 +3,7 @@ import { useRef } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useWhoChoices } from "@repo/hooks/event-who-choices";
 import { usePostingMoves } from "@repo/hooks/posting-moves";
+import { TASK_WHO_FINDER_WORDS } from "@repo/hooks/task-who-finder";
 import {
   POSTING_PAGE_WORDS,
   usePostingPage,
@@ -251,7 +252,7 @@ function WhoCanClaim({
   onWho: (who: TaskWho | null) => void;
   onAssign: (userId: string) => void;
 }) {
-  const choices = usePostingWhoChoices();
+  const choices = usePostingWhoChoices(page.posting);
   const people = useWhoChoices({ roles: false });
   const who = usePostingWhoDraft(page.posting, onWho);
   // Read once the bubble is put away, which can follow a tick at once.
@@ -279,6 +280,7 @@ function WhoCanClaim({
         >
           <WhoFinder
             label={POSTING_PAGE_WORDS.whoCanClaim}
+            words={TASK_WHO_FINDER_WORDS}
             choices={choices.choices}
             loading={choices.loading}
             picked={who.picked}
