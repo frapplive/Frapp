@@ -1,0 +1,70 @@
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { Text } from "react-native";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { WhoChoice } from "@repo/hooks/event-who-choices";
+import { WhoFinder } from "./who-finder";
+
+/**
+ * The phone finder's lines (2026-12-17, Paul: "adding photos or role colors
+ * or name colors might add to the experience"): a face or a set's mark, the
+ * name in its colour with the person's title, and the whole line the press.
+ */
+const CHOICES: WhoChoice[] = [
+  {
+    kind: "role",
+    id: "rush",
+    name: "Rush Chair",
+    detail: "3 people",
+    mark: "role",
+    color: "#3b82f6",
+  },
+  {
+    kind: "person",
+    id: "u-sam",
+    name: "Sam Lee",
+    look: { src: null, tint: null, color: "#ef4444", title: "Treasurer" },
+  },
+];
+
+let tree: ReactTestRenderer | null = null;
+afterEach(() => {
+  act(() => tree?.unmount());
+  tree = null;
+});
+
+const flat = (style: unknown): Record<string, unknown> =>
+  Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
+
+describe("the phone WhoFinder's lines", () => {
+  it("names a person in their colour with their title, and ticks on a press of the line", () => {
+    const onToggle = vi.fn();
+    act(() => {
+      tree = create(
+        <WhoFinder
+          label="People"
+          choices={CHOICES}
+          loading={false}
+          picked={(choice) => choice.id === "rush"}
+          onToggle={onToggle}
+        />,
+      );
+    });
+    const lines = tree!.root.findAll(
+      (node) =>
+        node.props.accessibilityRole === "checkbox" &&
+        typeof node.props.onPress === "function",
+    );
+    const sam = lines.find((node) => node.props.accessibilityLabel === "Sam Lee")!;
+    const rush = lines.find(
+      (node) => node.props.accessibilityLabel === "Rush Chair",
+    )!;
+    expect(rush.props.accessibilityState).toEqual({ checked: true });
+    expect(sam.props.accessibilityState).toEqual({ checked: false });
+    const texts = sam.findAllByType(Text).map((node) => node.props);
+    const name = texts.find((props) => props.children === "Sam Lee")!;
+    expect(flat(name.style).color).toBe("#ef4444");
+    expect(texts.some((props) => props.children === "Treasurer")).toBe(true);
+    act(() => sam.props.onPress());
+    expect(onToggle).toHaveBeenCalledWith(CHOICES[1], true);
+  });
+});

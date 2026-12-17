@@ -38,6 +38,8 @@ type FaceProps = {
   away?: string | null;
   /** A thing's symbol, shown when it has no picture. */
   symbol?: SymbolName;
+  /** The symbol's colour (a role's own); muted when not given. */
+  symbolTint?: string | null;
   /**
    * The kind's mark or symbol on the face's lower right (R10Phones' `.kb2`),
    * drawn outside the face's clip and ringed in `pane`, the surface a
@@ -69,6 +71,7 @@ export function Face({
   size: step = "base",
   away = null,
   symbol,
+  symbolTint,
   badge,
 }: FaceProps) {
   const initials = faceInitials(name);
@@ -106,7 +109,7 @@ export function Face({
         <Symbol
           name={symbol}
           size={step === "small" || step === "base" ? "small" : "regular"}
-          tint={color.textMuted}
+          tint={symbolTint ?? color.textMuted}
         />
       ) : initials ? (
         <Text

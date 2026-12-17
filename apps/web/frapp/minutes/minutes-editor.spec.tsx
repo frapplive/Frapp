@@ -405,12 +405,10 @@ describe("writing minutes by hand", () => {
       screen.getByRole("button", { name: "Who, Tess Vaughn and Sam Whitlock" }),
     );
     expect(
-      (
-        screen.getByRole("checkbox", {
-          name: "Tess Vaughn",
-        }) as HTMLInputElement
-      ).checked,
-    ).toBe(true);
+      screen
+        .getByRole("checkbox", { name: "Tess Vaughn" })
+        .getAttribute("aria-checked"),
+    ).toBe("true");
     await userEvent.click(
       screen.getByRole("checkbox", { name: "Devin Okafor" }),
     );

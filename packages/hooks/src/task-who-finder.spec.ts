@@ -20,6 +20,7 @@ import {
   type TaskPickedWho,
 } from "./task-who-finder";
 import { taskFormDraftFrom } from "@repo/chat-core/task-form";
+import { withWhoLooks } from "./event-who-choices";
 import { buildWhoDirectory, EVERYONE_IN_CHAPTER } from "./task-who-picker";
 
 /**
@@ -41,7 +42,7 @@ const directory = buildWhoDirectory({
     { id: "alumni", name: "Alumni", system_key: "ALUMNI", display_order: 1 },
     { id: "president", name: "President", tier_id: "t-exec", display_order: 2 },
     { id: "treasurer", name: "Treasurer", tier_id: "t-exec", display_order: 3 },
-    { id: "rush", name: "Rush Chair", tier_id: "t-chairs", display_order: 4 },
+    { id: "rush", name: "Rush Chair", tier_id: "t-chairs", display_order: 4, color: "#8FA8FF" },
     { id: "nobody", name: "Scholarship", tier_id: null, display_order: 5 },
   ],
   tiers: [
@@ -79,6 +80,19 @@ describe("taskWhoChoicesOf", () => {
     expect(detail("rush")).toBe("1 person");
     expect(lines.some((line) => line.id === "nobody")).toBe(false);
     expect(lines.some((line) => line.id === "everyone" || line.id === "alumni")).toBe(false);
+  });
+
+  it("marks each set by its kind, a role in its own colour", () => {
+    const lines = taskWhoChoicesOf(directory);
+    const of = (id: string) => lines.find((line) => line.id === id) as {
+      mark?: string;
+      color?: string | null;
+    };
+    expect(of("chapter").mark).toBe("chapter");
+    expect(of("tier:t-exec").mark).toBe("tier");
+    expect(of("group:g-fall").mark).toBe("group");
+    expect(of("rush")).toMatchObject({ mark: "role", color: "#8FA8FF" });
+    expect(of("president").color).toBeNull();
   });
 
   it("keeps the answer it holds listed, though its rules would leave it out", () => {
@@ -240,5 +254,19 @@ describe("the task form's People finder", () => {
     expect(
       toggleTaskFormWho(withSam, sam, false, true).assigneeIds,
     ).toEqual([]);
+  });
+});
+
+describe("withWhoLooks", () => {
+  it("gives each person line its look and leaves the sets as they are", () => {
+    const lines = withWhoLooks(taskWhoChoicesOf(directory), (userId) => ({
+      src: null,
+      tint: null,
+      color: userId === "u-sam" ? "#EF4444" : null,
+      title: userId === "u-sam" ? "Treasurer" : null,
+    }));
+    const sam = lines.find((line) => line.id === "u-sam");
+    expect(sam).toMatchObject({ look: { color: "#EF4444", title: "Treasurer" } });
+    expect(lines.find((line) => line.id === "rush")).not.toHaveProperty("look");
   });
 });

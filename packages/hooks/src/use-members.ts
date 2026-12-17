@@ -254,6 +254,11 @@ export interface MemberDisplayNames {
    */
   roleColorFor: (userId: string) => string | null;
   /**
+   * The member's title, their highest-ranked office's name ("Treasurer"),
+   * or `null` for none. Same roster read again.
+   */
+  titleFor: (userId: string) => string | null;
+  /**
    * The paint for the member's initials avatar when they have no photo
    * (#3860): their {@link roleColorFor} color when their role colors their
    * name, so avatar and name match, otherwise their stable hashed hue.
@@ -371,6 +376,18 @@ export function useMemberDisplayNames(): MemberDisplayNames {
     [roleColorById],
   );
 
+  const titleById = useMemo(
+    () =>
+      new Map(
+        (rows ?? []).map((row) => [row.user_id, row.title?.trim() || null]),
+      ),
+    [rows],
+  );
+  const titleFor = useCallback(
+    (userId: string) => titleById.get(userId) ?? null,
+    [titleById],
+  );
+
   // The tint is the mounted tree's own paint (`MemberAvatarPaintContext`):
   // this package says whose face it is, never what a face looks like.
   const paintAvatar = useMemberAvatarPaint();
@@ -394,6 +411,7 @@ export function useMemberDisplayNames(): MemberDisplayNames {
     typistLabelFor,
     avatarFor,
     roleColorFor,
+    titleFor,
     avatarTintFor,
     isPending: query.isPending,
     rosterLoading,
