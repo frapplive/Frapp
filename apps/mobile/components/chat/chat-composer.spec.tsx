@@ -142,6 +142,7 @@ function photo(overrides: Partial<StagedPhoto> = {}): StagedPhoto {
     width: 3024,
     height: 4032,
     status: "ready",
+    progress: 1,
     attachment: {
       storagePath: "chapters/c/chat/m/photo.jpg",
       filename: "photo.jpg",

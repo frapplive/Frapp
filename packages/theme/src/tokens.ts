@@ -1077,7 +1077,7 @@ export const opacity = {
   disabled: 0.38,
   /**
    * Someone who is away: their face's fill and photo, never its letters
-   * (#6680). Also a file thumbnail while it uploads (`chat/composer.tsx`).
+   * (#6680).
    */
   away: 0.55,
   /**

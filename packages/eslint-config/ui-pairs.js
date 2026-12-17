@@ -37,6 +37,7 @@ export const UI_PAIRS = [
       shells: [
         "apps/web/frapp/chat/composer.tsx",
         "apps/web/frapp/ui/send-button.tsx",
+        "apps/web/frapp/chat/composer-uploads.tsx",
       ],
       contract: "apps/web/frapp/chat/composer-files.spec.tsx",
       /** The one web file that imports the anatomy's glyphs from the icon set. */

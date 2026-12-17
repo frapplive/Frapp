@@ -16,10 +16,9 @@ import {
 import { toast } from "../ui/toast";
 
 /**
- * A photo or file waiting above the composer's field (R6Composer, "Photos
- * waiting to send"). It goes up as soon as it is picked, pasted or dropped,
- * as today's chat does, so Send only waits for what is still on its way:
- * `attachment` is set once the bucket has it.
+ * A photo or file waiting in the composer's box (#8179). It goes up as soon
+ * as it is picked, pasted or dropped, so Send only waits for what is still
+ * on its way: `attachment` is set once the bucket has it.
  */
 export type StagedFile = {
   key: string;
@@ -27,8 +26,16 @@ export type StagedFile = {
   contentType: string;
   /** The picked image itself, drawn while it waits; null for a file. */
   previewUrl: string | null;
+  /** How much has gone up, from 0 to 1: the ring over it. */
+  progress: number;
   attachment: OutboxAttachment | null;
 };
+
+/**
+ * The least change in a file's progress worth drawing again: the ring moves
+ * in steps a member can't tell from smooth.
+ */
+const PROGRESS_STEP = 0.04;
 
 /*
  * What waits, per conversation, for this tab. Held outside React because a
@@ -113,20 +120,33 @@ export function useStagedFiles(channelId: string | null) {
           previewUrl: inspected.contentType.startsWith("image/")
             ? objectUrl(file)
             : null,
+          progress: 0,
           attachment: null,
         });
+        let shown = 0;
         void uploadChatFile({
           file,
           contentType: inspected.contentType,
           channelId,
           mint,
           put,
+          onProgress: (sent) => {
+            if (removed.has(key) || sent - shown < PROGRESS_STEP) return;
+            shown = sent;
+            change(channelId, (rows) =>
+              rows.map((row) =>
+                row.key === key && !row.attachment
+                  ? { ...row, progress: Math.min(1, sent) }
+                  : row,
+              ),
+            );
+          },
         }).then(
           (attachment) => {
             if (removed.delete(key)) return;
             change(channelId, (rows) =>
               rows.map((row) =>
-                row.key === key ? { ...row, attachment } : row,
+                row.key === key ? { ...row, progress: 1, attachment } : row,
               ),
             );
           },

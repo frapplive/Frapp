@@ -94,6 +94,13 @@ export interface PutSignedUploadInput {
    * {@link signedUploadTimeoutMs} of the body's size; every PUT is bounded.
    */
   timeoutMs?: number;
+  /**
+   * Told the share of the body sent so far, from 0 to 1, as it goes (the
+   * composer's ring over a photo going up, #8179). `fetch` reports no upload
+   * progress, so with this the PUT goes by `XMLHttpRequest`, with the same
+   * answers: the same errors, the same time limit, the same abort.
+   */
+  onProgress?: (sent: number) => void;
 }
 
 /**
@@ -110,10 +117,22 @@ export async function putSignedUpload({
   describeRejection = () => UPLOAD_REJECTED_COPY,
   signal,
   timeoutMs = signedUploadTimeoutMs(body.size),
+  onProgress,
 }: PutSignedUploadInput): Promise<void> {
   const headers: Record<string, string> = { "content-type": contentType };
   if (upsert) headers["x-upsert"] = "true";
   signal?.throwIfAborted();
+  if (onProgress && typeof XMLHttpRequest !== "undefined") {
+    return putWithProgress({
+      signedUrl,
+      body,
+      headers,
+      describeRejection,
+      signal,
+      timeoutMs,
+      onProgress,
+    });
+  }
   // One controller the fetch listens to, aborted by the caller's signal or by
   // the clock, whichever comes first. Built by hand rather than with
   // `AbortSignal.any` / `AbortSignal.timeout`, which older Safari lacks.
@@ -146,4 +165,72 @@ export async function putSignedUpload({
       describeRejection(response.status),
     );
   }
+}
+
+/**
+ * {@link putSignedUpload} by `XMLHttpRequest`, whose upload events say how
+ * far the body has got. Answers as the fetch does: a non-2xx status is a
+ * `SignedUploadError`, no answer in time a `SignedUploadTimeoutError`, a
+ * network failure a `TypeError`, and the caller's abort its signal's reason.
+ */
+function putWithProgress({
+  signedUrl,
+  body,
+  headers,
+  describeRejection,
+  signal,
+  timeoutMs,
+  onProgress,
+}: {
+  signedUrl: string;
+  body: Blob;
+  headers: Record<string, string>;
+  describeRejection: (status: number) => string;
+  signal: AbortSignal | undefined;
+  timeoutMs: number;
+  onProgress: (sent: number) => void;
+}): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    const stop = () => request.abort();
+    const done = () => signal?.removeEventListener("abort", stop);
+    request.open("PUT", signedUrl);
+    for (const [name, value] of Object.entries(headers)) {
+      request.setRequestHeader(name, value);
+    }
+    request.timeout = timeoutMs;
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) {
+        onProgress(event.loaded / event.total);
+      }
+    };
+    request.onload = () => {
+      done();
+      if (request.status >= 200 && request.status < 300) {
+        onProgress(1);
+        resolve();
+      } else {
+        reject(
+          new SignedUploadError(
+            request.status,
+            describeRejection(request.status),
+          ),
+        );
+      }
+    };
+    request.onerror = () => {
+      done();
+      reject(new TypeError("Failed to fetch"));
+    };
+    request.ontimeout = () => {
+      done();
+      reject(new SignedUploadTimeoutError(timeoutMs));
+    };
+    request.onabort = () => {
+      done();
+      reject(signal?.reason ?? new DOMException("Aborted", "AbortError"));
+    };
+    signal?.addEventListener("abort", stop, { once: true });
+    request.send(body);
+  });
 }

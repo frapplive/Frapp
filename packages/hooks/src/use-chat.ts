@@ -1787,12 +1787,20 @@ export function useUploadSignedUrl() {
       signedUrl,
       file,
       contentType,
+      onProgress,
     }: {
       signedUrl: string;
       file: File;
       contentType: string;
+      /** Told the share sent, 0 to 1, as it goes (the composer's ring). */
+      onProgress?: (sent: number) => void;
     }) => {
-      await putSignedUpload({ signedUrl, body: file, contentType });
+      await putSignedUpload({
+        signedUrl,
+        body: file,
+        contentType,
+        onProgress,
+      });
       return { contentType, size: file.size };
     },
   });

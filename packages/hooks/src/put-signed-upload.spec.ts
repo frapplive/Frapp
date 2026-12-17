@@ -213,3 +213,99 @@ describe("putSignedUpload", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+/** An `XMLHttpRequest` the test drives: its upload events, then its answer. */
+class FakeRequest {
+  static last: FakeRequest | null = null;
+  method = "";
+  url = "";
+  headers: Record<string, string> = {};
+  timeout = 0;
+  status = 0;
+  sent: unknown = null;
+  upload: { onprogress: ((event: ProgressEvent) => void) | null } = {
+    onprogress: null,
+  };
+  onload: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  ontimeout: (() => void) | null = null;
+  onabort: (() => void) | null = null;
+  constructor() {
+    FakeRequest.last = this;
+  }
+  open(method: string, url: string) {
+    this.method = method;
+    this.url = url;
+  }
+  setRequestHeader(name: string, value: string) {
+    this.headers[name] = value;
+  }
+  send(body: unknown) {
+    this.sent = body;
+  }
+  abort() {
+    this.onabort?.();
+  }
+  progress(loaded: number, total: number) {
+    this.upload.onprogress?.({
+      lengthComputable: true,
+      loaded,
+      total,
+    } as ProgressEvent);
+  }
+  answer(status: number) {
+    this.status = status;
+    this.onload?.();
+  }
+}
+
+describe("putSignedUpload with progress (#8179)", () => {
+  const put = (onProgress: (sent: number) => void, signal?: AbortSignal) => {
+    vi.stubGlobal("XMLHttpRequest", FakeRequest);
+    const fetchMock = stubFetch({ ok: true, status: 200 });
+    const attempt = putSignedUpload({
+      signedUrl: SIGNED_URL,
+      body: new Blob(["bytes"]),
+      contentType: "image/jpeg",
+      onProgress,
+      signal,
+    });
+    return { attempt, fetchMock, request: FakeRequest.last! };
+  };
+
+  it("PUTs by XMLHttpRequest and says how far it has got", async () => {
+    const seen: number[] = [];
+    const { attempt, fetchMock, request } = put((sent) => seen.push(sent));
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(request.method).toBe("PUT");
+    expect(request.headers["content-type"]).toBe("image/jpeg");
+    expect(request.timeout).toBe(signedUploadTimeoutMs(5));
+    request.progress(2, 5);
+    request.answer(200);
+    await expect(attempt).resolves.toBeUndefined();
+    expect(seen).toEqual([0.4, 1]);
+  });
+
+  it("answers a refusal, a dead network and a time-out as the fetch does", async () => {
+    const refused = put(() => undefined);
+    refused.request.answer(413);
+    await expect(refused.attempt).rejects.toBeInstanceOf(SignedUploadError);
+
+    const dead = put(() => undefined);
+    dead.request.onerror?.();
+    await expect(dead.attempt).rejects.toBeInstanceOf(TypeError);
+
+    const slow = put(() => undefined);
+    slow.request.ontimeout?.();
+    await expect(slow.attempt).rejects.toBeInstanceOf(
+      SignedUploadTimeoutError,
+    );
+  });
+
+  it("stops when the caller gives up", async () => {
+    const caller = new AbortController();
+    const { attempt } = put(() => undefined, caller.signal);
+    caller.abort();
+    await expect(attempt).rejects.toMatchObject({ name: "AbortError" });
+  });
+});
