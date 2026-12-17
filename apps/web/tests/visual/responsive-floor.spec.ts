@@ -289,18 +289,15 @@ const SEARCH_LEAST = 160;
 
 test.describe("the Directory's search, sort and Filter fit at a phone's width", () => {
   test.skip(
-    !PANE_HEADER_SIGN_IN,
-    "needs a signed-in chapter on the new look: PANE_HEADER_SIGN_IN=1",
+    !SIGNED_IN && !PANE_HEADER_SIGN_IN,
+    "needs a signed-in chapter: APP_WALK=1, FLOOR_SIGN_IN=1 or PANE_HEADER_SIGN_IN=1",
   );
+  useDemoSession(test);
 
   for (const width of PHONE_WIDTHS) {
-    test(`the Directory's tools at ${width}px`, async ({ page, baseURL }) => {
-      await signInAsDemoPresident(page);
-      await page.context().addCookies([
-        { name: "frapp_new", value: "1", url: baseURL ?? "http://localhost:3000" },
-      ]);
+    test(`the Directory's tools at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
-      await page.goto("/members");
+      await openScreen(page, "/members");
       await page.waitForLoadState("networkidle");
       await dismissNewAppDialogs(page);
       const tools = page.getByTestId("directory-tools");
