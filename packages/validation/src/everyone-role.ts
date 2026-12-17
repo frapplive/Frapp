@@ -49,13 +49,16 @@ export function isActiveRole(role: unknown): boolean {
 /** The Actives role's seeded name in a new chapter. */
 export const ACTIVE_ROLE_NAME = "Actives";
 
+/** The New Member base role's key: a pledge, until they're initiated. */
+export const NEW_MEMBER_ROLE_SYSTEM_KEY = "NEW_MEMBER";
+
 /**
  * The three base roles, one of which an officer gives each member: New
  * Member, Actives and Alumni (shown to Paul as new members, brothers and
  * grads). A member holds at most one; giving one takes the others away.
  */
 export const BASE_ROLE_SYSTEM_KEYS = [
-  "NEW_MEMBER",
+  NEW_MEMBER_ROLE_SYSTEM_KEY,
   ACTIVE_ROLE_SYSTEM_KEY,
   "ALUMNI",
 ] as const;

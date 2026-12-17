@@ -11,6 +11,7 @@
  */
 import { formatPhone, formatWeekdayDay } from "@repo/formatting";
 import {
+  compareByLastName,
   compareRolesByRank,
   correctionDraft,
   correctionPatch,
@@ -24,15 +25,26 @@ import {
   type RankableRole,
   type TierPositions,
 } from "@repo/validation";
-import { memberLabel } from "./display-names";
 import {
   fraternalOrderComparator,
   fraternalRank,
   type FraternalRankMember,
 } from "./fraternal-order";
 
-/** The Directory's three lists. Invited only for someone who can invite. */
-export type DirectoryList = "actives" | "alumni" | "invited";
+/**
+ * The Directory's lists (Paul, 2026-12-17): Actives (the chapter's
+ * brothers or sisters, named by its Actives role), New members (their own
+ * list, picked 12-17), Alumni, All (everyone who isn't an alumnus,
+ * Lavaliers and accounts with no role included), and Invited for someone
+ * who can invite. A chapter without an Actives role, and a council, keep
+ * one list of everyone who isn't an alumnus under `actives`.
+ */
+export type DirectoryList = "actives" | "new" | "alumni" | "all" | "invited";
+
+/** The lists of people who aren't alumni: each offers Actives' sorts. */
+export function isCurrentList(list: DirectoryList): boolean {
+  return list === "actives" || list === "new" || list === "all";
+}
 
 /**
  * The new tree's sorts (R8Dir, R8Phones' sheet): one picker that sorts and
@@ -82,6 +94,13 @@ export function directorySorts(input: {
   words?: PointWords;
 }): DirectorySortOption[] {
   if (input.list === "invited") return [];
+  if (input.list === "new") {
+    // New members hold no office yet, and points start once they're in.
+    return [
+      sortOption("name:asc", "Name"),
+      ...(input.classWord ? [sortOption("order:asc", input.classWord)] : []),
+    ];
+  }
   if (input.list === "alumni") {
     return [sortOption("name:asc", "Name"), sortOption("year", "Class year")];
   }
@@ -238,10 +257,8 @@ export function groupByOffice<M extends DirectoryGroupMember>(input: {
       holdersOf.set(role.id, list);
     }
   }
-  const byName = (a: M, b: M) =>
-    memberLabel(a.display_name, a.user_id).localeCompare(
-      memberLabel(b.display_name, b.user_id),
-    );
+  // A to Z by last name (Paul, 2026-12-17), as the whole Directory sorts.
+  const byName: (a: M, b: M) => number = compareByLastName;
   const rowOf = (role: OfficeRole): OfficeRow<M> => ({
     role,
     holders: [...(holdersOf.get(role.id) ?? [])].sort(byName),
@@ -323,10 +340,8 @@ export function groupByPledgeClass<M extends DirectoryGroupMember>(input: {
 export function groupByClassYear<M extends DirectoryGroupMember>(
   members: readonly M[],
 ): ClassSection<M>[] {
-  const byName = (a: M, b: M) =>
-    memberLabel(a.display_name, a.user_id).localeCompare(
-      memberLabel(b.display_name, b.user_id),
-    );
+  // A to Z by last name (Paul, 2026-12-17), as the whole Directory sorts.
+  const byName: (a: M, b: M) => number = compareByLastName;
   const years = [
     ...new Set(
       members
@@ -535,7 +550,10 @@ export function directoryHeader(input: {
   more: DirectoryHeaderItem[];
   lone: DirectoryHeaderItem | null;
 } {
-  const button = input.canInvite && input.list === "actives" ? "invite" : null;
+  const button =
+    input.canInvite && (input.list === "actives" || input.list === "all")
+      ? "invite"
+      : null;
   const more: DirectoryHeaderItem[] = [
     ...(input.hasMyLink ? (["myLink"] as const) : []),
     ...(input.canGiveRole && input.list !== "invited"
@@ -718,23 +736,41 @@ export const DIRECTORY_WORDS = {
   actives: "Actives",
   /** A council's one list, which has no actives or alumni (#5933). */
   members: "Members",
+  newMembers: "New members",
   alumni: "Alumni",
+  /** Everyone who isn't an alumnus (Paul, 2026-12-17). */
+  all: "All",
   invited: "Invited",
+  /** "Search 18 brothers": a list's count and its name, lower-cased. */
+  searchList: (count: number, label: string) =>
+    `Search ${count} ${label.toLowerCase()}`,
   searchActives: (count: number) => `Search ${count} actives`,
   searchAlumni: (count: number) => `Search ${count} alumni`,
+  searchPeople: (count: number) => `Search ${count} people`,
+  /** The wide list's column headings (picked 12-17: columns on a wide screen). */
+  columnName: "Name",
+  columnOffice: "Office",
+  /** All's second column, where a member with no office shows their base role. */
+  columnRole: "Role",
+  columnGraduates: "Graduates",
+  columnGraduated: "Graduated",
+  columnCity: "Lives in",
+  /** The officer's yellow mark on a member with no base role, said on hover. */
+  needsBaseRole: "Needs a base role",
   searchInvited: "Search invites",
   sortBy: "Sort by",
   loading: "Loading the directory",
   /** R15Directory: what a search that found nobody looked through. */
   nobodyNamed: (query: string) => `Nobody named ${query}`,
   /** `alumni` is `null` for a council, which has one list of members. */
-  lookedThrough: (actives: number, alumni: number | null) =>
+  lookedThrough: (members: number, alumni: number | null) =>
     alumni === null
-      ? `Looked through ${actives} members`
-      : `Looked through ${actives} actives and ${alumni} alumni`,
+      ? `Looked through ${members} members`
+      : `Looked through ${members} members and ${alumni} alumni`,
   inviteSomeone: "Invite someone",
   invite: "Invite",
   noActives: "No actives yet.",
+  noNewMembers: "No new members right now.",
   noAlumni: "No alumni yet. Graduated members show here.",
   noInvites: "Nobody is waiting to join.",
   noMatch: "Nobody matches these filters.",

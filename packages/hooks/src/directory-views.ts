@@ -23,19 +23,35 @@ export function directoryModulesOn(modules: {
 }
 
 /**
- * The Directory's lists, with their counts: Actives (Members for a
- * council, which has no alumni), Alumni, and Invited for someone who can
- * invite. A council that can't invite has the one list, and no switch.
+ * The Directory's lists, with their counts (Paul, 2026-12-17): Actives
+ * under the chapter's name for them ("Brothers"), New members while the
+ * chapter has any (or while it is the list open), Alumni, All, and Invited
+ * for someone who can invite. A chapter that doesn't tell its lists apart by
+ * base role has Actives (Members for a council, which has no alumni),
+ * Alumni and Invited. A council that can't invite has the one list, and no
+ * switch.
  */
 export function directoryViews(
-  dir: Pick<Directory, "council" | "counts" | "can">,
+  dir: Pick<
+    Directory,
+    "council" | "counts" | "can" | "split" | "labels" | "list"
+  >,
 ): { value: DirectoryList; label: string; count: number }[] {
   return [
     {
       value: "actives",
-      label: dir.council ? WORDS.members : WORDS.actives,
+      label: dir.labels.actives,
       count: dir.counts.actives,
     },
+    ...(dir.split && (dir.counts.newMembers > 0 || dir.list === "new")
+      ? [
+          {
+            value: "new" as const,
+            label: dir.labels.newMembers,
+            count: dir.counts.newMembers,
+          },
+        ]
+      : []),
     ...(dir.council
       ? []
       : [
@@ -45,6 +61,9 @@ export function directoryViews(
             count: dir.counts.alumni,
           },
         ]),
+    ...(dir.split
+      ? [{ value: "all" as const, label: WORDS.all, count: dir.counts.all }]
+      : []),
     ...(dir.can.invite
       ? [
           {
@@ -55,6 +74,25 @@ export function directoryViews(
         ]
       : []),
   ];
+}
+
+/**
+ * The search box's words for the list open: "Search 18 brothers", "Search
+ * 31 people" on All, "Search 3 alumni".
+ */
+export function directorySearchWords(
+  dir: Pick<Directory, "counts" | "labels" | "list">,
+): string {
+  switch (dir.list) {
+    case "alumni":
+      return WORDS.searchAlumni(dir.counts.alumni);
+    case "all":
+      return WORDS.searchPeople(dir.counts.all);
+    case "new":
+      return WORDS.searchList(dir.counts.newMembers, dir.labels.newMembers);
+    default:
+      return WORDS.searchList(dir.counts.actives, dir.labels.actives);
+  }
 }
 
 /**
@@ -84,7 +122,7 @@ export function directoryLookedThrough(
   dir: Pick<Directory, "council" | "counts">,
 ): string {
   return WORDS.lookedThrough(
-    dir.counts.actives,
+    dir.counts.all,
     dir.council ? null : dir.counts.alumni,
   );
 }

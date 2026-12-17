@@ -16,7 +16,6 @@ import { usePledgeClasses } from "./use-pledge-classes";
 import { useRoleTiers } from "./use-role-tiers";
 import { useRoles } from "./use-roles";
 import { useMyPermissions, useViewerUserId } from "./use-user";
-import { DIRECTORY_WORDS } from "./directory-page";
 import {
   DIRECTORY_SCALE,
   scaleMembers,
@@ -214,17 +213,103 @@ describe("useDirectory", () => {
     setUp();
   });
 
-  test("splits actives from alumni on the server's flag and counts each", () => {
+  test("splits the lists by base role and the server's flag, and counts each", () => {
     const { result } = renderHook(() => useDirectory(base));
+    expect(result.current.split).toBe(true);
     expect(result.current.counts).toEqual({
-      actives: 3,
+      actives: 2,
+      newMembers: 0,
       alumni: 1,
+      all: 3,
       invited: 2,
     });
+    // Actives holds only the Actives role's holders, A to Z by last name
+    // (Paul, 2026-12-17): Brandt before Hartman.
     expect(result.current.rows.map((row) => row.name)).toEqual([
-      "Aaron Blake",
-      "Cole Hartman",
       "Elias Brandt",
+      "Cole Hartman",
+    ]);
+    // All is everyone who isn't an alumnus, a member with no role included.
+    const all = renderHook(() => useDirectory({ ...base, list: "all" }));
+    expect(all.result.current.rows.map((row) => row.name)).toEqual([
+      "Aaron Blake",
+      "Elias Brandt",
+      "Cole Hartman",
+    ]);
+  });
+
+  test("New members is its own list, named by the chapter's role, holding no active", () => {
+    vi.mocked(useRoles).mockReturnValue(
+      read([
+        ...ROLES.map((role) =>
+          role.id === "actives" ? { ...role, name: "Brothers" } : role,
+        ),
+        {
+          id: "new",
+          name: "New Members",
+          permissions: [],
+          is_system: true,
+          system_key: "NEW_MEMBER",
+          display_order: 3,
+          tier_id: null,
+        },
+      ]),
+    );
+    vi.mocked(useMembers).mockReturnValue(
+      read([
+        ...MEMBERS,
+        member("u5", "Dan Ito", { role_ids: ["everyone", "new"] }),
+        // Mid-way through being given Actives: an active, not a new member.
+        member("u6", "Sam Duarte", {
+          role_ids: ["everyone", "new", "actives"],
+        }),
+      ]),
+    );
+    const { result } = renderHook(() => useDirectory({ ...base, list: "new" }));
+    expect(result.current.list).toBe("new");
+    expect(result.current.labels).toEqual({
+      actives: "Brothers",
+      newMembers: "New Members",
+    });
+    expect(result.current.rows.map((row) => row.name)).toEqual(["Dan Ito"]);
+    expect(result.current.counts).toMatchObject({
+      actives: 3,
+      newMembers: 1,
+      all: 5,
+    });
+    // No office, points or service to sort a new member by.
+    expect(result.current.sortOptions.map((o) => o.value)).toEqual([
+      "name:asc",
+      "order:asc",
+    ]);
+  });
+
+  test("a chapter without an Actives role keeps one list of everyone", () => {
+    vi.mocked(useRoles).mockReturnValue(
+      read(ROLES.filter((role) => role.system_key !== "MEMBER")),
+    );
+    const { result } = renderHook(() => useDirectory({ ...base, list: "all" }));
+    expect(result.current.split).toBe(false);
+    expect(result.current.list).toBe("actives");
+    expect(result.current.rows).toHaveLength(3);
+  });
+
+  test("A to Z reads the stored last name, then the first", () => {
+    vi.mocked(useMembers).mockReturnValue(
+      read([
+        member("u1", "Ann Van Dyke", {
+          first_name: "Ann",
+          last_name: "Van Dyke",
+        }),
+        member("u2", "Zoe Adams", { first_name: "Zoe", last_name: "Adams" }),
+        member("u3", "Bo Adams", { first_name: "Bo", last_name: "Adams" }),
+      ]),
+    );
+    const { result } = renderHook(() => useDirectory(base));
+    expect(result.current.rows.map((row) => row.name)).toEqual([
+      "Bo Adams",
+      "Zoe Adams",
+      "Ann Van Dyke",
     ]);
   });
 
@@ -242,7 +327,7 @@ describe("useDirectory", () => {
   });
 
   test("marks a member still setting up as pending", () => {
-    const { result } = renderHook(() => useDirectory(base));
+    const { result } = renderHook(() => useDirectory({ ...base, list: "all" }));
     expect(
       result.current.rows.find((r) => r.name === "Aaron Blake")!.pending,
     ).toBe(true);
@@ -250,10 +335,14 @@ describe("useDirectory", () => {
 
   test("tells an officer who can give roles which members have no base role yet", () => {
     setUp({ permissions: ["roles:manage", "members:invite"] });
-    const { result } = renderHook(() => useDirectory(base));
+    const { result } = renderHook(() => useDirectory({ ...base, list: "all" }));
+    // The yellow mark, not words in the line (12-17).
+    const aaron = result.current.rows.find((r) => r.name === "Aaron Blake")!;
+    expect(aaron.missingBase).toBe(true);
+    expect(aaron.line).toBeNull();
     expect(
-      result.current.rows.find((r) => r.name === "Aaron Blake")!.line,
-    ).toBe(DIRECTORY_WORDS.noBaseRoleYet);
+      result.current.rows.find((r) => r.name === "Cole Hartman")!.missingBase,
+    ).toBe(false);
     expect(result.current.can).toMatchObject({ invite: true, giveRole: true });
     // Never the President's role, never the Everyone role, and never one
     // at the viewer's own rank (Recruitment Chair, which they hold) without
@@ -306,7 +395,7 @@ describe("useDirectory", () => {
     expect(result.current.list).toBe("actives");
     expect(result.current.sortOptions.length).toBeGreaterThan(1);
     expect(result.current.filters.length).toBeGreaterThan(0);
-    expect(result.current.rows).toHaveLength(3);
+    expect(result.current.rows).toHaveLength(2);
   });
 
   test("a council has one list of members and no Alumni", () => {
@@ -341,7 +430,7 @@ describe("useDirectory", () => {
       refetch: vi.fn(),
     });
     const { result } = renderHook(() =>
-      useDirectory({ ...base, sort: "points:desc" }),
+      useDirectory({ ...base, list: "all", sort: "points:desc" }),
     );
     expect(result.current.rows.map((r) => r.name)).toEqual([
       "Cole Hartman",
@@ -372,7 +461,7 @@ describe("useDirectory", () => {
   });
 
   test("a filter narrows the list and says how many it shows of how many", () => {
-    const { result } = renderHook(() => useDirectory(base));
+    const { result } = renderHook(() => useDirectory({ ...base, list: "all" }));
     act(() => {
       result.current.filters
         .find((f) => f.key === "status")!
@@ -511,6 +600,39 @@ describe("useDirectory's order", () => {
     expect(setOrder.mutateAsync).toHaveBeenLastCalledWith(
       expect.objectContaining({
         classes: [{ id: "c1", member_ids: ["m-u1", "m-u2"] }],
+      }),
+    );
+  });
+
+  test("a drop on Actives lands among the class's actives, past a member it hides", async () => {
+    vi.mocked(useMembers).mockReturnValue(
+      read([
+        member("u1", "Ann Zed", {
+          pledge_class_id: "c1",
+          fraternal_position: 1,
+        }),
+        // In the class but holding no Actives role: on All, not on Actives.
+        member("u4", "Lee Lowe", {
+          role_ids: ["everyone"],
+          pledge_class_id: "c1",
+          fraternal_position: 2,
+        }),
+        member("u2", "Bob Young", {
+          pledge_class_id: "c1",
+          fraternal_position: 3,
+        }),
+      ]),
+    );
+    const { result } = renderHook(() => useDirectory(ordered));
+    expect(result.current.order.draggable).toBe(true);
+    // Ann dropped after Bob, the last row Actives shows: the end of the
+    // class, not between Lee and Bob.
+    await act(async () => {
+      await result.current.order.drop("u1", "c1", 1);
+    });
+    expect(setOrder.mutateAsync).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        classes: [{ id: "c1", member_ids: ["m-u4", "m-u2", "m-u1"] }],
       }),
     );
   });

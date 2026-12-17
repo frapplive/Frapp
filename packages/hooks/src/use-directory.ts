@@ -21,10 +21,13 @@
 import { useDeferredValue, useMemo, useRef, useState } from "react";
 import {
   can,
+  compareByLastName,
   compareRolesByRank,
   heldRoles,
+  isActiveRole,
   isBaseRole,
   needsBaseRole,
+  NEW_MEMBER_ROLE_SYSTEM_KEY,
   PHONE_REACH_FILTER_OPTIONS,
   PHONE_REACH_LABEL,
   permissionsNotGivable,
@@ -47,6 +50,7 @@ import {
   groupByClassYear,
   groupByOffice,
   groupByPledgeClass,
+  isCurrentList,
   offeredSort,
   searchWords,
   sortStanding,
@@ -60,6 +64,7 @@ import {
 import { memberLabel } from "./display-names";
 import {
   fraternalDrop,
+  fraternalOrderComparator,
   fraternalRank,
   usesFraternalOrder,
 } from "./fraternal-order";
@@ -93,10 +98,27 @@ export type DirectoryRow = {
   name: string;
   /**
    * The row's one line (R8Dir): office then class for an active, class year
-   * and city for an alumnus, "No base role yet" for an officer's view of a
-   * member without one. `null` with nothing to say.
+   * and city for an alumnus. `null` with nothing to say. A narrow list and
+   * the phone draw it; a wide list draws the columns below instead.
    */
   line: string | null;
+  /**
+   * The wide list's columns (picked 12-17): the member's office (for an
+   * active, `officeTitle`, which also names New Member and a tier role such
+   * as Lavaliers; for an alumnus, nothing), their class's name (an
+   * alumnus's city), and their graduation year. `null` where unknown.
+   */
+  columns: {
+    office: string | null;
+    className: string | null;
+    year: number | null;
+  };
+  /**
+   * An officer who may give roles sees this member holds no base role yet
+   * (#5802): the yellow mark, "Needs a base role" on hover. Never on an
+   * alumnus.
+   */
+  missingBase: boolean;
   /**
    * `false` while the roles or tiers still load: the line would name the
    * wrong office and then change (note 275), so the row draws a skeleton
@@ -132,6 +154,22 @@ const NO_FILTER = {
   phoneReach: null as PhoneReachFilter | null,
 };
 
+/** Whether a member holds a role, its ids compared lower-cased as the guard compares them. */
+function holdsRole(member: MemberProfile, roleId: string): boolean {
+  const id = roleId.toLowerCase();
+  return (member.role_ids ?? []).some((held) => held.toLowerCase() === id);
+}
+
+/** A member who isn't an alumnus and holds no base role yet (#5802). */
+function isMissingBaseRole(
+  roles: readonly ChapterRole[],
+  member: MemberProfile,
+): boolean {
+  return (
+    member.is_alumni !== true && needsBaseRole(roles, member.role_ids ?? [])
+  );
+}
+
 export function useDirectory(input: {
   list: DirectoryList;
   /** The sort asked for (the address's `sort`, or the phone's pick). */
@@ -162,9 +200,31 @@ export function useDirectory(input: {
   // A council has no alumni (no Alumni role), so its Directory is the one
   // list of members, as today's is (#5933).
   const council = chapter.data?.kind === "council";
+  const roles = useMemo(
+    () => parseChapterRoles(rolesRead.data),
+    [rolesRead.data],
+  );
+  // Actives, New members and All (Paul, 2026-12-17) are told apart by the
+  // base role a member holds, so they need the chapter's Actives role. A
+  // council, or a chapter without one, keeps one list of everyone who isn't
+  // an alumnus, under Actives.
+  const { activeRole, newRole } = useMemo(() => {
+    const active = council
+      ? undefined
+      : roles.find((role) => isActiveRole(role));
+    return {
+      activeRole: active,
+      newRole: active
+        ? roles.find((role) => role.system_key === NEW_MEMBER_ROLE_SYSTEM_KEY)
+        : undefined,
+    };
+  }, [roles, council]);
+  const split = activeRole !== undefined;
   const list: DirectoryList =
     (input.list === "invited" && !canInvite) ||
-    (input.list === "alumni" && council)
+    (input.list === "alumni" && council) ||
+    (input.list === "all" && !split) ||
+    (input.list === "new" && !newRole)
       ? "actives"
       : input.list;
   const { reach } = useMemberPhoneReach();
@@ -177,10 +237,6 @@ export function useDirectory(input: {
   const [picks, setPicks] = useState(NO_FILTER);
   const [window, setWindow] = useState<string>(DEFAULT_STANDINGS_WINDOW);
 
-  const roles = useMemo(
-    () => parseChapterRoles(rolesRead.data),
-    [rolesRead.data],
-  );
   const positions = useMemo(
     () => tierPositionsOf(tiersRead.data ?? []),
     [tiersRead.data],
@@ -193,8 +249,31 @@ export function useDirectory(input: {
   }, [classes]);
 
   const all = useMemo(() => membersRead.data ?? [], [membersRead.data]);
-  const actives = useMemo(() => all.filter((m) => m.is_alumni !== true), [all]);
+  // Everyone who isn't an alumnus: All, or the one list without the split.
+  const current = useMemo(() => all.filter((m) => m.is_alumni !== true), [all]);
   const alumni = useMemo(() => all.filter((m) => m.is_alumni === true), [all]);
+  const activeId = activeRole?.id ?? null;
+  const newId = newRole?.id ?? null;
+  const actives = useMemo(
+    () =>
+      activeId === null
+        ? current
+        : current.filter((member) => holdsRole(member, activeId)),
+    [current, activeId],
+  );
+  // A member holding both is an active: giving one base role takes the
+  // others away, so both is only a moment's state.
+  const newMembers = useMemo(
+    () =>
+      newId === null
+        ? []
+        : current.filter(
+            (member) =>
+              holdsRole(member, newId) &&
+              (activeId === null || !holdsRole(member, activeId)),
+          ),
+    [current, newId, activeId],
+  );
 
   const keepsClasses =
     classesRead.data !== undefined && usesFraternalOrder(classes);
@@ -225,7 +304,7 @@ export function useDirectory(input: {
   // Only the newest drop can be undone: an older toast's Undo would put back
   // a whole class as it was before every later drop too.
   const lastDrop = useRef(0);
-  const metric = list === "actives" ? sortStanding(sort) : null;
+  const metric = isCurrentList(list) ? sortStanding(sort) : null;
   const standings = useStandings(metric, window, pointWords);
 
   // A line waits for the roles and the tiers (note 275); a failed tier read
@@ -240,27 +319,37 @@ export function useDirectory(input: {
 
   const rowOf = (member: MemberProfile): DirectoryRow => {
     const userId = member.user_id;
-    const missingBase =
-      canGiveRole && needsBaseRole(roles, member.role_ids ?? []);
-    // A member still missing a base role keeps their office and class, and
-    // an officer sees what is missing after them (R8Exec).
-    const facts = member.is_alumni
+    // An officer sees a member still missing a base role by the yellow
+    // mark at the row's end (12-17), not by words in the line.
+    const missingBase = canGiveRole ? isMissingBaseRole(roles, member) : false;
+    const className = classNameOf(member.pledge_class_id);
+    const line = member.is_alumni
       ? alumnusRowLine(member)
       : directoryRowLine({
           roles: rankableRoles,
           roleIds: member.role_ids ?? [],
           positions,
-          className: classNameOf(member.pledge_class_id),
+          className,
         });
-    const line =
-      missingBase && !member.is_alumni
-        ? [facts, DIRECTORY_WORDS.noBaseRoleYet].filter(Boolean).join(" · ")
-        : facts;
+    const columns = {
+      office: member.is_alumni
+        ? null
+        : officeTitle(rankableRoles, member.role_ids ?? [], positions),
+      className: member.is_alumni
+        ? member.current_city?.trim() || null
+        : className,
+      year:
+        typeof member.graduation_year === "number"
+          ? member.graduation_year
+          : null,
+    };
     const rank = metric ? standings.rankOf(userId) : null;
     return {
       member,
       name: memberLabel(member.display_name, userId),
       line,
+      columns,
+      missingBase,
       lineReady: member.is_alumni ? true : lineReady,
       pending: member.has_completed_onboarding !== true,
       rank,
@@ -273,7 +362,14 @@ export function useDirectory(input: {
   // The filters: the board's five rows in its order and words (R15Directory),
   // with Major and Groups left off (groups are removed) and Sort in its own
   // pill. A standing's period stays in the panel, uncounted.
-  const listed = list === "alumni" ? alumni : actives;
+  const listed =
+    list === "alumni"
+      ? alumni
+      : list === "all"
+        ? current
+        : list === "new"
+          ? newMembers
+          : actives;
   const yearOptions = useMemo(
     () =>
       [
@@ -387,12 +483,9 @@ export function useDirectory(input: {
     },
   );
 
-  const byName = (a: MemberProfile, b: MemberProfile) =>
-    memberLabel(a.display_name, a.user_id).localeCompare(
-      memberLabel(b.display_name, b.user_id),
-      undefined,
-      { sensitivity: "base" },
-    );
+  // A to Z by last name (Paul, 2026-12-17), then the name shown.
+  const byName: (a: MemberProfile, b: MemberProfile) => number =
+    compareByLastName;
 
   // The flat list: by name, or by a standing (placed first, then by name).
   const flat = [...filtered].sort(
@@ -408,7 +501,7 @@ export function useDirectory(input: {
   );
 
   const grouped: OfficeSection<MemberProfile>[] =
-    sort === "office" && list === "actives"
+    sort === "office" && isCurrentList(list)
       ? groupByOffice({
           members: filtered,
           roles,
@@ -428,7 +521,7 @@ export function useDirectory(input: {
           .filter((section) => section.rows.length > 0)
       : grouped;
   const classSections: ClassSection<MemberProfile>[] =
-    list === "actives" && sort === DIRECTORY_ORDER_SORT
+    isCurrentList(list) && sort === DIRECTORY_ORDER_SORT
       ? groupByPledgeClass({
           members: filtered,
           classes,
@@ -438,8 +531,9 @@ export function useDirectory(input: {
         ? groupByClassYear(filtered)
         : [];
 
-  // A typed search looks through actives and alumni at once (R15Directory),
-  // in two short lists, with the typed words to light.
+  // A typed search looks through everyone at once, whichever list is open
+  // (R15Directory): those who aren't alumni, then alumni, with the typed
+  // words to light.
   const searched = searchRead.data ?? [];
   const found = {
     actives: searched.filter((m) => m.is_alumni !== true).sort(byName),
@@ -546,6 +640,29 @@ export function useDirectory(input: {
     });
   };
 
+  // A drop lands at an index among the rows the list shows, but a class's
+  // place counts everyone in it who isn't an alumnus: Actives leaves out the
+  // class's new members and Lavaliers. So the drop goes just before the row
+  // it landed on, or just after the list's last row of that class.
+  const placeAmongCurrent = (
+    classId: string,
+    movedId: string,
+    index: number,
+  ): number => {
+    const compare = fraternalOrderComparator(classes);
+    const inClass = (members: readonly MemberProfile[]) =>
+      members
+        .filter((m) => m.pledge_class_id === classId && m.user_id !== movedId)
+        .sort(compare);
+    const everyone = inClass(current);
+    const shown = inClass(listed);
+    if (shown.length === everyone.length) return index;
+    const before = shown[index];
+    if (before) return everyone.indexOf(before);
+    const last = shown[shown.length - 1];
+    return last ? everyone.indexOf(last) + 1 : everyone.length;
+  };
+
   const invited = invitedRead.data;
   return {
     status: membersRead.data
@@ -565,9 +682,26 @@ export function useDirectory(input: {
     orderWord,
     classNameOf,
     viewerId,
+    /**
+     * Whether the lists are told apart by base role: Actives, New members
+     * and All. `false` for a council or a chapter without an Actives role.
+     */
+    split,
+    /**
+     * The lists' names: Actives under the chapter's name for its Actives
+     * role ("Brothers"), New members under its New Member role's.
+     */
+    labels: {
+      actives: council
+        ? DIRECTORY_WORDS.members
+        : activeRole?.name.trim() || DIRECTORY_WORDS.actives,
+      newMembers: newRole?.name.trim() || DIRECTORY_WORDS.newMembers,
+    },
     counts: {
       actives: actives.length,
+      newMembers: newMembers.length,
       alumni: alumni.length,
+      all: current.length,
       invited: invited?.waiting.length ?? 0,
     },
     can: {
@@ -593,7 +727,7 @@ export function useDirectory(input: {
       draggable:
         canOrder &&
         keepsClasses &&
-        list === "actives" &&
+        isCurrentList(list) &&
         sort === DIRECTORY_ORDER_SORT &&
         filterCount === 0 &&
         typed.length === 0,
@@ -609,7 +743,7 @@ export function useDirectory(input: {
           classes,
           userId,
           toClassId,
-          toIndex,
+          toIndex: placeAmongCurrent(toClassId, userId, toIndex),
         });
         if (!planned) return null;
         await setOrder.mutateAsync({
@@ -635,7 +769,10 @@ export function useDirectory(input: {
                 (id, index) =>
                   [
                     id,
-                    { pledge_class_id: entry.id, fraternal_position: index + 1 },
+                    {
+                      pledge_class_id: entry.id,
+                      fraternal_position: index + 1,
+                    },
                   ] as const,
               ),
             ),
