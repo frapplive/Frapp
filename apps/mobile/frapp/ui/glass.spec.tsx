@@ -202,12 +202,15 @@ describe("EdgeBlur", () => {
     tree = undefined;
   });
 
-  const draw = async (backdrop: { current: View | null } | null = null) => {
+  const draw = async (
+    backdrop: { current: View | null } | null = null,
+    side: "top" | "bottom" = "top",
+  ) => {
     await act(async () => {
       tree = create(
         <FrappUi>
           <GlassBackdrop value={backdrop}>
-            <EdgeBlur height={110} fade={24} />
+            <EdgeBlur height={110} fade={24} side={side} />
           </GlassBackdrop>
         </FrappUi>,
       );
@@ -236,6 +239,20 @@ describe("EdgeBlur", () => {
       .map((node) => node.props.intensity as number);
     expect([...strengths].sort((a, b) => b - a)).toEqual(strengths);
     // The tint fades to nothing at the bottom.
+    expect(stops().at(-1)).toBe(0);
+  });
+
+  it("hangs off the foot under the composer, the same blur mirrored (#8185)", async () => {
+    await draw(null, "bottom");
+    const edge = tree!.root.findByProps({ testID: "edge-blur-bottom" });
+    expect(flat(edge.props.style)).toMatchObject({ bottom: 0, height: 134 });
+    expect(flat(edge.props.style).top).toBeUndefined();
+    const drawn = strips();
+    expect(drawn[0]).toMatchObject({ bottom: 0, height: 110 });
+    expect(drawn.at(-1)!.bottom! as number).toBe(134 - 8);
+    // Full at the foot, nothing at its top.
+    const gradient = tree!.root.findByType("LinearGradient" as never);
+    expect(gradient.props).toMatchObject({ y1: "1", y2: "0" });
     expect(stops().at(-1)).toBe(0);
   });
 
