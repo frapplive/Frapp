@@ -31,6 +31,12 @@ const sentryGitSha = process.env.VERCEL_GIT_COMMIT_SHA || "";
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   transpilePackages: ["@repo/theme", "@repo/formatting", "@repo/observability"],
+  // `next dev` blocks its HMR socket for a page opened at another host than
+  // the one it names, and a page whose socket is blocked never hydrates.
+  // The browser suite opens `127.0.0.1` (`playwright.config.ts`), and since
+  // the flip (#6460) every page there is the new Frapp, whose gates draw
+  // only once hydrated. Dev only: a build ignores it.
+  allowedDevOrigins: ["127.0.0.1"],
   // `X-Robots-Tag: noindex, nofollow` on every response while Frapp is hidden
   // from search (#4758); the `web` switch in search-indexing.mjs turns it off. The
   // `Content-Security-Policy` limits what the app may frame (#6410).
