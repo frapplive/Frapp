@@ -248,7 +248,7 @@ describe("who reacted", () => {
     );
     await act(async () => row.props.onPress());
     expect(vi.mocked(router.useRouter().push)).toHaveBeenCalledWith(
-      "/member?member=u2",
+      "/directory?member=u2",
     );
     // The page is in front: the sheet stepped aside.
     expect(isOpen()).toBe(false);

@@ -6,12 +6,19 @@ import {
   otherRealMemberId,
   startDmFailedTitle,
 } from "@repo/chat-core/message-member";
-import { CHAT_MUTE_COPY, namedMutes, type NamedChatMute } from "@repo/chat-core/chat-mute";
+import {
+  CHAT_MUTE_COPY,
+  namedMutes,
+  type NamedChatMute,
+} from "@repo/chat-core/chat-mute";
 import {
   CHAT_TIMEOUT_COPY,
   runningTimeoutLine,
 } from "@repo/chat-core/chat-timeout";
-import { blockActionLabel, unblockActionLabel } from "@repo/chat-core/block-copy";
+import {
+  blockActionLabel,
+  unblockActionLabel,
+} from "@repo/chat-core/block-copy";
 import { formatCustomFieldValue, formatWeekdayDay } from "@repo/formatting";
 import {
   can,
@@ -57,10 +64,10 @@ import {
 } from "./use-members";
 
 /**
- * A member's page (R8Member, R8Exec, R8Phones, R15Directory; #6454 step
- * 3D3) as web's pane (`apps/web/frapp/directory/member-pane.tsx`) and the
- * phone's screen (`apps/mobile/frapp/directory/member-screen.tsx`) both work
- * it out, so the two can't drift: the "..." actions, their line, facts,
+ * A member's card (R8Member, R8Exec, R8Phones, R15Directory; #6454 step
+ * 3D3; Paul, 2026-12-17: one card, no full profile) as web's card
+ * (`apps/web/frapp/directory/member-card.tsx`) and the phone's sheet
+ * (`apps/mobile/frapp/directory/member-card.tsx`) both work it out, so the two can't drift: the "..." actions, their line, facts,
  * roles and points, Message, and the writes behind Edit name and year, Give
  * a role and Remove. Each app keeps its drawing, opens a conversation at its
  * own address, and says a toast its own way.
@@ -202,9 +209,11 @@ export function memberMenuActions<I>({
       ? [entry(WORDS.roles, icons.role, () => ask("role"))]
       : []),
     ...(canAdjust
-      ? [entry(POINTS_LEDGER_WORDS.adjust(dir.pointWords), icons.adjust, () =>
+      ? [
+          entry(POINTS_LEDGER_WORDS.adjust(dir.pointWords), icons.adjust, () =>
             ask("adjust"),
-          ),]
+          ),
+        ]
       : []),
     ...(canRestore
       ? [
@@ -492,7 +501,8 @@ export function memberLine(
   member: MemberPageMember,
   dir: Pick<Directory, "rowFor" | "titleOf">,
 ): string | null {
-  if (member.is_alumni === true) return dir.rowFor(member.user_id)?.line ?? null;
+  if (member.is_alumni === true)
+    return dir.rowFor(member.user_id)?.line ?? null;
   return dir.titleOf(member.role_ids ?? []);
 }
 
@@ -562,7 +572,8 @@ export function memberJoinFacts(
       ? WORDS.chapterLink
       : joined.invited_by_name.trim() || null
     : null;
-  if (by) facts.push({ key: "invitedBy", label: WORDS.invitedByLabel, value: by });
+  if (by)
+    facts.push({ key: "invitedBy", label: WORDS.invitedByLabel, value: by });
   return facts;
 }
 
@@ -589,6 +600,32 @@ export function memberDetails(
   });
 }
 
+/**
+ * The facts a member's card shows, shortest first read (Paul, 2026-12-17:
+ * "could we make these shorter?"): all but the fraternal order, which is the
+ * Directory's to sort by ("more of an internal mechanism"), with their class
+ * and graduating year as one line ("Fall 2024, graduating 2028") under the
+ * class's word. Either alone keeps its own label.
+ */
+export function memberCardFacts(facts: readonly MemberFact[]): MemberFact[] {
+  const kept = facts.filter((fact) => fact.key !== "order");
+  const year = kept.find((fact) => fact.key === "year");
+  const pledged = kept.find((fact) => fact.key === "class");
+  if (!year || !pledged) return kept;
+  return kept.flatMap((fact) =>
+    fact.key === "year"
+      ? []
+      : fact.key === "class"
+        ? [
+            {
+              ...fact,
+              value: WORDS.classAndYear(fact.value, year.value),
+            },
+          ]
+        : [fact],
+  );
+}
+
 /** A fact's Copy (an email or a number only), or `null` for none. */
 export function memberFactCopy(
   fact: Pick<MemberFact, "key">,
@@ -607,9 +644,9 @@ export function memberFactCopy(
 }
 
 /**
- * What the page shows under the header: their line, pronouns and bio,
- * their facts (with how they joined, for an officer, and when), the number
- * and email Call, Text and Email use, their roles, highest first with the
+ * What the card shows under their name: their line, pronouns and bio,
+ * their facts (with how they joined, for an officer, and when), their
+ * number and email, their roles, highest first with the
  * Everyone role left out (three, then "N more"), their More details, and
  * Points with their place as its hover word.
  */
@@ -652,13 +689,11 @@ export function useMemberBody(member: MemberPageMember, dir: Directory) {
     alumnus,
     line,
     bio: member.bio?.trim() || null,
-    facts,
     /**
-     * The facts a member's card shows: all but the fraternal order, which is
-     * the Directory's to sort by (Paul, 2026-12-17: "more of an internal
-     * mechanism"); their full page keeps it.
+     * Their facts as their card shows them (`memberCardFacts`), the one
+     * place another member is read on either app (Paul, 2026-12-17).
      */
-    cardFacts: facts.filter((fact) => fact.key !== "order"),
+    facts: memberCardFacts(facts),
     details: memberDetails(member.custom_fields),
     phone: facts.find((fact) => fact.key === "phone")?.raw ?? null,
     email: member.email?.trim() || null,

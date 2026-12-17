@@ -171,7 +171,7 @@ describe("a channel's members on the phone", () => {
     );
     await act(async () => row.props.onPress());
     expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
-      "/member?member=a",
+      "/directory?member=a",
     );
   });
 

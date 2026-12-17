@@ -5,8 +5,8 @@ import { MemberPopout, useMemberPopout } from "./member-popout";
 
 /**
  * A member's card floating beside the name that opened it (Paul,
- * 2026-12-17). What the card holds is `MemberPane`'s `card` layout,
- * specified in `directory/member-pane.spec.tsx`; these pin how it opens,
+ * 2026-12-17). What the card holds is `MemberCard`, specified in
+ * `directory/member-card.spec.tsx`; these pin how it opens,
  * closes and hands focus back.
  */
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -24,8 +24,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     nameFor: (id: string) => (id === "u1" ? "Winston Hewitt" : null),
   }),
 }));
-vi.mock("../directory/member-pane", () => ({
-  MemberPane: ({
+vi.mock("../directory/member-card", () => ({
+  MemberCard: ({
     userId,
     onClose,
   }: {

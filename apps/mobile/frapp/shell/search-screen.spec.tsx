@@ -287,7 +287,7 @@ describe("the phone's search", () => {
     await press("Jordan Banquet");
     // A member's page takes search's place, so back lands on Chat.
     expect(vi.mocked(router.replace).mock.calls).toEqual([
-      ["/member?member=u2"],
+      ["/directory?member=u2"],
     ]);
     await press("banquet-planning");
     expect(vi.mocked(router.dismissTo).mock.calls.at(-1)).toEqual(["/chat"]);

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FrappClientProvider } from "@repo/hooks";
-import { MemberPane } from "./member-pane";
+import { MemberCard } from "./member-card";
 
 /**
  * A member opened beside the Directory (#6454, 3D3; R8Member, R8Exec,
@@ -100,7 +100,11 @@ vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks/use-points", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-points")>()),
-  useMemberPoints: (_id: string, _window: string, options: { enabled: boolean }) => ({
+  useMemberPoints: (
+    _id: string,
+    _window: string,
+    options: { enabled: boolean },
+  ) => ({
     data: options.enabled ? state.memberPoints : undefined,
     isError: false,
     isFetching: false,
@@ -144,7 +148,10 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
     isPending: false,
   }),
   // The Roles list's take (`useTakeRole`).
-  useUpdateMemberRoles: () => ({ mutateAsync: state.setRoles, isPending: false }),
+  useUpdateMemberRoles: () => ({
+    mutateAsync: state.setRoles,
+    isPending: false,
+  }),
   useRemoveMember: () => ({ mutate: state.remove, isPending: false }),
   // The members Adjust can pick from.
   useMembers: () => ({ data: [state.member].filter(Boolean) }),
@@ -194,7 +201,12 @@ function dir(overrides: Record<string, unknown> = {}) {
     chapterName: "Northfield",
     classWord: "Pledge class",
     orderWord: "Bond number",
-    pointWords: { point: "point", points: "points", Point: "Point", Points: "Points" },
+    pointWords: {
+      point: "point",
+      points: "points",
+      Point: "Point",
+      Points: "Points",
+    },
     classNameOf: (id: string | null) => (id === "c1" ? "Fall 2024" : null),
     placeOf: () => 7,
     counts: { actives: 47, alumni: 212, invited: 0 },
@@ -235,7 +247,7 @@ function withClient(node: ReactNode) {
 function open(overrides: Record<string, unknown> = {}, props = {}) {
   return render(
     withClient(
-      <MemberPane
+      <MemberCard
         userId={COLE.user_id}
         dir={dir(overrides)}
         gone={false}
@@ -260,34 +272,31 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("MemberPane", () => {
-  it("reads like a contact: Message, Call and Text, bio, facts, roles, points", () => {
+describe("MemberCard", () => {
+  it("reads like a short contact: Message, bio, facts, roles, points", () => {
     open();
     expect(
       screen.getByRole("heading", { level: 2, name: "Cole Hartman" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Recruitment Chair")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Message" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Call" })).toHaveAttribute(
-      "href",
-      "tel:+15185550142",
-    );
-    expect(screen.getByRole("link", { name: "Text" })).toHaveAttribute(
-      "href",
-      "sms:+15185550142",
-    );
-    // Each fact a short line of its own (#7898 rows 4 and 14): the order
-    // place in the chapter's word, pronouns, and when they joined.
+    // A phone link has nowhere to go on a computer (Paul, 2026-12-17): the
+    // number copies instead.
+    expect(screen.queryByRole("link", { name: "Call" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Text" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Call" })).toBeNull();
+    // Each fact a short line (#7898 row 4): class and year as one, without
+    // the fraternal order the Directory sorts by, pronouns, and when they
+    // joined.
     const facts = screen.getByRole("list", { name: "Cole Hartman" });
-    expect(facts).toHaveTextContent("Pledge classFall 2024");
-    expect(facts).toHaveTextContent("Bond number7");
+    expect(facts).toHaveTextContent("Pledge classFall 2024, graduating 2027");
+    expect(facts).not.toHaveTextContent("Graduating");
+    expect(facts).not.toHaveTextContent("Bond number");
     expect(facts).toHaveTextContent("Pronounshe/him");
     expect(facts).toHaveTextContent("Member sinceSeptember 2025");
     expect(screen.queryByText(/number 7/)).toBeNull();
     expect(screen.getByText("March 4")).toBeInTheDocument();
-    expect(
-      screen.getByText("Runs the spring rush table."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Runs the spring rush table.")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Copy email" }),
     ).toBeInTheDocument();
@@ -298,9 +307,11 @@ describe("MemberPane", () => {
     expect(screen.getByText("Role rec")).toBeInTheDocument();
     expect(screen.queryByText("Role a")).toBeNull();
     expect(screen.getByRole("button", { name: "3 more" })).toBeInTheDocument();
-    // Points is the total; the place is its hover word, never "212 · 3rd".
-    const points = screen.getByRole("list", { name: "Points" });
-    expect(points).toHaveTextContent("Points212, 3rd of 47");
+    // Points is the total, last in the facts; the place is its hover word,
+    // never "212 · 3rd".
+    expect(within(facts).getAllByRole("listitem").at(-1)).toHaveTextContent(
+      "Points212, 3rd of 47",
+    );
     expect(screen.queryByText(/212 ·/)).toBeNull();
   });
 
@@ -314,7 +325,7 @@ describe("MemberPane", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows the chapter's More details they may see, and no section without any", () => {
+  it("lists the chapter's More details they may see with their facts", () => {
     state.member = {
       ...COLE,
       custom_fields: [
@@ -324,14 +335,11 @@ describe("MemberPane", () => {
       ],
     };
     open();
-    const details = screen.getByRole("list", { name: "More details" });
-    expect(details).toHaveTextContent("T-shirt sizeL");
-    expect(details).toHaveTextContent("DrivesYes");
-    expect(details).not.toHaveTextContent("Allergies");
-    cleanup();
-    state.member = { ...COLE };
-    open();
-    expect(screen.queryByRole("list", { name: "More details" })).toBeNull();
+    const facts = screen.getByRole("list", { name: "Cole Hartman" });
+    expect(facts).toHaveTextContent("T-shirt sizeL");
+    expect(facts).toHaveTextContent("DrivesYes");
+    expect(facts).not.toHaveTextContent("Allergies");
+    expect(screen.queryByText("More details")).toBeNull();
   });
 
   it("shows a member holding 14 roles as three, then 11 more (3D7 scale)", async () => {
@@ -373,7 +381,7 @@ describe("MemberPane", () => {
     expect(screen.queryByRole("button", { name: "Message" })).toBeNull();
   });
 
-  it("leads an alumnus with where they are now, with Email and no points", () => {
+  it("leads an alumnus with where they are now, with no points", () => {
     state.member = {
       ...COLE,
       is_alumni: true,
@@ -390,11 +398,10 @@ describe("MemberPane", () => {
     });
     const facts = screen.getAllByRole("listitem");
     expect(facts[0]).toHaveTextContent("Works atHalden Partners");
-    expect(screen.getByRole("link", { name: "Email" })).toHaveAttribute(
-      "href",
-      "mailto:cole.hartman@example.edu",
-    );
-    expect(screen.queryByRole("link", { name: "Call" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Copy email" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Email" })).toBeNull();
     expect(screen.queryByText(/3rd of 47/)).toBeNull();
   });
 
@@ -426,7 +433,7 @@ describe("MemberPane", () => {
     expect(screen.getAllByRole("separator")).toHaveLength(1);
   });
 
-  it("orders an exec's \"...\" as the shared model does, with Adjust in it and not on the page", async () => {
+  it('orders an exec\'s "..." as the shared model does, with Adjust in it and not on the page', async () => {
     state.permissions = ["points:view_all", "points:adjust", "roles:manage"];
     state.member = {
       ...COLE,
@@ -552,7 +559,7 @@ describe("MemberPane", () => {
     expect(screen.getByRole("dialog", { name: "Roles" })).toBeInTheDocument();
   });
 
-  it("restores extension requests from \"...\" for whoever manages tasks", async () => {
+  it('restores extension requests from "..." for whoever manages tasks', async () => {
     state.permissions = ["tasks:manage"];
     state.blockedFromExtensions = [{ user_id: COLE.user_id }];
     state.restore.mockImplementation(
@@ -606,7 +613,7 @@ describe("MemberPane", () => {
     ).toBeNull();
   });
 
-  it("offers nothing behind \"...\" on your own page", () => {
+  it('offers nothing behind "..." on your own page', () => {
     open({ viewerId: COLE.user_id });
     expect(
       screen.queryByRole("button", { name: "More for Cole Hartman" }),
@@ -697,7 +704,7 @@ describe("MemberPane", () => {
     state.memberError = true;
     render(
       withClient(
-        <MemberPane userId="gone" dir={dir()} gone onClose={vi.fn()} />,
+        <MemberCard userId="gone" dir={dir()} gone onClose={vi.fn()} />,
       ),
     );
     expect(
@@ -799,7 +806,9 @@ describe("MemberPane", () => {
         name: "Mute Cole Hartman in all channels",
       });
       expect(within(dialog).queryByText("Where")).toBeNull();
-      await userEvent.click(within(dialog).getByRole("button", { name: "Mute" }));
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Mute" }),
+      );
       expect(state.mute).toHaveBeenCalledWith({
         memberId: "m-cole",
         channelId: null,
@@ -859,12 +868,13 @@ describe("MemberPane", () => {
       await userEvent.click(
         screen.getByRole("menuitem", { name: "Block Cole Hartman" }),
       );
-      const dialog = screen.getByRole("dialog", { name: "Block Cole Hartman?" });
-      await userEvent.click(within(dialog).getByRole("button", { name: "Block" }));
-      expect(state.block).toHaveBeenCalledWith(
-        COLE.user_id,
-        expect.anything(),
+      const dialog = screen.getByRole("dialog", {
+        name: "Block Cole Hartman?",
+      });
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Block" }),
       );
+      expect(state.block).toHaveBeenCalledWith(COLE.user_id, expect.anything());
       expect(state.toast).toHaveBeenCalledWith({
         line: "Cole Hartman is blocked",
       });
@@ -921,10 +931,12 @@ describe("MemberPane", () => {
       ],
     };
 
-    it("shows a ledger reader every line behind the number, newest first", () => {
+    it("opens a ledger reader every line behind the number from Points, and Back", async () => {
       state.permissions = ["points:view_all"];
       state.memberPoints = LEDGER;
       open();
+      expect(screen.queryByRole("list", { name: "History" })).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: /^212/ }));
       const history = screen.getByRole("list", { name: "History" });
       const rows = within(history).getAllByRole("listitem");
       expect(rows).toHaveLength(2);
@@ -933,23 +945,28 @@ describe("MemberPane", () => {
       expect(rows[1]).toHaveTextContent("-5");
       // Reading only: no Adjust without points:adjust.
       expect(screen.queryByRole("button", { name: /^Adjust/ })).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "Back" }));
+      expect(screen.queryByRole("list", { name: "History" })).toBeNull();
+      expect(
+        screen.getByRole("button", { name: "Message" }),
+      ).toBeInTheDocument();
     });
 
     it("shows a member no one's ledger, only the place every member sees", () => {
       state.memberPoints = LEDGER;
       open();
-      expect(screen.queryByRole("list", { name: "History" })).toBeNull();
-      expect(screen.getByRole("list", { name: "Points" })).toHaveTextContent(
-        "212, 3rd of 47",
-      );
+      // The number is no button: there is nothing behind it for them.
+      expect(screen.queryByRole("button", { name: /^212/ })).toBeNull();
+      expect(
+        screen.getByText("3rd of 47", { exact: false }),
+      ).toBeInTheDocument();
     });
 
-    it("opens Adjust on them from \"...\" for an officer who may adjust", async () => {
+    it('opens Adjust on them from "..." for an officer who may adjust', async () => {
       state.permissions = ["points:view_all", "points:adjust"];
       state.memberPoints = LEDGER;
       open();
-      // The history keeps its lines; Adjust is no button on the page.
-      expect(screen.getByRole("list", { name: "History" })).toBeInTheDocument();
+      // Adjust is no button on the card.
       expect(screen.queryByRole("button", { name: /^Adjust/ })).toBeNull();
       await userEvent.click(
         screen.getByRole("button", { name: "More for Cole Hartman" }),
@@ -966,7 +983,7 @@ describe("MemberPane", () => {
   });
 });
 
-describe("MemberPane as the profile popout (Paul, 2026-12-17)", () => {
+describe("MemberCard's head (Paul, 2026-12-17)", () => {
   const titled = {
     titleOf: () => "Role rec",
     heldRolesOf: (ids: string[]) =>
@@ -980,7 +997,7 @@ describe("MemberPane as the profile popout (Paul, 2026-12-17)", () => {
   };
 
   it("leads with their title as a chip in its colour, under the name", () => {
-    open(titled, { layout: "card", onOpenFull: vi.fn() });
+    open(titled);
     const title = screen.getByText("Role rec").closest("span[style]");
     expect(title).toHaveStyle({ color: "#E5484D" });
     // The title leads; two more roles fill the row, then the fold.
@@ -991,20 +1008,16 @@ describe("MemberPane as the profile popout (Paul, 2026-12-17)", () => {
   });
 
   it("leaves out the fraternal order, which the Directory sorts by", () => {
-    open(titled, { layout: "card", onOpenFull: vi.fn() });
+    open(titled);
     const facts = screen.getByRole("list", { name: "Cole Hartman" });
     expect(facts).toHaveTextContent("Pledge classFall 2024");
     expect(facts).not.toHaveTextContent("Bond number");
   });
 
-  it("opens the full profile from its foot, and closes with its X", async () => {
-    const onOpenFull = vi.fn();
+  it("has no full profile to open, and closes with its X", async () => {
     const onClose = vi.fn();
-    open(titled, { layout: "card", onOpenFull, onClose });
-    await userEvent.click(
-      screen.getByRole("button", { name: "Open full profile" }),
-    );
-    expect(onOpenFull).toHaveBeenCalled();
+    open(titled, { onClose });
+    expect(screen.queryByText("Open full profile")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalled();
   });

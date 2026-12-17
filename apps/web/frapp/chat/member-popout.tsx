@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import { useDirectory, useMemberDisplayNames } from "@repo/hooks";
+import {
+  useDirectory,
+  useMemberDisplayNames,
+  type Directory,
+} from "@repo/hooks";
 import { directoryModulesOn } from "@repo/hooks/directory-views";
-import { MemberPane } from "../directory/member-pane";
-import { memberAddress } from "../shell/pages";
+import { MemberCard } from "../directory/member-card";
 import { FLOAT_ROOM_CLASS, Popover } from "../ui/popover";
 import { useChapterModules } from "./chapter-modules";
 
@@ -15,9 +17,10 @@ export type MemberPopoutTarget = {
   anchor: HTMLElement;
   /**
    * The member list opens it to its left, over the conversation; a name in
-   * the conversation opens it to its right (Paul, 2026-12-17).
+   * the conversation opens it to its right (Paul, 2026-12-17); a row of the
+   * Directory, which spans its pane, under itself at its end.
    */
-  side: "left" | "right";
+  side: "left" | "right" | "bottom";
 };
 
 /**
@@ -38,20 +41,34 @@ export function useMemberPopout() {
 }
 
 /**
- * A member's card, floating beside the name, face, `@` chip or member-list
- * row that opened it (#3726; Paul, 2026-12-17: "pop out as a popup ... NOT
- * ITS OWN SCREEN ... a giant version of the popup menus"). It is the
- * Directory's member pane drawn as a card (`MemberPane`'s `card` layout), so
- * it reads and offers what the Directory does; "Open full profile" opens
- * that page. The conversation and its side pane stay where they were, as
- * Discord's member card leaves its list.
+ * A member's card, floating beside the name, face, `@` chip or row that
+ * opened it (#3726; Paul, 2026-12-17: "pop out as a popup ... NOT ITS OWN
+ * SCREEN ... a giant version of the popup menus"). It is the one place
+ * another member is read on web (`directory/member-card.tsx`): chat's names
+ * and member list open it, and so does the Directory, with its own list
+ * (`dir`) so an alumnus it lists reads as one. The conversation or list and
+ * its side pane stay where they were, as Discord's member card leaves its
+ * list. It stays inside the window while what opened it scrolls
+ * (`ui/popover.tsx`).
  */
 export function MemberPopout({
   target,
   onClose,
+  dir,
+  gone = false,
+  within,
 }: {
   target: MemberPopoutTarget | null;
   onClose: () => void;
+  /** The list it was opened from; chat's actives when absent. */
+  dir?: Directory;
+  /** That list was read again and still doesn't hold them. */
+  gone?: boolean;
+  /**
+   * A list whose rows each open a member: a press on a row leaves the card
+   * for that row to replace, rather than closing it under the press.
+   */
+  within?: HTMLElement | null;
 }) {
   const { nameFor } = useMemberDisplayNames();
   // Whether a press outside closed it, which leaves focus where it landed.
@@ -65,7 +82,7 @@ export function MemberPopout({
       }}
       anchorElement={target.anchor}
       side={target.side}
-      align="start"
+      align={target.side === "bottom" ? "end" : "start"}
       width="memberCard"
       padded={false}
       label={nameFor(target.userId) || undefined}
@@ -74,9 +91,16 @@ export function MemberPopout({
         // A press on the name that opened it is that name's own toggle
         // (`useMemberPopout`): left to close it here, the click after
         // would open it again.
+        // A press on another row of the list it came from opens that
+        // member in its place.
+        const onRow =
+          event.target instanceof Element &&
+          within?.contains(event.target) &&
+          event.target.closest('[role="listitem"]') !== null;
         if (
-          event.target instanceof Node &&
-          target.anchor.contains(event.target)
+          (event.target instanceof Node &&
+            target.anchor.contains(event.target)) ||
+          onRow
         ) {
           event.preventDefault();
           return;
@@ -94,23 +118,33 @@ export function MemberPopout({
           target.anchor.focus({ preventScroll: true });
       }}
     >
-      <MemberCardBody
-        key={target.userId}
-        userId={target.userId}
-        onClose={onClose}
-      />
+      {dir ? (
+        <MemberCard
+          key={target.userId}
+          userId={target.userId}
+          dir={dir}
+          gone={gone}
+          onClose={onClose}
+        />
+      ) : (
+        <ChatMemberCard
+          key={target.userId}
+          userId={target.userId}
+          onClose={onClose}
+        />
+      )}
     </Popover>
   );
 }
 
-function MemberCardBody({
+/** A card opened from chat, read against the chapter's actives. */
+function ChatMemberCard({
   userId,
   onClose,
 }: {
   userId: string;
   onClose: () => void;
 }) {
-  const router = useRouter();
   const modules = useChapterModules();
   const dir = useDirectory({
     list: "actives",
@@ -118,16 +152,6 @@ function MemberCardBody({
     ...directoryModulesOn(modules),
   });
   return (
-    <MemberPane
-      layout="card"
-      userId={userId}
-      dir={dir}
-      gone={false}
-      onClose={onClose}
-      onOpenFull={() => {
-        onClose();
-        router.push(memberAddress(userId));
-      }}
-    />
+    <MemberCard userId={userId} dir={dir} gone={false} onClose={onClose} />
   );
 }

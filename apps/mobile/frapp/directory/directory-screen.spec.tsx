@@ -266,7 +266,7 @@ describe("the Directory on the phone", () => {
     await draw();
     await press(/^Aaron Blake/);
     expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
-      "/member?member=u1",
+      "/directory?member=u1",
     );
   });
 
@@ -274,9 +274,7 @@ describe("the Directory on the phone", () => {
     state.dir = directory({ viewerId: "u1" });
     await draw();
     await press(/^Aaron Blake/);
-    expect(vi.mocked(useRouter)().dismissTo).toHaveBeenCalledWith(
-      "/profile",
-    );
+    expect(vi.mocked(useRouter)().dismissTo).toHaveBeenCalledWith("/profile");
     expect(vi.mocked(useRouter)().push).not.toHaveBeenCalled();
   });
 
@@ -340,7 +338,7 @@ describe("the Directory on the phone", () => {
     expect(text()).toContain(WORDS.nobodyYet);
     await press(/^President/);
     expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
-      "/member?member=u9",
+      "/directory?member=u9",
     );
     await press(/^Recruitment Committee/);
     expect(state.showRole).toHaveBeenCalledWith("rec");
@@ -605,30 +603,42 @@ describe("the Directory's fraternal order on the phone", () => {
   it.each([
     ["actives", DIRECTORY_SCALE.actives],
     ["alumni", DIRECTORY_SCALE.alumni],
-  ] as const)("draws all of a %s list of %i, each name and line on one line", async (list, count) => {
-    const rows = scaleRows(list);
-    state.dir = directory({ list, rows, shown: rows.length, total: rows.length });
-    await draw();
-    for (const each of [rows[0]!, rows.at(-1)!]) {
-      const name = tree!.root.find(
+  ] as const)(
+    "draws all of a %s list of %i, each name and line on one line",
+    async (list, count) => {
+      const rows = scaleRows(list);
+      state.dir = directory({
+        list,
+        rows,
+        shown: rows.length,
+        total: rows.length,
+      });
+      await draw();
+      for (const each of [rows[0]!, rows.at(-1)!]) {
+        const name = tree!.root.find(
+          (node) =>
+            (node.type as unknown) === "Text" &&
+            node.props.children === each.name,
+        );
+        expect(name.props.numberOfLines).toBe(1);
+        const lines = tree!.root.findAll(
+          (node) =>
+            (node.type as unknown) === "Text" &&
+            node.props.children === each.line,
+        );
+        expect(lines.length).toBeGreaterThan(0);
+        for (const line of lines) expect(line.props.numberOfLines).toBe(1);
+      }
+      const names = tree!.root.findAll(
         (node) =>
-          (node.type as unknown) === "Text" && node.props.children === each.name,
+          (node.type as unknown) === "Text" &&
+          rows.some((each) => each.name === node.props.children),
       );
-      expect(name.props.numberOfLines).toBe(1);
-      const lines = tree!.root.findAll(
-        (node) =>
-          (node.type as unknown) === "Text" && node.props.children === each.line,
+      expect(new Set(names.map((node) => node.props.children)).size).toBe(
+        count,
       );
-      expect(lines.length).toBeGreaterThan(0);
-      for (const line of lines) expect(line.props.numberOfLines).toBe(1);
-    }
-    const names = tree!.root.findAll(
-      (node) =>
-        (node.type as unknown) === "Text" &&
-        rows.some((each) => each.name === node.props.children),
-    );
-    expect(new Set(names.map((node) => node.props.children)).size).toBe(count);
-  });
+    },
+  );
 });
 
 describe("the Directory's header, by web's rule (#7898 row 13)", () => {

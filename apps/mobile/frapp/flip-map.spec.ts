@@ -202,7 +202,9 @@ describe("every old route lands on a screen", () => {
     expect(at("/activity", { review: "t-1" })).toBe(
       at("/task-details", { id: "t-1" }),
     );
-    expect(at("/member", { userId: "u-1" })).toMatch(/^\/member\?.*u-1/);
+    expect(at("/member", { userId: "u-1" })).toBe("/directory?member=u-1");
+    // The phone's old member page opens their card on the Directory.
+    expect(at("/member", { member: "u-1" })).toBe("/directory?member=u-1");
     expect(at("/directory")).toBe("/directory");
     expect(at("/invite")).toBe("/directory?list=invited");
     expect(at("/check-in", { event: "e-1", t: "tok" })).toBe(
@@ -224,9 +226,9 @@ describe("every old route lands on a screen", () => {
 
   it("leaves a new screen's own address as it came", () => {
     expect(arrivalOf({ pathname: "/event", params: { id: "e-1" } })).toBeNull();
-    expect(landing({ pathname: "/member", params: { id: "u-1" } }).path).toBe(
-      "/member?id=u-1",
-    );
+    expect(
+      landing({ pathname: "/directory", params: { member: "u-1" } }).path,
+    ).toBe("/directory?member=u-1");
   });
 });
 
@@ -383,10 +385,13 @@ describe("old links the system opens the app with", () => {
     ],
     ["/x/event?id=e-1", "/event?id=e-1"],
     ["exp://192.168.1.2:8081/--/x/task?id=t-1", "/task?id=t-1"],
-  ])("opens a link on the preview's old /x prefix (%s) without it", (link, path) => {
-    expect(systemLinkPath(link, [])).toBe(path);
-    expect(landsOnScreen(path)).toBe(true);
-  });
+  ])(
+    "opens a link on the preview's old /x prefix (%s) without it",
+    (link, path) => {
+      expect(systemLinkPath(link, [])).toBe(path);
+      expect(landsOnScreen(path)).toBe(true);
+    },
+  );
 
   it("passes a new screen's link on as it came", () => {
     expect(systemLinkPath("/event?id=e-1", [])).toBe("/event?id=e-1");

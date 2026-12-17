@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import {
@@ -27,8 +27,9 @@ import {
   addPledgeClassLabel,
 } from "@repo/validation";
 import { useChapterModules } from "../chat/chapter-modules";
-import { personPath } from "../shell/places";
-import { useShellNav } from "../shell/use-shell-nav";
+import { MEMBER_PARAM } from "../shell/places";
+import { useOpenMember } from "./member-sheet";
+import { firstParam } from "@/lib/route-params";
 import { color, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
 import { Chip } from "../ui/chip";
@@ -77,8 +78,10 @@ import { useDirectoryRowActions } from "./row-actions";
  * on the phone"). Filters that are on show as chips you can take off, with
  * how many are left.
  *
- * A row opens the member's page (`personPath`: yours is your Profile tab), a screen of its own (R8Phones:
- * no small card first). A long press on it opens Message, Roles and Block
+ * A row opens the member's card over the list (`useOpenMember`; yours
+ * opens your Profile tab), the one way to read a member (Paul, 2026-12-17:
+ * one card, no full profile), and `?member=` opens it there from a link,
+ * the bell or Search (`memberPath`). A long press on it opens Message, Roles and Block
  * (`row-actions.tsx`, #7898 row 7).
  *
  * Sorted in the chapter's fraternal order, Actives are grouped by class with
@@ -96,10 +99,12 @@ export function DirectoryScreen({
    */
   opensOn?: DirectoryList;
 } = {}) {
-  const nav = useShellNav();
   const modules = useChapterModules();
   const [asked, setAsked] = useState<DirectoryList>(opensOn);
-  const params = useLocalSearchParams<{ [DIRECTORY_SORT_PARAM]?: string }>();
+  const params = useLocalSearchParams<{
+    [DIRECTORY_SORT_PARAM]?: string;
+    [MEMBER_PARAM]?: string | string[];
+  }>();
   const [sort, setSort] = useState<string | null>(
     params[DIRECTORY_SORT_PARAM] === ORDER_SORT ? ORDER_SORT : null,
   );
@@ -122,7 +127,16 @@ export function DirectoryScreen({
   const noClasses = dir.can.order && classesRead.data?.length === 0;
   const [addingClass, setAddingClass] = useState(false);
   // Your own row opens your Profile, as web's does (#7546).
-  const openMember = (userId: string) => nav(personPath(userId, dir.viewerId));
+  const openMember = useOpenMember(dir.viewerId);
+  // A link, the bell or Search names a member: their card opens once the
+  // list knows who you are, so your own opens your Profile instead.
+  const linked = firstParam(params[MEMBER_PARAM]);
+  const opened = useRef<string | null>(null);
+  useEffect(() => {
+    if (!linked || !dir.viewerId || opened.current === linked) return;
+    opened.current = linked;
+    openMember(linked);
+  }, [linked, dir.viewerId, openMember]);
   const setList = (next: DirectoryList) => {
     mode.leave();
     setEditing(false);

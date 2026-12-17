@@ -36,6 +36,7 @@ import {
   eventPath,
   meetingMinutesPartPath,
   meetingMinutesPath,
+  MEMBER_PARAM,
   memberPath,
   minutesPartPath,
   minutesPath,
@@ -275,8 +276,14 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, Opener>> = {
     const event = one(params, "eventId");
     return event ? eventPath(event, { tab: "people" }) : TABS.calendar.path;
   },
-  "/directory": (params) =>
-    directoryPath(one(params, "list") === "invited" ? "invited" : undefined),
+  // The Directory, on Invited, or with a member's card open over it.
+  "/directory": (params) => {
+    const member = one(params, MEMBER_PARAM);
+    if (member) return memberPath(member);
+    return directoryPath(
+      one(params, "list") === "invited" ? "invited" : undefined,
+    );
+  },
   // Documents, bare or on its Minutes view (3C13, #7305).
   "/documents": (params) =>
     one(params, "type") === MINUTES_TYPE_PARAM_VALUE
@@ -296,9 +303,11 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, Opener>> = {
   // the class, where joining now asks them.
   "/finish-profile": () => WELCOME_FLOW_PATH,
   "/invite": () => directoryPath("invited"),
+  // Before 2026-12-17 the phone had a member page of its own here,
+  // `/member?member=`; its links now open their card on the Directory.
   "/member": (params) => {
-    const userId = one(params, "userId");
-    return userId ? memberPath(userId) : asItCame(SHELL_PATHS.member, params);
+    const userId = one(params, "userId") ?? one(params, "member");
+    return userId ? memberPath(userId) : PLACE_PATHS.directory;
   },
   "/member-field": () =>
     settingsPageRoute({ id: "members" }, { view: "fields" }),

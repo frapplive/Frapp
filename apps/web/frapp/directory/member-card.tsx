@@ -1,10 +1,9 @@
 "use client";
 
-import { type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   DIRECTORY_WORDS as WORDS,
-  dialable,
   useMemberByUserId,
   useMemberDisplayNames,
   type Directory,
@@ -54,8 +53,6 @@ import { Face } from "../ui/face";
 import { Field, TextField } from "../ui/field";
 import { HoverWord } from "../ui/hover-word";
 import { type MenuEntry } from "../ui/menu";
-import { Pane, PaneBody } from "../ui/pane";
-import { PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
@@ -72,17 +69,25 @@ import { MoreMenu } from "../ui/menu";
 import { CONTROL_WORDS, MEMBER_CONTACT_COPY } from "@repo/validation";
 
 /**
- * A member, opened beside the Directory (R8Member, R8Exec, R15Directory's
- * alumnus and officer's "..."; #6454 step 3D3, #7898). It reads like a
- * contact: their face with their presence, their name with its marks (a
- * running timeout, each mute, a block on asking for more time, the phone
- * app's reach: symbols, their word on hover), their custom status, then
- * Message, Call and Text sized to their words, their bio, their facts as
- * plain lines (each email and number with Copy), their roles as chips, three
- * and "N more", their More details, then Points with their place as its
- * hover word. An alumnus leads with where they are now and has Email instead
- * of Call and Text, and no points. An officer on a member who has no base
+ * A member's card: the one place another member is read on web (Paul,
+ * 2026-12-17: "lets lean those out ... getting rid of the full profile
+ * view"). A name in chat, a row of a channel's members and a row of the
+ * Directory all float it beside what was pressed (`chat/member-popout.tsx`),
+ * as Discord's member card. It reads like a contact, short: a band in their
+ * title's colour behind their face, with "..." and Close on it; their name
+ * with its marks (a running timeout, each mute, a block on asking for more
+ * time, the phone app's reach: symbols, their word on hover); their roles
+ * as chips, their title first, three and "N more"; their custom status;
+ * Message; their bio; then their facts and the chapter's More details as
+ * one short list (each email and number with Copy), Points last with their
+ * place as its hover word. For an officer who reads the ledger, Points
+ * opens their history in the card, with Back. An alumnus leads with where
+ * they are now, and has no points. An officer on a member who has no base
  * role yet sees it, with Add role beside it.
+ *
+ * There is no Call or Text: a phone link has nowhere to go on a computer
+ * (Paul, 2026-12-17: "why do we have call and text options when you can't
+ * do that?"). The number copies. The phone's card offers them on the number.
  *
  * The rest is behind "...", each only for someone who may use it, in one
  * order on both apps (`memberMenuActions`): Roles (gives and takes, a
@@ -91,39 +96,23 @@ import { CONTROL_WORDS, MEMBER_CONTACT_COPY } from "@repo/validation";
  * Block or Unblock and Remove from the chapter last and red, after asking.
  * A viewer with none of those gets Message and Copy before Block. The
  * moderation forms are chat's own (`chat/moderation-dialogs.tsx`).
- *
- * As a `card` it is what a name opens in chat (`chat/member-popout.tsx`,
- * Paul 2026-12-17): the same member, read and offered the same way, in a
- * floating card with a band in their title's colour behind their face,
- * "..." and Close on the band, and no History or More details; "Open full
- * profile" at its foot opens this pane in the Directory.
  */
-export function MemberPane({
+export function MemberCard({
   userId,
   dir,
   gone,
   onClose,
-  back,
-  layout = "pane",
-  onOpenFull,
 }: {
   userId: string;
   dir: Directory;
   /** The list was read again and still doesn't hold them. */
   gone: boolean;
-  onOpenMember?: (userId: string) => void;
   onClose: () => void;
-  back?: { to: string; onBack: () => void };
-  /** A pane beside a list, or the card a name opens (`chat/member-popout.tsx`). */
-  layout?: "pane" | "card";
-  /** The card's "Open full profile". */
-  onOpenFull?: () => void;
 }) {
-  const card = layout === "card";
   const router = useRouter();
   const modules = useChapterModules();
   // Read here as well as in the page's hook (one cached read), so the plain
-  // "..." can offer Copy for what the page shows.
+  // "..." can offer Copy for what the card shows.
   const read = useMemberByUserId(userId).data;
   const known = dir.rowFor(userId)?.member;
   const shownName = dir.rowFor(userId)?.name ?? read?.display_name ?? "";
@@ -180,46 +169,26 @@ export function MemberPane({
   const unmuteTarget = page.unmuting
     ? {
         ...target,
-        channel: { id: page.unmuting.channelId, name: page.unmuting.channelName },
+        channel: {
+          id: page.unmuting.channelId,
+          name: page.unmuting.channelName,
+        },
       }
     : null;
   const lift = useLiftTimeoutAsk(askedFor("liftTimeout"), memberId);
   const unmute = useUnmuteAsk(unmuteTarget, memberId);
   const unblock = useUnblockAsk(askedFor("unblock"));
 
-  const header = (more?: readonly MenuEntry[]) => (
-    <PaneHeader
-      title={name || WORDS.title}
-      compact
-      titleHidden={Boolean(name)}
-      back={back}
-      more={more}
-      onClose={back ? undefined : onClose}
-    />
-  );
-
   if (!member) {
-    if (card) {
-      return (
-        <MemberCard onOpenFull={onOpenFull}>
-          <CardBand band={roleBand(null)} more={undefined} onClose={onClose} />
-          <div className="fr:px-5 fr:pt-4 fr:pb-5">
-            {gone || page.read.isError ? (
-              <EmptyLine>{WORDS.memberGone}</EmptyLine>
-            ) : (
-              <Skeleton label={WORDS.memberLoading}>
-                <SkeletonRow lead="person" />
-                <SkeletonRow lead="none" />
-              </Skeleton>
-            )}
-          </div>
-        </MemberCard>
-      );
-    }
     return (
-      <Pane width={back ? "fill" : "side"}>
-        {header()}
-        <PaneBody>
+      <div className="fr:flex fr:flex-col">
+        <CardBand
+          band={roleBand(null)}
+          more={undefined}
+          moreLabel={CONTROL_WORDS.more}
+          onClose={onClose}
+        />
+        <div className="fr:px-5 fr:pt-4 fr:pb-5">
           {gone || page.read.isError ? (
             <EmptyLine>{WORDS.memberGone}</EmptyLine>
           ) : (
@@ -228,28 +197,25 @@ export function MemberPane({
               <SkeletonRow lead="none" />
             </Skeleton>
           )}
-        </PaneBody>
-      </Pane>
+        </div>
+      </div>
     );
   }
 
-  const entries: MenuEntry[] = page.entries;
-
-  const body = (
-    <MemberBody
-      member={member}
-      name={name}
-      dir={dir}
-      marks={page.marks}
-      messaging={messaging}
-      onAddRole={
-        givable.length > 0 && profile ? () => setAsking("role") : undefined
-      }
-      card={card ? { more: entries, onClose } : null}
-    />
-  );
-  const dialogs = (
-    <>
+  return (
+    <div className="fr:flex fr:flex-col">
+      <MemberBody
+        member={member}
+        name={name}
+        dir={dir}
+        marks={page.marks}
+        messaging={messaging}
+        onAddRole={
+          givable.length > 0 && profile ? () => setAsking("role") : undefined
+        }
+        more={page.entries}
+        onClose={onClose}
+      />
       {profile ? (
         <>
           <EditNameDialog
@@ -315,29 +281,8 @@ export function MemberPane({
         onClose={closeAsk}
         onNotAMember={closeAsk}
       />
-      <AskFirst
-        open={asking === "unblock"}
-        onClose={closeAsk}
-        {...unblock}
-      />
-    </>
-  );
-
-  if (card) {
-    return (
-      <MemberCard onOpenFull={onOpenFull}>
-        {body}
-        {dialogs}
-      </MemberCard>
-    );
-  }
-
-  return (
-    <Pane width={back ? "fill" : "side"}>
-      {header(entries)}
-      <PaneBody>{body}</PaneBody>
-      {dialogs}
-    </Pane>
+      <AskFirst open={asking === "unblock"} onClose={closeAsk} {...unblock} />
+    </div>
   );
 }
 
@@ -369,169 +314,170 @@ function MemberBody({
   marks,
   messaging,
   onAddRole,
-  card,
+  more,
+  onClose,
 }: {
   member: MemberPageMember;
   name: string;
   dir: Directory;
-  /** A running timeout, each mute, a block on more time, the phone app's reach. */
+  /** The marks beside their name (`useMemberPage`). */
   marks: readonly MemberMark[];
   messaging: Messaging;
   /** Absent when the viewer may give this member no role. */
   onAddRole?: () => void;
-  /** Drawn as the card a name opens: its band's "..." and Close. */
-  card: { more: readonly MenuEntry[]; onClose: () => void } | null;
+  /** Their "..." on the band. */
+  more: readonly MenuEntry[];
+  onClose: () => void;
 }) {
   const words = usePointWords();
   const faces = useMemberDisplayNames();
   const presence = useChapterPresenceContext();
   const userId = member.user_id;
   const body = useMemberBody(member, dir);
-  const { alumnus, line, phone, email, titleRole, cut, missingBase } = body;
-  const facts = card ? body.cardFacts : body.facts;
-  const face = (
-    <Face
-      size={card ? "card" : "large"}
-      name={name}
-      src={faces.avatarFor(userId)}
-      tint={faces.avatarTintFor(userId)}
-      away={awayWordOf(presence, userId)}
+  const { alumnus, line, titleRole, cut, missingBase } = body;
+  // An officer who reads the ledger opens their points history in the card.
+  const history = useMemberPointsHistory(
+    userId,
+    dir.modules.points && !alumnus && userId !== dir.viewerId,
+  );
+  const [showsHistory, setShowsHistory] = useState(false);
+  const custom = presence.lineOf(userId);
+  const { state: messageState, pending: messagePending, message } = messaging;
+
+  const band = (
+    <CardBand
+      band={roleBand(titleRole?.color ?? null)}
+      more={more}
+      moreLabel={WORDS.memberActions(name)}
+      onClose={onClose}
     />
   );
-  const custom = presence.lineOf(userId);
-  const {
-    state: messageState,
-    pending: messagePending,
-    message,
-  } = messaging;
 
-  const content = (
-    <div
-      className={cn("fr:flex fr:flex-col fr:gap-5", card && "fr:px-5 fr:pb-5")}
-    >
-      <div className="fr:flex fr:flex-col fr:gap-3">
-        {card ? (
-          // Half over the band, ringed in the card's own colour.
-          <span className="fr:-mt-10 fr:self-start fr:rounded-full fr:border-4 fr:border-float fr:bg-float">
-            {face}
-          </span>
-        ) : (
-          face
-        )}
-        <div className="fr:flex fr:min-w-0 fr:flex-col fr:gap-2">
-          <div className="fr:flex fr:min-w-0 fr:items-center fr:gap-1">
-            <h2 className="fr:m-0 fr:min-w-0 fr:truncate fr:text-display">
+  if (showsHistory && history.shown) {
+    return (
+      <>
+        {band}
+        <div className="fr:flex fr:flex-col fr:gap-3 fr:px-5 fr:pt-3 fr:pb-5">
+          <div className="fr:flex fr:items-center fr:gap-2">
+            <IconButton
+              label={CONTROL_WORDS.back}
+              size="small"
+              onClick={() => setShowsHistory(false)}
+            >
+              <S.back aria-hidden="true" />
+            </IconButton>
+            <h2 className="fr:m-0 fr:min-w-0 fr:truncate fr:text-label fr:font-semibold fr:text-text">
               {name}
             </h2>
-            {marks.map((mark) => (
-              <StatusSymbol
-                key={mark.key}
-                status={mark.status}
-                word={mark.word}
-                detail={mark.detail}
-              />
-            ))}
           </div>
-          {/* The title chip says the office, except beside No base role
-              yet, where the roles stay folded and the line says it. */}
-          {line && (!titleRole || missingBase) ? (
-            <p className="fr:m-0 fr:text-meta fr:text-text-muted">{line}</p>
-          ) : null}
-          {!missingBase ? (
-            <MemberRoleLine
-              titleRole={titleRole}
-              cut={cut}
-              surface={card ? color.float : color.pane}
-              onToggle={body.setRolesOpen}
+          <PointsHistory history={history} />
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <>
+      {band}
+      <div className="fr:flex fr:flex-col fr:gap-4 fr:px-5 fr:pb-5">
+        <div className="fr:flex fr:flex-col fr:gap-3">
+          {/* Half over the band, ringed in the card's own colour. */}
+          <span className="fr:-mt-8 fr:self-start fr:rounded-full fr:border-4 fr:border-float fr:bg-float">
+            <Face
+              size="card"
+              name={name}
+              src={faces.avatarFor(userId)}
+              tint={faces.avatarTintFor(userId)}
+              away={awayWordOf(presence, userId)}
             />
+          </span>
+          <div className="fr:flex fr:min-w-0 fr:flex-col fr:gap-2">
+            <div className="fr:flex fr:min-w-0 fr:items-center fr:gap-1">
+              <h2 className="fr:m-0 fr:min-w-0 fr:truncate fr:text-display-small">
+                {name}
+              </h2>
+              {marks.map((mark) => (
+                <StatusSymbol
+                  key={mark.key}
+                  status={mark.status}
+                  word={mark.word}
+                  detail={mark.detail}
+                />
+              ))}
+            </div>
+            {/* The title chip says the office, except beside No base role
+                yet, where the roles stay folded and the line says it. */}
+            {line && (!titleRole || missingBase) ? (
+              <p className="fr:m-0 fr:text-meta fr:text-text-muted">{line}</p>
+            ) : null}
+            {!missingBase ? (
+              <MemberRoleLine
+                titleRole={titleRole}
+                cut={cut}
+                surface={color.float}
+                onToggle={body.setRolesOpen}
+              />
+            ) : null}
+            {custom ? (
+              <p className="fr:m-0 fr:truncate fr:text-meta fr:text-text-muted">
+                {custom}
+              </p>
+            ) : null}
+          </div>
+          {messageState.kind !== "hidden" ? (
+            <div className="fr:flex fr:items-center">
+              <Button
+                variant="main"
+                size="small"
+                pending={messagePending || messageState.kind === "checking"}
+                unmet={
+                  messageState.kind === "waitingForNetwork"
+                    ? messageRowDescription(messageState)
+                    : null
+                }
+                onClick={message}
+              >
+                {WORDS.message}
+              </Button>
+            </div>
           ) : null}
-          {custom ? (
-            <p className="fr:m-0 fr:truncate fr:text-meta fr:text-text-muted">
-              {custom}
+          {messageState.kind === "retry" || messageState.kind === "checking" ? (
+            <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+              {messageRowDescription(messageState)}
             </p>
           ) : null}
         </div>
-        <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2 fr:pointer-coarse:gap-y-4.5">
-          {messageState.kind !== "hidden" ? (
-            <Button
-              variant="main"
-              size="small"
-              pending={messagePending || messageState.kind === "checking"}
-              unmet={
-                messageState.kind === "waitingForNetwork"
-                  ? messageRowDescription(messageState)
-                  : null
-              }
-              onClick={message}
-            >
-              {WORDS.message}
-            </Button>
-          ) : null}
-          {alumnus ? (
-            email ? (
-              <Button size="small" asChild>
-                <a href={`mailto:${email}`}>{WORDS.email}</a>
-              </Button>
-            ) : null
-          ) : phone ? (
-            <>
-              <Button size="small" asChild>
-                <a href={`tel:${dialable(phone)}`}>{WORDS.call}</a>
-              </Button>
-              <Button size="small" asChild>
-                <a href={`sms:${dialable(phone)}`}>{WORDS.text}</a>
-              </Button>
-            </>
-          ) : null}
-        </div>
-        {messageState.kind === "retry" || messageState.kind === "checking" ? (
-          <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-            {messageRowDescription(messageState)}
+
+        {body.bio ? (
+          <p className="fr:m-0 fr:line-clamp-3 fr:whitespace-pre-line fr:text-body fr:text-text">
+            {body.bio}
           </p>
         ) : null}
-      </div>
 
-      {body.bio ? (
-        <p
-          className={cn(
-            "fr:m-0 fr:whitespace-pre-line fr:text-body fr:text-text",
-            card && "fr:line-clamp-3",
-          )}
-        >
-          {body.bio}
-        </p>
-      ) : null}
+        {missingBase ? (
+          <Section title={WORDS.roles}>
+            <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-1.5 fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5">
+              <Chip>{WORDS.noBaseRoleYet}</Chip>
+              {onAddRole ? (
+                <Chip tone="on" onPress={onAddRole}>
+                  {WORDS.addRole}
+                </Chip>
+              ) : null}
+            </div>
+          </Section>
+        ) : null}
 
-      {missingBase ? (
-        <Section title={WORDS.roles}>
-          <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-1.5 fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5">
-            <Chip>{WORDS.noBaseRoleYet}</Chip>
-            {onAddRole ? (
-              <Chip tone="on" onPress={onAddRole}>
-                {WORDS.addRole}
-              </Chip>
-            ) : null}
-          </div>
-        </Section>
-      ) : null}
-
-      {facts.length > 0 ? (
-        <Group aria-label={name}>
-          {facts.map((fact) => (
-            <FactRow
-              key={fact.key}
-              label={fact.label}
-              value={fact.value}
-              copy={memberFactCopy(fact, false)}
-              raw={fact.raw}
-            />
-          ))}
-        </Group>
-      ) : null}
-
-      {!card && body.details.length > 0 ? (
-        <Section title={WORDS.moreDetails}>
-          <Group aria-label={WORDS.moreDetails}>
+        {body.facts.length + body.details.length > 0 || body.points ? (
+          <div role="list" aria-label={name} className="fr:flex fr:flex-col">
+            {body.facts.map((fact) => (
+              <FactRow
+                key={fact.key}
+                label={fact.label}
+                value={fact.value}
+                copy={memberFactCopy(fact, false)}
+                raw={fact.raw}
+              />
+            ))}
             {body.details.map((detail) => (
               <FactRow
                 key={detail.id}
@@ -539,74 +485,24 @@ function MemberBody({
                 value={detail.value}
               />
             ))}
-          </Group>
-        </Section>
-      ) : null}
-
-      {body.points ? (
-        <Group aria-label={WORDS.points(words)}>
-          <div
-            role="listitem"
-            className="fr:flex fr:min-h-row fr:items-center fr:justify-between fr:gap-3 fr:px-control-inset fr:py-2"
-          >
-            <span className="fr:text-body fr:font-semibold fr:text-text">
-              {WORDS.points(words)}
-            </span>
-            <PointsTotal total={body.points.total} place={body.points.place} />
+            {body.points ? (
+              <FactRow
+                label={WORDS.points(words)}
+                value={
+                  <PointsTotal
+                    total={body.points.total}
+                    place={body.points.place}
+                    onOpen={
+                      history.shown ? () => setShowsHistory(true) : undefined
+                    }
+                  />
+                }
+              />
+            ) : null}
           </div>
-        </Group>
-      ) : null}
-      <PointsHistory
-        userId={userId}
-        shows={
-          !card && dir.modules.points && !alumnus && userId !== dir.viewerId
-        }
-      />
-    </div>
-  );
-  if (!card) return content;
-  return (
-    <>
-      <CardBand
-        band={roleBand(titleRole?.color ?? null)}
-        more={card.more}
-        onClose={card.onClose}
-      />
-      {content}
+        ) : null}
+      </div>
     </>
-  );
-}
-
-/**
- * The card a name opens (`chat/member-popout.tsx`): what it holds, then
- * "Open full profile" at its foot, which opens their page in the Directory.
- */
-function MemberCard({
-  onOpenFull,
-  children,
-}: {
-  onOpenFull?: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <div className="fr:flex fr:flex-col">
-      {children}
-      {onOpenFull ? (
-        <div className="fr:border-t fr:border-line fr:p-1.5">
-          <button
-            type="button"
-            onClick={onOpenFull}
-            className={cn(
-              "fr:flex fr:min-h-row fr:w-full fr:cursor-pointer fr:items-center fr:justify-between fr:rounded-tile fr:border-0 fr:bg-transparent fr:px-3.5 fr:font-sans fr:text-label fr:text-text-muted fr:hover:bg-fill-hover fr:hover:text-text",
-              FOCUS_CLASS,
-            )}
-          >
-            {WORDS.openFullProfile}
-            <S.open aria-hidden="true" className="fr:size-icon-small" />
-          </button>
-        </div>
-      ) : null}
-    </div>
   );
 }
 
@@ -618,10 +514,13 @@ function MemberCard({
 function CardBand({
   band,
   more,
+  moreLabel,
   onClose,
 }: {
   band: string;
   more: readonly MenuEntry[] | undefined;
+  /** "More for Cole Hartman". */
+  moreLabel: string;
   onClose: () => void;
 }) {
   return (
@@ -630,7 +529,7 @@ function CardBand({
       style={{ backgroundColor: band }}
     >
       {more && more.length > 0 ? (
-        <MoreMenu label={CONTROL_WORDS.more} entries={more} size="small" />
+        <MoreMenu label={moreLabel} entries={more} size="small" />
       ) : null}
       <IconButton label={CONTROL_WORDS.close} size="small" onClick={onClose}>
         <S.close aria-hidden="true" />
@@ -639,42 +538,63 @@ function CardBand({
   );
 }
 
-/** Their total, with their place as its word on hover or focus ("3rd of 47"). */
+/**
+ * Their total, with their place as its word on hover or focus ("3rd of 47").
+ * For an officer who reads the ledger it opens their history (`onOpen`).
+ */
 function PointsTotal({
   total,
   place,
+  onOpen,
 }: {
   total: string;
   place: string | null;
+  onOpen?: () => void;
 }) {
-  const figure = (
-    <span
-      tabIndex={place ? 0 : undefined}
-      className="fr:rounded-control fr:text-meta fr:text-text-muted fr:tabular-nums"
-    >
+  const said = (
+    <>
       {total}
       {place ? <span className="fr:sr-only">, {place}</span> : null}
+    </>
+  );
+  const figure = onOpen ? (
+    <button
+      type="button"
+      onClick={onOpen}
+      className={cn(
+        "fr:inline-flex fr:cursor-pointer fr:items-center fr:gap-1 fr:rounded-control fr:border-0 fr:bg-transparent fr:p-0 fr:font-sans fr:text-label fr:text-text fr:tabular-nums fr:underline fr:decoration-line-strong fr:underline-offset-4 fr:hover:decoration-text",
+        FOCUS_CLASS,
+      )}
+    >
+      {said}
+      <S.open
+        aria-hidden="true"
+        className="fr:size-icon-small fr:text-text-muted"
+      />
+    </button>
+  ) : (
+    <span
+      tabIndex={place ? 0 : undefined}
+      className="fr:rounded-control fr:text-label fr:text-text fr:tabular-nums"
+    >
+      {said}
     </span>
   );
   return place ? <HoverWord word={place}>{figure}</HoverWord> : figure;
 }
 
 /**
- * Another member's points (R15Profile; 3D7, #7439): for an officer who
- * reads the ledger, every line behind their number this semester, as your
- * own Points tab draws yours (`useMemberPointsHistory`). Adjust is in the
- * page's "..." (#7898 row 6). Nothing for anyone else.
+ * Another member's points (R15Profile; 3D7, #7439), opened from Points in
+ * their card: for an officer who reads the ledger, every line behind their
+ * number this semester, as your own Points tab draws yours
+ * (`useMemberPointsHistory`). Adjust is in the card's "..." (#7898 row 6).
  */
 function PointsHistory({
-  userId,
-  shows,
+  history,
 }: {
-  userId: string;
-  shows: boolean;
+  history: ReturnType<typeof useMemberPointsHistory>;
 }) {
-  const history = useMemberPointsHistory(userId, shows);
   const words = usePointWords();
-  if (!history.shown) return null;
   const { read, lines } = history;
   return (
     <Section
@@ -739,7 +659,12 @@ function Section({
   );
 }
 
-/** One fact as a plain line: its label, its value, and Copy for an email or number. */
+/**
+ * One fact as a short line: its label, its value, and Copy for an email or
+ * number. No rule between lines, so the card reads as a contact's few
+ * lines rather than a settings table (Paul, 2026-12-17: "could we make
+ * these shorter?").
+ */
 function FactRow({
   label,
   value,
@@ -747,7 +672,7 @@ function FactRow({
   copy = null,
 }: {
   label: string;
-  value: string;
+  value: ReactNode;
   /** What Copy takes, where it differs from what shows. */
   raw?: string;
   copy?: { label: string; failed: string } | null;
@@ -755,7 +680,7 @@ function FactRow({
   return (
     <div
       role="listitem"
-      className="fr:flex fr:min-h-row fr:items-center fr:gap-3 fr:border-t fr:border-line fr:px-control-inset fr:py-1 fr:first:border-t-0"
+      className="fr:flex fr:min-h-control-small fr:items-center fr:gap-3"
     >
       <span className="fr:w-1/3 fr:shrink-0 fr:truncate fr:text-label fr:text-text-muted">
         {label}
@@ -763,8 +688,12 @@ function FactRow({
       <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:text-label fr:text-text">
         {value}
       </span>
-      {copy ? (
-        <CopyButton value={raw ?? value} label={copy.label} failed={copy.failed} />
+      {copy && typeof value === "string" ? (
+        <CopyButton
+          value={raw ?? value}
+          label={copy.label}
+          failed={copy.failed}
+        />
       ) : null}
     </div>
   );
