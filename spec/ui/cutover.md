@@ -212,7 +212,9 @@ the new tree is checked like any other file, because a shipped file can import i
   sizes or motion.
 - Both: all of `@repo/theme`, except `src/tokens.ts` and `src/frapp.css`, the new tree's tokens and the
   stylesheet generated from them ([#6444](https://github.com/frapplive/Frapp/issues/6444)), and
-  `src/symbols.ts`, the icon each meaning draws on both apps ([#7952](https://github.com/frapplive/Frapp/issues/7952)). Another
+  `src/symbols.ts`, the icon each meaning draws on both apps ([#7952](https://github.com/frapplive/Frapp/issues/7952)), and
+  `src/role-tint.ts`, a role's colour as a member card's band or its title chip's fill
+  ([#8176](https://github.com/frapplive/Frapp/issues/8176)). Another
   module of that package crosses only by being added to that list on purpose.
 
 **Fenced through a chain** (`new-ui-no-legacy-reachable`): nothing in the app's own fenced list above,
