@@ -26,7 +26,8 @@ import { useAuthSession } from "@/lib/auth-session";
 import { successHaptic } from "@/lib/haptics";
 import { firstParam } from "@/lib/route-params";
 import { useSelectChapter } from "@/lib/select-chapter";
-import { channelPath, HOME_PATH } from "../../shell/places";
+import { landInApp } from "../../shell/land-in-app";
+import { channelPath } from "../../shell/places";
 import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
 import { ErrorCard } from "../../ui/states";
@@ -404,10 +405,9 @@ function BidFlow({
   );
 
   const openClassChannel = useCallback(() => {
-    router.replace(HOME_PATH);
     const id = classChannelId(channels.data, className, knownChannel);
     // No channel at all: the chapter's chat, where home already is.
-    if (id) router.push(channelPath(id));
+    landInApp(router, id ? channelPath(id) : null);
   }, [channels.data, className, knownChannel, router]);
 
   const you: BidYou | null = useMemo(() => {

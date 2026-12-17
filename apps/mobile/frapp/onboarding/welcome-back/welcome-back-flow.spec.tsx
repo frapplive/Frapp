@@ -47,6 +47,22 @@ import {
   useWelcomeBackMemory,
 } from "./welcome-back-memory";
 
+/**
+ * Where Continue landed (`landInApp`): a tab straight, any other page in one
+ * replace with the tabs under it, so Back stays in Frapp.
+ */
+function expectLanded(
+  router: ReturnType<typeof useRouter>,
+  page: string | ReturnType<typeof expect.stringContaining>,
+) {
+  if (page === HOME_PATH || page === TABS.messages.path) {
+    expect(router.replace).toHaveBeenCalledWith(page);
+  } else {
+    expect(router.replace).toHaveBeenCalledWith(page, { withAnchor: true });
+  }
+  expect(router.push).not.toHaveBeenCalled();
+}
+
 const base: WelcomeBackData = {
   ready: true,
   userId: "u-jordan",
@@ -111,7 +127,7 @@ describe("the phone's Welcome back flow (#6564)", () => {
     expect(screenText(tree!)).toContain(JOIN_WORDS.turnOnNotifications);
     await press.press(JOIN_WORDS.notNow);
     // A channel, where the signed-in card is mounted, not the list.
-    expect(router.replace).toHaveBeenCalledWith(channelPath("ch-general"));
+    expectLanded(router, channelPath("ch-general"));
     // Joining was finished long ago: Notifications finishes nothing.
     expect(state.updateOnboarding).not.toHaveBeenCalled();
     expect(memory?.held).toContain("u-jordan");
@@ -127,9 +143,7 @@ describe("the phone's Welcome back flow (#6564)", () => {
     draw();
     await press.press(WELCOME_BACK_WORDS.catchUp);
     await press.press(JOIN_WORDS.notNow);
-    expect(router.replace).toHaveBeenCalledWith(
-      expect.stringContaining("channel=ch-announce"),
-    );
+    expectLanded(router, expect.stringContaining("channel=ch-announce"));
   });
 
   it("Go to Messages opens the Messages tab, as on the web", async () => {
@@ -137,7 +151,7 @@ describe("the phone's Welcome back flow (#6564)", () => {
     draw();
     await press.press(WELCOME_BACK_WORDS.skip);
     await press.press(JOIN_WORDS.notNow);
-    expect(router.replace).toHaveBeenCalledWith(TABS.messages.path);
+    expectLanded(router, TABS.messages.path);
   });
 
   it("Continue opens Chat when the chapter has no channel to land in", async () => {
@@ -145,7 +159,7 @@ describe("the phone's Welcome back flow (#6564)", () => {
     draw();
     await press.press(WELCOME_BACK_WORDS.next);
     await press.press(JOIN_WORDS.notNow);
-    expect(router.replace).toHaveBeenCalledWith(HOME_PATH);
+    expectLanded(router, HOME_PATH);
   });
 
   it("Continue finishes on the page the member was headed to (#6564 review)", async () => {
@@ -155,7 +169,7 @@ describe("the phone's Welcome back flow (#6564)", () => {
     draw();
     await press.press(WELCOME_BACK_WORDS.next);
     await press.press(JOIN_WORDS.notNow);
-    expect(router.replace).toHaveBeenCalledWith("/event?id=e1");
+    expectLanded(router, "/event?id=e1");
   });
 
   it("never follows a `to` outside the new Frapp", async () => {
@@ -165,7 +179,7 @@ describe("the phone's Welcome back flow (#6564)", () => {
     draw();
     await press.press(WELCOME_BACK_WORDS.next);
     await press.press(JOIN_WORDS.notNow);
-    expect(router.replace).toHaveBeenCalledWith(channelPath("ch-general"));
+    expectLanded(router, channelPath("ch-general"));
   });
 
   it("Catch me up still opens Announcements when a page was asked for", async () => {
@@ -180,6 +194,6 @@ describe("the phone's Welcome back flow (#6564)", () => {
     draw();
     await press.press(WELCOME_BACK_WORDS.catchUp);
     await press.press(JOIN_WORDS.notNow);
-    expect(router.replace).toHaveBeenCalledWith(channelPath("ch-announce"));
+    expectLanded(router, channelPath("ch-announce"));
   });
 });

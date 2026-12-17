@@ -33,7 +33,8 @@ import {
   setPickedChapterLogo,
 } from "@/lib/onboarding/chapter-wizard/chapter-logo";
 import { useSelectChapter } from "@/lib/select-chapter";
-import { HOME_PATH, channelPath } from "../../shell/places";
+import { landInApp } from "../../shell/land-in-app";
+import { channelPath } from "../../shell/places";
 import { toast } from "../../ui/toast";
 import { ColourStep } from "./colour-step";
 import { FindStep } from "./find-step";
@@ -117,10 +118,7 @@ export function FoundFlow() {
 
   /** Into the app, at the chapter. */
   const intoApp = useCallback(
-    (path?: string) => {
-      router.replace(HOME_PATH);
-      if (path) router.push(path);
-    },
+    (path?: string) => landInApp(router, path),
     [router],
   );
   /** Into the app at the new chapter's Announcements, once it's read. */

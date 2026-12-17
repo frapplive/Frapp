@@ -384,8 +384,10 @@ describe("the phone's bid screen", () => {
       );
     });
     expect(state.markSeen).toHaveBeenCalledTimes(1);
-    expect(router.replace).toHaveBeenCalledWith("/chat");
-    expect(router.push).toHaveBeenCalledWith(channelPath("c-spring"));
+    expect(router.replace).toHaveBeenCalledWith(channelPath("c-spring"), {
+      withAnchor: true,
+    });
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it("joined with no class channel: the chapter's chat", async () => {

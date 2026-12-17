@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useWelcomeBackData } from "@repo/hooks";
 import { WELCOME_BACK_WORDS } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
+import { landInApp } from "../../shell/land-in-app";
 import { channelPath, HOME_PATH, TABS } from "../../shell/places";
 import { Skeleton, SkeletonLine } from "../../ui/states";
 import { JoinFrame } from "../join/join-frame";
@@ -58,7 +59,9 @@ export function WelcomeBackFlow() {
       rememberHeldAccount(data.userId);
       owesSignedInCard(data.userId);
     }
-    router.replace(target.current);
+    // Welcome back is outside the app's stack: land with the tabs under the
+    // page, so Back goes to them, not out of Frapp.
+    landInApp(router, target.current);
   }, [data.userId, router]);
 
   const onward = useCallback((to: string) => {
@@ -104,8 +107,7 @@ export function WelcomeBackFlow() {
       rows={data.rows}
       onContinue={() =>
         onward(
-          asked ??
-            (data.landingId ? channelPath(data.landingId) : HOME_PATH),
+          asked ?? (data.landingId ? channelPath(data.landingId) : HOME_PATH),
         )
       }
       onCatchUp={() =>
