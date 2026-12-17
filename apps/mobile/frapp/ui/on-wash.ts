@@ -78,8 +78,9 @@ export const CONVERSATION_ON_WASH_FILES = [
 ] as const;
 
 /**
- * The composer's quiet words (#8087): its placeholder ("Message #general")
- * and the line under a reply's or a forward's name. The composer floats on
+ * The composer's quiet words (#8087): its placeholder ("Message #general"),
+ * the line under a reply's or a forward's name, and dictation's "Listening"
+ * and the words it is still tidying. The composer floats on
  * glass over the conversation (#7834), where `textFaint` measured 3.48:1 on
  * blurred glass over mid-grey content, so they are muted, not faint (WCAG
  * 1.4.3 exempts no placeholder). `contrast-pairs.ts` measures this, and its
@@ -88,7 +89,17 @@ export const CONVERSATION_ON_WASH_FILES = [
 export const COMPOSER_QUIET_INK = color.textMuted;
 
 /**
+ * A quiet mark on the composer's glass that is not words: dictation's
+ * silence bars. WCAG 1.4.11 asks 3:1 of a mark, and faint measures 3.48:1 on
+ * blurred glass over mid-grey content, so it stays faint.
+ */
+export const COMPOSER_QUIET_MARK = color.textFaint;
+
+/**
  * The files whose words are drawn on a floating bar's glass over content,
  * from `apps/mobile/frapp`, and so never faint.
  */
-export const ON_GLASS_FILES = ["chat/composer.tsx"] as const;
+export const ON_GLASS_FILES = [
+  "chat/composer.tsx",
+  "chat/composer-dictation.tsx",
+] as const;

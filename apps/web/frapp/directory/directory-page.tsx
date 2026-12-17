@@ -320,6 +320,8 @@ function ListBody({
   // At a phone's width the search keeps the whole line and sort and Filter
   // move under it, as the phone's Directory draws them (#8088): side by
   // side they ran past the pane at 390 and squeezed the search to a circle.
+  // Filter folds to its symbol there, as a narrow header's does, so it fits
+  // beside "Sorted by ..." in the 230 a 390 window leaves.
   const { ref: toolsRef, width: toolsWidth } =
     useElementWidth<HTMLDivElement>();
   const stacked = toolsWidth !== null && toolsWidth < PANE_TIGHT_WIDTH;
@@ -342,7 +344,7 @@ function ListBody({
         />
       ) : null}
       {dir.filters.length > 0 && !dir.search.on ? (
-        <FilterButton count={dir.filterCount}>
+        <FilterButton count={dir.filterCount} folded={stacked}>
           <FilterRowsBody filters={dir.filters} />
           <div className="fr:mt-3 fr:flex fr:items-center fr:justify-between fr:border-t fr:border-line fr:pt-3 fr:text-meta fr:text-text-muted">
             <span>{WORDS.shownOf(dir.shown, dir.total)}</span>
@@ -359,7 +361,11 @@ function ListBody({
   const hasSortOrFilter =
     !dir.search.on && (dir.sortOptions.length > 1 || dir.filters.length > 0);
   const tools = (
-    <div ref={toolsRef} className="fr:flex fr:flex-col fr:gap-3">
+    <div
+      ref={toolsRef}
+      data-testid="directory-tools"
+      className="fr:flex fr:flex-col fr:gap-3"
+    >
       <div className="fr:flex fr:items-center fr:gap-2.5">
         <SearchField
           size="base"

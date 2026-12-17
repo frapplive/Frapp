@@ -609,14 +609,20 @@ export function NewButton({
  */
 export function FilterButton({
   count = 0,
+  folded = false,
   children,
 }: {
   /** How many filters are on. */
   count?: number;
+  /**
+   * Drawn as its symbol outside a header too, as a narrow header draws it:
+   * a page's own row at a phone's width (Directory, #8088).
+   */
+  folded?: boolean;
   /** The filters: rows of `Choice`, `Picker` and `Chip`. */
   children: ReactNode;
 }) {
-  const narrow = usePaneHeaderNarrow();
+  const narrow = usePaneHeaderNarrow() || folded;
   const on = count > 0;
   return (
     <Popover
