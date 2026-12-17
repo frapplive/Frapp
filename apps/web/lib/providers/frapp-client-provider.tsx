@@ -230,7 +230,7 @@ export function FrappProvider({
   /*
    * Drop every cached query when the auth uid changes.
    *
-   * A same-tab magic-link swap stays authenticated and can keep the same
+   * An account switch in the same tab stays authenticated and can keep the same
    * chapter, so the chapter-keyed effect above is a no-op. `["user","me"]` and
    * `["settings"]` are not account-scoped. Subject is the JWT uid
    * (`useAuthUserId`), not `useViewerUserId` — that row is the leftover this

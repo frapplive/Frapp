@@ -31,8 +31,8 @@ const NOT_CONFIGURED =
  * Today's sign-in's jobs, kept: an invite remembered from a paste or a
  * sign-in the app was closed in opens its house, which signs in and joins
  * in one tap (#5625), except on today's invite card's own "Have a
- * password?" (`password=1`), which opens the password form here; a dead
- * email link's reason (`callbackError`); and a signed-in session hands the
+ * password?" (`password=1`), which opens the password form here; a failed
+ * Google or Apple return's reason (`callbackError`); and a signed-in session hands the
  * next hop to the auth gate, never straight to the tabs (#957).
  */
 export function SignInScreen() {

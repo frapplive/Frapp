@@ -167,7 +167,7 @@ describe("useChatRealtimeBinding", () => {
   });
 
   it("rebinds at once on an account swap, before the new member's id is read", async () => {
-    // A magic link for another member: still signed in, the viewer re-reading.
+    // Signing in as another member in place: still signed in, the viewer re-reading.
     // The old member's channels must not stay joined until the read answers.
     const { rerender } = renderHook(() => useChatRealtimeBinding(), {
       wrapper: queryWrapper(),

@@ -67,8 +67,8 @@
  * `userId` here is the **Supabase auth uid** (the JWT subject), not
  * `users.id` / `useViewerUserId`. Two reasons, and both matter:
  * `spec/behavior/multi-tenancy.md` keys the account-swap cache drop on the auth
- * uid because `["user","me"]` is not account-scoped and can lag a same-tab
- * magic-link swap — so keying this cache on anything else would let it disagree
+ * uid because `["user","me"]` is not account-scoped and can lag an account
+ * switch in the same tab — so keying this cache on anything else would let it disagree
  * with the clear that is supposed to cover it. And the auth uid is readable
  * from the local session, whereas `users.id` is a `GET /v1/users/me` round trip:
  * a first-paint cache that had to wait on the network for its own key would

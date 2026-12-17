@@ -83,10 +83,11 @@ type AuthFailureFlow =
   /** Web's sign-up form. Mobile has none: its first sign-in creates the account. */
   | "sign_up"
   /**
-   * Asking for a sign-in code. Named for the magic link that email carried
-   * until #6134; kept so one series spans the builds still installed.
+   * Asking for a sign-in code. `magic_link_send` until #6136 (2026-12-17), so
+   * Sentry groups and PostHog series split there, and phone builds that never
+   * took that update still send the old name.
    */
-  | "magic_link_send"
+  | "email_code_send"
   /** Typing an email's six-digit code (#5625; every Auth email since #6134). */
   | "email_code_verify"
   /** Sending the sign-up confirmation code again. */

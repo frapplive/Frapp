@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MemberFacingError } from "@repo/hooks/error-copy";
 import {
-  DEAD_LINK_COPY,
   describeAuthReturnError,
   describeOAuthKickoffError,
   FINISH_FAILED_COPY,
@@ -10,7 +9,7 @@ import {
 } from "./auth-providers";
 
 describe("describeOAuthKickoffError", () => {
-  it("maps a colliding identity back to password or magic link", () => {
+  it("maps a colliding identity back to password or an email code", () => {
     expect(describeOAuthKickoffError({ code: "user_already_exists" })).toBe(
       IDENTITY_COLLISION_COPY,
     );
@@ -42,13 +41,7 @@ describe("never the provider's or the OS's sentence (#3833)", () => {
     ).toBe(FINISH_FAILED_COPY);
   });
 
-  it("tells a dead email link by its code, not GoTrue's sentence", () => {
-    expect(
-      describeAuthReturnError({
-        message: "Email link is invalid or has expired",
-        code: "otp_expired",
-      }),
-    ).toBe(DEAD_LINK_COPY);
+  it("never shows GoTrue's sentence for a return it refused", () => {
     expect(
       describeAuthReturnError({ message: "Email link is invalid or has expired" }),
     ).toBe(FINISH_FAILED_COPY);

@@ -12,7 +12,7 @@ import { readActiveChapterClaim } from "@/lib/auth/active-chapter-claim";
  * The web persisted the selected chapter only when something wrote it —
  * `useSelectChapter` from the switcher, the onboarding wizard, `/join`. On any
  * browser where none of those ran (a second device, a cleared profile, a
- * magic-link sign-in) the store was `null`, so a member with one chapter saw
+ * sign-in-code sign-in) the store was `null`, so a member with one chapter saw
  * "No chapter selected — pick a chapter to continue" while the API served
  * their data from the claim, and every chapter-scoped feature the shell gates
  * on the store — presence, the subscription panel, the chapter theme — stayed

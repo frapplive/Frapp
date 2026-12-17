@@ -10,7 +10,7 @@ import { FloatingField } from "@/components/auth/floating-field";
 import { OAuthButtons } from "@/components/auth/oauth-buttons";
 import { Button } from "@/components/ui/button";
 import { SkeletonText } from "@/components/shared/async-states";
-import { CheckEmail, confirmationRedirectUrl } from "@/components/auth/check-email";
+import { CheckEmail } from "@/components/auth/check-email";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useToast } from "@/lib/hooks/use-toast";
 import { reportAuthFailure } from "@/lib/sentry/auth-failures";
@@ -81,13 +81,7 @@ function SignUpPageContent() {
     setIsSubmitting(true);
     try {
       const supabase = createSupabaseBrowserClient();
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          emailRedirectTo: confirmationRedirectUrl(window.location.origin, redirectTo),
-        },
-      });
+      const { data, error } = await supabase.auth.signUp({ email, password });
       if (error) throw error;
 
       if (data.session) {
@@ -179,7 +173,6 @@ function SignUpPageContent() {
       >
         <CheckEmail
           email={sent.email}
-          redirectTo={redirectTo}
           screen="/sign-up"
           initialCooldownSeconds={sent.cooldown}
           backLabel={EMAIL_CODE_COPY.differentEmail}

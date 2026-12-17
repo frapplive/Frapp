@@ -302,9 +302,9 @@ export default function SignIn() {
     <>
       {authError ? <Text style={styles.errorText}>{authError}</Text> : null}
       {notice ? <Text style={styles.successText}>{notice}</Text> : null}
-      {/* A dead email link (one from before #6134, or production's
-        transition-era template) lands back here; without this the member
-        cannot tell a broken link from one they never tapped. */}
+      {/* A Google or Apple return that didn't become a session lands back
+        here; without this the member cannot tell a failed sign-in from one
+        they never finished. */}
       {!authError && callbackError ? (
         <Text style={styles.errorText}>{callbackError}</Text>
       ) : null}

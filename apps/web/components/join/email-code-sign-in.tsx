@@ -21,27 +21,17 @@ import { reportAuthFailure } from "@/lib/sentry/auth-failures";
  * leaves the page (Slack's and Notion's sign-in work the same way). It works
  * for a new address too: Auth creates the account on the first code.
  *
- * Every Auth email carries only the code since #6134. Production's templates
- * still carry a link beside it until Paul pastes the code-only ones, after
- * the last phone build that can only follow a link is retired; until then the
- * send still names `redirectTo` for that link (`requestEmailCode`), and
- * `onSending` lets the card remember what the member came to do should the
- * link bring them back instead.
+ * Every Auth email carries only the code, and no link (#6134, #6136).
  *
  * `onSignedIn` runs once this browser holds a session from the code.
  */
 export function EmailCodeSignIn({
-  redirectTo,
-  onSending,
   onSignedIn,
   onCodeSent,
   onCodeVerified,
   onBack,
   disabled = false,
 }: {
-  redirectTo: string;
-  /** The email is about to go out: a transition-era link may come back to this card. */
-  onSending: () => void;
   onSignedIn: () => void;
   /** The email went out (the invite card's funnel, #5663). */
   onCodeSent?: () => void;
@@ -60,8 +50,7 @@ export function EmailCodeSignIn({
   });
 
   async function requestCode(address: string): Promise<void> {
-    onSending();
-    await requestEmailCode(address, redirectTo);
+    await requestEmailCode(address);
     onCodeSent?.();
   }
 
@@ -80,7 +69,7 @@ export function EmailCodeSignIn({
     } catch (caught) {
       // Every refusal is reported, the email minute included (at info).
       reportAuthFailure({
-        flow: "magic_link_send",
+        flow: "email_code_send",
         screen: "/join",
         error: caught,
       });
@@ -157,7 +146,7 @@ export function EmailCodeSignIn({
       initialCooldownSeconds={arrival.cooldown}
       initialNotice={arrival.notice}
       resend={() => requestCode(email.trim())}
-      resendFlow="magic_link_send"
+      resendFlow="email_code_send"
       onVerified={() => {
         onCodeVerified?.();
         onSignedIn();

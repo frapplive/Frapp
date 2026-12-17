@@ -53,10 +53,9 @@ describe("/ (the signed-out gate)", () => {
 
   it.each([
     [{ code: "abc123" }, "code=abc123"],
-    [{ token_hash: "h", type: "magiclink" }, "token_hash=h&type=magiclink"],
     [{ error: "access_denied", error_code: "otp_expired" }, "error=access_denied&error_code=otp_expired"],
   ])(
-    "hands a sign-in link GoTrue sent to the Site URL to the callback (%o)",
+    "hands a sign-in return GoTrue sent to the Site URL to the callback (%o)",
     async (params, query) => {
       expect(await land(params)).toBe(`/auth/callback?${query}`);
       expect(getSession).not.toHaveBeenCalled();

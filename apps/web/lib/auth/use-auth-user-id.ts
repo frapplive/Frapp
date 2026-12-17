@@ -8,8 +8,8 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
  *
  * Used to key observability identity and to drop the product QueryClient on
  * account swap. Not `useViewerUserId`: `["user","me"]` is not account-scoped,
- * so a same-tab magic-link swap can keep the previous Frapp user row after the
- * JWT has already changed.
+ * so an account switch in the same tab (signing out and back in as someone
+ * else) can keep the previous Frapp user row after the JWT has already changed.
  */
 export function useAuthUserId(): string | null {
   const [userId, setUserId] = useState<string | null>(null);

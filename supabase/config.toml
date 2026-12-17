@@ -37,12 +37,13 @@ enable_confirmations = false
 
 # Every Auth email carries only the 6-digit code (#6134), as the hosted
 # templates do (docs/ops/deployment/supabase.md § Auth email templates: a
-# 6-digit code, no link). Local confirmations are off, so Magic Link is the
-# template a sign-in sends here; Confirm signup is set too, for a local run
+# 6-digit code, no link). Local confirmations are off, so Magic Link
+# (Supabase's name for the sign-in code email) is the template a sign-in
+# sends here; Confirm signup is set too, for a local run
 # with `enable_confirmations = true`.
 [auth.email.template.magic_link]
 subject = "Sign in to Frapp"
-content_path = "./supabase/templates/magic-link.html"
+content_path = "./supabase/templates/sign-in-code.html"
 
 [auth.email.template.confirmation]
 subject = "Confirm your Frapp account"

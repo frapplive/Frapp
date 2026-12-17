@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Scheduled conformance check for frapp-prod Auth hook, redirect allow list,
-// Auth SMTP, the Magic Link template, and leaked-password protection.
+// Auth SMTP, the Auth email templates, and leaked-password protection.
 //
 // Staging-conformance.yml watches these on frapp-staging. Production first
 // users hit frapp-prod (`unttyvyfezddlyafcydh` in .github/environments.json).
@@ -12,11 +12,10 @@
 // alert title would let a recovered staging close a live production incident.
 // Production SMTP is on (#1824), so an empty host FAILs, as on staging: the
 // check requires `Frapp <no-reply@mail.frapp.live>` at >=300/hour and FAILs a
-// burned apex From (`invites@frapp.live`). Magic Link FAILs a hosted default
-// (ConfirmationURL) href. Since #6134 the Magic Link and Confirm signup bodies
-// must print the 6-digit code the apps ask for; until Paul pastes the
-// code-only templates here, each may keep a token_hash link beside it. Both used to SKIP while SMTP was unset, which left a
-// switched-off mailer reading as a healthy run (#2349).
+// burned apex From (`invites@frapp.live`). The Magic Link (Supabase's name for
+// the sign-in code email) and Confirm signup bodies must print the 6-digit code
+// and make no link, as on staging (#6134, #6136). Both used to SKIP while SMTP
+// was unset, which left a switched-off mailer reading as a healthy run (#2349).
 //
 // ── Why this job does NOT say `environment: production` ─────────────────────
 // ADR-19 put Required reviewers on the `production` GitHub environment. A
@@ -60,7 +59,7 @@ import {
   checkAuthLeakedPassword,
   checkAuthRedirects,
   checkAuthEmailConfirm,
-  checkAuthMagicLink,
+  checkAuthEmailCode,
   checkAuthSmtp,
   checkProjectStatus,
   classifyConformance,
@@ -79,7 +78,7 @@ export const DEFAULT_CHECK_IDS = Object.freeze([
   "auth-hook",
   "auth-redirects",
   "auth-smtp",
-  "auth-magic-link",
+  "auth-email-code",
   "auth-leaked-password",
   "auth-email-confirm",
 ]);
@@ -193,18 +192,9 @@ function defaultChecks({ accessToken, projectRef, fetchImpl }) {
         }),
     },
     {
-      id: "auth-magic-link",
-      label: "Auth emails print the 6-digit code, with a token_hash link at most until the switch",
-      run: () =>
-        checkAuthMagicLink({
-          accessToken,
-          projectRef,
-          fetchImpl,
-          // Until Paul pastes the code-only templates on production (#6134):
-          // the code is required, and a token_hash link beside it is allowed
-          // so shipped phone builds that can only follow a link still sign in.
-          allowTransitionLink: true,
-        }),
+      id: "auth-email-code",
+      label: "Auth emails carry a 6-digit code and no link",
+      run: () => checkAuthEmailCode({ accessToken, projectRef, fetchImpl }),
     },
     {
       id: "auth-leaked-password",

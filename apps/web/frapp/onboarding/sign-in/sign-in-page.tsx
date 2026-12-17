@@ -9,9 +9,8 @@ import {
 } from "@repo/hooks/sign-in";
 import { desktopBridge } from "@/lib/desktop/bridge";
 import {
-  EMAIL_CONFIRMED_AUTH_ERROR,
+  AUTH_ERROR_TITLE,
   describeAuthError,
-  describeAuthErrorTitle,
   resolveRedirectPath,
 } from "@/lib/auth/redirect";
 import {
@@ -75,12 +74,7 @@ function SignInFromAddress() {
   // once on arrival (`/auth/callback` reported it).
   useEffect(() => {
     if (!authError) return;
-    toast({
-      line:
-        authError === EMAIL_CONFIRMED_AUTH_ERROR
-          ? describeAuthError(authError)
-          : `${describeAuthErrorTitle(authError)}. ${describeAuthError(authError)}`,
-    });
+    toast({ line: `${AUTH_ERROR_TITLE}. ${describeAuthError(authError)}` });
   }, [authError]);
 
   // The API stopped taking the session, usually an account deleted on

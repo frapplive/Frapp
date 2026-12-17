@@ -20,7 +20,7 @@ import {
   checkAuthSignIn,
   checkAuthSmtp,
   AUTH_SMTP_SENDER_NAME,
-  checkAuthMagicLink,
+  checkAuthEmailCode,
   leftoverSignetMailerSubjectKeys,
   SIGNET_PRODUCT_NAME,
   checkInfisicalSyncs,
@@ -31,6 +31,7 @@ import {
   decodeJwtPayload,
   emailsPerHourFromRateLimit,
   parseFailingIds,
+  RENAMED_CHECK_IDS,
   readWorkspaceId,
   redactSecrets,
   runStagingConformance,
@@ -387,7 +388,7 @@ test("expectedAdminEmail is the From this check compares", async () => {
 
 // ── Auth emails, staging's default (#6134): a 6-digit code and no link ──
 
-const MAGIC_LINK_CODE_ONLY =
+const SIGN_IN_CODE_ONLY =
   "<h2>Sign in to Frapp</h2><p>Your code is <strong>{{ .Token }}</strong>. Enter it where you asked for it. It expires soon.</p><p>If you did not ask to sign in, you can ignore this email.</p>";
 const CONFIRMATION_CODE_ONLY =
   "<h2>Confirm your email</h2><p>Your code is <strong>{{ .Token }}</strong>. Enter it where you created your account to finish setting it up. It expires soon.</p><p>If you did not create a Frapp account, you can ignore this email.</p>";
@@ -396,7 +397,7 @@ const codeOnlyConfig = (overrides = {}) =>
   ok({
     smtp_host: "smtp.resend.com",
     mailer_subjects_magic_link: "Sign in to Frapp",
-    mailer_templates_magic_link_content: MAGIC_LINK_CODE_ONLY,
+    mailer_templates_magic_link_content: SIGN_IN_CODE_ONLY,
     mailer_subjects_confirmation: "Confirm your Frapp account",
     mailer_templates_confirmation_content: CONFIRMATION_CODE_ONLY,
     smtp_pass: "must-never-appear-in-detail",
@@ -404,7 +405,7 @@ const codeOnlyConfig = (overrides = {}) =>
   });
 
 const codeOnly = (overrides) =>
-  checkAuthMagicLink({
+  checkAuthEmailCode({
     accessToken: "t",
     projectRef: "ref",
     fetchImpl: async () => codeOnlyConfig(overrides),
@@ -417,13 +418,13 @@ test("the repo's Supabase templates pass the code-only check as pasted", async (
   const file = (name) =>
     readFileSync(new URL(`../../../supabase/templates/${name}.html`, import.meta.url), "utf8");
   const result = await codeOnly({
-    mailer_templates_magic_link_content: file("magic-link"),
+    mailer_templates_magic_link_content: file("sign-in-code"),
     mailer_templates_confirmation_content: file("confirmation"),
   });
   assert.equal(result.status, PASS, result.detail);
 });
 
-test("code-only Magic Link and Confirm signup pass without leaking smtp_pass or a body", async () => {
+test("code-only sign-in code and Confirm signup pass without leaking smtp_pass or a body", async () => {
   const result = await codeOnly();
   assert.equal(result.status, PASS);
   assert.equal(result.label, "Auth emails carry a 6-digit code and no link");
@@ -432,7 +433,7 @@ test("code-only Magic Link and Confirm signup pass without leaking smtp_pass or 
   assert.doesNotMatch(result.detail, /Token/);
 });
 
-test("today's token_hash link fails staging, which is code only", async () => {
+test("a token_hash link beside the code fails: both projects are code only (#6136)", async () => {
   const result = await codeOnly({
     mailer_templates_magic_link_content:
       '<p>Your code is {{ .Token }}.</p><a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=magiclink">Sign in to Frapp</a>',
@@ -494,45 +495,6 @@ test("the Confirm signup subject is pinned, and a body saying Signet fails", asy
   assert.doesNotMatch(signet.detail, /<h2>/);
 });
 
-test("production's transition mode accepts the code-only template too, so the switch stays green", async () => {
-  const result = await checkAuthMagicLink({
-    allowTransitionLink: true,
-    accessToken: "t",
-    projectRef: "ref",
-    fetchImpl: async () => codeOnlyConfig({ mailer_subjects_confirmation: "Confirm Your Signup" }),
-  });
-  assert.equal(result.status, PASS);
-  assert.match(result.detail, /magic link: code only; confirm signup: code only/);
-});
-
-// ── Magic Link template, production's transition shape (#6134): the code-only
-// template, or a token_hash link on the app host, never ConfirmationURL ──
-
-const magicLinkConfig = (overrides = {}) =>
-  ok({
-    smtp_host: "smtp.resend.com",
-    mailer_subjects_magic_link: "Sign in to Frapp",
-    mailer_templates_magic_link_content:
-      '<p>{{ .Token }}</p><a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=magiclink">Sign in to Frapp</a>',
-    mailer_templates_confirmation_content:
-      '<p>{{ .Token }}</p><a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email">Confirm your email</a>',
-    smtp_pass: "must-never-appear-in-detail",
-    ...overrides,
-  });
-
-test("Magic Link subject + token_hash href pass without leaking smtp_pass or the body", async () => {
-  const result = await checkAuthMagicLink({
-    allowTransitionLink: true,
-    accessToken: "t",
-    projectRef: "ref",
-    fetchImpl: async () => magicLinkConfig(),
-  });
-  assert.equal(result.status, PASS);
-  assert.match(result.detail, /token_hash href/);
-  assert.doesNotMatch(result.detail, /must-never-appear-in-detail/);
-  assert.doesNotMatch(result.detail, /RedirectTo/);
-});
-
 test("leftoverSignetMailerSubjectKeys names only the Signet inbox titles", () => {
   assert.deepEqual(
     leftoverSignetMailerSubjectKeys({
@@ -548,12 +510,11 @@ test("leftoverSignetMailerSubjectKeys names only the Signet inbox titles", () =>
 });
 
 test("a sibling Auth subject that says Signet fails without leaking smtp_pass", async () => {
-  const result = await checkAuthMagicLink({
-    allowTransitionLink: true,
+  const result = await checkAuthEmailCode({
     accessToken: "t",
     projectRef: "ref",
     fetchImpl: async () =>
-      magicLinkConfig({ mailer_subjects_invite: "Join Signet" }),
+      codeOnlyConfig({ mailer_subjects_invite: "Join Signet" }),
   });
   assert.equal(result.status, FAIL);
   assert.match(result.detail, /mailer_subjects_invite/);
@@ -562,15 +523,14 @@ test("a sibling Auth subject that says Signet fails without leaking smtp_pass", 
   assert.doesNotMatch(result.detail, /must-never-appear-in-detail/);
 });
 
-test("a Magic Link body still saying Signet fails, even with the Frapp subject and token_hash href", async () => {
-  const result = await checkAuthMagicLink({
-    allowTransitionLink: true,
+test("a sign-in code body still saying Signet fails, even with the Frapp subject", async () => {
+  const result = await checkAuthEmailCode({
     accessToken: "t",
     projectRef: "ref",
     fetchImpl: async () =>
-      magicLinkConfig({
+      codeOnlyConfig({
         mailer_templates_magic_link_content:
-          '<h2>Sign in to Signet</h2><p>{{ .Token }}</p><a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=magiclink">Sign in to Frapp</a>',
+          "<h2>Sign in to Signet</h2><p>{{ .Token }}</p>",
       }),
   });
   assert.equal(result.status, FAIL);
@@ -580,14 +540,13 @@ test("a Magic Link body still saying Signet fails, even with the Frapp subject a
 });
 
 test("a crest image served under its design-system file name is not a Signet leftover", async () => {
-  const result = await checkAuthMagicLink({
-    allowTransitionLink: true,
+  const result = await checkAuthEmailCode({
     accessToken: "t",
     projectRef: "ref",
     fetchImpl: async () =>
-      magicLinkConfig({
+      codeOnlyConfig({
         mailer_templates_magic_link_content:
-          '<img src="https://frapp.live/brand/signet-emblem-B.png" alt="Frapp"><h2>Sign in to Frapp</h2><p>{{ .Token }}</p><a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=magiclink">Sign in to Frapp</a>',
+          '<img src="cid:signet-emblem-B.png" alt="Frapp"><h2>Sign in to Frapp</h2><p>{{ .Token }}</p>',
       }),
   });
   assert.equal(result.status, PASS);
@@ -608,7 +567,7 @@ test("SIGNET_PRODUCT_NAME matches the product name, never the design system's lo
 });
 
 test("the body check fails closed on the product name: comments, Outlook blocks, style content and alt", async () => {
-  const link = '<p>{{ .Token }}</p><a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=magiclink">Sign in to Frapp</a>';
+  const link = "<p>{{ .Token }}</p>";
   for (const leftover of [
     "<!--[if mso]><center>Sign in to Signet</center><![endif]-->",
     "<!-- Signet crest -->",
@@ -617,116 +576,80 @@ test("the body check fails closed on the product name: comments, Outlook blocks,
     '<style>.brand::before{content:"Signet"}</style>',
     "<h1>SIGNET</h1>",
   ]) {
-    const result = await checkAuthMagicLink({
-      allowTransitionLink: true,
-      accessToken: "t",
+    const result = await checkAuthEmailCode({
+        accessToken: "t",
       projectRef: "ref",
-      fetchImpl: async () => magicLinkConfig({ mailer_templates_magic_link_content: `${leftover}<h2>Sign in to Frapp</h2>${link}` }),
+      fetchImpl: async () => codeOnlyConfig({ mailer_templates_magic_link_content: `${leftover}<h2>Sign in to Frapp</h2>${link}` }),
     });
     assert.equal(result.status, FAIL, leftover);
     assert.match(result.detail, /supabase\.md § Auth settings/);
   }
 });
 
-test("a Magic Link image whose alt or title says Signet fails; a style block naming signet- does not", async () => {
-  const link = '<p>{{ .Token }}</p><a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=magiclink">Sign in to Frapp</a>';
+test("a sign-in code email image whose alt or title says Signet fails; a style block naming signet- does not", async () => {
+  const link = "<p>{{ .Token }}</p>";
   for (const img of ['<img src="/brand/crest.png" alt="Signet">', '<img src="/brand/crest.png" title="Signet crest">']) {
-    const result = await checkAuthMagicLink({
-      allowTransitionLink: true,
-      accessToken: "t",
+    const result = await checkAuthEmailCode({
+        accessToken: "t",
       projectRef: "ref",
-      fetchImpl: async () => magicLinkConfig({ mailer_templates_magic_link_content: `${img}<h2>Sign in to Frapp</h2>${link}` }),
+      fetchImpl: async () => codeOnlyConfig({ mailer_templates_magic_link_content: `${img}<h2>Sign in to Frapp</h2>${link}` }),
     });
     assert.equal(result.status, FAIL, img);
     assert.match(result.detail, /still says Signet/);
   }
-  const styled = await checkAuthMagicLink({
-    allowTransitionLink: true,
+  const styled = await checkAuthEmailCode({
     accessToken: "t",
     projectRef: "ref",
     fetchImpl: async () =>
-      magicLinkConfig({
+      codeOnlyConfig({
         mailer_templates_magic_link_content: `<style>.signet-emblem{width:48px}</style><h2>Sign in to Frapp</h2>${link}`,
       }),
   });
   assert.equal(styled.status, PASS);
 });
 
-test("hosted Magic Link subject fails", async () => {
-  const result = await checkAuthMagicLink({
-    allowTransitionLink: true,
+test("hosted Magic Link subject (Supabase's default) fails", async () => {
+  const result = await checkAuthEmailCode({
     accessToken: "t",
     projectRef: "ref",
-    fetchImpl: async () => magicLinkConfig({ mailer_subjects_magic_link: "Your Magic Link" }),
+    fetchImpl: async () => codeOnlyConfig({ mailer_subjects_magic_link: "Your Magic Link" }),
   });
   assert.equal(result.status, FAIL);
   assert.match(result.detail, /Your Magic Link/);
 });
 
-test("empty Magic Link body fails and names ConfirmationURL", async () => {
-  const result = await checkAuthMagicLink({
-    allowTransitionLink: true,
+test("empty sign-in code body fails and names ConfirmationURL", async () => {
+  const result = await checkAuthEmailCode({
     accessToken: "t",
     projectRef: "ref",
-    fetchImpl: async () => magicLinkConfig({ mailer_templates_magic_link_content: "   " }),
+    fetchImpl: async () => codeOnlyConfig({ mailer_templates_magic_link_content: "   " }),
   });
   assert.equal(result.status, FAIL);
   assert.match(result.detail, /ConfirmationURL/);
 });
 
-test("ConfirmationURL in the Magic Link body fails", async () => {
-  const result = await checkAuthMagicLink({
-    allowTransitionLink: true,
+test("ConfirmationURL in the sign-in code body fails", async () => {
+  const result = await checkAuthEmailCode({
     accessToken: "t",
     projectRef: "ref",
     fetchImpl: async () =>
-      magicLinkConfig({
-        mailer_templates_magic_link_content: '<a href="{{ .ConfirmationURL }}">Log In</a>',
+      codeOnlyConfig({
+        mailer_templates_magic_link_content: '<p>{{ .Token }}</p><a href="{{ .ConfirmationURL }}">Log In</a>',
       }),
   });
   assert.equal(result.status, FAIL);
-  assert.match(result.detail, /ConfirmationURL/);
-  assert.match(result.detail, /supabase\.co/);
+  assert.match(result.detail, /still makes a link/);
   assert.doesNotMatch(result.detail, /must-never-appear-in-detail/);
 });
 
-test("type=magiclink without TokenHash fails", async () => {
-  const result = await checkAuthMagicLink({
-    allowTransitionLink: true,
-    accessToken: "t",
-    projectRef: "ref",
-    fetchImpl: async () =>
-      magicLinkConfig({
-        mailer_templates_magic_link_content:
-          '<p>{{ .Token }}</p><a href="{{ .RedirectTo }}&type=magiclink">Sign in</a>',
-      }),
-  });
-  assert.equal(result.status, FAIL);
-  assert.match(result.detail, /TokenHash/);
-});
-
-test("token_hash without type=magiclink fails", async () => {
-  const result = await checkAuthMagicLink({
-    allowTransitionLink: true,
-    accessToken: "t",
-    projectRef: "ref",
-    fetchImpl: async () =>
-      magicLinkConfig({
-        mailer_templates_magic_link_content: '<p>{{ .Token }}</p><a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}">Sign in</a>',
-      }),
-  });
-  assert.equal(result.status, FAIL);
-  assert.match(result.detail, /type=magiclink/);
-});
-
-test("Magic Link check skips without credentials and fails on a non-200", async () => {
-  const skipped = await checkAuthMagicLink({
+test("Auth email check skips without credentials and fails on a non-200", async () => {
+  const skipped = await checkAuthEmailCode({
     accessToken: "",
     projectRef: "",
     fetchImpl: async () => ok({}),
   });
   assert.equal(skipped.status, SKIPPED);
-  const failed = await checkAuthMagicLink({
+  const failed = await checkAuthEmailCode({
     accessToken: "t",
     projectRef: "ref",
     fetchImpl: async () => httpError(401),
@@ -734,85 +657,37 @@ test("Magic Link check skips without credentials and fails on a non-200", async 
   assert.equal(failed.status, FAIL);
 });
 
-test("transition mode fails a Magic Link that prints no code, and says to paste one", async () => {
-  const result = await checkAuthMagicLink({
-    allowTransitionLink: true,
-    accessToken: "t",
-    projectRef: "ref",
-    fetchImpl: async () =>
-      magicLinkConfig({
-        mailer_templates_magic_link_content:
-          '<a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=magiclink">Sign in to Frapp</a>',
-      }),
-  });
-  assert.equal(result.status, FAIL);
-  assert.match(result.detail, /mailer_templates_magic_link_content does not print the 6-digit code/);
-});
-
-test("transition mode judges Confirm signup too: ConfirmationURL, no code, or a link of the wrong type fail", async () => {
-  for (const [body, reason] of [
-    ['<a href="{{ .ConfirmationURL }}">Confirm</a>', /confirmation_content still uses ConfirmationURL/],
-    ['<a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email">Confirm</a>', /confirmation_content does not print the 6-digit code/],
-    ['<p>{{ .Token }}</p><a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=magiclink">Confirm</a>', /without type=email/],
-    ["", /confirmation_content is empty/],
-  ]) {
-    const result = await checkAuthMagicLink({
-      allowTransitionLink: true,
-      accessToken: "t",
-      projectRef: "ref",
-      fetchImpl: async () => magicLinkConfig({ mailer_templates_confirmation_content: body }),
-    });
-    assert.equal(result.status, FAIL, body);
-    assert.match(result.detail, reason, body);
-  }
-});
-
-test("a code-only body that says Signet fails transition mode as Signet, not as a missing link", async () => {
-  const result = await checkAuthMagicLink({
-    allowTransitionLink: true,
-    accessToken: "t",
-    projectRef: "ref",
-    fetchImpl: async () =>
-      magicLinkConfig({ mailer_templates_magic_link_content: "<h2>Sign in to Signet</h2><p>{{ .Token }}</p>" }),
-  });
-  assert.equal(result.status, FAIL);
-  assert.match(result.detail, /still says Signet/);
-  assert.doesNotMatch(result.detail, /TokenHash/);
-});
-
 test("the template is asserted when smtp_host is empty", async () => {
-  const result = await checkAuthMagicLink({
-    allowTransitionLink: true,
+  const result = await checkAuthEmailCode({
     accessToken: "t",
     projectRef: "ref",
     fetchImpl: async () =>
-      magicLinkConfig({
+      codeOnlyConfig({
         smtp_host: "",
-        mailer_templates_magic_link_content: '<a href="{{ .ConfirmationURL }}">Log In</a>',
+        mailer_templates_magic_link_content: '<p>{{ .Token }}</p><a href="{{ .ConfirmationURL }}">Log In</a>',
       }),
   });
   assert.equal(result.status, FAIL);
-  assert.match(result.detail, /ConfirmationURL/);
+  assert.match(result.detail, /still makes a link/);
 });
 
-test("default staging toRun includes auth-magic-link — the function alone is not enough", () => {
-  // #1927 shipped checkAuthMagicLink and wired only production. A revert that
+test("default staging toRun includes auth-email-code — the function alone is not enough", () => {
+  // #1927 shipped checkAuthEmailCode and wired only production. A revert that
   // leaves the function but drops the daily row would sit green.
   const source = readFileSync(
     new URL("../staging-conformance.mjs", import.meta.url),
     "utf8",
   );
   const toRun = source.slice(source.indexOf("const toRun = checks ??"));
-  assert.match(toRun, /id: "auth-magic-link"/);
-  assert.match(toRun, /checkAuthMagicLink\(/);
+  assert.match(toRun, /id: "auth-email-code"/);
+  assert.match(toRun, /checkAuthEmailCode\(/);
 });
 
-test("staging's auth-magic-link row is strict: code only, never production's transition mode (#6134)", () => {
-  const source = readFileSync(new URL("../staging-conformance.mjs", import.meta.url), "utf8");
-  const toRun = source.slice(source.indexOf("const toRun = checks ??"));
-  const row = toRun.slice(toRun.indexOf('id: "auth-magic-link"'), toRun.indexOf('id: "auth-email-confirm"'));
-  assert.match(row, /checkAuthMagicLink\(/);
-  assert.doesNotMatch(row, /allowTransitionLink/);
+test("no conformance script keeps production's old link allowance (#6136)", () => {
+  for (const name of ["staging-conformance.mjs", "production-auth-conformance.mjs"]) {
+    const source = readFileSync(new URL(`../${name}`, import.meta.url), "utf8");
+    assert.doesNotMatch(source, /allowTransitionLink|transitionTemplateFault/, name);
+  }
 });
 
 // ── Leaked-password protection — off on frapp-prod for weeks, unnoticed (#2289) ──
@@ -931,7 +806,7 @@ test("every Auth check's skip and HTTP-error rows carry its own id and label", a
     ["auth-hook", checkAuthHook],
     ["auth-redirects", checkAuthRedirects],
     ["auth-smtp", checkAuthSmtp],
-    ["auth-magic-link", checkAuthMagicLink],
+    ["auth-email-code", checkAuthEmailCode],
     ["auth-leaked-password", checkAuthLeakedPassword],
     ["auth-email-confirm", checkAuthEmailConfirm],
   ];
@@ -1464,6 +1339,16 @@ test("parseFailingIds round-trips the marker the alert body writes", () => {
   });
   assert.match(body, new RegExp(FAILING_MARKER));
   assert.deepEqual(parseFailingIds(body), ["auth-hook", "project-status"]);
+});
+
+test("parseFailingIds reads a renamed check's old id as its new one (#6136)", () => {
+  // Incident #2106 was opened under auth-magic-link; it must still close once
+  // auth-email-code passes.
+  assert.deepEqual(
+    parseFailingIds("`conformance-failing: auth-magic-link, auth-hook`"),
+    ["auth-email-code", "auth-hook"],
+  );
+  assert.equal(RENAMED_CHECK_IDS["auth-magic-link"], "auth-email-code");
 });
 
 test("parseFailingIds returns [] for a body with no marker", () => {

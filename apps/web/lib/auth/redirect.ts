@@ -4,7 +4,6 @@
 // arrives as a client reference, not as callable functions.
 
 import {
-  EMAIL_LINKS_OFF_COPY,
   STALE_OAUTH_RETURN_CODE,
   STALE_OAUTH_RETURN_COPY,
 } from "@repo/hooks/auth-error-copy";
@@ -18,28 +17,8 @@ function isAuthRoutePath(pathname: string): boolean {
   );
 }
 
-/** The path Supabase sends the member back to after an email link. */
+/** The path Google and Apple send the member back to (`app/auth/callback/route.ts`). */
 export const AUTH_CALLBACK_PATH = "/auth/callback";
-
-/**
- * `verifyOtp` email types GoTrue will accept on `/auth/callback?token_hash=…`.
- * Anything else is rejected before the client call so a crafted `type` cannot
- * be forwarded.
- */
-const EMAIL_OTP_TYPES = [
-  "signup",
-  "invite",
-  "magiclink",
-  "recovery",
-  "email_change",
-  "email",
-] as const;
-
-export type EmailOtpType = (typeof EMAIL_OTP_TYPES)[number];
-
-export function isEmailOtpType(value: string): value is EmailOtpType {
-  return (EMAIL_OTP_TYPES as readonly string[]).includes(value);
-}
 
 /**
  * A host that no real URL resolves against; the guard's only use for it is
@@ -96,7 +75,8 @@ export function resolveRedirectPath(value: string | null | undefined): string {
  * Assigning `/join?token=…` to `pathname` encodes the `?` (`/join%3Ftoken=…`)
  * and drops the invite. The proxy used to do that on the signed-in bounce off
  * `/sign-in` / `/sign-up`, which is how a member who already has a session
- * (another tab, a just-exchanged magic link that then re-requests `/sign-in`)
+ * (another tab, a just-finished Google or Apple return that then re-requests
+ * `/sign-in`)
  * never reached `/join`. `startsWith("/")` also admitted protocol-relative
  * values the rest of the auth surface already refuses via
  * {@link resolveRedirectPath}.
@@ -122,17 +102,16 @@ export function assignResolvedRedirect(
 }
 
 /**
- * Where an email link — sign-up confirmation or magic link — should land.
+ * Where a Google or Apple return should land.
  *
  * Not `${origin}${redirectTo}` directly: `@supabase/ssr`'s browser client runs
- * the PKCE flow, so GoTrue answers a verified link with `?code=…` appended to
- * the redirect URL, and that code has to be exchanged for a session by whoever
- * receives it. Every dashboard path is behind `proxy.ts`, which sees no
- * session and bounces the request to `/sign-in?redirectTo=<path?code=…>` —
- * burying the code inside a query parameter where no client ever exchanges
- * it. The member who asked for a magic link is then shown a password form.
+ * the PKCE flow, so GoTrue answers a provider return with `?code=…` appended
+ * to the redirect URL, and that code has to be exchanged for a session by
+ * whoever receives it. Every dashboard path is behind `proxy.ts`, which sees
+ * no session and bounces the request to `/sign-in?redirectTo=<path?code=…>`,
+ * burying the code inside a query parameter where no client ever exchanges it.
  *
- * So the link lands on `/auth/callback`, which is outside the proxy's
+ * So the return lands on `/auth/callback`, which is outside the proxy's
  * matcher, exchanges the code server-side against the cookie-held verifier,
  * and only then redirects to `next`. `next` is re-validated there with
  * `resolveRedirectPath`, so the guard holds even if this URL is tampered with
@@ -152,108 +131,45 @@ export function buildAuthCallbackUrl(
 }
 
 /**
- * Where the sign-in screen's magic link lands: `/auth/callback` tagged
- * `sign-in-link`, so a failed Confirm-signup code is still treated as good
- * news ({@link isEmailLinkIntent}).
- */
-export function magicLinkRedirectUrl(origin: string, redirectTo: string): string {
-  return buildAuthCallbackUrl(origin, redirectTo, { intent: "sign-in-link" });
-}
-
-/**
- * Which screen started the round trip. The value only decides whether a
- * failed code reads as a confirmed address, so a tampered one can't do more
- * than change that message.
+ * Which screen started the round trip.
  *
  * - `sign-in`, on an OAuth start from the sign-in screen. Nothing reads it
  *   since the "New account created" notice it drove (#3786) was replaced by
  *   s02's "Already in a chapter?" line (2026-11-15): a provider return with no
  *   intent is handled the same way, a failed code being a real failure.
- * - `confirm`, on the sign-up confirmation and its Resend. If such a link's
- *   PKCE code can't be exchanged, GoTrue has already verified it, because it
- *   only hands out a code after verifying (a dead link comes back as
- *   `error_code` instead), and verifying an email link confirms the address.
- *   So the member is told their email is confirmed and to sign in, not that the
- *   link failed ({@link EMAIL_CONFIRMED_AUTH_ERROR}).
- * - `sign-in-link`, on the sign-in screen's magic link. It is an email link, so
- *   it keeps `confirm`'s good-news handling: GoTrue answers an unconfirmed
- *   address with the Confirm signup email, whose `?code=` can't be exchanged in
- *   another browser, and that still means the address is confirmed. A plain
- *   magic link on the hosted `token_hash` template never takes the code path.
  * - `link`, on Link Google or Apple from Settings → Account (#2223). The member
  *   is already signed in, so a failed return goes back to `next` with
  *   {@link LINK_ERROR_PARAM} rather than to `/sign-in`, which would bounce a
  *   signed-in member straight back without saying why.
+ *
+ * Email sign-in never comes back here: every Auth email carries a 6-digit
+ * code and no link (#6134, #6136).
  */
-export type AuthCallbackIntent =
-  | "sign-in"
-  | "confirm"
-  | "sign-in-link"
-  | "link";
+export type AuthCallbackIntent = "sign-in" | "link";
 /** The GoTrue code a failed link carries back to Settings → Account (#2223). */
 export const LINK_ERROR_PARAM = "linkError";
 export const AUTH_CALLBACK_INTENT_PARAM = "intent";
 
-/**
- * The intents that mark an email link rather than an OAuth return: a `?code=`
- * that fails to exchange means the address was confirmed, so the member hears
- * {@link EMAIL_CONFIRMED_AUTH_ERROR} instead of a generic failure. OAuth's
- * `sign-in` is not here — a provider code that won't exchange is a real
- * failure, and the email-confirmed copy would be wrong for it.
- */
-export function isEmailLinkIntent(intent: string | null): boolean {
-  return intent === "confirm" || intent === "sign-in-link";
-}
-
-/**
- * The `authError` `/auth/callback` sends when a sign-up confirmation link
- * confirmed the address but couldn't sign this browser in: the code's PKCE
- * verifier lives in the browser that signed up, and only the newest email
- * flow's survives (a magic link asked for afterwards replaces it, or deletes
- * it when the send is refused). The sign-in screen reads it as good news.
- */
-export const EMAIL_CONFIRMED_AUTH_ERROR = "email_confirmed";
-
-/**
- * The toast title over {@link describeAuthError}'s line on `/sign-in`. Every
- * `authError` is a link that didn't become a session, except a stale Google
- * or Apple return (#5939), which no link was part of.
- */
-export function describeAuthErrorTitle(code: string): string {
-  return code === STALE_OAUTH_RETURN_CODE
-    ? "Sign-in didn't finish"
-    : "That link didn't sign you in";
-}
+/** The toast title over {@link describeAuthError}'s line on `/sign-in`. */
+export const AUTH_ERROR_TITLE = "Sign-in didn't finish";
 
 /**
  * Member-facing wording for the `authError` `/auth/callback` hands to
- * `/sign-in`. `otp_expired`, `access_denied`, `otp_disabled` and the three
- * identity-collision codes are GoTrue's `error_code` values; `exchange_failed`,
- * `verify_failed`, `missing_code` and `email_confirmed` are this app's own.
- * `bad_oauth_state` is GoTrue's for a stale Google or Apple return.
+ * `/sign-in` when a Google or Apple return didn't become a session.
+ * `access_denied` and the three identity-collision codes are GoTrue's
+ * `error_code` values, and `bad_oauth_state` is GoTrue's for a stale return;
+ * `exchange_failed` and `missing_code` are this app's own.
  */
 export function describeAuthError(code: string): string {
   switch (code) {
-    case "otp_expired":
-      return "The link has expired. Email yourself a code below, or sign in with your password.";
     case "access_denied":
-      return "The link was already used or is no longer valid. Email yourself a code below, or sign in with your password.";
-    case "otp_disabled":
-      return EMAIL_LINKS_OFF_COPY;
+      return "Google or Apple didn't finish signing you in. Try again, or email yourself a code.";
     case "exchange_failed":
-      return "The link has to be opened in the browser you requested it from. Email yourself a code here, or sign in with your password.";
-    case "verify_failed":
-      return "The link could not be used. Email yourself a code below, or sign in with your password.";
+      return "Sign-in has to finish in the browser you started it in. Try again here, or email yourself a code.";
     case "missing_code":
-      return "The link was incomplete. Email yourself a code below, or sign in with your password.";
+      return "Sign-in came back incomplete. Try again, or email yourself a code.";
     case STALE_OAUTH_RETURN_CODE:
       return STALE_OAUTH_RETURN_COPY;
-    case EMAIL_CONFIRMED_AUTH_ERROR:
-      // Under the toast title "Email confirmed". Says the link didn't sign
-      // this browser in, because the same lands for an address confirmed long
-      // ago (a magic link on a `ConfirmationURL` template opened elsewhere).
-      // Not "with your password" alone: a magic-link account has none.
-      return "This link couldn't sign this browser in. Sign in with your password, or email yourself a code.";
     case "identity_already_exists":
     case "user_already_exists":
     case "email_exists":

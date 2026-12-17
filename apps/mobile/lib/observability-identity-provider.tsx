@@ -16,8 +16,8 @@ import { isPostHogConfigured } from "@/lib/posthog/config";
  * this provider also sits above the auth screens, so the request waits until
  * `useAuthSession` is `authenticated`.
  *
- * The identity query is keyed on the auth uid plus chapter. A magic-link
- * swap stays `authenticated` and can keep the same chapter, so chapter-only
+ * The identity query is keyed on the auth uid plus chapter. An in-app account
+ * switch stays `authenticated` and can keep the same chapter, so chapter-only
  * keys would keep the previous member's hex (`staleTime: Infinity`).
  *
  * Salt stays API-only. Opt-out still identifies (opt-in needs no refetch) and

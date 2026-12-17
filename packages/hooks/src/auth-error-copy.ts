@@ -4,7 +4,7 @@ import { errorCopy, MemberFacingError } from "./error-copy";
 
 /**
  * What a member reads when Supabase Auth (GoTrue) refuses a sign-in, a
- * sign-up, an email send, or an email link, on web and mobile alike
+ * sign-up, an email send, or a Google or Apple return, on web and mobile alike
  * (`spec/ui/design-system/writing.md` § Sign in (pre-auth)).
  *
  * `errorCopy` maps the API's refusals. GoTrue's aren't the API's: it answers
@@ -50,7 +50,7 @@ export function isEmailNotConfirmed(error: unknown): boolean {
 
 /**
  * GoTrue lets one address be sent one auth email a minute. A second send
- * inside that minute (a magic link right after the confirmation email, a
+ * inside that minute (a sign-in code right after the confirmation email, a
  * double-tapped Resend) is refused with `429 over_email_send_rate_limit` and a
  * sentence naming the seconds left ("…only request this after 44 seconds").
  * Returns those seconds, or undefined for anything else.
@@ -153,7 +153,7 @@ export function describePasswordSignInError(error: unknown): string {
 }
 
 /** Email codes are switched off for the project: retrying can't help. */
-export const EMAIL_LINKS_OFF_COPY =
+export const EMAIL_CODES_OFF_COPY =
   "Email codes are switched off right now. Sign in with your password.";
 
 export function cooldownCopy(seconds: number): string {
@@ -171,7 +171,7 @@ export function describeEmailSendError(error: unknown): string {
   if (isEmailSendCapped(error)) return EMAIL_SEND_CAPPED_COPY;
   const code = authCodeOf(error);
   if (code === "email_address_invalid") return "Enter a valid email address.";
-  if (code === "otp_disabled") return EMAIL_LINKS_OFF_COPY;
+  if (code === "otp_disabled") return EMAIL_CODES_OFF_COPY;
   return authFallbackCopy(error);
 }
 
@@ -252,18 +252,9 @@ function isProviderUnavailableError(error: unknown): boolean {
 }
 
 /**
- * GoTrue's codes for an email link that can't be used any more: expired, or
- * already opened (GoTrue reports both as `otp_expired`, with `access_denied`
- * as the bare `error`).
- */
-function isDeadEmailLink(error: unknown): boolean {
-  return authCodeOf(error) === "otp_expired";
-}
-
-/**
  * GoTrue's code for a Google or Apple return whose OAuth state went stale: a
  * second tab, the back button, or a sign-in left open too long
- * (FRAPP-WEB-K, #5939). Nothing about it is an email link.
+ * (FRAPP-WEB-K, #5939).
  */
 export const STALE_OAUTH_RETURN_CODE = "bad_oauth_state";
 
@@ -272,8 +263,7 @@ export const STALE_OAUTH_RETURN_COPY =
   "Your Google or Apple sign-in expired. Try again.";
 
 /**
- * An OAuth start, an OAuth return, or an email link that didn't become a
- * session. Each surface passes the sentences that name its own controls
+ * An OAuth start or an OAuth return that didn't become a session. Each surface passes the sentences that name its own controls
  * (mobile's email form sits behind "Continue with email"). The provider's or
  * GoTrue's own text is never shown: only a {@link MemberFacingError}'s, which
  * the client wrote for members.
@@ -283,14 +273,12 @@ export function describeOAuthError(
   copy: {
     identityCollision: string;
     providerUnavailable: string;
-    deadLink: string;
     fallback: string;
   },
 ): string {
   if (error instanceof MemberFacingError) return error.message;
   if (isIdentityCollisionError(error)) return copy.identityCollision;
   if (isProviderUnavailableError(error)) return copy.providerUnavailable;
-  if (isDeadEmailLink(error)) return copy.deadLink;
   if (authCodeOf(error) === STALE_OAUTH_RETURN_CODE) {
     return STALE_OAUTH_RETURN_COPY;
   }

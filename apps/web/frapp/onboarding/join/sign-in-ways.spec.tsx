@@ -119,7 +119,7 @@ describe("SignInWays", () => {
     await userEvent.click(
       screen.getByRole("button", { name: EMAIL_CODE_COPY.sendLabel }),
     );
-    expect(state.send).toHaveBeenCalledWith("jordan@state.edu", given.returnTo);
+    expect(state.send).toHaveBeenCalledWith("jordan@state.edu");
     await enterCode("123456");
     await waitFor(() => expect(given.onSignedIn).toHaveBeenCalled());
     expect(state.verify).toHaveBeenCalledWith({

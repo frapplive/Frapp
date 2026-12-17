@@ -135,8 +135,8 @@ export function getSupabaseClient(): SupabaseClient | null {
       storage: sessionStorageAdapter,
       persistSession: true,
       autoRefreshToken: true,
-      // Native apps never carry a session in a page URL. Magic-link callbacks
-      // arrive as deep links and are exchanged explicitly in AuthSessionProvider.
+      // Native apps never carry a session in a page URL. OAuth browser-fallback
+      // callbacks arrive as deep links and are exchanged explicitly in AuthSessionProvider.
       detectSessionInUrl: false,
       // Not logging: auth-js's debug log is the only place a refused
       // background refresh shows its error, so it is reported from there

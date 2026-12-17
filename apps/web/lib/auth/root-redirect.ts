@@ -9,20 +9,15 @@
  * without Supabase env or with the CI auth bypass.
  */
 
-/** What `app/auth/callback/route.ts` reads to finish or report a sign-in link. */
-export const AUTH_LINK_PARAMS = [
-  "code",
-  "token_hash",
-  "error_code",
-  "error",
-] as const;
+/** What `app/auth/callback/route.ts` reads to finish or report a sign-in return. */
+export const AUTH_LINK_PARAMS = ["code", "error_code", "error"] as const;
 
 /**
- * A sign-in link GoTrue sent to the Site URL, which is `/`, whenever its
- * redirect target is not on the allow list (`docs/ops/deployment/supabase.md`).
- * It goes to the route that exchanges its `code` or `token_hash`, rather than
- * being dropped on the hop to `/sign-in`. Decided before any session read, so
- * a sign-in link doesn't pay a refresh.
+ * A Google or Apple return GoTrue sent to the Site URL, which is `/`,
+ * whenever its redirect target is not on the allow list
+ * (`docs/ops/deployment/supabase.md`). It goes to the route that exchanges its
+ * `code`, rather than being dropped on the hop to `/sign-in`. Decided before
+ * any session read, so a return doesn't pay a refresh.
  */
 export function authLinkTarget(query: URLSearchParams): string | null {
   return AUTH_LINK_PARAMS.some((name) => query.has(name))
