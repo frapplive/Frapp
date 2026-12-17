@@ -318,6 +318,23 @@ describe("Sheet's slots", () => {
     ).toHaveLength(0);
   });
 
+  it("closes a sheet that only shows something by a round glass X, not Done", async () => {
+    const onClose = vi.fn();
+    await draw(
+      <Sheet open onClose={onClose} title="What's new" info>
+        <Text>Body</Text>
+      </Sheet>,
+    );
+    expect(
+      tree!.root.findAll((node) => node.props.label === "Done"),
+    ).toHaveLength(0);
+    const x = tree!.root.findAll(
+      (node) => node.props.symbol === "close" && node.props.surface === "glass",
+    )[0]!;
+    act(() => x.props.onPress());
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it("puts what is in it at its one edge, where a group adds no inset of its own", async () => {
     await draw(
       <Sheet open onClose={vi.fn()} title="Roles">
