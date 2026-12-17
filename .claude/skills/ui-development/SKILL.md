@@ -61,7 +61,7 @@ without being told:
 1. **Before designing, read [`principles.md`](principles.md)** (what good UI means for Frapp, and the
    P1 to P8 checks) **and [`rulebook.md`](rulebook.md) in full** (every ruling Paul has given, by
    theme). Also load [`ui-cutover`](../ui-cutover/SKILL.md): the look comes from the picked reference
-   boards, UI lives only in the new tree (`apps/*/frapp/`), and legacy UI is dead code since the flip. A
+   boards, new UI goes only in the new tree (`apps/*/frapp/`), and legacy UI gets bug fixes only. A
    brief that contradicts a ruling is built only when Paul asked for it, or when Shawn, Winston or Evan
    is deliberately trying something new as `AGENTS.md` § ADR discipline allows; either way the PR names
    the ruling it changes and edits its line. A coordinator's brief that contradicts one by accident
@@ -80,8 +80,9 @@ without being told:
 Reach for the kit before writing markup: web `apps/web/frapp/ui/`, phone `apps/mobile/frapp/ui/`. A
 screen that hand-builds one of these jobs fails P8. Each component's job and rules are in
 [`spec/ui/design-system/frapp-ui.md`](../../../spec/ui/design-system/frapp-ui.md); the code holds every
-value. `apps/web/components/` and `apps/mobile/components/` are legacy and dead since the flip: never
-import, copy or cite them.
+value. `apps/web/components/` and `apps/mobile/components/` are legacy: no page routes to them since the
+flip, so never import, copy or cite them (the few root pieces still live are listed in
+[`spec/ui/cutover.md` § The new tree's own root](../../../spec/ui/cutover.md#the-new-trees-own-root)).
 
 | Job                          | Web (`apps/web/frapp/ui/`)                                        | Phone (`apps/mobile/frapp/ui/`)                                  |
 | ---------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------- |
@@ -136,29 +137,32 @@ advisory **UI pairs** step in `lint-and-typecheck` names the twin, so check whet
 
 | Layer                | Location                                                                 | Notes                                                                                                                                         |
 | -------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@repo/theme`        | `packages/theme/src/tokens.ts`                                           | The one source of every value for both apps and the desktop frame. Web reads it as `./frapp.css` (generated), the phone as `./tokens`. The `signet*`, `tailwind`, `glass`, `chat-backgrounds` and similar exports are legacy, read only by dead code, and go with the sweep (#6461); `crest` and `nav-glyphs` stay while the landing reads them |
+| `@repo/theme`        | `packages/theme/src/tokens.ts`                                           | The one source of every value for both apps and the desktop frame. Web reads it as `./frapp.css` (generated), the phone as `./tokens`. Some exports (`signet*`, `tailwind`, `glass`, `chat-backgrounds`) are read only by legacy code and go with the sweep (#6461); others are live (`symbols`, `role-tint`, and `crest` and `nav-glyphs` for the landing), so check an export's callers before using or removing it |
 | Web                  | `apps/web/frapp/` (screens, shell, kit in `frapp/ui/`), routes in `apps/web/app/(frapp)/` | Next.js App Router; Tailwind 4 with every class `fr:`-prefixed                                                                                  |
 | Landing              | `apps/landing/app/`, `apps/landing/components/`                          | Separate Next.js app on `@repo/theme/frapp.css` and its own `app/site.css`; no Tailwind utilities                                             |
 | Phone                | `apps/mobile/frapp/` (screens, shell, kit in `frapp/ui/`), routes in `apps/mobile/app/(app)/` and `(auth)/` | React Native `StyleSheet` on the tokens through `frapp/theme.ts`; no Tailwind classes                                                     |
 
 Where each page and tab goes, and the shell's tables, are in
 [`spec/ui/cutover.md` § Where the new tree lives](../../../spec/ui/cutover.md#where-the-new-tree-lives).
-`apps/web/components/`, `apps/mobile/components/` and the `lib/` modules only they import are legacy
-and dead ([§ The fence](../../../spec/ui/cutover.md#the-fence)).
+`apps/web/components/` and `apps/mobile/components/` are legacy, and the new tree may not import them
+([§ The fence](../../../spec/ui/cutover.md#the-fence)).
 
 **Before writing a helper, hook, guard, constant or validation rule,** search for an existing one
 and reuse or extend it. Grep for the concept, not only your name for it, in: `packages/hooks/src/`
 (data hooks), `packages/validation/src/` (schemas, client gates, shared limits),
 `packages/chat-core/src/` (chat state, realtime, outbox), `packages/formatting/src/` (dates, times,
 display strings), the kits in `apps/web/frapp/ui/` and `apps/mobile/frapp/ui/`, and the live parts
-of `apps/mobile/lib/` and `apps/web/lib/` (a module only legacy imports is dead: check its callers). A copy you find is consolidated in
+of `apps/mobile/lib/` and `apps/web/lib/`. Many `lib/` modules are reached only from legacy screens and
+are unrouted, but some are reached only through a live root (the phone's `AppRuntime` hosts push,
+realtime and the recorder), so trace a module to a route or a root before calling it dead. A copy you find is consolidated in
 this PR when small ([`AGENTS.md` § Tech debt protocol](../../../AGENTS.md#tech-debt-protocol)).
 
 ## Web (`apps/web`)
 
 - The kit is `frapp/ui/`. It wraps Radix itself where a behaviour needs it (`dialog.tsx`, `menu.tsx`,
-  `popover.tsx`); a feature uses the kit, never Radix or ShadCN directly. There is no ShadCN in the
-  new tree.
+  `popover.tsx`); a feature uses the kit. Two windows still use Radix's dialog directly
+  (`settings/settings-window.tsx`, `shell/find-dialog.tsx`), which is debt, not precedent. There is
+  no ShadCN in the new tree.
 - `cn` (`frapp/ui/cn.ts`) joins classes and never merges them. A caller's `className` is for where a
   thing sits (a margin, a flex share), never for how it looks: a second colour or height class lands
   beside the kit's, and which wins depends on stylesheet order.
@@ -185,19 +189,18 @@ These are the constraints web habits most often break:
   (`frapp/ui/layer.tsx`), which hands it to the `LayerHost` inside `FrappUi`
   (`frapp/ui/provider.tsx`, mounted by `app/(app)/_layout.tsx` and by `JoinLayout` for `(auth)`).
   Never React Native's `Modal`: it is its own native window and draws over the update prompt (lint).
-- The root, `app/_layout.tsx`, still mounts legacy pieces (launch cover, update prompt, error screen,
-  Signet theme) until they are rebuilt; [`spec/ui/cutover.md` § The new tree's own root](../../../spec/ui/cutover.md#the-new-trees-own-root)
-  lists them. Don't copy from them.
+- The root, `app/_layout.tsx`, still mounts legacy pieces until they are moved or rebuilt;
+  [`spec/ui/cutover.md` § The new tree's own root](../../../spec/ui/cutover.md#the-new-trees-own-root)
+  lists them. Fix them where they are, but don't copy from them.
 - Expo Go is the local run path (`npm run start -w apps/mobile`, then scan from a device or
   emulator). It can't be verified headless. Native modules that crash Go at launch or break
   `expo export --platform web` must be imported through their isolation modules, which check the
   runtime and degrade. The list, package by package, is
   [`spec/ui/mobile/README.md` § Run paths](../../../spec/ui/mobile/README.md#run-paths-expo-go-vs-eas);
   ESLint `no-restricted-imports` in `apps/mobile/eslint.config.mjs` rejects a direct import.
-- A new screen goes in `app/(app)/<route>.tsx` with its line in `frapp/shell/places.ts`; a tab also
-  goes in `app/(app)/(tabs)/` and `TAB_KEYS`. It goes back by the platform gesture. The legacy
-  "hotspot freeze" in `spec/ui/mobile/navigation.md` was written for legacy routes and goes with the
-  sweep (#6461).
+- Where a new screen or tab goes, and the shell's table it joins, is
+  [`spec/ui/cutover.md` § Where the new tree lives](../../../spec/ui/cutover.md#where-the-new-tree-lives).
+  A pushed screen goes back by the platform gesture.
 - Route strings aren't compile-checked in CI, because typed-route output is gitignored and only
   `expo start` writes it. `apps/mobile/lib/routes.spec.ts` is the guard that runs.
 - Everything under `app/` ships. expo-router bundles every file there as a route module, so a spec

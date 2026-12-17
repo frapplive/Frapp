@@ -55,15 +55,17 @@ Paul's concept canvases are his private artifacts; nothing an agent needs is onl
 - Something the new tree needs that only legacy has (a helper buried in a component) moves to a shared
   package in the PR that needs it; it is never imported across the fence.
 
-## Legacy is dead code
+## Legacy is frozen
 
-Since the flip nothing routes to legacy UI (`apps/web/components/`, `apps/mobile/components/`, and the
-`lib/` modules only they import), so it gets no fixes at all: never extend it, copy from it or cite it
-as how something works. The only legacy pieces a member can still reach are the roots that
+From Stage 1, legacy UI gets bug fixes only (Paul, 2026-11-30). A new UI idea, a polish pass or a
+redesign goes into the new tree, for the screen's family, not onto the legacy screen. Since the flip
+no page routes to legacy, but each app's root still runs some of it (on the phone `AppRuntime`, which
+hosts push, realtime and the recorder, and the update prompt):
 [`spec/ui/cutover.md` § The new tree's own root](../../../spec/ui/cutover.md#the-new-trees-own-root)
-lists, which are rebuilt in the new look before the sweep. Legacy specs (`spec/ui/mobile/`,
-`spec/ui/web-dashboard/`, and the pages of `spec/ui/design-system/` under a legacy banner) describe
-that dead code only. Each says at its top what the sweep deletes and what it keeps.
+lists what. Those are live code: fix them, and move or rebuild them before the sweep. The rest is
+unrouted: never extend it, copy from it or cite it as how something works. Legacy specs
+(`spec/ui/mobile/`, `spec/ui/web-dashboard/`, and the pages of `spec/ui/design-system/` under a legacy
+banner) bind legacy code only. Each says at its top what the sweep deletes and what it keeps.
 
 ## Stages, and how to tell what's done
 
