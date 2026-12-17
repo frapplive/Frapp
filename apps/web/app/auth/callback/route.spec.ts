@@ -1,14 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const exchangeCodeForSession = vi.fn();
-const verifyOtp = vi.fn();
 const { captureException } = vi.hoisted(() => ({ captureException: vi.fn() }));
 
 vi.mock("@sentry/nextjs", () => ({ captureException }));
 
 vi.mock("@/lib/supabase/server", () => ({
   createSupabaseServerClient: vi.fn(async () => ({
-    auth: { exchangeCodeForSession, verifyOtp },
+    auth: { exchangeCodeForSession },
   })),
 }));
 
@@ -28,7 +27,6 @@ async function callback(query: string) {
 describe("GET /auth/callback", () => {
   beforeEach(() => {
     exchangeCodeForSession.mockReset();
-    verifyOtp.mockReset();
     captureException.mockReset();
   });
 
@@ -65,77 +63,36 @@ describe("GET /auth/callback", () => {
     expect(url.searchParams.get("authError")).toBe("exchange_failed");
   });
 
-  describe("the sign-up confirmation link (intent=confirm)", () => {
-    it("signs the member in and sends them on to `next` when the code exchanges", async () => {
-      exchangeCodeForSession.mockResolvedValue({ error: null });
-      const { url } = await callback(
-        "code=abc123&intent=confirm&next=%2Fjoin%3Ftoken%3Dinv-1",
-      );
-      expect(url.pathname).toBe("/join");
-      expect(url.searchParams.get("token")).toBe("inv-1");
+  it("reads an old email link's code that won't exchange as a failure, not a confirmed address (#6136)", async () => {
+    // Email links are gone; a link-era `intent=confirm` is no longer good news.
+    exchangeCodeForSession.mockResolvedValue({
+      error: { name: "AuthPKCECodeVerifierMissingError", message: "verifier missing" },
     });
-
-    it("reads a code that won't exchange as a confirmed address, not a broken link", async () => {
-      // GoTrue only hands out a code after it verified the link, so the
-      // address is confirmed; what failed is the PKCE verifier, which lives in
-      // the browser that signed up and is replaced by any later email flow.
-      exchangeCodeForSession.mockResolvedValue({
-        error: { name: "AuthPKCECodeVerifierMissingError", message: "verifier missing" },
-      });
-      const { url } = await callback(
-        "code=abc123&intent=confirm&next=%2Fjoin%3Ftoken%3Dinv-1",
-      );
-      expect(url.pathname).toBe("/sign-in");
-      expect(url.searchParams.get("redirectTo")).toBe("/join?token=inv-1");
-      expect(url.searchParams.get("authError")).toBe("email_confirmed");
-    });
-
-    it("still reports a dead confirmation link as GoTrue's own error", async () => {
-      const { url } = await callback(
-        "error=access_denied&error_code=otp_expired&intent=confirm&next=%2Fchat",
-      );
-      expect(exchangeCodeForSession).not.toHaveBeenCalled();
-      expect(url.searchParams.get("authError")).toBe("otp_expired");
-    });
+    const { url } = await callback("code=abc123&intent=confirm&next=%2Fchat");
+    expect(url.pathname).toBe("/sign-in");
+    expect(url.searchParams.get("authError")).toBe("exchange_failed");
   });
 
   it("passes GoTrue's own error code through without attempting an exchange", async () => {
     const { url } = await callback(
-      "error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired&next=%2Fchat",
+      "error=access_denied&error_description=User+cancelled&next=%2Fchat",
     );
     expect(exchangeCodeForSession).not.toHaveBeenCalled();
     expect(url.pathname).toBe("/sign-in");
-    expect(url.searchParams.get("authError")).toBe("otp_expired");
+    expect(url.searchParams.get("authError")).toBe("access_denied");
   });
 
-  it("treats a link with no code as incomplete", async () => {
+  it("treats a return with no code as incomplete", async () => {
     const { url } = await callback("next=%2Fchat");
     expect(exchangeCodeForSession).not.toHaveBeenCalled();
-    expect(verifyOtp).not.toHaveBeenCalled();
     expect(url.searchParams.get("authError")).toBe("missing_code");
   });
 
-  it("verifies a token_hash on this host and sends the member on to `next`", async () => {
-    verifyOtp.mockResolvedValue({ error: null });
-    const { status, url } = await callback(
-      "token_hash=pkce_hash&type=magiclink&next=%2Fjoin%3Ftoken%3Dinv-1",
-    );
-    expect(verifyOtp).toHaveBeenCalledWith({
-      token_hash: "pkce_hash",
-      type: "magiclink",
-    });
+  it("no longer verifies an email link's token_hash (#6136)", async () => {
+    const { url } = await callback("token_hash=pkce_hash&type=magiclink&next=%2Fchat");
     expect(exchangeCodeForSession).not.toHaveBeenCalled();
-    expect(status).toBeGreaterThanOrEqual(300);
-    expect(url.origin).toBe(ORIGIN);
-    expect(url.pathname).toBe("/join");
-    expect(url.searchParams.get("token")).toBe("inv-1");
-  });
-
-  it("refuses a crafted token_hash type before calling Auth", async () => {
-    const { url } = await callback("token_hash=pkce_hash&type=not-a-type");
-    expect(verifyOtp).not.toHaveBeenCalled();
     expect(url.pathname).toBe("/sign-in");
-    expect(url.searchParams.get("authError")).toBe("verify_failed");
+    expect(url.searchParams.get("authError")).toBe("missing_code");
   });
 
   it("passes an OAuth identity collision through without exchanging a code", async () => {
@@ -145,14 +102,6 @@ describe("GET /auth/callback", () => {
     expect(exchangeCodeForSession).not.toHaveBeenCalled();
     expect(url.pathname).toBe("/sign-in");
     expect(url.searchParams.get("authError")).toBe("identity_already_exists");
-  });
-
-  it("sends a failed hash verify to sign-in without attempting a PKCE exchange", async () => {
-    verifyOtp.mockResolvedValue({ error: { message: "otp_expired" } });
-    const { url } = await callback("token_hash=stale&type=magiclink&next=%2Fchat");
-    expect(exchangeCodeForSession).not.toHaveBeenCalled();
-    expect(url.pathname).toBe("/sign-in");
-    expect(url.searchParams.get("authError")).toBe("verify_failed");
   });
 
   describe("a sign-in from the sign-in screen", () => {
@@ -175,17 +124,6 @@ describe("GET /auth/callback", () => {
       expect(url.origin).toBe(ORIGIN);
       expect(url.pathname).toBe("/join");
       expect(url.searchParams.get("token")).toBe("inv-1");
-    });
-
-    it("still reads a Confirm-signup code that won't exchange as a confirmed address", async () => {
-      // The sign-in magic link keeps #3831's good-news handling: an email link
-      // whose code GoTrue handed out was verified, so the address is confirmed.
-      exchangeCodeForSession.mockResolvedValue({
-        error: { name: "AuthPKCECodeVerifierMissingError", message: "verifier missing" },
-      });
-      const { url } = await callback("code=abc123&intent=sign-in-link&next=%2Fchat");
-      expect(url.pathname).toBe("/sign-in");
-      expect(url.searchParams.get("authError")).toBe("email_confirmed");
     });
 
     it("keeps a Google or Apple code that won't exchange a real failure", async () => {
@@ -238,18 +176,18 @@ describe("GET /auth/callback", () => {
       }
     };
 
-    it("reports nothing when the link signs in", async () => {
+    it("reports nothing when the return signs in", async () => {
       exchangeCodeForSession.mockResolvedValue({ error: null });
       await callback("code=abc123");
       expect(captureException).not.toHaveBeenCalled();
     });
 
-    it("reports an Auth outage on a magic link at error, with GoTrue's status, not the member's verify_failed", async () => {
-      verifyOtp.mockResolvedValue({
+    it("reports an Auth outage on an exchange at error, with GoTrue's status, not the member's exchange_failed", async () => {
+      exchangeCodeForSession.mockResolvedValue({
         error: Object.assign(new Error("upstream"), { name: "AuthApiError", status: 503, code: "unexpected_failure" }),
       });
-      const { url } = await callback("token_hash=pkce_secret&type=magiclink&next=%2Fjoin%3Ftoken%3Dinv-1");
-      expect(url.searchParams.get("authError")).toBe("verify_failed");
+      const { url } = await callback("code=pkce_secret&next=%2Fjoin%3Ftoken%3Dinv-1");
+      expect(url.searchParams.get("authError")).toBe("exchange_failed");
       const captured = only();
       expect(captured[1]).toMatchObject({
         level: "error",
@@ -259,25 +197,20 @@ describe("GET /auth/callback", () => {
       noLinkSecrets(captured);
     });
 
-    it("counts a link opened in another browser by GoTrue's code, at info", async () => {
+    it("counts a return finished in another browser by GoTrue's code, at info", async () => {
       exchangeCodeForSession.mockResolvedValue({
         error: Object.assign(new Error("code verifier"), { name: "AuthApiError", status: 400, code: "bad_code_verifier" }),
       });
-      await callback("code=code-secret&intent=confirm");
+      await callback("code=code-secret&intent=sign-in");
       const captured = only();
       expect(captured[1]).toMatchObject({ level: "info", tags: { auth_error_code: "bad_code_verifier" } });
       noLinkSecrets(captured);
     });
 
-    it("counts an expired link GoTrue sent back, once", async () => {
-      await callback("error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid");
-      expect(only()[1]).toMatchObject({ level: "info", tags: { auth_error_code: "otp_expired" } });
+    it("counts a stale Google or Apple return GoTrue sent back, once", async () => {
+      await callback("error=invalid_request&error_code=bad_oauth_state");
+      expect(only()[1]).toMatchObject({ tags: { auth_error_code: "bad_oauth_state" } });
     });
 
-    it("reports a link whose type GoTrue never sends as a template fault", async () => {
-      await callback("token_hash=pkce_secret&type=bogus");
-      expect(only()[1]).toMatchObject({ level: "error", tags: { auth_error_code: "otp_type_invalid" } });
-      expect(verifyOtp).not.toHaveBeenCalled();
-    });
   });
 });

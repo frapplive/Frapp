@@ -121,7 +121,7 @@ describe("signed-out auth failures reach Sentry", () => {
     const captured = lastCapture();
     expect(captured[1].level).toBe("error");
     expect(captured[1].tags).toMatchObject({
-      auth_flow: "magic_link_send",
+      auth_flow: "email_code_send",
       auth_failure_kind: "server",
       auth_expected: "false",
     });

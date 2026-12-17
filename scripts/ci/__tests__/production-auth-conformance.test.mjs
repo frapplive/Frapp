@@ -41,13 +41,12 @@ const WORKFLOWS_DIR = join(REPO_ROOT, ".github", "workflows");
 const PRODUCTION_REF = getEnvironment("production").supabaseProjectRef;
 const STAGING_REF = getEnvironment("staging").supabaseProjectRef;
 
-const FRAPP_MAGIC_LINK = {
+// Production's shape since #6136: both Auth emails carry the 6-digit code and no link.
+const FRAPP_AUTH_EMAILS = {
   mailer_subjects_magic_link: "Sign in to Frapp",
-  // Production's transition shape (#6134): the code, and a token_hash link beside it.
-  mailer_templates_magic_link_content:
-    '<p>Your code is {{ .Token }}.</p><a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=magiclink">Sign in to Frapp</a>',
-  mailer_templates_confirmation_content:
-    '<p>Your code is {{ .Token }}.</p><a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email">Confirm your email</a>',
+  mailer_templates_magic_link_content: "<h2>Sign in to Frapp</h2><p>Your code is {{ .Token }}.</p>",
+  mailer_subjects_confirmation: "Confirm your Frapp account",
+  mailer_templates_confirmation_content: "<h2>Confirm your email</h2><p>Your code is {{ .Token }}.</p>",
 };
 
 const HEALTHY_AUTH = {
@@ -61,7 +60,7 @@ const HEALTHY_AUTH = {
   smtp_sender_name: "Frapp",
   rate_limit_email_sent: 300,
   smtp_pass: "must-never-appear-in-detail",
-  ...FRAPP_MAGIC_LINK,
+  ...FRAPP_AUTH_EMAILS,
   password_hibp_enabled: true,
   mailer_autoconfirm: false,
 };
@@ -134,13 +133,13 @@ describe("identity", () => {
     assert.match(PRODUCTION_REF, /^[a-z0-9]{15,20}$/);
   });
 
-  it("default checks include SMTP and Magic Link, not staging-only probes", () => {
+  it("default checks include SMTP and the Auth email templates, not staging-only probes", () => {
     assert.deepEqual([...DEFAULT_CHECK_IDS], [
       "project-status",
       "auth-hook",
       "auth-redirects",
       "auth-smtp",
-      "auth-magic-link",
+      "auth-email-code",
       "auth-leaked-password",
       "auth-email-confirm",
     ]);
@@ -173,7 +172,7 @@ describe("default assertions", () => {
     assert.equal(outcome, "healthy");
     assert.deepEqual(
       results.map((r) => r.id),
-      ["project-status", "auth-hook", "auth-redirects", "auth-smtp", "auth-magic-link", "auth-leaked-password", "auth-email-confirm"],
+      ["project-status", "auth-hook", "auth-redirects", "auth-smtp", "auth-email-code", "auth-leaked-password", "auth-email-confirm"],
     );
     assert.equal(results.every((r) => r.status === PASS), true);
     assert.ok(seen.some((u) => u.includes(PRODUCTION_REF)));
@@ -186,7 +185,7 @@ describe("default assertions", () => {
 
   // Production SMTP is on (#1824), so a switched-off mailer is a regression.
   // It used to SKIP here and the run still read healthy (#2349).
-  it("fails the run when production SMTP is switched off, and still asserts the Magic Link template", async () => {
+  it("fails the run when production SMTP is switched off, and still asserts the Auth email templates", async () => {
     const { fetchImpl } = combinedFetch({
       auth: {
         ...HEALTHY_AUTH,
@@ -215,8 +214,8 @@ describe("default assertions", () => {
     assert.match(smtp.detail, /smtp_host is empty/);
     assert.match(smtp.detail, /smtp_sender_name=Frapp and smtp_admin_email=no-reply@mail\.frapp\.live/);
     assert.doesNotMatch(smtp.detail, /must-never-appear-in-detail/);
-    const magic = results.find((r) => r.id === "auth-magic-link");
-    assert.equal(magic.status, PASS);
+    const emailCode = results.find((r) => r.id === "auth-email-code");
+    assert.equal(emailCode.status, PASS);
   });
 
   it("skips rather than fails when the Management API token is missing — inconclusive, alert stays open", async () => {
@@ -398,7 +397,7 @@ describe("default assertions", () => {
         smtp_admin_email: "invites@frapp.live",
         smtp_sender_name: "Frapp",
         rate_limit_email_sent: 300,
-        ...FRAPP_MAGIC_LINK,
+        ...FRAPP_AUTH_EMAILS,
       },
       githubRoutes: [
         { method: "GET", path: "/issues?state=all", body: [] },
@@ -429,7 +428,7 @@ describe("default assertions", () => {
         smtp_admin_email: "no-reply@mail.staging.frapp.live",
         smtp_sender_name: "Frapp",
         rate_limit_email_sent: 300,
-        ...FRAPP_MAGIC_LINK,
+        ...FRAPP_AUTH_EMAILS,
       },
       githubRoutes: [
         { method: "GET", path: "/issues?state=all", body: [] },
@@ -459,7 +458,7 @@ describe("default assertions", () => {
         smtp_admin_email: "no-reply@mail.frapp.live",
         smtp_sender_name: "Signet",
         rate_limit_email_sent: 300,
-        ...FRAPP_MAGIC_LINK,
+        ...FRAPP_AUTH_EMAILS,
       },
       githubRoutes: [
         { method: "GET", path: "/issues?state=all", body: [] },
@@ -490,7 +489,7 @@ describe("default assertions", () => {
         smtp_admin_email: "no-reply@mail.frapp.live",
         smtp_sender_name: "Frapp",
         rate_limit_email_sent: 300,
-        ...FRAPP_MAGIC_LINK,
+        ...FRAPP_AUTH_EMAILS,
       },
       githubRoutes: [{ method: "GET", path: "/issues?state=all", body: [] }],
     });
@@ -519,7 +518,7 @@ describe("default assertions", () => {
         smtp_admin_email: "no-reply@mail.frapp.live",
         smtp_sender_name: "Frapp",
         rate_limit_email_sent: 2,
-        ...FRAPP_MAGIC_LINK,
+        ...FRAPP_AUTH_EMAILS,
       },
       githubRoutes: [
         { method: "GET", path: "/issues?state=all", body: [] },
@@ -547,7 +546,7 @@ describe("default assertions", () => {
         smtp_host: "smtp.resend.com",
         smtp_admin_email: "no-reply@mail.frapp.live",
         rate_limit_email_sent: 300,
-        ...FRAPP_MAGIC_LINK,
+        ...FRAPP_AUTH_EMAILS,
         mailer_subjects_invite: "Join Signet",
       },
       githubRoutes: [
@@ -564,15 +563,15 @@ describe("default assertions", () => {
       logger: quiet,
     });
     assert.equal(outcome, "failed");
-    const magic = results.find((r) => r.id === "auth-magic-link");
-    assert.equal(magic.status, FAIL);
-    assert.match(magic.detail, /mailer_subjects_invite/);
-    assert.match(magic.detail, /Signet/);
-    assert.doesNotMatch(magic.detail, /Join Signet/);
-    assert.doesNotMatch(magic.detail, /must-never-appear-in-detail/);
+    const emailCode = results.find((r) => r.id === "auth-email-code");
+    assert.equal(emailCode.status, FAIL);
+    assert.match(emailCode.detail, /mailer_subjects_invite/);
+    assert.match(emailCode.detail, /Signet/);
+    assert.doesNotMatch(emailCode.detail, /Join Signet/);
+    assert.doesNotMatch(emailCode.detail, /must-never-appear-in-detail/);
   });
 
-  it("fails the run when production SMTP is on but Magic Link still uses ConfirmationURL", async () => {
+  it("fails the run when production SMTP is on but the sign-in code email still links ConfirmationURL", async () => {
     const { fetchImpl } = combinedFetch({
       auth: {
         ...HEALTHY_AUTH,
@@ -582,8 +581,8 @@ describe("default assertions", () => {
         rate_limit_email_sent: 300,
         // Frapp subject so this FAIL is the leftover ConfirmationURL href,
         // not the hosted "Your Magic Link" subject failing first.
-        ...FRAPP_MAGIC_LINK,
-        mailer_templates_magic_link_content: '<a href="{{ .ConfirmationURL }}">Log In</a>',
+        ...FRAPP_AUTH_EMAILS,
+        mailer_templates_magic_link_content: '<p>{{ .Token }}</p><a href="{{ .ConfirmationURL }}">Log In</a>',
       },
       githubRoutes: [
         { method: "GET", path: "/issues?state=all", body: [] },
@@ -599,16 +598,15 @@ describe("default assertions", () => {
       logger: quiet,
     });
     assert.equal(outcome, "failed");
-    const magic = results.find((r) => r.id === "auth-magic-link");
-    assert.equal(magic.status, FAIL);
-    assert.match(magic.detail, /ConfirmationURL/);
-    assert.match(magic.detail, /supabase\.co/);
-    assert.doesNotMatch(magic.detail, /must-never-appear-in-detail/);
+    const emailCode = results.find((r) => r.id === "auth-email-code");
+    assert.equal(emailCode.status, FAIL);
+    assert.match(emailCode.detail, /still makes a link/);
+    assert.doesNotMatch(emailCode.detail, /must-never-appear-in-detail/);
     const smtp = results.find((r) => r.id === "auth-smtp");
     assert.equal(smtp.status, PASS);
   });
 
-  it("passes auth-magic-link when production SMTP is on and the template has token_hash", async () => {
+  it("fails auth-email-code when production's template keeps a token_hash link beside the code (#6136)", async () => {
     const { fetchImpl } = combinedFetch({
       auth: {
         ...HEALTHY_AUTH,
@@ -616,9 +614,14 @@ describe("default assertions", () => {
         smtp_admin_email: "no-reply@mail.frapp.live",
         smtp_sender_name: "Frapp",
         rate_limit_email_sent: 300,
-        ...FRAPP_MAGIC_LINK,
+        ...FRAPP_AUTH_EMAILS,
+        mailer_templates_magic_link_content:
+          '<p>Your code is {{ .Token }}.</p><a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=magiclink">Sign in to Frapp</a>',
       },
-      githubRoutes: [{ method: "GET", path: "/issues?state=all", body: [] }],
+      githubRoutes: [
+        { method: "GET", path: "/issues?state=all", body: [] },
+        { method: "POST", path: "/issues", body: { number: 909 } },
+      ],
     });
     const { outcome, results } = await runProductionAuthConformance({
       token: "t",
@@ -628,12 +631,12 @@ describe("default assertions", () => {
       writeSummary: () => {},
       logger: quiet,
     });
-    assert.equal(outcome, "healthy");
-    const magic = results.find((r) => r.id === "auth-magic-link");
-    assert.equal(magic.status, PASS);
-    assert.match(magic.detail, /token_hash href/);
-    assert.doesNotMatch(magic.detail, /RedirectTo/);
-    assert.doesNotMatch(magic.detail, /must-never-appear-in-detail/);
+    assert.equal(outcome, "failed");
+    const emailCode = results.find((r) => r.id === "auth-email-code");
+    assert.equal(emailCode.status, FAIL);
+    assert.match(emailCode.detail, /still makes a link/);
+    assert.doesNotMatch(emailCode.detail, /RedirectTo/);
+    assert.doesNotMatch(emailCode.detail, /must-never-appear-in-detail/);
   });
 });
 

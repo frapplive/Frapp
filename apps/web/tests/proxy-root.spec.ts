@@ -78,10 +78,9 @@ describe("proxy(): / is answered in the proxy (#7463)", () => {
 
   test.each([
     ["code=abc123"],
-    ["token_hash=h&type=magiclink"],
     ["error=access_denied&error_code=otp_expired"],
   ])(
-    "hands a sign-in link GoTrue sent to the Site URL to the callback (%s), before reading a session",
+    "hands a sign-in return GoTrue sent to the Site URL to the callback (%s), before reading a session",
     async (query) => {
       const response = await visit(`https://app.frapp.live/?${query}`);
       expect(response.headers.get("location")).toBe(

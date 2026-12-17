@@ -214,10 +214,7 @@ describe("the invite card, signed out (#5625)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send code" }));
 
     await screen.findByText("Check your email");
-    const { options } = h.auth.signInWithOtp.mock.calls[0]![0];
-    expect(new URL(options.emailRedirectTo).searchParams.get("next")).toBe(
-      "/join?token=tok-1&then=join",
-    );
+    expect(h.auth.signInWithOtp).toHaveBeenCalledWith({ email: "winston@rpi.edu" });
 
     signedIn();
     fireEvent.change(screen.getByLabelText("6-digit code"), {

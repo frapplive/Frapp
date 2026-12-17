@@ -125,7 +125,7 @@ export interface PendingInvite extends InvitePreview {
 
 /**
  * The address Supabase Auth has verified for this account, or null.
- * `email_confirmed_at` is set by a confirmed sign-up or magic link, or by an
+ * `email_confirmed_at` is set by a confirmed sign-up or a sign-in code, or by an
  * OAuth provider that reports the address verified. Hosted projects require
  * confirmation (docs/ops/deployment/supabase.md#auth-settings-hosted-dashboard-or-management-api),
  * and `auth-email-confirm` in scripts/ci/staging-conformance.mjs asserts it

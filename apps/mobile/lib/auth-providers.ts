@@ -12,22 +12,21 @@ export const IDENTITY_COLLISION_COPY =
 export const OAUTH_UNAVAILABLE_COPY =
   "This sign-in method isn't available yet. Tap Continue with email to use your password or an email code.";
 
-/**
- * An email link (a magic link or confirmation from before #6134, or one
- * production's transition-era template still prints beside the code) opened
- * after it expired, or a second time. The form that sends a code is behind
- * Continue with email, so this names that button.
- */
-export const DEAD_LINK_COPY =
-  "That sign-in link has expired or was already used. Tap Continue with email to get a code.";
-
 export const START_FAILED_COPY = "Unable to start sign-in. Retry in a moment.";
 export const FINISH_FAILED_COPY = "Unable to finish sign-in. Retry in a moment.";
+
+/**
+ * A return that opened the app but didn't become a session, when GoTrue's
+ * code says nothing more. Names the email form too: an emailed link from
+ * before #6136, still in an inbox, comes back this way, and only a code gets
+ * that member in now.
+ */
+export const RETURN_FAILED_COPY =
+  "Sign-in didn't finish. Try again, or tap Continue with email to get a code.";
 
 const OAUTH_COPY = {
   identityCollision: IDENTITY_COLLISION_COPY,
   providerUnavailable: OAUTH_UNAVAILABLE_COPY,
-  deadLink: DEAD_LINK_COPY,
 };
 
 /**
@@ -41,12 +40,11 @@ export function describeOAuthKickoffError(error: unknown): string {
 }
 
 /**
- * A magic link, a confirmation link or a provider return that opened the app
- * but didn't become a session. GoTrue puts a sentence in the link
- * ("Email link is invalid or has expired"); only its code is read.
+ * A provider return that opened the app but didn't become a session. GoTrue
+ * puts a sentence in the return; only its code is read.
  */
 export function describeAuthReturnError(error: unknown): string {
-  return describeOAuthError(error, { ...OAUTH_COPY, fallback: FINISH_FAILED_COPY });
+  return describeOAuthError(error, { ...OAUTH_COPY, fallback: RETURN_FAILED_COPY });
 }
 
 /**

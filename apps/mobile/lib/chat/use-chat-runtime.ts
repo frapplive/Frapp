@@ -149,7 +149,7 @@ export function useChatRealtimeBinding(): void {
    * included: `configure({ viewerId: null })` rejoins the inbox and every
    * thread under the session the device now holds. That covers a sign-out, so
    * a signed-out device stops receiving the member's messages, and an
-   * in-place account swap (a magic link for another member), whose old
+   * in-place account swap (signing in as another member), whose old
    * channels must not stay joined under the previous member until the new
    * one's `/v1/users/me` answers. A chapter switch passes through the same
    * `null` while its re-read lands and pays a second rejoin; it can't be told

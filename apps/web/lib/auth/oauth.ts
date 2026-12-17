@@ -2,7 +2,6 @@ import { describeOAuthError } from "@repo/hooks/auth-error-copy";
 import {
   type AuthCallbackIntent,
   buildAuthCallbackUrl,
-  describeAuthError,
 } from "@/lib/auth/redirect";
 import {
   type DesktopBridge,
@@ -15,7 +14,7 @@ export type OAuthProvider = "apple" | "google";
 
 /**
  * Member-facing copy when GoTrue will not auto-link a new OAuth identity onto
- * an existing email/password or magic-link user.
+ * an existing password or email-code user.
  *
  * Automatic linking is a hosted Auth setting (Ops checklist). When it is on,
  * this path is rare. When it is off, guessing a merge in `public.users` would
@@ -36,7 +35,6 @@ export function describeOAuthKickoffError(error: unknown): string {
   return describeOAuthError(error, {
     identityCollision: IDENTITY_COLLISION_COPY,
     providerUnavailable: OAUTH_UNAVAILABLE_COPY,
-    deadLink: describeAuthError("otp_expired"),
     fallback: "Unable to start sign-in. Retry in a moment.",
   });
 }
@@ -48,9 +46,9 @@ export const DESKTOP_HANDOFF_COPY = "Sign-in opened in your browser";
  * Kick off Google or Apple on the browser client.
  *
  * `redirectTo` is the post-auth path (already open-redirect guarded). The
- * OAuth return lands on `/auth/callback?next=…`, the same PKCE `code` exchange
- * magic-link confirmations already use — so this must not invent a second
- * callback route. The sign-in screen still passes `intent: "sign-in"`, which
+ * OAuth return lands on `/auth/callback?next=…`, the one PKCE `code` exchange
+ * (Settings → Account's Link Google or Apple uses it too), so this must not
+ * invent a second callback route. The sign-in screen still passes `intent: "sign-in"`, which
  * nothing reads since the "New account created" notice was retired.
  *
  * **Inside the desktop app** (`desktop` is the shell's bridge) the provider
@@ -106,7 +104,7 @@ export async function startWebOAuth(
   }
 
   // The same guarded `next` as the callback; the intent stays behind, since
-  // only an email link's intent is ever read.
+  // a sign-in start's intent is never read.
   const handOff = new URL(DESKTOP_HANDOFF_PATH, origin);
   handOff.searchParams.set("next", new URL(callback).searchParams.get("next") ?? "");
   handOff.searchParams.set(DESKTOP_FLOW_PARAM, crypto.randomUUID());

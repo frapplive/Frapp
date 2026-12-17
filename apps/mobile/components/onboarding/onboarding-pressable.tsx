@@ -13,7 +13,7 @@ import { tint, useFrappTheme } from "@/lib/theme";
  * (which the update-required gate's Update button renders too: it shows over
  * the whole app but, like `(auth)`, never takes a chapter's accent), the
  * outlined secondary, sign-in's light provider button and its Password and
- * Magic link mode buttons, join's Account menu rows, the quiet text lines
+ * Email code mode buttons, join's Account menu rows, the quiet text lines
  * beside them (`quiet`, the Terms checkbox row and its document links among
  * them), and the chapter picker's Tinted buttons. Each had grown its own copy
  * of the same machinery, which would have let one screen's press drift from

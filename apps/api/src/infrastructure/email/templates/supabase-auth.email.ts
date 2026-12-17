@@ -3,7 +3,7 @@ import { emailFooter, type EmailContent } from '../layout/email-layout';
 /**
  * Supabase Auth's two emails, in the API's layout (#6566), so every email
  * Frapp sends has one look. GoTrue sends them, not the API, from static
- * files: `supabase/templates/magic-link.html` and `confirmation.html` are
+ * files: `supabase/templates/sign-in-code.html` and `confirmation.html` are
  * this layout drawn with GoTrue's `{{ .Token }}` as the code, written and
  * held equal to it by `supabase-auth.email.spec.ts` (run it with `-u` to
  * rewrite them). The hosted projects get the same
@@ -18,10 +18,10 @@ const TOKEN = '{{ .Token }}';
 
 /** Each template by its file name in `supabase/templates/`. */
 export const SUPABASE_AUTH_EMAILS: Record<
-  'magic-link' | 'confirmation',
+  'sign-in-code' | 'confirmation',
   EmailContent
 > = {
-  'magic-link': {
+  'sign-in-code': {
     subject: 'Sign in to Frapp',
     heading: 'Sign in to Frapp',
     blocks: [

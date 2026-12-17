@@ -149,6 +149,14 @@ export const FAILING_MARKER = "conformance-failing:";
 
 const result = (id, label, status, detail) => ({ id, label, status, detail });
 
+/**
+ * Ids a check used to carry, read as the id it carries now, so an alert opened
+ * under the old id still closes once the renamed check passes. `auth-magic-link`
+ * became `auth-email-code` in #6136 while incident #2106 named it; delete the
+ * entry once no open alert carries the old id.
+ */
+export const RENAMED_CHECK_IDS = { "auth-magic-link": "auth-email-code" };
+
 /** Reads the failing-assertion ids out of an alert issue body. */
 export function parseFailingIds(body) {
   const match = String(body ?? "").match(
@@ -158,7 +166,8 @@ export function parseFailingIds(body) {
   return match[1]
     .split(",")
     .map((id) => id.trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    .map((id) => RENAMED_CHECK_IDS[id] ?? id);
 }
 
 /**
@@ -277,15 +286,17 @@ export async function checkAuthHook({ accessToken, projectRef, fetchImpl = fetch
  *
  * GoTrue matches an allow-list entry as a glob, and a bare origin is a glob
  * that matches only itself: `https://app.frapp.live` admits exactly that
- * string, not `https://app.frapp.live/chat`. Every web `emailRedirectTo` is
+ * string, not `https://app.frapp.live/chat`. Every web return address was
  * `${origin}${redirectTo}` — `/chat` by default, `/join?token=…` from an
  * invite — so with only the bare origin listed, GoTrue silently swapped each of
- * those for the Site URL: the magic link still signed the member in, but at
+ * those for the Site URL: the email link of the time still signed the member in, but at
  * `/`, and a sign-up made from an invite link arrived without its token. Both
  * hosted projects were in that state until 2026-09-06 (verified with
  * `GET /auth/v1/verify?…&redirect_to=<url>`, which redirects to `redirect_to`
- * when it is allowed and to the Site URL when it is not). The mobile app needs
- * `frapp://**` for the same reason (its callback is `frapp:///`). Both are
+ * when it is allowed and to the Site URL when it is not). Email sends name no
+ * return address since #6136, but Google and Apple still do (web's
+ * `/auth/callback`), and the mobile app needs `frapp://**` for its OAuth
+ * browser fallback (`frapp:///?`). Both are
  * dashboard settings no migration performs, so like the hook above they can
  * revert, or be forgotten on a new project, while every workflow stays green.
  *
@@ -336,7 +347,7 @@ export async function checkAuthRedirects({
       label,
       FAIL,
       `uri_allow_list is missing ${missing.map((m) => `"${m}"`).join(" and ")} — a bare origin ` +
-        "matches only itself, so GoTrue is dropping the web emailRedirectTo paths (and any invite " +
+        "matches only itself, so GoTrue is dropping the web Google and Apple return paths (and any invite " +
         "token in them) onto the Site URL. See docs/ops/deployment/supabase.md § Auth settings.",
     );
   }
@@ -347,8 +358,8 @@ export async function checkAuthRedirects({
  * Custom SMTP is on and the send cap is above the hosted 2/hour limit.
  *
  * Staging Auth SMTP is proven (Resend, From `no-reply@mail.staging.frapp.live`, 300/hour).
- * Those are dashboard settings no migration performs. If they revert, magic
- * link / confirm-signup / recovery fall back to the hosted mailer and the
+ * Those are dashboard settings no migration performs. If they revert, the
+ * sign-in code / confirm-signup / recovery emails fall back to the hosted mailer and the
  * third member in an hour gets "email rate limit exceeded". Production has
  * the same settings and the same failure, watched by production-auth-conformance.
  * Same GET `checkAuthHook` makes. Never put `smtp_pass` in the detail string.
@@ -460,11 +471,12 @@ export async function checkAuthSmtp({
   );
 }
 
-export const AUTH_MAGIC_LINK_SUBJECT = "Sign in to Frapp";
+export const AUTH_SIGN_IN_CODE_SUBJECT = "Sign in to Frapp";
 
 /**
  * Inbox titles (`mailer_subjects_*`) must not say Signet, the product's name
- * before ADR-25. Magic Link is already pinned to {@link AUTH_MAGIC_LINK_SUBJECT};
+ * before ADR-25. Magic Link (Supabase's name for the sign-in code email) is
+ * already pinned to {@link AUTH_SIGN_IN_CODE_SUBJECT};
  * this catches sibling subjects (invite, recovery, confirmation, …) the console
  * rename can miss. Returns field keys only — never the subject text,
  * `smtp_pass`, or HTML.
@@ -490,7 +502,7 @@ export function leftoverSignetMailerSubjectKeys(data) {
  * `--signet-accent-text`). So a case-sensitive match leaves them alone
  * without parsing the HTML. The design system's TypeScript names
  * (`SignetTokens`) and an inlined brand SVG's own text are capitalized and
- * would match, but neither belongs in a Magic Link template.
+ * would match, but neither belongs in an Auth email template.
  *
  * It matches anywhere in the body (text, `alt` and `title`, comments,
  * Outlook-only blocks, style content), glued to another word or not. The
@@ -541,36 +553,6 @@ function codeOnlyTemplateFault(field, content) {
   return null;
 }
 
-/**
- * Judge one template body as production's transition shape (#6134): it
- * prints `{{ .Token }}`, because the web and phone screens ask only for the
- * code, and may keep a link beside it only if that link stays on the app
- * host through `token_hash` with its own `type`, never a hosted default
- * `ConfirmationURL` on *.supabase.co (#1916). Returns a reason to fail, or
- * null.
- */
-function transitionTemplateFault(field, content, linkType) {
-  if (!content.trim()) {
-    return `${field} is empty — the hosted default is a ConfirmationURL link on *.supabase.co and no code`;
-  }
-  if (/ConfirmationURL/i.test(content)) {
-    return `${field} still uses ConfirmationURL (href lands on *.supabase.co, and opened elsewhere it signs nobody in)`;
-  }
-  if (SIGNET_PRODUCT_NAME.test(content)) {
-    return `${field} ${SIGNET_TEMPLATE_FAULT}`;
-  }
-  if (!AUTH_EMAIL_CODE.test(content)) {
-    return `${field} does not print the 6-digit code ({{ .Token }}) the apps ask for since #6134; paste the code-and-link body in docs/ops/deployment/supabase.md § Both templates print the 6-digit code, or the code-only one`;
-  }
-  if (AUTH_EMAIL_LINK.test(content)) {
-    if (!/TokenHash/i.test(content)) return `${field} has a link without TokenHash`;
-    if (!new RegExp(`type=${linkType}\\b`, "i").test(content)) {
-      return `${field} has a token_hash link without type=${linkType}`;
-    }
-  }
-  return null;
-}
-
 function templateContent(data, field) {
   return typeof data?.[field] === "string" ? data[field] : "";
 }
@@ -581,40 +563,31 @@ function templateSubject(data, field) {
 
 /**
  * Every Auth email carries a 6-digit code and no link (#6134, Paul
- * 2026-11-26). GoTrue sends **Magic Link** to a confirmed address and
+ * 2026-11-26), on staging and production alike (#6136). GoTrue sends
+ * **Magic Link** (Supabase's name for the sign-in code email; its fields are
+ * `mailer_*_magic_link*`) to a confirmed address and
  * **Confirm signup** to a new one, and both are what the apps send, so both
  * are judged: the body prints `{{ .Token }}`, makes no link
  * ({@link AUTH_EMAIL_LINK}), and doesn't spell the product's old name
  * ({@link SIGNET_PRODUCT_NAME}); the Magic Link subject is
- * {@link AUTH_MAGIC_LINK_SUBJECT} and the Confirm signup subject
+ * {@link AUTH_SIGN_IN_CODE_SUBJECT} and the Confirm signup subject
  * {@link AUTH_CONFIRMATION_SUBJECT}. No `mailer_subjects_*` may say Signet
  * either. Invite, recovery and email change aren't sent by either app (no
  * password reset or email change exists, `spec/behavior/observability.md`), so
  * they aren't judged.
  *
- * `allowTransitionLink` is production's, until Paul pastes the code-only
- * templates there after the last phone build that can only follow a link is
- * retired. Both bodies must still print the code, because the web and phone
- * screens ask only for it, but each may keep a `token_hash` link beside it
- * for those builds ({@link transitionTemplateFault}); the Confirm signup
- * subject isn't pinned there. #6136, which deletes the apps' link
- * handling, drops it.
- *
  * Dashboard-only; the same GET `checkAuthSmtp` makes. Never put `smtp_pass`
  * or a template's HTML in the detail string. Judged whether or not
  * `smtp_host` is set: an empty host is `checkAuthSmtp`'s FAIL.
  */
-export async function checkAuthMagicLink({
+export async function checkAuthEmailCode({
   accessToken,
   projectRef,
   fetchImpl = fetch,
-  allowTransitionLink = false,
 } = {}) {
-  const label = allowTransitionLink
-    ? "Auth emails print the 6-digit code, with a token_hash link at most until the switch"
-    : "Auth emails carry a 6-digit code and no link";
-  const fail = (detail) => result("auth-magic-link", label, FAIL, detail);
-  const read = await readAuthConfig({ id: "auth-magic-link", label, accessToken, projectRef, fetchImpl });
+  const label = "Auth emails carry a 6-digit code and no link";
+  const fail = (detail) => result("auth-email-code", label, FAIL, detail);
+  const read = await readAuthConfig({ id: "auth-email-code", label, accessToken, projectRef, fetchImpl });
   if (read.result) return read.result;
   const { data } = read;
   const leftoverSubjects = leftoverSignetMailerSubjectKeys(data);
@@ -622,30 +595,16 @@ export async function checkAuthMagicLink({
     return fail(`mailer_subjects contain Signet: ${leftoverSubjects.join(", ")}`);
   }
   const subject = templateSubject(data, "mailer_subjects_magic_link");
-  if (subject !== AUTH_MAGIC_LINK_SUBJECT) {
+  if (subject !== AUTH_SIGN_IN_CODE_SUBJECT) {
     return fail(
-      `mailer_subjects_magic_link is "${subject || "(empty)"}", expected "${AUTH_MAGIC_LINK_SUBJECT}"`,
+      `mailer_subjects_magic_link is "${subject || "(empty)"}", expected "${AUTH_SIGN_IN_CODE_SUBJECT}"`,
     );
   }
-  const magicLink = templateContent(data, "mailer_templates_magic_link_content");
+  const signInCode = templateContent(data, "mailer_templates_magic_link_content");
   const confirmation = templateContent(data, "mailer_templates_confirmation_content");
 
-  if (allowTransitionLink) {
-    const fault =
-      transitionTemplateFault("mailer_templates_magic_link_content", magicLink, "magiclink") ??
-      transitionTemplateFault("mailer_templates_confirmation_content", confirmation, "email");
-    if (fault) return fail(fault);
-    const shape = (content) => (AUTH_EMAIL_LINK.test(content) ? "code and token_hash href" : "code only");
-    return result(
-      "auth-magic-link",
-      label,
-      PASS,
-      `subject=${subject}; magic link: ${shape(magicLink)}; confirm signup: ${shape(confirmation)}`,
-    );
-  }
-
-  const magicLinkFault = codeOnlyTemplateFault("mailer_templates_magic_link_content", magicLink);
-  if (magicLinkFault) return fail(magicLinkFault);
+  const signInCodeFault = codeOnlyTemplateFault("mailer_templates_magic_link_content", signInCode);
+  if (signInCodeFault) return fail(signInCodeFault);
   const confirmSubject = templateSubject(data, "mailer_subjects_confirmation");
   if (confirmSubject !== AUTH_CONFIRMATION_SUBJECT) {
     return fail(
@@ -655,7 +614,7 @@ export async function checkAuthMagicLink({
   const confirmFault = codeOnlyTemplateFault("mailer_templates_confirmation_content", confirmation);
   if (confirmFault) return fail(confirmFault);
   return result(
-    "auth-magic-link",
+    "auth-email-code",
     label,
     PASS,
     `subjects=${subject} / ${confirmSubject}; code only`,
@@ -1276,8 +1235,8 @@ export async function runStagingConformance({
         projectRef: env.SUPABASE_PROJECT_REF,
         fetchImpl,
       }) },
-    { id: "auth-magic-link", label: "Auth emails carry a 6-digit code and no link", run: () =>
-      checkAuthMagicLink({
+    { id: "auth-email-code", label: "Auth emails carry a 6-digit code and no link", run: () =>
+      checkAuthEmailCode({
         accessToken: env.SUPABASE_ACCESS_TOKEN,
         projectRef: env.SUPABASE_PROJECT_REF,
         fetchImpl,

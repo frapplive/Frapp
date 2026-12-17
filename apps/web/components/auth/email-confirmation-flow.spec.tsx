@@ -7,7 +7,7 @@ import { AuthApiError, AuthWeakPasswordError } from "@supabase/supabase-js";
  * creates a password account on a hosted project, which requires email
  * confirmation (#3776), so no session comes back. Before this, the sign-up
  * screen toasted and bounced to the sign-in form, where every attempt read
- * "Something went wrong" and the magic link hit GoTrue's email cooldown.
+ * "Something went wrong" and the emailed sign-in hit GoTrue's email cooldown.
  * Since #6134 the email carries a 6-digit code, typed on the same screen.
  */
 
@@ -93,19 +93,13 @@ describe("sign-up on a project that confirms email", () => {
     expect(auth.verifyOtp).toHaveBeenCalledWith({ email: EMAIL, token: "654321", type: "email" });
   });
 
-  it("asks for the confirmation link to come back with intent=confirm and the invite", async () => {
+  it("signs up with no emailRedirectTo: the email carries a code, not a link (#6136)", async () => {
     render(<SignUpPage />);
     fill(/email/i, EMAIL);
     fill(/password/i, "correct horse");
     await submit(/create account/i);
 
-    const [args] = auth.signUp.mock.calls[0] as unknown as [
-      { options: { emailRedirectTo: string } },
-    ];
-    const link = new URL(args.options.emailRedirectTo);
-    expect(link.pathname).toBe("/auth/callback");
-    expect(link.searchParams.get("next")).toBe(INVITE);
-    expect(link.searchParams.get("intent")).toBe("confirm");
+    expect(auth.signUp).toHaveBeenCalledWith({ email: EMAIL, password: "correct horse" });
   });
 
   it("holds Send a new code for the minute after the first email", async () => {
@@ -275,17 +269,12 @@ describe("other sign-in refusals", () => {
     expect(toast).not.toHaveBeenCalledWith(expect.objectContaining({ variant: "destructive" }));
   });
 
-  it("keeps intent=sign-in-link on the transition-era link beside the code (#3801)", async () => {
+  it("asks for a sign-in code with no emailRedirectTo (#6136)", async () => {
     auth.signInWithOtp.mockResolvedValue({ data: { session: null, user: null }, error: null });
     render(<SignInScreen />);
     fill(/email/i, EMAIL);
     await submit(/email me a code/i);
-    const [args] = auth.signInWithOtp.mock.calls[0] as unknown as [
-      { options: { emailRedirectTo: string } },
-    ];
-    const link = new URL(args.options.emailRedirectTo);
-    expect(link.searchParams.get("next")).toBe(INVITE);
-    expect(link.searchParams.get("intent")).toBe("sign-in-link");
+    expect(auth.signInWithOtp).toHaveBeenCalledWith({ email: EMAIL });
   });
 
   it("reports the hourly email cap as a failure that sent nothing", async () => {
@@ -303,18 +292,6 @@ describe("other sign-in refusals", () => {
         variant: "destructive",
       }),
     );
-  });
-
-  it("greets a confirmation link that couldn't sign this browser in as good news", () => {
-    searchParams.value = new URLSearchParams({
-      redirectTo: INVITE,
-      authError: "email_confirmed",
-    });
-    render(<SignInScreen />);
-    expect(toast).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "Email confirmed" }),
-    );
-    expect(toast).not.toHaveBeenCalledWith(expect.objectContaining({ variant: "destructive" }));
   });
 
   it("words a stale Google or Apple return as a sign-in that expired, not a link (#5939)", () => {

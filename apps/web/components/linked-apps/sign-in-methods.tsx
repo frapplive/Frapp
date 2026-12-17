@@ -35,7 +35,7 @@ const ICONS: Record<SignInMethodKey, React.ReactNode> = {
 
 /**
  * The ways this account signs in (#5407), read from Supabase Auth's
- * identities: email (a password or a sign-in link), Google, Apple. Each is a
+ * identities: email (a password or an emailed code), Google, Apple. Each is a
  * Linked apps row, checked when the account has it, the way Google's "Ways you
  * sign in" and GitHub's sign-in methods list them.
  *
