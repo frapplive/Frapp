@@ -227,12 +227,7 @@ vi.mock("@repo/hooks/minutes-readers", async (importOriginal) => {
     readers_added: ["role:new"],
     total: 44,
     groups: [
-      {
-        entry: "role:actives",
-        label: "Actives",
-        count: 34,
-        state: "on_folder",
-      },
+      { entry: "role:actives", label: "Actives", count: 34, state: "on_folder" },
       { entry: "tier:top", label: "President", count: 1, state: "always" },
       { entry: "role:new", label: "New members", count: 9, state: "added" },
     ],
@@ -260,8 +255,26 @@ vi.mock("../ui/toast", () => ({ toast: state.toast, Toaster: () => null }));
 // Create event opens it on the card's seed.
 vi.mock("./event-form", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./event-form")>()),
-  NewEventPane: ({ seed }: { seed?: { key: string } }) => (
-    <p>New event on {seed?.key}</p>
+  NewEventPane: ({
+    seed,
+    seedIn,
+    onCreated,
+  }: {
+    seed?: { key: string };
+    seedIn?: string;
+    onCreated?: (id: string | null, name: string) => void;
+  }) => (
+    <div>
+      <p>
+        New event on {seed?.key} as a {seedIn}
+      </p>
+      <button
+        type="button"
+        onClick={() => onCreated?.("e9", "Rush postering night")}
+      >
+        Make it
+      </button>
+    </div>
   ),
 }));
 vi.mock("./take-attendance", () => ({
@@ -437,7 +450,9 @@ function postedAnswer(overrides: Partial<PostedMinutes> = {}): EventMinutes {
       ],
       overdue: 1,
       done: [task(8, "Book the DJ", "done", "Ada", true, "t8")],
-      notTasks: [task(9, "Think about spring", null, "Unassigned · Suggested")],
+      notTasks: [
+        task(9, "Think about spring", null, "Unassigned · Suggested"),
+      ],
       mine: 2,
     },
     ...overrides,
@@ -779,9 +794,7 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
       screen.queryByRole("button", { name: /Assign Think about spring/ }),
     ).toBeNull();
     expect(
-      screen.queryByRole("button", {
-        name: "Make a task of Think about spring",
-      }),
+      screen.queryByRole("button", { name: "Make a task of Think about spring" }),
     ).toBeNull();
   });
 
@@ -792,9 +805,7 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
     await userEvent.click(
       screen.getByRole("button", { name: /Assign Think about spring/ }),
     );
-    await userEvent.click(
-      screen.getByRole("checkbox", { name: "Tess Vaughn" }),
-    );
+    await userEvent.click(screen.getByRole("checkbox", { name: "Tess Vaughn" }));
     await userEvent.keyboard("{Escape}");
     expect(state.make).not.toHaveBeenCalled();
     // The picks went with it: Done now has nobody to send.
@@ -822,9 +833,7 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
     await userEvent.click(
       screen.getByRole("button", { name: /Assign Think about spring/ }),
     );
-    await userEvent.click(
-      screen.getByRole("checkbox", { name: "Tess Vaughn" }),
-    );
+    await userEvent.click(screen.getByRole("checkbox", { name: "Tess Vaughn" }));
     // A tick alone sends nothing: several can be picked first.
     expect(state.make).not.toHaveBeenCalled();
     await userEvent.click(
@@ -853,9 +862,7 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
     await userEvent.click(
       screen.getByRole("button", { name: /Assign Think about spring/ }),
     );
-    await userEvent.click(
-      screen.getByRole("checkbox", { name: "Tess Vaughn" }),
-    );
+    await userEvent.click(screen.getByRole("checkbox", { name: "Tess Vaughn" }));
     await userEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", { name: "Done" }),
     );
@@ -1090,9 +1097,7 @@ describe("the reader's own draft under the tabs (3B7)", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: /^More/ }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Edit event" }));
-    expect(state.routerPush).toHaveBeenCalledWith(
-      "/events?event=e1&edit=1&full=1",
-    );
+    expect(state.routerPush).toHaveBeenCalledWith("/events?event=e1&edit=1&full=1");
     state.page = page;
   });
 
@@ -1364,6 +1369,8 @@ function card(patch: Partial<SuggestedTaskCard> = {}): SuggestedTaskCard {
     eventDay: null,
     eventDayGuessed: false,
     pickEventDay: vi.fn(),
+    eventTime: null,
+    pickEventTime: vi.fn(),
     eventSeed: vi.fn(() => ({
       key: "suggestion-event:s1",
       draft: {} as ReturnType<SuggestedTaskCard["eventSeed"]>["draft"],
@@ -1613,13 +1620,20 @@ describe("the suggested-task card on posted minutes (3B7)", () => {
     expect(screen.getByText("Rush postering night")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Same event" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Create task" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Time?" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Who's coming" })).toBeTruthy();
+    // Time picks in place; Who's coming says the form's default.
+    expect(screen.getByRole("button", { name: /^Time\?/ })).toBeTruthy();
+    expect(screen.getByLabelText("Who's coming: Everyone")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Create event" }));
     expect(shown.eventSeed).toHaveBeenCalled();
     // The page draws New event in the minutes' place, on the card's seed.
     expect(
-      await screen.findByText("New event on suggestion-event:s1"),
+      await screen.findByText("New event on suggestion-event:s1 as a pane"),
+    ).toBeTruthy();
+    // Making the event there names it on the suggestion, and the page comes back.
+    await userEvent.click(screen.getByRole("button", { name: "Make it" }));
+    expect(shown.madeEvent).toHaveBeenCalledWith("e9", "Rush postering night");
+    expect(
+      await screen.findByRole("region", { name: "Suggested tasks" }),
     ).toBeTruthy();
   });
 });
@@ -1656,9 +1670,7 @@ describe("posted minutes with no event, on their own page (#7809)", () => {
       screen.getByText("Minutes posted by Elias Brandt at 10:05 PM"),
     ).toBeTruthy();
     expect(
-      within(
-        screen.getByRole("tablist", { name: "Minutes of Retreat planning" }),
-      )
+      within(screen.getByRole("tablist", { name: "Minutes of Retreat planning" }))
         .getAllByRole("tab")
         .map((tab) => tab.textContent),
     ).toEqual(["Summary", "Notes", "Tasks"]);
@@ -1698,9 +1710,7 @@ describe("posted minutes with no event, on their own page (#7809)", () => {
     state.meetingMinutes = { status: "none" };
     render(<EventsPlace />);
     expect(screen.getByText("These minutes aren't here.")).toBeTruthy();
-    await userEvent.click(
-      screen.getByRole("button", { name: /Back to Calendar/ }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: /Back to Calendar/ }));
     expect(state.routerPush).toHaveBeenCalledWith("/events");
   });
 

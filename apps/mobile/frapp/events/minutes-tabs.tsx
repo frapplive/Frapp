@@ -69,8 +69,13 @@ import { Sheet } from "../ui/sheet";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice, type SegmentOption } from "../ui/segments";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Chip } from "../ui/chip";
+import {
+  EmptyLine,
+  ErrorCard,
+  Skeleton,
+  SkeletonRow,
+} from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
 import { toast, toastLine } from "../ui/toast";
@@ -123,7 +128,9 @@ export function minutesTabPanels({
       ) : (
         <MinutesTasksTab meetingId={minutes.meeting.id} tasks={minutes.tasks} />
       ),
-    people: people ? <MinutesPeopleTab people={people} /> : null,
+    people: people ? (
+      <MinutesPeopleTab people={people} />
+    ) : null,
   } satisfies Record<MinutesTab, ReactNode>;
   return {
     tabs: minutesTabsShown(minutes.tabs, people),

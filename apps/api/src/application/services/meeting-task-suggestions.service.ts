@@ -102,8 +102,9 @@ export interface ActionItemTask {
   /**
    * The event the item's suggestion became (#8159: Create event, or Same
    * event), for a viewer who may see that event; null otherwise, and for
-   * every item that became a task. An item that became an event is done:
-   * it asked for the event, and the event is on the calendar.
+   * every item that became a task. An item that became an event is done
+   * for every reader, whether or not they may see the event: it asked for
+   * the event, and the event is on the calendar.
    */
   event: ActionItemEvent | null;
 }
@@ -113,6 +114,8 @@ export interface ActionItemEvent {
   id: string;
   name: string;
   start_time: string;
+  /** A dated event's first day (`YYYY-MM-DD`), to show in place of `start_time`. */
+  start_date: string | null;
 }
 
 /** Who an event mark names: nobody, since an event is not given to anyone. */
@@ -799,8 +802,9 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
       taskIds.length > 0
         ? this.tasks.doneMarks(chapterId, taskIds)
         : new Map<string, TaskDoneMark>(),
-      // Only events the viewer may see are named; one deleted since, or
-      // hidden from them, leaves its item as if it had none.
+      // Only events the viewer may see are named. One hidden from them still
+      // marks its item done, naming nothing (`eventIdsAmong` already left
+      // out one deleted since, whose item is free again).
       eventIds.length > 0
         ? this.events.findVisibleByIds(eventIds, chapterId, viewerId)
         : [],
@@ -811,18 +815,21 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
       if ('open' in target) return [{ index, ...this.openMark(target.open) }];
       if ('eventId' in target) {
         const event = eventById.get(target.eventId);
-        return event
-          ? [
-              {
-                index,
-                ...this.eventMark({
-                  id: event.id,
-                  name: event.name,
-                  start_time: event.start_time,
-                }),
-              },
-            ]
-          : [];
+        return [
+          {
+            index,
+            ...this.eventMark(
+              event
+                ? {
+                    id: event.id,
+                    name: event.name,
+                    start_time: event.start_time,
+                    start_date: event.start_date,
+                  }
+                : null,
+            ),
+          },
+        ];
       }
       const mark = marks.get(target.taskId);
       return mark ? [{ index, ...this.toMark(target.taskId, mark) }] : [];

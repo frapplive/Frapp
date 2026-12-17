@@ -443,10 +443,7 @@ export const MINUTES_MEETING_PARAM = "meeting";
  * A part of posted minutes with no event (#7809),
  * `/x/minutes-part?meeting=<minutes>&part=<part>`.
  */
-export function meetingMinutesPartPath(
-  meetingId: string,
-  part: string,
-): string {
+export function meetingMinutesPartPath(meetingId: string, part: string): string {
   return `${SHELL_PATHS.minutesPart}?${MINUTES_MEETING_PARAM}=${encodeURIComponent(meetingId)}&${MINUTES_PART_PARAM}=${encodeURIComponent(part)}`;
 }
 

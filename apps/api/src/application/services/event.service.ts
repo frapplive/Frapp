@@ -4,6 +4,7 @@ import {
   NotFoundException,
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Logger,
 } from '@nestjs/common';
 import {
@@ -21,6 +22,7 @@ import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interf
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import { Event } from '#domain/entities/event.entity';
 import { RbacService } from './rbac.service';
+import { assertModuleEnabled, type EnabledModules } from './module-gate';
 import { EventSeriesService } from './event-series.service';
 import { EventTypeService } from './event-type.service';
 import {
@@ -52,6 +54,8 @@ import {
   eventIsDated,
   eventOthersInvited,
   eventTakesAttendance,
+  EVENT_CREATE_PERMISSIONS,
+  canAll,
 } from '@repo/validation';
 import {
   attendanceCreate,
@@ -361,6 +365,27 @@ export class EventService {
     if (unique.length === 0) return [];
     const events = await this.eventRepo.findByIds(unique, chapterId);
     return this.visibleOf(events, chapterId, viewerId);
+  }
+
+  /**
+   * Whether `userId` may make events here, as `POST /v1/events` holds them:
+   * Events on, and `events:create` with `members:view`
+   * (`EVENT_CREATE_PERMISSIONS`). For a path that ties a record to an event
+   * without going through the event routes (a suggested task made into an
+   * event, #8159). Refused as those routes refuse.
+   */
+  async assertMayCreate(
+    chapterId: string,
+    userId: string,
+    enabledModules: EnabledModules,
+  ): Promise<void> {
+    assertModuleEnabled(enabledModules, 'events');
+    const held = await this.rbac.getEffectivePermissions(chapterId, userId);
+    if (!canAll(EVENT_CREATE_PERMISSIONS, held)) {
+      throw new ForbiddenException(
+        'You do not have permission to create events.',
+      );
+    }
   }
 
   /**

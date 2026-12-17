@@ -1,9 +1,14 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { TASK_PEOPLE_MAX } from '@repo/validation';
 import {
   TASK_SUGGESTION_DESCRIPTION_MAX_LENGTH,
   TaskSuggestionKind,
   readTaskPayload,
+  savedEventDay,
   taskChangeView,
   taskWithGuess,
 } from './ai-suggestion-task-kind';
@@ -858,12 +863,13 @@ describe('TaskSuggestionKind (#4309)', () => {
       const findEvent = jest
         .fn()
         .mockResolvedValue({ id: EVENT, name: 'Rush postering night' });
+      const assertMayCreate = jest.fn().mockResolvedValue(undefined);
       const create = jest.fn();
       const linking = new TaskSuggestionKind(
         { create } as never,
         {} as never,
         {} as never,
-        { findById: findEvent } as never,
+        { findById: findEvent, assertMayCreate } as never,
       );
       const before = linking.normalizeProposal(
         { title: 'Create the event for the rush postering night' },
@@ -880,8 +886,13 @@ describe('TaskSuggestionKind (#4309)', () => {
           userId: 'officer-1',
           payload,
           source: { type: 'meeting', id: 'meeting-1' },
+          enabledModules: { events: true },
         }),
       ).resolves.toEqual({ resultId: EVENT });
+      // Held to making events, whatever the card offered.
+      expect(assertMayCreate).toHaveBeenCalledWith('chapter-1', 'officer-1', {
+        events: true,
+      });
       // Read as the officer, so one they can't see is not found.
       expect(findEvent).toHaveBeenCalledWith(EVENT, 'chapter-1', 'officer-1');
       expect(create).not.toHaveBeenCalled();
@@ -896,6 +907,7 @@ describe('TaskSuggestionKind (#4309)', () => {
           findById: jest
             .fn()
             .mockRejectedValue(new NotFoundException('Event not found')),
+          assertMayCreate: jest.fn().mockResolvedValue(undefined),
         } as never,
       );
       const payload = linking.applyEdits(
@@ -909,6 +921,55 @@ describe('TaskSuggestionKind (#4309)', () => {
           payload,
         }),
       ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('refuses an officer who may not make events, and makes nothing', async () => {
+      const findById = jest.fn();
+      const linking = new TaskSuggestionKind(
+        {} as never,
+        {} as never,
+        {} as never,
+        {
+          findById,
+          assertMayCreate: jest
+            .fn()
+            .mockRejectedValue(new ForbiddenException('No events')),
+        } as never,
+      );
+      const payload = linking.applyEdits(
+        linking.normalizeProposal({ title: 'A' })!,
+        { existing_event_id: EVENT },
+      );
+      await expect(
+        linking.commit({
+          chapterId: 'chapter-1',
+          userId: 'officer-1',
+          payload,
+          enabledModules: { events: false },
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(findById).not.toHaveBeenCalled();
+    });
+
+    it("takes a timed event's day as the suggestion's when it starts within a day of it", () => {
+      expect(
+        savedEventDay(
+          { start_date: null, start_time: '2026-12-05T01:00:00.000Z' },
+          '2026-12-04',
+        ),
+      ).toBe('2026-12-04');
+      expect(
+        savedEventDay(
+          { start_date: null, start_time: '2026-12-09T01:00:00.000Z' },
+          '2026-12-04',
+        ),
+      ).toBe('2026-12-09');
+      expect(
+        savedEventDay(
+          { start_date: '2026-12-06', start_time: '2026-12-06T05:00:00.000Z' },
+          '2026-12-04',
+        ),
+      ).toBe('2026-12-06');
     });
 
     it('refuses an event that is not an id, or a task and an event at once', () => {
@@ -942,7 +1003,7 @@ describe('TaskSuggestionKind (#4309)', () => {
       await expect(
         linking.changeLog.readSaved!({
           chapterId: 'chapter-1',
-          payload: { existing_event_id: EVENT },
+          payload: { existing_event_id: EVENT, due_date: '2026-12-12' },
           resultId: EVENT,
         }),
       ).resolves.toEqual({

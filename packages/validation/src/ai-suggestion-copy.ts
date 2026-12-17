@@ -106,8 +106,10 @@ export const SUGGESTION_KIND_COPY = {
   /** The Day chip's hover word when Frapp read the day from the minutes. */
   suggestedDay: "Day from the minutes",
   time: "Time?",
-  /** Who's coming: the New event form's default, set there. */
+  /** Who's coming: the New event form's default, set there; its hover word. */
   whoComing: "Who's coming",
+  /** What Who's coming shows: the form's default, the whole chapter. */
+  everyone: "Everyone",
   /** The Event side's main button: opens New event filled in. */
   createEvent: "Create event",
   /** Said once the form made the event, with Open. */
@@ -136,7 +138,10 @@ export function actionItemEventOf(
   dueDate: string | null,
 ): { name: string; date: string | null } | null {
   const match = /^\s*create\s+event\s*:\s*(.+)$/i.exec(text);
-  const name = match?.[1]?.trim().replace(/[.!]+$/, "").trim();
+  const name = match?.[1]
+    ?.trim()
+    .replace(/[.!]+$/, "")
+    .trim();
   if (!name) return null;
   return {
     name: name.charAt(0).toUpperCase() + name.slice(1),
@@ -158,7 +163,10 @@ export function eventNameFrom(text: string): string {
       /^(?:create|make|plan|schedule|set\s+up|setup|organi[sz]e|arrange|book|host|hold|put\s+on)\s+/i,
       "",
     )
-    .replace(/^(?:(?:the|an?)\s+)?(?:event|calendar\s+event)\s+(?:for|of)\s+/i, "")
+    .replace(
+      /^(?:(?:the|an?)\s+)?(?:event|calendar\s+event)\s+(?:for|of)\s+/i,
+      "",
+    )
     .replace(/^(?:the|an?)\s+/i, "")
     .replace(/[.!]+$/, "")
     .trim();

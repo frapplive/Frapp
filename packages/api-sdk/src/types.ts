@@ -15085,6 +15085,11 @@ export interface components {
             name: string;
             /** Format: date-time */
             start_time: string;
+            /**
+             * Format: date
+             * @description A dated (all-day or time-TBD) event's first day, with no zone: show it in place of `start_time`, which for such an event is only the saver's local midnight. Null for a timed event.
+             */
+            start_date?: string | null;
         };
         MeetingActionItemTaskDto: {
             /** @description The action item’s place in the minutes’ list, from 0. */
@@ -15102,7 +15107,7 @@ export interface components {
             status: "todo" | "overdue" | "done";
             /** @description The task, for a caller with `tasks:manage`, or for the one member a task for one member went to (#6062); null for everyone else, and for an item posted up for grabs that nobody has claimed yet (#5508), which has no task until it is claimed. */
             task: components["schemas"]["ActionItemTaskRefDto"] | null;
-            /** @description The event the item's suggestion became (#8159: Create event or Same event), for a viewer who may see that event; null otherwise (absent from a server before it). Such an item is `done`, given to nobody, with `task` null. */
+            /** @description The event the item's suggestion became (#8159: Create event or Same event), for a viewer who may see that event; null for one who may not, and absent from a server before it. Such an item, seen or not, is `done`, given to nobody, with `task` null. */
             event?: components["schemas"]["ActionItemEventDto"] | null;
         };
         MakeActionItemTaskDto: {

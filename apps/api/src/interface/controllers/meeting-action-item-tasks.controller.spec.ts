@@ -23,6 +23,7 @@ describe('MeetingActionItemTasksController', () => {
     who,
     status: 'overdue' as const,
     task: { id: 'task-1', who },
+    event: null,
   };
 
   function build(manages: boolean) {

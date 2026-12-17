@@ -108,7 +108,12 @@ function build(switchOn = true) {
     ),
     findVisibleByIds: jest.fn(
       async (_ids: string[], _chapterId: string, _viewerId: string) =>
-        [] as { id: string; name: string; start_time: string }[],
+        [] as {
+          id: string;
+          name: string;
+          start_time: string;
+          start_date: string | null;
+        }[],
     ),
   };
   const service = new MeetingTaskSuggestionsService(
@@ -301,7 +306,12 @@ describe("actionItemTasks: the minutes' checkboxes", () => {
     ]);
     events.eventIdsAmong.mockResolvedValue(new Set([EVENT]));
     events.findVisibleByIds.mockResolvedValue([
-      { id: EVENT, name: 'Bus day', start_time: '2026-11-14T15:00:00.000Z' },
+      {
+        id: EVENT,
+        name: 'Bus day',
+        start_time: '2026-11-14T15:00:00.000Z',
+        start_date: null,
+      },
     ]);
     await expect(
       service.actionItemTasks(CHAPTER, MEETING, OFFICER),
@@ -317,6 +327,7 @@ describe("actionItemTasks: the minutes' checkboxes", () => {
           id: EVENT,
           name: 'Bus day',
           start_time: '2026-11-14T15:00:00.000Z',
+          start_date: null,
         },
       },
     ]);
@@ -329,8 +340,24 @@ describe("actionItemTasks: the minutes' checkboxes", () => {
     expect(tasks.doneMarks).not.toHaveBeenCalled();
     expect(tasks.followPostings).toHaveBeenCalledWith(CHAPTER, []);
 
-    // One the viewer can't see, or deleted since: no mark.
+    // One the viewer can't see: still done, naming nothing.
     events.findVisibleByIds.mockResolvedValue([]);
+    await expect(
+      service.actionItemTasks(CHAPTER, MEETING, OFFICER),
+    ).resolves.toEqual([
+      {
+        index: 0,
+        done: true,
+        group: null,
+        who: { audience: null, audience_name: null, assignee_ids: [] },
+        status: 'done',
+        task: null,
+        event: null,
+      },
+    ]);
+
+    // One deleted since is no event in the chapter: the item is free again.
+    events.eventIdsAmong.mockResolvedValueOnce(new Set());
     await expect(
       service.actionItemTasks(CHAPTER, MEETING, OFFICER),
     ).resolves.toEqual([]);

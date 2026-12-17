@@ -11,11 +11,7 @@ const ME = "11111111-1111-4111-8111-111111111111";
 const YOU = "22222222-2222-4222-8222-222222222222";
 const THEM = "33333333-3333-4333-8333-333333333333";
 
-const NAMES: Record<string, string> = {
-  [ME]: "Ada",
-  [YOU]: "Ben",
-  [THEM]: "Cy",
-};
+const NAMES: Record<string, string> = { [ME]: "Ada", [YOU]: "Ben", [THEM]: "Cy" };
 const nameOf = (id: string) => NAMES[id] ?? "Member";
 const now = new Date(2026, 11, 9, 12);
 
@@ -54,20 +50,7 @@ describe("minutesTasksOf", () => {
   ];
   const marks = new Map([
     [0, mark(0, "todo", { assignee_ids: [YOU] })],
-    [
-      1,
-      mark(
-        1,
-        "done",
-        { assignee_ids: [ME] },
-        {
-          task: {
-            id: "t1",
-            who: { audience: null, audience_name: null, assignee_ids: [ME] },
-          },
-        },
-      ),
-    ],
+    [1, mark(1, "done", { assignee_ids: [ME] }, { task: { id: "t1", who: { audience: null, audience_name: null, assignee_ids: [ME] } } })],
     [3, mark(3, "overdue", { assignee_ids: [THEM] })],
   ]);
   const tasks = minutesTasksOf({ items, marks, viewerId: ME, nameOf, now });
@@ -79,9 +62,7 @@ describe("minutesTasksOf", () => {
     ]);
     expect(tasks.overdue).toBe(1);
     expect(tasks.done.map((row) => row.title)).toEqual(["Order shirts"]);
-    expect(tasks.notTasks.map((row) => row.title)).toEqual([
-      "Clean the kitchen",
-    ]);
+    expect(tasks.notTasks.map((row) => row.title)).toEqual(["Clean the kitchen"]);
     expect(tasks.mine).toBe(1);
   });
 
@@ -108,15 +89,7 @@ describe("minutesTasksOf", () => {
     const group = minutesTasksOf({
       items: [item("Bring a can")],
       marks: new Map([
-        [
-          0,
-          mark(
-            0,
-            "todo",
-            { audience: "everyone" },
-            { group: { done: 1, total: 4 } },
-          ),
-        ],
+        [0, mark(0, "todo", { audience: "everyone" }, { group: { done: 1, total: 4 } })],
       ]),
       viewerId: ME,
       nameOf,
@@ -128,10 +101,7 @@ describe("minutesTasksOf", () => {
   it("names whoever an item that isn't a task names, and its day", () => {
     const loose = minutesTasksOf({
       items: [
-        item("Book the band", {
-          assignee_ids: [YOU, THEM],
-          due_date: "2026-12-12",
-        }),
+        item("Book the band", { assignee_ids: [YOU, THEM], due_date: "2026-12-12" }),
         item("Bring a chair", { audience: "invited" }),
       ],
       marks: new Map(),
@@ -139,9 +109,7 @@ describe("minutesTasksOf", () => {
       nameOf,
       now,
     });
-    expect(loose.notTasks[0]!.meta).toMatch(
-      /^Ben and Cy · Due .* · Suggested$/,
-    );
+    expect(loose.notTasks[0]!.meta).toMatch(/^Ben and Cy · Due .* · Suggested$/);
     expect(loose.notTasks[0]!.faces).toEqual([YOU, THEM]);
     expect(loose.notTasks[1]!.meta).toBe("Everyone · Suggested");
     expect(loose.total).toBe(2);
@@ -206,7 +174,9 @@ describe("minutesTasksOf's makeable rows (#6062)", () => {
       now,
       canMake: true,
     });
-    expect(tasks.notTasks.map((row) => [row.title, row.makeable])).toEqual([
+    expect(
+      tasks.notTasks.map((row) => [row.title, row.makeable]),
+    ).toEqual([
       ["Order shirts", true],
       ["book the bus.", false],
       ["—", false],
@@ -237,10 +207,7 @@ describe("minutesTasksOf's order and faces", () => {
       nameOf,
       now,
     });
-    expect(tasks.open.map((row) => row.title)).toEqual([
-      "Late overdue",
-      "Early to-do",
-    ]);
+    expect(tasks.open.map((row) => row.title)).toEqual(["Late overdue", "Early to-do"]);
     expect(tasks.open[0]!.faces).toEqual([YOU, THEM]);
   });
 });

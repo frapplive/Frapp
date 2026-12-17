@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { codeOf } from "@repo/api-sdk";
 import {
   eventFormDraftFrom,
+  withEventFormStart,
   type EventFormDraft,
 } from "@repo/chat-core/event-form";
 import { suggestTaskDue } from "@repo/formatting";
@@ -15,6 +16,7 @@ import {
   canAll,
   eventNameFrom,
   sameDayEvent,
+  type ComingUpEventCandidate,
   actionItemWhoLabel,
   actionItemWhoOf,
   aiSuggestionRefusalLine,
@@ -29,6 +31,7 @@ import {
 import { type ExistingTask, useSimilarTasks } from "./similar-tasks";
 import {
   isWaitingTask,
+  settleProposedEvent,
   useAcceptAiSuggestion,
   useAiSuggestions,
   useDismissAiSuggestion,
@@ -38,6 +41,7 @@ import {
   type TaskSuggestionEdits,
   type WaitingTaskSuggestion,
 } from "./use-ai-suggestions";
+import { readComingUpEvents } from "./coming-up-tracking";
 import { useCurrentChapter } from "./use-chapters";
 import { useEvents } from "./use-events";
 import { useMemberDisplayNames, useMembers } from "./use-members";
@@ -88,12 +92,8 @@ export interface SuggestedTaskGuess {
 /** Which the card makes of a suggestion (#8159): a task, or an event. */
 export type SuggestionKind = "task" | "event";
 
-/** An event the chapter has, as much of it as the match row shows. */
-export interface ExistingEvent {
-  id: string;
-  name: string;
-  start_time: string;
-}
+/** An event the chapter has, as Coming up reads it: what the match row shows. */
+export type ExistingEvent = ComingUpEventCandidate;
 
 /**
  * What the suggestion reads like (#5562, #8159): an open task on the Task
@@ -107,6 +107,8 @@ export type SuggestionMatch =
 /** What the officer picked on the Event side; absent while untouched. */
 export interface SuggestedEventPick {
   day?: string;
+  /** `HH:MM`, the start the Time chip picked. */
+  time?: string;
 }
 
 /**
@@ -127,7 +129,12 @@ export function suggestionStartKind(
 export function suggestedEventValues(
   task: WaitingTaskSuggestion["task"],
   pick: SuggestedEventPick | undefined,
-): { name: string; day: string | null; dayGuessed: boolean } {
+): {
+  name: string;
+  day: string | null;
+  dayGuessed: boolean;
+  time: string | null;
+} {
   const said = task.event;
   const name = said?.name ?? eventNameFrom(task.title);
   const fromMinutes = said ? said.date : task.due_date;
@@ -135,19 +142,21 @@ export function suggestedEventValues(
     name,
     day: pick?.day ?? fromMinutes ?? null,
     dayGuessed: pick?.day === undefined && !!said?.date,
+    time: pick?.time ?? null,
   };
 }
 
 /**
- * What Create event opens New event on (#8159): the name and the day, no
- * time (so its Create stays grey until one is set), and the description:
- * the minutes' context and, when the app has one, a link back to them. Kept
- * under the suggestion's own key, so Cancel and coming back keeps what was
- * typed.
+ * What Create event opens New event on (#8159): the name, the day, the
+ * time the card picked or none (so its Create stays grey until one is set),
+ * and the description: the minutes' context and, when the app has one, a
+ * link back to them. Kept under the suggestion's key with its day and time,
+ * so Cancel and coming back keeps what was typed, and a new pick on the card
+ * opens on that pick rather than on the kept draft.
  */
 export function suggestedEventSeed(
   suggestionId: string,
-  values: { name: string; day: string | null },
+  values: { name: string; day: string | null; time: string | null },
   context: string | null,
   minutesLink: string | null,
   now: Date = new Date(),
@@ -160,24 +169,11 @@ export function suggestedEventSeed(
     },
     now,
   );
+  const untimed = { ...draft, startTime: "", endTime: "" };
   return {
-    key: `suggestion-event:${suggestionId}`,
-    draft: { ...draft, startTime: "", endTime: "" },
+    key: `suggestion-event:${suggestionId}:${values.day ?? ""}:${values.time ?? ""}`,
+    draft: values.time ? withEventFormStart(untimed, values.time) : untimed,
   };
-}
-
-/** The events list's rows as events, skipping any row it can't read. */
-export function readExistingEvents(rows: unknown): ExistingEvent[] {
-  if (!Array.isArray(rows)) return [];
-  return (rows as unknown[]).flatMap((row) => {
-    if (!row || typeof row !== "object") return [];
-    const r = row as Record<string, unknown>;
-    return typeof r.id === "string" &&
-      typeof r.name === "string" &&
-      typeof r.start_time === "string"
-      ? [{ id: r.id, name: r.name, start_time: r.start_time }]
-      : [];
-  });
 }
 
 /** Who the suggestion itself names, as the minutes said it. */
@@ -396,6 +392,9 @@ export interface SuggestedTaskCard {
   eventDay: string | null;
   eventDayGuessed: boolean;
   pickEventDay: (day: string) => void;
+  /** The start the Time chip picked (`HH:MM`), or null. */
+  eventTime: string | null;
+  pickEventTime: (time: string) => void;
   /** New event's draft for Create event, with a link back to the minutes. */
   eventSeed: (minutesLink: string | null) => {
     draft: EventFormDraft;
@@ -475,21 +474,30 @@ export function useSuggestedTaskCard(
       EVENT_CREATE_PERMISSIONS,
       permissions as readonly string[] | undefined,
     );
-  const [kinds, setKinds] = useState<Record<string, SuggestionKind>>({});
-  const [eventPicks, setEventPicks] = useState<
-    Record<string, SuggestedEventPick>
-  >({});
-  // The calendar is read only once a card is on its Event side.
-  const anyEvent = items.some(
-    (item) => (kinds[item.id] ?? suggestionStartKind(item.task)) === "event",
+  // Kept for the meeting across the card leaving the page (web draws a
+  // form in the page's place), so Back finds it where it was.
+  const scope = meeting?.id ?? null;
+  const [kinds, setKinds] = useKept<Record<string, SuggestionKind>>(
+    scope,
+    "kinds",
+    {},
   );
-  const eventsQuery = useEvents({ enabled: canEvent && anyEvent });
+  const [eventPicks, setEventPicks] = useKept<
+    Record<string, SuggestedEventPick>
+  >(scope, "eventPicks", {});
+  // Read with the card, for whoever may make events, so a match row is in
+  // place before Event is tapped rather than landing under the pointer.
+  const eventsQuery = useEvents({ enabled: canEvent && items.length > 0 });
   const events = useMemo(
-    () => readExistingEvents(eventsQuery.data),
+    () => readComingUpEvents(eventsQuery.data),
     [eventsQuery.data],
   );
-  const [index, setIndex] = useState(0);
-  const [picks, setPicks] = useState<Record<string, SuggestedTaskPick>>({});
+  const [index, setIndex] = useKept<number>(scope, "index", 0);
+  const [picks, setPicks] = useKept<Record<string, SuggestedTaskPick>>(
+    scope,
+    "picks",
+    {},
+  );
   const [flagged, setFlagged] = useState<ReadonlySet<string>>(new Set());
   const [busyId, setBusyId] = useState<string | null>(null);
   const [creatingId, setCreatingId] = useState<string | null>(null);
@@ -564,7 +572,16 @@ export function useSuggestedTaskCard(
     eventDay: event.day,
     eventDayGuessed: event.dayGuessed,
     pickEventDay: (day) =>
-      setEventPicks((now) => ({ ...now, [item.id]: { day } })),
+      setEventPicks((now) => ({
+        ...now,
+        [item.id]: { ...now[item.id], day },
+      })),
+    eventTime: event.time,
+    pickEventTime: (time) =>
+      setEventPicks((now) => ({
+        ...now,
+        [item.id]: { ...now[item.id], time },
+      })),
     eventSeed: (minutesLink) =>
       suggestedEventSeed(item.id, event, context, minutesLink),
     match,
@@ -716,34 +733,51 @@ export function useSuggestedTaskCard(
       }),
     madeEvent: (eventId, name) =>
       run(async (): Promise<SuggestedTaskOutcome> => {
-        const made: SuggestedTaskOutcome = {
+        // The event is made either way: the suggestion names it, or is taken
+        // down so its card never offers to make it again.
+        await settleProposedEvent(
+          { accept, dismiss },
+          item.id,
+          eventId,
+          "task",
+        );
+        return {
           ok: true,
           line: SUGGESTION_KIND_COPY.createdEvent(name),
           ...(eventId ? { open: { kind: "event" as const, id: eventId } } : {}),
         };
-        if (eventId) {
-          try {
-            await accept.mutateAsync({
-              id: item.id,
-              task: { existing_event_id: eventId },
-            });
-            return made;
-          } catch {
-            // Taken down below.
-          }
-        }
-        // The event is made either way: a suggestion that can't name it is
-        // taken down, so its card never offers to make it again.
-        try {
-          await dismiss.mutateAsync({ id: item.id });
-          return made;
-        } catch (error) {
-          return {
-            ok: false,
-            line: SUGGESTION_KIND_COPY.linkFailed,
-            detail: suggestedTaskRefusal(error),
-          };
-        }
       }),
   };
+}
+
+/**
+ * What the card holds for one meeting, kept beyond its own mount: web draws
+ * a form in the page's place, and Back should find the card as it was (on
+ * the suggestion, the side and the picks). In memory only.
+ */
+const KEPT = new Map<string, Record<string, unknown>>();
+
+/** Forgets every meeting's kept card, as a spec starts. */
+export function forgetKeptSuggestionCards(): void {
+  KEPT.clear();
+}
+
+function useKept<T>(
+  scope: string | null,
+  name: string,
+  initial: T,
+): [T, (next: T | ((now: T) => T)) => void] {
+  const [value, setValue] = useState<T>(() =>
+    scope && KEPT.get(scope)?.[name] !== undefined
+      ? (KEPT.get(scope)![name] as T)
+      : initial,
+  );
+  const set = (next: T | ((now: T) => T)) =>
+    setValue((now) => {
+      const value =
+        typeof next === "function" ? (next as (now: T) => T)(now) : next;
+      if (scope) KEPT.set(scope, { ...KEPT.get(scope), [name]: value });
+      return value;
+    });
+  return [value, set];
 }

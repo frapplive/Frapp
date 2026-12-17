@@ -105,6 +105,7 @@ export default function NewFrappEventNew() {
         suggested ? (
           <NewEventScreen
             seed={suggested.seed}
+            seedIn="screen"
             onClose={leave}
             onCreated={(id, name) => {
               leave();

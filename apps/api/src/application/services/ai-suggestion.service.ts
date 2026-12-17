@@ -897,6 +897,7 @@ export class AiSuggestionService {
         suggestionId: id,
         payload,
         source: { type: row.source_type, id: row.source_id },
+        enabledModules: options.enabledModules,
       }));
     } catch (error) {
       await this.release(chapterId, id);

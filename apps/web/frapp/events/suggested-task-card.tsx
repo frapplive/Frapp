@@ -32,6 +32,7 @@ import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
+import { TimeField } from "../ui/time-field";
 import { HoverWord } from "../ui/hover-word";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
@@ -382,8 +383,9 @@ function TaskRow({
 }
 
 /**
- * The Event side: Day, Time and Who's coming, and Create event. Time and
- * Who's coming are New event's own to set, so they open it.
+ * The Event side: Day and Time, each picked in place as the Task side's
+ * chips are (#7976), Who's coming as the form will start it, and Create
+ * event, which opens New event on them.
  */
 function EventRow({
   card,
@@ -404,10 +406,21 @@ function EventRow({
         onChange={card.pickEventDay}
         className={card.eventDayGuessed ? "fr:border-dashed" : undefined}
       />
-      <Chip onPress={onCreate} className="fr:text-text-muted">
-        {KIND.time}
-      </Chip>
-      <Chip onPress={onCreate}>{KIND.whoComing}</Chip>
+      <TimeField
+        size="chip"
+        label={KIND.time}
+        placeholder={KIND.time}
+        value={card.eventTime}
+        onChange={card.pickEventTime}
+      />
+      {/* Who's coming is the form's own to set: its default, said here. */}
+      <HoverWord word={KIND.whoComing}>
+        <span tabIndex={0} aria-label={`${KIND.whoComing}: ${KIND.everyone}`}>
+          <Chip lead={<S.people aria-hidden="true" className="fr:size-icon" />}>
+            {KIND.everyone}
+          </Chip>
+        </span>
+      </HoverWord>
       <span className="fr:flex-1" />
       <Button
         variant="main"

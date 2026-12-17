@@ -70,7 +70,8 @@ export function MeetingMinutesPage({ meetingId }: { meetingId: string }) {
 
   // Minutes with somewhere else to open replace this page there, so Back
   // skips it.
-  const elsewhere = minutes.status === "elsewhere" ? minutes.meeting : null;
+  const elsewhere =
+    minutes.status === "elsewhere" ? minutes.meeting : null;
   useEffect(() => {
     if (!elsewhere) return;
     router.replace(
@@ -171,7 +172,10 @@ function PostedBody({
   onChangeSuggestion,
   onMakeTask,
 }: {
-  minutes: Extract<ReturnType<typeof useMeetingMinutes>, { status: "posted" }>;
+  minutes: Extract<
+    ReturnType<typeof useMeetingMinutes>,
+    { status: "posted" }
+  >;
   /** The address's `tab`. */
   tab: string | null;
   onChangeSuggestion: (opening: SuggestionOpening) => void;

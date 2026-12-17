@@ -38,6 +38,7 @@ import { OpenTaskService } from './open-task.service';
 import { MeetingService } from './meeting.service';
 import { EventService } from './event.service';
 import type { TaskAudienceTarget } from './task-audience.service';
+import type { EnabledModules } from './module-gate';
 
 /** A drafted description longer than this is cut, not refused. */
 export const TASK_SUGGESTION_DESCRIPTION_MAX_LENGTH = 2000;
@@ -465,6 +466,26 @@ function existingTaskIdOf(payload: AiSuggestionPayload): string | null {
 }
 
 /**
+ * A saved event's day, for the change log beside a suggestion's day: a
+ * dated event's own first day; a timed one's start is an instant whose day
+ * depends on a zone the server doesn't hold, so the suggestion's day counts
+ * when the start falls within a day of it (an evening event west of UTC
+ * starts on the next UTC day).
+ */
+export function savedEventDay(
+  event: { start_date: string | null; start_time: string },
+  suggested: string | null,
+): string {
+  if (event.start_date) return event.start_date;
+  const utcDay = event.start_time.slice(0, 10);
+  if (!suggested) return utcDay;
+  const apart = Math.abs(
+    Date.parse(`${utcDay}T00:00:00Z`) - Date.parse(`${suggested}T00:00:00Z`),
+  );
+  return apart <= 86_400_000 ? suggested : utcDay;
+}
+
+/**
  * The event an accept says this suggestion became (#8159): one the officer
  * just made in New event from the card's Event side, or one the chapter
  * already had (Same event). Like `existing_task_id`, only an officer's
@@ -514,7 +535,7 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
         return {
           title: event.name,
           description: event.description,
-          due_date: event.start_date ?? event.start_time.slice(0, 10),
+          due_date: savedEventDay(event, dateOrNull(payload.due_date)),
         };
       }
       const existingId = existingTaskIdOf(payload);
@@ -774,9 +795,18 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
     userId: string;
     payload: AiSuggestionPayload;
     source?: { type: string; id: string };
+    enabledModules?: EnabledModules;
   }): Promise<{ resultId: string }> {
     const eventId = existingEventIdOf(input.payload);
     if (eventId) {
+      // Tying the suggestion to an event is an event's business: Events on
+      // and leave to make events, as the card offers it, whatever a client
+      // sends (`tasks:manage` alone is the task kind's own gate).
+      await this.events.assertMayCreate(
+        input.chapterId,
+        input.userId,
+        input.enabledModules ?? null,
+      );
       // Missing, another chapter's, or one this officer can't see answers
       // 404, as the event route does, so naming it confirms nothing.
       const event = await this.events.findById(

@@ -22,25 +22,22 @@ import { color, radius, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { MoreMenu } from "../ui/menu";
-import { DateField } from "../ui/date-field";
+import { DateField, TimeField } from "../ui/date-field";
 import { HoverWord } from "../ui/hover-word";
 import { SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
 import { Symbol } from "../ui/symbol";
 import { toast, toastLine } from "../ui/toast";
-import type { SuggestionTaskSeed } from "../tasks/task-form-screen";
 import { asRoute } from "@/lib/href";
 import { eventPath, suggestionEventPath, taskPath } from "../shell/places";
 import { ActionItemWhoChip } from "./action-item-who";
 import { ReportSuggestionSheet } from "./report-suggestion-sheet";
-import { handSuggestionEvent } from "./suggestion-change";
-import type { TaskSuggestionEdits } from "@repo/hooks/use-ai-suggestions";
+import {
+  handSuggestionEvent,
+  type SuggestionChange,
+} from "./suggestion-change";
 
-/** Change before creating's form, opened on a suggestion, and its accept. */
-export type SuggestionChange = {
-  seed: SuggestionTaskSeed;
-  create: (task: TaskSuggestionEdits) => Promise<void>;
-};
+export type { SuggestionChange } from "./suggestion-change";
 
 const KIND = SUGGESTION_KIND_COPY;
 type OpenTarget = { kind: "task" | "event"; id: string };
@@ -198,9 +195,24 @@ function CardView({ card, onChange }: { card: Card; onChange: () => void }) {
                 dashed={card.eventDayGuessed}
                 onChange={card.pickEventDay}
               />
-              {/* Time and Who's coming are New event's to set: they open it. */}
-              <Chip label={KIND.time} onPress={createEvent} />
-              <Chip label={KIND.whoComing} onPress={createEvent} />
+              {/* Each picks in place, as the Task side's chips do (#7976). */}
+              <TimeField
+                size="chip"
+                label={KIND.time}
+                placeholder={KIND.time}
+                value={card.eventTime}
+                onChange={card.pickEventTime}
+              />
+              {/* Who's coming is the form's own to set: its default, said here. */}
+              <HoverWord
+                word={KIND.whoComing}
+                name={`${KIND.whoComing}: ${KIND.everyone}`}
+              >
+                <Chip
+                  label={KIND.everyone}
+                  lead={<Symbol name="people" size="small" />}
+                />
+              </HoverWord>
             </View>
             <View style={styles.actions}>
               <Button

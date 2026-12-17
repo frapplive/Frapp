@@ -256,13 +256,19 @@ export async function settleProposedEvent(
   },
   suggestionId: string,
   eventId: string | null,
+  /**
+   * How the suggestion names the event: an Ask proposal's `new_event`, or a
+   * suggested task made into an event (`existing_event_id`, #8159).
+   */
+  as: "new_event" | "task" = "new_event",
 ): Promise<void> {
   if (eventId) {
     try {
-      await mutations.accept.mutateAsync({
-        id: suggestionId,
-        newEventId: eventId,
-      });
+      await mutations.accept.mutateAsync(
+        as === "task"
+          ? { id: suggestionId, task: { existing_event_id: eventId } }
+          : { id: suggestionId, newEventId: eventId },
+      );
       return;
     } catch {
       // Taken down below.

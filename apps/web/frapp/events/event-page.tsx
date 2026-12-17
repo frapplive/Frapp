@@ -152,7 +152,8 @@ export function EventPage({
   // Beside the list, leaving closes the panel over the list as it was; the
   // event's own page goes back to Calendar.
   const closePanel = useClosePanel();
-  const leave = () => (side ? closePanel() : router.push(PLACE_PATHS.calendar));
+  const leave = () =>
+    side ? closePanel() : router.push(PLACE_PATHS.calendar);
   const params = useSearchParams();
   const page = useEventPage(eventId);
   const minutes = useEventMinutes(eventId);
@@ -578,7 +579,11 @@ function ReadyBody({
       {page.excuses && page.excuses.rows.length > 0 ? (
         <EventExcuses eventId={page.event.id} excuses={page.excuses} />
       ) : null}
-      <MyExcuse eventId={page.event.id} mine={page.myExcuse} onAsk={onAsk} />
+      <MyExcuse
+        eventId={page.event.id}
+        mine={page.myExcuse}
+        onAsk={onAsk}
+      />
       <EventTabs
         eventName={page.event.name}
         agenda={agenda}
@@ -721,10 +726,7 @@ function EventHead({
             }
           />
         ) : page.event.location?.trim() ? (
-          <InPlaceLine
-            icon={S.place}
-            textClassName="fr:text-label fr:text-text-muted"
-          >
+          <InPlaceLine icon={S.place} textClassName="fr:text-label fr:text-text-muted">
             {page.event.location.trim()}
           </InPlaceLine>
         ) : null}

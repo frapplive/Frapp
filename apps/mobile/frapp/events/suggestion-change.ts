@@ -1,6 +1,13 @@
 import type { EventFormDraft } from "@repo/chat-core/event-form";
 import type { MinutesTaskRow } from "@repo/hooks/event-minutes";
-import type { SuggestionChange } from "./suggested-task-card";
+import type { TaskSuggestionEdits } from "@repo/hooks/use-ai-suggestions";
+import type { SuggestionTaskSeed } from "../tasks/task-form-screen";
+
+/** Change before creating's form, opened on a suggestion, and its accept. */
+export type SuggestionChange = {
+  seed: SuggestionTaskSeed;
+  create: (task: TaskSuggestionEdits) => Promise<void>;
+};
 
 /**
  * Change before creating's hand-off (#7976). The suggestion's card hands

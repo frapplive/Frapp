@@ -60,7 +60,10 @@ vi.mock("./use-chapters", () => ({
   useCurrentChapter: () => ({ data: { enabled_modules: state.modules } }),
 }));
 
-import { useSuggestedTaskCard } from "./suggested-task-card";
+import {
+  forgetKeptSuggestionCards,
+  useSuggestedTaskCard,
+} from "./suggested-task-card";
 
 const MEETING = {
   id: "m1",
@@ -107,6 +110,7 @@ beforeEach(() => {
   state.twin = null;
   state.permissions = [];
   state.events = [];
+  forgetKeptSuggestionCards();
 });
 
 describe("useSuggestedTaskCard", () => {
@@ -282,7 +286,7 @@ describe("useSuggestedTaskCard", () => {
       ];
       const { result } = renderHook(() => useSuggestedTaskCard(MEETING));
       const seed = result.current!.eventSeed("https://example.test/minutes");
-      expect(seed.key).toBe("suggestion-event:s1");
+      expect(seed.key).toBe("suggestion-event:s1:2026-12-12:");
       expect(seed.draft.name).toBe("Rush postering night");
       expect(seed.draft.date).toBe("2026-12-12");
       expect(seed.draft.startTime).toBe("");
@@ -365,8 +369,42 @@ describe("useSuggestedTaskCard", () => {
       await act(async () => {
         outcome = await result.current!.madeEvent(EVENT_ID, "Formal");
       });
-      expect(state.dismiss).toHaveBeenCalledWith({ id: "s1" });
+      expect(state.dismiss).toHaveBeenCalledWith("s1");
       expect(outcome).toMatchObject({ ok: true, line: "Created Formal" });
+    });
+
+    it("opens New event on the Time chip's pick, under a key of the day and time", () => {
+      allowed();
+      state.items = [
+        suggestion("s1", {
+          title: "Create event: Formal",
+          event: { name: "Formal", date: "2026-12-12" },
+        }),
+      ];
+      const { result } = renderHook(() => useSuggestedTaskCard(MEETING));
+      act(() => result.current?.pickEventTime("19:00"));
+      expect(result.current?.eventTime).toBe("19:00");
+      const seed = result.current!.eventSeed(null);
+      expect(seed.key).toBe("suggestion-event:s1:2026-12-12:19:00");
+      expect(seed.draft.startTime).toBe("19:00");
+      expect(seed.draft.endTime).not.toBe("");
+    });
+
+    it("keeps its place, side and picks when the card leaves and comes back", () => {
+      allowed();
+      state.items = [
+        suggestion("s1", { assignee_id: JAKE }),
+        suggestion("s2", { title: "Plan the formal" }),
+      ];
+      const first = renderHook(() => useSuggestedTaskCard(MEETING));
+      act(() => first.result.current?.next?.());
+      act(() => first.result.current?.setKind("event"));
+      act(() => first.result.current?.pickEventDay("2026-12-19"));
+      first.unmount();
+      const again = renderHook(() => useSuggestedTaskCard(MEETING));
+      expect(again.result.current?.item.id).toBe("s2");
+      expect(again.result.current?.kind).toBe("event");
+      expect(again.result.current?.eventDay).toBe("2026-12-19");
     });
   });
 });
