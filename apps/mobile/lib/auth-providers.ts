@@ -15,6 +15,15 @@ export const OAUTH_UNAVAILABLE_COPY =
 export const START_FAILED_COPY = "Unable to start sign-in. Retry in a moment.";
 export const FINISH_FAILED_COPY = "Unable to finish sign-in. Retry in a moment.";
 
+/**
+ * A return that opened the app but didn't become a session, when GoTrue's
+ * code says nothing more. Names the email form too: an emailed link from
+ * before #6136, still in an inbox, comes back this way, and only a code gets
+ * that member in now.
+ */
+export const RETURN_FAILED_COPY =
+  "Sign-in didn't finish. Try again, or tap Continue with email to get a code.";
+
 const OAUTH_COPY = {
   identityCollision: IDENTITY_COLLISION_COPY,
   providerUnavailable: OAUTH_UNAVAILABLE_COPY,
@@ -35,7 +44,7 @@ export function describeOAuthKickoffError(error: unknown): string {
  * puts a sentence in the return; only its code is read.
  */
 export function describeAuthReturnError(error: unknown): string {
-  return describeOAuthError(error, { ...OAUTH_COPY, fallback: FINISH_FAILED_COPY });
+  return describeOAuthError(error, { ...OAUTH_COPY, fallback: RETURN_FAILED_COPY });
 }
 
 /**

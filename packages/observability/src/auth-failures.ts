@@ -95,8 +95,8 @@ type AuthFailureFlow =
   /** Starting Google or Apple, in the browser or natively. */
   | "oauth_start"
   /**
-   * A provider return, or an email link from before #6134, that didn't become
-   * a session: web's `/auth/callback`, mobile's deep link.
+   * A Google or Apple return that didn't become a session: web's
+   * `/auth/callback`, mobile's deep link.
    */
   | "auth_callback"
   /** A session the API stopped accepting, read back from Auth before signing out. */
@@ -425,10 +425,9 @@ export interface RefreshRefusalLoggerOptions {
  *   `session_not_found`, carries no code, so it is reported under that code.
  *
  * Which call started a refresh can't be told from the log: auth-js's default
- * path takes no lock, so its steps can overlap. So a mobile deep link whose
- * expired token `setSession` failed to refresh, from a device with no session
- * of its own, is reported here and as `auth_callback` (email links have been
- * codes since #6134, so only a transition-era link can do it).
+ * path takes no lock, so its steps can overlap. So a mobile OAuth browser
+ * return whose expired token `setSession` failed to refresh, from a device
+ * with no session of its own, is reported here and as `auth_callback`.
  *
  * Every other debug line is ignored
  * without being read; some carry the session, and none of it is kept or

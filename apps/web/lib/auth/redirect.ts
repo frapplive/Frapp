@@ -165,7 +165,9 @@ export function describeAuthError(code: string): string {
     case "access_denied":
       return "Google or Apple didn't finish signing you in. Try again, or email yourself a code.";
     case "exchange_failed":
-      return "Sign-in has to finish in the browser you started it in. Try again here, or email yourself a code.";
+      // Every exchange error lands here: a stale or used code, a lost
+      // verifier cookie, or an Auth outage. Say none of them as the cause.
+      return "Google or Apple sign-in didn't go through. Try again, or email yourself a code.";
     case "missing_code":
       return "Sign-in came back incomplete. Try again, or email yourself a code.";
     case STALE_OAUTH_RETURN_CODE:

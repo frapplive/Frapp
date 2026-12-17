@@ -4,6 +4,7 @@ import {
   describeAuthReturnError,
   describeOAuthKickoffError,
   FINISH_FAILED_COPY,
+  RETURN_FAILED_COPY,
   IDENTITY_COLLISION_COPY,
   OAUTH_UNAVAILABLE_COPY,
 } from "./auth-providers";
@@ -44,6 +45,6 @@ describe("never the provider's or the OS's sentence (#3833)", () => {
   it("never shows GoTrue's sentence for a return it refused", () => {
     expect(
       describeAuthReturnError({ message: "Email link is invalid or has expired" }),
-    ).toBe(FINISH_FAILED_COPY);
+    ).toBe(RETURN_FAILED_COPY);
   });
 });

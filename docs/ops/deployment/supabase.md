@@ -179,7 +179,7 @@ personal token that can write; no stored CI token can.
 **The per-IP Auth limits were raised on `frapp-prod` on 2026-11-06 ([#925](https://github.com/pdcarlson/Frapp/issues/925)).** About 100 members sign in at once on migration day ([#2776](https://github.com/pdcarlson/Frapp/issues/2776)), many from one campus IP, and at the default 30 per 5 minutes the sign-in and verification buckets would refuse part of the chapter. The web email-link `verifyOtp` (gone since #6136) and the PKCE `exchangeCodeForSession` run server-side in `apps/web/app/auth/callback/route.ts`, so GoTrue counts those against the web host's egress IPs, shared by every web member, not the member's own IP. *2026-11-26: a code typed on web is verified from the member's browser (#6134), so it counts against the member's own IP. 2026-12-17: the emails carry no link at all (#6136), so only Google and Apple returns go through the callback.* The values were set in the dashboard, not read through the Management API (agent sandboxes can't reach `api.supabase.com`), and nothing asserts them daily yet. Staging still has whatever it had; match it before the migration-day rehearsal.
 
 **`frapp://**` was added to both allow lists on 2026-09-06**, for what was then the mobile
-magic link's `emailRedirectTo`. Since #6136 (2026-12-17) no email send passes a redirect, and
+email link's `emailRedirectTo`. Since #6136 (2026-12-17) no email send passes a redirect, and
 the entry admits the phone's Google and Apple browser sign-in, which returns to
 `Linking.createURL("/")` with a trailing `?` (`frapp:///?` in a build that owns the scheme;
 `appRedirectTo()` in `apps/mobile/lib/auth-session.tsx`), and Settings → Account's Link, which
@@ -194,7 +194,7 @@ glob that matches only itself — `https://app.frapp.live` admits exactly that s
 invite link. Email sends name no redirect since #6136, but Google and Apple still return to
 `${origin}/auth/callback?next=…` (`buildAuthCallbackUrl` in `apps/web/lib/auth/redirect.ts`),
 which needs the same `/**` entry. With only the bare origin listed, GoTrue
-silently swapped each of those for the Site URL — the magic link still signed the member in, but at
+silently swapped each of those for the Site URL — the email link still signed the member in, but at
 `/`, and a sign-up made from an invite link arrived without its token. Verified before and after
 with the unauthenticated probe `GET /auth/v1/verify?token=<invalid>&type=magiclink&redirect_to=<url>`
 (with a valid `apikey`): GoTrue answers with a redirect to `redirect_to` when it is allowed and to
@@ -321,11 +321,15 @@ the sign-in code is Supabase's `[auth.email.template.magic_link]`; confirmations
 locally, so only the sign-in code goes out unless a run turns them on). Restart the local
 stack to pick them up.
 
-**Both projects are code only.** `frapp-staging` and `frapp-prod` carry the two files above,
-and Staging conformance and Production Auth conformance fail either project's body if it
+**Both projects must be code only.** `frapp-staging` and `frapp-prod` are to carry the two files
+above, and Staging conformance and Production Auth conformance fail either project's body if it
 makes a link or lacks the code (`auth-email-code`). Neither app handles an emailed link any
 more ([#6136](https://github.com/pdcarlson/Frapp/issues/6136), Paul: "delete everything related
-to magic links"), so a link pasted back would sign nobody in.
+to magic links"), so a link pasted back would sign nobody in: the member still gets in with the
+code beside it. *2026-12-17: staging's pasted Magic Link body still made a link (incident
+[#2106](https://github.com/pdcarlson/Frapp/issues/2106)), and production's paste was not yet
+confirmed ([#8105](https://github.com/pdcarlson/Frapp/issues/8105) step 3); #6136 is held until
+Paul confirms both.*
 
 **Who pastes them.** No session can: the Management API (`api.supabase.com`) is unreachable
 from agent sandboxes, and no stored token can write Auth config. Paul pastes them in the

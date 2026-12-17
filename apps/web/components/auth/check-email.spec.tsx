@@ -115,9 +115,8 @@ describe("CheckEmail: the confirmation code (#6134)", () => {
     renderPanel();
     fireEvent.click(screen.getByRole("button", { name: "Send a new code" }));
     expect(await screen.findByText(`We sent a new code to ${EMAIL}.`)).toBeInTheDocument();
-    expect(resend).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "signup", email: EMAIL }),
-    );
+    // Exactly this: no emailRedirectTo, since the email carries no link (#6136).
+    expect(resend).toHaveBeenCalledWith({ type: "signup", email: EMAIL });
     expect(screen.getByRole("button", { name: /Send again in \d+s/ })).toBeDisabled();
   });
 

@@ -181,7 +181,7 @@ vi.mock("./supabase", async () => {
 });
 
 import { AuthSessionProvider, useAuthSession } from "./auth-session";
-import { FINISH_FAILED_COPY } from "./auth-providers";
+import { RETURN_FAILED_COPY } from "./auth-providers";
 import { AUTH_TOKEN_STORAGE_KEY, readAuthToken } from "./auth-token";
 import { useIsApiAuthenticated } from "./use-is-api-authenticated";
 import {
@@ -1176,7 +1176,7 @@ describe("AuthSessionProvider — OAuth browser-fallback return", () => {
 
     // In Frapp's words; never the provider's sentence (#3833).
     await waitFor(() =>
-      expect(result.current.callbackError).toBe(FINISH_FAILED_COPY),
+      expect(result.current.callbackError).toBe(RETURN_FAILED_COPY),
     );
     expect(result.current.status).toBe("unauthenticated");
 
@@ -1202,7 +1202,7 @@ describe("AuthSessionProvider — OAuth browser-fallback return", () => {
 
     const { result } = renderHook(() => useAuthSession(), { wrapper });
     await waitFor(() =>
-      expect(result.current.callbackError).toBe(FINISH_FAILED_COPY),
+      expect(result.current.callbackError).toBe(RETURN_FAILED_COPY),
     );
 
     await act(async () => {
@@ -1219,7 +1219,7 @@ describe("AuthSessionProvider — OAuth browser-fallback return", () => {
     const { result } = renderHook(() => useAuthSession(), { wrapper });
 
     await waitFor(() =>
-      expect(result.current.callbackError).toBe(FINISH_FAILED_COPY),
+      expect(result.current.callbackError).toBe(RETURN_FAILED_COPY),
     );
   });
 
@@ -1228,7 +1228,7 @@ describe("AuthSessionProvider — OAuth browser-fallback return", () => {
 
     const { result } = renderHook(() => useAuthSession(), { wrapper });
     await waitFor(() =>
-      expect(result.current.callbackError).toBe(FINISH_FAILED_COPY),
+      expect(result.current.callbackError).toBe(RETURN_FAILED_COPY),
     );
 
     await act(async () => {
@@ -1252,6 +1252,19 @@ describe("AuthSessionProvider — OAuth browser-fallback return", () => {
     expect(client!.auth.exchangeCodeForSession).not.toHaveBeenCalled();
     expect(client!.auth.verifyOtp).not.toHaveBeenCalled();
     expect(result.current.callbackError).toBeNull();
+  });
+
+  it("points an old emailed link GoTrue refused at the email code (#6136)", async () => {
+    // A link from before #6136 still in an inbox, opened after it expired.
+    mockState.deepLinkUrl =
+      "frapp://#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired";
+
+    const { result } = renderHook(() => useAuthSession(), { wrapper });
+
+    await waitFor(() =>
+      expect(result.current.callbackError).toBe(RETURN_FAILED_COPY),
+    );
+    expect(RETURN_FAILED_COPY).toMatch(/Continue with email/);
   });
 
   it("no longer verifies an email link's token_hash (#6136)", async () => {
