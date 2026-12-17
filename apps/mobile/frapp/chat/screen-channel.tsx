@@ -242,8 +242,9 @@ export function ConversationFrame({
  * composer's place) floats over its bottom edge. The foot is measured, and
  * its height is the room the list keeps at its foot (`useConversationRoom`),
  * so the newest message rests just over the composer and older ones pass
- * under its glass. `backdrop` (a chat background) fills the whole area,
- * behind the messages wherever they are.
+ * under its glass, blurred under the whole foot as they are under the
+ * header (`EdgeBlur` mirrored, #8185). `backdrop` (a chat background) fills
+ * the whole area, behind the messages wherever they are.
  */
 export function ConversationStage({
   backdrop,
@@ -275,6 +276,19 @@ export function ConversationStage({
           {children}
         </BlurTarget>
         <GlassBackdrop value={target.backdrop}>
+          {/* The blur under the foot, the header's mirrored (#8185; Paul,
+              2026-12-17): full from the screen's bottom (behind the
+              keyboard too, while it is up) to just under the foot's top,
+              then fading out, so nothing reads sharp around or under the
+              composer and the newest message at rest reads clear. Over the
+              messages, outside their blur target, under the foot. */}
+          {footHeight > 0 ? (
+            <EdgeBlur
+              side="bottom"
+              height={Math.max(0, footHeight - HEADER_BELOW)}
+              fade={EDGE_FADE}
+            />
+          ) : null}
           <View
             pointerEvents="box-none"
             style={styles.foot}

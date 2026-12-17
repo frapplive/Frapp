@@ -946,6 +946,28 @@ describe("a channel on the phone", () => {
     expect(padded.paddingBottom).toBe(space[2] + 100 + space[2]);
   });
 
+  it("blurs what scrolls under the composer, as under the header (#8185)", async () => {
+    await draw();
+    const byTestId = (id: string) =>
+      tree!.root.findAll(
+        (node) => typeof node.type === "string" && node.props.testID === id,
+      );
+    expect(byTestId("edge-blur")).toHaveLength(1);
+    await act(async () => {
+      byTestId("conversation-foot")[0]!.props.onLayout({
+        nativeEvent: { layout: { height: 90 } },
+      });
+    });
+    const [foot] = byTestId("edge-blur-bottom");
+    const drawn = Object.assign(
+      {},
+      ...[foot!.props.style].flat(Infinity).filter(Boolean),
+    ) as { bottom?: number; height?: number };
+    // Full under the foot but for the gap the header keeps, then the fade.
+    expect(drawn.bottom).toBe(0);
+    expect(drawn.height).toBe(90 - space[2] + space[4]);
+  });
+
   describe("a card's answers", () => {
     const POLL = {
       question: "formal date",
