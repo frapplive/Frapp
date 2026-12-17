@@ -1,7 +1,8 @@
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-import { dismissNewAppDialogs, signInAsDemoPresident } from "./demo-sign-in";
+import { dismissNewAppDialogs } from "./demo-sign-in";
 import { DASHBOARD_ROUTES } from "./routes";
+import { SIGNED_IN, openScreen, useDemoSession } from "./signed-in";
 
 /**
  * The 375px floor, asserted rather than eyeballed.
@@ -17,9 +18,10 @@ import { DASHBOARD_ROUTES } from "./routes";
  * cannot go stale, cannot drift with a Chromium revision, and needs no
  * regeneration ritual when a page legitimately changes. It asserts one number.
  *
- * **It blocks**, in its own required CI job `web-responsive-floor`. That job was
- * split out of the advisory `web-visual-regression` in #1152 so it could be
- * required, and the snapshot suite it was split from has since been deleted:
+ * **It blocks**: it ran in its own required CI job `web-responsive-floor`
+ * until the flip, and runs signed in in the required `web-app-walk` since
+ * (below). `web-responsive-floor` was split out of the advisory
+ * `web-visual-regression` in #1152 so it could be required, and the snapshot suite it was split from has since been deleted:
  * baselines pinned to CI's Chromium build drifted with every bump, and an
  * advisory pixel gate nobody could act on cost more than it caught. This suite
  * survived that deletion because its failure mode is nothing like theirs — it
@@ -33,36 +35,36 @@ import { DASHBOARD_ROUTES } from "./routes";
  * because "scrollWidth is 426" on its own sends the next person back to the
  * DevTools session this test was supposed to replace.
  *
- * **What this harness does and does not exercise.** It runs with no session and
- * no active chapter, so several routes render an empty or loading state rather
- * than their populated content — the same limitation the retired screenshot
- * baselines carried, documented in `README.md`. That is not a hole for the defect
- * this gate was built for: the shell is identical on every route, and it was the
- * shell (one missing `min-w-0`) that caused six of the seven breaches in #1142.
- * A route whose *populated* table overflows while its empty state does not
- * would still slip through; signed-in coverage is a separate piece of work.
+ * **Signed in, since the flip (#6460).** Every page past sign-in is now the
+ * new Frapp, whose gate draws nothing until the account's reads answer, so
+ * the sessionless harness this ran on until then measured a blank window.
+ * The floor runs instead on the signed-in stack of `web-app-walk`, a
+ * required job (`scripts/ci/web-walk-stack.sh app-walk`, `APP_WALK=1`),
+ * against the demo chapter's populated pages, which the old harness never
+ * reached; in `web-responsive-floor` it skips. By hand, on the cloud
+ * sandbox's stack with the demo seeded and the API and web app up, from
+ * `apps/web`:
+ *
+ *   PLAYWRIGHT_BASE_URL=http://localhost:3000 FLOOR_SIGN_IN=1 \
+ *     npx playwright test responsive-floor document-fit
  */
 
 const FLOOR = 375;
 
 test.describe("dashboard routes hold the 375px floor", () => {
+  test.skip(!SIGNED_IN, "needs a signed-in chapter: APP_WALK=1 or FLOOR_SIGN_IN=1");
+  useDemoSession(test);
+
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: FLOOR, height: 800 });
   });
 
   for (const route of DASHBOARD_ROUTES) {
     test(`${route} does not scroll horizontally at ${FLOOR}px`, async ({ page }) => {
-      await page.goto(route);
-      await page.waitForLoadState("networkidle");
-
-      // The route actually under test must be the route that rendered. Without
-      // this, a regressed `SUPABASE_AUTH_BYPASS` (or a run against an external
-      // `PLAYWRIGHT_BASE_URL`, where the config skips `webServer` and never
-      // applies the bypass env) redirects every route to `/sign-in`, whose
-      // centred card holds 375px unconditionally — and every one of these tests goes
-      // green having never rendered the dashboard shell at all.
-      await expect(page).toHaveURL(new RegExp(`${route}/?$`));
-      await expect(page.locator("main")).toBeVisible();
+      // Signed in, the route under test must be the one that drew, with the
+      // shell's <main> on screen: a gate that sent the page elsewhere would
+      // measure another page (`openScreen`).
+      await openScreen(page, route);
 
       const measured = await page.evaluate((floor) => {
         const main = document.querySelector("main");
@@ -188,37 +190,10 @@ const WIDE_HEADERS: ReadonlyArray<{
 
 test.describe("a page header keeps its title at a phone's width", () => {
   test.skip(
-    !PANE_HEADER_SIGN_IN,
-    "needs a signed-in chapter on the new look: PANE_HEADER_SIGN_IN=1",
+    !SIGNED_IN && !PANE_HEADER_SIGN_IN,
+    "needs a signed-in chapter: APP_WALK=1, FLOOR_SIGN_IN=1 or PANE_HEADER_SIGN_IN=1",
   );
-
-  // One sign-in for the whole run, as `beside-chat-floor.spec.ts` does: a
-  // password sign-in per test spends the local auth server's rate limit.
-  let signedIn: Awaited<ReturnType<BrowserContext["storageState"]>> | null =
-    null;
-
-  test.beforeAll(async ({ browser }) => {
-    const context = await browser.newContext({
-      viewport: { width: 1440, height: 900 },
-    });
-    await signInAsDemoPresident(await context.newPage());
-    signedIn = await context.storageState();
-    await context.close();
-  });
-
-  test.beforeEach(async ({ context }) => {
-    if (!signedIn) return;
-    await context.addCookies(signedIn.cookies);
-    const origins = signedIn.origins;
-    await context.addInitScript((saved) => {
-      for (const origin of saved) {
-        if (origin.origin !== window.location.origin) continue;
-        for (const { name, value } of origin.localStorage) {
-          window.localStorage.setItem(name, value);
-        }
-      }
-    }, origins);
-  });
+  useDemoSession(test);
 
   for (const width of PHONE_WIDTHS) {
     for (const { name, open } of WIDE_HEADERS) {

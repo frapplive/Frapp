@@ -16,6 +16,11 @@ import { Wash } from "./wash";
  * layer host inside this element, so a menu or a dialog draws in the
  * chapter's colour too. The one toaster and the hover words' timing live
  * here as well.
+ *
+ * It clips rather than hides what runs past it: the wash is taller than a
+ * short window, and a hidden overflow still lets `scrollIntoView` or focus
+ * scroll the whole window up, sidebar and all (`document-fit.spec.ts`, as
+ * the old shell's #4000).
  */
 export function Window({
   accent,
@@ -31,7 +36,7 @@ export function Window({
     <div
       style={accent}
       className={cn(
-        "fr:fixed fr:inset-0 fr:isolate fr:flex fr:gap-pane-gap fr:overflow-hidden fr:bg-ground fr:p-window-inset fr:font-sans fr:text-body fr:text-text fr:antialiased",
+        "fr:fixed fr:inset-0 fr:isolate fr:flex fr:gap-pane-gap fr:overflow-clip fr:bg-ground fr:p-window-inset fr:font-sans fr:text-body fr:text-text fr:antialiased",
         className,
       )}
     >
