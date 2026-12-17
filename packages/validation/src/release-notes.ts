@@ -131,6 +131,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Frapp has a new look on the web, the desktop app and your phone, for everyone.",
       "Tasks and activity now live in Calendar, and minutes open from their meeting.",
       "Picking people for a task or event now shows their photos, role colours and titles.",
+      "Suggested tasks from minutes can now be made into an event, with a Task / Event switch on each card.",
     ],
     web: [
       "On a narrow window, the Directory's search keeps its own line, with sort and Filter under it.",
