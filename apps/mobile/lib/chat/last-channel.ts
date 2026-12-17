@@ -149,6 +149,14 @@ let launchJumpOwed = true;
 // clears it.
 let launchTapped = false;
 
+/**
+ * A landing from outside the app's stack (`frapp/shell/land-in-app.ts`)
+ * decides where the member goes: the jump stands aside.
+ */
+export function standAsideForLanding(): void {
+  launchJumpOwed = false;
+}
+
 /** A notification tap decides where the member goes: the jump stands aside. */
 export function standAsideForTap(): void {
   launchTapped = true;

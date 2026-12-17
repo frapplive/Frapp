@@ -91,6 +91,7 @@ import {
 } from "@repo/validation";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
+import { landingThenPath } from "../../shell/land-in-app";
 import { channelPath } from "../../shell/places";
 import { motion, timing } from "../../theme";
 import { FrappUi } from "../../ui/provider";
@@ -384,9 +385,9 @@ describe("the phone's bid screen", () => {
       );
     });
     expect(state.markSeen).toHaveBeenCalledTimes(1);
-    expect(router.replace).toHaveBeenCalledWith(channelPath("c-spring"), {
-      withAnchor: true,
-    });
+    expect(router.replace).toHaveBeenCalledWith(
+      landingThenPath(channelPath("c-spring")),
+    );
     expect(router.push).not.toHaveBeenCalled();
   });
 

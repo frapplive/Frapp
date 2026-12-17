@@ -60,6 +60,7 @@ vi.mock("@/frapp/root/frapp-error", () => ({
 }));
 
 import AppLayout from "@/app/(app)/_layout";
+import { landingThenPath } from "@/frapp/shell/land-in-app";
 import AuthLayout from "@/app/(auth)/_layout";
 
 function render(element: React.ReactElement): ReactTestRenderer {
@@ -164,11 +165,13 @@ describe("a check-in link opened while signed out (#4767)", () => {
     act(() => tree.unmount());
   });
 
-  it("opens its event once signed in, instead of home", () => {
+  it("opens its event once signed in, instead of home, over Chat home", () => {
     rememberPendingCheckIn({ eventId: "event-1", token: "tok-1" });
     vi.mocked(usePathname).mockReturnValue("/sign-in");
     const tree = render(<AuthLayout />);
-    expect(redirectTarget(tree)).toBe("/event?id=event-1");
+    // Chat home carries the event and pushes it, so the tabs are under it
+    // (`landInApp`, #8168).
+    expect(redirectTarget(tree)).toBe(landingThenPath("/event?id=event-1"));
     act(() => tree.unmount());
   });
 
