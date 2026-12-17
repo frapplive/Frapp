@@ -615,10 +615,11 @@ describe("the minutes editor on the phone", () => {
     await press(`${MINUTES_PAGE_EDITOR_COPY.who}, Tess Vaughn`);
     const everyone = tree!.root.find(
       (node) =>
-        typeof node.props.onCheckedChange === "function" &&
-        screenTextOf(node) === MINUTES_DRAFT_COPY.everyoneInvited,
+        node.props.accessibilityRole === "checkbox" &&
+        typeof node.props.onPress === "function" &&
+        node.props.accessibilityLabel === MINUTES_DRAFT_COPY.everyoneInvited,
     );
-    await act(async () => everyone.props.onCheckedChange(true));
+    await act(async () => everyone.props.onPress());
     expect(read.edit).toHaveBeenLastCalledWith({
       action_items: [
         expect.objectContaining({
