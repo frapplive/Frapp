@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { can, canAll, EVENT_CREATE_PERMISSIONS } from "@repo/validation";
 import { FormGate } from "@/frapp/calendar/form-gate";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   EVENT_FORM_LABELS,
   eventFormDraftDuplicate,
@@ -20,9 +20,14 @@ import {
   EVENT_DUPLICATE_PARAM,
   EVENT_LAST_YEAR_PARAM,
   EVENT_SCHEDULE_PARAM,
+  EVENT_SUGGESTION_PARAM,
   TABS,
   eventPath,
 } from "@/frapp/shell/places";
+import {
+  handSuggestionEvent,
+  handedSuggestionEvent,
+} from "@/frapp/events/suggestion-change";
 import { asRoute } from "@/lib/href";
 import { firstParam } from "@/lib/route-params";
 
@@ -37,8 +42,11 @@ import { firstParam } from "@/lib/route-params";
  * Duplicate (#7897): filled in from that event once it is read
  * (`eventFormDraftDuplicate`), as web's `?new=1&duplicate=`. Or
  * `?suggestion=<id>`, This time last year's Add to calendar (#7811),
- * filled in from last year's event (`LastYearEventScreen`). A made event
- * opens its screen in the form's place.
+ * filled in from last year's event (`LastYearEventScreen`). Or
+ * `?made-from=suggestion`, a suggested task's Create event (#8159), opened
+ * on what its card handed and gone back from once the event is made, so the
+ * meeting's next suggestion is there. A made event otherwise opens its
+ * screen in the form's place.
  */
 export default function NewFrappEventNew() {
   const router = useRouter();
@@ -47,7 +55,19 @@ export default function NewFrappEventNew() {
     [EVENT_SCHEDULE_PARAM]?: string | string[];
     [EVENT_DUPLICATE_PARAM]?: string | string[];
     [EVENT_LAST_YEAR_PARAM]?: string | string[];
+    [EVENT_SUGGESTION_PARAM]?: string | string[];
   }>();
+  const fromSuggestion = !!firstParam(params[EVENT_SUGGESTION_PARAM]);
+  // Taken once as the screen opens, and let go of when it goes.
+  const [suggested] = useState(() =>
+    fromSuggestion ? handedSuggestionEvent() : null,
+  );
+  useEffect(
+    () => () => {
+      if (fromSuggestion) handSuggestionEvent(null);
+    },
+    [fromSuggestion],
+  );
   const lastYear = firstParam(params[EVENT_LAST_YEAR_PARAM]) ?? null;
   const duplicateOf = firstParam(params[EVENT_DUPLICATE_PARAM]) ?? null;
   const read = useEvent(duplicateOf ?? "");
@@ -81,7 +101,20 @@ export default function NewFrappEventNew() {
       allowed={(granted) => canAll(EVENT_CREATE_PERMISSIONS, granted)}
       fallback={TABS.calendar.path}
     >
-      {lastYear ? (
+      {fromSuggestion ? (
+        suggested ? (
+          <NewEventScreen
+            seed={suggested.seed}
+            onClose={leave}
+            onCreated={(id, name) => {
+              leave();
+              suggested.onCreated(id, name);
+            }}
+          />
+        ) : (
+          <GoBack onBack={leave} />
+        )
+      ) : lastYear ? (
         <LastYearEventScreen
           suggestionId={lastYear}
           onLeave={leave}
@@ -132,4 +165,14 @@ export default function NewFrappEventNew() {
       )}
     </FormGate>
   );
+}
+
+/** Nothing handed (the app reopened on this address): goes back once. */
+function GoBack({ onBack }: { onBack: () => void }) {
+  useEffect(() => {
+    onBack();
+    // Once, on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return null;
 }
