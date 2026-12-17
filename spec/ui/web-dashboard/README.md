@@ -5,7 +5,7 @@
 > Token values live in [`../design-system/`](../design-system/README.md); the surface's stylesheet is [`packages/theme/src/signet.css`](../../../packages/theme/src/signet.css).
 
 **Legacy since 2026-12-01 (Signet).**
-This directory specifies the legacy web app, which the UI cutover (epic [#6440](https://github.com/frapplive/Frapp/issues/6440)) freezes to bug fixes and then deletes.
+This directory specifies the legacy web app, which nothing has routed to since the UI cutover's flip (#6460, 2026-12-17) and which its sweep deletes (epic [#6440](https://github.com/frapplive/Frapp/issues/6440)).
 Nothing new is designed from it: the new web app is built in `apps/web/frapp/` from the picked boards in [`../reference/`](../reference/MANIFEST.md), which rank first ([`../README.md` § Precedence](../README.md#precedence)).
 The #920 slices reskinned this surface onto Signet, and [#2140](https://github.com/pdcarlson/Frapp/issues/2140) then rebuilt it from a committed Claude Design framework board.
 Both have closed, and the rules each settled that still bind are folded in here ([History](#history)).

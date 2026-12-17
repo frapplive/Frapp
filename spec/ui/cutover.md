@@ -1,182 +1,111 @@
-# The UI cutover: paths, the preview switch, the fence and the flip
+# The UI cutover: where the new tree lives, the fence and the sweep
 
-The whole app is being rebuilt in a new look on `main`, in a fenced new tree, and switched over for
+The whole app was rebuilt in a new look on `main`, in a fenced new tree, and switched over for
 everyone in one flip PR (epic [#6440](https://github.com/frapplive/Frapp/issues/6440)). This page owns
-the mechanics: where the new tree lives, how an account previews it, what keeps it apart from legacy,
-and how the flip and the sweep after it move it into place. Why and in what order is the `ui-cutover` skill
+the mechanics that are still true: where the new tree lives, what keeps it apart from legacy, and the
+sweep that deletes legacy. Why and in what order is the `ui-cutover` skill
 (`.claude/skills/ui-cutover/SKILL.md`); what the new look is, the reference boards
-(`spec/ui/reference/`). Written by Stage 0 ([#6443](https://github.com/frapplive/Frapp/issues/6443)).
+(`spec/ui/reference/`).
 
-**Since the flip** ([#6460](https://github.com/frapplive/Frapp/issues/6460), 2026-12-17) the new tree
-is the app: every member gets it at the real addresses, with no `/x` prefix, no preview switch, no
-cookie, no first-time notice and no way back. Web's pages are `app/(frapp)/(shell)/<route>/page.tsx`
-(and the `(standalone)`, `(open)`, `(public)` and `(handoff)` groups beside it); the phone's screens are
-`app/(app)/<route>.tsx`, its tabs `app/(app)/(tabs)/`, and its signed-out screens `app/(auth)/`. Every
-old address and route name lands on its new page through one map per app: web's
-`apps/web/frapp/flip-map.js`, which `next.config.js` serves as redirects (and a `/x/...` address
-copied during the preview goes to the same page without the prefix), and the phone's
-`apps/mobile/frapp/flip-map.ts`, which `+native-intent.tsx` (`lib/links/system-link.ts`) and the push
-runtime read. Each map's spec walks every old address. Legacy components, hooks and specs stay until
-the sweep PR ([#6461](https://github.com/frapplive/Frapp/issues/6461)), but nothing routes to them.
-The sections below that describe `/x`, the switch and the preview's route lists record how the preview
-ran before the flip; the sweep rewrites or deletes them.
+Since the flip ([#6460](https://github.com/frapplive/Frapp/issues/6460), 2026-12-17) the new tree is
+the app. Every member gets it at the real addresses. There is no `/x` prefix, no preview switch, no
+cookie and no way back. Legacy components, hooks and specs stay in the repo until the sweep
+([#6461](https://github.com/frapplive/Frapp/issues/6461)), but nothing routes to them, so never
+extend, copy or cite them. How the preview ran before the flip is in this page's git history
+(`git log -- spec/ui/cutover.md`) and on the epic; it is no longer described here.
+
+_Rewritten 2026-12-17 after the flip: the preview's `/x` routes, its switch, its route lists and the
+flip PR's steps were removed, because they described code that no longer exists._
 
 ## Where the new tree lives
 
-|                                           | Web (`apps/web`)                                                                              | Phone (`apps/mobile`)                          |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| Screens, shell, components                | `frapp/`                                                                                      | `frapp/`                                       |
-| Routes (since the flip)                   | `app/(frapp)/(shell)/<route>/page.tsx`                                                        | `app/(app)/<route>.tsx`                        |
-| Tokens                                    | `@repo/theme/frapp.css`, loaded by `frapp/frapp.css` (Tailwind 4, every class `fr:`-prefixed) | `@repo/theme/tokens`, through `frapp/theme.ts` |
-| What a member's address bar or link shows | `/<route>`                                                                                    | `/<route>` inside the app                      |
+|                   | Web (`apps/web`)                                                                                               | Phone (`apps/mobile`)                                                                         |
+| ----------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Components, shell | `frapp/` (the kit in `frapp/ui/`)                                                                              | `frapp/` (the kit in `frapp/ui/`)                                                             |
+| Pages             | `app/(frapp)/(shell)/<route>/page.tsx`, beside the `(standalone)`, `(open)`, `(public)` and `(handoff)` groups | `app/(app)/<route>.tsx`, the tabs in `app/(app)/(tabs)/`, signed-out screens in `app/(auth)/` |
+| Tokens            | `@repo/theme/frapp.css`, loaded by `frapp/frapp.css` (Tailwind 4, every class `fr:`-prefixed)                  | `@repo/theme/tokens`, through `frapp/theme.ts`                                                |
+| The shell's table | `SHELL_PAGES` in `frapp/shell/pages.ts`: a page's name, the sidebar row it lights and whether it closes        | `frapp/shell/places.ts`: `TABS` for a tab, `PLACE_PATHS` or `SHELL_PATHS` for a pushed screen |
+| Old addresses     | `frapp/flip-map.js`, which `next.config.js` serves as redirects                                                | `frapp/flip-map.ts`, read by `+native-intent.tsx` and the push runtime                        |
 
 The tokens have one source for both apps and the desktop frame, `packages/theme/src/tokens.ts`
 ([`design-system/tokens.md`](design-system/tokens.md)); neither app writes a value of its own. The
-desktop frame reads the same tokens since the shell brief (#6447): the title strip, the window
-buttons and the offline page (`apps/desktop/src/shared/`). Its unread marks keep the app icon's own
-gold and cream, which are the emblem's and not the UI's.
+desktop frame reads the same tokens: the title strip, the window buttons and the offline page
+(`apps/desktop/src/shared/`). Its unread marks keep the app icon's own gold and cream, which are the
+emblem's and not the UI's.
 
-Every new route sits under the `/x` prefix, so the new tree and legacy can both serve `/messages` until
-the flip. On web the prefix never shows: a switched-on browser asking for `/messages` is served
-`/x/messages` (a rewrite in `next.config.js`, from `frapp/preview.js`), and anyone typing `/x/...` without
-the switch is sent to the plain path. The phone's routes are internal, so `/x/...` is used directly.
-
-A route joins the new tree by adding its page under `x/` on both apps, its path to
-`NEW_FRAPP_ROUTES` in `apps/web/frapp/preview.js`, and on web its line in the shell's table,
-`SHELL_PAGES` (`apps/web/frapp/shell/pages.ts`): its name, the sidebar row it lights and whether it
-closes. The way-back walk fails a page the table doesn't name. On the phone its path joins the
-shell's one table (`apps/mobile/frapp/shell/places.ts`: `TABS` for a tab, `PLACE_PATHS` or
-`SHELL_PATHS` for a pushed screen). A tab's page also goes in the tab folder, `x/(tabs)/`, where the
-phone's way-back walk expects exactly the tabs `TAB_KEYS` names; every other page is pushed from a
-new screen and draws its own way back.
-
-A web page at an address today's app has no page at (Appearance at `/settings/appearance`, #6720, the
-first) is served by the route above it, so it adds nothing to `NEW_FRAPP_ROUTES`. It still gets its
-line in `SHELL_PAGES`, and it is named in `NEW_ADDRESS_ROUTES` (`preview.js`) with today's page that
-does the nearest job, which is where leaving the preview from it lands (`/preferences` for
-Appearance), and where the address itself is sent whenever today's app would answer it (no cookie, or
-marked for today's app), so it is never a 404. The address table lists only pages that draw today, so such a page has no row in
-`WEB_ADDRESSES` until the flip; the address walk names it with what the flip owes.
-Since 3F1 ([#6456](https://github.com/frapplive/Frapp/issues/6456)) a key may hold a `:page` segment, as
-a Next.js redirect does: the Settings window's pages are `/settings/:page` (User's, landing on
-`/preferences`) and `/settings/chapter/:page` (Chapter's, landing on `/settings`), with
-`/settings/chapter` itself. The first key that fits wins, so `/settings/chapter` is listed before
-`/settings/:page`; `preview.spec.ts` holds the landings.
+A new page goes in the page folder above and gets its line in the shell's table. On web a walk fails
+a page `SHELL_PAGES` doesn't name (`apps/web/components/layout/every-page-has-a-way-back.spec.ts`,
+and `every-page-has-an-address.spec.ts` beside it: live guards that still sit in the legacy folder,
+so the sweep moves them into `frapp/` rather than deleting them). On the phone a tab also goes in
+`app/(app)/(tabs)/`, which must hold exactly the tabs `TAB_KEYS` names (`lib/routes.spec.ts`); every
+other screen is pushed and draws its own way back. An old address that should still work gets a line in its app's flip map, whose spec walks
+every entry.
 
 ### The new tree's own root
 
-Since the shell brief (#6447) nothing of today's app wraps a page of the new tree on web. Next has
-no second root layout short of moving every route of today's app into a group, so the two apps share
-`app/layout.tsx`, which holds only the document and the typeface, and part ways under it:
+On web, the root layout (`app/layout.tsx`) holds only the document and the typeface. Each group under
+`app/(frapp)/` mounts the new tree's root itself: its stylesheet, its providers
+(`frapp/root/frapp-root.tsx`), and for the shell the gate (`frapp/gate/app-gate.tsx`) and then the
+shell (`app/(frapp)/(shell)/layout.tsx`). A page that throws lands on the shell's error page
+(`app/(frapp)/(shell)/error.tsx`); a layout that throws lands on `app/(frapp)/error.tsx`. An address
+nothing answers draws the shell's not-found page through the catch-all `app/(frapp)/(shell)/[...missing]`.
 
-- Today's app mounts its providers, connection pill and toaster through `CurrentAppRoot`
-  (`app/current-app-root.tsx`), which stands aside when the page is in the `(frapp)` group. Its
-  stylesheet is imported by each of its own layouts and root boundaries, because one imported by the
-  root would load for the new tree too. `app/current-app-root.spec.tsx` walks every route file of
-  today's app and fails one that would lose either.
-- The new tree mounts its own in `app/(frapp)/x/layout.tsx`: its stylesheet with its own reset, its
-  providers (`frapp/root/frapp-root.tsx`), the preview gate, then its own gate
-  (`frapp/gate/app-gate.tsx`), then the shell.
+Two legacy pieces still run outside `(frapp)` and are rebuilt before the sweep can delete
+`components/`:
 
-Moving between the two apps is always a full page load: the preview switch reloads, and so does
-every gate that hands an account to a page of today's app. A client navigation that crosses anyway
-(today's welcome and join pages finish with `router.replace("/chat")`, and a link in either app may
-name the other's address) is caught by `CurrentAppRoot`, which draws nothing of either app and
-loads the address afresh, so neither app's providers or stylesheet run under the other (#6447
-review).
-
-A page of the new tree that throws lands on the new tree's own error page (`app/(frapp)/x/error.tsx`,
-inside the shell), and its layout throwing on one with a window of its own (`app/(frapp)/error.tsx`),
-never on today's. An address the new tree takes but has no page for (`/events/anything`) draws the
-new tree's not-found page inside the shell (3H, #7693): Next serves an unmatched address from the
-root `not-found.tsx` only, so the new tree has a catch-all page (`app/(frapp)/x/[...missing]`) that
-calls `notFound()`, which `app/(frapp)/x/not-found.tsx` answers in the new look. Every real page is
-more specific than the catch-all, so it answers only what nothing else does. Until 2026-12-11 such an
-address got today's not-found page under today's root.
+- Web: `app/current-app-root.tsx`, which mounts the legacy providers, connection pill and toaster for
+  the only routes left outside `(frapp)` (`/`, `/dashboard`, both redirects), and the root
+  `app/error.tsx`, `app/not-found.tsx` and `app/global-error.tsx`, which still draw in the old look.
+- Phone: `app/_layout.tsx` mounts `components/app-runtime.tsx` (`AppRuntime`), which is live and
+  hosts the push runtime, the chat realtime binding, the badge and notification sync, presence, the
+  meeting recorder, update checks on resume and `useOnboardingRedirect` (which still runs over every
+  phone route beside the new gate); several `lib/` modules are reached only through it. The root also
+  mounts the legacy launch cover, the update prompt (`ClientPolicyGate`), the root error screen, the
+  Signet theme provider and navigation theme, a second font loader, and gorhom's sheet provider and
+  the legacy item menu (both unused by the new tree). These are live code: they get fixes where they
+  are until they move.
 
 ### The new tree's gate
 
 No page of the new tree draws until the account is known to be in a chapter, to have agreed to the
 current Terms, to hold a role that grants something, and to have finished joining. The rule is
 `resolveAppGate` in `@repo/hooks` (`app-gate.ts`), one function for both apps, and it holds until
-every read it depends on has answered: today's shell draws the page and redirects once a read
-answers, which is a page of member data on screen first. What the gate does with each answer:
+every read it depends on has answered. What the gate does with each answer:
 
-| Answer                                         | Web's new tree                                                                    | The phone's new tree                                                      |
-| ---------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| A read has not answered                        | Draws nothing                                                                     | Draws nothing                                                             |
-| A read failed with nothing to go on            | An error card with Try again, in place of the app                                 | The same                                                                  |
-| In no chapter                                  | Hands the account to `/join`, the new tree's since 4.2 (#6560)                    | Hands the account to the new join, `/x/join` (4.2, #6560)                 |
-| The current Terms are not agreed to            | The Terms page in the new look (`frapp/gate/terms-page.tsx`), in place of the app | Hands the account to today's `/terms`                                     |
-| In several chapters with none chosen           | A list of them to open one; a member of one has it opened for them                | Hands the account to the new list, `/x/chapters` (4.4, #6562)             |
-| Roles grant nothing in an only chapter         | Its own page, in place of the app: "No access yet", Check again, Sign out         | Its own page, in place of the app: "No access yet", Check again, Sign out |
-| Joined, but the welcome was never finished     | Hands the account to `/welcome`, the new tree's since 4.2, except on Settings     | Hands the account to the new welcome, `/x/welcome` (4.2, #6560)           |
-| A council's space, on a page it does not serve | The app's first page, inside the new tree                                         | The first tab, Chat                                                       |
-| A chapter's space, on a council's own page     | The app's first page, inside the new tree (`/chapters`, #7695)                    | No council page exists on the phone (web only: Paul, 2026-12-11, #6458)   |
+| Answer                                         | Web                                                                       | Phone                                                                   |
+| ---------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| A read has not answered                        | Draws nothing                                                             | Draws nothing                                                           |
+| A read failed with nothing to go on            | An error card with Try again, in place of the app                         | The same                                                                |
+| In no chapter                                  | Hands the account to `/join`                                              | Hands the account to `/join`                                            |
+| The current Terms are not agreed to            | The Terms page (`frapp/gate/terms-page.tsx`), in place of the app         | Hands the account to `/terms`                                           |
+| In several chapters with none chosen           | A list of them to open one; a member of one has it opened for them        | Hands the account to `/chapters`                                        |
+| Roles grant nothing in an only chapter         | Its own page, in place of the app: "No access yet", Check again, Sign out | The same                                                                |
+| Joined, but the welcome was never finished     | Hands the account to `/welcome`, except on Settings                       | Hands the account to `/welcome`                                         |
+| A council's space, on a page it does not serve | The app's first page                                                      | The first tab, Chat                                                     |
+| A chapter's space, on a council's own page     | The app's first page (`/chapters`, #7695)                                 | No council page exists on the phone (web only: Paul, 2026-12-11, #6458) |
 
-Joining and the welcome are onboarding's screens (Stage 4), so the gate hands the account to them.
-The no-access page it draws itself, on both apps: today's phone has no such screen (a member whose
-roles grant nothing gets tabs full of refusals), so the gate says what is true, offers one way to
-look again, since a role may have been given since, and Sign out
-(`apps/mobile/frapp/gate/app-gate.tsx`, and web's `apps/web/frapp/gate/no-access-page.tsx` since
-#6459, in the same words). Check again reads the permissions again, and the gate opens the page that
-was asked for once they grant something. The new gate sends no one to today's `/no-access`; the flip
-redirects that address to the app's first page, where the gate draws it (`AUTH_FLIP_MAP`). The gate hands the Terms to today's `/terms`, which hands the new look on to the new Terms
-prompt, `/x/terms` (Cutover 4.6, [#6564](https://github.com/frapplive/Frapp/issues/6564)).
-Today's root-level redirects (`useOnboardingRedirect`) still run over every phone route and send the
-same accounts to the same screens; the gate is what keeps a new screen from drawing first.
+Check again reads the permissions again, and the gate opens the page that was asked for once they
+grant something. `/no-access` redirects to the app's first page, where the gate draws it
+(`AUTH_FLIP_MAP`).
 
-Joining on the phone (Cutover 4.2, #6560) lives outside the shell and its gate, in
-`app/(auth)/(frapp)/x/` (`/x/join`, `/x/welcome`), because an invite's house shows before sign-in.
-Today's `/join`, `/join-another` and `/welcome` hand a previewer there (`app/(auth)/_layout.tsx`),
-the invite kept, so the invite link and `+native-intent` are unchanged. Signed out there is no
-switch to read, so the phone remembers the switch's last answer on the device, as web's cookie does,
-and keeps it across a sign-out; once the flow has opened in the new Frapp it stays there until the
-chapter (`frapp/onboarding/join/join-preview.ts`). Founding a chapter is onboarding's too: an account
-in no chapter is sent to join, whose Start a chapter opens the new founder's path, `/x/found`, since
-Cutover 4.4 ([#6562](https://github.com/frapplive/Frapp/issues/6562)). Like today's `/create-chapter`,
-which it replaces, it is one route with its steps as state, and every gate spares it by name
-(`DELIBERATE_NEW_FRAPP_PATHS` in `frapp/onboarding/join/join-paths.ts`), because opening the chapter
-makes the account a member mid-flow; so is the new chapter list, `/x/chapters`. With the switch off
-the join layout sends `/x/found` to `/create-chapter` and `/x/chapters` to `/chapter-picker`.
-Sign-in and the Terms prompt sit beside them since Cutover 4.6
-([#6564](https://github.com/frapplive/Frapp/issues/6564)): `/x/sign-in` and `/x/terms`. Today's
-`/sign-in` hands the new look there while the gate says sign in, and `/terms` while the Terms are
-owed (`app/(auth)/_layout.tsx`); a fresh install remembers the new look (#8023), so a new phone opens
-on the new sign-in. With the switch off the join layout sends them back to today's.
-
-A yes to a bid on the phone (Cutover 4.3, #6561) sits beside joining, in the same `(auth)` group
-and layout: `/x/bid` (a bid's link, its token as `?token=`, or with none the signed-in account's own
-bids) and `/x/bid-confirm` (the paper bid's confirm, on its token). The links are web addresses
-whose token rides the fragment, `/bid#<token>` and `/recruitment/confirm#<token>`;
-`app/+native-intent.tsx` reads each (this build's web origin, a bare path, or `frapp://bid#…`) as
-the phone's route (`frapp/onboarding/bid/bid-link.ts`), as it hands an invite link to `/x/join`.
-Neither is a universal link, so only an in-app or `frapp://` link reaches the phone this way. With
-the new Frapp off, the phone has no bid screen: joining's layout opens the same bid on the web
-(`webBidUrl`), where `/bid` and `/recruitment/confirm` are both served to everyone (below), and
-the app goes to its start (`todayPathFor`). The yes's welcome plays on the bid's own
-route. In chat, a `bid_accepted` message (the # Rush card for a yes) draws in the new look on both
-apps from one reader, `readBidAcceptedPayload` in `@repo/chat-core/bid-accepted`, beside
-`readDrawnCard`; its Say welcome opens the class's channel.
+On the phone the screens before the app (sign-in, the Terms prompt, joining and its welcome, a bid
+and its paper confirm, founding a chapter, the chapter list and Welcome back) live in
+`app/(auth)/`, outside the shell and its gate, in the new look's frame (`JoinLayout`), because an
+invite's house shows before sign-in. Founding, the chapter list and Welcome back are spared by every
+gate by name (`DELIBERATE_NEW_FRAPP_PATHS` in `frapp/onboarding/join/join-paths.ts`), because founding
+makes the account a member mid-flow. A bid's link (`/bid#<token>`) and the paper bid's confirm
+(`/recruitment/confirm#<token>`) are web addresses whose token rides the fragment;
+`app/+native-intent.tsx` reads each as the phone's route (`frapp/onboarding/bid/bid-link.ts`). In
+chat, a `bid_accepted` message draws on both apps from one reader, `readBidAcceptedPayload` in
+`@repo/chat-core/bid-accepted`.
 
 ## The preview switch
 
-Gone since the flip ([#6460](https://github.com/frapplive/Frapp/issues/6460), 2026-12-17). Until then
-every signed-in account could go back and forth between today's app and the new Frapp, and from
-2026-12-15 ([#8023](https://github.com/frapplive/Frapp/issues/8023)) the new look was every account's
-default, with a way back in Settings and a one-time notice that the look had changed. The flip removed
-the switch rows, the notice, the way back, web's `frapp_new` cookie and its rewrites, the phone's
-launch redirect and its memory of the look, and both apps' read of the switch.
-
-The API still answers `GET` and `PUT /v1/users/me/new-frapp` from `public.new_frapp_preview`, because
-phone builds already installed read it at launch; no client of this repo calls it any more. The sweep
-removes the API's side and a later PR drops the table ([§ How the flip moves routes](#how-the-flip-moves-routes),
-steps 6 and 7).
-
-### Seeing who has it on
-
-Nothing to see since the flip: every account has the new look. The table's rows from the preview
-stay until it is dropped (step 7).
+Gone since the flip ([#6460](https://github.com/frapplive/Frapp/issues/6460), 2026-12-17). No client
+in this repo reads it. The API still answers `GET` and `PUT /v1/users/me/new-frapp` from
+`public.new_frapp_preview`, because phone builds already installed read it at launch. The sweep
+removes the API's side and a later PR drops the table
+([§ How the flip moves routes](#how-the-flip-moves-routes), steps 6 and 7).
 
 ## The fence
 
@@ -463,7 +392,9 @@ so one line there could switch that check off. `npm run check:ui-rules` holds it
 Not checked here: `@repo/theme/frapp.css`, which is generated from the tokens and pinned to them by
 `packages/theme/src/tokens.spec.ts`.
 
-## What the switch shows in Stage 0
+## What the shell shows
+
+_Written while the new tree was a preview, and still the only statement of what the shell, its status mark, swipe-to-last and the gallery do. Read `/x/<route>` as `/<route>`, and ignore the switch and the way back, which the flip removed (#6460). The sweep ([#6461](https://github.com/frapplive/Frapp/issues/6461)) rewrites it as the shell's own spec._
 
 Stage 0 showed the empty shell: on web the glass sidebar (Messages, Calendar, Resources, More)
 beside an empty Messages pane; on the phone the glass tab bar (Chat, Calendar, Messages, Profile)
@@ -814,9 +745,8 @@ Known limits until Stage 1:
 ## Seeing the phone layout in a browser
 
 Expo's web build renders the new tree, and the shell draws at iPhone size in Chromium (checked on
-2026-12-01, Stage 0, and the whole shell on 2026-12-03). The real `/x/chat` sits behind the sign-in
-gate and the preview switch, so it needs a signed-in, switched-on account against a running API. On
-the local stack (a cloud sandbox's, `docs/internal/environment/CLOUD_SANDBOX.md`, or a laptop's):
+2026-12-01, and the whole shell on 2026-12-03). The real `/chat` sits behind the sign-in gate, so
+it needs a signed-in account against a running API. On the local stack (a cloud sandbox's, `docs/internal/environment/CLOUD_SANDBOX.md`, or a laptop's):
 
 1. `apps/mobile/.env.local` exists with the local Supabase URL and anon key, the API's address and
    `EXPO_PUBLIC_WEB_SECURE_STORE=1`. A cloud sandbox's bring-up writes it; on a laptop write it by
@@ -828,8 +758,8 @@ the local stack (a cloud sandbox's, `docs/internal/environment/CLOUD_SANDBOX.md`
    CORS list names `http://localhost:3002` and nothing else for Expo
    (`apps/api/src/interface/http/cors.options.ts`), so open it as `http://localhost:3002`, not by IP,
    in Chromium at phone size. Give the first bundle a minute.
-4. Sign in as the seeded demo account ([`demo-data.md`](../../docs/guides/demo-data.md)), press **New Frapp** ([§ The preview switch](#the-preview-switch)),
-   reload, and press **New Frapp** on You.
+4. Sign in as the seeded demo account ([`demo-data.md`](../../docs/guides/demo-data.md)). The app
+   opens on Chat.
 
 `npx expo export --platform web` from `apps/mobile` also builds the new tree (about two minutes),
 which proves it bundles, but nothing in this repo serves the exported `dist/` folder, and a server
@@ -841,15 +771,13 @@ where a device can't run. Running Expo web leaves two generated files that break
 `npm run check-types -w apps/mobile` until they are deleted
 ([`demo-data.md`](../../docs/guides/demo-data.md), "Running Expo web breaks `check-types` afterwards").
 
-Three things a browser render does that a phone doesn't (seen 2026-12-03):
+Two things a browser render does that a phone doesn't (seen 2026-12-03):
 
 - A pushed screen shows no wash, and a tab does. Every `Wash` names its SVG gradients the same, and
   a browser resolves a name to the first one in the page, which belongs to the tab hidden under the
   pushed screen; that is the likely cause, and it has not been compared on a device.
 - Expo's warning toast (`#error-toast`) sits over the tab bar and takes its presses. Hide it before
   pressing a tab from a script.
-- Today's tabs stay mounted under the new routes at no size, with controls of the same name
-  (Search, New, Messages), so a script picks the visible one.
 
 ## How the flip moves routes
 
@@ -862,6 +790,10 @@ _Corrected 2026-12-01 (audit of Stage 0, #6440): this section first described on
 deleted every legacy component and the Signet theme, and a migration that dropped only the table._
 
 ### The flip PR
+
+Merged in [#6460](https://github.com/frapplive/Frapp/issues/6460) on 2026-12-17. Its steps are kept
+below because the flip maps and their specs cite them; they record what the PR did, not work still
+owed.
 
 On Paul's go. Everything that decides which app a member gets changes here, and nothing else:
 
@@ -907,7 +839,13 @@ The flip PR leaves the API route and the table alone: phone builds already insta
 
 ### The sweep PR
 
-The next PR, opened once the flip is merged and staging serves the new app to everyone:
+The next PR, opened once the flip is merged and staging serves the new app to everyone. Before it can
+delete `components/`, four things that still run from legacy folders move or are rebuilt: the phone's
+`AppRuntime` and the `lib/` modules only it reaches (moved into `frapp/` or a package, not deleted), the
+other root pieces listed under [§ The new tree's own root](#the-new-trees-own-root), the web route walks in
+`apps/web/components/layout/`, and the live code that still writes to the legacy toast store
+(`lib/chat/chat-provider.tsx`, `lib/chat/use-chat-channel.ts`, `lib/realtime/use-own-status.ts`,
+`lib/backwork-bulk/*`), so `frapp/root/toast-bridge.tsx` can go.
 
 5. Every legacy file nothing routes to any more: the legacy components, hooks and `lib/` modules on
    both apps, the Signet theme and its tokens in `@repo/theme`, the legacy specs, the Signet name in

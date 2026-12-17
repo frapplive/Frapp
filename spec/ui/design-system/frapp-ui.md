@@ -10,12 +10,12 @@ The legacy UI's components are in [`components.md`](components.md) and bind lega
 
 ## Where they live
 
-|                                |                                                                                                                                                 |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| The components                 | `apps/web/frapp/ui/` and `apps/mobile/frapp/ui/`                                                                                                |
-| The words a component shows    | `@repo/validation`, read by both apps, so a word is written once                                                                                |
-| Every component in every state | The gallery, at `/x/gallery` on both apps, behind the preview switch ([`../cutover.md` § The preview switch](../cutover.md#the-preview-switch)) |
-| The values                     | [`tokens.md`](tokens.md) says where                                                                                                             |
+|                                |                                                                                                                       |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| The components                 | `apps/web/frapp/ui/` and `apps/mobile/frapp/ui/`                                                                      |
+| The words a component shows    | `@repo/validation`, read by both apps, so a word is written once                                                      |
+| Every component in every state | The gallery, at `/gallery` on both apps (since the flip any signed-in member can open it; #8191 closes it to members) |
+| The values                     | [`tokens.md`](tokens.md) says where                                                                                   |
 
 ## Rules
 
