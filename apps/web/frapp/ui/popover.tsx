@@ -31,9 +31,11 @@ export const FLOAT_SURFACE_CLASS =
  * measures between its trigger and the window's edge (less `float.edge`),
  * and scrolls past that. A popover whose list can give way (the finder)
  * shrinks its list first, so its search and Done stay in view (2026-12-17:
- * a long finder opened above its chip ran off the window's top).
+ * a long finder opened above its chip ran off the window's top). Its own
+ * scroll stops at its ends rather than carrying on into the page under it.
  */
-export const FLOAT_ROOM_CLASS = "fr:max-h-float-room fr:overflow-y-auto";
+export const FLOAT_ROOM_CLASS =
+  "fr:max-h-float-room fr:overflow-y-auto fr:overscroll-contain";
 
 /** How a floating layer arrives: a short fade, cut for reduced motion. */
 export const FLOAT_ENTER_CLASS =
@@ -178,6 +180,12 @@ export function Popover({
           side={side}
           sideOffset={float.offset}
           collisionPadding={float.edge}
+          // A popover is not modal, so the list or conversation under it
+          // still scrolls. Radix's default lets it ride along with what
+          // opened it, off the window once that has scrolled away (Paul,
+          // 2026-12-17: a member's card scrolled off the page with its row);
+          // "always" holds it inside the window's edge.
+          sticky="always"
           aria-label={label}
           onInteractOutside={onInteractOutside}
           onCloseAutoFocus={onCloseAutoFocus}
@@ -189,8 +197,7 @@ export function Popover({
             FLOAT_ENTER_CLASS,
             FLOAT_ROOM_CLASS,
             POPOVER_WIDTH_CLASSES[width],
-            padded &&
-              "fr:flex fr:flex-col fr:gap-3 fr:px-4 fr:pt-3.5 fr:pb-4",
+            padded && "fr:flex fr:flex-col fr:gap-3 fr:px-4 fr:pt-3.5 fr:pb-4",
             className,
           )}
         >
