@@ -132,12 +132,12 @@ export function ResourcesMinutes({
   return (
     <>
       {shown === 0 && !filtered ? (
-        <Group className="fr:shrink-0">
+        <Group>
           <EmptyLine>{MINUTES_LIST_WORDS.empty}</EmptyLine>
         </Group>
       ) : null}
       {shown === 0 && filtered ? (
-        <Group className="fr:shrink-0">
+        <Group>
           <EmptyLine
             action={
               <LinkButton onClick={onClearFilter}>
