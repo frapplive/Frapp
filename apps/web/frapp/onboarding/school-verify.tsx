@@ -1,0 +1,392 @@
+"use client";
+
+import { useRef, useState, type FormEvent } from "react";
+import {
+  SCHOOL_SEARCH_MIN_LENGTH,
+  schoolStepErrorCopy,
+  useConfirmSchoolVerification,
+  useDebouncedValue,
+  useSchoolSearch,
+  useSendAgainCountdown,
+  useStartSchoolVerification,
+  type SchoolSummary,
+} from "@repo/hooks";
+import { timing } from "@repo/theme/tokens";
+import {
+  SCHOOL_CODE_LENGTH,
+  SCHOOL_CODE_RESEND_SECONDS,
+  SCHOOL_STEP_COPY as WORDS,
+  schoolCodeSentLine,
+  schoolEmailPlaceholder,
+  schoolResendWaitLine,
+  schoolVerifiedLine,
+} from "@repo/validation";
+import { Button } from "../ui/button";
+import { cn } from "../ui/cn";
+import { CodeBoxes } from "../ui/code-boxes";
+import { Field, SearchField, TextField } from "../ui/field";
+import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+
+/** Quiet and borderless, the way the code stage's other ways out read. */
+const QUIET_PLAIN_CLASS = "fr:border-transparent fr:bg-transparent" as const;
+
+type Stage =
+  | { kind: "pick" }
+  | { kind: "email"; school: SchoolSummary }
+  | { kind: "code"; school: SchoolSummary; sentTo: string; wait: number }
+  | { kind: "done"; school: SchoolSummary };
+
+/**
+ * Proving a school email in the new look (#8150): pick the school, type an
+ * address on its own domain, type the six-digit code sent to it, and
+ * "You're verified at <school>". The same beats and words as today's school
+ * step (`SCHOOL_STEP_COPY`; `spec/behavior/onboarding.md` § After joining),
+ * drawn with the new kit: the search is the founding flow's (a dimmed last
+ * answer while the next is out), the code is sign-in's boxes, which check
+ * themselves at six digits. It works the way Handshake's and Discord
+ * Student Hubs' school check does: only an address on the school's domain
+ * counts, proved by a code.
+ *
+ * It sits inside a page's own pane and draws no frame or way out: the page
+ * around it has those. Confirming refreshes the caller's schools
+ * (`useConfirmSchoolVerification`), so a page reading `useMySchools` moves
+ * on by itself; the done stage holds the verified line until it does.
+ */
+export function SchoolVerify() {
+  const [stage, setStage] = useState<Stage>({ kind: "pick" });
+
+  if (stage.kind === "done") {
+    return (
+      <p role="status" className="fr:m-0 fr:text-body fr:text-text">
+        {schoolVerifiedLine(stage.school.name)}
+      </p>
+    );
+  }
+  if (stage.kind === "pick") {
+    return (
+      <PickSchool
+        onPick={(school) => setStage({ kind: "email", school })}
+      />
+    );
+  }
+  const change = () => setStage({ kind: "pick" });
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-4">
+      <ChosenSchool school={stage.school} onChange={change} />
+      {stage.kind === "email" ? (
+        <SchoolEmail
+          school={stage.school}
+          onSent={(sentTo, wait) =>
+            setStage({ kind: "code", school: stage.school, sentTo, wait })
+          }
+        />
+      ) : (
+        <SchoolCode
+          // A new send starts the boxes and the wait over.
+          key={`${stage.sentTo}:${stage.wait}`}
+          school={stage.school}
+          sentTo={stage.sentTo}
+          wait={stage.wait}
+          onVerified={() => setStage({ kind: "done", school: stage.school })}
+          onAnotherEmail={() =>
+            setStage({ kind: "email", school: stage.school })
+          }
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * The search and a row per school. A school that can't verify students yet
+ * says so under the list and stays picked, so the founder sees why.
+ */
+function PickSchool({ onPick }: { onPick: (school: SchoolSummary) => void }) {
+  const [query, setQuery] = useState("");
+  const [unready, setUnready] = useState<SchoolSummary | null>(null);
+  const debounced = useDebouncedValue(query, timing.searchDebounce);
+  const search = useSchoolSearch(debounced);
+  const trimmed = debounced.trim();
+  const asked = trimmed.length >= SCHOOL_SEARCH_MIN_LENGTH;
+  const rows = Array.isArray(search.data) ? search.data : [];
+
+  let results: React.ReactNode = null;
+  if (asked && search.isError) {
+    results = (
+      <ErrorCard
+        title={WORDS.searchFailed}
+        error={search.error}
+        onRetry={() => void search.refetch()}
+        retrying={search.isFetching}
+      />
+    );
+  } else if (asked && search.isPending) {
+    results = (
+      <Skeleton
+        label={WORDS.searchLabel}
+        className="fr:overflow-hidden fr:rounded-group fr:border fr:border-line fr:bg-raised"
+      >
+        <div role="list" aria-hidden="true">
+          <SkeletonRow lead="thing" />
+          <SkeletonRow lead="thing" />
+        </div>
+      </Skeleton>
+    );
+  } else if (asked && rows.length === 0) {
+    results = (
+      <p className="fr:m-0 fr:text-meta fr:text-text-muted">{WORDS.noMatch}</p>
+    );
+  } else if (asked) {
+    results = (
+      <ul
+        aria-label={WORDS.searchLabel}
+        className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:max-h-picker-list fr:overflow-y-auto fr:rounded-group fr:border fr:border-line fr:bg-raised fr:p-0"
+      >
+        {rows.map((row) => (
+          <li key={row.id} className="fr:border-line fr:not-last:border-b">
+            <button
+              type="button"
+              aria-current={unready?.id === row.id || undefined}
+              onClick={() => {
+                if (row.verifiable) onPick(row);
+                else setUnready(row);
+              }}
+              className="fr:flex fr:w-full fr:cursor-pointer fr:flex-col fr:bg-transparent fr:p-3 fr:text-left fr:transition-colors fr:hover:bg-fill-hover fr:focus-visible:bg-fill-hover fr:focus-visible:outline-none"
+            >
+              <span className="fr:truncate fr:text-label fr:font-semibold fr:text-text">
+                {row.name}
+              </span>
+              {row.short_name && row.short_name !== row.name ? (
+                <span className="fr:truncate fr:text-meta fr:text-text-muted">
+                  {row.short_name}
+                </span>
+              ) : null}
+            </button>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-3">
+      <SearchField
+        value={query}
+        onChange={(next) => {
+          setQuery(next);
+          setUnready(null);
+        }}
+        label={WORDS.searchLabel}
+        placeholder={WORDS.searchPlaceholder}
+        autoFocus
+      />
+      {results}
+      {unready ? (
+        <p role="status" className="fr:m-0 fr:text-meta fr:text-text-muted">
+          {WORDS.notSetUp}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** The picked school, one row, with Change to search again. */
+function ChosenSchool({
+  school,
+  onChange,
+}: {
+  school: SchoolSummary;
+  onChange: () => void;
+}) {
+  return (
+    <div className="fr:flex fr:items-center fr:justify-between fr:gap-3 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-3 fr:py-2">
+      <span className="fr:flex fr:min-w-0 fr:flex-col">
+        <span className="fr:truncate fr:text-label fr:font-semibold fr:text-text">
+          {school.name}
+        </span>
+        {school.short_name && school.short_name !== school.name ? (
+          <span className="fr:truncate fr:text-meta fr:text-text-muted">
+            {school.short_name}
+          </span>
+        ) : null}
+      </span>
+      <Button variant="quiet" size="small" onClick={onChange}>
+        {WORDS.change}
+      </Button>
+    </div>
+  );
+}
+
+/** The school address, and Send code. */
+function SchoolEmail({
+  school,
+  onSent,
+}: {
+  school: SchoolSummary;
+  onSent: (sentTo: string, wait: number) => void;
+}) {
+  const start = useStartSchoolVerification();
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  async function send(event?: FormEvent) {
+    event?.preventDefault();
+    if (start.isPending) return;
+    const address = email.trim();
+    if (!address.includes("@")) {
+      setError(WORDS.notAnEmail);
+      return;
+    }
+    setError(null);
+    try {
+      const sent = await start.mutateAsync({
+        schoolId: school.id,
+        email: address,
+      });
+      onSent(sent.email, sent.resend_after_seconds ?? SCHOOL_CODE_RESEND_SECONDS);
+    } catch (caught) {
+      setError(schoolStepErrorCopy(caught, WORDS.sendFailed));
+    }
+  }
+
+  return (
+    <form
+      noValidate
+      className="fr:flex fr:flex-col fr:gap-3"
+      onSubmit={(event) => void send(event)}
+    >
+      <Field label={WORDS.emailLabel} error={error}>
+        <TextField
+          type="email"
+          autoComplete="email"
+          autoFocus
+          placeholder={schoolEmailPlaceholder(school.email_domains)}
+          value={email}
+          disabled={start.isPending}
+          onChange={(event) => {
+            setEmail(event.target.value);
+            setError(null);
+          }}
+        />
+      </Field>
+      <Button
+        type="submit"
+        variant="main"
+        className="fr:w-full"
+        pending={start.isPending}
+      >
+        {WORDS.sendCode}
+      </Button>
+    </form>
+  );
+}
+
+/**
+ * The six boxes, which check themselves once full, never the same wrong
+ * code twice; Send a new code after the wait, and Use another email.
+ */
+function SchoolCode({
+  school,
+  sentTo,
+  wait: initialWait,
+  onVerified,
+  onAnotherEmail,
+}: {
+  school: SchoolSummary;
+  sentTo: string;
+  wait: number;
+  onVerified: () => void;
+  onAnotherEmail: () => void;
+}) {
+  const start = useStartSchoolVerification();
+  const confirm = useConfirmSchoolVerification();
+  const wait = useSendAgainCountdown(initialWait);
+  const [code, setCode] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [sentLine, setSentLine] = useState(sentTo);
+  const lastTried = useRef<string | null>(null);
+
+  async function verify(value: string) {
+    if (confirm.isPending || value.length < SCHOOL_CODE_LENGTH) return;
+    if (value === lastTried.current) return;
+    lastTried.current = value;
+    setError(null);
+    try {
+      await confirm.mutateAsync({ schoolId: school.id, code: value });
+      onVerified();
+    } catch (caught) {
+      setError(schoolStepErrorCopy(caught, WORDS.verifyFailed));
+      setCode("");
+      lastTried.current = null;
+    }
+  }
+
+  async function sendAgain() {
+    if (start.isPending) return;
+    setError(null);
+    try {
+      const sent = await start.mutateAsync({
+        schoolId: school.id,
+        email: sentLine,
+      });
+      setSentLine(sent.email);
+      setCode("");
+      lastTried.current = null;
+      wait.restart(sent.resend_after_seconds ?? SCHOOL_CODE_RESEND_SECONDS);
+    } catch (caught) {
+      setError(schoolStepErrorCopy(caught, WORDS.sendFailed));
+    }
+  }
+
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-3">
+      <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+        {schoolCodeSentLine(sentLine)}
+      </p>
+      <div className="fr:flex fr:justify-center">
+        <CodeBoxes
+          value={code}
+          length={SCHOOL_CODE_LENGTH}
+          label={WORDS.codeLabel}
+          glow="gold"
+          autoFocus
+          invalid={error !== null}
+          disabled={confirm.isPending}
+          onChange={(next) => {
+            setCode(next);
+            setError(null);
+          }}
+          onComplete={(value) => void verify(value)}
+        />
+      </div>
+      {error ? (
+        <p role="alert" className="fr:m-0 fr:text-center fr:text-meta fr:text-bad">
+          {error}
+        </p>
+      ) : null}
+      {wait.seconds > 0 ? (
+        <p className="fr:m-0 fr:text-center fr:text-meta fr:text-text-faint">
+          {schoolResendWaitLine(wait.seconds)}
+        </p>
+      ) : (
+        <Button
+          variant="quiet"
+          size="small"
+          className={cn("fr:self-center", QUIET_PLAIN_CLASS)}
+          pending={start.isPending}
+          onClick={() => void sendAgain()}
+        >
+          {WORDS.resend}
+        </Button>
+      )}
+      <Button
+        variant="quiet"
+        className={cn("fr:w-full", QUIET_PLAIN_CLASS)}
+        disabled={confirm.isPending}
+        onClick={onAnotherEmail}
+      >
+        {WORDS.useAnotherEmail}
+      </Button>
+    </div>
+  );
+}

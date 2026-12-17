@@ -23,6 +23,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useMySchools: () => ({ ...state.schools, refetch: vi.fn() }),
   useAccessibleChapters: () => ({ data: state.memberships }),
   useCreateCouncil: () => ({ mutateAsync: state.create, isPending: false }),
+  // The school email step's own reads (`school-verify.spec.tsx` walks it).
+  useSchoolSearch: () => ({ data: undefined, isPending: false }),
+  useStartSchoolVerification: () => ({ mutateAsync: vi.fn() }),
+  useConfirmSchoolVerification: () => ({ mutateAsync: vi.fn() }),
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push }),
@@ -79,18 +83,18 @@ async function pick(label: string, option: string) {
 const startButton = () => screen.getByRole("button", { name: "Start council" });
 
 describe("Start a council", () => {
-  // The school step was the old app's page at this address, gone since
-  // the flip (#6460); the new look has no school step yet, so the page says
-  // what it takes and offers no link back to itself.
-  it("with no verified school, says so", () => {
+  // With no verified school, the school email step stands in for the form
+  // in the same pane (#8150), and Start council isn't offered yet.
+  it("with no verified school, asks for the school email first", () => {
     state.schools.data = [];
     render(<StartCouncilPage />);
     expect(
       screen.getByText("Starting a council takes a verified school email."),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("link", { name: "Verify your school email" }),
-    ).toBeNull();
+      screen.getByRole("searchbox", { name: "School" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Start council" })).toBeNull();
   });
 
   it("names the council after its type until the founder types one", async () => {
