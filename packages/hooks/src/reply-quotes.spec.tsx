@@ -151,7 +151,7 @@ describe("useReplyQuotes", () => {
       return null;
     }
     function List({ messages }: { messages: readonly ChatMessage[] }) {
-      const quotes = useReplyQuotes({
+      const quotes = useReplyQuotes<string>({
         messages,
         blockState: ready(),
         viewerId: VIEWER,
