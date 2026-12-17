@@ -7,7 +7,12 @@ import {
   postPointsAdjustment,
   postPoll,
   linkTask,
+  postEvent,
   postTask,
+  readDocumentChannelReach,
+  sendDocument,
+  shareEvent,
+  shareTask,
   retryPointsDispatch,
   trackEventCard,
 } from "./dispatch";
@@ -1859,5 +1864,179 @@ describe("dispatchSlashCommand — title commands (#6415)", () => {
     });
     expect(result).toEqual({ ok: false, error: "Usage: /title <text>" });
     expect(post).not.toHaveBeenCalled();
+  });
+});
+
+describe("card notes (#8187)", () => {
+  const TASK_ID = "33333333-3333-4333-8333-333333333333";
+  const EVENT_ID = "44444444-4444-4444-8444-444444444444";
+  const DOCUMENT_ID = "55555555-5555-4555-8555-555555555555";
+  const PICK = {
+    user_id: "66666666-6666-4666-8666-666666666666",
+    label: "Sam",
+  };
+  const rows = (ctx: ChatActionContext) =>
+    selectMessages(
+      ctx.queryClient.getQueryData<ChannelCache>(chatMessagesKey(CHANNEL_ID)),
+    );
+  const bodyOf = (post: ReturnType<typeof vi.fn>) =>
+    (post.mock.calls[0]![1] as { body: Record<string, unknown> }).body;
+
+  it("postTask sends the note and its picks with the card", async () => {
+    const post = posted201(true);
+    const ctx = buildCtx(post);
+    await postTask(
+      ctx,
+      CHANNEL_ID,
+      { title: "Fix the door", assignee_id: PICK.user_id },
+      { content: "Before Friday @Sam", mentionPicks: [PICK] },
+    );
+    expect(bodyOf(post)).toMatchObject({
+      content: "Before Friday @Sam",
+      mention_picks: [PICK],
+      channel_id: CHANNEL_ID,
+    });
+  });
+
+  it("postTask sends no note when it is blank, and no picks without one", async () => {
+    const post = posted201(true);
+    await postTask(
+      buildCtx(post),
+      CHANNEL_ID,
+      { title: "Fix the door", assignee_id: PICK.user_id },
+      { content: "   ", mentionPicks: [PICK] },
+    );
+    expect(bodyOf(post)).not.toHaveProperty("content");
+    expect(bodyOf(post)).not.toHaveProperty("mention_picks");
+  });
+
+  it("postEvent sends the note, and leaves picks out when there are none", async () => {
+    const post = posted201(true);
+    await postEvent(
+      buildCtx(post),
+      CHANNEL_ID,
+      {
+        name: "Chapter dinner",
+        start_time: "2026-12-20T23:00:00.000Z",
+        end_time: "2026-12-21T01:00:00.000Z",
+      },
+      { content: "Bring a friend", mentionPicks: [] },
+    );
+    expect(bodyOf(post)).toMatchObject({ content: "Bring a friend" });
+    expect(bodyOf(post)).not.toHaveProperty("mention_picks");
+  });
+
+  it("postEvent without a note sends what it sent before", async () => {
+    const post = posted201(true);
+    await postEvent(buildCtx(post), CHANNEL_ID, {
+      name: "Chapter dinner",
+      start_time: "2026-12-20T23:00:00.000Z",
+      end_time: "2026-12-21T01:00:00.000Z",
+    });
+    expect(bodyOf(post)).not.toHaveProperty("content");
+  });
+
+  it("linkTask keeps its body without a note, and carries one when given", async () => {
+    const post = posted201(true);
+    await linkTask(
+      buildCtx(post),
+      CHANNEL_ID,
+      { id: TASK_ID, title: "Fix the door" },
+      { content: "Can someone take this?" },
+    );
+    expect(bodyOf(post)).toEqual({
+      channel_id: CHANNEL_ID,
+      client_message_id: expect.any(String),
+      content: "Can someone take this?",
+    });
+  });
+
+  it.each([
+    ["shareTask", shareTask, "/v1/tasks/{id}/share", TASK_ID],
+    ["shareEvent", shareEvent, "/v1/events/{id}/share", EVENT_ID],
+    ["sendDocument", sendDocument, "/v1/documents/{id}/send", DOCUMENT_ID],
+  ] as const)(
+    "%s posts to its route with the note and keeps a placeholder for the echo",
+    async (_name, send, path, id) => {
+      const post = posted201(true);
+      const ctx = buildCtx(post);
+      const result = await send(ctx, CHANNEL_ID, id, {
+        content: "Look @Sam",
+        mentionPicks: [PICK],
+      });
+      expect(result).toEqual({ ok: true });
+      expect(post).toHaveBeenCalledWith(path, {
+        params: { path: { id } },
+        body: {
+          channel_id: CHANNEL_ID,
+          client_message_id: expect.any(String),
+          content: "Look @Sam",
+          mention_picks: [PICK],
+        },
+      });
+      expect(rows(ctx).map((row) => row.kind)).toEqual(["loading"]);
+    },
+  );
+
+  it.each([
+    ["shareTask", shareTask, TASK_ID],
+    ["shareEvent", shareEvent, EVENT_ID],
+    ["sendDocument", sendDocument, DOCUMENT_ID],
+  ] as const)(
+    "%s drops the placeholder and says why on a refusal",
+    async (_name, send, id) => {
+      const ctx = buildCtx(
+        vi.fn().mockResolvedValue({
+          data: undefined,
+          error: { message: "Not found" },
+          response: { status: 404 },
+        }),
+      );
+      const result = await send(ctx, CHANNEL_ID, id);
+      expect(result).toMatchObject({ ok: false, error: "Not found" });
+      expect(rows(ctx)).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["shareTask", shareTask, TASK_ID, /link it again/],
+    ["shareEvent", shareEvent, EVENT_ID, /share it again/],
+    ["sendDocument", sendDocument, DOCUMENT_ID, /send it again/],
+  ] as const)(
+    "%s reads a lost answer as unconfirmed, not failed",
+    async (_name, send, id, warning) => {
+      for (const post of [
+        vi.fn().mockRejectedValue(new TypeError("offline")),
+        vi.fn().mockResolvedValue({
+          data: undefined,
+          error: undefined,
+          response: { status: 502 },
+        }),
+      ]) {
+        const ctx = buildCtx(post);
+        const result = await send(ctx, CHANNEL_ID, id);
+        expect(result).toMatchObject({ ok: true, unconfirmed: true });
+        expect(result.warning).toMatch(warning);
+        expect(rows(ctx)).toEqual([]);
+      }
+    },
+  );
+
+  it("readDocumentChannelReach reads the counts and throws the API's error", async () => {
+    const get = vi
+      .fn()
+      .mockResolvedValueOnce({ data: { members: 12, cant_open: 3 } })
+      .mockResolvedValueOnce({ error: { message: "Document not found" } });
+    const apiClient = { GET: get } as unknown as ChatActionContext["apiClient"];
+    expect(
+      await readDocumentChannelReach(apiClient, DOCUMENT_ID, CHANNEL_ID),
+    ).toEqual({ members: 12, cant_open: 3 });
+    expect(get).toHaveBeenCalledWith("/v1/documents/{id}/channel-reach", {
+      params: { path: { id: DOCUMENT_ID }, query: { channel_id: CHANNEL_ID } },
+      signal: undefined,
+    });
+    await expect(
+      readDocumentChannelReach(apiClient, DOCUMENT_ID, CHANNEL_ID),
+    ).rejects.toEqual({ message: "Document not found" });
   });
 });

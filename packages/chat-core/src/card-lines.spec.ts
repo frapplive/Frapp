@@ -5,6 +5,7 @@ import {
   eventCardType,
   liveEventCard,
   minutesCardNote,
+  cardNote,
   pollCardFacts,
   pollCardType,
   readDrawnCard,
@@ -338,5 +339,45 @@ describe("the minutes card (#7285)", () => {
         { content_is_label: true },
       ),
     ).toBeNull();
+  });
+});
+
+describe("cardNote (#8187)", () => {
+  const row = (kind: string, payload: unknown, content = "See you there") =>
+    ({ kind, payload, content }) as unknown as ChatMessage;
+
+  it.each(["poll", "task", "event", "minutes"])(
+    "draws a %s card's note when it says its text is no label",
+    (kind) => {
+      expect(cardNote(row(kind, { content_is_label: false }))).toBe(
+        "See you there",
+      );
+    },
+  );
+
+  it.each(["poll", "task", "event", "minutes"])(
+    "draws no note on a %s card whose text is its label",
+    (kind) => {
+      expect(cardNote(row(kind, { content_is_label: true }))).toBeNull();
+    },
+  );
+
+  it("draws no note when the text is empty", () => {
+    expect(cardNote(row("task", { content_is_label: false }, "  "))).toBeNull();
+  });
+
+  it("reads an older poll, task or event card's text as its label, never a note", () => {
+    expect(cardNote(row("poll", { question: "Formal venue?" }, "Formal venue?"))).toBeNull();
+    expect(cardNote(row("task", { task_id: "t1" }, 'Assigned "Dues" to Sam'))).toBeNull();
+    expect(cardNote(row("event", null, 'Sam scheduled "Chapter"'))).toBeNull();
+  });
+
+  it("keeps minutes as minutesCardNote reads them", () => {
+    expect(cardNote(row("minutes", {}))).toBe("See you there");
+  });
+
+  it("gives no note to any other kind", () => {
+    expect(cardNote(row("text", { content_is_label: false }))).toBeNull();
+    expect(cardNote(row("signup", { content_is_label: false }))).toBeNull();
   });
 });

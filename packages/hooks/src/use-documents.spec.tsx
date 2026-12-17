@@ -12,6 +12,7 @@ import {
   useReplaceDocumentFile,
   useDocuments,
   useHasDocuments,
+  useDocumentChannelReach,
   documentCountOf,
   useUpdateDocument,
   useUpdateDocumentFolder,
@@ -913,5 +914,55 @@ describe("documentAccessChoices (#5216)", () => {
     expect(
       documentAccessChoices({ isSuccess: false, isError: false }).optionsState,
     ).toBe("loading");
+  });
+});
+
+describe("useDocumentChannelReach (#8187)", () => {
+  const DOCUMENT_ID = "55555555-5555-4555-8555-555555555555";
+  const CHANNEL_ID = "11111111-1111-4111-8111-111111111111";
+
+  it("reads the channel reach for the document", async () => {
+    const queryClient = createTestQueryClient();
+    const mockGet = vi.fn().mockResolvedValue({
+      data: { members: 9, cant_open: 2 },
+      error: null,
+    });
+    const { result } = renderHook(
+      () => useDocumentChannelReach(DOCUMENT_ID, CHANNEL_ID),
+      { wrapper: createWrapper(queryClient, { GET: mockGet }) },
+    );
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(mockGet).toHaveBeenCalledWith("/v1/documents/{id}/channel-reach", {
+      params: { path: { id: DOCUMENT_ID }, query: { channel_id: CHANNEL_ID } },
+      signal: expect.any(AbortSignal),
+    });
+    expect(result.current.data).toEqual({ members: 9, cant_open: 2 });
+  });
+
+  it("asks nothing until both ids are set", () => {
+    const queryClient = createTestQueryClient();
+    const mockGet = vi.fn();
+    renderHook(() => useDocumentChannelReach(DOCUMENT_ID, null), {
+      wrapper: createWrapper(queryClient, { GET: mockGet }),
+    });
+    renderHook(() => useDocumentChannelReach(undefined, CHANNEL_ID), {
+      wrapper: createWrapper(queryClient, { GET: mockGet }),
+    });
+    expect(mockGet).not.toHaveBeenCalled();
+  });
+
+  it("surfaces the API's refusal as an error", async () => {
+    const queryClient = createTestQueryClient();
+    const mockGet = vi.fn().mockResolvedValue({
+      data: undefined,
+      error: { message: "Document not found" },
+    });
+    const { result } = renderHook(
+      () => useDocumentChannelReach(DOCUMENT_ID, CHANNEL_ID),
+      { wrapper: createWrapper(queryClient, { GET: mockGet }) },
+    );
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.error).toEqual({ message: "Document not found" });
   });
 });

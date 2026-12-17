@@ -10,7 +10,11 @@
  * fault is `{ ok: true, warning }` (#1718) — not an escaped rejection.
  */
 
-import { SERVER_BUSY_COPY, type TaskProofKind } from "@repo/validation";
+import {
+  SERVER_BUSY_COPY,
+  type MentionPick,
+  type TaskProofKind,
+} from "@repo/validation";
 import {
   parseAnnounceArgs,
   parseEventArgs,
@@ -33,6 +37,7 @@ import {
   markLocalUnconfirmed,
   RATE_LIMITED_COPY,
   type ChatActionContext,
+  type FrappApiClient,
 } from "./chat-client";
 import {
   isDefinitiveClientError,
@@ -956,6 +961,7 @@ export async function postTask(
   ctx: ChatActionContext,
   channelId: string,
   input: TaskInput,
+  note?: CardNote,
 ): Promise<DispatchResult> {
   const clientMessageId = randomClientId();
 
@@ -986,6 +992,7 @@ export async function postTask(
         fixed_deadline: input.fixed_deadline,
         channel_id: channelId,
         client_message_id: clientMessageId,
+        ...cardNoteBody(note),
       },
     });
     const data = result.data as CardPostedResponse | undefined;
@@ -1033,6 +1040,82 @@ export async function postTask(
 export const TASK_LINK_UNCONFIRMED_WARNING =
   "Couldn't confirm the task was linked. Check the channel before you link it again.";
 
+export const EVENT_SHARE_UNCONFIRMED_WARNING =
+  "Couldn't confirm the event was shared. Check the channel before you share it again.";
+
+export const DOCUMENT_SEND_UNCONFIRMED_WARNING =
+  "Couldn't confirm the document was sent. Check the channel before you send it again.";
+
+/**
+ * The words a member typed above a card (#8187): sent with the card, and the
+ * card message's `content` then, as the minutes card's note is (#7285). Picks
+ * are the `@` picks the note holds (`withMentionPick`), and go only with a
+ * note.
+ */
+export interface CardNote {
+  content: string;
+  mentionPicks?: readonly MentionPick[];
+}
+
+/**
+ * A note's body fields: `content` and `mention_picks` only when the note has
+ * words once trimmed, so a blank note sends nothing and the server writes its
+ * own line, labelled `content_is_label: true`.
+ */
+function cardNoteBody(note: CardNote | undefined): {
+  content?: string;
+  mention_picks?: MentionPick[];
+} {
+  if (!note || note.content.trim() === "") return {};
+  return {
+    content: note.content,
+    ...(note.mentionPicks && note.mentionPicks.length > 0
+      ? { mention_picks: [...note.mentionPicks] }
+      : {}),
+  };
+}
+
+/**
+ * Post a card for a record that already exists: a `loading` placeholder under
+ * a fresh key until the server's message reconciles it by Realtime echo,
+ * dropped on a refusal. A lost answer reads as unconfirmed, never failed: a
+ * second send under a new key would post a second card.
+ */
+async function postExistingCard(
+  ctx: ChatActionContext,
+  channelId: string,
+  copy: { placeholder: string; unconfirmed: string; refused: string },
+  send: (
+    clientMessageId: string,
+  ) => Promise<{ response?: Response; error?: unknown }>,
+): Promise<DispatchResult> {
+  const clientMessageId = randomClientId();
+  insertLocalPlaceholder(ctx, {
+    channelId,
+    clientMessageId,
+    content: copy.placeholder,
+  });
+  try {
+    const result = await send(clientMessageId);
+    const { status, ok } = responseStatus(result);
+    if (!ok) {
+      if (!isTerminalStatus(status)) {
+        return lostResponse(ctx, channelId, clientMessageId, copy.unconfirmed);
+      }
+      removeLocalPlaceholder(ctx, channelId, clientMessageId);
+      return {
+        ok: false,
+        error: apiErrorMessage(result.error, copy.refused),
+        cause: result.error,
+      };
+    }
+  } catch {
+    return lostResponse(ctx, channelId, clientMessageId, copy.unconfirmed);
+  }
+  // The message arrives by Realtime echo and replaces the placeholder.
+  return { ok: true };
+}
+
 /**
  * Post an existing task's card into `channelId` (#5772): the + sheet's Task
  * row, on web and the phone. A `loading` placeholder until the server's card
@@ -1040,49 +1123,157 @@ export const TASK_LINK_UNCONFIRMED_WARNING =
  * as unconfirmed, like `/task`'s, since a second link would post a second
  * card.
  */
-export async function linkTask(
+export function linkTask(
   ctx: ChatActionContext,
   channelId: string,
   task: { id: string; title: string },
+  note?: CardNote,
 ): Promise<DispatchResult> {
-  const clientMessageId = randomClientId();
-  insertLocalPlaceholder(ctx, {
+  return shareTaskCard(
+    ctx,
     channelId,
-    clientMessageId,
-    content: `Linking "${task.title}"…`,
-  });
-  try {
-    const result = await ctx.apiClient.POST("/v1/tasks/{id}/share", {
-      params: { path: { id: task.id } },
-      body: { channel_id: channelId, client_message_id: clientMessageId },
-    });
-    const { status, ok } = responseStatus(result);
-    if (!ok) {
-      if (!isTerminalStatus(status)) {
-        return lostResponse(
-          ctx,
-          channelId,
-          clientMessageId,
-          TASK_LINK_UNCONFIRMED_WARNING,
-        );
-      }
-      removeLocalPlaceholder(ctx, channelId, clientMessageId);
-      return {
-        ok: false,
-        error: apiErrorMessage(result.error, "Couldn't link that task"),
-        cause: result.error,
-      };
-    }
-  } catch {
-    return lostResponse(
-      ctx,
-      channelId,
-      clientMessageId,
-      TASK_LINK_UNCONFIRMED_WARNING,
-    );
-  }
-  // The card arrives by Realtime echo and replaces the placeholder.
-  return { ok: true };
+    task.id,
+    `Linking "${task.title}"…`,
+    note,
+  );
+}
+
+/**
+ * Share an existing task's card into `channelId` with the note typed above
+ * it (#8187, `POST /v1/tasks/{id}/share`). {@link linkTask} by id, for a
+ * composer that holds the task's id alone.
+ */
+export function shareTask(
+  ctx: ChatActionContext,
+  channelId: string,
+  taskId: string,
+  note?: CardNote,
+): Promise<DispatchResult> {
+  return shareTaskCard(ctx, channelId, taskId, "Sharing task…", note);
+}
+
+function shareTaskCard(
+  ctx: ChatActionContext,
+  channelId: string,
+  taskId: string,
+  placeholder: string,
+  note: CardNote | undefined,
+): Promise<DispatchResult> {
+  return postExistingCard(
+    ctx,
+    channelId,
+    {
+      placeholder,
+      unconfirmed: TASK_LINK_UNCONFIRMED_WARNING,
+      refused: "Couldn't link that task",
+    },
+    (clientMessageId) =>
+      ctx.apiClient.POST("/v1/tasks/{id}/share", {
+        params: { path: { id: taskId } },
+        body: {
+          channel_id: channelId,
+          client_message_id: clientMessageId,
+          ...cardNoteBody(note),
+        },
+      }),
+  );
+}
+
+/**
+ * Share an existing event's card into `channelId` with the note typed above
+ * it (#8187, `POST /v1/events/{id}/share`). The server refuses an event it
+ * wouldn't post a card for (one only some roles are asked to, a dated or
+ * calendar-only one), and one the sender can't read.
+ */
+export function shareEvent(
+  ctx: ChatActionContext,
+  channelId: string,
+  eventId: string,
+  note?: CardNote,
+): Promise<DispatchResult> {
+  return postExistingCard(
+    ctx,
+    channelId,
+    {
+      placeholder: "Sharing event…",
+      unconfirmed: EVENT_SHARE_UNCONFIRMED_WARNING,
+      refused: "Couldn't share that event",
+    },
+    (clientMessageId) =>
+      ctx.apiClient.POST("/v1/events/{id}/share", {
+        params: { path: { id: eventId } },
+        body: {
+          channel_id: channelId,
+          client_message_id: clientMessageId,
+          ...cardNoteBody(note),
+        },
+      }),
+  );
+}
+
+/**
+ * Send a document from Documents into `channelId` (#8187,
+ * `POST /v1/documents/{id}/send`): an ordinary message whose body is the
+ * document's link, with the note on the line below. It never changes who can
+ * open the document; {@link readDocumentChannelReach} says who in the
+ * channel can't.
+ */
+export function sendDocument(
+  ctx: ChatActionContext,
+  channelId: string,
+  documentId: string,
+  note?: CardNote,
+): Promise<DispatchResult> {
+  return postExistingCard(
+    ctx,
+    channelId,
+    {
+      placeholder: note?.content.trim() ? note.content : "Sending document…",
+      unconfirmed: DOCUMENT_SEND_UNCONFIRMED_WARNING,
+      refused: "Couldn't send that document",
+    },
+    (clientMessageId) =>
+      ctx.apiClient.POST("/v1/documents/{id}/send", {
+        params: { path: { id: documentId } },
+        body: {
+          channel_id: channelId,
+          client_message_id: clientMessageId,
+          ...cardNoteBody(note),
+        },
+      }),
+  );
+}
+
+/** How many of a channel's members can't open a document (#8187). */
+export interface DocumentChannelReach {
+  /** Everyone who reads the channel, the sender included. */
+  members: number;
+  /** Of those, how many the document's own rule keeps out. */
+  cant_open: number;
+}
+
+/**
+ * Read how many members of `channelId` can't open `documentId`
+ * (`GET /v1/documents/{id}/channel-reach`). Throws the API's error, as a
+ * query function should; a 404 means the caller can't read the document or
+ * the channel.
+ */
+export async function readDocumentChannelReach(
+  apiClient: FrappApiClient,
+  documentId: string,
+  channelId: string,
+  signal?: AbortSignal,
+): Promise<DocumentChannelReach> {
+  const { data, error } = await apiClient.GET(
+    "/v1/documents/{id}/channel-reach",
+    {
+      params: { path: { id: documentId }, query: { channel_id: channelId } },
+      signal,
+    },
+  );
+  if (error) throw error;
+  if (!data) throw new Error("No channel reach returned");
+  return { members: data.members, cant_open: data.cant_open };
 }
 
 /**
@@ -1189,6 +1380,7 @@ export async function postEvent(
   ctx: ChatActionContext,
   channelId: string,
   input: EventInput,
+  note?: CardNote,
 ): Promise<DispatchResult> {
   // The same placeholder and recorded-row bookkeeping the event form uses
   // from chat (#3773), so the two paths can't drift apart.
@@ -1207,6 +1399,7 @@ export async function postEvent(
         is_mandatory: input.is_mandatory ?? false,
         channel_id: channelId,
         client_message_id: card.clientMessageId,
+        ...cardNoteBody(note),
       },
     });
     // `/event` sends a fresh key per dispatch, so the route's dedupe (#3984)
