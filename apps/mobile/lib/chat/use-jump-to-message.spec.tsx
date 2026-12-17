@@ -2,6 +2,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  JUMP_PLACE_AGAIN_MS,
   JUMP_RETRY_MS,
   useJumpToMessage,
   type JumpableList,
@@ -101,6 +102,48 @@ describe("useJumpToMessage", () => {
       animated: true,
       viewPosition: 0.5,
     });
+  });
+
+  it("places a jump made before the rows drew once they have, unless the member took the list", () => {
+    const list = fakeList();
+    let drawn = false;
+    const hook = renderHook(() =>
+      useJumpToMessage<JumpableList>(rows("a", "b"), "chan-1", () =>
+        drawn ? 0 : null,
+      ),
+    );
+    (hook.result.current.listRef as { current: JumpableList | null }).current =
+      list;
+    // The open's own jump, to the newest row, before anything drew:
+    // `scrollToIndex` takes it, and doesn't fail.
+    act(() => hook.result.current.jumpToMessage("a", { viewPosition: 1 }));
+    expect(list.scrollToIndex).toHaveBeenCalledTimes(1);
+    act(() => hook.result.current.placeAgain());
+    expect(list.scrollToOffset).not.toHaveBeenCalled();
+    drawn = true;
+    act(() => hook.result.current.placeAgain());
+    expect(list.scrollToOffset).toHaveBeenCalledWith({
+      offset: 0,
+      animated: true,
+    });
+    // Placed once: a later draw leaves the list where the member has it.
+    act(() => hook.result.current.placeAgain());
+    expect(list.scrollToOffset).toHaveBeenCalledTimes(1);
+
+    drawn = false;
+    act(() => hook.result.current.jumpToMessage("b", { viewPosition: 1 }));
+    act(() => hook.result.current.letGo());
+    drawn = true;
+    act(() => hook.result.current.placeAgain());
+    expect(list.scrollToOffset).toHaveBeenCalledTimes(1);
+
+    // Nor once its moment has passed.
+    drawn = false;
+    act(() => hook.result.current.jumpToMessage("b", { viewPosition: 1 }));
+    act(() => vi.advanceTimersByTime(JUMP_PLACE_AGAIN_MS + 1));
+    drawn = true;
+    act(() => hook.result.current.placeAgain());
+    expect(list.scrollToOffset).toHaveBeenCalledTimes(1);
   });
 
   it("does nothing for a message that isn't a row", () => {

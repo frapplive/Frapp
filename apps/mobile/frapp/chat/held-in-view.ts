@@ -51,25 +51,29 @@ export function placeInSeen(
 
 /**
  * The scroll offset that puts a drawn row where a placement (`placeInSeen`'s)
- * asks, on a list `listLength` long: `scrollToIndex`'s sum, floored at 0
- * once the whole of it is taken, so a row that can't come that far (one near
- * the newest message, asked to the top of the screen) leaves the list at the
- * newest message. `scrollToIndex` floors it before taking `viewOffset` off,
- * and the open on a few new messages put the newest of them under the
- * composer by the header's height. `row.start` is how far the row's cell
- * starts from the list's foot, padding included.
+ * asks, on a list `listLength` long: `scrollToIndex`'s sum, except that a
+ * row that can't come that far (one near the newest message, asked to the
+ * top of the screen) leaves the list at the newest message. `scrollToIndex`
+ * floors the sum at 0 before taking `viewOffset` off, so a negative one (a
+ * placement under the header) carried the list past the newest message, and
+ * the open on a few new messages put them under the composer by the
+ * header's height. A positive one still takes the list below 0, as
+ * `scrollToIndex` does: the held message's clearance over its sheet.
+ * `row.start` is how far the row's cell starts from the list's foot,
+ * padding included.
  */
 export function placedOffset(
   row: { start: number; length: number },
   listLength: number,
   placement: { viewPosition: number; viewOffset?: number },
 ): number {
-  return Math.max(
-    0,
-    Math.round(
+  const viewOffset = placement.viewOffset ?? 0;
+  return Math.round(
+    Math.max(
       row.start -
         placement.viewPosition * (listLength - row.length) -
-        (placement.viewOffset ?? 0),
+        viewOffset,
+      Math.min(0, -viewOffset),
     ),
   );
 }

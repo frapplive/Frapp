@@ -276,6 +276,8 @@ export function Timeline({
     listRef,
     jumpToMessage: jumpInList,
     onScrollToIndexFailed,
+    placeAgain,
+    letGo,
   } = useJumpToMessage<FlatList<Item>>(
     useMemo(() => items.map((item) => item.row), [items]),
     channelId,
@@ -483,6 +485,7 @@ export function Timeline({
           collapsable={false}
           onLayout={(event) => {
             drawn.current.rows.set(key, event.nativeEvent.layout.height);
+            placeAgain();
           }}
         >
           {arrivals.tiles}
@@ -520,6 +523,7 @@ export function Timeline({
       heldRow,
       movedInBefore,
       albumOffer,
+      placeAgain,
     ],
   );
 
@@ -533,13 +537,15 @@ export function Timeline({
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
   }, [follow, listRef]);
 
-  // The member's own drag ends the place's wait as well as the "New" line's.
+  // The member's own drag ends the place's wait as well as the "New" line's,
+  // and a jump's wait to be placed from the drawn rows.
   const { userScrolled } = unread;
   const { onScrollBeginDrag: placeScrollBeginDrag } = place;
   const onScrollBeginDrag = useCallback(() => {
+    letGo();
     userScrolled();
     placeScrollBeginDrag();
-  }, [userScrolled, placeScrollBeginDrag]);
+  }, [letGo, userScrolled, placeScrollBeginDrag]);
 
   const onEndReached = useCallback(() => {
     if (hasOlder && !isLoadingOlder && !olderError) loadOlder();
@@ -596,6 +602,7 @@ export function Timeline({
             <View
               onLayout={(event) => {
                 drawn.current.foot = event.nativeEvent.layout.height;
+                placeAgain();
               }}
             >
               {movedInBefore(rows.length).tiles}
@@ -606,6 +613,7 @@ export function Timeline({
           }
           onLayout={(event) => {
             drawn.current.list = event.nativeEvent.layout.height;
+            placeAgain();
           }}
           onEndReached={onEndReached}
           onEndReachedThreshold={0.5}

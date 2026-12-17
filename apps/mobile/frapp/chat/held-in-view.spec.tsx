@@ -62,6 +62,10 @@ describe("placing a row where it shows, under floating chrome (#7834)", () => {
     const foot = placeInSeen({ viewPosition: 0 }, chrome);
     expect(placedOffset({ start: 90, length: 120 }, 874, foot)).toBe(0);
     expect(placedOffset({ start: 500, length: 120 }, 874, foot)).toBe(410);
+    // A held newest message keeps its clearance over the sheet: below 0 by
+    // the gap, as `scrollToIndex` takes it.
+    const held = placeInSeen({ viewPosition: 0, viewOffset: 208 }, chrome);
+    expect(placedOffset({ start: 290, length: 120 }, 874, held)).toBe(-8);
   });
 
   it("changes nothing where nothing floats", () => {
