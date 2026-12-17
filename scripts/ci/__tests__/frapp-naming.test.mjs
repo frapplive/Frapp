@@ -381,14 +381,14 @@ export const COLLECTED = [
   {
     // The root layout's `title.template` appends " · Frapp" (#2147), so a
     // route title that names the product renders it twice. generateMetadata
-    // must be taught to the collector before it can hide a title. 15: the
-    // route titles left once Points, Service hours and Study hours stopped
-    // being pages (#5950).
+    // must be taught to the collector before it can hide a title. 11: the
+    // route titles left once the flip (#6460) deleted today's pages (15
+    // after Points, Service hours and Study hours stopped being pages, #5950).
     what: "web metadata title",
     walk: "webApp",
     collect: (source) => webMetadataTitles(source).map((value) => ({ key: "title", value })),
     wrong: (value) => value === "__generateMetadata__" || /Frapp|Signet/.test(value),
-    min: 15,
+    min: 11,
   },
   {
     // Root + OG + Twitter on the layout, and one per route below the homepage.
@@ -651,16 +651,14 @@ export const PINS = [
     },
   },
   {
-    // Mobile sign-in carries the landing's D8 line, not the brand tagline: a
+    // The phone's sign-in names Frapp, and its title is no Ask tagline: a
     // build without Ask must not open on "Ask your chapter anything." for App
-    // Review (#2298, owner 2026-09-22). Move it back in the slice that ships Ask.
-    file: "apps/mobile/app/(auth)/sign-in.tsx",
-    why: "the mobile sign-in wordmark and tagline",
-    has: [
-      "<Text style={styles.title}>Frapp</Text>",
-      // Prettier may move a long JSX child onto its own line; it renders the same.
-      /<Text style=\{styles\.subtitle\}>\s*Everything your chapter needs is already in chat\.\s*<\/Text>/,
-    ],
+    // Review (#2298, owner 2026-09-22). Since the flip (#6460) the sign-in is
+    // the new look's (`SIGN_IN_WORDS`, drawn by
+    // `apps/mobile/frapp/onboarding/sign-in/sign-in-screen.tsx`).
+    file: "packages/hooks/src/sign-in.ts",
+    why: "the phone sign-in's name and title",
+    has: ['eyebrow: "Frapp",', 'phone: "Your chapter, on this phone.",'],
   },
   {
     file: "apps/mobile/lib/notifications/push.ts",
@@ -930,7 +928,7 @@ test("every Settings recovery path names expo.name", () => {
 // replaces each held the same check on their own constants.
 test("the table keeps its floors and roots", () => {
   const floor = (what) => COLLECTED.find((row) => row.what === what).min;
-  assert.equal(floor("web metadata title"), 15);
+  assert.equal(floor("web metadata title"), 11);
   assert.equal(floor("landing metadata title"), 9);
   const pinned = (file) => PINS.filter((pin) => pin.file === file).flatMap((pin) => pin.has ?? []);
   assert.equal(pinned("apps/web/components/auth/auth-frame.tsx").length, 1);
