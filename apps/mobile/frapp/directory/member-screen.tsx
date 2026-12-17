@@ -341,11 +341,7 @@ export function MemberBody({
   const body = useMemberBody(member, dir);
   const { alumnus, line, phone, email, titleRole, cut, missingBase } = body;
   const sheet = layout === "sheet";
-  // The fraternal order is the Directory's to sort by, not the card's to
-  // show (Paul, 2026-12-17); the page keeps it.
-  const facts = sheet
-    ? body.facts.filter((fact) => fact.key !== "order")
-    : body.facts;
+  const facts = sheet ? body.cardFacts : body.facts;
   const surface = sheet ? color.raised : color.pane;
   const { state: messageState, pending: messagePending, message } = messaging;
   const open = (address: string) =>
@@ -396,7 +392,11 @@ export function MemberBody({
               </View>
             ) : null}
           </View>
-          {line && !titleRole ? <Text style={styles.line}>{line}</Text> : null}
+          {/* The title chip says the office, except beside No base role
+              yet, where the roles stay folded and the line says it. */}
+          {line && (!titleRole || missingBase) ? (
+            <Text style={styles.line}>{line}</Text>
+          ) : null}
           {missingBase ? null : (
             <MemberRoleLine
               titleRole={titleRole}

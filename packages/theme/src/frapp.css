@@ -103,19 +103,10 @@
   --color-chrome-glass-edge: rgba(255, 255, 255, 0.1);
   --blur-chrome-glass: 26px;
   --blur-scrim: 6px;
-  --background-image-chrome-glass-sheen: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.07),
-    rgba(255, 255, 255, 0) 46%
-  );
+  --background-image-chrome-glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 46%);
 
   /* The wash */
-  --background-image-wash: linear-gradient(
-    120deg,
-    #3a2f52,
-    #5a3b3b 57.99999999999999%,
-    #2d4a55
-  );
+  --background-image-wash: linear-gradient(120deg, #3a2f52, #5a3b3b 57.99999999999999%, #2d4a55);
   --color-wash-1: #4b3b86;
   --opacity-wash-1: 0.9;
   --color-wash-2: #8f4e3d;
@@ -268,8 +259,7 @@
   --container-bubble-wide: 640px;
 
   /* Type */
-  --font-sans:
-    var(--font-figtree, "Figtree"), system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-figtree, "Figtree"), system-ui, -apple-system, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --font-weight-light: 300;
   --font-weight-regular: 400;
@@ -372,6 +362,7 @@
 
   /* The room a float has: read on the float itself */
   --spacing-float-room: var(--radix-popper-available-height);
+  --spacing-float-room-across: var(--radix-popper-available-width);
 }
 
 @layer base {
@@ -427,12 +418,7 @@
     resize: none;
   }
 
-  :where(
-    input[type="checkbox"],
-    input[type="radio"],
-    input[type="range"],
-    progress
-  ) {
+  :where(input[type="checkbox"], input[type="radio"], input[type="range"], progress) {
     accent-color: var(--accent-primary, #ddb844);
   }
 
@@ -467,14 +453,7 @@
 
   /* A control's words aren't picked up by a double click or a drag
    * across the window, as in a desktop app; what is read still is. */
-  :where(
-    button,
-    [role="tab"],
-    [role="menuitem"],
-    [role="menuitemradio"],
-    [role="menuitemcheckbox"],
-    [role="option"]
-  ) {
+  :where(button, [role="tab"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"]) {
     -webkit-user-select: none;
     user-select: none;
   }

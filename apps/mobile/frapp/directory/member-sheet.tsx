@@ -10,8 +10,7 @@ import { useRouter } from "expo-router";
 import { DIRECTORY_WORDS as WORDS, useDirectory } from "@repo/hooks";
 import { directoryModulesOn } from "@repo/hooks/directory-views";
 import {
-  memberLine,
-  memberRoleLine,
+  memberRoles,
   useMemberMessage,
   useMemberPage,
 } from "@repo/hooks/member-page";
@@ -135,13 +134,7 @@ function MemberSheet({
     say: MEMBER_SAY,
   });
   // The handle wears the band's colour too: their title's, as the body's.
-  const titleRole = member
-    ? memberRoleLine(
-        dir.heldRolesOf(member.role_ids ?? []),
-        member.is_alumni === true ? null : memberLine(member, dir),
-        false,
-      ).titleRole
-    : null;
+  const titleRole = member ? memberRoles(member, dir, false).titleRole : null;
   return (
     <Sheet
       open

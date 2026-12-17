@@ -533,6 +533,24 @@ export function memberRoleLine(
 }
 
 /**
+ * {@link memberRoleLine} for a member as the Directory reads them: their
+ * held roles, and their office as the title unless they are an alumnus,
+ * whose line is their class and city. The profile sheet's head reads its
+ * colour from the same answer the body draws.
+ */
+export function memberRoles(
+  member: MemberPageMember,
+  dir: Pick<Directory, "rowFor" | "titleOf" | "heldRolesOf">,
+  expanded: boolean,
+): { titleRole: ChapterRole | null; cut: ChipCut<ChapterRole> } {
+  return memberRoleLine(
+    dir.heldRolesOf(member.role_ids ?? []),
+    member.is_alumni === true ? null : memberLine(member, dir),
+    expanded,
+  );
+}
+
+/**
  * For a member who joined lately or hasn't finished setting up (R8Exec):
  * the day they joined and who invited them (or the chapter link), from the
  * Invited list an officer reads. Nothing for anyone else.
@@ -628,7 +646,7 @@ export function useMemberBody(member: MemberPageMember, dir: Directory) {
   ];
   const held = dir.heldRolesOf(member.role_ids ?? []);
   const line = memberLine(member, dir);
-  const roleLine = memberRoleLine(held, alumnus ? null : line, rolesOpen);
+  const roleLine = memberRoles(member, dir, rolesOpen);
 
   // Points: the semester's total and place, for an active in a chapter that
   // keeps points (the board is readable to every member, as
@@ -646,6 +664,12 @@ export function useMemberBody(member: MemberPageMember, dir: Directory) {
     line,
     bio: member.bio?.trim() || null,
     facts,
+    /**
+     * The facts a member's card shows: all but the fraternal order, which is
+     * the Directory's to sort by (Paul, 2026-12-17: "more of an internal
+     * mechanism"); their full page keeps it.
+     */
+    cardFacts: facts.filter((fact) => fact.key !== "order"),
     details: memberDetails(member.custom_fields),
     phone: facts.find((fact) => fact.key === "phone")?.raw ?? null,
     email: member.email?.trim() || null,

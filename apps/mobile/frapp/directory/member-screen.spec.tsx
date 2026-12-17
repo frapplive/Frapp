@@ -488,6 +488,17 @@ describe("a member's page on the phone", () => {
     expect(checkbox("Role 1").props.accessibilityState.checked).toBe(true);
   });
 
+  it("keeps an office under the name beside No base role yet", async () => {
+    state.dir = directory({
+      can: { invite: false, giveRole: true, seesPhoneReach: false },
+      heldRolesOf: () => [{ id: "r1", name: "Recruitment Chair" }],
+      roles: [...ROLES, { id: "base", name: "Actives", system_key: "MEMBER" }],
+    });
+    await draw();
+    expect(text()).toContain(WORDS.noBaseRoleYet);
+    expect(text()).toContain("Recruitment Chair");
+  });
+
   describe("Roles, the list that gives and takes (#7898 row 1)", () => {
     beforeEach(() => {
       const mayChange = [...ROLES.slice(1), { id: "r6", name: "Role 6" }];

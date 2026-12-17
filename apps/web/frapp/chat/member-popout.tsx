@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useDirectory } from "@repo/hooks";
+import { useDirectory, useMemberDisplayNames } from "@repo/hooks";
+import { directoryModulesOn } from "@repo/hooks/directory-views";
 import { MemberPane } from "../directory/member-pane";
 import { memberAddress } from "../shell/pages";
 import { FLOAT_ROOM_CLASS, Popover } from "../ui/popover";
@@ -52,6 +53,9 @@ export function MemberPopout({
   target: MemberPopoutTarget | null;
   onClose: () => void;
 }) {
+  const { nameFor } = useMemberDisplayNames();
+  // Whether a press outside closed it, which leaves focus where it landed.
+  const pressedOutside = useRef(false);
   if (!target) return null;
   return (
     <Popover
@@ -64,11 +68,30 @@ export function MemberPopout({
       align="start"
       width="memberCard"
       padded={false}
+      label={nameFor(target.userId) || undefined}
       className={FLOAT_ROOM_CLASS}
-      // Focus goes back to the name or row it came from.
+      onInteractOutside={(event) => {
+        // A press on the name that opened it is that name's own toggle
+        // (`useMemberPopout`): left to close it here, the click after
+        // would open it again.
+        if (
+          event.target instanceof Node &&
+          target.anchor.contains(event.target)
+        ) {
+          event.preventDefault();
+          return;
+        }
+        pressedOutside.current =
+          event.type === "dismissableLayer.pointerDownOutside";
+      }}
+      // Escape, Close and a pick give focus back to the name or row it came
+      // from; a press elsewhere leaves it where the press put it.
       onCloseAutoFocus={(event) => {
         event.preventDefault();
-        if (target.anchor.isConnected) target.anchor.focus();
+        const outside = pressedOutside.current;
+        pressedOutside.current = false;
+        if (!outside && target.anchor.isConnected)
+          target.anchor.focus({ preventScroll: true });
       }}
     >
       <MemberCardBody
@@ -89,12 +112,10 @@ function MemberCardBody({
 }) {
   const router = useRouter();
   const modules = useChapterModules();
-  const ready = modules.status === "ready";
   const dir = useDirectory({
     list: "actives",
     sort: null,
-    pointsOn: ready && modules.isEnabled("points"),
-    serviceOn: ready && modules.isEnabled("hours"),
+    ...directoryModulesOn(modules),
   });
   return (
     <MemberPane

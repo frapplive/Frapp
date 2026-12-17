@@ -421,6 +421,8 @@ describe("MemberPane", () => {
       can: { invite: true, giveRole: true, seesPhoneReach: false },
     });
     expect(screen.getByText("No base role")).toBeInTheDocument();
+    // Their office still says itself under the name.
+    expect(screen.getByText("Recruitment Chair")).toBeInTheDocument();
   });
 
   it("gives a member no officer actions: Message and Copy, then Block (#7898 row 6)", async () => {

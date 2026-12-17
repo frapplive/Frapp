@@ -387,12 +387,7 @@ function MemberBody({
   const userId = member.user_id;
   const body = useMemberBody(member, dir);
   const { alumnus, line, phone, email, titleRole, cut, missingBase } = body;
-  // The card leaves out what a roster sorts by (Paul, 2026-12-17: the
-  // fraternal order "is more of an internal mechanism"); the full profile
-  // keeps it.
-  const facts = card
-    ? body.facts.filter((fact) => fact.key !== "order")
-    : body.facts;
+  const facts = card ? body.cardFacts : body.facts;
   const face = (
     <Face
       size={card ? "card" : "large"}
@@ -432,7 +427,9 @@ function MemberBody({
               />
             ))}
           </div>
-          {line && !titleRole ? (
+          {/* The title chip says the office, except beside No base role
+              yet, where the roles stay folded and the line says it. */}
+          {line && (!titleRole || missingBase) ? (
             <p className="fr:m-0 fr:text-meta fr:text-text-muted">{line}</p>
           ) : null}
           {!missingBase ? (
