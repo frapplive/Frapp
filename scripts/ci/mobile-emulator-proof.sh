@@ -87,7 +87,7 @@ for i in $(seq 1 "$REPEATS"); do
   # whenever the app has a pid, even if settle-home failed (a busy JS thread
   # can answer Back late), but the sample counts only when it is proven to
   # be Chat home in the foreground: the window in focus is the app's, and
-  # Chat home's channel filter is on screen after the second snapshot.
+  # Chat home's title ("<chapter>, the chapter's page") is on screen after the second snapshot.
   # Anything else is "unknown", and an unknown sample never counts as a pass.
   set +e
   (cd "$run" && timeout 120 maestro test "$root/apps/mobile/.maestro/proof/settle-home.yaml" >"$run/settle.out" 2>&1)
@@ -111,7 +111,7 @@ for i in $(seq 1 "$REPEATS"); do
     focus="$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 -E 'topResumedActivity|mResumedActivity' || true)"
     echo "$focus" >"$run/idle-focus.txt"
     timeout 120 maestro hierarchy --compact >"$run/idle-hierarchy.csv" 2>/dev/null || true
-    if printf '%s' "$focus" | grep -q 'live.frapp.mobile' && grep -q 'Filter channels' "$run/idle-hierarchy.csv"; then
+    if printf '%s' "$focus" | grep -q 'live.frapp.mobile' && grep -q "the chapter's page" "$run/idle-hierarchy.csv"; then
       on=home
     fi
   fi

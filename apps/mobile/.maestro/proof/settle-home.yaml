@@ -3,7 +3,8 @@
 # there. The run ends in a channel with the keyboard up after the send, so a
 # single Back only closes the keyboard and the sample would be taken on the
 # channel (the first rounds' 1-2 % readings may have been that). Each Back
-# here is taken only while Chat home's channel filter is not on screen, so
+# here is taken only while Chat home's title ("<chapter>, the chapter's
+# page", what a screen reader hears) is not on screen, so
 # none leaves Chat home once it is reached. A run that never got there
 # (stopped at sign-in) can be backed out of the app; the script's focus
 # check then marks that sample unknown.
@@ -12,20 +13,20 @@ appId: live.frapp.mobile
 # Guarded like the Backs: on Android, hideKeyboard may press Back itself.
 - runFlow:
     when:
-      notVisible: "Filter channels"
+      notVisible: ".*the chapter's page"
     commands:
       - hideKeyboard:
           optional: true
 - runFlow:
     when:
-      notVisible: "Filter channels"
+      notVisible: ".*the chapter's page"
     commands:
       - back
 - runFlow:
     when:
-      notVisible: "Filter channels"
+      notVisible: ".*the chapter's page"
     commands:
       - back
 - extendedWaitUntil:
-    visible: "Filter channels"
+    visible: ".*the chapter's page"
     timeout: 30000

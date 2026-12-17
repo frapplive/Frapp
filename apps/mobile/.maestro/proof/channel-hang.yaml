@@ -61,7 +61,7 @@ tags:
 # in its sign-in too (apps/web/tests/visual/demo-sign-in.ts).
 - extendedWaitUntil:
     visible:
-      text: "Agree to the Terms to continue|general(,.*)?"
+      text: "Agree to the Terms to continue|Welcome back.*|general(,.*)?"
     timeout: 60000
 - runFlow:
     when:
@@ -77,6 +77,17 @@ tags:
     visible: "Welcome back.*|general(,.*)?"
     timeout: 60000
 - runFlow: ../subflows/dismiss-interstitials.yaml
+# Welcome back's Continue lands in the chapter's channel (its "Signed in"
+# card dismissed above); Back from there is Chat home, known by its title,
+# which a screen reader hears as "<chapter>, the chapter's page".
+- runFlow:
+    when:
+      notVisible: ".*the chapter's page"
+    commands:
+      - back
+- extendedWaitUntil:
+    visible: ".*the chapter's page"
+    timeout: 60000
 - extendedWaitUntil:
     visible: "general(,.*)?"
     timeout: 60000
