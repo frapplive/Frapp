@@ -679,8 +679,11 @@ Today's app has no page there, so it is also in `NEW_ADDRESS_ROUTES`, and leavin
 the address opened without the cookie, lands on Recruitment (`/rush`). Since Cutover 4.6
 ([#6564](https://github.com/frapplive/Frapp/issues/6564)) sign-in is here too, at `/x/sign-in`,
 served at today's `/sign-in` with the cookie on (`SIGN_IN_ROUTES` in `frapp/preview.js`).
-`/sign-up` stays on today's page, which the new sign-in links to, until Paul decides whether
-password sign-up goes (`AUTH_FLIP_MAP` in `frapp/flip-map.ts`). `/sign-in` is a signed-out address
+`/sign-up` stays on today's page until the flip, which sends it to sign-in: Paul dropped password
+sign-up on 2026-12-17, since sign-in's Apple, Google and email code create an account too, and
+accounts that have a password keep signing in with it there (`AUTH_FLIP_MAP` in
+`frapp/flip-map.ts`). Since the same day `/desktop-sign-in`, the browser page a desktop app's
+Google or Apple sign-in ends on, is here too (`SIGN_IN_ROUTES`). `/sign-in` is a signed-out address
 the proxy never gates, so it stays out of `NEW_FRAPP_ROUTES`, and a browser that has never had a member signed in keeps today's sign-in until
 the flip. The other pages here join through
 `NEW_FRAPP_ROUTES`, but have no line in
@@ -961,8 +964,8 @@ On Paul's go. Everything that decides which app a member gets changes here, and 
    are the finer redirects `preview.js` holds behind the switch today, which step 3 deletes. Since
    Cutover 4.6 (#6564) each map also has an `AUTH_FLIP_MAP` for the signed-out pages (web `(auth)`
    other than `/check-in`, the phone's `(auth)`), and the PR can't land while web's
-   `AUTH_STILL_BUILDING` lists one either (today `/sign-up`, waiting on Paul's call on password
-   sign-up, and `/desktop-sign-in`; `/no-access` redirects to the app's first page, where the gate
+   `AUTH_STILL_BUILDING` lists one either (none since 2026-12-17: `/sign-up` redirects to sign-in,
+   Paul having dropped password sign-up, and `/desktop-sign-in` is drawn; `/no-access` redirects to the app's first page, where the gate
    draws it, since #6459). The maps don't cover `(public)` and `/dashboard`,
    which `PUBLIC_ROUTES` owns.
 3. The preview machinery goes, since it would now misroute everyone: the rewrites and redirects in

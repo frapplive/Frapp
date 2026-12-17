@@ -29,11 +29,6 @@ export const SIGN_IN_WORDS = {
   otherWays: "Other ways to sign in",
   /** Today's password accounts, tucked under the ways in. */
   havePassword: "Have a password?",
-  /**
-   * Today's password sign-up, kept reachable from the new sign-in until
-   * Paul decides whether it goes (#6564).
-   */
-  passwordSignUp: "Create an account with a password",
   passwordLabel: "Password",
   signIn: "Sign in",
 
