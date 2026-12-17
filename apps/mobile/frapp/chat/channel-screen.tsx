@@ -339,24 +339,6 @@ function useBackTo(direct: boolean): string | undefined {
   const navigation = useContext(NavigationContext);
   const route = useContext(NavigationRouteContext);
   const fromKind = direct ? MESSAGES_PAGE_WORDS.title : CHANNEL_LIST_WORDS.list;
-  // TEMPORARY diagnostic for #8170's emulator run, removed before merge: the
-  // navigation tree the channel opened in, now and two seconds later.
-  useEffect(() => {
-    type Tree = { routes: { name: string; state?: Tree }[] } | undefined;
-    const draw = (tree: Tree): unknown =>
-      tree?.routes.map((r) => (r.state ? { [r.name]: draw(r.state) } : r.name));
-    let root = navigation as { getParent?: () => unknown; getState?: () => unknown } | null;
-    while (root?.getParent?.()) root = root.getParent() as typeof root;
-    const log = (when: string) =>
-      console.warn(
-        "FRAPP_NAV_STATE",
-        when,
-        JSON.stringify(draw(root?.getState?.() as Tree)),
-      );
-    log("mount");
-    const later = setTimeout(() => log("later"), 2000);
-    return () => clearTimeout(later);
-  }, [navigation]);
   if (!navigation || !route) return fromKind;
   const state = navigation.getState() as
     { type?: string; routes: readonly StackRoute[] } | undefined;
