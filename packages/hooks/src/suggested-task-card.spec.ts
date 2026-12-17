@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  suggestedTaskFormWho,
   suggestedTaskAccept,
   suggestedTaskGuess,
   suggestedTaskValues,
@@ -235,5 +236,22 @@ describe("Change before creating", () => {
     expect(
       suggestionEditsFromForm(body, { assigneeIds: [SAM], audience: null }),
     ).toMatchObject({ assignee_id: SAM, assignee_ids: null, audience: null });
+  });
+});
+
+describe("suggestedTaskFormWho", () => {
+  it("opens the form with the card's people, Everyone invited or set", () => {
+    expect(suggestedTaskFormWho(null)).toEqual({ assigneeIds: [], audience: null });
+    expect(suggestedTaskFormWho({ kind: "people", userIds: ["u1"] })).toEqual({
+      assigneeIds: ["u1"],
+      audience: null,
+    });
+    expect(suggestedTaskFormWho({ kind: "invited" })).toEqual({
+      assigneeIds: [],
+      audience: "invited",
+    });
+    expect(
+      suggestedTaskFormWho({ kind: "set", set: { kind: "role", id: "r1" } }),
+    ).toEqual({ assigneeIds: [], audience: { kind: "role", id: "r1" } });
   });
 });

@@ -1,40 +1,20 @@
 "use client";
 
 import { memberLabel, useMemberDisplayNames } from "@repo/hooks";
-import type { WhoChoice } from "@repo/hooks/event-who-choices";
 import {
+  TASK_PICKED_INVITED,
   TASK_WHO_FINDER_WORDS,
+  taskPickedKeep,
+  taskPickedLineOf,
   taskPickedWhoHas,
   taskPickedWhoLabel,
-  taskWhoSetOf,
   toggleTaskPickedWho,
   useTaskWhoChoices,
-  type TaskPickedLine,
   type TaskPickedWho,
 } from "@repo/hooks/task-who-finder";
-import {
-  ACTION_ITEM_INVITED_ID,
-  MINUTES_DRAFT_COPY,
-  type ActionItemWho,
-} from "@repo/validation";
+import { MINUTES_DRAFT_COPY, type ActionItemWho } from "@repo/validation";
 import { WhoFinder } from "../calendar/who-finder";
 import { PickerPill, type PickerSize } from "../ui/picker";
-
-/** The finder's first line: everyone the meeting invites (#6449). */
-const INVITED: WhoChoice = {
-  kind: "role",
-  id: ACTION_ITEM_INVITED_ID,
-  name: MINUTES_DRAFT_COPY.everyoneInvited,
-};
-
-/** What a finder line picks: Everyone invited, a set, or a person. */
-function lineOf(choice: WhoChoice): TaskPickedLine {
-  if (choice.kind === "role" && choice.id === ACTION_ITEM_INVITED_ID) {
-    return { kind: "invited" };
-  }
-  const set = taskWhoSetOf(choice);
-  return set ? { kind: "set", set } : { kind: "person", userId: choice.id };
-}
 
 /**
  * Who an action item is for, as a chip that opens the people finder
@@ -83,7 +63,10 @@ export function ActionItemWhoChip<W extends TaskPickedWho = ActionItemWho>({
   /** Closed without Done: a minutes row's Assign drops its picks. */
   onDismiss?: () => void;
 }) {
-  const people = useTaskWhoChoices({ sets: offerSets });
+  const people = useTaskWhoChoices({
+    sets: offerSets,
+    keep: taskPickedKeep(who),
+  });
   const { nameFor } = useMemberDisplayNames();
   const shown = taskPickedWhoLabel(
     who,
@@ -104,13 +87,13 @@ export function ActionItemWhoChip<W extends TaskPickedWho = ActionItemWho>({
             }
           : undefined
       }
-      choices={offerInvited ? [INVITED, ...people.choices] : people.choices}
+      choices={offerInvited ? [TASK_PICKED_INVITED, ...people.choices] : people.choices}
       loading={people.loading}
-      picked={(choice) => taskPickedWhoHas(who, lineOf(choice))}
+      picked={(choice) => taskPickedWhoHas(who, taskPickedLineOf(choice))}
       onToggle={(choice, on) =>
         // Without `offerSets` no set line is drawn, so the answer stays the
         // action item's own kind (`W`).
-        onChange(toggleTaskPickedWho(who, lineOf(choice), on) as W)
+        onChange(toggleTaskPickedWho(who, taskPickedLineOf(choice), on) as W)
       }
       trigger={
         <PickerPill

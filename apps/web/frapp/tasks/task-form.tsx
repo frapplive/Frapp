@@ -20,11 +20,9 @@ import {
   taskFormUnmet,
   taskFormSeriesLine,
   taskFormSet,
-  withTaskFormAudience,
   withoutTaskFormAudience,
   withoutTaskFormPerson,
   withTaskFormDue,
-  withTaskFormPerson,
   type TaskFormBody,
   type PostingFormStored,
   type TaskFormDraft,
@@ -64,13 +62,13 @@ import {
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
   TASK_WHO_FINDER_WORDS,
-  sameTaskWhoSet,
-  taskWhoSetChip,
+  taskFormKeep,
+  taskFormWhoPicked,
   taskWhoSetHint,
-  taskWhoSetOf,
+  taskWhoSetLabel,
+  toggleTaskFormWho,
   useTaskWhoChoices,
 } from "@repo/hooks/task-who-finder";
-import { personName } from "@repo/hooks/task-who-picker";
 import { taskFormStoredOfRow, type TaskRowModel } from "@repo/hooks/task-page";
 import {
   fromPickerOptions,
@@ -712,7 +710,10 @@ function TaskFormFrame({
   const grabs = rows.grabs;
   // People's finder: the chapter, its tiers, roles and classes, then its
   // people, where the task can go to a set (2026-12-17).
-  const who = useTaskWhoChoices({ sets: rows.peopleSets });
+  const who = useTaskWhoChoices({
+    sets: rows.peopleSets,
+    keep: taskFormKeep(draft),
+  });
   const set = taskFormSet(draft);
   const followers = useWhoDirectory().followers;
   const { avatarFor, avatarTintFor } = useMemberDisplayNames();
@@ -796,14 +797,14 @@ function TaskFormFrame({
           <Chip
             onRemove={() => update(withoutTaskFormAudience(draft))}
             removeLabel={TASK_FORM_LABELS.removePerson(
-              taskWhoSetChip(set, who.directory, grabs),
+              taskWhoSetLabel(set, who.directory, grabs),
             )}
           >
-            {taskWhoSetChip(set, who.directory, grabs)}
+            {taskWhoSetLabel(set, who.directory, grabs)}
           </Chip>
         ) : null}
         {draft.assigneeIds.map((id) => {
-          const name = personName(id, who.directory);
+          const name = who.personName(id);
           return (
             <Chip
               key={id}
@@ -836,32 +837,18 @@ function TaskFormFrame({
           label={TASK_FORM_LABELS.people}
           choices={who.choices}
           loading={who.loading}
-          picked={(choice) => {
-            const line = taskWhoSetOf(choice);
-            return line
-              ? sameTaskWhoSet(line, set)
-              : draft.assigneeIds.includes(choice.id);
-          }}
-          onToggle={(choice, on) => {
-            // A set replaces the people, and a person replaces the set.
-            const line = taskWhoSetOf(choice);
-            if (line) {
-              return update(
-                on
-                  ? withTaskFormAudience(draft, line)
-                  : withoutTaskFormAudience(draft),
-              );
-            }
-            if (!on) return update(withoutTaskFormPerson(draft, choice.id));
-            // An edit gives the task to one person: a new pick replaces them.
-            update(
-              mode === "edit"
-                ? { ...draft, assigneeIds: [choice.id] }
-                : withTaskFormPerson(draft, choice.id),
-            );
-          }}
+          picked={(choice) => taskFormWhoPicked(draft, choice)}
+          onToggle={(choice, on) =>
+            update(toggleTaskFormWho(draft, choice, on, mode === "edit"))
+          }
           trigger={<Button size="small">{TASK_FORM_LABELS.addPeople}</Button>}
         />
+        {set && !grabs ? (
+          // How many copies go out, before Give task sends them.
+          <p className="fr:m-0 fr:basis-full fr:text-right fr:text-meta fr:text-text-muted">
+            {taskWhoSetHint(set, who.directory, false)}
+          </p>
+        ) : null}
       </PropertyRow>
       ) : null}
       <PropertyRow label={TASK_FORM_LABELS.due} problem={problemOf("due")}>

@@ -1430,7 +1430,7 @@ describe("the suggested-task card on posted minutes (3B7)", () => {
     render(<EventPage eventId="e1" />);
     expect(
       screen.getByRole("button", {
-        name: "Who Bring two folding tables is for, Rush Chair",
+        name: "Who Bring two folding tables is for, Everyone in Rush Chair",
       }),
     ).toBeTruthy();
   });

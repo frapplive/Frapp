@@ -335,6 +335,8 @@ describe("New task's Steps, From and Up for grabs (#7897)", () => {
     await user.click(screen.getByRole("checkbox", { name: /Exec board/ }));
     await user.click(screen.getByRole("button", { name: "Done" }));
     expect(screen.getByText("Everyone in Exec board")).toBeTruthy();
+    // How many copies go out shows before Give task sends them.
+    expect(screen.getByText(/gets their own copy/)).toBeTruthy();
     // The tier replaced Maya, who was picked before.
     expect(
       screen.queryByRole("button", {

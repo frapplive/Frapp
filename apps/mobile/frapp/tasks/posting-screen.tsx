@@ -252,7 +252,7 @@ function WhoCanClaim({
   onWho: (who: TaskWho | null) => void;
   onAssign: (userId: string) => void;
 }) {
-  const choices = usePostingWhoChoices();
+  const choices = usePostingWhoChoices(page.posting);
   const people = useWhoChoices({ roles: false });
   const who = usePostingWhoDraft(page.posting, onWho);
   // Read once the bubble is put away, which can follow a tick at once.

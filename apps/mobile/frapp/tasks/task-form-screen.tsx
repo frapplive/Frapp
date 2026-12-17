@@ -20,9 +20,7 @@ import {
   taskFormSeriesLine,
   taskFormSet,
   withoutTaskFormAudience,
-  withoutTaskFormPerson,
   withTaskFormDue,
-  withTaskFormPerson,
   withTaskFormAudience,
   taskFormRows,
   type TaskFormMode,
@@ -61,13 +59,13 @@ import type { TaskSuggestionEdits } from "@repo/hooks/use-ai-suggestions";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
   TASK_WHO_FINDER_WORDS,
-  sameTaskWhoSet,
-  taskWhoSetChip,
+  taskFormKeep,
+  taskFormWhoPicked,
   taskWhoSetHint,
-  taskWhoSetOf,
+  taskWhoSetLabel,
+  toggleTaskFormWho,
   useTaskWhoChoices,
 } from "@repo/hooks/task-who-finder";
-import { personName } from "@repo/hooks/task-who-picker";
 import {
   taskDuplicateSeed,
   taskFormStoredOfRow,
@@ -776,14 +774,17 @@ function TaskFormFrame({
   });
   // People's finder: the chapter, its tiers, roles and classes, then its
   // people, where the task can go to a set (2026-12-17), as on web.
-  const people = useTaskWhoChoices({ sets: rows.peopleSets });
+  const people = useTaskWhoChoices({
+    sets: rows.peopleSets,
+    keep: taskFormKeep(draft),
+  });
   const set = taskFormSet(draft);
   const invited = draft.audience === "invited";
-  const names = draft.assigneeIds.map((id) => personName(id, people.directory));
+  const names = draft.assigneeIds.map(people.personName);
   const who = invited
     ? TASK_FORM_LABELS.everyoneInvited
     : set
-      ? taskWhoSetChip(set, people.directory, rows.grabs)
+      ? taskWhoSetLabel(set, people.directory, rows.grabs)
       : names.length > 0
         ? names.join(", ")
         : null;
@@ -883,30 +884,10 @@ function TaskFormFrame({
                     }
                   : undefined
               }
-              picked={(choice) => {
-                const line = taskWhoSetOf(choice);
-                return line
-                  ? sameTaskWhoSet(line, set)
-                  : draft.assigneeIds.includes(choice.id);
-              }}
-              onToggle={(choice, on) => {
-                // A set replaces the people, and a person replaces the set.
-                const line = taskWhoSetOf(choice);
-                if (line) {
-                  return update(
-                    on
-                      ? withTaskFormAudience(draft, line)
-                      : withoutTaskFormAudience(draft),
-                  );
-                }
-                if (!on) return update(withoutTaskFormPerson(draft, choice.id));
-                // An edit gives the task to one person: a new pick replaces them.
-                update(
-                  mode === "edit"
-                    ? { ...draft, assigneeIds: [choice.id] }
-                    : withTaskFormPerson(draft, choice.id),
-                );
-              }}
+              picked={(choice) => taskFormWhoPicked(draft, choice)}
+              onToggle={(choice, on) =>
+                update(toggleTaskFormWho(draft, choice, on, mode === "edit"))
+              }
             />
           </PickRow>
           ) : null}
@@ -1025,10 +1006,11 @@ function TaskFormFrame({
             ) : null}
           </Group>
         ) : null}
-        {rows.grabs ? (
+        {rows.grabs || set ? (
+          // Who may claim it, or how many copies go out for a set.
           <Text style={styles.hint}>
             {set
-              ? taskWhoSetHint(set, people.directory, true)
+              ? taskWhoSetHint(set, people.directory, rows.grabs)
               : TASK_FORM_LABELS.upForGrabsHint(draft.assigneeIds.length)}
           </Text>
         ) : null}

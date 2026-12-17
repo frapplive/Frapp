@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useMyPermissions } from "@repo/hooks";
 import { existingTaskLine } from "@repo/hooks/similar-tasks";
 import {
+  suggestedTaskFormWho,
   useSuggestedTaskCard,
   type SuggestedTaskCard as Card,
   type SuggestedTaskOutcome,
@@ -213,14 +214,8 @@ function CardMenu({
           suggestionId: id,
           title: card.title,
           description: card.item.task.description ?? null,
-          // Everyone invited opens kept, until a pick replaces it (#7533).
-          assigneeIds: card.who?.kind === "people" ? card.who.userIds : [],
-          audience:
-            card.who?.kind === "invited"
-              ? "invited"
-              : card.who?.kind === "set"
-                ? card.who.set
-                : null,
+          // Everyone invited or a set opens kept, until a pick replaces it.
+          ...suggestedTaskFormWho(card.who),
           due: card.due,
           guessed: card.guessed,
         }),

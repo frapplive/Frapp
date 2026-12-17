@@ -1,15 +1,13 @@
 import { useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useMemberDisplayNames } from "@repo/hooks";
-import {
-  WHO_FINDER_WORDS,
-  type WhoChoice,
-} from "@repo/hooks/event-who-choices";
+import { WHO_FINDER_WORDS } from "@repo/hooks/event-who-choices";
 import {
   TASK_WHO_FINDER_WORDS,
+  taskPickedKeep,
+  taskPickedLineOf,
   taskPickedWhoHas,
   taskPickedWhoLabel,
-  taskWhoSetOf,
   toggleTaskPickedWho,
   useTaskWhoChoices,
   type TaskPickedLine,
@@ -25,12 +23,6 @@ import { Beside, type Box, openBeside } from "../ui/beside";
 import { Button } from "../ui/button";
 import { PickerPill, type PickerSize } from "../ui/picker";
 import { space } from "../theme";
-
-/** What a finder line picks: a set or a person. */
-function lineOf(choice: WhoChoice): TaskPickedLine {
-  const set = taskWhoSetOf(choice);
-  return set ? { kind: "set", set } : { kind: "person", userId: choice.id };
-}
 
 /**
  * Who an action item or a suggested task is for, as a chip that opens the
@@ -93,6 +85,7 @@ export function ActionItemWhoChip<W extends TaskPickedWho = ActionItemWho>({
   const people = useTaskWhoChoices({
     sets: offerSets,
     enabled: at !== null || who.kind === "set",
+    keep: taskPickedKeep(who),
   });
   const shown = taskPickedWhoLabel(
     who,
@@ -148,8 +141,8 @@ export function ActionItemWhoChip<W extends TaskPickedWho = ActionItemWho>({
                 }
               : undefined
           }
-          picked={(choice) => taskPickedWhoHas(who, lineOf(choice))}
-          onToggle={(choice, on) => toggle(lineOf(choice), on)}
+          picked={(choice) => taskPickedWhoHas(who, taskPickedLineOf(choice))}
+          onToggle={(choice, on) => toggle(taskPickedLineOf(choice), on)}
         />
         {onDone ? (
           <View style={styles.done}>

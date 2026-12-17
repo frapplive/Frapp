@@ -20,7 +20,11 @@ import { useMeeting } from "./use-meetings";
 import { useNow } from "./use-now";
 import { useOpenTasks, type OpenTask } from "./use-open-tasks";
 import { usePointWords } from "./use-point-words";
-import { taskWhoSetOf, useTaskWhoChoices } from "./task-who-finder";
+import {
+  taskWhoSetOf,
+  useTaskWhoChoices,
+  type TaskWhoKeepIds,
+} from "./task-who-finder";
 import { taskPageFacts, type TaskPageFact } from "./use-task-page";
 import { useMyPermissions } from "./use-user";
 
@@ -200,11 +204,24 @@ function targetOfChoice(choice: WhoChoice): TaskWhoTarget {
 /**
  * The Who can claim finder's lines: the task finder's tiers, roles,
  * classes and people (`taskWhoChoicesOf`), with no chapter line, since
- * nothing picked is the whole chapter.
+ * nothing picked is the whole chapter. The posting's own answer stays
+ * listed, even a tier of one role or a role nobody active holds now.
  */
-export function usePostingWhoChoices() {
-  const { choices, loading } = useTaskWhoChoices({ chapter: false });
+export function usePostingWhoChoices(posting: OpenTask) {
+  const { choices, loading } = useTaskWhoChoices({
+    chapter: false,
+    keep: postingWhoKeep(taskWhoOf(posting)),
+  });
   return { choices, loading };
+}
+
+/** What Who can claim keeps listed: its set, or its people. */
+export function postingWhoKeep(who: TaskWho | null): TaskWhoKeepIds {
+  if (!who) return {};
+  if (who.kind === "person") return { userIds: [who.userId] };
+  const { target } = who;
+  if (target.kind === "people") return { userIds: target.userIds };
+  return { sets: [target] };
 }
 
 /**

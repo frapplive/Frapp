@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { useMyPermissions } from "@repo/hooks";
 import { existingTaskLine } from "@repo/hooks/similar-tasks";
 import {
+  suggestedTaskFormWho,
   useSuggestedTaskCard,
   type SuggestedTaskCard as Card,
   type SuggestedTaskOutcome,
@@ -74,14 +75,8 @@ export function SuggestedTaskCard({
           seed: {
             title: card.title,
             description: card.item.task.description ?? null,
-            assigneeIds: card.who?.kind === "people" ? card.who.userIds : [],
-            // Everyone invited opens kept, until a pick replaces it (#7533).
-            audience:
-              card.who?.kind === "invited"
-                ? "invited"
-                : card.who?.kind === "set"
-                  ? card.who.set
-                  : null,
+            // Everyone invited or a set opens kept, until a pick replaces it.
+            ...suggestedTaskFormWho(card.who),
             due: card.due,
           },
           create: card.createWith,

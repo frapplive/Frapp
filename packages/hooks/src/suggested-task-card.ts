@@ -59,6 +59,22 @@ import type { TaskPickedWho } from "./task-who-finder";
  */
 export type SuggestedTaskWho = Exclude<TaskPickedWho, { kind: "nobody" }> | null;
 
+/**
+ * The card's who as the task form opens with it (Change before creating):
+ * its people, or Everyone invited or a set kept until a pick replaces it
+ * (#7533).
+ */
+export function suggestedTaskFormWho(who: SuggestedTaskWho): {
+  assigneeIds: string[];
+  audience: "invited" | TaskWhoSet | null;
+} {
+  return {
+    assigneeIds: who?.kind === "people" ? who.userIds : [],
+    audience:
+      who?.kind === "invited" ? "invited" : who?.kind === "set" ? who.set : null,
+  };
+}
+
 /** What the officer changed on a card before deciding it. */
 export interface SuggestedTaskPick {
   /**

@@ -2,17 +2,24 @@ import { describe, expect, it } from "vitest";
 import {
   TASK_WHO_FINDER_WORDS,
   sameTaskWhoSet,
+  TASK_PICKED_INVITED,
+  taskFormKeep,
+  taskFormWhoPicked,
+  taskPickedKeep,
+  taskPickedLineOf,
   taskPickedWhoHas,
   taskPickedWhoLabel,
+  taskWhoChoicesIn,
   taskWhoChoicesOf,
-  taskWhoSetChip,
   taskWhoSetHint,
   taskWhoSetKey,
-  taskWhoSetName,
+  taskWhoSetLabel,
   taskWhoSetOf,
+  toggleTaskFormWho,
   toggleTaskPickedWho,
   type TaskPickedWho,
 } from "./task-who-finder";
+import { taskFormDraftFrom } from "@repo/chat-core/task-form";
 import { buildWhoDirectory, EVERYONE_IN_CHAPTER } from "./task-who-picker";
 
 /**
@@ -74,6 +81,37 @@ describe("taskWhoChoicesOf", () => {
     expect(lines.some((line) => line.id === "everyone" || line.id === "alumni")).toBe(false);
   });
 
+  it("keeps the answer it holds listed, though its rules would leave it out", () => {
+    const lines = taskWhoChoicesOf(directory, {
+      keep: {
+        sets: [
+          { kind: "tier", id: "t-chairs" },
+          { kind: "role", id: "nobody" },
+        ],
+        people: [
+          { userId: "u-old", name: "Old Timer" },
+          { userId: "u-sam", name: "ignored" },
+        ],
+      },
+    });
+    expect(lines.some((line) => line.id === "tier:t-chairs")).toBe(true);
+    expect(lines.some((line) => line.id === "nobody")).toBe(true);
+    expect(lines.filter((line) => line.id === "u-sam")).toHaveLength(1);
+    expect(lines.at(-1)).toMatchObject({ id: "u-old", name: "Old Timer" });
+  });
+
+  it("names an alumnus the directory leaves out from the members read", () => {
+    const read = taskWhoChoicesIn(
+      directory,
+      { keep: { userIds: ["u-old"] } },
+      false,
+      new Map([["u-old", "Old Timer"]]),
+    );
+    expect(read.personName("u-old")).toBe("Old Timer");
+    expect(read.personName("u-sam")).toBe("Sam Lee");
+    expect(read.choices.some((line) => line.id === "u-old")).toBe(true);
+  });
+
   it("lists people alone without sets, and no chapter line where asked", () => {
     expect(
       taskWhoChoicesOf(directory, { sets: false }).every(
@@ -107,10 +145,9 @@ describe("a set's key, name and words", () => {
 
   it("names a set on People's chip, and says who gets it", () => {
     const exec = { kind: "tier", id: "t-exec" } as const;
-    expect(taskWhoSetName(exec, directory)).toBe("Exec board");
-    expect(taskWhoSetChip(exec, directory, false)).toBe("Everyone in Exec board");
-    expect(taskWhoSetChip(exec, directory, true)).toBe("Someone in Exec board");
-    expect(taskWhoSetChip({ kind: "chapter" }, directory, true)).toBe(
+    expect(taskWhoSetLabel(exec, directory, false)).toBe("Everyone in Exec board");
+    expect(taskWhoSetLabel(exec, directory, true)).toBe("Someone in Exec board");
+    expect(taskWhoSetLabel({ kind: "chapter" }, directory, true)).toBe(
       "Anyone in the chapter",
     );
     expect(taskWhoSetHint(exec, directory, false)).toBe(
@@ -119,8 +156,10 @@ describe("a set's key, name and words", () => {
     expect(taskWhoSetHint(exec, directory, true)).toBe(
       "One of 2 members takes it. It goes on Up for grabs.",
     );
-    // A set the chapter's read doesn't hold yet still reads as something.
-    expect(taskWhoSetName({ kind: "role", id: "gone" }, directory)).toBe("Role");
+    // A set the chapter's read doesn't hold yet reads as a group task's does.
+    expect(taskWhoSetLabel({ kind: "role", id: "gone" }, directory, false)).toBe(
+      "Everyone in a role",
+    );
   });
 });
 
@@ -140,13 +179,66 @@ describe("the suggested-task chip's picks", () => {
   });
 
   it("names the set on the chip", () => {
-    expect(taskPickedWhoLabel(exec, () => "", directory)).toBe("Exec board");
+    // As the task form's chip says it, so Change before creating reads alike.
+    expect(taskPickedWhoLabel(exec, () => "", directory)).toBe(
+      "Everyone in Exec board",
+    );
     expect(
       taskPickedWhoLabel({ kind: "nobody" }, () => "", directory),
     ).toBeNull();
   });
 
+  it("reads Everyone invited, a set and a person off their lines", () => {
+    expect(taskPickedLineOf(TASK_PICKED_INVITED)).toEqual({ kind: "invited" });
+    expect(
+      taskPickedLineOf({ kind: "role", id: "tier:t-exec", name: "Exec board" }),
+    ).toEqual(exec);
+    expect(taskPickedLineOf({ kind: "person", id: "u-sam", name: "Sam" })).toEqual({
+      kind: "person",
+      userId: "u-sam",
+    });
+    expect(taskPickedKeep(exec)).toEqual({ sets: [exec.set] });
+    expect(taskPickedKeep({ kind: "people", userIds: ["u-old"] })).toEqual({
+      userIds: ["u-old"],
+    });
+  });
+
   it("uses the finder's own words", () => {
     expect(TASK_WHO_FINDER_WORDS.search).toBe("Find a name, role or tier");
+  });
+});
+
+describe("the task form's People finder", () => {
+  const rush = { kind: "role", id: "rush", name: "Rush Chair" } as const;
+  const sam = { kind: "person", id: "u-sam", name: "Sam Lee" } as const;
+  const alex = { kind: "person", id: "u-alex", name: "Alex Kim" } as const;
+
+  it("lets a set replace the people, and a person replace the set", () => {
+    const withSam = toggleTaskFormWho(taskFormDraftFrom(), sam, true, false);
+    expect(withSam.assigneeIds).toEqual(["u-sam"]);
+    const withRush = toggleTaskFormWho(withSam, rush, true, false);
+    expect(withRush).toMatchObject({
+      assigneeIds: [],
+      audience: { kind: "role", id: "rush" },
+    });
+    expect(taskFormWhoPicked(withRush, rush)).toBe(true);
+    expect(taskFormWhoPicked(withRush, sam)).toBe(false);
+    expect(taskFormKeep(withRush)).toEqual({
+      sets: [{ kind: "role", id: "rush" }],
+      userIds: [],
+    });
+    const back = toggleTaskFormWho(withRush, alex, true, false);
+    expect(back).toMatchObject({ assigneeIds: ["u-alex"], audience: null });
+    expect(toggleTaskFormWho(withRush, rush, false, false).audience).toBeNull();
+  });
+
+  it("replaces the one person on an edit", () => {
+    const withSam = toggleTaskFormWho(taskFormDraftFrom(), sam, true, true);
+    expect(toggleTaskFormWho(withSam, alex, true, true).assigneeIds).toEqual([
+      "u-alex",
+    ]);
+    expect(
+      toggleTaskFormWho(withSam, sam, false, true).assigneeIds,
+    ).toEqual([]);
   });
 });

@@ -1,18 +1,32 @@
 import { useMemo } from "react";
 import {
-  TASK_AUDIENCE_COPY,
+  taskFormSet,
+  withTaskFormAudience,
+  withTaskFormPerson,
+  withoutTaskFormAudience,
+  withoutTaskFormPerson,
+  type TaskFormDraft,
+} from "@repo/chat-core/task-form";
+import {
+  ACTION_ITEM_INVITED_ID,
+  MINUTES_DRAFT_COPY,
   actionItemWhoLabel,
   toggleActionItemWho,
   type ActionItemWho,
+  type TaskWho,
   type TaskWhoSet,
 } from "@repo/validation";
+import { memberLabel } from "./display-names";
 import type { WhoChoice } from "./event-who-choices";
 import {
   CLASSES_HEADING,
   EVERYONE_IN_CHAPTER,
+  personName,
+  whoHint,
+  whoLabel,
   type WhoDirectory,
-  type WhoSet,
 } from "./task-who-picker";
+import { useMembers } from "./use-members";
 import { useWhoDirectory } from "./use-who-directory";
 
 /**
@@ -88,70 +102,46 @@ export function sameTaskWhoSet(
   return taskWhoSetKey(a) === taskWhoSetKey(b);
 }
 
-/** The directory's entry for a set; null for the chapter or one it lacks. */
-function setIn(set: TaskWhoSet, directory: WhoDirectory): WhoSet | null {
-  if (set.kind === "chapter") return null;
-  const found = directory.sets.get(set.id);
-  return found && found.kind === set.kind ? found : null;
-}
-
 /**
- * A set's name as a chip says it: "Everyone in the chapter", "Exec board".
- * One the directory doesn't hold yet (still loading, or since deleted)
- * reads by its kind, so a chip never reads blank.
+ * A set as People's chip says it: "Everyone in Exec board", or, up for
+ * grabs, "Someone in Exec board" (the chapter: "Everyone", "Anyone in the
+ * chapter"). The words are a group task's own (`whoLabel`), so the form,
+ * the suggested-task card and a group task's tile read one pick alike.
  */
-export function taskWhoSetName(
-  set: TaskWhoSet,
-  directory: WhoDirectory,
-): string {
-  if (set.kind === "chapter") return EVERYONE_IN_CHAPTER;
-  const found = setIn(set, directory);
-  if (found) return found.name;
-  return set.kind === "tier" ? "Tier" : set.kind === "group" ? "Class" : "Role";
-}
-
-/**
- * A set as People's chip says it on the task form: "Everyone in Exec
- * board", or, up for grabs, "Someone in Exec board" (the chapter: "Anyone
- * in the chapter"), as a group task's tile and a posting read.
- */
-export function taskWhoSetChip(
+export function taskWhoSetLabel(
   set: TaskWhoSet,
   directory: WhoDirectory,
   upForGrabs: boolean,
 ): string {
-  if (set.kind === "chapter") {
-    return upForGrabs ? TASK_AUDIENCE_COPY.anyone : EVERYONE_IN_CHAPTER;
-  }
-  const name = taskWhoSetName(set, directory);
-  return upForGrabs
-    ? TASK_AUDIENCE_COPY.someoneIn(name)
-    : TASK_AUDIENCE_COPY.everyoneIn(name);
-}
-
-/** How many active members a set reaches now. */
-export function taskWhoSetCount(
-  set: TaskWhoSet,
-  directory: WhoDirectory,
-): number {
-  if (set.kind === "chapter") return directory.activeIds.length;
-  return setIn(set, directory)?.memberIds.length ?? 0;
+  return whoLabel(whoOfSet(set, upForGrabs), directory) ?? "";
 }
 
 /**
  * The line under People while a set is picked: "Each of 6 members gets
- * their own copy.", or, up for grabs, how many may claim it.
+ * their own copy.", or, up for grabs, how many may claim it (`whoHint`).
  */
 export function taskWhoSetHint(
   set: TaskWhoSet,
   directory: WhoDirectory,
   upForGrabs: boolean,
 ): string {
-  const count = taskWhoSetCount(set, directory);
-  if (upForGrabs) return TASK_AUDIENCE_COPY.someoneHint(count);
-  return set.kind === "chapter"
-    ? TASK_AUDIENCE_COPY.everyoneHint(count)
-    : TASK_AUDIENCE_COPY.eachHint(count);
+  return whoHint(whoOfSet(set, upForGrabs), directory) ?? "";
+}
+
+function whoOfSet(set: TaskWhoSet, upForGrabs: boolean): TaskWho {
+  return { kind: upForGrabs ? "someone" : "each", target: set };
+}
+
+/**
+ * What a finder keeps listed although its own rules would leave it out:
+ * the answer it already holds. A posting open to a tier of one role, a role
+ * whose holders have all left, or a task given to someone since made an
+ * alumnus still shows ticked, so it can be seen and unticked.
+ */
+export interface TaskWhoKeep {
+  sets?: readonly TaskWhoSet[];
+  /** People, with the name to show for one the directory doesn't hold. */
+  people?: readonly { userId: string; name: string }[];
 }
 
 /**
@@ -163,9 +153,11 @@ export function taskWhoSetHint(
  */
 export function taskWhoChoicesOf(
   directory: WhoDirectory,
-  options: { sets?: boolean; chapter?: boolean } = {},
+  options: { sets?: boolean; chapter?: boolean; keep?: TaskWhoKeep } = {},
 ): WhoChoice[] {
   const lines: WhoChoice[] = [];
+  const kept = (set: TaskWhoSet) =>
+    (options.keep?.sets ?? []).some((held) => sameTaskWhoSet(held, set));
   if (options.sets ?? true) {
     const heading = TASK_WHO_FINDER_WORDS.sets;
     if ((options.chapter ?? true) && directory.activeIds.length > 0) {
@@ -178,7 +170,9 @@ export function taskWhoChoicesOf(
       });
     }
     for (const tier of directory.tiers) {
-      if (tier.set && tier.roles.length > 1 && tier.set.memberIds.length > 0) {
+      if (!tier.set) continue;
+      const offered = tier.roles.length > 1 && tier.set.memberIds.length > 0;
+      if (offered || kept({ kind: "tier", id: tier.set.id })) {
         lines.push({
           kind: "role",
           id: `${TIER_PREFIX}${tier.set.id}`,
@@ -190,7 +184,8 @@ export function taskWhoChoicesOf(
     }
     for (const tier of directory.tiers) {
       for (const role of tier.roles) {
-        if (role.memberIds.length === 0) continue;
+        const offered = role.memberIds.length > 0;
+        if (!offered && !kept({ kind: "role", id: role.id })) continue;
         lines.push({
           kind: "role",
           id: role.id,
@@ -218,6 +213,15 @@ export function taskWhoChoicesOf(
       section: TASK_WHO_FINDER_WORDS.people,
     });
   }
+  for (const person of options.keep?.people ?? []) {
+    if (directory.byId.has(person.userId)) continue;
+    lines.push({
+      kind: "person",
+      id: person.userId,
+      name: person.name,
+      section: TASK_WHO_FINDER_WORDS.people,
+    });
+  }
   return lines;
 }
 
@@ -225,45 +229,98 @@ export interface TaskWhoChoices {
   choices: WhoChoice[];
   directory: WhoDirectory;
   loading: boolean;
-  nameOf: (set: TaskWhoSet) => string;
-  countOf: (set: TaskWhoSet) => number;
+  /**
+   * A person's name: the directory's, or, for an alumnus it leaves out, the
+   * members read's, so a task given before they left still names them.
+   */
+  personName: (userId: string) => string;
+}
+
+/** What {@link useTaskWhoChoices} keeps listed: sets, and people by id. */
+export interface TaskWhoKeepIds {
+  sets?: readonly TaskWhoSet[];
+  userIds?: readonly string[];
 }
 
 /**
  * The finder's lines for this chapter. `sets` off for a finder that gives
  * a task to people only (an Edit, an action item's task, a chat's task);
- * `enabled` off until it is drawn.
+ * `enabled` off until it is drawn; `keep` the answer it holds now.
  */
 export function useTaskWhoChoices(
-  options: { sets?: boolean; chapter?: boolean; enabled?: boolean } = {},
+  options: {
+    sets?: boolean;
+    chapter?: boolean;
+    enabled?: boolean;
+    keep?: TaskWhoKeepIds;
+  } = {},
 ): TaskWhoChoices {
   const sets = options.sets ?? true;
   const chapter = options.chapter ?? true;
   const read = useWhoDirectory({ groups: sets, enabled: options.enabled });
+  // The same members read the directory draws from: it holds the alumni the
+  // directory leaves out, for a name only.
+  const members = useMembers({ enabled: options.enabled ?? true });
   const { directory } = read;
   const loading =
     read.people === "loading" || (sets && read.sets === "loading");
+  const keepSets = options.keep?.sets;
+  const keepIds = options.keep?.userIds;
+  const keepKey = JSON.stringify([keepSets ?? [], keepIds ?? []]);
+  const names = useMemo(() => {
+    const out = new Map<string, string>();
+    for (const row of members.data ?? []) {
+      const userId = row.user_id ? String(row.user_id) : "";
+      if (userId && !directory.byId.has(userId)) {
+        out.set(userId, memberLabel(row.display_name, userId));
+      }
+    }
+    return out;
+  }, [members.data, directory]);
   return useMemo(
-    () => taskWhoChoicesIn(directory, { sets, chapter }, loading),
-    [directory, sets, chapter, loading],
+    () =>
+      taskWhoChoicesIn(
+        directory,
+        { sets, chapter, keep: { sets: keepSets, userIds: keepIds } },
+        loading,
+        names,
+      ),
+    // keepKey stands for keepSets and keepIds, which callers build inline.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [directory, sets, chapter, loading, names, keepKey],
   );
 }
 
 /**
  * {@link useTaskWhoChoices} over a directory already built: the hook
- * itself, and specs that stand a chapter in for the reads.
+ * itself, and specs that stand a chapter in for the reads. `names` are the
+ * people the directory leaves out (alumni), by id.
  */
 export function taskWhoChoicesIn(
   directory: WhoDirectory,
-  options: { sets?: boolean; chapter?: boolean } = {},
+  options: { sets?: boolean; chapter?: boolean; keep?: TaskWhoKeepIds } = {},
   loading = false,
+  names: ReadonlyMap<string, string> = new Map(),
 ): TaskWhoChoices {
+  const personNameOf = (userId: string) =>
+    directory.byId.get(userId)?.name ??
+    names.get(userId) ??
+    personName(userId, directory);
   return {
-    choices: taskWhoChoicesOf(directory, options),
+    choices: taskWhoChoicesOf(directory, {
+      sets: options.sets,
+      chapter: options.chapter,
+      keep: {
+        sets: options.keep?.sets,
+        people: (options.keep?.userIds ?? []).map((userId) => ({
+          userId,
+          name: personNameOf(userId),
+        })),
+      },
+    }),
     directory,
     loading,
-    nameOf: (set) => taskWhoSetName(set, directory),
-    countOf: (set) => taskWhoSetCount(set, directory),
+    personName: personNameOf,
   };
 }
 
@@ -315,6 +372,71 @@ export function taskPickedWhoLabel(
   nameOf: (userId: string) => string,
   directory: WhoDirectory,
 ): string | null {
-  if (who.kind === "set") return taskWhoSetName(who.set, directory);
+  if (who.kind === "set") return taskWhoSetLabel(who.set, directory, false);
   return actionItemWhoLabel(who, nameOf);
+}
+
+/** The chip's finder's first line: everyone the meeting invites (#6449). */
+export const TASK_PICKED_INVITED: WhoChoice = {
+  kind: "role",
+  id: ACTION_ITEM_INVITED_ID,
+  name: MINUTES_DRAFT_COPY.everyoneInvited,
+};
+
+/** What a line of the chip's finder picks: Everyone invited, a set, or a person. */
+export function taskPickedLineOf(choice: WhoChoice): TaskPickedLine {
+  if (choice.kind === "role" && choice.id === ACTION_ITEM_INVITED_ID) {
+    return { kind: "invited" };
+  }
+  const set = taskWhoSetOf(choice);
+  return set ? { kind: "set", set } : { kind: "person", userId: choice.id };
+}
+
+/** What the chip's finder keeps listed: the set or the people it holds. */
+export function taskPickedKeep(who: TaskPickedWho): TaskWhoKeepIds {
+  if (who.kind === "set") return { sets: [who.set] };
+  if (who.kind === "people") return { userIds: who.userIds };
+  return {};
+}
+
+/** Whether the task form's People finder shows a line ticked. */
+export function taskFormWhoPicked(
+  draft: Pick<TaskFormDraft, "assigneeIds" | "audience">,
+  choice: WhoChoice,
+): boolean {
+  const line = taskWhoSetOf(choice);
+  return line
+    ? sameTaskWhoSet(line, taskFormSet(draft))
+    : draft.assigneeIds.includes(choice.id);
+}
+
+/**
+ * A tick in the task form's People finder: a set replaces the people, and a
+ * person replaces the set. An edit gives the task to one person, so there a
+ * new pick replaces them.
+ */
+export function toggleTaskFormWho(
+  draft: TaskFormDraft,
+  choice: WhoChoice,
+  on: boolean,
+  oneOnly: boolean,
+): TaskFormDraft {
+  const line = taskWhoSetOf(choice);
+  if (line) {
+    return on
+      ? withTaskFormAudience(draft, line)
+      : withoutTaskFormAudience(draft);
+  }
+  if (!on) return withoutTaskFormPerson(draft, choice.id);
+  return oneOnly
+    ? { ...draft, assigneeIds: [choice.id], audience: null }
+    : withTaskFormPerson(draft, choice.id);
+}
+
+/** What the task form's People finder keeps listed: its set and people. */
+export function taskFormKeep(
+  draft: Pick<TaskFormDraft, "assigneeIds" | "audience">,
+): TaskWhoKeepIds {
+  const set = taskFormSet(draft);
+  return { sets: set ? [set] : [], userIds: draft.assigneeIds };
 }

@@ -265,7 +265,7 @@ function WhoCanClaim({
   onWho: (who: TaskWho | null) => void;
   onAssign: (userId: string) => void;
 }) {
-  const choices = usePostingWhoChoices();
+  const choices = usePostingWhoChoices(page.posting);
   const people = useWhoChoices({ roles: false });
   const who = usePostingWhoDraft(page.posting, onWho);
   // The person Assign handed it to, while that answer is on its way.
