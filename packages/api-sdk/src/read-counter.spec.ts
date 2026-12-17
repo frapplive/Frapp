@@ -39,7 +39,18 @@ describe("the API read count (#7604)", () => {
       vi.fn(async () => new Response("{}", { status: 200 })),
     );
     await client.GET("/health");
+    expect(answered).toHaveBeenLastCalledWith(true);
     expect(answered).toHaveBeenCalledTimes(1);
+
+    // A non-2xx answer is a failed read: a retry may follow.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("busy", { status: 429 })),
+    );
+    await client.GET("/health");
+    expect(answered).toHaveBeenLastCalledWith(false);
+    answered.mockClear();
+    heard.mockClear();
 
     vi.stubGlobal(
       "fetch",
@@ -48,7 +59,8 @@ describe("the API read count (#7604)", () => {
       }),
     );
     await expect(client.GET("/health")).rejects.toThrow();
-    expect(answered).toHaveBeenCalledTimes(2);
+    expect(answered).toHaveBeenLastCalledWith(false);
+    expect(answered).toHaveBeenCalledTimes(1);
 
     vi.useFakeTimers();
     try {
@@ -59,21 +71,23 @@ describe("the API read count (#7604)", () => {
       const hung = client.GET("/health").catch((error: unknown) => error);
       await vi.advanceTimersByTimeAsync(120_000);
       expect(await hung).toBeInstanceOf(Error);
-      expect(answered).toHaveBeenCalledTimes(3);
+      expect(answered).toHaveBeenLastCalledWith(false);
+      expect(answered).toHaveBeenCalledTimes(2);
     } finally {
       vi.useRealTimers();
     }
 
     // A write is not a read: nothing to answer.
-    noteApiRequest("POST")();
-    expect(heard).toHaveBeenCalledTimes(3);
-    expect(answered).toHaveBeenCalledTimes(3);
+    noteApiRequest("POST")(true);
+    expect(heard).toHaveBeenCalledTimes(2);
+    expect(answered).toHaveBeenCalledTimes(2);
 
     // Answering twice counts once.
     const done = noteApiRequest("GET");
-    done();
-    done();
-    expect(answered).toHaveBeenCalledTimes(4);
+    done(true);
+    done(false);
+    expect(answered).toHaveBeenCalledTimes(3);
+    expect(answered).toHaveBeenLastCalledWith(true);
     off();
   });
 

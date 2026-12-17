@@ -69,6 +69,7 @@ export function messageTitleSuite(app: string, build: TitleClientFactory) {
     lateMs: 0,
     apiReads: 1,
     apiPending: 1,
+    apiFailed: 0,
     cause: "network",
   });
 

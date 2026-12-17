@@ -8,7 +8,7 @@
  * an event with an exception from that exception, and with no type it falls
  * back to the top in-app frame's function. So the stalled-screen alarm
  * arrived titled `gate.onStall`, as did its email, instead of
- * `Screen stalled on loading: <screen>`.
+ * `Screen stalled on loading: <screen> (<cause>)`.
  *
  * This removes that one shape, so Sentry titles the event from `message`.
  * Everything else is left as it is:

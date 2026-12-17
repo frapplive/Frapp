@@ -207,6 +207,7 @@ const fetchWithTimeout =
     // The click-to-content timer's read count (#7604): one per trip, and
     // answered once it is in or has failed (#8162).
     const answered = noteApiRequest(request.method);
+    let ok = false;
     const controller = new AbortController();
     const callerSignal = request.signal as AbortSignal | null | undefined;
     // Never removed: a stream's body outlives this function, and the caller
@@ -232,10 +233,14 @@ const fetchWithTimeout =
         globalThis.fetch(request, { ...init, signal: controller.signal }),
         timedOut,
       ]);
-      if (isStream(response)) return response;
+      if (isStream(response)) {
+        ok = response.ok;
+        return response;
+      }
       const body = NULL_BODY_STATUSES.has(response.status)
         ? null
         : await Promise.race([response.text(), timedOut]);
+      ok = response.ok;
       return new Response(body, {
         status: response.status,
         statusText: response.statusText,
@@ -243,7 +248,7 @@ const fetchWithTimeout =
       });
     } finally {
       clearTimeout(timer);
-      answered();
+      answered(ok);
     }
   };
 
