@@ -220,11 +220,14 @@ export function useDirectory(input: {
     };
   }, [roles, council]);
   const split = activeRole !== undefined;
+  // The lists wait for the roles they're told apart by, so a list never
+  // opens holding everyone and then shrinks; a failed read keeps one list.
+  const rolesKnown = rolesRead.data !== undefined || rolesRead.isError;
   const list: DirectoryList =
     (input.list === "invited" && !canInvite) ||
     (input.list === "alumni" && council) ||
-    (input.list === "all" && !split) ||
-    (input.list === "new" && !newRole)
+    (rolesKnown && input.list === "all" && !split) ||
+    (rolesKnown && input.list === "new" && !newRole)
       ? "actives"
       : input.list;
   const { reach } = useMemberPhoneReach();
@@ -661,11 +664,12 @@ export function useDirectory(input: {
 
   const invited = invitedRead.data;
   return {
-    status: membersRead.data
-      ? ("ready" as const)
-      : membersRead.isError
-        ? ("error" as const)
-        : ("loading" as const),
+    status:
+      membersRead.data && rolesKnown
+        ? ("ready" as const)
+        : membersRead.isError
+          ? ("error" as const)
+          : ("loading" as const),
     error: membersRead.error,
     retry: () => void membersRead.refetch(),
     /** The list shown: the one asked for, or Actives for Invited without members:invite. */

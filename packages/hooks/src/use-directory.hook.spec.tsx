@@ -284,6 +284,13 @@ describe("useDirectory", () => {
     ]);
   });
 
+  test("waits for the roles before it draws a list, so none shrinks", () => {
+    vi.mocked(useRoles).mockReturnValue(read(undefined));
+    const { result } = renderHook(() => useDirectory({ ...base, list: "all" }));
+    expect(result.current.status).toBe("loading");
+    expect(result.current.list).toBe("all");
+  });
+
   test("a chapter without an Actives role keeps one list of everyone", () => {
     vi.mocked(useRoles).mockReturnValue(
       read(ROLES.filter((role) => role.system_key !== "MEMBER")),
