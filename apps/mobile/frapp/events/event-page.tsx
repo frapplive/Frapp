@@ -251,6 +251,17 @@ export function EventScreen({
   const minutesStart = useMinutesStart(page.status === "ready" ? page : null, {
     onRecord: record,
   });
+  // While the meeting is on, once this reader's minutes are under way (this
+  // meeting's recording on its way to them, or their own draft once it has
+  // words) there is nothing left to start: the bar offers no Start minutes or
+  // Minutes, only Take attendance while it is owed, and Edit minutes is in
+  // the ⋯ (Paul, 2026-12-16, #7990: "get rid of the option to have anything
+  // there in the bottom"). An empty draft of theirs keeps Minutes, the one
+  // way back to it, and to Record after a start that didn't go ahead.
+  const minutesUnderWay =
+    page.status === "ready" &&
+    page.phase === "live" &&
+    (recorder.underWay || (!!minutesStart?.draftId && draft !== null));
 
   // Before it starts, in the two hours ahead: Start now, for whoever may
   // edit it.
@@ -303,18 +314,20 @@ export function EventScreen({
       bar={
         // The recorder holds the bar from the press on Record until the
         // recording stops (or its note box does, over the keyboard). While
-        // the recording is saved and sent the bar is Take attendance alone,
-        // if it is still owed. Otherwise, while the meeting is on, Start
-        // minutes is the white button, even once the draft has words (Post
-        // waits for the meeting to end), with Take attendance beside it
-        // until everyone invited is marked; while another phone records the
-        // meeting it only writes by hand. After it, a draft's bar is
+        // the recording is saved and sent, and while the meeting is on and
+        // its minutes are under way (`minutesUnderWay`), the bar is Take
+        // attendance alone, if it is still owed (Post waits for the meeting
+        // to end). Otherwise, while the meeting is on, Start minutes is the
+        // white button (Minutes over the reader's own empty draft), with
+        // Take attendance beside it until everyone invited is marked; while
+        // another phone records the meeting it offers no Record. After it,
+        // a draft's bar is
         // Post minutes alone. A meeting that is over has no bar at all:
         // people open it to read its minutes, so Edit attendance, rarely
         // needed by then, is a row in its ⋯ (Paul, 2026-12-14, #7976). In
         // the two hours before, whoever may edit it gets Start now.
         recorder.bar ??
-        (recorder.holding ? (
+        (recorder.holding || minutesUnderWay ? (
           attendLabel ? (
             <ActionBar main={{ label: attendLabel, onPress: openPeople }} />
           ) : undefined

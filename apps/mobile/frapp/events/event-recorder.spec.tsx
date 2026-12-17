@@ -507,6 +507,7 @@ describe("the page's bar while this phone records it", () => {
     await draw("m1");
     expect(recorder.bar).toBeUndefined();
     expect(recorder.holding).toBe(false);
+    expect(recorder.underWay).toBe(false);
     state.recorder = {
       phase: "uploading",
       subject,
@@ -518,7 +519,33 @@ describe("the page's bar while this phone records it", () => {
     expect(recorder.bar).toBeUndefined();
     // Still held: nothing else starts its minutes while it is sent.
     expect(recorder.holding).toBe(true);
+    expect(recorder.underWay).toBe(true);
     expect(recorder.recording).toBe(false);
+  });
+
+  // Paul, 2026-12-16 (#7990): once the recording had gone, the page's bar
+  // offered Record again while its minutes were being drafted.
+  it("stays under way once the recording has gone, while the server drafts it, and lets go after (#7990)", async () => {
+    state.recorder = { phase: "idle", refusal: null };
+    state.meetingNotes = true;
+    state.server = {
+      available: true,
+      blocked: null,
+      status: "transcribing",
+    } as unknown as typeof state.server;
+    await draw("m1");
+    expect(recorder.holding).toBe(false);
+    expect(recorder.underWay).toBe(true);
+    expect(screenText(tree!)).toContain("Drafting minutes");
+    state.server = {
+      available: true,
+      blocked: null,
+      status: "none",
+    } as unknown as typeof state.server;
+    await redraw("m1");
+    expect(recorder.underWay).toBe(false);
+    state.server = null;
+    state.meetingNotes = false;
   });
 
   it("opens Settings from a refused microphone and lets go of the refusal, so the bar is the page's again", async () => {
@@ -528,6 +555,8 @@ describe("the page's bar while this phone records it", () => {
     };
     await draw("m1");
     expect(recorder.holding).toBe(false);
+    // A refused start leaves nothing under way: Record is offered again.
+    expect(recorder.underWay).toBe(false);
     await press(RECORDING_SCREEN_WORDS.settings);
     expect(state.clearRefusal).toHaveBeenCalledTimes(1);
     expect(state.run).toHaveBeenCalledWith("open_settings");
