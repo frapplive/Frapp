@@ -51,9 +51,10 @@ export function DesktopSignInPage() {
 
 function DesktopSignInFromAddress() {
   const params = useSearchParams();
-  // Read in the browser only (the standalone gate draws nothing on the
-  // server): the host picks which desktop app the link opens, and the page
-  // names that app, since a member may have both installed.
+  // Read in the browser only (`useSearchParams` puts this under Suspense,
+  // which the browser draws): the host picks which desktop app the link
+  // opens, and the page names that app, since a member may have both
+  // installed.
   const [hostname] = useState(() =>
     typeof window === "undefined" ? "" : window.location.hostname,
   );

@@ -158,7 +158,9 @@ const NEW_TREE_OUTSIDE_DASHBOARD: Readonly<Record<string, string>> = {
   "/x/found":
     "Founding a chapter, served at /found; today's app answers it with its chapter wizard over chat.",
   "/x/sign-in":
-    "Sign-in (#6564), served at /sign-in and /sign-up, today's (auth) pages.",
+    "Sign-in (#6564), served at /sign-in, today's (auth) page; /sign-up goes there at the flip.",
+  "/x/desktop-sign-in":
+    "The desktop app's browser hand-off, served at /desktop-sign-in, today's (auth) page.",
 };
 
 /**

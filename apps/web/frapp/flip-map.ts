@@ -333,7 +333,9 @@ export const AUTH_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
   // Password sign-up is dropped (Paul, 2026-12-17, #6460): Apple, Google
   // and the email code create the account at sign-in. Accounts that have a
   // password keep signing in with it there ("Have a password?").
+  // Its return (an invite's `/join?token=…`) rides along.
   "/sign-up": redirect("/sign-in", {
+    by: { redirectTo: "/sign-in?redirectTo=:redirectTo" },
     why: "password sign-up is dropped; sign-in creates the account",
   }),
   // The browser page a desktop app's Google or Apple sign-in ends on: it

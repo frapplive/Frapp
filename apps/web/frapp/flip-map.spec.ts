@@ -401,7 +401,9 @@ describe("every legacy web auth page has a home or a flip redirect", () => {
     });
     for (const page of Object.values(SIGN_IN_ROUTES)) {
       expect(
-        existsSync(path.join(APP, `(frapp)/(standalone)/x${page}/page.tsx`)),
+        ["(standalone)", "(handoff)"].some((group) =>
+          existsSync(path.join(APP, `(frapp)/${group}/x${page}/page.tsx`)),
+        ),
       ).toBe(true);
       expect(AUTH_STILL_BUILDING).not.toContain(page);
     }

@@ -102,7 +102,8 @@ export const NEW_FRAPP_ROUTES = Object.freeze([
  * (#6460). Leaving the preview needs no rule: today's app has a page there.
  *
  * And `/desktop-sign-in`, the browser page a desktop app's Google or Apple
- * sign-in ends on, which opens the app with the code (#4841). It isn't in
+ * sign-in ends on, which opens the app with the code (#4841), from
+ * `app/(frapp)/(handoff)/x/desktop-sign-in/`, behind no gate. It isn't in
  * the proxy's matcher at all, so it is reached signed out as sign-in is.
  */
 export const SIGN_IN_ROUTES = Object.freeze({
