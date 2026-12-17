@@ -5,7 +5,8 @@ import { faceInitials, faceLabel } from "@repo/validation";
 import { color, opacity, radius, size, space, text } from "../theme";
 import { Symbol, type SymbolName } from "./symbol";
 
-export type FaceSize = "small" | "base" | "medium" | "large" | "portrait";
+export type FaceSize =
+  "small" | "base" | "medium" | "large" | "card" | "portrait";
 export type FaceShape = "person" | "thing" | "notice";
 
 type FaceProps = {
@@ -26,8 +27,10 @@ type FaceProps = {
    */
   shape?: FaceShape;
   /**
-   * 24, 28, 36 or 40, as web's; `portrait`, 128, is the page's subject: your
-   * photo atop your own Profile when it has no poster (Paul, 2026-12-14).
+   * 24, 28, 36 or 40, as web's; `card`, 80, is the face a member's profile
+   * card leads with, over its band (Paul, 2026-12-17); `portrait`, 128, is
+   * the page's subject: your photo atop your own Profile when it has no
+   * poster (Paul, 2026-12-14).
    */
   size?: FaceSize;
   /**
@@ -191,10 +194,12 @@ const styles = StyleSheet.create({
   base: { width: size.face, height: size.face },
   medium: { width: size.faceMedium, height: size.faceMedium },
   large: { width: size.faceLarge, height: size.faceLarge },
+  card: { width: size.faceCard, height: size.faceCard },
   portrait: { width: size.facePortrait, height: size.facePortrait },
   lettersSmall: { ...text("caption", "bold"), color: color.textMuted },
   lettersMedium: { ...text("meta", "bold"), color: color.textMuted },
   lettersLarge: { ...text("label", "bold"), color: color.textMuted },
+  lettersCard: { ...text("displaySmall"), color: color.textMuted },
   lettersPortrait: { ...text("displayLarge"), color: color.textMuted },
 });
 
@@ -203,6 +208,7 @@ const SIZE = {
   base: styles.base,
   medium: styles.medium,
   large: styles.large,
+  card: styles.card,
   portrait: styles.portrait,
 } as const;
 
@@ -211,5 +217,6 @@ const LETTERS = {
   base: styles.lettersSmall,
   medium: styles.lettersMedium,
   large: styles.lettersLarge,
+  card: styles.lettersCard,
   portrait: styles.lettersPortrait,
 } as const;

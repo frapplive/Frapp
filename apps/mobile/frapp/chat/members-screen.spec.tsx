@@ -71,6 +71,7 @@ vi.mock("@repo/hooks/use-members", () => ({
     ),
     avatarFor: () => null,
     avatarTintFor: () => null,
+    roleColorFor: (id: string) => (id === "a" ? "#E5484D" : null),
   }),
 }));
 
@@ -147,7 +148,19 @@ describe("a channel's members on the phone", () => {
     expect(lines).not.toContain(SIDE_PANE_WORDS.notifications);
   });
 
-  it("opens a reader's page from their row (3D3)", async () => {
+  it("draws an officer's title in their role's colour (Paul, 2026-12-17)", async () => {
+    state.members = [member("a", true)];
+    await draw();
+    const title = tree!.root.find(
+      (node) =>
+        (node.type as unknown) === "Text" &&
+        node.props.children === "President",
+    );
+    const style = [title.props.style].flat(Infinity).filter(Boolean);
+    expect(Object.assign({}, ...style).color).toBe("#E5484D");
+  });
+
+  it("opens a reader's page from their row where no profile sheet is hosted (3D3)", async () => {
     state.members = [member("a", true)];
     await draw();
     const row = tree!.root.find(
