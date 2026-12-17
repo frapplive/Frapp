@@ -1,7 +1,12 @@
-import { useEffect } from "react";
-import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useRef } from "react";
+import {
+  useIsFocused,
+  useLocalSearchParams,
+  useNavigation,
+  type useRouter,
+} from "expo-router";
 import { standAsideForLanding } from "@/lib/chat/last-channel";
-import { HOME_PATH, isTabPath } from "./places";
+import { HOME_PATH, isOwnPath, isTabPath } from "./places";
 
 /** The slice of expo-router's router `landInApp` calls. */
 type LandingRouter = Pick<ReturnType<typeof useRouter>, "replace">;
@@ -12,11 +17,6 @@ export const LANDING_THEN_PARAM = "then";
 /** Chat home, carrying the page to open over it once it is up. */
 export function landingThenPath(path: string): string {
   return `${HOME_PATH}?${LANDING_THEN_PARAM}=${encodeURIComponent(path)}`;
-}
-
-/** Only a page of this app: one slash, never a scheme or another host. */
-function isAppPath(path: string): boolean {
-  return path.startsWith("/") && !path.startsWith("//");
 }
 
 /**
@@ -40,22 +40,31 @@ export function landInApp(router: LandingRouter, path?: string | null): void {
 
 /**
  * The Chat tab's half of `landInApp`: once it is in front, the page its
- * landing carried is pushed over it, and the param is dropped so a return to
- * Chat doesn't open it again. The launch jump to the last channel stands
- * aside for it.
+ * landing carried is pushed over it, and the param is dropped from the tab's
+ * own route so a return to Chat doesn't open it again. The param is dropped
+ * through the tab's own navigation, never the global router's, which in the
+ * commit the app's stack mounts in reaches the stack's parent, not the tab.
+ * A page already opened is not opened again while it is still carried. The
+ * launch jump to the last channel stands aside for it.
  */
 export function useLandingThen(push: (path: string) => void): void {
   const params = useLocalSearchParams<{ [LANDING_THEN_PARAM]?: string }>();
-  const router = useRouter();
+  const navigation = useNavigation<{
+    setParams: (params: Partial<Record<string, string>>) => void;
+  }>();
   const focused = useIsFocused();
   const then = params[LANDING_THEN_PARAM];
-  const page = typeof then === "string" && isAppPath(then) ? then : null;
+  const opened = useRef<string | null>(null);
   useEffect(() => {
-    if (!then || !focused) return;
-    // While the tab is in front, the router's params are the tab's own.
-    router.setParams({ [LANDING_THEN_PARAM]: undefined });
-    if (!page) return;
+    if (!then) {
+      opened.current = null;
+      return;
+    }
+    if (!focused || opened.current === then) return;
+    opened.current = then;
+    navigation.setParams({ [LANDING_THEN_PARAM]: undefined });
+    if (!isOwnPath(then)) return;
     standAsideForLanding();
-    push(page);
-  }, [then, page, focused, router, push]);
+    push(then);
+  }, [then, focused, navigation, push]);
 }

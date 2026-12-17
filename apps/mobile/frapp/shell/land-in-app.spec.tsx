@@ -68,7 +68,11 @@ describe("useLandingThen, the Chat tab's half", () => {
   });
 
   it("follows nothing outside the app, but still drops the param", () => {
-    for (const then of ["https://elsewhere.example/x", "//elsewhere.example"]) {
+    for (const then of [
+      "https://elsewhere.example/x",
+      "//elsewhere.example",
+      "/\\elsewhere.example",
+    ]) {
       vi.mocked(useLocalSearchParams).mockReturnValue({ then });
       const push = vi.fn();
       act(() => {
@@ -77,6 +81,26 @@ describe("useLandingThen, the Chat tab's half", () => {
       expect(push).not.toHaveBeenCalled();
       expect(router.setParams).toHaveBeenCalledWith({ then: undefined });
     }
+  });
+
+  it("opens the page once while the param is still carried, as on a return to Chat", async () => {
+    vi.mocked(useLocalSearchParams).mockReturnValue({
+      then: "/event?id=e1",
+    });
+    const push = vi.fn();
+    let tree!: ReturnType<typeof create>;
+    act(() => {
+      tree = create(<Tab push={push} />);
+    });
+    // Back from the page: the tab is in front again, its param not yet gone.
+    const { __blur, __refocus } = (await import("expo-router")) as unknown as {
+      __blur: () => void;
+      __refocus: () => void;
+    };
+    act(() => __blur());
+    act(() => __refocus());
+    act(() => tree.update(<Tab push={push} />));
+    expect(push).toHaveBeenCalledTimes(1);
   });
 
   it("does nothing on a plain visit to Chat", () => {

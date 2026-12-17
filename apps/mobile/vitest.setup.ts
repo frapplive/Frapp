@@ -289,6 +289,9 @@ vi.mock("expo-router", () => {
       for (const listener of [...navListeners]) listener();
     },
     useRouter: () => router,
+    // A screen's own navigation (`useNavigation`); its `setParams` is the
+    // router's mock, so a spec reads either.
+    useNavigation: () => router,
     // The imperative router (`lib/chat/open-link.ts`), the same object.
     router,
     useIsFocused: () =>

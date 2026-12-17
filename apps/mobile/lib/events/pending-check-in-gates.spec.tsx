@@ -151,6 +151,29 @@ describe("a check-in link opened while signed out (#4767)", () => {
     act(() => tree.unmount());
   });
 
+  it("is let go when Chat home lands carrying its event, before any detour the gate takes", () => {
+    rememberPendingCheckIn({ eventId: "event-1", token: "tok-1" });
+    gate.app = "tabs";
+    gate.status = "authenticated";
+    vi.mocked(usePathname).mockReturnValue("/chat");
+    vi.mocked(useGlobalSearchParams).mockReturnValue({
+      then: "/event?id=event-1",
+    });
+    const tree = render(<AppLayout />);
+    expect(peekPendingCheckIn()).toBeNull();
+    act(() => tree.unmount());
+  });
+
+  it("is kept on a plain visit to Chat home", () => {
+    rememberPendingCheckIn({ eventId: "event-1", token: "tok-1" });
+    gate.app = "tabs";
+    gate.status = "authenticated";
+    vi.mocked(usePathname).mockReturnValue("/chat");
+    const tree = render(<AppLayout />);
+    expect(peekPendingCheckIn()).not.toBeNull();
+    act(() => tree.unmount());
+  });
+
   it("keeps the time it was first kept across the gate's renders", () => {
     rememberPendingCheckIn({ eventId: "event-1", token: "tok-1" }, 0);
     rememberPendingCheckIn({ eventId: "event-1", token: "tok-1" }, 10_000);
