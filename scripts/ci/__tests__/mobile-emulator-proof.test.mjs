@@ -10,7 +10,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CLEARTEXT_HOSTS, networkSecurityConfig, patchManifest } from "../android-proof-cleartext.mjs";
 import { idleCpu, idleOnIn, judge, opensIn, readRuns, threadTicks } from "../emulator-open-times.mjs";
-import { HANG_FIX, legs } from "../emulator-proof-legs.mjs";
+import { legs } from "../emulator-proof-legs.mjs";
 
 const MANIFEST = `<manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <application android:name=".MainApplication" android:label="@string/app_name">
@@ -231,12 +231,8 @@ describe("emulator-proof-legs (#8124)", () => {
     assert.deepEqual(legs({ event: "pull_request", proofChanged: false }), [{ tree: "healthy", revert: "", expect: "pass", advisory: true }]);
   });
 
-  it("runs both legs, the second with the hang's fix reverted, when the proof's own files change", () => {
-    assert.deepEqual(legs({ event: "pull_request", proofChanged: true }), [
-      { tree: "healthy", revert: "", expect: "pass", advisory: false },
-      { tree: "fix-reverted", revert: HANG_FIX, expect: "fail", advisory: false },
-    ]);
-    assert.equal(HANG_FIX, "37c00e4");
+  it("runs the healthy leg only, strict, when the proof's own files change (#8103)", () => {
+    assert.deepEqual(legs({ event: "pull_request", proofChanged: true }), [{ tree: "healthy", revert: "", expect: "pass", advisory: false }]);
   });
 
   it("runs one leg with the dispatch's inputs, never an expectation other than pass or fail", () => {

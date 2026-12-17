@@ -25,13 +25,14 @@ name: Mobile emulator proof
 # built on the runner with no Expo account or paid service, then thrown away.
 #
 # Which legs run is the `legs` job's call (scripts/ci/emulator-proof-legs.mjs).
-# A phone pull request runs one: the tree as it is, which should pass. A pull
-# request that changes the proof's own files also runs the same tree with
-# #8052's fix reverted in the workspace (never pushed to a branch), which
-# should fail: that leg calibrates the judge and says nothing about another
-# change. Each leg's job is green when its verdict is the one expected, so a
-# green calibration run means the proof caught the hang. A dispatch runs one
-# leg on any branch or tag, optionally with a commit reverted.
+# A pull request runs one leg: the tree as it is, which should pass. On a
+# phone pull request it is advisory; on one that changes the proof's own
+# files it is strict, so a red verdict fails the job. A dispatch runs one leg
+# on any branch or tag, optionally with a commit reverted in the workspace
+# (never pushed to a branch) and `expect: fail`: a hand calibration of the
+# judge on a real bug, green when the run caught it. The fix-reverted leg
+# that pull requests changing the proof once ran was deleted in #8103: the
+# emulator never reproduced the hang it reverted.
 #
 # The flow and how its times are judged: apps/mobile/.maestro/proof/ and
 # scripts/ci/emulator-open-times.mjs.
@@ -43,7 +44,7 @@ on:
       - "apps/mobile/**"
       - "!apps/mobile/store/**"
       - "!apps/mobile/**/*.md"
-      # The proof's own files: both legs, to calibrate the judge. Keep this
+      # The proof's own files: the healthy leg, strict. Keep this
       # list the same as the `proof` filter in the `legs` job below.
       - ".github/workflows/mobile-emulator-proof.yml"
       - "apps/mobile/.maestro/proof/**"
@@ -61,7 +62,7 @@ on:
         type: string
         default: ""
       revert:
-        description: A commit to revert in the workspace first (optional), e.g. 37c00e4 for the hang
+        description: A commit to revert in the workspace first (optional)
         type: string
         default: ""
       expect:
@@ -164,7 +165,7 @@ jobs:
       # 2026-12-15 loop should keep the JS thread near a full core there, and
       # the first rounds read 1-2 % of a core for the whole process, possibly
       # on the channel screen. Set the line from the settled samples once
-      # both legs have them.
+      # there are some.
       CPU_LIMIT: ${{ inputs.cpu_limit || '30' }}
       RESULTS: ${{ github.workspace }}/proof-results
       # API 34 x86_64 with Google APIs (Play services for Google sign-in):
@@ -363,7 +364,7 @@ jobs:
             bash scripts/ci/mobile-emulator-proof.sh
 
       # Green when the verdict is the one this leg expects: the healthy tree
-      # passes, the tree with the fix reverted fails.
+      # passes, and a dispatch with `expect: fail` catches the bug it reverted.
       - name: Expect ${{ matrix.expect }}
         if: always()
         env:

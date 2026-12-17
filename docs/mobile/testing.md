@@ -186,8 +186,9 @@ opens channels from Chat home six times and logs each open's time from tap to me
 goes back to Chat home (`.maestro/proof/settle-home.yaml`) and reads the app's CPU per thread
 over 10 s idle there; `scripts/ci/emulator-open-times.mjs` judges both. A pull request that changes
 `apps/mobile/**` runs the healthy leg (the tree as it is, which should pass); one that changes the
-proof's own files also runs the leg with the hang's fix reverted, which should fail, to calibrate
-the judge (`scripts/ci/emulator-proof-legs.mjs` picks them). A change to the demo seed, the shared
+proof's own files runs the same leg strict, so a red verdict fails it
+(`scripts/ci/emulator-proof-legs.mjs` picks the leg). A dispatch can revert a commit and expect a
+failure, to calibrate the judge by hand. A change to the demo seed, the shared
 stack script or the shared subflow that leaves `apps/mobile` alone is checked with a dispatch. On a
 phone pull request the walk is advisory: a red verdict warns, and the job stays green.
 When it becomes a required check: [`quality-gates.md` § The emulator walk](../ci-cd/quality-gates.md#the-emulator-walk). The only build change is a cleartext allowance

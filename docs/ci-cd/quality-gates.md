@@ -120,10 +120,11 @@ Three guards keep it from passing having walked nothing. The spec runs only when
 
 `.github/workflows/mobile-emulator-proof.yml` builds the phone app, boots an Android emulator, and opens channels the way a member does ([`testing.md` § The emulator proof](../mobile/testing.md#the-emulator-proof-on-githubs-runners-8066)). Since #8124 its healthy leg, `Emulator proof (healthy)`, runs on every pull request that changes `apps/mobile/**`, except the store records and Markdown there. It is **advisory**: it is not in `CI_CHECKS`. On a phone pull request a red verdict, or a stack, build or emulator step that failed before the walk, is a warning annotation and an `ADVISORY RED` line in the run's summary (which names the step), and the job stays green. The console and the agents read any failed check on a pull request as a stop (`checksOf` in `apps/console/src/github-pulls.ts`), so a red job would block. While it runs (about 35 minutes) the console still shows the pull request's checks as running.
 
-It becomes required once both of these hold (Paul, 2026-12-16, #8124):
+It becomes required once this holds (Paul, 2026-12-16, #8124):
 
 - **14 days clean.** For 14 consecutive days, at least one phone pull request ran the healthy leg each day and none of those runs was a false failure. A **false failure** is a red verdict when the app was fine: a flake, a slow runner, or a line drawn too tight, such as the idle-CPU line, which isn't yet measured on a proven Chat home sample. One false failure restarts the 14 days. A red verdict that caught a real fault in the change is a catch, and doesn't restart the clock. A job that died before its first repo step is Actions infra and counts neither way.
-- **The judge still catches the hang.** The fix-reverted leg, which calibrates the judge on the proof's own pull requests, is green on its latest run: it went red because the hang came back. #8103 records that it stopped catching it. A green healthy leg means nothing while the judge can't fail.
+
+Changed 2026-12-17 (#8103, Paul's pick: "Delete it, keep the walk advisory"): the second condition, that the fix-reverted calibration leg still caught the hang, was removed with that leg. The emulator never reproduced the hang it reverted, and since the flip (#8157) the code that fix lived in is gone. A dispatch with a reverted commit and `expect: fail` still calibrates the judge by hand on a future bug.
 
 The count is kept on [#8128](https://github.com/frapplive/Frapp/issues/8128): its start date, each false failure with its run link, and each catch.
 
