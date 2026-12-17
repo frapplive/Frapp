@@ -209,8 +209,20 @@ const EDGE_TINT = {
  * near solid instead, so nothing shows sharp under the clock there either.
  * Like glass on Android, it blurs the target it is given
  * (`GlassBackdrop`), from outside it.
+ *
+ * `side` "bottom" draws the same blur mirrored, from the screen's foot up
+ * under the composer, fading out above it (#8185; Paul, 2026-12-17: the
+ * messages read sharp around and under the box, as no other app lets them).
  */
-export function EdgeBlur({ height, fade }: { height: number; fade: number }) {
+export function EdgeBlur({
+  height,
+  fade,
+  side = "top",
+}: {
+  height: number;
+  fade: number;
+  side?: "top" | "bottom";
+}) {
   const mode = useGlassMode();
   const backdrop = useContext(GlassBackdrop);
   const blurs =
@@ -224,13 +236,19 @@ export function EdgeBlur({ height, fade }: { height: number; fade: number }) {
         ? EDGE_TINT.blur
         : EDGE_TINT.plain;
   const strip = fade / (EDGE_STEPS.length - 1);
+  // Measured from the edge it hangs off: the top, or the foot.
+  const from = side === "top" ? "top" : "bottom";
   return (
     <View
       pointerEvents="none"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[styles.edge, { height: total }]}
-      testID="edge-blur"
+      style={[
+        styles.edge,
+        side === "top" ? styles.edgeTop : styles.edgeBottom,
+        { height: total },
+      ]}
+      testID={side === "top" ? "edge-blur" : "edge-blur-bottom"}
     >
       {blurs
         ? EDGE_STEPS.map((step, index) => (
@@ -243,15 +261,21 @@ export function EdgeBlur({ height, fade }: { height: number; fade: number }) {
               style={[
                 styles.edgeStrip,
                 index === 0
-                  ? [styles.edgeHead, { height }]
-                  : { top: height + strip * index - strip, height: strip },
+                  ? { [from]: 0, height }
+                  : { [from]: height + strip * index - strip, height: strip },
               ]}
             />
           ))
         : null}
       <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
         <Defs>
-          <LinearGradient id="frapp-edge-tint" x1="0" y1="0" x2="0" y2="1">
+          <LinearGradient
+            id={`frapp-edge-tint-${side}`}
+            x1="0"
+            y1={side === "top" ? "0" : "1"}
+            x2="0"
+            y2={side === "top" ? "1" : "0"}
+          >
             <Stop
               offset="0"
               stopColor={color.ground}
@@ -265,7 +289,11 @@ export function EdgeBlur({ height, fade }: { height: number; fade: number }) {
             <Stop offset="1" stopColor={color.ground} stopOpacity={0} />
           </LinearGradient>
         </Defs>
-        <Rect width="100%" height="100%" fill="url(#frapp-edge-tint)" />
+        <Rect
+          width="100%"
+          height="100%"
+          fill={`url(#frapp-edge-tint-${side})`}
+        />
       </Svg>
     </View>
   );
@@ -376,8 +404,9 @@ const styles = StyleSheet.create({
   tinted: { backgroundColor: glass.fillSolid },
   // Over what it blurs, as the chrome it sits under is (`zIndex` 1 among
   // the screen's own layers).
-  edge: { position: "absolute", top: 0, left: 0, right: 0, zIndex: 1 },
+  edge: { position: "absolute", left: 0, right: 0, zIndex: 1 },
+  edgeTop: { top: 0 },
+  edgeBottom: { bottom: 0 },
   edgeStrip: { position: "absolute", left: 0, right: 0 },
-  edgeHead: { top: 0 },
   solid: { backgroundColor: color.float, borderColor: color.lineStrong },
 });
