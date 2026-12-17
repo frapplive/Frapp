@@ -48,10 +48,10 @@ const emoji = [
 
 const NATIVE_DATE_TIME = "/^(date|time|datetime-local|month|week)$/";
 const NATIVE_DATE_TIME_MESSAGE =
-  "No native date or time input on web (owner rulings 2026-11-12, 11-16, 11-19). Use DateField from @/components/ui/date-field or TimeField from @/components/ui/time-field.";
+  "No native date or time input on web (owner rulings 2026-11-12, 11-16, 11-19). Use DateField and TimeField from the kit (frapp/ui/date-field.tsx, frapp/ui/time-field.tsx).";
 
 const BROWSER_DIALOG_MESSAGE =
-  "No browser confirm/alert/prompt. Use useConfirmDialog from @/components/shared/confirm-dialog for a destructive step, and keep a form's draft instead of asking (owner rulings 2026-11-06, 2026-11-13).";
+  "No browser confirm/alert/prompt. Use a Dialog from frapp/ui/dialog.tsx for a destructive step, and keep a form's draft (useUnsavedGuard) instead of asking (owner rulings 2026-11-06, 2026-11-13).";
 
 /**
  * Tailwind 3 wrapped a bare `--var` in an arbitrary value in `var()`; Tailwind
@@ -98,7 +98,7 @@ const webUiRules = {
     {
       selector: "JSXOpeningElement[name.name='select']",
       message:
-        "No native <select> (owner ruling 2026-11-06). Use Select from @/components/ui/select, or a DropdownMenu for actions.",
+        "No native <select> (owner ruling 2026-11-06). Use Picker from frapp/ui/picker.tsx, or a Menu from frapp/ui/menu.tsx for actions.",
     },
   ],
   // Kept drafts, never an "are you sure" (owner rulings 2026-11-13, #4857). A
@@ -121,9 +121,9 @@ const webUiRules = {
 
 // One component per job (owner, 2026-11-20: "12 different ways of doing
 // dropdowns and menus and settings ... every screen you go to is a different
-// fucking system"). Rulebook § 9 and `spec/ui/design-system/components.md`.
+// fucking system"). Rulebook § 9 and `spec/ui/design-system/frapp-ui.md` § Menu.
 const MORE_MENU_MESSAGE =
-  "One action menu (owner ruling 2026-11-20). A row's ⋯ is RowMenu, a header's ⋯ is ActionMenuButton, both from @/components/shared/row-menu, so right-click, hover ⋯ and header ⋯ show the same list.";
+  "One action menu (owner ruling 2026-11-20). A ⋯ is MoreMenu and a right-click is ContextMenu, both from frapp/ui/menu.tsx and built from one list of entries, so right-click, hover ⋯ and header ⋯ show the same list.";
 webUiRules.moreMenu = [
   {
     selector:
@@ -143,7 +143,7 @@ webUiRules.moreMenu = [
 // rejected in the page header's two slots. A switch drawn over a list in the
 // page body is the same defect, and only review catches that one.
 const VIEW_SWITCH_MESSAGE =
-  "No boxed switch for a page's views (owner ruling 2026-11-24, which binds the current app; the new tree draws its own View switch, #6445). Draw them as ViewLabels from @/components/shared/view-labels inside PageViews; SegmentedChoice is only for a short pick inside a form.";
+  "No boxed switch for a page's views (owner ruling 2026-11-24). Draw them with ViewSwitch from frapp/ui/segments.tsx in the page header; Choice is only for a short pick inside a form.";
 webUiRules.viewSwitch = [
   {
     selector:
@@ -170,7 +170,7 @@ export function webUiSyntaxExcept(except) {
 export const webUiSyntax = webUiSyntaxExcept([]);
 
 const PHONE_MENU_MESSAGE =
-  "One action menu on the phone (owner ruling 2026-11-20): the glass menu, from components/item-actions-menu: openItemMenu from any press (a ⋯, a value row, a question), useItemMenu for a row's long-press, and OptionSheet to pick a value. Never the system action sheet or an Alert with a list of choices.";
+  "One action menu on the phone (owner ruling 2026-11-20): the kit's menu, from frapp/ui/menu.tsx: MoreMenu for a ⋯, LongPress for a row's long-press, and Picker (frapp/ui/picker.tsx) to pick a value. Never the system action sheet or an Alert with a list of choices.";
 
 /** The phone's rulings, by name, as `webUiRules`. */
 const mobileUiRules = {
@@ -195,7 +195,7 @@ const mobileUiRules = {
 };
 
 const PHONE_VIEW_SWITCH_MESSAGE =
-  "No boxed switch for a screen's views (owner ruling 2026-11-24, which binds the current app; the new tree draws its own View switch, #6445). Pass them to ScreenShell as `views`, or draw ViewLabels from @/components/view-labels; Segmented is only for a short pick inside a form.";
+  "No boxed switch for a screen's views (owner ruling 2026-11-24). Pass a ViewSwitch from frapp/ui/segments.tsx to Header's `views`; Choice is only for a short pick inside a form.";
 mobileUiRules.viewSwitch = [
   // A screen header's slots: the title row's action, the back row's, the views.
   {

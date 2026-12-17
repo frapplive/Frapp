@@ -80,13 +80,12 @@ export default [
                 "Use KeyboardAvoidingArea from @/lib/keyboard. On Android store builds React Native's view does nothing under the app-wide KeyboardProvider.",
             },
             {
-              // spec/ui/mobile/patterns.md § Overlays: a Modal is its own
-              // native window, so it draws over ClientPolicyGate's update
-              // prompt. The last one, the task photo viewer, left in #6330.
+              // A Modal is its own native window, so it draws over
+              // ClientPolicyGate's update prompt. The last one, the task photo viewer, left in #6330.
               name: "react-native",
               importNames: ["Modal"],
               message:
-                "Draw overlays in the app's own tree, or through InOverlayLayer (@/components/overlay-layer) for a whole-window one. A Modal draws over the update gate (patterns.md § Overlays).",
+                "Draw a sheet, menu or dialog through Layer (frapp/ui/layer.tsx), or use the kit's Sheet, Menu or Dialog. A Modal is its own native window and draws over the update prompt.",
             },
             {
               // FRAPP-MOBILE-10: the library's scroll lock re-enters itself
@@ -95,7 +94,7 @@ export default [
               name: "@gorhom/bottom-sheet",
               importNames: ["BottomSheetScrollView", "BottomSheetFlatList"],
               message:
-                "Import from @/lib/sheet-scrollables: the library's own scroll lock can recurse until the app crashes (FRAPP-MOBILE-10).",
+                "Draw a sheet with Sheet from frapp/ui/sheet.tsx. Legacy code only: import these from @/lib/sheet-scrollables, because the library's own scroll lock can recurse until the app crashes (FRAPP-MOBILE-10).",
             },
           ],
           patterns: [

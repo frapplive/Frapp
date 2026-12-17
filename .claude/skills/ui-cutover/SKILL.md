@@ -10,14 +10,13 @@ description: >
 
 # The UI cutover
 
-Since 2026-12-01 the whole app (web, phone, desktop) is being rebuilt in a new look, on `main`, in a
-fenced new tree, and switched over for everyone in one flip PR. Since 2026-12-15 (#8023) the new
-look is every member's default, ahead of the flip, with a way back through the preview switch, so
-whatever the new tree draws, a placeholder included, reaches every member, not only testers. The tracker is the epic
-[#6440](https://github.com/frapplive/Frapp/issues/6440); this skill is deleted with the legacy UI at
-Stage 5. Since the flip (#6460, 2026-12-17) the new tree is the app at the real addresses, with no `/x`
-prefix and no switch: what is left of Stage 5 is the sweep (#6461) and dropping the table
-([`spec/ui/cutover.md`](../../../spec/ui/cutover.md) says where things live now).
+Since 2026-12-01 the whole app (web, phone, desktop) was rebuilt in a new look, on `main`, in a
+fenced new tree. Since the flip (#6460, 2026-12-17) the new tree is the app at the real addresses,
+for every member, with no `/x` prefix and no switch, so whatever it draws, a placeholder included,
+reaches everyone. What is left of Stage 5 is the sweep (#6461) and dropping the table
+([`spec/ui/cutover.md`](../../../spec/ui/cutover.md) says where things live now). The tracker is the
+epic [#6440](https://github.com/frapplive/Frapp/issues/6440); this skill is deleted with the legacy
+UI at Stage 5.
 
 ## Where the truth is
 
@@ -45,8 +44,8 @@ Paul's concept canvases are his private artifacts; nothing an agent needs is onl
 ## The fence
 
 - New UI lives only in the new tree: web `apps/web/frapp/`, phone `apps/mobile/frapp/`, each with its own
-  routes. The exact paths, the route prefix, the preview switch and how the flip moves routes are in
-  `spec/ui/cutover.md` (written by [#6443](https://github.com/frapplive/Frapp/issues/6443)).
+  routes. The exact paths, the shell's tables and what the sweep still owes are in
+  `spec/ui/cutover.md`.
 - The new tree never imports legacy UI and draws from its own tokens only. The flip can then delete
   legacy whole, and the new look can't drift one unnamed value at a time, which is how the old one came
   apart. CI holds it with three checks (imports, the token lint, the new tree's CSS). What each one
@@ -56,12 +55,15 @@ Paul's concept canvases are his private artifacts; nothing an agent needs is onl
 - Something the new tree needs that only legacy has (a helper buried in a component) moves to a shared
   package in the PR that needs it; it is never imported across the fence.
 
-## Legacy is frozen
+## Legacy is dead code
 
-From Stage 1, legacy UI gets bug fixes only (Paul, 2026-11-30). A new UI idea, a polish pass or a
-redesign goes into the new tree, for the screen's family, not onto the legacy screen. Legacy specs
-(`spec/ui/mobile/`, `spec/ui/web-dashboard/`, and the pages of `spec/ui/design-system/` under a legacy
-banner) bind legacy code only. Each says at its top what the sweep deletes and what it keeps.
+Since the flip nothing routes to legacy UI (`apps/web/components/`, `apps/mobile/components/`, and the
+`lib/` modules only they import), so it gets no fixes at all: never extend it, copy from it or cite it
+as how something works. The only legacy pieces a member can still reach are the roots that
+[`spec/ui/cutover.md` § The new tree's own root](../../../spec/ui/cutover.md#the-new-trees-own-root)
+lists, which are rebuilt in the new look before the sweep. Legacy specs (`spec/ui/mobile/`,
+`spec/ui/web-dashboard/`, and the pages of `spec/ui/design-system/` under a legacy banner) describe
+that dead code only. Each says at its top what the sweep deletes and what it keeps.
 
 ## Stages, and how to tell what's done
 

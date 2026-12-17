@@ -60,8 +60,8 @@ without being told:
 
 1. **Before designing, read [`principles.md`](principles.md)** (what good UI means for Frapp, and the
    P1 to P8 checks) **and [`rulebook.md`](rulebook.md) in full** (every ruling Paul has given, by
-   theme). During the cutover, also load [`ui-cutover`](../ui-cutover/SKILL.md): the look comes from the
-   picked reference boards, new UI goes only in the new tree, and legacy UI gets bug fixes only. A
+   theme). Also load [`ui-cutover`](../ui-cutover/SKILL.md): the look comes from the picked reference
+   boards, UI lives only in the new tree (`apps/*/frapp/`), and legacy UI is dead code since the flip. A
    brief that contradicts a ruling is built only when Paul asked for it, or when Shawn, Winston or Evan
    is deliberately trying something new as `AGENTS.md` § ADR discipline allows; either way the PR names
    the ruling it changes and edits its line. A coordinator's brief that contradicts one by accident
@@ -77,26 +77,25 @@ without being told:
 
 ### Shared components, by job
 
-Reach for these before writing markup. A screen that hand-builds one of these jobs fails P8. These are
-the legacy UI's components, for legacy bug fixes. The new tree may not import them: it has its own for
-each job, listed by job in
-[`spec/ui/design-system/frapp-ui.md`](../../../spec/ui/design-system/frapp-ui.md).
+Reach for the kit before writing markup: web `apps/web/frapp/ui/`, phone `apps/mobile/frapp/ui/`. A
+screen that hand-builds one of these jobs fails P8. Each component's job and rules are in
+[`spec/ui/design-system/frapp-ui.md`](../../../spec/ui/design-system/frapp-ui.md); the code holds every
+value. `apps/web/components/` and `apps/mobile/components/` are legacy and dead since the flip: never
+import, copy or cite them.
 
-| Job                            | Web (`apps/web/components/`)                                                                           | Phone (`apps/mobile/components/`)                                                                              |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| Page actions in the header     | `layout/page-actions.tsx` `PageActions` (portals into the page header since #5686)                     | `screen-shell.tsx` header, `header-button.tsx` `HeaderButton`                                                  |
-| Create ("New …")               | `ui/new-button.tsx` `NewButton`; other main actions `<Button variant="action">` (both since #5686)     | `ScreenShell` `createAction` (`floating-create-button.tsx`)                                                    |
-| A record or long form          | `shared/panel.tsx` `Panel` (docked)                                                                    | `sheet-scaffold.tsx`                                                                                           |
-| Row and action menu            | `shared/row-menu.tsx` `RowMenu`, `ActionMenuButton` (never `ui/context-menu.tsx` directly)             | `item-actions-menu.tsx`: `useItemMenu` for a row's long-press, `openItemMenu` from any other press             |
-| A pick from options            | `ui/select.tsx`, `ui/dropdown-menu.tsx`, `shared/searchable-picker.tsx`                                | `option-sheet.tsx`                                                                                             |
-| Date and time                  | `ui/date-field.tsx`, `ui/time-field.tsx`                                                               | the platform picker (see `components/tasks/due-date-field.tsx`)                                                |
-| Grouped list                   | `ui/table.tsx`, `shared/section-label.tsx`                                                             | `list-section.tsx`                                                                                             |
-| Loading, empty, error          | `shared/page-skeletons.tsx`, `shared/async-states.tsx`, `shared/nested-states.tsx`                     | `state-block.tsx`, `place-empty-state.tsx` (a place with nothing yet), `card-list-skeleton.tsx` (each route's own skeleton, pinned by `screen-skeletons.spec.tsx`) |
-| Destructive confirm            | `shared/confirm-dialog.tsx` `useConfirmDialog`                                                         | `confirmAlert` (`lib/minutes/meetings-on.ts`), the platform alert with Cancel and the verb                     |
-| Kept form drafts               | `useKeptFormDraft` (`@repo/hooks`)                                                                     | `useKeptSheetDraft` (`lib/kept-sheet-draft.ts`)                                                                |
-| A page's or a list's views     | `shared/view-labels.tsx` `ViewLabels`, in a page header inside `layout/page-actions.tsx` `PageViews`   | `view-labels.tsx` `ViewLabels`, in a screen header as `ScreenShell`'s `views`                                  |
-| A short pick inside a form     | `ui/segmented.tsx` `SegmentedChoice` (2 to 4 answers, never a view)                                    | `segmented.tsx` `Segmented`                                                                                    |
-| Filtering a list               | `shared/filter-menu.tsx` `FilterMenu` + `ActiveFilterChips` (`shared/filter-chip.tsx` is legacy, #5739) | `filter-sheet.tsx` `FilterSheet` + `ActiveFilterChips` (`filter-chips.tsx` is legacy, #6235)                   |
+| Job                          | Web (`apps/web/frapp/ui/`)                                        | Phone (`apps/mobile/frapp/ui/`)                                  |
+| ---------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------- |
+| A page's header and actions  | `pane-header.tsx` `PaneHeader`, `NewButton`, `FilterButton`      | `header.tsx` `Header`, `filter-button.tsx` `FilterButton`       |
+| A record or a create form    | `form-pane.tsx` `FormPane` (a side pane), `pane.tsx` `Pane`       | a pushed screen (`screen.tsx` `Screen`); a short form in `sheet.tsx` `Sheet` |
+| Row and action menu          | `menu.tsx` `Menu`, `MoreMenu`, `ContextMenu`                      | `menu.tsx` `Menu`, `MoreMenu`, `MenuSheet`, `LongPress`          |
+| A pick from options          | `picker.tsx` `Picker`                                             | `picker.tsx` `Picker`, `PickerList`                              |
+| Date and time                | `date-field.tsx` `DateField`, `time-field.tsx` `TimeField`        | `date-field.tsx` `DateField`, `TimeField`                        |
+| Grouped list                 | `row.tsx` `Group`, `Row`; `section-header.tsx`                    | `row.tsx` `Group`, `Row`; `section-header.tsx`                   |
+| Loading, empty, error        | `states.tsx` `Skeleton`, `EmptyLine`, `ErrorCard`                 | `states.tsx` `Skeleton`, `EmptyLine`, `ErrorCard`                |
+| A question or a destructive confirm | `dialog.tsx` `Dialog`                                      | `dialog.tsx` `Dialog`                                            |
+| Unsaved work                 | `unsaved-guard.tsx` `useUnsavedGuard`                             | `unsaved-guard.tsx` `useUnsavedGuard`; `Sheet`'s `changed`       |
+| A page's views, a short pick | `segments.tsx` `ViewSwitch`, `Choice`, `Tabs`                     | `segments.tsx` `ViewSwitch`, `Choice`, `Tabs`                    |
+| Filtering a list             | `FilterButton` + `active-filter-chips.tsx` `ActiveFilterChips`    | `FilterButton` + `active-filter-chips.tsx` `ActiveFilterChips`   |
 
 Where frontend code lives and the conventions that aren't obvious from reading it. For where
 the new look comes from, what the cutover's fence allows and how a cutover deletes what it replaces,
@@ -135,170 +134,75 @@ advisory **UI pairs** step in `lint-and-typecheck` names the twin, so check whet
 
 ## Architecture overview
 
-| Layer                | Location                                                            | Notes                                                                                                                                                                                                 |
-| -------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@repo/theme`        | `packages/theme/src/`                                               | Exports `./tailwind` (shared preset), `./signet.css` (the legacy web app), `./signet` (typed tokens, what the legacy phone screens read). `src/motion.ts` is the motion scale, served through `./signet` and the preset |
-| ShadCN primitives    | `apps/web/components/ui/`                                           | Dashboard primitives and Radix composites. There is no shared web-component package                                                                                                                   |
-| Web features / pages | `apps/web/components/`, `apps/web/app/`                             | Next.js App Router                                                                                                                                                                                    |
-| Landing              | `apps/landing/app/`, `apps/landing/components/`                     | Separate Next.js app on the new look's `@repo/theme/frapp.css` and its own `app/site.css`; no Tailwind utilities                                                                                    |
-| Mobile               | `apps/mobile/app/` (Expo Router screens), `apps/mobile/components/` | React Native, no Tailwind classes                                                                                                                                                                     |
+| Layer                | Location                                                                 | Notes                                                                                                                                         |
+| -------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@repo/theme`        | `packages/theme/src/tokens.ts`                                           | The one source of every value for both apps and the desktop frame. Web reads it as `./frapp.css` (generated), the phone as `./tokens`. The `signet*`, `tailwind`, `glass`, `chat-backgrounds` and similar exports are legacy, read only by dead code, and go with the sweep (#6461); `crest` and `nav-glyphs` stay while the landing reads them |
+| Web                  | `apps/web/frapp/` (screens, shell, kit in `frapp/ui/`), routes in `apps/web/app/(frapp)/` | Next.js App Router; Tailwind 4 with every class `fr:`-prefixed                                                                                  |
+| Landing              | `apps/landing/app/`, `apps/landing/components/`                          | Separate Next.js app on `@repo/theme/frapp.css` and its own `app/site.css`; no Tailwind utilities                                             |
+| Phone                | `apps/mobile/frapp/` (screens, shell, kit in `frapp/ui/`), routes in `apps/mobile/app/(app)/` and `(auth)/` | React Native `StyleSheet` on the tokens through `frapp/theme.ts`; no Tailwind classes                                                     |
 
-The table is the legacy UI and the landing. The new tree's screens, routes and tokens are in
-[`spec/ui/cutover.md` § Where the new tree lives](../../../spec/ui/cutover.md#where-the-new-tree-lives),
-and it may not import the legacy rows above ([§ The fence](../../../spec/ui/cutover.md#the-fence)).
+Where each page and tab goes, and the shell's tables, are in
+[`spec/ui/cutover.md` § Where the new tree lives](../../../spec/ui/cutover.md#where-the-new-tree-lives).
+`apps/web/components/`, `apps/mobile/components/` and the `lib/` modules only they import are legacy
+and dead ([§ The fence](../../../spec/ui/cutover.md#the-fence)).
 
 **Before writing a helper, hook, guard, constant or validation rule,** search for an existing one
 and reuse or extend it. Grep for the concept, not only your name for it, in: `packages/hooks/src/`
 (data hooks), `packages/validation/src/` (schemas, client gates, shared limits),
 `packages/chat-core/src/` (chat state, realtime, outbox), `packages/formatting/src/` (dates, times,
-display strings), `apps/mobile/components/sheet-scaffold.tsx` (bottom-sheet shell and
-`useGuardedSheetRef`), `apps/mobile/lib/` and `apps/web/lib/`. A copy you find is consolidated in
+display strings), the kits in `apps/web/frapp/ui/` and `apps/mobile/frapp/ui/`, and the live parts
+of `apps/mobile/lib/` and `apps/web/lib/` (a module only legacy imports is dead: check its callers). A copy you find is consolidated in
 this PR when small ([`AGENTS.md` § Tech debt protocol](../../../AGENTS.md#tech-debt-protocol)).
 
-## Web components (`apps/web`)
+## Web (`apps/web`)
 
-This section describes the legacy web UI (bug fixes only). The new tree's components live in
-`apps/web/frapp/` and may not import these
-([`spec/ui/cutover.md` § The fence](../../../spec/ui/cutover.md#the-fence)).
-
-Primitives follow ShadCN conventions: CVA variants, `cn()` from `@/lib/utils`, and Radix for
-behavior. To add one, copy it into `components/ui/` and install its Radix package with
-`npm install @radix-ui/react-<primitive> -w apps/web`. Don't add a registry primitive for a single
-call site. Several were deleted for having only one, and the replacements are
-`components/shared/async-states.tsx` (skeletons), `components/ui/toast.tsx` + `lib/hooks/use-toast.ts`
-(toasts), and `DropdownMenuSeparator`'s classes (a rule).
-
-Conventions that are easy to get wrong:
-
-- `Button` has no `outline` variant. Signet's Secondary is the outlined button.
-- A status `Badge` takes `success`, `warning`, or `destructive`, never `default`. `default` is the
-  chapter accent, so a red-accented chapter would render `PAID` as a danger badge. `outline` is for
-  metadata that must not read as a status.
-- `Table` row hover (`accent-3`) and selection (`accent-4` plus `accent-11` text) are a matched
-  pair. Don't re-spell either at a call site or merge them. The reasoning is in the file header.
-- A route's loading state mirrors its loaded layout: compose it from
-  `components/shared/page-skeletons.tsx` in the feature folder (`<feature>-skeleton.tsx`), render
-  it from both the route's `loading.tsx` and the page's first-load branch, and never wrap a flush
-  page in `LoadingState`'s card. A new route without a `loading.tsx` fails `page-skeletons.spec.tsx`.
-- A loading, empty, or error state inside a `<CardContent>` uses
-  `components/shared/nested-states.tsx`, not `async-states.tsx`, which paints `--card` and would
-  vanish inside a card.
-- Take focus indicators from the recipes in `components/ui/focus.ts` (`FOCUS_RING`,
-  `FOCUS_RING_OFFSET`, `FOCUS_RING_SHELL` and the rest) instead of writing focus classes at the call
-  site, because a hand-copied string escapes a grep for the constant. One call site still writes
-  its own and isn't precedent: the reload button in `app/global-error.tsx`. `typography.ts` (`EYEBROW`) and `duotone.tsx` are shared recipes too.
-
-## Tailwind and theming
-
-This section describes the legacy UI (bug fixes only) and the landing. The new tree has its own tokens
-and its own Tailwind build, which are not a copy to fold back into the files below: where they are is
-in [`spec/ui/cutover.md` § Where the new tree lives](../../../spec/ui/cutover.md#where-the-new-tree-lives),
-and [§ The fence](../../../spec/ui/cutover.md#the-fence) says what the new tree may not import from here.
-
-Signet (dark-only, Figtree) is the legacy design system, and every legacy surface and the landing is
-on it. The design
-contract (component ownership, state completeness, accessibility gates, token extension) is
-[`spec/ui/design-system/README.md` § Legacy](../../../spec/ui/design-system/README.md#legacy-the-signet-design-system). For token values,
-read the files that compile rather than any table:
-
-- `packages/theme/src/signet.css` holds the CSS variables: surface and text ladders, hairlines,
-  ShadCN-compat pairs, and the house accent slot the accent engine overrides at runtime.
-- `packages/theme/src/tailwind.config.ts` is the shared preset that binds them as Tailwind keys.
-  `signet.css.spec.ts` asserts that every key reads a defined token.
-- `packages/theme/src/signet.ts` has the typed tokens for mobile.
-
-Each surface's `globals.css` imports exactly one theme stylesheet, `@repo/theme/signet.css`. Each
-app names its config with `@config`, which is how the v3-shaped JS config (`presets`, `content`,
-`darkMode`) applies under Tailwind v4.
-
-Rules:
-
-- Extend the package, don't copy. A Signet product token (anything in `foundations.md`'s locked
-  set) duplicated into an app-local file is a defect. A role only one surface may use belongs to
-  that surface, which is why the app-local remainder is deliberate: `gold.*` lives in
-  `apps/web/tailwind.config.ts` for Ask's source markers. (The landing's three marketing type roles
-  went with its move to the new look, #6138; the site's sizes are in `apps/landing/app/site.css`.)
-- `resolveChapterAccentColor` lives in `apps/web/components/settings/resolve-chapter-accent.ts`,
-  beside its one caller, the Settings accent preview (#3227 moved it out of `@repo/theme`). Mobile
-  has no equivalent: #2595 deleted mobile's pre-Signet-map fallback, and `useChapterBranding`
-  paints only the served palette's roles, or house gold without them. Re-validating the stored seed
-  on another surface is a change you have to argue for, since it brings the raw seed back as paint.
-- Tokens hold complete color values, and the preset reads them as a plain `var(--token)`. Never
-  write `hsl(var(--token))`, because it emits `hsl(hsl(...))`, which the browser drops, and
-  `tailwind.config.spec.ts` fails on it. In an arbitrary value, use the type hint
-  `text-[color:var(--foreground)]`.
-- A class that names an undefined key, step, or variant compiles to nothing, with no warning. Until
-  a class family shows up in a compiled stylesheet, it isn't verified.
-- The web and landing apps are dark-only, with no theme provider and nothing setting `.dark`. Web
-  keeps `darkMode: "class"` as a backstop so Tailwind's `media` default can't activate a stray
-  variant (the landing has no Tailwind config and uses no utilities). Don't set the class, add a
-  toggle, or write a `dark:` variant. A legacy class or a live `dark:` variant on either surface is
-  a defect.
+- The kit is `frapp/ui/`. It wraps Radix itself where a behaviour needs it (`dialog.tsx`, `menu.tsx`,
+  `popover.tsx`); a feature uses the kit, never Radix or ShadCN directly. There is no ShadCN in the
+  new tree.
+- `cn` (`frapp/ui/cn.ts`) joins classes and never merges them. A caller's `className` is for where a
+  thing sits (a margin, a flex share), never for how it looks: a second colour or height class lands
+  beside the kit's, and which wins depends on stylesheet order.
+- Every class is `fr:`-prefixed and names a token from `@repo/theme/frapp.css`, which is generated
+  from `tokens.ts`. A raw colour, size or arbitrary value is caught by the fence's token lint
+  ([`spec/ui/cutover.md` § Tokens](../../../spec/ui/cutover.md#tokens) and § CSS); a missing token
+  goes into `tokens.ts`.
+- A class that names an undefined key, step or variant compiles to nothing, with no warning. Until a
+  class family shows up in a compiled stylesheet, it isn't verified.
+- The web and landing apps are dark-only. Don't set `.dark`, add a toggle, or write a `dark:` variant.
 - Landing has its own spec, so read [`spec/ui/landing/README.md`](../../../spec/ui/landing/README.md)
   before changing it rather than restyling ad hoc. It has a wide composition at 1024 and up and a
   phone composition below, as separate markup, and every page carries both.
-- The web dashboard is desktop-first (layouts assume `lg`+) and must still hold the 375px floor
-  (`test:floor`). Breakpoints are stock Tailwind.
 
-## Mobile app (`apps/mobile`)
+## Phone (`apps/mobile`)
 
-The styling and route rules in this section (`lib/theme.tsx`, the token factories, the `spec/ui/mobile/`
-docs, the frozen files) describe the legacy phone UI (bug fixes only). A screen in the new tree takes
-its tokens from the new tree's own theme, in
-[`spec/ui/cutover.md` § Where the new tree lives](../../../spec/ui/cutover.md#where-the-new-tree-lives).
-What it may import, and what the gates catch, is
-[`spec/ui/cutover.md` § The fence](../../../spec/ui/cutover.md#the-fence), stated there only.
-The provider chain, the Expo Go run path and what ships under `app/` hold for both trees.
+These are the constraints web habits most often break:
 
-Read [`spec/ui/mobile/README.md`](../../../spec/ui/mobile/README.md) and its siblings (`screens.md`,
-`navigation.md`, `patterns.md`) before writing a screen. They own the screen inventory, IA, and
-patterns, and the design-system README owns tokens, components, icons, and copy. These are the
-constraints web habits most often break:
-
-- Style with typed `StyleSheet` token factories, not NativeWind (removed). A screen calls
-  `useFrappTheme()` from `apps/mobile/lib/theme.tsx` and passes the tokens to a
-  `createStyles(tokens: SignetTokens)` factory. Follow `apps/mobile/components/list-section.tsx`.
-- The theme is dark-only. The context is `{ tokens: SignetTokens }`, with no light/dark preference,
-  no `resolvedTheme`, and no `useColorScheme`.
-- Don't put raw hex or hand-set type in screen code. Set type only through
-  `typeRole(tokens.typography.role.X)`, which carries the per-weight Figtree family, and on a
-  single-line `TextInput` through `fieldTypeRole(...)`, which leaves out the line height that
-  draws iOS field text below center ([`components.md` § Text input](../../../spec/ui/design-system/components.md#text-input)).
-  `fontSize`/`fontWeight` literals, or arithmetic on a role token, are defects. Use `tint(hue)` for
-  semantic fills (0.13 default, 0.3 for borders), `MONO_FONT_FAMILY` for mono, and
-  `avatarRadius(size)` for avatars. All of these live in `lib/theme.tsx`.
-- Provider chain in `app/_layout.tsx`, outer to inner: `GestureHandlerRootView` >
-  `SafeAreaProvider` > `FrappThemeProvider` > `AuthSessionProvider` > `FrappProvider` >
-  `ObservabilityIdentityProvider` > `AnalyticsProvider` > `KeyboardProviderGuarded` >
-  `ClientPolicyGate` > `OverlayLayer` > `BottomSheetModalProvider`. The gate is the minimum-version prompt and
-  must stay outside the sheet provider, or an open sheet draws over it. `OverlayLayer`
-  (`components/overlay-layer.tsx`, mounted by the gate inside what its prompt covers) draws
-  whole-window overlays such as the legacy phone's glass item menu (the new tree's menu is solid, principle 24) over the app and every sheet; what it draws
-  gets only the providers above it, not a screen's own context or the sheet provider's
-  ([`patterns.md` § Overlays](../../../spec/ui/mobile/patterns.md#overlays)). Figtree loads there behind a splash hold.
+- Style with typed `StyleSheet`s on the tokens from `frapp/theme.ts` (`color`, `space`, `size`,
+  `radius`, and `text(role, weight)` for type). No raw hex, `fontSize` or `fontWeight` in screen code;
+  the fence's token lint catches them ([`spec/ui/cutover.md` § Tokens](../../../spec/ui/cutover.md#tokens)).
+  The theme is dark-only.
+- Anything that floats over a screen (a sheet, a menu, a dialog) draws through `Layer`
+  (`frapp/ui/layer.tsx`), which hands it to the `LayerHost` inside `FrappUi`
+  (`frapp/ui/provider.tsx`, mounted by `app/(app)/_layout.tsx` and by `JoinLayout` for `(auth)`).
+  Never React Native's `Modal`: it is its own native window and draws over the update prompt (lint).
+- The root, `app/_layout.tsx`, still mounts legacy pieces (launch cover, update prompt, error screen,
+  Signet theme) until they are rebuilt; [`spec/ui/cutover.md` § The new tree's own root](../../../spec/ui/cutover.md#the-new-trees-own-root)
+  lists them. Don't copy from them.
 - Expo Go is the local run path (`npm run start -w apps/mobile`, then scan from a device or
   emulator). It can't be verified headless. Native modules that crash Go at launch or break
   `expo export --platform web` must be imported through their isolation modules, which check the
   runtime and degrade. The list, package by package, is
   [`spec/ui/mobile/README.md` § Run paths](../../../spec/ui/mobile/README.md#run-paths-expo-go-vs-eas);
   ESLint `no-restricted-imports` in `apps/mobile/eslint.config.mjs` rejects a direct import.
-- Eight files are frozen: `app/_layout.tsx`, `app/(app)/_layout.tsx`, `app/(app)/(tabs)/_layout.tsx`,
-  `lib/theme.tsx`, `components/screen-shell.tsx`, `lib/href.ts`, `package.json`, `app.json`. Every
-  planned route is already registered on the stack in `app/(app)/_layout.tsx` with a backing file,
-  so building a screen means filling in the file. A new route goes in `app/(app)/`, never in
-  `app/(app)/(tabs)/` (that would be a fifth tab), and must go back by the platform gesture
-  ([`navigation.md`](../../../spec/ui/mobile/navigation.md) § Going back). A change that needs one of the eight (a dependency, including an internal `@repo/*`
-  package, a config plugin, a shared prop) is a separate integrator PR. See
-  [`navigation.md`](../../../spec/ui/mobile/navigation.md) § Hotspot freeze. The freeze and the "new
-  route goes in `app/(app)/`" rule were written for the legacy routes: a new-tree route goes under
-  `app/(app)/(frapp)/x/` instead
-  ([`spec/ui/cutover.md` § Where the new tree lives](../../../spec/ui/cutover.md#where-the-new-tree-lives)).
+- A new screen goes in `app/(app)/<route>.tsx` with its line in `frapp/shell/places.ts`; a tab also
+  goes in `app/(app)/(tabs)/` and `TAB_KEYS`. It goes back by the platform gesture. The legacy
+  "hotspot freeze" in `spec/ui/mobile/navigation.md` was written for legacy routes and goes with the
+  sweep (#6461).
 - Route strings aren't compile-checked in CI, because typed-route output is gitignored and only
   `expo start` writes it. `apps/mobile/lib/routes.spec.ts` is the guard that runs.
 - Everything under `app/` ships. expo-router bundles every file there as a route module, so a spec
   or fixture beside a screen pulls `vitest` into Metro and breaks `expo export`. `routes.spec.ts`
-  fails on one. Put testable logic, and whole-screen render specs, in `lib/` (for example
-  `lib/onboarding/join-screen.spec.tsx`). See
+  fails on one. Put testable logic and whole-screen render specs beside the screen in `frapp/`. See
   [`docs/mobile/testing.md`](../../../docs/mobile/testing.md) § Gotchas.
 
 ## Data layer for UI
