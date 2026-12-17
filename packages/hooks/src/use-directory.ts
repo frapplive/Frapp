@@ -103,10 +103,10 @@ export type DirectoryRow = {
    */
   line: string | null;
   /**
-   * The wide list's columns (picked 12-17): the member's office (for an
-   * active, `officeTitle`, which also names New Member and a tier role such
-   * as Lavaliers; for an alumnus, nothing), their class's name (an
-   * alumnus's city), and their graduation year. `null` where unknown.
+   * The wide list's columns (picked 12-17), and the two-line row's office
+   * at its end: the member's office (`officeTitle`, which also names New
+   * Member and a tier role such as Lavaliers), their class's name, and
+   * their graduation year. `null` where unknown.
    */
   columns: {
     office: string | null;
@@ -332,12 +332,8 @@ export function useDirectory(input: {
           className,
         });
     const columns = {
-      office: member.is_alumni
-        ? null
-        : officeTitle(rankableRoles, member.role_ids ?? [], positions),
-      className: member.is_alumni
-        ? member.current_city?.trim() || null
-        : className,
+      office: officeTitle(rankableRoles, member.role_ids ?? [], positions),
+      className,
       year:
         typeof member.graduation_year === "number"
           ? member.graduation_year

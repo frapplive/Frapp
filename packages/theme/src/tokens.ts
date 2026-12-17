@@ -636,6 +636,14 @@ export const size = {
    */
   dayColumn: 176,
   timeColumn: 72,
+  /**
+   * The Directory's columns on a wide list (Paul picked columns, 12-17):
+   * the office, the pledge class (an alumnus's city), and the graduation
+   * year. The name takes what's left.
+   */
+  officeColumn: 208,
+  classColumn: 144,
+  yearColumn: 96,
   /** The event type's colour down an event row's edge, and a month chip's. */
   rail: 3,
   /** One day of web's Month (R2Month), at its shortest. */

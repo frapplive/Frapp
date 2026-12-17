@@ -15,8 +15,10 @@ import {
 } from "@repo/hooks";
 import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
 import {
+  directoryColumnWords,
   directoryLookedThrough,
   directoryModulesOn,
+  directorySearchWords,
   directoryViews,
 } from "@repo/hooks/directory-views";
 import { profileAddressProps } from "@repo/hooks/use-profile-opening";
@@ -40,11 +42,7 @@ import { SearchField } from "../ui/field";
 import { IconButton } from "../ui/icon-button";
 import type { MenuEntry } from "../ui/menu";
 import { useElementWidth } from "../ui/element-width";
-import {
-  FilterButton,
-  PANE_TIGHT_WIDTH,
-  PaneHeader,
-} from "../ui/pane-header";
+import { FilterButton, PANE_TIGHT_WIDTH, PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { Picker } from "../ui/picker";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -61,7 +59,7 @@ import { InvitedList } from "./invited-list";
 import { useMyLinkItem } from "./my-link";
 import { ProfilePane } from "../profile/profile-pane";
 import { MemberPane } from "./member-pane";
-import { MemberRows } from "./member-rows";
+import { MemberRows, type MemberColumns } from "./member-rows";
 import { OfficeList } from "./office-list";
 import { OrderView } from "./order-view";
 import { useDirectoryRowMenu } from "./row-menu";
@@ -98,7 +96,9 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
   const modules = useChapterModules();
   const tab = params.get(P.tab);
   const asked: DirectoryList =
-    tab === "alumni" ? "alumni" : tab === "invited" ? "invited" : "actives";
+    tab === "alumni" || tab === "invited" || tab === "new" || tab === "all"
+      ? tab
+      : "actives";
   const dir = useDirectory({
     // Invited only for someone who can invite: the hook opens anyone else's
     // link to it on Actives, with Actives' sorts and filters.
@@ -285,6 +285,7 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
               onSort={setSort}
               onInvite={dir.can.invite ? () => setInviting(true) : undefined}
               menuOf={rowMenu.entriesOf}
+              messageOf={rowMenu.messageOf}
             />
           )}
         </PaneBody>
@@ -296,6 +297,13 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
   );
 }
 
+/**
+ * How wide the list is before its rows become columns (picked 12-17): the
+ * row's inset, the face, about 170 for the name, the three columns and the
+ * row's last place, each with its gap (about 590 besides the name).
+ */
+const DIRECTORY_COLUMNS_WIDTH = 760;
+
 /** Search, sort and filter, then the list the sort draws. */
 function ListBody({
   dir,
@@ -306,6 +314,7 @@ function ListBody({
   onSort,
   onInvite,
   menuOf,
+  messageOf,
 }: {
   dir: Directory;
   list: Exclude<DirectoryList, "invited">;
@@ -315,8 +324,8 @@ function ListBody({
   onSort: (sort: string) => void;
   onInvite?: () => void;
   menuOf: (row: DirectoryRow) => MenuEntry[];
+  messageOf: (row: DirectoryRow) => (() => void) | null;
 }) {
-  const count = list === "alumni" ? dir.counts.alumni : dir.counts.actives;
   // At a phone's width the search keeps the whole line and sort and Filter
   // move under it, as the phone's Directory draws them (#8088): side by
   // side they ran past the pane at 390 and squeezed the search to a circle.
@@ -325,6 +334,13 @@ function ListBody({
   const { ref: toolsRef, width: toolsWidth } =
     useElementWidth<HTMLDivElement>();
   const stacked = toolsWidth !== null && toolsWidth < PANE_TIGHT_WIDTH;
+  // Columns once the list is wide enough for them (picked 12-17); two
+  // lines, the office at the end, below that.
+  const columns: MemberColumns = {
+    wide: toolsWidth !== null && toolsWidth >= DIRECTORY_COLUMNS_WIDTH,
+    words: directoryColumnWords(dir),
+    messageOf,
+  };
   const sortAndFilter = (
     <>
       {dir.sortOptions.length > 1 && !dir.search.on ? (
@@ -371,11 +387,7 @@ function ListBody({
           size="base"
           value={dir.search.query}
           onChange={dir.search.setQuery}
-          placeholder={
-            list === "alumni"
-              ? WORDS.searchAlumni(count)
-              : WORDS.searchActives(count)
-          }
+          placeholder={directorySearchWords(dir)}
           className="fr:min-w-0 fr:flex-1"
         />
         {stacked ? null : sortAndFilter}
@@ -414,20 +426,25 @@ function ListBody({
         onOpen={onOpen}
         onInvite={onInvite}
         menuOf={menuOf}
+        columns={columns}
       />
     );
   } else if (dir.total === 0) {
     body = (
       <EmptyLine
         action={
-          onInvite && list === "actives" ? (
+          onInvite && (list === "actives" || list === "all") ? (
             <Button size="small" onClick={onInvite}>
               {WORDS.inviteSomeone}
             </Button>
           ) : undefined
         }
       >
-        {list === "alumni" ? WORDS.noAlumni : WORDS.noActives}
+        {list === "alumni"
+          ? WORDS.noAlumni
+          : list === "new"
+            ? WORDS.noNewMembers
+            : WORDS.noActives}
       </EmptyLine>
     );
   } else if (dir.shown === 0) {
@@ -451,7 +468,7 @@ function ListBody({
         }}
       />
     );
-  } else if (list === "actives" && dir.sort === DIRECTORY_ORDER_SORT) {
+  } else if (dir.sort === DIRECTORY_ORDER_SORT) {
     body = <OrderView dir={dir} openId={openId} onOpen={onOpen} />;
   } else if (dir.classSections.length > 0) {
     body = dir.classSections.map((section) => (
@@ -462,6 +479,7 @@ function ListBody({
           openId={openId}
           onOpen={onOpen}
           menuOf={menuOf}
+          columns={columns}
         />
       </section>
     ));
@@ -473,6 +491,7 @@ function ListBody({
         onOpen={onOpen}
         ranked={dir.standing !== null}
         menuOf={menuOf}
+        columns={columns}
       />
     );
   }
@@ -496,12 +515,14 @@ function SearchResults({
   onOpen,
   onInvite,
   menuOf,
+  columns,
 }: {
   dir: Directory;
   openId: string | null;
   onOpen: (userId: string) => void;
   onInvite?: () => void;
   menuOf: (row: DirectoryRow) => MenuEntry[];
+  columns: MemberColumns;
 }) {
   const { search } = dir;
   if (search.isError) {
@@ -533,7 +554,7 @@ function SearchResults({
       {search.actives.length > 0 ? (
         <section className="fr:flex fr:flex-col fr:gap-2">
           <SectionHeader
-            title={dir.council ? WORDS.members : WORDS.actives}
+            title={dir.split || dir.council ? WORDS.members : WORDS.actives}
             count={search.actives.length}
           />
           <MemberRows
@@ -542,6 +563,7 @@ function SearchResults({
             onOpen={onOpen}
             words={search.words}
             menuOf={menuOf}
+            columns={columns}
           />
         </section>
       ) : null}
@@ -554,6 +576,10 @@ function SearchResults({
             onOpen={onOpen}
             words={search.words}
             menuOf={menuOf}
+            columns={{
+              ...columns,
+              words: { ...columns.words, year: WORDS.columnGraduated },
+            }}
           />
         </section>
       ) : null}

@@ -40,11 +40,13 @@ export function directoryRowsFixture(
   return [
     directoryRowFixture("u1", "Aaron Blake", {
       line: "Spring 2025",
+      columns: { office: null, className: "Spring 2025", year: null },
       ...over[0],
     }),
     directoryRowFixture("u2", "Andre Whitfield", {
       pending: true,
       line: "New Member",
+      columns: { office: "New Member", className: null, year: null },
       ...over[1],
     }),
     directoryRowFixture("u3", "Ben Castillo", { lineReady: false, ...over[2] }),

@@ -754,7 +754,8 @@ export const DIRECTORY_WORDS = {
   columnRole: "Role",
   columnGraduates: "Graduates",
   columnGraduated: "Graduated",
-  columnCity: "Lives in",
+  /** A two-line row's year, beside the class: "Graduates 2027". */
+  graduatesIn: (year: number) => `Graduates ${year}`,
   /** The officer's yellow mark on a member with no base role, said on hover. */
   needsBaseRole: "Needs a base role",
   searchInvited: "Search invites",
@@ -815,6 +816,8 @@ export const DIRECTORY_WORDS = {
   memberLoading: "Loading the member",
   memberGone: "This member isn't in the chapter anymore.",
   message: "Message",
+  /** A row's Message button, for a screen reader: "Message Eli Foster". */
+  messageMember: (name: string) => `Message ${name}`,
   call: "Call",
   text: "Text",
   email: "Email",

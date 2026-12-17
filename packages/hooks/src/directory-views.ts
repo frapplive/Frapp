@@ -117,6 +117,35 @@ export function directoryRowMarks<R>(
   };
 }
 
+/**
+ * The wide list's column headings (picked 12-17): Name, then Office (Role
+ * on All, where a member with no office reads as their base role), the
+ * chapter's word for a class, and Graduates (Graduated for alumni).
+ */
+export function directoryColumnWords(
+  dir: Pick<Directory, "list" | "classWord">,
+): { name: string; office: string; className: string; year: string } {
+  return {
+    name: WORDS.columnName,
+    office: dir.list === "all" ? WORDS.columnRole : WORDS.columnOffice,
+    className: dir.classWord,
+    year: dir.list === "alumni" ? WORDS.columnGraduated : WORDS.columnGraduates,
+  };
+}
+
+/**
+ * A two-line row's second line, under the name, with the office at the
+ * row's end (12-17): the class and the year they graduate ("Fall 2024 ·
+ * Graduates 2027"). An alumnus keeps their line: class year and city.
+ */
+export function directoryRowFacts(row: DirectoryRow): string | null {
+  if (row.member.is_alumni) return row.line;
+  const { className, year } = row.columns;
+  const parts = [className, year === null ? null : WORDS.graduatesIn(year)];
+  const shown = parts.filter((part): part is string => !!part);
+  return shown.length > 0 ? shown.join(" · ") : null;
+}
+
 /** What a search that found nobody looked through. */
 export function directoryLookedThrough(
   dir: Pick<Directory, "council" | "counts">,
