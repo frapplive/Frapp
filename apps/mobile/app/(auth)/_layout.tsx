@@ -12,6 +12,7 @@ import {
   isJoinFlowPath,
 } from "@/frapp/onboarding/join/join-paths";
 import { JoinLayout } from "@/frapp/onboarding/join/join-layout";
+import { landingThenPath } from "@/frapp/shell/land-in-app";
 import { HOME_PATH, eventPath } from "@/frapp/shell/places";
 
 /**
@@ -96,9 +97,11 @@ export default function AuthLayout() {
   const pendingCheckIn =
     pathname === SIGN_IN_FLOW_PATH ? peekPendingCheckIn() : null;
   if (pendingCheckIn) {
-    // With the tabs under it (the `(app)` layout's anchor), so the event's
-    // Back has somewhere in Frapp to go.
-    return <Redirect href={eventPath(pendingCheckIn.eventId)} withAnchor />;
+    // Over Chat home, so the event's Back has somewhere in Frapp to go
+    // (`landInApp`).
+    return (
+      <Redirect href={landingThenPath(eventPath(pendingCheckIn.eventId))} />
+    );
   }
 
   return <Redirect href={HOME_PATH} />;

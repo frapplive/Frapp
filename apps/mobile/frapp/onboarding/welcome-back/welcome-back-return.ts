@@ -1,4 +1,4 @@
-import { HOME_PATH } from "../../shell/places";
+import { HOME_PATH, isOwnPath } from "../../shell/places";
 import { WELCOME_BACK_PATH } from "../join/join-paths";
 
 /**
@@ -46,7 +46,7 @@ export function welcomeBackHref(
  */
 export function welcomeBackReturn(raw: unknown): string | null {
   const to = Array.isArray(raw) ? raw[0] : raw;
-  if (typeof to !== "string" || !/^\/(?![/\\])/.test(to)) return null;
+  if (!isOwnPath(to)) return null;
   if (to === WELCOME_BACK_PATH || to.startsWith(`${WELCOME_BACK_PATH}?`)) {
     return null;
   }

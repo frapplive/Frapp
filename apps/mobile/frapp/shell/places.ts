@@ -446,7 +446,10 @@ export const MINUTES_MEETING_PARAM = "meeting";
  * A part of posted minutes with no event (#7809),
  * `/minutes-part?meeting=<minutes>&part=<part>`.
  */
-export function meetingMinutesPartPath(meetingId: string, part: string): string {
+export function meetingMinutesPartPath(
+  meetingId: string,
+  part: string,
+): string {
   return `${SHELL_PATHS.minutesPart}?${MINUTES_MEETING_PARAM}=${encodeURIComponent(meetingId)}&${MINUTES_PART_PARAM}=${encodeURIComponent(part)}`;
 }
 
@@ -720,6 +723,15 @@ export function notificationTargetPath(
   // An approver's "<Name> logged hours": Waiting for review (#7897).
   if (target.reviewQueue) return serviceReviewPath();
   return page;
+}
+
+/**
+ * Whether a carried path (Welcome back's `to`, a landing's `then`) is one of
+ * the app's own routes: one leading slash, never `//host` or `/\host`,
+ * which would name another site.
+ */
+export function isOwnPath(path: unknown): path is string {
+  return typeof path === "string" && /^\/(?![/\\])/.test(path);
 }
 
 /**

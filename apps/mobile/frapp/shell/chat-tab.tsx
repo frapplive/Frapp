@@ -22,6 +22,7 @@ import { useUi } from "../ui/provider";
 import { Screen } from "../ui/screen";
 import { BellButton } from "./bell-button";
 import { chapterPageHasRows, useHasChapterSettings } from "./chapter-page";
+import { useLandingThen } from "./land-in-app";
 import { SHELL_PATHS, channelPath } from "./places";
 import { useShellAccess } from "./use-shell-access";
 import { useShellNav } from "./use-shell-nav";
@@ -52,6 +53,9 @@ export function ChatTab() {
   const { chapter, places } = useShellAccess();
   const memberships = useListChapters().data;
   const name = chapter?.name?.trim() || SHELL_WORDS.chat;
+  // A landing from outside the app's stack opens its page over the tab
+  // (`land-in-app.ts`), ahead of the launch jump.
+  useLandingThen(open);
   const holding = useLaunchChannel((channelId) =>
     open(channelPath(channelId, undefined, { landing: true })),
   );

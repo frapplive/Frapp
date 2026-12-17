@@ -28,7 +28,9 @@ import {
   EVENT_ID_PARAM,
   RESOURCES_FOLDER_PARAM,
   SHELL_PATHS,
+  TABS,
 } from "@/frapp/shell/places";
+import { LANDING_THEN_PARAM } from "@/frapp/shell/land-in-app";
 import { StatusLayer, StatusMarksProvider } from "@/frapp/shell/status-marks";
 import { NEW_FRAPP_SCREEN, channelScreenOptions } from "@/frapp/shell/stack";
 import { WhatsNewHost } from "@/frapp/shell/whats-new-host";
@@ -84,8 +86,17 @@ export default function AppLayout() {
   const params = useGlobalSearchParams<{
     [EVENT_ID_PARAM]?: string | string[];
     [CHECK_IN_TOKEN_PARAM]?: string | string[];
+    [LANDING_THEN_PARAM]?: string | string[];
   }>();
   const onEvent = pathname === SHELL_PATHS.event;
+  // A kept check-in lands on Chat home carrying its event (`landInApp`):
+  // delivered as surely as on the event itself, so a detour the gate takes
+  // first (Welcome back, Terms) never leaves it kept.
+  const then = params[LANDING_THEN_PARAM];
+  const landingOnEvent =
+    pathname === TABS.chat.path &&
+    typeof then === "string" &&
+    then.startsWith(`${SHELL_PATHS.event}?`);
 
   // A member signed out here (a sign-out, or a session the server ended)
   // leaves nothing for whoever signs in next: only a link opened while signed
@@ -102,8 +113,10 @@ export default function AppLayout() {
   }, [status]);
   // Once its event is open signed in, a kept check-in has been delivered.
   useEffect(() => {
-    if (status === "authenticated" && onEvent) clearPendingCheckIn();
-  }, [status, onEvent]);
+    if (status === "authenticated" && (onEvent || landingOnEvent)) {
+      clearPendingCheckIn();
+    }
+  }, [status, onEvent, landingOnEvent]);
 
   const destination = resolveAuthGate({
     status,

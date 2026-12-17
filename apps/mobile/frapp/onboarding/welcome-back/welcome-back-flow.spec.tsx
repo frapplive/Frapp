@@ -39,6 +39,7 @@ vi.mock("@/lib/notifications/use-push-primer", () => ({
 import { JOIN_WORDS, WELCOME_BACK_WORDS } from "@repo/validation";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
+import { landingThenPath } from "../../shell/land-in-app";
 import { channelPath, HOME_PATH, TABS } from "../../shell/places";
 import { FrappUi } from "../../ui/provider";
 import { WelcomeBackFlow } from "./welcome-back-flow";
@@ -48,18 +49,15 @@ import {
 } from "./welcome-back-memory";
 
 /**
- * Where Continue landed (`landInApp`): a tab straight, any other page in one
- * replace with the tabs under it, so Back stays in Frapp.
+ * Where Continue landed (`landInApp`): a tab straight, any other page carried
+ * by Chat home for its tab to push, so the tabs are under it.
  */
-function expectLanded(
-  router: ReturnType<typeof useRouter>,
-  page: string | ReturnType<typeof expect.stringContaining>,
-) {
-  if (page === HOME_PATH || page === TABS.messages.path) {
-    expect(router.replace).toHaveBeenCalledWith(page);
-  } else {
-    expect(router.replace).toHaveBeenCalledWith(page, { withAnchor: true });
-  }
+function expectLanded(router: ReturnType<typeof useRouter>, page: string) {
+  expect(router.replace).toHaveBeenCalledWith(
+    page === HOME_PATH || page === TABS.messages.path
+      ? page
+      : landingThenPath(page),
+  );
   expect(router.push).not.toHaveBeenCalled();
 }
 
@@ -143,7 +141,7 @@ describe("the phone's Welcome back flow (#6564)", () => {
     draw();
     await press.press(WELCOME_BACK_WORDS.catchUp);
     await press.press(JOIN_WORDS.notNow);
-    expectLanded(router, expect.stringContaining("channel=ch-announce"));
+    expectLanded(router, channelPath("ch-announce"));
   });
 
   it("Go to Messages opens the Messages tab, as on the web", async () => {

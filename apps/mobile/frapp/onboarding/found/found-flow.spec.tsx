@@ -500,8 +500,7 @@ describe("the phone's founder's path", () => {
     await press.press(FOUND_WORDS.open("Northfield"));
     await press.press(FOUND_WORDS.later);
     expect(router.replace).toHaveBeenCalledWith(
-      expect.stringContaining("channel=c-ann"),
-      { withAnchor: true },
+      expect.stringContaining(encodeURIComponent("channel=c-ann")),
     );
     expect(router.push).not.toHaveBeenCalled();
   });
@@ -604,8 +603,7 @@ describe("the phone's founder's path", () => {
     expect(router.replace).not.toHaveBeenCalledWith("/join");
     expect(router.back).not.toHaveBeenCalled();
     expect(router.replace).toHaveBeenCalledWith(
-      expect.stringContaining("channel=c-ann"),
-      { withAnchor: true },
+      expect.stringContaining(encodeURIComponent("channel=c-ann")),
     );
     expect(router.push).not.toHaveBeenCalled();
   });
@@ -667,8 +665,7 @@ describe("the phone's founder's path", () => {
     expect(words()).toContain(FOUND_WORDS.movedInClass("Fall 2024"));
     await press.press(FOUND_WORDS.openChapter("Northfield"));
     expect(router.replace).toHaveBeenCalledWith(
-      expect.stringContaining("channel=c-ann"),
-      { withAnchor: true },
+      expect.stringContaining(encodeURIComponent("channel=c-ann")),
     );
     expect(router.push).not.toHaveBeenCalled();
   });
