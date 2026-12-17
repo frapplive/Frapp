@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { chunkIds } from '#domain/utils/chunk-ids';
 import { SUPABASE_CLIENT } from '../supabase.provider';
 import type { FrappSupabaseClient, TablesInsert } from '../database.types';
 import type {
@@ -15,9 +16,6 @@ import {
 } from '#domain/constants/postgres-error-codes';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { fetchCountedPages } from '../supabase.utils';
-
-/** Ids per lookup: 100 uuids keep the URL near 4 KB. */
-const TASK_ID_BATCH = 100;
 
 @Injectable()
 export class SupabaseOpenTaskRepository implements IOpenTaskRepository {
@@ -40,12 +38,12 @@ export class SupabaseOpenTaskRepository implements IOpenTaskRepository {
   async findByIds(chapterId: string, ids: string[]): Promise<OpenTask[]> {
     const unique = [...new Set(ids)];
     const rows: OpenTask[] = [];
-    for (let i = 0; i < unique.length; i += TASK_ID_BATCH) {
+    for (const batch of chunkIds(unique)) {
       const { data, error } = await this.supabase
         .from('open_tasks')
         .select('*')
         .eq('chapter_id', chapterId)
-        .in('id', unique.slice(i, i + TASK_ID_BATCH));
+        .in('id', batch);
       if (error) throw new SupabaseQueryError(error);
       rows.push(...(data ?? []));
     }

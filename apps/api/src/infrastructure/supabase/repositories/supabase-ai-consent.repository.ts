@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { SUPABASE_CLIENT } from '../supabase.provider';
 import type { FrappSupabaseClient, TablesInsert } from '../database.types';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { chunkIds } from '#domain/utils/chunk-ids';
 import { fetchAllPages } from '../supabase.utils';
 import type {
   ChapterAiSettings,
@@ -172,13 +173,13 @@ export class SupabaseAiConsentRepository implements IAiConsentRepository {
     const accepted: string[] = [];
     // In batches, so a channel with hundreds of authors never builds a
     // request URL PostgREST or a proxy refuses.
-    for (let start = 0; start < unique.length; start += ID_BATCH) {
+    for (const batch of chunkIds(unique, ID_BATCH)) {
       const { data, error } = await this.supabase
         .from('user_ai_consents')
         .select('user_id')
         .eq('sheet_version', sheetVersion)
         .eq('accepted', true)
-        .in('user_id', unique.slice(start, start + ID_BATCH));
+        .in('user_id', batch);
       if (error) throw new SupabaseQueryError(error);
       for (const row of data ?? []) accepted.push(row.user_id);
     }

@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { chunkIds } from '#domain/utils/chunk-ids';
 import type {
   MeetingNextAgendaItem,
   MeetingNextAgendaItemMove,
@@ -82,13 +83,13 @@ export class SupabaseMeetingNextAgendaItemRepository implements IMeetingNextAgen
   ): Promise<MeetingNextAgendaItem[]> {
     const unique = [...new Set(meetingIds)];
     const rows: MeetingNextAgendaItem[] = [];
-    for (let i = 0; i < unique.length; i += IDS_PER_READ) {
+    for (const batch of chunkIds(unique, IDS_PER_READ)) {
       const { data, error } = await this.supabase
         .from('meeting_next_agenda_items')
         .select('*')
         .eq('chapter_id', chapterId)
         .eq('state', 'offered')
-        .in('meeting_id', unique.slice(i, i + IDS_PER_READ))
+        .in('meeting_id', batch)
         .order('created_at', { ascending: true })
         .limit(200);
       if (error) throw new SupabaseQueryError(error);
