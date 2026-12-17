@@ -2833,18 +2833,30 @@ describe('ChatService', () => {
         );
       });
 
-      it('refuses a GIF with text, or on a card', async () => {
+      it('keeps the words sent with a GIF as its caption (#8187)', async () => {
+        mockChannelRepo.findById.mockResolvedValue(baseChannel);
+        mockMessageRepo.create.mockResolvedValue(baseMessage);
+
+        await service.sendMessage({
+          chapter_id: 'ch-1',
+          channel_id: 'ch-chan-1',
+          sender_id: 'user-1',
+          content: 'Friday mood',
+          gif,
+        });
+
+        expect(mockMessageRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            content: 'Friday mood',
+            kind: 'text',
+            metadata: { gif },
+          }),
+        );
+      });
+
+      it('refuses a GIF on a card', async () => {
         mockChannelRepo.findById.mockResolvedValue(baseChannel);
 
-        await expect(
-          service.sendMessage({
-            chapter_id: 'ch-1',
-            channel_id: 'ch-chan-1',
-            sender_id: 'user-1',
-            content: 'lol',
-            gif,
-          }),
-        ).rejects.toThrow('A GIF message has no text and no attachments');
         await expect(
           service.sendMessage({
             chapter_id: 'ch-1',
@@ -3406,7 +3418,7 @@ describe('ChatService', () => {
             },
             attachments: [PHOTO],
           }),
-        ).rejects.toThrow('A GIF message has no text and no attachments');
+        ).rejects.toThrow('A GIF message has no attachments');
 
         mockChannelRepo.findById.mockResolvedValue({
           ...baseChannel,
@@ -3640,6 +3652,40 @@ describe('ChatService', () => {
             closed_at: '2026-01-01T00:00:00.000Z',
             closed_by: 'user-2',
           },
+        });
+
+        expect(mockMessageRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({ kind: 'poll', payload: card }),
+        );
+      });
+
+      it('takes a poll sent with a note: content is not its question (#8187)', async () => {
+        await service.sendMessage({
+          chapter_id: 'ch-1',
+          channel_id: 'ch-chan-1',
+          sender_id: 'user-1',
+          content: 'Vote by Friday please',
+          kind: 'poll',
+          payload: { ...card, content_is_label: false },
+        });
+
+        expect(mockMessageRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            kind: 'poll',
+            content: 'Vote by Friday please',
+            payload: { ...card, content_is_label: false },
+          }),
+        );
+      });
+
+      it('drops a content_is_label that is not a boolean', async () => {
+        await service.sendMessage({
+          chapter_id: 'ch-1',
+          channel_id: 'ch-chan-1',
+          sender_id: 'user-1',
+          content: 'Formal venue?',
+          kind: 'poll',
+          payload: { ...card, content_is_label: 'no' },
         });
 
         expect(mockMessageRepo.create).toHaveBeenCalledWith(
@@ -5464,6 +5510,77 @@ describe('ChatService', () => {
     });
 
     it('holds the channel’s own rules: no card in a channel the sender can’t reach', async () => {
+      mockChannelRepo.findById.mockResolvedValue(null);
+      await expect(send({ content: 'hi' })).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(mockMessageRepo.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('sendRecordMention (#8187)', () => {
+    const DOC = '11111111-2222-4333-8444-555555555555';
+    const TOKEN = `https://app.frapp.live/documents?document=${DOC}`;
+    const send = (overrides: Record<string, unknown> = {}) =>
+      service.sendRecordMention({
+        record: { kind: 'document', id: DOC },
+        chapter_id: 'ch-1',
+        sender_id: 'user-1',
+        channel_id: 'ch-chan-1',
+        client_message_id: 'cm-1',
+        ...overrides,
+      });
+
+    beforeEach(() => {
+      mockChannelRepo.findById.mockResolvedValue(baseChannel);
+      mockMessageRepo.create.mockImplementation(async (row) => ({
+        ...baseMessage,
+        ...row,
+        id: 'doc-msg-1',
+      }));
+    });
+
+    it('sends the token, then the note on its own line, as the sender’s text message', async () => {
+      const result = await send({ content: 'Read before Sunday' });
+      expect(mockMessageRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sender_id: 'user-1',
+          content: `${TOKEN}\nRead before Sunday`,
+          kind: 'text',
+          client_message_id: 'cm-1',
+        }),
+      );
+      expect(result).toMatchObject({ id: 'doc-msg-1', deduplicated: false });
+    });
+
+    it('sends the token alone when no note was typed', async () => {
+      await send({ content: ' \n ' });
+      expect(mockMessageRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ content: TOKEN, kind: 'text' }),
+      );
+    });
+
+    it('answers a retry with the message already sent', async () => {
+      mockMessageRepo.create.mockRejectedValue(
+        new ChatMessageDuplicateError('ch-chan-1', 'user-1', 'cm-1'),
+      );
+      mockMessageRepo.findByClientMessageId.mockResolvedValue({
+        ...baseMessage,
+        id: 'doc-msg-1',
+        content: TOKEN,
+      });
+      const result = await send();
+      expect(result).toMatchObject({ id: 'doc-msg-1', deduplicated: true });
+    });
+
+    it('refuses a note too long to go with the token, writing nothing', async () => {
+      await expect(send({ content: 'x'.repeat(10_000) })).rejects.toThrow(
+        'That note is too long to send with the link',
+      );
+      expect(mockMessageRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('holds the channel’s own rules', async () => {
       mockChannelRepo.findById.mockResolvedValue(null);
       await expect(send({ content: 'hi' })).rejects.toBeInstanceOf(
         NotFoundException,

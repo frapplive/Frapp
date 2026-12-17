@@ -10,7 +10,9 @@ import {
   eventTiming,
   isRepeatRule,
   memberLabel,
+  type MentionPick,
 } from '@repo/validation';
+import { typedCardNote } from '#domain/utils/card-note';
 import { NotificationService } from './notification.service';
 import type { NotifyPayload, NotifyRecipient } from './notification.service';
 import { ChatService } from './chat.service';
@@ -26,6 +28,16 @@ import {
 } from './push-copy';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+
+/** Where an event's card goes, and the note sent with it (#8187). */
+export interface EventCardSend {
+  chapter_id: string;
+  channel_id: string;
+  sender_id: string;
+  client_message_id: string;
+  content?: string | null;
+  mention_picks?: readonly MentionPick[] | null;
+}
 
 /** What an edit moved that members are told about. */
 export type EventChange = 'time' | 'place' | 'time_and_place';
@@ -193,7 +205,14 @@ export class EventAnnouncementService {
     }
 
     try {
-      await this.postEventCard(input, parent);
+      await this.postEventCard(parent, {
+        chapter_id: input.chapter_id,
+        channel_id: input.channel_id,
+        sender_id: input.created_by,
+        client_message_id: input.client_message_id,
+        content: input.content,
+        mention_picks: input.mention_picks,
+      });
       return true;
     } catch (error) {
       logThrowable(
@@ -207,30 +226,42 @@ export class EventAnnouncementService {
   }
 
   /**
-   * Post the `kind:"event"` card for a committed event. The creator's name is
+   * Post an existing event's card into a channel (#8187): the composer's card
+   * for an event the member can already read, as a task's is linked
+   * (`TaskService.shareToChat`). The same card `/event` posts, sent as the
+   * member who shared it. The caller has checked the member may read the
+   * event and that it invites everyone (`EventService.shareToChat`); channel
+   * access is re-checked by `ChatService.sendMessage`, and a retry with the
+   * same `client_message_id` posts nothing new.
+   */
+  async shareEventCard(event: Event, card: EventCardSend): Promise<void> {
+    await this.postEventCard(event, { ...card, linked: true });
+  }
+
+  /**
+   * Post the `kind:"event"` card for an event. The creator's name is
    * resolved here and the details embedded in the payload so the snapshot stays
    * a correct record even if the event is later edited. The card carries the
    * event id; the renderer reads the live attendance count back through the
    * attendance query (the chat message row is never mutated). Posts as the
-   * creator into the channel they ran the command from; channel access is
-   * re-checked by `ChatService.sendMessage`.
+   * sender into the channel they asked for; channel access is re-checked by
+   * `ChatService.sendMessage`.
    *
    * Only ever reached for an event that invites everyone: `create` rejects
    * one that limits its audience (`eventLimitsAudience`) and asks for a card
-   * before writing the row, because this payload is broadcast to every reader
-   * of the channel and would bypass the read gate #1463 installed.
+   * before writing the row, and a share refuses one, because this payload is
+   * broadcast to every reader of the channel and would bypass the read gate
+   * #1463 installed.
+   *
+   * With a note (#8187) the note is the message's text and the payload says
+   * `content_is_label: false`; with none, the text is the line below and it
+   * says `content_is_label: true`.
    */
   private async postEventCard(
-    input: CreateEventInput,
     event: Event,
+    card: EventCardSend & { linked?: boolean },
   ): Promise<void> {
-    const createdBy = input.created_by!;
-    const users = await this.userRepo.findByIds([createdBy]);
-    const creatorName = memberLabel(
-      users.find((u) => u.id === createdBy)?.display_name,
-      createdBy,
-    );
-
+    const note = typedCardNote(card.content);
     const payload = {
       event_id: event.id,
       name: event.name,
@@ -251,13 +282,36 @@ export class EventAnnouncementService {
       others_invited: event.others_invited ?? true,
       check_in_opens_minutes: event.check_in_opens_minutes,
       created_at: event.created_at,
+      content_is_label: note === null,
     };
 
-    // The server has no creator-timezone context, so render the snapshot time
-    // explicitly in UTC (labelled) rather than the API host's local zone. This
-    // string is only the fallback shown when the rich renderer can't read the
-    // payload; the event card itself localises start_time per viewer. A
-    // dated event (#6098) names its days, which are zone-free, never a time.
+    await this.chatService.sendMessage({
+      chapter_id: card.chapter_id,
+      channel_id: card.channel_id,
+      sender_id: card.sender_id,
+      content: note ?? (await this.eventCardLine(event, card)),
+      kind: 'event',
+      payload,
+      client_message_id: card.client_message_id,
+      mention_picks: note === null ? null : (card.mention_picks ?? null),
+      system_originated: true,
+    });
+  }
+
+  /**
+   * The card's one line, the text a build that can't draw the card shows:
+   * "Jane scheduled "Chapter" — …" for a create, the event alone for a share,
+   * which doesn't say the sender scheduled it.
+   *
+   * The server has no creator-timezone context, so the snapshot time is
+   * rendered explicitly in UTC (labelled) rather than the API host's local
+   * zone. The event card itself localises start_time per viewer. A dated
+   * event (#6098) names its days, which are zone-free, never a time.
+   */
+  private async eventCardLine(
+    event: Event,
+    card: { sender_id: string; linked?: boolean },
+  ): Promise<string> {
     const startLabel =
       formatEventDays(event) ??
       `${new Date(event.start_time).toLocaleString('en-US', {
@@ -266,21 +320,17 @@ export class EventAnnouncementService {
         timeZone: 'UTC',
       })} UTC`;
     const locationSuffix = event.location ? ` at ${event.location}` : '';
-    const content = `${creatorName} scheduled "${event.name}" — ${joinFacts(
+    const when = `"${event.name}" — ${joinFacts(
       event.is_tentative && EVENT_TENTATIVE_LABEL,
       startLabel,
     )}${locationSuffix}`;
-
-    await this.chatService.sendMessage({
-      chapter_id: input.chapter_id,
-      channel_id: input.channel_id!,
-      sender_id: createdBy,
-      content,
-      kind: 'event',
-      payload,
-      client_message_id: input.client_message_id,
-      system_originated: true,
-    });
+    if (card.linked) return when;
+    const users = await this.userRepo.findByIds([card.sender_id]);
+    const creatorName = memberLabel(
+      users.find((u) => u.id === card.sender_id)?.display_name,
+      card.sender_id,
+    );
+    return `${creatorName} scheduled ${when}`;
   }
 
   /**

@@ -28,7 +28,9 @@ import { EventTypeService } from './event-type.service';
 import {
   EventAnnouncementService,
   eventChangeOf,
+  type EventCardSend,
 } from './event-announcement.service';
+import { assertCardNoteHasChannel } from '#domain/utils/card-note';
 import { SystemPermissions } from '#domain/constants/permissions';
 import {
   actingCreatorOf,
@@ -341,6 +343,46 @@ export class EventService {
     return event;
   }
 
+  /**
+   * Post an event's card into a channel (#8187): `POST /v1/events/{id}/share`.
+   * The sender must be able to read the event (a 404 otherwise, as a read
+   * answers), and the card must be one a create could post: it is broadcast
+   * to everyone who reads the channel, so an event that leaves anyone out is
+   * refused (the #1463 gate `create` keeps), and so is an all-day, time-TBD
+   * or calendar-only one, whose times the card would misstate (#6098). The
+   * channel's own rules apply as to any send.
+   */
+  async shareToChat(
+    id: string,
+    chapterId: string,
+    senderId: string,
+    card: Omit<EventCardSend, 'chapter_id' | 'sender_id'>,
+  ): Promise<void> {
+    const event = await this.findById(id, chapterId, senderId);
+    if (eventIsDated(event) || event.calendar_only) {
+      throw new BadRequestException(
+        "An all-day, time-TBD or calendar-only event can't be posted in chat yet.",
+      );
+    }
+    if (
+      eventLimitsAudience({
+        others_invited: event.others_invited ?? null,
+        required_role_ids: event.required_role_ids,
+        excluded_role_ids: event.excluded_role_ids,
+        excluded_user_ids: event.excluded_user_ids,
+      })
+    ) {
+      throw new BadRequestException(
+        "An event that leaves anyone out can't be posted in chat: the card would show it to everyone in the channel.",
+      );
+    }
+    await this.announcements.shareEventCard(event, {
+      ...card,
+      chapter_id: chapterId,
+      sender_id: senderId,
+    });
+  }
+
   async findByChapter(
     chapterId: string,
     viewerId?: string,
@@ -497,6 +539,7 @@ export class EventService {
     rawInput: CreateEventInput,
     requestZone?: string | null,
   ): Promise<CreateEventResult> {
+    assertCardNoteHasChannel(rawInput);
     // A dated event's bounds are the request zone's midnights (#6098).
     const when = resolveCreateTiming(rawInput, requestZone);
     const start = new Date(when.start_time);

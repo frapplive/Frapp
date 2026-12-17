@@ -1308,11 +1308,12 @@ Tenor, which most apps used, shut its API down on 2026-06-30; Discord moved to K
   A send must bring it back, so a client can't post an item from the provider's media host that the PG-13 search never returned, or an image from anywhere else.
   Changing `KLIPY_API_KEY` voids tokens already handed out: a GIF picked before the change and sent after it is refused, and the member picks it again.
 - **What a GIF message is.**
-  A plain `text` message with no text and no attachments, and `metadata.gif`: `{provider, id, title, url, width, height}`.
+  A plain `text` message with no attachments, and `metadata.gif`: `{provider, id, title, url, width, height}`.
+  Its text is empty, or the words the member sent with it, its caption ([#8187](https://github.com/frapplive/Frapp/issues/8187)).
   The server owns that key: a client's own `metadata.gif` is dropped, and clients draw one only from the provider's media host, so a row written another way never loads an image from elsewhere.
-  A GIF can't carry text or attachments, can't be edited (deleting works as for any message), and can't be wider or taller than 8 to 1.
+  A GIF can't carry attachments, can't be edited (deleting works as for any message), and can't be wider or taller than 8 to 1.
   Push and reply quotes read "Sent a GIF" and "GIF".
-  A report of a GIF message keeps its title and URL as the reported content, since it has no text.
+  A report of a GIF message keeps its title and URL as the reported content, under its caption when it has one.
 - **How it shows.**
   The animated WebP is hotlinked from the provider's media host, looping and silent, and holds its space before it loads, so the thread never jumps (`gifBoxSize` in `@repo/chat-core/types`).
   The GIF never blocks the message's actions.

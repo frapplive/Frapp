@@ -16,6 +16,7 @@ import {
   type EventAgendaItem,
   type EventAttendancePicks,
   type EventTiming,
+  type MentionPick,
 } from '@repo/validation';
 import type { FrappLinkInput } from './frapp-link/frapp-link-input';
 
@@ -77,6 +78,12 @@ export interface CreateEventInput {
    */
   channel_id?: string;
   client_message_id?: string;
+  /**
+   * The note sent with the card (#8187), and the members its `@` picker
+   * wrote into it. Only with `channel_id`.
+   */
+  content?: string;
+  mention_picks?: readonly MentionPick[];
   /**
    * Skip the new-event push. Only an internal caller sets it: starting minutes
    * for a meeting that had no event makes one after the fact

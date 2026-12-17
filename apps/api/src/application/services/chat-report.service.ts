@@ -1088,7 +1088,9 @@ function ownContentSnapshot(
   >,
 ): string {
   const gif = gifText(message.metadata);
-  if (gif) return gif;
+  // A caption sent with the GIF (#8187) is kept above it: it is words the
+  // member wrote, as much evidence as the GIF.
+  if (gif) return message.content.trim() ? `${message.content}\n${gif}` : gif;
   if (message.kind === 'ask_answer') {
     const question: unknown = message.payload?.question;
     return typeof question === 'string' && question.trim()
@@ -1106,8 +1108,8 @@ function ownContentSnapshot(
 }
 
 /**
- * A GIF message (#4631) has no text and no attachments: its GIF is the
- * evidence, so the report keeps its address and title, which outlive the
+ * A GIF message (#4631) has no attachments, and often no text: its GIF is
+ * the evidence, so the report keeps its address and title, which outlive the
  * sender deleting the message.
  */
 function gifText(metadata: unknown): string | null {

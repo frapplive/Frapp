@@ -18,6 +18,9 @@ import {
   mentionPicksIn,
   minutesCardFallback,
   readMentionPicks,
+  recordMentionToken,
+  CHAT_MESSAGE_CONTENT_MAX_LENGTH,
+  type RecordMentionKind,
   readRolePicks,
   editedRolePicks,
   unnamedGroupDmName,
@@ -35,6 +38,7 @@ import { isCardClosed } from '#domain/utils/card-closing';
 import { normalizeFormCard } from '#domain/utils/form-card-rules';
 import { normalizeRolePickerCard } from '#domain/utils/role-picker-card-rules';
 import { normalizePollCard } from '#domain/utils/poll-card-rules';
+import { typedCardNote } from '#domain/utils/card-note';
 import { jsonLength } from '#domain/utils/json-length';
 import {
   CHAT_CARD_PAYLOAD_MAX_CHARS,
@@ -1304,10 +1308,11 @@ export class ChatService {
 
     const gif = input.gif ?? null;
     if (gif) {
-      if (input.content.trim() || attachments.length > 0) {
-        throw new BadRequestException(
-          'A GIF message has no text and no attachments',
-        );
+      // Words typed with a GIF are its caption (#8187): the GIF stays in
+      // `metadata.gif` and the words are the message's text. Files never go
+      // with one.
+      if (attachments.length > 0) {
+        throw new BadRequestException('A GIF message has no attachments');
       }
       if ((input.kind ?? 'text') !== 'text') {
         throw new BadRequestException('Only a plain message can be a GIF');
@@ -1696,8 +1701,8 @@ export class ChatService {
     client_message_id?: string | null;
     mention_picks?: readonly MentionPick[] | null;
   }): Promise<MaskedChatMessage & { deduplicated: boolean }> {
-    const note = withoutObjectReplacement(input.content ?? '');
-    const typed = note.trim() !== '';
+    const note = typedCardNote(input.content);
+    const typed = note !== null;
     const content = typed
       ? note
       : minutesCardFallback(
@@ -1718,6 +1723,51 @@ export class ChatService {
       client_message_id: input.client_message_id ?? null,
       mention_picks: typed ? (input.mention_picks ?? null) : null,
       system_originated: true,
+    });
+    const masked = await this.maskOne(
+      message,
+      input.chapter_id,
+      input.sender_id,
+    );
+    return { ...masked, deduplicated };
+  }
+
+  /**
+   * Send a record to a channel or DM as a member's own message (#8187): the
+   * record's mention token (`recordMentionToken`, the address the composer's
+   * `+` writes), then the member's note on its own line when they typed one.
+   * An ordinary text message, sent as {@link sendMessage} sends one: the
+   * channel's rules apply, the note's mentions reach people, and a retry with
+   * the same `client_message_id` answers the message already sent. Each
+   * reader's client draws the token as the record's pill, named only to a
+   * reader who may open it; sending changes no one's access to the record.
+   * The caller has checked that the sender may read the record.
+   */
+  async sendRecordMention(input: {
+    record: { kind: RecordMentionKind; id: string };
+    chapter_id: string;
+    sender_id: string;
+    channel_id: string;
+    content?: string | null;
+    client_message_id: string;
+    mention_picks?: readonly MentionPick[] | null;
+  }): Promise<MaskedChatMessage & { deduplicated: boolean }> {
+    const token = recordMentionToken(input.record.kind, input.record.id);
+    const note = typedCardNote(input.content);
+    const content = note === null ? token : `${token}\n${note}`;
+    if (content.length > CHAT_MESSAGE_CONTENT_MAX_LENGTH) {
+      throw new BadRequestException(
+        'That note is too long to send with the link. Shorten it and try again.',
+      );
+    }
+    const { message, deduplicated } = await this.sendMessage({
+      chapter_id: input.chapter_id,
+      channel_id: input.channel_id,
+      sender_id: input.sender_id,
+      content,
+      kind: 'text',
+      client_message_id: input.client_message_id,
+      mention_picks: note === null ? null : (input.mention_picks ?? null),
     });
     const masked = await this.maskOne(
       message,

@@ -20,6 +20,8 @@ import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   CHANNEL_ACCESS_ENTRY_PATTERN,
+  CHAT_MESSAGE_CONTENT_MAX_LENGTH,
+  MAX_MENTION_PICKS,
   FRAPP_LINKS_MAX,
   MAX_REPEAT_RULE_LENGTH,
   POINTS_ADJUSTMENT_MAX,
@@ -73,6 +75,7 @@ import {
 } from '#domain/constants/list-query-limits';
 import type { AssertNever } from './drift-guard';
 import { FrappLinkDto } from './frapp-link.dto';
+import { ChatCardNoteDto, MentionPickDto } from './chat.dto';
 
 /** `attachments` on task writes (`spec/behavior/frapp-links.md`). */
 const TASK_ATTACHMENTS_DESCRIPTION = `What is attached, in order: at most ${FRAPP_LINKS_MAX} Frapp links (web links, or the chapter's documents, minutes, events and chat messages). Sent whole; it replaces the stored list, and \`[]\` clears it. A record must be the chapter's when it is added; one the task already holds stays even if it was deleted since. A record's title is never stored.`;
@@ -313,6 +316,29 @@ export class CreateTaskDto {
   @IsOptional()
   @IsUUID()
   client_message_id?: string;
+
+  @ApiPropertyOptional({
+    minLength: 0,
+    maxLength: CHAT_MESSAGE_CONTENT_MAX_LENGTH,
+    description:
+      'The note the member typed to go with the task card (#8187), posted as the card message’s text with `content_is_label: false` in its payload. Empty or left out, the text is the card’s own line and the payload says `content_is_label: true`. Only with `channel_id`: sent without it is a 400. Its @mentions reach people as a message’s do.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(CHAT_MESSAGE_CONTENT_MAX_LENGTH)
+  content?: string;
+
+  @ApiPropertyOptional({
+    type: [MentionPickDto],
+    description:
+      'The members the `@` picker wrote into `content`. Only with `channel_id`: sent without it is a 400.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_MENTION_PICKS)
+  @ValidateNested({ each: true })
+  @Type(() => MentionPickDto)
+  mention_picks?: MentionPickDto[];
 }
 
 /** A group task's progress, on task reads (#4295 step 3). */
@@ -1032,7 +1058,7 @@ export type CreateTaskResponseDtoExtraFields = AssertNever<
  * Task row links a task the member can already read, the way Linear and
  * GitHub unfurl an issue pasted into Slack.
  */
-export class ShareTaskToChatDto {
+export class ShareTaskToChatDto extends ChatCardNoteDto {
   @ApiProperty({
     format: 'uuid',
     description: 'The channel to post the card in.',

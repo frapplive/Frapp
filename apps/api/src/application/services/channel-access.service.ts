@@ -529,7 +529,10 @@ export class ChannelAccessService {
    * audience behind {@link listChannelMembers}, for callers that need the
    * channel's readers (`AskPostService`, #4713; `ChatPushWorkerService`, which
    * holds {@link ChatChannelPushRouting}). The caller authorizes the channel
-   * first; this decides nothing about the caller.
+   * first; this decides nothing about the caller. Each reader's
+   * `channel_access` holds their groups when the channel's lists name one,
+   * or always with `withGroups`, for a caller that checks other lists with
+   * it (a file's, for how many readers can open it, #8187).
    */
   async channelReaders(
     channel: Pick<
@@ -538,6 +541,7 @@ export class ChannelAccessService {
     >,
     chapterId: string,
     withTiers = false,
+    withGroups = false,
   ): Promise<ChapterMemberAccess[]> {
     const readChannel = {
       type: channel.type,
@@ -547,7 +551,7 @@ export class ChannelAccessService {
     };
     const access = await this.rbac.getChapterMemberAccess(
       chapterId,
-      listsNameGroups(readChannel),
+      withGroups || listsNameGroups(readChannel),
       undefined,
       withTiers,
     );

@@ -60,6 +60,9 @@ const UP_FOR_GRABS = 6327;
 const CHAT_KEY =
   'An idempotency key a chat client makes for its optimistic card; it travels with channel_id.';
 
+const CARD_NOTE =
+  'The note a member types in the chat composer to go with the card (#8187); it travels with channel_id.';
+
 const CREATE_TASK = {
   title: { arg: 'title' },
   description: { arg: 'details' },
@@ -84,6 +87,8 @@ const CREATE_TASK = {
   },
   channel_id: { gap: TASK_CREATE_REST },
   client_message_id: { excluded: CHAT_KEY },
+  content: { excluded: CARD_NOTE },
+  mention_picks: { excluded: CARD_NOTE },
 } satisfies Record<keyof CreateTaskDto, Coverage>;
 
 const UPDATE_TASK = {
@@ -136,6 +141,8 @@ const CREATE_EVENT = {
   shows_in_channel_id: { gap: EVENT_CREATE_REST },
   channel_id: { gap: EVENT_CREATE_REST },
   client_message_id: { excluded: CHAT_KEY },
+  content: { excluded: CARD_NOTE },
+  mention_picks: { excluded: CARD_NOTE },
 } satisfies Record<keyof CreateEventDto, Coverage>;
 
 const UPDATE_EVENT = {
@@ -267,6 +274,10 @@ const EVENT_ROUTES: Record<string, Coverage> = {
   // Adding to an agenda, or taking an item off, edits the event (#7689).
   'POST :id/agenda-items': { gap: EDIT_DELETE_EVENT },
   'DELETE :id/agenda-items/:itemId': { gap: EDIT_DELETE_EVENT },
+  'POST :id/share': {
+    excluded:
+      "Posts an event's card into a chat channel from the composer (#8187), as a member's own message; Ask posts no cards.",
+  },
 };
 
 const OPEN_TASK_ROUTES: Record<string, Coverage> = {

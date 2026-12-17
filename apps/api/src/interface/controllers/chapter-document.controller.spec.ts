@@ -4,6 +4,8 @@ import { createUnguardedTestingModule } from '#test/helpers/guard-stubs.factory'
 import { ChapterDocumentController } from './chapter-document.controller';
 import { ChapterDocumentService } from '../../application/services/chapter-document.service';
 import { ChapterDocumentTypeService } from '../../application/services/chapter-document-type.service';
+import { DocumentChannelService } from '../../application/services/document-channel.service';
+import { ChatService } from '../../application/services/chat.service';
 import { RequestDocumentUploadUrlDto } from '../dtos/chapter-document.dto';
 import {
   PERMISSIONS_ANY_KEY,
@@ -19,6 +21,8 @@ describe('ChapterDocumentController', () => {
     requestUploadUrl: jest.fn(),
     requestVersionUploadUrl: jest.fn(),
   };
+  const mockDocumentChannels = { reach: jest.fn() };
+  const mockChat = { sendRecordMention: jest.fn() };
 
   beforeEach(async () => {
     const module: TestingModule = await createUnguardedTestingModule({
@@ -29,6 +33,8 @@ describe('ChapterDocumentController', () => {
           useValue: mockChapterDocumentService,
         },
         { provide: ChapterDocumentTypeService, useValue: {} },
+        { provide: DocumentChannelService, useValue: mockDocumentChannels },
+        { provide: ChatService, useValue: mockChat },
       ],
     }).compile();
 
@@ -302,6 +308,10 @@ describe('ChapterDocumentController', () => {
       'unstarFolder',
       'starDocument',
       'unstarDocument',
+      // Sending a file and its reach (#8187) need only that the caller sees
+      // it; the channel's own rules decide the send.
+      'send',
+      'channelReach',
     ] as const;
 
     // What can silently regress is a new handler with no gate at all: every
@@ -420,6 +430,74 @@ describe('ChapterDocumentController', () => {
         [ID, CH, USER, true],
         [ID, CH, USER, false],
       ]);
+    });
+  });
+  describe('send to a channel (#8187)', () => {
+    const FILE_ID = '11111111-2222-4333-8444-555555555555';
+
+    it('sends the file the caller sees as their mention message, with the note and picks', async () => {
+      const sendable = jest
+        .fn()
+        .mockResolvedValue({ id: FILE_ID, chapter_id: 'ch-1' });
+      Object.assign(mockChapterDocumentService, {
+        sendableDocument: sendable,
+      });
+      mockChat.sendRecordMention.mockResolvedValue({
+        id: 'msg-1',
+        deduplicated: false,
+      });
+
+      const result = await controller.send('ch-1', 'user-1', FILE_ID, {
+        channel_id: 'chan-1',
+        client_message_id: 'key-1',
+        content: 'Read before Sunday',
+        mention_picks: [{ user_id: 'user-2', label: 'Alex Rivera' }],
+      });
+
+      expect(sendable).toHaveBeenCalledWith(FILE_ID, 'ch-1', 'user-1');
+      expect(mockChat.sendRecordMention).toHaveBeenCalledWith({
+        record: { kind: 'document', id: FILE_ID },
+        chapter_id: 'ch-1',
+        sender_id: 'user-1',
+        channel_id: 'chan-1',
+        content: 'Read before Sunday',
+        client_message_id: 'key-1',
+        mention_picks: [{ user_id: 'user-2', label: 'Alex Rivera' }],
+      });
+      expect(result).toEqual({ id: 'msg-1', deduplicated: false });
+    });
+
+    it('sends nothing when the caller can’t see the file', async () => {
+      Object.assign(mockChapterDocumentService, {
+        sendableDocument: jest
+          .fn()
+          .mockRejectedValue(new Error('Document not found')),
+      });
+      await expect(
+        controller.send('ch-1', 'user-1', FILE_ID, {
+          channel_id: 'chan-1',
+          client_message_id: 'key-1',
+        }),
+      ).rejects.toThrow('Document not found');
+      expect(mockChat.sendRecordMention).not.toHaveBeenCalled();
+    });
+
+    it('reads the reach for the caller', async () => {
+      mockDocumentChannels.reach.mockResolvedValue({
+        members: 12,
+        cant_open: 3,
+      });
+      await expect(
+        controller.channelReach('ch-1', 'user-1', FILE_ID, {
+          channel_id: 'chan-1',
+        }),
+      ).resolves.toEqual({ members: 12, cant_open: 3 });
+      expect(mockDocumentChannels.reach).toHaveBeenCalledWith(
+        'ch-1',
+        'user-1',
+        FILE_ID,
+        'chan-1',
+      );
     });
   });
 });
