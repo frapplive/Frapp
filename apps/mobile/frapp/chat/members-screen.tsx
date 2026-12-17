@@ -10,8 +10,7 @@ import {
 import { awayWordFor } from "@repo/hooks/presence-status";
 import { SIDE_PANE_WORDS, isDirectChannel } from "@repo/validation";
 import { usePresenceOf } from "@/lib/presence/presence-store";
-import { personPath } from "../shell/places";
-import { useShellNav } from "../shell/use-shell-nav";
+import { useOpenMember } from "../directory/member-sheet";
 import { size, space } from "../theme";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
@@ -35,8 +34,10 @@ import { useScreenChannel } from "./screen-channel";
  * name. The words are web's (`SIDE_PANE_WORDS`).
  *
  * Presence only fades an away face; it never moves a row, so the list holds
- * still as it arrives. A row opens that member's page (3D3, #7435), as a
- * channel's member list does in Slack and Discord.
+ * still as it arrives. A row opens that member's profile as a sheet over
+ * the list (Paul, 2026-12-17: "NOT ITS OWN SCREEN"; `member-sheet.tsx`), as
+ * Discord's member list does; its Full profile is their page (3D3, #7435).
+ * An officer's title wears their top role's colour.
  */
 export function MembersScreen({ channelId }: { channelId: string }) {
   const { channel } = useScreenChannel(channelId);
@@ -45,9 +46,9 @@ export function MembersScreen({ channelId }: { channelId: string }) {
     channelId,
     query,
   );
-  const { avatarFor, avatarTintFor, byId } = names;
-  const nav = useShellNav();
+  const { avatarFor, avatarTintFor, roleColorFor, byId } = names;
   const viewerId = useViewerUserId();
+  const openMember = useOpenMember(viewerId);
 
   let body;
   if (members.isError && !members.data) {
@@ -95,7 +96,8 @@ export function MembersScreen({ channelId }: { channelId: string }) {
                     title={channelMemberTitle(row, group.label)}
                     src={avatarFor(row.userId)}
                     tint={avatarTintFor(row.userId)}
-                    onOpen={() => nav(personPath(row.userId, viewerId))}
+                    paint={roleColorFor(row.userId)}
+                    onOpen={() => openMember(row.userId)}
                   />
                 ))}
               </Group>
@@ -137,12 +139,15 @@ function MemberLine({
   title,
   src,
   tint,
+  paint,
   onOpen,
 }: {
   row: ChannelMemberRow;
   title: string | null;
   src: string | null;
   tint: { fill: string; text: string } | null;
+  /** Their top role's colour, which their title wears. */
+  paint: string | null;
   onOpen: () => void;
 }) {
   const { status } = usePresenceOf(row.userId);
@@ -160,6 +165,7 @@ function MemberLine({
       }
       title={row.name}
       meta={title ?? undefined}
+      metaTint={title ? paint : null}
       onOpen={onOpen}
     />
   );

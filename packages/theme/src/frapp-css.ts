@@ -156,6 +156,12 @@ export function frappThemeVars(): readonly (readonly [string, readonly Line[]])[
           "--spacing-float-room",
           "var(--radix-popper-available-height)",
         ] as const,
+        // Across, for a float as wide as a card (a member's, 380), so a
+        // narrow window narrows it rather than cutting it off.
+        [
+          "--spacing-float-room-across",
+          "var(--radix-popper-available-width)",
+        ] as const,
       ],
     ],
     [

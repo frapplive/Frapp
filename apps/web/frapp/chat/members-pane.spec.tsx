@@ -47,6 +47,7 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
     ),
     avatarFor: () => null,
     avatarTintFor: () => null,
+    roleColorFor: (id: string) => (id === "a" ? "#E5484D" : null),
   }),
 }));
 vi.mock("@/lib/providers/chapter-presence-provider", () => ({
@@ -130,6 +131,44 @@ describe("the members pane", () => {
     presence.isReady = false;
     render(<MembersPane channelId="c1" onClose={vi.fn()} />);
     expect(screen.getByRole("img", { name: "Name b" })).toBeInTheDocument();
+  });
+
+  it("opens a member's profile beside the list, and marks whose is open", async () => {
+    members.data = [member("a", true), member("b", false)];
+    const onOpenMember = vi.fn();
+    const { rerender } = render(
+      <MembersPane
+        channelId="c1"
+        onClose={vi.fn()}
+        onOpenMember={onOpenMember}
+      />,
+    );
+    const row = screen.getByRole("button", { name: /Name a/ });
+    expect(row).toHaveAttribute("aria-haspopup", "dialog");
+    await userEvent.click(row);
+    expect(onOpenMember).toHaveBeenCalledWith("a", row);
+    rerender(
+      <MembersPane
+        channelId="c1"
+        onClose={vi.fn()}
+        onOpenMember={onOpenMember}
+        openId="a"
+      />,
+    );
+    expect(screen.getByRole("button", { name: /Name a/ })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: /Name b/ })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+  });
+
+  it("draws an officer's title in their role's colour", () => {
+    members.data = [member("a", true)];
+    render(<MembersPane channelId="c1" onClose={vi.fn()} />);
+    expect(screen.getByText("President")).toHaveStyle({ color: "#E5484D" });
   });
 
   it("draws the list's shape while it loads", () => {

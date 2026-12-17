@@ -62,6 +62,7 @@ export function Chip({
   removeLabel,
   wrong = false,
   tint = null,
+  wash = null,
   className,
   children,
 }: {
@@ -83,10 +84,20 @@ export function Chip({
    * phone's role chips do. Not with `tone`, `pressed` or `wrong`.
    */
   tint?: string | null;
+  /**
+   * With `tint`: a fill under it, for the one chip that leads (a member's
+   * title, `roleChipFill` in `@repo/theme/role-tint`).
+   */
+  wash?: string | null;
   className?: string;
   children: ReactNode;
 }) {
-  const paint = tint && !wrong ? { borderColor: tint, color: tint } : undefined;
+  const paint =
+    tint && !wrong
+      ? wash
+        ? { borderColor: tint, color: tint, backgroundColor: wash }
+        : { borderColor: tint, color: tint }
+      : undefined;
   const shown = pressed ? "on" : tone;
   const lookClass = onRemove
     ? wrong

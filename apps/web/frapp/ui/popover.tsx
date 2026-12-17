@@ -1,7 +1,7 @@
 "use client";
 
 import * as RadixPopover from "@radix-ui/react-popover";
-import type { KeyboardEvent, ReactNode } from "react";
+import { useMemo, type KeyboardEvent, type ReactNode } from "react";
 import { float } from "@repo/theme/tokens";
 import { cn } from "./cn";
 import { useFloatLayerClass, useLayerHost } from "./layer-host";
@@ -102,11 +102,14 @@ const POPOVER_WIDTH_CLASSES = {
   /** As wide as what is in it. */
   content: "",
   base: "fr:w-popover",
+  /** A member's card, opened from their name (`chat/member-popout.tsx`). */
+  memberCard: "fr:w-member-card fr:max-w-float-room-across",
 } as const;
 
 export function Popover({
   trigger,
   anchor,
+  anchorElement,
   open,
   onOpenChange,
   align = "start",
@@ -128,11 +131,16 @@ export function Popover({
    * field). Takes a ref like `trigger`; give one or the other.
    */
   anchor?: ReactNode;
+  /**
+   * What it floats from when that is an element drawn elsewhere: the name
+   * or row a member's card opened from. It follows the element as it moves.
+   */
+  anchorElement?: HTMLElement | null;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   align?: "start" | "center" | "end";
   side?: "top" | "bottom" | "left" | "right";
-  width?: "content" | "base";
+  width?: keyof typeof POPOVER_WIDTH_CLASSES;
   /** The boards' inset. Off for a panel that is all rows. */
   padded?: boolean;
   /** What the panel is, for a screen reader: "Filters". */
@@ -151,6 +159,10 @@ export function Popover({
 }) {
   const host = useLayerHost();
   const layerClass = useFloatLayerClass();
+  const virtualRef = useMemo(
+    () => (anchorElement ? { current: anchorElement } : null),
+    [anchorElement],
+  );
   return (
     <RadixPopover.Root open={open} onOpenChange={onOpenChange}>
       {trigger ? (
@@ -159,6 +171,7 @@ export function Popover({
       {anchor ? (
         <RadixPopover.Anchor asChild>{anchor}</RadixPopover.Anchor>
       ) : null}
+      {virtualRef ? <RadixPopover.Anchor virtualRef={virtualRef} /> : null}
       <RadixPopover.Portal container={host}>
         <RadixPopover.Content
           align={align}

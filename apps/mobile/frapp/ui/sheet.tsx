@@ -70,6 +70,12 @@ type SheetProps = {
    * unsaved). Leave it out on a sheet where picking is the commit.
    */
   changed?: boolean;
+  /**
+   * A colour the head is painted in, under the handle, for a sheet that
+   * leads with a band of its own (a member's profile, in their title's
+   * colour: `member-sheet.tsx`). What is in it carries the band on.
+   */
+  band?: string | null;
   children: ReactNode;
 };
 
@@ -93,6 +99,7 @@ export function Sheet({
   height = "fit",
   scrolls = true,
   changed,
+  band = null,
   children,
 }: SheetProps) {
   const insets = useSafeAreaInsets();
@@ -155,6 +162,7 @@ export function Sheet({
           <Animated.View
             style={[
               styles.sheet,
+              band !== null && styles.banded,
               height !== "fit" && HEIGHT[height],
               {
                 paddingBottom: typing
@@ -177,7 +185,12 @@ export function Sheet({
             onAccessibilityEscape={close}
           >
             <GestureDetector gesture={drag}>
-              <View style={styles.handle}>
+              <View
+                style={[
+                  styles.handle,
+                  band !== null && { backgroundColor: band },
+                ]}
+              >
                 <View style={styles.grab} />
               </View>
             </GestureDetector>
@@ -295,6 +308,8 @@ const styles = StyleSheet.create({
     // A long list scrolls inside the sheet; the screen's top stays in view.
     maxHeight: "85%",
   },
+  // A band runs to the sheet's rounded top edge, so its corners clip it.
+  banded: { overflow: "hidden" },
   // Sized by what is in it, shrinking to fit under the sheet's 85%.
   body: { flexGrow: 0, flexShrink: 1 },
   head: {

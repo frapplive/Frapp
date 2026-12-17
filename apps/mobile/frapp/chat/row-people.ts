@@ -13,8 +13,7 @@ import {
 import { replyQuote, type ReplyQuote } from "@repo/hooks/chat-row-facts";
 import { chatRowPeople, mentionTargets } from "@repo/hooks/chat-row-people";
 import { SYSTEM_SENDER_ID } from "@repo/validation";
-import { personPath } from "../shell/places";
-import { useShellNav } from "../shell/use-shell-nav";
+import { useOpenMember } from "../directory/member-sheet";
 import type { RowKit } from "./message-row";
 import type { ReplyQuotes } from "./row-kit";
 import { systemAvatar } from "./system-avatar";
@@ -30,8 +29,8 @@ export type PersonFace = Pick<
  * pushed over it (#6979). The people themselves are web's too
  * (`chatRowPeople`, #7602): the sender's name, face, initials' colour and
  * role mark, a person's name and face by id (a thread summary's faces, who
- * reacted, #6627), whose page a tap on the name, the face or an `@` chip
- * opens (#3726), a forwarded copy's author and channel (#4864). The phone's
+ * reacted, #6627), whose profile sheet a tap on the name, the face or an
+ * `@` chip opens (#3726; `member-sheet.tsx`), a forwarded copy's author and channel (#4864). The phone's
  * own: Frapp's bundled crest, the Holiday season's flair, and where a
  * profile opens. A reply's quote is `useReplyQuotes`, read by each row for
  * its own parent.
@@ -48,7 +47,7 @@ export function useRowPeople(input: {
   faceOf: (userId: string) => PersonFace;
 } {
   const { channelId, messages, viewerId } = input;
-  const nav = useShellNav();
+  const openMember = useOpenMember(viewerId);
   const imported = useAuthorAvatars(channelId, messages as ChatMessage[]).data;
   const channels = useChannels().data;
   const {
@@ -81,7 +80,7 @@ export function useRowPeople(input: {
         flair: message.sender_id !== SYSTEM_SENDER_ID,
       }),
       flair: { on: flairOn, candles },
-      openProfile: (userId: string) => nav(personPath(userId, viewerId)),
+      openProfile: (userId: string) => openMember(userId),
     };
   }, [
     nameFor,
@@ -90,7 +89,7 @@ export function useRowPeople(input: {
     roleColorFor,
     flairOn,
     candles,
-    nav,
+    openMember,
     imported,
     channels,
     viewerId,

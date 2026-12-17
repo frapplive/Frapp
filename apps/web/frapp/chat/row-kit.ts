@@ -46,10 +46,11 @@ export type RowKit = {
    */
   flair?: Flair;
   /**
-   * Opens a member's profile beside the conversation (#3726): a press on a
-   * name, a face or an `@` chip. `null` where nothing opens.
+   * Opens a member's card beside what was pressed (#3726,
+   * `chat/member-popout.tsx`): a name, a face or an `@` chip. `null` where
+   * nothing opens.
    */
-  openProfile: ((userId: string) => void) | null;
+  openProfile: ((userId: string, anchor: HTMLElement) => void) | null;
   /** Who an `@` chip in the message names (`mentionedUserId`). */
   mentionedIn: (message: ChatMessage, handle: string) => string | null;
   /** A forwarded copy's author, channel and block-list placeholder. */

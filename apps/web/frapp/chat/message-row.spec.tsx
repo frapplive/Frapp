@@ -1062,7 +1062,7 @@ describe("what today's chat draws on a row (#7590)", () => {
     });
   });
 
-  it("opens the sender's profile from their name, and a chip's person", async () => {
+  it("opens the sender's profile from their name, and a chip's person, beside what was pressed", async () => {
     const openProfile = vi.fn();
     draw(message({ content: "@Sam can you drive?", mentions: ["member-3"] }), {
       authorOf: () => ({
@@ -1075,10 +1075,12 @@ describe("what today's chat draws on a row (#7590)", () => {
       mentionedIn: (_message, handle) =>
         handle === "@Sam" ? "member-3" : null,
     });
-    await userEvent.click(screen.getByRole("button", { name: "Jordan Hale" }));
-    expect(openProfile).toHaveBeenLastCalledWith("member-2");
-    await userEvent.click(screen.getByRole("button", { name: "@Sam" }));
-    expect(openProfile).toHaveBeenLastCalledWith("member-3");
+    const name = screen.getByRole("button", { name: "Jordan Hale" });
+    await userEvent.click(name);
+    expect(openProfile).toHaveBeenLastCalledWith("member-2", name);
+    const chip = screen.getByRole("button", { name: "@Sam" });
+    await userEvent.click(chip);
+    expect(openProfile).toHaveBeenLastCalledWith("member-3", chip);
   });
 
   it("opens nothing from a post Frapp wrote", () => {

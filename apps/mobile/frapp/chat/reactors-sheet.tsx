@@ -16,8 +16,7 @@ import { emojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { Row } from "../ui/row";
 import { Sheet } from "../ui/sheet";
-import { personPath } from "../shell/places";
-import { useShellNav } from "../shell/use-shell-nav";
+import { useOpenMember } from "../directory/member-sheet";
 import type { PersonFace } from "./row-people";
 
 /**
@@ -163,9 +162,10 @@ function Reactors({
  * (or deleted) closes it. It closes when the screen goes out of view or
  * `scope` changes, so it never sits over another conversation.
  *
- * A row opens that person's page (`personPath`: yours, your Profile). The sheet closes while the
- * page is pushed and opens again, on the same message and tab, once the
- * screen under it is back in view, as Slack's reaction list does after a
+ * A row opens that person's profile sheet in its place (`useOpenMember`;
+ * yours, your Profile). Putting the profile away opens this one again, on
+ * the same message and tab, and so does coming back from their page opened
+ * from the profile's Full profile, as Slack's reaction list does after a
  * profile is closed. Anything else that leaves the screen still closes it
  * for good.
  */
@@ -201,23 +201,31 @@ export function useReactorsSheet({
     },
     [scope],
   );
-  // While a person's page opened from it is in front: the sheet to bring
-  // back, and whether the screen has gone out of view yet (the push is not
-  // instant, so coming back is only a return once it has left).
+  // While a person opened from it is in front, as their profile sheet or,
+  // from its Full profile, their page: the sheet to bring back, and whether
+  // the screen has gone out of view yet (the push is not instant, so coming
+  // back is only a return once it has left).
   const [away, setAway] = useState<{
     target: { scope: string; messageId: string; tab: string };
     outOfView: boolean;
   } | null>(null);
-  const nav = useShellNav();
+  const openProfile = useOpenMember(viewerId);
   const close = useCallback(() => setTarget(null), []);
   const openMember = useCallback(
     (userId: string) => {
-      if (target) setAway({ target, outOfView: false });
+      const back = target;
+      if (back) setAway({ target: back, outOfView: false });
       setTarget(null);
-      // Yours opens your Profile tab (#7546).
-      nav(personPath(userId, viewerId));
+      // Their profile sheet takes this one's place, and putting it away
+      // brings this one back; yours opens your Profile tab (#7546).
+      openProfile(userId, {
+        onClosed: () => {
+          setAway(null);
+          if (back) setTarget(back);
+        },
+      });
     },
-    [target, nav, viewerId],
+    [target, openProfile],
   );
   if (away && !focused && !away.outOfView)
     setAway({ ...away, outOfView: true });

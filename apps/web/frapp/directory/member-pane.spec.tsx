@@ -411,6 +411,8 @@ describe("MemberPane", () => {
       can: { invite: true, giveRole: true, seesPhoneReach: false },
     });
     expect(screen.getByText("No base role")).toBeInTheDocument();
+    // Their office still says itself under the name.
+    expect(screen.getByText("Recruitment Chair")).toBeInTheDocument();
   });
 
   it("gives a member no officer actions: Message and Copy, then Block (#7898 row 6)", async () => {
@@ -961,5 +963,49 @@ describe("MemberPane", () => {
       });
       expect(within(dialog).queryByText("Member")).toBeNull();
     });
+  });
+});
+
+describe("MemberPane as the profile popout (Paul, 2026-12-17)", () => {
+  const titled = {
+    titleOf: () => "Role rec",
+    heldRolesOf: (ids: string[]) =>
+      ["rec", "cab", "act", "a", "b", "c"]
+        .filter((id) => ids.includes(id))
+        .map((id) => ({
+          id,
+          name: `Role ${id}`,
+          color: id === "rec" ? "#E5484D" : null,
+        })),
+  };
+
+  it("leads with their title as a chip in its colour, under the name", () => {
+    open(titled, { layout: "card", onOpenFull: vi.fn() });
+    const title = screen.getByText("Role rec").closest("span[style]");
+    expect(title).toHaveStyle({ color: "#E5484D" });
+    // The title leads; two more roles fill the row, then the fold.
+    expect(screen.getByText("Role cab")).toBeInTheDocument();
+    expect(screen.getByText("Role act")).toBeInTheDocument();
+    expect(screen.queryByText("Role a")).toBeNull();
+    expect(screen.getByRole("button", { name: "3 more" })).toBeInTheDocument();
+  });
+
+  it("leaves out the fraternal order, which the Directory sorts by", () => {
+    open(titled, { layout: "card", onOpenFull: vi.fn() });
+    const facts = screen.getByRole("list", { name: "Cole Hartman" });
+    expect(facts).toHaveTextContent("Pledge classFall 2024");
+    expect(facts).not.toHaveTextContent("Bond number");
+  });
+
+  it("opens the full profile from its foot, and closes with its X", async () => {
+    const onOpenFull = vi.fn();
+    const onClose = vi.fn();
+    open(titled, { layout: "card", onOpenFull, onClose });
+    await userEvent.click(
+      screen.getByRole("button", { name: "Open full profile" }),
+    );
+    expect(onOpenFull).toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalled();
   });
 });

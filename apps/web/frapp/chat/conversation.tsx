@@ -212,7 +212,7 @@ import { RemindDialog } from "./remind-dialog";
 import { ReportDialog } from "./report-dialog";
 import { useOpenMark, useReadCursor, useReceipt } from "./read-cursor";
 import { SearchPane, type SearchHit } from "./search-pane";
-import { PersonPane } from "./person-pane";
+import { MemberPopout, useMemberPopout } from "./member-popout";
 import { useMentionTargets, useRowPeople } from "./row-people";
 import {
   sidePaneFor,
@@ -352,25 +352,17 @@ export function Conversation({
   const hasMembers = channel.type !== "DM";
   const [membersShown, setMembersShown] = useMembersShown();
   const [membersHere, setMembersHere] = useState(false);
-  // The pane asked for, or the member whose profile a name, face or chip
-  // opened (#3726): one state, so anything that asks for a pane, or gives
-  // the middle back, replaces a profile too.
+  // The pane asked for: one state, so anything that asks for a pane, or
+  // gives the middle back, replaces another. A member's card is no pane: it
+  // floats beside the name that opened it (`MemberPopout`).
   // A form a card opened (#7590 part 3b) is one of them too.
   // So is New event from a Find a time's Schedule (#7590).
   const [asking, setAsking] = useState<
-    | AskedPane
-    | { person: string }
-    | { form: OpenForm }
-    | { schedule: FindTimeSchedule }
-    | null
+    AskedPane | { form: OpenForm } | { schedule: FindTimeSchedule } | null
   >(null);
   // Bumped when a typed command fills a form, so the form opens on it.
   const [seeded, setSeeded] = useState(0);
   const asked = typeof asking === "string" ? asking : null;
-  const person =
-    typeof asking === "object" && asking && "person" in asking
-      ? asking.person
-      : null;
   const form =
     typeof asking === "object" && asking && "form" in asking
       ? asking.form
@@ -380,10 +372,7 @@ export function Conversation({
       ? asking.schedule
       : null;
   const setAsked = setAsking;
-  const setPerson = useCallback(
-    (userId: string | null) => setAsking(userId ? { person: userId } : null),
-    [setAsking],
-  );
+  const popout = useMemberPopout();
   const remembers = !narrow && !direct;
   const side = sidePaneFor({
     threadId: params.get(CHAT_THREAD_PARAM),
@@ -391,7 +380,6 @@ export function Conversation({
     hasMembers,
     membersShown: remembers ? membersShown : membersHere,
     asked,
-    person,
     form,
     schedule: scheduling,
     channel: !direct,
@@ -1102,16 +1090,22 @@ export function Conversation({
     blockState,
     viewerId,
   });
-  // A profile takes the pane; one opened from a thread's row takes it from
-  // the thread, as a header pane does.
+  // A name, face or chip in the conversation (or a thread beside it) opens
+  // the member's card to its right; the pane beside stays as it was.
+  const { open: openPopout } = popout;
   const openProfile = useCallback(
-    (userId: string) => {
-      if (params.get(CHAT_THREAD_PARAM)) closeAddress(THREAD_PARAMS);
-      setPerson(userId);
-    },
-    [params, setPerson],
+    (userId: string, anchor: HTMLElement) =>
+      openPopout({ userId, anchor, side: "right" }),
+    [openPopout],
   );
-  // A form card's Fill or Responses takes the pane as a profile does.
+  // A row of the member list opens it to the list's left, over the
+  // conversation (Paul, 2026-12-17).
+  const openMember = useCallback(
+    (userId: string, anchor: HTMLElement) =>
+      openPopout({ userId, anchor, side: "left" }),
+    [openPopout],
+  );
+  // A form card's Fill or Responses takes the pane.
   const openForm = useCallback(
     (message: ChatMessage, view: OpenForm["view"]) => {
       if (params.get(CHAT_THREAD_PARAM)) closeAddress([CHAT_THREAD_PARAM]);
@@ -1306,11 +1300,9 @@ export function Conversation({
         onBack: () =>
           side?.kind === "thread"
             ? closeThread()
-            : side?.kind === "person"
-              ? setPerson(null)
-              : side?.kind === "members"
-                ? setMembers(false)
-                : setAsked(null),
+            : side?.kind === "members"
+              ? setMembers(false)
+              : setAsked(null),
       }
     : undefined;
   // The pinned messages the conversation holds: the pinned list is read
@@ -1358,15 +1350,10 @@ export function Conversation({
         onClose={closeThread}
         back={backToConversation}
       />
-    ) : side?.kind === "person" ? (
-      <PersonPane
-        userId={side.userId}
-        viewerId={viewerId}
-        onClose={() => setPerson(null)}
-        back={backToConversation}
-      />
     ) : side?.kind === "members" ? (
       <MembersPane
+        onOpenMember={openMember}
+        openId={popout.target?.side === "left" ? popout.target.userId : null}
         channelId={channelId}
         title={group ? CONVERSATION_MENU_WORDS.people : undefined}
         onClose={() => setMembers(false)}
@@ -1825,6 +1812,7 @@ export function Conversation({
         )}
       </Pane>
       {sidePane}
+      <MemberPopout target={popout.target} onClose={popout.close} />
       {dialogs}
     </MentionChipTargetsContext.Provider>
   );

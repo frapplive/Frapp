@@ -198,9 +198,12 @@
   --spacing-face-medium: 36px;
   --spacing-face-large: 40px;
   --spacing-face-portrait: 128px;
+  --spacing-face-card: 80px;
+  --spacing-card-band: 88px;
   --spacing-mark: 30px;
   --spacing-menu: 236px;
   --spacing-popover: 340px;
+  --spacing-member-card: 380px;
   --spacing-hover-word: 280px;
   --spacing-hover-word-arrow: 8px;
   --spacing-dialog: 420px;
@@ -359,6 +362,7 @@
 
   /* The room a float has: read on the float itself */
   --spacing-float-room: var(--radix-popper-available-height);
+  --spacing-float-room-across: var(--radix-popper-available-width);
 }
 
 @layer base {

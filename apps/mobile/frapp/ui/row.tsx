@@ -92,6 +92,11 @@ type RowProps = {
    */
   metaTone?: "muted" | "bad";
   /**
+   * A role's own colour the meta line wears: a member's title in a
+   * channel's members (Paul, 2026-12-17), as web's members pane paints it.
+   */
+  metaTint?: string | null;
+  /**
    * A planned second line under the meta, cut to one line: what a meeting's
    * minutes said (#5680), as web's `detail`. A line of its own, never a
    * wrapped meta, so P5.1 holds. Most rows have none.
@@ -190,6 +195,7 @@ function RowView({
   lit,
   meta,
   metaTone = "muted",
+  metaTint = null,
   detail,
   wrap = false,
   trailing,
@@ -236,7 +242,11 @@ function RowView({
         {meta ? (
           <Text
             numberOfLines={wrap ? 2 : 1}
-            style={[styles.meta, metaTone === "bad" && styles.metaBad]}
+            style={[
+              styles.meta,
+              metaTone === "bad" && styles.metaBad,
+              metaTint !== null && { color: metaTint },
+            ]}
           >
             {meta}
           </Text>

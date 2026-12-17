@@ -50,7 +50,8 @@ import {
 } from "../chat/moderation-sheets";
 import { AdjustSheet } from "../settings/points-tools";
 import { TABS, channelPath } from "../shell/places";
-import { color, size, space, text } from "../theme";
+import { roleBand } from "@repo/theme/role-tint";
+import { color, radius, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { CopyButton } from "../ui/copy-button";
@@ -62,11 +63,11 @@ import { HoverWord } from "../ui/hover-word";
 import { type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import type { SymbolName } from "../ui/symbol";
 import { toast, toastLine } from "../ui/toast";
+import { MemberRoleLine } from "./member-role-line";
 import { MemberRolesSheet } from "./member-roles-sheet";
 
 /**
@@ -112,12 +113,12 @@ export function MemberScreen({ userId }: { userId: string }) {
     viewerId: dir.viewerId,
     name: listedName,
     openChannel: (channelId) => router.push(channelPath(channelId)),
-    say: SAY,
+    say: MEMBER_SAY,
   });
   const contact = useContactCopy({ ...row?.member, ...own });
-  const page = useMemberPage(userId, dir, MENU_ICONS, {
+  const page = useMemberPage(userId, dir, MEMBER_MENU_ICONS, {
     tasksOn: modules.status === "ready" && modules.isEnabled("tasks"),
-    say: SAY,
+    say: MEMBER_SAY,
     plain: {
       message:
         messaging.state.kind === "ready" ? messaging.message : undefined,
@@ -256,7 +257,7 @@ export function MemberScreen({ userId }: { userId: string }) {
   );
 }
 
-const MENU_ICONS = {
+export const MEMBER_MENU_ICONS = {
   role: "people",
   adjust: "points",
   restore: "retry",
@@ -271,7 +272,7 @@ const MENU_ICONS = {
 } as const satisfies Record<MemberMenuIcon, SymbolName>;
 
 /** The phone's toasts: the title, then why (`toastLine`). */
-const SAY: MemberPageSay = {
+export const MEMBER_SAY: MemberPageSay = {
   toast: (line) => toast({ line }),
   failedLine: (title, error) => toastLine(title, errorCopy(error)),
 };
@@ -301,13 +302,15 @@ function useContactCopy(
   };
 }
 
-function MemberBody({
+export function MemberBody({
   member,
   name,
   dir,
   marks,
   messaging,
   onAddRole,
+  layout = "screen",
+  onOpenFull,
 }: {
   member: MemberPageMember;
   name: string;
@@ -317,13 +320,25 @@ function MemberBody({
   messaging: ReturnType<typeof useMemberMessage>;
   /** Absent when the viewer may set none of this member's roles. */
   onAddRole?: () => void;
+  /**
+   * `sheet` is the profile a name opens (Paul, 2026-12-17;
+   * `member-sheet.tsx`): a band in their title's colour, their face over
+   * it, the contact and a few facts, and Full profile at its foot for the
+   * rest. `screen` is this page.
+   */
+  layout?: "screen" | "sheet";
+  /** With `sheet`: opens this page. */
+  onOpenFull?: () => void;
 }) {
   const words = usePointWords();
   const faces = useMemberDisplayNames();
   const userId = member.user_id;
   const presence = usePresenceOf(userId);
   const body = useMemberBody(member, dir);
-  const { alumnus, line, facts, phone, email, held, cut, missingBase } = body;
+  const { alumnus, line, phone, email, titleRole, cut, missingBase } = body;
+  const sheet = layout === "sheet";
+  const facts = sheet ? body.cardFacts : body.facts;
+  const surface = sheet ? color.raised : color.pane;
   const {
     state: messageState,
     pending: messagePending,
@@ -332,17 +347,30 @@ function MemberBody({
   const open = (address: string) =>
     void Linking.openURL(address).catch(() => undefined);
 
+  const face = (
+    <Face
+      size={sheet ? "card" : "large"}
+      name={name}
+      src={faces.avatarFor(userId)}
+      tint={faces.avatarTintFor(userId)}
+      away={awayWordFor(presence.status)}
+    />
+  );
+
   return (
-    <View style={styles.body}>
-      <View style={styles.who}>
-        <Face
-          size="large"
-          name={name}
-          src={faces.avatarFor(userId)}
-          tint={faces.avatarTintFor(userId)}
-          away={awayWordFor(presence.status)}
+    <View style={[styles.body, sheet && styles.sheetBody]}>
+      {sheet ? (
+        <View
+          testID="member-band"
+          style={[
+            styles.band,
+            { backgroundColor: roleBand(titleRole?.color ?? null, surface) },
+          ]}
         />
-        <View>
+      ) : null}
+      <View style={styles.who}>
+        {sheet ? <View style={styles.overBand}>{face}</View> : face}
+        <View style={styles.nameBlock}>
           <View style={styles.nameLine}>
             <Text
               style={styles.name}
@@ -364,7 +392,19 @@ function MemberBody({
               </View>
             ) : null}
           </View>
-          {line ? <Text style={styles.line}>{line}</Text> : null}
+          {/* The title chip says the office, except beside No base role
+              yet, where the roles stay folded and the line says it. */}
+          {line && (!titleRole || missingBase) ? (
+            <Text style={styles.line}>{line}</Text>
+          ) : null}
+          {missingBase ? null : (
+            <MemberRoleLine
+              titleRole={titleRole}
+              cut={cut}
+              surface={surface}
+              onToggle={body.setRolesOpen}
+            />
+          )}
           {presence.line ? (
             <Text style={styles.line} numberOfLines={2}>
               {presence.line}
@@ -415,7 +455,11 @@ function MemberBody({
         {messageState.kind === "retry" || messageState.kind === "checking" ? (
           <Text style={styles.line}>{messageRowDescription(messageState)}</Text>
         ) : null}
-        {body.bio ? <Text style={styles.bio}>{body.bio}</Text> : null}
+        {body.bio ? (
+          <Text style={styles.bio} numberOfLines={sheet ? 3 : undefined}>
+            {body.bio}
+          </Text>
+        ) : null}
       </View>
 
       {missingBase ? (
@@ -437,28 +481,7 @@ function MemberBody({
         </Group>
       ) : null}
 
-      {!missingBase && held.length > 0 ? (
-        <Section title={WORDS.roles} count={held.length}>
-          <View style={styles.chips}>
-            {cut.shown.map((role) => (
-              <Chip key={role.id} label={role.name} />
-            ))}
-          </View>
-          {cut.toggle ? (
-            <LinkButton
-              size="meta"
-              label={
-                cut.toggle.expands
-                  ? WORDS.moreRoles(cut.hidden)
-                  : WORDS.fewerRoles
-              }
-              onPress={() => body.setRolesOpen(cut.toggle!.expands)}
-            />
-          ) : null}
-        </Section>
-      ) : null}
-
-      {body.details.length > 0 ? (
+      {!sheet && body.details.length > 0 ? (
         <Section title={WORDS.moreDetails}>
           <Group>
             {body.details.map((detail) => (
@@ -489,10 +512,25 @@ function MemberBody({
           </View>
         </Group>
       ) : null}
-      <PointsHistory
-        userId={userId}
-        shows={dir.modules.points && !alumnus && userId !== dir.viewerId}
-      />
+      {sheet ? (
+        onOpenFull ? (
+          <View style={styles.foot}>
+            <Button
+              size="base"
+              variant="quiet"
+              wide
+              label={WORDS.openFullProfile}
+              symbol="open"
+              onPress={onOpenFull}
+            />
+          </View>
+        ) : null
+      ) : (
+        <PointsHistory
+          userId={userId}
+          shows={dir.modules.points && !alumnus && userId !== dir.viewerId}
+        />
+      )}
     </View>
   );
 }
@@ -607,7 +645,7 @@ function EditNameDialog({
     memberId,
     name,
     year,
-    say: SAY,
+    say: MEMBER_SAY,
   });
   return (
     <Dialog
@@ -674,7 +712,7 @@ function RemoveDialog({
     name,
     close: onClose,
     onRemoved,
-    say: SAY,
+    say: MEMBER_SAY,
   });
   return (
     <Dialog
@@ -705,7 +743,22 @@ function RemoveDialog({
 
 const styles = StyleSheet.create({
   body: { gap: space[5], paddingBottom: space[4] },
+  sheetBody: { paddingBottom: 0 },
   who: { gap: space[3], paddingHorizontal: size.screenInset },
+  nameBlock: { gap: space[2] },
+  // The sheet's band, under the handle that wears its colour too.
+  band: { height: size.cardBand, marginBottom: -space[5] },
+  // The face sits half over the band (as web's card), ringed in the
+  // sheet's own colour.
+  overBand: {
+    alignSelf: "flex-start",
+    marginTop: -space[10],
+    borderRadius: radius.full,
+    borderWidth: space[1],
+    borderColor: color.raised,
+    backgroundColor: color.raised,
+  },
+  foot: { paddingHorizontal: size.screenInset },
   name: { ...text("display", "light"), color: color.text },
   line: { ...text("meta"), color: color.textMuted },
   nameLine: {

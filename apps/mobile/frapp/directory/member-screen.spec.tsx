@@ -170,10 +170,17 @@ import { REMOVE_CONFIRM_BODY } from "@repo/hooks/member-removal-copy";
 import { MEMBER_ROLES_WORDS } from "@repo/hooks/member-roles";
 import {
   DEFAULT_POINT_WORDS,
+  CONTROL_WORDS,
   MEMBER_CONTACT_COPY,
   TASK_EXTENSION_COPY,
 } from "@repo/validation";
 import { MemberScreen } from "@/frapp/directory/member-screen";
+import {
+  MemberSheetProvider,
+  useOpenMember,
+} from "@/frapp/directory/member-sheet";
+import { color } from "@/frapp/theme";
+import { roleBand } from "@repo/theme/role-tint";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -481,6 +488,17 @@ describe("a member's page on the phone", () => {
     await press(WORDS.addRole);
     expect(text()).toContain(MEMBER_ROLES_WORDS.title);
     expect(checkbox("Role 1").props.accessibilityState.checked).toBe(true);
+  });
+
+  it("keeps an office under the name beside No base role yet", async () => {
+    state.dir = directory({
+      can: { invite: false, giveRole: true, seesPhoneReach: false },
+      heldRolesOf: () => [{ id: "r1", name: "Recruitment Chair" }],
+      roles: [...ROLES, { id: "base", name: "Actives", system_key: "MEMBER" }],
+    });
+    await draw();
+    expect(text()).toContain(WORDS.noBaseRoleYet);
+    expect(text()).toContain("Recruitment Chair");
   });
 
   describe("Roles, the list that gives and takes (#7898 row 1)", () => {
@@ -804,5 +822,78 @@ describe("a member's page on the phone", () => {
       await draw();
       expect(text()).not.toContain("Ran the philanthropy table");
     });
+  });
+});
+
+describe("a member's profile sheet (Paul, 2026-12-17)", () => {
+  let open: ReturnType<typeof useOpenMember> | undefined;
+  function Opener() {
+    open = useOpenMember("me");
+    return null;
+  }
+  const drawSheet = async () => {
+    await act(async () => {
+      tree = create(
+        <QueryClientProvider client={new QueryClient()}>
+          <FrappClientProvider client={{ GET: state.get } as never}>
+            <FrappUi>
+              <MemberSheetProvider>
+                <Opener />
+              </MemberSheetProvider>
+            </FrappUi>
+          </FrappClientProvider>
+        </QueryClientProvider>,
+      );
+    });
+  };
+  const titled = () =>
+    directory({
+      titleOf: () => "Role 1",
+      heldRolesOf: () =>
+        ROLES.map((role, index) => ({
+          ...role,
+          color: index === 0 ? "#E5484D" : null,
+        })),
+    });
+
+  it("opens over the screen, its band and title in their title's colour, the title leading their roles", async () => {
+    state.dir = titled();
+    await drawSheet();
+    await act(async () => open!("u1"));
+    const shown = text();
+    expect(shown).toContain("Cole Hartman");
+    expect(shown).toContain("Role 1");
+    expect(shown).toContain("Role 3");
+    expect(shown).not.toContain("Role 4");
+    expect(labels()).toContain(WORDS.moreRoles(2));
+    const band = tree!.root.find((node) => node.props.testID === "member-band");
+    const style = [band.props.style].flat(Infinity).filter(Boolean);
+    expect(Object.assign({}, ...style).backgroundColor).toBe(
+      roleBand("#E5484D", color.raised),
+    );
+  });
+
+  it("leaves out the fraternal order and the officer's tools, and opens the page from Full profile", async () => {
+    await drawSheet();
+    await act(async () => open!("u1"));
+    expect(text()).toContain("Fall 2024");
+    expect(text()).not.toContain("Bond number");
+    expect(menuRows()).toEqual([]);
+    await press(WORDS.openFullProfile);
+    expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
+      "/member?member=u1",
+    );
+    expect(text()).not.toContain("Cole Hartman");
+  });
+
+  it("gives back what opened it when put away, and opens your own name on your Profile tab", async () => {
+    await drawSheet();
+    const onClosed = vi.fn();
+    await act(async () => open!("u1", { onClosed }));
+    await press(CONTROL_WORDS.close);
+    expect(onClosed).toHaveBeenCalled();
+    expect(text()).not.toContain("Cole Hartman");
+    await act(async () => open!("me"));
+    expect(vi.mocked(useRouter)().dismissTo).toHaveBeenCalledWith("/profile");
   });
 });

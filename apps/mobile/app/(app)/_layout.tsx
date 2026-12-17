@@ -15,6 +15,7 @@ import {
 import { resolveAuthGate } from "@/lib/auth-gate";
 import { useAuthSession } from "@/lib/auth-session";
 import { FrappFonts } from "@/frapp/fonts";
+import { MemberSheetProvider } from "@/frapp/directory/member-sheet";
 import { AppGate } from "@/frapp/gate/app-gate";
 import { SIGN_IN_FLOW_PATH } from "@/frapp/onboarding/join/join-paths";
 import {
@@ -72,7 +73,8 @@ function resourcesScreenId({ params }: { params?: Record<string, unknown> }) {
  * draws them (`frapp/shell/status-marks.tsx`). `AppGate` holds every screen
  * until the account may see it (`resolveAppGate`, the rule web's gate reads
  * too). What's new opens by itself inside the gate (`WhatsNewHost`, #6697),
- * so it decides nothing while the gate is still deciding.
+ * so it decides nothing while the gate is still deciding. A name pressed on
+ * any screen opens that member's profile sheet (`MemberSheetProvider`).
  */
 export default function AppLayout() {
   // What `openHref` compares a link against outside a component (#3723).
@@ -129,13 +131,15 @@ export default function AppLayout() {
         <FrappUi over={<StatusLayer />}>
           <FrappShell>
             <AppGate>
-              <Stack
-                screenOptions={NEW_FRAPP_SCREEN}
-                screenLayout={frappStackScreenLayout}
-              >
-                <Stack.Screen name="channel" options={channelScreenOptions} />
-                <Stack.Screen name="resources" getId={resourcesScreenId} />
-              </Stack>
+              <MemberSheetProvider>
+                <Stack
+                  screenOptions={NEW_FRAPP_SCREEN}
+                  screenLayout={frappStackScreenLayout}
+                >
+                  <Stack.Screen name="channel" options={channelScreenOptions} />
+                  <Stack.Screen name="resources" getId={resourcesScreenId} />
+                </Stack>
+              </MemberSheetProvider>
               <WhatsNewHost />
             </AppGate>
           </FrappShell>

@@ -516,13 +516,14 @@ test("new-ui-no-legacy: on the phone, lib/ plumbing stays open but not its look 
 // The probe's `@repo/theme` is a stand-in. This cruises the real package from
 // a new-tree file that imports every subpath it exports, so the fence is
 // pinned to the paths those really resolve to: all fenced, but for the token
-// modules once #6444 adds them and the symbol register (#7952).
+// modules once #6444 adds them, the symbol register (#7952) and the role
+// tints (#8176).
 test("new-ui-no-legacy: every export of the real @repo/theme is fenced, but for the token modules and the symbol register", () => {
   const themeDir = path.join(REPO_ROOT, "packages/theme");
   const { exports } = JSON.parse(
     readFileSync(path.join(themeDir, "package.json"), "utf8"),
   );
-  const OPEN = /^\.\/src\/(tokens\.ts|frapp\.css|symbols\.ts)$/;
+  const OPEN = /^\.\/src\/(tokens\.ts|frapp\.css|symbols\.ts|role-tint\.ts)$/;
   const subpaths = Object.entries(exports).map(([key, target]) => ({
     specifier: `@repo/theme/${key.slice(2)}`,
     file: path.basename(target),

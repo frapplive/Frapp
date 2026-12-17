@@ -30,7 +30,12 @@ import {
   type MemberFact,
 } from "./directory-page";
 import { dmChannelIdOf } from "./dm-search";
-import { cutChips } from "./member-assignments";
+import type { ChapterRole } from "./chapter-roles";
+import {
+  CHIP_PREVIEW_COUNT,
+  cutChips,
+  type ChipCut,
+} from "./member-assignments";
 import { useStandings } from "./standings";
 import { useChannels, useGetOrCreateDm } from "./use-chat";
 import { useBlockedUserIds } from "./use-chat-safety";
@@ -492,6 +497,50 @@ export function memberLine(
 }
 
 /**
+ * A member's roles as their profile draws them under their name (Paul,
+ * 2026-12-17: "show the roles up by the user's top title"): the role their
+ * title names, pulled out to lead in its colour, then the rest folded so the
+ * row still shows three chips in all. `title` is their office (`memberLine`);
+ * pass `null` for an alumnus, whose line is their class and city, so theirs
+ * stays words and every role stays in the fold.
+ */
+export function memberRoleLine(
+  held: ChapterRole[],
+  title: string | null,
+  expanded: boolean,
+): { titleRole: ChapterRole | null; cut: ChipCut<ChapterRole> } {
+  const titleRole =
+    title === null ? null : (held.find((role) => role.name === title) ?? null);
+  const others = titleRole ? held.filter((role) => role !== titleRole) : held;
+  return {
+    titleRole,
+    cut: cutChips(
+      others,
+      expanded,
+      titleRole ? CHIP_PREVIEW_COUNT - 1 : CHIP_PREVIEW_COUNT,
+    ),
+  };
+}
+
+/**
+ * {@link memberRoleLine} for a member as the Directory reads them: their
+ * held roles, and their office as the title unless they are an alumnus,
+ * whose line is their class and city. The profile sheet's head reads its
+ * colour from the same answer the body draws.
+ */
+export function memberRoles(
+  member: MemberPageMember,
+  dir: Pick<Directory, "rowFor" | "titleOf" | "heldRolesOf">,
+  expanded: boolean,
+): { titleRole: ChapterRole | null; cut: ChipCut<ChapterRole> } {
+  return memberRoleLine(
+    dir.heldRolesOf(member.role_ids ?? []),
+    member.is_alumni === true ? null : memberLine(member, dir),
+    expanded,
+  );
+}
+
+/**
  * For a member who joined lately or hasn't finished setting up (R8Exec):
  * the day they joined and who invited them (or the chapter link), from the
  * Invited list an officer reads. Nothing for anyone else.
@@ -585,6 +634,8 @@ export function useMemberBody(member: MemberPageMember, dir: Directory) {
     ...joinFacts,
   ];
   const held = dir.heldRolesOf(member.role_ids ?? []);
+  const line = memberLine(member, dir);
+  const roleLine = memberRoles(member, dir, rolesOpen);
 
   // Points: the semester's total and place, for an active in a chapter that
   // keeps points (the board is readable to every member, as
@@ -599,14 +650,26 @@ export function useMemberBody(member: MemberPageMember, dir: Directory) {
 
   return {
     alumnus,
-    line: memberLine(member, dir),
+    line,
     bio: member.bio?.trim() || null,
     facts,
+    /**
+     * The facts a member's card shows: all but the fraternal order, which is
+     * the Directory's to sort by (Paul, 2026-12-17: "more of an internal
+     * mechanism"); their full page keeps it.
+     */
+    cardFacts: facts.filter((fact) => fact.key !== "order"),
     details: memberDetails(member.custom_fields),
     phone: facts.find((fact) => fact.key === "phone")?.raw ?? null,
     email: member.email?.trim() || null,
     held,
-    cut: cutChips(held, rolesOpen),
+    /**
+     * Their title's role, drawn first and filled in its colour; `null` for
+     * an alumnus or a member with no office, whose line stays words.
+     */
+    titleRole: roleLine.titleRole,
+    /** The rest of their roles after the title, folded behind "N more". */
+    cut: roleLine.cut,
     setRolesOpen,
     // Asked of the roles themselves, not the row's line, which may lead with
     // an office ("Secretary · No base role yet").

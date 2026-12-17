@@ -39,6 +39,11 @@ type ChipProps = {
    * role pills do. Not with `tone` or `wrong`.
    */
   tint?: string | null;
+  /**
+   * With `tint`: a fill under it, for the one chip that leads (a member's
+   * title, `roleChipFill` in `@repo/theme/role-tint`), as web's `wash`.
+   */
+  wash?: string | null;
 };
 
 /**
@@ -61,6 +66,7 @@ export function Chip({
   removeLabel,
   wrong = false,
   tint = null,
+  wash = null,
 }: ChipProps) {
   const accent = useAccent();
   const shown: ChipTone = pressed ? "on" : tone;
@@ -76,7 +82,12 @@ export function Chip({
         },
         shown === "ok" && styles.ok,
       ];
-  const tinted = tint && !wrong ? { borderColor: tint } : null;
+  const tinted =
+    tint && !wrong
+      ? wash
+        ? { borderColor: tint, backgroundColor: wash }
+        : { borderColor: tint }
+      : null;
   const words = (
     <>
       {lead}
