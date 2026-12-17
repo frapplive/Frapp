@@ -11,6 +11,7 @@ import {
   comingUpReminderTime,
   comingUpReminderWhen,
   comingUpTracking,
+  sameDayEvent,
 } from "./coming-up-tracking";
 
 const noon = (day: string) => new Date(`${day}T12:00:00`).toISOString();
@@ -472,5 +473,23 @@ describe("comingUpPostReview", () => {
     expect(COMING_UP_REVIEW_COPY.taskFor(null)).toBe("Task for you");
     expect(COMING_UP_REVIEW_COPY.track(2)).toBe("Track 2");
     expect(COMING_UP_REVIEW_COPY.made(1)).toBe("Made 1 task");
+  });
+});
+
+describe("sameDayEvent (#8159)", () => {
+  const events = [
+    { id: "rush", name: "Rush event", start_time: noon("2026-12-12") },
+    { id: "night", name: "Rush postering night", start_time: noon("2026-12-12") },
+    { id: "other", name: "Rush postering night", start_time: noon("2026-12-13") },
+    { id: "bad", name: "Rush postering night", start_time: "nope" },
+  ];
+  it("picks that day's event sharing the most words", () => {
+    expect(
+      sameDayEvent("Rush postering night", "2026-12-12", events)?.id,
+    ).toBe("night");
+  });
+  it("is null with no event that day, or none sharing a word", () => {
+    expect(sameDayEvent("Rush postering night", "2026-12-14", events)).toBeNull();
+    expect(sameDayEvent("Pledge pins", "2026-12-12", events)).toBeNull();
   });
 });

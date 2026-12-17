@@ -93,6 +93,45 @@ function sharedWords(a: Set<string>, b: Set<string>): number {
   return shared;
 }
 
+/** Of one day's events, the one whose name shares the most words, or null. */
+function closestEvent<E extends ComingUpEventCandidate>(
+  about: Set<string>,
+  sameDay: readonly E[],
+): E | null {
+  let event: E | null = null;
+  let best = 0;
+  for (const candidate of sameDay) {
+    const shared = sharedWords(about, aboutWords(candidate.name));
+    if (shared > best) {
+      event = candidate;
+      best = shared;
+    }
+  }
+  return event;
+}
+
+/**
+ * The chapter's event on `day` (`YYYY-MM-DD`, the meeting's local day) that
+ * `text` is about: the one sharing the most words of what it is about, or
+ * null when none shares one. Coming up's date row reads its event this way,
+ * and so does a suggestion on the Event side (#8159), whose Same event row
+ * names it. The day narrows it to a handful, so one shared word is enough.
+ */
+export function sameDayEvent<E extends ComingUpEventCandidate>(
+  text: string,
+  day: string,
+  events: readonly E[],
+): E | null {
+  return closestEvent(
+    aboutWords(text),
+    events.filter(
+      (event) =>
+        !Number.isNaN(new Date(event.start_time).getTime()) &&
+        meetingLocalDay(event.start_time) === day,
+    ),
+  );
+}
+
 /**
  * For each date: the event that day and the tasks due that day that share a
  * word of what it is about. The day already narrows it to a handful, so one
@@ -122,15 +161,7 @@ export function comingUpTracking<
   }
   return dates.map(({ date, text }) => {
     const about = aboutWords(text);
-    let event: E | null = null;
-    let best = 0;
-    for (const candidate of eventsByDay.get(date) ?? []) {
-      const shared = sharedWords(about, aboutWords(candidate.name));
-      if (shared > best) {
-        event = candidate;
-        best = shared;
-      }
-    }
+    const event = closestEvent(about, eventsByDay.get(date) ?? []);
     const groups = new Set<string>();
     const tasks: (T & { people: number })[] = [];
     for (const task of context.tasks) {

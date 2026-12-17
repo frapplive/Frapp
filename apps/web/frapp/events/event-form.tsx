@@ -131,6 +131,7 @@ export function NewEventPane({
   back,
   width,
   seed,
+  seedIn = "card",
 }: {
   chat?: EventFormChat;
   prefill?: EventFormPrefill;
@@ -142,6 +143,12 @@ export function NewEventPane({
    * and Cancel keeps what was typed, so Edit opens on it again.
    */
   seed?: { draft: EventFormDraft; key: string };
+  /**
+   * Where a seeded form opens: grown inside an Ask card (`card`), or as New
+   * event's own pane, filled in (`pane`: a suggested task's Create event,
+   * #8159). Either way the draft is kept under the seed's key.
+   */
+  seedIn?: "card" | "pane";
   /** The conversation's viewer, so the plus's Draft mark finds this draft. */
   viewerId?: string | null;
   onClose: () => void;
@@ -247,9 +254,15 @@ export function NewEventPane({
 
   return (
     <EventFormFrame
-      heading={seed ? ACT_COPY.editing : EVENT_FORM_LABELS.newTitle}
+      heading={
+        seed && seedIn === "card" ? ACT_COPY.editing : EVENT_FORM_LABELS.newTitle
+      }
       onFindTime={chat?.findTime ? () => setFinding(true) : undefined}
-      actionLabel={seed ? ACT_COPY.create_event : EVENT_FORM_LABELS.create}
+      actionLabel={
+        seed && seedIn === "card"
+          ? ACT_COPY.create_event
+          : EVENT_FORM_LABELS.create
+      }
       draft={kept.draft}
       update={(next) => {
         setProblem(null);
@@ -265,7 +278,7 @@ export function NewEventPane({
       }}
       back={back}
       width={width}
-      inCard={!!seed}
+      inCard={!!seed && seedIn === "card"}
       restored={kept.restored}
       onDiscard={kept.discard}
       failure={kept.failure}

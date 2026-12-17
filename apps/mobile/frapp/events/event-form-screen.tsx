@@ -149,6 +149,7 @@ export function NewEventScreen({
   onClose,
   onCreated,
   seed,
+  seedIn = "card",
 }: {
   chat?: EventFormChat;
   prefill?: EventFormPrefill;
@@ -166,7 +167,14 @@ export function NewEventScreen({
    * keeps what was typed for the next Edit.
    */
   seed?: { draft: EventFormDraft; key: string };
+  /**
+   * Where a seeded form comes from: an Ask card's Edit (`card`), or a
+   * suggested task's Create event (`screen`, #8159), which is New event
+   * itself, filled in. Either way the draft is kept under the seed's key.
+   */
+  seedIn?: "card" | "screen";
 }) {
+  const fromCard = !!seed && seedIn === "card";
   const ownViewerId = useViewerUserId();
   const viewerId = chat ? chat.viewerId : ownViewerId;
   const chapterId = useActiveChapterId();
@@ -261,11 +269,11 @@ export function NewEventScreen({
 
   return (
     <EventFormFrame
-      heading={seed ? ACT_COPY.editing : EVENT_FORM_LABELS.newTitle}
+      heading={fromCard ? ACT_COPY.editing : EVENT_FORM_LABELS.newTitle}
       onFindTime={
         chat?.findTime && !seed ? () => setFindingTime(true) : undefined
       }
-      actionLabel={seed ? ACT_COPY.create_event : EVENT_FORM_LABELS.create}
+      actionLabel={fromCard ? ACT_COPY.create_event : EVENT_FORM_LABELS.create}
       draft={kept.draft}
       update={(next) => {
         setProblem(null);

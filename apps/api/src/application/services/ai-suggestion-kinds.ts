@@ -1,3 +1,4 @@
+import type { EnabledModules } from './module-gate';
 import type {
   ChangeFieldSpec,
   ChangeView,
@@ -145,5 +146,10 @@ export interface AiSuggestionKindHandler {
     suggestionId: string;
     payload: AiSuggestionPayload;
     source: { type: AiSuggestionSourceType; id: string };
+    /**
+     * The chapter's modules at the accept, for a kind whose accept can reach
+     * past its own module (a suggested task made into an event, #8159).
+     */
+    enabledModules?: EnabledModules;
   }): Promise<AiSuggestionCommitResult>;
 }

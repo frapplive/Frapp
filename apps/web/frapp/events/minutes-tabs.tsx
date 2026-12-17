@@ -71,6 +71,7 @@ import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { IconButton } from "../ui/icon-button";
 import { toastLine } from "../root/toast-bridge";
+import { Chip } from "../ui/chip";
 import { ActionItemWhoChip } from "./action-item-who";
 import { TellRecipientChip } from "./tell-recipient";
 
@@ -782,9 +783,22 @@ function TaskRow({ row }: { row: MinutesTaskRow }) {
       }
       title={row.title}
       meta={row.meta}
-      href={row.taskId ? taskPagePath(row.taskId) : undefined}
+      href={
+        row.event
+          ? eventWebHref(row.event.id)
+          : row.taskId
+            ? taskPagePath(row.taskId)
+            : undefined
+      }
       trailing={
-        row.faces.length > 0 ? (
+        row.event ? (
+          // It became an event (#8159): the event's chip, and the row opens it.
+          <Chip
+            lead={<S.calendar aria-hidden="true" className="fr:size-icon" />}
+          >
+            {row.event.name}
+          </Chip>
+        ) : row.faces.length > 0 ? (
           <FaceStack>
             {row.faces.slice(0, FACES_SHOWN).map((userId) => (
               <Face

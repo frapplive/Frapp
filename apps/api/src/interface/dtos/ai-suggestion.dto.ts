@@ -290,6 +290,15 @@ export class TaskSuggestionEditsDto {
   @IsOptional()
   @IsUUID()
   existing_task_id?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'An event this suggestion became (#8159): one the officer just made in New event from the card\'s Event side, or one the chapter already had ("Same event"). When set, nothing is made and every other field is ignored: the accept records that event as the suggestion\'s result, and the action item it came from shows the event. It must be an event in the chapter the officer can see. Never sent with `existing_task_id`.',
+  })
+  @IsOptional()
+  @IsUUID()
+  existing_event_id?: string;
 }
 
 /**
@@ -544,6 +553,22 @@ export class DecideAiSuggestionsDto {
   items: AiSuggestionDecideItemDto[];
 }
 
+export class TaskSuggestionEventDto {
+  @ApiProperty({
+    description:
+      'The event\'s own name, as the drafter named it ("Rush postering night").',
+  })
+  name: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    format: 'date',
+    description: 'Its day, when the minutes named one.',
+  })
+  date: string | null;
+}
+
 export class TaskSuggestionDto {
   @ApiProperty()
   title: string;
@@ -642,6 +667,13 @@ export class TaskSuggestionDto {
       'Present on a "this time last year" suggestion: the day last year\'s task, its source, was due.',
   })
   last_year_on?: string;
+
+  @ApiPropertyOptional({
+    type: TaskSuggestionEventDto,
+    description:
+      "Present on a suggestion from minutes whose action item describes an event to hold (#8159): the card's Task / Event switch starts on Event, and Create event opens New event with this name and day. Absent: read it as a task.",
+  })
+  event?: TaskSuggestionEventDto;
 }
 
 export class EventSuggestionDto {

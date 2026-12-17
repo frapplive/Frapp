@@ -7,14 +7,36 @@
  * Words, not a model: two titles match when most of the words that carry
  * meaning are the same ("Book the hall for formal" and "Formal: book hall").
  * Both apps call it on the tasks the officer can already see
- * (`@repo/hooks`' `useSimilarTasks`), so the card shows the two side by side
- * and offers Already a task, which records the existing task as the
- * suggestion's, or Create anyway.
+ * (`@repo/hooks`' `useSimilarTasks`). The new look's card shows the existing
+ * task as one quiet row inside the suggestion, with Same task, which records
+ * it as the suggestion's (#8159); the legacy screens still show the two side
+ * by side with Already a task and Create anyway.
  */
 
-/** Words that say nothing about which task it is. */
+/**
+ * Words that say nothing about which task it is: small words, and the kind
+ * words and verbs any line can start with (#8159). "Create the event for the
+ * rush postering night" and "Rush event" share only "rush" once "create" and
+ * "event" are left out, so they are two things. "book" stays a meaning word:
+ * "Book the hall for formal" is about booking.
+ */
 const FILLER = new Set([
   "a",
+  "add",
+  "arrange",
+  "create",
+  "do",
+  "event",
+  "make",
+  "meeting",
+  "organize",
+  "plan",
+  "schedule",
+  "send",
+  "set",
+  "setup",
+  "start",
+  "task",
   "about",
   "all",
   "an",
@@ -135,8 +157,22 @@ export function similarTask<T extends SimilarTaskCandidate>(
   return best;
 }
 
-/** The words on a suggestion that looks like a task the chapter has. */
+/**
+ * The words on a suggestion that looks like a task the chapter has. The new
+ * look's card (#8159) says it in one row: `possibleMatch` on its glyph, and
+ * `sameTask` / `sameEvent` on its button. `heading` to `openExisting` are the
+ * legacy screens' side-by-side, gone with them at the cutover.
+ */
 export const SIMILAR_TASK_COPY = {
+  /** The look-alike row's glyph, as its hover word. */
+  possibleMatch: "Possible match",
+  /** The row's button: the suggestion is that task. */
+  sameTask: "Same task",
+  /** The row's button on the Event side: the suggestion is that event. */
+  sameEvent: "Same event",
+  /** Said once Same event is recorded. */
+  linkedEvent: "Noted as an event you already have",
+  linkEventFailed: "Couldn't note it as an event you already have",
   heading: "Looks like a task you already have",
   suggested: "Suggested",
   existing: "Existing task",

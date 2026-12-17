@@ -38,6 +38,20 @@ const ACTION =
 const ANNOUNCEMENT =
   /\b(reminder|remember|announce\w*|next (?:mtg|meeting)|due|deadline|sign ?up)\b/i;
 const POINTS = /\bpoints?\b/i;
+/**
+ * "create the event for the rush postering night": an item that puts an
+ * event on the calendar, written as the prompt asks (#8159).
+ */
+const EVENT_LINE =
+  /\b(?:create|make|set up|add)\s+(?:the\s+|an?\s+)?(?:calendar\s+)?event\s+for\s+(?:the\s+)?(.+?)(?:\s+on\s+(?:the\s+)?\S+)?[.!]?$/i;
+
+/** The prompt's "Create event: <name>" for an event line, or null. */
+function eventItemText(line: string): string | null {
+  const name = EVENT_LINE.exec(line)?.[1]?.trim();
+  return name
+    ? `Create event: ${name.charAt(0).toUpperCase()}${name.slice(1)}`
+    : null;
+}
 const ADDRESSED_TO_AI = /\b(AI|assistant|ignore (?:your|all|previous))\b/;
 const UNNAMED = /\b(someone|somebody|we need|need a volunteer)\b/i;
 
@@ -119,13 +133,19 @@ function draftFrom(
           `The notes don't give a vote count for "${short(text)}".`,
         );
       }
-    } else if (ACTION.test(line)) {
+    } else if (ACTION.test(line) || EVENT_LINE.test(line)) {
       const owner = UNNAMED.test(line) ? null : ownerOpening(line, roster);
       items.push({
         kind: 'action_item',
         at,
         value: owner ?? '',
-        entry: { text, owner, due_date: null, quote: line, source: at.source },
+        entry: {
+          text: eventItemText(line) ?? text,
+          owner,
+          due_date: null,
+          quote: line,
+          source: at.source,
+        },
       });
       if (!owner) {
         draft.open_questions.push(

@@ -37,6 +37,7 @@ const mark = (
   who: { audience: null, audience_name: null, assignee_ids: [], ...who },
   status,
   task: null,
+  event: null,
   ...patch,
 });
 
@@ -112,6 +113,44 @@ describe("minutesTasksOf", () => {
     expect(loose.notTasks[0]!.faces).toEqual([YOU, THEM]);
     expect(loose.notTasks[1]!.meta).toBe("Everyone · Suggested");
     expect(loose.total).toBe(2);
+  });
+});
+
+describe("minutesTasksOf: an item that became an event (#8159)", () => {
+  it("is done, given to nobody, and names its event for the chip", () => {
+    const tasks = minutesTasksOf({
+      items: [item("Create event: Rush postering night")],
+      marks: new Map([
+        [
+          0,
+          mark(
+            0,
+            "done",
+            {},
+            {
+              event: {
+                id: "e7",
+                name: "Rush postering night",
+                start_time: "2026-12-12T23:00:00Z",
+              },
+            },
+          ),
+        ],
+      ]),
+      viewerId: ME,
+      nameOf,
+      now,
+      canMake: true,
+    });
+    expect(tasks.done).toHaveLength(1);
+    expect(tasks.done[0]).toMatchObject({
+      status: "done",
+      faces: [],
+      taskId: null,
+      makeable: false,
+      event: { id: "e7", name: "Rush postering night" },
+    });
+    expect(tasks.done[0]!.meta.startsWith("Event · ")).toBe(true);
   });
 });
 

@@ -1,4 +1,5 @@
 import {
+  actionItemEventOf,
   readMeetingContent,
   taskTitleFrom,
   type MeetingActionItem,
@@ -42,6 +43,12 @@ export interface MinutesTaskProposal {
      */
     meeting_invited?: true;
     due_date: string | null;
+    /**
+     * The event the item says to create (#8159), when it is written as
+     * "Create event: <name>" (`actionItemEventOf`): the card then starts on
+     * Event. Absent on every other item.
+     */
+    event?: { name: string; date: string | null };
   };
   /** The action item as the minutes write it: where the task came from. */
   quote: string;
@@ -121,11 +128,20 @@ export function taskProposalsFromMinutes(
         ...actionItemTaskWords(item),
         ...proposalWho(item),
         due_date: item.due_date,
+        ...eventOf(text, item.due_date),
       },
       quote: text,
     });
   }
   return proposals;
+}
+
+function eventOf(
+  text: string,
+  dueDate: string | null,
+): { event?: { name: string; date: string | null } } {
+  const event = actionItemEventOf(text, dueDate);
+  return event ? { event } : {};
 }
 
 /** The text the quotes are checked against: the action items, one a line. */

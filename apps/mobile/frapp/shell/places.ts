@@ -598,6 +598,19 @@ export function changeSuggestionPath(): string {
   return `${SHELL_PATHS.taskNew}?${TASK_SUGGESTION_PARAM}=1`;
 }
 
+/** New event's address for a suggested task's Create event (#8159). */
+export const EVENT_SUGGESTION_PARAM = "made-from";
+
+/**
+ * Create event on a suggested task's card (#8159),
+ * `/x/event-new?made-from=suggestion`: New event's screen, opened on what
+ * the card handed (`handSuggestionEvent`), pushed over the meeting so Back
+ * comes to it again.
+ */
+export function suggestionEventPath(): string {
+  return `${SHELL_PATHS.eventNew}?${EVENT_SUGGESTION_PARAM}=suggestion`;
+}
+
 /** New task's address for Make a task on a minutes row (#6062). */
 export const TASK_ITEM_PARAM = "item";
 

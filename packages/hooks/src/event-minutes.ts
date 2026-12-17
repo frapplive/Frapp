@@ -41,6 +41,7 @@ import {
   minutesDraftTasksOf,
   TASK_AUDIENCE_COPY,
   type MinutesDraftTasks,
+  SUGGESTION_KIND_COPY,
 } from "@repo/validation";
 import { useMeetingsOn } from "./chapter-gates";
 import { useCurrentChapter } from "./use-chapters";
@@ -145,6 +146,11 @@ export interface MinutesTaskRow {
    * `tasks:manage`, or the member it went to (#6062).
    */
   taskId: string | null;
+  /**
+   * The event the item became (#8159: its suggestion's Create event or Same
+   * event), for its chip, which opens it. Null for every other item.
+   */
+  event?: { id: string; name: string } | null;
   /** The item as the minutes hold it: what Assign and Make a task send. */
   item: MeetingActionItem;
   /**
@@ -391,8 +397,32 @@ export function minutesTasksOf(parts: {
                 : [],
           mine: row.mine,
           taskId: null,
+          event: null,
           item,
           makeable: makeable.has(row.index),
+        };
+      }
+      if (mark.event) {
+        // It became an event (#8159): done, given to nobody, its day said.
+        return {
+          index: row.index,
+          title: item.text,
+          meta: [
+            SUGGESTION_KIND_COPY.event,
+            // A dated event's own day; a timed one's in the reader's zone.
+            mark.event.start_date
+              ? meetingDueLabel(mark.event.start_date, now)
+              : meetingDayLabel(mark.event.start_time, now),
+          ]
+            .filter(Boolean)
+            .join(" · "),
+          status: mark.status,
+          faces: [],
+          mine: row.mine,
+          taskId: null,
+          event: { id: mark.event.id, name: mark.event.name },
+          item,
+          makeable: false,
         };
       }
       const owner = minutesActionOwner({
@@ -415,6 +445,7 @@ export function minutesTasksOf(parts: {
         faces: [...mark.who.assignee_ids],
         mine: row.mine,
         taskId: mark.task?.id ?? null,
+        event: null,
         item,
         makeable: false,
       };

@@ -44740,6 +44740,25 @@
           "id"
         ]
       },
+      "TaskSuggestionEventDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The event's own name, as the drafter named it (\"Rush postering night\")."
+          },
+          "date": {
+            "type": "string",
+            "nullable": true,
+            "format": "date",
+            "description": "Its day, when the minutes named one."
+          }
+        },
+        "required": [
+          "name",
+          "date"
+        ]
+      },
       "TaskSuggestionDto": {
         "type": "object",
         "properties": {
@@ -44836,6 +44855,14 @@
             "type": "string",
             "format": "date",
             "description": "Present on a \"this time last year\" suggestion: the day last year's task, its source, was due."
+          },
+          "event": {
+            "description": "Present on a suggestion from minutes whose action item describes an event to hold (#8159): the card's Task / Event switch starts on Event, and Create event opens New event with this name and day. Absent: read it as a task.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TaskSuggestionEventDto"
+              }
+            ]
           }
         },
         "required": [
@@ -45588,6 +45615,11 @@
             "type": "string",
             "format": "uuid",
             "description": "A task the chapter already has that this suggestion is (#5562, \"Already a task\"). When set, nothing is made and every other field is ignored: the accept records that task as the suggestion's, so the action item it came from follows that task. It must be a task in the chapter."
+          },
+          "existing_event_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "An event this suggestion became (#8159): one the officer just made in New event from the card's Event side, or one the chapter already had (\"Same event\"). When set, nothing is made and every other field is ignored: the accept records that event as the suggestion's result, and the action item it came from shows the event. It must be an event in the chapter the officer can see. Never sent with `existing_task_id`."
           }
         }
       },
@@ -46091,6 +46123,33 @@
           "who"
         ]
       },
+      "ActionItemEventDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "start_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "start_date": {
+            "type": "string",
+            "nullable": true,
+            "format": "date",
+            "description": "A dated (all-day or time-TBD) event's first day, with no zone: show it in place of `start_time`, which for such an event is only the saver's local midnight. Null for a timed event."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "start_time"
+        ]
+      },
       "MeetingActionItemTaskDto": {
         "type": "object",
         "properties": {
@@ -46137,6 +46196,16 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/ActionItemTaskRefDto"
+              }
+            ]
+          },
+          "event": {
+            "nullable": true,
+            "description": "The event the item's suggestion became (#8159: Create event or Same event), for a viewer who may see that event; null for one who may not, and absent from a server before it. Such an item, seen or not, is `done`, given to nobody, with `task` null.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActionItemEventDto"
               }
             ]
           }

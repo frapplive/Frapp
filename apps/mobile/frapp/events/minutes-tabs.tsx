@@ -69,6 +69,7 @@ import { Sheet } from "../ui/sheet";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice, type SegmentOption } from "../ui/segments";
+import { Chip } from "../ui/chip";
 import {
   EmptyLine,
   ErrorCard,
@@ -782,6 +783,7 @@ function TaskRow({ row }: { row: MinutesTaskRow }) {
   const router = useRouter();
   const { avatarFor, avatarTintFor, nameFor } = useMemberDisplayNames();
   const taskId = row.taskId;
+  const event = row.event ?? null;
   return (
     <Row
       size="base"
@@ -794,9 +796,21 @@ function TaskRow({ row }: { row: MinutesTaskRow }) {
       }
       title={row.title}
       meta={row.meta}
-      onOpen={taskId ? () => router.push(asRoute(taskPath(taskId))) : undefined}
+      onOpen={
+        event
+          ? () => router.push(asRoute(eventPath(event.id)))
+          : taskId
+            ? () => router.push(asRoute(taskPath(taskId)))
+            : undefined
+      }
       trailing={
-        row.faces.length > 0 ? (
+        event ? (
+          // It became an event (#8159): the event's chip; the row opens it.
+          <Chip
+            label={event.name}
+            lead={<Symbol name="calendar" size="small" />}
+          />
+        ) : row.faces.length > 0 ? (
           <FaceStack>
             {row.faces.slice(0, FACES_SHOWN).map((userId) => (
               <Face

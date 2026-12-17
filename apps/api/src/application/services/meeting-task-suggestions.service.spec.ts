@@ -102,6 +102,20 @@ function build(switchOn = true) {
       async (_chapterId: string, _source: { id: string }) => [] as unknown[],
     ),
   };
+  const events = {
+    eventIdsAmong: jest.fn(
+      async (_ids: string[], _chapterId: string) => new Set<string>(),
+    ),
+    findVisibleByIds: jest.fn(
+      async (_ids: string[], _chapterId: string, _viewerId: string) =>
+        [] as {
+          id: string;
+          name: string;
+          start_time: string;
+          start_date: string | null;
+        }[],
+    ),
+  };
   const service = new MeetingTaskSuggestionsService(
     meetings as never,
     suggestions as never,
@@ -111,9 +125,11 @@ function build(switchOn = true) {
     itemTasks as never,
     rbac as never,
     messages as never,
+    events as never,
   );
   return {
     service,
+    events,
     messages,
     meetings,
     suggestions,
@@ -274,10 +290,95 @@ describe("actionItemTasks: the minutes' checkboxes", () => {
         who: WHO_SOLO,
         status: 'done',
         task: null,
+        event: null,
       },
     ]);
     expect(meetings.get).toHaveBeenCalledWith(CHAPTER, MEETING, OFFICER);
     expect(tasks.doneMarks).toHaveBeenCalledWith(CHAPTER, ['t-bus']);
+  });
+
+  it('marks an item whose suggestion became an event done, naming the event to a viewer who may see it (#8159)', async () => {
+    const EVENT = '77777777-7777-4777-8777-777777777777';
+    const { service, repo, tasks, events, itemTasks } = build();
+    repo.listKeyedForSource.mockResolvedValue([
+      // The accept empties the payload: only the result names the event.
+      { ...accepted('Book the bus', EVENT), payload: {} },
+    ]);
+    events.eventIdsAmong.mockResolvedValue(new Set([EVENT]));
+    events.findVisibleByIds.mockResolvedValue([
+      {
+        id: EVENT,
+        name: 'Bus day',
+        start_time: '2026-11-14T15:00:00.000Z',
+        start_date: null,
+      },
+    ]);
+    await expect(
+      service.actionItemTasks(CHAPTER, MEETING, OFFICER),
+    ).resolves.toEqual([
+      {
+        index: 0,
+        done: true,
+        group: null,
+        who: { audience: null, audience_name: null, assignee_ids: [] },
+        status: 'done',
+        task: null,
+        event: {
+          id: EVENT,
+          name: 'Bus day',
+          start_time: '2026-11-14T15:00:00.000Z',
+          start_date: null,
+        },
+      },
+    ]);
+    expect(events.findVisibleByIds).toHaveBeenCalledWith(
+      [EVENT],
+      CHAPTER,
+      OFFICER,
+    );
+    // Never read as a task or a posting.
+    expect(tasks.doneMarks).not.toHaveBeenCalled();
+    expect(tasks.followPostings).toHaveBeenCalledWith(CHAPTER, []);
+
+    // One the viewer can't see: still done, naming nothing.
+    events.findVisibleByIds.mockResolvedValue([]);
+    await expect(
+      service.actionItemTasks(CHAPTER, MEETING, OFFICER),
+    ).resolves.toEqual([
+      {
+        index: 0,
+        done: true,
+        group: null,
+        who: { audience: null, audience_name: null, assignee_ids: [] },
+        status: 'done',
+        task: null,
+        event: null,
+      },
+    ]);
+
+    // One deleted since is no event in the chapter: the item is free again.
+    events.eventIdsAmong.mockResolvedValueOnce(new Set());
+    await expect(
+      service.actionItemTasks(CHAPTER, MEETING, OFFICER),
+    ).resolves.toEqual([]);
+
+    // Not free to be made a task from the row either.
+    events.findVisibleByIds.mockResolvedValue([]);
+    await expect(
+      service.makeTask(
+        CHAPTER,
+        OFFICER,
+        MEETING,
+        0,
+        { text: 'Book the bus', assignee_ids: [JAKE] },
+        { meetings: true, tasks: true },
+      ),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({
+        code: 'meeting.action_item.already_task',
+      }),
+    });
+    expect(itemTasks.claim).not.toHaveBeenCalled();
   });
 
   it('tells the one member a task went to which task it is, and nobody else (#6062)', async () => {
@@ -342,6 +443,7 @@ describe("actionItemTasks: the minutes' checkboxes", () => {
         who: WHO_SOLO,
         status: 'overdue',
         task: null,
+        event: null,
       },
     ]);
   });
@@ -374,6 +476,7 @@ describe("actionItemTasks: the minutes' checkboxes", () => {
         who,
         status: 'todo',
         task: { id: 't-bus', who },
+        event: null,
       },
     ]);
   });
@@ -412,6 +515,7 @@ describe("actionItemTasks: the minutes' checkboxes", () => {
         who: WHO_SOLO,
         status: 'done',
         task: null,
+        event: null,
       },
     ]);
   });
@@ -453,6 +557,7 @@ describe("actionItemTasks: the minutes' checkboxes", () => {
           status: 'todo',
           // No task yet for an officer to open.
           task: null,
+          event: null,
         },
       ]);
       expect(tasks.followPostings).toHaveBeenCalledWith(CHAPTER, ['posting-1']);
@@ -485,6 +590,7 @@ describe("actionItemTasks: the minutes' checkboxes", () => {
           who: WHO_SOLO,
           status: 'done',
           task: { id: 't-claimed', who: WHO_SOLO },
+          event: null,
         },
       ]);
       expect(tasks.doneMarks).toHaveBeenCalledWith(CHAPTER, ['t-claimed']);
@@ -596,6 +702,7 @@ describe('makeTask: an action item made a task from the minutes (#6062)', () => 
     who: mark.who,
     status: 'todo',
     task: { id, who: mark.who },
+    event: null,
   });
 
   it('claims the item, makes the task linked to the meeting, and fills the claim', async () => {

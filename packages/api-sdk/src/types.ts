@@ -14573,6 +14573,15 @@ export interface components {
             /** Format: uuid */
             id: string;
         };
+        TaskSuggestionEventDto: {
+            /** @description The event's own name, as the drafter named it ("Rush postering night"). */
+            name: string;
+            /**
+             * Format: date
+             * @description Its day, when the minutes named one.
+             */
+            date: string | null;
+        };
         TaskSuggestionDto: {
             title: string;
             description: string | null;
@@ -14623,6 +14632,8 @@ export interface components {
              * @description Present on a "this time last year" suggestion: the day last year's task, its source, was due.
              */
             last_year_on?: string;
+            /** @description Present on a suggestion from minutes whose action item describes an event to hold (#8159): the card's Task / Event switch starts on Event, and Create event opens New event with this name and day. Absent: read it as a task. */
+            event?: components["schemas"]["TaskSuggestionEventDto"];
         };
         EventSuggestionDto: {
             name: string;
@@ -14896,6 +14907,11 @@ export interface components {
              * @description A task the chapter already has that this suggestion is (#5562, "Already a task"). When set, nothing is made and every other field is ignored: the accept records that task as the suggestion's, so the action item it came from follows that task. It must be a task in the chapter.
              */
             existing_task_id?: string;
+            /**
+             * Format: uuid
+             * @description An event this suggestion became (#8159): one the officer just made in New event from the card's Event side, or one the chapter already had ("Same event"). When set, nothing is made and every other field is ignored: the accept records that event as the suggestion's result, and the action item it came from shows the event. It must be an event in the chapter the officer can see. Never sent with `existing_task_id`.
+             */
+            existing_event_id?: string;
         };
         PointsSuggestionEditsDto: {
             /** @description Points for each member. Negative takes points away. Not 0. */
@@ -15063,6 +15079,18 @@ export interface components {
             id: string;
             who: components["schemas"]["ActionItemTaskWhoDto"];
         };
+        ActionItemEventDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: date-time */
+            start_time: string;
+            /**
+             * Format: date
+             * @description A dated (all-day or time-TBD) event's first day, with no zone: show it in place of `start_time`, which for such an event is only the saver's local midnight. Null for a timed event.
+             */
+            start_date?: string | null;
+        };
         MeetingActionItemTaskDto: {
             /** @description The action item’s place in the minutes’ list, from 0. */
             index: number;
@@ -15079,6 +15107,8 @@ export interface components {
             status: "todo" | "overdue" | "done";
             /** @description The task, for a caller with `tasks:manage`, or for the one member a task for one member went to (#6062); null for everyone else, and for an item posted up for grabs that nobody has claimed yet (#5508), which has no task until it is claimed. */
             task: components["schemas"]["ActionItemTaskRefDto"] | null;
+            /** @description The event the item's suggestion became (#8159: Create event or Same event), for a viewer who may see that event; null for one who may not, and absent from a server before it. Such an item, seen or not, is `done`, given to nobody, with `task` null. */
+            event?: components["schemas"]["ActionItemEventDto"] | null;
         };
         MakeActionItemTaskDto: {
             /** @description The item’s text as the officer saw it, so an edit to the minutes meanwhile is caught. */

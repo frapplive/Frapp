@@ -1,5 +1,13 @@
+import type { EventFormDraft } from "@repo/chat-core/event-form";
 import type { MinutesTaskRow } from "@repo/hooks/event-minutes";
-import type { SuggestionChange } from "./suggested-task-card";
+import type { TaskSuggestionEdits } from "@repo/hooks/use-ai-suggestions";
+import type { SuggestionTaskSeed } from "../tasks/task-form-screen";
+
+/** Change before creating's form, opened on a suggestion, and its accept. */
+export type SuggestionChange = {
+  seed: SuggestionTaskSeed;
+  create: (task: TaskSuggestionEdits) => Promise<void>;
+};
 
 /**
  * Change before creating's hand-off (#7976). The suggestion's card hands
@@ -44,4 +52,29 @@ export function handActionItemTask(item: ActionItemTaskHandoff | null): void {
 /** What the row handed, while it stands. */
 export function handedActionItemTask(): ActionItemTaskHandoff | null {
   return handedItem;
+}
+
+/** Create event's hand-off (#8159): New event's seed, and what follows the create. */
+export type SuggestionEventHandoff = {
+  seed: { draft: EventFormDraft; key: string };
+  /** Records the made event on the suggestion, and says so. */
+  onCreated: (eventId: string | null, name: string) => void;
+};
+
+/**
+ * Create event's hand-off, as Change before creating's: the card hands New
+ * event its seed and what to do once the event is made, then pushes New
+ * event's screen (`suggestionEventPath`) over the meeting. In memory only.
+ */
+let handedEvent: SuggestionEventHandoff | null = null;
+
+export function handSuggestionEvent(
+  event: SuggestionEventHandoff | null,
+): void {
+  handedEvent = event;
+}
+
+/** What the card handed, while it stands. */
+export function handedSuggestionEvent(): SuggestionEventHandoff | null {
+  return handedEvent;
 }
