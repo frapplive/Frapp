@@ -31,6 +31,7 @@ import {
 } from "@repo/validation";
 import { Composer, type ComposerCreate } from "./composer";
 import { resetStagedFilesForTests } from "./staged-files";
+import { REACH_CLASS } from "../ui/focus";
 import { emojiSources, notoPath } from "@/tests/emoji";
 
 /**
@@ -472,6 +473,19 @@ describe("photos waiting above the field", () => {
     expect(onSend.mock.calls[0]![1]).toEqual([
       expect.objectContaining({ filename: "b.png" }),
     ]);
+  });
+
+  it("gives a staged file's remove and Send a finger's reach of 44 (#8085)", async () => {
+    render(<Harness />);
+    fireEvent.change(fileInput(), { target: { files: [photo("a.png")] } });
+    await screen.findByRole("img", { name: "a.png" });
+    const reach = REACH_CLASS.split(" ");
+    for (const control of [
+      screen.getByRole("button", { name: COMPOSER_WORDS.removeFile("a.png") }),
+      send(),
+    ]) {
+      for (const name of reach) expect(control.classList).toContain(name);
+    }
   });
 
   it("says what was left out: a type chat won't take, and past ten", async () => {

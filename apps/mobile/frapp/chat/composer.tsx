@@ -69,6 +69,7 @@ import { IconButton } from "../ui/button";
 import { emojiText } from "../ui/emoji";
 import { Glass } from "../ui/glass";
 import { Menu, type MenuEntry, menuParts, type MenuPoint } from "../ui/menu";
+import { COMPOSER_QUIET_INK } from "../ui/on-wash";
 import { SendButton } from "../ui/send-button";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { touchReach } from "../ui/touch";
@@ -1370,7 +1371,7 @@ const styles = StyleSheet.create({
   },
   targetTitle: { ...text("meta"), color: color.textMuted },
   targetName: { ...text("meta", "semibold"), color: color.text },
-  targetLine: { ...text("meta"), color: color.textFaint },
+  targetLine: { ...text("meta"), color: COMPOSER_QUIET_INK },
   targetAskLine: { ...text("meta"), color: color.text, marginTop: space[1] },
   waiting: { opacity: opacity.disabled },
   // One line of words fills the box exactly: the field is a control tall,
@@ -1421,7 +1422,8 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     ...text(anatomy.field),
-    color: color.textFaint,
+    // Muted, not faint: it sits on the box's glass (#8087).
+    color: COMPOSER_QUIET_INK,
     paddingTop: anatomy.fieldPad,
     paddingBottom: anatomy.fieldPad,
   },

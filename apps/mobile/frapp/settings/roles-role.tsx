@@ -155,7 +155,7 @@ function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
           onSave={(name) =>
             savedOrSaid(
               () => view.rename(name),
-              ROLES_PAGE_WORDS.saveFailed(role.name),
+              view.renameFailed,
             )
           }
         />

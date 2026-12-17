@@ -305,3 +305,66 @@ test.describe("a page header keeps its title at a phone's width", () => {
     }
   }
 });
+
+/**
+ * The Directory's own row of search, sort and Filter, under its header
+ * (#8088). At 390 it ran past the pane and squeezed the search to a circle;
+ * below a phone's width the search now keeps its own line and sort and
+ * Filter go under it. This asserts that nothing in the row runs past the
+ * pane's content edge and that the search keeps a usable width. Same
+ * signed-in local demo as the header check above.
+ */
+const SEARCH_LEAST = 160;
+
+test.describe("the Directory's search, sort and Filter fit at a phone's width", () => {
+  test.skip(
+    !PANE_HEADER_SIGN_IN,
+    "needs a signed-in chapter on the new look: PANE_HEADER_SIGN_IN=1",
+  );
+
+  for (const width of PHONE_WIDTHS) {
+    test(`the Directory's tools at ${width}px`, async ({ page, baseURL }) => {
+      await signInAsDemoPresident(page);
+      await page.context().addCookies([
+        { name: "frapp_new", value: "1", url: baseURL ?? "http://localhost:3000" },
+      ]);
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("/members");
+      await page.waitForLoadState("networkidle");
+      await dismissNewAppDialogs(page);
+      const tools = page.getByTestId("directory-tools");
+      await expect(tools).toBeVisible({ timeout: 15_000 });
+
+      const measured = await tools.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const controls = [
+          ...el.querySelectorAll<HTMLElement>("input, button"),
+        ].filter((control) => {
+          const rect = control.getBoundingClientRect();
+          return rect.width > 1 && rect.height > 1;
+        });
+        const past = controls
+          .filter((control) => {
+            const rect = control.getBoundingClientRect();
+            return rect.left < box.left - 0.5 || rect.right > box.right + 0.5;
+          })
+          .map(
+            (control) =>
+              control.getAttribute("aria-label") ??
+              (control.textContent ?? "").trim().slice(0, 24),
+          );
+        const search = el.querySelector<HTMLElement>("[role='searchbox']");
+        return {
+          past,
+          searchWidth: search?.getBoundingClientRect().width ?? 0,
+        };
+      });
+
+      expect(measured.past, "controls past the pane's edge").toEqual([]);
+      expect(
+        measured.searchWidth,
+        `the search field is ${Math.round(measured.searchWidth)}px wide`,
+      ).toBeGreaterThanOrEqual(SEARCH_LEAST);
+    });
+  }
+});

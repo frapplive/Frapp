@@ -483,6 +483,23 @@ describe("the phone's Roles and permissions", () => {
       expect(named("Saved").length).toBeGreaterThan(0);
     });
 
+    it("says a failed rename in web's words, Couldn't rename (#7595)", async () => {
+      state.updateRole.mockRejectedValue(new Error("nope"));
+      await draw(<RolesPageScreen view="role" item="r-rec" />);
+      const name = () =>
+        tree!.root.find(
+          (node) =>
+            typeof node.props.onChangeText === "function" &&
+            node.props.accessibilityLabel === "Name",
+        );
+      await act(async () => name().props.onChangeText("Rush Chair"));
+      await act(async () => name().props.onSubmitEditing());
+      // Said under the field, as web says it under its own.
+      const said = screenText(tree!);
+      expect(said).toMatch(/Couldn't rename /);
+      expect(said).not.toMatch(/Couldn't update /);
+    });
+
     it("saves the @mention switch at once", async () => {
       await draw(<RolesPageScreen view="role" item="r-rec" />);
       await flip("Can be @mentioned", false);

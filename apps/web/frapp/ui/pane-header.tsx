@@ -98,6 +98,12 @@ const FOLD_WIDTH = size.paneNarrow + size.row * 2;
 const TIGHT_WIDTH = size.paneNarrow - size.row * 2;
 
 /**
+ * Below this a page's own row of controls gives way too, as the header
+ * does: a phone's window (Directory's search, sort and Filter, #8088).
+ */
+export const PANE_TIGHT_WIDTH = TIGHT_WIDTH;
+
+/**
  * The title's floor (#6763): it takes the room the controls leave and never
  * goes below about six letters, so no control can squeeze it to nothing. The
  * controls fold first (`useFold`), and tight they go behind one "...".
@@ -603,14 +609,20 @@ export function NewButton({
  */
 export function FilterButton({
   count = 0,
+  folded = false,
   children,
 }: {
   /** How many filters are on. */
   count?: number;
+  /**
+   * Drawn as its symbol outside a header too, as a narrow header draws it:
+   * a page's own row at a phone's width (Directory, #8088).
+   */
+  folded?: boolean;
   /** The filters: rows of `Choice`, `Picker` and `Chip`. */
   children: ReactNode;
 }) {
-  const narrow = usePaneHeaderNarrow();
+  const narrow = usePaneHeaderNarrow() || folded;
   const on = count > 0;
   return (
     <Popover
