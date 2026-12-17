@@ -76,7 +76,12 @@ export function SuggestedTaskCard({
             description: card.item.task.description ?? null,
             assigneeIds: card.who?.kind === "people" ? card.who.userIds : [],
             // Everyone invited opens kept, until a pick replaces it (#7533).
-            audience: card.who?.kind === "invited" ? "invited" : null,
+            audience:
+              card.who?.kind === "invited"
+                ? "invited"
+                : card.who?.kind === "set"
+                  ? card.who.set
+                  : null,
             due: card.due,
           },
           create: card.createWith,
@@ -142,6 +147,7 @@ function CardView({ card, onChange }: { card: Card; onChange: () => void }) {
                 placeholder={AI_SUGGESTION_COPY.who}
                 who={card.who ?? { kind: "nobody" }}
                 offerInvited={!!card.item.task.meeting_invited}
+                offerSets
                 dashed={card.whoGuessed}
                 warn={card.flagged}
                 onChange={card.pickWho}

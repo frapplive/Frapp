@@ -15,7 +15,12 @@ import { cn } from "./cn";
 import type { ControlSize } from "./control-size";
 import { IconButton } from "./icon-button";
 import { useFloatLayerClass, useLayerHost } from "./layer-host";
-import { FLOAT_ENTER_CLASS, FLOAT_SURFACE_CLASS, Popover } from "./popover";
+import {
+  FLOAT_ENTER_CLASS,
+  FLOAT_ROOM_CLASS,
+  FLOAT_SURFACE_CLASS,
+  Popover,
+} from "./popover";
 import { S } from "./symbol";
 
 /**
@@ -72,6 +77,7 @@ export type MenuEntries =
 const MENU_CLASS = cn(
   FLOAT_SURFACE_CLASS,
   FLOAT_ENTER_CLASS,
+  FLOAT_ROOM_CLASS,
   "fr:w-menu fr:p-1.5",
 );
 

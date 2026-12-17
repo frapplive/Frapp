@@ -207,6 +207,14 @@ export type TaskWhoTarget =
   | { kind: "tier"; id: string }
   | { kind: "people"; userIds: string[] };
 
+/**
+ * A target that is a set rather than people picked one by one: the chapter,
+ * a role, a chapter group or a tier. A task finder ticks one of these in
+ * place of people (2026-12-17, Paul: "I don't have a way to pick roles or
+ * tiers"), and either replaces the other.
+ */
+export type TaskWhoSet = Exclude<TaskWhoTarget, { kind: "people" }>;
+
 export type TaskWho =
   | { kind: "person"; userId: string }
   | { kind: "each"; target: TaskWhoTarget }

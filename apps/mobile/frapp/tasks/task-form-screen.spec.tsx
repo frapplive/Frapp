@@ -66,6 +66,25 @@ vi.mock("@repo/hooks/use-who-directory", () => ({
     followers: [{ entry: "role:exec", kind: "role", name: "Exec", count: 4 }],
   }),
 }));
+// The task finder's chapter (2026-12-17): its people, read as the app reads them.
+vi.mock("@repo/hooks/task-who-finder", async (importOriginal) => {
+  const real =
+    await importOriginal<typeof import("@repo/hooks/task-who-finder")>();
+  const { buildWhoDirectory } = await import("@repo/hooks/task-who-picker");
+  const directory = buildWhoDirectory({
+    viewerUserId: null,
+    members: [
+      { user_id: "u2", display_name: "Sam Ortiz", role_ids: ["r-rush"] },
+      { user_id: "u1", display_name: "Alex Rivera", role_ids: [] },
+    ],
+    roles: [{ id: "r-rush", name: "Rush Chair", display_order: 1 }],
+  });
+  return {
+    ...real,
+    useTaskWhoChoices: (options: { sets?: boolean; chapter?: boolean } = {}) =>
+      real.taskWhoChoicesIn(directory, options),
+  };
+});
 vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => {
   const real =
     await importOriginal<typeof import("@repo/hooks/event-who-choices")>();
@@ -323,6 +342,23 @@ describe("New task and Edit on the phone", () => {
       assignee_id: "u2",
       subtasks: ["Rinse the bins"],
       followed_by: "role:exec",
+    });
+  });
+
+  it("gives a role picked in People a copy each, in place of the people (2026-12-17)", async () => {
+    await draw(<NewTaskScreen onClose={onClose} />);
+    await type(TASK_FORM_LABELS.name, "Table at the activities fair");
+    await pressRow(TASK_FORM_LABELS.people);
+    await press("Sam Ortiz");
+    expect(screenText(tree!)).toContain("Roles and tiers");
+    await press("Rush Chair");
+    await closeBubble();
+    expect(screenText(tree!)).toContain("Everyone in Rush Chair");
+    await press(TASK_FORM_LABELS.give);
+    expect(state.createTask).toHaveBeenCalledWith({
+      title: "Table at the activities fair",
+      audience: "everyone",
+      audience_role_id: "r-rush",
     });
   });
 

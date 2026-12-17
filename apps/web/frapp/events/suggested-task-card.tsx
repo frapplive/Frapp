@@ -167,9 +167,10 @@ function Words({ card }: { card: Card }) {
 }
 
 /**
- * Who: the action item's own chip (`ActionItemWhoChip`), people only, with
- * Everyone invited first when the minutes said so (ticking it puts back
- * what they said). Dashed when Frapp guessed it; outlined in the warning
+ * Who: the action item's own chip (`ActionItemWhoChip`), with Everyone
+ * invited first when the minutes said so (ticking it puts back what they
+ * said), then the chapter's tiers, roles and classes, then its people
+ * (2026-12-17). Dashed when Frapp guessed it; outlined in the warning
  * tone once Create task was pressed with nobody on it.
  */
 function WhoChip({ card }: { card: Card }) {
@@ -181,6 +182,7 @@ function WhoChip({ card }: { card: Card }) {
       placeholder={COPY.who}
       who={card.who ?? { kind: "nobody" }}
       offerInvited={!!card.item.task.meeting_invited}
+      offerSets
       onChange={card.pickWho}
       className={cn(
         card.whoGuessed && "fr:border-dashed",
@@ -213,7 +215,12 @@ function CardMenu({
           description: card.item.task.description ?? null,
           // Everyone invited opens kept, until a pick replaces it (#7533).
           assigneeIds: card.who?.kind === "people" ? card.who.userIds : [],
-          audience: card.who?.kind === "invited" ? "invited" : null,
+          audience:
+            card.who?.kind === "invited"
+              ? "invited"
+              : card.who?.kind === "set"
+                ? card.who.set
+                : null,
           due: card.due,
           guessed: card.guessed,
         }),

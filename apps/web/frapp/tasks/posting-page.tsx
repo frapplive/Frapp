@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 import { useWhoChoices } from "@repo/hooks/event-who-choices";
 import { usePostingMoves } from "@repo/hooks/posting-moves";
+import { TASK_WHO_FINDER_WORDS } from "@repo/hooks/task-who-finder";
 import {
   POSTING_PAGE_WORDS,
   usePostingPage,
@@ -289,6 +290,7 @@ function WhoCanClaim({
             <>
               <WhoFinder
                 label={POSTING_PAGE_WORDS.whoCanClaim}
+                words={TASK_WHO_FINDER_WORDS}
                 choices={choices.choices}
                 loading={choices.loading}
                 picked={who.picked}

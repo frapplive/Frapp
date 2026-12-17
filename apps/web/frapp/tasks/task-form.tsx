@@ -19,6 +19,8 @@ import {
   withTaskFormDefaults,
   taskFormUnmet,
   taskFormSeriesLine,
+  taskFormSet,
+  withTaskFormAudience,
   withoutTaskFormAudience,
   withoutTaskFormPerson,
   withTaskFormDue,
@@ -60,7 +62,15 @@ import {
   useMinutesItemTask,
 } from "@repo/hooks/minutes-tabs-view";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { useWhoChoices } from "@repo/hooks/event-who-choices";
+import {
+  TASK_WHO_FINDER_WORDS,
+  sameTaskWhoSet,
+  taskWhoSetChip,
+  taskWhoSetHint,
+  taskWhoSetOf,
+  useTaskWhoChoices,
+} from "@repo/hooks/task-who-finder";
+import { personName } from "@repo/hooks/task-who-picker";
 import { taskFormStoredOfRow, type TaskRowModel } from "@repo/hooks/task-page";
 import {
   fromPickerOptions,
@@ -695,7 +705,15 @@ function TaskFormFrame({
     (mode === "new" || mode === "chat") && !draft.title.trim(),
   );
   const permissions = useMyPermissions().data?.permissions;
-  const people = useWhoChoices({ roles: false });
+  const rows = taskFormRows(mode, draft, {
+    managesTasks: can("tasks:manage", permissions),
+    repeatEditable,
+  });
+  const grabs = rows.grabs;
+  // People's finder: the chapter, its tiers, roles and classes, then its
+  // people, where the task can go to a set (2026-12-17).
+  const who = useTaskWhoChoices({ sets: rows.peopleSets });
+  const set = taskFormSet(draft);
   const followers = useWhoDirectory().followers;
   const { avatarFor, avatarTintFor } = useMemberDisplayNames();
   const unmet = hold ?? taskFormUnmet(draft);
@@ -709,11 +727,6 @@ function TaskFormFrame({
           draft.repeat.timeZone,
         )
       : null) ?? new Date();
-  const rows = taskFormRows(mode, draft, {
-    managesTasks: can("tasks:manage", permissions),
-    repeatEditable,
-  });
-  const grabs = rows.grabs;
 
   return (
     <FormPane
@@ -778,8 +791,19 @@ function TaskFormFrame({
             {TASK_FORM_LABELS.everyoneInvited}
           </Chip>
         ) : null}
+        {set ? (
+          // A set in place of people: the chapter, a tier, a role or a class.
+          <Chip
+            onRemove={() => update(withoutTaskFormAudience(draft))}
+            removeLabel={TASK_FORM_LABELS.removePerson(
+              taskWhoSetChip(set, who.directory, grabs),
+            )}
+          >
+            {taskWhoSetChip(set, who.directory, grabs)}
+          </Chip>
+        ) : null}
         {draft.assigneeIds.map((id) => {
-          const name = people.nameOf("person", id);
+          const name = personName(id, who.directory);
           return (
             <Chip
               key={id}
@@ -800,12 +824,34 @@ function TaskFormFrame({
         })}
         <WhoFinder
           defaultOpen={openWho}
-          peopleOnly
+          peopleOnly={!rows.peopleSets}
+          words={
+            rows.peopleSets
+              ? {
+                  search: TASK_WHO_FINDER_WORDS.search,
+                  none: TASK_WHO_FINDER_WORDS.none,
+                }
+              : undefined
+          }
           label={TASK_FORM_LABELS.people}
-          choices={people.choices}
-          loading={people.loading}
-          picked={(choice) => draft.assigneeIds.includes(choice.id)}
+          choices={who.choices}
+          loading={who.loading}
+          picked={(choice) => {
+            const line = taskWhoSetOf(choice);
+            return line
+              ? sameTaskWhoSet(line, set)
+              : draft.assigneeIds.includes(choice.id);
+          }}
           onToggle={(choice, on) => {
+            // A set replaces the people, and a person replaces the set.
+            const line = taskWhoSetOf(choice);
+            if (line) {
+              return update(
+                on
+                  ? withTaskFormAudience(draft, line)
+                  : withoutTaskFormAudience(draft),
+              );
+            }
             if (!on) return update(withoutTaskFormPerson(draft, choice.id));
             // An edit gives the task to one person: a new pick replaces them.
             update(
@@ -946,7 +992,9 @@ function TaskFormFrame({
           />
           {grabs ? (
             <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-              {TASK_FORM_LABELS.upForGrabsHint(draft.assigneeIds.length)}
+              {set
+                ? taskWhoSetHint(set, who.directory, true)
+                : TASK_FORM_LABELS.upForGrabsHint(draft.assigneeIds.length)}
             </p>
           ) : null}
         </PropertyRow>

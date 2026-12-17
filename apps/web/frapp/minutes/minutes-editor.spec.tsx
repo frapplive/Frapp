@@ -162,6 +162,25 @@ function readersDto(): MinutesReadersDto {
 const TESS = "11111111-1111-4111-8111-111111111111";
 const SAM = "22222222-2222-4222-8222-222222222222";
 // The people finder's lines (3A9's `useWhoChoices`), as the who chip opens it.
+// The task finder's chapter (2026-12-17): its people, read as the app reads them.
+vi.mock("@repo/hooks/task-who-finder", async (importOriginal) => {
+  const real =
+    await importOriginal<typeof import("@repo/hooks/task-who-finder")>();
+  const { buildWhoDirectory } = await import("@repo/hooks/task-who-picker");
+  const directory = buildWhoDirectory({
+    viewerUserId: null,
+    members: [
+      { user_id: "u2", display_name: "Devin Okafor", role_ids: [] },
+      { user_id: "11111111-1111-4111-8111-111111111111", display_name: "Tess Vaughn", role_ids: [] },
+      { user_id: "22222222-2222-4222-8222-222222222222", display_name: "Sam Whitlock", role_ids: [] },
+    ],
+  });
+  return {
+    ...real,
+    useTaskWhoChoices: (options: { sets?: boolean; chapter?: boolean } = {}) =>
+      real.taskWhoChoicesIn(directory, options),
+  };
+});
 vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-who-choices")>()),
   useWhoChoices: () => ({

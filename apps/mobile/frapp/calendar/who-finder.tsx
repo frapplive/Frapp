@@ -33,6 +33,7 @@ export function WhoFinder({
   picked,
   onToggle,
   peopleOnly = false,
+  words,
   everyone,
 }: {
   /** What the list is: "People", "Who". */
@@ -43,14 +44,22 @@ export function WhoFinder({
   picked: (choice: WhoChoice) => boolean;
   onToggle: (choice: WhoChoice, on: boolean) => void;
   peopleOnly?: boolean;
+  /**
+   * The search's and the empty line's words, where the lines are more than
+   * names and roles: a task's finder says "Find a name, role or tier".
+   */
+  words?: { search: string; none: string };
   /** A line above the search: "Everyone 47", "Everyone invited". */
   everyone?: { label: string; on: boolean; onToggle: (on: boolean) => void };
 }) {
   const [query, setQuery] = useState("");
   const found = whoChoicesMatching(choices, query);
-  const search = peopleOnly
-    ? WHO_FINDER_WORDS.searchPeople
-    : WHO_FINDER_WORDS.search;
+  const search =
+    words?.search ??
+    (peopleOnly ? WHO_FINDER_WORDS.searchPeople : WHO_FINDER_WORDS.search);
+  const none =
+    words?.none ??
+    (peopleOnly ? WHO_FINDER_WORDS.nonePeople : WHO_FINDER_WORDS.none);
   return (
     <View style={styles.body}>
       <SearchField
@@ -69,11 +78,7 @@ export function WhoFinder({
       {loading && choices.length === 0 ? (
         <EmptyLine line={WHO_FINDER_WORDS.loading} />
       ) : found.length === 0 ? (
-        <EmptyLine
-          line={
-            peopleOnly ? WHO_FINDER_WORDS.nonePeople : WHO_FINDER_WORDS.none
-          }
-        />
+        <EmptyLine line={none} />
       ) : (
         <ScrollView
           accessibilityRole="list"
@@ -83,8 +88,18 @@ export function WhoFinder({
           style={styles.scroll}
           contentContainerStyle={styles.list}
         >
-          {found.map((choice) => (
+          {found.map((choice, index) => (
             <View key={`${choice.kind}:${choice.id}`}>
+              {/* A heading where the lines change kind: Roles and tiers, People. */}
+              {choice.section &&
+              choice.section !== found[index - 1]?.section ? (
+                <Text
+                  accessibilityRole="header"
+                  style={[styles.heading, index > 0 && styles.headingAfter]}
+                >
+                  {choice.section}
+                </Text>
+              ) : null}
               <Checkbox
                 checked={picked(choice)}
                 onCheckedChange={(on) => onToggle(choice, on)}
@@ -106,6 +121,12 @@ const styles = StyleSheet.create({
   body: { gap: space[2], padding: space[1.5] },
   scroll: { maxHeight: LIST_HEIGHT },
   list: { gap: space[1] },
+  heading: {
+    ...text("meta"),
+    color: color.textMuted,
+    paddingBottom: space[1],
+  },
+  headingAfter: { paddingTop: space[2] },
   detail: {
     ...text("meta"),
     color: color.textMuted,
