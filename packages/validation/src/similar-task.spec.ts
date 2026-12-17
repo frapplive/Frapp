@@ -72,4 +72,26 @@ describe("similar tasks (#5562)", () => {
     expect(similarTask("Call the caterer", tasks)).toBeNull();
     expect(similarTask("Book the hall for formal", [tasks[0]!])).toBeNull();
   });
+
+  // #8159, Paul on staging 2026-12-17: this pair scored exactly 0.80.
+  it("leaves kind words and verbs out, so a line about an event isn't a task it names", () => {
+    expect(
+      taskTitleWords("Create the event for the rush postering night"),
+    ).toEqual(new Set(["rush", "postering", "night"]));
+    expect(
+      taskTitleLikeness(
+        "Create the event for the rush postering night",
+        "Rush event",
+      ),
+    ).toBe(0);
+    expect(
+      similarTask("Create the event for the rush postering night", [
+        { id: "rush", title: "Rush event", status: "TODO" },
+      ]),
+    ).toBeNull();
+    // The same thing said with another verb still matches.
+    expect(
+      taskTitleLikeness("Plan the rush postering night", "Rush postering night"),
+    ).toBeGreaterThanOrEqual(0.8);
+  });
 });

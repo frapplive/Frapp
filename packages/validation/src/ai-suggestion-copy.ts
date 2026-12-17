@@ -89,6 +89,56 @@ export const AI_SUGGESTION_COPY = {
   loadFailedBody: "Check your connection and try again.",
 } as const;
 
+/**
+ * The suggestion card's Task / Event switch and its Event side (#8159; Paul,
+ * 2026-12-17, the kind switch of a calendar's create sheet), on web and the
+ * phone alike.
+ */
+export const SUGGESTION_KIND_COPY = {
+  /** The switch's own name, for a screen reader. */
+  switchLabel: (title: string) => `Make ${title} a task or an event`,
+  task: "Task",
+  event: "Event",
+  /** The Event segment's hover word when the officer can't create events. */
+  eventNotAllowed: "Events need permission",
+  /** The Event side's chips. */
+  day: "Day?",
+  /** The Day chip's hover word when Frapp read the day from the minutes. */
+  suggestedDay: "Day from the minutes",
+  time: "Time?",
+  /** Who's coming: the New event form's default, set there. */
+  whoComing: "Who's coming",
+  /** The Event side's main button: opens New event filled in. */
+  createEvent: "Create event",
+  /** Said once the form made the event, with Open. */
+  createdEvent: (name: string) => `Created ${name}`,
+  open: "Open",
+  /** Said when the event was made but the suggestion couldn't record it. */
+  linkFailed: "Couldn't mark the suggestion as made",
+} as const;
+
+/**
+ * An event's name from an action item that asks for one to be made, for an
+ * item drafted before the drafter named events (#8159): the leading "Create
+ * the event for", "Plan", "Set up the …" and the like are taken off, so
+ * "Create the event for the rush postering night" is "Rush postering night".
+ * A line that doesn't start that way is kept as it is.
+ */
+export function eventNameFrom(text: string): string {
+  const trimmed = text.trim();
+  const stripped = trimmed
+    .replace(
+      /^(?:create|make|plan|schedule|set\s+up|setup|organi[sz]e|arrange|book|host|hold|put\s+on)\s+/i,
+      "",
+    )
+    .replace(/^(?:(?:the|an?)\s+)?(?:event|calendar\s+event)\s+(?:for|of)\s+/i, "")
+    .replace(/^(?:the|an?)\s+/i, "")
+    .replace(/[.!]+$/, "")
+    .trim();
+  if (!stripped) return trimmed;
+  return stripped.charAt(0).toUpperCase() + stripped.slice(1);
+}
+
 /** Why an accept or dismiss was refused, in words an officer can act on. */
 const REFUSALS: Record<string, string> = {
   "ai.suggestion.decided": "Another officer already decided this one.",
