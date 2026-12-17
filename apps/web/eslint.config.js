@@ -130,6 +130,10 @@ export default [
         "error",
         ...webUiSyntaxExcept(["emoji", "tailwindBareVar"]),
       ],
+      // A spec's `<a href>` is a fixture a component is handed, not a way
+      // through the app. Since the flip the app's routes sit at the real
+      // addresses, so the rule reads every such fixture as a page link.
+      "@next/next/no-html-link-for-pages": "off",
     },
   },
   // New-tree files that predate one of #6685's rules, held back because an
