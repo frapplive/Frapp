@@ -562,12 +562,25 @@ export const size = {
    * (no photo): big enough to be the page's subject (Paul, 2026-12-14).
    */
   facePortrait: 128,
+  /**
+   * A member's face on their card (the web popout, the phone's sheet), half
+   * over the band in their title's colour (#3726 follow-up, 2026-12-17).
+   */
+  faceCard: 80,
+  /** The band in a member's title colour atop their card, behind the face. */
+  cardBand: 88,
   /** The chapter's mark in the sidebar. */
   mark: 30,
 
   /** A menu, a popover, and a hover word at its widest. */
   menu: 236,
   popover: 340,
+  /**
+   * A member's card, opened from their name (Paul, 2026-12-17: "a giant
+   * version of the popup menus"): wider than a popover so a title chip and
+   * the next role sit on one line.
+   */
+  memberCard: 380,
   hoverWord: 280,
   /** The arrow under a hover word, pointing at what it names: its width; it is half as tall. */
   hoverWordArrow: 8,

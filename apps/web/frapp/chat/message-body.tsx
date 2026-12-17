@@ -1,6 +1,12 @@
 "use client";
 
-import { isValidElement, memo, useContext, type ReactNode } from "react";
+import {
+  isValidElement,
+  memo,
+  useContext,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkBreaks from "remark-breaks";
@@ -148,7 +154,9 @@ export const MessageBody = memo(function MessageBody({
    * no one (a role, someone who left), which stays a plain mark, as does
    * every chip without it.
    */
-  onChip?: (handle: string) => (() => void) | null;
+  onChip?: (
+    handle: string,
+  ) => ((event: MouseEvent<HTMLButtonElement>) => void) | null;
 }) {
   const flatten = skipsMarkdownParse(content);
   const onAccent = useContext(OnAccentContext);

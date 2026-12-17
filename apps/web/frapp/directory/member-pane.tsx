@@ -35,7 +35,6 @@ import { REMOVE_CONFIRM_BODY } from "@repo/hooks/member-removal-copy";
 import { ADJUST_WORDS } from "@repo/hooks/points-tools";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { PROFILE_RECORDS_WORDS } from "@repo/hooks/profile-records";
-import { MEMBER_CONTACT_COPY } from "@repo/validation";
 import { useChapterPresenceContext } from "@/lib/providers/chapter-presence-provider";
 import { useChapterModules } from "../chat/chapter-modules";
 import {
@@ -58,12 +57,19 @@ import { type MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
-import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { MemberRolesDialog } from "./member-roles";
+import { MemberRoleLine } from "./member-role-line";
+import { color } from "@repo/theme/tokens";
+import { roleBand } from "@repo/theme/role-tint";
+import { IconButton } from "../ui/icon-button";
+import { cn } from "../ui/cn";
+import { FOCUS_CLASS } from "../ui/focus";
+import { MoreMenu } from "../ui/menu";
+import { CONTROL_WORDS, MEMBER_CONTACT_COPY } from "@repo/validation";
 
 /**
  * A member, opened beside the Directory (R8Member, R8Exec, R15Directory's
@@ -85,6 +91,12 @@ import { MemberRolesDialog } from "./member-roles";
  * Block or Unblock and Remove from the chapter last and red, after asking.
  * A viewer with none of those gets Message and Copy before Block. The
  * moderation forms are chat's own (`chat/moderation-dialogs.tsx`).
+ *
+ * As a `card` it is what a name opens in chat (`chat/member-popout.tsx`,
+ * Paul 2026-12-17): the same member, read and offered the same way, in a
+ * floating card with a band in their title's colour behind their face,
+ * "..." and Close on the band, and no History or More details; "Open full
+ * profile" at its foot opens this pane in the Directory.
  */
 export function MemberPane({
   userId,
@@ -92,6 +104,8 @@ export function MemberPane({
   gone,
   onClose,
   back,
+  layout = "pane",
+  onOpenFull,
 }: {
   userId: string;
   dir: Directory;
@@ -100,7 +114,12 @@ export function MemberPane({
   onOpenMember?: (userId: string) => void;
   onClose: () => void;
   back?: { to: string; onBack: () => void };
+  /** A pane beside a list, or the card a name opens (`chat/member-popout.tsx`). */
+  layout?: "pane" | "card";
+  /** The card's "Open full profile". */
+  onOpenFull?: () => void;
 }) {
+  const card = layout === "card";
   const router = useRouter();
   const modules = useChapterModules();
   // Read here as well as in the page's hook (one cached read), so the plain
@@ -161,7 +180,10 @@ export function MemberPane({
   const unmuteTarget = page.unmuting
     ? {
         ...target,
-        channel: { id: page.unmuting.channelId, name: page.unmuting.channelName },
+        channel: {
+          id: page.unmuting.channelId,
+          name: page.unmuting.channelName,
+        },
       }
     : null;
   const lift = useLiftTimeoutAsk(askedFor("liftTimeout"), memberId);
@@ -180,6 +202,23 @@ export function MemberPane({
   );
 
   if (!member) {
+    if (card) {
+      return (
+        <MemberCard onOpenFull={onOpenFull}>
+          <CardBand band={roleBand(null)} more={undefined} onClose={onClose} />
+          <div className="fr:px-5 fr:pt-4 fr:pb-5">
+            {gone || page.read.isError ? (
+              <EmptyLine>{WORDS.memberGone}</EmptyLine>
+            ) : (
+              <Skeleton label={WORDS.memberLoading}>
+                <SkeletonRow lead="person" />
+                <SkeletonRow lead="none" />
+              </Skeleton>
+            )}
+          </div>
+        </MemberCard>
+      );
+    }
     return (
       <Pane width={back ? "fill" : "side"}>
         {header()}
@@ -199,21 +238,21 @@ export function MemberPane({
 
   const entries: MenuEntry[] = page.entries;
 
-  return (
-    <Pane width={back ? "fill" : "side"}>
-      {header(entries)}
-      <PaneBody>
-        <MemberBody
-          member={member}
-          name={name}
-          dir={dir}
-          marks={page.marks}
-          messaging={messaging}
-          onAddRole={
-            givable.length > 0 && profile ? () => setAsking("role") : undefined
-          }
-        />
-      </PaneBody>
+  const body = (
+    <MemberBody
+      member={member}
+      name={name}
+      dir={dir}
+      marks={page.marks}
+      messaging={messaging}
+      onAddRole={
+        givable.length > 0 && profile ? () => setAsking("role") : undefined
+      }
+      card={card ? { more: entries, onClose } : null}
+    />
+  );
+  const dialogs = (
+    <>
       {profile ? (
         <>
           <EditNameDialog
@@ -260,7 +299,7 @@ export function MemberPane({
         </>
       ) : null}
       {/* Adjust points, from "..." (#7898 row 6): named in its title, so
-          there is no one to pick. */}
+            there is no one to pick. */}
       <Dialog
         open={asking === "adjust"}
         onOpenChange={(open) => setAsking(open ? "adjust" : null)}
@@ -279,11 +318,24 @@ export function MemberPane({
         onClose={closeAsk}
         onNotAMember={closeAsk}
       />
-      <AskFirst
-        open={asking === "unblock"}
-        onClose={closeAsk}
-        {...unblock}
-      />
+      <AskFirst open={asking === "unblock"} onClose={closeAsk} {...unblock} />
+    </>
+  );
+
+  if (card) {
+    return (
+      <MemberCard onOpenFull={onOpenFull}>
+        {body}
+        {dialogs}
+      </MemberCard>
+    );
+  }
+
+  return (
+    <Pane width={back ? "fill" : "side"}>
+      {header(entries)}
+      <PaneBody>{body}</PaneBody>
+      {dialogs}
     </Pane>
   );
 }
@@ -316,6 +368,7 @@ function MemberBody({
   marks,
   messaging,
   onAddRole,
+  card,
 }: {
   member: MemberPageMember;
   name: string;
@@ -325,31 +378,47 @@ function MemberBody({
   messaging: Messaging;
   /** Absent when the viewer may give this member no role. */
   onAddRole?: () => void;
+  /** Drawn as the card a name opens: its band's "..." and Close. */
+  card: { more: readonly MenuEntry[]; onClose: () => void } | null;
 }) {
   const words = usePointWords();
   const faces = useMemberDisplayNames();
   const presence = useChapterPresenceContext();
   const userId = member.user_id;
   const body = useMemberBody(member, dir);
-  const { alumnus, line, facts, phone, email, held, cut, missingBase } = body;
+  const { alumnus, line, phone, email, titleRole, cut, missingBase } = body;
+  // The card leaves out what a roster sorts by (Paul, 2026-12-17: the
+  // fraternal order "is more of an internal mechanism"); the full profile
+  // keeps it.
+  const facts = card
+    ? body.facts.filter((fact) => fact.key !== "order")
+    : body.facts;
+  const face = (
+    <Face
+      size={card ? "card" : "large"}
+      name={name}
+      src={faces.avatarFor(userId)}
+      tint={faces.avatarTintFor(userId)}
+      away={awayWordOf(presence, userId)}
+    />
+  );
   const custom = presence.lineOf(userId);
-  const {
-    state: messageState,
-    pending: messagePending,
-    message,
-  } = messaging;
+  const { state: messageState, pending: messagePending, message } = messaging;
 
-  return (
-    <div className="fr:flex fr:flex-col fr:gap-5">
+  const content = (
+    <div
+      className={cn("fr:flex fr:flex-col fr:gap-5", card && "fr:px-5 fr:pb-5")}
+    >
       <div className="fr:flex fr:flex-col fr:gap-3">
-        <Face
-          size="large"
-          name={name}
-          src={faces.avatarFor(userId)}
-          tint={faces.avatarTintFor(userId)}
-          away={awayWordOf(presence, userId)}
-        />
-        <div className="fr:min-w-0">
+        {card ? (
+          // Half over the band, ringed in the card's own colour.
+          <span className="fr:-mt-10 fr:self-start fr:rounded-full fr:border-4 fr:border-float fr:bg-float">
+            {face}
+          </span>
+        ) : (
+          face
+        )}
+        <div className="fr:flex fr:min-w-0 fr:flex-col fr:gap-2">
           <div className="fr:flex fr:min-w-0 fr:items-center fr:gap-1">
             <h2 className="fr:m-0 fr:min-w-0 fr:truncate fr:text-display">
               {name}
@@ -363,8 +432,16 @@ function MemberBody({
               />
             ))}
           </div>
-          {line ? (
+          {line && !titleRole ? (
             <p className="fr:m-0 fr:text-meta fr:text-text-muted">{line}</p>
+          ) : null}
+          {!missingBase ? (
+            <MemberRoleLine
+              titleRole={titleRole}
+              cut={cut}
+              surface={card ? color.float : color.pane}
+              onToggle={body.setRolesOpen}
+            />
           ) : null}
           {custom ? (
             <p className="fr:m-0 fr:truncate fr:text-meta fr:text-text-muted">
@@ -413,7 +490,12 @@ function MemberBody({
       </div>
 
       {body.bio ? (
-        <p className="fr:m-0 fr:whitespace-pre-line fr:text-body fr:text-text">
+        <p
+          className={cn(
+            "fr:m-0 fr:whitespace-pre-line fr:text-body fr:text-text",
+            card && "fr:line-clamp-3",
+          )}
+        >
           {body.bio}
         </p>
       ) : null}
@@ -445,28 +527,7 @@ function MemberBody({
         </Group>
       ) : null}
 
-      {!missingBase && held.length > 0 ? (
-        <Section title={WORDS.roles} count={held.length}>
-          <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-1.5 fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5">
-            {cut.shown.map((role) => (
-              <Chip key={role.id}>{role.name}</Chip>
-            ))}
-            {cut.toggle ? (
-              <LinkButton
-                size="meta"
-                aria-expanded={!cut.toggle.expands}
-                onClick={() => body.setRolesOpen(cut.toggle!.expands)}
-              >
-                {cut.toggle.expands
-                  ? WORDS.moreRoles(cut.hidden)
-                  : WORDS.fewerRoles}
-              </LinkButton>
-            ) : null}
-          </div>
-        </Section>
-      ) : null}
-
-      {body.details.length > 0 ? (
+      {!card && body.details.length > 0 ? (
         <Section title={WORDS.moreDetails}>
           <Group aria-label={WORDS.moreDetails}>
             {body.details.map((detail) => (
@@ -495,8 +556,83 @@ function MemberBody({
       ) : null}
       <PointsHistory
         userId={userId}
-        shows={dir.modules.points && !alumnus && userId !== dir.viewerId}
+        shows={
+          !card && dir.modules.points && !alumnus && userId !== dir.viewerId
+        }
       />
+    </div>
+  );
+  if (!card) return content;
+  return (
+    <>
+      <CardBand
+        band={roleBand(titleRole?.color ?? null)}
+        more={card.more}
+        onClose={card.onClose}
+      />
+      {content}
+    </>
+  );
+}
+
+/**
+ * The card a name opens (`chat/member-popout.tsx`): what it holds, then
+ * "Open full profile" at its foot, which opens their page in the Directory.
+ */
+function MemberCard({
+  onOpenFull,
+  children,
+}: {
+  onOpenFull?: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="fr:flex fr:flex-col">
+      {children}
+      {onOpenFull ? (
+        <div className="fr:border-t fr:border-line fr:p-1.5">
+          <button
+            type="button"
+            onClick={onOpenFull}
+            className={cn(
+              "fr:flex fr:min-h-row fr:w-full fr:cursor-pointer fr:items-center fr:justify-between fr:rounded-tile fr:border-0 fr:bg-transparent fr:px-3.5 fr:font-sans fr:text-label fr:text-text-muted fr:hover:bg-fill-hover fr:hover:text-text",
+              FOCUS_CLASS,
+            )}
+          >
+            {WORDS.openFullProfile}
+            <S.open aria-hidden="true" className="fr:size-icon-small" />
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The band atop a member's card, in their title's colour (`roleBand`), with
+ * "..." and Close on it. Its colour is computed from the role, so it is a
+ * style, not a class.
+ */
+function CardBand({
+  band,
+  more,
+  onClose,
+}: {
+  band: string;
+  more: readonly MenuEntry[] | undefined;
+  onClose: () => void;
+}) {
+  return (
+    <div
+      className="fr:flex fr:h-card-band fr:shrink-0 fr:items-start fr:justify-end fr:gap-1 fr:p-2"
+      style={{ backgroundColor: band }}
+    >
+      {more && more.length > 0 ? (
+        <MoreMenu label={CONTROL_WORDS.more} entries={more} size="small" />
+      ) : null}
+      <IconButton label={CONTROL_WORDS.close} size="small" onClick={onClose}>
+        <S.close aria-hidden="true" />
+      </IconButton>
     </div>
   );
 }
@@ -527,13 +663,7 @@ function PointsTotal({
  * own Points tab draws yours (`useMemberPointsHistory`). Adjust is in the
  * page's "..." (#7898 row 6). Nothing for anyone else.
  */
-function PointsHistory({
-  userId,
-  shows,
-}: {
-  userId: string;
-  shows: boolean;
-}) {
+function PointsHistory({ userId, shows }: { userId: string; shows: boolean }) {
   const history = useMemberPointsHistory(userId, shows);
   const words = usePointWords();
   if (!history.shown) return null;
@@ -626,7 +756,11 @@ function FactRow({
         {value}
       </span>
       {copy ? (
-        <CopyButton value={raw ?? value} label={copy.label} failed={copy.failed} />
+        <CopyButton
+          value={raw ?? value}
+          label={copy.label}
+          failed={copy.failed}
+        />
       ) : null}
     </div>
   );

@@ -6,6 +6,7 @@ import {
   useContext,
   useMemo,
   useState,
+  type MouseEvent,
   type ReactNode,
 } from "react";
 import { viewerImages, type ViewerImage } from "@repo/chat-core/attachments";
@@ -324,7 +325,10 @@ function SentMessageBody({
     } as ChatMessage;
     return (handle: string) => {
       const id = mentionedIn(mentionTarget, handle);
-      return id ? () => openProfile(id) : null;
+      return id
+        ? (event: MouseEvent<HTMLButtonElement>) =>
+            openProfile(id, event.currentTarget)
+        : null;
     };
   }, [openProfile, mentionedIn, mentionsKey]);
   const author = kit.authorOf(message);
@@ -926,7 +930,9 @@ export function Words({
   message: ChatMessage;
   chips: (token: string) => boolean;
   /** A press on an `@` chip (`MessageBody`). */
-  onChip?: (handle: string) => (() => void) | null;
+  onChip?: (
+    handle: string,
+  ) => ((event: MouseEvent<HTMLButtonElement>) => void) | null;
   /**
    * A forwarded copy's facts, which draw its whole card (#4864); without
    * them a copy is drawn as its words under "Forwarded" (the pinned list).
@@ -1004,8 +1010,8 @@ function ForwardedCopy({
 }
 
 /**
- * A sender's face or name, which opens their profile beside the
- * conversation (#3726), as Slack and Discord open a member's card from
+ * A sender's face or name, which opens their profile card floating beside
+ * it (#3726; Paul, 2026-12-17), as Discord and X open a member's card from
  * either. Plain where no one is behind it (`authorProfileUserId`).
  */
 function ProfileOpener({
@@ -1031,7 +1037,7 @@ function ProfileOpener({
   return (
     <button
       type="button"
-      onClick={() => openProfile(userId)}
+      onClick={(event) => openProfile(userId, event.currentTarget)}
       aria-label={spoken ? undefined : MESSAGE_WORDS.openProfile(label)}
       tabIndex={spoken ? undefined : -1}
       className={cn(

@@ -16,7 +16,8 @@
     "./chat-backgrounds": "./src/chat-backgrounds.ts",
     "./crest": "./src/crest.ts",
     "./event-form-glyphs": "./src/event-form-glyphs.ts",
-    "./symbols": "./src/symbols.ts"
+    "./symbols": "./src/symbols.ts",
+    "./role-tint": "./src/role-tint.ts"
   },
   "scripts": {
     "lint": "eslint . --max-warnings 0",

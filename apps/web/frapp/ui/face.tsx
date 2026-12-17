@@ -35,6 +35,8 @@ const FACE_SIZE_CLASSES = {
   base: "fr:size-face fr:text-caption",
   medium: "fr:size-face-medium fr:text-meta",
   large: "fr:size-face-large fr:text-label",
+  /** A member's card, over the band in their title's colour. */
+  card: "fr:size-face-card fr:text-display-small",
   /** Your own Profile's portrait when you have no photo (2026-12-14). */
   portrait: "fr:size-face-portrait fr:text-display-large",
 } as const;

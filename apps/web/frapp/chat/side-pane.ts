@@ -16,7 +16,6 @@ import type { CreateKind } from "@repo/hooks/create-drafts";
 export type SidePane =
   | { kind: "members" }
   | { kind: "thread"; rootId: string }
-  | { kind: "person"; userId: string }
   | { kind: "form"; message: ChatMessage; view: FormPageView }
   | { kind: "schedule"; schedule: FindTimeSchedule }
   | { kind: AskedPane };
@@ -67,17 +66,11 @@ export function sidePaneFor(input: {
   membersShown: boolean;
   /** The pane the member opened from the header, if any. */
   asked?: AskedPane | null;
-  /**
-   * A member whose profile a press on a name, face or chip opened (#3726):
-   * it takes the pane as a header pane does, and a thread opened after it
-   * takes it back.
-   */
-  person?: string | null;
-  /** A form a card opened, which takes the pane as a profile does. */
+  /** A form a card opened, which takes the pane as a header pane does. */
   form?: OpenForm | null;
   /**
    * New event a Find a time's Schedule opened (#7590), which takes the pane
-   * as a profile does.
+   * as a form does.
    */
   schedule?: FindTimeSchedule | null;
   /**
@@ -89,7 +82,6 @@ export function sidePaneFor(input: {
   if (input.threadId && input.threads) {
     return { kind: "thread", rootId: input.threadId };
   }
-  if (input.person) return { kind: "person", userId: input.person };
   if (input.form) return { kind: "form", ...input.form };
   if (input.schedule) return { kind: "schedule", schedule: input.schedule };
   // The details and the Links are a channel's own.

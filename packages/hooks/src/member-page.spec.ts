@@ -4,11 +4,13 @@ import {
   memberJoinFacts,
   memberMarks,
   memberMenuActions,
+  memberRoleLine,
   type MemberMenuIcon,
   type MemberPageMember,
 } from "./member-page";
 import { formatWeekdayDay } from "@repo/formatting";
 import { DEFAULT_POINT_WORDS } from "@repo/validation";
+import type { ChapterRole } from "./chapter-roles";
 import type { Directory } from "./use-directory";
 
 const ICONS: Record<MemberMenuIcon, string> = {
@@ -236,9 +238,7 @@ describe("memberJoinFacts (R8Exec)", () => {
   });
 
   it("names the chapter link for one who joined by the reusable link", () => {
-    expect(
-      facts(member(), [invite({ reusable: true, email: null })]),
-    ).toEqual([
+    expect(facts(member(), [invite({ reusable: true, email: null })])).toEqual([
       ["joined", "Joined", formatWeekdayDay("2026-12-02T15:00:00Z")],
       ["invitedBy", "Invited by", "The chapter link"],
     ]);
@@ -256,5 +256,52 @@ describe("memberJoinFacts (R8Exec)", () => {
     expect(facts(member(), [])).toEqual([]);
     // A row that ran out isn't a join.
     expect(facts(member(), [invite({ status: "expired" })])).toEqual([]);
+  });
+});
+
+describe("memberRoleLine (Paul, 2026-12-17)", () => {
+  const chapterRole = (id: string, name: string): ChapterRole =>
+    ({
+      id,
+      name,
+      color: null,
+      permissions: [],
+      is_system: false,
+      system_key: null,
+      locked: false,
+    }) as unknown as ChapterRole;
+  const held = [
+    chapterRole("r1", "Corresponding Secretary"),
+    chapterRole("r2", "Brotherhood Chair"),
+    chapterRole("r3", "Social Committee"),
+    chapterRole("r4", "Rush Committee"),
+    chapterRole("r5", "Intramurals"),
+  ];
+  const names = (roles: ChapterRole[]) => roles.map((role) => role.name);
+
+  it("leads with the role their title names, and keeps three chips showing in all", () => {
+    const line = memberRoleLine(held, "Corresponding Secretary", false);
+    expect(line.titleRole?.id).toBe("r1");
+    expect(names(line.cut.shown)).toEqual([
+      "Brotherhood Chair",
+      "Social Committee",
+    ]);
+    expect(line.cut.hidden).toBe(2);
+  });
+
+  it("opens to every role but the title, which already leads", () => {
+    const line = memberRoleLine(held, "Corresponding Secretary", true);
+    expect(names(line.cut.shown)).toEqual(names(held.slice(1)));
+  });
+
+  it("leaves an alumnus's roles all in the fold, their line staying words", () => {
+    const line = memberRoleLine(held, null, false);
+    expect(line.titleRole).toBeNull();
+    expect(names(line.cut.shown)).toEqual(names(held.slice(0, 3)));
+  });
+
+  it("draws no title chip when the title names no role they hold", () => {
+    expect(memberRoleLine(held, "President", false).titleRole).toBeNull();
+    expect(memberRoleLine([], null, false).cut.shown).toEqual([]);
   });
 });
