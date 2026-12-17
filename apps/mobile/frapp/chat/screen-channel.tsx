@@ -278,14 +278,15 @@ export function ConversationStage({
         <GlassBackdrop value={target.backdrop}>
           {/* The blur under the foot, the header's mirrored (#8185; Paul,
               2026-12-17): full from the screen's bottom (behind the
-              keyboard too, while it is up) to just under the foot's top,
-              then fading out, so nothing reads sharp around or under the
-              composer and the newest message at rest reads clear. Over the
-              messages, outside their blur target, under the foot. */}
+              keyboard too, while it is up) up into the foot, then fading
+              out by the foot's top, where the newest message rests, so
+              nothing reads sharp around or under the composer and that
+              message reads clear. Over the messages, outside their blur
+              target, under the foot. */}
           {footHeight > 0 ? (
             <EdgeBlur
               side="bottom"
-              height={Math.max(0, footHeight - HEADER_BELOW)}
+              height={Math.max(0, footHeight - EDGE_FADE)}
               fade={EDGE_FADE}
             />
           ) : null}
@@ -371,6 +372,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.ground },
   fill: { flex: 1 },
   head: { position: "absolute", top: 0, left: 0, right: 0, zIndex: 1 },
-  foot: { position: "absolute", left: 0, right: 0, bottom: 0 },
+  // Over the blur under it (`EdgeBlur` draws at zIndex 1), as the header is.
+  foot: { position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 1 },
   inset: { paddingHorizontal: size.screenInset },
 });

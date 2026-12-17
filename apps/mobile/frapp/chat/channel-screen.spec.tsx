@@ -963,9 +963,23 @@ describe("a channel on the phone", () => {
       {},
       ...[foot!.props.style].flat(Infinity).filter(Boolean),
     ) as { bottom?: number; height?: number };
-    // Full under the foot but for the gap the header keeps, then the fade.
+    // Full under the foot, fading out by its top, where the newest message
+    // rests: it never reaches into the message.
     expect(drawn.bottom).toBe(0);
-    expect(drawn.height).toBe(90 - space[2] + space[4]);
+    expect(drawn.height).toBe(90);
+    // Drawn under the foot: the foot sits over the blur's zIndex.
+    const zOf = (node: { props: Record<string, unknown> }) =>
+      (
+        Object.assign(
+          {},
+          ...[node.props.style as unknown].flat(Infinity).filter(Boolean),
+        ) as {
+          zIndex?: number;
+        }
+      ).zIndex ?? 0;
+    expect(zOf(byTestId("conversation-foot")[0]!)).toBeGreaterThanOrEqual(
+      zOf(foot!),
+    );
   });
 
   describe("a card's answers", () => {
@@ -2707,7 +2721,7 @@ describe("a channel on the phone", () => {
       return (
         Object.assign(
           {},
-          ...[node.props.style].flat(Infinity).filter(Boolean),
+          ...[node.props.style as unknown].flat(Infinity).filter(Boolean),
         ) as { color?: string }
       ).color;
     };
@@ -2809,7 +2823,10 @@ describe("a channel on the phone", () => {
     // one, and Sam's is its own: a face beside each.
     expect(tree!.root.findAllByType(Face)).toHaveLength(3);
     const corners = byTestID("bubble-theirs").map((node) =>
-      Object.assign({}, ...[node.props.style].flat(Infinity).filter(Boolean)),
+      Object.assign(
+        {},
+        ...[node.props.style as unknown].flat(Infinity).filter(Boolean),
+      ),
     );
     for (const each of corners) {
       expect(each.borderBottomLeftRadius).toBe(radius.bubble);
