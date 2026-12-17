@@ -7,7 +7,7 @@ import {
   PHONE_CONTRAST_PAIRS,
   type PhoneContrastPair,
 } from "./contrast-pairs";
-import { CONVERSATION_ON_WASH_FILES } from "./on-wash";
+import { CONVERSATION_ON_WASH_FILES, ON_GLASS_FILES } from "./on-wash";
 
 /**
  * #6679: the phone's text over the wash and over glass clears 4.5:1,
@@ -104,6 +104,19 @@ describe("a conversation's words on the wash are never faint", () => {
     expect(
       source.match(/\bcolor\.textFaint\b/g) ?? [],
       `${file} draws on the conversation's wash: use CONVERSATION_QUIET_INK (on-wash.ts) or a solid surface.`,
+    ).toEqual([]);
+  });
+});
+
+// #8087: the composer floats on glass, where faint text measures 3.48:1 on
+// blurred glass over mid-grey content. The files that draw there name no
+// `textFaint`.
+describe("words on a floating bar's glass are never faint", () => {
+  it.each(ON_GLASS_FILES)("%s", (file) => {
+    const source = readFileSync(path.join(__dirname, "..", file), "utf8");
+    expect(
+      source.match(/\bcolor\.textFaint\b/g) ?? [],
+      `${file} draws on glass: use COMPOSER_QUIET_INK (on-wash.ts) or a solid surface.`,
     ).toEqual([]);
   });
 });

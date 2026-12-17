@@ -76,3 +76,19 @@ export const CONVERSATION_ON_WASH_FILES = [
   // A file chip's 5% fill is no solid surface: its size line is on the wash.
   "chat/message-files.tsx",
 ] as const;
+
+/**
+ * The composer's quiet words (#8087): its placeholder ("Message #general")
+ * and the line under a reply's or a forward's name. The composer floats on
+ * glass over the conversation (#7834), where `textFaint` measured 3.48:1 on
+ * blurred glass over mid-grey content, so they are muted, not faint (WCAG
+ * 1.4.3 exempts no placeholder). `contrast-pairs.ts` measures this, and its
+ * spec fails a file listed in `ON_GLASS_FILES` that names `color.textFaint`.
+ */
+export const COMPOSER_QUIET_INK = color.textMuted;
+
+/**
+ * The files whose words are drawn on a floating bar's glass over content,
+ * from `apps/mobile/frapp`, and so never faint.
+ */
+export const ON_GLASS_FILES = ["chat/composer.tsx"] as const;

@@ -124,7 +124,7 @@ vi.mock("@repo/hooks", async () => {
 });
 
 import { taskScreenControls, toTaskRow } from "@repo/hooks/task-page";
-import { TASK_PAGE_WORDS } from "@repo/hooks/use-task-page";
+import { TASK_PAGE_WORDS, taskPageMeta } from "@repo/hooks/use-task-page";
 import { ASK_COPY as ASK_ROW_COPY, TASK_NUDGE_WORDS } from "@repo/validation";
 import { askAboutPath } from "@/frapp/shell/places";
 import { TaskScreen } from "@/frapp/tasks/task-screen";
@@ -225,6 +225,22 @@ describe("a task's screen on the phone", () => {
     expect(text).toContain("Submit your spring housing form");
     expect(text).toContain("Due Sunday, December 6");
     expect(text).toContain("Given by Tess Vaughn");
+  });
+
+  it("says how many times it was reminded under the due, as web does (#8020)", async () => {
+    state.page = ready(
+      { reminder_count: 3 },
+      {
+        meta: taskPageMeta({
+          meeting: null,
+          givenBy: "Given by Tess Vaughn",
+          group: null,
+          reminded: 3,
+        }),
+      },
+    );
+    await draw();
+    expect(screenText(tree!)).toContain("Given by Tess Vaughn · Reminded 3 times");
   });
 
   it("keeps Mark done greyed until the link is in (R3Phones)", async () => {

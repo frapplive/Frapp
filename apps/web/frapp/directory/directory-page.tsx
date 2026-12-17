@@ -39,7 +39,12 @@ import { Button } from "../ui/button";
 import { SearchField } from "../ui/field";
 import { IconButton } from "../ui/icon-button";
 import type { MenuEntry } from "../ui/menu";
-import { FilterButton, PaneHeader } from "../ui/pane-header";
+import { useElementWidth } from "../ui/element-width";
+import {
+  FilterButton,
+  PANE_TIGHT_WIDTH,
+  PaneHeader,
+} from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { Picker } from "../ui/picker";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -312,8 +317,49 @@ function ListBody({
   menuOf: (row: DirectoryRow) => MenuEntry[];
 }) {
   const count = list === "alumni" ? dir.counts.alumni : dir.counts.actives;
+  // At a phone's width the search keeps the whole line and sort and Filter
+  // move under it, as the phone's Directory draws them (#8088): side by
+  // side they ran past the pane at 390 and squeezed the search to a circle.
+  const { ref: toolsRef, width: toolsWidth } =
+    useElementWidth<HTMLDivElement>();
+  const stacked = toolsWidth !== null && toolsWidth < PANE_TIGHT_WIDTH;
+  const sortAndFilter = (
+    <>
+      {dir.sortOptions.length > 1 && !dir.search.on ? (
+        <Picker
+          label={WORDS.sortBy}
+          value={dir.sort}
+          onChange={onSort}
+          options={dir.sortOptions.map((option) => ({
+            value: option.value,
+            label: option.label,
+          }))}
+          says={(option) =>
+            dir.sortOptions.find((o) => o.value === option.value)?.says ??
+            option.label
+          }
+          align={stacked ? "start" : "end"}
+        />
+      ) : null}
+      {dir.filters.length > 0 && !dir.search.on ? (
+        <FilterButton count={dir.filterCount}>
+          <FilterRowsBody filters={dir.filters} />
+          <div className="fr:mt-3 fr:flex fr:items-center fr:justify-between fr:border-t fr:border-line fr:pt-3 fr:text-meta fr:text-text-muted">
+            <span>{WORDS.shownOf(dir.shown, dir.total)}</span>
+            {dir.filterCount > 0 ? (
+              <LinkButton size="meta" onClick={dir.clearFilters}>
+                {WORDS.clear}
+              </LinkButton>
+            ) : null}
+          </div>
+        </FilterButton>
+      ) : null}
+    </>
+  );
+  const hasSortOrFilter =
+    !dir.search.on && (dir.sortOptions.length > 1 || dir.filters.length > 0);
   const tools = (
-    <div className="fr:flex fr:flex-col fr:gap-3">
+    <div ref={toolsRef} className="fr:flex fr:flex-col fr:gap-3">
       <div className="fr:flex fr:items-center fr:gap-2.5">
         <SearchField
           size="base"
@@ -326,36 +372,16 @@ function ListBody({
           }
           className="fr:min-w-0 fr:flex-1"
         />
-        {dir.sortOptions.length > 1 && !dir.search.on ? (
-          <Picker
-            label={WORDS.sortBy}
-            value={dir.sort}
-            onChange={onSort}
-            options={dir.sortOptions.map((option) => ({
-              value: option.value,
-              label: option.label,
-            }))}
-            says={(option) =>
-              dir.sortOptions.find((o) => o.value === option.value)?.says ??
-              option.label
-            }
-            align="end"
-          />
-        ) : null}
-        {dir.filters.length > 0 && !dir.search.on ? (
-          <FilterButton count={dir.filterCount}>
-            <FilterRowsBody filters={dir.filters} />
-            <div className="fr:mt-3 fr:flex fr:items-center fr:justify-between fr:border-t fr:border-line fr:pt-3 fr:text-meta fr:text-text-muted">
-              <span>{WORDS.shownOf(dir.shown, dir.total)}</span>
-              {dir.filterCount > 0 ? (
-                <LinkButton size="meta" onClick={dir.clearFilters}>
-                  {WORDS.clear}
-                </LinkButton>
-              ) : null}
-            </div>
-          </FilterButton>
-        ) : null}
+        {stacked ? null : sortAndFilter}
       </div>
+      {stacked && hasSortOrFilter ? (
+        <div
+          data-testid="directory-sort-filter"
+          className="fr:flex fr:min-w-0 fr:items-center fr:gap-2.5"
+        >
+          {sortAndFilter}
+        </div>
+      ) : null}
       {!dir.search.on && dir.filterCount > 0 ? (
         <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-3">
           <ActiveFilterChips filters={dir.filters} />

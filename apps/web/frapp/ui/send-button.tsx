@@ -3,7 +3,7 @@
 import { composerAnatomy } from "@repo/theme/tokens";
 import { COMPOSER_GLYPH } from "./composer-glyphs";
 import { cn } from "./cn";
-import { FOCUS_CLASS } from "./focus";
+import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
 import { useGreyedReason } from "./use-greyed-reason";
 
@@ -77,6 +77,9 @@ export function SendButton({
           blocked
             ? "fr:cursor-default fr:bg-fill-active fr:text-text-off"
             : "fr:cursor-pointer fr:bg-main-button fr:text-on-main-button fr:hover:bg-main-button-hover",
+          // Drawn a control across, answering a finger across 44 as the
+          // phone's does (`touchReach`, #8085).
+          REACH_CLASS,
           FOCUS_CLASS,
         )}
       >

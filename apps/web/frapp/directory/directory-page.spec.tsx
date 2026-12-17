@@ -46,6 +46,8 @@ const state = vi.hoisted(() => ({
   dm: vi.fn(),
   unblock: vi.fn(),
   setRoles: vi.fn(),
+  /** How wide the page measures its rows: `null`, unmeasured, as in jsdom. */
+  width: null as number | null,
 }));
 
 vi.mock("@/lib/address/address", () => ({
@@ -56,6 +58,9 @@ vi.mock("@/lib/address/address", () => ({
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push, replace: vi.fn() }),
   useSearchParams: () => state.params,
+}));
+vi.mock("../ui/element-width", () => ({
+  useElementWidth: () => ({ ref: { current: null }, width: state.width }),
 }));
 vi.mock("../shell/use-window-form", () => ({
   useWindowForm: () => state.windowForm,
@@ -153,6 +158,7 @@ beforeEach(() => {
   state.dir = directory();
   state.myLink = null;
   state.blocked = new Set();
+  state.width = null;
   vi.clearAllMocks();
 });
 afterEach(cleanup);
@@ -379,6 +385,36 @@ describe("DirectoryPage", () => {
       await screen.findByRole("option", { name: "Office" }),
     );
     expect(state.replaceAddress).toHaveBeenCalledWith({ sort: "office" });
+  });
+
+  it("keeps search on its own line at a phone's width, with sort and Filter under it (#8088)", () => {
+    state.dir = directory({
+      filters: [
+        {
+          key: "role",
+          label: "Role",
+          value: "any",
+          anyValue: "any",
+          options: [{ value: "any", label: "Any role" }],
+          onChange: vi.fn(),
+        },
+      ],
+    });
+    state.width = 358;
+    render(<DirectoryPage />);
+    const under = screen.getByTestId("directory-sort-filter");
+    expect(
+      within(under).getByRole("button", { name: /Sorted by name/ }),
+    ).toBeTruthy();
+    expect(within(under).getByRole("button", { name: /Filter/ })).toBeTruthy();
+    const search = screen.getByRole("searchbox");
+    expect(under.contains(search)).toBe(false);
+    cleanup();
+    // Wide, the three share one row.
+    state.width = 900;
+    render(<DirectoryPage />);
+    expect(screen.queryByTestId("directory-sort-filter")).toBeNull();
+    expect(screen.getByRole("button", { name: /Sorted by name/ })).toBeTruthy();
   });
 
   it("sorted by office, opens a lone holder and narrows to a role several hold", async () => {

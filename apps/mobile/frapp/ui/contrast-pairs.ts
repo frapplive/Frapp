@@ -1,6 +1,7 @@
 import { mixHex, type ContrastPair, type Paint } from "@repo/color";
 import { accent, color, glass, size, space, wash } from "../theme";
 import {
+  COMPOSER_QUIET_INK,
   CONVERSATION_QUIET_INK,
   SEARCH_FLOOR_ON_WASH,
   SECTION_HEADER_INK,
@@ -180,6 +181,14 @@ for (const [mode, fill] of Object.entries(GLASS_FILLS)) {
   );
   add("An action bar's title", "text", color.text, on, stack);
   add("An action bar's meta line", "textMuted", color.textMuted, on, stack);
+  // The composer's box is the same glass (#7834, #8087).
+  add(
+    "The composer's placeholder, a reply's quoted line",
+    tokenOf(COMPOSER_QUIET_INK),
+    COMPOSER_QUIET_INK,
+    on,
+    stack,
+  );
 }
 // Tinted glass is near solid, so it holds over the lightest content too.
 {

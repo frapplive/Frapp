@@ -15,6 +15,7 @@ import {
   nudgedRecently,
   proofLinkDomain,
   proofLinkOpens,
+  remindedTimesLabel,
   TASK_EXTENSION_COPY,
   TASK_SUBTASKS_MAX,
   TOAST_UNDO_WORD,
@@ -286,7 +287,7 @@ export type TaskPage =
       due: string;
       /** The due reads in red: overdue, or a fixed deadline of theirs. */
       dueUrgent: boolean;
-      /** "From Cabinet Meeting · Given by you". */
+      /** "From Cabinet Meeting · Given by you · Reminded 2 times". */
       meta: string | null;
       /** Repeats, proof needed, points, fixed deadline: symbols (#7897). */
       facts: TaskPageFact[];
@@ -454,11 +455,18 @@ export function taskPageMeta(parts: {
   givenBy: string | null;
   /** "6 people", for a member's copy of a group task. */
   group: string | null;
+  /**
+   * How many times it was reminded from chat or nudged (#8020): "Reminded 2
+   * times" to everyone who may see the task, nothing at 0
+   * (`spec/behavior/tasks.md` § The count).
+   */
+  reminded?: number;
 }): string | null {
   return joined([
     parts.meeting ? TASK_PAGE_WORDS.from(parts.meeting) : null,
     parts.givenBy,
     parts.group,
+    remindedTimesLabel(parts.reminded),
   ]);
 }
 
@@ -677,6 +685,7 @@ export function useTaskPage(taskId: string): TaskPage {
       meeting: meeting.data?.event_name ?? null,
       givenBy,
       group: canManage ? null : rowGroupLabel(task),
+      reminded: task.reminderCount,
     }),
     facts: taskPageFacts(
       {

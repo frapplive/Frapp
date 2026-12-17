@@ -136,6 +136,11 @@ export function useRoleView(
     /** The rename itself; each app wraps it in its `savedOrSaid`. */
     rename: (name: string) =>
       updateRole.mutateAsync({ id: role.id, body: { name } }),
+    /**
+     * What a failed rename says, on both apps: "Couldn't rename X" (#7595;
+     * the phone said "Couldn't update X").
+     */
+    renameFailed: ROLES_PAGE_WORDS.renameFailed(role.name),
     menu: editable && !everyone ? rolesMenu(steps, removal) : [],
     /**
      * View as this role (#4072): what a member holding only it (and the
