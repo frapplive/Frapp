@@ -321,10 +321,11 @@ Two API-side values matter for the check-in screens:
   503s and s22 renders "Code unavailable" instead of a QR. Any non-empty string
   works locally, and the cloud sandbox's bring-up writes one.
 - The demo seed marks exactly one event (`Chapter Meeting`) with a
-  `check_in_zone`, which is what makes the scanner's geofence line render. The
-  other events deliberately have none, so both branches of
-  [`apps/mobile/app/(app)/check-in.tsx`](<../../apps/mobile/app/(app)/check-in.tsx>)
-  stay reachable.
+  `check_in_zone`, and the other events deliberately have none, so the event
+  form's check-in zone
+  ([`event-form-screen.tsx`](../../apps/mobile/frapp/events/event-form-screen.tsx))
+  can be seen both set and empty. The member's scanner, whose geofence line it
+  also fed, was cut at the flip (#6460).
 
 ### Sandbox Chromium
 
