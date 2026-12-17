@@ -1298,10 +1298,11 @@ describe("an event's screen on the phone", () => {
     await press(`${label}, ${MINUTES_PAGE_COPY.tasks.assign}`);
     const sam = tree!.root.findAll(
       (node) =>
-        typeof node.props.onCheckedChange === "function" &&
-        node.props.children === "Sam Whitlock",
+        node.props.accessibilityRole === "checkbox" &&
+        typeof node.props.onPress === "function" &&
+        node.props.accessibilityLabel === "Sam Whitlock",
     );
-    await act(async () => sam[0]!.props.onCheckedChange(true));
+    await act(async () => sam[0]!.props.onPress());
     // A tick alone sends nothing: several can be picked first.
     expect(state.make).not.toHaveBeenCalled();
     const done = tree!.root.find(
@@ -1333,10 +1334,11 @@ describe("an event's screen on the phone", () => {
     await press(`${label}, ${MINUTES_PAGE_COPY.tasks.assign}`);
     const sam = tree!.root.findAll(
       (node) =>
-        typeof node.props.onCheckedChange === "function" &&
-        node.props.children === "Sam Whitlock",
+        node.props.accessibilityRole === "checkbox" &&
+        typeof node.props.onPress === "function" &&
+        node.props.accessibilityLabel === "Sam Whitlock",
     );
-    await act(async () => sam[0]!.props.onCheckedChange(true));
+    await act(async () => sam[0]!.props.onPress());
     const bubble = tree!.root.find(
       (node) =>
         node.props.label === label &&
@@ -1558,10 +1560,11 @@ describe("an event's screen on the phone", () => {
     );
     const sam = tree!.root.findAll(
       (node) =>
-        typeof node.props.onCheckedChange === "function" &&
-        node.props.children === "Sam Whitlock",
+        node.props.accessibilityRole === "checkbox" &&
+        typeof node.props.onPress === "function" &&
+        node.props.accessibilityLabel === "Sam Whitlock",
     );
-    await act(async () => sam[0]!.props.onCheckedChange(true));
+    await act(async () => sam[0]!.props.onPress());
     expect(minutes.editor.edit).toHaveBeenLastCalledWith({
       action_items: [
         DRAFT_ITEMS[0],

@@ -17,7 +17,11 @@ import {
   type TaskWhoSet,
 } from "@repo/validation";
 import { memberLabel } from "./display-names";
-import type { WhoChoice } from "./event-who-choices";
+import {
+  useWhoLooks,
+  withWhoLooks,
+  type WhoChoice,
+} from "./event-who-choices";
 import {
   CLASSES_HEADING,
   EVERYONE_IN_CHAPTER,
@@ -167,6 +171,7 @@ export function taskWhoChoicesOf(
         name: EVERYONE_IN_CHAPTER,
         detail: TASK_WHO_FINDER_WORDS.count(directory.activeIds.length),
         section: heading,
+        mark: "chapter",
       });
     }
     for (const tier of directory.tiers) {
@@ -179,6 +184,7 @@ export function taskWhoChoicesOf(
           name: tier.set.name,
           detail: TASK_WHO_FINDER_WORDS.tier(tier.set.memberIds.length),
           section: heading,
+          mark: "tier",
         });
       }
     }
@@ -192,6 +198,8 @@ export function taskWhoChoicesOf(
           name: role.name,
           detail: TASK_WHO_FINDER_WORDS.count(role.memberIds.length),
           section: heading,
+          mark: "role",
+          color: role.color ?? null,
         });
       }
     }
@@ -202,6 +210,7 @@ export function taskWhoChoicesOf(
         name: group.name,
         detail: TASK_WHO_FINDER_WORDS.count(group.memberIds.length),
         section: TASK_WHO_FINDER_WORDS.classes,
+        mark: "group",
       });
     }
   }
@@ -262,6 +271,7 @@ export function useTaskWhoChoices(
   // directory leaves out, for a name only.
   const members = useMembers({ enabled: options.enabled ?? true });
   const { directory } = read;
+  const lookOf = useWhoLooks();
   const loading =
     read.people === "loading" || (sets && read.sets === "loading");
   const keepSets = options.keep?.sets;
@@ -278,16 +288,18 @@ export function useTaskWhoChoices(
     return out;
   }, [members.data, directory]);
   return useMemo(
-    () =>
-      taskWhoChoicesIn(
+    () => {
+      const read = taskWhoChoicesIn(
         directory,
         { sets, chapter, keep: { sets: keepSets, userIds: keepIds } },
         loading,
         names,
-      ),
+      );
+      return { ...read, choices: withWhoLooks(read.choices, lookOf) };
+    },
     // keepKey stands for keepSets and keepIds, which callers build inline.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [directory, sets, chapter, loading, names, keepKey],
+    [directory, sets, chapter, loading, names, keepKey, lookOf],
   );
 }
 
@@ -381,6 +393,7 @@ export const TASK_PICKED_INVITED: WhoChoice = {
   kind: "role",
   id: ACTION_ITEM_INVITED_ID,
   name: MINUTES_DRAFT_COPY.everyoneInvited,
+  mark: "chapter",
 };
 
 /** What a line of the chip's finder picks: Everyone invited, a set, or a person. */

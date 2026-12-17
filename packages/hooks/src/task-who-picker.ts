@@ -56,6 +56,7 @@ import {
   isEveryoneRole,
   normalizeTaskWho,
   parseTaskFollower,
+  roleColorOrNull,
   type TaskWho,
   type TaskWhoTarget,
 } from "@repo/validation";
@@ -81,6 +82,8 @@ export interface WhoSet {
   name: string;
   /** Its active members' ids, in {@link WhoDirectory.people}'s order. */
   memberIds: string[];
+  /** A role's own colour, contrast-checked (`roleColorOrNull`); none for a tier or group. */
+  color?: string | null;
 }
 
 /** A tier heading and its roles, in the chapter's own order. */
@@ -234,6 +237,7 @@ export function buildWhoDirectory(input: {
       kind: "role",
       id: role.id,
       name: role.name.trim() || "Unnamed role",
+      color: roleColorOrNull(role.color),
       memberIds: activeIds.filter((userId) =>
         roleIdsOf.get(userId)?.includes(role.id),
       ),

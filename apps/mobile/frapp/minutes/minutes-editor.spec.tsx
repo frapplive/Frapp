@@ -203,16 +203,6 @@ import { drawnSymbols } from "@/test/symbols";
 
 type Ready = Extract<MinutesEditorRead, { status: "ready" }>;
 
-/** The words under a node, joined: a checkbox's label. */
-function screenTextOf(node: { children: unknown[] }): string {
-  return node.children
-    .map((child) =>
-      typeof child === "string"
-        ? child
-        : screenTextOf(child as { children: unknown[] }),
-    )
-    .join("");
-}
 
 const CONTENT: MeetingContent = {
   ...EMPTY_MEETING_CONTENT,
@@ -592,10 +582,11 @@ describe("the minutes editor on the phone", () => {
     await press(`${MINUTES_PAGE_EDITOR_COPY.who}, Tess Vaughn`);
     const sam = tree!.root.find(
       (node) =>
-        typeof node.props.onCheckedChange === "function" &&
-        screenTextOf(node) === "Sam Whitlock",
+        node.props.accessibilityRole === "checkbox" &&
+        typeof node.props.onPress === "function" &&
+        node.props.accessibilityLabel === "Sam Whitlock",
     );
-    await act(async () => sam.props.onCheckedChange(true));
+    await act(async () => sam.props.onPress());
     expect(read.edit).toHaveBeenLastCalledWith({
       action_items: [
         expect.objectContaining({
@@ -614,10 +605,11 @@ describe("the minutes editor on the phone", () => {
     await press(`${MINUTES_PAGE_EDITOR_COPY.who}, Tess Vaughn`);
     const everyone = tree!.root.find(
       (node) =>
-        typeof node.props.onCheckedChange === "function" &&
-        screenTextOf(node) === MINUTES_DRAFT_COPY.everyoneInvited,
+        node.props.accessibilityRole === "checkbox" &&
+        typeof node.props.onPress === "function" &&
+        node.props.accessibilityLabel === MINUTES_DRAFT_COPY.everyoneInvited,
     );
-    await act(async () => everyone.props.onCheckedChange(true));
+    await act(async () => everyone.props.onPress());
     expect(read.edit).toHaveBeenLastCalledWith({
       action_items: [
         expect.objectContaining({

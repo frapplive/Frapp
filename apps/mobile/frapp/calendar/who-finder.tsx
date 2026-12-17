@@ -1,14 +1,18 @@
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { selectionHaptic } from "@/lib/haptics";
 import {
   WHO_FINDER_WORDS,
+  whoChoiceDetail,
+  whoChoiceSymbol,
   whoChoicesMatching,
   type WhoChoice,
 } from "@repo/hooks/event-who-choices";
-import { color, space, text } from "../theme";
-import { Checkbox } from "../ui/checkbox";
+import { color, opacity, radius, size, space, text } from "../theme";
+import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
 import { EmptyLine } from "../ui/states";
+import { Symbol } from "../ui/symbol";
 
 /** How tall the list stands before it scrolls, so the bubble stays small. */
 const LIST_HEIGHT = space[16] * 4;
@@ -25,6 +29,12 @@ const LIST_HEIGHT = space[16] * 4;
  *
  * New event's Who puts Everyone first (`everyone`), since the row is where
  * the chapter is invited or left out on the phone.
+ *
+ * A line reads as web's does (2026-12-17, Paul: "adding photos or role
+ * colors or name colors might add to the experience"): a person's photo or
+ * initials, their name in their role's colour and their title; a set's
+ * mark in its role's colour. The whole line is the press, with a check at
+ * its end once picked, as iOS's own pick lists read.
  */
 export function WhoFinder({
   label,
@@ -71,9 +81,16 @@ export function WhoFinder({
         onChange={setQuery}
       />
       {everyone && !query.trim() ? (
-        <Checkbox checked={everyone.on} onCheckedChange={everyone.onToggle}>
-          {everyone.label}
-        </Checkbox>
+        <WhoLine
+          choice={{
+            kind: "role",
+            id: "everyone",
+            name: everyone.label,
+            mark: "chapter",
+          }}
+          on={everyone.on}
+          onPress={everyone.onToggle}
+        />
       ) : null}
       {loading && choices.length === 0 ? (
         <EmptyLine line={WHO_FINDER_WORDS.loading} />
@@ -100,15 +117,11 @@ export function WhoFinder({
                   {choice.section}
                 </Text>
               ) : null}
-              <Checkbox
-                checked={picked(choice)}
-                onCheckedChange={(on) => onToggle(choice, on)}
-              >
-                {choice.name}
-              </Checkbox>
-              {choice.kind === "role" && choice.detail ? (
-                <Text style={styles.detail}>{choice.detail}</Text>
-              ) : null}
+              <WhoLine
+                choice={choice}
+                on={picked(choice)}
+                onPress={(on) => onToggle(choice, on)}
+              />
             </View>
           ))}
         </ScrollView>
@@ -117,19 +130,96 @@ export function WhoFinder({
   );
 }
 
+/**
+ * One line: a face or a set's mark, the name and what it reaches or who
+ * they are, and a check once picked. The whole line is the press.
+ */
+function WhoLine({
+  choice,
+  on,
+  onPress,
+}: {
+  choice: WhoChoice;
+  on: boolean;
+  onPress: (on: boolean) => void;
+}) {
+  const look = choice.kind === "person" ? choice.look : undefined;
+  const detail = whoChoiceDetail(choice);
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityLabel={choice.name}
+      accessibilityHint={detail ?? undefined}
+      accessibilityState={{ checked: on }}
+      onPress={() => {
+        selectionHaptic();
+        onPress(!on);
+      }}
+      style={({ pressed }) => [
+        styles.line,
+        on && styles.lineOn,
+        pressed && styles.pressed,
+      ]}
+    >
+      {choice.kind === "person" ? (
+        <Face
+          name={choice.name}
+          src={look?.src ?? null}
+          tint={look?.tint ?? null}
+          size="base"
+        />
+      ) : (
+        <Face
+          name={choice.name}
+          shape="thing"
+          size="base"
+          symbol={whoChoiceSymbol(choice)}
+          // A role's own colour, as its chip and the `@` list wear it.
+          symbolTint={choice.color ?? null}
+        />
+      )}
+      <View style={styles.words}>
+        <Text
+          numberOfLines={1}
+          style={[styles.name, look?.color ? { color: look.color } : null]}
+        >
+          {choice.name}
+        </Text>
+        {detail ? (
+          <Text numberOfLines={1} style={styles.detail}>
+            {detail}
+          </Text>
+        ) : null}
+      </View>
+      <View style={styles.check}>
+        {on ? <Symbol name="check" size="small" /> : null}
+      </View>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   body: { gap: space[2], padding: space[1.5] },
   scroll: { maxHeight: LIST_HEIGHT },
-  list: { gap: space[1] },
+  list: { gap: space[0.5] },
+  line: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[3],
+    minHeight: size.touch,
+    paddingHorizontal: space[2],
+    borderRadius: radius.tile,
+  },
+  lineOn: { backgroundColor: color.fillActive },
+  pressed: { opacity: opacity.pressed },
+  words: { flex: 1, minWidth: 0 },
+  name: { ...text("body"), color: color.text },
+  check: { width: size.icon, alignItems: "center" },
   heading: {
     ...text("meta"),
     color: color.textMuted,
     paddingBottom: space[1],
   },
   headingAfter: { paddingTop: space[2] },
-  detail: {
-    ...text("meta"),
-    color: color.textMuted,
-    paddingLeft: space[8],
-  },
+  detail: { ...text("meta"), color: color.textMuted },
 });

@@ -1,8 +1,11 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
+import { roleColorOrNull } from "@repo/validation";
 import { attendanceTargets, type AttendanceTargetRow } from "./attendance-targets";
 import { memberLabel } from "./display-names";
 import { matchesWordStarts } from "./fuzzy-match";
-import { useMembers } from "./use-members";
+import type { MemberAvatarTint } from "./member-avatar-color";
+import { normalizeTieredRoles } from "./role-tiers";
+import { useMemberDisplayNames, useMembers } from "./use-members";
 import { useRoleTiers } from "./use-role-tiers";
 import { useRoles } from "./use-roles";
 
@@ -26,6 +29,27 @@ export const WHO_FINDER_WORDS = {
   loading: "Loading the chapter",
 } as const;
 
+/**
+ * What a set's line leads with (2026-12-17, Paul: "adding photos or role
+ * colors or name colors might add to the experience"): the chapter's mark,
+ * a tier's, or a role's or class's people, so a line reads as a set before
+ * its name is read.
+ */
+export type WhoChoiceMark = "chapter" | "tier" | "role" | "group";
+
+/**
+ * How a person's line looks, as a chat row draws them: their photo or
+ * tinted initials, their name in their role's colour, and their title.
+ */
+export interface WhoLook {
+  src: string | null;
+  tint: MemberAvatarTint | null;
+  /** Their name's colour, contrast-checked (`roleColorOrNull`); null for plain. */
+  color: string | null;
+  /** Their title ("Treasurer"), or null. */
+  title: string | null;
+}
+
 /** One thing the finder offers: a tier or role (its draft key), or a person. */
 export type WhoChoice =
   | {
@@ -37,8 +61,72 @@ export type WhoChoice =
       detail?: string;
       /** The heading it sits under, where the finder draws headings. */
       section?: string;
+      /** Its leading mark; a role's by default. */
+      mark?: WhoChoiceMark;
+      /** A role's own colour, contrast-checked; its mark wears it. */
+      color?: string | null;
     }
-  | { kind: "person"; id: string; name: string; section?: string };
+  | {
+      kind: "person";
+      id: string;
+      name: string;
+      section?: string;
+      /** Their face, name colour and title, once the roster has them. */
+      look?: WhoLook;
+    };
+
+/** A line's second line: a set's reach, or a person's title. */
+export function whoChoiceDetail(choice: WhoChoice): string | null {
+  return choice.kind === "role"
+    ? (choice.detail ?? null)
+    : (choice.look?.title ?? null);
+}
+
+/**
+ * The symbol a set's line leads with, on web and the phone alike: the
+ * chapter's (or Everyone invited's) mark, a tier's, or people for a role or
+ * a class.
+ */
+export function whoChoiceSymbol(
+  choice: Extract<WhoChoice, { kind: "role" }>,
+): "everyone" | "tier" | "people" {
+  switch (choice.mark ?? "role") {
+    case "chapter":
+      return "everyone";
+    case "tier":
+      return "tier";
+    default:
+      return "people";
+  }
+}
+
+/** The person lines with their looks (pure, for the specs). */
+export function withWhoLooks(
+  choices: readonly WhoChoice[],
+  lookOf: (userId: string) => WhoLook,
+): WhoChoice[] {
+  return choices.map((choice) =>
+    choice.kind === "person" ? { ...choice, look: lookOf(choice.id) } : choice,
+  );
+}
+
+/**
+ * How each person looks in the finder, from the roster read every chat row
+ * already makes (`useMemberDisplayNames`), so it costs no second request.
+ */
+export function useWhoLooks(): (userId: string) => WhoLook {
+  const { avatarFor, avatarTintFor, roleColorFor, titleFor } =
+    useMemberDisplayNames();
+  return useCallback(
+    (userId: string) => ({
+      src: avatarFor(userId),
+      tint: avatarTintFor(userId),
+      color: roleColorFor(userId),
+      title: titleFor(userId),
+    }),
+    [avatarFor, avatarTintFor, roleColorFor, titleFor],
+  );
+}
 
 export interface WhoChoices {
   /** Tiers and roles, then people, each by name. */
@@ -68,7 +156,14 @@ export function whoChoicesMatching(
 ): WhoChoice[] {
   const typed = query.trim();
   if (!typed) return [...choices];
-  return choices.filter((choice) => matchesWordStarts(choice.name, typed));
+  // A person is found by their title too ("treas"), since their line shows it.
+  return choices.filter(
+    (choice) =>
+      matchesWordStarts(choice.name, typed) ||
+      (choice.kind === "person" &&
+        !!choice.look?.title &&
+        matchesWordStarts(choice.look.title, typed)),
+  );
 }
 
 /** The finder's lines, from the reads (pure, for the specs). */
@@ -82,13 +177,24 @@ export function whoChoicesFrom(
     missingRole: options.rolesLoaded ? "Removed role" : "Role",
     missingTier: options.tiersLoaded ? "Removed tier" : "Tier",
   });
+  const colors = new Map(
+    normalizeTieredRoles(rolesData).map((role) => [
+      role.id,
+      roleColorOrNull(role.color),
+    ]),
+  );
   const roles: WhoChoice[] = options.roles
-    ? targets.rows.map((row: AttendanceTargetRow) => ({
-        kind: "role" as const,
-        id: row.id,
-        name: row.name,
-        ...(row.detail ? { detail: row.detail } : {}),
-      }))
+    ? targets.rows.map((row: AttendanceTargetRow) => {
+        const tier = row.id.startsWith("tier:");
+        return {
+          kind: "role" as const,
+          id: row.id,
+          name: row.name,
+          ...(row.detail ? { detail: row.detail } : {}),
+          mark: tier ? ("tier" as const) : ("role" as const),
+          color: tier ? null : (colors.get(row.id) ?? null),
+        };
+      })
     : [];
   const names = new Map<string, string>();
   const people: WhoChoice[] = [];
@@ -123,23 +229,29 @@ export function useWhoChoices(
   const rolesQuery = useRoles({ enabled: enabled && roles });
   const tiersQuery = useRoleTiers({ enabled: enabled && roles });
   const membersQuery = useMembers({ enabled });
-  const built = useMemo(
-    () =>
-      whoChoicesFrom(rolesQuery.data, tiersQuery.data, membersQuery.data, {
+  const lookOf = useWhoLooks();
+  const built = useMemo(() => {
+    const read = whoChoicesFrom(
+      rolesQuery.data,
+      tiersQuery.data,
+      membersQuery.data,
+      {
         people: true,
         roles,
         rolesLoaded: rolesQuery.isSuccess,
         tiersLoaded: tiersQuery.isSuccess,
-      }),
-    [
-      rolesQuery.data,
-      tiersQuery.data,
-      membersQuery.data,
-      roles,
-      rolesQuery.isSuccess,
-      tiersQuery.isSuccess,
-    ],
-  );
+      },
+    );
+    return { ...read, choices: withWhoLooks(read.choices, lookOf) };
+  }, [
+    lookOf,
+    rolesQuery.data,
+    tiersQuery.data,
+    membersQuery.data,
+    roles,
+    rolesQuery.isSuccess,
+    tiersQuery.isSuccess,
+  ]);
   return {
     ...built,
     loading:
