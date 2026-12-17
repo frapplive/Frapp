@@ -1,11 +1,12 @@
 // Which legs the emulator proof runs (#8124), as the matrix
 // mobile-emulator-proof.yml's `proof` job takes.
 //
-// - A dispatch runs one leg with the inputs it was given.
-// - A pull request that changes the proof's own files runs both legs: the
-//   tree as it is (should pass) and the tree with #8052's fix reverted
-//   (should fail). The second leg calibrates the judge; it says nothing about
-//   the pull request's own change.
+// - A dispatch runs one leg with the inputs it was given: optionally with a
+//   commit reverted and `expect: fail`, a hand calibration on a real bug.
+// - A pull request that changes the proof's own files runs the healthy leg,
+//   strict: a red verdict fails the job. (The fix-reverted calibration leg it
+//   also ran was deleted in #8103: the emulator never reproduced the hang it
+//   reverted, and the code that fix lived in is gone since the flip, #8157.)
 // - Any other pull request that changes `apps/mobile/**` runs the healthy leg
 //   only: does the app, with this change, still open channels in time. That
 //   leg is advisory: a red verdict warns and the job stays green
@@ -17,9 +18,6 @@
 
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 
-/** The commit whose revert brings the 2026-12-15 channel hang back (#8052). */
-export const HANG_FIX = "37c00e4";
-
 /**
  * @param {{ event: string, proofChanged: boolean, revert?: string, expect?: string }} input
  * @returns {Array<{ tree: string, revert: string, expect: string, advisory: boolean }>}
@@ -28,14 +26,8 @@ export function legs({ event, proofChanged, revert = "", expect = "pass" }) {
   if (event === "workflow_dispatch") {
     return [{ tree: "dispatched", revert, expect: expect === "fail" ? "fail" : "pass", advisory: false }];
   }
-  // Calibrating the judge is the proof's own business, so its legs stay red when they miss.
-  if (proofChanged) {
-    return [
-      { tree: "healthy", revert: "", expect: "pass", advisory: false },
-      { tree: "fix-reverted", revert: HANG_FIX, expect: "fail", advisory: false },
-    ];
-  }
-  return [{ tree: "healthy", revert: "", expect: "pass", advisory: true }];
+  // A change to the proof itself is the proof's own business, so its leg stays red when it misses.
+  return [{ tree: "healthy", revert: "", expect: "pass", advisory: !proofChanged }];
 }
 
 if (isInvokedDirectly(import.meta.url)) {
