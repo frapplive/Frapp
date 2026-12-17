@@ -55,7 +55,7 @@ import {
 import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { Button, IconButton } from "../ui/button";
 import { Symbol } from "../ui/symbol";
-import { placeInSeen, useHeldInView } from "./held-in-view";
+import { placedOffset, placeInSeen, useHeldInView } from "./held-in-view";
 import type { JumpLanding, JumpNotice } from "./message-jump";
 import type { AlbumOfferKit } from "./album-offer";
 import { MessageRow, type RowKit } from "./message-row";
@@ -231,14 +231,6 @@ export function Timeline({
         : null,
     [rows, movedIn, hasOlder],
   );
-  const {
-    listRef,
-    jumpToMessage: jumpInList,
-    onScrollToIndexFailed,
-  } = useJumpToMessage<FlatList<Item>>(
-    useMemo(() => items.map((item) => item.row), [items]),
-    channelId,
-  );
   // The glass header and the composer float over the list's ends (#7834):
   // its content keeps their room, so the newest message rests over the
   // composer and the oldest under the header, and everything between
@@ -250,6 +242,45 @@ export function Timeline({
   useEffect(() => {
     chromeRef.current = chrome;
   }, [chrome]);
+  // What the list has drawn: its own length, its foot's (the moved-in
+  // tiles and the held message's room), and each row's by key. A jump to a
+  // row drawn with every row under it is placed from these
+  // (`placedOffset`), so a row near the newest message asked to the top of
+  // the screen leaves the list at the newest message, rather than the
+  // header's height past it, the newest messages under the composer.
+  const drawn = useRef({ list: 0, foot: 0, rows: new Map<string, number>() });
+  const itemsRef = useRef(items);
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
+  const offsetOfRow = useCallback((index: number, placement: JumpPlacement) => {
+    const { list, foot, rows: lengths } = drawn.current;
+    const drawnItems = itemsRef.current;
+    const lengthOf = (at: number) => {
+      const item = drawnItems[at];
+      return item ? lengths.get(item.row.message.client_message_id) : null;
+    };
+    const length = lengthOf(index);
+    if (list <= 0 || length == null) return null;
+    // The list's foot is its content's start: the composer's room, then
+    // the foot, then the rows newest first.
+    let start = chromeRef.current.bottom + foot;
+    for (let at = 0; at < index; at += 1) {
+      const under = lengthOf(at);
+      if (under == null) return null;
+      start += under;
+    }
+    return placedOffset({ start, length }, list, placement);
+  }, []);
+  const {
+    listRef,
+    jumpToMessage: jumpInList,
+    onScrollToIndexFailed,
+  } = useJumpToMessage<FlatList<Item>>(
+    useMemo(() => items.map((item) => item.row), [items]),
+    channelId,
+    offsetOfRow,
+  );
   const jumpToMessage = useCallback(
     (messageId: string, placement?: JumpPlacement) =>
       jumpInList(
@@ -447,7 +478,13 @@ export function Timeline({
       const held = item.row.message.id === heldId;
       const arrivals = movedInBefore(items.length - 1 - index);
       return (
-        <View ref={held ? heldRow : undefined} collapsable={false}>
+        <View
+          ref={held ? heldRow : undefined}
+          collapsable={false}
+          onLayout={(event) => {
+            drawn.current.rows.set(key, event.nativeEvent.layout.height);
+          }}
+        >
           {arrivals.tiles}
           {item.startsDay && !arrivals.rowDayDrawn ? (
             <DayLine label={dayDividerLabel(item.row.message.created_at)} />
@@ -556,13 +593,20 @@ export function Timeline({
           // The foot of the inverted list: room for the sheet while a
           // message is held.
           ListHeaderComponent={
-            <>
+            <View
+              onLayout={(event) => {
+                drawn.current.foot = event.nativeEvent.layout.height;
+              }}
+            >
               {movedInBefore(rows.length).tiles}
               {room > 0 ? (
                 <View style={{ height: room }} testID="held-room" />
               ) : null}
-            </>
+            </View>
           }
+          onLayout={(event) => {
+            drawn.current.list = event.nativeEvent.layout.height;
+          }}
           onEndReached={onEndReached}
           onEndReachedThreshold={0.5}
           onScrollBeginDrag={onScrollBeginDrag}

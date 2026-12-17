@@ -50,6 +50,31 @@ export function placeInSeen(
 }
 
 /**
+ * The scroll offset that puts a drawn row where a placement (`placeInSeen`'s)
+ * asks, on a list `listLength` long: `scrollToIndex`'s sum, floored at 0
+ * once the whole of it is taken, so a row that can't come that far (one near
+ * the newest message, asked to the top of the screen) leaves the list at the
+ * newest message. `scrollToIndex` floors it before taking `viewOffset` off,
+ * and the open on a few new messages put the newest of them under the
+ * composer by the header's height. `row.start` is how far the row's cell
+ * starts from the list's foot, padding included.
+ */
+export function placedOffset(
+  row: { start: number; length: number },
+  listLength: number,
+  placement: { viewPosition: number; viewOffset?: number },
+): number {
+  return Math.max(
+    0,
+    Math.round(
+      row.start -
+        placement.viewPosition * (listLength - row.length) -
+        (placement.viewOffset ?? 0),
+    ),
+  );
+}
+
+/**
  * When the sheet and a closing keyboard have both come to rest, in ms: the
  * wait legacy's `SETTLE_MS` names.
  */

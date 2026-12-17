@@ -21,6 +21,16 @@ export interface JumpPlacement {
 
 const MIDDLE: JumpPlacement = { viewPosition: 0.5 };
 
+/**
+ * Where the list's own drawn rows put a placed row, as a scroll offset, or
+ * `null` when it can't say (the rows up to it not drawn yet), and the jump
+ * leaves it to `scrollToIndex`.
+ */
+export type PlacedOffset = (
+  index: number,
+  placement: JumpPlacement,
+) => number | null;
+
 /** How long the fallback waits for rows near the target to render. */
 export const JUMP_RETRY_MS = 100;
 
@@ -37,17 +47,26 @@ export const JUMP_RETRY_MS = 100;
  * nothing catches it. A channel switch (`resetKey`), which also gives the
  * thread a fresh list, or unmount cancels a pending retry.
  *
+ * `placedOffset`, where the list can say, works out the offset itself and
+ * scrolls there instead: `scrollToIndex` floors its offset at 0 before it
+ * takes `viewOffset` off, so a row near the newest message placed with a
+ * negative `viewOffset` lands that far past the newest, and the newest
+ * messages sit under the composer (the new timeline's, `placeInSeen`).
+ *
  * Kept out of `app/(app)/chat-thread.tsx` so it can be tested.
  */
 export function useJumpToMessage<L extends JumpableList>(
   rows: readonly { message: { id: string } }[],
   resetKey: string | null,
+  placedOffset?: PlacedOffset,
 ) {
   const listRef = useRef<L>(null);
   const rowsRef = useRef(rows);
+  const placedOffsetRef = useRef(placedOffset);
   useEffect(() => {
     rowsRef.current = rows;
-  }, [rows]);
+    placedOffsetRef.current = placedOffset;
+  }, [rows, placedOffset]);
   const targetRef = useRef<string | null>(null);
   // Where the jump puts the row: the middle by default. The message menu
   // (#5479) brings a row to the bottom (0) or top (1) of an inverted list,
@@ -64,6 +83,20 @@ export function useJumpToMessage<L extends JumpableList>(
   const indexOf = (messageId: string) =>
     rowsRef.current.findIndex((row) => row.message.id === messageId);
 
+  // To the row at `index`, placed as the jump asks.
+  const scrollTo = (index: number) => {
+    const place = placeRef.current;
+    const offset = placedOffsetRef.current?.(index, place) ?? null;
+    if (offset !== null) {
+      listRef.current?.scrollToOffset({
+        offset,
+        animated: place.animated ?? true,
+      });
+      return;
+    }
+    listRef.current?.scrollToIndex({ index, animated: true, ...place });
+  };
+
   const jumpToMessage = useCallback(
     (messageId: string, placement?: JumpPlacement) => {
       const index = indexOf(messageId);
@@ -71,11 +104,7 @@ export function useJumpToMessage<L extends JumpableList>(
       cancelRetry();
       targetRef.current = messageId;
       placeRef.current = placement ?? MIDDLE;
-      listRef.current?.scrollToIndex({
-        index,
-        animated: true,
-        ...placeRef.current,
-      });
+      scrollTo(index);
     },
     [cancelRetry],
   );
@@ -94,11 +123,7 @@ export function useJumpToMessage<L extends JumpableList>(
         retryRef.current = null;
         const index = indexOf(target);
         if (index === -1) return;
-        listRef.current?.scrollToIndex({
-          index,
-          animated: true,
-          ...placeRef.current,
-        });
+        scrollTo(index);
       }, JUMP_RETRY_MS);
     },
     [],

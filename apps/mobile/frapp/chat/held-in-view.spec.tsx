@@ -13,6 +13,7 @@ import {
   heldLift,
   heldPlacement,
   heldRoom,
+  placedOffset,
   placeInSeen,
   seenFrame,
   useHeldInView,
@@ -43,6 +44,24 @@ describe("placing a row where it shows, under floating chrome (#7834)", () => {
     expect(
       placeInSeen({ viewPosition: 0, viewOffset: 40 }, chrome).viewOffset,
     ).toBe(130);
+  });
+
+  it("leaves a new message near the foot at the newest, not the header's height past it", () => {
+    // An 874-point list; the composer's room (90) is the content's start.
+    // The "New" line's row, the newest, 120 tall, asked to the top: it
+    // can't come that far, so the list stays at the newest message.
+    // `scrollToIndex` floored before taking the offset off: 100, the
+    // header's height, which put that row under the composer.
+    const top = placeInSeen({ viewPosition: 1 }, chrome);
+    expect(placedOffset({ start: 90, length: 120 }, 874, top)).toBe(0);
+    // Close enough to the top to need part of the way: only that part.
+    expect(placedOffset({ start: 690, length: 120 }, 874, top)).toBe(36);
+    // Far up the history: what `scrollToIndex` gives, 2000 − 754 + 100.
+    expect(placedOffset({ start: 2000, length: 120 }, 874, top)).toBe(1346);
+    // A foot placement over the composer: the row's start, less its room.
+    const foot = placeInSeen({ viewPosition: 0 }, chrome);
+    expect(placedOffset({ start: 90, length: 120 }, 874, foot)).toBe(0);
+    expect(placedOffset({ start: 500, length: 120 }, 874, foot)).toBe(410);
   });
 
   it("changes nothing where nothing floats", () => {

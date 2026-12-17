@@ -65,6 +65,44 @@ describe("useJumpToMessage", () => {
     });
   });
 
+  it("scrolls to the offset the list works out, where it can", () => {
+    const list = fakeList();
+    const placed = vi.fn((index: number) => (index === 2 ? 0 : null));
+    const hook = renderHook(() =>
+      useJumpToMessage<JumpableList>(
+        rows("a", "b", "c", "d"),
+        "chan-1",
+        placed,
+      ),
+    );
+    (hook.result.current.listRef as { current: JumpableList | null }).current =
+      list;
+    act(() =>
+      hook.result.current.jumpToMessage("c", {
+        viewPosition: 1,
+        viewOffset: -100,
+        animated: false,
+      }),
+    );
+    expect(placed).toHaveBeenLastCalledWith(2, {
+      viewPosition: 1,
+      viewOffset: -100,
+      animated: false,
+    });
+    expect(list.scrollToOffset).toHaveBeenCalledWith({
+      offset: 0,
+      animated: false,
+    });
+    expect(list.scrollToIndex).not.toHaveBeenCalled();
+    // Where it can't say, `scrollToIndex` places it.
+    act(() => hook.result.current.jumpToMessage("d"));
+    expect(list.scrollToIndex).toHaveBeenCalledWith({
+      index: 3,
+      animated: true,
+      viewPosition: 0.5,
+    });
+  });
+
   it("does nothing for a message that isn't a row", () => {
     const { result, list } = setup();
     act(() => result.current.jumpToMessage("zz"));
