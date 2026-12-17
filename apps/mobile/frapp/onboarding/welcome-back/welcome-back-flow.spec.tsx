@@ -48,8 +48,8 @@ import {
 } from "./welcome-back-memory";
 
 /**
- * Where Continue landed (`landInApp`): a tab straight, any other page pushed
- * over Chat home, so Back stays in Frapp.
+ * Where Continue landed (`landInApp`): a tab straight, any other page in one
+ * replace with the tabs under it, so Back stays in Frapp.
  */
 function expectLanded(
   router: ReturnType<typeof useRouter>,
@@ -57,11 +57,10 @@ function expectLanded(
 ) {
   if (page === HOME_PATH || page === TABS.messages.path) {
     expect(router.replace).toHaveBeenCalledWith(page);
-    expect(router.push).not.toHaveBeenCalled();
-    return;
+  } else {
+    expect(router.replace).toHaveBeenCalledWith(page, { withAnchor: true });
   }
-  expect(router.replace).toHaveBeenCalledWith(HOME_PATH);
-  expect(router.push).toHaveBeenCalledWith(page);
+  expect(router.push).not.toHaveBeenCalled();
 }
 
 const base: WelcomeBackData = {

@@ -3,27 +3,25 @@ import { landInApp } from "./land-in-app";
 import { CALENDAR_TASKS_PATH, channelPath, HOME_PATH, TABS } from "./places";
 
 function fakeRouter() {
-  return { replace: vi.fn(), push: vi.fn() };
+  return { replace: vi.fn() };
 }
 
 describe("landInApp", () => {
-  it("puts Chat home under a page, then pushes the page over it", () => {
+  it("opens a page in one replace, with the tabs under it", () => {
     const router = fakeRouter();
     landInApp(router, channelPath("ch-general"));
-    expect(router.replace).toHaveBeenCalledWith(HOME_PATH);
-    expect(router.push).toHaveBeenCalledWith(channelPath("ch-general"));
-    expect(router.replace.mock.invocationCallOrder[0]).toBeLessThan(
-      router.push.mock.invocationCallOrder[0]!,
-    );
+    expect(router.replace).toHaveBeenCalledTimes(1);
+    expect(router.replace).toHaveBeenCalledWith(channelPath("ch-general"), {
+      withAnchor: true,
+    });
   });
 
-  it("goes to a tab straight, never pushing it over the tabs", () => {
+  it("goes to a tab straight", () => {
     const router = fakeRouter();
     landInApp(router, TABS.messages.path);
-    expect(router.replace).toHaveBeenCalledWith(TABS.messages.path);
+    expect(router.replace).toHaveBeenLastCalledWith(TABS.messages.path);
     landInApp(router, CALENDAR_TASKS_PATH);
-    expect(router.replace).toHaveBeenCalledWith(CALENDAR_TASKS_PATH);
-    expect(router.push).not.toHaveBeenCalled();
+    expect(router.replace).toHaveBeenLastCalledWith(CALENDAR_TASKS_PATH);
   });
 
   it("is Chat home with no page", () => {
@@ -32,6 +30,5 @@ describe("landInApp", () => {
     landInApp(router, null);
     expect(router.replace).toHaveBeenCalledTimes(2);
     expect(router.replace).toHaveBeenCalledWith(HOME_PATH);
-    expect(router.push).not.toHaveBeenCalled();
   });
 });

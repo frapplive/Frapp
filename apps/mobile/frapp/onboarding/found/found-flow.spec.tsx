@@ -499,10 +499,11 @@ describe("the phone's founder's path", () => {
     ];
     await press.press(FOUND_WORDS.open("Northfield"));
     await press.press(FOUND_WORDS.later);
-    expect(router.replace).toHaveBeenCalledWith("/chat");
-    expect(router.push).toHaveBeenCalledWith(
+    expect(router.replace).toHaveBeenCalledWith(
       expect.stringContaining("channel=c-ann"),
+      { withAnchor: true },
     );
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it("draws the gable's chapter as chapters.name will name it, on every step", async () => {
@@ -600,12 +601,13 @@ describe("the phone's founder's path", () => {
     await press.press(FOUND_WORDS.open("Northfield"));
     expect(swipeHeld()).toBe(true);
     await pressBack();
-    expect(router.replace).toHaveBeenCalledWith("/chat");
     expect(router.replace).not.toHaveBeenCalledWith("/join");
     expect(router.back).not.toHaveBeenCalled();
-    expect(router.push).toHaveBeenCalledWith(
+    expect(router.replace).toHaveBeenCalledWith(
       expect.stringContaining("channel=c-ann"),
+      { withAnchor: true },
     );
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it("with Bring them in up, back closes the sheet rather than leaving", async () => {
@@ -664,10 +666,11 @@ describe("the phone's founder's path", () => {
     expect(words()).toContain(FOUND_WORDS.movedIn("Chris Okafor"));
     expect(words()).toContain(FOUND_WORDS.movedInClass("Fall 2024"));
     await press.press(FOUND_WORDS.openChapter("Northfield"));
-    expect(router.replace).toHaveBeenCalledWith("/chat");
-    expect(router.push).toHaveBeenCalledWith(
+    expect(router.replace).toHaveBeenCalledWith(
       expect.stringContaining("channel=c-ann"),
+      { withAnchor: true },
     );
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it("holds Share until the founder's link is there", async () => {
