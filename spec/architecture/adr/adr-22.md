@@ -132,6 +132,9 @@ correlation (no distinct id, no Sentry user). Each app still constructs its own
 vendor client (`posthog-js` / `posthog-react-native`) and calls
 `Sentry.init`. The WS7 copy of the web adapter was the clone that
 breached the jscpd ratchet; the package is the cutover, not a second copy.
+(Correction 2026-12-16: the jscpd CI check and its threshold were removed in #8123; duplication is
+now handled in review and the weekly hygiene scan,
+[`quality-gates.md` § jscpd](../../../docs/ci-cd/quality-gates.md#jscpd--duplicate-detection).)
 
 **Alternatives rejected.**
 

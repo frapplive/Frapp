@@ -2038,7 +2038,7 @@ test("readRequiredChecks: the newest run of a re-run check decides", async () =>
 test("readRequiredChecks: a never-reported check is missing; a non-required failure does not count", async () => {
   const runs = [
     ...checkRuns().filter((run) => run.name !== "landing-fold"),
-    { name: "duplicate-detection", status: "completed", conclusion: "failure" },
+    { name: "migration-lock-safety", status: "completed", conclusion: "failure" },
   ];
   assert.equal(await stateOf({ check_runs: runs }), "missing");
   assert.equal(await stateOf({ check_runs: [] }), "missing");

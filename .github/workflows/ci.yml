@@ -846,43 +846,6 @@ jobs:
         # above passes with or without them (#3219).
         run: npm run check:dep-cruiser:rules
 
-  # ── Duplicate detection (jscpd) ─────────────────────────────────────────
-  # Advisory, so absent from required-checks.mjs (docs/ci-cd/quality-gates.md
-  # § jscpd). A breach fails the job visibly; never add `continue-on-error`, which
-  # would turn it green.
-  duplicate-detection:
-    needs: changes
-    # Not in the merge queue (#7326): advisory, so a queue run can't act on it,
-    # and its runner slot delays the required jobs. The PR's own run reports it.
-    if: ${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name != 'merge_group') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - name: Setup Node and install dependencies
-        uses: ./.github/actions/node-setup
-        with:
-          install: ci
-
-      - name: Check duplication against the repo-wide threshold
-        run: npm run check:duplication
-
-      # The clone-by-clone detail is in the JSON report, so upload it on failure too.
-      - name: Upload duplication report
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: jscpd-report
-          path: .jscpd/
-          if-no-files-found: ignore
-          retention-days: 14
-
   # ── Migration safety ────────────────────────────────────────────────────
   migration-safety:
     needs: changes

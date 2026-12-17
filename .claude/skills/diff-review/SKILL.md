@@ -1,8 +1,8 @@
 ---
 name: diff-review
 description: >
-  Review the current working diff for correctness bugs, security holes, and cleanups before
-  pushing. Use before any git push, when the pre-push review gate blocks a push, and whenever
+  Review the current working diff against its issue's acceptance criteria, for correctness bugs,
+  and for logic that already has a home, before pushing; never for style. Use before any git push, when the pre-push review gate blocks a push, and whenever
   asked to review uncommitted or unpushed work on this branch.
 argument-hint: "[full] [<target>]"
 allowed-tools: Agent, Task, Workflow, Read, Grep, Glob, Edit, Write, ReportFindings, Bash(git diff *), Bash(git show *), Bash(git log *), Bash(git status *), Bash(git rev-parse *), Bash(git merge-base *), Bash(git fetch origin main), Bash(node scripts/diff-review-scope.mjs*), Bash(npm run check:*)
@@ -46,8 +46,10 @@ node scripts/diff-review-scope.mjs        # --full forces a full review
 ```
 
 It prints one JSON line: `mode`, `review`, `base`, `head`, `branchBase`, `reviewed`, `root`,
-`files`, `changedLines`, `dirty`, `ui`. `ui` is true when the diff touches a screen (the apps' UI
-or the shared packages that shape one), which brings in the UI and UX angle. Use its SHAs as given and never re-resolve `origin/main`: a
+`files`, `changedLines`, `dirty`, `ui`, `sensitive`. `ui` is true when the diff touches a screen (the apps' UI
+or the shared packages that shape one), which brings in the UI and UX angle. `sensitive` is true
+unless the diff is only screens, prose and tests: anything else (the API, `supabase/`, the console's
+server, CI, hooks, scripts, config) brings in the invariants finder. Use its SHAs as given and never re-resolve `origin/main`: a
 background fetch can move it mid-review. State the scope in one line, then:
 
 | `mode` / `review` | Means | Do |
@@ -64,14 +66,33 @@ holds your fix commits and anything a merge commit changed by hand, but none of 
 (`package-lock.json`, `openapi.json`) count toward `files` but not `changedLines`.
 
 If you must review a dirty tree (`dirty: true`), say so. An explicit `<target>` (a ref or range)
-replaces the script: review exactly that as in §2, passing `{ mode: 'full', base, head, ui }` with
-pinned SHAs (`ui: true` when the range touches a screen), and write no marker, because it isn't the commit a push publishes.
+replaces the script: review exactly that as in §2, passing `{ mode: 'full', base, head, ui, sensitive }` with
+pinned SHAs (`ui: true` when the range touches a screen, `sensitive: false` only when it is screens,
+prose and tests alone), and write no marker, because it isn't the commit a push publishes.
 
 ## 2. Workflow round
 
-Bundled `diff-finder`s cover every angle in [`angles.md`](angles.md), one more checks
-acceptance criteria and test adequacy in its own worktree, and when `ui` is true one more uses the
-changed screens as a member would ([`angles.md` § UI and UX](angles.md#ui-and-ux)). Each flagged line then goes
+A review reports three things, in this order, and no style
+([`angles.md`](angles.md); Paul, 2026-12-16):
+
+1. **Criteria** the issue asked for that the diff doesn't meet, or doesn't show it meets.
+2. **Correctness** bugs with a concrete failure scenario.
+3. **One home**: logic that already has one, or is written twice for web and phone.
+
+**Start from the brief.** Before scoping, find the issue the branch closes (`Fixes #N` in its
+commits, or the issue the session checked in on). Read it with the console's `get_issue`, and its
+plan with `get_plan` when the console has one; without the console, read the GitHub issue. List its
+"Done when" or acceptance lines word for word: they are `acceptance`. Write `howItRan`: the "How it
+ran" text you will put in the pull request (the web walk and what it showed, the emulator run's
+link, or "not run on a phone"). The review runs before the pull request exists, so this is that
+section's draft. A routine's own PR with no issue passes neither, and the criteria finder reads the
+commit messages instead.
+
+The correctness finders (two, or one under 150 changed lines and in a delta round) hold the code
+angles and the one-home question. One more checks the criteria and test adequacy in its own
+worktree. One more holds the sensitive invariants when `sensitive` is true, and one more uses the
+changed screens as a member would when `ui` is true
+([`angles.md` § UI and UX](angles.md#ui-and-ux)), reporting as criteria. Each flagged line then goes
 to an independent `claim-verifier`. A finding it refutes goes to a second verifier on a different
 lens, and a finding is dropped only when both refute it. [`frapp-review.js`](../../workflows/frapp-review.js)
 owns the bundles, caps and verify rule, and [ADR-23](../../../spec/architecture/adr/adr-23.md) says
@@ -84,7 +105,8 @@ arguments of the command that called you such as `/next ultracode`, or the user 
 ```js
 Workflow({ name: 'frapp-review', args: {
   ...scope,                   // the JSON line from scripts/diff-review-scope.mjs, unchanged
-  acceptance: '<the issue's acceptance criteria, when there is an issue>',
+  acceptance: '<the issue's "Done when" lines, word for word, when there is an issue>',
+  howItRan: '<the "How it ran" text the pull request will carry>',
   // model: 'opus',           // only when this chat runs on Fable; see below
 } })
 ```
@@ -94,7 +116,7 @@ the efforts the workflow already sets (Paul, 2026-11-30 and 2026-12-01: review f
 5.5 medium or high, not Fable); without `model` they run on the chat's model.
 
 Otherwise run the same round with the Agent tool: the `diff-finder`s `BUNDLES` names in that file,
-in one message (the acceptance-and-tests one with `isolation: "worktree"`), then one
+in one message (the criteria one with `isolation: "worktree"`), then one
 `claim-verifier` per flagged line with the prompts `judge()` writes.
 
 - Finders share this working tree, so they are read-only; only the worktree finder may mutate
@@ -106,14 +128,19 @@ in one message (the acceptance-and-tests one with `isolation: "worktree"`), then
 ## 3. Inline round
 
 Review the delta yourself: read `git diff <base> <head>` and the unchanged lines of each function it
-touches, and check it against every angle in [`angles.md`](angles.md) that applies. Don't spawn
-agents. You are reviewing your own fix, so look hardest at what it removed and at its callers, not
-only at whether the finding it answered went away. Report only what has a concrete failure scenario.
+touches, and check it for the same three groups: the brief's criteria, correctness, one home, with
+every angle in [`angles.md`](angles.md) that applies. Don't spawn agents. You are reviewing your own
+fix, so look hardest at what it removed and at its callers, not only at whether the finding it
+answered went away. Report only what has an unmet criterion, a concrete failure scenario, or a
+second home; never style.
 
 ## 4. Report and act
 
-Report once with `ReportFindings`, most severe first: correctness and security above cleanups,
-`CONFIRMED` above `PLAUSIBLE`, with `verdict` set on each finding from a workflow round. Merge
+Report once with `ReportFindings`, in group order: criteria, then correctness, then one home (the
+workflow returns `kept` sorted that way, with `group` on each), and within a group `CONFIRMED` above
+`PLAUSIBLE`. Set `category` to the finding's group (`criteria`, `correctness` or `one-home`) and
+`verdict` on each finding from a workflow round. Say an empty group in one line before the call
+("criteria: all met"; the workflow's `groups` has the counts), so a clean result is visible. Merge
 findings that share a root cause, and report every one that survived; there is no cap. Pass an empty array when nothing survived. If `ReportFindings` is
 unavailable, write a numbered list with file, line, verdict, summary and failure scenario. Always
 emit one or the other, because silence is indistinguishable from a clean diff.

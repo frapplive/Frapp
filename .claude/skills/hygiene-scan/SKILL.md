@@ -49,7 +49,7 @@ It holds only while every run is grounded, whole-pattern, verified, reviewed, an
 
 **May edit:** `apps/**` and `packages/**` code and tests; in `scripts/**`, dead code and stale
 allowlist entries only (the check, CI and deploy scripts are the gates); gate baselines, downward
-only (`scripts/dependency-cruiser-known-violations.json`, the `.jscpd.json` threshold); path
+only (`scripts/dependency-cruiser-known-violations.json`); path
 citations in any doc, `spec/behavior/**` included, when a fix moves a file, and the relevant `docs/`
 file when a fact it states moved; this skill directory.
 
@@ -131,7 +131,7 @@ never finishes is a finding for the owner.
 | Types | `npm run check-types` | clean |
 | Lint | `npm run lint` | clean, plus the `apps/api` warning count: its lint script has no `--max-warnings 0`, so warnings pass silently, and the run must not add one |
 | Layering | `npm run check:dep-cruiser` | violation / baselined / new counts. The baseline is empty, so expect `0 violation(s), 0 baselined, 0 new`; non-zero violations are a regression on `main` to report, and non-zero baselined means someone re-recorded instead of fixing |
-| Duplication | `npm run check:duplication` | the percentage and clone list (`npx jscpd --config .jscpd.json --reporters consoleFull` shows every clone) |
+| Duplication | `npm run check:duplication` (a report: no threshold, no CI job since #8123) | the percentage and the clone list (`npx jscpd --config .jscpd.json --reporters consoleFull` shows every clone), above all the web/phone twin pairs |
 | Tests | `npm run test -w <workspace>` per workspace in the slice | pass, and the count |
 | Coverage ledgers | the backlog tables in [`tenant-scope-coverage.spec.ts`](../../../apps/api/src/infrastructure/supabase/repositories/tenant-scope-coverage.spec.ts), [`no-as-never.spec.ts`](../../../apps/api/src/infrastructure/supabase/repositories/no-as-never.spec.ts), [`dto-constraint-coverage.spec.ts`](../../../apps/api/src/interface/dtos/dto-constraint-coverage.spec.ts), [`signet.css.spec.ts`](../../../packages/theme/src/signet.css.spec.ts) | each deferred entry is a standing finding with its reason written |
 
@@ -212,9 +212,11 @@ rule.
   surface: its token files hold raw colours and sizes by design, and its own lint
   (`newTreeWebSyntax` and `newTreeMobileSyntax` in `packages/eslint-config/ui-rules.js`) rejects a
   raw colour or size anywhere else in it (`spec/ui/cutover.md` § The fence).
-- **L3 · Duplication and parallel paths.** jscpd sees textual clones of 50+ tokens, not the same
-  logic written twice: look for the repeated parse-and-guard, error translation, interval hook, or
-  permission unwrap, and for an old implementation live beside its replacement with no flag or
+- **L3 · Duplication and parallel paths.** Run `npm run check:duplication`: the largest non-test
+  twin pairs between `apps/web/frapp` and `apps/mobile/frapp` in its report are a candidate theme,
+  fixed by moving the logic into `@repo/hooks` (Phase 3 records the before and after). jscpd sees
+  textual clones of 50+ tokens, not the same logic written twice, so also look for the repeated
+  parse-and-guard, error translation, interval hook, or permission unwrap, and for an old implementation live beside its replacement with no flag or
   documented window (`ui-cutover` § Cutover deletes what it replaces).
 - **L4 · Layering.** `scripts/dependency-cruiser.cjs` is the enforced boundary; the audit skill's
   red flags (domain importing `@nestjs/*` or `@supabase/*`, a service importing a DTO) are the
@@ -226,7 +228,7 @@ rule.
   ledger entry whose reason no longer holds, a `TENANT_SCOPE_BACKLOG` repository that grew a write
   path. A consolidating fix ships a test for the helper when none exists; the repo's idiom is the
   tree-walking ledger spec, so extend one rather than inventing a new shape.
-- **L7 · The gates.** A stale baseline entry, a jscpd threshold that can drop, a
+- **L7 · The gates.** A stale baseline entry, a
   `scripts/npm-audit-allowlist.json` entry past its expiry. Ratchets move one way.
 
 ### What a finding looks like
@@ -284,8 +286,10 @@ pass; manufacturing a change to show work is a failure.
      `0 new`, and confirm the JSON diff is deletions only. The runner re-records every current
      violation, so a re-record with a new one present grows the baseline silently; a diff that adds
      an entry means back the fix out.
-   - `npm run check:duplication`: the percentage did not rise. After a consolidation, lower the
-     `.jscpd.json` threshold to just above the new number, never below.
+   - `npm run check:duplication` (a report; it exits 0 and gates nothing). When the theme is a
+     web/phone twin moved into `@repo/hooks` (or another shared package), as #7585 did, the pair
+     is gone from the clone list; record the before and after percentage in the PR body as a
+     measurement, not a bar.
    - `npm run check:api-contract` when anything under `apps/api/src` changed. A changed artifact
      means the contract changed; back the fix out.
    - `npm run test:ci-scripts` when `scripts/` changed; `npm run check:links` when a heading or

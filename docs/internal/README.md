@@ -3,8 +3,8 @@
 Environment reference and the documentation conventions. Grouped by area.
 
 - **Conventions:** [`DOCUMENTATION_CONVENTIONS.md`](DOCUMENTATION_CONVENTIONS.md) — the placement map
-  and the documentation standard (read before adding any doc). It is a convention the docs angle in
-  `diff-review` reviews, not a rule CI enforces.
+  and the documentation standard (read before adding any doc). It is a convention writers apply, not a rule CI
+  enforces; `diff-review` checks only the references a diff breaks.
 - **Decisions behind `AGENTS.md`:** [`decisions.md`](decisions.md) — the dated rulings `AGENTS.md` was
   cut down from (#8125), word for word, grouped by subject: who decided each rule, when and why.
 - **Drafts pending a decision:** [`school-layer-compliance-draft.md`](school-layer-compliance-draft.md) — DRAFT,

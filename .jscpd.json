@@ -22,6 +22,5 @@
   "absolute": false,
   "gitignore": true,
   "minLines": 5,
-  "minTokens": 50,
-  "threshold": 3.3
+  "minTokens": 50
 }

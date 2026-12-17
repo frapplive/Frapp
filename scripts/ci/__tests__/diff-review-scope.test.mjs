@@ -5,7 +5,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync 
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { INLINE_MAX_LINES, checkCommit, resolveScope, touchesUi, writeMarker } from "../../diff-review-scope.mjs";
+import { INLINE_MAX_LINES, checkCommit, resolveScope, touchesSensitive, touchesUi, writeMarker } from "../../diff-review-scope.mjs";
 
 // Each test builds a throwaway repo: `main` is the fork point, mirrored to refs/remotes/origin/main
 // so the default baseRef resolves, and the feature branch adds commits on top.
@@ -333,6 +333,50 @@ test("an uncommitted screen edit makes ui true while the tree is dirty", (t) => 
   assert.equal(resolveScope({ cwd: r.dir }).ui, false);
   writeFileSync(path.join(r.dir, "apps/mobile/frapp/chat/composer.tsx"), "y\n");
   assert.equal(resolveScope({ cwd: r.dir }).ui, true);
+});
+
+test("sensitive is false only when the diff is screens, prose and tests", (t) => {
+  const r = repo();
+  t.after(r.cleanup);
+  r.commit("apps/web/frapp/a.tsx", "x\n");
+  r.commit("apps/api/README.md", "x\n");
+  assert.equal(resolveScope({ cwd: r.dir }).sensitive, false);
+  writeFileSync(path.join(r.dir, "apps/web/frapp/a.tsx"), "y\n");
+  assert.equal(resolveScope({ cwd: r.dir }).sensitive, false, "a dirty screen edit is not sensitive");
+  r.commit("supabase/migrations/1_x.sql", "x\n");
+  assert.equal(resolveScope({ cwd: r.dir }).sensitive, true);
+});
+
+test("an uncommitted sensitive edit makes sensitive true while the tree is dirty", (t) => {
+  const r = repo();
+  t.after(r.cleanup);
+  r.commit("apps/api/src/a.ts", "x\n");
+  r.commit("apps/web/frapp/a.tsx", "x\n");
+  r.mark(r.commit("apps/web/frapp/a.tsx", "y\n"));
+  r.commit("apps/web/frapp/a.tsx", "z\n");
+  assert.equal(resolveScope({ cwd: r.dir }).sensitive, false, "the delta since the review is a screen");
+  writeFileSync(path.join(r.dir, "apps/api/src/a.ts"), "y\n");
+  assert.equal(resolveScope({ cwd: r.dir }).sensitive, true);
+});
+
+test("touchesSensitive covers the API, migrations, console server, validation, CI and secrets tooling", () => {
+  for (const file of [
+    "apps/api/src/main.ts",
+    "supabase/migrations/20261216_x.sql",
+    "apps/console/src/agent-mcp.ts",
+    "packages/validation/src/limits.ts",
+    ".github/workflows/ci.yml",
+    ".github/actions/infisical-secrets/action.yml",
+    ".githooks/pre-commit",
+    ".gitleaks.toml",
+    ".infisical.json",
+    "scripts/scan-secrets.mjs",
+    "scripts/ci/deploy-cloud-run.mjs",
+    "apps/web/lib/assert-production-public-env.js",
+    "apps/web/app/api/health/route.ts",
+  ]) assert.equal(touchesSensitive(file), true, file);
+  for (const file of ["apps/console/web/src/work.tsx", "apps/web/frapp/tasks/task-page.tsx", "apps/mobile/frapp/chat/composer.tsx", "apps/api/README.md", "docs/ci-cd/quality-gates.md", "apps/api/src/a.spec.ts"])
+    assert.equal(touchesSensitive(file), false, file);
 });
 
 test("touchesUi covers the apps' screens and the packages that shape them", () => {

@@ -94,5 +94,6 @@ is caught by nothing.
 
 What closes that is [`DOCUMENTATION_CONVENTIONS.md`](../internal/DOCUMENTATION_CONVENTIONS.md) — one
 canonical place per fact, and verify a claim against whatever owns it before you act on it — read
-when you rely on a doc, and applied to a diff by the docs angle in
-[`diff-review`](../../.claude/skills/diff-review/angles.md) before a push.
+when you rely on a doc. Before a push, the docs references angle in
+[`diff-review`](../../.claude/skills/diff-review/angles.md) checks only the references a diff
+breaks; since 2026-12-16 it no longer judges placement.

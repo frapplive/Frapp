@@ -444,8 +444,9 @@ gate's bypass (`--no-verify`) doesn't fit its first push. Never
 delete, revert, stash, or gitignore a file to make it pass. If the gate objects to a file, review the
 file.
 
-Pass every member's acceptance criteria as `acceptance` to every workflow round, so its
-acceptance-and-tests finder checks them. A second review on
+Pass every member's "Done when" lines, word for word, as `acceptance`, and the "How it ran" draft
+for the PR as `howItRan`, to every workflow round, so its criteria finder checks them
+([`diff-review` § 2](../skills/diff-review/SKILL.md#2-workflow-round)). A second review on
 top of it is your call (ADR-23 amendment 3); weigh it against what the gate covered, and remember no
 human reads the diff before the PR. A `PLAUSIBLE` finding you can't settle here goes in the
 PR body under *Flagged for review*; that valve is what lets a run finish instead of stopping to ask.

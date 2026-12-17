@@ -22,7 +22,6 @@ baseline story actually supports.
 | The phone app's walk | `.maestro/proof/channel-hang.yaml` on an Android emulator, judged by `scripts/ci/emulator-open-times.mjs` | `Emulator proof (healthy)` in [`mobile-emulator-proof.yml`](../../.github/workflows/mobile-emulator-proof.yml), on PRs that change `apps/mobile/**` | **Advisory** | Runs the change instead of reading it (#8124). A red verdict on a phone PR warns and leaves the job green. Becomes required by the rule in [§ The emulator walk](#the-emulator-walk) |
 | Stitch rules: lane, overlap and spec on a Stitch Loop pull request | `STITCH_RULES_DRY_RUN=1 PULL_NUMBER=<n> node scripts/ci/stitch-rules.mjs` (with `GITHUB_TOKEN` and `GITHUB_REPOSITORY`) | the `Stitch rules` check run, posted by [`stitch-rules.yml`](../../.github/workflows/stitch-rules.yml) on `stitch/…` pull requests only | **Advisory** | New with #7774 and not yet proven: whether Stitch fixes a red check that is not required is still to be seen on a live pull request, and a wrong required check would block every Stitch pull request. It runs after PR base guard, never in the merge queue, so making it required first needs a `merge_group` pass. Rules and how to change one: [`stitch-loop.md` § The Stitch rules check](stitch-loop.md#the-stitch-rules-check) |
 | Web and phone pairs: each registered pair's shells, contract specs and glyphs (#7629) | each pair's contract specs (the composer's: `npm run test -w apps/web -- frapp/chat/composer-files.spec.tsx` and `npm run test -w apps/mobile -- frapp/chat/composer.spec.tsx`); `npm run check:ui-rules` (lint probes plus [`ui-pairs.test.mjs`](../../scripts/ui-pairs.test.mjs)) | `web-tests`, `mobile-validate` and `mobile-tests-tokyo` run the contract specs; `lint-and-typecheck` runs `check:ui-rules` and the notice | **Required**; the one-side notice (`UI pairs (advisory)`) is advisory | Nothing to grandfather: the composer, the one registered pair, passed when it landed. A one-side change is only flagged (Paul, 2026-12-13) because a one-app fix is real and the contract catches drift itself. Register: [`ui-pairs.js`](../../packages/eslint-config/ui-pairs.js) |
-| jscpd duplication | `npm run check:duplication` | `duplicate-detection` | **Advisory** | No clone-level baseline exists; a repo-wide % is too coarse to block on |
 | knip dead code | `npm run check:knip` | none | **Advisory**, local only | Reports unused files, exports and dependencies; [`knip.jsonc`](../../knip.jsonc) says why each exception exists. Not in CI until its backlog is cleared or given reasoned exceptions (#4544). What remains is the Ask agent's unused exports and types, held while #4898's slices are open; an export kept on purpose carries a `@public` (or, for a deliberate second name, `@alias`) JSDoc tag with its reason |
 | Migration corpus + RLS posture, the role-delete vs member-roles-save overlap, and the change-ping contract | `npm run check:pglite-migrations`, then `npm run check:role-lock-race` (two real connections; CI runs it with `-- --apply-migrations` on a Postgres container that `scripts/ci/start-postgres.sh` starts, #4862), then `npx vitest run lib/realtime/change-topics.spec.ts` in `apps/web` | `pglite-migrations` | **Required** | Nothing to grandfather: it applies every migration from empty and asserts security invariants (RLS on every `public` table, `pg_temp` pinned last in `SECURITY DEFINER` functions, an append-only audit log), which either hold or do not. Advisory until #2538, with no recorded reason |
 | Applied migrations are never edited | `npm run check:migration-safety -- --base <base> --head <head>` | step in `migration-safety` | **Required** | `supabase db push` skips a version a hosted database already applied, so an edit to the SQL of a migration already on `main` reaches no hosted database while every replay in CI runs it (#2751). Nothing to grandfather: it judges only the migrations a PR changes, paired by version so a rename counts. Executable SQL is compared with comments and whitespace outside literals stripped, so a comment fix passes; a removed version fails. A reviewed exception is an `EDITED_MIGRATION_EXCEPTIONS` entry in the script carrying its reason, pinned to the edited content's hash or marked `removed` |
@@ -32,7 +31,7 @@ baseline story actually supports.
 | Request budgets for the new look's moves | `PLAYWRIGHT_BASE_URL=http://localhost:3000 REQUEST_BUDGET=1 npx playwright test request-budget` from `apps/web`, against a production build and the demo seed ([§ Request budgets](#request-budgets)) | `web-request-budget` (`continue-on-error`, web changes only, not an API-only one) | **Advisory** until Paul makes it required (#7604) | Its baseline is the budget file itself, so it starts green; a move over the budget names its issue instead of failing |
 | Vercel-parity production build | `npm ci --omit=dev` + `turbo run build --filter=web --filter=landing` | `web-production-build` | **Required** | Nothing to grandfather: the build either succeeds on a pruned tree or it does not, and it was already succeeding when the job landed. Advisory was never on the table — the two failures it catches (#1331, #1372) both reached production precisely because nothing blocked on them |
 
-**Every required gate also runs in the merge queue** (#4795), on the commit the queue builds from `main` plus the PRs ahead of it. The path filters that skip `api-tests`, `mobile-validate` and the other gated jobs on a PR apply there too (#5195, Paul 2026-11-16), and they and the diff-based gates measure against the queue's base commit, `merge_group.base_sha`: the entry ahead, or `main`. So each entry is filtered on its own PR's files, and a gated job it skips was run by whichever entry or `main` commit last touched that job's paths, on a tree this entry builds on. Since #7326 `api-docker-build` and `api-contract-check` gate on `changes.api` and `chapter-directory-seed` on `changes.pglite`, on a PR and in the queue alike, and the advisory `duplicate-detection` and `migration-lock-safety` don't run in the queue at all: the PR's own run reports them. On 2026-12-07 the repo had 21 jobs running and 40 waiting across its Actions runs (read from the Actions API's run and job lists), which fits a 20-job concurrency cap, and each queue job waited 5 to 15 minutes to start. So each job a queue run skips is a runner wait the required jobs no longer queue behind. A filter step that fails in the queue runs its jobs rather than skipping them. A docs-only change skips nearly everything, below. A gate added to the roster in a workflow without a `merge_group` trigger fails [`merge-queue-triggers.test.mjs`](../../scripts/ci/__tests__/merge-queue-triggers.test.mjs). Where the queue lives and how it is turned on: [`github-branch-protection-runbook.md` § Merge queue](../ops/github-branch-protection-runbook.md#merge-queue).
+**Every required gate also runs in the merge queue** (#4795), on the commit the queue builds from `main` plus the PRs ahead of it. The path filters that skip `api-tests`, `mobile-validate` and the other gated jobs on a PR apply there too (#5195, Paul 2026-11-16), and they and the diff-based gates measure against the queue's base commit, `merge_group.base_sha`: the entry ahead, or `main`. So each entry is filtered on its own PR's files, and a gated job it skips was run by whichever entry or `main` commit last touched that job's paths, on a tree this entry builds on. Since #7326 `api-docker-build` and `api-contract-check` gate on `changes.api` and `chapter-directory-seed` on `changes.pglite`, on a PR and in the queue alike, and the advisory `migration-lock-safety` doesn't run in the queue at all: the PR's own run reports it. On 2026-12-07 the repo had 21 jobs running and 40 waiting across its Actions runs (read from the Actions API's run and job lists), which fits a 20-job concurrency cap, and each queue job waited 5 to 15 minutes to start. So each job a queue run skips is a runner wait the required jobs no longer queue behind. A filter step that fails in the queue runs its jobs rather than skipping them. A docs-only change skips nearly everything, below. A gate added to the roster in a workflow without a `merge_group` trigger fails [`merge-queue-triggers.test.mjs`](../../scripts/ci/__tests__/merge-queue-triggers.test.mjs). Where the queue lives and how it is turned on: [`github-branch-protection-runbook.md` § Merge queue](../ops/github-branch-protection-runbook.md#merge-queue).
 
 **A push to `main` the queue already passed skips the gates** (#5084). The queue fast-forwards `main` to the commit it tested, so the push run that follows would repeat the queue run. `ci.yml`'s `changes` job asks the Actions API for a successful `merge_group` run of CI on that exact commit ([`queue-tested.mjs`](../../scripts/ci/queue-tested.mjs)); when there is one, every other job except `packages-build` (which keeps seeding `main`'s caches) skips. The run still concludes green, so Deploy staging fires on it, and Deploy production's [`validate-deploy-sha.mjs`](../../scripts/ci/validate-deploy-sha.mjs) judges the commit on the newest check runs that actually ran, which are the queue run's, rather than on the skips. A path-gated job that the queue entry's own files didn't reach skipped in the queue run too (#5195, above), and is accepted as `skipped`: its last real run is the one on the entry or `main` commit that touched what it reads. The queue run counts once it concluded green, or once every required CI job in it has, since the queue merges before its advisory jobs finish. A commit that reaches `main` any other way, a re-run of the push run, and a lookup that fails all get the full suite. The skipped jobs used to write `main`'s tool caches (oasdiff, gitleaks, Playwright's browser and OS packages), which every PR and queue ref restores, so `main-caches` writes any new key in their place.
 
@@ -430,102 +429,33 @@ once, which is a separate and much larger decision.
 
 ## jscpd — duplicate detection
 
-Config: [`.jscpd.json`](../../.jscpd.json). Report written to `.jscpd/` (gitignored) and uploaded
-as a CI artifact.
+**Removed as a CI check on 2026-12-16** (Paul's decision, #8123). There is no `duplicate-detection`
+job and no threshold. Why:
 
-**jscpd has no clone-level baseline**, unlike dependency-cruiser — there is no ignore-known file and
-no way to grandfather individual clones. The only lever is a repo-wide duplication **percentage**
-that fails when exceeded. So the ratchet is:
+- It was advisory: never in `CI_CHECKS`, skipped by the merge queue, so it never blocked a merge.
+- It scored one percentage over the whole repo (about 1.68M lines) against a 3.3% line set on
+  2026-12-11 with 0.23 points of headroom. `main` crossed at `204eacc` (#8083: 3.295% to 3.307%,
+  `npm run check:duplication` on jscpd 5.4.3), after which every PR whose suite ran went red
+  whatever it changed, so the signal meant nothing.
+- The drift (+0.24 points in five days) was mostly the same screen logic written once for web
+  (`apps/web/frapp`) and once for the phone (`apps/mobile/frapp`), which belongs once in
+  `@repo/hooks`, as #7585 did. That is a review question, not a repo-wide number.
+- Sonar's [clean-as-you-code](https://docs.sonarsource.com/sonarqube-server/latest/core-concepts/clean-as-you-code/introduction/)
+  guidance advises against gating on overall-code conditions.
 
-- **Scope: code that can still change.** Since 2026-12-11 the legacy UI's component folders,
-  `apps/web/components/` and `apps/mobile/components/`, are left out of the measurement. Legacy is
-  frozen (bug fixes only) and the cutover's sweep deletes it ([`spec/ui/cutover.md` § The sweep
-  PR](../../spec/ui/cutover.md#the-sweep-pr)), so its clones can't be fixed, only deleted. The
-  cutover also rebuilds each screen beside its legacy copy, and the fence forbids the new tree from
-  importing it, so every rebuilt screen added legacy-to-new clones by design: the Discord import
-  (#7724) added 2,440 duplicated lines, the photos rebuild (#7717) about 1,000, and legacy-to-new
-  grew from about 1,550 lines on 2026-12-10 to 5,256, which put `main` at 3.60% while the code still
-  being written stayed flat (3.08% at `e3c033c`, 3.07% at `cc5244a`, both with the legacy folders left out). The sweep
-  PR removes the two ignore entries with the folders. Legacy `app/` routes and the phone's `lib/`
-  stay in: `app/` holds the new tree's `(frapp)` route groups, which jscpd's ignore can't carve out.
-- **Current measurement: 3.07%** duplicated lines (3,795 clones, 45,810 duplicated lines across
-  5,827 files analysed; 45,810 / 1,493,633), measured 2026-12-11 at `cc5244a` with
-  `npm run check:duplication` on jscpd **5.4.3**, legacy component folders left out as above. The
-  same tree measured 3.60% with them in.
-- **Previous measurement: 3.43%** (legacy included) duplicated lines (5,505 clones, 65,692 duplicated lines across
-  7,152 files analysed), measured 2026-12-10 on `claude/awesome-cori-bqmqhu` (based on `75e9baf`)
-  with `npm run check:duplication` on jscpd **5.4.3**, after #7585 moved the logic the new look had
-  copied between web (`apps/web/frapp`) and the phone (`apps/mobile/frapp`) into `@repo/hooks`.
-  `main` had measured 3.61% at `75e9baf`, over the threshold. The analysed code had grown by about
-  800,000 lines since 2026-11-17, almost all of it the new tree built once per platform.
-  Duplication between legacy and new-tree files was about 1,550 lines (roughly 2%), which leaves
-  with the legacy delete at the cutover's flip, so it was neither scoped out nor baselined. Pairs
-  left for later sit in files open PRs were editing (the chat message card, Ask, the event and task
-  forms, members fields, points, recruitment settings).
-- **Previous measurement: 3.19%** duplicated lines (3,047 clones, 35,468 duplicated lines across
-  4,152 files analysed; 35,468 / 1,112,467 = 3.188%), measured 2026-11-17 at `62c3bcf` with
-  `npm run check:duplication` on jscpd **5.4.3**, after the hygiene sweep's consolidations (#5204).
-  The sweep's baseline was 3.39% (36,487 duplicated lines, 3,086 clones, 4,020 files) at
-  `d69a2e874d9d2c3fc601b29566309c8acbbd979c`, recorded on #5204. The datum before that was 4.25%
-  (1,244 clones, 15,479 duplicated lines across 1,552 files; 15,479 / 363,931 = 4.253%),
-  measured 2026-09-27 on jscpd **5.3.2**. That release changed the unit, not
-  the code: it fixed an off-by-one that counted every clone one line short (`end - start` instead
-  of an inclusive range). The same tree on 5.3.1 measures 14,235 lines, 3.91%, and 15,479 − 14,235
-  is exactly the 1,244 clones. **Every figure below dated before 2026-09-27 is in 5.3.1's unit**
-  and reads about one line per clone low against a current run.
-- **Threshold: 3.3%.** Lowered from 3.5% on 2026-12-11 with the scope change above, against the
-  3.07% measurement, leaving 0.23 points of headroom, as the 2026-09-17 ratchet did. The code
-  still being written is held to a lower bar than before. What the gate stops seeing is new-tree code
-  copied from a legacy component rather than moved to a shared package as the fence asks
-  ([`ui-cutover` § The fence](../../.claude/skills/ui-cutover/SKILL.md#the-fence)); review holds
-  that until the sweep, after which only one copy is left anyway.
-- **Previously 3.5%.** Ratcheted from 4.4% on 2026-11-17 against the 3.19% measurement above
-  (#5204), leaving 0.31 points of headroom. That is more than the 2026-09-17 ratchet kept (0.22
-  points, 4.1% over 3.88%) because the measurement once swung 0.35 points in a week (below), and
-  the sweep's figure has not yet been watched across ordinary feature work.
-  On 2026-12-10 (#7585) it stayed at 3.5% against the 3.43% measurement: only 0.07 points of
-  headroom, so nothing to ratchet, and the fix was the duplication, not the threshold.
-- **Previously 4.4%.** Re-based from 4.1% on 2026-09-27 for that unit change (#2726), which is
-  not a loosening: 4.1% in the old unit is 14,921 lines on the 2026-09-27 tree, which 5.3.2 counts as
-  16,165, or 4.44%, and 4.4% is that figure rounded down. Before that it was ratcheted from 4.3%
-  to 4.1% on 2026-09-17 against a 3.88% measurement (1,030 clones, 12,393 lines, 1,428 files,
-  old unit) after folding the three inline `chapter_audit_log` writers into
-  `ChapterAuditLogService.record` (#2167). The figure ranged 3.89–4.24% (old unit) across the
-  seven days to 2026-09-12, which is why the threshold keeps headroom rather than sitting just
-  above the measurement.
-- The **2026-09-10 figure** was 4.16% (977 clones, 11,833 duplicated lines, 1,294 files;
-  11,833 / 284,707 = 4.156%), measured after combining the identity-query / named-event extract
-  with first-party Sentry trace origins and the shared `/task` `/event` `/hours` `card_posted`
-  cases. Kept as an older datum, not as a baseline to compare a current run against — the
-  denominator has grown since.
-- **The threshold only ever moves down.** Lower it as each consolidation lands; never raise it to
-  make a red run green. The one exception is a jscpd release that changes how lines are counted,
-  as 5.3.2 did: re-base to the same tree measured under both versions, and record both here.
-  Set the new value from a *measured* run, never from a guess, and leave enough headroom that
-  ordinary drift does not redden it.
-- History: the gate landed with a **recorded** 4.37% (556 clones across 845 files) and a 4.5%
-  threshold. **Those recorded figures do not reproduce** — re-running jscpd at `df7c667`, the
-  commit that added `.jscpd.json`, against its own committed config measures 4.27% / 801 clones /
-  1,096 files (checked 2026-09-05). Why they differ has not been established, so treat the 4.37%
-  pair as a historical note and **never as a baseline to compare a current run against**. The
-  2026-09-05 ratchet to 4.4% was set from a fresh measurement of both sides — 4.30% on `main`,
-  4.27% after deleting the unconsumed `@repo/hooks` / `@repo/chat-core` exports. The 2026-09-06
-  ratchet to 4.3% closed slack the ratio had shed on `main` rather than slack any one change
-  earned: `npm run check:duplication` measured the same figure either side of that day's diff, so
-  the threshold, not the codebase, was what had drifted.
+Duplication is now caught where it is written and swept where it piles up:
+[`/diff-review`](../../.claude/skills/diff-review/angles.md) asks whether a diff writes logic that
+already has a home, or writes it twice for web and phone, and the weekly
+[hygiene scan](../../.claude/skills/hygiene-scan/SKILL.md) reads the report for web/phone twins to
+move into `@repo/hooks`.
 
-That mechanism is why this gate is advisory. A repo-wide percentage cannot distinguish one bad
-copy-paste from ordinary drift, which is too coarse to block a merge on.
-
-**Advisory here means the job is allowed to go red**, not that it is silenced. `duplicate-detection`
-is deliberately absent from `CI_CHECKS`, so a failure reports loudly and blocks nothing.
-(`web-visual-regression` was advisory too, and was deleted rather than kept red; `pglite-migrations`
-was advisory until #2538 made it required.) It must **not** carry `continue-on-error`: that key rewrites the
-step's conclusion to success, so the job goes green and a breached threshold becomes invisible. An
-advisory gate nobody can see is not advisory, it is off.
-
-Locally, `npx jscpd --config .jscpd.json --reporters consoleFull` prints every clone; the CI job uses
-the summary table plus the JSON artifact.
+`npm run check:duplication` stays as a local report: config [`.jscpd.json`](../../.jscpd.json),
+output in `.jscpd/` (gitignored), exit code 0. The legacy UI's component folders
+(`apps/web/components/`, `apps/mobile/components/`) stay out of it until the cutover's sweep deletes
+them ([`spec/ui/cutover.md` § The sweep PR](../../spec/ui/cutover.md#the-sweep-pr)).
+`npx jscpd --config .jscpd.json --reporters consoleFull` prints every clone. The measurement and
+threshold history is in git; when comparing against it, figures dated before 2026-09-27 were taken
+on jscpd 5.3.1, which counted every clone one line short.
 
 ---
 
@@ -594,7 +524,7 @@ threshold.** Two reasons, not one:
 If a future PR wants to gate this, the honest path is: settle the denominator question first (most
 likely `collectCoverageFrom` excluding `*.module.ts`/`main.ts`), then set the floor a few points
 **below** the resulting measurement so it has room to absorb normal variance, and only ever raise it
-— never lower it to make a red run green, same rule as the jscpd ratchet above.
+— never lower it to make a red run green.
 
 `coverage/**` is ignored by the shared ESLint config
 ([`packages/eslint-config/base.js`](../../packages/eslint-config/base.js)), and that line is

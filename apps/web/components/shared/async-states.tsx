@@ -435,7 +435,7 @@ export function OfflineState({
  * vary — it is `writing.md` §7's "(global)" row, where the descriptions are
  * per-surface. Retyped at each gate it is one tone pass away from forking, and
  * jscpd cannot see it: each occurrence is ~30 tokens against a 50-token floor,
- * so the duplication gate this repo runs is structurally blind to exactly this
+ * so the duplication report this repo runs is structurally blind to exactly this
  * shape.
  * That is the same argument `ui/typography.ts` makes for `EYEBROW` — "twelve
  * copies of a four-part class string is how the eleventh and the twelfth

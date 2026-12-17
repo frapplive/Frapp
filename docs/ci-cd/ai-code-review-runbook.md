@@ -132,16 +132,22 @@ bypasses the repository hook and leaves no review evidence. Whether `/diff-revie
 generic angles should retire in favor of the bundled command is
 [#706](https://github.com/pdcarlson/Frapp/issues/706).
 
-`/diff-review` reviews a branch thoroughly once: scope → bundled finder subagents → one
+`/diff-review` reviews a branch thoroughly once: the issue's brief → scope → finder subagents → one
 independent verifier per flagged line, plus a second only when the first refutes → a single
-`ReportFindings` call, through the saved workflow `frapp-review`. Later rounds review only the
+`ReportFindings` call, through the saved workflow `frapp-review`. It reports three things in order,
+and no style: criteria the issue asked for that the diff doesn't meet or doesn't show (its "Done
+when" lines, and the "How it ran" draft for a screen), correctness bugs with a concrete failure
+scenario, and logic that already has a home or is written twice for web and phone
+([`angles.md`](../../.claude/skills/diff-review/angles.md); why:
+[ADR-23 amendment 5](../../spec/architecture/adr/adr-23.md#amendment-5-2026-12-16-review-against-the-brief-skip-style)). Later rounds review only the
 commits since, inline, unless they are large enough to count as new work (`INLINE_MAX_LINES` in
 `scripts/diff-review-scope.mjs`; shape and reasons:
 [ADR-23](../../spec/architecture/adr/adr-23.md)). It also encodes Frapp's own invariants as
-review angles: `chapter_id` scoping and chapter-scoped role lookups, permission decorators, the
-PGlite migration gate, broken doc pointers, the tracker rule (GitHub Issues), and verification
-honesty. A diff that touches a screen also gets a UI and UX finder, which uses the changed screens
-as a member would ([`angles.md` § UI and UX](../../.claude/skills/diff-review/angles.md#ui-and-ux)). The first round's per-candidate verifier pass is what makes an agent-run review
+correctness angles: `chapter_id` scoping and chapter-scoped role lookups, permission decorators, the
+PGlite migration gate, secrets and the tracker rule (GitHub Issues), held by their own finder unless
+the diff is only screens, prose and tests; broken doc
+pointers; and, under criteria, verification honesty. A diff that touches a screen also gets a UI and
+UX finder, which uses the changed screens as a member would and reports as criteria ([`angles.md` § UI and UX](../../.claude/skills/diff-review/angles.md#ui-and-ux)). The first round's per-candidate verifier pass is what makes an agent-run review
 trustworthy rather than the agent agreeing with its own work — do not weaken it.
 
 ## How the gate enforces
