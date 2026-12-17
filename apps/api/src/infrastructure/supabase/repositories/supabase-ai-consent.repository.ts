@@ -16,7 +16,6 @@ import type {
 const SETTINGS_SELECT =
   'chapter_id, ask_enabled, meeting_notes_enabled, chat_source_enabled, nudges_enabled, updated_by, updated_at';
 const CONSENT_SELECT = 'user_id, sheet_version, accepted, answered_at';
-const ID_BATCH = 200;
 
 /**
  * `chapter_ai_settings` and `user_ai_consents` through the service role
@@ -173,7 +172,7 @@ export class SupabaseAiConsentRepository implements IAiConsentRepository {
     const accepted: string[] = [];
     // In batches, so a channel with hundreds of authors never builds a
     // request URL PostgREST or a proxy refuses.
-    for (const batch of chunkIds(unique, ID_BATCH)) {
+    for (const batch of chunkIds(unique)) {
       const { data, error } = await this.supabase
         .from('user_ai_consents')
         .select('user_id')
