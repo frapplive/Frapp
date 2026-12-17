@@ -96,6 +96,36 @@ export function useKeptCreateKinds(
   return kinds;
 }
 
+const waitingKeyOf = (viewerId: string | null, channelId: string) =>
+  `draft:card\u0000${viewerId ?? ""}\u0000${channelId}`;
+
+/**
+ * The card waiting in a conversation's composer (#8187), kept with that
+ * conversation's words when the member goes elsewhere and back, for this
+ * tab or this run of the app. In the one form-draft store, so sign-out, an
+ * account swap and a chapter switch drop it with the rest.
+ */
+export function useWaitingCard<C>(
+  viewerId: string | null,
+  channelId: string,
+): readonly [C | null, (card: C | null) => void] {
+  useSyncExternalStore(
+    subscribe,
+    () => version,
+    () => version,
+  );
+  const key = waitingKeyOf(viewerId, channelId);
+  const card = readKeptDraft<C>(key) ?? null;
+  const set = useCallback(
+    (next: C | null) => {
+      writeKeptDraft(waitingKeyOf(viewerId, channelId), next ?? undefined);
+      changed();
+    },
+    [viewerId, channelId],
+  );
+  return [card, set] as const;
+}
+
 /** Forgets every kept create draft: for tests. */
 export function forgetCreateDrafts(): void {
   dropAllKeptDrafts();
@@ -115,18 +145,32 @@ export function useCreateDraft<T>(
     viewerId,
     channelId,
     onDone,
-  }: { viewerId: string | null; channelId: string; onDone: () => void },
+    editing,
+  }: {
+    viewerId: string | null;
+    channelId: string;
+    onDone: () => void;
+    /**
+     * The draft of a card waiting in the composer, opened again by its
+     * pencil (#8187): the form starts from it and keeps nothing of its own.
+     */
+    editing?: T;
+  },
   kind: CreateKind,
   blank: () => T,
 ) {
-  const [kept] = useState(() => keptCreateDraft<T>(viewerId, channelId, kind));
-  const [draft, setDraft] = useState<T>(() => kept ?? blank());
+  const [kept] = useState(() =>
+    editing === undefined
+      ? keptCreateDraft<T>(viewerId, channelId, kind)
+      : undefined,
+  );
+  const [draft, setDraft] = useState<T>(() => editing ?? kept ?? blank());
   const [restored, setRestored] = useState(kept !== undefined);
   const [touched, setTouched] = useState(false);
   const update = (next: T) => {
     setTouched(true);
     setDraft(next);
-    keepCreateDraft(viewerId, channelId, kind, next);
+    if (editing === undefined) keepCreateDraft(viewerId, channelId, kind, next);
   };
   const drop = useCallback(
     () => keepCreateDraft(viewerId, channelId, kind, undefined),
@@ -164,6 +208,19 @@ export function useCreateDraft<T>(
     if (refused) setFailure(refused);
     else onDone();
   };
+  /**
+   * Puts the draft in the composer as a card instead of posting it (#8187):
+   * the card is made on Send there and carries this draft, so its pencil
+   * opens the form again filled in. A new form's kept draft is let go, as a
+   * post lets it go: the card holds it now. An edit (`editing`) keeps
+   * nothing of its own, so closing it without Update changes nothing.
+   */
+  const stage = (place: (draft: T) => void) => {
+    if (editing === undefined) drop();
+    setTouched(false);
+    place(draft);
+    onDone();
+  };
   return {
     draft,
     update,
@@ -171,6 +228,9 @@ export function useCreateDraft<T>(
     posting,
     failure,
     send,
+    stage,
+    /** Whether the member changed anything since the form opened. */
+    touched,
     /** Whether the X would throw work away. */
     changed: restored || touched,
     discard: () => {

@@ -22,14 +22,19 @@ import {
 import { buildPollMessage, type PollPayload } from "@repo/chat-core/polls";
 import { useCreateDraft, type CreateKind } from "@repo/hooks/create-drafts";
 import {
+  COMPOSER_CARD_WORDS,
   CREATE_CARD_WORDS,
   POLL_OPTION_MAX_LENGTH,
   POLL_QUESTION_MAX_LENGTH,
 } from "@repo/validation";
-import { NewEventPane } from "../events/event-form";
+import {
+  pollComposerCard,
+  type ComposerCard,
+} from "@repo/chat-core/composer-card";
+import { NewEventPane, type EventFormChat } from "../events/event-form";
 import { S } from "../ui/symbol";
 import type { PostFindTime } from "./find-time-pane";
-import { NewTaskPane } from "../tasks/task-form";
+import { NewTaskPane, type TaskFormChat } from "../tasks/task-form";
 import { TextField } from "../ui/field";
 import { FormPane, FormTitle, PropertyRow, useFocusFirst } from "../ui/form-pane";
 import { IconButton } from "../ui/icon-button";
@@ -73,6 +78,8 @@ export function CreatePane({
   channelId,
   viewerId,
   posts,
+  stage,
+  editing,
   onClose,
   back,
 }: {
@@ -80,20 +87,40 @@ export function CreatePane({
   channelId: string;
   viewerId: string | null;
   posts: CreatePosts;
+  /**
+   * Puts what the form holds in the composer as a card, made on Send there
+   * (#8187), in place of posting it now.
+   */
+  stage?: (card: ComposerCard) => void;
+  /** The waiting card's own draft, opened again by its pencil. */
+  editing?: unknown;
   onClose: () => void;
   /** In a narrow window, back to the conversation. The draft stays. */
   back?: { to: string; onBack: () => void };
 }) {
   const props = { channelId, viewerId, onClose, back };
   if (kind === "poll") {
-    return <PollForm {...props} post={posts.poll} />;
+    return (
+      <PollForm
+        {...props}
+        post={posts.poll}
+        stage={stage}
+        editing={editing as PollDraft | undefined}
+      />
+    );
   }
   // Event and Task are Calendar's own forms (3A9, #7008), posting their
   // card here when the thing can carry one.
   if (kind === "event") {
     return (
       <NewEventPane
-        chat={{ channelId, post: posts.event, findTime: posts.findTime }}
+        chat={{
+          channelId,
+          post: posts.event,
+          findTime: posts.findTime,
+          stage,
+          editing: editing as EventFormChat["editing"],
+        }}
         viewerId={viewerId}
         onClose={onClose}
         back={back}
@@ -102,7 +129,12 @@ export function CreatePane({
   }
   return (
     <NewTaskPane
-      chat={{ channelId, post: posts.task }}
+      chat={{
+        channelId,
+        post: posts.task,
+        stage,
+        editing: editing as TaskFormChat["editing"],
+      }}
       viewerId={viewerId}
       onClose={onClose}
       back={back}
@@ -119,22 +151,46 @@ type FormProps = {
 
 function PollForm({
   post,
+  stage,
+  editing: opened,
   ...form
-}: FormProps & { post: CreatePosts["poll"] }) {
+}: FormProps & {
+  post: CreatePosts["poll"];
+  stage?: (card: ComposerCard) => void;
+  editing?: PollDraft;
+}) {
   const kept = useCreateDraft<PollDraft>(
-    { ...form, onDone: form.onClose },
+    { ...form, onDone: form.onClose, editing: opened },
     "poll",
     emptyPollDraft,
   );
+  const editing = opened !== undefined;
   const { draft } = kept;
   const guard = useUnsavedGuard({ changed: kept.changed });
   const titleRef = useFocusFirst();
   const closes = draft.closes;
   const checked = checkPollDraft(draft);
-  const unmet = pollDraftUnmet(draft, checked);
+  const unmet =
+    pollDraftUnmet(draft, checked) ??
+    (editing && !kept.touched ? COMPOSER_CARD_WORDS.unchanged : null);
 
   const submit = () => {
     if (!checked.ok) return;
+    if (stage) {
+      // Waits in the composer; the poll is made when that message is sent.
+      const now = new Date();
+      const card = pollComposerCard(
+        buildPollMessage({
+          question: checked.question,
+          options: checked.options,
+          closesAt: closesAtFor(closes, now),
+          multiple: draft.multiple,
+        }),
+        now,
+      );
+      kept.stage((held) => stage({ ...card, draft: held }));
+      return;
+    }
     void kept.send(async () => {
       const result = await post(
         buildPollMessage({
@@ -154,13 +210,22 @@ function PollForm({
 
   return (
     <FormPane
-      heading={CREATE_CARD_WORDS.pollTitle}
-      actionLabel={CREATE_CARD_WORDS.createPoll}
+      heading={
+        editing ? COMPOSER_CARD_WORDS.editTitle.poll : CREATE_CARD_WORDS.pollTitle
+      }
+      actionLabel={
+        editing
+          ? COMPOSER_CARD_WORDS.update
+          : stage
+            ? COMPOSER_CARD_WORDS.addToMessage
+            : CREATE_CARD_WORDS.createPoll
+      }
       unmet={unmet}
       pending={kept.posting}
       onAction={submit}
       onClose={() => {
-        kept.drop();
+        // Closing Edit poll leaves the waiting card as it was.
+        if (!editing) kept.drop();
         form.onClose();
       }}
       back={form.back}

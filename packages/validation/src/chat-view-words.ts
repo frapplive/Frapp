@@ -263,17 +263,27 @@ export const COMPOSER_CARD_WORDS = {
   open: (thing: string) => `Open ${thing}`,
   /** A GIF's pencil picks another. */
   changeGif: "Change GIF",
+  /**
+   * Beside a plus row greyed while a card waits: one card per message, as
+   * "Send the photo first" says for photos.
+   */
+  sendFirst: (thing: string) => `Send the ${thing} first`,
   /** The field's placeholder while a card waits. */
   placeholder: "Add a message",
   /** The plus form's main button: it adds to the message, makes nothing yet. */
   addToMessage: "Add to message",
   /** The same form, opened again from the card. */
   update: "Update",
+  /** Why Update is grey: the form is as the card already is. */
+  unchanged: "Nothing changed",
   editTitle: {
     poll: "Edit poll",
     task: "Edit task",
     event: "Edit event",
   },
+  /** Over the box when a card's Send failed: the card and words stay. */
+  couldntSend: "Couldn't send",
+  retry: "Retry",
   /** Send, greyed while the card's form is open. */
   stillEditing: "Still editing",
   /** A shared document: how many here can't open it. */

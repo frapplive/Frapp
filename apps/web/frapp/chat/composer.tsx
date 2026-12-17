@@ -70,6 +70,7 @@ import {
   type MentionPick,
   type MentionRolePick,
   type RecordMentionPick,
+  COMPOSER_CARD_WORDS,
 } from "@repo/validation";
 import { composerAnatomy } from "@repo/theme/tokens";
 import { COMPOSER_SURFACES } from "@repo/chat-core/composer-states";
@@ -95,6 +96,12 @@ import {
 import { minutesSendFailureBody } from "@repo/hooks/minutes-send";
 import { S } from "../ui/symbol";
 import { ComposerUploads } from "./composer-uploads";
+import { WaitingCard } from "./composer-card";
+import {
+  composerCardKey,
+  composerCardThing,
+} from "@repo/chat-core/composer-card";
+import { LinkButton } from "../ui/section-header";
 import { useStagedFiles, type StagedFile } from "./staged-files";
 import { ownOrigins } from "./own-link";
 import { SendLater } from "./send-later";
@@ -222,6 +229,20 @@ export type ComposerSlash = {
   run: (command: SlashCommand, args: string) => Promise<string | null>;
 };
 
+/** What the box needs for the card waiting in it (#8187). */
+export type ComposerCardControls = {
+  /** Its form is open again: Send waits for Update. */
+  editing: boolean;
+  /** A document's "2 of 30 here can't open this". */
+  warn?: string | null;
+  onEdit: () => void;
+  onRemove: () => void;
+  /** Sends the card with the words as its note. Rejects to keep both. */
+  onSend: (note: string, mentionPicks: MentionPick[]) => Promise<void>;
+  /** A GIF picked from the plus waits as a card instead of sending. */
+  onStageGif?: (gif: GifToSend) => void;
+};
+
 export function Composer({
   placeholder,
   draft,
@@ -250,6 +271,7 @@ export function Composer({
   onDraftPicksChange,
   sendLater = null,
   slash = null,
+  card = null,
 }: {
   placeholder: string;
   draft: string;
@@ -372,6 +394,12 @@ export function Composer({
    * field, and a typed one runs or opens its form. Elsewhere one is held.
    */
   slash?: ComposerSlash | null;
+  /**
+   * The card waiting in the box (`target` "card", #8187): its form open
+   * again, a document's reach line, the pencil and the X, and its Send,
+   * which rejects to keep the card and the words.
+   */
+  card?: ComposerCardControls | null;
 }) {
   const field = useRef<HTMLTextAreaElement | null>(null);
   const root = useRef<HTMLDivElement | null>(null);
@@ -412,8 +440,14 @@ export function Composer({
   const forwarding = target?.kind === "forward" ? target : null;
   const minutes = target?.kind === "minutes" ? target : null;
   const answer = target?.kind === "ask" ? target : null;
+  const cardWaiting = target?.kind === "card" ? target.card : null;
   // What Send carries with the note: a message to forward, or minutes.
   const carrying = forwarding ?? minutes;
+  // The words go as a note with what waits: never a command or a question.
+  const noting = carrying !== null || cardWaiting !== null;
+  // Why the card didn't go, in red over the box with Retry (#8187).
+  const [cardFailed, setCardFailed] = useState<string | null>(null);
+  if (!cardWaiting && cardFailed) setCardFailed(null);
   const askAccess = useChannelAskAccess();
   const askNames = mentions?.spacedNames ?? NO_NAMES;
   // While editing, the field holds the message being changed; the draft
@@ -475,6 +509,7 @@ export function Composer({
     ? plusCreateRows(create.context, {
         replying: target?.kind === "reply",
         photosStaged: staged.files.length,
+        cardWaiting: cardWaiting ? composerCardThing(cardWaiting) : null,
       })
     : [];
   // What shows, in what order, and what Send does: the shared model
@@ -486,6 +521,7 @@ export function Composer({
     // A file that didn't upload leaves the box with a toast.
     failed: 0,
     target: target?.kind ?? null,
+    cardEditing: card?.editing ?? false,
     hold,
     needs,
     needsSaid,
@@ -495,7 +531,7 @@ export function Composer({
       answer && askPost?.posting
         ? "post"
         : saving
-          ? carrying
+          ? noting
             ? "forward"
             : "edit"
           : null,
@@ -506,7 +542,7 @@ export function Composer({
     warned: Boolean(answer && askPost?.warned),
     held,
     said,
-    error: null,
+    error: cardFailed,
     dragging,
     adds: {
       photos: Boolean(uploadTo),
@@ -671,7 +707,7 @@ export function Composer({
     }
     const shown = text.trim();
     // A lone `/` is no message, and a bare `/title` has nothing to title.
-    const bare = carrying || answer ? null : slashBareStep(shown);
+    const bare = noting || answer ? null : slashBareStep(shown);
     if (bare?.kind === "held") {
       setHeld(bare.line);
       return;
@@ -703,7 +739,7 @@ export function Composer({
       askPost.post(sent, mention.picksFor(words));
       return;
     }
-    if (ask && !carrying) {
+    if (ask && !noting) {
       // A question for Frapp, asked and never posted (#4713). Each refusal
       // keeps the words and says what to change; while it isn't known
       // whether this member has Ask, it is held the same way, since posting
@@ -731,7 +767,7 @@ export function Composer({
       }
     }
     // A channel's own box runs its commands, or opens their forms (#7873).
-    if (slash && !carrying) {
+    if (slash && !noting) {
       const step = slashStep({
         text: shown,
         gate: slash.gate,
@@ -764,11 +800,35 @@ export function Composer({
       text,
       askAccess,
       askNames,
-      ask !== null && !carrying,
-      carrying ? "note" : askElsewhere,
+      ask !== null && !noting,
+      noting ? "note" : askElsewhere,
     );
     if (why) {
       setHeld(why);
+      return;
+    }
+    if (cardWaiting) {
+      if (!card) return;
+      if (apiTextLength(sent) > CHAT_MESSAGE_CONTENT_MAX_LENGTH) {
+        setHeld(
+          tooLongRefusal("your message", CHAT_MESSAGE_CONTENT_MAX_LENGTH),
+        );
+        return;
+      }
+      setSaving(true);
+      setHeld(null);
+      setCardFailed(null);
+      void card
+        .onSend(sent, mention.picksFor(words))
+        .then(() => {
+          // The card and its note went together; the host lets the card go.
+          refreshTaskMentions(sent);
+          onDraftChange("");
+          mention.clearPicks();
+        })
+        // Both stay, with why, and nothing was made (#8187).
+        .catch(() => setCardFailed(COMPOSER_CARD_WORDS.couldntSend))
+        .finally(() => setSaving(false));
       return;
     }
     if (carrying) {
@@ -916,7 +976,10 @@ export function Composer({
   };
 
   const sendGif = (gif: Parameters<typeof gifToSend>[0]) => {
-    onSendGif?.(gifToSend(gif, gifs.provider));
+    const picked = gifToSend(gif, gifs.provider);
+    // In a channel's own box a GIF waits as a card, to go with words.
+    if (card?.onStageGif && target === null) card.onStageGif(picked);
+    else onSendGif?.(picked);
     setSaid(null);
     requestAnimationFrame(() => field.current?.focus());
   };
@@ -961,7 +1024,7 @@ export function Composer({
     ) {
       event.preventDefault();
       submit();
-    } else if (event.key === "Escape" && target) {
+    } else if (event.key === "Escape" && target && !cardWaiting) {
       event.preventDefault();
       cancelTarget();
     }
@@ -1033,6 +1096,11 @@ export function Composer({
           {
             label: COMPOSER_WORDS.photo,
             icon: <S.photo />,
+            // One card per message, and never photos with it (#8187).
+            disabled: !model.addsPhotos,
+            detail: cardWaiting
+              ? COMPOSER_CARD_WORDS.sendFirst(composerCardThing(cardWaiting))
+              : undefined,
             onSelect: () => filePicker.current?.click(),
           },
         ]
@@ -1042,6 +1110,10 @@ export function Composer({
           {
             label: COMPOSER_WORDS.gif,
             icon: <GifSymbol />,
+            disabled: !model.addsCards,
+            detail: cardWaiting
+              ? COMPOSER_CARD_WORDS.sendFirst(composerCardThing(cardWaiting))
+              : undefined,
             // The menu keeps the focus off its button as it closes (below),
             // so the picker's search holds it.
             onSelect: () => {
@@ -1134,6 +1206,21 @@ export function Composer({
           onPick={mention.pick}
         />
       ) : null}
+      {model.card && cardWaiting ? (
+        <WaitingCard
+          card={cardWaiting}
+          popKey={composerCardKey(cardWaiting)}
+          editing={card?.editing ?? false}
+          sending={saving}
+          warn={card?.warn ?? null}
+          onEdit={() => card?.onEdit()}
+          onRemove={() => {
+            setCardFailed(null);
+            card?.onRemove();
+            field.current?.focus();
+          }}
+        />
+      ) : null}
       {model.uploads ? (
         <ComposerUploads
           files={files}
@@ -1170,7 +1257,9 @@ export function Composer({
           readOnly={model.fieldLocked}
           aria-busy={model.fieldLocked || undefined}
           aria-label={placeholder}
-          placeholder={placeholder}
+          placeholder={
+            cardWaiting ? COMPOSER_CARD_WORDS.placeholder : placeholder
+          }
           onChange={(event: ChangeEvent<HTMLTextAreaElement>) => {
             mention.typed(event.target.value, event.target.selectionEnd);
             write(event.target.value);
@@ -1238,10 +1327,20 @@ export function Composer({
         {COMPOSER_WORDS.dropHere}
       </p>
     ),
-    error: null,
+    error: cardFailed ? (
+      <p
+        key="error"
+        data-part="error"
+        role="alert"
+        className="fr:m-0 fr:mb-composer-lines fr:flex fr:items-baseline fr:gap-2 fr:pl-5 fr:text-meta fr:text-bad"
+      >
+        {cardFailed}
+        <LinkButton onClick={submit}>{COMPOSER_CARD_WORDS.retry}</LinkButton>
+      </p>
+    ) : null,
     // Web has no mic (#5276; Paul, 2026-11-21), so nothing is dictated here.
     dictated: null,
-    target: target ? (
+    target: target && target.kind !== "card" ? (
       <div
         key="target"
         data-part="target"

@@ -72,6 +72,11 @@ export type ComposerCard = {
   recordId: string | null;
   face: ComposerCardFace;
   send: ComposerCardSend;
+  /**
+   * The form's own draft, for the pencil to open it again filled in. Only
+   * a card made from the plus has one; the form that made it reads it.
+   */
+  draft?: unknown;
 };
 
 /** One key per waiting card: a new card, or an Update, is a new key. */

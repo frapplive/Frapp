@@ -57,6 +57,11 @@ export const color = {
   /** The edge of a floating layer or a picture. */
   lineStrong: "rgba(255, 255, 255, 0.16)",
   /**
+   * The edge of a card waiting in the composer's box (#8187): brighter than
+   * a card's in the timeline, so it reads as lifted off the box.
+   */
+  cardWaitingEdge: "rgba(255, 255, 255, 0.22)",
+  /**
    * The resting edge of a text field, a search field, a picker or the
    * composer. Brighter than the boards' `.fld` (white at .18) so a field at
    * rest clears 3:1 against every surface it sits on (#6684).
@@ -1052,6 +1057,8 @@ export const shadow = {
   float: { y: 18, blur: 50, color: "rgba(0, 0, 0, 0.55)" },
   /** A dialog. */
   dialog: { y: 30, blur: 90, color: "rgba(0, 0, 0, 0.6)" },
+  /** A card waiting in the composer's box, lifted off it (#8187). */
+  cardWaiting: { y: 14, blur: 34, color: "rgba(0, 0, 0, 0.55)" },
   /**
    * Not a shadow but light: the glow a lit room and the house's door throw
    * round them (#6559). The only two that sit on the page itself.

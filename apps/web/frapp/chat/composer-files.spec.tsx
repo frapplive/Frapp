@@ -759,6 +759,7 @@ describe("web's composer against the shared composer states", () => {
       onCancelTarget: vi.fn(),
     };
     const post = vi.fn();
+    const sendCard = vi.fn(async () => undefined);
     hooks.gifs = { available: input.adds.gif, provider: "KLIPY" };
     hooks.put.mockImplementation(() => new Promise<void>(() => undefined));
     const view = render(
@@ -776,6 +777,16 @@ describe("web's composer against the shared composer states", () => {
         askPost={
           input.target === "ask"
             ? { lines: [], warned: false, posting: false, post }
+            : null
+        }
+        card={
+          input.target === "card"
+            ? {
+                editing: input.cardEditing,
+                onEdit: vi.fn(),
+                onRemove: vi.fn(),
+                onSend: sendCard,
+              }
             : null
         }
         {...handlers}
@@ -800,7 +811,7 @@ describe("web's composer against the shared composer states", () => {
         name: COMPOSER_WORDS.uploading("p0.png"),
       });
     }
-    return { view, handlers: { ...handlers, post } };
+    return { view, handlers: { ...handlers, post, card: sendCard } };
   };
   /**
    * The size token a node's `fr:<prefix>-<token>` class draws it at, in
@@ -843,6 +854,11 @@ describe("web's composer against the shared composer states", () => {
           '[data-part="box"] [data-part="uploads"]',
         ) !== null,
       ).toBe(s.expect.uploads ?? false);
+      // A card waits inside the box too, never as a strip over it (#8187).
+      expect(
+        view.container.querySelector('[data-part="box"] [data-part="card"]') !==
+          null,
+      ).toBe(s.expect.card ?? false);
 
       const plus =
         screen.queryByRole("button", { name: COMPOSER_WORDS.add }) ??
@@ -893,6 +909,7 @@ describe("web's composer against the shared composer states", () => {
         forward: handlers.onForward,
         minutes: handlers.onSendMinutes,
         post: handlers.post,
+        card: handlers.card,
       };
       const went = Object.values(calls).reduce(
         (sum, handler) => sum + handler.mock.calls.length,
