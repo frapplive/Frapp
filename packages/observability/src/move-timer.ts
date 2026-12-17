@@ -116,8 +116,12 @@ export interface MoveTimer {
   cancel: () => void;
   /** A document or RSC payload was fetched. */
   pageRequest: () => void;
-  /** An API request went out. */
-  apiRead: () => void;
+  /**
+   * An API read went out. Returns what to call when it is answered: the
+   * move it went out in counts it as in flight until then (#8162). A read
+   * answered after another move began never touches that one's count.
+   */
+  apiRead: () => () => void;
   /**
    * A screen's content is there, at `address` (what armed its marker: the
    * page with its parameters, never sent). Ends the open move with it as
@@ -142,6 +146,8 @@ export interface OpenMove {
   from: string | null;
   pageRequests: number;
   apiReads: number;
+  /** Of those, the reads not answered yet (#8162). */
+  apiPending: number;
   /** A screen is loading for it (`keep`): it outlives the abandon limit. */
   kept: boolean;
 }
@@ -170,6 +176,7 @@ export function createMoveTimer(options: MoveTimerOptions): MoveTimer {
       from: current,
       pageRequests: 0,
       apiReads: 0,
+      apiPending: 0,
       kept: false,
     };
   };
@@ -211,7 +218,15 @@ export function createMoveTimer(options: MoveTimerOptions): MoveTimer {
     },
     apiRead() {
       const open = live();
-      if (open) open.apiReads += 1;
+      if (!open) return () => undefined;
+      open.apiReads += 1;
+      open.apiPending += 1;
+      let answered = false;
+      return () => {
+        if (answered) return;
+        answered = true;
+        open.apiPending -= 1;
+      };
     },
     content(screen, { seenBefore, address }) {
       const open = live();
@@ -284,10 +299,11 @@ export function stallReport(stall: StallRecord): {
   tags: Record<string, string>;
 } {
   return {
-    message: `Screen stalled on loading: ${stall.to}`,
+    message: `Screen stalled on loading: ${stall.to} (${stall.cause})`,
     fingerprint: ["screen-stall", stall.to],
     tags: {
       stall: "screen",
+      "stall.cause": stall.cause,
       "stall.screen": stall.to,
       "stall.from": stall.from ?? "launch",
       "stall.outcome": stall.outcome,
@@ -295,6 +311,7 @@ export function stallReport(stall: StallRecord): {
       "stall.waited_s": capped(stall.waitedMs / 1000, 120),
       "stall.late_s": capped(stall.lateMs / 1000, 120),
       "stall.api_reads": capped(stall.apiReads, 50),
+      "stall.api_pending": capped(stall.apiPending, 50),
     },
   };
 }
@@ -330,6 +347,20 @@ export interface ContentGate {
    * waiting, so the open move and its stall check are dropped.
    */
   away: () => void;
+  /**
+   * The app is covered but not gone (#8162): on the phone, iOS's Control
+   * Center, the notification shade, the app switcher or a system sheet. A
+   * wait already past the stall limit is reported, as `away` does; a shorter
+   * one is paused, its move kept, and nothing is reported while nobody can
+   * see the screen.
+   */
+  covered: () => void;
+  /**
+   * The app is in view again: a paused wait resumes, its limit pushed back
+   * by the time it was covered, so only the seconds someone could see it
+   * count toward the stall.
+   */
+  uncovered: () => void;
 }
 
 /**
@@ -359,6 +390,25 @@ export interface StallRecord {
   lateMs: number;
   /** API requests sent while waiting. */
   apiReads: number;
+  /** Of those, the ones still unanswered when the report was made (#8162). */
+  apiPending: number;
+  /**
+   * What held the screen (#8162), read in this order: `app`, the check ran
+   * {@link STALL_BUSY_MS} or more late (the app's own thread was too busy);
+   * `network`, it ran on time with reads still unanswered; `screen`, it ran
+   * on time with every read answered and the skeleton still up, so the
+   * screen itself never let go of it.
+   */
+  cause: StallCause;
+}
+
+/** What held a stalled screen (#8162). */
+export type StallCause = "app" | "network" | "screen";
+
+/** The cause, from how late the check ran and the reads still in flight. */
+function stallCause(lateMs: number, apiPending: number): StallCause {
+  if (lateMs >= STALL_BUSY_MS) return "app";
+  return apiPending > 0 ? "network" : "screen";
 }
 
 /** What the gate needs to watch for a stalled screen. */
@@ -408,6 +458,9 @@ export function createContentGate(
     null;
   let reported = false;
   let cancelCheck: (() => void) | null = null;
+  // When the app was covered (#8162), while it still is: the watched wait is
+  // paused, and its `since` moves on by the covered time when it is in view.
+  let coveredAt: number | null = null;
   const unwatch = () => {
     cancelCheck?.();
     cancelCheck = null;
@@ -417,23 +470,36 @@ export function createContentGate(
   /** Reports the watched wait once, if its screen has loaded past the limit. */
   const report = (
     outcome: StallRecord["outcome"],
-    apiReads = timer.open()?.apiReads ?? 0,
+    move: Readonly<OpenMove> | null = timer.open(),
   ) => {
     if (!stall || !watched || !pending || reported) return;
     const at = stall.now();
-    const lateMs = at - watched.since - stallAfter;
+    // While the app is covered the wait is paused at the moment it was: the
+    // content showing then, or the member leaving, reports nothing new.
+    const lateMs = (coveredAt ?? at) - watched.since - stallAfter;
     if (lateMs < 0) return;
     reported = true;
     if (stall.skip?.() || reportsLeft <= 0) return;
     reportsLeft -= 1;
+    const apiPending = move?.apiPending ?? 0;
     stall.onStall({
       from: watched.from,
       to: pending.screen,
       waitedMs: at - watched.pressedAt,
       outcome,
       lateMs,
-      apiReads,
+      apiReads: move?.apiReads ?? 0,
+      apiPending,
+      cause: stallCause(lateMs, apiPending),
     });
+  };
+  /** The stall check, due when the watched wait reaches the limit. */
+  const arm = (ms: number) => {
+    if (!stall) return;
+    cancelCheck = stall.later(() => {
+      cancelCheck = null;
+      if (holds > 0) report("loading");
+    }, ms);
   };
   /** Watches the open move from when a screen is armed with a skeleton up. */
   const watch = () => {
@@ -442,15 +508,15 @@ export function createContentGate(
     if (!open || watched?.pressedAt === open.pressedAt) return;
     unwatch();
     timer.keep();
+    // A screen that comes up while the app is covered starts its wait when
+    // the app is in view again.
+    const at = stall.now();
     watched = {
       pressedAt: open.pressedAt,
       from: open.from,
-      since: stall.now(),
+      since: coveredAt ?? at,
     };
-    cancelCheck = stall.later(() => {
-      cancelCheck = null;
-      if (holds > 0) report("loading");
-    }, stallAfter);
+    if (coveredAt === null) arm(stallAfter);
   };
 
   const settle = () => {
@@ -491,7 +557,7 @@ export function createContentGate(
           // its content: that wait is reported if it was a stall, with the
           // reads of the move they left, and never counted into the screen
           // they went to.
-          report("left", before?.apiReads);
+          report("left", before);
           unwatch();
         }
         // A new address is the page answering a press; a marker remounting
@@ -507,6 +573,26 @@ export function createContentGate(
       report("left");
       unwatch();
       timer.cancel();
+      coveredAt = null;
+    },
+    covered() {
+      if (!stall || coveredAt !== null) return;
+      coveredAt = stall.now();
+      if (!watched) return;
+      // A wait already past the limit is reported now, as it would be if the
+      // app left; a shorter one is paused until the app is in view.
+      if (holds > 0) report("loading");
+      cancelCheck?.();
+      cancelCheck = null;
+    },
+    uncovered() {
+      if (!stall || coveredAt === null) return;
+      const at = stall.now();
+      const coveredFor = at - coveredAt;
+      coveredAt = null;
+      if (!watched || reported) return;
+      watched.since = Math.min(watched.since + coveredFor, at);
+      arm(Math.max(watched.since + stallAfter - at, 0));
     },
   };
 }

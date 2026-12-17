@@ -118,7 +118,7 @@ describe("click to content on the phone (#7604)", () => {
     });
     expect(Sentry.captureMessage).toHaveBeenCalledTimes(1);
     expect(Sentry.captureMessage).toHaveBeenCalledWith(
-      "Screen stalled on loading: channel",
+      "Screen stalled on loading: channel (screen)",
       expect.objectContaining({
         level: "error",
         fingerprint: ["screen-stall", "channel"],
@@ -127,6 +127,7 @@ describe("click to content on the phone (#7604)", () => {
           "stall.screen": "channel",
           "stall.outcome": "loading",
           "stall.busy": "no",
+          "stall.cause": "screen",
         }),
       }),
     );
@@ -159,17 +160,39 @@ describe("click to content on the phone (#7604)", () => {
     expect(movesSent()).toHaveLength(sent);
   });
 
-  it("keeps watching through the app switcher: only the background ends a wait", async () => {
+  // #8162: FRAPP-MOBILE-2C was sent while Control Center covered the app
+  // from 3 s into the wait. Covered pauses the watch; active resumes it.
+  it("pauses the watch while the phone is covered, and resumes it when it is active", async () => {
     vi.mocked(Sentry.captureMessage).mockClear();
     await openChannelLoading("77aa");
     await act(async () => {
-      vi.advanceTimersByTime(2_000);
+      vi.advanceTimersByTime(3_000);
     });
-    appStateChanges("inactive");
+    appStateChanges("inactive"); // Control Center, the shade, the app switcher
     await act(async () => {
-      vi.advanceTimersByTime(3_100);
+      vi.advanceTimersByTime(5_000);
+    });
+    expect(Sentry.captureMessage).not.toHaveBeenCalled();
+    appStateChanges("active");
+    await act(async () => {
+      vi.advanceTimersByTime(1_900);
+    });
+    expect(Sentry.captureMessage).not.toHaveBeenCalled();
+    await act(async () => {
+      vi.advanceTimersByTime(200);
     });
     expect(Sentry.captureMessage).toHaveBeenCalledTimes(1);
+    expect(Sentry.captureMessage).toHaveBeenCalledWith(
+      "Screen stalled on loading: channel (screen)",
+      expect.objectContaining({
+        fingerprint: ["screen-stall", "channel"],
+        tags: expect.objectContaining({
+          "stall.cause": "screen",
+          "stall.api_pending": "0",
+          "stall.outcome": "loading",
+        }),
+      }),
+    );
   });
 
   it("says nothing while the phone is offline, and reports the next stall once it is back", async () => {

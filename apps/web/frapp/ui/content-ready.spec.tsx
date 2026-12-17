@@ -104,12 +104,13 @@ describe("click to content on web (#7604)", () => {
     await act(async () => vi.advanceTimersByTime(200));
     expect(Sentry.captureMessage).toHaveBeenCalledTimes(1);
     expect(Sentry.captureMessage).toHaveBeenCalledWith(
-      "Screen stalled on loading: tasks",
+      "Screen stalled on loading: tasks (screen)",
       expect.objectContaining({
         level: "error",
         fingerprint: ["screen-stall", "tasks"],
         tags: expect.objectContaining({
           stall: "screen",
+          "stall.cause": "screen",
           "stall.outcome": "loading",
         }),
       }),

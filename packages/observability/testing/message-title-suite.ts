@@ -68,6 +68,8 @@ export function messageTitleSuite(app: string, build: TitleClientFactory) {
     waitedMs: 5000,
     lateMs: 0,
     apiReads: 1,
+    apiPending: 1,
+    cause: "network",
   });
 
   describe(`a message event's title fields (${app})`, () => {
@@ -89,7 +91,7 @@ export function messageTitleSuite(app: string, build: TitleClientFactory) {
 
       expect(client.sent).toHaveLength(1);
       const [event] = client.sent;
-      expect(event!.message).toBe("Screen stalled on loading: chat/channel");
+      expect(event!.message).toBe("Screen stalled on loading: chat/channel (network)");
       expect(event!.exception).toBeUndefined();
       expect(event!.fingerprint).toEqual(["screen-stall", "chat/channel"]);
       expect(event!.tags).toMatchObject({

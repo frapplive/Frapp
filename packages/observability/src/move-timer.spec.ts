@@ -408,6 +408,8 @@ describe("the stall watch (#8053)", () => {
         outcome: "loading",
         lateMs: 0,
         apiReads: 1,
+        apiPending: 1,
+        cause: "network",
       },
     ]);
     tick(60_000);
@@ -479,6 +481,8 @@ describe("the stall watch (#8053)", () => {
         waitedMs: 7_100,
         lateMs: 2_100,
         apiReads: 2, // the reads of the open they left, not of the way back
+        apiPending: 2,
+        cause: "app",
       },
     ]);
     // Chat home was already the screen showing, so the way back ends nothing,
@@ -670,6 +674,197 @@ describe("the stall watch (#8053)", () => {
   });
 });
 
+// #8162: FRAPP-MOBILE-2C (2026-12-17) needed a trace read by hand to tell a
+// slow network from a stuck app. Each report now says which held the screen.
+describe("what held a stalled screen (#8162)", () => {
+  function app() {
+    let clock = 1_000;
+    const stalls: StallRecord[] = [];
+    const moves: MoveRecord[] = [];
+    const frames: (() => void)[] = [];
+    let timers: { at: number; run: () => void }[] = [];
+    const t = createMoveTimer({ now: () => clock, onMove: (m) => moves.push(m) });
+    const g = createContentGate(t, (run) => frames.push(run), {
+      now: () => clock,
+      later: (run, ms) => {
+        const timer = { at: clock + ms, run };
+        timers.push(timer);
+        return () => {
+          timers = timers.filter((other) => other !== timer);
+        };
+      },
+      onStall: (stall) => stalls.push(stall),
+    });
+    const frame = () => {
+      while (frames.length) frames.shift()!();
+    };
+    const tick = (ms: number) => {
+      for (let step = 0; step < ms; step += 100) {
+        clock += Math.min(100, ms - step);
+        for (const timer of timers.filter((due) => due.at <= clock)) {
+          timers = timers.filter((other) => other !== timer);
+          timer.run();
+        }
+      }
+    };
+    const starve = (ms: number) => {
+      clock += ms;
+    };
+    const open = (screen: string, address: string) => {
+      t.press();
+      const release = g.hold();
+      g.arm(screen, address);
+      frame();
+      return release;
+    };
+    return { t, g, stalls, moves, frame, tick, starve, open };
+  }
+
+  it("says network when the check ran on time with reads still unanswered (FRAPP-MOBILE-2C)", () => {
+    const { t, stalls, open, tick } = app();
+    open("channel", "/x/channel/a");
+    const reads = [t.apiRead(), t.apiRead(), t.apiRead(), t.apiRead()];
+    reads[0]!();
+    tick(MOVE_STALL_MS);
+    expect(stalls).toEqual([
+      expect.objectContaining({
+        outcome: "loading",
+        lateMs: 0,
+        apiReads: 4,
+        apiPending: 3,
+        cause: "network",
+      }),
+    ]);
+  });
+
+  it("says app when the check ran late, whatever was in flight", () => {
+    const { t, stalls, open, starve, tick } = app();
+    open("channel", "/x/channel/a");
+    t.apiRead();
+    starve(MOVE_STALL_MS + 2_000);
+    tick(100);
+    expect(stalls).toEqual([
+      expect.objectContaining({ lateMs: 2_100, apiPending: 1, cause: "app" }),
+    ]);
+  });
+
+  it("says screen when the check ran on time, every read answered, skeleton still up", () => {
+    const { t, stalls, open, tick } = app();
+    open("channel", "/x/channel/a");
+    const done = t.apiRead();
+    tick(300);
+    done();
+    done(); // answered twice counts once
+    tick(MOVE_STALL_MS);
+    expect(stalls).toEqual([
+      expect.objectContaining({ apiReads: 1, apiPending: 0, cause: "screen" }),
+    ]);
+  });
+
+  it("never lets a read answered after the member moved on touch the next move", () => {
+    const { t, g, stalls, open, tick, frame } = app();
+    const first = open("channel", "/x/channel/a");
+    const late = t.apiRead();
+    tick(500);
+    first();
+    frame();
+    open("channel", "/x/channel/b");
+    late(); // the first channel's read lands during the second wait
+    t.apiRead();
+    tick(MOVE_STALL_MS);
+    expect(stalls).toEqual([
+      expect.objectContaining({ apiReads: 1, apiPending: 1, cause: "network" }),
+    ]);
+    g.away();
+  });
+
+  it("reads a wait left early from the move that was left", () => {
+    const { t, g, stalls, open, starve, frame } = app();
+    g.arm("chat", "/chat");
+    frame();
+    open("channel", "/x/channel/a");
+    t.apiRead();
+    starve(MOVE_STALL_MS + 200);
+    t.press(); // Back
+    g.arm("chat", "/chat");
+    frame();
+    expect(stalls).toEqual([
+      expect.objectContaining({ outcome: "left", apiPending: 1, cause: "network" }),
+    ]);
+  });
+
+  describe("while the app is covered", () => {
+    it("pauses: covered at 3 s, nothing at 5 s; in view at 8 s, reported at 10 s", () => {
+      const { g, stalls, open, tick } = app();
+      open("channel", "/x/channel/a");
+      tick(3_000);
+      g.covered();
+      tick(5_000);
+      expect(stalls).toEqual([]);
+      g.uncovered();
+      tick(1_900);
+      expect(stalls).toEqual([]);
+      tick(100);
+      expect(stalls).toEqual([
+        expect.objectContaining({
+          outcome: "loading",
+          waitedMs: 10_000,
+          lateMs: 0,
+          cause: "screen",
+        }),
+      ]);
+    });
+
+    it("reports at once a wait already past the limit when covered", () => {
+      const { g, stalls, open, starve } = app();
+      open("channel", "/x/channel/a");
+      starve(MOVE_STALL_MS + 300);
+      g.covered();
+      expect(stalls).toEqual([expect.objectContaining({ outcome: "loading" })]);
+      g.uncovered();
+      expect(stalls).toHaveLength(1);
+    });
+
+    it("says nothing when the content arrives while covered", () => {
+      const { g, stalls, moves, open, tick, frame } = app();
+      const release = open("channel", "/x/channel/a");
+      tick(3_000);
+      g.covered();
+      tick(10_000);
+      release();
+      frame();
+      g.uncovered();
+      tick(MOVE_STALL_MS * 2);
+      expect(stalls).toEqual([]);
+      expect(moves).toEqual([expect.objectContaining({ to: "channel" })]);
+    });
+
+    it("says nothing when the app goes from covered to the background", () => {
+      const { g, stalls, open, tick } = app();
+      open("channel", "/x/channel/a");
+      tick(3_000);
+      g.covered();
+      tick(10_000);
+      g.away();
+      g.uncovered();
+      tick(MOVE_STALL_MS * 2);
+      expect(stalls).toEqual([]);
+    });
+
+    it("starts the wait of a screen that came up while covered when the app is in view", () => {
+      const { g, stalls, open, tick } = app();
+      g.covered();
+      open("channel", "/x/channel/a");
+      tick(20_000);
+      g.uncovered();
+      tick(MOVE_STALL_MS - 100);
+      expect(stalls).toEqual([]);
+      tick(100);
+      expect(stalls).toEqual([expect.objectContaining({ lateMs: 0 })]);
+    });
+  });
+});
+
 describe("stallReport", () => {
   const stall: StallRecord = {
     from: null,
@@ -678,10 +873,13 @@ describe("stallReport", () => {
     outcome: "showed",
     lateMs: 4_400.4,
     apiReads: 2,
+    apiPending: 0,
+    cause: "app",
   };
 
   const tags = {
     stall: "screen",
+    "stall.cause": "app",
     "stall.screen": "chat/channel",
     "stall.from": "launch",
     "stall.outcome": "showed",
@@ -689,11 +887,12 @@ describe("stallReport", () => {
     "stall.waited_s": "9",
     "stall.late_s": "4",
     "stall.api_reads": "2",
+    "stall.api_pending": "0",
   };
 
   it("is one issue per screen, tagged for the alert rule, with nothing about a member", () => {
     expect(stallReport(stall)).toEqual({
-      message: "Screen stalled on loading: chat/channel",
+      message: "Screen stalled on loading: chat/channel (app)",
       fingerprint: ["screen-stall", "chat/channel"],
       tags,
     });
@@ -710,7 +909,7 @@ describe("stallReport", () => {
       ...context,
     });
     expect(sent).toEqual({
-      message: "Screen stalled on loading: chat/channel",
+      message: "Screen stalled on loading: chat/channel (app)",
       level: "error",
       fingerprint: ["screen-stall", "chat/channel"],
       tags,
@@ -718,11 +917,29 @@ describe("stallReport", () => {
   });
 
   it("caps its numbers, so a tag keeps few values", () => {
-    const long = stallReport({ ...stall, waitedMs: 600_000, lateMs: 595_000, apiReads: 900 });
+    const long = stallReport({
+      ...stall,
+      waitedMs: 600_000,
+      lateMs: 595_000,
+      apiReads: 900,
+      apiPending: 900,
+    });
     expect(long.tags).toMatchObject({
       "stall.waited_s": "120",
       "stall.late_s": "120",
       "stall.api_reads": "50",
+      "stall.api_pending": "50",
+    });
+  });
+
+  it("names the cause in the message and a tag, keeping one issue per screen", () => {
+    const report = stallReport({ ...stall, lateMs: 0, apiPending: 4, cause: "network" });
+    expect(report.message).toBe("Screen stalled on loading: chat/channel (network)");
+    expect(report.fingerprint).toEqual(["screen-stall", "chat/channel"]);
+    expect(report.tags).toMatchObject({
+      "stall.cause": "network",
+      "stall.api_pending": "4",
+      "stall.busy": "no",
     });
   });
 
