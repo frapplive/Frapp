@@ -127,9 +127,16 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     title: "New in this update",
     changes: [
       "A task's page now says how many times it was reminded.",
+      "Tasks can go to a role or a tier: the Who finder now lists them above people.",
+      "Frapp has a new look on the web, the desktop app and your phone, for everyone.",
+      "Tasks and activity now live in Calendar, and minutes open from their meeting.",
     ],
     web: [
       "On a narrow window, the Directory's search keeps its own line, with sort and Filter under it.",
+      "The directory, recruitment and photos are under More in the sidebar.",
+    ],
+    phone: [
+      "The You tab is now Profile, with your points, service hours and study hours on it.",
     ],
   },
   {
